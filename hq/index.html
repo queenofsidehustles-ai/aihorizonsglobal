@@ -333,6 +333,16 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
   </div>
 </section>
 
+<script>
+/* Before sign-in: show the Dream Cast look unless this browser came from the business page */
+(function(){ var d=null; try{ d=new URLSearchParams(location.search).get("door")||localStorage.getItem("sos_door"); }catch(e){}
+  if(d==="biz"||d==="both") return;
+  document.body.classList.add("lite");
+  var t=document.querySelector(".brand .t"); if(t) t.textContent="DREAM CAST";
+  var h=document.querySelector("#gateSignin h1"); if(h) h.textContent="Welcome to your studio";
+})();
+</script>
+
 <!-- Not a member yet -->
 <section class="gate" id="gatePending" hidden>
   <div class="eyebrow">● Almost there</div>
