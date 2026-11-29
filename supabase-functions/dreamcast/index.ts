@@ -360,7 +360,7 @@ Show it to her in a warm, easy-to-read way (title, logline, cast, then the episo
       return `Storyboard for "${sr.title}", episode ${n}: ${ep.title} (series_id ${sr.id}).
 Series: ${sr.logline}
 Setting: ${clip(sr.choices?.place, 60) || "as in the story"}. Feel: ${listOf(sr.choices?.feel) || "as in the story"}.
-Cast:\n${sr.cast_list.map((c) => `- ${c.name} (${c.role}): ${c.about}${c.look ? ` Look: ${c.look}` : ""}`).join("\n")}
+Cast:\n${sr.cast_list.map((c) => { const saved = chars.find((x) => x.name.toLowerCase() === c.name.toLowerCase()); const look = saved ? saved.lock : c.look; return `- ${c.name} (${c.role}): ${c.about}${look ? ` Look${saved ? " (she designed this one, use it exactly)" : ""}: ${look}` : ""}`; }).join("\n")}
 ${prev ? `Last episode ended: ${prev.cliffhanger}\n` : ""}This episode: ${ep.hook}
 It must end on: ${ep.cliffhanger}
 
@@ -550,7 +550,7 @@ Deno.serve(async (req) => {
     try {
       if (m.method === "initialize") {
         const want = (m.params?.protocolVersion as string) || VERSIONS[0];
-        out.push({ jsonrpc: "2.0", id: m.id, result: { protocolVersion: VERSIONS.includes(want) ? want : VERSIONS[1], capabilities: { tools: { listChanged: false } }, serverInfo: { name: "dream-cast", title: "Dream Cast", version: "1.4.0" }, instructions: INSTRUCTIONS } });
+        out.push({ jsonrpc: "2.0", id: m.id, result: { protocolVersion: VERSIONS.includes(want) ? want : VERSIONS[1], capabilities: { tools: { listChanged: false } }, serverInfo: { name: "dream-cast", title: "Dream Cast", version: "1.4.1" }, instructions: INSTRUCTIONS } });
       } else if (m.method === "ping") {
         out.push({ jsonrpc: "2.0", id: m.id, result: {} });
       } else if (m.method === "tools/list") {

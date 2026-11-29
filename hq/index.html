@@ -1322,6 +1322,7 @@ function route(){
   if(v==="series"){ initMove(); (scChars.length ? Promise.resolve() : loadScWho()).then(()=>{ $("mvWho").innerHTML = scWho ? "Character: <b>"+scWho.name.replace(/[<>&]/g,"")+"</b> (change it in <a href='#scenes'>2 Make posts</a>)" : "No character picked. That's okay: the prompt works for any picture."; }); }
   if(v==="story"){ srInit(); } else srStop();
   if(v==="builder" && !loaded.builder){ loaded.builder=1; initBuilder(); }
+  if(v==="builder") srCastApply();
   if(v==="products"){ loadHot(); }
   if(v==="help"){ loadHelp(); }
   if(v==="host"){ loadAllow(); loadHostHelp(); loadHostWait(); loadConsults(); }
@@ -1359,12 +1360,12 @@ function srGo(view){ srStop(); sr.view=view; srDraw(); const box=$("sr"); if(box
 
 async function srInit(){
   if(!sr.ready){ sr.ready=true; document.addEventListener("visibilitychange", ()=>{ if(!document.hidden && location.hash==="#story" && (sr.view==="wait"||sr.view==="board")) srCheck(true); }); }
-  await srLoad(); if(sr.view==="list") srDraw();
+  await srLoad(); srDraw();
 }
 async function srLoad(){
   const { data, error } = await sb.from("story_series").select(SR_COLS).order("updated_at",{ascending:false}).limit(30);
   sr.missing = !!error; sr.list = data || [];
-  try{ const r = await sb.from("characters").select("id,name").order("created_at"); if(!r.error) sr.chars = r.data || []; }catch(e){}
+  try{ const r = await sb.from("characters").select("id,name,status").order("created_at"); if(!r.error) sr.chars = r.data || []; }catch(e){}
   if(sr.cur){ const hit=sr.list.find(x=>x.id===sr.cur.id); if(hit) sr.cur=hit; }
 }
 async function srLoadScenes(){
@@ -1452,17 +1453,16 @@ function srDrawSeries(box){
   r.append(srBtn("Try another direction","gold sm", async()=>{ if(!confirm("Start this series over with new choices? The current story will be replaced when the new one is written.")) return; sr.ch=Object.assign(SR_DEF(), x.choices||{}); sr.idea=x.idea||""; srGo("s1"); }));
   band.append(r); band.append(Object.assign(el("div","sub","To change it: tap Change something, paste it in your Dream Cast chat and add what you want, like \"more drama\"."),{style:"margin-top:8px;font-size:13px"})); box.append(band);
   if(x.story){ const c=el("div","sr-card"); c.append(el("div","sr-k","THE STORY")); c.append(Object.assign(el("p",null,x.story),{style:"margin-top:6px;line-height:1.55"})); box.append(c); }
-  box.append(Object.assign(el("div","sr-q","Your cast"),{style:"margin-top:18px"}));
+  box.append(Object.assign(el("div","sr-q","Step 1: Build your cast"),{style:"margin-top:18px"}));
   const cols=el("div","sr-cols"); cols.style.marginTop="10px";
   (x.cast_list||[]).forEach(m=>{ const c=el("div","sr-card"); c.append(el("div","sr-face",(m.name||"?").slice(0,1).toUpperCase())); c.append(Object.assign(el("div","sr-q",m.name),{style:"margin-top:8px"})); c.append(el("div","sr-pink",m.role||"")); c.append(Object.assign(el("p","sr-hint",m.about||""),{style:"margin-top:4px"}));
-    const have=sr.chars.find(ch=>ch.name.toLowerCase()===String(m.name).toLowerCase());
-    const b=srBtn(have?"In your characters ✓":"Build character","line sm", async()=>{ if(have||b.dataset.done) return; b.disabled=true;
-      const { error } = await sb.from("characters").insert({ name:String(m.name).slice(0,60), lock:String(m.look||m.about||"").slice(0,4000) }); b.disabled=false;
-      if(error){ toast("Couldn't add. Try again."); return; } b.dataset.done="1"; b.textContent=b.dataset.label="In your characters ✓"; toast("Added. In ChatGPT say: Make a picture of "+m.name); sr.chars.push({ name:m.name }); if(loaded.builder){ try{ await cbFetch(); }catch(e){} } });
-    b.style.marginTop="10px"; c.append(b); cols.append(c); });
+    const have=sr.chars.find(ch=>ch.name.toLowerCase()===String(m.name).toLowerCase()), kept=have && have.status!=="draft";
+    const st=el("p","sr-hint"); st.style.cssText="margin-top:8px;font-weight:700;color:"+(kept?"#1d7a46":have?"#8a6410":"#6b4a63"); st.textContent = kept ? "Kept ✓ Face is locked" : have ? "Designed. In ChatGPT say: Make a picture of "+m.name+". Then say: keep her" : "Not built yet"; c.append(st);
+    const b=srBtn(kept?"Change the look":have?"Design again":"Build character", kept||have?"line sm":"sm", ()=>{ srCast={ name:String(m.name).slice(0,40), look:String(m.look||m.about||""), title:x.title||"your series" }; location.hash="#builder"; });
+    b.style.marginTop="8px"; c.append(b); cols.append(c); });
   box.append(cols);
-  box.append(Object.assign(el("p","sr-hint","Build character adds them to Your characters. Then in ChatGPT say \"Make a picture of\" and the name, and keep them, so the face stays the same in every scene."),{style:"margin-top:8px"}));
-  box.append(Object.assign(el("div","sr-q","Season 1"),{style:"margin-top:18px"}));
+  box.append(Object.assign(el("p","sr-hint","Build character opens the designer with the name filled in. Tap the look you want, or tap Surprise me to use the look from your story. Build and keep your main characters before you make scene pictures, so each face stays the same."),{style:"margin-top:8px"}));
+  box.append(Object.assign(el("div","sr-q","Step 2: Storyboard each episode"),{style:"margin-top:18px"}));
   (x.episodes||[]).forEach(e=>{ const c=el("div","sr-card sr-ep"); c.append(el("div","n","EP "+e.n)); const t=el("div","t"); t.append(el("div","sr-q",e.title)); t.append(el("p","sr-hint",e.hook||"")); const cl=el("p","sr-pink"); cl.style.fontSize="14px"; cl.textContent="Cliffhanger: "+(e.cliffhanger||""); t.append(cl);
     c.append(t, srBtn("Open storyboard","line sm", async()=>{ sr.ep=e.n; sr.scenes=[]; await srLoadScenes(); srGo("board"); })); box.append(c); });
   const r3=el("div","sr-row"); r3.style.marginTop="14px"; const b2=el("button","sr-back","All my series"); b2.type="button"; b2.onclick=()=>srGo("list"); r3.append(b2); box.append(r3);
@@ -1530,6 +1530,32 @@ function srDrawFinish(box){
   const c=el("div","sr-card"); c.append(el("div","sr-q","Before you post")); const ol3=el("ol"); ["Turn on the AI label in the app.","Add a sound from the app's own music, kept low under the voices.","Post the same file to TikTok, Instagram and Facebook, one at a time."].forEach(t=>ol3.append(el("li",null,t))); c.append(ol3); box.append(c);
   const nx=(x.episodes||[]).find(q=>q.n===e.n+1);
   if(nx){ const r2=el("div","sr-row"); r2.style.marginTop="14px"; r2.append(srBtn("Next: episode "+nx.n+" storyboard", null, async()=>{ sr.ep=nx.n; sr.scenes=[]; await srLoadScenes(); srGo("board"); })); box.append(r2); }
+}
+
+// Story Room → character designer. Set when she taps Build character on a cast card.
+let srCast = null;
+function srCastApply(){
+  const pane=document.querySelector('[data-pane="builder"]'); let bar=$("srCastBar");
+  if(!srCast){ if(bar) bar.remove(); return; }
+  if(!bar){ bar=el("div","sr"); bar.id="srCastBar"; bar.style.marginBottom="12px"; const tabs=pane.querySelector("[data-tabs]"); tabs.after(bar); }
+  bar.innerHTML=""; const band=el("div","sr-band"); band.append(el("div","k","Story Room cast")); band.append(el("h1",null,"Build "+srCast.name)); band.append(el("div","sub","For "+srCast.title+". Tap the look you want below, then tap Try her on. Or use the look written for your story."));
+  if(srCast.look){ const lk=el("div","sub"); lk.style.cssText="margin-top:10px;font-size:14px;background:rgba(255,255,255,.12);border-radius:10px;padding:10px 12px"; lk.append(el("b",null,"Look from your story: "), srCast.look); band.append(lk); }
+  const r=el("div","sr-row"); r.style.marginTop="12px";
+  r.append(srBtn("Surprise me: use the story's look", "sm", async()=>{ const name=srCast.name, row={ lock:srCast.look.slice(0,4000), start_prompt:null, status:"draft", updated_at:new Date().toISOString() };
+    const ex=(cbChars||[]).find(c=>c.name.toLowerCase()===name.toLowerCase());
+    if(ex && ex.status!=="draft" && !confirm(name+" is already kept. Replace the look with the one from your story?")) return;
+    const { error } = ex ? await sb.from("characters").update(row).eq("id", ex.id) : await sb.from("characters").insert({ name, ...row });
+    if(error){ toast("Couldn't save. Try again."); return; } try{ await cbFetch(); }catch(e){} srCastSaved(name); }));
+  const back=el("button","sr-btn gold sm","Back to my cast"); back.type="button"; back.onclick=()=>{ srCast=null; location.hash="#story"; }; r.append(back); band.append(r); bar.append(band);
+  const nm=$("cbName"); if(nm && nm.value!==srCast.name){ nm.value=srCast.name; nm.dispatchEvent(new Event("input",{bubbles:true})); }
+}
+// Called after a cast member is saved from the designer (her taps or the story's look).
+function srCastSaved(name){
+  if(!srCast || srCast.name.toLowerCase()!==String(name).toLowerCase()) return;
+  const bar=$("srCastBar"); if(!bar) return; bar.innerHTML=""; const band=el("div","sr-band"); band.append(el("div","k","Story Room cast")); band.append(el("h1",null,name+" is ready to try on"));
+  const ol=el("ol"); ol.style.cssText="margin:8px 0 0;padding-left:20px;line-height:1.6"; const l1=el("li"); l1.append("In your Dream Cast chat in ChatGPT, say: "); l1.append(Object.assign(el("span","sr-say","Make a picture of "+name),{style:"color:#2a1438"})); ol.append(l1, el("li",null,"Change anything you want. When you love the look, say: keep her"), el("li",null,"Come back and build the next cast member.")); band.append(ol);
+  const r=el("div","sr-row"); r.style.marginTop="12px"; r.append(srCopyBtn("Copy: Make a picture of "+name, "Make a picture of "+name, "sm")); const g=srGpt(); g.className="sr-btn gold sm"; r.append(g);
+  const back=el("button","sr-btn gold sm","Back to my cast"); back.type="button"; back.onclick=()=>{ srCast=null; location.hash="#story"; }; r.append(back); band.append(r); bar.append(band); bar.scrollIntoView({behavior:"smooth",block:"start"});
 }
 
 // ---------- hot products ----------
@@ -2381,7 +2407,7 @@ function initBuilder(){
     if(error){ toast("Couldn't save. Try again."); return; }
     await cbFetch(); cbWho = cbChars.find(c=>c.name.toLowerCase()===name.toLowerCase()) || null; cbDrawSaved(); cbDrawScene();
     $("cbTryLine").textContent = "Make a picture of "+name; document.querySelectorAll(".cbTwinTip").forEach(e=>e.hidden = cb.mode!=="twin");
-    $("cbTryBox").hidden = false; $("cbTryBox").scrollIntoView({behavior:"smooth",block:"nearest"}); toast(name+" is ready to try on ✨");
+    $("cbTryBox").hidden = false; $("cbTryBox").scrollIntoView({behavior:"smooth",block:"nearest"}); toast(name+" is ready to try on ✨"); srCastSaved(name);
   };
   $("cbTryCopy").onclick = e => copyText($("cbTryLine").textContent, e.currentTarget);
   $("cbName").addEventListener("input", ()=>{ if(cbIdShow){ cbIdShow=null; cbIdDraw(); } });
