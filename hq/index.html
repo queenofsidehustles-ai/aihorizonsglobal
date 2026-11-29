@@ -297,6 +297,13 @@ body.lite .studio-tabs a.on b{color:#fff;border-color:rgba(255,255,255,.6)}
 body.lite .sr{background:none;padding:0}
 body.lite .hero{--fg:#ffffff;--muted:#eadbe4;--neon:#f2d9a6;color:#fff;border:none;background:radial-gradient(60% 130% at 88% 0%,rgba(214,140,190,.30),transparent 62%),linear-gradient(135deg,#2a1438,#7a0f55);box-shadow:0 18px 38px rgba(42,20,56,.28),inset 0 1px 0 rgba(255,255,255,.18)}
 body.lite .hero h1{color:#fff}
+.home-watch{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:18px;align-items:center;padding:18px;border-radius:20px;margin-bottom:14px;background:linear-gradient(180deg,#fff,#fbf9fa);border:1px solid #e6e0e4;box-shadow:0 10px 24px rgba(36,26,43,.08);color:#241a2b}
+.home-watch>div{display:flex;flex-direction:column;gap:8px}
+.home-watch .door-k{font-family:var(--mono);font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:#8f1a5f}
+.home-watch b{font-family:var(--disp);font-size:clamp(16px,2vw,20px);letter-spacing:.03em}
+.home-watch span:not(.door-k){color:#5f5563;font-size:14.5px}
+.home-watch video{width:100%;border-radius:14px;background:#2a1438;display:block;aspect-ratio:1280/920}
+@media (max-width:720px){.home-watch{grid-template-columns:1fr}}
 /* The character designer keeps its dark studio stage for now, inside the light page */
 body.lite .cb{--void:#04060c;--deck:#0a1120;--panel:#0c1424;--line:#1b2a44;--fg:#e8f0fb;--muted:#8ea1bd;--gold:#e3b75a;--ink:#04060c;--neon:#ff6fc8;--neon2:#c9a2ff;color:var(--fg);background:linear-gradient(160deg,#1c1028,#0d0716 70%);border-radius:20px;padding:14px;box-shadow:0 18px 38px rgba(42,20,56,.25)}
 body.lite .cb input,body.lite .cb textarea,body.lite .cb select{background:rgba(255,255,255,.06);color:var(--fg);border-color:var(--line)}
@@ -389,6 +396,10 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
       <p class="tiny" id="homeDoorsNote" style="margin-top:12px">Not sure? Pick one now. Both are included and you can switch any time.</p>
 
       <div id="homeDc" hidden>
+        <div class="home-watch">
+          <div><span class="door-k">Watch first · 80 seconds</span><b>See a mini series get planned, start to finish</b><span>Tap your story, let your ChatGPT write it, build your cast and open the storyboard.</span></div>
+          <video controls preload="none" playsinline poster="media/story-room-tutorial.jpg" src="media/story-room-tutorial.mp4"></video>
+        </div>
         <div class="doors">
           <a class="door dc" href="#builder"><span class="door-k">Step 1</span><b>Make your character</b><span>Connect Dream Cast once, design her by tapping, then meet her in ChatGPT.</span><span class="door-go">Start here →</span></a>
           <a class="door dc" href="#scenes"><span class="door-k">Step 2</span><b>Put her in scenes</b><span>Pick from 300+ scene ideas and build your shoot list.</span><span class="door-go">Open scenes →</span></a>
