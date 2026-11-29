@@ -1536,6 +1536,7 @@ function srDrawFinish(box){
 let srCast = null;
 function srCastApply(){
   const pane=document.querySelector('[data-pane="builder"]'); let bar=$("srCastBar");
+  const dice=$("cbSurprise"); if(dice) dice.hidden=!!srCast; // one Surprise me at a time: the story's look while building a cast member
   if(!srCast){ if(bar) bar.remove(); return; }
   if(!bar){ bar=el("div","sr"); bar.id="srCastBar"; bar.style.marginBottom="12px"; const tabs=pane.querySelector("[data-tabs]"); tabs.after(bar); }
   bar.innerHTML=""; const band=el("div","sr-band"); band.append(el("div","k","Story Room cast")); band.append(el("h1",null,"Build "+srCast.name)); band.append(el("div","sub","For "+srCast.title+". Tap the look you want below, then tap Try her on. Or use the look written for your story."));
