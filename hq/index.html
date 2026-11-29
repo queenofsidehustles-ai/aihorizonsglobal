@@ -233,52 +233,79 @@ body.dc .rail a.on{background:linear-gradient(90deg,rgba(255,111,200,.18),rgba(2
 body.dc .brand .t{text-shadow:0 0 12px rgba(255,111,200,.6)}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 /* Story Room: lighter studio look (blush base, plum bands, pink action buttons) */
-.sr{--p1:#9c0f63;--p2:#d6278f;--plum:#2a1438;--soft:#6b4a63;--ln:#f0b8d8;color:var(--plum);border-radius:20px;padding:16px;
-background:radial-gradient(900px 520px at 8% -8%,#ffd0e6,transparent 62%),radial-gradient(800px 480px at 100% 30%,#f6d5f0,transparent 60%),#fbe3ee}
+.sr{--p1:#4a1650;--p2:#a81f6e;--plum:#2a1438;--soft:#5f5563;--ln:#e6e0e4;color:var(--plum);border-radius:20px;padding:16px;
+background:radial-gradient(900px 520px at 8% -8%,rgba(122,15,85,.06),transparent 62%),#f6f4f1}
 .sr p{color:inherit;max-width:none;margin:0}
-.sr-band{color:#fff;border-radius:18px;padding:20px 22px;background:radial-gradient(60% 130% at 88% 0%,rgba(255,110,199,.5),transparent 62%),linear-gradient(135deg,#2a1438,#7a0f55);box-shadow:0 18px 38px rgba(42,20,56,.32),inset 0 1px 0 rgba(255,255,255,.18)}
+.sr-band{color:#fff;border-radius:18px;padding:20px 22px;background:radial-gradient(60% 130% at 88% 0%,rgba(214,140,190,.30),transparent 62%),linear-gradient(135deg,#2a1438,#7a0f55);box-shadow:0 18px 38px rgba(42,20,56,.32),inset 0 1px 0 rgba(255,255,255,.18)}
 .sr-band .k{font-size:12px;letter-spacing:.22em;font-weight:700;color:#f2d9a6;text-transform:uppercase}
 .sr-band h1{color:#fff;text-shadow:none;margin:4px 0}
-.sr-band .sub{color:#ffd9ec;font-size:15px}
+.sr-band .sub{color:#eadbe4;font-size:15px}
 .sr-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .sr-between{justify-content:space-between}
 .sr-steps{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
 .sr-steps span{padding:6px 12px;border-radius:999px;font-size:12px;font-weight:700;background:#fff;color:var(--soft);border:1px solid var(--ln)}
 .sr-steps span.on{background:linear-gradient(135deg,var(--p1),var(--p2));color:#fff;border-color:var(--p2)}
-.sr-card{background:linear-gradient(180deg,#fff,#fff6fb);border:1px solid var(--ln);border-radius:16px;padding:16px 18px;margin-top:12px;box-shadow:0 10px 24px rgba(122,15,85,.10),inset 0 1px 0 #fff}
+.sr-card{background:linear-gradient(180deg,#fff,#fbf9fa);border:1px solid var(--ln);border-radius:16px;padding:16px 18px;margin-top:12px;box-shadow:0 10px 24px rgba(36,26,43,.08),inset 0 1px 0 #fff}
 .sr-card.hot{border-color:var(--p2)}
 .sr-q{font-weight:700;font-size:17px}
 .sr-hint{font-size:13px;color:var(--soft)}
 .sr-k{font-family:var(--disp);font-size:12px;letter-spacing:.08em;color:#8a6410;font-weight:800}
 .sr-opts{display:flex;flex-wrap:wrap;gap:9px;margin-top:10px}
-.sr-o{min-height:44px;padding:0 16px;border-radius:999px;font-weight:700;font-size:15px;cursor:pointer;color:var(--plum);background:linear-gradient(180deg,#fff,#ffeaf4);border:1px solid #e79cc6;box-shadow:inset 0 1px 0 #fff,0 2px 0 #e79cc6,0 5px 10px rgba(122,15,85,.10)}
-.sr-o[aria-pressed="true"]{color:#fff;background:linear-gradient(135deg,var(--p1),var(--p2));border-color:var(--p2);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 3px 0 #6b0a48,0 8px 14px rgba(214,39,143,.35)}
+.sr-o{min-height:44px;padding:0 16px;border-radius:999px;font-weight:700;font-size:15px;cursor:pointer;color:var(--plum);background:linear-gradient(180deg,#fff,#f4f0f3);border:1px solid #d9cfd6;box-shadow:inset 0 1px 0 #fff,0 2px 0 #d9cfd6,0 5px 10px rgba(36,26,43,.08)}
+.sr-o[aria-pressed="true"]{color:#fff;background:linear-gradient(135deg,var(--p1),var(--p2));border-color:var(--p2);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 3px 0 #2f0d33,0 8px 14px rgba(74,22,80,.35)}
 .sr-help{min-height:44px;padding:0 14px;border-radius:999px;background:transparent;border:1px dashed #8a6410;color:#8a6410;font-weight:700;font-size:14px;cursor:pointer}
-.sr-btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 22px;border-radius:13px;border:none;cursor:pointer;font-weight:800;font-size:15px;color:#fff;text-decoration:none;background:linear-gradient(135deg,var(--p1),var(--p2));box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 4px 0 #6b0a48,0 12px 22px rgba(214,39,143,.4)}
-.sr-btn.line{background:#fff;color:#b3126f;border:1px solid var(--p2);box-shadow:none}
+.sr-btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 22px;border-radius:13px;border:none;cursor:pointer;font-weight:800;font-size:15px;color:#fff;text-decoration:none;background:linear-gradient(135deg,var(--p1),var(--p2));box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 4px 0 #2f0d33,0 12px 22px rgba(74,22,80,.4)}
+.sr-btn.line{background:#fff;color:#8f1a5f;border:1px solid var(--p2);box-shadow:none}
 .sr-btn.gold{background:transparent;color:#f2d9a6;border:1px solid #f2d9a6;box-shadow:none}
 .sr-btn.sm{min-height:44px;padding:0 16px;font-size:14px;border-radius:11px}
 .sr-btn:disabled{opacity:.55;cursor:not-allowed}
 .sr-back{min-height:44px;padding:0 16px;border-radius:999px;background:#fff;border:1px solid var(--ln);color:var(--plum);font-weight:700;cursor:pointer}
-.sr textarea{width:100%;min-height:64px;padding:12px 14px;border-radius:12px;background:#ffe9f4;border:1px solid var(--ln);color:var(--plum);font:inherit;font-size:16px}
+.sr textarea{width:100%;min-height:64px;padding:12px 14px;border-radius:12px;background:#f3eef2;border:1px solid var(--ln);color:var(--plum);font:inherit;font-size:16px}
 .sr-cols{display:flex;flex-wrap:wrap;gap:12px}
 .sr-cols>*{flex:1 1 260px;margin-top:0}
-.sr-face{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;background:#ffe9f4;border:1px solid #e3b75a;color:#8a6410;font-family:var(--disp);font-weight:800;font-size:18px}
-.sr-pink{color:#b3126f;font-weight:700}
+.sr-face{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;background:#f3eef2;border:1px solid #e3b75a;color:#8a6410;font-family:var(--disp);font-weight:800;font-size:18px}
+.sr-pink{color:#8f1a5f;font-weight:700}
 .sr-ep{display:flex;flex-wrap:wrap;gap:14px;align-items:center}
 .sr-ep .n{font-family:var(--disp);font-weight:800;font-size:14px;color:#8a6410;width:52px}
 .sr-ep .t{flex:1 1 320px}
-.sr-pic{width:120px;height:213px;flex:none;border-radius:12px;border:2px dashed #e79cc6;background:#ffe9f4;display:grid;place-items:center;text-align:center;font-size:13px;font-weight:700;color:var(--soft);padding:8px;overflow:hidden}
+.sr-pic{width:120px;height:213px;flex:none;border-radius:12px;border:2px dashed #d9cfd6;background:#f3eef2;display:grid;place-items:center;text-align:center;font-size:13px;font-weight:700;color:var(--soft);padding:8px;overflow:hidden}
 .sr-pic img{width:100%;height:100%;object-fit:cover;border-radius:10px}
 .sr-pic.has{border:none;padding:0}
-.sr-prompt{font-size:14px;color:var(--soft);background:#ffe9f4;border-radius:10px;padding:10px 12px}
-.sr-say{font-size:17px;font-weight:700;background:#ffe9f4;border:1px solid var(--ln);border-radius:10px;padding:8px 12px}
+.sr-prompt{font-size:14px;color:var(--soft);background:#f3eef2;border-radius:10px;padding:10px 12px}
+.sr-say{font-size:17px;font-weight:700;background:#f3eef2;border:1px solid var(--ln);border-radius:10px;padding:8px 12px}
 .sr ol{margin:8px 0 0;padding-left:20px;font-size:15px;line-height:1.6}
 .sr-check{display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:700;min-height:44px}
 .sr-check input{width:20px;height:20px}
 .studio-tabs{grid-template-columns:repeat(4,minmax(0,1fr))}
 @media (max-width:900px){.studio-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:640px){.studio-tabs{grid-template-columns:1fr}.sr{padding:10px}.sr-pic{width:96px;height:171px}}
+/* Story Room page: light backdrop so the whole screen matches the Story Room (plum top bar, blush page, white cards) */
+body.lite{--void:#f6f4f1;--deck:#ffffff;--panel:#ffffff;--line:#e6e0e4;--fg:#2a1438;--muted:#5f5563;--neon:#8f1a5f;--neon2:#4a1650;--gold:#8a6410;--ink:#ffffff;background-color:#f6f4f1;background-image:radial-gradient(70rem 30rem at 50% -10%,rgba(122,15,85,.07),transparent 65%)}
+body.lite .top{--fg:#ffffff;--muted:#eadbe4;--line:rgba(255,255,255,.35);--neon:#f0c4dd;--gold:#f2d9a6;color:#fff;border-radius:16px;padding:10px 16px;background:radial-gradient(60% 130% at 88% 0%,rgba(214,140,190,.28),transparent 62%),linear-gradient(135deg,#2a1438,#7a0f55);box-shadow:0 12px 26px rgba(42,20,56,.25)}
+body.lite h1,body.lite .brand .t{text-shadow:none}
+body.lite .rail a{color:#5f5563}
+body.lite .rail a .ic,body.lite .rail a.dcnav .ic,body.lite .navlbl.dc{color:#8f1a5f}
+body.lite .navlbl.biz{color:#5f5563}
+body.lite .rail a.on{color:#2a1438;background:#fff;border-color:#a81f6e;box-shadow:0 6px 16px rgba(36,26,43,.10),inset 3px 0 0 #a81f6e}
+body.lite .panel,body.lite .card{box-shadow:0 10px 24px rgba(36,26,43,.07)}
+body.lite .btn{box-shadow:0 6px 14px rgba(74,22,80,.25)}
+body.lite input,body.lite textarea,body.lite select{background:#fff;color:#2a1438;border-color:#e6e0e4}
+body.lite .studio-tabs a{color:#5f5563;background:linear-gradient(180deg,#fff,#f4f0f3);border-color:#d9cfd6;box-shadow:0 2px 0 #d9cfd6,0 5px 10px rgba(36,26,43,.08)}
+body.lite .studio-tabs a b{color:#8f1a5f;border-color:#d9cfd6}
+body.lite .studio-tabs a.on{color:#fff;background:linear-gradient(135deg,#4a1650,#a81f6e);border-color:#a81f6e;box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 3px 0 #2f0d33,0 8px 14px rgba(74,22,80,.35)}
+body.lite .studio-tabs a.on b{color:#fff;border-color:rgba(255,255,255,.6)}
+body.lite .sr{background:none;padding:0}
+body.lite .hero{--fg:#ffffff;--muted:#eadbe4;--neon:#f2d9a6;color:#fff;border:none;background:radial-gradient(60% 130% at 88% 0%,rgba(214,140,190,.30),transparent 62%),linear-gradient(135deg,#2a1438,#7a0f55);box-shadow:0 18px 38px rgba(42,20,56,.28),inset 0 1px 0 rgba(255,255,255,.18)}
+body.lite .hero h1{color:#fff}
+/* The character designer keeps its dark studio stage for now, inside the light page */
+body.lite .cb{--void:#04060c;--deck:#0a1120;--panel:#0c1424;--line:#1b2a44;--fg:#e8f0fb;--muted:#8ea1bd;--gold:#e3b75a;--ink:#04060c;--neon:#ff6fc8;--neon2:#c9a2ff;color:var(--fg);background:linear-gradient(160deg,#1c1028,#0d0716 70%);border-radius:20px;padding:14px;box-shadow:0 18px 38px rgba(42,20,56,.25)}
+body.lite .cb input,body.lite .cb textarea,body.lite .cb select{background:rgba(255,255,255,.06);color:var(--fg);border-color:var(--line)}
+
+body.lite .door.dc,body.lite .door.biz{background:linear-gradient(180deg,#fff,#fbf9fa);border:1px solid #e6e0e4;box-shadow:0 10px 24px rgba(36,26,43,.08)}
+body.lite .door.dc .door-k,body.lite .door.dc .door-names,body.lite .door .door-go{color:#8f1a5f}
+
+/* Dream Cast studio tabs: the selected tab is pink, to match the studio (was blue) */
+body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#ff5fbe);border-color:#ffd0ec;box-shadow:0 0 18px rgba(255,79,184,.55)}
 </style></head><body>
 
 <header class="top">
@@ -362,10 +389,11 @@ background:radial-gradient(900px 520px at 8% -8%,#ffd0e6,transparent 62%),radial
       <p class="tiny" id="homeDoorsNote" style="margin-top:12px">Not sure? Pick one now. Both are included and you can switch any time.</p>
 
       <div id="homeDc" hidden>
-        <div class="doors three">
+        <div class="doors">
           <a class="door dc" href="#builder"><span class="door-k">Step 1</span><b>Make your character</b><span>Connect Dream Cast once, design her by tapping, then meet her in ChatGPT.</span><span class="door-go">Start here →</span></a>
           <a class="door dc" href="#scenes"><span class="door-k">Step 2</span><b>Put her in scenes</b><span>Pick from 300+ scene ideas and build your shoot list.</span><span class="door-go">Open scenes →</span></a>
           <a class="door dc" href="#series"><span class="door-k">Step 3</span><b>Make videos</b><span>Plan a short video scene by scene and get the prompt that makes her move.</span><span class="door-go">Open videos →</span></a>
+          <a class="door dc" href="#story"><span class="door-k">Step 4</span><b>Plan a mini series</b><span>Tap your choices in the Story Room and get the story, the cast and every episode.</span><span class="door-go">Open Story Room →</span></a>
         </div>
         <div class="panel home-bonus"><div><b>Also in your membership: Build Your AI Team</b><p class="tiny" style="margin:4px 0 0">Five AI employees that help run a small business. It's tucked away so your studio stays simple.</p></div><button class="btn ghost" type="button" data-setview="both">Show it in my menu</button></div>
       </div>
@@ -1273,11 +1301,16 @@ const loaded = {};
 // One portal, three views. "dc" = content only, "biz" = business only, "both" = everything.
 // Set by the page she bought from, the door she picks, or the switch on Home. Kept on her account when the
 // members.track column exists (see supabase-functions/hq-view.sql), and on this device either way.
-let hqView = null;
+let hqView = null, curPane = "home";
+const DC_PANES = ["builder","scenes","series","story","products","dckit"];
+// Content pages are light; business pages stay dark. A content-only member gets the light look everywhere.
+function liteApply(){ document.body.classList.toggle("lite", DC_PANES.includes(curPane) || hqView==="dc"); }
 const VIEWS = ["dc","biz","both"];
 function viewLocal(){ try{ const v=localStorage.getItem("sos_door"); return VIEWS.includes(v) ? v : null; }catch(e){ return null; } }
 function viewApply(){
-  document.body.classList.toggle("only-dc", hqView==="dc"); document.body.classList.toggle("only-biz", hqView==="biz");
+  document.body.classList.toggle("only-dc", hqView==="dc"); document.body.classList.toggle("only-biz", hqView==="biz"); liteApply();
+  const bt=document.querySelector(".brand .t"); if(bt) bt.textContent = hqView==="dc" ? "DREAM CAST" : "SOS HQ";
+  const stx=$("statusText"); if(stx && !$("app").hidden) stx.textContent = hqView==="dc" ? "STUDIO OPEN" : "COMMAND DECK ONLINE";
   const nav=$("nav"), biz=nav.querySelector(".navlbl.biz"), dcl=nav.querySelector(".navlbl.dc"), anchor=nav.querySelector('a[data-view="community"]').previousElementSibling;
   const dcNodes=[dcl, ...nav.querySelectorAll("a.dcnav")], bizNodes=[biz, ...nav.querySelectorAll("a.biznav")];
   [...(hqView==="biz" ? bizNodes : dcNodes), ...(hqView==="biz" ? dcNodes : bizNodes)].forEach(n=>{ if(n) nav.insertBefore(n, anchor); });
@@ -1285,7 +1318,7 @@ function viewApply(){
   $("homeDc").hidden = hqView!=="dc"; $("homeBiz").hidden = hqView!=="biz"; $("homeView").hidden = !hqView;
   $("homeViewNow").textContent = hqView==="dc" ? "content only" : hqView==="biz" ? "business only" : "both";
   const n=myFirst(), hi=$("homeHi"), sub=$("homeSub");
-  if(hqView==="dc"){ hi.textContent=(n ? n+", let's" : "Let's")+" make your character."; sub.textContent="Three steps. Start with step 1 and come back here any time."; }
+  if(hqView==="dc"){ hi.textContent=(n ? n+", let's" : "Let's")+" make your character."; sub.textContent="Four steps. Start with step 1 and come back here any time."; }
   else if(hqView==="biz"){ hi.textContent=(n ? n+", let's" : "Let's")+" get your team hired."; sub.textContent="Two steps. Your team checks in here once it's set up."; }
   else if(hqView==="both"){ hi.textContent=(n ? n+", where" : "Where")+" do you want to go?"; sub.textContent="Both sides are in your menu."; }
   else { hi.textContent=(n ? n+", where" : "Where")+" do you want to start?"; sub.textContent="Pick the one you came for. You can add the other any time."; }
@@ -1300,7 +1333,7 @@ function viewSet(v, quiet){
 async function viewInit(){
   let acct=null; try{ const { data, error } = await sb.from("members").select("track").eq("user_id", me.id).maybeSingle(); if(!error && data && VIEWS.includes(data.track)) acct=data.track; }catch(e){}
   const q=new URLSearchParams(location.search).get("door"), fromLink = VIEWS.includes(q) ? q : null;
-  hqView = acct || fromLink || viewLocal();
+  hqView = fromLink || acct || viewLocal() || "dc";
   if(hqView && hqView!==acct) viewSet(hqView, true); else viewApply();
   if(fromLink) history.replaceState(null, "", location.pathname + location.hash);
   document.querySelectorAll("#homeDoors .door").forEach(a=>a.addEventListener("click", ()=>viewSet(a.classList.contains("dc") ? "dc" : "biz", true)));
@@ -1313,7 +1346,7 @@ function route(){
   document.querySelectorAll("#nav a").forEach(a => a.classList.toggle("on", (a.dataset.views||a.dataset.view).split(" ").includes(v)));
   drawStudioTabs(v);
   document.body.classList.toggle("cb-on", v==="builder");
-  document.body.classList.toggle("dc", ["builder","scenes","series","story","products","dckit"].includes(v));
+  document.body.classList.toggle("dc", DC_PANES.includes(v)); curPane=v; liteApply();
   if(v==="home") viewApply();
   if(v==="team"){ loadTeam(); }
   if((v==="kit"||v==="dckit") && !loaded.kit){ loaded.kit=1; loadKit(); }
@@ -1321,6 +1354,7 @@ function route(){
   if(v==="scenes"){ loadScWho(); }
   if(v==="series"){ initMove(); (scChars.length ? Promise.resolve() : loadScWho()).then(()=>{ $("mvWho").innerHTML = scWho ? "Character: <b>"+scWho.name.replace(/[<>&]/g,"")+"</b> (change it in <a href='#scenes'>2 Make posts</a>)" : "No character picked. That's okay: the prompt works for any picture."; }); }
   if(v==="story"){ srInit(); } else srStop();
+
   if(v==="builder" && !loaded.builder){ loaded.builder=1; initBuilder(); }
   if(v==="builder") srCastApply();
   if(v==="products"){ loadHot(); }
@@ -1457,7 +1491,7 @@ function srDrawSeries(box){
   const cols=el("div","sr-cols"); cols.style.marginTop="10px";
   (x.cast_list||[]).forEach(m=>{ const c=el("div","sr-card"); c.append(el("div","sr-face",(m.name||"?").slice(0,1).toUpperCase())); c.append(Object.assign(el("div","sr-q",m.name),{style:"margin-top:8px"})); c.append(el("div","sr-pink",m.role||"")); c.append(Object.assign(el("p","sr-hint",m.about||""),{style:"margin-top:4px"}));
     const have=sr.chars.find(ch=>ch.name.toLowerCase()===String(m.name).toLowerCase()), kept=have && have.status!=="draft";
-    const st=el("p","sr-hint"); st.style.cssText="margin-top:8px;font-weight:700;color:"+(kept?"#1d7a46":have?"#8a6410":"#6b4a63"); st.textContent = kept ? "Kept ✓ Face is locked" : have ? "Designed. In ChatGPT say: Make a picture of "+m.name+". Then say: keep "+(srIsMan(m)?"him":"her") : "Not built yet"; c.append(st);
+    const st=el("p","sr-hint"); st.style.cssText="margin-top:8px;font-weight:700;color:"+(kept?"#1d7a46":have?"#8a6410":"#5f5563"); st.textContent = kept ? "Kept ✓ Face is locked" : have ? "Designed. In ChatGPT say: Make a picture of "+m.name+". Then say: keep "+(srIsMan(m)?"him":"her") : "Not built yet"; c.append(st);
     const b=srBtn(kept?"Change the look":have?"Design again":"Build character", kept||have?"line sm":"sm", ()=>{ srCast={ name:String(m.name).slice(0,40), look:String(m.look||m.about||""), title:x.title||"your series", man:srIsMan(m) }; location.hash="#builder"; });
     b.style.marginTop="8px"; c.append(b); cols.append(c); });
   box.append(cols);
@@ -1522,7 +1556,7 @@ function srDrawFinish(box){
   const cols=el("div","sr-cols"); cols.style.marginTop="12px";
   const a=el("div","sr-card"); a.append(el("div","sr-k","OPTION 1"), el("div","sr-q","Do it yourself in CapCut"), el("p","sr-hint","Free app. Good if you like to control every cut."));
   const ol=el("ol"); ["Add your clips in scene order.","Trim the start and end of each clip.","Turn on Auto captions.","Add \"Ep "+e.n+"\" at the start and \"Part "+(e.n+1)+" tomorrow\" at the end.","Export and post."].forEach(t=>ol.append(el("li",null,t))); a.append(ol);
-  const b=el("div","sr-card hot"); b.append(Object.assign(el("div","sr-k","OPTION 2"),{style:"color:#b3126f"}), el("div","sr-q","Let Claude put it together"), el("p","sr-hint","Hands-off. Frame, the video maker on your AI team, does the joining."));
+  const b=el("div","sr-card hot"); b.append(Object.assign(el("div","sr-k","OPTION 2"),{style:"color:#8f1a5f"}), el("div","sr-q","Let Claude put it together"), el("p","sr-hint","Hands-off. Frame, the video maker on your AI team, does the joining."));
   const ol2=el("ol"); ["Name your clips Shot 01, Shot 02 and so on. (Director Mode already did.)","Open your Story Studio chat in Claude and upload the clips, or put them in one Google Drive folder.","Paste your editing request. Claude joins them in storyboard order with captions and your end card.","Watch it with the sound on. Say what to fix in plain words.","Download and post."].forEach(t=>ol2.append(el("li",null,t))); b.append(ol2);
   b.append(Object.assign(el("p","sr-hint","Claude cannot hear sound, so always watch with the volume on before you post."),{style:"margin-top:8px"}));
   const cb=srCopyBtn("Copy my editing request for Claude", srEditMsg, "sm"); cb.style.marginTop="10px"; b.append(cb);
