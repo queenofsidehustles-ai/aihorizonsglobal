@@ -279,6 +279,24 @@ background:radial-gradient(900px 520px at 8% -8%,#ffd0e6,transparent 62%),radial
 .studio-tabs{grid-template-columns:repeat(4,minmax(0,1fr))}
 @media (max-width:900px){.studio-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:640px){.studio-tabs{grid-template-columns:1fr}.sr{padding:10px}.sr-pic{width:96px;height:171px}}
+/* Story Room page: light backdrop so the whole screen matches the Story Room (plum top bar, blush page, white cards) */
+body.srlight{--void:#fbe3ee;--deck:#ffffff;--panel:#ffffff;--line:#f0b8d8;--fg:#2a1438;--muted:#6b4a63;--neon:#b3126f;--neon2:#9c0f63;--gold:#8a6410;--ink:#ffffff;background-color:#fbe3ee;background-image:radial-gradient(70rem 30rem at 50% -10%,#ffd0e6,transparent 65%),radial-gradient(40rem 20rem at 100% 100%,#f6d5f0,transparent 70%)}
+body.srlight .top{--fg:#ffffff;--muted:#f3d3e4;--line:rgba(255,255,255,.35);--neon:#ffb3e0;--gold:#f2d9a6;color:#fff;border-radius:16px;padding:10px 16px;background:radial-gradient(60% 130% at 88% 0%,rgba(255,110,199,.45),transparent 62%),linear-gradient(135deg,#2a1438,#7a0f55);box-shadow:0 12px 26px rgba(42,20,56,.25)}
+body.srlight h1,body.srlight .brand .t{text-shadow:none}
+body.srlight .rail a{color:#6b4a63}
+body.srlight .rail a .ic,body.srlight .rail a.dcnav .ic,body.srlight .navlbl.dc{color:#b3126f}
+body.srlight .navlbl.biz{color:#6b4a63}
+body.srlight .rail a.on{color:#2a1438;background:#fff;border-color:#d6278f;box-shadow:0 6px 16px rgba(122,15,85,.12),inset 3px 0 0 #d6278f}
+body.srlight .panel,body.srlight .card{box-shadow:0 10px 24px rgba(122,15,85,.08)}
+body.srlight .btn{box-shadow:0 6px 14px rgba(214,39,143,.25)}
+body.srlight input,body.srlight textarea,body.srlight select{background:#fff;color:#2a1438;border-color:#f0b8d8}
+body.srlight .studio-tabs a{color:#6b4a63;background:linear-gradient(180deg,#fff,#ffeaf4);border-color:#e79cc6;box-shadow:0 2px 0 #e79cc6,0 5px 10px rgba(122,15,85,.10)}
+body.srlight .studio-tabs a b{color:#b3126f;border-color:#e79cc6}
+body.srlight .studio-tabs a.on{color:#fff;background:linear-gradient(135deg,#9c0f63,#d6278f);border-color:#d6278f;box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 3px 0 #6b0a48,0 8px 14px rgba(214,39,143,.35)}
+body.srlight .studio-tabs a.on b{color:#fff;border-color:rgba(255,255,255,.6)}
+body.srlight .sr{background:none;padding:0}
+/* Dream Cast studio tabs: the selected tab is pink, to match the studio (was blue) */
+body.dc:not(.srlight) .studio-tabs a.on{background:linear-gradient(180deg,#ffb3e0,#ff5fbe);border-color:#ffd0ec;box-shadow:0 0 18px rgba(255,79,184,.55)}
 </style></head><body>
 
 <header class="top">
@@ -1321,6 +1339,7 @@ function route(){
   if(v==="scenes"){ loadScWho(); }
   if(v==="series"){ initMove(); (scChars.length ? Promise.resolve() : loadScWho()).then(()=>{ $("mvWho").innerHTML = scWho ? "Character: <b>"+scWho.name.replace(/[<>&]/g,"")+"</b> (change it in <a href='#scenes'>2 Make posts</a>)" : "No character picked. That's okay: the prompt works for any picture."; }); }
   if(v==="story"){ srInit(); } else srStop();
+  document.body.classList.toggle("srlight", v==="story");
   if(v==="builder" && !loaded.builder){ loaded.builder=1; initBuilder(); }
   if(v==="builder") srCastApply();
   if(v==="products"){ loadHot(); }
