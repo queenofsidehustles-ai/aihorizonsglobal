@@ -1457,8 +1457,8 @@ function srDrawSeries(box){
   const cols=el("div","sr-cols"); cols.style.marginTop="10px";
   (x.cast_list||[]).forEach(m=>{ const c=el("div","sr-card"); c.append(el("div","sr-face",(m.name||"?").slice(0,1).toUpperCase())); c.append(Object.assign(el("div","sr-q",m.name),{style:"margin-top:8px"})); c.append(el("div","sr-pink",m.role||"")); c.append(Object.assign(el("p","sr-hint",m.about||""),{style:"margin-top:4px"}));
     const have=sr.chars.find(ch=>ch.name.toLowerCase()===String(m.name).toLowerCase()), kept=have && have.status!=="draft";
-    const st=el("p","sr-hint"); st.style.cssText="margin-top:8px;font-weight:700;color:"+(kept?"#1d7a46":have?"#8a6410":"#6b4a63"); st.textContent = kept ? "Kept ✓ Face is locked" : have ? "Designed. In ChatGPT say: Make a picture of "+m.name+". Then say: keep her" : "Not built yet"; c.append(st);
-    const b=srBtn(kept?"Change the look":have?"Design again":"Build character", kept||have?"line sm":"sm", ()=>{ srCast={ name:String(m.name).slice(0,40), look:String(m.look||m.about||""), title:x.title||"your series" }; location.hash="#builder"; });
+    const st=el("p","sr-hint"); st.style.cssText="margin-top:8px;font-weight:700;color:"+(kept?"#1d7a46":have?"#8a6410":"#6b4a63"); st.textContent = kept ? "Kept ✓ Face is locked" : have ? "Designed. In ChatGPT say: Make a picture of "+m.name+". Then say: keep "+(srIsMan(m)?"him":"her") : "Not built yet"; c.append(st);
+    const b=srBtn(kept?"Change the look":have?"Design again":"Build character", kept||have?"line sm":"sm", ()=>{ srCast={ name:String(m.name).slice(0,40), look:String(m.look||m.about||""), title:x.title||"your series", man:srIsMan(m) }; location.hash="#builder"; });
     b.style.marginTop="8px"; c.append(b); cols.append(c); });
   box.append(cols);
   box.append(Object.assign(el("p","sr-hint","Build character opens the designer with the name filled in. Tap the look you want, or tap Surprise me to use the look from your story. Build and keep your main characters before you make scene pictures, so each face stays the same."),{style:"margin-top:8px"}));
@@ -1534,6 +1534,9 @@ function srDrawFinish(box){
 
 // Story Room → character designer. Set when she taps Build character on a cast card.
 let srCast = null;
+// Is this cast member a man? Uses the series' own answer when it has one, otherwise a careful guess she can switch.
+function srIsMan(m){ if(m.gender) return /^m/i.test(m.gender); const t=[m.role,m.about,m.look].join(" "); return /\b(man|male|he|his|him|beard|bearded|groom|brother|uncle|husband|father|son|boyfriend|gentleman)\b/i.test(t) && !/\b(woman|she)\b/i.test(t); }
+function srLookFor(c){ const l=String(c.look||"").trim(); return (/^a (wo)?man\b/i.test(l) ? l : (c.man?"A man. ":"A woman. ")+l).slice(0,4000); }
 function srCastApply(){
   const pane=document.querySelector('[data-pane="builder"]'); let bar=$("srCastBar");
   const dice=$("cbSurprise"); if(dice) dice.hidden=!!srCast; // one Surprise me at a time: the story's look while building a cast member
@@ -1541,8 +1544,11 @@ function srCastApply(){
   if(!bar){ bar=el("div","sr"); bar.id="srCastBar"; bar.style.marginBottom="12px"; const tabs=pane.querySelector("[data-tabs]"); tabs.after(bar); }
   bar.innerHTML=""; const band=el("div","sr-band"); band.append(el("div","k","Story Room cast")); band.append(el("h1",null,"Build "+srCast.name)); band.append(el("div","sub","For "+srCast.title+". Tap the look you want below, then tap Try her on. Or use the look written for your story."));
   if(srCast.look){ const lk=el("div","sub"); lk.style.cssText="margin-top:10px;font-size:14px;background:rgba(255,255,255,.12);border-radius:10px;padding:10px 12px"; lk.append(el("b",null,"Look from your story: "), srCast.look); band.append(lk); }
+  const g=el("div","sr-row"); g.style.marginTop="12px"; g.append(el("span","sub",srCast.name+" is a:"));
+  ["Woman","Man"].forEach(t=>{ const b=el("button","sr-o",t); b.type="button"; b.setAttribute("aria-pressed", (t==="Man")===!!srCast.man); b.onclick=()=>{ srCast.man = t==="Man"; srCastApply(); }; g.append(b); }); band.append(g);
+  const want = srCast.man ? "Man" : "Woman"; const chip=[...document.querySelectorAll('[data-cb="gender"] button')].find(b=>b.textContent.trim()===want); if(chip && chip.getAttribute("aria-pressed")!=="true") chip.click();
   const r=el("div","sr-row"); r.style.marginTop="12px";
-  r.append(srBtn("Surprise me: use the story's look", "sm", async()=>{ const name=srCast.name, row={ lock:srCast.look.slice(0,4000), start_prompt:null, status:"draft", updated_at:new Date().toISOString() };
+  r.append(srBtn("Surprise me: use the story's look", "sm", async()=>{ const name=srCast.name, row={ lock:srLookFor(srCast), start_prompt:null, status:"draft", updated_at:new Date().toISOString() };
     const ex=(cbChars||[]).find(c=>c.name.toLowerCase()===name.toLowerCase());
     if(ex && ex.status!=="draft" && !confirm(name+" is already kept. Replace the look with the one from your story?")) return;
     const { error } = ex ? await sb.from("characters").update(row).eq("id", ex.id) : await sb.from("characters").insert({ name, ...row });
@@ -1554,7 +1560,7 @@ function srCastApply(){
 function srCastSaved(name){
   if(!srCast || srCast.name.toLowerCase()!==String(name).toLowerCase()) return;
   const bar=$("srCastBar"); if(!bar) return; bar.innerHTML=""; const band=el("div","sr-band"); band.append(el("div","k","Story Room cast")); band.append(el("h1",null,name+" is ready to try on"));
-  const ol=el("ol"); ol.style.cssText="margin:8px 0 0;padding-left:20px;line-height:1.6"; const l1=el("li"); l1.append("In your Dream Cast chat in ChatGPT, say: "); l1.append(Object.assign(el("span","sr-say","Make a picture of "+name),{style:"color:#2a1438"})); ol.append(l1, el("li",null,"Change anything you want. When you love the look, say: keep her"), el("li",null,"Come back and build the next cast member.")); band.append(ol);
+  const ol=el("ol"); ol.style.cssText="margin:8px 0 0;padding-left:20px;line-height:1.6"; const l1=el("li"); l1.append("In your Dream Cast chat in ChatGPT, say: "); l1.append(Object.assign(el("span","sr-say","Make a picture of "+name),{style:"color:#2a1438"})); ol.append(l1, el("li",null,"Change anything you want. When you love the look, say: keep "+(srCast.man?"him":"her")), el("li",null,"Come back and build the next cast member.")); band.append(ol);
   const r=el("div","sr-row"); r.style.marginTop="12px"; r.append(srCopyBtn("Copy: Make a picture of "+name, "Make a picture of "+name, "sm")); const g=srGpt(); g.className="sr-btn gold sm"; r.append(g);
   const back=el("button","sr-btn gold sm","Back to my cast"); back.type="button"; back.onclick=()=>{ srCast=null; location.hash="#story"; }; r.append(back); band.append(r); bar.append(band); bar.scrollIntoView({behavior:"smooth",block:"start"});
 }

@@ -94,7 +94,7 @@ const TOOLS = [
         title: { type: "string" },
         logline: { type: "string", description: "One or two sentences" },
         story: { type: "string", description: "The story in about 120 words" },
-        cast: { type: "array", minItems: 1, maxItems: 10, items: { type: "object", properties: { name: { type: "string" }, role: { type: "string", description: "Lead, Love interest, Rival, Ally..." }, about: { type: "string", description: "One line about them" }, look: { type: "string", description: "One paragraph: age range, skin tone, hair, build, style. Adults only." } }, required: ["name", "role", "about"] } },
+        cast: { type: "array", minItems: 1, maxItems: 10, items: { type: "object", properties: { name: { type: "string" }, role: { type: "string", description: "Lead, Love interest, Rival, Ally..." }, about: { type: "string", description: "One line about them" }, gender: { type: "string", enum: ["woman", "man"] }, look: { type: "string", description: "One paragraph that starts 'A woman in her...' or 'A man in his...', then skin tone, hair, build, style. Adults only." } }, required: ["name", "role", "about", "gender"] } },
         episodes: { type: "array", minItems: 1, maxItems: 30, items: { type: "object", properties: { n: { type: "integer" }, title: { type: "string" }, hook: { type: "string", description: "What happens, one sentence" }, cliffhanger: { type: "string", description: "How it ends, one sentence" } }, required: ["n", "title", "hook", "cliffhanger"] } },
       },
       required: ["title", "logline", "cast", "episodes"], additionalProperties: false,
@@ -198,7 +198,7 @@ function pick(chars: Char[], name: string | undefined): Char | string {
 }
 
 // ---------- Story Room ----------
-type Cast = { name: string; role: string; about: string; look?: string };
+type Cast = { name: string; role: string; about: string; look?: string; gender?: string };
 type Ep = { n: number; title: string; hook: string; cliffhanger: string };
 type Series = { id: string; status: string; choices: Record<string, unknown>; idea: string | null; title: string | null; logline: string | null; story: string | null; cast_list: Cast[]; episodes: Ep[]; film_tool: string | null };
 const SERIES_COLS = "id,status,choices,idea,title,logline,story,cast_list,episodes,film_tool";
@@ -321,7 +321,7 @@ async function callTool(name: string, a: Record<string, unknown>, chars: Char[],
 WRITE THE SERIES NOW. Don't ask her to repeat anything above.
 1. A title (2 to 5 words) and a logline (1 or 2 sentences).
 2. The story in about 120 words.
-3. The cast: ${mains} main characters${support ? " plus 2 supporting" : ""}. For each: name, role (Lead, Love interest, Rival, Ally...), one line about them, and a look (one paragraph: age range, skin tone, hair, build, style). Names and details should fit the setting. All characters are adults. Original made-up people: never a real person, celebrity or famous character.
+3. The cast: ${mains} main characters${support ? " plus 2 supporting" : ""}. For each: name, role (Lead, Love interest, Rival, Ally...), one line about them, gender (woman or man), and a look (one paragraph that starts "A woman in her early 30s" or "A man in his late 40s", then skin tone, hair, build, style). Names and details should fit the setting. All characters are adults. Original made-up people: never a real person, celebrity or famous character.
 4. Season 1: exactly ${n} episodes, numbered. Each: a short title, a hook (what happens, one sentence) and a cliffhanger (how it ends, one sentence). Every episode ends on a cliffhanger that makes people need the next one.
 Keep it clean enough for TikTok, Instagram and Facebook.
 
@@ -329,7 +329,7 @@ Show it to her in a warm, easy-to-read way (title, logline, cast, then the episo
     }
     case "save_series": {
       const title = clip(a.title, 120), logline = clip(a.logline, 500);
-      const cast = (Array.isArray(a.cast) ? a.cast : []).slice(0, 10).map((c) => { const o = c as Record<string, unknown>; return { name: clip(o.name, 60), role: clip(o.role, 60), about: clip(o.about, 300), look: clip(o.look, 900) }; }).filter((c) => c.name);
+      const cast = (Array.isArray(a.cast) ? a.cast : []).slice(0, 10).map((c) => { const o = c as Record<string, unknown>; const g = /^m/i.test(String(o.gender || "")) ? "man" : /^w|^f/i.test(String(o.gender || "")) ? "woman" : /^a man\b/i.test(String(o.look || "").trim()) ? "man" : "woman"; const lk = clip(o.look, 900); return { name: clip(o.name, 60), role: clip(o.role, 60), about: clip(o.about, 300), gender: g, look: lk && !/^a (wo)?man\b/i.test(lk) ? `${g === "man" ? "A man" : "A woman"}. ${lk}` : lk }; }).filter((c) => c.name);
       const eps = (Array.isArray(a.episodes) ? a.episodes : []).slice(0, 30).map((e, i) => { const o = e as Record<string, unknown>; return { n: Math.min(Math.max(parseInt(String(o.n), 10) || i + 1, 1), 60), title: clip(o.title, 120), hook: clip(o.hook, 400), cliffhanger: clip(o.cliffhanger, 400) }; }).filter((e) => e.title);
       if (!title || !cast.length || !eps.length) return "The series needs a title, a cast and episodes before it can be saved. Finish writing it, then call save_series again.";
       const row = { status: "written", title, logline, story: clip(a.story, 2500), cast_list: cast, episodes: eps, updated_at: new Date().toISOString() };
@@ -550,7 +550,7 @@ Deno.serve(async (req) => {
     try {
       if (m.method === "initialize") {
         const want = (m.params?.protocolVersion as string) || VERSIONS[0];
-        out.push({ jsonrpc: "2.0", id: m.id, result: { protocolVersion: VERSIONS.includes(want) ? want : VERSIONS[1], capabilities: { tools: { listChanged: false } }, serverInfo: { name: "dream-cast", title: "Dream Cast", version: "1.4.1" }, instructions: INSTRUCTIONS } });
+        out.push({ jsonrpc: "2.0", id: m.id, result: { protocolVersion: VERSIONS.includes(want) ? want : VERSIONS[1], capabilities: { tools: { listChanged: false } }, serverInfo: { name: "dream-cast", title: "Dream Cast", version: "1.4.2" }, instructions: INSTRUCTIONS } });
       } else if (m.method === "ping") {
         out.push({ jsonrpc: "2.0", id: m.id, result: {} });
       } else if (m.method === "tools/list") {
