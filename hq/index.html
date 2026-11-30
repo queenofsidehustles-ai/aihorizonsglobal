@@ -919,6 +919,10 @@ body.lite .dcj-chip{border-color:rgba(242,217,166,.45);color:#f6eef3}
 body.lite .dcj-in,body.lite .dcd-link{background:#140a1e;border-color:#4a2a5a}
 body.lite .cb .cb-l{text-transform:none;letter-spacing:0;font-size:13.5px;font-weight:700;color:#5f5563}
 body.lite .cb .tiny{font-size:13px}
+.cb-album{margin:10px 0;border:1px solid var(--line);border-radius:14px;padding:8px 12px;background:var(--panel)}
+.cb-album>summary{cursor:pointer;padding:6px 0;font-size:15px}
+.cb-album>summary b{font-family:var(--disp);letter-spacing:.02em}
+.cb-album .cb-sheets{margin-top:8px}
 </style>
 <script>
 (function(){
@@ -1073,7 +1077,7 @@ body.lite .cb .tiny{font-size:13px}
         <p class="tiny cb-l" style="margin-top:12px">Your characters</p>
         <div class="chips" id="cbSaved"></div>
         <p class="tiny">✓ kept = she's final. ✎ trying on = still a draft. Saved in your HQ account, on any phone or computer.</p>
-        <div class="cb-sheets" id="cbSheets"></div>
+        <div class="cb-albums" id="cbSheets"></div>
         <p class="tiny" id="cbSheetsNote" hidden>A sheet you added here is kept on this phone or computer only. Keep the original in your photos too.</p>
       </div>
 
@@ -1424,6 +1428,7 @@ function route(){
   if(v==="story"){ srInit(); } else srStop();
 
   if(v==="builder" && !loaded.builder){ loaded.builder=1; initBuilder(); }
+  else if(v==="builder" && cbSeries===null) cbSeriesLoad();
   if(v==="builder") srCastApply();
   if(v==="products"){ loadHot(); }
   if(v==="help"){ loadHelp(); }
@@ -1583,7 +1588,7 @@ function srDrawSeries(box){
   r.append(srBtn("Try another direction","gold sm", async()=>{ if(!confirm("Start this series over with new choices? The current story will be replaced when the new one is written.")) return; sr.ch=Object.assign(SR_DEF(), x.choices||{}); sr.idea=x.idea||""; srGo("s1"); }));
   band.append(r); band.append(Object.assign(el("div","sub","To change it: tap Change something, paste it in your Dream Cast chat and add what you want, like \"more drama\"."),{style:"margin-top:8px;font-size:13px"})); box.append(band);
   if(x.story){ const c=el("div","sr-card"); c.append(el("div","sr-k","THE STORY")); c.append(Object.assign(el("p",null,x.story),{style:"margin-top:6px;line-height:1.55"})); box.append(c); }
-  box.append(Object.assign(el("div","sr-q","Step 1: Build your cast"),{style:"margin-top:18px"}));
+  { const hd=el("div","sr-row sr-between"); hd.style.marginTop="18px"; hd.append(el("div","sr-q","Step 1: Build your cast")); const al=el("a","sr-btn line sm","See this cast's sheets"); al.href="#builder"; al.onclick=()=>{ cbAlbumOpen=x.id; cbSeries=null; }; hd.append(al); box.append(hd); }
   const cols=el("div","sr-cols"); cols.style.marginTop="10px";
   (x.cast_list||[]).forEach(m=>{ const c=el("div","sr-card"); c.append(el("div","sr-face",(m.name||"?").slice(0,1).toUpperCase())); c.append(Object.assign(el("div","sr-q",m.name),{style:"margin-top:8px"})); c.append(el("div","sr-pink",m.role||"")); c.append(Object.assign(el("p","sr-hint",m.about||""),{style:"margin-top:4px"}));
     const have=sr.chars.find(ch=>ch.name.toLowerCase()===String(m.name).toLowerCase()), kept=have && have.status!=="draft";
@@ -2432,9 +2437,20 @@ async function shRemove(c){
   if(c.sheet_path){ try{ await sb.storage.from(SH_BUCKET).remove([c.sheet_path]); await sb.from("characters").update({sheet_path:null}).eq("id", c.id); }catch(e){} await cbFetch(); }
   else cbDrawSheets();
 }
+// Character sheets, grouped into one album per series, plus one for avatars and product characters.
+let cbSeries=null, cbAlbumOpen=null;
+async function cbSeriesLoad(){ try{ const { data } = await sb.from("story_series").select("id,title,cast_list,updated_at").eq("status","written").order("updated_at",{ascending:false}).limit(30); cbSeries = data || []; }catch(e){ cbSeries = []; } cbDrawSheets(); }
 function cbDrawSheets(){
   const box=$("cbSheets"); if(!box) return; const list=cbLoad(); box.innerHTML=""; let onDevice=false;
-  list.forEach(c=>{
+  if(cbSeries===null){ cbSeries=[]; cbSeriesLoad(); }
+  const nm=c=>String(c.name||"").trim().toLowerCase(), used=new Set(), groups=[];
+  cbSeries.forEach(x=>{ const names=(x.cast_list||[]).map(m=>String(m.name||"").trim().toLowerCase()); const cs=list.filter(c=>names.includes(nm(c))); if(cs.length){ cs.forEach(c=>used.add(c.id)); groups.push({ id:x.id, title:x.title||"Untitled series", cs }); } });
+  const rest=list.filter(c=>!used.has(c.id)); if(rest.length) groups.push({ id:"other", title:groups.length?"Avatars and product characters":"Your characters", cs:rest });
+  groups.forEach((g,gi)=>{
+    const al=el("details","cb-album"); al.id="album-"+g.id; al.open = cbAlbumOpen ? cbAlbumOpen===g.id : (groups.length<=2 || gi===0);
+    const sm=el("summary"); sm.append(el("b",null,g.title), el("span","tiny"," · "+g.cs.length+(g.cs.length===1?" character":" characters"))); al.append(sm);
+    const grid=el("div","cb-sheets"); al.append(grid); box.append(al);
+    g.cs.forEach(c=>{
     const card=el("div","cb-sheet"); card.append(el("h4",null,c.name));
     const local=shGet(c.id), has=!!(c.sheet_path||local), inp=el("input"); inp.type="file"; inp.accept="image/*"; inp.onchange=()=>shAdd(c, inp.files[0]);
     if(has){ const im=el("img"); im.alt=c.name+"'s character sheet"; card.append(im);
@@ -2444,8 +2460,10 @@ function cbDrawSheets(){
     else { const ph=el("div","cb-sheet-ph"); ph.innerHTML=SH_PH; ph.append(el("p","tiny","Her sheet will look like this: 4 body views, 2 close-ups and her features.")); card.append(ph); }
     const row=el("div","row cb-row"), add=el("button","btn"+(has?" ghost":""),has?"Change picture":"＋ Add her sheet"); add.type="button"; add.onclick=()=>inp.click(); row.append(add);
     if(has){ const rm=el("button","btn ghost","Remove"); rm.type="button"; rm.onclick=()=>shRemove(c); row.append(rm); }
-    card.append(row, inp); box.append(card);
+    card.append(row, inp); grid.append(card);
+    });
   });
+  if(cbAlbumOpen){ const t=$("album-"+cbAlbumOpen); cbAlbumOpen=null; if(t) setTimeout(()=>t.scrollIntoView({behavior:"smooth",block:"start"}),150); }
   $("cbSheetsNote").hidden = !onDevice;
   cbIdPhoto();
 }
