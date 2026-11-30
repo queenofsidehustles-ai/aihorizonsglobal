@@ -307,6 +307,15 @@ body.lite .hero h1{color:#fff}
 .home-watch span:not(.door-k){color:#5f5563;font-size:14.5px}
 .home-watch video{width:100%;border-radius:14px;background:#2a1438;display:block;aspect-ratio:1280/920}
 @media (max-width:720px){.home-watch{grid-template-columns:1fr}}
+.home-lessons{padding:18px;border-radius:20px;margin-bottom:14px;background:linear-gradient(180deg,#fff,#fbf9fa);border:1px solid #e6e0e4;box-shadow:0 10px 24px rgba(36,26,43,.08);color:#241a2b}
+.home-lessons .hl-top{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
+.home-lessons .door-k{font-family:var(--mono);font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:#8f1a5f}
+.home-lessons b{font-family:var(--disp);font-size:clamp(15px,1.8vw,19px);letter-spacing:.03em}
+.home-lessons span:not(.door-k){color:#5f5563;font-size:14px}
+.hl-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.hl-grid .lesson{display:flex;flex-direction:column;gap:6px}
+.hl-grid video{width:100%;aspect-ratio:16/9;border-radius:14px;background:#2a1438;display:block;margin-bottom:4px}
+@media (max-width:720px){.hl-grid{grid-template-columns:1fr}}
 
 body.lite .door.dc,body.lite .door.biz{background:linear-gradient(180deg,#fff,#fbf9fa);border:1px solid #e6e0e4;box-shadow:0 10px 24px rgba(36,26,43,.08)}
 body.lite .door.dc .door-k,body.lite .door.dc .door-names,body.lite .door .door-go{color:#8f1a5f}
@@ -406,9 +415,14 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
       <p class="tiny" id="homeDoorsNote" style="margin-top:12px">Not sure? Pick one now. Both are included and you can switch any time.</p>
 
       <div id="homeDc" hidden>
-        <div class="home-watch">
-          <div><span class="door-k">Watch first · 80 seconds</span><b>See a mini series get planned, start to finish</b><span>Tap your story, let your ChatGPT write it, build your cast and open the storyboard.</span></div>
-          <video controls preload="none" playsinline poster="media/story-room-tutorial.jpg" src="media/story-room-tutorial.mp4"></video>
+        <div class="home-lessons">
+          <div class="hl-top"><span class="door-k">Start here · 4 short lessons</span><b>Watch these first, then make your series</b><span>Short guided lessons with Monica. Stuck later? Open the Help desk any time.</span></div>
+          <div class="hl-grid">
+            <div class="lesson"><video controls preload="none" playsinline poster="media/dream-cast-lesson-1.jpg" src="media/dream-cast-lesson-1.mp4"></video><span class="door-k">Lesson 1 · 1:34</span><b>Plan your series</b><span>Connect Dream Cast, tap your story, and learn the hook, drama and cliffhanger.</span></div>
+            <div class="lesson"><video controls preload="none" playsinline poster="media/dream-cast-lesson-2.jpg" src="media/dream-cast-lesson-2.mp4"></video><span class="door-k">Lesson 2 · 1:15</span><b>Build your cast and storyboard</b><span>Give your characters faces that stay the same, then plan every scene.</span></div>
+            <div class="lesson"><video controls preload="none" playsinline poster="media/dream-cast-lesson-3.jpg" src="media/dream-cast-lesson-3.mp4"></video><span class="door-k">Lesson 3 · 1:41</span><b>Film, post, get watched</b><span>Film it yourself or with Director Mode, then post so people keep watching.</span></div>
+            <div class="lesson"><video controls preload="none" playsinline poster="media/dream-cast-lesson-4.jpg" src="media/dream-cast-lesson-4.mp4"></video><span class="door-k">Lesson 4 · 1:35</span><b>Optional: your twin, avatars and scene posts</b><span>Quick posts, product videos and you on camera without filming.</span></div>
+          </div>
         </div>
         <div class="doors">
           <a class="door dc" href="#builder"><span class="door-k">Step 1</span><b>Make your character</b><span>Connect Dream Cast once, design her by tapping, then meet her in ChatGPT.</span><span class="door-go">Start here →</span></a>
