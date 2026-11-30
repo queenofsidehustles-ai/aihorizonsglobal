@@ -1403,7 +1403,7 @@ const SR_Q = [
 ];
 const SR_DEF = () => ({ genre:["Family soap"], feel:["Emotional"], place:"Atlanta", who:"General audience", watch:"TikTok", len:"1 to 3 minutes", eps:"8", mains:"3", support:"Yes", cast:"Create new characters" });
 const SR_TOOLS = ["Flow","Higgsfield","Another tool"];
-const SR_STEPS = [["s1","1 Story"],["s2","2 Cast and episodes"],["wait","3 Write"],["series","4 Your series"],["board","5 Storyboard"],["finish","6 Put it together"]];
+const SR_STEPS = [["s1","1 Pick your story"],["s2","2 Pick cast size"],["wait","3 ChatGPT writes it"],["series","4 Build your cast"],["board","5 Storyboard"],["finish","6 Film and finish"]];
 const SR_COLS = "id,status,choices,idea,title,logline,story,cast_list,episodes,film_tool,updated_at";
 const SR_BUCKET = "scene-pictures";
 let sr = { view:"list", list:[], cur:null, ch:SR_DEF(), idea:"", ep:1, scenes:[], urls:{}, timer:null, ready:false, missing:false, chars:[] };
@@ -1494,7 +1494,7 @@ function srDrawList(box){
 
 function srDrawForm(box){
   const first = sr.view==="s1";
-  box.append(srHead("Story Room", first ? "Screen 1 of 2: your story." : "Screen 2 of 2: your cast and episodes."));
+  box.append(srHead("Story Room", first ? "Screen 1 of 2: your story." : "Screen 2 of 2: how many characters and episodes."));
   if(first){ const c=el("div","sr-card"); c.style.borderColor="#e3b75a"; const l=el("label","sr-q","Already have an idea? "); l.htmlFor="srIdea"; l.append(el("span","sr-hint","Optional. Skip this and just tap below."));
     const ta=el("textarea"); ta.id="srIdea"; ta.maxLength=600; ta.rows=2; ta.placeholder="Example: Two sisters fight over their late mother's shop."; ta.value=sr.idea; ta.oninput=()=>{ sr.idea=ta.value; }; ta.style.marginTop="8px";
     ta.onkeydown=(ev)=>{ if(ev.key==="Enter" && !ev.shiftKey){ ev.preventDefault(); sr.idea=ta.value; ta.blur(); const q=box.querySelectorAll(".sr-card")[1]; if(q) q.scrollIntoView({behavior:"smooth",block:"start"}); } };
@@ -1508,7 +1508,7 @@ function srDrawForm(box){
       b.onclick=()=>{ if(multi){ sr.ch[k]=on?sr.ch[k].filter(x=>x!==o):sr.ch[k].concat([o]); } else sr.ch[k]=o; draw(); }; row.append(b); }); };
     draw(); box.append(c); });
   const cta=el("div","sr-band sr-row sr-between"); cta.style.marginTop="14px"; const t=el("div"); t.style.flex="1 1 320px";
-  if(first){ t.append(el("div","sr-q","Next: your cast and episodes.")); cta.append(t, srBtn("Next", null, ()=>srGo("s2"))); }
+  if(first){ t.append(el("div","sr-q","Next: how many characters and episodes.")); cta.append(t, srBtn("Next", null, ()=>srGo("s2"))); }
   else { t.append(el("div","sr-q","Ready? Your choices will be saved.")); t.append(el("div","sub","Your own ChatGPT writes the series, so there is no extra AI bill."));
     const go=srBtn("Write my series", null, async()=>{ go.disabled=true; const row={ status:"brief", choices:sr.ch, idea:(sr.idea||"").trim().slice(0,600)||null, updated_at:new Date().toISOString() };
       const q = sr.cur ? sb.from("story_series").update(row).eq("id", sr.cur.id).select(SR_COLS).maybeSingle() : sb.from("story_series").insert(row).select(SR_COLS).maybeSingle();
