@@ -604,6 +604,7 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
           <ol class="steps easy">
             <li>Open <a href="#story">Story Room</a>, tap your choices, and let Dream Cast in ChatGPT write the series.</li>
             <li>Build your cast, then open an episode's storyboard and make the scene pictures.</li>
+            <li>First time only: copy the <a href="#dckit">Dream Cast Installer</a>, paste it in Claude on your computer, and say yes to the update.</li>
             <li>On your computer, in Claude, say: <i>"Director Mode: Episode 1 of [your series]."</i> It tells you the cost first and waits for your yes.</li>
             <li>It films every clip, shows them to you, then puts the episode together in the same chat.</li>
           </ol>
@@ -1678,13 +1679,13 @@ function srDrawBoard(box){
   const band=el("div","sr-band"); band.style.marginTop="14px"; band.append(el("div","sr-q","Want it filmed and put together for you?"));
   band.append(el("div","sub", tool==="Flow" ? "Director Mode: Claude opens Flow in your Chrome, films every clip, then joins them into one finished episode. You approve the cost first." : "Director Mode is tested on Flow. On "+(tool==="Another tool"?"other tools":tool)+" it can try, and will ask you when it needs help."));
   const dol=el("ol"); dol.style.cssText="margin:10px 0 0;padding-left:20px;line-height:1.6";
+  const d0=el("li"); d0.append(Object.assign(el("b",null,"First time only: "),{}), "open "); const dk=el("a",null,"Dream Cast Installer"); dk.href="#dckit"; dk.style.cssText="color:#8f1a5f;font-weight:700"; d0.append(dk, ", copy it, paste it in Claude, and say yes to the update. Skip this after the first time.");
   const d1=el("li"); d1.append("On your computer, open Claude (it needs the free Claude in Chrome add-on)."); const d2=el("li"); d2.append("Say: "); d2.append(Object.assign(el("span","sr-say",dsay),{style:"color:#2a1438"}));
-  dol.append(d1,d2, el("li",null,"Claude opens this page, reads the Director packet below, tells you the credits, and waits for your yes. Then it films, shows you the clips, and puts the episode together.")); band.append(dol);
+  dol.append(d0,d1,d2, el("li",null,"Claude opens this page, reads the Director packet below, tells you the credits, and waits for your yes. Then it films, shows you the clips, and puts the episode together.")); band.append(dol);
   const br=el("div","sr-row"); br.style.marginTop="12px"; br.append(srCopyBtn("Copy what to say in Claude", dsay, "gold sm"), srBtn("I filmed my clips myself. Next","line sm",()=>srGo("finish"))); band.append(br); box.append(band);
   const pk=el("details","sr-card"); pk.id="directorPacket"; pk.style.marginTop="10px"; const sm=el("summary",null,"Director packet (Claude reads this. Backup: copy it and paste it in Claude yourself.)"); sm.style.cssText="cursor:pointer;font-weight:700";
   const pre=el("pre"); pre.id="directorPacketText"; pre.style.cssText="white-space:pre-wrap;font-size:12px;line-height:1.45;margin:10px 0 0;max-height:320px;overflow:auto"; pre.textContent=srDirectorMsg();
   const pr=el("div","sr-row"); pr.style.marginTop="8px"; pr.append(srCopyBtn("Copy the Director packet", srDirectorMsg, "line sm")); pk.append(sm, pre, pr); box.append(pk);
-  box.append(Object.assign(el("p","sr-hint","First time? Update your studio once: paste your Dream Cast Installer in Claude and say yes to the update. Then Claude knows where to find this page."),{style:"margin-top:8px"}));
   srWatch();
 }
 
