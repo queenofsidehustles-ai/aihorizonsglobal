@@ -307,9 +307,6 @@ body.lite .hero h1{color:#fff}
 .home-watch span:not(.door-k){color:#5f5563;font-size:14.5px}
 .home-watch video{width:100%;border-radius:14px;background:#2a1438;display:block;aspect-ratio:1280/920}
 @media (max-width:720px){.home-watch{grid-template-columns:1fr}}
-/* The character designer keeps its dark studio stage for now, inside the light page */
-body.lite .cb{--void:#04060c;--deck:#0a1120;--panel:#0c1424;--line:#1b2a44;--fg:#e8f0fb;--muted:#8ea1bd;--gold:#e3b75a;--ink:#04060c;--neon:#ff6fc8;--neon2:#c9a2ff;color:var(--fg);background:linear-gradient(160deg,#1c1028,#0d0716 70%);border-radius:20px;padding:14px;box-shadow:0 18px 38px rgba(42,20,56,.25)}
-body.lite .cb input,body.lite .cb textarea,body.lite .cb select{background:rgba(255,255,255,.06);color:var(--fg);border-color:var(--line)}
 
 body.lite .door.dc,body.lite .door.biz{background:linear-gradient(180deg,#fff,#fbf9fa);border:1px solid #e6e0e4;box-shadow:0 10px 24px rgba(36,26,43,.08)}
 body.lite .door.dc .door-k,body.lite .door.dc .door-names,body.lite .door .door-go{color:#8f1a5f}
@@ -875,6 +872,53 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
 .dcj-dots button{border:1px solid rgba(71,215,255,.5);background:transparent;color:#8ea1bd;border-radius:999px;padding:5px 11px;font-weight:700;cursor:pointer}
 .dcj-dots button[aria-current="step"]{background:#47d7ff;color:#04060c}
 @media (prefers-reduced-motion:reduce){.dcj-cur,.dcj-sc{transition:none}.dcj-ring.go{animation:none}}
+
+/* Step 1 (character designer) in the light studio look: cream page, plum buttons, gold accents. Demo videos keep a dark plum stage. */
+body.lite .cb{--gold:#8a6410}
+body.lite .cb .panel{background:#fff;border:1px solid #e6e0e4;box-shadow:0 10px 24px rgba(36,26,43,.07)}
+body.lite .cb .panel::before{display:none}
+body.lite .cb .panel.cur{border-color:#a81f6e;box-shadow:0 12px 28px rgba(74,22,80,.14)}
+body.lite .cb .card{background:#fbf9fa;border-color:#e6e0e4;box-shadow:0 6px 16px rgba(36,26,43,.06)}
+body.lite .cb .chip{color:#2a1438;background:#fff;border:1px solid #d9cfd6;box-shadow:0 2px 0 #d9cfd6}
+body.lite .cb .chip[aria-pressed="true"]{color:#fff;background:linear-gradient(135deg,#4a1650,#a81f6e);border-color:#a81f6e;box-shadow:0 1px 0 #2f0d33,0 6px 14px rgba(74,22,80,.28)}
+body.lite .cb .btn{color:#fff;background:linear-gradient(135deg,#4a1650,#a81f6e);box-shadow:0 3px 0 #2f0d33,0 8px 18px rgba(74,22,80,.25)}
+body.lite .cb .btn:active{box-shadow:0 1px 0 #2f0d33,0 4px 10px rgba(74,22,80,.25)}
+body.lite .cb .btn.ghost{color:#8f1a5f;background:#fff;border:1px solid #d9cfd6;box-shadow:0 2px 0 #d9cfd6}
+body.lite .cb .cb-n,body.lite .cb-n{color:#fff;background:linear-gradient(135deg,#4a1650,#a81f6e);box-shadow:0 4px 10px rgba(74,22,80,.3)}
+body.lite .cb-out{border-color:#a81f6e;box-shadow:0 10px 24px rgba(74,22,80,.12)}
+body.lite .cb .tiny,body.lite .cb-guide .tag,body.lite .cb-prog-t,body.lite .cb-id-top,body.lite .cb-id-dl dt,body.lite .cb-id-meter,body.lite .cb-term-h{font-family:var(--body);letter-spacing:.02em}
+body.lite .cb-guide .tag,body.lite .cb-prog-t{text-transform:none;font-weight:700}
+body.lite .cb-prog{background:rgba(255,255,255,.94);border:1px solid #e6e0e4;box-shadow:0 6px 16px rgba(36,26,43,.08)}
+body.lite .cb-prog-bar{background:#efe8ed}
+body.lite .cb-prog-bar i{background:linear-gradient(90deg,#a81f6e,#e3b75a);box-shadow:none}
+body.lite .cb-prog-dots button{background:#fff;border-color:#d9cfd6;color:#5f5563;font-family:var(--body)}
+body.lite .cb-prog-dots button.done{color:#fff;background:#a81f6e;border-color:#a81f6e;box-shadow:none}
+body.lite .cb-sheet{background:#fbf9fa;border-color:#e6e0e4}
+body.lite .cb-sheet img{background:#f1ecef}
+body.lite .cb-term{border-color:#e6e0e4;box-shadow:none}
+body.lite .cb-term-h{background:#f4eff2;color:#5f5563}
+body.lite .cb-term pre.prompt{background:#fbf9fa;color:#2a1438}
+body.lite .dc-done{background:#eef8f1!important;border:1px solid #bfe3cb!important;color:#1d5a35}
+body.lite .dc-done b{color:#1d7a46}
+body.lite .dc-done .tiny{color:#2f5a40;font-family:var(--body)}
+body.lite .dc-done a{color:#1d7a46}
+/* Her ID card stays a small plum card so her picture pops */
+body.lite .cb-id{--fg:#fff;--muted:#eadbe4;--neon:#f0c4dd;--gold:#f2d9a6;--ink:#2a1438;color:#fff;background:linear-gradient(145deg,#2a1438,#7a0f55);box-shadow:0 18px 36px rgba(42,20,56,.28)}
+body.lite .cb-id-art{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.2)}
+body.lite .cb-id-scan{background:linear-gradient(180deg,transparent,rgba(240,196,221,.28),transparent)}
+body.lite .cb-id-name{text-shadow:none}
+/* Demo videos: dark plum stage, gold accents */
+body.lite .dcd,body.lite .dcj{border-color:#e6e0e4;background:linear-gradient(160deg,#2a1438,#140a1e);box-shadow:0 14px 30px rgba(42,20,56,.22)}
+body.lite .dcd-stage-wrap,body.lite .dcj-wrap{background:#140a1e}
+body.lite .dcd-hq,body.lite .dcj-hq{background:radial-gradient(30rem 16rem at 50% 0,rgba(240,196,221,.16),transparent 70%),#1a0d24}
+body.lite .dcd-hq-t,body.lite .dcj-t,body.lite .dcd-toast,body.lite .dcj-ok{color:#f2d9a6}
+body.lite .dcd-card{background:#241232;border-color:rgba(242,217,166,.35)}
+body.lite .dcd-btn,body.lite .dcj-try,body.lite .dcd-play,body.lite .dcj-play,body.lite .dcd-dots button[aria-current="step"],body.lite .dcj-dots button[aria-current="step"],body.lite .dcj-chip.on{background:#f2d9a6;color:#2a1438}
+body.lite .dcd-dots button,body.lite .dcj-dots button{border-color:rgba(242,217,166,.5);color:#eadbe4}
+body.lite .dcj-chip{border-color:rgba(242,217,166,.45);color:#f6eef3}
+body.lite .dcj-in,body.lite .dcd-link{background:#140a1e;border-color:#4a2a5a}
+body.lite .cb .cb-l{text-transform:none;letter-spacing:0;font-size:13.5px;font-weight:700;color:#5f5563}
+body.lite .cb .tiny{font-size:13px}
 </style>
 <script>
 (function(){
