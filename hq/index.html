@@ -1575,6 +1575,15 @@ function srDrawBoard(box){
   const tc=el("div","sr-card"); const tr=el("div","sr-row"); tr.append(el("span","sr-q","Which tool do you film with?"));
   SR_TOOLS.forEach(t=>{ const b=el("button","sr-o",t); b.type="button"; b.setAttribute("aria-pressed", t===tool); b.onclick=async()=>{ sr.cur.film_tool=t; srDraw(); await sb.from("story_series").update({ film_tool:t }).eq("id", x.id); }; tr.append(b); });
   tc.append(tr, Object.assign(el("p","sr-hint",srToolHow(tool)+" You pay your own filming tool."),{style:"margin-top:8px"})); box.append(tc);
+  const todo=sr.scenes.filter(s=>!(s.picture_path && sr.urls[s.picture_path] && sr.urls[s.picture_path].url));
+  if(todo.length>1){
+    const allMsg=()=>`Make all the scene pictures for episode ${e.n} of ${x.title}: scenes ${todo.map(s=>s.n).join(", ")}. Do them one after another in this chat and save each one to its card. Don't stop to ask me between scenes. Use my attached character sheets so every face stays the same. When they're all done, tell me which ones to redo, if any.`;
+    const ac=el("div","sr-card hot"); ac.append(el("div","sr-q","Make all "+todo.length+" pictures in one go"));
+    const ol=el("ol"); ol.append(el("li",null,"Tap the button below."), el("li",null,"Open your Dream Cast chat in ChatGPT (type @Dream, pick Dream Cast). Attach your character sheets, paste and send."), el("li",null,"Leave it running. Each picture lands on its card here. Come back when it's done.")); ac.append(ol);
+    const ar=el("div","sr-row"); ar.style.marginTop="12px"; ar.append(srCopyBtn("Copy: make all the pictures", allMsg, "sm"), srGpt()); ac.append(ar);
+    ac.append(Object.assign(el("p","sr-hint","If ChatGPT stops partway, just say: keep going. To redo one picture, use the button on that scene's card."),{style:"margin-top:8px"}));
+    box.append(ac);
+  }
   sr.scenes.forEach(s=>{ const c=el("div","sr-card sr-row"); c.style.alignItems="flex-start"; c.style.gap="16px";
     const url=s.picture_path && sr.urls[s.picture_path] && sr.urls[s.picture_path].url; const pic=el("div","sr-pic"+(url?" has":"")); if(url){ const im=el("img"); im.src=url; im.alt="Scene "+s.n+" picture"; im.loading="lazy"; pic.append(im); } else pic.textContent="Scene picture goes here";
     const d=el("div"); d.style.flex="1 1 340px"; d.append(el("div","sr-k","SCENE "+s.n)); d.append(el("div","sr-q",s.place||""));
@@ -1583,7 +1592,7 @@ function srDrawBoard(box){
     const fp=el("div","sr-prompt"); fp.style.marginTop="8px"; fp.append(el("b",null,"Film prompt: "), s.film_prompt||""); d.append(fp);
     const br=el("div","sr-row"); br.style.marginTop="10px"; const say=`Make scene ${s.n} of episode ${e.n} of ${x.title}`;
     if(url){ const a=el("a","sr-btn line sm","Download picture"); a.href=url; a.download=`ep${e.n}-scene${s.n}`; a.target="_blank"; a.rel="noopener noreferrer"; br.append(a); }
-    else br.append(srCopyBtn("Copy: make this picture", say, "sm"));
+    else br.append(srCopyBtn("Copy: make just this one", say, "line sm"));
     br.append(srCopyBtn("Copy film prompt", s.film_prompt||"", "line sm"));
     const ck=el("label","sr-check"); const inp=el("input"); inp.type="checkbox"; inp.checked=!!s.filmed; inp.onchange=async()=>{ s.filmed=inp.checked; await sb.from("story_scenes").update({ filmed:inp.checked }).eq("id", s.id); }; ck.append(inp,"Filmed"); br.append(ck);
     d.append(br); c.append(pic,d); box.append(c); });
