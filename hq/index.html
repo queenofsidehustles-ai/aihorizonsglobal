@@ -342,7 +342,7 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
   if(d==="biz"||d==="both") return;
   document.body.classList.add("lite");
   var t=document.querySelector(".brand .t"); if(t) t.textContent="DREAM CAST";
-  var h=document.querySelector("#gateSignin h1"); if(h) h.textContent="Welcome to your studio";
+  var h=document.querySelector("#gateSignin h1"); if(h) h.textContent="Welcome to your studio"; document.title="Dream Cast Studio";
 })();
 </script>
 
@@ -1333,7 +1333,7 @@ const VIEWS = ["dc","biz","both"];
 function viewLocal(){ try{ const v=localStorage.getItem("sos_door"); return VIEWS.includes(v) ? v : null; }catch(e){ return null; } }
 function viewApply(){
   document.body.classList.toggle("only-dc", hqView==="dc"); document.body.classList.toggle("only-biz", hqView==="biz"); liteApply();
-  const bt=document.querySelector(".brand .t"); if(bt) bt.textContent = hqView==="dc" ? "DREAM CAST" : "SOS HQ";
+  const bt=document.querySelector(".brand .t"); if(bt) bt.textContent = hqView==="dc" ? "DREAM CAST" : "SOS HQ"; document.title = hqView==="dc" ? "Dream Cast Studio" : "SOS HQ";
   const stx=$("statusText"); if(stx && !$("app").hidden) stx.textContent = hqView==="dc" ? "STUDIO OPEN" : "COMMAND DECK ONLINE";
   const nav=$("nav"), biz=nav.querySelector(".navlbl.biz"), dcl=nav.querySelector(".navlbl.dc"), anchor=nav.querySelector('a[data-view="community"]').previousElementSibling;
   const dcNodes=[dcl, ...nav.querySelectorAll("a.dcnav")], bizNodes=[biz, ...nav.querySelectorAll("a.biznav")];
@@ -1556,8 +1556,8 @@ function srToolHow(t){ return t==="Flow" ? "In Google Flow: choose Video, Frames
 function srDirectorMsg(){
   const x=sr.cur, e=srEp(), tool=srTool(), name = tool==="Flow" ? "Google Flow" : tool==="Another tool" ? "my video tool" : tool;
   const cast=(x.cast_list||[]).map(m=>`- ${m.name} (${m.role}): ${m.look||m.about||""}`).join("\n");
-  const shots=sr.scenes.map(s=>`SHOT ${String(s.n).padStart(2,"0")} · ${s.place||""}${s.who&&s.line&&!/^no one$/i.test(s.who)?` · ${s.who} says: "${s.line}"`:""}\nPICTURE: ${s.picture_path?"already made, it is on this scene's card in my SOS HQ Story Room (I will give it to you)":"make it from this prompt: "+s.picture_prompt}\nCLIP PROMPT: ${s.film_prompt}`).join("\n\n");
-  return `Read my Story Studio instructions doc. Film Episode ${e.n} of my series "${x.title}" for me in ${name} (Director Mode). Tell me the cost in credits first and wait for my yes.${tool==="Flow"?"":"\nThis video tool is new for Director Mode. Go slowly, and ask me when a button is not where you expect."}\n\nThis is the episode packet from my SOS HQ Story Room. Use the shots as written, in this order.\n\nCAST\n${cast}\n\n${shots}\n\nWhen the clips are done, download them and name them Shot 01, Shot 02 and so on. Then tell me which ones to play and check.`;
+  const shots=sr.scenes.map(s=>`SHOT ${String(s.n).padStart(2,"0")} · ${s.place||""}${s.who&&s.line&&!/^no one$/i.test(s.who)?` · ${s.who} says: "${s.line}"`:""}\nPICTURE: ${s.picture_path?"already made, it is on this scene's card in my Dream Cast Studio Story Room (I will give it to you)":"make it from this prompt: "+s.picture_prompt}\nCLIP PROMPT: ${s.film_prompt}`).join("\n\n");
+  return `Read my Story Studio instructions doc. Film Episode ${e.n} of my series "${x.title}" for me in ${name} (Director Mode). Tell me the cost in credits first and wait for my yes.${tool==="Flow"?"":"\nThis video tool is new for Director Mode. Go slowly, and ask me when a button is not where you expect."}\n\nThis is the episode packet from my Dream Cast Studio Story Room. Use the shots as written, in this order.\n\nCAST\n${cast}\n\n${shots}\n\nWhen the clips are done, download them and name them Shot 01, Shot 02 and so on. Then tell me which ones to play and check.`;
 }
 function srEditMsg(){
   const x=sr.cur, e=srEp(), last=!((x.episodes||[]).some(q=>q.n===e.n+1));
