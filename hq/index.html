@@ -586,14 +586,14 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
           </ol>
         </div>
         <div class="card"><div class="tag">Mini-drama series</div><h4>Let your AI team make a series</h4>
-          <p class="tiny" style="margin:0"><b>New:</b> plan your series by tapping in the <a href="#story">Story Room</a>. It gives you the story, the cast, every episode and a storyboard to film from.</p>
+          <p class="tiny" style="margin:0">Plan your series by tapping in the <a href="#story">Story Room</a>. It gives you the story, the cast, every episode and a storyboard to film from.</p>
           <ol class="steps easy">
-            <li>Open <b>Claude</b> and start a new chat. Type: <i>"Let's start a series."</i></li>
-            <li>Story Studio helps you pick a story and plans every episode. Say <i>"Approved"</i> when you love it.</li>
-            <li>Type: <i>"Film Episode 1 for me."</i> It tells you the cost first. Say yes. When Chrome asks, tap <b>Allow for this session</b>.</li>
-            <li>It makes the clips while you watch. Then type: <i>"Put Episode 1 together."</i> You get one finished video.</li>
+            <li>Open <a href="#story">Story Room</a>, tap your choices, and let Dream Cast in ChatGPT write the series.</li>
+            <li>Build your cast, then open an episode's storyboard and make the scene pictures.</li>
+            <li>On your computer, in Claude, say: <i>"Director Mode: Episode 1 of [your series]."</i> It tells you the cost first and waits for your yes.</li>
+            <li>It films every clip, shows them to you, then puts the episode together in the same chat.</li>
           </ol>
-          <p class="tiny">Filming for you needs the free "Claude in Chrome" add-on on a computer. Full steps: <a href="#kit">Mini Story Quick Start</a> in your kit.</p></div>
+          <p class="tiny">Director Mode needs the free "Claude in Chrome" add-on on a computer. Full steps: <a href="#kit">Mini Story Quick Start</a> in your kit.</p></div>
       </div>
       <div class="panel" style="margin-top:12px">
         <div class="tag">Plan it first · storyboard</div><h2 style="margin-top:6px">Plan a short video, scene by scene</h2>
@@ -1579,7 +1579,7 @@ function srDrawSeries(box){
   const x=sr.cur; if(!x){ srGo("list"); return; }
   const band=srHead(x.title||"Your series", x.logline||""); const r=el("div","sr-row"); r.style.marginTop="14px";
   r.append(srCopyBtn("Change something", ()=>`Change my series "${x.title}": `, "gold sm"));
-  { const all=el("button","sr-back","All my series"); all.type="button"; all.style.color="#fff"; all.onclick=()=>srGo("list"); r.append(all); }
+  { const all=el("button","sr-btn gold sm","All my series"); all.type="button"; all.onclick=()=>srGo("list"); r.append(all); }
   r.append(srBtn("Try another direction","gold sm", async()=>{ if(!confirm("Start this series over with new choices? The current story will be replaced when the new one is written.")) return; sr.ch=Object.assign(SR_DEF(), x.choices||{}); sr.idea=x.idea||""; srGo("s1"); }));
   band.append(r); band.append(Object.assign(el("div","sub","To change it: tap Change something, paste it in your Dream Cast chat and add what you want, like \"more drama\"."),{style:"margin-top:8px;font-size:13px"})); box.append(band);
   if(x.story){ const c=el("div","sr-card"); c.append(el("div","sr-k","THE STORY")); c.append(Object.assign(el("p",null,x.story),{style:"margin-top:6px;line-height:1.55"})); box.append(c); }
