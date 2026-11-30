@@ -342,7 +342,7 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
   if(d==="biz"||d==="both") return;
   document.body.classList.add("lite");
   var t=document.querySelector(".brand .t"); if(t) t.textContent="DREAM CAST";
-  var h=document.querySelector("#gateSignin h1"); if(h) h.textContent="Welcome to your studio";
+  var h=document.querySelector("#gateSignin h1"); if(h) h.textContent="Welcome to your studio"; document.title="Dream Cast Studio";
 })();
 </script>
 
@@ -1333,7 +1333,7 @@ const VIEWS = ["dc","biz","both"];
 function viewLocal(){ try{ const v=localStorage.getItem("sos_door"); return VIEWS.includes(v) ? v : null; }catch(e){ return null; } }
 function viewApply(){
   document.body.classList.toggle("only-dc", hqView==="dc"); document.body.classList.toggle("only-biz", hqView==="biz"); liteApply();
-  const bt=document.querySelector(".brand .t"); if(bt) bt.textContent = hqView==="dc" ? "DREAM CAST" : "SOS HQ";
+  const bt=document.querySelector(".brand .t"); if(bt) bt.textContent = hqView==="dc" ? "DREAM CAST" : "SOS HQ"; document.title = hqView==="dc" ? "Dream Cast Studio" : "SOS HQ";
   const stx=$("statusText"); if(stx && !$("app").hidden) stx.textContent = hqView==="dc" ? "STUDIO OPEN" : "COMMAND DECK ONLINE";
   const nav=$("nav"), biz=nav.querySelector(".navlbl.biz"), dcl=nav.querySelector(".navlbl.dc"), anchor=nav.querySelector('a[data-view="community"]').previousElementSibling;
   const dcNodes=[dcl, ...nav.querySelectorAll("a.dcnav")], bizNodes=[biz, ...nav.querySelectorAll("a.biznav")];
@@ -1342,7 +1342,7 @@ function viewApply(){
   $("homeDc").hidden = hqView!=="dc"; $("homeBiz").hidden = hqView!=="biz"; $("homeView").hidden = !hqView;
   $("homeViewNow").textContent = hqView==="dc" ? "content only" : hqView==="biz" ? "business only" : "both";
   const n=myFirst(), hi=$("homeHi"), sub=$("homeSub");
-  if(hqView==="dc"){ hi.textContent=(n ? n+", let's" : "Let's")+" make your character."; sub.textContent="Four steps. Start with step 1 and come back here any time."; }
+  if(hqView==="dc"){ hi.textContent=(n ? n+", let's" : "Let's")+" make your character."; sub.textContent="Four steps. First time? Connect Dream Cast in Step 1 (one time). Then come back here any time."; }
   else if(hqView==="biz"){ hi.textContent=(n ? n+", let's" : "Let's")+" get your team hired."; sub.textContent="Two steps. Your team checks in here once it's set up."; }
   else if(hqView==="both"){ hi.textContent=(n ? n+", where" : "Where")+" do you want to go?"; sub.textContent="Both sides are in your menu."; }
   else { hi.textContent=(n ? n+", where" : "Where")+" do you want to start?"; sub.textContent="Pick the one you came for. You can add the other any time."; }
@@ -1403,7 +1403,7 @@ const SR_Q = [
 ];
 const SR_DEF = () => ({ genre:["Family soap"], feel:["Emotional"], place:"Atlanta", who:"General audience", watch:"TikTok", len:"1 to 3 minutes", eps:"8", mains:"3", support:"Yes", cast:"Create new characters" });
 const SR_TOOLS = ["Flow","Higgsfield","Another tool"];
-const SR_STEPS = [["s1","1 Story"],["s2","2 Cast and episodes"],["wait","3 Write"],["series","4 Your series"],["board","5 Storyboard"],["finish","6 Put it together"]];
+const SR_STEPS = [["s1","1 Pick your story"],["s2","2 Pick cast size"],["wait","3 ChatGPT writes it"],["series","4 Build your cast"],["board","5 Storyboard"],["finish","6 Film and finish"]];
 const SR_COLS = "id,status,choices,idea,title,logline,story,cast_list,episodes,film_tool,updated_at";
 const SR_BUCKET = "scene-pictures";
 let sr = { view:"list", list:[], cur:null, ch:SR_DEF(), idea:"", ep:1, scenes:[], urls:{}, timer:null, ready:false, missing:false, chars:[] };
@@ -1433,13 +1433,14 @@ function srMic(card, ta){
     r.onresult=(e)=>{ let fin="", tmp=""; for(let i=0;i<e.results.length;i++){ const t=e.results[i][0].transcript; if(e.results[i].isFinal) fin+=t; else tmp+=t; } said=fin;
       ta.value=((start?start+" ":"")+fin+tmp).slice(0,600); sr.idea=ta.value; };
     r.onerror=(e)=>{ if(e.error==="not-allowed"||e.error==="service-not-allowed") toast("Allow the microphone for this page, then try again."); else if(e.error!=="no-speech"&&e.error!=="aborted") toast("The mic stopped. Tap it to try again."); };
-    r.onend=()=>{ srRec=null; idle(); hint.textContent = said ? "Got it. Fix any words above, or tap the mic to add more." : "Tap and say your idea. Tap again when you're done."; };
+    r.onend=()=>{ srRec=null; idle(); hint.textContent = said ? "Got it. Fix any words above, or tap the mic to add more. Then scroll down." : "Tap and say your idea. Tap again when you're done."; };
     try{ r.start(); b.textContent="⏹ Stop"; b.classList.add("on"); hint.textContent="Listening… say your idea."; }catch(e){ srRec=null; idle(); toast("The mic didn't start. Tap it again."); }
   };
   row.append(b, hint); card.append(row);
 }
 async function srInit(){
   if(!sr.ready){ sr.ready=true; document.addEventListener("visibilitychange", ()=>{ if(!document.hidden && location.hash==="#story" && (sr.view==="wait"||sr.view==="board")) srCheck(true); }); }
+  if(!srCast && !sr.keep) sr.view="list"; sr.keep=false;
   await srLoad(); srDraw();
 }
 async function srLoad(){
@@ -1447,6 +1448,7 @@ async function srLoad(){
   sr.missing = !!error; sr.list = data || [];
   try{ const r = await sb.from("characters").select("id,name,status").order("created_at"); if(!r.error) sr.chars = r.data || []; }catch(e){}
   if(sr.cur){ const hit=sr.list.find(x=>x.id===sr.cur.id); if(hit) sr.cur=hit; }
+  try{ const k=await sb.from("dreamcast_keys").select("last_used_at").maybeSingle(); sr.connected = !k.error && !!(k.data && k.data.last_used_at); }catch(e){ sr.connected=true; }
 }
 async function srLoadScenes(){
   if(!sr.cur) return; const { data } = await sb.from("story_scenes").select("id,n,place,who,line,action,picture_prompt,film_prompt,picture_path,filmed").eq("series_id", sr.cur.id).eq("episode", sr.ep).order("n");
@@ -1480,6 +1482,7 @@ function srDraw(){
 function srDrawList(box){
   box.append(srHead("Story Room", "Tap your choices. Get a full mini series: the story, the cast, every episode, and a storyboard to film from."));
   if(sr.missing){ const c=el("div","sr-card"); c.append(el("div","sr-q","Story Room is being set up")); c.append(el("p","sr-hint","It isn't switched on for your account yet. Check back soon, or ask in the Help desk.")); box.append(c); return; }
+  if(sr.connected===false){ const cc=el("div","sr-card"); cc.style.borderColor="#e3b75a"; cc.append(el("div","sr-q","First: connect Dream Cast (one time)")); cc.append(el("p","sr-hint","Dream Cast is the helper inside ChatGPT that writes your series and saves it here. Connect it once in Step 1, then come back.")); const a=el("a","sr-btn sm","Connect Dream Cast"); a.href="#builder"; a.style.marginTop="10px"; a.style.display="inline-block"; cc.append(a); box.append(cc); }
   const start=el("div","sr-card hot sr-row sr-between"); const t=el("div"); t.append(el("div","sr-q", sr.list.length ? "Start another series" : "Start your first series")); t.append(el("p","sr-hint","About 2 minutes of tapping. Your ChatGPT does the writing, so there is no extra AI bill."));
   start.append(t, srBtn("Start a new series", null, ()=>{ sr.cur=null; sr.ch=SR_DEF(); sr.idea=""; srGo("s1"); })); box.append(start);
   if(!sr.list.length) return;
@@ -1494,9 +1497,11 @@ function srDrawList(box){
 
 function srDrawForm(box){
   const first = sr.view==="s1";
-  box.append(srHead("Story Room", first ? "Screen 1 of 2: your story." : "Screen 2 of 2: your cast and episodes."));
+  box.append(srHead("Story Room", first ? "Screen 1 of 2: your story." : "Screen 2 of 2: how many characters and episodes."));
   if(first){ const c=el("div","sr-card"); c.style.borderColor="#e3b75a"; const l=el("label","sr-q","Already have an idea? "); l.htmlFor="srIdea"; l.append(el("span","sr-hint","Optional. Skip this and just tap below."));
-    const ta=el("textarea"); ta.id="srIdea"; ta.maxLength=600; ta.rows=2; ta.placeholder="Example: Two sisters fight over their late mother's shop."; ta.value=sr.idea; ta.oninput=()=>{ sr.idea=ta.value; }; ta.style.marginTop="8px"; c.append(l, ta); srMic(c, ta); box.append(c); }
+    const ta=el("textarea"); ta.id="srIdea"; ta.maxLength=600; ta.rows=2; ta.placeholder="Example: Two sisters fight over their late mother's shop."; ta.value=sr.idea; ta.oninput=()=>{ sr.idea=ta.value; }; ta.style.marginTop="8px";
+    ta.onkeydown=(ev)=>{ if(ev.key==="Enter" && !ev.shiftKey){ ev.preventDefault(); sr.idea=ta.value; ta.blur(); const q=box.querySelectorAll(".sr-card")[1]; if(q) q.scrollIntoView({behavior:"smooth",block:"start"}); } };
+    c.append(l, ta); srMic(c, ta); c.append(Object.assign(el("p","sr-hint","Done? Your idea is saved. Now tap your choices below, then tap Next at the bottom."),{style:"margin-top:8px;font-weight:700"})); box.append(c); }
   else { const r=el("div","sr-row"); r.style.marginTop="12px"; const b=el("button","sr-back","Back"); b.type="button"; b.onclick=()=>srGo("s1"); r.append(b, el("span","sr-hint","Your story so far: "+srSummary(sr.ch))); box.append(r); }
   SR_Q.slice(first?0:5, first?5:10).forEach(([k,multi,title,opts])=>{
     const c=el("div","sr-card"); const top=el("div","sr-row sr-between"); const tt=el("div"); tt.append(el("span","sr-q",title+" ")); tt.append(el("span","sr-hint",multi?"Pick one or more":"Pick one"));
@@ -1506,7 +1511,7 @@ function srDrawForm(box){
       b.onclick=()=>{ if(multi){ sr.ch[k]=on?sr.ch[k].filter(x=>x!==o):sr.ch[k].concat([o]); } else sr.ch[k]=o; draw(); }; row.append(b); }); };
     draw(); box.append(c); });
   const cta=el("div","sr-band sr-row sr-between"); cta.style.marginTop="14px"; const t=el("div"); t.style.flex="1 1 320px";
-  if(first){ t.append(el("div","sr-q","Next: your cast and episodes.")); cta.append(t, srBtn("Next", null, ()=>srGo("s2"))); }
+  if(first){ t.append(el("div","sr-q","Next: how many characters and episodes.")); cta.append(t, srBtn("Next", null, ()=>srGo("s2"))); }
   else { t.append(el("div","sr-q","Ready? Your choices will be saved.")); t.append(el("div","sub","Your own ChatGPT writes the series, so there is no extra AI bill."));
     const go=srBtn("Write my series", null, async()=>{ go.disabled=true; const row={ status:"brief", choices:sr.ch, idea:(sr.idea||"").trim().slice(0,600)||null, updated_at:new Date().toISOString() };
       const q = sr.cur ? sb.from("story_series").update(row).eq("id", sr.cur.id).select(SR_COLS).maybeSingle() : sb.from("story_series").insert(row).select(SR_COLS).maybeSingle();
@@ -1521,7 +1526,7 @@ function srDrawWait(box){
   const ol=el("ol"); const l1=el("li"); l1.append("Open ChatGPT and start a new chat. Type ", el("b",null,"@Dream"), ", pick ", el("b",null,"Dream Cast"), "."); const l2=el("li"); l2.append("Say: "); l2.append(el("span","sr-say","Write my series")); const l3=el("li",null,"Read it. Ask for changes if you want. Then come back here. Your series will be waiting.");
   ol.append(l1,l2,l3); c.append(ol);
   const r=el("div","sr-row"); r.style.marginTop="14px"; r.append(srGpt(), srCopyBtn("Copy: Write my series","Write my series","sm"), srBtn("I'm back. Check now","line sm",()=>srCheck(false))); c.append(r);
-  c.append(Object.assign(el("p","sr-hint","This page checks by itself every few seconds while it is open."),{style:"margin-top:10px"})); box.append(c);
+  c.append(Object.assign(el("p","sr-hint","Open ChatGPT only opens ChatGPT. Type @Dream and pick Dream Cast first, or nothing saves here. This page checks by itself every few seconds while it is open."),{style:"margin-top:10px"})); box.append(c);
   const r2=el("div","sr-row"); r2.style.marginTop="12px"; const b=el("button","sr-back","Change my choices"); b.type="button"; b.onclick=()=>srGo("s1"); const b2=el("button","sr-back","All my series"); b2.type="button"; b2.onclick=()=>srGo("list"); r2.append(b,b2); box.append(r2);
   srWatch();
 }
@@ -1530,6 +1535,7 @@ function srDrawSeries(box){
   const x=sr.cur; if(!x){ srGo("list"); return; }
   const band=srHead(x.title||"Your series", x.logline||""); const r=el("div","sr-row"); r.style.marginTop="14px";
   r.append(srCopyBtn("Change something", ()=>`Change my series "${x.title}": `, "gold sm"));
+  { const all=el("button","sr-back","All my series"); all.type="button"; all.style.color="#fff"; all.onclick=()=>srGo("list"); r.append(all); }
   r.append(srBtn("Try another direction","gold sm", async()=>{ if(!confirm("Start this series over with new choices? The current story will be replaced when the new one is written.")) return; sr.ch=Object.assign(SR_DEF(), x.choices||{}); sr.idea=x.idea||""; srGo("s1"); }));
   band.append(r); band.append(Object.assign(el("div","sub","To change it: tap Change something, paste it in your Dream Cast chat and add what you want, like \"more drama\"."),{style:"margin-top:8px;font-size:13px"})); box.append(band);
   if(x.story){ const c=el("div","sr-card"); c.append(el("div","sr-k","THE STORY")); c.append(Object.assign(el("p",null,x.story),{style:"margin-top:6px;line-height:1.55"})); box.append(c); }
@@ -1554,27 +1560,42 @@ function srToolHow(t){ return t==="Flow" ? "In Google Flow: choose Video, Frames
 function srDirectorMsg(){
   const x=sr.cur, e=srEp(), tool=srTool(), name = tool==="Flow" ? "Google Flow" : tool==="Another tool" ? "my video tool" : tool;
   const cast=(x.cast_list||[]).map(m=>`- ${m.name} (${m.role}): ${m.look||m.about||""}`).join("\n");
-  const shots=sr.scenes.map(s=>`SHOT ${String(s.n).padStart(2,"0")} · ${s.place||""}${s.who&&s.line&&!/^no one$/i.test(s.who)?` · ${s.who} says: "${s.line}"`:""}\nPICTURE: ${s.picture_path?"already made, it is on this scene's card in my SOS HQ Story Room (I will give it to you)":"make it from this prompt: "+s.picture_prompt}\nCLIP PROMPT: ${s.film_prompt}`).join("\n\n");
-  return `Read my Story Studio instructions doc. Film Episode ${e.n} of my series "${x.title}" for me in ${name} (Director Mode). Tell me the cost in credits first and wait for my yes.${tool==="Flow"?"":"\nThis video tool is new for Director Mode. Go slowly, and ask me when a button is not where you expect."}\n\nThis is the episode packet from my SOS HQ Story Room. Use the shots as written, in this order.\n\nCAST\n${cast}\n\n${shots}\n\nWhen the clips are done, download them and name them Shot 01, Shot 02 and so on. Then tell me which ones to play and check.`;
+  const shots=sr.scenes.map(s=>`SHOT ${String(s.n).padStart(2,"0")} · ${s.place||""}${s.who&&s.line&&!/^no one$/i.test(s.who)?` · ${s.who} says: "${s.line}"`:""}\nPICTURE: ${s.picture_path?"already made, it is on this scene's card in my Dream Cast Studio Story Room (open the picture on the card and download it)":"make it from this prompt: "+s.picture_prompt}\nCLIP PROMPT: ${s.film_prompt}`).join("\n\n");
+  return `Read my Story Studio instructions doc. Film Episode ${e.n} of my series "${x.title}" for me in ${name} (Director Mode). Tell me the cost in credits first and wait for my yes.${tool==="Flow"?"":"\nThis video tool is new for Director Mode. Go slowly, and ask me when a button is not where you expect."}\n\nThis is the episode packet from my Dream Cast Studio Story Room. Use the shots as written, in this order.\n\nCAST\n${cast}\n\n${shots}\n\nWhen the clips are done, download them and name them Shot 01, Shot 02 and so on. Then tell me which ones to play and check (you can't hear sound, so I listen).\n\nTHEN FINISH THE EPISODE IN THIS SAME CHAT. When I say the clips look good, put Episode ${e.n} together. If you can't open my Downloads folder, ask me once to drag the clips into this chat.\n${srEditBody()}`;
 }
 function srEditMsg(){
   const x=sr.cur, e=srEp(), last=!((x.episodes||[]).some(q=>q.n===e.n+1));
   const lines=sr.scenes.map(s=>`${s.n}. ${s.place||""}${s.who&&s.line&&!/^no one$/i.test(s.who)?` · ${s.who}: "${s.line}"`:" · (no line)"}`).join("\n");
-  return `Read my Story Studio instructions doc. Clips are in. Put Episode ${e.n} of my series "${x.title}" together.\n\nMy clips are named Shot 01, Shot 02 and so on. Use them in this order. These are the spoken lines, for the captions:\n${lines}\n\nStart card: "${x.title} · Episode ${e.n}${e.title?": "+e.title:""}".\nEnd card: "${last?"Follow for the next series":"Episode "+(e.n+1)+" tomorrow"}".\nCaptions on every spoken line, never over faces. Add the small "AI-generated" tag. No music: I add a sound from the app when I post.\nSend me one finished vertical video, then I will tell you what to fix.`;
+  return `Read my Story Studio instructions doc. Clips are in. Put Episode ${e.n} of my series "${x.title}" together.\n\n`+srEditBody();
+}
+function srEditBody(){
+  const x=sr.cur, e=srEp(), last=!((x.episodes||[]).some(q=>q.n===e.n+1));
+  const lines=sr.scenes.map(s=>`${s.n}. ${s.place||""}${s.who&&s.line&&!/^no one$/i.test(s.who)?` · ${s.who}: "${s.line}"`:" · (no line)"}`).join("\n");
+  return `My clips are named Shot 01, Shot 02 and so on. Use them in this order. These are the spoken lines, for the captions:\n${lines}\n\nStart card: "${x.title} · Episode ${e.n}${e.title?": "+e.title:""}".\nEnd card: "${last?"Follow for the next series":"Episode "+(e.n+1)+" tomorrow"}".\nCaptions on every spoken line, never over faces. Add the small "AI-generated" tag. No music: I add a sound from the app when I post.\nSend me one finished vertical video, then I will tell you what to fix.`;
 }
 
 function srDrawBoard(box){
   const x=sr.cur; if(!x){ srGo("list"); return; } const e=srEp(), tool=srTool();
   box.append(srHead("Episode "+e.n+" storyboard", e.title||""));
-  const r=el("div","sr-row"); r.style.marginTop="12px"; const back=el("button","sr-back","Back to my series"); back.type="button"; back.onclick=()=>srGo("series"); r.append(back); box.append(r);
+  const r=el("div","sr-row"); r.style.marginTop="12px"; const back=el("button","sr-back","Back to my series"); back.type="button"; back.onclick=()=>srGo("series"); const all=el("button","sr-back","All my series"); all.type="button"; all.onclick=()=>srGo("list"); r.append(back, all); box.append(r);
   if(!sr.scenes.length){
     const say=`Storyboard episode ${e.n} of ${x.title}`;
     const c=el("div","sr-card hot"); c.append(el("div","sr-q","This episode needs its storyboard")); const ol=el("ol"); const l1=el("li"); l1.append("In your Dream Cast chat in ChatGPT, say: "); l1.append(el("span","sr-say",say)); ol.append(l1, el("li",null,"It plans every scene and saves them here as cards.")); c.append(ol);
-    const rr=el("div","sr-row"); rr.style.marginTop="14px"; rr.append(srGpt(), srCopyBtn("Copy what to say", say, "sm"), srBtn("I'm back. Check now","line sm",()=>srCheck(false))); c.append(rr); box.append(c); srWatch(); return;
+    const rr=el("div","sr-row"); rr.style.marginTop="14px"; rr.append(srGpt(), srCopyBtn("Copy what to say", say, "sm"), srBtn("I'm back. Check now","line sm",()=>srCheck(false))); c.append(rr);
+    c.append(Object.assign(el("p","sr-hint","Open ChatGPT only opens ChatGPT. In the chat, type @Dream and pick Dream Cast first, or nothing saves here. A new chat for each episode works best."),{style:"margin-top:10px;font-weight:700"})); box.append(c); srWatch(); return;
   }
   const tc=el("div","sr-card"); const tr=el("div","sr-row"); tr.append(el("span","sr-q","Which tool do you film with?"));
   SR_TOOLS.forEach(t=>{ const b=el("button","sr-o",t); b.type="button"; b.setAttribute("aria-pressed", t===tool); b.onclick=async()=>{ sr.cur.film_tool=t; srDraw(); await sb.from("story_series").update({ film_tool:t }).eq("id", x.id); }; tr.append(b); });
   tc.append(tr, Object.assign(el("p","sr-hint",srToolHow(tool)+" You pay your own filming tool."),{style:"margin-top:8px"})); box.append(tc);
+  const todo=sr.scenes.filter(s=>!(s.picture_path && sr.urls[s.picture_path] && sr.urls[s.picture_path].url));
+  if(todo.length>1){
+    const allMsg=()=>`Make all the scene pictures for episode ${e.n} of ${x.title}: scenes ${todo.map(s=>s.n).join(", ")}. Do them one after another in this chat and save each one to its card. Don't stop to ask me between scenes. Use my attached character sheets so every face stays the same. When they're all done, tell me which ones to redo, if any.`;
+    const ac=el("div","sr-card hot"); ac.append(el("div","sr-q","Make all "+todo.length+" pictures in one go"));
+    const ol=el("ol"); ol.append(el("li",null,"Tap the button below."), el("li",null,"Open your Dream Cast chat in ChatGPT (type @Dream, pick Dream Cast). Attach your character sheets, paste and send."), el("li",null,"Leave it running. Each picture lands on its card here. Come back when it's done.")); ac.append(ol);
+    const ar=el("div","sr-row"); ar.style.marginTop="12px"; ar.append(srCopyBtn("Copy: make all the pictures", allMsg, "sm"), srGpt()); ac.append(ar);
+    ac.append(Object.assign(el("p","sr-hint","If ChatGPT stops partway, just say: keep going. To redo one picture, use the button on that scene's card."),{style:"margin-top:8px"}));
+    box.append(ac);
+  }
   sr.scenes.forEach(s=>{ const c=el("div","sr-card sr-row"); c.style.alignItems="flex-start"; c.style.gap="16px";
     const url=s.picture_path && sr.urls[s.picture_path] && sr.urls[s.picture_path].url; const pic=el("div","sr-pic"+(url?" has":"")); if(url){ const im=el("img"); im.src=url; im.alt="Scene "+s.n+" picture"; im.loading="lazy"; pic.append(im); } else pic.textContent="Scene picture goes here";
     const d=el("div"); d.style.flex="1 1 340px"; d.append(el("div","sr-k","SCENE "+s.n)); d.append(el("div","sr-q",s.place||""));
@@ -1583,15 +1604,22 @@ function srDrawBoard(box){
     const fp=el("div","sr-prompt"); fp.style.marginTop="8px"; fp.append(el("b",null,"Film prompt: "), s.film_prompt||""); d.append(fp);
     const br=el("div","sr-row"); br.style.marginTop="10px"; const say=`Make scene ${s.n} of episode ${e.n} of ${x.title}`;
     if(url){ const a=el("a","sr-btn line sm","Download picture"); a.href=url; a.download=`ep${e.n}-scene${s.n}`; a.target="_blank"; a.rel="noopener noreferrer"; br.append(a); }
-    else br.append(srCopyBtn("Copy: make this picture", say, "sm"));
+    else br.append(srCopyBtn("Copy: make just this one", say, "line sm"));
     br.append(srCopyBtn("Copy film prompt", s.film_prompt||"", "line sm"));
     const ck=el("label","sr-check"); const inp=el("input"); inp.type="checkbox"; inp.checked=!!s.filmed; inp.onchange=async()=>{ s.filmed=inp.checked; await sb.from("story_scenes").update({ filmed:inp.checked }).eq("id", s.id); }; ck.append(inp,"Filmed"); br.append(ck);
     d.append(br); c.append(pic,d); box.append(c); });
   box.append(Object.assign(el("p","sr-hint","Scene pictures: in your Dream Cast chat, attach your character sheets and paste what you copied. Each picture lands on its card here."),{style:"margin-top:8px"}));
-  const band=el("div","sr-band sr-row sr-between"); band.style.marginTop="14px"; const t=el("div"); t.style.flex="1 1 320px"; t.append(el("div","sr-q","Want it filmed for you?"));
-  t.append(el("div","sub", tool==="Flow" ? "Director Mode: your Story Studio in Claude opens Flow and makes every clip. You approve the cost first." : "Director Mode is tested on Flow. On "+(tool==="Another tool"?"other tools":tool)+" it can try, and will ask you when it needs help."));
-  const br=el("div","sr-row"); br.append(srCopyBtn("Copy my Director Mode request", srDirectorMsg, "gold sm"), srBtn("My clips are filmed. Next","sm",()=>srGo("finish"))); band.append(t,br); box.append(band);
-  box.append(Object.assign(el("p","sr-hint","Director Mode: paste the request into a new Claude chat on your computer. It needs the free Claude in Chrome add-on. Full steps are in your kit under Mini Story Quick Start."),{style:"margin-top:8px"}));
+  const dsay=`Director Mode: Episode ${e.n} of ${x.title}`;
+  const band=el("div","sr-band"); band.style.marginTop="14px"; band.append(el("div","sr-q","Want it filmed and put together for you?"));
+  band.append(el("div","sub", tool==="Flow" ? "Director Mode: Claude opens Flow in your Chrome, films every clip, then joins them into one finished episode. You approve the cost first." : "Director Mode is tested on Flow. On "+(tool==="Another tool"?"other tools":tool)+" it can try, and will ask you when it needs help."));
+  const dol=el("ol"); dol.style.cssText="margin:10px 0 0;padding-left:20px;line-height:1.6";
+  const d1=el("li"); d1.append("On your computer, open Claude (it needs the free Claude in Chrome add-on)."); const d2=el("li"); d2.append("Say: "); d2.append(Object.assign(el("span","sr-say",dsay),{style:"color:#2a1438"}));
+  dol.append(d1,d2, el("li",null,"Claude opens this page, reads the Director packet below, tells you the credits, and waits for your yes. Then it films, shows you the clips, and puts the episode together.")); band.append(dol);
+  const br=el("div","sr-row"); br.style.marginTop="12px"; br.append(srCopyBtn("Copy what to say in Claude", dsay, "gold sm"), srBtn("I filmed my clips myself. Next","line sm",()=>srGo("finish"))); band.append(br); box.append(band);
+  const pk=el("details","sr-card"); pk.id="directorPacket"; pk.style.marginTop="10px"; const sm=el("summary",null,"Director packet (Claude reads this. Backup: copy it and paste it in Claude yourself.)"); sm.style.cssText="cursor:pointer;font-weight:700";
+  const pre=el("pre"); pre.id="directorPacketText"; pre.style.cssText="white-space:pre-wrap;font-size:12px;line-height:1.45;margin:10px 0 0;max-height:320px;overflow:auto"; pre.textContent=srDirectorMsg();
+  const pr=el("div","sr-row"); pr.style.marginTop="8px"; pr.append(srCopyBtn("Copy the Director packet", srDirectorMsg, "line sm")); pk.append(sm, pre, pr); box.append(pk);
+  box.append(Object.assign(el("p","sr-hint","First time? Update your studio once: paste your Dream Cast Installer in Claude and say yes to the update. Then Claude knows where to find this page."),{style:"margin-top:8px"}));
   srWatch();
 }
 
@@ -1633,7 +1661,7 @@ function srCastApply(){
     if(ex && ex.status!=="draft" && !confirm(name+" is already kept. Replace the look with the one from your story?")) return;
     const { error } = ex ? await sb.from("characters").update(row).eq("id", ex.id) : await sb.from("characters").insert({ name, ...row });
     if(error){ toast("Couldn't save. Try again."); return; } try{ await cbFetch(); }catch(e){} srCastSaved(name); }));
-  const back=el("button","sr-btn gold sm","Back to my cast"); back.type="button"; back.onclick=()=>{ srCast=null; location.hash="#story"; }; r.append(back); band.append(r); bar.append(band);
+  const back=el("button","sr-btn gold sm","Back to my cast"); back.type="button"; back.onclick=()=>{ srCast=null; sr.keep=true; location.hash="#story"; }; r.append(back); band.append(r); bar.append(band);
   const nm=$("cbName"); if(nm && nm.value!==srCast.name){ nm.value=srCast.name; nm.dispatchEvent(new Event("input",{bubbles:true})); }
 }
 // Called after a cast member is saved from the designer (her taps or the story's look).
@@ -1642,7 +1670,7 @@ function srCastSaved(name){
   const bar=$("srCastBar"); if(!bar) return; bar.innerHTML=""; const band=el("div","sr-band"); band.append(el("div","k","Story Room cast")); band.append(el("h1",null,name+" is ready to try on"));
   const ol=el("ol"); ol.style.cssText="margin:8px 0 0;padding-left:20px;line-height:1.6"; const l1=el("li"); l1.append("In your Dream Cast chat in ChatGPT, say: "); l1.append(Object.assign(el("span","sr-say","Make a picture of "+name),{style:"color:#2a1438"})); ol.append(l1, el("li",null,"Change anything you want. When you love the look, say: keep "+(srCast.man?"him":"her")), el("li",null,"Come back and build the next cast member.")); band.append(ol);
   const r=el("div","sr-row"); r.style.marginTop="12px"; r.append(srCopyBtn("Copy: Make a picture of "+name, "Make a picture of "+name, "sm")); const g=srGpt(); g.className="sr-btn gold sm"; r.append(g);
-  const back=el("button","sr-btn gold sm","Back to my cast"); back.type="button"; back.onclick=()=>{ srCast=null; location.hash="#story"; }; r.append(back); band.append(r); bar.append(band); bar.scrollIntoView({behavior:"smooth",block:"start"});
+  const back=el("button","sr-btn gold sm","Back to my cast"); back.type="button"; back.onclick=()=>{ srCast=null; sr.keep=true; location.hash="#story"; }; r.append(back); band.append(r); bar.append(band); bar.scrollIntoView({behavior:"smooth",block:"start"});
 }
 
 // ---------- hot products ----------

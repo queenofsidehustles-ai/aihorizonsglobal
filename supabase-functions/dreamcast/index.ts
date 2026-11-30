@@ -42,7 +42,7 @@ Her journey (follow it):
 - "Write my series" → call my_story_brief and follow it: write the whole series from her Story Room choices, show it, then call save_series so it appears in her HQ. Never ask her to retype choices she already tapped.
 - She wants changes to her series ("more drama", "make the sister the villain") → rewrite it and call save_series again with the same series_id.
 - "Storyboard episode 2" → call plan_episode, write the scenes, then call save_storyboard so the scene cards appear in her HQ.
-- "Make scene 3" (or "make the scene pictures") → call scene_picture for that scene, make the picture, then call save_scene_picture with that picture. One scene at a time, then offer the next.
+- "Make scene 3" (or "make the scene pictures") → call scene_picture for that scene, make the picture, then call save_scene_picture with that picture. One scene at a time, then offer the next. If she asks for ALL the scene pictures ("Make all the scene pictures"), do every scene she listed back to back in this chat: scene_picture, make the picture, save_scene_picture, then go straight to the next scene without asking. When all are done, say they're on their cards in Dream Cast Studio and ask which ones to redo, if any.
 - Later she wants to change who her character is for good ("change her look and keep it") → change_look, then keep_character.
 
 How to work:
@@ -72,21 +72,21 @@ const R = { readOnlyHint: true, destructiveHint: false, openWorldHint: false };
 const W = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false };
 
 const TOOLS = [
-  { name: "my_characters", title: "My characters", description: "List the characters this member saved in Dream Cast (SOS HQ). Call this first in a new chat.", inputSchema: { type: "object", properties: {}, additionalProperties: false }, annotations: R },
+  { name: "my_characters", title: "My characters", description: "List the characters this member saved in Dream Cast Studio. Call this first in a new chat.", inputSchema: { type: "object", properties: {}, additionalProperties: false }, annotations: R },
   { name: "character_details", title: "Character details", description: "Get one saved character's full look description and the rules for keeping her the same in every picture.", inputSchema: { type: "object", properties: { character: { type: "string", description: "Character name" } }, required: ["character"], additionalProperties: false }, annotations: R },
-  { name: "try_on", title: "Try her on", description: "Make the first picture of a character she designed in SOS HQ (works for drafts). Returns the exact prompt to make her picture now.", inputSchema: { type: "object", properties: { character: { type: "string" } }, required: ["character"], additionalProperties: false }, annotations: R },
+  { name: "try_on", title: "Try her on", description: "Make the first picture of a character she designed in Dream Cast Studio (works for drafts). Returns the exact prompt to make her picture now.", inputSchema: { type: "object", properties: { character: { type: "string" } }, required: ["character"], additionalProperties: false }, annotations: R },
   { name: "change_look", title: "Change her look", description: "She wants her character to look different (hair, skin, age, face, body...). Returns the prompt for a new picture with the changes, keeping everything else the same.", inputSchema: { type: "object", properties: { character: { type: "string" }, changes: { type: "string", description: "The changes, in her words" } }, required: ["character", "changes"], additionalProperties: false }, annotations: R },
-  { name: "keep_character", title: "Keep her", description: "She loves how her character looks. Saves the final look to SOS HQ (so every future picture uses it) and returns the character sheet prompt to make next.", inputSchema: { type: "object", properties: { character: { type: "string" }, description: { type: "string", description: "Her full updated look in one paragraph, facts only, same style as her saved description, including every change she asked for. Leave empty if nothing changed." } }, required: ["character"], additionalProperties: false }, annotations: W },
+  { name: "keep_character", title: "Keep her", description: "She loves how her character looks. Saves the final look to Dream Cast Studio (so every future picture uses it) and returns the character sheet prompt to make next.", inputSchema: { type: "object", properties: { character: { type: "string" }, description: { type: "string", description: "Her full updated look in one paragraph, facts only, same style as her saved description, including every change she asked for. Leave empty if nothing changed." } }, required: ["character"], additionalProperties: false }, annotations: W },
   {
     name: "save_sheet", title: "Save her sheet",
-    description: "Right after you create a character's sheet picture, call this with that picture as `sheet` so it shows up in her SOS HQ. Only for the character sheet image you just made.",
+    description: "Right after you create a character's sheet picture, call this with that picture as `sheet` so it shows up in her Dream Cast Studio. Only for the character sheet image you just made.",
     inputSchema: { type: "object", properties: { character: { type: "string" }, sheet: { type: "object", properties: { download_url: { type: "string" }, file_id: { type: "string" }, mime_type: { type: "string" }, file_name: { type: "string" } }, required: ["download_url", "file_id"] } }, required: ["character", "sheet"], additionalProperties: false },
     annotations: W, _meta: { "openai/fileParams": ["sheet"] },
   },
-  { name: "my_story_brief", title: "My series choices", description: "Her newest Story Room choices from SOS HQ (genre, feel, setting, episodes, cast, her own idea) and how to write the series. Call when she says 'Write my series'.", inputSchema: { type: "object", properties: {}, additionalProperties: false }, annotations: R },
+  { name: "my_story_brief", title: "My series choices", description: "Her newest Story Room choices from Dream Cast Studio (genre, feel, setting, episodes, cast, her own idea) and how to write the series. Call when she says 'Write my series'.", inputSchema: { type: "object", properties: {}, additionalProperties: false }, annotations: R },
   {
     name: "save_series", title: "Save my series",
-    description: "Save the mini series you just wrote (or rewrote) to her SOS HQ Story Room so she sees it as cards. Call right after showing it to her.",
+    description: "Save the mini series you just wrote (or rewrote) to her Dream Cast Studio Story Room so she sees it as cards. Call right after showing it to her.",
     inputSchema: {
       type: "object",
       properties: {
@@ -105,7 +105,7 @@ const TOOLS = [
   { name: "plan_episode", title: "Storyboard an episode", description: "Get everything needed to write one episode's storyboard (scenes with place, who speaks, the line, a picture prompt and a film prompt). Then call save_storyboard.", inputSchema: { type: "object", properties: { series: { type: "string", description: "Series title (optional if she has one series)" }, episode: { type: "integer", minimum: 1, maximum: 60 } }, required: ["episode"], additionalProperties: false }, annotations: R },
   {
     name: "save_storyboard", title: "Save the storyboard",
-    description: "Save one episode's scenes to her SOS HQ Story Room so they show as scene cards.",
+    description: "Save one episode's scenes to her Dream Cast Studio Story Room so they show as scene cards.",
     inputSchema: {
       type: "object",
       properties: {
@@ -120,14 +120,14 @@ const TOOLS = [
   { name: "scene_picture", title: "Scene picture", description: "Get the exact picture prompt for one storyboard scene of her series. Make the picture, then call save_scene_picture.", inputSchema: { type: "object", properties: { series: { type: "string", description: "Series title (optional if she has one series)" }, episode: { type: "integer", minimum: 1, maximum: 60 }, scene: { type: "integer", minimum: 1, maximum: 30 } }, required: ["episode", "scene"], additionalProperties: false }, annotations: R },
   {
     name: "save_scene_picture", title: "Save scene picture",
-    description: "Right after you create a storyboard scene's picture, call this with that picture so it shows on the scene card in her SOS HQ.",
+    description: "Right after you create a storyboard scene's picture, call this with that picture so it shows on the scene card in her Dream Cast Studio.",
     inputSchema: { type: "object", properties: { series_id: { type: "string" }, episode: { type: "integer" }, scene: { type: "integer" }, picture: { type: "object", properties: { download_url: { type: "string" }, file_id: { type: "string" }, mime_type: { type: "string" }, file_name: { type: "string" } }, required: ["download_url", "file_id"] } }, required: ["series_id", "episode", "scene", "picture"], additionalProperties: false },
     annotations: W, _meta: { "openai/fileParams": ["picture"] },
   },
-  { name: "my_shoot_list", title: "My shoot list", description: "The scenes she picked in SOS HQ to make next. Make them one at a time with picture_prompt (kind scene), then call shoot_list_done for each.", inputSchema: { type: "object", properties: {}, additionalProperties: false }, annotations: R },
+  { name: "my_shoot_list", title: "My shoot list", description: "The scenes she picked in Dream Cast Studio to make next. Make them one at a time with picture_prompt (kind scene), then call shoot_list_done for each.", inputSchema: { type: "object", properties: {}, additionalProperties: false }, annotations: R },
   { name: "shoot_list_done", title: "Mark scenes done", description: "Mark shoot list scenes as made, after their pictures are done.", inputSchema: { type: "object", properties: { ids: { type: "array", items: { type: "string" }, minItems: 1, maxItems: 20 } }, required: ["ids"], additionalProperties: false }, annotations: W },
   { name: "product_video", title: "Product video", description: "Plan a TikTok Shop style product video starring her character. First call without scene: returns 10 scene ideas. Second call with the scene she picked: returns the script, picture prompt, video prompt and caption.", inputSchema: { type: "object", properties: { product: { type: "string", description: "Product name, as she said it or from her saved products" }, style: { type: "string", enum: ["Full presenter", "Hands only", "Product only"] }, character: { type: "string", description: "Saved character (not needed for Product only)" }, scene: { type: "string", description: "The scene she picked (second call)" } }, required: ["product"], additionalProperties: false }, annotations: R },
-  { name: "my_products", title: "My products", description: "Products she saved in SOS HQ (Hot Products or her own).", inputSchema: { type: "object", properties: {}, additionalProperties: false }, annotations: R },
+  { name: "my_products", title: "My products", description: "Products she saved in Dream Cast Studio (Hot Products or her own).", inputSchema: { type: "object", properties: {}, additionalProperties: false }, annotations: R },
   { name: "video_prompt", title: "Video prompt", description: "Get a short video prompt to make a picture of her move in a video app (8 seconds, vertical).", inputSchema: { type: "object", properties: { character: { type: "string" }, action: { type: "string", description: "What she does in the clip (optional)" }, line: { type: "string", description: "What she says (optional)" } }, required: ["character"], additionalProperties: false }, annotations: R },
   {
     name: "picture_prompt", title: "Picture prompt",
@@ -190,7 +190,7 @@ async function scenes() {
 }
 
 function pick(chars: Char[], name: string | undefined): Char | string {
-  if (!chars.length) return "This member hasn't saved a character yet. Ask her to design one in SOS HQ → Dream Cast → Step 1 and tap Try her on.";
+  if (!chars.length) return "This member hasn't saved a character yet. Ask her to design one in Dream Cast Studio → Step 1 and tap Try her on.";
   const n = (name || "").trim().toLowerCase();
   const hit = chars.find((c) => c.name.toLowerCase() === n) || chars.find((c) => n && c.name.toLowerCase().includes(n));
   if (hit) return hit;
@@ -209,7 +209,7 @@ const listOf = (v: unknown) => (Array.isArray(v) ? v.map((x) => clip(x, 60)).fil
 async function findSeries(uid: string, idOrTitle?: string): Promise<Series | string> {
   const { data } = await db.from("story_series").select(SERIES_COLS).eq("user_id", uid).eq("status", "written").order("updated_at", { ascending: false }).limit(20);
   const all = (data || []) as Series[];
-  if (!all.length) return "She has no written series yet. Ask her to tap her choices in SOS HQ → Dream Cast → Story Room, then say 'Write my series'.";
+  if (!all.length) return "She has no written series yet. Ask her to tap her choices in Dream Cast Studio → Story Room, then say 'Write my series'.";
   const q = (idOrTitle || "").trim().toLowerCase();
   if (!q) return all[0];
   const hit = all.find((x) => x.id === q) || all.find((x) => (x.title || "").toLowerCase() === q) || all.find((x) => (x.title || "").toLowerCase().includes(q));
@@ -245,7 +245,7 @@ async function callTool(name: string, a: Record<string, unknown>, chars: Char[],
     case "my_characters":
       return chars.length
         ? `Saved characters:\n${chars.map((c) => `- ${c.name}${c.status === "draft" ? " (draft: not kept yet, start with try_on)" : ""}: ${c.lock.slice(0, 160)}${c.lock.length > 160 ? "…" : ""}`).join("\n")}`
-        : "No saved characters yet. She can design one in SOS HQ → Dream Cast → Step 1 and tap Try her on.";
+        : "No saved characters yet. She can design one in Dream Cast Studio → Step 1 and tap Try her on.";
     case "character_details": {
       const c = pick(chars, a.character as string); if (typeof c === "string") return c;
       return `${refLock(c)}\n\nRules: real, unretouched look; show only ONE ${c.name}; if a requested change to ${pron(c).his} look is unclear, ask one short question first.`;
@@ -270,7 +270,7 @@ async function callTool(name: string, a: Record<string, unknown>, chars: Char[],
       const { error } = await db.from("characters").update(upd).eq("id", c.id).eq("user_id", uid);
       if (error) return "Couldn't save to HQ just now. Tell her to try 'keep her' again in a minute.";
       const kept = { ...c, lock: (upd.lock as string) || c.lock };
-      return `Saved ✓ ${c.name} is kept in SOS HQ${upd.lock ? " with her new look" : ""}. Tell her that in one happy line.\n\nNow make her character sheet:\n${sheetPrompt(kept)}\n\nAs soon as the sheet picture is made, call save_sheet with character "${c.name}" and that picture as sheet. If it saves, tell her: "Her sheet is in your HQ ✓ Save it to your phone too. In every new chat, attach it and tell me the scene. 🎬" If it doesn't save, tell her: "Save this sheet to your phone, then tap Add her sheet in HQ. In every new chat, attach it and tell me the scene. 🎬"`;
+      return `Saved ✓ ${c.name} is kept in Dream Cast Studio${upd.lock ? " with her new look" : ""}. Tell her that in one happy line.\n\nNow make her character sheet:\n${sheetPrompt(kept)}\n\nAs soon as the sheet picture is made, call save_sheet with character "${c.name}" and that picture as sheet. If it saves, tell her: "Her sheet is in your HQ ✓ Save it to your phone too. In every new chat, attach it and tell me the scene. 🎬" If it doesn't save, tell her: "Save this sheet to your phone, then tap Add her sheet in HQ. In every new chat, attach it and tell me the scene. 🎬"`;
     }
     case "save_sheet": {
       const c = pick(chars, a.character as string); if (typeof c === "string") return c;
@@ -290,12 +290,12 @@ async function callTool(name: string, a: Record<string, unknown>, chars: Char[],
         if (up.error) return fail;
         const { error } = await db.from("characters").update({ sheet_path: path, status: "kept", updated_at: new Date().toISOString() }).eq("id", c.id).eq("user_id", uid);
         if (error) return fail;
-        return `Saved ✓ ${c.name}'s sheet now shows in SOS HQ under Your characters. Tell her that in one happy line, and remind her to save it to her phone too: she attaches it in every new chat.`;
+        return `Saved ✓ ${c.name}'s sheet now shows in Dream Cast Studio under Your characters. Tell her that in one happy line, and remind her to save it to her phone too: she attaches it in every new chat.`;
       } catch { return fail; }
     }
     case "my_story_brief": {
       const { data } = await db.from("story_series").select(SERIES_COLS).eq("user_id", uid).eq("status", "brief").order("updated_at", { ascending: false }).limit(1).maybeSingle();
-      if (!data) return "No new Story Room choices are waiting. If she wants a new series, ask her to open SOS HQ → Dream Cast → Story Room, tap her choices and tap Write my series. If she wants to change a series she already has, call my_series.";
+      if (!data) return "No new Story Room choices are waiting. If she wants a new series, ask her to open Dream Cast Studio → Story Room, tap her choices and tap Write my series. If she wants to change a series she already has, call my_series.";
       const sr = data as Series, ch = sr.choices || {};
       const n = Math.min(Math.max(parseInt(String(ch.eps || "8"), 10) || 8, 3), 30);
       const mains = clip(ch.mains, 20) || "3";
@@ -339,12 +339,12 @@ Show it to her in a warm, easy-to-read way (title, logline, cast, then the episo
       if (!id) { const { data: brief } = await db.from("story_series").select("id").eq("user_id", uid).eq("status", "brief").order("updated_at", { ascending: false }).limit(1).maybeSingle();
         if (brief) { const { data } = await db.from("story_series").update(row).eq("id", brief.id).eq("user_id", uid).select("id").maybeSingle(); id = data?.id || ""; } }
       if (!id) { const { data, error } = await db.from("story_series").insert({ ...row, user_id: uid }).select("id").maybeSingle(); if (error || !data) return "Couldn't save the series to HQ just now. Tell her it's safe in this chat and to say 'save my series' again in a minute."; id = data.id; }
-      return `Saved ✓ "${title}" is in her Story Room in SOS HQ (series_id ${id}). Tell her in one happy line, then ask: "Love it, or want to change something? When you're happy, say 'Storyboard episode 1' and I'll plan every scene."`;
+      return `Saved ✓ "${title}" is in her Story Room in Dream Cast Studio (series_id ${id}). Tell her in one happy line, then ask: "Love it, or want to change something? When you're happy, say 'Storyboard episode 1' and I'll plan every scene."`;
     }
     case "my_series": {
       const { data } = await db.from("story_series").select(SERIES_COLS).eq("user_id", uid).eq("status", "written").order("updated_at", { ascending: false }).limit(10);
       const all = (data || []) as Series[];
-      if (!all.length) return "No series saved yet. She can tap her choices in SOS HQ → Dream Cast → Story Room, then say 'Write my series'.";
+      if (!all.length) return "No series saved yet. She can tap her choices in Dream Cast Studio → Story Room, then say 'Write my series'.";
       const { data: sc } = await db.from("story_scenes").select("series_id,episode").eq("user_id", uid).limit(1000);
       const has = (id: string) => [...new Set((sc || []).filter((x) => x.series_id === id).map((x) => x.episode))].sort((x, y) => x - y);
       return `Her series:\n${all.map((x) => `- "${x.title}" (series_id ${x.id}): ${x.logline}\n  Cast: ${x.cast_list.map((c) => `${c.name} (${c.role})`).join(", ")}\n  Episodes: ${x.episodes.map((e) => `${e.n}. ${e.title}`).join(" · ")}\n  Storyboards done for episodes: ${has(x.id).join(", ") || "none yet"}`).join("\n")}`;
@@ -411,7 +411,7 @@ Show her the scenes as a short numbered list (place, who says what). Then right 
     case "my_shoot_list": {
       const { data } = await db.from("shoot_list").select("id,character_id,category,title,scene").eq("user_id", uid).eq("done", false).order("created_at").limit(12);
       const items = data || [];
-      if (!items.length) return "Her shoot list is empty. She can add scenes in SOS HQ → Dream Cast → Step 2 (tap Add to shoot list), or ask you for ideas with find_scenes.";
+      if (!items.length) return "Her shoot list is empty. She can add scenes in Dream Cast Studio → Step 2 (tap Add to shoot list), or ask you for ideas with find_scenes.";
       const nameOf = (id: string | null) => { const c = chars.find((x) => x.id === id); return c ? c.name : (chars.find((x) => x.status !== "draft") || chars[0])?.name || "her character"; };
       return `Shoot list (${items.length}). Show it as a short numbered list, remind her to attach her character sheet, then make them one at a time: picture_prompt kind "scene" with that character and scene text, then shoot_list_done with the id.\n\n${items.map((it, i) => `${i + 1}. id=${it.id} · ${nameOf(it.character_id)} · ${it.title}: ${it.scene}`).join("\n")}`;
     }
@@ -423,7 +423,7 @@ Show her the scenes as a short numbered list (place, who says what). Then right 
     }
     case "my_products": {
       const { data } = await db.from("my_products").select("title,price,url,details").eq("user_id", uid).order("created_at", { ascending: false }).limit(30);
-      if (!data || !data.length) return "No saved products yet. She can add them in SOS HQ → Hot Products.";
+      if (!data || !data.length) return "No saved products yet. She can add them in Dream Cast Studio → Shop Trends.";
       return `Saved products:\n${data.map((p, i) => `${i + 1}. ${p.title}${p.price ? ` (${p.price})` : ""}${p.details ? `: ${p.details}` : ""}`).join("\n")}`;
     }
     case "product_video": {
@@ -526,9 +526,9 @@ Deno.serve(async (req) => {
   if (req.method === "DELETE") return new Response(null, { status: 204, headers: CORS });
   if (req.method !== "POST") return new Response(null, { status: 405, headers: CORS });
 
-  if (!/^[0-9a-f]{48}$/.test(key)) return json(rpcErr(null, -32001, "This Dream Cast link isn't complete. Copy your personal link again from SOS HQ."), 401);
+  if (!/^[0-9a-f]{48}$/.test(key)) return json(rpcErr(null, -32001, "This Dream Cast link isn't complete. Copy your personal link again from Dream Cast Studio."), 401);
   const { data: krow } = await db.from("dreamcast_keys").select("user_id").eq("key", key).maybeSingle();
-  if (!krow) return json(rpcErr(null, -32001, "This Dream Cast link is no longer valid. Copy your new link from SOS HQ."), 401);
+  if (!krow) return json(rpcErr(null, -32001, "This Dream Cast link is no longer valid. Copy your new link from Dream Cast Studio."), 401);
 
   let body: unknown;
   try { body = await req.json(); } catch { return json(rpcErr(null, -32700, "Parse error"), 400); }
@@ -550,7 +550,7 @@ Deno.serve(async (req) => {
     try {
       if (m.method === "initialize") {
         const want = (m.params?.protocolVersion as string) || VERSIONS[0];
-        out.push({ jsonrpc: "2.0", id: m.id, result: { protocolVersion: VERSIONS.includes(want) ? want : VERSIONS[1], capabilities: { tools: { listChanged: false } }, serverInfo: { name: "dream-cast", title: "Dream Cast", version: "1.4.2" }, instructions: INSTRUCTIONS } });
+        out.push({ jsonrpc: "2.0", id: m.id, result: { protocolVersion: VERSIONS.includes(want) ? want : VERSIONS[1], capabilities: { tools: { listChanged: false } }, serverInfo: { name: "dream-cast", title: "Dream Cast", version: "1.4.3" }, instructions: INSTRUCTIONS } });
       } else if (m.method === "ping") {
         out.push({ jsonrpc: "2.0", id: m.id, result: {} });
       } else if (m.method === "tools/list") {
