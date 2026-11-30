@@ -374,7 +374,7 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
   <main class="main" id="main">
     <!-- COMMUNITY -->
     <section data-pane="community">
-      <div class="hero"><div class="eyebrow">● Founding Members · Transmission</div><h1>Welcome to the command deck.</h1><p><span id="commSub">Show off your team, ask questions, celebrate wins.</span></p></div>
+      <div class="hero"><div class="eyebrow">● Founding Members · Transmission</div><h1 id="commHero">Welcome to the command deck.</h1><p><span id="commSub">Show off your team, ask questions, celebrate wins.</span></p></div>
       <div class="chips" id="spaceChips"></div>
       <div class="panel compose">
         <label for="newPost" class="tiny">SHARE WITH THE COMMUNITY</label>
@@ -1394,6 +1394,8 @@ function viewApply(){
   else if(hqView==="biz"){ hi.textContent=(n ? n+", let's" : "Let's")+" get your team hired."; sub.textContent="Two steps. Your team checks in here once it's set up."; }
   else if(hqView==="both"){ hi.textContent=(n ? n+", where" : "Where")+" do you want to go?"; sub.textContent="Both sides are in your menu."; }
   else { hi.textContent=(n ? n+", where" : "Where")+" do you want to start?"; sub.textContent="Pick the one you came for. You can add the other any time."; }
+  try{ helpStarters(); }catch(e){} const hq=$("helpQ"); if(hq) hq.placeholder = hqView==="dc" ? "Like: My series didn't show up in Story Room. What do I check?" : "Like: My morning brief didn't come today. What do I check?";
+  const ch=$("commHero"); if(ch) ch.textContent = hqView==="dc" ? "Welcome to the studio." : "Welcome to the command deck.";
   const cs=$("commSub"); if(cs) cs.textContent = hqView==="dc" ? "Show off your characters, ask questions, celebrate wins." : "Show off your team, ask questions, celebrate wins.";
 }
 function viewSet(v, quiet){
@@ -2141,7 +2143,8 @@ async function loadConsults(){
 }
 
 // ---------- help desk ----------
-const STARTERS = ["How do I start setting up my team?","My morning brief didn't come","How do I talk to my team by voice?","How do I connect Gmail?"];
+const STARTERS_BIZ = ["How do I start setting up my team?","My morning brief didn't come","How do I talk to my team by voice?","How do I connect Gmail?"];
+const STARTERS_DC = ["How do I connect Dream Cast in ChatGPT?","How do I start my first mini series?","My scene pictures aren't showing on the cards","How does Director Mode work?"];
 function helpCard(h){
   const card = el("article","post");
   const q = el("div","who"); q.append(el("div","av",(($("myName").value||me.email||"M").charAt(0)).toUpperCase()), Object.assign(el("div"),{}));
@@ -2176,7 +2179,8 @@ async function askHelp(){
   $("helpMsg").textContent=""; $("helpQ").value=""; loadHelp();
 }
 $("helpAsk").onclick = askHelp;
-STARTERS.forEach(s => { const b=el("button","chip",s); b.type="button"; b.onclick=()=>{ $("helpQ").value=s; askHelp(); }; $("helpStarters").append(b); });
+function helpStarters(){ const box=$("helpStarters"); if(!box) return; box.innerHTML=""; (hqView==="biz" ? STARTERS_BIZ : hqView==="dc" ? STARTERS_DC : [...STARTERS_DC.slice(0,2), ...STARTERS_BIZ.slice(0,2)]).forEach(s => { const b=el("button","chip",s); b.type="button"; b.onclick=()=>{ $("helpQ").value=s; askHelp(); }; box.append(b); }); }
+helpStarters();
 
 // ---------- add-on waitlist ----------
 async function loadWaits(){
