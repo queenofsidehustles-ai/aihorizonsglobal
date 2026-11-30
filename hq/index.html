@@ -297,6 +297,9 @@ body.lite .studio-tabs a.on b{color:#fff;border-color:rgba(255,255,255,.6)}
 body.lite .sr{background:none;padding:0}
 body.lite .hero{--fg:#ffffff;--muted:#eadbe4;--neon:#f2d9a6;color:#fff;border:none;background:radial-gradient(60% 130% at 88% 0%,rgba(214,140,190,.30),transparent 62%),linear-gradient(135deg,#2a1438,#7a0f55);box-shadow:0 18px 38px rgba(42,20,56,.28),inset 0 1px 0 rgba(255,255,255,.18)}
 body.lite .hero h1{color:#fff}
+.sr-mic.on{background:#a81f6e;color:#fff;border-color:#a81f6e;animation:srpulse 1.2s ease-in-out infinite}
+@keyframes srpulse{0%,100%{box-shadow:0 0 0 0 rgba(168,31,110,.45)}50%{box-shadow:0 0 0 8px rgba(168,31,110,0)}}
+@media (prefers-reduced-motion:reduce){.sr-mic.on{animation:none}}
 .home-watch{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:18px;align-items:center;padding:18px;border-radius:20px;margin-bottom:14px;background:linear-gradient(180deg,#fff,#fbf9fa);border:1px solid #e6e0e4;box-shadow:0 10px 24px rgba(36,26,43,.08);color:#241a2b}
 .home-watch>div{display:flex;flex-direction:column;gap:8px}
 .home-watch .door-k{font-family:var(--mono);font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:#8f1a5f}
@@ -1413,6 +1416,28 @@ function srSummary(ch){ const j=v=>Array.isArray(v)?v.join(" + "):v; return [j(c
 function srStop(){ if(sr.timer){ clearInterval(sr.timer); sr.timer=null; } }
 function srGo(view){ srStop(); sr.view=view; srDraw(); const box=$("sr"); if(box && box.scrollIntoView && box.getBoundingClientRect().top<0) box.scrollIntoView({block:"start"}); }
 
+// Speak your idea instead of typing it (free, uses the browser's own speech-to-text).
+let srRec=null;
+function srMic(card, ta){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  const row=el("div","sr-row"); row.style.marginTop="10px"; row.style.alignItems="center";
+  if(!SR){ row.append(el("span","sr-hint","Want to talk instead? Tap the mic on your phone's keyboard and say your idea.")); card.append(row); return; }
+  const b=el("button","sr-btn line sm sr-mic"); b.type="button";
+  const hint=el("span","sr-hint","Tap and say your idea. Tap again when you're done.");
+  const idle=()=>{ b.textContent="🎤 Speak my idea"; b.classList.remove("on"); };
+  idle();
+  b.onclick=()=>{
+    if(srRec){ try{ srRec.stop(); }catch(e){} return; }
+    const r=new SR(); srRec=r; r.lang="en-US"; r.interimResults=true; r.continuous=true;
+    const start=ta.value.trim(); let said="";
+    r.onresult=(e)=>{ let fin="", tmp=""; for(let i=0;i<e.results.length;i++){ const t=e.results[i][0].transcript; if(e.results[i].isFinal) fin+=t; else tmp+=t; } said=fin;
+      ta.value=((start?start+" ":"")+fin+tmp).slice(0,600); sr.idea=ta.value; };
+    r.onerror=(e)=>{ if(e.error==="not-allowed"||e.error==="service-not-allowed") toast("Allow the microphone for this page, then try again."); else if(e.error!=="no-speech"&&e.error!=="aborted") toast("The mic stopped. Tap it to try again."); };
+    r.onend=()=>{ srRec=null; idle(); hint.textContent = said ? "Got it. Fix any words above, or tap the mic to add more." : "Tap and say your idea. Tap again when you're done."; };
+    try{ r.start(); b.textContent="⏹ Stop"; b.classList.add("on"); hint.textContent="Listening… say your idea."; }catch(e){ srRec=null; idle(); toast("The mic didn't start. Tap it again."); }
+  };
+  row.append(b, hint); card.append(row);
+}
 async function srInit(){
   if(!sr.ready){ sr.ready=true; document.addEventListener("visibilitychange", ()=>{ if(!document.hidden && location.hash==="#story" && (sr.view==="wait"||sr.view==="board")) srCheck(true); }); }
   await srLoad(); srDraw();
@@ -1471,7 +1496,7 @@ function srDrawForm(box){
   const first = sr.view==="s1";
   box.append(srHead("Story Room", first ? "Screen 1 of 2: your story." : "Screen 2 of 2: your cast and episodes."));
   if(first){ const c=el("div","sr-card"); c.style.borderColor="#e3b75a"; const l=el("label","sr-q","Already have an idea? "); l.htmlFor="srIdea"; l.append(el("span","sr-hint","Optional. Skip this and just tap below."));
-    const ta=el("textarea"); ta.id="srIdea"; ta.maxLength=600; ta.rows=2; ta.placeholder="Example: Two sisters fight over their late mother's shop."; ta.value=sr.idea; ta.oninput=()=>{ sr.idea=ta.value; }; ta.style.marginTop="8px"; c.append(l, ta); box.append(c); }
+    const ta=el("textarea"); ta.id="srIdea"; ta.maxLength=600; ta.rows=2; ta.placeholder="Example: Two sisters fight over their late mother's shop."; ta.value=sr.idea; ta.oninput=()=>{ sr.idea=ta.value; }; ta.style.marginTop="8px"; c.append(l, ta); srMic(c, ta); box.append(c); }
   else { const r=el("div","sr-row"); r.style.marginTop="12px"; const b=el("button","sr-back","Back"); b.type="button"; b.onclick=()=>srGo("s1"); r.append(b, el("span","sr-hint","Your story so far: "+srSummary(sr.ch))); box.append(r); }
   SR_Q.slice(first?0:5, first?5:10).forEach(([k,multi,title,opts])=>{
     const c=el("div","sr-card"); const top=el("div","sr-row sr-between"); const tt=el("div"); tt.append(el("span","sr-q",title+" ")); tt.append(el("span","sr-hint",multi?"Pick one or more":"Pick one"));
