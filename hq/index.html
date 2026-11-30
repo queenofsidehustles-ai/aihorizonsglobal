@@ -1433,7 +1433,7 @@ function srMic(card, ta){
     r.onresult=(e)=>{ let fin="", tmp=""; for(let i=0;i<e.results.length;i++){ const t=e.results[i][0].transcript; if(e.results[i].isFinal) fin+=t; else tmp+=t; } said=fin;
       ta.value=((start?start+" ":"")+fin+tmp).slice(0,600); sr.idea=ta.value; };
     r.onerror=(e)=>{ if(e.error==="not-allowed"||e.error==="service-not-allowed") toast("Allow the microphone for this page, then try again."); else if(e.error!=="no-speech"&&e.error!=="aborted") toast("The mic stopped. Tap it to try again."); };
-    r.onend=()=>{ srRec=null; idle(); hint.textContent = said ? "Got it. Fix any words above, or tap the mic to add more." : "Tap and say your idea. Tap again when you're done."; };
+    r.onend=()=>{ srRec=null; idle(); hint.textContent = said ? "Got it. Fix any words above, or tap the mic to add more. Then scroll down." : "Tap and say your idea. Tap again when you're done."; };
     try{ r.start(); b.textContent="⏹ Stop"; b.classList.add("on"); hint.textContent="Listening… say your idea."; }catch(e){ srRec=null; idle(); toast("The mic didn't start. Tap it again."); }
   };
   row.append(b, hint); card.append(row);
@@ -1496,7 +1496,9 @@ function srDrawForm(box){
   const first = sr.view==="s1";
   box.append(srHead("Story Room", first ? "Screen 1 of 2: your story." : "Screen 2 of 2: your cast and episodes."));
   if(first){ const c=el("div","sr-card"); c.style.borderColor="#e3b75a"; const l=el("label","sr-q","Already have an idea? "); l.htmlFor="srIdea"; l.append(el("span","sr-hint","Optional. Skip this and just tap below."));
-    const ta=el("textarea"); ta.id="srIdea"; ta.maxLength=600; ta.rows=2; ta.placeholder="Example: Two sisters fight over their late mother's shop."; ta.value=sr.idea; ta.oninput=()=>{ sr.idea=ta.value; }; ta.style.marginTop="8px"; c.append(l, ta); srMic(c, ta); box.append(c); }
+    const ta=el("textarea"); ta.id="srIdea"; ta.maxLength=600; ta.rows=2; ta.placeholder="Example: Two sisters fight over their late mother's shop."; ta.value=sr.idea; ta.oninput=()=>{ sr.idea=ta.value; }; ta.style.marginTop="8px";
+    ta.onkeydown=(ev)=>{ if(ev.key==="Enter" && !ev.shiftKey){ ev.preventDefault(); sr.idea=ta.value; ta.blur(); const q=box.querySelectorAll(".sr-card")[1]; if(q) q.scrollIntoView({behavior:"smooth",block:"start"}); } };
+    c.append(l, ta); srMic(c, ta); c.append(Object.assign(el("p","sr-hint","Done? Your idea is saved. Now tap your choices below, then tap Next at the bottom."),{style:"margin-top:8px;font-weight:700"})); box.append(c); }
   else { const r=el("div","sr-row"); r.style.marginTop="12px"; const b=el("button","sr-back","Back"); b.type="button"; b.onclick=()=>srGo("s1"); r.append(b, el("span","sr-hint","Your story so far: "+srSummary(sr.ch))); box.append(r); }
   SR_Q.slice(first?0:5, first?5:10).forEach(([k,multi,title,opts])=>{
     const c=el("div","sr-card"); const top=el("div","sr-row sr-between"); const tt=el("div"); tt.append(el("span","sr-q",title+" ")); tt.append(el("span","sr-hint",multi?"Pick one or more":"Pick one"));
