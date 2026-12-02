@@ -1453,7 +1453,7 @@ function route(){
   if(v==="scenes"){ loadScWho(); }
   if(v==="series"){ initMove(); (scChars.length ? Promise.resolve() : loadScWho()).then(()=>{ $("mvWho").innerHTML = scWho ? "Character: <b>"+scWho.name.replace(/[<>&]/g,"")+"</b> (change it in <a href='#scenes'>2 Make posts</a>)" : "No character picked. That's okay: the prompt works for any picture."; }); }
   if(v==="story"){ srInit(); } else srStop();
-  if(v==="drops"){ const f=$("dropsFrame"); if(f && !f.src) f.src=f.dataset.src; }
+  if(v==="drops"){ const f=$("dropsFrame"); if(f && !f.src) f.src=f.dataset.src+"?v="+Date.now(); }
 
   if(v==="builder" && !loaded.builder){ loaded.builder=1; initBuilder(); }
   else if(v==="builder" && cbSeries===null) cbSeriesLoad();
