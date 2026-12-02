@@ -134,8 +134,8 @@ ol.steps.easy{font-size:15.5px;gap:10px}
 .cb-sheet input[type=file]{display:none}
 .cb-layout{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px;align-items:start}
 .cb-card-col{position:sticky;top:72px}
-body.cb-on .shell{grid-template-columns:220px minmax(0,1fr)}
-body.cb-on .side{display:none}
+body.cb-on .shell,body.wide .shell{grid-template-columns:220px minmax(0,1fr)}
+body.cb-on .side,body.wide .side{display:none}
 .cb-prog{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;margin:0 0 14px;padding:10px 14px;border-radius:14px;background:rgba(4,6,12,.82);border:1px solid rgba(155,230,255,.2);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
 .cb-prog-bar{position:absolute;left:0;right:0;bottom:0;height:3px;background:rgba(155,230,255,.12);border-radius:0 0 14px 14px;overflow:hidden}
 .cb-prog-bar i{display:block;height:100%;width:11%;background:linear-gradient(90deg,var(--neon),var(--gold));box-shadow:0 0 10px var(--neon);transition:width .35s}
@@ -171,7 +171,7 @@ body.cb-on .side{display:none}
 .cb-term pre.flash{animation:tflash .6s ease-out}
 @keyframes tflash{0%{background:#13223f;color:#fff}100%{background:#03050a}}
 @media (max-width:1100px){.cb-layout{grid-template-columns:minmax(0,1fr)}.cb-card-col{position:static;order:-1}.cb-id{max-width:420px;margin:0 auto 12px}}
-@media (max-width:980px){body.cb-on .shell{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:980px){body.cb-on .shell,body.wide .shell{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:980px){.shell{grid-template-columns:minmax(0,1fr)}.rail nav{position:static;flex-direction:row;overflow-x:auto}.rail a{white-space:nowrap}}
 
 /* ---- Two doors + Live Office (Nov 24) ---- */
@@ -276,7 +276,7 @@ background:radial-gradient(900px 520px at 8% -8%,rgba(122,15,85,.06),transparent
 .sr ol{margin:8px 0 0;padding-left:20px;font-size:15px;line-height:1.6}
 .sr-check{display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:700;min-height:44px}
 .sr-check input{width:20px;height:20px}
-.studio-tabs{grid-template-columns:repeat(5,minmax(0,1fr))}
+.studio-tabs{grid-template-columns:repeat(4,minmax(0,1fr))}
 .drops-frame{width:100%;height:calc(100vh - 190px);min-height:620px;border:0;border-radius:18px;background:#19131a;display:block}
 @media (max-width:900px){.studio-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:640px){.studio-tabs{grid-template-columns:1fr}.sr{padding:10px}.sr-pic{width:96px;height:171px}}
@@ -371,7 +371,8 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
     <a href="#team" data-view="team" class="biznav"><span class="ic">◈</span>My AI Team</a>
     <a href="#kit" data-view="kit" class="biznav"><span class="ic">▣</span>Team Installer</a>
     <div class="navlbl dc">Dream Cast · make my content</div>
-    <a href="#builder" data-view="builder" data-views="builder scenes series story drops" class="dcnav"><span class="ic">✦</span>Dream Cast studio</a>
+    <a href="#builder" data-view="builder" data-views="builder scenes series story" class="dcnav"><span class="ic">✦</span>Dream Cast studio</a>
+    <a href="#drops" data-view="drops" class="dcnav"><span class="ic">✨</span>Scene Drops</a>
     <a href="#products" data-view="products" class="dcnav"><span class="ic">🛍</span>Shop Trends</a>
     <a href="#dckit" data-view="dckit" class="dcnav"><span class="ic">✧</span>Dream Cast Installer</a>
     <div class="navlbl">Together</div>
@@ -632,7 +633,6 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
 
     <!-- SCENE DROPS -->
     <section data-pane="drops" hidden>
-      <div class="studio-tabs" data-tabs></div>
       <iframe class="drops-frame" id="dropsFrame" title="Scene Drops" data-src="drops/index.html" allow="clipboard-write; fullscreen" loading="lazy"></iframe>
     </section>
 
@@ -1444,6 +1444,7 @@ function route(){
   document.querySelectorAll("#nav a").forEach(a => a.classList.toggle("on", (a.dataset.views||a.dataset.view).split(" ").includes(v)));
   drawStudioTabs(v);
   document.body.classList.toggle("cb-on", v==="builder");
+  document.body.classList.toggle("wide", v==="drops");
   document.body.classList.toggle("dc", DC_PANES.includes(v)); curPane=v; liteApply();
   if(v==="home") viewApply();
   if(v==="team"){ loadTeam(); }
@@ -2141,7 +2142,7 @@ function drawTools(){
   others.forEach(c=>{ const b=el("button","chip",c.name); b.type="button"; b.setAttribute("aria-pressed",c.id===duoId); b.onclick=()=>{ duoId=c.id; drawTools(); }; dw.append(b); });
 }
 function drawStudioTabs(v){
-  const T=[["builder","1","Your character","Make her once"],["scenes","2","Make posts","300+ ideas"],["series","3","Make videos","Clips and series"],["story","4","Story Room","Plan a mini series"],["drops","5","Scene Drops","Copy a look"]];
+  const T=[["builder","1","Your character","Make her once"],["scenes","2","Make posts","300+ ideas"],["series","3","Make videos","Clips and series"],["story","4","Story Room","Plan a mini series"]];
   document.querySelectorAll("[data-tabs]").forEach(box=>{ box.innerHTML=""; T.forEach(t=>{ const a=el("a"); a.href="#"+t[0]; if(t[0]===v){ a.className="on"; a.setAttribute("aria-current","page"); } const b=el("b",null,t[1]); const s=el("span"); s.append(document.createTextNode(t[2])); s.append(el("small",null,t[3])); a.append(b,s); box.append(a); }); });
 }
 
