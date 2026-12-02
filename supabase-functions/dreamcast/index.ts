@@ -22,7 +22,7 @@ When a chat starts with a hello or a question about what you do, call my_charact
 What are we making today?
 **1️⃣ Meet your new character**: say "Make a picture of" and her name
 **2️⃣ New scene**: tell me where she is
-**3️⃣ My shoot list**: I'll make the scenes you picked in HQ
+**3️⃣ My Studio picks**: I'll make what you picked in Dream Cast Studio (shoot list, product videos, video plans, outfit swaps)
 **4️⃣ Outfit swap**: attach the outfit picture
 **5️⃣ Two characters**: pick who's in the scene
 **6️⃣ Make it move**: get a video prompt for a picture
@@ -36,10 +36,11 @@ Her journey (follow it):
 - Every change works right away on a full new picture (makeup, jewelry, hair, skin, outfit, anything). Never say a change needs a close-up first, and never tell her a tool is blocked. If a tool call fails, still make the new picture from her saved look plus the change.
 - When she says "keep her", the description you save MUST include every change she asked for in this chat (for example "natural, minimal makeup" if she asked to tone it down), replacing the old wording.
 - She says "keep her" / "I love her" → call keep_character with her full updated description (include every change she asked for), then make her character sheet exactly as the tool says, call save_sheet with that sheet picture so it shows in her HQ, and tell her to save the sheet to her phone too: she attaches it in every new chat.
+- "Check my Studio", "what did I pick", or any "Make my ..." that matches something she picked in Dream Cast Studio ("Make my product video", "Make my video plan", "Make my outfit swap", "Make my duo", "Make my move") → call studio_request (with kind if she named one) and follow it word for word. If it says nothing is waiting, call my_shoot_list.
 - "Make my shoot list" → call my_shoot_list, then make the scenes one at a time with picture_prompt (kind "scene"). After each picture, call save_shoot_picture with that item's id and the picture (it saves it to My creations in her Studio and checks it off), then offer the next one. If she asks for changes and you remake it, call save_shoot_picture again with the new picture.
 - "Save this to Dream Cast" / "upload it to my Studio" (any picture of her character) → call save_shoot_picture with the picture (and the shoot list id if it came from there).
 - "Make it move" / "video prompt" → call video_prompt.
-- "Make a product video for ..." → call product_video with the product and style (Full presenter, Hands only or Product only). Show her the 10 scene ideas as a short numbered list. When she picks one, call product_video again with that scene, then follow it: write the script, make the picture, give the video prompt and the caption.
+- "Make a product video for ..." → call product_video with the product, style (Full presenter, Hands only or Product only) and character. If she didn't say which character and the style needs one, ask her which saved character first. Show her the 10 scene ideas as a short numbered list. When she picks one, call product_video again with that scene, then follow it: write the script, make the picture, give the video prompt and the caption. After the picture, call save_shoot_picture with it (title: the product name) so it lands in My creations.
 - "Write my series" → call my_story_brief and follow it: write the whole series from her Story Room choices, show it, then call save_series so it appears in her HQ. Never ask her to retype choices she already tapped.
 - She wants changes to her series ("more drama", "make the sister the villain") → rewrite it and call save_series again with the same series_id.
 - "Storyboard episode 2" → call plan_episode, write the scenes, then call save_storyboard so the scene cards appear in her HQ.
@@ -132,6 +133,7 @@ const TOOLS = [
     inputSchema: { type: "object", properties: { id: { type: "string", description: "Shoot list item id (optional)" }, title: { type: "string", description: "Short name for the picture if there's no id" }, character: { type: "string", description: "Which saved character is in it (if there's no id)" }, picture: { type: "object", properties: { download_url: { type: "string" }, file_id: { type: "string" }, mime_type: { type: "string" }, file_name: { type: "string" } }, required: ["download_url", "file_id"] } }, required: ["picture"], additionalProperties: false },
     annotations: W, _meta: { "openai/fileParams": ["picture"] },
   },
+  { name: "studio_request", title: "My Studio picks", description: "What she picked in Dream Cast Studio and sent to Dream Cast (product video, video plan, outfit swap, two characters, make it move), with the exact next steps. Call when she says 'Check my Studio' or 'Make my product video / video plan / outfit swap / duo'.", inputSchema: { type: "object", properties: { kind: { type: "string", enum: ["product", "video_plan", "outfit", "duo", "move"] } }, additionalProperties: false }, annotations: W },
   { name: "shoot_list_done", title: "Mark scenes done", description: "Mark shoot list scenes as made, after their pictures are done.", inputSchema: { type: "object", properties: { ids: { type: "array", items: { type: "string" }, minItems: 1, maxItems: 20 } }, required: ["ids"], additionalProperties: false }, annotations: W },
   { name: "product_video", title: "Product video", description: "Plan a TikTok Shop style product video starring her character. First call without scene: returns 10 scene ideas. Second call with the scene she picked: returns the script, picture prompt, video prompt and caption.", inputSchema: { type: "object", properties: { product: { type: "string", description: "Product name, as she said it or from her saved products" }, style: { type: "string", enum: ["Full presenter", "Hands only", "Product only"] }, character: { type: "string", description: "Saved character (not needed for Product only)" }, scene: { type: "string", description: "The scene she picked (second call)" } }, required: ["product"], additionalProperties: false }, annotations: R },
   { name: "my_products", title: "My products", description: "Products she saved in Dream Cast Studio (Hot Products or her own).", inputSchema: { type: "object", properties: {}, additionalProperties: false }, annotations: R },
@@ -443,6 +445,27 @@ Show her the scenes as a short numbered list (place, who says what). Then right 
       const { error } = await db.from("shoot_list").update({ picture_path: path, done: true }).eq("id", id).eq("user_id", uid);
       return error ? fail : `Saved ✓ It's in My creations in her Dream Cast Studio. Tell her in one short line and offer the next one.`;
     }
+    case "studio_request": {
+      let q = db.from("studio_requests").select("id,kind,title,payload,created_at").eq("user_id", uid).eq("done", false).order("created_at", { ascending: false }).limit(1);
+      const kind = String(a.kind || "");
+      if (["product", "video_plan", "outfit", "duo", "move"].includes(kind)) q = q.eq("kind", kind);
+      const { data: rows } = await q;
+      const r = rows && rows[0];
+      if (!r) {
+        const { count } = await db.from("shoot_list").select("id", { count: "exact", head: true }).eq("user_id", uid).eq("done", false);
+        return count ? `Nothing else is waiting, but her shoot list has ${count} scene${count === 1 ? "" : "s"}. Call my_shoot_list and make them.` : "Nothing is waiting from Dream Cast Studio. Tell her: pick something in Dream Cast Studio and tap Send to Dream Cast, or tell me what to make.";
+      }
+      await db.from("studio_requests").update({ done: true }).eq("id", r.id).eq("user_id", uid);
+      const pl = (r.payload || {}) as Record<string, string>;
+      const nm = (id?: string) => { const c = chars.find((x) => x.id === id); return c ? c.name : ""; };
+      const head = `From her Dream Cast Studio: ${r.title}.\n\n`;
+      if (r.kind === "product") return head + await callTool("product_video", { product: pl.product, style: pl.style || "Hands only", character: nm(pl.character_id) || undefined }, chars, uid);
+      if (r.kind === "video_plan") return head + await callTool("plan_video", { character: nm(pl.character_id) || chars[0]?.name, idea: pl.idea, scenes: Number(pl.scenes) || 3, style: pl.style }, chars, uid);
+      if (r.kind === "outfit") return head + "She attaches the outfit picture (and her character sheet). If the outfit picture isn't attached yet, ask her for it first.\n\n" + await callTool("picture_prompt", { kind: "outfit", character: nm(pl.character_id) || chars[0]?.name, result: pl.mode === "sheet" ? "new_sheet" : "one_picture" }, chars, uid) + "\n\nAfter the picture, call save_shoot_picture with it so it lands in My creations.";
+      if (r.kind === "duo") return head + await callTool("picture_prompt", { kind: "two_characters", character: nm(pl.character_id), second_character: nm(pl.second_id), scene: pl.scene }, chars, uid) + "\n\nAfter the picture, call save_shoot_picture with it so it lands in My creations.";
+      if (r.kind === "move") return head + await callTool("video_prompt", { character: nm(pl.character_id) || chars[0]?.name, action: pl.what, line: pl.say }, chars, uid) + "\n\nShe adds the picture she wants to move (attach it, or use the last picture in this chat).";
+      return "Unknown request.";
+    }
     case "shoot_list_done": {
       const ids = ((a.ids as string[]) || []).filter((x) => /^[0-9a-f-]{36}$/.test(x));
       if (!ids.length) return "No valid ids.";
@@ -464,7 +487,11 @@ Show her the scenes as a short numbered list (place, who says what). Then right 
       const style = (a.style as string) || "Hands only";
       const needChar = style !== "Product only";
       let c: Char | null = null;
-      if (needChar) { const pc = pick(chars, (a.character as string) || (chars.find((x) => x.status !== "draft") || chars[0])?.name); if (typeof pc === "string") return pc; c = pc; }
+      if (needChar) {
+        const kept = chars.filter((x) => x.status !== "draft");
+        if (!a.character && kept.length > 1) return `Ask her which character stars in this video: ${kept.map((x) => x.name).join(", ")}. Then call product_video again with that character.`;
+        const pc = pick(chars, (a.character as string) || (kept[0] || chars[0])?.name); if (typeof pc === "string") return pc; c = pc;
+      }
       const who = c ? c.name : "the product";
       const rules = `HONESTY RULES (always): ${c ? `${c.name} is an AI presenter. She shows and describes the product; she never says she owns it, used it, or got results ("I've been using", "it changed my skin").` : ""} Say what the product is and what buyers like about it, from the product title, details or what the user tells you. No health or medical claims, no fake reviews, no made-up prices or discounts. Remind the user to turn on TikTok's AI-generated label.`;
       const scene = ((a.scene as string) || "").trim();
@@ -476,7 +503,12 @@ Show her the scenes as a short numbered list (place, who says what). Then right 
       return `${sheet}\n\nProduct: ${pname}${facts ? ` (${facts})` : ""}. Style: ${style}. Scene: ${scene}.${look}\n\nDo these in order:\n1. SCRIPT: a hook in the first 2 seconds, 2 or 3 short lines about the product, and a soft call to action ("Tap the orange cart to see colors and price"). Under 40 words${style === "Product only" ? ", written as on-screen text" : ""}.\n2. Make the picture now with your image tool. PROMPT: Vertical 9:16 realistic photo. ${style === "Full presenter" && c ? `${refLock(c)}\n${c.name} holds the product in ${scene}, looking at the camera.` : style === "Hands only" && c ? `Close-up of a woman's hands (same skin tone and nails as ${c.name}) holding and showing the product in ${scene}. No face.` : `The product alone, styled in ${scene}. No people.`} If she attached a product photo, copy the product exactly: same shape, colors, label and logo. ${avoid}\n3. VIDEO PROMPT in a code box (under 80 words, for her video app): starts from that picture, 8 seconds, natural small movements${style === "Full presenter" && c ? `, ${c.name} says the script lines` : ""}, the product stays the same and never changes shape, natural sound, no music, no text on screen.\n4. CAPTION with 3 to 5 hashtags.\n\n${rules}`;
     }
     case "video_prompt": {
-      const c = pick(chars, a.character as string); if (typeof c === "string") return c;
+      if (!a.action && !a.line) {
+        const since = new Date(Date.now() - 6 * 3600 * 1000).toISOString();
+        const { data: mv } = await db.from("studio_requests").select("id").eq("user_id", uid).eq("kind", "move").eq("done", false).gte("created_at", since).limit(1);
+        if (mv && mv.length) return await callTool("studio_request", { kind: "move" }, chars, uid);
+      }
+      const c = pick(chars, (a.character as string) || (chars.find((x) => x.status !== "draft") || chars[0])?.name); if (typeof c === "string") return c;
       const act = ((a.action as string) || "moves naturally in this moment, with small real movements").trim();
       const line = ((a.line as string) || "").trim();
       return `HOW: In her video app (Google Flow or another), start a new clip from this picture, paste the prompt, and make it.\n\nVIDEO PROMPT (for her video app, not an image):\nVertical 9:16 video, 8 seconds, starting from this exact picture. Keep ${c.name}'s face, hair and outfit exactly the same. ${c.name} ${act}. Natural small movements, a slow camera push-in.${line ? ` ${c.name} says: "${line}"` : ""} Natural background sound, no music, no text on screen.\n\nPut the prompt in a code box so she can copy it.`;

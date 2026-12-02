@@ -543,15 +543,15 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
           <div class="card"><div class="tag">Outfit swap</div><h4>Change her outfit</h4>
             <p class="tiny" style="margin:0">Love an outfit you saw? Screenshot it. Your character wears it, same face, same body.</p>
             <p class="tiny cb-l" style="margin-bottom:4px">What do you want back?</p><div class="chips" id="osMode"></div>
-            <button class="btn" type="button" id="osCopy" data-label="Copy outfit swap prompt" style="margin-top:8px">Copy outfit swap prompt</button>
-            <ol class="steps easy"><li>In ChatGPT tap <b>+</b>. Add her sheet <b>first</b>, the outfit picture <b>second</b>.</li><li>Paste and send.</li></ol></div>
+            <button class="btn" type="button" id="osSend" data-label="Send to Dream Cast ✨" style="margin-top:8px">Send to Dream Cast ✨</button> <button class="btn ghost" type="button" id="osCopy" data-label="Copy prompt instead" style="margin-top:8px">Copy prompt instead</button>
+            <ol class="steps easy"><li>Tap <b>Send to Dream Cast</b>.</li><li>In ChatGPT, attach the outfit picture and say <b>Make my outfit swap</b>.</li></ol></div>
           <div class="card"><div class="tag">Cast</div><h4>Two characters in one picture</h4>
             <p class="tiny" style="margin:0">For mini-dramas and stories. Your character (picked above) plus one more.</p>
             <p class="tiny cb-l" style="margin-bottom:4px">Second character</p><div class="chips" id="duoWho"></div>
             <label class="tiny cb-l" for="duoWhat">What are they doing?</label>
             <input type="text" id="duoWhat" maxlength="200" placeholder="Like: arguing in the bakery kitchen" style="width:100%">
-            <button class="btn" type="button" id="duoCopy" data-label="Copy two-character prompt" style="margin-top:8px">Copy two-character prompt</button>
-            <ol class="steps easy"><li>In ChatGPT tap <b>+</b>. Add the first character's sheet <b>first</b>, the second's <b>second</b>.</li><li>Paste and send.</li></ol></div>
+            <button class="btn" type="button" id="duoSend" data-label="Send to Dream Cast ✨" style="margin-top:8px">Send to Dream Cast ✨</button> <button class="btn ghost" type="button" id="duoCopy" data-label="Copy prompt instead" style="margin-top:8px">Copy prompt instead</button>
+            <ol class="steps easy"><li>Tap <b>Send to Dream Cast</b>.</li><li>In ChatGPT, attach both character sheets and say <b>Make my duo</b>.</li></ol></div>
         </div>
       </div>
       </details>
@@ -590,7 +590,7 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
           <div class="mv-in"><input type="text" id="mvSay" maxlength="200" placeholder="Like: This is my secret morning boost!"><button class="mv-mic" type="button" data-for="mvSay" aria-label="Speak instead of typing">🎤</button></div>
           <p class="tiny" id="mvMicMsg" style="margin:4px 0 0" aria-live="polite"></p>
           <p class="tiny cb-l" style="margin:12px 0 4px"><b>Pick one:</b></p>
-          <button class="btn" type="button" id="mvCopy" data-label="Quick: copy my video prompt">Quick: copy my video prompt</button>
+          <button class="btn" type="button" id="mvSend" data-label="Send to Dream Cast ✨">Send to Dream Cast ✨</button> <span class="tiny">then in ChatGPT, with the picture, say <b>Make it move</b></span><br><button class="btn ghost" type="button" id="mvCopy" data-label="Quick: copy my video prompt" style="margin-top:8px">Quick: copy my video prompt</button>
           <button class="btn ghost" type="button" id="mvAsk" data-label="Creative: have my AI write it" style="margin-top:8px">Creative: have my AI write it</button>
           <p class="tiny" id="mvNext" aria-live="polite" style="margin:8px 0 0"></p>
           <details class="tiny" style="margin-top:8px"><summary>What's the difference?</summary><p><b>Quick</b> turns your words into a ready prompt right away. <b>Creative</b> copies a message for your own Claude or ChatGPT. Paste it, add your picture, and your AI writes a fresh, more detailed prompt for you.</p></details>
@@ -619,7 +619,7 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
         <div class="mv-in"><input type="text" id="sbIdea" maxlength="240" placeholder="Like: she shows how she sets up her morning smoothie"><button class="mv-mic" type="button" data-for="sbIdea" aria-label="Speak instead of typing">🎤</button></div>
         <p class="tiny cb-l" style="margin-bottom:4px">Kind of video</p><div class="chips" id="sbStyle"></div>
         <p class="tiny cb-l" style="margin-bottom:4px">How long?</p><div class="chips" id="sbLen"></div>
-        <button class="btn" type="button" id="sbCopy" data-label="Copy my storyboard message" style="margin-top:10px">Copy my storyboard message</button>
+        <button class="btn" type="button" id="sbSend" data-label="Send to Dream Cast ✨" style="margin-top:10px">Send to Dream Cast ✨</button> <button class="btn ghost" type="button" id="sbCopy" data-label="Copy message instead" style="margin-top:10px">Copy message instead</button>
         <p class="tiny" id="sbNext" aria-live="polite" style="margin:8px 0 0"></p>
         <ol class="steps easy">
           <li>Open ChatGPT (her Project, if she has one). Attach her character sheet. Paste and send.</li>
@@ -1222,12 +1222,11 @@ body.lite .cb .tiny{font-size:13px}
         <div id="hpWhoWrap"><p class="tiny cb-l" style="margin-top:10px">Pick your character:</p>
         <div class="chips" id="hpWho"></div></div>
         <ol class="steps easy">
-          <li>Tap <b>Copy</b>. <button class="btn ghost" type="button" id="hpCopy" data-label="Copy" style="padding:4px 10px;font-size:13px">Copy</button></li>
-          <li>In ChatGPT, open your Dream Cast chat (or start one: type <b>@Dream</b>, pick Dream Cast, say <b>Hi</b>).</li>
-          <li>Paste and send. Attach a picture of the product if you have one, plus her character sheet.</li>
+          <li>Tap <button class="btn" type="button" id="hpSend" data-label="Send to Dream Cast ✨" style="padding:6px 12px;font-size:14px">Send to Dream Cast ✨</button></li>
+          <li>In ChatGPT (your Dream Cast chat, with her character sheet in it), say <b>Make my product video</b>. Attach a product picture if you have one.</li>
           <li>Dream Cast suggests 10 scenes. Pick one and it writes the script, makes her picture, and gives you the video prompt.</li>
         </ol>
-        <pre class="tiny" id="hpLine" style="white-space:pre-wrap;margin:8px 0 0"></pre>
+        <p class="tiny" style="margin:8px 0 0">No Dream Cast? <button class="btn ghost" type="button" id="hpCopy" data-label="Copy the message instead" style="padding:4px 10px;font-size:13px">Copy the message instead</button></p><pre class="tiny" id="hpLine" style="white-space:pre-wrap;margin:8px 0 0"></pre>
       </div>
 
       <div class="panel" style="margin-top:16px">
@@ -1819,6 +1818,17 @@ function openMake(p){
   $("hpLine").textContent=hpLineTxt(); hpLoadWho(); $("hpMake").scrollIntoView({behavior:"smooth",block:"center"});
 }
 $("hpCopy").onclick=e=>copyText(hpLineTxt(),e.currentTarget);
+// Send a Studio pick to Dream Cast in ChatGPT (it reads studio_requests). say = what to tell Dream Cast.
+async function sendToDC(kind, title, payload, btn, say){
+  btn.disabled=true;
+  const { error } = await sb.from("studio_requests").insert({ kind, title:String(title).slice(0,200), payload });
+  btn.disabled=false;
+  if(error){ toast("Couldn't send. Try again."); return; }
+  btn.textContent="Sent ✓"; setTimeout(()=>btn.textContent=btn.dataset.label, 4000);
+  toast("Sent ✓ In ChatGPT, tell Dream Cast: "+say);
+}
+$("hpSend").onclick=e=>{ if(!hpPick) return; if(hpStyleV!=="Product only" && !hpWho){ toast("Pick your character first"); return; }
+  sendToDC("product", "Product video: "+hpPick.title, { product:hpPick.title, style:hpStyleV, character_id: hpStyleV!=="Product only" && hpWho ? hpWho.id : null }, e.currentTarget, "Make my product video"); };
 $("mpAdd").onclick=async()=>{
   const title=($("mpTitle").value||"").trim(); if(!title){ toast("Add the product name"); $("mpTitle").focus(); return; }
   const row={title, url:($("mpUrl").value||"").trim()||null, price:($("mpPrice").value||"").trim()||null, details:($("mpDetails").value||"").trim()||null};
@@ -2132,6 +2142,9 @@ function drawTools(){
   const om=$("osMode"); if(!om) return;
   if(!drawTools.done){ drawTools.done=1;
     $("osCopy").onclick=e=>copyText(outfitPrompt(),e.currentTarget);
+    $("osSend").onclick=e=>{ if(!scWho){ toast("Pick your character above first"); return; } sendToDC("outfit", "Outfit swap for "+scWho.name, { character_id:scWho.id, mode:osMode }, e.currentTarget, "Make my outfit swap"); };
+    $("duoSend").onclick=e=>{ const b=scChars.find(c=>c.id===duoId); if(!scWho||!b){ toast(scChars.length<2?"Save 2 characters in Step 1 first":"Pick your character above and a second one here"); return; }
+      sendToDC("duo", scWho.name+" and "+b.name, { character_id:scWho.id, second_id:b.id, scene:($("duoWhat").value||"").trim() }, e.currentTarget, "Make my duo"); };
     $("duoCopy").onclick=e=>{ const t=duoPrompt(); if(!t){ toast(scChars.length<2?"Save 2 characters in Step 1 first":"Pick your character above and a second one here"); return; } copyText(t,e.currentTarget); };
   }
   om.innerHTML=""; [["One picture, white background","one"],["A new character sheet","sheet"]].forEach(([l,v])=>{ const c=el("button","chip",l); c.type="button"; c.setAttribute("aria-pressed",osMode===v); c.onclick=()=>{ osMode=v; drawTools(); }; om.append(c); });
@@ -2189,6 +2202,8 @@ function initMove(){ if(initMove.done) return; initMove.done=1;
     sl.innerHTML=""; [[3,"15 sec · 3 scenes"],[5,"30 sec · 5 scenes"],[7,"Mini story · 7 scenes"]].forEach(([n,t])=>{ const c=el("button","chip",t); c.type="button"; c.setAttribute("aria-pressed",sbLen===n); c.onclick=()=>{ sbLen=n; drawSb(); }; sl.append(c); }); };
   drawSb();
   $("sbCopy").onclick=e=>{ copyText(sbPrompt(),e.currentTarget); $("sbNext").innerHTML="<b>Copied!</b> Now open ChatGPT, attach her character sheet, paste and send."; };
+  $("mvSend").onclick=e=>{ sendToDC("move", "Make it move: "+mvWhatTxt(), { character_id: scWho?scWho.id:null, what: ($("mvWhat").value||"").trim(), say: ($("mvSay").value||"").trim() }, e.currentTarget, "Make it move"); };
+  $("sbSend").onclick=e=>{ sendToDC("video_plan", "Video plan: "+(($("sbIdea").value||"").trim()||sbStyle), { character_id: scWho?scWho.id:null, idea: ($("sbIdea").value||"").trim(), style: sbStyle, scenes: sbLen }, e.currentTarget, "Make my video plan"); };
   $("mvCopy").onclick=e=>{ copyText(mvPrompt(),e.currentTarget); $("mvNext").innerHTML="<b>Copied!</b> Now open your video app, add your ONE picture, paste and tap Generate."; };
   $("mvAsk").onclick=e=>{ copyText(mvAskMsg(),e.currentTarget); $("mvNext").innerHTML="<b>Copied!</b> Now open your Claude or ChatGPT, paste it, attach your picture and send. Copy the prompt it writes, then paste that into your video app."; };
   const box=$("mvIdeas"); MV_IDEAS.forEach(([lab,txt])=>{ const c=el("button","chip",lab); c.type="button"; c.onclick=()=>{ $("mvWhat").value=txt; box.querySelectorAll(".chip").forEach(x=>x.setAttribute("aria-pressed","false")); c.setAttribute("aria-pressed","true"); }; box.append(c); });
