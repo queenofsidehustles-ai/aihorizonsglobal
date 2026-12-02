@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dream Cast Scene Drops</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,600;6..96,800&family=Manrope:wght@400;600;700&display=swap">
+<style>
+/* VOICE: glossy, exciting, a beauty-magazine lookbook for a TikTok live
+   IDEA: a magazine's "collections" spread: big themed covers, tap one, scroll the looks
+   PICTURE: the finished images themselves, large, with the theme name set over each cover
+   COLOUR and TYPE: deep plum-charcoal, Dream Cast pink gradient, champagne gold; Bodoni Moda + Manrope
+   LAYOUT: header, cover rail of collections, then the open collection as a tall image grid; show mode for live */
+:root{color-scheme:light dark;
+--bg:light-dark(#f5eff2,#19131a);--card:light-dark(#ffffff,#251c26);--ink:light-dark(#241a22,#f7eef3);
+--soft:light-dark(#6f5d68,#bba9b5);--line:light-dark(#e7dbe2,#3a2c3a);
+--pink1:#ff4f9a;--pink2:#ff9a7b;--gold:#e8c27a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(22px,3.5vw,48px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header.band{padding-bottom:10px}
+.brand{font:700 13px Manrope;color:var(--soft);letter-spacing:.02em}
+h1{font:800 clamp(34px,5.5vw,56px)/1.03 "Bodoni Moda",Georgia,serif;margin:6px 0 8px;text-wrap:balance}
+.lede{color:var(--soft);max-width:62ch;margin:0}
+.rail{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding:18px 0 8px}
+.cov{flex:0 0 clamp(150px,19vw,210px);aspect-ratio:3/4.3;scroll-snap-align:start;border-radius:18px;position:relative;overflow:hidden;cursor:pointer;border:2px solid transparent;background:var(--card);padding:0;color:#fff;text-align:left}
+.cov img,.cov video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .5s}
+.cov:hover img,.cov:hover video{transform:scale(1.05)}
+.cov::after{content:"";position:absolute;inset:0;background:linear-gradient(to top,rgba(10,4,10,.85) 0%,rgba(10,4,10,.15) 55%,transparent)}
+.cov .nm{position:absolute;left:12px;right:12px;bottom:30px;z-index:1;font:800 clamp(20px,2.3vw,26px)/1 "Bodoni Moda",serif;text-transform:uppercase}
+.cov .ct{position:absolute;left:12px;bottom:10px;z-index:1;font-size:13px;opacity:.85}
+.cov.on{border-color:var(--pink1);box-shadow:0 0 0 3px rgba(255,79,154,.35)}
+.cov .badge{position:absolute;top:10px;left:10px;z-index:1;background:linear-gradient(90deg,var(--pink1),var(--pink2));font:700 12px Manrope;padding:4px 9px;border-radius:99px}
+.made{position:absolute;inset:0;display:grid;place-items:center}
+.xmas{background:radial-gradient(circle at 30% 20%,#b3123f,#4a0618 70%)}
+.grwm{background:radial-gradient(circle at 70% 25%,#f7b8c9,#8a3a5c 75%)}
+.glam{background:radial-gradient(circle at 40% 30%,#c98b5e,#3b1d22 75%)}
+.lips{background:radial-gradient(circle at 50% 40%,#d9467a,#3d0b22 75%)}
+.lux{background:radial-gradient(circle at 50% 30%,#3a2a12,#0d0a08 75%)}
+.made svg{width:62%;opacity:.9}
+.bar{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:end;justify-content:space-between;margin:26px 0 14px}
+h2{font:800 clamp(28px,4vw,40px)/1.05 "Bodoni Moda",serif;margin:0;text-transform:uppercase}
+.sub{color:var(--soft);margin:4px 0 0;max-width:60ch}
+.btn{font:700 15px Manrope;border:0;border-radius:99px;padding:11px 18px;min-height:44px;cursor:pointer;color:#fff;background:linear-gradient(90deg,var(--pink1),var(--pink2))}
+.btn.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
+.btn:focus-visible,.cov:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:16px}
+.card{background:var(--card);border-radius:18px;overflow:hidden;display:flex;flex-direction:column;border:1px solid var(--line)}
+.ph{aspect-ratio:9/14;position:relative;cursor:zoom-in;background:#000}
+.ph img,.ph video{width:100%;height:100%;object-fit:cover;display:block}
+.todo{aspect-ratio:9/14;display:flex;flex-direction:column;justify-content:flex-end;padding:16px;color:#fff;position:relative;overflow:hidden}
+.todo .tag{position:absolute;top:12px;left:12px;background:rgba(255,255,255,.18);backdrop-filter:blur(4px);font:700 12px Manrope;padding:4px 9px;border-radius:99px}
+.todo p{margin:0;font-size:14px;line-height:1.45;opacity:.92;display:-webkit-box;-webkit-line-clamp:7;-webkit-box-orient:vertical;overflow:hidden}
+.meta{padding:12px 14px 14px;display:flex;flex-direction:column;gap:10px;flex:1}
+.meta b{font:700 17px/1.2 Manrope}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.meta .btn{align-self:flex-start;padding:9px 15px;min-height:40px;font-size:14px}
+.male{font-size:12px;color:var(--gold);font-weight:700}
+.note{margin-top:22px;padding:16px 18px;border-radius:16px;background:var(--card);border:1px dashed var(--line);color:var(--soft);font-size:15px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,30px);opacity:0;background:#111;color:#fff;padding:10px 18px;border-radius:99px;font-weight:700;transition:.25s;z-index:30}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+.show{position:fixed;inset:0;background:rgba(8,3,8,.96);z-index:20;display:none;grid-template-rows:1fr auto;padding:16px}
+.show.on{display:grid}
+.show video{max-height:100%;max-width:100%;margin:auto;border-radius:14px;min-height:0;align-self:center}
+.show img{max-height:100%;max-width:100%;margin:auto;border-radius:14px;object-fit:contain;min-height:0;align-self:center}
+.show .cap{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;color:#fff;padding-top:12px}
+.show .cap span{font:800 22px "Bodoni Moda",serif;min-width:10ch;text-align:center}
+.show .btn.ghost{color:#fff;border-color:#555}
+textarea.fb{position:fixed;left:-9999px}
+@media(prefers-reduced-motion:reduce){.cov img,.toast{transition:none}}
+@media(max-width:600px){.cov{flex-basis:44vw}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+  <div class="brand">Dream Cast Studio · Scene Drops</div>
+  <h1>Pick a vibe. Copy the scene. Watch her come to life.</h1>
+  <p class="lede">Every picture here was made with Dream Cast characters. Tap a collection, then copy any scene into Dream Cast in ChatGPT. Your character stays the same, and only the scene changes.</p>
+  <div class="rail" id="rail" role="tablist" aria-label="Collections"></div>
+</div></header>
+<main class="band" style="padding-top:0"><div class="wrap" id="view"></div></main>
+<div class="show" id="show" role="dialog" aria-label="Show mode">
+  <img id="sImg" alt=""><video id="sVid" muted loop playsinline autoplay></video>
+  <div class="cap"><button class="btn ghost" id="sPrev">Previous</button><span id="sName"></span><button class="btn ghost" id="sNext">Next</button><button class="btn" id="sCopy">Copy scene</button><button class="btn ghost" id="sClose">Close</button></div>
+</div>
+<div class="toast" id="toast">Copied. Paste it in.</div>
+<textarea class="fb" id="fb" aria-hidden="true"></textarea>
+<script>
+{
+const KEEP="Use my Dream Cast character exactly as on the reference sheet (same face, skin tone, hair and body). ";
+const END=" Vertical 9:16, photorealistic, natural skin texture, editorial lighting, high detail.";
+const C=[
+{id:"christmas-magic",name:"Christmas Magic",cls:"xmas",badge:"New drop",sub:"Holiday glam, cozy mornings and party nights. Make two or three before your live so this cover fills with her pictures.",
+ icon:'<svg viewBox="0 0 100 100" fill="none" stroke="#fff" stroke-width="3"><path d="M50 8l7 14 15 2-11 10 3 15-14-7-14 7 3-15-11-10 15-2z" fill="#e8c27a" stroke="none"/><path d="M50 40L22 88h56z"/><path d="M34 66h32M28 78h44"/></svg>',
+ items:[
+ ["Velvet & Tree Lights","burgundy velvet off-shoulder gown, standing beside a tall flocked Christmas tree in a gilded ballroom, warm chandelier glow, glancing back over her shoulder.",0,0,"She glances over her shoulder at the camera, tree lights twinkle, slow orbit around her."],
+ ["Cozy Christmas Morning","oversized cream cable-knit sweater and fuzzy socks, sitting on the floor by the Christmas tree opening a gift tied with gold ribbon, mug of cocoa beside her, soft morning window light, candid laugh."],
+ ["Holiday Party Glam","silver sequin mini dress, champagne flute in hand, dark cocktail lounge with gold garland and blurred twinkle lights, mid-laugh with friends out of focus behind her."],
+ ["Snowy City Stroll","camel wool coat, cream scarf, leather gloves, carrying shopping bags down a snowy New York street lined with glowing Christmas shop windows at dusk."],
+ ["Red Sweater Classic","red fair-isle knit sweater, kitchen decorated with garland and candles, holding a tray of fresh-baked Christmas cookies, warm and joyful."],
+ ["Christmas Eve Fireside","emerald silk pajama set, curled up on a velvet sofa by a stone fireplace with stockings hung, reading a Christmas card, warm firelight."],
+ ["Dapper Holiday","deep green velvet blazer over a black turtleneck, standing beside a decorated Christmas tree in a luxury penthouse with city lights behind, confident half smile.",1]]},
+{id:"get-ready-with-me",name:"Get Ready With Me",cls:"grwm",cover:"glow-pink",sub:"The routine people watch to the end. These turn into GRWM videos when you animate them.",
+ items:[
+ ["Pink Glow Routine","white plush robe, applying pink serum with a dropper, pink skincare bottles on a marble vanity, bright spa bathroom.","glow-pink"],
+ ["Mirror Moment","satin robe, hair in a claw clip, seated at a vanity with a bulb-lit mirror, holding a makeup brush mid-stroke, reflection visible, phone on a tripod as if filming.",0,0,"She sweeps blush onto her cheek, then turns to the camera and smiles."],
+ ["Robe to Ready","two-panel side-by-side image of the same character in the same room and pose. Left: bare face, silk bonnet, robe, holding coffee. Right: fully glammed in a sleek black dress, hair done."],
+ ["Outfit Pick","walk-in closet with warm lighting, holding up two dresses and deciding, playful expression."],
+ ["Hair Day","sitting at the vanity styling her hair with a small brush, hair products lined up on the counter, focused and happy."],
+ ["Final Spritz","fully dressed for a night out, spraying perfume by the front door, keys and handbag in hand, last look in a hallway mirror."]]},
+{id:"glam-lab",name:"Glam Lab",cls:"glam",sub:"Makeup tutorial scenes, step by step. Post them as a carousel or animate each step.",
+ icon:'<svg viewBox="0 0 100 100" fill="none" stroke="#fff" stroke-width="3"><rect x="40" y="44" width="20" height="46" rx="4"/><path d="M42 44V28c0-10 16-10 16 0v16"/><circle cx="76" cy="24" r="8" fill="#e8c27a" stroke="none"/></svg>',
+ items:[
+ ["Skin Prep","close-up, applying primer with her fingertips, dewy fresh skin, clean bright bathroom light."],
+ ["Half-Face Foundation","close-up beauty shot, left half of her face bare and right half finished with flawless foundation, holding a damp beauty sponge."],
+ ["Soft Glam Eyes","close-up, eyes gently closed, applying warm bronze eyeshadow with a fluffy brush, open palette in frame."],
+ ["Lash Moment","applying false lashes with tweezers while looking into a round mirror, ring light catchlights in her eyes."],
+ ["Blush Placement","tapping rosy blush high on her cheekbones with a brush, glowing skin, soft smile.",0,0,"The brush sweeps across her cheek, her eyes lift to the camera."],
+ ["The 4-Step Grid","2x2 grid of the same character's face in four makeup steps, labeled 1 bare, 2 base, 3 eyes, 4 finished soft glam."]]},
+{id:"lip-combo-club",name:"Lip Combo Club",cls:"lips",badge:"Trending",sub:"Liner plus gloss: the before-and-after people stop scrolling for. Animate the gloss going on slowly for a video.",
+ icon:'<svg viewBox="0 0 100 100" fill="none" stroke="#fff" stroke-width="3"><path d="M10 50c12-14 22-18 30-10 4-4 16-4 20 0 8-8 18-4 30 10-14 18-30 24-40 24S24 68 10 50z" fill="rgba(255,255,255,.15)"/><path d="M10 50c20 6 60 6 80 0"/></svg>',
+ items:[
+ ["Liner First","extreme close-up of her lips being lined with a brown lip liner, slightly overlined, steady hand, soft studio light."],
+ ["Gloss Pop","extreme close-up, applying clear high-shine gloss with a doe-foot wand over brown liner, glossy reflection.",0,0,"The gloss wand glides slowly across her lower lip, she presses her lips together and smiles."],
+ ["The Combo Reveal","close-up smile with a finished brown liner and nude gloss combo, holding the liner and gloss up beside her face."],
+ ["Berry Holiday Lip","deep berry liner with cherry-red gloss, festive gold earrings, close-up portrait, warm holiday bokeh."],
+ ["Swatch Flat Lay","overhead flat lay of four lip liners and four glosses on a marble tray, matching swatches on her inner forearm."],
+ ["Before & After Lips","two-panel close-up of the same lips: left bare and natural, right finished with a glossy liner combo."]]},
+{id:"luxury-era",name:"Luxury Era",cls:"lux",badge:"Starring Simone",sub:"Penthouses, yachts, private jets. The life people want to step into, and the content brands pay for.",
+ icon:'<svg viewBox="0 0 100 100" fill="none" stroke="#fff" stroke-width="3"><path d="M20 40l12-16h36l12 16-30 40z" fill="rgba(232,194,122,.25)"/><path d="M20 40h60M38 24l-6 16 18 40 18-40-6-16"/></svg>',
+ items:[
+ ["Penthouse Night","black satin slip dress and diamond studs, standing at a floor-to-ceiling penthouse window high above a glittering city at night, champagne flute in hand, glancing back over her shoulder.",0,0,"She turns slowly from the window toward the camera and takes a slow sip of champagne, city lights twinkling behind her, gentle push-in."],
+ ["Yacht Deck","white linen co-ord and gold sunglasses, lounging on the deck of a sleek white yacht on turquoise water, golden afternoon sun, wind in her hair.",0,0,"The yacht glides forward, her hair moves in the breeze, she lowers her sunglasses and smiles at the camera."],
+ ["Paris Morning","cream silk robe over a matching set, on a Paris hotel balcony with the Eiffel Tower in the distance, croissant and latte on a small marble table, soft morning light.",0,0,"She lifts the latte, laughs softly, curtains drift in the breeze behind her."],
+ ["Private Jet","camel cashmere coat, black sunglasses, designer tote, walking up the stairs of a private jet on the tarmac at golden hour.",0,0,"She climbs two steps, pauses, turns and looks back over her shoulder at the camera."],
+ ["Five-Star Arrival","tailored ivory pantsuit and sunglasses, stepping out of a black luxury SUV in front of a five-star hotel entrance at dusk, doorman holding the door.",0,0,"Her heel touches the ground as she steps out, adjusts her sunglasses and walks toward the camera."],
+ ["Boutique Street","emerald silk dress, several luxury shopping bags, walking out of an upscale designer boutique on a palm-lined street, bright sun.",0,0,"She walks toward the camera mid-stride, bags swinging, flips her hair with a confident smile."],
+ ["Rooftop Infinity Pool","black one-piece swimsuit and oversized hat, sitting on the edge of a rooftop infinity pool overlooking a desert city skyline at sunset, gold jewelry.",0,0,"She kicks her feet softly in the water, ripples spread, she looks over at the camera and smiles."],
+ ["Black Tie Gala","floor-length champagne sequin gown, descending a grand marble staircase at a black-tie gala under crystal chandeliers.",0,0,"She descends one step at a time, gown shimmering, a slow camera tilt up to her face."],
+ ["Black Tie Gentleman","all-black tuxedo, gold watch, adjusting his cufflink in a dark luxury lounge, serious and magnetic.",1,0,"He adjusts his cufflink, looks up into the camera, slight smirk."]]},
+{id:"soft-life",name:"Soft Life",cover:"soft-rooftop",sub:"Everyday lifestyle: cafés, walks, workouts, slow mornings. Easy daily posts.",
+ items:[
+ ["Rooftop Sunset","black sports bra and leggings, white sneakers, leaning on a glass rooftop railing at sunset over a city skyline, holding a water bottle.","soft-rooftop",0,"She sips from her water bottle and turns toward the sunset, breeze in her hair."],
+ ["Golden Hour Walk","black crop top and leggings, iced coffee in hand, walking a tree-lined sidewalk past cafés at golden hour.","soft-walk"],
+ ["Cozy Laptop Day","sitting cross-legged on a cream sofa with a laptop, sage-and-cream living room, plants, warm afternoon light.","soft-laptop"],
+ ["Rainy Night Café","grey knit lounge set, holding a cappuccino in a cozy café by a rain-streaked window at night, candles glowing.","soft-rain"],
+ ["Sunlit Latte","light blue knit set, sitting in a café window seat holding a latte, soft morning sun.","soft-latte"],
+ ["Accra Market Day","yellow floral sundress, browsing colorful kente fabrics at an outdoor market in Accra, bright daylight.","soft-accra"],
+ ["Smoothie Prep","mocha sports bra and leggings, pouring a green smoothie from a blender, fresh fruit on the counter, bright white kitchen.","soft-smoothie"],
+ ["Pilates Morning","sage leggings and sports bra, cream cropped cardigan, white socks, sitting on a reformer in a bright Pilates studio.","soft-pilates"],
+ ["Athleisure Errand","sage athleisure set and white sneakers, carrying a water bottle down a city sidewalk.","soft-sidewalk"],
+ ["Off Duty","white tank top, straight blue jeans and white sneakers, walking a downtown sidewalk, relaxed smile.","soft-jeans"]]},
+{id:"drama-series",name:"Drama Series",cover:"drama-toast",sub:"The same characters, starring in their own mini series. Built in the Story Room.",
+ items:[
+ ["Brunch Is Over","four friends at a rooftop brunch with a city skyline behind them, one gasping over her mimosa as a secret drops.","drama-brunch1"],
+ ["The Confrontation","woman in a cream blazer mid-argument across a brunch table, flowers and champagne glasses, tense expression.","drama-brunch2"],
+ ["Engagement Toast","couple in cream and black raising champagne on a lantern-lit terrace over the ocean at twilight.","drama-toast"],
+ ["The Brothers","two men in dark suits on a lantern-lit terrace at dusk, one slowly clapping, the other unreadable.","drama-men",1],
+ ["Secret Text","seen from behind, a woman in cream reading a shocking text at a terrace party, champagne in her other hand, ocean at dusk.","drama-glance"]]}
+];
+const ORD=["luxury-era","soft-life","get-ready-with-me","christmas-magic","lip-combo-club","glam-lab","drama-series"];C.sort((a,b)=>ORD.indexOf(a.id)-ORD.indexOf(b.id));
+const $=s=>document.querySelector(s), esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const prompt=t=>KEEP+t+END;
+const VID={"Penthouse Night":"penthouse","Velvet & Tree Lights":"christmas","Mirror Moment":"grwm","Gloss Pop":"lips","Blush Placement":"glam","Yacht Deck":"yacht","Soft Glam Eyes":"eyes","Lash Moment":"lash","Berry Holiday Lip":"berry","Holiday Party Glam":"party","Cozy Christmas Morning":"xmorning"};
+const CV={"luxury-era":"penthouse","christmas-magic":"christmas","get-ready-with-me":"grwm","lip-combo-club":"lips","glam-lab":"glam"};
+const media=it=>VID[it[0]]?{v:VID[it[0]]}:(typeof it[2]==="string"?{i:it[2]}:null);
+let cur=C[0], shown=[], si=0;
+function cover(c){
+  const pics=c.items.filter(i=>media(i)).length;
+  const inner=CV[c.id]?`<video src="vid/${CV[c.id]}.mp4" autoplay muted loop playsinline></video>`:c.cover?`<img src="img/${c.cover}.jpg" alt="" loading="lazy">`:`<div class="made ${c.cls}">${c.icon}</div>`;
+  return `<button class="cov${c===cur?' on':''}" role="tab" aria-selected="${c===cur}" data-id="${c.id}">${inner}${c.badge?`<span class="badge">${c.badge}</span>`:''}<span class="nm">${esc(c.name)}</span><span class="ct">${c.items.length} scenes${pics?'':' · ready to make'}</span></button>`;
+}
+function card(it,k){
+  const [n,t,img,m,mo]=it, md=media(it), has=!!md, male=(m||img===1)?'<span class="male">Works for male characters</span>':'';
+  const top=has?`<div class="ph" data-k="${k}">${md&&md.v?`<video src="vid/${md.v}.mp4" autoplay muted loop playsinline></video>`:`<img src="img/${img}.jpg" alt="${esc(n)}" loading="lazy">`}</div>`
+    :`<div class="todo ${cur.cls||'glam'}"><span class="tag">Make it live</span><p>${esc(t)}</p></div>`;
+  return `<article class="card">${top}<div class="meta"><b>${esc(n)}</b>${male}<div class="row"><button class="btn" data-copy="${k}">Copy scene</button>${mo?`<button class="btn ghost" data-motion="${k}">Copy motion</button>`:''}</div></div></article>`;
+}
+function render(){
+  $("#rail").innerHTML=C.map(cover).join("");
+  shown=cur.items.map((it,k)=>({it,k})).filter(o=>media(o.it));
+  $("#view").innerHTML=`<div class="bar"><div><h2>${esc(cur.name)}</h2><p class="sub">${esc(cur.sub)}</p></div>${shown.length?'<button class="btn" id="showBtn">Show mode for the live</button>':''}</div>
+  <div class="grid">${cur.items.map(card).join("")}</div>
+  ${shown.length<cur.items.length?'<div class="note">These tiles are waiting for Simone. Copy scene into Dream Cast for the picture, then Copy motion into Flow with that picture to bring her to life.</div>':''}`;
+}
+function go(id){cur=C.find(c=>c.id===id)||C[0];render();}
+function copy(text){
+  const ok=()=>{const t=$("#toast");t.classList.add("on");setTimeout(()=>t.classList.remove("on"),1600)};
+  try{navigator.clipboard.writeText(text).then(ok,()=>fb(text,ok))}catch(e){fb(text,ok)}
+}
+function fb(text,ok){const a=$("#fb");a.value=text;a.select();try{document.execCommand("copy");ok()}catch(e){}}
+function openShow(k){si=Math.max(0,shown.findIndex(o=>o.k===k));paint();$("#show").classList.add("on");}
+function paint(){const o=shown[si],md=media(o.it),im=$("#sImg"),vd=$("#sVid");if(md.v){im.style.display="none";vd.style.display="";vd.src=`vid/${md.v}.mp4`;try{vd.play()}catch(e){}}else{vd.style.display="none";vd.removeAttribute("src");im.style.display="";im.src=`img/${md.i}.jpg`;im.alt=o.it[0];}$("#sName").textContent=o.it[0];}
+function step(d){si=(si+d+shown.length)%shown.length;paint();}
+document.addEventListener("click",e=>{
+  const cv=e.target.closest(".cov"); if(cv){location.hash=cv.dataset.id;return}
+  const cp=e.target.closest("[data-copy]"); if(cp){copy(prompt(cur.items[+cp.dataset.copy][1]));return}
+  const mv=e.target.closest("[data-motion]"); if(mv){copy(cur.items[+mv.dataset.motion][4]+" Keep her face and outfit exactly the same. Smooth, cinematic, 8 seconds.");return}
+  const ph=e.target.closest(".ph"); if(ph){openShow(+ph.dataset.k);return}
+  if(e.target.id==="showBtn")openShow(shown[0].k);
+  if(e.target.id==="sPrev")step(-1); if(e.target.id==="sNext")step(1);
+  if(e.target.id==="sCopy")copy(prompt(shown[si].it[1]));
+  if(e.target.id==="sClose")$("#show").classList.remove("on");
+});
+document.addEventListener("keydown",e=>{if(!$("#show").classList.contains("on"))return;
+  if(e.key==="ArrowRight")step(1);if(e.key==="ArrowLeft")step(-1);if(e.key==="Escape")$("#show").classList.remove("on");});
+window.addEventListener("hashchange",()=>go(location.hash.slice(1)));
+go(location.hash.slice(1));
+}
+</script>
+</body>
+</html>
