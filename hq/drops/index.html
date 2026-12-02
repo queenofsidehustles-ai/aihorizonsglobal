@@ -60,15 +60,16 @@ h2{font:800 clamp(28px,4vw,40px)/1.05 "Bodoni Moda",serif;margin:0;text-transfor
 .meta .btn{align-self:flex-start;padding:9px 15px;min-height:40px;font-size:14px}
 .male{font-size:12px;color:var(--gold);font-weight:700}
 .note{margin-top:22px;padding:16px 18px;border-radius:16px;background:var(--card);border:1px dashed var(--line);color:var(--soft);font-size:15px}
-.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,30px);opacity:0;background:#111;color:#fff;padding:10px 18px;border-radius:99px;font-weight:700;transition:.25s;z-index:30}
+.toast{pointer-events:none;position:fixed;left:50%;top:16px;bottom:auto;transform:translate(-50%,-20px);opacity:0;background:#111;color:#fff;padding:10px 18px;border-radius:99px;font-weight:700;transition:.25s;z-index:30}
 .who{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}.who .chip{font:700 14px Manrope;border-radius:99px;padding:8px 14px;min-height:40px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}.who .chip[aria-pressed=true]{background:linear-gradient(90deg,var(--pink1),var(--pink2));color:#fff;border-color:transparent}.howto{margin:12px 0 0;padding:12px 14px;border-radius:14px;background:var(--card);border:1px solid var(--line);font-size:15px}
 .btn.done{background:#1f9d5a}
 .manual{position:fixed;inset:0;background:rgba(8,3,8,.7);z-index:40;display:none;place-items:center;padding:16px}.manual.on{display:grid}.manual>div{background:var(--card);color:var(--ink);border-radius:18px;padding:20px;max-width:520px;width:100%;display:grid;gap:10px}.manual p{margin:0;color:var(--soft)}.manual textarea{width:100%;min-height:150px;font:15px/1.5 Manrope,sans-serif;border-radius:10px;padding:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
 .toast.on{opacity:1;transform:translate(-50%,0)}
-.show{position:fixed;inset:0;background:rgba(8,3,8,.96);z-index:20;display:none;grid-template-rows:1fr auto;padding:16px}
+.show{position:fixed;inset:0;background:rgba(8,3,8,.96);z-index:20;display:none;grid-template-rows:minmax(0,1fr) auto;padding:16px}
+.show .x{position:absolute;top:10px;right:12px;z-index:2;width:44px;height:44px;border-radius:50%;border:1px solid #555;background:rgba(0,0,0,.6);color:#fff;font-size:24px;line-height:1;cursor:pointer}
 .show.on{display:grid}
-.show video{max-height:100%;max-width:100%;margin:auto;border-radius:14px;min-height:0;align-self:center}
-.show img{max-height:100%;max-width:100%;margin:auto;border-radius:14px;object-fit:contain;min-height:0;align-self:center}
+.show video{height:100%;object-fit:contain;max-height:100%;max-width:100%;margin:auto;border-radius:14px;min-height:0;align-self:center}
+.show img{height:100%;max-height:100%;max-width:100%;margin:auto;border-radius:14px;object-fit:contain;min-height:0;align-self:center}
 .show .cap{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;color:#fff;padding-top:12px}
 .show .cap span{font:800 22px "Bodoni Moda",serif;min-width:10ch;text-align:center}
 .show .btn.ghost{color:#fff;border-color:#555}
@@ -88,8 +89,9 @@ textarea.fb{position:fixed;left:-9999px}
 </div></header>
 <main class="band" style="padding-top:0"><div class="wrap" id="view"></div></main>
 <div class="show" id="show" role="dialog" aria-label="Show mode">
+  <button class="x" id="sX" type="button" aria-label="Close">×</button>
   <img id="sImg" alt=""><video id="sVid" muted loop playsinline autoplay></video>
-  <div class="cap"><button class="btn ghost" id="sPrev">Previous</button><span id="sName"></span><button class="btn ghost" id="sNext">Next</button><button class="btn" id="sCopy">Copy scene</button><button class="btn ghost" id="sClose">Close</button></div>
+  <div class="cap"><button class="btn ghost" id="sPrev">Previous</button><span id="sName"></span><button class="btn ghost" id="sNext">Next</button><button class="btn" id="sShoot" hidden>+ Add to shoot list</button><button class="btn" id="sCopy">Copy scene</button><button class="btn ghost" id="sClose">Close</button></div>
 </div>
 <div class="toast" id="toast">Copied ✓ Now paste it into Dream Cast in ChatGPT</div>
 <div class="manual" id="manual"><div><b>Copy this scene</b><p>Your browser blocked the copy. Press Cmd + C (Ctrl + C on Windows), then paste it in ChatGPT.</p><textarea id="manualTxt" readonly></textarea><button class="btn" id="manualClose" type="button">Done</button></div></div>
@@ -184,7 +186,7 @@ async function initBridge(){
 function drawWho(){
   const b=$("#bridge"); if(!BR||!b) return;
   b.innerHTML=`<div class="howto"><b>How it works:</b> pick who's in the shoot, tap <b>+ Add to shoot list</b> on the looks you want, then in ChatGPT tell Dream Cast: <b>Make my shoot list</b>. It makes them with your saved character.</div>`+
-   (CH.length?`<div class="who"><b>Who's in the shoot?</b>${CH.map(c=>`<button class="chip" type="button" data-who="${esc(c.id)}" aria-pressed="${!!WHO&&WHO.id===c.id}">${esc(c.name)}</button>`).join("")}</div>`:`<p class="howto">Make your character first in <b>1 · Your character</b>, then come back here.</p>`);
+   (CH.length?`<div class="who"><b>Who's in the shoot?</b>${CH.map(c=>`<button class="chip" type="button" data-who="${esc(c.id)}" aria-pressed="${!!WHO&&WHO.id===c.id}">${esc(c.name)}</button>`).join("")}</div>`:`<p class="howto">Make your character first in <b>Dream Cast studio → 1 · Your character</b>, then come back here.</p>`);
 }
 const VID={"Penthouse Night":"penthouse","Velvet & Tree Lights":"christmas","Mirror Moment":"grwm","Gloss Pop":"lips","Blush Placement":"glam","Yacht Deck":"yacht","Soft Glam Eyes":"eyes","Lash Moment":"lash","Berry Holiday Lip":"berry","Holiday Party Glam":"party","Cozy Christmas Morning":"xmorning","Pink Glow Routine":"pinkglow","Sunlit Latte":"latte","Pilates Morning":"pilates","Reformer Flow":"reformer","Athleisure Errand":"errand","Sunday Reset":"reset","Smoothie Prep":"smoothie","Resort Season":"resort","Accra Market Day":"accra","Brunch Is Over":"brunch","Engagement Toast":"cali1","Secret Text":"cali2","Dubai Gala Entrance":"dubai1","The Red Dress Stare":"dubai2"};
 const CV={"luxury-era":"penthouse","soft-life":"pilates","christmas-magic":"christmas","get-ready-with-me":"grwm","lip-combo-club":"lips","glam-lab":"glam","drama-series":"brunch"};
@@ -217,7 +219,7 @@ function copy(text,btn){
 }
 function fb(text,ok,bad){const a=$("#fb");a.value=text;a.select();let done=false;try{done=document.execCommand("copy")}catch(e){} done?ok():bad();}
 async function shoot(btn){
-  if(!BR) return; if(!WHO){ toastMsg("Make your character first in 1 · Your character"); return; }
+  if(!BR) return; if(!WHO){ toastMsg("Make your character first in Dream Cast studio → 1 · Your character"); return; }
   const it=cur.items[+btn.dataset.shoot]; btn.disabled=true;
   let ok=false; try{ ok=await BR.add(it[0], it[1], cur.name, WHO.id); }catch(e){}
   btn.disabled=false;
@@ -226,7 +228,7 @@ async function shoot(btn){
 }
 function toastMsg(m){const t=$("#toast");t.textContent=m;t.classList.add("on");setTimeout(()=>{t.classList.remove("on");t.textContent="Copied ✓ Now paste it into Dream Cast in ChatGPT"},3000);}
 function openShow(k){si=Math.max(0,shown.findIndex(o=>o.k===k));paint();$("#show").classList.add("on");}
-function paint(){const o=shown[si],md=media(o.it),im=$("#sImg"),vd=$("#sVid");if(md.v){im.style.display="none";vd.style.display="";vd.src=`vid/${md.v}.mp4`;try{vd.play()}catch(e){}}else{vd.style.display="none";vd.removeAttribute("src");im.style.display="";im.src=`img/${md.i}.jpg`;im.alt=o.it[0];}$("#sName").textContent=o.it[0];}
+function paint(){const o=shown[si],md=media(o.it),im=$("#sImg"),vd=$("#sVid");if(md.v){im.style.display="none";vd.style.display="";vd.src=`vid/${md.v}.mp4`;try{vd.play()}catch(e){}}else{vd.style.display="none";vd.removeAttribute("src");im.style.display="";im.src=`img/${md.i}.jpg`;im.alt=o.it[0];}$("#sName").textContent=o.it[0];const sb=$("#sShoot");sb.hidden=!BR;sb.textContent="+ Add to shoot list";sb.classList.remove("done");}
 function step(d){si=(si+d+shown.length)%shown.length;paint();}
 document.addEventListener("click",e=>{
   const cv=e.target.closest(".cov"); if(cv){location.hash=cv.dataset.id;return}
@@ -239,7 +241,8 @@ document.addEventListener("click",e=>{
   if(e.target.id==="sPrev")step(-1); if(e.target.id==="sNext")step(1);
   if(e.target.id==="sCopy")copy(prompt(shown[si].it[1]),e.target);
   if(e.target.id==="manualClose")$("#manual").classList.remove("on");
-  if(e.target.id==="sClose")$("#show").classList.remove("on");
+  if(e.target.id==="sClose"||e.target.id==="sX"||e.target.id==="show")$("#show").classList.remove("on");
+  if(e.target.id==="sShoot"){const o=shown[si];const b=e.target;b.dataset.shoot=o.k;shoot(b);}
 });
 document.addEventListener("keydown",e=>{if(!$("#show").classList.contains("on"))return;
   if(e.key==="ArrowRight")step(1);if(e.key==="ArrowLeft")step(-1);if(e.key==="Escape")$("#show").classList.remove("on");});
