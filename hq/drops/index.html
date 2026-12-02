@@ -110,6 +110,7 @@ const C=[
  ["Robe to Ready","two-panel side-by-side image of the same character in the same room and pose. Left: bare face, silk bonnet, robe, holding coffee. Right: fully glammed in a sleek black dress, hair done."],
  ["Outfit Pick","walk-in closet with warm lighting, holding up two dresses and deciding, playful expression."],
  ["Hair Day","sitting at the vanity styling her hair with a small brush, hair products lined up on the counter, focused and happy."],
+ ["Sunday Reset","oversized beige knit set, curled up on a cream sofa with soft-life decor, showing off a pink lip oil and applying it, chatting happily to the camera.",0,0,"She dabs on the lip oil, smiles and talks to the camera, soft natural light."],
  ["Final Spritz","fully dressed for a night out, spraying perfume by the front door, keys and handbag in hand, last look in a hallway mirror."]]},
 {id:"glam-lab",name:"Glam Lab",cls:"glam",sub:"Makeup tutorial scenes, step by step. Post them as a carousel or animate each step.",
  icon:'<svg viewBox="0 0 100 100" fill="none" stroke="#fff" stroke-width="3"><rect x="40" y="44" width="20" height="46" rx="4"/><path d="M42 44V28c0-10 16-10 16 0v16"/><circle cx="76" cy="24" r="8" fill="#e8c27a" stroke="none"/></svg>',
@@ -139,6 +140,7 @@ const C=[
  ["Five-Star Arrival","tailored ivory pantsuit and sunglasses, stepping out of a black luxury SUV in front of a five-star hotel entrance at dusk, doorman holding the door.",0,0,"Her heel touches the ground as she steps out, adjusts her sunglasses and walks toward the camera."],
  ["Boutique Street","emerald silk dress, several luxury shopping bags, walking out of an upscale designer boutique on a palm-lined street, bright sun.",0,0,"She walks toward the camera mid-stride, bags swinging, flips her hair with a confident smile."],
  ["Rooftop Infinity Pool","black one-piece swimsuit and oversized hat, sitting on the edge of a rooftop infinity pool overlooking a desert city skyline at sunset, gold jewelry.",0,0,"She kicks her feet softly in the water, ripples spread, she looks over at the camera and smiles."],
+ ["Resort Season","cream halter top and shorts set, wide straw hat, gold necklace, walking along an oceanfront infinity pool in bright sun.",0,0,"She walks toward the camera, tips her hat and smiles, ocean sparkling behind her."],
  ["Black Tie Gala","floor-length champagne sequin gown, descending a grand marble staircase at a black-tie gala under crystal chandeliers.",0,0,"She descends one step at a time, gown shimmering, a slow camera tilt up to her face."],
  ["Black Tie Gentleman","all-black tuxedo, gold watch, adjusting his cufflink in a dark luxury lounge, serious and magnetic.",1,0,"He adjusts his cufflink, looks up into the camera, slight smirk."]]},
 {id:"soft-life",name:"Soft Life",cover:"soft-rooftop",sub:"Everyday lifestyle: cafés, walks, workouts, slow mornings. Easy daily posts.",
@@ -151,6 +153,7 @@ const C=[
  ["Accra Market Day","yellow floral sundress, browsing colorful kente fabrics at an outdoor market in Accra, bright daylight.","soft-accra"],
  ["Smoothie Prep","mocha sports bra and leggings, pouring a green smoothie from a blender, fresh fruit on the counter, bright white kitchen.","soft-smoothie"],
  ["Pilates Morning","sage leggings and sports bra, cream cropped cardigan, white socks, sitting on a reformer in a bright Pilates studio.","soft-pilates"],
+ ["Reformer Flow","sage leggings and sports bra, doing a slow lunge stretch on a Pilates reformer in a bright minimalist studio with plants.",0,0,"She flows forward into the stretch and back, calm and strong, gentle camera drift."],
  ["Athleisure Errand","sage athleisure set and white sneakers, carrying a water bottle down a city sidewalk.","soft-sidewalk"],
  ["Off Duty","white tank top, straight blue jeans and white sneakers, walking a downtown sidewalk, relaxed smile.","soft-jeans"]]},
 {id:"drama-series",name:"Drama Series",cover:"drama-toast",sub:"The same characters, starring in their own mini series. Built in the Story Room.",
@@ -164,8 +167,8 @@ const C=[
 const ORD=["luxury-era","soft-life","get-ready-with-me","christmas-magic","lip-combo-club","glam-lab","drama-series"];C.sort((a,b)=>ORD.indexOf(a.id)-ORD.indexOf(b.id));
 const $=s=>document.querySelector(s), esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const prompt=t=>KEEP+t+END;
-const VID={"Penthouse Night":"penthouse","Velvet & Tree Lights":"christmas","Mirror Moment":"grwm","Gloss Pop":"lips","Blush Placement":"glam","Yacht Deck":"yacht","Soft Glam Eyes":"eyes","Lash Moment":"lash","Berry Holiday Lip":"berry","Holiday Party Glam":"party","Cozy Christmas Morning":"xmorning"};
-const CV={"luxury-era":"penthouse","christmas-magic":"christmas","get-ready-with-me":"grwm","lip-combo-club":"lips","glam-lab":"glam"};
+const VID={"Penthouse Night":"penthouse","Velvet & Tree Lights":"christmas","Mirror Moment":"grwm","Gloss Pop":"lips","Blush Placement":"glam","Yacht Deck":"yacht","Soft Glam Eyes":"eyes","Lash Moment":"lash","Berry Holiday Lip":"berry","Holiday Party Glam":"party","Cozy Christmas Morning":"xmorning","Pink Glow Routine":"pinkglow","Sunlit Latte":"latte","Pilates Morning":"pilates","Reformer Flow":"reformer","Athleisure Errand":"errand","Sunday Reset":"reset","Smoothie Prep":"smoothie","Resort Season":"resort","Accra Market Day":"accra"};
+const CV={"luxury-era":"penthouse","soft-life":"pilates","christmas-magic":"christmas","get-ready-with-me":"grwm","lip-combo-club":"lips","glam-lab":"glam"};
 const media=it=>VID[it[0]]?{v:VID[it[0]]}:(typeof it[2]==="string"?{i:it[2]}:null);
 let cur=C[0], shown=[], si=0;
 function cover(c){
