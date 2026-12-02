@@ -234,16 +234,18 @@ function castLooks(sr: Series, chars: Char[], text: string): string {
 }
 
 async function grabPicture(f: { download_url?: string } | undefined): Promise<{ buf: Uint8Array; type: string } | null> {
-  let u: URL; try { u = new URL(f?.download_url || ""); } catch { return null; }
-  if (u.protocol !== "https:" || u.hostname === "localhost" || /^[\d.]+$/.test(u.hostname) || u.hostname.includes(":")) return null;
+  const why = (r: string) => { console.log("grabPicture failed:", r); return null; };
+  let u: URL; try { u = new URL(f?.download_url || ""); } catch { return why("no download_url, keys=" + Object.keys(f || {}).join(",")); }
+  if (u.protocol !== "https:" || u.hostname === "localhost" || /^[\d.]+$/.test(u.hostname) || u.hostname.includes(":")) return why("bad host " + u.hostname);
   try {
     const r = await fetch(u, { redirect: "follow" });
-    if (!r.ok || !r.url.startsWith("https://")) return null;
+    if (!r.ok || !r.url.startsWith("https://")) return why(`fetch ${r.status} from ${u.hostname}`);
     const buf = new Uint8Array(await r.arrayBuffer());
-    if (buf.length < 1000 || buf.length > 10 * 1024 * 1024) return null;
+    if (buf.length < 1000 || buf.length > 25 * 1024 * 1024) return why("size " + buf.length);
     const type = buf[0] === 0x89 && buf[1] === 0x50 ? "image/png" : buf[0] === 0xff && buf[1] === 0xd8 ? "image/jpeg" : buf[0] === 0x52 && buf[8] === 0x57 ? "image/webp" : "";
-    return type ? { buf, type } : null;
-  } catch { return null; }
+    if (!type) return why("unknown type, header=" + Array.from(buf.slice(0, 12)).map((b) => b.toString(16)).join(" ") + " ct=" + r.headers.get("content-type"));
+    return { buf, type };
+  } catch (e) { return why("fetch error " + String(e).slice(0, 200)); }
 }
 
 async function callTool(name: string, a: Record<string, unknown>, chars: Char[], uid: string): Promise<string> {
