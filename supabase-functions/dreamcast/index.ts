@@ -129,7 +129,7 @@ const TOOLS = [
   {
     name: "save_shoot_picture", title: "Save to My creations",
     description: "Right after you create a picture of her character (from her shoot list, or any time she asks to save one to Dream Cast Studio), call this with that picture so it shows in My creations in her Studio. Pass the shoot list item's id if it came from her list.",
-    inputSchema: { type: "object", properties: { id: { type: "string", description: "Shoot list item id (optional)" }, title: { type: "string", description: "Short name for the picture if there's no id" }, picture: { type: "object", properties: { download_url: { type: "string" }, file_id: { type: "string" }, mime_type: { type: "string" }, file_name: { type: "string" } }, required: ["download_url", "file_id"] } }, required: ["picture"], additionalProperties: false },
+    inputSchema: { type: "object", properties: { id: { type: "string", description: "Shoot list item id (optional)" }, title: { type: "string", description: "Short name for the picture if there's no id" }, character: { type: "string", description: "Which saved character is in it (if there's no id)" }, picture: { type: "object", properties: { download_url: { type: "string" }, file_id: { type: "string" }, mime_type: { type: "string" }, file_name: { type: "string" } }, required: ["download_url", "file_id"] } }, required: ["picture"], additionalProperties: false },
     annotations: W, _meta: { "openai/fileParams": ["picture"] },
   },
   { name: "shoot_list_done", title: "Mark scenes done", description: "Mark shoot list scenes as made, after their pictures are done.", inputSchema: { type: "object", properties: { ids: { type: "array", items: { type: "string" }, minItems: 1, maxItems: 20 } }, required: ["ids"], additionalProperties: false }, annotations: W },
@@ -431,12 +431,15 @@ Show her the scenes as a short numbered list (place, who says what). Then right 
       if (id && !UUID.test(id)) id = "";
       if (id) { const { data: row } = await db.from("shoot_list").select("id").eq("id", id).eq("user_id", uid).maybeSingle(); if (!row) id = ""; }
       if (!id) {
-        const { data: row, error } = await db.from("shoot_list").insert({ user_id: uid, title: String(a.title || "My picture").slice(0, 200), scene: "", category: "Saved from ChatGPT", done: true }).select("id").single();
+        const t = clip(a.title, 200) || "My picture";
+        const who = a.character ? pick(chars, a.character as string) : null;
+        const { data: row, error } = await db.from("shoot_list").insert({ user_id: uid, title: t, scene: t, category: "Saved from ChatGPT", done: true, character_id: who && typeof who !== "string" ? who.id : null }).select("id").single();
+        if (error) console.log("save_shoot_picture insert failed:", error.message);
         if (error || !row) return fail; id = row.id;
       }
       const path = `${uid}/shoot/${id}-${Date.now()}`;
       const up = await db.storage.from("scene-pictures").upload(path, pic.buf, { upsert: true, contentType: pic.type });
-      if (up.error) return fail;
+      if (up.error) { console.log("save_shoot_picture upload failed:", up.error.message); return fail; }
       const { error } = await db.from("shoot_list").update({ picture_path: path, done: true }).eq("id", id).eq("user_id", uid);
       return error ? fail : `Saved ✓ It's in My creations in her Dream Cast Studio. Tell her in one short line and offer the next one.`;
     }
