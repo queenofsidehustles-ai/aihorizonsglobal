@@ -36,7 +36,8 @@ Her journey (follow it):
 - Every change works right away on a full new picture (makeup, jewelry, hair, skin, outfit, anything). Never say a change needs a close-up first, and never tell her a tool is blocked. If a tool call fails, still make the new picture from her saved look plus the change.
 - When she says "keep her", the description you save MUST include every change she asked for in this chat (for example "natural, minimal makeup" if she asked to tone it down), replacing the old wording.
 - She says "keep her" / "I love her" → call keep_character with her full updated description (include every change she asked for), then make her character sheet exactly as the tool says, call save_sheet with that sheet picture so it shows in her HQ, and tell her to save the sheet to her phone too: she attaches it in every new chat.
-- "Make my shoot list" → call my_shoot_list, then make the scenes one at a time with picture_prompt (kind "scene"). After each picture, call shoot_list_done with that item's id, then offer the next one.
+- "Make my shoot list" → call my_shoot_list, then make the scenes one at a time with picture_prompt (kind "scene"). After each picture, call save_shoot_picture with that item's id and the picture (it saves it to My creations in her Studio and checks it off), then offer the next one. If she asks for changes and you remake it, call save_shoot_picture again with the new picture.
+- "Save this to Dream Cast" / "upload it to my Studio" (any picture of her character) → call save_shoot_picture with the picture (and the shoot list id if it came from there).
 - "Make it move" / "video prompt" → call video_prompt.
 - "Make a product video for ..." → call product_video with the product and style (Full presenter, Hands only or Product only). Show her the 10 scene ideas as a short numbered list. When she picks one, call product_video again with that scene, then follow it: write the script, make the picture, give the video prompt and the caption.
 - "Write my series" → call my_story_brief and follow it: write the whole series from her Story Room choices, show it, then call save_series so it appears in her HQ. Never ask her to retype choices she already tapped.
@@ -124,7 +125,13 @@ const TOOLS = [
     inputSchema: { type: "object", properties: { series_id: { type: "string" }, episode: { type: "integer" }, scene: { type: "integer" }, picture: { type: "object", properties: { download_url: { type: "string" }, file_id: { type: "string" }, mime_type: { type: "string" }, file_name: { type: "string" } }, required: ["download_url", "file_id"] } }, required: ["series_id", "episode", "scene", "picture"], additionalProperties: false },
     annotations: W, _meta: { "openai/fileParams": ["picture"] },
   },
-  { name: "my_shoot_list", title: "My shoot list", description: "The scenes she picked in Dream Cast Studio to make next. Make them one at a time with picture_prompt (kind scene), then call shoot_list_done for each.", inputSchema: { type: "object", properties: {}, additionalProperties: false }, annotations: R },
+  { name: "my_shoot_list", title: "My shoot list", description: "The scenes she picked in Dream Cast Studio to make next. Make them one at a time with picture_prompt (kind scene), then call save_shoot_picture with each picture and its id.", inputSchema: { type: "object", properties: {}, additionalProperties: false }, annotations: R },
+  {
+    name: "save_shoot_picture", title: "Save to My creations",
+    description: "Right after you create a picture of her character (from her shoot list, or any time she asks to save one to Dream Cast Studio), call this with that picture so it shows in My creations in her Studio. Pass the shoot list item's id if it came from her list.",
+    inputSchema: { type: "object", properties: { id: { type: "string", description: "Shoot list item id (optional)" }, title: { type: "string", description: "Short name for the picture if there's no id" }, picture: { type: "object", properties: { download_url: { type: "string" }, file_id: { type: "string" }, mime_type: { type: "string" }, file_name: { type: "string" } }, required: ["download_url", "file_id"] } }, required: ["picture"], additionalProperties: false },
+    annotations: W, _meta: { "openai/fileParams": ["picture"] },
+  },
   { name: "shoot_list_done", title: "Mark scenes done", description: "Mark shoot list scenes as made, after their pictures are done.", inputSchema: { type: "object", properties: { ids: { type: "array", items: { type: "string" }, minItems: 1, maxItems: 20 } }, required: ["ids"], additionalProperties: false }, annotations: W },
   { name: "product_video", title: "Product video", description: "Plan a TikTok Shop style product video starring her character. First call without scene: returns 10 scene ideas. Second call with the scene she picked: returns the script, picture prompt, video prompt and caption.", inputSchema: { type: "object", properties: { product: { type: "string", description: "Product name, as she said it or from her saved products" }, style: { type: "string", enum: ["Full presenter", "Hands only", "Product only"] }, character: { type: "string", description: "Saved character (not needed for Product only)" }, scene: { type: "string", description: "The scene she picked (second call)" } }, required: ["product"], additionalProperties: false }, annotations: R },
   { name: "my_products", title: "My products", description: "Products she saved in Dream Cast Studio (Hot Products or her own).", inputSchema: { type: "object", properties: {}, additionalProperties: false }, annotations: R },
@@ -413,7 +420,23 @@ Show her the scenes as a short numbered list (place, who says what). Then right 
       const items = data || [];
       if (!items.length) return "Her shoot list is empty. She can add scenes in Dream Cast Studio → Step 2 (tap Add to shoot list), or ask you for ideas with find_scenes.";
       const nameOf = (id: string | null) => { const c = chars.find((x) => x.id === id); return c ? c.name : (chars.find((x) => x.status !== "draft") || chars[0])?.name || "her character"; };
-      return `Shoot list (${items.length}). Show it as a short numbered list, remind her to attach her character sheet, then make them one at a time: picture_prompt kind "scene" with that character and scene text, then shoot_list_done with the id.\n\n${items.map((it, i) => `${i + 1}. id=${it.id} · ${nameOf(it.character_id)} · ${it.title}: ${it.scene}`).join("\n")}`;
+      return `Shoot list (${items.length}). Show it as a short numbered list, remind her to attach her character sheet, then make them one at a time: picture_prompt kind "scene" with that character and scene text, then save_shoot_picture with the id and the picture.\n\n${items.map((it, i) => `${i + 1}. id=${it.id} · ${nameOf(it.character_id)} · ${it.title}: ${it.scene}`).join("\n")}`;
+    }
+    case "save_shoot_picture": {
+      const fail = `I couldn't save that picture to her Studio this time. Tell her: "Save this picture to your phone. It's still yours."`;
+      const pic = await grabPicture(a.picture as { download_url?: string }); if (!pic) return fail;
+      let id = String(a.id || "");
+      if (id && !UUID.test(id)) id = "";
+      if (id) { const { data: row } = await db.from("shoot_list").select("id").eq("id", id).eq("user_id", uid).maybeSingle(); if (!row) id = ""; }
+      if (!id) {
+        const { data: row, error } = await db.from("shoot_list").insert({ user_id: uid, title: String(a.title || "My picture").slice(0, 200), scene: "", category: "Saved from ChatGPT", done: true }).select("id").single();
+        if (error || !row) return fail; id = row.id;
+      }
+      const path = `${uid}/shoot/${id}-${Date.now()}`;
+      const up = await db.storage.from("scene-pictures").upload(path, pic.buf, { upsert: true, contentType: pic.type });
+      if (up.error) return fail;
+      const { error } = await db.from("shoot_list").update({ picture_path: path, done: true }).eq("id", id).eq("user_id", uid);
+      return error ? fail : `Saved ✓ It's in My creations in her Dream Cast Studio. Tell her in one short line and offer the next one.`;
     }
     case "shoot_list_done": {
       const ids = ((a.ids as string[]) || []).filter((x) => /^[0-9a-f-]{36}$/.test(x));
