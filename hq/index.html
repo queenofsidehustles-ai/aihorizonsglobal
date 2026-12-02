@@ -2027,7 +2027,10 @@ function scenePin(s){
 }
 function pinUrl(s){ const q = (s[1].replace(/^[^:]+:\s*/,"").replace(/\(.*?\)/g,"")+" "+(s[0]==="Mini Story"?"cinematic scene":s[0].split(" ")[0]+" aesthetic")).trim(); return "https://www.pinterest.com/search/pins/?q="+encodeURIComponent(q); }
 let shoot = [];
-async function loadShoot(){ const { data, error } = await sb.from("shoot_list").select("id,title,scene,category,character_id,done").order("created_at"); if(!error) shoot = data||[]; drawShoot(); }
+async function loadShoot(){ const { data, error } = await sb.from("shoot_list").select("id,title,scene,category,character_id,done,picture_path").order("created_at"); if(!error) shoot = data||[]; drawShoot(); }
+const shootUrls = {};
+async function shootUrl(path){ const h = shootUrls[path]; if(h && Date.now()-h.at < 3000000) return h.url;
+  try{ const { data } = await sb.storage.from("scene-pictures").createSignedUrl(path, 3600); if(data&&data.signedUrl){ shootUrls[path]={url:data.signedUrl,at:Date.now()}; return data.signedUrl; } }catch(e){} return null; }
 function onList(s){ return shoot.find(x=>!x.done && x.title===s[1] && x.scene===s[2]); }
 async function toggleShot(s, btn){
   const hit = onList(s); btn.disabled = true;
@@ -2044,7 +2047,19 @@ function drawShoot(){
     row.append(el("span",null,(i+1)+". "+x.title+(who?" · "+who.name:"")));
     const rm = el("button","btn ghost","Remove"); rm.type="button"; rm.style.cssText="padding:4px 10px;font-size:13px;margin-left:auto"; rm.onclick=async()=>{ await sb.from("shoot_list").delete().eq("id",x.id); await loadShoot(); drawScenesKeep(); };
     row.append(rm); box.append(row); });
-  if(made.length){ const r = el("p","tiny","✓ "+made.length+" made. "); const c = el("a",null,"Clear them"); c.href="#"; c.onclick=async e=>{ e.preventDefault(); await sb.from("shoot_list").delete().eq("done",true); await loadShoot(); drawScenesKeep(); }; r.append(c); box.append(r); }
+  const pics = made.filter(x=>x.picture_path), plain = made.filter(x=>!x.picture_path);
+  if(plain.length){ const r = el("p","tiny","✓ "+plain.length+" made. "); const c = el("a",null,"Clear them"); c.href="#"; c.onclick=async e=>{ e.preventDefault(); await sb.from("shoot_list").delete().eq("done",true).is("picture_path",null); await loadShoot(); drawScenesKeep(); }; r.append(c); box.append(r); }
+  if(pics.length){
+    box.append(el("h4",null,"My creations ("+pics.length+")"));
+    const g = el("div"); g.style.cssText="display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px;margin-top:6px";
+    pics.slice().reverse().forEach(x=>{ const who = scChars.find(c=>c.id===x.character_id);
+      const f = el("figure"); f.style.cssText="margin:0";
+      const a = el("a"); a.target="_blank"; a.rel="noopener"; const im = el("img"); im.alt=x.title; im.style.cssText="width:100%;aspect-ratio:9/16;object-fit:cover;border-radius:10px;background:#eee"; a.append(im);
+      const cap = el("figcaption","tiny",x.title+(who?" · "+who.name:"")); f.append(a,cap); g.append(f);
+      shootUrl(x.picture_path).then(u=>{ if(u){ im.src=u; a.href=u; } }); });
+    box.append(g);
+    box.append(el("p","tiny","Made in ChatGPT and saved here by Dream Cast. Tap a picture to open or save it."));
+  }
 }
 function sceneCard(s){
   const c = el("div","card"); c.append(el("div","tag",s[0]), el("h4",null,s[1]), el("p",null,s[2]));
