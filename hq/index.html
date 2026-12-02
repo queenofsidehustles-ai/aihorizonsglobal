@@ -2089,6 +2089,16 @@ async function loadScWho(){
   drawTools();
 }
 function loadScWhoDraw(){ [...$("scWho").querySelectorAll("button")].forEach(b=>b.setAttribute("aria-pressed", scWho ? b.textContent===scWho.name : b.textContent==="No character")); drawTools(); }
+// Scene Drops (hq/drops/, same-origin iframe) uses this to add looks to the shoot list that Dream Cast's "Make my shoot list" reads.
+window.dropsBridge = {
+  async chars(){ if(!scChars.length){ try{ await loadScWho(); }catch(e){} } return scChars.map(c=>({ id:c.id, name:c.name })); },
+  pick(){ return scWho ? scWho.id : null; },
+  async add(title, scene, category, characterId){
+    const { error } = await sb.from("shoot_list").insert({ title:String(title).slice(0,200), scene:String(scene).slice(0,4000), category:String(category||"").slice(0,60), character_id: characterId || null });
+    if(!error){ try{ await loadShoot(); }catch(e){} }
+    return !error;
+  }
+};
 let osMode="one", duoId=null;
 function outfitPrompt(){
   const nm = scWho ? scWho.name : "my character";
