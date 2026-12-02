@@ -276,7 +276,8 @@ background:radial-gradient(900px 520px at 8% -8%,rgba(122,15,85,.06),transparent
 .sr ol{margin:8px 0 0;padding-left:20px;font-size:15px;line-height:1.6}
 .sr-check{display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:700;min-height:44px}
 .sr-check input{width:20px;height:20px}
-.studio-tabs{grid-template-columns:repeat(4,minmax(0,1fr))}
+.studio-tabs{grid-template-columns:repeat(5,minmax(0,1fr))}
+.drops-frame{width:100%;height:calc(100vh - 190px);min-height:620px;border:0;border-radius:18px;background:#19131a;display:block}
 @media (max-width:900px){.studio-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:640px){.studio-tabs{grid-template-columns:1fr}.sr{padding:10px}.sr-pic{width:96px;height:171px}}
 /* Story Room page: light backdrop so the whole screen matches the Story Room (plum top bar, blush page, white cards) */
@@ -370,7 +371,7 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
     <a href="#team" data-view="team" class="biznav"><span class="ic">◈</span>My AI Team</a>
     <a href="#kit" data-view="kit" class="biznav"><span class="ic">▣</span>Team Installer</a>
     <div class="navlbl dc">Dream Cast · make my content</div>
-    <a href="#builder" data-view="builder" data-views="builder scenes series story" class="dcnav"><span class="ic">✦</span>Dream Cast studio</a>
+    <a href="#builder" data-view="builder" data-views="builder scenes series story drops" class="dcnav"><span class="ic">✦</span>Dream Cast studio</a>
     <a href="#products" data-view="products" class="dcnav"><span class="ic">🛍</span>Shop Trends</a>
     <a href="#dckit" data-view="dckit" class="dcnav"><span class="ic">✧</span>Dream Cast Installer</a>
     <div class="navlbl">Together</div>
@@ -627,6 +628,12 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
         </ol>
       </div>
       <div class="panel" style="margin-top:12px"><h2>Before you post</h2><ol class="steps easy"><li>Turn on the <b>AI label</b> in the app.</li><li>Add a sound from the app's own music, kept low.</li><li>Use your own made-up characters. Never a real person's face (except yours) or a celebrity.</li></ol></div>
+    </section>
+
+    <!-- SCENE DROPS -->
+    <section data-pane="drops" hidden>
+      <div class="studio-tabs" data-tabs></div>
+      <iframe class="drops-frame" id="dropsFrame" title="Scene Drops" data-src="drops/index.html" allow="clipboard-write; fullscreen" loading="lazy"></iframe>
     </section>
 
     <!-- STORY ROOM -->
@@ -1391,7 +1398,7 @@ const loaded = {};
 // Set by the page she bought from, the door she picks, or the switch on Home. Kept on her account when the
 // members.track column exists (see supabase-functions/hq-view.sql), and on this device either way.
 let hqView = null, curPane = "home";
-const DC_PANES = ["builder","scenes","series","story","products","dckit"];
+const DC_PANES = ["builder","scenes","series","story","drops","products","dckit"];
 // Content pages are light; business pages stay dark. A content-only member gets the light look everywhere.
 function liteApply(){ document.body.classList.toggle("lite", DC_PANES.includes(curPane) || hqView==="dc"); }
 const VIEWS = ["dc","biz","both"];
@@ -1445,6 +1452,7 @@ function route(){
   if(v==="scenes"){ loadScWho(); }
   if(v==="series"){ initMove(); (scChars.length ? Promise.resolve() : loadScWho()).then(()=>{ $("mvWho").innerHTML = scWho ? "Character: <b>"+scWho.name.replace(/[<>&]/g,"")+"</b> (change it in <a href='#scenes'>2 Make posts</a>)" : "No character picked. That's okay: the prompt works for any picture."; }); }
   if(v==="story"){ srInit(); } else srStop();
+  if(v==="drops"){ const f=$("dropsFrame"); if(f && !f.src) f.src=f.dataset.src; }
 
   if(v==="builder" && !loaded.builder){ loaded.builder=1; initBuilder(); }
   else if(v==="builder" && cbSeries===null) cbSeriesLoad();
@@ -2108,7 +2116,7 @@ function drawTools(){
   others.forEach(c=>{ const b=el("button","chip",c.name); b.type="button"; b.setAttribute("aria-pressed",c.id===duoId); b.onclick=()=>{ duoId=c.id; drawTools(); }; dw.append(b); });
 }
 function drawStudioTabs(v){
-  const T=[["builder","1","Your character","Make her once"],["scenes","2","Make posts","300+ ideas"],["series","3","Make videos","Clips and series"],["story","4","Story Room","Plan a mini series"]];
+  const T=[["builder","1","Your character","Make her once"],["scenes","2","Make posts","300+ ideas"],["series","3","Make videos","Clips and series"],["story","4","Story Room","Plan a mini series"],["drops","5","Scene Drops","Copy a look"]];
   document.querySelectorAll("[data-tabs]").forEach(box=>{ box.innerHTML=""; T.forEach(t=>{ const a=el("a"); a.href="#"+t[0]; if(t[0]===v){ a.className="on"; a.setAttribute("aria-current","page"); } const b=el("b",null,t[1]); const s=el("span"); s.append(document.createTextNode(t[2])); s.append(el("small",null,t[3])); a.append(b,s); box.append(a); }); });
 }
 
