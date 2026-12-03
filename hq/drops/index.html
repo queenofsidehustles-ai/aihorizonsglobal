@@ -56,6 +56,7 @@ h2{font:800 clamp(28px,4vw,40px)/1.05 "Bodoni Moda",serif;margin:0;text-transfor
 .todo p{margin:0;font-size:14px;line-height:1.45;opacity:.92;display:-webkit-box;-webkit-line-clamp:7;-webkit-box-orient:vertical;overflow:hidden}
 .meta{padding:12px 14px 14px;display:flex;flex-direction:column;gap:10px;flex:1}
 .meta b{font:700 17px/1.2 Manrope}
+.shots{font-size:13px;line-height:1.45;color:#5b4656}.shots summary{cursor:pointer;font-weight:700;color:#e8c27a}.shots ol{margin:8px 0 0;padding-left:20px}.shots li{margin:0 0 6px}.shots li span{opacity:.75}.kset{margin:6px 0 0}
 .row{display:flex;flex-wrap:wrap;gap:8px}
 .meta .btn{align-self:flex-start;padding:9px 15px;min-height:40px;font-size:14px}
 .male{font-size:12px;color:var(--gold);font-weight:700}
@@ -91,11 +92,12 @@ textarea.fb{position:fixed;left:-9999px}
 <div class="show" id="show" role="dialog" aria-label="Show mode">
   <button class="x" id="sX" type="button" aria-label="Close">×</button>
   <img id="sImg" alt=""><video id="sVid" muted loop playsinline autoplay></video>
-  <div class="cap"><button class="btn ghost" id="sPrev">Previous</button><span id="sName"></span><button class="btn ghost" id="sNext">Next</button><button class="btn" id="sShoot" hidden>+ Add to shoot list</button><button class="btn" id="sCopy">Copy scene</button><button class="btn ghost" id="sClose">Close</button></div>
+  <div class="cap"><button class="btn ghost" id="sPrev">Previous</button><span id="sName"></span><button class="btn ghost" id="sNext">Next</button><button class="btn" id="sShoot" hidden>+ Add to shoot list</button><button class="btn" id="sCopy">Copy picture prompt</button><button class="btn ghost" id="sClose">Close</button></div>
 </div>
 <div class="toast" id="toast">Copied ✓ Now paste it into Dream Cast in ChatGPT</div>
 <div class="manual" id="manual"><div><b>Copy this scene</b><p>Your browser blocked the copy. Press Cmd + C (Ctrl + C on Windows), then paste it in ChatGPT.</p><textarea id="manualTxt" readonly></textarea><button class="btn" id="manualClose" type="button">Done</button></div></div>
 <textarea class="fb" id="fb" aria-hidden="true"></textarea>
+<script src="kits.js?v=20261202a"></script>
 <script>
 {
 const KEEP="Use my Dream Cast character exactly as on the reference sheet (same face, skin tone, hair and body). ";
@@ -177,6 +179,18 @@ const C=[
 const ORD=["luxury-era","soft-life","get-ready-with-me","christmas-magic","lip-combo-club","glam-lab","drama-series"];C.sort((a,b)=>ORD.indexOf(a.id)-ORD.indexOf(b.id));
 const $=s=>document.querySelector(s), esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const prompt=t=>KEEP+t+END;
+// Reel kits (kits.js): locked set + look + timed shots for every look.
+const KIT=n=>(window.KITS||{})[n]||null;
+const secs=k=>Math.round(k.shots.reduce((t,s)=>t+s[1],0));
+function picPrompt(it){const k=KIT(it[0]); if(!k) return prompt(it[1]);
+  return KEEP+"\n\nThe set: "+k.set+"\n\nThe look: "+k.look+"\n\nThe moment: "+k.shots[0][3]+" Shot: "+k.shots[0][2]+".\n\nKeep the set, lighting, outfit, hair and makeup exactly as described. Real contact with fabric, glass and skin, natural proportions, no extra people."+END+" No text, logos or watermarks.";}
+function reelPrompt(it){const k=KIT(it[0]); if(!k) return "";
+  let t=0; const sh=k.shots.map(s=>{const a=t; t+=s[1]; return {s,a,b:t};});
+  const clips=[]; let cur=[],st=0; sh.forEach(x=>{ if(cur.length && x.b-st>8.01){clips.push(cur);cur=[];st=x.a;} cur.push(x); }); if(cur.length) clips.push(cur);
+  const f=v=>(Math.round(v*10)/10)+"s";
+  return clips.map((cl,i)=>{const b=cl[0].a; return "CLIP "+String.fromCharCode(65+i)+" ("+Math.ceil(cl[cl.length-1].b-b)+" seconds, vertical 9:16). Add my character sheet and my start picture as ingredients.\nMy character exactly as in the reference: same face, skin tone, hair and body.\nThe set: "+k.set+"\nThe look: "+k.look+"\n"+cl.map(x=>"["+f(x.a-b)+"-"+f(x.b-b)+"] "+x.s[2]+". "+x.s[3]).join("\n")+"\nKeep the set, lighting, outfit, hair, makeup and jewelry exactly the same in every shot. Real hand contact, natural skin, no extra people, no text. Natural sound, no music.";}).join("\n\n");}
+function shotsHtml(it){const k=KIT(it[0]); if(!k) return ""; let t=0;
+  return `<details class="shots"><summary>🎬 ${secs(k)}-sec reel · ${k.shots.length} shots</summary><p class="kset"><b>Set:</b> ${esc(k.set)}</p><p class="kset"><b>Look:</b> ${esc(k.look)}</p><ol>${k.shots.map(s=>{const a=t;t+=s[1];return `<li><b>${esc(s[0])}</b> <span>${(Math.round(a*10)/10)}-${(Math.round(t*10)/10)}s · ${esc(s[2])}</span><br>${esc(s[3])}</li>`;}).join("")}</ol></details>`;}
 let BR=null; try{ if(window.parent!==window && window.parent.dropsBridge) BR=window.parent.dropsBridge; }catch(e){}
 let WHO=null, CH=[];
 async function initBridge(){
@@ -201,7 +215,8 @@ function card(it,k){
   const [n,t,img,m,mo]=it, md=media(it), has=!!md, male=(m||img===1)?'<span class="male">Works for male characters</span>':'';
   const top=has?`<div class="ph" data-k="${k}">${md&&md.v?`<video src="vid/${md.v}.mp4" autoplay muted loop playsinline></video>`:`<img src="img/${img}.jpg" alt="${esc(n)}" loading="lazy">`}</div>`
     :`<div class="todo ${cur.cls||'glam'}"><span class="tag">Make it live</span><p>${esc(t)}</p></div>`;
-  return `<article class="card">${top}<div class="meta"><b>${esc(n)}</b>${male}<div class="row">${BR?`<button class="btn" data-shoot="${k}">+ Add to shoot list</button><button class="btn ghost" data-copy="${k}">Copy scene</button>`:`<button class="btn" data-copy="${k}">Copy scene</button>`}${mo?`<button class="btn ghost" data-motion="${k}">Copy motion</button>`:''}</div></div></article>`;
+  const rk=KIT(n);
+  return `<article class="card">${top}<div class="meta"><b>${esc(n)}</b>${male}${shotsHtml(it)}<div class="row">${BR?`<button class="btn" data-shoot="${k}">+ Add to shoot list</button><button class="btn ghost" data-copy="${k}">Copy picture prompt</button>`:`<button class="btn" data-copy="${k}">Copy picture prompt</button>`}${rk?`<button class="btn ghost" data-reel="${k}">Copy reel prompt</button>`:(mo?`<button class="btn ghost" data-motion="${k}">Copy motion</button>`:'')}</div></div></article>`;
 }
 function render(){
   $("#rail").innerHTML=C.map(cover).join("");
@@ -221,25 +236,26 @@ function fb(text,ok,bad){const a=$("#fb");a.value=text;a.select();let done=false
 async function shoot(btn){
   if(!BR) return; if(!WHO){ toastMsg("Make your character first in Dream Cast studio → 1 · Your character"); return; }
   const it=cur.items[+btn.dataset.shoot]; btn.disabled=true;
-  let ok=false; try{ ok=await BR.add(it[0], it[1], cur.name, WHO.id); }catch(e){}
+  let ok=false; try{ ok=await BR.add(it[0], picPrompt(it), cur.name, WHO.id, KIT(it[0])); }catch(e){}
   btn.disabled=false;
   if(ok){ btn.textContent="Added ✓"; btn.classList.add("done"); toastMsg("Added ✓ In ChatGPT, tell Dream Cast: Make my shoot list"); }
   else toastMsg("Couldn't add. Try again.");
 }
 function toastMsg(m){const t=$("#toast");t.textContent=m;t.classList.add("on");setTimeout(()=>{t.classList.remove("on");t.textContent="Copied ✓ Now paste it into Dream Cast in ChatGPT"},3000);}
 function openShow(k){si=Math.max(0,shown.findIndex(o=>o.k===k));paint();$("#show").classList.add("on");}
-function paint(){const o=shown[si],md=media(o.it),im=$("#sImg"),vd=$("#sVid");if(md.v){im.style.display="none";vd.style.display="";vd.src=`vid/${md.v}.mp4`;try{vd.play()}catch(e){}}else{vd.style.display="none";vd.removeAttribute("src");im.style.display="";im.src=`img/${md.i}.jpg`;im.alt=o.it[0];}$("#sName").textContent=o.it[0];const sb=$("#sShoot");sb.hidden=!BR;sb.textContent="+ Add to shoot list";sb.classList.remove("done");}
+function paint(){const o=shown[si],md=media(o.it),im=$("#sImg"),vd=$("#sVid");if(md.v){im.style.display="none";vd.style.display="";vd.src=`vid/${md.v}.mp4`;try{vd.play()}catch(e){}}else{vd.style.display="none";vd.removeAttribute("src");im.style.display="";im.src=`img/${md.i}.jpg`;im.alt=o.it[0];}{const k=KIT(o.it[0]);$("#sName").textContent=o.it[0]+(k?" · "+secs(k)+"-sec reel":"");}const sb=$("#sShoot");sb.hidden=!BR;sb.textContent="+ Add to shoot list";sb.classList.remove("done");}
 function step(d){si=(si+d+shown.length)%shown.length;paint();}
 document.addEventListener("click",e=>{
   const cv=e.target.closest(".cov"); if(cv){location.hash=cv.dataset.id;return}
   const wb=e.target.closest("[data-who]"); if(wb){WHO=CH.find(c=>c.id===wb.dataset.who)||null;drawWho();return}
   const sh=e.target.closest("[data-shoot]"); if(sh){shoot(sh);return}
-  const cp=e.target.closest("[data-copy]"); if(cp){copy(prompt(cur.items[+cp.dataset.copy][1]),cp);return}
+  const cp=e.target.closest("[data-copy]"); if(cp){copy(picPrompt(cur.items[+cp.dataset.copy]),cp);return}
+  const rl=e.target.closest("[data-reel]"); if(rl){copy(reelPrompt(cur.items[+rl.dataset.reel]),rl);return}
   const mv=e.target.closest("[data-motion]"); if(mv){copy(cur.items[+mv.dataset.motion][4]+" Keep her face and outfit exactly the same. Smooth, cinematic, 8 seconds.",mv);return}
   const ph=e.target.closest(".ph"); if(ph){openShow(+ph.dataset.k);return}
   if(e.target.id==="showBtn")openShow(shown[0].k);
   if(e.target.id==="sPrev")step(-1); if(e.target.id==="sNext")step(1);
-  if(e.target.id==="sCopy")copy(prompt(shown[si].it[1]),e.target);
+  if(e.target.id==="sCopy")copy(picPrompt(shown[si].it),e.target);
   if(e.target.id==="manualClose")$("#manual").classList.remove("on");
   if(e.target.id==="sClose"||e.target.id==="sX"||e.target.id==="show")$("#show").classList.remove("on");
   if(e.target.id==="sShoot"){const o=shown[si];const b=e.target;b.dataset.shoot=o.k;shoot(b);}

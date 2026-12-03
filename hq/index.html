@@ -2119,8 +2119,8 @@ function loadScWhoDraw(){ [...$("scWho").querySelectorAll("button")].forEach(b=>
 window.dropsBridge = {
   async chars(){ if(!scChars.length){ try{ await loadScWho(); }catch(e){} } return scChars.map(c=>({ id:c.id, name:c.name })); },
   pick(){ return scWho ? scWho.id : null; },
-  async add(title, scene, category, characterId){
-    const { error } = await sb.from("shoot_list").insert({ title:String(title).slice(0,200), scene:String(scene).slice(0,4000), category:String(category||"").slice(0,60), character_id: characterId || null });
+  async add(title, scene, category, characterId, kit){
+    const { error } = await sb.from("shoot_list").insert({ title:String(title).slice(0,200), scene:String(scene).slice(0,4000), category:String(category||"").slice(0,60), character_id: characterId || null, kit: kit || null });
     if(!error){ try{ await loadShoot(); }catch(e){} }
     return !error;
   }

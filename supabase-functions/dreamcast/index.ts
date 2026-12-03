@@ -133,6 +133,7 @@ const TOOLS = [
     inputSchema: { type: "object", properties: { id: { type: "string", description: "Shoot list item id (optional)" }, title: { type: "string", description: "Short name for the picture if there's no id" }, character: { type: "string", description: "Which saved character is in it (if there's no id)" }, picture: { type: "object", properties: { download_url: { type: "string" }, file_id: { type: "string" }, mime_type: { type: "string" }, file_name: { type: "string" } }, required: ["download_url", "file_id"] } }, required: ["picture"], additionalProperties: false },
     annotations: W, _meta: { "openai/fileParams": ["picture"] },
   },
+  { name: "reel_kit", title: "Make a reel", description: "A Scene Drops look from her shoot list as a full 15-second reel: storyboard sheet, start picture and timed video prompts. Call with the shoot list id when my_shoot_list marks an item (15-second reel), or when she says 'Make the reel' / 'Make the storyboard' for a look.", inputSchema: { type: "object", properties: { id: { type: "string", description: "Shoot list item id" }, step: { type: "string", enum: ["storyboard", "picture", "move"], description: "Which part. Default storyboard." } }, required: ["id"], additionalProperties: false }, annotations: W },
   { name: "studio_request", title: "My Studio picks", description: "What she picked in Dream Cast Studio and sent to Dream Cast (product video, video plan, outfit swap, two characters, make it move), with the exact next steps. Call when she says 'Check my Studio' or 'Make my product video / video plan / outfit swap / duo'.", inputSchema: { type: "object", properties: { kind: { type: "string", enum: ["product", "video_plan", "outfit", "duo", "move"] } }, additionalProperties: false }, annotations: W },
   { name: "shoot_list_done", title: "Mark scenes done", description: "Mark shoot list scenes as made, after their pictures are done.", inputSchema: { type: "object", properties: { ids: { type: "array", items: { type: "string" }, minItems: 1, maxItems: 20 } }, required: ["ids"], additionalProperties: false }, annotations: W },
   { name: "product_video", title: "Product video", description: "Plan a TikTok Shop style product video starring her character. First call without scene: returns 10 scene ideas. Second call with the scene she picked: returns the script, picture prompt, video prompt and caption.", inputSchema: { type: "object", properties: { product: { type: "string", description: "Product name, as she said it or from her saved products" }, style: { type: "string", enum: ["Full presenter", "Hands only", "Product only"] }, character: { type: "string", description: "Saved character (not needed for Product only)" }, scene: { type: "string", description: "The scene she picked (second call)" } }, required: ["product"], additionalProperties: false }, annotations: R },
@@ -420,10 +421,15 @@ Show her the scenes as a short numbered list (place, who says what). Then right 
       return error ? fail : `Saved ✓ The picture is on scene ${n}'s card in her Story Room. Tell her in one short line and offer the next scene.`;
     }
     case "my_shoot_list": {
-      const { data } = await db.from("shoot_list").select("id,character_id,category,title,scene").eq("user_id", uid).eq("done", false).order("created_at").limit(12);
+      const { data } = await db.from("shoot_list").select("id,character_id,category,title,scene,kit").eq("user_id", uid).eq("done", false).order("created_at").limit(12);
       const items = data || [];
       if (!items.length) return "Her shoot list is empty. She can add scenes in Dream Cast Studio → Step 2 (tap Add to shoot list), or ask you for ideas with find_scenes.";
       const nameOf = (id: string | null) => { const c = chars.find((x) => x.id === id); return c ? c.name : (chars.find((x) => x.status !== "draft") || chars[0])?.name || "her character"; };
+      const reels = items.filter((x) => x.kit);
+      if (reels.length) {
+        const list = items.map((x, n) => `${n + 1}. ${x.title}${x.kit ? " (15-second reel)" : ""} · starring ${nameOf(x.character_id)} · id ${x.id}`).join("\n");
+        return `Shoot list (${items.length}):\n${list}\n\nShow her this list as a short numbered list. Items marked (15-second reel) are full reel kits: for each one call reel_kit with its id and follow it step by step (storyboard sheet first). For the others: picture_prompt kind "scene", then save_shoot_picture with the id and the picture. One at a time; ask before moving to the next.`;
+      }
       return `Shoot list (${items.length}). Show it as a short numbered list, remind her to attach her character sheet, then make them one at a time: picture_prompt kind "scene" with that character and scene text, then save_shoot_picture with the id and the picture.\n\n${items.map((it, i) => `${i + 1}. id=${it.id} · ${nameOf(it.character_id)} · ${it.title}: ${it.scene}`).join("\n")}`;
     }
     case "save_shoot_picture": {
@@ -444,6 +450,17 @@ Show her the scenes as a short numbered list (place, who says what). Then right 
       if (up.error) { console.log("save_shoot_picture upload failed:", up.error.message); return fail; }
       const { error } = await db.from("shoot_list").update({ picture_path: path, done: true }).eq("id", id).eq("user_id", uid);
       return error ? fail : `Saved ✓ It's in My creations in her Dream Cast Studio. Tell her in one short line and offer the next one.`;
+    }
+    case "reel_kit": {
+      const id = String(a.id || "");
+      if (!UUID.test(id)) return "I need the shoot list id. Call my_shoot_list first.";
+      const { data: row } = await db.from("shoot_list").select("id,title,category,character_id,kit").eq("id", id).eq("user_id", uid).maybeSingle();
+      if (!row) return "That look isn't on her shoot list anymore. Call my_shoot_list.";
+      const kit = row.kit as { set: string; look: string; shots: [string, number, string, string][] } | null;
+      if (!kit || !kit.shots?.length) return "This look has no reel kit. Make it as a single picture with picture_prompt kind scene.";
+      const c = chars.find((x) => x.id === row.character_id) || chars.find((x) => x.status !== "draft") || chars[0];
+      if (!c) return "She has no saved character yet. Tell her to make one in Dream Cast Studio first.";
+      return reelPlan(row, kit, c, String(a.step || "storyboard"));
     }
     case "studio_request": {
       let q = db.from("studio_requests").select("id,kind,title,payload,created_at").eq("user_id", uid).eq("done", false).order("created_at", { ascending: false }).limit(1);
@@ -568,6 +585,32 @@ Show her the scenes as a short numbered list (place, who says what). Then right 
     }
   }
   throw new Error("unknown tool");
+}
+
+// A Scene Drops reel kit → storyboard sheet, start picture and timed clip prompts (clips of 8 seconds or less).
+function reelPlan(row: { id: string; title: string; category: string | null }, kit: { set: string; look: string; shots: [string, number, string, string][] }, c: Char, step: string): string {
+  const total = Math.round(kit.shots.reduce((t, s) => t + Number(s[1] || 0), 0));
+  let t = 0;
+  const timed = kit.shots.map((s, i) => { const a = t; t += Number(s[1] || 0); const f = (x: number) => `0:${String(Math.floor(x)).padStart(2, "0")}${x % 1 ? "." + Math.round((x % 1) * 10) : ""}`; return { n: i + 1, title: s[0], secs: Number(s[1]), from: a, to: t, range: `${f(a)}-${f(t)}`, camera: s[2], action: s[3] }; });
+  const who = c.name, NAME = who.toUpperCase();
+  const lock = `${who} looks exactly like the attached character sheet in every shot: same face, skin tone, hair and body. ${c.lock}`;
+  const rules = "Keep the set, the lighting, the outfit, hair, makeup and jewelry exactly the same in every shot. Nothing changes between shots unless the shot says so. Hands touch things for real (real contact with fabric, glass and skin). Natural skin texture, real proportions, no extra people beyond those in the set or the shot, no text on the video.";
+  const head = `REEL: ${row.title} (${row.category || "Scene Drops"}) · ${total} seconds · ${timed.length} shots · starring ${who}\nSHOOT LIST ID: ${row.id}\n\n`;
+  if (step === "picture") {
+    const s1 = timed[0];
+    return head + `ATTACH: ${who}'s character sheet.\n\nPROMPT: ${lock}\n\nThe set: ${kit.set}\n\nThe look: ${kit.look}\n\nThe moment: ${s1.action} Shot: ${s1.camera}.\n\nPhotorealistic, like a still from a high-end influencer reel. Vertical 9:16. No text, logos or watermarks.\n\nThen: call save_shoot_picture with id ${row.id} and the picture. Then tell her: "Say Make it move when you're ready for the video."`;
+  }
+  if (step === "move") {
+    const clips: typeof timed[] = []; let cur: typeof timed = []; let start = 0;
+    for (const s of timed) { if (cur.length && s.to - start > 8.01) { clips.push(cur); cur = []; start = s.from; } cur.push(s); }
+    if (cur.length) clips.push(cur);
+    const parts = clips.map((cl, i) => { const b = cl[0].from; const f = (x: number) => `${(x - b).toFixed(1).replace(".0", "")}s`; const len = Math.ceil(cl[cl.length - 1].to - b);
+      return `CLIP ${String.fromCharCode(65 + i)} (${len} seconds, vertical 9:16):\n${who} as in the reference. The set: ${kit.set} The look: ${kit.look}\n` + cl.map((s) => `[${f(s.from)}-${f(s.to)}] ${s.camera}. ${s.action}`).join("\n") + `\n${rules} Natural sound, no music.`; }).join("\n\n");
+    return head + `Give her these ${clips.length} video prompts in copy boxes, one per clip. Tell her: in her video app (Google Flow works well), use Ingredients: add ${who}'s character sheet and her start picture, paste one clip prompt, make it, then the next. Put the clips together in order in CapCut (or ask Claude to edit them).\n\n${parts}`;
+  }
+  const cols = timed.length > 6 ? 4 : 3, rows = Math.ceil(timed.length / cols);
+  const panels = timed.map((s) => `Panel ${s.n} · ${s.range} · "${s.title.toUpperCase()}". Visual: ${s.action} Camera: ${s.camera}.`).join("\n");
+  return head + `Make the storyboard sheet first so she sees the whole reel. Then say: "Here's your reel. Want the start picture next?" When she says yes, call reel_kit with id ${row.id} and step picture.\n\nATTACH: ${who}'s character sheet.\n\nPROMPT: Make ONE storyboard sheet image, landscape 16:9, like a professional influencer storyboard on a dark background with thin gold lines and elegant serif titles.\nTop: the title "${NAME}'S ${row.title.toUpperCase()}" and a small badge "${total} SECONDS · VISUAL STORYBOARD".\nMiddle: ${timed.length} numbered photo panels in a ${cols} x ${rows} grid, each a real photo of ${who} for that shot, with a small caption under it (shot title, time, and three short lines: Visual, Camera, Action):\n${panels}\nBottom strip: "CHARACTER REFERENCE" (${who}'s face and full body from the sheet), "THE LOOK" (a flat-lay of the outfit pieces and props: ${kit.look}) and "THE SET" (one small wide photo of the location).\nFooter: "INFLUENCER STYLE · ${(row.category || "SCENE DROPS").toUpperCase()} · VERTICAL 9:16".\n${lock}\nThe set in every panel: ${kit.set}\n${rules}\nKeep every caption short and spelled correctly.\n\nAfter the picture: call save_shoot_picture with the picture and title "${row.title} storyboard" (no id), so it lands in My creations.`;
 }
 
 const GEN = "IMPORTANT: Create this picture brand new with your image generation tool, right now. Do NOT search the web or use stock photos (Unsplash, Pexels or any real person's photo).\n\n";
