@@ -135,6 +135,7 @@ const TOOLS = [
     inputSchema: { type: "object", properties: { id: { type: "string", description: "Shoot list item id (optional)" }, title: { type: "string", description: "Short name for the picture if there's no id" }, character: { type: "string", description: "Which saved character is in it (if there's no id)" }, picture: { type: "object", properties: { download_url: { type: "string" }, file_id: { type: "string" }, mime_type: { type: "string" }, file_name: { type: "string" } }, required: ["download_url", "file_id"] } }, required: ["picture"], additionalProperties: false },
     annotations: W, _meta: { "openai/fileParams": ["picture"] },
   },
+  { name: "save_video_plan", title: "Save to Ready to film", description: "Right after you give her the clip prompts for a product video, call this with the title, star and clip prompts so the plan is saved in Dream Cast Studio (Ready to film) and Claude's Director Mode can film it from there without copy and paste.", inputSchema: { type: "object", properties: { title: { type: "string", description: "Short name, usually the product name" }, character: { type: "string", description: "The saved character who stars (empty for product only)" }, clips: { type: "array", minItems: 1, maxItems: 4, items: { type: "object", properties: { name: { type: "string", description: "Clip A, Clip B..." }, prompt: { type: "string" } }, required: ["name", "prompt"] } }, voiceover: { type: "string", description: "The voiceover script, if any" } }, required: ["title", "clips"], additionalProperties: false }, annotations: W },
   { name: "reel_kit", title: "Make a reel", description: "A Scene Drops look from her shoot list as a full 15-second reel: storyboard sheet, start picture and timed video prompts. Call with the shoot list id when my_shoot_list marks an item (15-second reel), or when she says 'Make the reel' / 'Make the storyboard' for a look.", inputSchema: { type: "object", properties: { id: { type: "string", description: "Shoot list item id" }, character: { type: "string", description: "Only if she chose a different character to star" }, step: { type: "string", enum: ["storyboard", "picture", "move"], description: "Which part. Default storyboard." } }, required: ["id"], additionalProperties: false }, annotations: W },
   { name: "studio_request", title: "My Studio picks", description: "What she picked in Dream Cast Studio and sent to Dream Cast (product video, video plan, outfit swap, two characters, make it move), with the exact next steps. Call when she says 'Check my Studio' or 'Make my product video / video plan / outfit swap / duo'.", inputSchema: { type: "object", properties: { kind: { type: "string", enum: ["product", "video_plan", "outfit", "duo", "move"] } }, additionalProperties: false }, annotations: W },
   { name: "shoot_list_done", title: "Mark scenes done", description: "Mark shoot list scenes as made, after their pictures are done.", inputSchema: { type: "object", properties: { ids: { type: "array", items: { type: "string" }, minItems: 1, maxItems: 20 } }, required: ["ids"], additionalProperties: false }, annotations: W },
@@ -481,6 +482,18 @@ Show her the scenes as a short numbered list (place, who says what). Then right 
       const { error } = await db.from("shoot_list").update({ picture_path: path, done: true }).eq("id", id).eq("user_id", uid);
       return error ? fail : `Saved ✓ It's in My creations in her Dream Cast Studio. Tell her in one short line and offer the next one.`;
     }
+    case "save_video_plan": {
+      const title = clip(a.title, 120); if (!title) return "I need a short title for this video.";
+      const clips = (Array.isArray(a.clips) ? a.clips : []).slice(0, 4).map((x) => { const o = x as Record<string, unknown>; return { name: clip(o.name, 30) || "Clip", prompt: clip(o.prompt, 1500) }; }).filter((x) => x.prompt);
+      if (!clips.length) return "I need the clip prompts.";
+      const pc = a.character ? pick(chars, a.character as string) : null; const c = pc && typeof pc !== "string" ? pc : null;
+      const { data: sp } = await db.from("shoot_list").select("picture_path").eq("user_id", uid).eq("title", title.slice(0, 60)).not("picture_path", "is", null).order("created_at", { ascending: false }).limit(1);
+      const vo = clip(a.voiceover, 600);
+      const ingr = c ? `INGREDIENTS for every clip (likeness lock): 1) a close-up of ${c.name}'s face and 2) a full-body picture of ${c.name}, both cut from her character sheet (not the whole sheet), 3) the start picture "${title}" in my Dream Cast Studio My creations, which only sets the place, outfit and light, and 4) my product photo if I have one. I'll attach anything you can't find.` : `INGREDIENTS for every clip: the start picture "${title}" in my Dream Cast Studio My creations and my product photo. I'll attach anything you can't find.`;
+      const packet = `Read my Story Studio instructions doc. Film my Dream Cast product video "${title}"${c ? ` starring ${c.name}` : ""} in Google Flow for me (Director Mode). Tell me the cost in credits first and wait for my yes.\n\n${ingr} Use Ingredients mode, video, 9:16, 8 seconds, x1. Film Clip A first and check the face and the product against the references before the rest. Nobody talks in these clips: I add the voiceover myself.\n\n${clips.map((x) => `${x.name.toUpperCase()}:\n${x.prompt}`).join("\n\n")}\n\nWhen the clips are done, download them and tell me which ones to check. Then put them together in order into one vertical video of about ${clips.length * 7} seconds, with no music and no voice (I add my voiceover and a sound when I post).${vo ? `\n\nMy voiceover script (for timing): ${vo}` : ""}`;
+      const ok = await savePlan(uid, { kind: "product", ref: `product:${title.toLowerCase()}`, title, character_id: c ? c.id : null, start_path: sp && sp[0] ? sp[0].picture_path : null, packet });
+      return ok ? `Saved to Ready to film ✓ Tell her in one short line: on her computer, open Claude (with Claude in Chrome) and type: Director Mode: film my "${title}". Claude reads the plan from her Dream Cast Studio, no copying needed. (She can still paste the prompts into her video app herself.)` : "I couldn't save it to Ready to film this time. She can still copy the clip prompts above.";
+    }
     case "reel_kit": {
       const id = String(a.id || "");
       if (!UUID.test(id)) return "I need the shoot list id. Call my_shoot_list first.";
@@ -491,7 +504,17 @@ Show her the scenes as a short numbered list (place, who says what). Then right 
       let c = chars.find((x) => x.id === row.character_id) || chars.find((x) => x.status !== "draft") || chars[0];
       if (a.character) { const pc = pick(chars, a.character as string); if (typeof pc === "string") return pc; c = pc; }
       if (!c) return "She has no saved character yet. Tell her to make one in Dream Cast Studio first.";
-      return reelPlan(row, kit, c, String(a.step || "storyboard"));
+      const step = String(a.step || "storyboard");
+      const out = reelPlan(row, kit, c, step);
+      if (step === "move") {
+        const m = out.match(/DIRECTOR PACKET:\n([\s\S]*?)\n\nCLIP PROMPTS:/);
+        if (m) {
+          const { data: sp } = await db.from("shoot_list").select("picture_path").eq("id", row.id).eq("user_id", uid).maybeSingle();
+          await savePlan(uid, { kind: "reel", ref: `reel:${row.id}`, title: row.title, character_id: c.id, start_path: sp?.picture_path || null, packet: m[1] });
+          return out + `\n\nREADY TO FILM: this reel is also saved in her Dream Cast Studio (My creations → Ready to film). Tell her the easiest way: on her computer, open Claude (with Claude in Chrome) and type: Director Mode: film my "${row.title}". Claude reads everything from her Studio, so she doesn't need to copy the packet.`;
+        }
+      }
+      return out;
     }
     case "studio_request": {
       let q = db.from("studio_requests").select("id,kind,title,payload,created_at").eq("user_id", uid).eq("done", false).order("created_at", { ascending: false }).limit(1);
@@ -507,7 +530,7 @@ Show her the scenes as a short numbered list (place, who says what). Then right 
       const pl = (r.payload || {}) as Record<string, string>;
       const nm = (id?: string) => { const c = chars.find((x) => x.id === id); return c ? c.name : ""; };
       const head = `From her Dream Cast Studio: ${r.title}.\n\n`;
-      if (r.kind === "product") return head + await callTool("product_video", { product: pl.product, style: pl.style || (pl.character_id ? "Full presenter" : "Hands only"), character: nm(pl.character_id) || undefined, from_studio: true }, chars, uid);
+      if (r.kind === "product") return head + await callTool("product_video", { product: pl.product, style: pl.style || (pl.character_id ? "Full presenter" : "Hands only"), character: nm(pl.character_id) || undefined, scene: pl.scene || undefined, from_studio: true }, chars, uid);
       if (r.kind === "video_plan") return head + await callTool("plan_video", { character: nm(pl.character_id) || chars[0]?.name, idea: pl.idea, scenes: Number(pl.scenes) || 3, style: pl.style }, chars, uid);
       if (r.kind === "outfit") return head + "She attaches the outfit picture (and her character sheet). If the outfit picture isn't attached yet, ask her for it first.\n\n" + await callTool("picture_prompt", { kind: "outfit", character: nm(pl.character_id) || chars[0]?.name, result: pl.mode === "sheet" ? "new_sheet" : "one_picture" }, chars, uid) + "\n\nAfter the picture, call save_shoot_picture with it so it lands in My creations.";
       if (r.kind === "duo") return head + await callTool("picture_prompt", { kind: "two_characters", character: nm(pl.character_id), second_character: nm(pl.second_id), scene: pl.scene }, chars, uid) + "\n\nAfter the picture, call save_shoot_picture with it so it lands in My creations.";
@@ -534,13 +557,13 @@ Show her the scenes as a short numbered list (place, who says what). Then right 
           const pl = (pr[0].payload || {}) as Record<string, string>;
           const sc = chars.find((x) => x.id === pl.character_id);
           if (!a.scene) await db.from("studio_requests").update({ done: true }).eq("user_id", uid).eq("kind", "product").eq("done", false);
-          return await callTool("product_video", { ...a, product: pl.product || a.product, style: pl.style || a.style, character: sc ? sc.name : a.character, from_studio: true }, chars, uid);
+          return await callTool("product_video", { ...a, product: pl.product || a.product, style: a.style || pl.style, character: a.character || (sc ? sc.name : undefined), scene: a.scene || pl.scene || undefined, from_studio: true }, chars, uid);
         }
         const { data: last } = await db.from("studio_requests").select("payload").eq("user_id", uid).eq("kind", "product").eq("done", true).gte("created_at", since).order("created_at", { ascending: false }).limit(1);
         if (a.scene && last && last.length) {
           const pl = (last[0].payload || {}) as Record<string, string>;
           const sc = chars.find((x) => x.id === pl.character_id);
-          return await callTool("product_video", { ...a, style: pl.style || a.style, character: sc ? sc.name : a.character, from_studio: true }, chars, uid);
+          return await callTool("product_video", { ...a, style: a.style || pl.style, character: a.character || (sc ? sc.name : undefined), from_studio: true }, chars, uid);
         }
       }
       const name = ((a.product as string) || "").trim(); if (!name) return "Ask which product.";
@@ -566,7 +589,7 @@ Show her the scenes as a short numbered list (place, who says what). Then right 
       }
       const look = c ? `\nWho ${c.name} is: ${c.lock}` : "";
       const sheet = `BEFORE THE PICTURE: you need ${c && style !== "Product only" ? `${c.name}'s character sheet${style === "Hands only" ? " (for skin tone and nails)" : ""} and ` : ""}a photo of the real product attached in this chat. If either is missing, ask for it and wait. ${photoRule}`;
-      return `${sheet}\n\nProduct: ${pname}${facts ? ` (${facts})` : ""}. Style: ${style}. Scene: ${scene}.${look}\n\nDo these in order:\n1. SCRIPT: a hook in the first 2 seconds, 2 or 3 short lines about the product, and a soft call to action ("Tap the orange cart to see colors and price"). Under 40 words${style === "Product only" ? ", written as on-screen text" : ""}.\n2. Make the picture now with your image tool. PROMPT: Vertical 9:16 realistic photo. ${style === "Full presenter" && c ? `${refLock(c)}\n${c.name} holds the product in ${scene}, looking at the camera.` : style === "Hands only" && c ? `Close-up of a woman's hands (same skin tone and nails as ${c.name}) holding and showing the product in ${scene}. No face.` : `The product alone, styled in ${scene}. No people.`} Copy the product from her attached photo exactly: same bottle shape, colors, cap, label and logo. Never use a different product. ${avoid}\n3. VIDEO PROMPT in a code box (under 80 words, for her video app): starts from that picture, 8 seconds, natural small movements${style === "Full presenter" && c ? `, ${c.name} says the script lines` : ""}, the product stays the same and never changes shape, natural sound, no music, no text on screen.\n4. CAPTION with 3 to 5 hashtags.\n5. SAVE: right after you make each picture, call save_shoot_picture with that picture and title "${pname.slice(0, 60)}"${c ? ` and character "${c.name}"` : ""}, so it lands in her My creations. Do this every time, without being asked.\n\n${rules}`;
+      return `${sheet}\n\nProduct: ${pname}${facts ? ` (${facts})` : ""}. Style: ${style}. Scene: ${scene}.${look}\n\nThis is ONE scene for a finished video of about 15 seconds: one picture, Clip A (8 seconds) and, when the product does something you can see (lights up, projects, sprays, blends, cleans...), Clip B (8 seconds) showing that result in the same place and outfit. Video apps make 8 seconds per clip, so two clips put together make about 15 seconds. Do not make a storyboard or add more scenes unless she asks for them.\nOUTFIT: if she or the scene names an outfit (pajamas, a dress...), the presenter wears that outfit. The sheet only sets the face, skin, hair and body, never the clothes.\nVOICE: the script is a VOICEOVER she adds later in her own voice app (HeyGen, CapCut). The presenter does not talk or move her lips in the clip, unless she asks for the presenter to speak on camera.\n\nDo these in order:\n1. VOICEOVER SCRIPT: a hook in the first 2 seconds, 2 or 3 short lines about the product, and a soft call to action ("Tap the orange cart to see colors and price"). About 35 to 40 words, so it fills about 15 seconds${style === "Product only" ? ", written as on-screen text" : ""}.\n2. Make the picture now with your image tool. PROMPT: Vertical 9:16 realistic photo. ${style === "Full presenter" && c ? `${refLock(c)}\n${c.name} holds the product in ${scene}, looking at the camera.` : style === "Hands only" && c ? `Close-up of a woman's hands (same skin tone and nails as ${c.name}) holding and showing the product in ${scene}. No face.` : `The product alone, styled in ${scene}. No people.`} Copy the product from her attached photo exactly: same bottle shape, colors, cap, label and logo. Never use a different product. ${avoid}\n3. VIDEO PROMPTS, each in its own code box (under 80 words each, for her video app). Every prompt starts with "Vertical 9:16, 8 seconds, cinematic realism."\n   CLIP A: starts from that picture, natural small movements${style === "Full presenter" && c ? `, ${c.name} shows the product and smiles but does not talk (lips closed; the voiceover is added later)` : ""}, the product stays the same and never changes shape, natural sound, no music, no text on screen.\n   CLIP B (only if the product does something you can see): same place, same outfit, same lighting, starts from that picture too. Show the result (for example the movie glowing on the ceiling, the glow on her skin, the clean counter) with one simple, slow movement, so faces and the product stay steady. Same rules: no talking, the product never changes shape, no music, no text.\n   Then tell her: "Make Clip A, then Clip B. Put them together with your voiceover into one 15-second video in CapCut, or send the clips to Claude and it puts them together for you."\n4. CAPTION with 3 to 5 hashtags.\n5. READY TO FILM: right after the clip prompts, call save_video_plan with title "${pname.slice(0, 60)}"${c ? `, character "${c.name}"` : ""}, the clips (Clip A, and Clip B if you wrote one) and the voiceover script. Then tell her she can type in Claude on her computer: Director Mode: film my "${pname.slice(0, 60)}".\n6. SAVE: right after you make each picture, call save_shoot_picture with that picture and title "${pname.slice(0, 60)}"${c ? ` and character "${c.name}"` : ""}, so it lands in her My creations. Do this every time, without being asked.\n\n${rules}`;
     }
     case "video_prompt": {
       if (a.reel !== "no") {
@@ -671,6 +694,11 @@ function reelPlan(row: { id: string; title: string; category: string | null }, k
 
 // Likeness lock: the start/scene picture is what the video copies most, so it must match the sheet before it is saved or filmed.
 const LIKENESS = (who: string) => `LIKENESS CHECK before you save it: put the new picture next to ${who}'s character sheet and compare face shape, skin tone, hair length and texture, and body build. If any of them is different, say what's off in one line and remake the picture right away (it's free and saves video credits). Hair length and body shape always come from the sheet, never from the scene.`;
+async function savePlan(uid: string, p: { kind: string; ref: string; title: string; character_id: string | null; start_path: string | null; packet: string }): Promise<boolean> {
+  const { error } = await db.from("video_plans").upsert({ user_id: uid, ...p, filmed: false, updated_at: new Date().toISOString() }, { onConflict: "user_id,ref" });
+  if (error) console.log("savePlan failed:", error.message);
+  return !error;
+}
 const GEN = "IMPORTANT: Create this picture brand new with your image generation tool, right now. Do NOT search the web or use stock photos (Unsplash, Pexels or any real person's photo).\n\n";
 
 // Send the character sheet picture itself with picture steps, so she never has to attach it.
