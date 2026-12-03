@@ -2,6 +2,8 @@
 // URL: https://<project>.supabase.co/functions/v1/dreamcast/<member key>
 // The member key comes from HQ (dreamcast_my_key). It only unlocks that member's own characters.
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import { decode as decodePng } from "npm:fast-png@6.2.0";
+import jpeg from "npm:jpeg-js@0.4.4";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
   auth: { persistSession: false },
@@ -236,6 +238,29 @@ function castLooks(sr: Series, chars: Char[], text: string): string {
   }).join("\n");
 }
 
+// Buyers' saved pictures become a high-quality JPEG at the same size (about 5x smaller). The owner's stay untouched.
+const OWNER_EMAILS = ["queenofsidehustles@gmail.com"];
+const ownerCache = new Map<string, boolean>();
+async function isOwner(uid: string): Promise<boolean> {
+  if (ownerCache.has(uid)) return ownerCache.get(uid)!;
+  let ok = false;
+  try { const { data } = await db.auth.admin.getUserById(uid); ok = OWNER_EMAILS.includes(String(data?.user?.email || "").toLowerCase()); } catch { ok = false; }
+  ownerCache.set(uid, ok); return ok;
+}
+async function lighten(pic: { buf: Uint8Array; type: string }, uid: string): Promise<{ buf: Uint8Array; type: string }> {
+  if (pic.buf.length < 700 * 1024 || await isOwner(uid)) return pic;
+  try {
+    if (pic.type !== "image/png") return pic;
+    const p = decodePng(pic.buf);
+    if (p.width * p.height > 2_600_000 || p.depth !== 8) return pic;
+    let data = p.data as Uint8Array;
+    if (p.channels === 3) { const o = new Uint8Array(p.width * p.height * 4); for (let i = 0, j = 0; i < data.length; i += 3, j += 4) { o[j] = data[i]; o[j + 1] = data[i + 1]; o[j + 2] = data[i + 2]; o[j + 3] = 255; } data = o; }
+    else if (p.channels !== 4) return pic;
+    const out = new Uint8Array(jpeg.encode({ data, width: p.width, height: p.height }, 88).data);
+    return out.length < pic.buf.length ? { buf: out, type: "image/jpeg" } : pic;
+  } catch (e) { console.log("lighten skipped:", String(e).slice(0, 120)); return pic; }
+}
+
 async function grabPicture(f: { download_url?: string } | undefined): Promise<{ buf: Uint8Array; type: string } | null> {
   const why = (r: string) => { console.log("grabPicture failed:", r); return null; };
   let u: URL; try { u = new URL(f?.download_url || ""); } catch { return why("no download_url, keys=" + Object.keys(f || {}).join(",")); }
@@ -413,7 +438,8 @@ Show her the scenes as a short numbered list (place, who says what). Then right 
       if (!UUID.test(sid) || !epn || !n) return fail;
       const { data: sc } = await db.from("story_scenes").select("id").eq("series_id", sid).eq("user_id", uid).eq("episode", epn).eq("n", n).maybeSingle();
       if (!sc) return fail;
-      const pic = await grabPicture(a.picture as { download_url?: string }); if (!pic) return fail;
+      const raw = await grabPicture(a.picture as { download_url?: string }); if (!raw) return fail;
+      const pic = await lighten(raw, uid);
       const path = `${uid}/${sid}/e${epn}-s${n}`;
       const up = await db.storage.from("scene-pictures").upload(path, pic.buf, { upsert: true, contentType: pic.type });
       if (up.error) return fail;
@@ -437,7 +463,8 @@ Show her the scenes as a short numbered list (place, who says what). Then right 
     }
     case "save_shoot_picture": {
       const fail = `I couldn't save that picture to her Studio this time. Tell her: "Save this picture to your phone. It's still yours."`;
-      const pic = await grabPicture(a.picture as { download_url?: string }); if (!pic) return fail;
+      const raw = await grabPicture(a.picture as { download_url?: string }); if (!raw) return fail;
+      const pic = await lighten(raw, uid);
       let id = String(a.id || "");
       if (id && !UUID.test(id)) id = "";
       if (id) { const { data: row } = await db.from("shoot_list").select("id").eq("id", id).eq("user_id", uid).maybeSingle(); if (!row) id = ""; }
