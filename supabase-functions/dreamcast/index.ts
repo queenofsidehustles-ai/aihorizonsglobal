@@ -2,7 +2,8 @@
 // URL: https://<project>.supabase.co/functions/v1/dreamcast/<member key>
 // The member key comes from HQ (dreamcast_my_key). It only unlocks that member's own characters.
 import { createClient } from "jsr:@supabase/supabase-js@2";
-import { Image } from "npm:imagescript@1.3.0";
+import { decode as decodePng } from "npm:fast-png@6.2.0";
+import jpeg from "npm:jpeg-js@0.4.4";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
   auth: { persistSession: false },
@@ -249,8 +250,13 @@ async function isOwner(uid: string): Promise<boolean> {
 async function lighten(pic: { buf: Uint8Array; type: string }, uid: string): Promise<{ buf: Uint8Array; type: string }> {
   if (pic.buf.length < 700 * 1024 || await isOwner(uid)) return pic;
   try {
-    const img = await Image.decode(pic.buf);
-    const out = await img.encodeJPEG(88);
+    if (pic.type !== "image/png") return pic;
+    const p = decodePng(pic.buf);
+    if (p.width * p.height > 2_600_000 || p.depth !== 8) return pic;
+    let data = p.data as Uint8Array;
+    if (p.channels === 3) { const o = new Uint8Array(p.width * p.height * 4); for (let i = 0, j = 0; i < data.length; i += 3, j += 4) { o[j] = data[i]; o[j + 1] = data[i + 1]; o[j + 2] = data[i + 2]; o[j + 3] = 255; } data = o; }
+    else if (p.channels !== 4) return pic;
+    const out = new Uint8Array(jpeg.encode({ data, width: p.width, height: p.height }, 88).data);
     return out.length < pic.buf.length ? { buf: out, type: "image/jpeg" } : pic;
   } catch (e) { console.log("lighten skipped:", String(e).slice(0, 120)); return pic; }
 }
