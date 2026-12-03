@@ -333,6 +333,7 @@ body.lite .door.dc .door-k,body.lite .door.dc .door-names,body.lite .door .door-
 /* Dream Cast studio tabs: the selected tab is pink, to match the studio (was blue) */
 body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#ff5fbe);border-color:#ffd0ec;box-shadow:0 0 18px rgba(255,79,184,.55)}
 </style></head><body>
+<script>(function(){ try{ var d=new URLSearchParams(location.search).get("door")||localStorage.getItem("sos_door"); if(d!=="biz"&&d!=="both") document.body.classList.add("lite"); if(d==="dc") document.body.classList.add("only-dc"); }catch(e){ document.body.classList.add("lite"); } })();</script>
 
 <header class="top">
   <div class="brand"><img src="/images/sos-logo.png" alt="SOS: Systems Over Stress"><span class="t">SOS HQ</span></div>
@@ -1420,6 +1421,8 @@ const DC_PANES = ["builder","scenes","series","story","drops","creations","produ
 function liteApply(){ document.body.classList.toggle("lite", DC_PANES.includes(curPane) || hqView==="dc"); }
 const VIEWS = ["dc","biz","both"];
 function viewLocal(){ try{ const v=localStorage.getItem("sos_door"); return VIEWS.includes(v) ? v : null; }catch(e){ return null; } }
+// Use the side this browser last used until the profile loads, so the page never flashes the other look.
+if(hqView===null) hqView = viewLocal();
 function viewApply(){
   document.body.classList.toggle("only-dc", hqView==="dc"); document.body.classList.toggle("only-biz", hqView==="biz"); liteApply();
   const bt=document.querySelector(".brand .t"); if(bt) bt.textContent = hqView==="dc" ? "DREAM CAST" : "SOS HQ"; document.title = hqView==="dc" ? "Dream Cast Studio" : "SOS HQ";
