@@ -167,6 +167,9 @@ const C=[
  ["Reformer Flow","sage leggings and sports bra, doing a slow lunge stretch on a Pilates reformer in a bright minimalist studio with plants.",0,0,"She flows forward into the stretch and back, calm and strong, gentle camera drift."],
  ["Athleisure Errand","sage athleisure set and white sneakers, carrying a water bottle down a city sidewalk.","soft-sidewalk"],
  ["Off Duty","white tank top, straight blue jeans and white sneakers, walking a downtown sidewalk, relaxed smile.","soft-jeans"]]},
+{id:"product-videos",name:"Product Videos",cls:"lux",badge:"TikTok Shop",sub:"Your character shows a product, then it shows what the product does. Pick a product in Shop Trends and Dream Cast plans the 15-second video.",
+ items:[
+ ["Movie Night Projector","champagne satin pajamas, sitting on her bed in a cozy cream bedroom at night, holding a cream mini projector toward the camera.",0,0,"She shows the projector, sets it on the nightstand and tilts it up; a cartoon plays on the ceiling while she leans back smiling."]]},
 {id:"drama-series",name:"Drama Series",cover:"drama-toast",sub:"Real scenes from mini series made with Dream Cast: Brunch Is Over, The Price of Forever (Dubai) and What Love Costs (California). Your characters can star in their own.",
  items:[
  ["Brunch Is Over","four friends at a rooftop brunch with a city skyline behind them, one gasping over her mimosa as a secret drops.","drama-brunch1"],
@@ -177,7 +180,7 @@ const C=[
  ["The Brothers","two men in dark suits on a lantern-lit terrace at dusk, one slowly clapping, the other unreadable.","drama-men",1],
  ["Secret Text","seen from behind, a woman in cream reading a shocking text at a terrace party, champagne in her other hand, ocean at dusk.","drama-glance"]]}
 ];
-const ORD=["luxury-era","soft-life","get-ready-with-me","christmas-magic","lip-combo-club","glam-lab","drama-series"];C.sort((a,b)=>ORD.indexOf(a.id)-ORD.indexOf(b.id));
+const ORD=["luxury-era","soft-life","get-ready-with-me","christmas-magic","lip-combo-club","glam-lab","product-videos","drama-series"];C.sort((a,b)=>ORD.indexOf(a.id)-ORD.indexOf(b.id));
 const $=s=>document.querySelector(s), esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const prompt=t=>KEEP+t+END;
 // Reel kits (kits.js): locked set + look + timed shots for every look.
@@ -203,8 +206,8 @@ function drawWho(){
   b.innerHTML=`<div class="howto"><b>How it works:</b> pick who's in the shoot, tap <b>+ Add to shoot list</b> on the looks you want, then in ChatGPT tell Dream Cast: <b>Make my shoot list</b>. It makes them with your saved character.</div>`+
    (CH.length?`<div class="who"><b>Who's in the shoot?</b>${CH.map(c=>`<button class="chip" type="button" data-who="${esc(c.id)}" aria-pressed="${!!WHO&&WHO.id===c.id}">${esc(c.name)}</button>`).join("")}</div>`:`<p class="howto">Make your character first in <b>Dream Cast studio → 1 · Your character</b>, then come back here.</p>`);
 }
-const VID={"Penthouse Night":"penthouse","Velvet & Tree Lights":"christmas","Mirror Moment":"grwm","Gloss Pop":"lips","Blush Placement":"glam","Yacht Deck":"yacht","Soft Glam Eyes":"eyes","Lash Moment":"lash","Berry Holiday Lip":"berry","Holiday Party Glam":"party","Cozy Christmas Morning":"xmorning","Pink Glow Routine":"pinkglow","Sunlit Latte":"latte","Pilates Morning":"pilates","Reformer Flow":"reformer","Athleisure Errand":"errand","Sunday Reset":"reset","Smoothie Prep":"smoothie","Resort Season":"resort","Accra Market Day":"accra","Brunch Is Over":"brunch","Engagement Toast":"cali1","Secret Text":"cali2","Dubai Gala Entrance":"dubai1","The Red Dress Stare":"dubai2","Black Tie Gala":"gala2","Hair Mist Moment":"hairmist","Rooftop Infinity Pool":"pool"};
-const CV={"luxury-era":"penthouse","soft-life":"pilates","christmas-magic":"christmas","get-ready-with-me":"grwm","lip-combo-club":"lips","glam-lab":"glam","drama-series":"brunch"};
+const VID={"Penthouse Night":"penthouse","Velvet & Tree Lights":"christmas","Mirror Moment":"grwm","Gloss Pop":"lips","Blush Placement":"glam","Yacht Deck":"yacht","Soft Glam Eyes":"eyes","Lash Moment":"lash","Berry Holiday Lip":"berry","Holiday Party Glam":"party","Cozy Christmas Morning":"xmorning","Pink Glow Routine":"pinkglow","Sunlit Latte":"latte","Pilates Morning":"pilates","Reformer Flow":"reformer","Athleisure Errand":"errand","Sunday Reset":"reset","Smoothie Prep":"smoothie","Resort Season":"resort","Accra Market Day":"accra","Brunch Is Over":"brunch","Engagement Toast":"cali1","Secret Text":"cali2","Dubai Gala Entrance":"dubai1","The Red Dress Stare":"dubai2","Black Tie Gala":"gala2","Hair Mist Moment":"hairmist","Rooftop Infinity Pool":"pool","Movie Night Projector":"projector"};
+const CV={"luxury-era":"penthouse","soft-life":"pilates","christmas-magic":"christmas","get-ready-with-me":"grwm","lip-combo-club":"lips","glam-lab":"glam","drama-series":"brunch","product-videos":"projector"};
 const media=it=>VID[it[0]]?{v:VID[it[0]]}:(typeof it[2]==="string"?{i:it[2]}:null);
 let cur=C[0], shown=[], si=0;
 function cover(c){
