@@ -115,12 +115,10 @@ const C=[
  ["Dapper Holiday","deep green velvet blazer over a black turtleneck, standing beside a decorated Christmas tree in a luxury penthouse with city lights behind, confident half smile.",1]]},
 {id:"get-ready-with-me",name:"Get Ready With Me",cls:"grwm",cover:"glow-pink",sub:"The routine people watch to the end. These turn into GRWM videos when you animate them.",
  items:[
- ["Pink Glow Routine","white plush robe, applying pink serum with a dropper, pink skincare bottles on a marble vanity, bright spa bathroom.","glow-pink"],
  ["Mirror Moment","satin robe, hair in a claw clip, seated at a vanity with a bulb-lit mirror, holding a makeup brush mid-stroke, reflection visible, phone on a tripod as if filming.",0,0,"She sweeps blush onto her cheek, then turns to the camera and smiles."],
  ["Robe to Ready","two-panel side-by-side image of the same character in the same room and pose. Left: bare face, silk bonnet, robe, holding coffee. Right: fully glammed in a sleek black dress, hair done."],
  ["Outfit Pick","walk-in closet with warm lighting, holding up two dresses and deciding, playful expression."],
  ["Hair Day","sitting at the vanity styling her hair with a small brush, hair products lined up on the counter, focused and happy."],
- ["Hair Mist Moment","sage green ribbed tank top, at a marble vanity in a soft lavender room with plants and candles, eyes closed, spraying a clear hair-mist bottle onto her hair, then holding the bottle beside her face with the label toward the camera.",0,0,"She sprays a fine mist onto her hair with her eyes closed, runs her fingers through it, then smiles at the camera holding the bottle."],
  ["Sunday Reset","oversized beige knit set, curled up on a cream sofa with soft-life decor, showing off a pink lip oil and applying it, chatting happily to the camera.",0,0,"She dabs on the lip oil, smiles and talks to the camera, soft natural light."],
  ["Final Spritz","fully dressed for a night out, spraying perfume by the front door, keys and handbag in hand, last look in a hallway mirror."]]},
 {id:"glam-lab",name:"Glam Lab",cls:"glam",sub:"Makeup tutorial scenes, step by step. Post them as a carousel or animate each step.",
@@ -169,6 +167,8 @@ const C=[
  ["Off Duty","white tank top, straight blue jeans and white sneakers, walking a downtown sidewalk, relaxed smile.","soft-jeans"]]},
 {id:"product-videos",name:"Product Videos",cls:"lux",badge:"TikTok Shop",sub:"Your character shows a product, then it shows what the product does. Pick a product in Shop Trends and Dream Cast plans the 15-second video.",
  items:[
+ ["Pink Glow Routine","white plush robe, applying pink serum with a dropper, pink skincare bottles on a marble vanity, bright spa bathroom.","glow-pink"],
+ ["Hair Mist Moment","sage green ribbed tank top, at a marble vanity in a soft lavender room with plants and candles, eyes closed, spraying a clear hair-mist bottle onto her hair, then holding the bottle beside her face with the label toward the camera.",0,0,"She sprays a fine mist onto her hair with her eyes closed, runs her fingers through it, then smiles at the camera holding the bottle."],
  ["Movie Night Projector","champagne satin pajamas, sitting on her bed in a cozy cream bedroom at night, holding a cream mini projector toward the camera.",0,0,"She shows the projector, sets it on the nightstand and tilts it up; a cartoon plays on the ceiling while she leans back smiling."]]},
 {id:"drama-series",name:"Drama Series",cover:"drama-toast",sub:"Real scenes from mini series made with Dream Cast: Brunch Is Over, The Price of Forever (Dubai) and What Love Costs (California). Your characters can star in their own.",
  items:[
@@ -180,7 +180,7 @@ const C=[
  ["The Brothers","two men in dark suits on a lantern-lit terrace at dusk, one slowly clapping, the other unreadable.","drama-men",1],
  ["Secret Text","seen from behind, a woman in cream reading a shocking text at a terrace party, champagne in her other hand, ocean at dusk.","drama-glance"]]}
 ];
-const ORD=["luxury-era","soft-life","get-ready-with-me","christmas-magic","lip-combo-club","glam-lab","product-videos","drama-series"];C.sort((a,b)=>ORD.indexOf(a.id)-ORD.indexOf(b.id));
+const ORD=["luxury-era","product-videos","soft-life","get-ready-with-me","christmas-magic","lip-combo-club","glam-lab","drama-series"];C.sort((a,b)=>ORD.indexOf(a.id)-ORD.indexOf(b.id));
 const $=s=>document.querySelector(s), esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const prompt=t=>KEEP+t+END;
 // Reel kits (kits.js): locked set + look + timed shots for every look.
