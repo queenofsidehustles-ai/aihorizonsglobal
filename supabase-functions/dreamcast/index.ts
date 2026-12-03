@@ -71,7 +71,7 @@ const FIXES: [string, string][] = [
   ["Two of her", "Show only ONE of her. My reference is a character sheet of the same person from several angles, not several people."],
 ];
 
-type Char = { id: string; name: string; lock: string; status?: string; start_prompt?: string | null };
+type Char = { id: string; name: string; lock: string; status?: string; start_prompt?: string | null; sheet_path?: string | null };
 const R = { readOnlyHint: true, destructiveHint: false, openWorldHint: false };
 const W = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false };
 
@@ -666,10 +666,49 @@ function reelPlan(row: { id: string; title: string; category: string | null }, k
   }
   const cols = timed.length > 6 ? 4 : 3, rows = Math.ceil(timed.length / cols);
   const panels = timed.map((s) => `Panel ${s.n} · ${s.range} · "${s.title.toUpperCase()}". Visual: ${s.action} Camera: ${s.camera}.`).join("\n");
-  return head + `Make the storyboard sheet first so she sees the whole reel. Then say: "Here's your reel. Want the start picture next?" When she says yes, call reel_kit with id ${row.id} and step picture.\n\nATTACH: ${who}'s character sheet.\n\nPROMPT: Make ONE storyboard sheet image, landscape 16:9, like a professional influencer storyboard on a dark background with thin gold lines and elegant serif titles.\nTop: the title "${NAME}'S ${row.title.toUpperCase()}" and a small badge "${total} SECONDS · VISUAL STORYBOARD".\nMiddle: ${timed.length} numbered photo panels in a ${cols} x ${rows} grid, each a real photo of ${who} for that shot, with a small caption under it (shot title, time, and three short lines: Visual, Camera, Action):\n${panels}\nBottom strip: "CHARACTER REFERENCE" (${who}'s face and full body from the sheet), "THE LOOK" (a flat-lay of the outfit pieces and props: ${kit.look}) and "THE SET" (one small wide photo of the location).\nFooter: "INFLUENCER STYLE · ${(row.category || "SCENE DROPS").toUpperCase()} · VERTICAL 9:16".\n${lock}\nThe set in every panel: ${kit.set}\n${rules}\nKeep every caption short and spelled correctly.\n\nAfter the picture: call save_shoot_picture with the picture and title "${row.title} storyboard" (no id), so it lands in My creations.`;
+  return head + `Make the storyboard sheet first so she sees the whole reel. Then say: "Here's your reel. Want the start picture next?" When she says yes, call reel_kit with id ${row.id} and step picture.\n\nATTACH: ${who}'s character sheet.\n\nPROMPT: Make ONE storyboard sheet image, landscape 16:9, like a professional influencer storyboard on a dark background with thin gold lines and elegant serif titles.\nTop: the title "${NAME}'S ${row.title.toUpperCase()}" and a small badge "${total} SECONDS · VISUAL STORYBOARD".\nMiddle: ${timed.length} numbered photo panels in a ${cols} x ${rows} grid, each a real photo of ${who} for that shot, with a small caption under it (shot title, time, and three short lines: Visual, Camera, Action):\n${panels}\nBottom strip: "CHARACTER REFERENCE" (${who}'s face and full body from the sheet), "THE LOOK" (a flat-lay of the outfit pieces and props: ${kit.look}) and "THE SET" (one small wide photo of the location).\nFooter: "INFLUENCER STYLE · ${(row.category || "SCENE DROPS").toUpperCase()} · VERTICAL 9:16".\n${lock}\nThe set in every panel: ${kit.set}\n${rules}\nKeep every caption short and spelled correctly.\n\nAfter the picture: call save_shoot_picture with the picture, title "${row.title} storyboard" and character "${who}" (no id), so it lands in ${who}'s album in My creations.`;
 }
 
 const GEN = "IMPORTANT: Create this picture brand new with your image generation tool, right now. Do NOT search the web or use stock photos (Unsplash, Pexels or any real person's photo).\n\n";
+
+// Send the character sheet picture itself with picture steps, so she never has to attach it.
+const toB64 = (u8: Uint8Array) => { let s = ""; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode(...u8.subarray(i, i + 0x8000)); return btoa(s); };
+async function sheetImage(path: string): Promise<string | null> {
+  try {
+    const { data, error } = await db.storage.from("character-sheets").download(path);
+    if (error || !data) return null;
+    const buf = new Uint8Array(await data.arrayBuffer());
+    let w = 0, h = 0, rgba: Uint8Array;
+    if (buf[0] === 0x89 && buf[1] === 0x50) {
+      const p = decodePng(buf); w = p.width; h = p.height; const ch = p.channels; const src = p.data as Uint8Array;
+      if (p.depth !== 8) return null;
+      rgba = new Uint8Array(w * h * 4);
+      for (let i = 0, j = 0; i < w * h; i++, j += ch) { rgba[i * 4] = src[j]; rgba[i * 4 + 1] = src[ch >= 3 ? j + 1 : j]; rgba[i * 4 + 2] = src[ch >= 3 ? j + 2 : j]; rgba[i * 4 + 3] = 255; }
+    } else if (buf[0] === 0xff && buf[1] === 0xd8) {
+      const d = jpeg.decode(buf, { useTArray: true, maxMemoryUsageInMB: 512 }); w = d.width; h = d.height; rgba = d.data as Uint8Array;
+    } else return null;
+    const W = Math.min(1024, w), H = Math.round(h * W / w), out = new Uint8Array(W * H * 4), fx = w / W, fy = h / H;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      let r = 0, g = 0, b = 0, n = 0;
+      const x0 = Math.floor(x * fx), x1 = Math.max(x0 + 1, Math.floor((x + 1) * fx)), y0 = Math.floor(y * fy), y1 = Math.max(y0 + 1, Math.floor((y + 1) * fy));
+      for (let yy = y0; yy < y1 && yy < h; yy++) for (let xx = x0; xx < x1 && xx < w; xx++) { const k = (yy * w + xx) * 4; r += rgba[k]; g += rgba[k + 1]; b += rgba[k + 2]; n++; }
+      const o = (y * W + x) * 4; out[o] = r / n; out[o + 1] = g / n; out[o + 2] = b / n; out[o + 3] = 255;
+    }
+    return toB64(new Uint8Array(jpeg.encode({ data: out, width: W, height: H }, 85).data));
+  } catch (e) { console.log("sheetImage skipped:", (e as Error).message); return null; }
+}
+async function withSheets(text: string, chars: Char[]): Promise<{ type: string; [k: string]: unknown }[]> {
+  const content: { type: string; [k: string]: unknown }[] = [];
+  const who = chars.filter((c) => c.sheet_path && text.includes(`${c.name}'s character sheet`)).slice(0, 2);
+  const imgs: { type: string; [k: string]: unknown }[] = [];
+  for (const c of who) { const b = await sheetImage(c.sheet_path!); if (b) imgs.push({ type: "image", data: b, mimeType: "image/jpeg" }); }
+  if (!imgs.length) return [{ type: "text", text }];
+  const names = who.slice(0, imgs.length).map((c) => c.name).join(" and ");
+  const note = `DREAM CAST SENT THE SHEET${imgs.length > 1 ? "S" : ""}: the picture${imgs.length > 1 ? "s" : ""} in this result ${imgs.length > 1 ? "are" : "is"} ${names}'s character sheet${imgs.length > 1 ? "s" : ""} from her Dream Cast Studio. Treat ${imgs.length > 1 ? "them" : "it"} as the attached character sheet: use ${imgs.length > 1 ? "them" : "it"} as the exact face, skin tone, hair and body reference for every picture. Do NOT ask her to attach the sheet. (Only if you truly cannot see the picture, ask her to attach it.)\n\n`;
+  content.push({ type: "text", text: note + text }, ...imgs);
+  return content;
+}
+
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 const rpcErr = (id: unknown, code: number, message: string) => ({ jsonrpc: "2.0", id: id ?? null, error: { code, message } });
 
@@ -696,7 +735,7 @@ Deno.serve(async (req) => {
   let chars: Char[] | null = null;
   const loadChars = async () => {
     if (chars) return chars;
-    const { data } = await db.from("characters").select("id,name,lock,status,start_prompt").eq("user_id", krow.user_id).order("created_at");
+    const { data } = await db.from("characters").select("id,name,lock,status,start_prompt,sheet_path").eq("user_id", krow.user_id).order("created_at");
     chars = (data || []) as Char[];
     db.from("dreamcast_keys").update({ last_used_at: new Date().toISOString() }).eq("key", key).then(() => {});
     return chars;
@@ -719,7 +758,7 @@ Deno.serve(async (req) => {
         if (!TOOLS.some((t) => t.name === name)) { out.push(rpcErr(m.id, -32602, `Unknown tool: ${name}`)); continue; }
         const text = await callTool(name, (m.params?.arguments as Record<string, unknown>) || {}, await loadChars(), krow.user_id);
         const final = /PROMPT:|PLAN \(/.test(text) ? GEN + text : text;
-        out.push({ jsonrpc: "2.0", id: m.id, result: { content: [{ type: "text", text: final }], isError: false } });
+        out.push({ jsonrpc: "2.0", id: m.id, result: { content: /PROMPT:|PLAN \(/.test(text) ? await withSheets(final, chars || []) : [{ type: "text", text: final }], isError: false } });
       } else if (m.method === "resources/list") {
         out.push({ jsonrpc: "2.0", id: m.id, result: { resources: [] } });
       } else if (m.method === "prompts/list") {
