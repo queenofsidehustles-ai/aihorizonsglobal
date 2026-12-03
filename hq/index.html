@@ -135,6 +135,15 @@ ol.steps.easy{font-size:15.5px;gap:10px}
 .cb-layout{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px;align-items:start}
 .cb-card-col{position:sticky;top:72px}
 body.cb-on .shell,body.wide .shell{grid-template-columns:220px minmax(0,1fr)}
+.mc-who{border:1px solid var(--line,#e5d9e2);border-radius:16px;margin:10px 0;background:#fff;overflow:hidden}
+.mc-who>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:12px;padding:12px 16px;font-size:17px}
+.mc-who>summary::-webkit-details-marker{display:none}
+.mc-who>summary::after{content:"▾";margin-left:auto;transition:transform .2s;opacity:.6}
+.mc-who[open]>summary::after{transform:rotate(180deg)}
+.mc-av{width:44px;height:44px;border-radius:50%;object-fit:cover;background:#eee;flex:none}
+.mc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;padding:4px 16px 16px}
+.mc-grid figure{margin:0}.mc-grid img{width:100%;aspect-ratio:9/16;object-fit:cover;border-radius:12px;background:#eee;display:block}
+.mc-grid figcaption{margin-top:4px;line-height:1.3}
 body.cb-on .side,body.wide .side{display:none}
 .cb-prog{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;margin:0 0 14px;padding:10px 14px;border-radius:14px;background:rgba(4,6,12,.82);border:1px solid rgba(155,230,255,.2);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
 .cb-prog-bar{position:absolute;left:0;right:0;bottom:0;height:3px;background:rgba(155,230,255,.12);border-radius:0 0 14px 14px;overflow:hidden}
@@ -373,6 +382,7 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
     <div class="navlbl dc">Dream Cast · make my content</div>
     <a href="#builder" data-view="builder" data-views="builder scenes series story" class="dcnav"><span class="ic">✦</span>Dream Cast studio</a>
     <a href="#drops" data-view="drops" class="dcnav"><span class="ic">✨</span>Scene Drops</a>
+    <a href="#creations" data-view="creations" class="dcnav"><span class="ic">🖼</span>My creations</a>
     <a href="#products" data-view="products" class="dcnav"><span class="ic">🛍</span>Shop Trends</a>
     <a href="#dckit" data-view="dckit" class="dcnav"><span class="ic">✧</span>Dream Cast Installer</a>
     <div class="navlbl">Together</div>
@@ -632,6 +642,14 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
     </section>
 
     <!-- SCENE DROPS -->
+    <section data-pane="creations" hidden>
+      <div class="panel mc">
+        <h2 style="margin-top:0">My creations</h2>
+        <p class="tiny">Every picture Dream Cast saved from ChatGPT, sorted by character. Tap a name to open their album, tap a picture to open or save it.</p>
+        <div id="mcAlbum"><p class="tiny">Loading…</p></div>
+      </div>
+    </section>
+
     <section data-pane="drops" hidden>
       <iframe class="drops-frame" id="dropsFrame" title="Scene Drops" data-src="drops/index.html" allow="clipboard-write; fullscreen" loading="lazy"></iframe>
     </section>
@@ -1397,7 +1415,7 @@ const loaded = {};
 // Set by the page she bought from, the door she picks, or the switch on Home. Kept on her account when the
 // members.track column exists (see supabase-functions/hq-view.sql), and on this device either way.
 let hqView = null, curPane = "home";
-const DC_PANES = ["builder","scenes","series","story","drops","products","dckit"];
+const DC_PANES = ["builder","scenes","series","story","drops","creations","products","dckit"];
 // Content pages are light; business pages stay dark. A content-only member gets the light look everywhere.
 function liteApply(){ document.body.classList.toggle("lite", DC_PANES.includes(curPane) || hqView==="dc"); }
 const VIEWS = ["dc","biz","both"];
@@ -1443,7 +1461,8 @@ function route(){
   document.querySelectorAll("#nav a").forEach(a => a.classList.toggle("on", (a.dataset.views||a.dataset.view).split(" ").includes(v)));
   drawStudioTabs(v);
   document.body.classList.toggle("cb-on", v==="builder");
-  document.body.classList.toggle("wide", v==="drops");
+  document.body.classList.toggle("wide", v==="drops" || v==="creations");
+  if(v==="creations") loadCreations();
   document.body.classList.toggle("dc", DC_PANES.includes(v)); curPane=v; liteApply();
   if(v==="home") viewApply();
   if(v==="team"){ loadTeam(); }
@@ -2060,17 +2079,34 @@ function drawShoot(){
     row.append(rm); box.append(row); });
   const pics = made.filter(x=>x.picture_path), plain = made.filter(x=>!x.picture_path);
   if(plain.length){ const r = el("p","tiny","✓ "+plain.length+" made. "); const c = el("a",null,"Clear them"); c.href="#"; c.onclick=async e=>{ e.preventDefault(); await sb.from("shoot_list").delete().eq("done",true).is("picture_path",null); await loadShoot(); drawScenesKeep(); }; r.append(c); box.append(r); }
-  if(pics.length){
-    box.append(el("h4",null,"My creations ("+pics.length+")"));
-    const g = el("div"); g.style.cssText="display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px;margin-top:6px";
-    pics.slice().reverse().forEach(x=>{ const who = scChars.find(c=>c.id===x.character_id);
-      const f = el("figure"); f.style.cssText="margin:0";
-      const a = el("a"); a.target="_blank"; a.rel="noopener"; const im = el("img"); im.alt=x.title; im.style.cssText="width:100%;aspect-ratio:9/16;object-fit:cover;border-radius:10px;background:#eee"; a.append(im);
-      const cap = el("figcaption","tiny",x.title+(who?" · "+who.name:"")); f.append(a,cap); g.append(f);
-      shootUrl(x.picture_path).then(u=>{ if(u){ im.src=u; a.href=u; } }); });
-    box.append(g);
-    box.append(el("p","tiny","Made in ChatGPT and saved here by Dream Cast. Tap a picture to open or save it."));
-  }
+  if(pics.length){ const p = el("p","tiny","🖼 "+pics.length+" saved in "); const a = el("a",null,"My creations →"); a.href="#creations"; p.append(a); box.append(p); }
+}
+// My creations: pictures Dream Cast saved (shoot_list rows with a picture), one dropdown album per character.
+async function loadCreations(){
+  const box = $("mcAlbum"); if(!box) return;
+  if(!scChars.length){ try{ await loadScWho(); }catch(e){} }
+  const { data, error } = await sb.from("shoot_list").select("id,title,category,character_id,picture_path,created_at").not("picture_path","is",null).order("created_at",{ascending:false});
+  box.innerHTML = "";
+  if(error){ box.append(el("p","tiny","Couldn't load your creations. Refresh and try again.")); return; }
+  const rows = data || [];
+  if(!rows.length){ box.append(el("p","tiny","Nothing saved yet. In ChatGPT, say \"Make my shoot list\" or \"Save this to Dream Cast\" and your pictures land here.")); return; }
+  const groups = new Map();
+  rows.forEach(r=>{ const k = r.character_id || "other"; if(!groups.has(k)) groups.set(k, []); groups.get(k).push(r); });
+  const order = [...groups.keys()].sort((a,b)=> (a==="other") - (b==="other") || groups.get(b).length - groups.get(a).length);
+  order.forEach((k,gi)=>{
+    const list = groups.get(k), who = scChars.find(c=>c.id===k);
+    const d = el("details","mc-who"); if(gi===0) d.open = true;
+    const sm = el("summary"); const th = el("img","mc-av"); th.alt=""; sm.append(th, el("b",null, who ? who.name : "Other pictures"), el("span","tiny"," · "+list.length+" picture"+(list.length===1?"":"s")));
+    d.append(sm);
+    const g = el("div","mc-grid"); d.append(g);
+    shootUrl(list[0].picture_path).then(u=>{ if(u) th.src=u; });
+    const fill = ()=>{ if(g.dataset.done) return; g.dataset.done=1;
+      list.forEach(x=>{ const f = el("figure"); const a = el("a"); a.target="_blank"; a.rel="noopener"; const im = el("img"); im.alt=x.title; im.loading="lazy"; a.append(im);
+        f.append(a, el("figcaption","tiny", x.title)); g.append(f);
+        shootUrl(x.picture_path).then(u=>{ if(u){ im.src=u; a.href=u; } }); }); };
+    if(d.open) fill(); d.addEventListener("toggle", ()=>{ if(d.open) fill(); });
+    box.append(d);
+  });
 }
 function sceneCard(s){
   const c = el("div","card"); c.append(el("div","tag",s[0]), el("h4",null,s[1]), el("p",null,s[2]));
