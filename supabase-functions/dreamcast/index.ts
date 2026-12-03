@@ -525,6 +525,9 @@ Show her the scenes as a short numbered list (place, who says what). Then right 
     }
     case "video_prompt": {
       if (!a.action && !a.line) {
+        const recent = new Date(Date.now() - 12 * 3600 * 1000).toISOString();
+        const { data: rl } = await db.from("shoot_list").select("id,title,category,character_id,kit").eq("user_id", uid).gte("created_at", recent).not("kit", "is", null).order("created_at", { ascending: false }).limit(1);
+        if (rl && rl.length && rl[0].kit) { const rc = chars.find((x) => x.id === rl[0].character_id) || chars[0]; if (rc) return reelPlan(rl[0], rl[0].kit, rc, "move"); }
         const since = new Date(Date.now() - 6 * 3600 * 1000).toISOString();
         const { data: mv } = await db.from("studio_requests").select("id").eq("user_id", uid).eq("kind", "move").eq("done", false).gte("created_at", since).limit(1);
         if (mv && mv.length) return await callTool("studio_request", { kind: "move" }, chars, uid);
@@ -603,7 +606,7 @@ function reelPlan(row: { id: string; title: string; category: string | null }, k
   const head = `REEL: ${row.title} (${row.category || "Scene Drops"}) · ${total} seconds · ${timed.length} shots · starring ${who}\nSHOOT LIST ID: ${row.id}\n${adapt}\n`;
   if (step === "picture") {
     const s1 = timed[0];
-    return head + `ATTACH: ${who}'s character sheet.\n\nPROMPT: ${lock}\n\nThe set: ${kit.set}\n\nThe look: ${kit.look}\n\nThe moment: ${s1.action} Shot: ${s1.camera}.\n\nPhotorealistic, like a still from a high-end influencer reel. Vertical 9:16. No text, logos or watermarks.\n\nThen: call save_shoot_picture with id ${row.id} and the picture. Then tell her: "Say Make it move when you're ready for the video."`;
+    return head + `ATTACH: ${who}'s character sheet.\n\nPROMPT: ${lock}\n\nThe set: ${kit.set}\n\nThe look: ${kit.look}\n\nThe moment: ${s1.action} Shot: ${s1.camera}.\n\nPhotorealistic, like a still from a high-end influencer reel. Vertical 9:16. No text, logos or watermarks.\n\nThen: call save_shoot_picture with id ${row.id} and the picture. Then tell her: "Say Make it move when you're ready for the video." When she says Make it move (or anything about the video), call reel_kit with id ${row.id} and step move. Do NOT use video_prompt and do NOT write your own video prompt for a reel: the reel's clips cover all ${timed.length} shots.`;
   }
   if (step === "move") {
     const clips: typeof timed[] = []; let cur: typeof timed = []; let start = 0;
