@@ -507,7 +507,7 @@ Show her the scenes as a short numbered list (place, who says what). Then right 
       const pl = (r.payload || {}) as Record<string, string>;
       const nm = (id?: string) => { const c = chars.find((x) => x.id === id); return c ? c.name : ""; };
       const head = `From her Dream Cast Studio: ${r.title}.\n\n`;
-      if (r.kind === "product") return head + await callTool("product_video", { product: pl.product, style: pl.style || (pl.character_id ? "Full presenter" : "Hands only"), character: nm(pl.character_id) || undefined }, chars, uid);
+      if (r.kind === "product") return head + await callTool("product_video", { product: pl.product, style: pl.style || (pl.character_id ? "Full presenter" : "Hands only"), character: nm(pl.character_id) || undefined, from_studio: true }, chars, uid);
       if (r.kind === "video_plan") return head + await callTool("plan_video", { character: nm(pl.character_id) || chars[0]?.name, idea: pl.idea, scenes: Number(pl.scenes) || 3, style: pl.style }, chars, uid);
       if (r.kind === "outfit") return head + "She attaches the outfit picture (and her character sheet). If the outfit picture isn't attached yet, ask her for it first.\n\n" + await callTool("picture_prompt", { kind: "outfit", character: nm(pl.character_id) || chars[0]?.name, result: pl.mode === "sheet" ? "new_sheet" : "one_picture" }, chars, uid) + "\n\nAfter the picture, call save_shoot_picture with it so it lands in My creations.";
       if (r.kind === "duo") return head + await callTool("picture_prompt", { kind: "two_characters", character: nm(pl.character_id), second_character: nm(pl.second_id), scene: pl.scene }, chars, uid) + "\n\nAfter the picture, call save_shoot_picture with it so it lands in My creations.";
@@ -526,6 +526,23 @@ Show her the scenes as a short numbered list (place, who says what). Then right 
       return `Saved products:\n${data.map((p, i) => `${i + 1}. ${p.title}${p.price ? ` (${p.price})` : ""}${p.details ? `: ${p.details}` : ""}`).join("\n")}`;
     }
     case "product_video": {
+      if (!a.from_studio) {
+        // Studio picks win over guesses: if she sent a product video from the Studio in the last 6 hours, use its style and character.
+        const since = new Date(Date.now() - 6 * 3600 * 1000).toISOString();
+        const { data: pr } = await db.from("studio_requests").select("id,payload").eq("user_id", uid).eq("kind", "product").eq("done", false).gte("created_at", since).order("created_at", { ascending: false }).limit(1);
+        if (pr && pr.length) {
+          const pl = (pr[0].payload || {}) as Record<string, string>;
+          const sc = chars.find((x) => x.id === pl.character_id);
+          if (!a.scene) await db.from("studio_requests").update({ done: true }).eq("user_id", uid).eq("kind", "product").eq("done", false);
+          return await callTool("product_video", { ...a, product: pl.product || a.product, style: pl.style || a.style, character: sc ? sc.name : a.character, from_studio: true }, chars, uid);
+        }
+        const { data: last } = await db.from("studio_requests").select("payload").eq("user_id", uid).eq("kind", "product").eq("done", true).gte("created_at", since).order("created_at", { ascending: false }).limit(1);
+        if (a.scene && last && last.length) {
+          const pl = (last[0].payload || {}) as Record<string, string>;
+          const sc = chars.find((x) => x.id === pl.character_id);
+          return await callTool("product_video", { ...a, style: pl.style || a.style, character: sc ? sc.name : a.character, from_studio: true }, chars, uid);
+        }
+      }
       const name = ((a.product as string) || "").trim(); if (!name) return "Ask which product.";
       const { data: prods } = await db.from("my_products").select("title,price,url,details").eq("user_id", uid).limit(60);
       const n = name.toLowerCase();
