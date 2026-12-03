@@ -41,7 +41,7 @@ Her journey (follow it):
 - "Check my Studio", "what did I pick", or any "Make my ..." that matches something she picked in Dream Cast Studio ("Make my product video", "Make my video plan", "Make my outfit swap", "Make my duo", "Make my move") → call studio_request (with kind if she named one) and follow it word for word. If it says nothing is waiting, call my_shoot_list.
 - "Make my shoot list" → call my_shoot_list, then make the scenes one at a time with picture_prompt (kind "scene"). After each picture, call save_shoot_picture with that item's id and the picture (it saves it to My creations in her Studio and checks it off), then offer the next one. If she asks for changes and you remake it, call save_shoot_picture again with the new picture.
 - "Save this to Dream Cast" / "upload it to my Studio" (any picture of her character) → call save_shoot_picture with the picture (and the shoot list id if it came from there).
-- "Make it move" / "video prompt" → call video_prompt.
+- "Make it move" / "video prompt" → call video_prompt (for a reel from her shoot list, call reel_kit with step move). NEVER animate the picture yourself: no GIFs, no animations, no videos made in this chat. Making it move always means getting the video prompts and Director packet from Dream Cast, because the video is filmed in her video app.
 - "Make a product video for ..." → call product_video with the product, style (Full presenter, Hands only or Product only) and character. If she didn't say which character and the style needs one, ask her which saved character first. Show her the 10 scene ideas as a short numbered list. When she picks one, call product_video again with that scene, then follow it: write the script, make the picture, give the video prompt and the caption. After the picture, call save_shoot_picture with it (title: the product name) so it lands in My creations.
 - "Write my series" → call my_story_brief and follow it: write the whole series from her Story Room choices, show it, then call save_series so it appears in her HQ. Never ask her to retype choices she already tapped.
 - She wants changes to her series ("more drama", "make the sister the villain") → rewrite it and call save_series again with the same series_id.
@@ -71,7 +71,7 @@ const FIXES: [string, string][] = [
   ["Two of her", "Show only ONE of her. My reference is a character sheet of the same person from several angles, not several people."],
 ];
 
-type Char = { id: string; name: string; lock: string; status?: string; start_prompt?: string | null };
+type Char = { id: string; name: string; lock: string; status?: string; start_prompt?: string | null; sheet_path?: string | null };
 const R = { readOnlyHint: true, destructiveHint: false, openWorldHint: false };
 const W = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false };
 
@@ -430,7 +430,7 @@ Show her the scenes as a short numbered list (place, who says what). Then right 
       const { data: sc } = await db.from("story_scenes").select("n,place,who,line,action,picture_prompt").eq("series_id", sr.id).eq("user_id", uid).eq("episode", epn).eq("n", n).maybeSingle();
       if (!sc) return `Episode ${epn} of "${sr.title}" has no scene ${n} yet. If the episode has no storyboard, call plan_episode first.`;
       const looks = castLooks(sr, chars, `${sc.picture_prompt} ${sc.who || ""} ${sc.action || ""}`);
-      return `ATTACH: the character sheet of each person in this scene (if she has them).\n\nPROMPT:\n${sc.picture_prompt}\n\nWho is in it (keep each person exactly like this, and like their attached sheet if there is one):\n${looks}\n\nShow each person only once. No extra people. ${avoid}\n\nAfter the picture is made, call save_scene_picture with series_id "${sr.id}", episode ${epn}, scene ${n} and that picture, so it shows on the scene card in her HQ. Then say: "Scene ${n} is on its card in HQ ✓ Next scene?"`;
+      return `ATTACH: the character sheet of each person in this scene (if she has them).\n\nPROMPT:\n${sc.picture_prompt}\n\nWho is in it (keep each person exactly like this, and like their attached sheet if there is one):\n${looks}\n\nShow each person only once. No extra people. ${avoid}\n\nLIKENESS CHECK before you save it: compare each person with their attached sheet (face shape, skin tone, hair length and texture, build). If anyone is off, say what in one line and remake the picture right away. Hair and body always come from the sheet, never from the scene.\n\nAfter the picture is made, call save_scene_picture with series_id "${sr.id}", episode ${epn}, scene ${n} and that picture, so it shows on the scene card in her HQ. Then say: "Scene ${n} is on its card in HQ ✓ Next scene?"`;
     }
     case "save_scene_picture": {
       const sid = String(a.series_id || ""); const epn = parseInt(String(a.episode), 10) || 0, n = parseInt(String(a.scene), 10) || 0;
@@ -653,23 +653,64 @@ function reelPlan(row: { id: string; title: string; category: string | null }, k
   const head = `REEL: ${row.title} (${row.category || "Scene Drops"}) · ${total} seconds · ${timed.length} shots · starring ${who}\nSHOOT LIST ID: ${row.id}\n${adapt}\n`;
   if (step === "picture") {
     const s1 = timed[0];
-    return head + `ATTACH: ${who}'s character sheet.\n\nPROMPT: ${lock}\n\nThe set: ${kit.set}\n\nThe look: ${kit.look}\n\nThe moment: ${s1.action} Shot: ${s1.camera}.\n\nPhotorealistic, like a still from a high-end influencer reel. Vertical 9:16. No text, logos or watermarks.\n\nThen: call save_shoot_picture with id ${row.id} and the picture. Then tell her: "Say Make it move when you're ready for the video." When she says Make it move (or anything about the video), call reel_kit with id ${row.id} and step move. Do NOT use video_prompt and do NOT write your own video prompt for a reel: the reel's clips cover all ${timed.length} shots.`;
+    return head + `ATTACH: ${who}'s character sheet.\n\nPROMPT: ${lock}\n\nThe set: ${kit.set}\n\nThe look: ${kit.look}\n\nThe moment: ${s1.action} Shot: ${s1.camera}.\n\nPhotorealistic, like a still from a high-end influencer reel. Vertical 9:16. No text, logos or watermarks.\n\n${LIKENESS(who)}\n\nThen: call save_shoot_picture with id ${row.id} and the picture. Then END your reply with this line, word for word: "➡️ Next step: type Make it move (I'll give you the video prompts for Flow)." When she says Make it move (or anything about the video), call reel_kit with id ${row.id} and step move. Do NOT use video_prompt and do NOT write your own video prompt for a reel: the reel's clips cover all ${timed.length} shots.`;
   }
   if (step === "move") {
     const clips: typeof timed[] = []; let cur: typeof timed = []; let start = 0;
     for (const s of timed) { if (cur.length && s.to - start > 8.01) { clips.push(cur); cur = []; start = s.from; } cur.push(s); }
     if (cur.length) clips.push(cur);
     const parts = clips.map((cl, i) => { const b = cl[0].from; const f = (x: number) => `${(x - b).toFixed(1).replace(".0", "")}s`; const len = Math.ceil(cl[cl.length - 1].to - b);
-      return `CLIP ${String.fromCharCode(65 + i)} (${len} seconds, vertical 9:16):\n${who} as in the reference. The set: ${kit.set} The look: ${kit.look}\n` + cl.map((s) => `[${f(s.from)}-${f(s.to)}] ${s.camera}. ${s.action}`).join("\n") + `\n${rules} Soft room ambience only: no voices, talking or laughter, no music.`; }).join("\n\n");
-    const packet = `Read my Story Studio instructions doc. Film my Dream Cast reel "${row.title}" starring ${who} in Google Flow for me (Director Mode). Tell me the cost in credits first and wait for my yes.\n\nINGREDIENTS for every clip: ${who}'s character sheet and the start picture of this reel (both in my Dream Cast Studio, My creations; I'll attach them if you ask). Use Ingredients mode, video, 9:16, 8 seconds, x1. Make each clip, check her face matches the sheet (remake a clip if it drifts), download them, then put them together in order into one ${total}-second reel.\n\n${parts}`;
-    return head + `Give her two ways, in this order:\n\n1) DIRECTOR MODE (hands-off, recommended): she opens Claude on her computer (with Claude in Chrome) and pastes the Director packet below. Claude films every clip in her Flow and puts the reel together. Show the packet in ONE copy box.\n\n2) BY HAND: the ${clips.length} clip prompts in separate copy boxes. In her video app (Google Flow works well) use Ingredients: ${who}'s character sheet + the start picture, paste one clip prompt, make it, then the next. Put the clips together in order in CapCut.\n\nDIRECTOR PACKET:\n${packet}\n\nCLIP PROMPTS:\n${parts}`;
+      return `CLIP ${String.fromCharCode(65 + i)} (${len} seconds, vertical 9:16):\n${who}: her face is exactly the attached close-up and her body exactly the attached full-body picture. ${c.lock} Use the start picture ONLY for the place and the light; never copy face, hair length or body from it. The set: ${kit.set} The look: ${kit.look}\n` + cl.map((s) => `[${f(s.from)}-${f(s.to)}] ${s.camera}. ${s.action}`).join("\n") + `\n${rules} Soft room ambience only: no voices, talking or laughter, no music.`; }).join("\n\n");
+    const packet = `Read my Story Studio instructions doc. Film my Dream Cast reel "${row.title}" starring ${who} in Google Flow for me (Director Mode). Tell me the cost in credits first and wait for my yes.\n\nINGREDIENTS for every clip (likeness lock): 1) a close-up of ${who}'s face and 2) a full-body picture of ${who}, both cut from her character sheet (the biggest portrait and one full-length outfit photo), plus 3) the start picture of this reel, which only sets the place and the light. Don't attach the whole sheet: a busy collage with text is a weak face reference. Everything is in my Dream Cast Studio (Your character and My creations); I'll attach them if you ask. Use Ingredients mode, video, 9:16, 8 seconds, x1. Film Clip A first and compare her face, skin tone, hair and body with the sheet. If it drifts, stop and tell me before filming the rest. Then make the other clips, check each one the same way, download them, and put them together in order into one ${total}-second reel.\n\n${parts}`;
+    return head + `Give her two ways, in this order:\n\n1) DIRECTOR MODE (hands-off, recommended): she opens Claude on her computer (with Claude in Chrome) and pastes the Director packet below. Claude films every clip in her Flow and puts the reel together. Show the packet in ONE copy box.\n\n2) BY HAND: the ${clips.length} clip prompts in separate copy boxes. In her video app (Google Flow works well) use Ingredients: a close-up of ${who}'s face and a full-body picture cut from her sheet (on a phone: screenshot the sheet and crop it) + the start picture. Make Clip A first and check her face against the sheet before making the rest. Put the clips together in order in CapCut.\n\nDIRECTOR PACKET:\n${packet}\n\nCLIP PROMPTS:\n${parts}\n\nAfter the copy boxes, END your reply with these lines, word for word:\n"➡️ Next steps:\n1. Download your start picture (tap it, then the download arrow).\n2. Copy the Director packet and paste it into Claude. Claude films your reel in Flow.\nWhen your reel is made, come back and type: Mark ${row.title} done."`;
   }
   const cols = timed.length > 6 ? 4 : 3, rows = Math.ceil(timed.length / cols);
   const panels = timed.map((s) => `Panel ${s.n} · ${s.range} · "${s.title.toUpperCase()}". Visual: ${s.action} Camera: ${s.camera}.`).join("\n");
-  return head + `Make the storyboard sheet first so she sees the whole reel. Then say: "Here's your reel. Want the start picture next?" When she says yes, call reel_kit with id ${row.id} and step picture.\n\nATTACH: ${who}'s character sheet.\n\nPROMPT: Make ONE storyboard sheet image, landscape 16:9, like a professional influencer storyboard on a dark background with thin gold lines and elegant serif titles.\nTop: the title "${NAME}'S ${row.title.toUpperCase()}" and a small badge "${total} SECONDS · VISUAL STORYBOARD".\nMiddle: ${timed.length} numbered photo panels in a ${cols} x ${rows} grid, each a real photo of ${who} for that shot, with a small caption under it (shot title, time, and three short lines: Visual, Camera, Action):\n${panels}\nBottom strip: "CHARACTER REFERENCE" (${who}'s face and full body from the sheet), "THE LOOK" (a flat-lay of the outfit pieces and props: ${kit.look}) and "THE SET" (one small wide photo of the location).\nFooter: "INFLUENCER STYLE · ${(row.category || "SCENE DROPS").toUpperCase()} · VERTICAL 9:16".\n${lock}\nThe set in every panel: ${kit.set}\n${rules}\nKeep every caption short and spelled correctly.\n\nAfter the picture: call save_shoot_picture with the picture and title "${row.title} storyboard" (no id), so it lands in My creations.`;
+  return head + `Make the storyboard sheet first so she sees the whole reel. After the storyboard, END your reply with this line, word for word: "➡️ Next step: type Make the start picture." When she says it (or yes), call reel_kit with id ${row.id} and step picture.\n\nATTACH: ${who}'s character sheet.\n\nPROMPT: Make ONE storyboard sheet image, landscape 16:9, like a professional influencer storyboard on a dark background with thin gold lines and elegant serif titles.\nTop: the title "${NAME}'S ${row.title.toUpperCase()}" and a small badge "${total} SECONDS · VISUAL STORYBOARD".\nMiddle: ${timed.length} numbered photo panels in a ${cols} x ${rows} grid, each a real photo of ${who} for that shot, with a small caption under it (shot title, time, and three short lines: Visual, Camera, Action):\n${panels}\nBottom strip: "CHARACTER REFERENCE" (${who}'s face and full body from the sheet), "THE LOOK" (a flat-lay of the outfit pieces and props: ${kit.look}) and "THE SET" (one small wide photo of the location).\nFooter: "INFLUENCER STYLE · ${(row.category || "SCENE DROPS").toUpperCase()} · VERTICAL 9:16".\n${lock}\nThe set in every panel: ${kit.set}\n${rules}\nKeep every caption short and spelled correctly.\n\nAfter the picture: call save_shoot_picture with the picture, title "${row.title} storyboard" and character "${who}" (no id), so it lands in ${who}'s album in My creations.`;
 }
 
+// Likeness lock: the start/scene picture is what the video copies most, so it must match the sheet before it is saved or filmed.
+const LIKENESS = (who: string) => `LIKENESS CHECK before you save it: put the new picture next to ${who}'s character sheet and compare face shape, skin tone, hair length and texture, and body build. If any of them is different, say what's off in one line and remake the picture right away (it's free and saves video credits). Hair length and body shape always come from the sheet, never from the scene.`;
 const GEN = "IMPORTANT: Create this picture brand new with your image generation tool, right now. Do NOT search the web or use stock photos (Unsplash, Pexels or any real person's photo).\n\n";
+
+// Send the character sheet picture itself with picture steps, so she never has to attach it.
+const toB64 = (u8: Uint8Array) => { let s = ""; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode(...u8.subarray(i, i + 0x8000)); return btoa(s); };
+async function sheetImage(path: string): Promise<string | null> {
+  try {
+    const { data, error } = await db.storage.from("character-sheets").download(path);
+    if (error || !data) return null;
+    const buf = new Uint8Array(await data.arrayBuffer());
+    let w = 0, h = 0, rgba: Uint8Array;
+    if (buf[0] === 0x89 && buf[1] === 0x50) {
+      const p = decodePng(buf); w = p.width; h = p.height; const ch = p.channels; const src = p.data as Uint8Array;
+      if (p.depth !== 8) return null;
+      rgba = new Uint8Array(w * h * 4);
+      for (let i = 0, j = 0; i < w * h; i++, j += ch) { rgba[i * 4] = src[j]; rgba[i * 4 + 1] = src[ch >= 3 ? j + 1 : j]; rgba[i * 4 + 2] = src[ch >= 3 ? j + 2 : j]; rgba[i * 4 + 3] = 255; }
+    } else if (buf[0] === 0xff && buf[1] === 0xd8) {
+      const d = jpeg.decode(buf, { useTArray: true, maxMemoryUsageInMB: 512 }); w = d.width; h = d.height; rgba = d.data as Uint8Array;
+    } else return null;
+    const W = Math.min(1024, w), H = Math.round(h * W / w), out = new Uint8Array(W * H * 4), fx = w / W, fy = h / H;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      let r = 0, g = 0, b = 0, n = 0;
+      const x0 = Math.floor(x * fx), x1 = Math.max(x0 + 1, Math.floor((x + 1) * fx)), y0 = Math.floor(y * fy), y1 = Math.max(y0 + 1, Math.floor((y + 1) * fy));
+      for (let yy = y0; yy < y1 && yy < h; yy++) for (let xx = x0; xx < x1 && xx < w; xx++) { const k = (yy * w + xx) * 4; r += rgba[k]; g += rgba[k + 1]; b += rgba[k + 2]; n++; }
+      const o = (y * W + x) * 4; out[o] = r / n; out[o + 1] = g / n; out[o + 2] = b / n; out[o + 3] = 255;
+    }
+    return toB64(new Uint8Array(jpeg.encode({ data: out, width: W, height: H }, 85).data));
+  } catch (e) { console.log("sheetImage skipped:", (e as Error).message); return null; }
+}
+async function withSheets(text: string, chars: Char[]): Promise<{ type: string; [k: string]: unknown }[]> {
+  const content: { type: string; [k: string]: unknown }[] = [];
+  const who = chars.filter((c) => c.sheet_path && text.includes(`${c.name}'s character sheet`)).slice(0, 2);
+  const imgs: { type: string; [k: string]: unknown }[] = [];
+  for (const c of who) { const b = await sheetImage(c.sheet_path!); if (b) imgs.push({ type: "image", data: b, mimeType: "image/jpeg" }); }
+  if (!imgs.length) return [{ type: "text", text }];
+  const names = who.slice(0, imgs.length).map((c) => c.name).join(" and ");
+  const note = `DREAM CAST SENT THE SHEET${imgs.length > 1 ? "S" : ""}: the picture${imgs.length > 1 ? "s" : ""} in this result ${imgs.length > 1 ? "are" : "is"} ${names}'s character sheet${imgs.length > 1 ? "s" : ""} from her Dream Cast Studio. Treat ${imgs.length > 1 ? "them" : "it"} as the attached character sheet: use ${imgs.length > 1 ? "them" : "it"} as the exact face, skin tone, hair and body reference for every picture. Do NOT ask her to attach the sheet. (Only if you truly cannot see the picture, ask her to attach it.)\n\n`;
+  content.push({ type: "text", text: note + text }, ...imgs);
+  return content;
+}
+
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 const rpcErr = (id: unknown, code: number, message: string) => ({ jsonrpc: "2.0", id: id ?? null, error: { code, message } });
 
@@ -696,7 +737,7 @@ Deno.serve(async (req) => {
   let chars: Char[] | null = null;
   const loadChars = async () => {
     if (chars) return chars;
-    const { data } = await db.from("characters").select("id,name,lock,status,start_prompt").eq("user_id", krow.user_id).order("created_at");
+    const { data } = await db.from("characters").select("id,name,lock,status,start_prompt,sheet_path").eq("user_id", krow.user_id).order("created_at");
     chars = (data || []) as Char[];
     db.from("dreamcast_keys").update({ last_used_at: new Date().toISOString() }).eq("key", key).then(() => {});
     return chars;
@@ -719,7 +760,7 @@ Deno.serve(async (req) => {
         if (!TOOLS.some((t) => t.name === name)) { out.push(rpcErr(m.id, -32602, `Unknown tool: ${name}`)); continue; }
         const text = await callTool(name, (m.params?.arguments as Record<string, unknown>) || {}, await loadChars(), krow.user_id);
         const final = /PROMPT:|PLAN \(/.test(text) ? GEN + text : text;
-        out.push({ jsonrpc: "2.0", id: m.id, result: { content: [{ type: "text", text: final }], isError: false } });
+        out.push({ jsonrpc: "2.0", id: m.id, result: { content: /PROMPT:|PLAN \(/.test(text) ? await withSheets(final, chars || []) : [{ type: "text", text: final }], isError: false } });
       } else if (m.method === "resources/list") {
         out.push({ jsonrpc: "2.0", id: m.id, result: { resources: [] } });
       } else if (m.method === "prompts/list") {
