@@ -1249,10 +1249,12 @@ body.lite .cb .tiny{font-size:13px}
         <div class="chips" id="hpStyle"></div>
         <div id="hpWhoWrap"><p class="tiny cb-l" style="margin-top:10px">Pick your character:</p>
         <div class="chips" id="hpWho"></div></div>
+        <p class="tiny cb-l" style="margin-top:10px">Your scene idea (optional):</p>
+        <textarea id="hpScene" rows="2" maxlength="400" placeholder="Example: backyard movie-night party, projector pointing at a white sheet on the fence, blankets, popcorn, string lights" style="width:100%;box-sizing:border-box;border-radius:10px;padding:8px;font:inherit"></textarea>
         <ol class="steps easy">
           <li>Tap <button class="btn" type="button" id="hpSend" data-label="Send to Dream Cast ✨" style="padding:6px 12px;font-size:14px">Send to Dream Cast ✨</button></li>
           <li>In ChatGPT (your Dream Cast chat, with her character sheet in it), say <b>Make my product video</b>. Attach a product picture if you have one.</li>
-          <li>Dream Cast suggests 10 scenes. Pick one and it writes the script, makes her picture, and gives you the video prompt.</li>
+          <li>If you wrote a scene idea, Dream Cast starts from it. If not, it suggests 10 scenes to pick from. Then it writes the voiceover, makes the picture and gives you the clip prompts.</li>
         </ol>
         <p class="tiny" style="margin:8px 0 0">No Dream Cast? <button class="btn ghost" type="button" id="hpCopy" data-label="Copy the message instead" style="padding:4px 10px;font-size:13px">Copy the message instead</button></p><pre class="tiny" id="hpLine" style="white-space:pre-wrap;margin:8px 0 0"></pre>
       </div>
@@ -1831,7 +1833,8 @@ async function loadMine(){
   });
 }
 let hpWho=null, hpChars=null;
-function hpLineTxt(){ const star = (hpStyleV!=="Product only" && hpWho) ? ` Star: ${hpWho.name}.` : ""; return `Make a product video for "${hpPick.title}". Style: ${hpStyleV}.${star}`; }
+function hpSceneV(){ const t=$("hpScene"); return t ? t.value.trim().slice(0,400) : ""; }
+function hpLineTxt(){ const star = (hpStyleV!=="Product only" && hpWho) ? ` Star: ${hpWho.name}.` : ""; const sc = hpSceneV(); return `Make a product video for "${hpPick.title}". Style: ${hpStyleV}.${star}${sc ? ` Scene: ${sc}.` : ""}`; }
 async function hpLoadWho(){
   if(hpChars===null){ try{ const { data } = await sb.from("characters").select("id,name,status").order("created_at"); hpChars = data || []; }catch(e){ hpChars = []; } }
   if(hpWho && !hpChars.some(c=>c.id===hpWho.id)) hpWho=null;
@@ -1850,6 +1853,7 @@ function openMake(p){
   $("hpLine").textContent=hpLineTxt(); hpLoadWho(); $("hpMake").scrollIntoView({behavior:"smooth",block:"center"});
 }
 $("hpCopy").onclick=e=>copyText(hpLineTxt(),e.currentTarget);
+$("hpScene").oninput=()=>{ if(hpPick) $("hpLine").textContent=hpLineTxt(); };
 // Send a Studio pick to Dream Cast in ChatGPT (it reads studio_requests). say = what to tell Dream Cast.
 async function sendToDC(kind, title, payload, btn, say){
   btn.disabled=true;
@@ -1860,7 +1864,7 @@ async function sendToDC(kind, title, payload, btn, say){
   toast("Sent ✓ In ChatGPT, tell Dream Cast: "+say);
 }
 $("hpSend").onclick=e=>{ if(!hpPick) return; if(hpStyleV!=="Product only" && !hpWho){ toast("Pick your character first"); return; }
-  sendToDC("product", "Product video: "+hpPick.title, { product:hpPick.title, style:hpStyleV, character_id: hpStyleV!=="Product only" && hpWho ? hpWho.id : null }, e.currentTarget, "Make my product video"); };
+  sendToDC("product", "Product video: "+hpPick.title, { product:hpPick.title, style:hpStyleV, character_id: hpStyleV!=="Product only" && hpWho ? hpWho.id : null, scene: hpSceneV() || null }, e.currentTarget, "Make my product video"); };
 $("mpAdd").onclick=async()=>{
   const title=($("mpTitle").value||"").trim(); if(!title){ toast("Add the product name"); $("mpTitle").focus(); return; }
   const row={title, url:($("mpUrl").value||"").trim()||null, price:($("mpPrice").value||"").trim()||null, details:($("mpDetails").value||"").trim()||null};
