@@ -1,9 +1,9 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Faceless AI Content · Dream Cast by SOS</title>
-<meta name="description" content="Create your own AI character and make faceless content without showing your face. No camera, no tech skills. Founding Members $47.">
-<meta property="og:title" content="Show up online without showing your face · Founding Members $47">
-<meta property="og:description" content="Design your AI character by tapping, meet her in ChatGPT, and keep her looking the same in every picture.">
+<title>Dream Cast · Your own AI star, posting finished reels for you</title>
+<meta name="description" content="Tap a look and get a finished reel, a mini drama or a product video starring your own AI character. Same face in every shot. No camera, no tech skills. Founding Members $47.">
+<meta property="og:title" content="Your own AI star, posting finished reels for you · Founding Members $47">
+<meta property="og:description" content="Reels, mini dramas and product videos starring your own AI character. Same face every time. No camera needed.">
 <meta property="og:image" content="https://aihorizonsglobal.com/images/creator-mimi.jpg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Michroma&family=Sora:wght@400;600;700;800&family=JetBrains+Mono:wght@500&display=swap">
@@ -138,6 +138,19 @@ footer{color:#8b8090}
 .taps span.on{background:linear-gradient(135deg,#4a1650,#a81f6e);color:#fff;border-color:transparent;box-shadow:0 3px 0 #2f0d33}
 .steps.four{grid-template-columns:repeat(4,minmax(0,1fr))}
 @media (max-width:860px){.steps.four{grid-template-columns:1fr}}
+/* proof + outcomes */
+.proof{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:22px}
+.clip{border-radius:18px;overflow:hidden;background:#fff;border:1px solid #e6e0e4;box-shadow:0 10px 24px rgba(36,26,43,.08)}
+.clip video{display:block;width:100%;aspect-ratio:9/16;object-fit:cover;background:#1a1220}
+.clip .cap{padding:12px 14px 14px}.clip .cap b{display:block;font-size:16px}.clip .cap span{font-size:14px;color:var(--muted)}
+.outs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:22px}
+.out{border-radius:18px;padding:22px;background:linear-gradient(180deg,#fff,#fbf9fa);border:1px solid #e6e0e4;box-shadow:0 10px 24px rgba(36,26,43,.08)}
+.out .n{font-family:var(--disp);font-size:13px;letter-spacing:.14em;color:var(--neon)}
+.out b{display:block;font-size:19px;margin:6px 0 6px}
+.promise{max-width:760px;margin:0 auto;text-align:center;border:2px dashed rgba(143,26,95,.45);border-radius:20px;padding:26px 22px;background:#fff}
+.promise b{display:block;font-family:var(--disp);font-size:clamp(20px,3vw,26px);margin:8px 0 8px}
+.hero .screen video{display:block;width:100%;aspect-ratio:9/16;object-fit:cover;object-position:50% 12%;max-height:620px}
+@media (max-width:860px){.proof,.outs{grid-template-columns:1fr}.proof .clip video{aspect-ratio:4/5}}
 </style></head>
 <body>
 <div class="wrap">
@@ -150,25 +163,51 @@ footer{color:#8b8090}
   <div class="hero">
     <div>
       <span class="eyebrow"><span class="pulse"></span>Founding Members · first 10</span>
-      <h1>Show up online <em>without showing your face</em></h1>
-      <p class="lead">Create your own AI character and keep her looking the same in every picture. No camera. No tech skills. You tap her look, you talk to her in ChatGPT, and she's ready for your content.</p>
+      <h1>Your own AI star, <em>posting finished reels for you</em></h1>
+      <p class="lead">Tap a look. Your AI team plans the shots, makes the pictures and films the clips. Same face in every shot. No camera, no prompts to write. If you can tap and paste, you can do this.</p>
       <div class="cta-row">
         <a class="btn buy" href="#join">Start for $47 <small>one time</small></a>
         <span class="spots">◆ Founding price for the first 10</span>
       </div>
     </div>
-    <div class="screen" aria-label="Mimi, an AI character">
-      <img src="/images/creator-mimi.jpg" alt="Mimi, an AI character, leaning on a rooftop railing at sunset in black workout clothes, holding a water bottle" width="1000" height="1094">
+    <div class="screen" aria-label="A reel made with Dream Cast">
+      <video src="/faceless/vid/hero.mp4" poster="/faceless/vid/hero.jpg" autoplay muted loop playsinline aria-label="Simone, an AI character, walks down a gold ballroom staircase in a champagne gown"></video>
       <div class="sheet" style="padding-top:14px">
-        <div class="hi" style="margin-top:0">Meet Mimi. She isn't a real person.</div>
-        <div class="muted" style="font-size:14px">She's an AI character, made with Dream Cast. Yours can look any way you like, and she keeps the same face in every picture.</div>
-        <div class="say"><span>"Make a picture of Mimi"</span><span>"On a rooftop at sunset"</span><span>"Keep her"</span><span>"Save it"</span></div>
-        <div class="saved">✓ Her character sheet saves to your portal by itself</div>
+        <div class="hi" style="margin-top:0">One tap. A six-shot reel.</div>
+        <div class="muted" style="font-size:14px">Simone isn't a real person. She's an AI character, and she kept the same face in every shot.</div>
+        <div class="say"><span>Tap a look</span><span>"Make my shoot list"</span><span>"Make it move"</span></div>
         <div class="tag">AI CHARACTER · MADE WITH DREAM CAST · NOT A REAL PERSON</div>
       </div>
     </div>
   </div>
 </div>
+
+<!-- PROOF -->
+<section style="padding-top:10px">
+  <div class="wrap">
+    <span class="eyebrow">Made with Dream Cast this week</span>
+    <h2>This is what you'll be posting</h2>
+    <div class="proof">
+      <div class="clip"><video src="/faceless/vid/reel.mp4" poster="/faceless/vid/reel.jpg" muted loop playsinline preload="none" aria-label="A gala reel"></video><div class="cap"><b>A reel from one tap</b><span>One look, six shots, the same face in all of them.</span></div></div>
+      <div class="clip"><video src="/faceless/vid/product.mp4" poster="/faceless/vid/product.jpg" muted loop playsinline preload="none" aria-label="An AI twin showing a hair spray"></video><div class="cap"><b>A product video with my AI twin</b><span>A real product, my twin, and my own cloned voice added after.</span></div></div>
+      <div class="clip"><video src="/faceless/vid/series.mp4" poster="/faceless/vid/series.jpg" muted loop playsinline preload="none" aria-label="A scene from an AI mini drama"></video><div class="cap"><b>A mini drama, planned by tapping</b><span>From my series Blood Between Us: the story, cast and every scene.</span></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- OUTCOMES -->
+<section>
+  <div class="wrap">
+    <span class="eyebrow">What you walk away with</span>
+    <h2>Content you'd actually post, without the camera</h2>
+    <div class="outs">
+      <div class="out"><span class="n">01</span><b>A finished 15-second reel from one tap</b><span class="muted">Pick a look. You get the storyboard, the start picture and the filmed clips. 50+ ready-made reel looks to choose from.</span></div>
+      <div class="out"><span class="n">02</span><b>Your own mini drama series</b><span class="muted">Tap the kind of story you love. You get the title, the cast and every episode, scene by scene, ready to film.</span></div>
+      <div class="out"><span class="n">03</span><b>Product videos for TikTok Shop</b><span class="muted">Pick a product and your character, or an AI twin of you. You get the scenes, the script, the picture and the video.</span></div>
+      <div class="out"><span class="n">04</span><b>A brand face that never changes</b><span class="muted">The same character in every post, so people start to recognize her. Your studio remembers her look for you.</span></div>
+    </div>
+  </div>
+</section>
 
 <!-- PAIN -->
 <section>
@@ -187,11 +226,11 @@ footer{color:#8b8090}
 <section id="how">
   <div class="wrap">
     <span class="eyebrow">How it works</span>
-    <h2>Three steps to your own character</h2>
+    <h2>Three steps to your first reel</h2>
     <div class="steps">
       <div class="step"><b>Design her by tapping</b><span class="muted">Pick her face, skin, hair and style in your studio. You never write a prompt.</span></div>
-      <div class="step"><b>Meet her in ChatGPT</b><span class="muted">Connect Dream Cast once, about 2 minutes, with a walkthrough. Then say "Make a picture of" and her name. Want a change? Just say it.</span></div>
-      <div class="step"><b>Keep her and put her to work</b><span class="muted">Say "Keep her," then "Save it." Her look and her character sheet save to your portal by themselves. Then pick scenes and plan your first short video.</span></div>
+      <div class="step"><b>Pick a look and send it</b><span class="muted">Tap a reel look, a story or a product. It goes to your AI with one tap. No copying, no prompts. (One 2-minute setup the first time, with a walkthrough.)</span></div>
+      <div class="step"><b>Your AI team makes it</b><span class="muted">It plans the shots and makes the pictures with her face. Your Director then films the clips for you. Each step tells you the next one.</span></div>
     </div>
   </div>
 </section>
@@ -207,7 +246,7 @@ footer{color:#8b8090}
       <div class="step"><b>Tap your story</b><span class="muted">Pick the kind of story, where it happens, the mood and how it ends.</span></div>
       <div class="step"><b>Get it written</b><span class="muted">Say "Write my series" in ChatGPT. You get the title, the cast and every episode, saved to your portal by itself.</span></div>
       <div class="step"><b>Build your cast</b><span class="muted">Design each character by tapping, or let the story pick the look. Each one keeps the same face.</span></div>
-      <div class="step"><b>Film from a storyboard</b><span class="muted">Each episode comes scene by scene, with the picture and the film prompt ready to copy into your video app.</span></div>
+      <div class="step"><b>Film it scene by scene</b><span class="muted">Each episode comes as a storyboard. Your Director films the clips from it, so you get episodes, not just ideas.</span></div>
     </div>
   </div>
 </section>
@@ -217,19 +256,18 @@ footer{color:#8b8090}
   <div class="wrap two">
     <div class="panel">
       <span class="eyebrow">What's inside</span>
-      <h2>Everything to get her made</h2>
+      <h2>Everything to get you posting</h2>
       <ul class="list">
-        <li>Dream Cast studio: build your character by tapping</li>
-        <li>A character sheet that saves to your portal by itself</li>
-        <li>The same face every time: Dream Cast remembers her look</li>
-        <li>300+ scene ideas and your own shoot list</li>
-        <li>A video planner: a short video, scene by scene, with the picture and video prompt for each</li>
-        <li>Story Room: tap your choices and get a mini series with the story, the cast and every episode</li>
-        <li>A storyboard for each episode, with the picture and film prompt for every scene</li>
-        <li>A product video helper for TikTok Shop style videos</li>
+        <li>Your own character, designed by tapping, never a blank prompt</li>
+        <li>The same face every time: your studio remembers her and hands her over by itself</li>
+        <li>Never wonder what to post: 50+ reel looks and 300+ scene ideas</li>
+        <li>Finished 15-second reels: storyboard, start picture and filmed clips</li>
+        <li>Your own mini drama series, written and planned episode by episode</li>
+        <li>Product videos for TikTok Shop, with your character or your AI twin</li>
+        <li>A Director that films the clips for you</li>
+        <li>Your creations saved in your own album, by character</li>
         <li>Quick fixes for "looks too AI," "her face changed" and more</li>
-        <li>Short guided lessons with Monica, plus help whenever you're stuck</li>
-        <li>Dream Cast Studio community</li>
+        <li>Short guided lessons with Monica, plus a members community</li>
       </ul>
     </div>
     <div class="panel">
@@ -237,8 +275,8 @@ footer{color:#8b8090}
       <h2>What this is not</h2>
       <ul class="list rules">
         <li>A promise of income. It helps you make content. What you earn depends on what you do with it.</li>
-        <li>A one-tap video maker. You get her picture and the exact video prompt, then make the clip in a video app. We show you which one inside.</li>
-        <li>Free pictures. They're made in your own ChatGPT account, so any ChatGPT cost is yours.</li>
+        <li>Magic. You still tap, check and post. Each video takes a few steps and a few minutes, and the clips are filmed in your own video app.</li>
+        <li>Free to run. Pictures and clips are made in your own AI and video accounts, so their costs are yours.</li>
         <li>A way to copy real people. No real faces except your own, no celebrities, no realistic AI children.</li>
         <li>A way to hide that it's AI. Turn on the AI label when you post.</li>
       </ul>
@@ -254,18 +292,30 @@ footer{color:#8b8090}
       <div class="price">$47</div>
       <div class="muted">one time · founding price for the first 10 members</div>
       <ul class="list">
-        <li>Dream Cast studio and character builder</li>
-        <li>Character sheets saved to your portal</li>
-        <li>300+ scenes, shoot list and video planner</li>
-        <li>Story Room: plan a mini series by tapping</li>
-        <li>Product video helper</li>
+        <li>Your own AI character, the same face every time</li>
+        <li>Finished reels from 50+ ready-made looks</li>
+        <li>Mini drama series, planned episode by episode</li>
+        <li>Product videos with your character or AI twin</li>
+        <li>The Director that films your clips</li>
         <li>4 short guided lessons with Monica</li>
         <li>Dream Cast Studio members community</li>
         <li>Personal help when you need it</li>
         <li>Bonus: Build Your AI Team, 5 AI employees for a business, when you're ready</li>
       </ul>
       <a class="btn buy" href="#join">Start for $47</a>
-      <p class="need">You'll need your own ChatGPT account that can make pictures and connect a plugin, plus a video app for your clips. The AI Team bonus runs in Claude and needs a paid Claude plan.</p>
+      <p class="need">One video from a hired UGC creator can cost more than this whole studio.</p>
+      <p class="need">You'll need your own ChatGPT account that can make pictures and connect a plugin, and a video app for your clips. The Director and the AI Team bonus run in Claude and need a paid Claude plan.</p>
+    </div>
+  </div>
+</section>
+
+<!-- PROMISE -->
+<section style="padding-top:0">
+  <div class="wrap">
+    <div class="promise">
+      <span class="eyebrow">My promise to you</span>
+      <b>Your first reel, or we make it together</b>
+      <p class="muted" style="margin:0">If you get stuck before your first reel is done, join me for a live help session and we'll finish it together, step by step. You won't be left on your own.</p>
     </div>
   </div>
 </section>
@@ -277,12 +327,12 @@ footer{color:#8b8090}
     <h2>Good to know</h2>
     <details><summary>Do I have to show my face?</summary><p>No. Create an original AI character that isn't a real person. If you'd like, you can also make an AI twin of yourself from your own photo.</p></details>
     <details><summary>Do I need to be good with tech?</summary><p>No. If you can tap, copy and paste, you can do this. There is one setup step, connecting Dream Cast to your ChatGPT. It takes about 2 minutes and the portal walks you through each tap. If you get stuck there, you can start without it and connect later.</p></details>
-    <details><summary>Does it make the videos for me?</summary><p>It gets you most of the way, and we want to be upfront about how. Dream Cast makes her pictures with you in ChatGPT and writes the video prompt for each scene. You then make the clip in a video app, and the portal shows you the steps.</p></details>
-    <details><summary>Does it write and film the mini series for me?</summary><p>It writes it with you. You tap your choices and your own ChatGPT writes the story, the cast and each episode, then plans every scene. You make the pictures in ChatGPT and film the clips in your own video app, so any cost from those apps is yours.</p></details>
-    <details><summary>Will she look the same every time?</summary><p>That's what her character sheet is for. Dream Cast saves her look and her sheet, and you attach the sheet when you start a new chat. AI isn't perfect, so the kit includes quick fixes for when a face or hairstyle drifts.</p></details>
-    <details><summary>Will this make me money?</summary><p>We can't promise that, and we'd rather be honest. This helps you make faceless content with your own character. Growing a page and earning from it takes consistent posting and time.</p></details>
+    <details><summary>Does it make the videos for me?</summary><p>Nearly. You tap a look and your AI plans the shots and makes the pictures with her face. Then you download one picture and paste one message into Claude, and your Director films the clips in your video app. Each step tells you the next one, and the lessons walk you through it.</p></details>
+    <details><summary>Does it write and film the mini series for me?</summary><p>It writes it with you. You tap your choices and your own AI writes the story, the cast and each episode, then plans every scene. Your Director films the clips in your own video app, so any cost from those apps is yours.</p></details>
+    <details><summary>Will she look the same every time?</summary><p>That's what her character sheet is for. Your studio saves her look and hands her sheet to your AI by itself, so you don't attach anything. AI isn't perfect, so the kit includes quick fixes for when a face or hairstyle drifts.</p></details>
+    <details><summary>Will this make me money?</summary><p>We can't promise that, and we'd rather be honest. This helps you make reels, mini dramas and product videos with your own character. Growing a page and earning from it takes consistent posting and time.</p></details>
     <details><summary>What is the AI Team bonus?</summary><p>Your membership also includes Build Your AI Team: five AI employees that help run a small business. It stays tucked away in your portal so your studio is simple. One tap shows it if you ever want it.</p></details>
-    <details><summary>What if I get stuck?</summary><p>Watch the 4 short lessons first. Then open the Help desk inside your studio any time, post in the community, or reach out for personal help.</p></details>
+    <details><summary>What if I get stuck?</summary><p>Watch the 4 short lessons first. Then open the Help desk inside your studio any time, post in the community, or reach out for personal help. And if you get stuck before your first reel, we'll finish it together on a live help session.</p></details>
   </div>
 </section>
 
@@ -295,5 +345,7 @@ footer{color:#8b8090}
 try{ if(localStorage.getItem("sos_door")!=="both") localStorage.setItem("sos_door","dc"); }catch(e){}
 const STRIPE_LINK = "https://buy.stripe.com/5kQ14n36RdPg1yXcbabAs04";
 document.querySelectorAll(".buy").forEach(b => { b.href = STRIPE_LINK; });
+try{ const io=new IntersectionObserver(es=>es.forEach(e=>{const v=e.target; if(e.isIntersecting){v.preload="auto"; v.play().catch(()=>{});} else v.pause();}),{threshold:.35});
+  document.querySelectorAll(".proof video").forEach(v=>io.observe(v)); }catch(e){}
 </script>
 </body></html>
