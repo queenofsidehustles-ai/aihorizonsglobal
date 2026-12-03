@@ -135,6 +135,10 @@ ol.steps.easy{font-size:15.5px;gap:10px}
 .cb-layout{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px;align-items:start}
 .cb-card-col{position:sticky;top:72px}
 body.cb-on .shell,body.wide .shell{grid-template-columns:220px minmax(0,1fr)}
+.rtf{display:flex;gap:14px;align-items:flex-start;border:1px solid var(--line,#e5d9e2);border-radius:16px;padding:12px;margin:10px 0;background:#fff}
+.rtf img{width:72px;height:128px;object-fit:cover;border-radius:10px;flex:none;background:#f3eef2}
+.rtf .say{font-family:ui-monospace,Menlo,monospace;font-size:13px;background:#f7f3f6;border-radius:8px;padding:6px 8px;margin:6px 0;display:inline-block}
+.rtf pre{white-space:pre-wrap;font-size:12px;max-height:260px;overflow:auto;background:#f7f3f6;border-radius:8px;padding:8px}
 .mc-who{border:1px solid var(--line,#e5d9e2);border-radius:16px;margin:10px 0;background:#fff;overflow:hidden}
 .mc-who>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:12px;padding:12px 16px;font-size:17px}
 .mc-who>summary::-webkit-details-marker{display:none}
@@ -644,6 +648,11 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
 
     <!-- SCENE DROPS -->
     <section data-pane="creations" hidden>
+      <div class="panel mc" id="readyToFilm" hidden>
+        <h2 style="margin-top:0">🎬 Ready to film</h2>
+        <p class="tiny">Reels and product videos Dream Cast planned for you. On your computer, open Claude (with Claude in Chrome) and say the line on the card. Claude reads the plan from here and films it in your video app. No copy and paste.</p>
+        <div id="rtfList"></div>
+      </div>
       <div class="panel mc">
         <h2 style="margin-top:0">My creations</h2>
         <p class="tiny">Every picture Dream Cast saved from ChatGPT, sorted by character. Tap a name to open their album, tap a picture to open or save it.</p>
@@ -2086,7 +2095,29 @@ function drawShoot(){
   if(pics.length){ const p = el("p","tiny","🖼 "+pics.length+" saved in "); const a = el("a",null,"My creations →"); a.href="#creations"; p.append(a); box.append(p); }
 }
 // My creations: pictures Dream Cast saved (shoot_list rows with a picture), one dropdown album per character.
+// Ready to film: plans Dream Cast saved (video_plans). Director Mode reads the packet in each card's "Director packet".
+async function loadPlans(){
+  const wrap = $("readyToFilm"), list = $("rtfList"); if(!wrap || !list) return;
+  const { data, error } = await sb.from("video_plans").select("id,kind,title,start_path,packet,updated_at").eq("filmed",false).order("updated_at",{ascending:false}).limit(20);
+  list.innerHTML = ""; if(error || !data || !data.length){ wrap.hidden = true; return; } wrap.hidden = false;
+  data.forEach(p=>{
+    const c = el("div","rtf"); c.id = "plan-"+p.id; c.dataset.title = p.title;
+    const im = el("img"); im.alt = p.title; if(p.start_path) shootUrl(p.start_path).then(u=>{ if(u) im.src=u; }); c.append(im);
+    const b = el("div"); b.style.flex = "1"; b.style.minWidth = "0";
+    b.append(el("div","tag", p.kind==="reel" ? "Scene Drops reel" : "Product video"), el("h4",null,p.title));
+    const line = `Director Mode: film my "${p.title}"`;
+    b.append(el("div","tiny","Say this to Claude on your computer:"), el("div","say",line));
+    const r = el("div","sr-row"); r.style.marginTop="6px";
+    const cp = el("button","btn ghost","Copy what to say"); cp.type="button"; cp.dataset.label=cp.textContent; cp.onclick=()=>copyText(line,cp);
+    const done = el("button","btn ghost","Filmed ✓ remove"); done.type="button"; done.onclick=async()=>{ await sb.from("video_plans").update({ filmed:true }).eq("id",p.id); loadPlans(); };
+    r.append(cp, done); b.append(r);
+    const d = el("details"); d.className = "director-packet"; d.append(el("summary","tiny","Director packet (Claude reads this. Backup: copy it and paste it in Claude yourself.)"));
+    const pre = el("pre"); pre.textContent = p.packet; const cpk = el("button","btn ghost","Copy the Director packet"); cpk.type="button"; cpk.dataset.label=cpk.textContent; cpk.onclick=()=>copyText(p.packet,cpk);
+    d.append(pre, cpk); b.append(d); c.append(b); list.append(c);
+  });
+}
 async function loadCreations(){
+  loadPlans();
   const box = $("mcAlbum"); if(!box) return;
   if(!scChars.length){ try{ await loadScWho(); }catch(e){} }
   const { data, error } = await sb.from("shoot_list").select("id,title,category,character_id,picture_path,created_at").not("picture_path","is",null).order("created_at",{ascending:false});
