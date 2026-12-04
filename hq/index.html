@@ -1902,7 +1902,7 @@ function srMakeCard(box, x, e){
     }catch(err){ st.textContent = err && err.user ? err.user : "Something stopped it. Tap Make my episode to try again."; console.log(err); }
     go.disabled=false; go.textContent="▶ Make it again"; };
   c.append(go, bar, st, out);
-  c.append(Object.assign(el("p","sr-hint","It takes about as long as your episode (1 to 3 minutes). Keep this page open and in front until it says Done. No music is added, so you can pick a sound in TikTok or Instagram."),{style:"margin-top:8px"}));
+  c.append(Object.assign(el("p","sr-hint","A free voice key covers about 20 lines a day; with billing on there's no daily limit. Then the video records for about as long as your episode. Keep this page open until it says Done. No music is added, so you can pick a sound in TikTok or Instagram."),{style:"margin-top:8px"}));
   if(!hasKey || pics<all) c.append(Object.assign(el("p","sr-hint","The button turns on when every scene has a picture and your voice key is saved."),{style:"font-weight:700"}));
   box.append(c);
 }
@@ -1925,6 +1925,9 @@ function srAdBox(x){
   return w;
 }
 
+// Lines already voiced in this visit, so "Make it again" doesn't re-record them (free keys allow only a few a minute).
+const SR_VOICED=new Map(); let slowMode=false;
+function srVoiceKeyNext(sc,s){ const i=sc.indexOf(s); const nx=sc.slice(i+1).find(q=>q.who&&q.line&&!/^no one$/i.test(q.who)); if(!nx) return ""; const v=srVoiceFor(nx.who); return v.voice+"|"+v.direction+"|"+nx.line; }
 async function srRender(x, e, ui){
   const W=720, H=1280, sleep=ms=>new Promise(r=>setTimeout(r,ms)), fail=t=>{ const er=new Error(t); er.user=t; return er; };
   await srLoadScenes(); const sc=sr.scenes; if(!sc.length) throw fail("This episode has no scenes yet.");
@@ -1936,12 +1939,14 @@ async function srRender(x, e, ui){
   for(const s of sc){
     if(!(s.who && s.line && !/^no one$/i.test(s.who))){ auds.push(null); continue; }
     k++; ui.status(`Recording voices: line ${k} of ${spoken}…`); ui.progress(0.05+0.35*k/Math.max(1,spoken));
-    const v=srVoiceFor(s.who); let url=null;
-    for(let t=0;t<4 && !url;t++){ try{ url=await vcSpeak(s.line, v.voice, v.direction); }
-      catch(err){ if(err.message==="slow" && t<3){ ui.status("Google asked us to slow down. Waiting 20 seconds…"); await sleep(20000); } else throw fail(vcErr(err)); } }
-    auds.push(await ac.decodeAudioData(await (await fetch(url)).arrayBuffer())); await sleep(500);
+    const v=srVoiceFor(s.who), ck=v.voice+"|"+v.direction+"|"+s.line; let url=SR_VOICED.get(ck)||null;
+    if(url) ui.status(`Line ${k} of ${spoken} already recorded ✓`);
+    for(let t=0;t<10 && !url;t++){ try{ url=await vcSpeak(s.line, v.voice, v.direction); SR_VOICED.set(ck,url); }
+      catch(err){ if(err.message==="slow" && t<9){ slowMode=true; ui.status(`Free voice key: Google lets free keys go slowly. Waiting 30 seconds, then trying again… (line ${k} of ${spoken})`); await sleep(30000); } else throw fail(vcErr(err)); } }
+    auds.push(await ac.decodeAudioData(await (await fetch(url)).arrayBuffer()));
+    if(k<spoken && !SR_VOICED.has(srVoiceKeyNext(sc,s))) await sleep(slowMode?21000:500);
   }
-  const ad=srAdCard(x), START=2.2, END=ad?4:2.6, segs=[]; let t=START;
+  const ad=srAdCard(x), START=ad?0:2.2, END=ad?4:2.6, segs=[]; let t=START; // ads open straight on the hook
   sc.forEach((s,i)=>{ const d=Math.max(2.8,(auds[i]?auds[i].duration:0)+0.8); segs.push({i,s,start:t,dur:d}); t+=d; });
   const total=t+END;
   const cv=document.createElement("canvas"); cv.width=W; cv.height=H; const ctx=cv.getContext("2d");
@@ -1980,8 +1985,10 @@ async function srRender(x, e, ui){
   const done=new Promise(r=>rec.onstop=r);
   await ac.resume(); const t0=ac.currentTime+0.3;
   segs.forEach(g=>{ if(auds[g.i]){ const src=ac.createBufferSource(); src.buffer=auds[g.i]; src.connect(dest); src.start(t0+g.start+0.3); } });
-  draw(0); rec.start(250); ui.status("Making your video… keep this page open and in front.");
-  await new Promise(res=>{ const tick=()=>{ const now=ac.currentTime-t0; draw(Math.max(0,now)); ui.progress(0.4+0.6*Math.max(0,now)/total); if(now<total) requestAnimationFrame(tick); else res(); }; requestAnimationFrame(tick); });
+  draw(0); rec.start(250); ui.status("Making your video… keep this page open (you can switch tabs).");
+  // Draw from a worker's clock, not requestAnimationFrame: browsers pause animation frames in background tabs, which froze the video on its first frame.
+  const wurl=URL.createObjectURL(new Blob(["let t=setInterval(()=>postMessage(0),33); onmessage=()=>clearInterval(t);"],{type:"text/javascript"})), clock=new Worker(wurl);
+  await new Promise(res=>{ clock.onmessage=()=>{ const now=ac.currentTime-t0; draw(Math.max(0,now)); ui.progress(0.4+0.6*Math.max(0,now)/total); if(now>=total){ clock.postMessage(0); clock.terminate(); URL.revokeObjectURL(wurl); res(); } }; });
   rec.stop(); await done; stream.getTracks().forEach(tr=>tr.stop()); try{ await ac.close(); }catch(er){}
   const type=mime.split(";")[0], blob=new Blob(chunks,{type}); ui.progress(1);
   return { url:URL.createObjectURL(blob), ext: type==="video/mp4"?"mp4":"webm" };
@@ -2849,7 +2856,7 @@ async function shAdd(c, file){
 const shUrls = {};
 
 // ---------- Character voices (Google Gemini, on the member's own free key) ----------
-const VC_MODEL="gemini-3.1-flash-tts-preview", VC_KEY="dc_gemini_key";
+const VC_MODEL="gemini-3.1-flash-tts-preview", VC_BACKUP=["gemini-2.5-flash-preview-tts"], VC_KEY="dc_gemini_key";
 const VC_POOL={
   Woman:{ Young:["Leda","Aoede","Zephyr","Laomedeia"], Adult:["Kore","Sulafat","Despina","Achernar"], Elder:["Gacrux","Vindemiatrix","Sulafat","Kore"] },
   Man:{ Young:["Puck","Achird","Zubenelgenubi","Umbriel"], Adult:["Orus","Iapetus","Algieba","Schedar"], Elder:["Charon","Algenib","Rasalgethi","Sadaltager"] } };
@@ -2871,9 +2878,14 @@ function vcWav(b64, mime){
 }
 async function vcSpeak(text, voice, direction){
   const key=vcKeyGet(); if(!key) throw new Error("nokey");
-  const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${VC_MODEL}:generateContent`,{ method:"POST", headers:{"Content-Type":"application/json","x-goog-api-key":key},
-    body:JSON.stringify({ contents:[{parts:[{text:direction+"\n\n"+text}]}], generationConfig:{ responseModalities:["AUDIO"], speechConfig:{ voiceConfig:{ prebuiltVoiceConfig:{ voiceName:voice } } } } }) });
-  const j=await r.json().catch(()=>({}));
+  // Each Gemini voice model has its own daily allowance on free keys, so try the backup model when the main one is used up.
+  let r, j;
+  for(const model of [VC_MODEL, ...VC_BACKUP]){
+    r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,{ method:"POST", headers:{"Content-Type":"application/json","x-goog-api-key":key},
+      body:JSON.stringify({ contents:[{parts:[{text:direction+"\n\n"+text}]}], generationConfig:{ responseModalities:["AUDIO"], speechConfig:{ voiceConfig:{ prebuiltVoiceConfig:{ voiceName:voice } } } } }) });
+    j=await r.json().catch(()=>({}));
+    if(r.status!==429) break;
+  }
   if(!r.ok){ const e=new Error(r.status===429?"slow":r.status===402?"nocredit":(r.status===400||r.status===401||r.status===403)?"badkey":"fail"); e.detail=j&&j.error&&j.error.message; throw e; }
   const part=(((j.candidates||[])[0]||{}).content||{}).parts||[], au=part.find(p=>p.inlineData);
   if(!au) throw new Error("fail"); return vcWav(au.inlineData.data, au.inlineData.mimeType);
@@ -2905,7 +2917,7 @@ function vcOpen(c, onSaved){
     const kb=el("div","vc-key"), has=!!vcKeyGet();
     if(has){ kb.append(el("span","tiny","✓ Your Google voice key is saved on this device. ")); const ch=el("button","btn ghost","Change key"); ch.type="button"; ch.style.padding="2px 8px"; ch.style.fontSize="12px"; ch.onclick=()=>{ vcKeySet(""); draw(); }; kb.append(ch); }
     else {
-      kb.innerHTML='<b>One-time setup: your free Google voice key (about 2 minutes)</b><ol class="tiny" style="margin:6px 0 8px;padding-left:18px"><li>Open <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio</a> and sign in with your Google account.</li><li>Tap <b>Create API key</b>, then <b>Copy</b>.</li><li>Paste it below and tap <b>Save</b>.</li></ol><p class="tiny" style="margin:0 0 6px">Your key stays only on this device. Voices run on your own Google account: free to start, and only pennies per episode if you ever go past the free amount.</p>';
+      kb.innerHTML='<b>One-time setup: your free Google voice key (about 2 minutes)</b><ol class="tiny" style="margin:6px 0 8px;padding-left:18px"><li>Open <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio</a> and sign in with your Google account.</li><li>Tap <b>Create API key</b>, then <b>Copy</b>.</li><li>Paste it below and tap <b>Save</b>.</li></ol><p class="tiny" style="margin:0 0 6px">Your key stays only on this device. Voices run on your own Google account: a free key covers about 20 voice lines a day (2 to 3 short episodes), or turn on billing for unlimited lines at about 2 cents an episode.</p>';
       const inp=el("input"); inp.type="password"; inp.placeholder="Paste your key here"; inp.autocomplete="off";
       const sv=el("button","btn","Save"); sv.type="button"; sv.style.marginTop="6px"; sv.onclick=()=>{ const k=inp.value.trim(); if(k.length<20){ toast("That looks too short. Copy the whole key."); return; } vcKeySet(k); toast("Key saved ✓"); draw(); };
       kb.append(inp, sv);
