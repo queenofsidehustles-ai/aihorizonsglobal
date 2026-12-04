@@ -171,6 +171,9 @@ const C=[
  ["Pink Glow Routine","white plush robe, applying pink serum with a dropper, pink skincare bottles on a marble vanity, bright spa bathroom.","glow-pink"],
  ["Hair Mist Moment","sage green ribbed tank top, at a marble vanity in a soft lavender room with plants and candles, eyes closed, spraying a clear hair-mist bottle onto her hair, then holding the bottle beside her face with the label toward the camera.",0,0,"She sprays a fine mist onto her hair with her eyes closed, runs her fingers through it, then smiles at the camera holding the bottle."],
  ["Movie Night Projector","champagne satin pajamas, sitting on her bed in a cozy cream bedroom at night, holding a cream mini projector toward the camera.",0,0,"She shows the projector, sets it on the nightstand and tilts it up; a cartoon plays on the ceiling while she leans back smiling."]]},
+{id:"story-ads",name:"Story Ads",cls:"lux",badge:"Local businesses",sub:"Funny little stories that end with a business's name, phone and website. Made in Story Room with Story Panels: tap \"This is an ad\" and fill in the business.",
+ items:[
+ ["She's Coming in 2 Hours","Dazzle & Shine Maids story ad: the mother-in-law lands early, the house is a mess, same-day cleaners save the day. 3D animated look, voices and captions.",0,0]]},
 {id:"drama-series",name:"Drama Series",cover:"drama-toast",sub:"Real scenes from mini series made with Dream Cast: Brunch Is Over, The Price of Forever (Dubai) and What Love Costs (California). Your characters can star in their own.",
  items:[
  ["Brunch Is Over","four friends at a rooftop brunch with a city skyline behind them, one gasping over her mimosa as a secret drops.","drama-brunch1"],
@@ -181,7 +184,7 @@ const C=[
  ["The Brothers","two men in dark suits on a lantern-lit terrace at dusk, one slowly clapping, the other unreadable.","drama-men",1],
  ["Secret Text","seen from behind, a woman in cream reading a shocking text at a terrace party, champagne in her other hand, ocean at dusk.","drama-glance"]]}
 ];
-const ORD=["luxury-era","product-videos","soft-life","get-ready-with-me","christmas-magic","lip-combo-club","glam-lab","drama-series"];C.sort((a,b)=>ORD.indexOf(a.id)-ORD.indexOf(b.id));
+const ORD=["luxury-era","product-videos","story-ads","soft-life","get-ready-with-me","christmas-magic","lip-combo-club","glam-lab","drama-series"];C.sort((a,b)=>ORD.indexOf(a.id)-ORD.indexOf(b.id));
 const $=s=>document.querySelector(s), esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const prompt=t=>KEEP+t+END;
 // Reel kits (kits.js): locked set + look + timed shots for every look.
@@ -207,20 +210,22 @@ function drawWho(){
   b.innerHTML=`<div class="howto"><b>How it works:</b> pick who's in the shoot, tap <b>+ Add to shoot list</b> on the looks you want, then in ChatGPT tell Dream Cast: <b>Make my shoot list</b>. It makes them with your saved character.</div>`+
    (CH.length?`<div class="who"><b>Who's in the shoot?</b>${CH.map(c=>`<button class="chip" type="button" data-who="${esc(c.id)}" aria-pressed="${!!WHO&&WHO.id===c.id}">${esc(c.name)}</button>`).join("")}</div>`:`<p class="howto">Make your character first in <b>Dream Cast studio → 1 · Your character</b>, then come back here.</p>`);
 }
-const VID={"Penthouse Night":"penthouse","Walk-In Closet":"closet","Velvet & Tree Lights":"christmas","Mirror Moment":"grwm","Gloss Pop":"lips","Blush Placement":"glam","Yacht Deck":"yacht","Soft Glam Eyes":"eyes","Lash Moment":"lash","Berry Holiday Lip":"berry","Holiday Party Glam":"party","Cozy Christmas Morning":"xmorning","Pink Glow Routine":"pinkglow","Sunlit Latte":"latte","Pilates Morning":"pilates","Reformer Flow":"reformer","Athleisure Errand":"errand","Sunday Reset":"reset","Smoothie Prep":"smoothie","Resort Season":"resort","Accra Market Day":"accra","Brunch Is Over":"brunch","Engagement Toast":"cali1","Secret Text":"cali2","Dubai Gala Entrance":"dubai1","The Red Dress Stare":"dubai2","Black Tie Gala":"gala2","Hair Mist Moment":"hairmist","Rooftop Infinity Pool":"pool","Movie Night Projector":"projector"};
-const CV={"luxury-era":"penthouse","soft-life":"pilates","christmas-magic":"christmas","get-ready-with-me":"grwm","lip-combo-club":"lips","glam-lab":"glam","drama-series":"brunch","product-videos":"projector"};
+const SOUND=new Set(["She's Coming in 2 Hours"]);
+const VID={"She's Coming in 2 Hours":"ad-dazzle","Penthouse Night":"penthouse","Walk-In Closet":"closet","Velvet & Tree Lights":"christmas","Mirror Moment":"grwm","Gloss Pop":"lips","Blush Placement":"glam","Yacht Deck":"yacht","Soft Glam Eyes":"eyes","Lash Moment":"lash","Berry Holiday Lip":"berry","Holiday Party Glam":"party","Cozy Christmas Morning":"xmorning","Pink Glow Routine":"pinkglow","Sunlit Latte":"latte","Pilates Morning":"pilates","Reformer Flow":"reformer","Athleisure Errand":"errand","Sunday Reset":"reset","Smoothie Prep":"smoothie","Resort Season":"resort","Accra Market Day":"accra","Brunch Is Over":"brunch","Engagement Toast":"cali1","Secret Text":"cali2","Dubai Gala Entrance":"dubai1","The Red Dress Stare":"dubai2","Black Tie Gala":"gala2","Hair Mist Moment":"hairmist","Rooftop Infinity Pool":"pool","Movie Night Projector":"projector"};
+const CV={"luxury-era":"penthouse","soft-life":"pilates","christmas-magic":"christmas","get-ready-with-me":"grwm","lip-combo-club":"lips","glam-lab":"glam","drama-series":"brunch","product-videos":"projector","story-ads":"ad-dazzle"};
 const media=it=>VID[it[0]]?{v:VID[it[0]]}:(typeof it[2]==="string"?{i:it[2]}:null);
 let cur=C[0], shown=[], si=0;
 function cover(c){
   const pics=c.items.filter(i=>media(i)).length;
   const inner=CV[c.id]?`<video src="vid/${CV[c.id]}.mp4" autoplay muted loop playsinline></video>`:c.cover?`<img src="img/${c.cover}.jpg" alt="" loading="lazy">`:`<div class="made ${c.cls}">${c.icon}</div>`;
-  return `<button class="cov${c===cur?' on':''}" role="tab" aria-selected="${c===cur}" data-id="${c.id}">${inner}${c.badge?`<span class="badge">${c.badge}</span>`:''}<span class="nm">${esc(c.name)}</span><span class="ct">${c.items.length} scenes${pics?'':' · ready to make'}</span></button>`;
+  return `<button class="cov${c===cur?' on':''}" role="tab" aria-selected="${c===cur}" data-id="${c.id}">${inner}${c.badge?`<span class="badge">${c.badge}</span>`:''}<span class="nm">${esc(c.name)}</span><span class="ct">${c.items.length} scene${c.items.length===1?'':'s'}${pics?'':' · ready to make'}</span></button>`;
 }
 function card(it,k){
   const [n,t,img,m,mo]=it, md=media(it), has=!!md, male=(m||img===1)?'<span class="male">Works for male characters</span>':'';
   const top=has?`<div class="ph" data-k="${k}">${md&&md.v?`<video src="vid/${md.v}.mp4" autoplay muted loop playsinline></video>`:`<img src="img/${img}.jpg" alt="${esc(n)}" loading="lazy">`}</div>`
     :`<div class="todo ${cur.cls||'glam'}"><span class="tag">Make it live</span><p>${esc(t)}</p></div>`;
   const rk=KIT(n);
+  if(cur.id==="story-ads") return `<article class="card">${top}<div class="meta"><b>${esc(n)}</b><p class="sub" style="margin:6px 0">${esc(t)}</p><p class="sub" style="margin:6px 0">🔊 Tap the video to play it with sound.</p><div class="row"><a class="btn" href="../#story" target="_top" style="text-decoration:none">Make one in Story Room</a></div></div></article>`;
   return `<article class="card">${top}<div class="meta"><b>${esc(n)}</b>${male}${shotsHtml(it)}<div class="row">${BR?`<button class="btn" data-shoot="${k}">+ Add to shoot list</button><button class="btn ghost" data-copy="${k}">Copy picture prompt</button>`:`<button class="btn" data-copy="${k}">Copy picture prompt</button>`}${rk?`<button class="btn ghost" data-reel="${k}">Copy reel prompt</button>`:(mo?`<button class="btn ghost" data-motion="${k}">Copy motion</button>`:'')}</div></div></article>`;
 }
 function render(){
@@ -248,7 +253,7 @@ async function shoot(btn){
 }
 function toastMsg(m){const t=$("#toast");t.textContent=m;t.classList.add("on");setTimeout(()=>{t.classList.remove("on");t.textContent="Copied ✓ Now paste it into Dream Cast in ChatGPT"},3000);}
 function openShow(k){si=Math.max(0,shown.findIndex(o=>o.k===k));paint();$("#show").classList.add("on");}
-function paint(){const o=shown[si],md=media(o.it),im=$("#sImg"),vd=$("#sVid");if(md.v){im.style.display="none";vd.style.display="";vd.src=`vid/${md.v}.mp4`;try{vd.play()}catch(e){}}else{vd.style.display="none";vd.removeAttribute("src");im.style.display="";im.src=`img/${md.i}.jpg`;im.alt=o.it[0];}{const k=KIT(o.it[0]);$("#sName").textContent=o.it[0]+(k?" · "+secs(k)+"-sec reel":"");}const sb=$("#sShoot");sb.hidden=!BR;sb.textContent="+ Add to shoot list";sb.classList.remove("done");}
+function paint(){const o=shown[si],md=media(o.it),im=$("#sImg"),vd=$("#sVid");if(md.v){im.style.display="none";vd.style.display="";const snd=SOUND.has(o.it[0]);vd.muted=!snd;vd.loop=!snd;vd.controls=snd;vd.src=`vid/${md.v}.mp4`;if(snd)vd.currentTime=0;try{vd.play()}catch(e){}}else{vd.style.display="none";vd.removeAttribute("src");im.style.display="";im.src=`img/${md.i}.jpg`;im.alt=o.it[0];}{const k=KIT(o.it[0]);$("#sName").textContent=o.it[0]+(k?" · "+secs(k)+"-sec reel":"");}const ad=SOUND.has(o.it[0]);$("#sCopy").hidden=ad;const sb=$("#sShoot");sb.hidden=!BR||ad;sb.textContent="+ Add to shoot list";sb.classList.remove("done");}
 function step(d){si=(si+d+shown.length)%shown.length;paint();}
 document.addEventListener("click",e=>{
   const cv=e.target.closest(".cov"); if(cv){location.hash=cv.dataset.id;return}
@@ -262,7 +267,7 @@ document.addEventListener("click",e=>{
   if(e.target.id==="sPrev")step(-1); if(e.target.id==="sNext")step(1);
   if(e.target.id==="sCopy")copy(picPrompt(shown[si].it),e.target);
   if(e.target.id==="manualClose")$("#manual").classList.remove("on");
-  if(e.target.id==="sClose"||e.target.id==="sX"||e.target.id==="show")$("#show").classList.remove("on");
+  if(e.target.id==="sClose"||e.target.id==="sX"||e.target.id==="show"){$("#show").classList.remove("on");try{$("#sVid").pause()}catch(er){}}
   if(e.target.id==="sShoot"){const o=shown[si];const b=e.target;b.dataset.shoot=o.k;shoot(b);}
 });
 document.addEventListener("keydown",e=>{if(!$("#show").classList.contains("on"))return;
