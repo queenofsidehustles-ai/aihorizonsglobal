@@ -174,17 +174,22 @@ const C=[
 {id:"story-ads",name:"Story Ads",cls:"lux",badge:"Local businesses",sub:"Funny little stories that end with a business's name, phone and website. Made in Story Room with Story Panels: tap \"This is an ad\" and fill in the business.",
  items:[
  ["She's Coming in 2 Hours","Dazzle & Shine Maids story ad: the mother-in-law lands early, the house is a mess, same-day cleaners save the day. 3D animated look, voices and captions.",0,0]]},
-{id:"drama-series",name:"Drama Series",cover:"drama-toast",sub:"Real scenes from mini series made with Dream Cast. The Blood Between Us scenes play with their voices: tap one, then Show mode. Your characters can star in their own.",
+{id:"drama-series",name:"Drama Series",cover:"drama-toast",sub:"Real scenes from mini series made with Dream Cast. Scenes marked 🔊 play with their voices: tap one, then Show mode. Your characters can star in their own.",
  items:[
  ["Who Is This Man?","Blood Between Us, Episode 3: Simone confronts her mother about a man in an old photo.",0,0],
  ["Not Your Father by Blood","Blood Between Us, Episode 5: the man who raised him tells the truth.",0,0],
  ["The Same Man","Blood Between Us, Episode 5: two mothers, one name, the same year.",0,0],
+ ["You Need to Hear This","The Price of Forever (Dubai): someone photographed Amara sleeping, and a recording holds the truth.",0,0],
+ ["Who Was Before Me?","The Price of Forever: Leila asks Amara what happened to the woman before her.",0,0],
+ ["The Guest List","The Price of Forever: at the gala, a stranger already knows Amara's name.",0,0],
+ ["I Built a Life","What Love Costs (California): Adrian tells Sloane why he wants to share his life.",0,0],
+ ["That's My Signature","What Love Costs: Sloane finds an agreement she never signed.",0,0],
  ["I Can't Marry You","Blood Between Us, Episode 6: \"Then I've spent 14 years loving my brother.\"",0,0],
  ["Brunch Is Over","four friends at a rooftop brunch with a city skyline behind them, one gasping over her mimosa as a secret drops.","drama-brunch1"],
  ["The Confrontation","woman in a cream blazer mid-argument across a brunch table, flowers and champagne glasses, tense expression.","drama-brunch2"],
  ["Engagement Toast","couple in cream and black raising champagne on a lantern-lit terrace over the ocean at twilight.","drama-toast"],
  ["Dubai Gala Entrance","emerald satin gown with a thigh slit, gold clutch, walking into a glittering Dubai ballroom gala under crystal chandeliers, every head turning.",0,0,"She walks slowly toward the camera through the crowd, confident, gown shimmering."],
- ["The Red Dress Stare","burgundy satin dress and gold drop earrings at a lavish Dubai party, her expression turning from shock to fury as she watches someone across the room.",0,0,"Slow push-in on her face as her expression hardens, party lights glowing behind her."],
+ ["The Red Dress Stare","The Price of Forever: Leila in burgundy satin turns on Zayd.",0,0],
  ["The Brothers","two men in dark suits on a lantern-lit terrace at dusk, one slowly clapping, the other unreadable.","drama-men",1],
  ["Secret Text","seen from behind, a woman in cream reading a shocking text at a terrace party, champagne in her other hand, ocean at dusk.","drama-glance"]]}
 ];
@@ -214,8 +219,8 @@ function drawWho(){
   b.innerHTML=`<div class="howto"><b>How it works:</b> pick who's in the shoot, tap <b>+ Add to shoot list</b> on the looks you want, then in ChatGPT tell Dream Cast: <b>Make my shoot list</b>. It makes them with your saved character.</div>`+
    (CH.length?`<div class="who"><b>Who's in the shoot?</b>${CH.map(c=>`<button class="chip" type="button" data-who="${esc(c.id)}" aria-pressed="${!!WHO&&WHO.id===c.id}">${esc(c.name)}</button>`).join("")}</div>`:`<p class="howto">Make your character first in <b>Dream Cast studio → 1 · Your character</b>, then come back here.</p>`);
 }
-const SOUND=new Set(["She's Coming in 2 Hours","Who Is This Man?","Not Your Father by Blood","The Same Man","I Can't Marry You"]);
-const VID={"She's Coming in 2 Hours":"ad-dazzle","Who Is This Man?":"bbu-who","Not Your Father by Blood":"bbu-blood","The Same Man":"bbu-same","I Can't Marry You":"bbu-marry","Penthouse Night":"penthouse","Walk-In Closet":"closet","Velvet & Tree Lights":"christmas","Mirror Moment":"grwm","Gloss Pop":"lips","Blush Placement":"glam","Yacht Deck":"yacht","Soft Glam Eyes":"eyes","Lash Moment":"lash","Berry Holiday Lip":"berry","Holiday Party Glam":"party","Cozy Christmas Morning":"xmorning","Pink Glow Routine":"pinkglow","Sunlit Latte":"latte","Pilates Morning":"pilates","Reformer Flow":"reformer","Athleisure Errand":"errand","Sunday Reset":"reset","Smoothie Prep":"smoothie","Resort Season":"resort","Accra Market Day":"accra","Brunch Is Over":"brunch","Engagement Toast":"cali1","Secret Text":"cali2","Dubai Gala Entrance":"dubai1","The Red Dress Stare":"dubai2","Black Tie Gala":"gala2","Hair Mist Moment":"hairmist","Rooftop Infinity Pool":"pool","Movie Night Projector":"projector"};
+const SOUND=new Set(["The Red Dress Stare","You Need to Hear This","Who Was Before Me?","The Guest List","I Built a Life","That's My Signature","She's Coming in 2 Hours","Who Is This Man?","Not Your Father by Blood","The Same Man","I Can't Marry You"]);
+const VID={"You Need to Hear This":"pof-hear","Who Was Before Me?":"pof-before","The Guest List":"pof-guest","I Built a Life":"wlc-life","That's My Signature":"wlc-sign","She's Coming in 2 Hours":"ad-dazzle","Who Is This Man?":"bbu-who","Not Your Father by Blood":"bbu-blood","The Same Man":"bbu-same","I Can't Marry You":"bbu-marry","Penthouse Night":"penthouse","Walk-In Closet":"closet","Velvet & Tree Lights":"christmas","Mirror Moment":"grwm","Gloss Pop":"lips","Blush Placement":"glam","Yacht Deck":"yacht","Soft Glam Eyes":"eyes","Lash Moment":"lash","Berry Holiday Lip":"berry","Holiday Party Glam":"party","Cozy Christmas Morning":"xmorning","Pink Glow Routine":"pinkglow","Sunlit Latte":"latte","Pilates Morning":"pilates","Reformer Flow":"reformer","Athleisure Errand":"errand","Sunday Reset":"reset","Smoothie Prep":"smoothie","Resort Season":"resort","Accra Market Day":"accra","Brunch Is Over":"brunch","Engagement Toast":"cali1","Secret Text":"cali2","Dubai Gala Entrance":"dubai1","The Red Dress Stare":"pof-done","Black Tie Gala":"gala2","Hair Mist Moment":"hairmist","Rooftop Infinity Pool":"pool","Movie Night Projector":"projector"};
 const CV={"luxury-era":"penthouse","soft-life":"pilates","christmas-magic":"christmas","get-ready-with-me":"grwm","lip-combo-club":"lips","glam-lab":"glam","drama-series":"bbu-marry","product-videos":"projector","story-ads":"ad-dazzle"};
 const media=it=>VID[it[0]]?{v:VID[it[0]]}:(typeof it[2]==="string"?{i:it[2]}:null);
 let cur=C[0], shown=[], si=0;
