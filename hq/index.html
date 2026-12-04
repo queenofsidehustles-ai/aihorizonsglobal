@@ -135,6 +135,31 @@ ol.steps.easy{font-size:15.5px;gap:10px}
 .cb-sheet{border:1px solid rgba(155,230,255,.2);border-radius:14px;padding:10px;background:rgba(4,6,12,.55);display:flex;flex-direction:column;gap:8px;min-width:0}
 .cb-sheet h4{margin:0;font-size:15px}
 .cb-sheet img{width:100%;border-radius:10px;display:block;background:#0a0f1a}
+.vc-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;padding:6px 8px;border-radius:10px;background:rgba(155,230,255,.07)}
+.vc-row .vc-lbl{flex:1;min-width:0}
+.vc-ov{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:9999;display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:24px 12px}
+.vc-box{max-width:560px;width:100%;background:#fff;color:#2a1438;border:1px solid #e6e0e4;border-radius:18px;padding:18px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.vc-box h2{margin:0 0 4px;font-size:20px}
+.vc-box input[type=text],.vc-box input[type=password]{width:100%;box-sizing:border-box;border-radius:10px;padding:10px;font:inherit;border:1px solid #d9cfd6;background:#fff;color:#2a1438}
+.vc-box .chip{color:#2a1438;background:#f6f2f5;border:1px solid #d9cfd6}
+.vc-box .chip[aria-pressed=true]{background:#a81f6e;color:#fff;border-color:#a81f6e}
+.vc-box a{color:#a81f6e;font-weight:700}
+.mv-choice{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-top:10px}
+.mv-opt{text-align:left;border:2px solid #e6e0e4;border-radius:16px;padding:14px;background:#fff;cursor:pointer;color:#2a1438;font:inherit}
+.mv-opt b{display:block;font-size:17px;margin-bottom:4px}
+.mv-opt[aria-pressed=true]{border-color:#a81f6e;box-shadow:0 0 0 3px rgba(168,31,110,.18)}
+.mv-opt[disabled]{opacity:.55;cursor:default}
+.mv-tag{display:inline-block;font-size:12px;font-weight:800;border-radius:999px;padding:2px 8px;background:#f1e6ee;color:#7a0f55;margin-top:6px}
+.mk-list{list-style:none;padding:0;margin:10px 0}
+.mk-list li{padding:6px 0;border-bottom:1px dashed #eee3ea;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.mk-bar{height:12px;border-radius:999px;background:#f1e6ee;overflow:hidden;margin-top:10px}
+.mk-bar>i{display:block;height:100%;width:0;background:linear-gradient(90deg,#4a1650,#a81f6e);transition:width .3s}
+.vc-box .chips{margin:4px 0 8px}
+.vc-key{border:1px dashed #e3b75a;border-radius:12px;padding:10px;margin:10px 0;background:#fffaf0}
+.vc-opts{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:10px}
+.vc-opt{border:1px solid #e6e0e4;border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.vc-opt.on{border-color:#ff8cc8;box-shadow:0 0 0 2px rgba(255,140,200,.35)}
+.vc-opt b{font-size:14px}
 .cb-sheet .cb-sheet-ph{border:1px dashed rgba(155,230,255,.35);border-radius:10px;padding:8px;text-align:center}
 .cb-sheet .cb-sheet-ph svg{width:100%;height:auto;display:block;opacity:.85}
 .cb-sheet input[type=file]{display:none}
@@ -1573,6 +1598,8 @@ window.addEventListener("hashchange", () => { if(me) route(); });
 const SR_Q = [
   ["genre", true, "What kind of series?", ["Romance","Comedy","Family soap","Drama","Thriller","Mystery","Revenge","Faith and inspiration","Nollywood-style","Workplace","Teen and coming of age","Supernatural","True crime","Reality-style","Something else"]],
   ["feel", true, "How should it feel?", ["Emotional","Funny","Dramatic","Suspenseful","Romantic","Inspiring","Dark","Lighthearted","Real and relatable"]],
+  ["kind", false, "What kind of story?", ["Drama: people talk to each other","Narrated: one person tells the story"]],
+  ["look", false, "What should it look like?", ["Realistic","3D animated","Comic"]],
   ["place", false, "Where does it happen?", ["Atlanta","New York","California","Florida","Houston","Toronto","London","Paris","Jamaica","Accra","Lagos","Nairobi","Johannesburg","Dubai","China","Somewhere else"]],
   ["who", false, "Who is it for?", ["Women","Men","Teens","Families","General audience"]],
   ["watch", false, "Where will people watch it?", ["TikTok","Instagram","Facebook","YouTube","All of them"]],
@@ -1582,9 +1609,10 @@ const SR_Q = [
   ["support", false, "Add supporting characters?", ["Yes","No"]],
   ["cast", false, "Who plays them?", ["Use my Dream Cast characters","I will describe them","Create new characters"]],
 ];
-const SR_DEF = () => ({ genre:["Family soap"], feel:["Emotional"], place:"Atlanta", who:"General audience", watch:"TikTok", len:"1 to 3 minutes", eps:"8", mains:"3", support:"Yes", cast:"Create new characters" });
-const SR_TOOLS = ["Flow","Higgsfield","Another tool"];
-const SR_STEPS = [["s1","1 Pick your story"],["s2","2 Pick cast size"],["wait","3 ChatGPT writes it"],["series","4 Build your cast"],["board","5 Storyboard"],["finish","6 Film and finish"]];
+const SR_DEF = () => ({ genre:["Family soap"], feel:["Emotional"], kind:"Drama: people talk to each other", look:"Realistic", place:"Atlanta", who:"General audience", watch:"TikTok", len:"1 to 3 minutes", eps:"8", mains:"3", support:"Yes", cast:"Create new characters" });
+const SR_TOOLS = ["Flow","Higgsfield","Another tool"]; // Director Mode tools. "Story Panels" is the free, made-here option.
+const SR_LOOK_HINT = { "Realistic":"📷 Looks like real people, like a TV drama.", "3D animated":"🧸 Cartoon-movie look: big eyes, soft and warm.", "Comic":"💥 Drawn like a comic book, bold colors." };
+const SR_STEPS = [["s1","1 Pick your story"],["s2","2 Pick cast size"],["wait","3 ChatGPT writes it"],["series","4 Build your cast"],["board","5 Storyboard"],["finish","6 Make it move"]];
 const SR_COLS = "id,status,choices,idea,title,logline,story,cast_list,episodes,film_tool,updated_at";
 const SR_BUCKET = "scene-pictures";
 let sr = { view:"list", list:[], cur:null, ch:SR_DEF(), idea:"", ep:1, scenes:[], urls:{}, timer:null, ready:false, missing:false, chars:[] };
@@ -1627,7 +1655,7 @@ async function srInit(){
 async function srLoad(){
   const { data, error } = await sb.from("story_series").select(SR_COLS).order("updated_at",{ascending:false}).limit(30);
   sr.missing = !!error; sr.list = data || [];
-  try{ const r = await sb.from("characters").select("id,name,status").order("created_at"); if(!r.error) sr.chars = r.data || []; }catch(e){}
+  try{ let r = await sb.from("characters").select("id,name,status,lock,voice").order("created_at"); if(r.error) r = await sb.from("characters").select("id,name,status").order("created_at"); if(!r.error) sr.chars = r.data || []; }catch(e){}
   if(sr.cur){ const hit=sr.list.find(x=>x.id===sr.cur.id); if(hit) sr.cur=hit; }
   try{ const k=await sb.from("dreamcast_keys").select("last_used_at").maybeSingle(); sr.connected = !k.error && !!(k.data && k.data.last_used_at); }catch(e){ sr.connected=true; }
 }
@@ -1684,12 +1712,14 @@ function srDrawForm(box){
     ta.onkeydown=(ev)=>{ if(ev.key==="Enter" && !ev.shiftKey){ ev.preventDefault(); sr.idea=ta.value; ta.blur(); const q=box.querySelectorAll(".sr-card")[1]; if(q) q.scrollIntoView({behavior:"smooth",block:"start"}); } };
     c.append(l, ta); srMic(c, ta); c.append(Object.assign(el("p","sr-hint","Done? Your idea is saved. Now tap your choices below, then tap Next at the bottom."),{style:"margin-top:8px;font-weight:700"})); box.append(c); }
   else { const r=el("div","sr-row"); r.style.marginTop="12px"; const b=el("button","sr-back","Back"); b.type="button"; b.onclick=()=>srGo("s1"); r.append(b, el("span","sr-hint","Your story so far: "+srSummary(sr.ch))); box.append(r); }
-  SR_Q.slice(first?0:5, first?5:10).forEach(([k,multi,title,opts])=>{
+  SR_Q.slice(first?0:7, first?7:12).forEach(([k,multi,title,opts])=>{
     const c=el("div","sr-card"); const top=el("div","sr-row sr-between"); const tt=el("div"); tt.append(el("span","sr-q",title+" ")); tt.append(el("span","sr-hint",multi?"Pick one or more":"Pick one"));
     const help=el("button","sr-help","Help me decide"); help.type="button"; help.onclick=()=>{ const pool=opts.filter(o=>!/else$/i.test(o)); const r=pool[Math.floor(Math.random()*pool.length)]; sr.ch[k]=multi?[r]:r; draw(); };
     top.append(tt, help); const row=el("div","sr-opts"); c.append(top,row);
     const draw=()=>{ row.innerHTML=""; opts.forEach(o=>{ const on=multi?sr.ch[k].includes(o):sr.ch[k]===o; const b=el("button","sr-o",o); b.type="button"; b.setAttribute("aria-pressed", on);
-      b.onclick=()=>{ if(multi){ sr.ch[k]=on?sr.ch[k].filter(x=>x!==o):sr.ch[k].concat([o]); } else sr.ch[k]=o; draw(); }; row.append(b); }); };
+      b.onclick=()=>{ if(multi){ sr.ch[k]=on?sr.ch[k].filter(x=>x!==o):sr.ch[k].concat([o]); } else sr.ch[k]=o; draw(); }; row.append(b); });
+      if(k==="look"){ const h=el("p","sr-hint",SR_LOOK_HINT[sr.ch.look]||""); h.style.marginTop="8px"; row.append(Object.assign(el("div"),{style:"flex-basis:100%"}), h); }
+      if(k==="kind"){ const h=el("p","sr-hint",/narrat/i.test(sr.ch.kind||"")?"🎙 One voice tells the story, like a voice note or a diary. Quick and cheap to make.":"🎭 Characters talk to each other in scenes, like Blood Between Us."); h.style.marginTop="8px"; row.append(Object.assign(el("div"),{style:"flex-basis:100%"}), h); } };
     draw(); box.append(c); });
   const cta=el("div","sr-band sr-row sr-between"); cta.style.marginTop="14px"; const t=el("div"); t.style.flex="1 1 320px";
   if(first){ t.append(el("div","sr-q","Next: how many characters and episodes.")); cta.append(t, srBtn("Next", null, ()=>srGo("s2"))); }
@@ -1726,7 +1756,9 @@ function srDrawSeries(box){
     const have=sr.chars.find(ch=>ch.name.toLowerCase()===String(m.name).toLowerCase()), kept=have && have.status!=="draft";
     const st=el("p","sr-hint"); st.style.cssText="margin-top:8px;font-weight:700;color:"+(kept?"#1d7a46":have?"#8a6410":"#5f5563"); st.textContent = kept ? "Kept ✓ Face is locked" : have ? "Designed. In ChatGPT say: Make a picture of "+m.name+". Then say: keep "+(srIsMan(m)?"him":"her") : "Not built yet"; c.append(st);
     const b=srBtn(kept?"Change the look":have?"Design again":"Build character", kept||have?"line sm":"sm", ()=>{ srCast={ name:String(m.name).slice(0,40), look:String(m.look||m.about||""), title:x.title||"your series", man:srIsMan(m) }; location.hash="#builder"; });
-    b.style.marginTop="8px"; c.append(b); cols.append(c); });
+    b.style.marginTop="8px"; c.append(b);
+    if(have){ const vb=srBtn(have.voice?"🎙 "+vcLabel(have.voice):"🎙 Give "+(srIsMan(m)?"him":"her")+" a voice", have.voice?"line sm":"sm", ()=>vcOpen(have, async()=>{ await srCharsLoad(); srDraw(); })); vb.style.marginTop="8px"; vb.style.marginLeft="6px"; c.append(vb); }
+    cols.append(c); });
   box.append(cols);
   box.append(Object.assign(el("p","sr-hint","Build character opens the designer with the name filled in. Tap the look you want, or tap Surprise me to use the look from your story. Build and keep your main characters before you make scene pictures, so each face stays the same."),{style:"margin-top:8px"}));
   box.append(Object.assign(el("div","sr-q","Step 2: Storyboard each episode"),{style:"margin-top:18px"}));
@@ -1765,9 +1797,8 @@ function srDrawBoard(box){
     const rr=el("div","sr-row"); rr.style.marginTop="14px"; rr.append(srGpt(), srCopyBtn("Copy what to say", say, "sm"), srBtn("I'm back. Check now","line sm",()=>srCheck(false))); c.append(rr);
     c.append(Object.assign(el("p","sr-hint","Open ChatGPT only opens ChatGPT. In the chat, type @Dream and pick Dream Cast first, or nothing saves here. A new chat for each episode works best."),{style:"margin-top:10px;font-weight:700"})); box.append(c); srWatch(); return;
   }
-  const tc=el("div","sr-card"); const tr=el("div","sr-row"); tr.append(el("span","sr-q","Which tool do you film with?"));
-  SR_TOOLS.forEach(t=>{ const b=el("button","sr-o",t); b.type="button"; b.setAttribute("aria-pressed", t===tool); b.onclick=async()=>{ sr.cur.film_tool=t; srDraw(); await sb.from("story_series").update({ film_tool:t }).eq("id", x.id); }; tr.append(b); });
-  tc.append(tr, Object.assign(el("p","sr-hint",srToolHow(tool)+" You pay your own filming tool."),{style:"margin-top:8px"})); box.append(tc);
+  const pnl = tool==="Story Panels";
+  box.append(Object.assign(el("p","sr-hint","Step A: make a picture for every scene. Step B (bottom of this page): pick how your video moves and make it."),{style:"margin-top:10px;font-weight:700"}));
   const todo=sr.scenes.filter(s=>!(s.picture_path && sr.urls[s.picture_path] && sr.urls[s.picture_path].url));
   if(todo.length>1){
     const allMsg=()=>`Make all the scene pictures for episode ${e.n} of ${x.title}: scenes ${todo.map(s=>s.n).join(", ")}. Do them one after another in this chat and save each one to its card. Don't stop to ask me between scenes. Use my attached character sheets so every face stays the same. When they're all done, tell me which ones to redo, if any.`;
@@ -1782,14 +1813,19 @@ function srDrawBoard(box){
     const d=el("div"); d.style.flex="1 1 340px"; d.append(el("div","sr-k","SCENE "+s.n)); d.append(el("div","sr-q",s.place||""));
     if(s.who && s.line && !/^no one$/i.test(s.who)){ const p=el("p"); p.style.margin="4px 0"; p.append(el("span","sr-pink",s.who+" says: "), "“"+s.line+"”"); d.append(p); }
     if(s.action) d.append(el("p","sr-hint",s.action));
-    const fp=el("div","sr-prompt"); fp.style.marginTop="8px"; fp.append(el("b",null,"Film prompt: "), s.film_prompt||""); d.append(fp);
+    if(!pnl){ const fp=el("div","sr-prompt"); fp.style.marginTop="8px"; fp.append(el("b",null,"Film prompt: "), s.film_prompt||""); d.append(fp); }
     const br=el("div","sr-row"); br.style.marginTop="10px"; const say=`Make scene ${s.n} of episode ${e.n} of ${x.title}`;
     if(url){ const a=el("a","sr-btn line sm","Download picture"); a.href=url; a.download=`ep${e.n}-scene${s.n}`; a.target="_blank"; a.rel="noopener noreferrer"; br.append(a); }
     else br.append(srCopyBtn("Copy: make just this one", say, "line sm"));
-    br.append(srCopyBtn("Copy film prompt", s.film_prompt||"", "line sm"));
-    const ck=el("label","sr-check"); const inp=el("input"); inp.type="checkbox"; inp.checked=!!s.filmed; inp.onchange=async()=>{ s.filmed=inp.checked; await sb.from("story_scenes").update({ filmed:inp.checked }).eq("id", s.id); }; ck.append(inp,"Filmed"); br.append(ck);
+    if(!pnl) br.append(srCopyBtn("Copy film prompt", s.film_prompt||"", "line sm"));
+    const ck=el("label","sr-check"); if(pnl) ck.hidden=true; const inp=el("input"); inp.type="checkbox"; inp.checked=!!s.filmed; inp.onchange=async()=>{ s.filmed=inp.checked; await sb.from("story_scenes").update({ filmed:inp.checked }).eq("id", s.id); }; ck.append(inp,"Filmed"); br.append(ck);
     d.append(br); c.append(pic,d); box.append(c); });
   box.append(Object.assign(el("p","sr-hint","Scene pictures: in your Dream Cast chat, attach your character sheets and paste what you copied. Each picture lands on its card here."),{style:"margin-top:8px"}));
+  srMoveChooser(box, x, tool);
+  if(pnl){ srMakeCard(box, x, e); srWatch(); return; }
+  { const tc=el("div","sr-card"); const tr=el("div","sr-row"); tr.append(el("span","sr-q","Which video tool?"));
+    SR_TOOLS.forEach(t=>{ const b=el("button","sr-o",t); b.type="button"; b.setAttribute("aria-pressed", t===tool); b.onclick=async()=>{ sr.cur.film_tool=t; srDraw(); await sb.from("story_series").update({ film_tool:t }).eq("id", x.id); }; tr.append(b); });
+    tc.append(tr, Object.assign(el("p","sr-hint",srToolHow(tool)+" You pay your own filming tool."),{style:"margin-top:8px"})); box.append(tc); }
   const dsay=`Director Mode: Episode ${e.n} of ${x.title}`;
   const band=el("div","sr-band"); band.style.marginTop="14px"; band.append(el("div","sr-q","Want it filmed and put together for you?"));
   band.append(el("div","sub", tool==="Flow" ? "Director Mode: Claude opens Flow in your Chrome, films every clip, then joins them into one finished episode. You approve the cost first." : "Director Mode is tested on Flow. On "+(tool==="Another tool"?"other tools":tool)+" it can try, and will ask you when it needs help."));
@@ -1802,6 +1838,123 @@ function srDrawBoard(box){
   const pre=el("pre"); pre.id="directorPacketText"; pre.style.cssText="white-space:pre-wrap;font-size:12px;line-height:1.45;margin:10px 0 0;max-height:320px;overflow:auto"; pre.textContent=srDirectorMsg();
   const pr=el("div","sr-row"); pr.style.marginTop="8px"; pr.append(srCopyBtn("Copy the Director packet", srDirectorMsg, "line sm")); pk.append(sm, pre, pr); box.append(pk);
   srWatch();
+}
+
+
+// ---------- Step B: how the episode moves (Story Panels made here, a video key, or Director Mode) ----------
+const KIE_KEY="dc_kie_key";
+async function srCharsLoad(){ try{ let r = await sb.from("characters").select("id,name,status,lock,voice").order("created_at"); if(r.error) r = await sb.from("characters").select("id,name,status").order("created_at"); if(!r.error) sr.chars = r.data || []; }catch(e){} }
+const kieKeyGet=()=>{ try{ return localStorage.getItem(KIE_KEY)||""; }catch(e){ return ""; } };
+function keysOpen(onDone){
+  const ov=el("div","vc-ov"), box=el("div","vc-box"); ov.append(box); document.body.append(ov); const close=()=>{ ov.remove(); if(onDone) onDone(); }; ov.onclick=ev=>{ if(ev.target===ov) close(); };
+  const draw=()=>{ box.innerHTML=""; box.append(el("h2",null,"🔑 My keys"), el("p","tiny","Keys are like a library card for an AI tool. They stay only on this device. You pay the tool directly, never us."));
+    const card=(title,why,steps,link,get,set)=>{ const k=el("div","vc-key"); k.append(el("b",null,title)); k.append(el("p","tiny",why));
+      if(get()){ k.append(el("span","tiny","✓ Saved on this device. ")); const ch=el("button","btn ghost","Remove"); ch.type="button"; ch.style.cssText="padding:2px 8px;font-size:12px"; ch.onclick=()=>{ set(""); draw(); }; k.append(ch); }
+      else { const ol=el("ol","tiny"); ol.style.cssText="margin:6px 0 8px;padding-left:18px"; steps.forEach((t,i)=>{ const li=el("li"); if(i===0){ li.append("Open "); const a=el("a",null,link[0]); a.href=link[1]; a.target="_blank"; a.rel="noopener noreferrer"; li.append(a, " and sign in."); } else li.textContent=t; ol.append(li); }); k.append(ol);
+        const inp=el("input"); inp.type="password"; inp.placeholder="Paste your key here"; inp.autocomplete="off"; const sv=el("button","btn","Save"); sv.type="button"; sv.style.marginTop="6px";
+        sv.onclick=()=>{ const v=inp.value.trim(); if(v.length<20){ toast("That looks too short. Copy the whole key."); return; } set(v); toast("Key saved ✓"); draw(); }; k.append(inp, sv); }
+      box.append(k); };
+    card("🎙 Voice key (Google, free)", "Gives your characters their voices.", ["", "Tap Create API key, then Copy.", "Paste it below and tap Save."], ["Google AI Studio","https://aistudio.google.com/apikey"], vcKeyGet, vcKeySet);
+    card("🎬 Video key (kie.ai)", "For Real movement made right here (coming next). You add credits on kie.ai and pay only for what you make.", ["", "Find API Key in your account, then Copy.", "Paste it below and tap Save."], ["kie.ai","https://kie.ai"], kieKeyGet, v=>{ try{ v?localStorage.setItem(KIE_KEY,v):localStorage.removeItem(KIE_KEY); }catch(e){} });
+    const done=el("button","btn","Done"); done.type="button"; done.style.marginTop="10px"; done.onclick=close; box.append(done); };
+  draw();
+}
+function srMoveChooser(box, x, tool){
+  const c=el("div","sr-card hot"); c.style.marginTop="18px"; c.append(el("div","sr-q","Step B: How should your video move?"));
+  const g=el("div","mv-choice");
+  const opt=(on, icon, title, line, tag, fn, off)=>{ const b=el("button","mv-opt"); b.type="button"; b.setAttribute("aria-pressed", on); if(off) b.disabled=true; b.append(el("b",null,icon+" "+title), el("span",null,line)); if(tag) b.append(el("div","mv-tag",tag)); if(fn && !off) b.onclick=fn; g.append(b); };
+  const set=async t=>{ sr.cur.film_tool=t; srDraw(); await sb.from("story_series").update({ film_tool:t }).eq("id", x.id); };
+  opt(tool==="Story Panels","🖼","Story Panels","Your pictures slowly zoom while the voices talk. Made right here.","Free · ready in minutes",()=>set("Story Panels"));
+  opt(false,"🔑","Real movement, made here","Your pictures come to life with your own video key.","Coming next",null,true);
+  opt(tool!=="Story Panels","🎬","Director Mode","Claude films every clip in Flow for you, then joins them.","Uses video credits · needs Claude",()=>set("Flow"));
+  c.append(g); box.append(c);
+}
+function srVoiceFor(name){
+  const n=String(name||"").trim().toLowerCase(), ch=(sr.chars||[]).find(c=>c.name.toLowerCase()===n), m=((sr.cur&&sr.cur.cast_list)||[]).find(c=>String(c.name).toLowerCase()===n);
+  if(ch && ch.voice && ch.voice.voice) return { voice:ch.voice.voice, direction:ch.voice.direction||vcDirection(ch.voice), ok:true, ch };
+  const man = ch ? /^A man\b/.test(ch.lock||"") : (m ? srIsMan(m) : false);
+  return { voice: man?"Orus":"Kore", direction: vcDirection({ gender:man?"Man":"Woman", age:"Adult", accent:"American", tone:"Warm" }), ok:false, ch, man };
+}
+function srSpeakers(){ const out=[]; sr.scenes.forEach(s=>{ if(s.who && s.line && !/^no one$/i.test(s.who) && !out.includes(s.who)) out.push(s.who); }); return out; }
+function srMakeCard(box, x, e){
+  const c=el("div","sr-card"); c.style.marginTop="12px"; c.append(el("div","sr-q","🖼 Make my episode"));
+  const pics=sr.scenes.filter(s=>s.picture_path && sr.urls[s.picture_path] && sr.urls[s.picture_path].url).length, all=sr.scenes.length, hasKey=!!vcKeyGet();
+  const ul=el("ul","mk-list");
+  const li=(ok, text, btn)=>{ const l=el("li"); l.append(el("span",null,ok?"✅":"⬜"), el("span",null,text)); if(btn) l.append(btn); ul.append(l); };
+  li(pics===all, `Pictures: ${pics} of ${all} ready`+(pics===all?"":" (make the missing ones above first)"));
+  li(hasKey, hasKey?"Voice key saved":"Add your free voice key", hasKey?null:srBtn("Add my voice key","sm",()=>keysOpen(()=>srDraw())));
+  srSpeakers().forEach(w=>{ const v=srVoiceFor(w);
+    if(v.ok) li(true, `${w}'s voice: ${vcLabel(v.ch.voice)}`);
+    else li(false, `${w} has no voice yet (a standard voice will be used)`, v.ch ? srBtn("Give "+w+" a voice","line sm",()=>vcOpen(v.ch, async()=>{ await srCharsLoad(); srDraw(); })) : null); });
+  c.append(ul);
+  const go=srBtn("▶ Make my episode", null, null); go.disabled = !(pics===all && all>0 && hasKey);
+  const st=el("p","sr-hint"), bar=el("div","mk-bar"), fill=el("i"); bar.append(fill); bar.hidden=true; const out=el("div"); out.style.marginTop="12px";
+  go.onclick=async()=>{ go.disabled=true; bar.hidden=false; out.innerHTML="";
+    try{ const r=await srRender(x, e, { status:t=>st.textContent=t, progress:f=>fill.style.width=Math.round(Math.min(1,Math.max(0,f))*100)+"%" });
+      st.textContent="Done ✓ Watch it with the sound on, then download it.";
+      const v=el("video"); v.controls=true; v.playsInline=true; v.src=r.url; v.style.cssText="width:100%;max-width:320px;border-radius:14px;display:block;margin-bottom:10px;background:#000";
+      const a=el("a","sr-btn sm","⬇ Download my episode"); a.href=r.url; a.download=`${x.title||"My series"} - Episode ${e.n}.${r.ext}`;
+      out.append(v, a); if(r.ext!=="mp4") out.append(Object.assign(el("p","sr-hint","Your browser saved it as a .webm video. If TikTok won't take it, make it again in the newest Google Chrome, which saves .mp4."),{style:"margin-top:8px"}));
+    }catch(err){ st.textContent = err && err.user ? err.user : "Something stopped it. Tap Make my episode to try again."; console.log(err); }
+    go.disabled=false; go.textContent="▶ Make it again"; };
+  c.append(go, bar, st, out);
+  c.append(Object.assign(el("p","sr-hint","It takes about as long as your episode (1 to 3 minutes). Keep this page open and in front until it says Done. No music is added, so you can pick a sound in TikTok or Instagram."),{style:"margin-top:8px"}));
+  if(!hasKey || pics<all) c.append(Object.assign(el("p","sr-hint","The button turns on when every scene has a picture and your voice key is saved."),{style:"font-weight:700"}));
+  box.append(c);
+}
+async function srRender(x, e, ui){
+  const W=720, H=1280, sleep=ms=>new Promise(r=>setTimeout(r,ms)), fail=t=>{ const er=new Error(t); er.user=t; return er; };
+  await srLoadScenes(); const sc=sr.scenes; if(!sc.length) throw fail("This episode has no scenes yet.");
+  ui.status("Getting your pictures…"); ui.progress(0.02);
+  const imgs=[]; for(const s of sc){ const u=s.picture_path && sr.urls[s.picture_path] && sr.urls[s.picture_path].url; if(!u) throw fail("Scene "+s.n+" has no picture yet.");
+    const b=await (await fetch(u)).blob(); imgs.push(await createImageBitmap(b)); }
+  const AC=window.AudioContext||window.webkitAudioContext, ac=new AC();
+  const auds=[]; let k=0; const spoken=sc.filter(s=>s.who&&s.line&&!/^no one$/i.test(s.who)).length;
+  for(const s of sc){
+    if(!(s.who && s.line && !/^no one$/i.test(s.who))){ auds.push(null); continue; }
+    k++; ui.status(`Recording voices: line ${k} of ${spoken}…`); ui.progress(0.05+0.35*k/Math.max(1,spoken));
+    const v=srVoiceFor(s.who); let url=null;
+    for(let t=0;t<4 && !url;t++){ try{ url=await vcSpeak(s.line, v.voice, v.direction); }
+      catch(err){ if(err.message==="slow" && t<3){ ui.status("Google asked us to slow down. Waiting 20 seconds…"); await sleep(20000); } else throw fail(vcErr(err)); } }
+    auds.push(await ac.decodeAudioData(await (await fetch(url)).arrayBuffer())); await sleep(500);
+  }
+  const START=2.2, END=2.6, segs=[]; let t=START;
+  sc.forEach((s,i)=>{ const d=Math.max(2.8,(auds[i]?auds[i].duration:0)+0.8); segs.push({i,s,start:t,dur:d}); t+=d; });
+  const total=t+END;
+  const cv=document.createElement("canvas"); cv.width=W; cv.height=H; const ctx=cv.getContext("2d");
+  const cover=(img,z,px,alpha)=>{ const sc0=Math.max(W/img.width,H/img.height)*z, w=img.width*sc0, h=img.height*sc0; ctx.globalAlpha=alpha; ctx.drawImage(img,(W-w)/2+px,(H-h)/2,w,h); ctx.globalAlpha=1; };
+  const wrap=(text,maxW)=>{ const words=String(text).split(/\s+/), lines=[]; let ln=""; words.forEach(w=>{ const tryL=ln?ln+" "+w:w; if(ctx.measureText(tryL).width>maxW && ln){ lines.push(ln); ln=w; } else ln=tryL; }); if(ln) lines.push(ln); return lines.slice(0,4); };
+  const caption=(text)=>{ ctx.font="800 40px system-ui,-apple-system,Segoe UI,Roboto,sans-serif"; ctx.textAlign="center"; ctx.lineJoin="round"; const lines=wrap(text,W-110); let y=H*0.74;
+    lines.forEach(l=>{ ctx.lineWidth=9; ctx.strokeStyle="rgba(0,0,0,.85)"; ctx.strokeText(l,W/2,y); ctx.fillStyle="#fff"; ctx.fillText(l,W/2,y); y+=50; }); };
+  const card=(big,small,sub)=>{ const g=ctx.createLinearGradient(0,0,W,H); g.addColorStop(0,"#2a1438"); g.addColorStop(1,"#7a0f55"); ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+    ctx.textAlign="center"; ctx.fillStyle="#f3d38b"; ctx.font="700 30px system-ui,sans-serif"; ctx.fillText(small,W/2,H*0.42);
+    ctx.fillStyle="#fff"; ctx.font="800 58px system-ui,sans-serif"; wrap(big,W-100).forEach((l,i)=>ctx.fillText(l,W/2,H*0.5+i*66));
+    if(sub){ ctx.fillStyle="rgba(255,255,255,.85)"; ctx.font="600 30px system-ui,sans-serif"; wrap(sub,W-120).forEach((l,i)=>ctx.fillText(l,W/2,H*0.66+i*40)); } };
+  const last=!((x.episodes||[]).some(q=>q.n===e.n+1));
+  const draw=now=>{
+    ctx.fillStyle="#000"; ctx.fillRect(0,0,W,H);
+    if(now<START){ card(x.title||"My series","EPISODE "+e.n, e.title||""); }
+    else if(now>=total-END){ card(last?"Follow for the next series":"Episode "+(e.n+1)+" tomorrow", x.title||"", "Follow so you don't miss it"); }
+    else { const g=segs.find(q=>now>=q.start && now<q.start+q.dur)||segs[segs.length-1], p=(now-g.start)/g.dur, dir=g.i%2?-1:1;
+      const prev=segs[g.i-1], fade=Math.min(1,(now-g.start)/0.35);
+      if(prev && fade<1) cover(imgs[prev.i],1.08,dir*-24,1);
+      cover(imgs[g.i],1+0.08*p,dir*24*p,prev?fade:1);
+      if(auds[g.i] && now>g.start+0.25 && now<g.start+g.dur-0.25) caption(g.s.line); }
+    ctx.textAlign="left"; ctx.font="600 20px system-ui,sans-serif"; ctx.fillStyle="rgba(255,255,255,.8)"; ctx.fillText("AI-generated",22,40);
+  };
+  const dest=ac.createMediaStreamDestination();
+  const stream=new MediaStream([...cv.captureStream(30).getVideoTracks(), ...dest.stream.getAudioTracks()]);
+  const mime=["video/mp4;codecs=avc1.42E01E,mp4a.40.2","video/mp4","video/webm;codecs=vp9,opus","video/webm"].find(m=>window.MediaRecorder && MediaRecorder.isTypeSupported(m));
+  if(!mime) throw fail("This browser can't make videos. Open Dream Cast Studio in Google Chrome on a computer and try again.");
+  const rec=new MediaRecorder(stream,{ mimeType:mime, videoBitsPerSecond:5000000 }), chunks=[]; rec.ondataavailable=ev=>{ if(ev.data && ev.data.size) chunks.push(ev.data); };
+  const done=new Promise(r=>rec.onstop=r);
+  await ac.resume(); const t0=ac.currentTime+0.3;
+  segs.forEach(g=>{ if(auds[g.i]){ const src=ac.createBufferSource(); src.buffer=auds[g.i]; src.connect(dest); src.start(t0+g.start+0.3); } });
+  draw(0); rec.start(250); ui.status("Making your video… keep this page open and in front.");
+  await new Promise(res=>{ const tick=()=>{ const now=ac.currentTime-t0; draw(Math.max(0,now)); ui.progress(0.4+0.6*Math.max(0,now)/total); if(now<total) requestAnimationFrame(tick); else res(); }; requestAnimationFrame(tick); });
+  rec.stop(); await done; stream.getTracks().forEach(tr=>tr.stop()); try{ await ac.close(); }catch(er){}
+  const type=mime.split(";")[0], blob=new Blob(chunks,{type}); ui.progress(1);
+  return { url:URL.createObjectURL(blob), ext: type==="video/mp4"?"mp4":"webm" };
 }
 
 function srDrawFinish(box){
@@ -2529,7 +2682,8 @@ let cb = JSON.parse(JSON.stringify(CB_DEF));
 let cbWho = null; // saved character for scenes
 let cbChars = [];
 async function cbFetch(){
-  let { data, error } = await sb.from("characters").select("id,name,lock,status,sheet_path").order("created_at");
+  let { data, error } = await sb.from("characters").select("id,name,lock,status,sheet_path,voice").order("created_at");
+  if(error){ ({ data, error } = await sb.from("characters").select("id,name,lock,status,sheet_path").order("created_at")); }
   if(error){ ({ data, error } = await sb.from("characters").select("id,name,lock,status").order("created_at")); }
   if(!error) cbChars = data || [];
   // one-time move of anything saved on this device before accounts were used
@@ -2663,6 +2817,110 @@ async function shAdd(c, file){
   await cbFetch(); toast(c.name+"'s sheet is here ✓");
 }
 const shUrls = {};
+
+// ---------- Character voices (Google Gemini, on the member's own free key) ----------
+const VC_MODEL="gemini-3.1-flash-tts-preview", VC_KEY="dc_gemini_key";
+const VC_POOL={
+  Woman:{ Young:["Leda","Aoede","Zephyr","Laomedeia"], Adult:["Kore","Sulafat","Despina","Achernar"], Elder:["Gacrux","Vindemiatrix","Sulafat","Kore"] },
+  Man:{ Young:["Puck","Achird","Zubenelgenubi","Umbriel"], Adult:["Orus","Iapetus","Algieba","Schedar"], Elder:["Charon","Algenib","Rasalgethi","Sadaltager"] } };
+const VC_ACC={ "American":"an American accent", "African-American":"an African-American accent, like someone from Atlanta", "Nigerian":"a Nigerian accent", "Ghanaian":"a Ghanaian accent", "British":"a British accent", "Caribbean":"a Jamaican Caribbean accent", "Kenyan":"a Kenyan accent", "South African":"a South African accent" };
+const VC_TONES=["Warm","Calm","Confident","Playful","Stern","Soft","Dramatic"];
+const vcKeyGet=()=>{ try{ return localStorage.getItem(VC_KEY)||""; }catch(e){ return ""; } };
+const vcKeySet=v=>{ try{ v?localStorage.setItem(VC_KEY,v):localStorage.removeItem(VC_KEY); }catch(e){} };
+function vcDirection(v){
+  const acc=VC_ACC[v.accent]||"a natural accent", strong=v.accent==="American"?"":(v.strength==="Light"?"just a light hint of ":"a clear, natural ");
+  const who=(v.age==="Elder"?"an older ":v.age==="Young"?"a young ":"an adult ")+(v.gender==="Man"?"man":"woman");
+  return `Say this in the voice of ${who} with ${strong}${strong?acc.replace(/^an? /,""):acc}. Tone: ${String(v.tone||"Warm").toLowerCase()}. Sound like a real person in a TV drama, not an announcer.${v.say_names?` Pronounce names like this: ${v.say_names}.`:""}`;
+}
+function vcWav(b64, mime){
+  const rate=+((/rate=(\d+)/.exec(mime||"")||[])[1]||24000), pcm=Uint8Array.from(atob(b64),ch=>ch.charCodeAt(0));
+  const buf=new ArrayBuffer(44+pcm.length), d=new DataView(buf), w=(o,t)=>{ for(let i=0;i<t.length;i++) d.setUint8(o+i,t.charCodeAt(i)); };
+  w(0,"RIFF"); d.setUint32(4,36+pcm.length,true); w(8,"WAVE"); w(12,"fmt "); d.setUint32(16,16,true); d.setUint16(20,1,true); d.setUint16(22,1,true);
+  d.setUint32(24,rate,true); d.setUint32(28,rate*2,true); d.setUint16(32,2,true); d.setUint16(34,16,true); w(36,"data"); d.setUint32(40,pcm.length,true);
+  new Uint8Array(buf,44).set(pcm); return URL.createObjectURL(new Blob([buf],{type:"audio/wav"}));
+}
+async function vcSpeak(text, voice, direction){
+  const key=vcKeyGet(); if(!key) throw new Error("nokey");
+  const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${VC_MODEL}:generateContent`,{ method:"POST", headers:{"Content-Type":"application/json","x-goog-api-key":key},
+    body:JSON.stringify({ contents:[{parts:[{text:direction+"\n\n"+text}]}], generationConfig:{ responseModalities:["AUDIO"], speechConfig:{ voiceConfig:{ prebuiltVoiceConfig:{ voiceName:voice } } } } }) });
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok){ const e=new Error(r.status===429?"slow":(r.status===400||r.status===401||r.status===403)?"badkey":"fail"); e.detail=j&&j.error&&j.error.message; throw e; }
+  const part=(((j.candidates||[])[0]||{}).content||{}).parts||[], au=part.find(p=>p.inlineData);
+  if(!au) throw new Error("fail"); return vcWav(au.inlineData.data, au.inlineData.mimeType);
+}
+const vcErr=e=> e.message==="nokey"?"Add your free Google voice key first (yellow box)." : e.message==="slow"?"Google says slow down. Wait about a minute, then tap again." : e.message==="badkey"?"That key didn't work. Copy the whole key again from Google AI Studio and save it." : "The voice didn't come through. Tap again.";
+function vcLabel(v){ return v ? `${v.accent||"Natural"} · ${(v.age||"Adult").toLowerCase()} · ${(v.tone||"Warm").toLowerCase()}` : ""; }
+function vcRow(c){
+  const row=el("div","vc-row"), v=c.voice;
+  row.append(el("span","vc-lbl", v ? "🎙 "+vcLabel(v) : "🎙 No voice yet"));
+  if(v){ const p=el("button","btn ghost","▶"); p.type="button"; p.style.padding="4px 10px"; p.title="Hear "+c.name;
+    p.onclick=async()=>{ p.disabled=true; p.textContent="…"; try{ new Audio(await vcSpeak(v.line||`Hi, I'm ${c.name}.`, v.voice, vcDirection(v))).play(); }catch(e){ toast(vcErr(e)); if(e.message==="nokey") vcOpen(c); } p.disabled=false; p.textContent="▶"; };
+    row.append(p); }
+  const b=el("button","btn"+(v?" ghost":""), v?"Change":"Give "+(/^A man\b/.test(c.lock||"")?"him":"her")+" a voice"); b.type="button"; b.style.padding="4px 10px"; b.onclick=()=>vcOpen(c);
+  row.append(b); return row;
+}
+function vcOpen(c, onSaved){
+  const man=/^A man\b/.test(c.lock||""), cur=c.voice||{};
+  const st={ gender:cur.gender||(man?"Man":"Woman"), age:cur.age||"Adult", accent:cur.accent||"American", strength:cur.strength||"Clear", tone:cur.tone||"Warm", say_names:cur.say_names||"",
+    line:cur.line||`Hi, I'm ${c.name}. You will not believe what happened today.`, pick:cur.voice||"", opts:[] };
+  const ov=el("div","vc-ov"), box=el("div","vc-box"); ov.append(box); document.body.append(ov);
+  const close=()=>{ ov.remove(); }; ov.onclick=e=>{ if(e.target===ov) close(); };
+  const chips=(title,list,k,after)=>{ const wrap=el("div"); wrap.append(el("p","tiny cb-l",title)); const cs=el("div","chips");
+    list.forEach(x=>{ const b=el("button","chip",x); b.type="button"; b.setAttribute("aria-pressed",st[k]===x); b.onclick=()=>{ st[k]=x; cs.querySelectorAll(".chip").forEach(y=>y.setAttribute("aria-pressed",y===b)); if(after) after(); }; cs.append(b); });
+    wrap.append(cs); return wrap; };
+  const draw=()=>{
+    box.innerHTML="";
+    box.append(el("h2",null,"🎙 "+c.name+"'s voice"), el("p","tiny","Pick who "+(st.gender==="Man"?"he":"she")+" sounds like, hear 4 voices, and keep the one you love. "+(st.gender==="Man"?"He":"She")+" will sound the same in every episode."));
+    // key
+    const kb=el("div","vc-key"), has=!!vcKeyGet();
+    if(has){ kb.append(el("span","tiny","✓ Your Google voice key is saved on this device. ")); const ch=el("button","btn ghost","Change key"); ch.type="button"; ch.style.padding="2px 8px"; ch.style.fontSize="12px"; ch.onclick=()=>{ vcKeySet(""); draw(); }; kb.append(ch); }
+    else {
+      kb.innerHTML='<b>One-time setup: your free Google voice key (about 2 minutes)</b><ol class="tiny" style="margin:6px 0 8px;padding-left:18px"><li>Open <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio</a> and sign in with your Google account.</li><li>Tap <b>Create API key</b>, then <b>Copy</b>.</li><li>Paste it below and tap <b>Save</b>.</li></ol><p class="tiny" style="margin:0 0 6px">Your key stays only on this device. Voices run on your own Google account: free to start, and only pennies per episode if you ever go past the free amount.</p>';
+      const inp=el("input"); inp.type="password"; inp.placeholder="Paste your key here"; inp.autocomplete="off";
+      const sv=el("button","btn","Save"); sv.type="button"; sv.style.marginTop="6px"; sv.onclick=()=>{ const k=inp.value.trim(); if(k.length<20){ toast("That looks too short. Copy the whole key."); return; } vcKeySet(k); toast("Key saved ✓"); draw(); };
+      kb.append(inp, sv);
+    }
+    box.append(kb);
+    box.append(chips("Woman or man", ["Woman","Man"], "gender", ()=>{ st.opts=[]; draw(); }),
+      chips("Age", ["Young","Adult","Elder"], "age", ()=>{ st.opts=[]; draw(); }),
+      chips("Accent", Object.keys(VC_ACC), "accent", draw));
+    if(st.accent!=="American") box.append(chips("How strong is the accent?", ["Light","Clear"], "strength"));
+    box.append(chips("Tone", VC_TONES, "tone"));
+    box.append(el("p","tiny cb-l","What should "+(st.gender==="Man"?"he":"she")+" say in the samples?"));
+    const ln=el("input"); ln.type="text"; ln.maxLength=200; ln.value=st.line; ln.oninput=()=>st.line=ln.value; box.append(ln);
+    box.append(el("p","tiny cb-l","How to say tricky names (optional)"));
+    const nm=el("input"); nm.type="text"; nm.maxLength=200; nm.placeholder="Like: Chioma is Chee-OH-mah, Obinna is Oh-BEE-nah"; nm.value=st.say_names; nm.oninput=()=>st.say_names=nm.value; box.append(nm);
+    const go=el("button","btn","▶ Hear 4 voices"); go.type="button"; go.style.marginTop="12px";
+    const list=el("div","vc-opts");
+    const drawOpts=()=>{ list.innerHTML=""; st.opts.forEach((o,i)=>{ const card=el("div","vc-opt"+(st.pick===o.voice?" on":"")); card.append(el("b",null,"Voice "+(i+1)));
+      if(o.url){ const a=el("audio"); a.controls=true; a.src=o.url; a.style.width="100%"; card.append(a);
+        const use=el("button","btn"+(st.pick===o.voice?"":" ghost"), st.pick===o.voice?"✓ Chosen":"Use this voice"); use.type="button"; use.onclick=()=>{ st.pick=o.voice; drawOpts(); }; card.append(use); }
+      else card.append(el("span","tiny",o.err||"Making it…"));
+      list.append(card); }); };
+    go.onclick=async()=>{
+      if(!vcKeyGet()){ toast("Add your free Google voice key first (yellow box)."); return; }
+      if(!st.line.trim()){ toast("Type a line for the samples."); return; }
+      go.disabled=true; go.textContent="Making voices…";
+      const dir=vcDirection(st); st.opts=VC_POOL[st.gender][st.age].map(v=>({voice:v})); drawOpts();
+      for(const o of st.opts){ try{ o.url=await vcSpeak(st.line.trim(), o.voice, dir); }catch(e){ o.err=vcErr(e); if(e.message==="badkey"||e.message==="nokey"){ drawOpts(); break; } } drawOpts(); await new Promise(r=>setTimeout(r,700)); }
+      go.disabled=false; go.textContent="▶ Hear 4 new takes";
+    };
+    box.append(go, list); drawOpts();
+    const foot=el("div","row cb-row"); foot.style.marginTop="14px";
+    const save=el("button","btn","Save "+c.name+"'s voice"); save.type="button";
+    save.onclick=async()=>{
+      if(!st.pick){ toast("Hear the voices and tap Use this voice on your favorite."); return; }
+      const voice={ voice:st.pick, gender:st.gender, age:st.age, accent:st.accent, strength:st.strength, tone:st.tone, say_names:st.say_names.trim(), line:st.line.trim(), direction:vcDirection(st), model:VC_MODEL };
+      save.disabled=true; const { error } = await sb.from("characters").update({ voice, updated_at:new Date().toISOString() }).eq("id", c.id); save.disabled=false;
+      if(error){ toast("Couldn't save. Try again."); return; }
+      toast(c.name+"'s voice is saved ✓"); close(); c.voice=voice; await cbFetch(); if(onSaved) onSaved();
+    };
+    const cancel=el("button","btn ghost","Close"); cancel.type="button"; cancel.onclick=close;
+    foot.append(save, cancel); box.append(foot);
+  };
+  draw();
+}
+
 let cbIdShow = null; // saved character she tapped to see on the ID card
 async function shUrlFor(c){
   const local = shGet(c.id);
@@ -2709,7 +2967,7 @@ function cbDrawSheets(){
     else { const ph=el("div","cb-sheet-ph"); ph.innerHTML=SH_PH; ph.append(el("p","tiny","Her sheet will look like this: 4 body views, 2 close-ups and her features.")); card.append(ph); }
     const row=el("div","row cb-row"), add=el("button","btn"+(has?" ghost":""),has?"Change picture":"＋ Add her sheet"); add.type="button"; add.onclick=()=>inp.click(); row.append(add);
     if(has){ const rm=el("button","btn ghost","Remove"); rm.type="button"; rm.onclick=()=>shRemove(c); row.append(rm); }
-    card.append(row, inp); grid.append(card);
+    card.append(row, inp, vcRow(c)); grid.append(card);
     });
   });
   if(cbAlbumOpen){ const t=$("album-"+cbAlbumOpen); cbAlbumOpen=null; if(t) setTimeout(()=>t.scrollIntoView({behavior:"smooth",block:"start"}),150); }
