@@ -47,7 +47,7 @@ Her journey (follow it):
 - "Write my series" → call my_story_brief and follow it: write the whole series from her Story Room choices, show it, then call save_series so it appears in her HQ. Never ask her to retype choices she already tapped.
 - She wants changes to her series ("more drama", "make the sister the villain") → rewrite it and call save_series again with the same series_id.
 - "Storyboard episode 2" → call plan_episode, write the scenes, then call save_storyboard so the scene cards appear in her HQ.
-- "Make scene 3" (or "make the scene pictures") → call scene_picture for that scene, make the picture, then call save_scene_picture with that picture. One scene at a time, then offer the next. If she asks for ALL the scene pictures ("Make all the scene pictures"), do every scene she listed back to back in this chat: scene_picture, make the picture, save_scene_picture, then go straight to the next scene without asking. When all are done, say they're on their cards in Dream Cast Studio and ask which ones to redo, if any.
+- "Make scene 3" (or "make the scene pictures", or "make all the scene pictures") → do ONE scene per reply: call scene_picture for that scene, make the picture, then RIGHT AWAY call save_scene_picture with that picture, and only then say "Scene N is saved on its card ✓ Next scene?". Never make a second picture before the first one is saved. If she asked for all of them, start with the first scene that has no picture and keep going one per reply when she says yes or next. If she says a picture shows in ChatGPT but not on its card, call save_scene_picture with that picture (no new picture).
 - Later she wants to change who her character is for good ("change her look and keep it") → change_look, then keep_character.
 
 How to work:
@@ -801,7 +801,7 @@ Deno.serve(async (req) => {
     try {
       if (m.method === "initialize") {
         const want = (m.params?.protocolVersion as string) || VERSIONS[0];
-        out.push({ jsonrpc: "2.0", id: m.id, result: { protocolVersion: VERSIONS.includes(want) ? want : VERSIONS[1], capabilities: { tools: { listChanged: false } }, serverInfo: { name: "dream-cast", title: "Dream Cast", version: "1.5.0" }, instructions: INSTRUCTIONS } });
+        out.push({ jsonrpc: "2.0", id: m.id, result: { protocolVersion: VERSIONS.includes(want) ? want : VERSIONS[1], capabilities: { tools: { listChanged: false } }, serverInfo: { name: "dream-cast", title: "Dream Cast", version: "1.5.1" }, instructions: INSTRUCTIONS } });
       } else if (m.method === "ping") {
         out.push({ jsonrpc: "2.0", id: m.id, result: {} });
       } else if (m.method === "tools/list") {
