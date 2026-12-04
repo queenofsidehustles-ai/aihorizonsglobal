@@ -2847,11 +2847,11 @@ async function vcSpeak(text, voice, direction){
   const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${VC_MODEL}:generateContent`,{ method:"POST", headers:{"Content-Type":"application/json","x-goog-api-key":key},
     body:JSON.stringify({ contents:[{parts:[{text:direction+"\n\n"+text}]}], generationConfig:{ responseModalities:["AUDIO"], speechConfig:{ voiceConfig:{ prebuiltVoiceConfig:{ voiceName:voice } } } } }) });
   const j=await r.json().catch(()=>({}));
-  if(!r.ok){ const e=new Error(r.status===429?"slow":(r.status===400||r.status===401||r.status===403)?"badkey":"fail"); e.detail=j&&j.error&&j.error.message; throw e; }
+  if(!r.ok){ const e=new Error(r.status===429?"slow":r.status===402?"nocredit":(r.status===400||r.status===401||r.status===403)?"badkey":"fail"); e.detail=j&&j.error&&j.error.message; throw e; }
   const part=(((j.candidates||[])[0]||{}).content||{}).parts||[], au=part.find(p=>p.inlineData);
   if(!au) throw new Error("fail"); return vcWav(au.inlineData.data, au.inlineData.mimeType);
 }
-const vcErr=e=> e.message==="nokey"?"Add your free Google voice key first (yellow box)." : e.message==="slow"?"Google says slow down. Wait about a minute, then tap again." : e.message==="badkey"?"That key didn't work. Copy the whole key again from Google AI Studio and save it." : "The voice didn't come through. Tap again.";
+const vcErr=e=> e.message==="nokey"?"Add your free Google voice key first (yellow box)." : e.message==="slow"?"Google says slow down. Wait about a minute, then tap again." : e.message==="badkey"?"That key didn't work. Copy the whole key again from Google AI Studio and save it." : e.message==="nocredit"?"Your Google key is out of prepaid credits. Add credits in Google AI Studio, or use a free key from a project without billing (My keys → Remove, then paste the new key)." : "The voice didn't come through. Tap again.";
 function vcLabel(v){ return v ? `${v.accent||"Natural"} · ${(v.age||"Adult").toLowerCase()} · ${(v.tone||"Warm").toLowerCase()}` : ""; }
 function vcRow(c){
   const row=el("div","vc-row"), v=c.voice;
@@ -2905,7 +2905,7 @@ function vcOpen(c, onSaved){
       if(!st.line.trim()){ toast("Type a line for the samples."); return; }
       go.disabled=true; go.textContent="Making voices…";
       const dir=vcDirection(st); st.opts=VC_POOL[st.gender][st.age].map(v=>({voice:v})); drawOpts();
-      for(const o of st.opts){ try{ o.url=await vcSpeak(st.line.trim(), o.voice, dir); }catch(e){ o.err=vcErr(e); if(e.message==="badkey"||e.message==="nokey"){ drawOpts(); break; } } drawOpts(); await new Promise(r=>setTimeout(r,700)); }
+      for(const o of st.opts){ try{ o.url=await vcSpeak(st.line.trim(), o.voice, dir); }catch(e){ o.err=vcErr(e); if(e.message==="badkey"||e.message==="nokey"||e.message==="nocredit"){ drawOpts(); break; } } drawOpts(); await new Promise(r=>setTimeout(r,700)); }
       go.disabled=false; go.textContent="▶ Hear 4 new takes";
     };
     box.append(go, list); drawOpts();
