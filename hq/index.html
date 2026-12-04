@@ -1946,7 +1946,7 @@ async function srRender(x, e, ui){
     auds.push(await ac.decodeAudioData(await (await fetch(url)).arrayBuffer()));
     if(k<spoken && !SR_VOICED.has(srVoiceKeyNext(sc,s))) await sleep(slowMode?21000:500);
   }
-  const ad=srAdCard(x), START=2.2, END=ad?4:2.6, segs=[]; let t=START;
+  const ad=srAdCard(x), START=ad?0:2.2, END=ad?4:2.6, segs=[]; let t=START; // ads open straight on the hook
   sc.forEach((s,i)=>{ const d=Math.max(2.8,(auds[i]?auds[i].duration:0)+0.8); segs.push({i,s,start:t,dur:d}); t+=d; });
   const total=t+END;
   const cv=document.createElement("canvas"); cv.width=W; cv.height=H; const ctx=cv.getContext("2d");
