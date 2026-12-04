@@ -135,6 +135,18 @@ ol.steps.easy{font-size:15.5px;gap:10px}
 .cb-sheet{border:1px solid rgba(155,230,255,.2);border-radius:14px;padding:10px;background:rgba(4,6,12,.55);display:flex;flex-direction:column;gap:8px;min-width:0}
 .cb-sheet h4{margin:0;font-size:15px}
 .cb-sheet img{width:100%;border-radius:10px;display:block;background:#0a0f1a}
+.vc-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;padding:6px 8px;border-radius:10px;background:rgba(155,230,255,.07)}
+.vc-row .vc-lbl{flex:1;min-width:0}
+.vc-ov{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:9999;display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:24px 12px}
+.vc-box{max-width:560px;width:100%;background:#151022;color:#f4eefc;border:1px solid rgba(255,140,200,.35);border-radius:18px;padding:18px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.vc-box h2{margin:0 0 4px;font-size:20px}
+.vc-box input[type=text],.vc-box input[type=password]{width:100%;box-sizing:border-box;border-radius:10px;padding:8px;font:inherit;border:1px solid rgba(255,255,255,.25);background:#0c0915;color:#fff}
+.vc-box .chips{margin:4px 0 8px}
+.vc-key{border:1px dashed rgba(255,200,120,.6);border-radius:12px;padding:10px;margin:10px 0;background:rgba(255,200,120,.06)}
+.vc-opts{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:10px}
+.vc-opt{border:1px solid rgba(255,255,255,.2);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.vc-opt.on{border-color:#ff8cc8;box-shadow:0 0 0 2px rgba(255,140,200,.35)}
+.vc-opt b{font-size:14px}
 .cb-sheet .cb-sheet-ph{border:1px dashed rgba(155,230,255,.35);border-radius:10px;padding:8px;text-align:center}
 .cb-sheet .cb-sheet-ph svg{width:100%;height:auto;display:block;opacity:.85}
 .cb-sheet input[type=file]{display:none}
@@ -2529,7 +2541,8 @@ let cb = JSON.parse(JSON.stringify(CB_DEF));
 let cbWho = null; // saved character for scenes
 let cbChars = [];
 async function cbFetch(){
-  let { data, error } = await sb.from("characters").select("id,name,lock,status,sheet_path").order("created_at");
+  let { data, error } = await sb.from("characters").select("id,name,lock,status,sheet_path,voice").order("created_at");
+  if(error){ ({ data, error } = await sb.from("characters").select("id,name,lock,status,sheet_path").order("created_at")); }
   if(error){ ({ data, error } = await sb.from("characters").select("id,name,lock,status").order("created_at")); }
   if(!error) cbChars = data || [];
   // one-time move of anything saved on this device before accounts were used
@@ -2663,6 +2676,110 @@ async function shAdd(c, file){
   await cbFetch(); toast(c.name+"'s sheet is here ✓");
 }
 const shUrls = {};
+
+// ---------- Character voices (Google Gemini, on the member's own free key) ----------
+const VC_MODEL="gemini-3.1-flash-tts-preview", VC_KEY="dc_gemini_key";
+const VC_POOL={
+  Woman:{ Young:["Leda","Aoede","Zephyr","Laomedeia"], Adult:["Kore","Sulafat","Despina","Achernar"], Elder:["Gacrux","Vindemiatrix","Sulafat","Kore"] },
+  Man:{ Young:["Puck","Achird","Zubenelgenubi","Umbriel"], Adult:["Orus","Iapetus","Algieba","Schedar"], Elder:["Charon","Algenib","Rasalgethi","Sadaltager"] } };
+const VC_ACC={ "American":"an American accent", "African-American":"an African-American accent, like someone from Atlanta", "Nigerian":"a Nigerian accent", "Ghanaian":"a Ghanaian accent", "British":"a British accent", "Caribbean":"a Jamaican Caribbean accent", "Kenyan":"a Kenyan accent", "South African":"a South African accent" };
+const VC_TONES=["Warm","Calm","Confident","Playful","Stern","Soft","Dramatic"];
+const vcKeyGet=()=>{ try{ return localStorage.getItem(VC_KEY)||""; }catch(e){ return ""; } };
+const vcKeySet=v=>{ try{ v?localStorage.setItem(VC_KEY,v):localStorage.removeItem(VC_KEY); }catch(e){} };
+function vcDirection(v){
+  const acc=VC_ACC[v.accent]||"a natural accent", strong=v.accent==="American"?"":(v.strength==="Light"?"just a light hint of ":"a clear, natural ");
+  const who=(v.age==="Elder"?"an older ":v.age==="Young"?"a young ":"an adult ")+(v.gender==="Man"?"man":"woman");
+  return `Say this in the voice of ${who} with ${strong}${strong?acc.replace(/^an? /,""):acc}. Tone: ${String(v.tone||"Warm").toLowerCase()}. Sound like a real person in a TV drama, not an announcer.${v.say_names?` Pronounce names like this: ${v.say_names}.`:""}`;
+}
+function vcWav(b64, mime){
+  const rate=+((/rate=(\d+)/.exec(mime||"")||[])[1]||24000), pcm=Uint8Array.from(atob(b64),ch=>ch.charCodeAt(0));
+  const buf=new ArrayBuffer(44+pcm.length), d=new DataView(buf), w=(o,t)=>{ for(let i=0;i<t.length;i++) d.setUint8(o+i,t.charCodeAt(i)); };
+  w(0,"RIFF"); d.setUint32(4,36+pcm.length,true); w(8,"WAVE"); w(12,"fmt "); d.setUint32(16,16,true); d.setUint16(20,1,true); d.setUint16(22,1,true);
+  d.setUint32(24,rate,true); d.setUint32(28,rate*2,true); d.setUint16(32,2,true); d.setUint16(34,16,true); w(36,"data"); d.setUint32(40,pcm.length,true);
+  new Uint8Array(buf,44).set(pcm); return URL.createObjectURL(new Blob([buf],{type:"audio/wav"}));
+}
+async function vcSpeak(text, voice, direction){
+  const key=vcKeyGet(); if(!key) throw new Error("nokey");
+  const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${VC_MODEL}:generateContent`,{ method:"POST", headers:{"Content-Type":"application/json","x-goog-api-key":key},
+    body:JSON.stringify({ contents:[{parts:[{text:direction+"\n\n"+text}]}], generationConfig:{ responseModalities:["AUDIO"], speechConfig:{ voiceConfig:{ prebuiltVoiceConfig:{ voiceName:voice } } } } }) });
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok){ const e=new Error(r.status===429?"slow":(r.status===400||r.status===401||r.status===403)?"badkey":"fail"); e.detail=j&&j.error&&j.error.message; throw e; }
+  const part=(((j.candidates||[])[0]||{}).content||{}).parts||[], au=part.find(p=>p.inlineData);
+  if(!au) throw new Error("fail"); return vcWav(au.inlineData.data, au.inlineData.mimeType);
+}
+const vcErr=e=> e.message==="nokey"?"Add your free Google voice key first (yellow box)." : e.message==="slow"?"Google says slow down. Wait about a minute, then tap again." : e.message==="badkey"?"That key didn't work. Copy the whole key again from Google AI Studio and save it." : "The voice didn't come through. Tap again.";
+function vcLabel(v){ return v ? `${v.accent||"Natural"} · ${(v.age||"Adult").toLowerCase()} · ${(v.tone||"Warm").toLowerCase()}` : ""; }
+function vcRow(c){
+  const row=el("div","vc-row"), v=c.voice;
+  row.append(el("span","vc-lbl", v ? "🎙 "+vcLabel(v) : "🎙 No voice yet"));
+  if(v){ const p=el("button","btn ghost","▶"); p.type="button"; p.style.padding="4px 10px"; p.title="Hear "+c.name;
+    p.onclick=async()=>{ p.disabled=true; p.textContent="…"; try{ new Audio(await vcSpeak(v.line||`Hi, I'm ${c.name}.`, v.voice, vcDirection(v))).play(); }catch(e){ toast(vcErr(e)); if(e.message==="nokey") vcOpen(c); } p.disabled=false; p.textContent="▶"; };
+    row.append(p); }
+  const b=el("button","btn"+(v?" ghost":""), v?"Change":"Give "+(/^A man\b/.test(c.lock||"")?"him":"her")+" a voice"); b.type="button"; b.style.padding="4px 10px"; b.onclick=()=>vcOpen(c);
+  row.append(b); return row;
+}
+function vcOpen(c){
+  const man=/^A man\b/.test(c.lock||""), cur=c.voice||{};
+  const st={ gender:cur.gender||(man?"Man":"Woman"), age:cur.age||"Adult", accent:cur.accent||"American", strength:cur.strength||"Clear", tone:cur.tone||"Warm", say_names:cur.say_names||"",
+    line:cur.line||`Hi, I'm ${c.name}. You will not believe what happened today.`, pick:cur.voice||"", opts:[] };
+  const ov=el("div","vc-ov"), box=el("div","vc-box"); ov.append(box); document.body.append(ov);
+  const close=()=>{ ov.remove(); }; ov.onclick=e=>{ if(e.target===ov) close(); };
+  const chips=(title,list,k,after)=>{ const wrap=el("div"); wrap.append(el("p","tiny cb-l",title)); const cs=el("div","chips");
+    list.forEach(x=>{ const b=el("button","chip",x); b.type="button"; b.setAttribute("aria-pressed",st[k]===x); b.onclick=()=>{ st[k]=x; cs.querySelectorAll(".chip").forEach(y=>y.setAttribute("aria-pressed",y===b)); if(after) after(); }; cs.append(b); });
+    wrap.append(cs); return wrap; };
+  const draw=()=>{
+    box.innerHTML="";
+    box.append(el("h2",null,"🎙 "+c.name+"'s voice"), el("p","tiny","Pick who "+(st.gender==="Man"?"he":"she")+" sounds like, hear 4 voices, and keep the one you love. "+(st.gender==="Man"?"He":"She")+" will sound the same in every episode."));
+    // key
+    const kb=el("div","vc-key"), has=!!vcKeyGet();
+    if(has){ kb.append(el("span","tiny","✓ Your Google voice key is saved on this device. ")); const ch=el("button","btn ghost","Change key"); ch.type="button"; ch.style.padding="2px 8px"; ch.style.fontSize="12px"; ch.onclick=()=>{ vcKeySet(""); draw(); }; kb.append(ch); }
+    else {
+      kb.innerHTML='<b>One-time setup: your free Google voice key (about 2 minutes)</b><ol class="tiny" style="margin:6px 0 8px;padding-left:18px"><li>Open <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio</a> and sign in with your Google account.</li><li>Tap <b>Create API key</b>, then <b>Copy</b>.</li><li>Paste it below and tap <b>Save</b>.</li></ol><p class="tiny" style="margin:0 0 6px">Your key stays only on this device. Voices run on your own Google account: free to start, and only pennies per episode if you ever go past the free amount.</p>';
+      const inp=el("input"); inp.type="password"; inp.placeholder="Paste your key here"; inp.autocomplete="off";
+      const sv=el("button","btn","Save"); sv.type="button"; sv.style.marginTop="6px"; sv.onclick=()=>{ const k=inp.value.trim(); if(k.length<20){ toast("That looks too short. Copy the whole key."); return; } vcKeySet(k); toast("Key saved ✓"); draw(); };
+      kb.append(inp, sv);
+    }
+    box.append(kb);
+    box.append(chips("Woman or man", ["Woman","Man"], "gender", ()=>{ st.opts=[]; draw(); }),
+      chips("Age", ["Young","Adult","Elder"], "age", ()=>{ st.opts=[]; draw(); }),
+      chips("Accent", Object.keys(VC_ACC), "accent", draw));
+    if(st.accent!=="American") box.append(chips("How strong is the accent?", ["Light","Clear"], "strength"));
+    box.append(chips("Tone", VC_TONES, "tone"));
+    box.append(el("p","tiny cb-l","What should "+(st.gender==="Man"?"he":"she")+" say in the samples?"));
+    const ln=el("input"); ln.type="text"; ln.maxLength=200; ln.value=st.line; ln.oninput=()=>st.line=ln.value; box.append(ln);
+    box.append(el("p","tiny cb-l","How to say tricky names (optional)"));
+    const nm=el("input"); nm.type="text"; nm.maxLength=200; nm.placeholder="Like: Chioma is Chee-OH-mah, Obinna is Oh-BEE-nah"; nm.value=st.say_names; nm.oninput=()=>st.say_names=nm.value; box.append(nm);
+    const go=el("button","btn","▶ Hear 4 voices"); go.type="button"; go.style.marginTop="12px";
+    const list=el("div","vc-opts");
+    const drawOpts=()=>{ list.innerHTML=""; st.opts.forEach((o,i)=>{ const card=el("div","vc-opt"+(st.pick===o.voice?" on":"")); card.append(el("b",null,"Voice "+(i+1)));
+      if(o.url){ const a=el("audio"); a.controls=true; a.src=o.url; a.style.width="100%"; card.append(a);
+        const use=el("button","btn"+(st.pick===o.voice?"":" ghost"), st.pick===o.voice?"✓ Chosen":"Use this voice"); use.type="button"; use.onclick=()=>{ st.pick=o.voice; drawOpts(); }; card.append(use); }
+      else card.append(el("span","tiny",o.err||"Making it…"));
+      list.append(card); }); };
+    go.onclick=async()=>{
+      if(!vcKeyGet()){ toast("Add your free Google voice key first (yellow box)."); return; }
+      if(!st.line.trim()){ toast("Type a line for the samples."); return; }
+      go.disabled=true; go.textContent="Making voices…";
+      const dir=vcDirection(st); st.opts=VC_POOL[st.gender][st.age].map(v=>({voice:v})); drawOpts();
+      for(const o of st.opts){ try{ o.url=await vcSpeak(st.line.trim(), o.voice, dir); }catch(e){ o.err=vcErr(e); if(e.message==="badkey"||e.message==="nokey"){ drawOpts(); break; } } drawOpts(); await new Promise(r=>setTimeout(r,700)); }
+      go.disabled=false; go.textContent="▶ Hear 4 new takes";
+    };
+    box.append(go, list); drawOpts();
+    const foot=el("div","row cb-row"); foot.style.marginTop="14px";
+    const save=el("button","btn","Save "+c.name+"'s voice"); save.type="button";
+    save.onclick=async()=>{
+      if(!st.pick){ toast("Hear the voices and tap Use this voice on your favorite."); return; }
+      const voice={ voice:st.pick, gender:st.gender, age:st.age, accent:st.accent, strength:st.strength, tone:st.tone, say_names:st.say_names.trim(), line:st.line.trim(), direction:vcDirection(st), model:VC_MODEL };
+      save.disabled=true; const { error } = await sb.from("characters").update({ voice, updated_at:new Date().toISOString() }).eq("id", c.id); save.disabled=false;
+      if(error){ toast("Couldn't save. Try again."); return; }
+      toast(c.name+"'s voice is saved ✓"); close(); await cbFetch();
+    };
+    const cancel=el("button","btn ghost","Close"); cancel.type="button"; cancel.onclick=close;
+    foot.append(save, cancel); box.append(foot);
+  };
+  draw();
+}
+
 let cbIdShow = null; // saved character she tapped to see on the ID card
 async function shUrlFor(c){
   const local = shGet(c.id);
@@ -2709,7 +2826,7 @@ function cbDrawSheets(){
     else { const ph=el("div","cb-sheet-ph"); ph.innerHTML=SH_PH; ph.append(el("p","tiny","Her sheet will look like this: 4 body views, 2 close-ups and her features.")); card.append(ph); }
     const row=el("div","row cb-row"), add=el("button","btn"+(has?" ghost":""),has?"Change picture":"＋ Add her sheet"); add.type="button"; add.onclick=()=>inp.click(); row.append(add);
     if(has){ const rm=el("button","btn ghost","Remove"); rm.type="button"; rm.onclick=()=>shRemove(c); row.append(rm); }
-    card.append(row, inp); grid.append(card);
+    card.append(row, inp, vcRow(c)); grid.append(card);
     });
   });
   if(cbAlbumOpen){ const t=$("album-"+cbAlbumOpen); cbAlbumOpen=null; if(t) setTimeout(()=>t.scrollIntoView({behavior:"smooth",block:"start"}),150); }
