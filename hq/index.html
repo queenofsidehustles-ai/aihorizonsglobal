@@ -1873,7 +1873,10 @@ function srVoiceFor(name){
   const n=String(name||"").trim().toLowerCase(), ch=(sr.chars||[]).find(c=>c.name.toLowerCase()===n), m=((sr.cur&&sr.cur.cast_list)||[]).find(c=>String(c.name).toLowerCase()===n);
   if(ch && ch.voice && ch.voice.voice) return { voice:ch.voice.voice, direction:ch.voice.direction||vcDirection(ch.voice), ok:true, ch };
   const man = ch ? /^A man\b/.test(ch.lock||"") : (m ? srIsMan(m) : false);
-  return { voice: man?"Orus":"Kore", direction: vcDirection({ gender:man?"Man":"Woman", age:"Adult", accent:"American", tone:"Warm" }), ok:false, ch, man };
+  // No saved voice: give each speaker a different standard voice, older-sounding when the story says so.
+  const look=String((m&&(m.look||m.about))||(ch&&ch.lock)||""), age=/\b(5\d|6\d|7\d|8\d)s\b|elder|grand|mother-in-law|father-in-law/i.test(look+" "+((m&&m.role)||""))?"Elder":/\b(late teens|early 20s|20s)\b/i.test(look)?"Young":"Adult";
+  const pool=VC_POOL[man?"Man":"Woman"][age], idx=Math.max(0,srSpeakers().indexOf(name));
+  return { voice: pool[idx%pool.length], direction: vcDirection({ gender:man?"Man":"Woman", age, accent:"American", tone:"Warm" }), ok:false, ch, man };
 }
 function srSpeakers(){ const out=[]; sr.scenes.forEach(s=>{ if(s.who && s.line && !/^no one$/i.test(s.who) && !out.includes(s.who)) out.push(s.who); }); return out; }
 function srMakeCard(box, x, e){
@@ -1885,7 +1888,7 @@ function srMakeCard(box, x, e){
   li(hasKey, hasKey?"Voice key saved":"Add your free voice key", hasKey?null:srBtn("Add my voice key","sm",()=>keysOpen(()=>srDraw())));
   srSpeakers().forEach(w=>{ const v=srVoiceFor(w);
     if(v.ok) li(true, `${w}'s voice: ${vcLabel(v.ch.voice)}`);
-    else li(false, `${w} has no voice yet (a standard voice will be used)`, v.ch ? srBtn("Give "+w+" a voice","line sm",()=>vcOpen(v.ch, async()=>{ await srCharsLoad(); srDraw(); })) : null); });
+    else li(false, `${w} has no voice picked yet (a standard voice will be used)`, v.ch ? srBtn("Give "+w+" a voice","line sm",()=>vcOpen(v.ch, async()=>{ await srCharsLoad(); srDraw(); })) : null); });
   c.append(ul);
   const go=srBtn("▶ Make my episode", null, null); go.disabled = !(pics===all && all>0 && hasKey);
   const st=el("p","sr-hint"), bar=el("div","mk-bar"), fill=el("i"); bar.append(fill); bar.hidden=true; const out=el("div"); out.style.marginTop="12px";
