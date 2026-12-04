@@ -139,7 +139,8 @@ footer{color:#8b8090}
 .steps.four{grid-template-columns:repeat(4,minmax(0,1fr))}
 @media (max-width:860px){.steps.four{grid-template-columns:1fr}}
 /* proof + outcomes */
-.proof{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:22px}
+.proof{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-top:22px}
+@media (max-width:1100px){.proof{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .clip{border-radius:18px;overflow:hidden;background:#fff;border:1px solid #e6e0e4;box-shadow:0 10px 24px rgba(36,26,43,.08)}
 .clip video{display:block;width:100%;aspect-ratio:9/16;object-fit:cover;background:#1a1220}
 .clip .cap{padding:12px 14px 14px}.clip .cap b{display:block;font-size:16px}.clip .cap span{font-size:14px;color:var(--muted)}
@@ -191,6 +192,7 @@ footer{color:#8b8090}
       <div class="clip"><video src="/faceless/vid/reel.mp4" poster="/faceless/vid/reel.jpg" muted loop playsinline preload="none" aria-label="Amara, an AI character, at a rooftop pool in Dubai"></video><div class="cap"><b>A reel from one idea</b><span>Amara at a Dubai rooftop pool: one look, the same face in every shot.</span></div></div>
       <div class="clip"><video src="/faceless/vid/product.mp4" poster="/faceless/vid/product.jpg" muted loop playsinline preload="none" aria-label="An AI character showing pink skincare in a car"></video><div class="cap"><b>A product video for TikTok Shop</b><span>Her skincare routine, in the car and at home. Same face in both.</span></div></div>
       <div class="clip"><video src="/faceless/vid/series.mp4" poster="/faceless/vid/series.jpg" muted loop playsinline preload="none" aria-label="Amara reacts in horror to a photo on a phone"></video><div class="cap"><b>A mini drama, written for you</b><span>The Price of Forever: one photo changes everything.</span></div></div>
+      <div class="clip"><video src="/faceless/vid/ad.mp4" poster="/faceless/vid/ad.jpg" muted loop playsinline preload="none" aria-label="A 3D animated story ad for a cleaning company"></video><div class="cap"><b>A story ad for a local business</b><span>3D animated, with voices, ending on the business's phone number. No video credits used.</span></div></div>
     </div>
   </div>
 </section>
@@ -205,6 +207,8 @@ footer{color:#8b8090}
       <div class="out"><span class="n">02</span><b>TikTok Shop product videos</b><span class="muted">Your character shows off the product in real-life scenes, without you filming anything. Plus a list of top-selling TikTok Shop products, refreshed every week, so you know what's worth making videos for.</span></div>
       <div class="out"><span class="n">03</span><b>Your own mini drama series, written for you</b><span class="muted">Tap the kind of story you love. The story, the cast and every episode are written for you and planned scene by scene, with the same faces in every episode.</span></div>
       <div class="out"><span class="n">04</span><b>An AI twin of you</b><span class="muted">Rather the face be yours? Make an AI twin from your own photo and star in your videos without filming.</span></div>
+      <div class="out"><span class="n">05</span><b>Story videos with voices, made right in your studio</b><span class="muted">Give each character a voice by ear, with accents like Nigerian, Ghanaian, African-American or British. Your pictures slowly zoom while the voices talk, with captions added. No video app needed.</span></div>
+      <div class="out"><span class="n">06</span><b>Story ads for local businesses</b><span class="muted">Turn a funny little story into an ad for a cleaner, plumber, roofer or salon. It ends with their name, area, phone and website. Make them for your own business, or for businesses near you.</span></div>
     </div>
   </div>
 </section>
@@ -242,13 +246,13 @@ footer{color:#8b8090}
   <div class="wrap">
     <span class="eyebrow"><span class="pulse"></span>New · Story Room</span>
     <h2>Plan a whole mini series by tapping</h2>
-    <p class="lead" style="max-width:60ch">Those short drama series you keep scrolling? Plan your own. You tap your choices. You never stare at a blank page.</p>
-    <div class="taps" aria-hidden="true"><span class="on">Romance</span><span>Family drama</span><span>Betrayal</span><span>Comedy</span><span class="on">Atlanta</span><span>London</span><span>Accra</span><span>Dubai</span><span class="on">Slow burn</span><span>Big twist</span></div>
+    <p class="lead" style="max-width:60ch">Those short drama series you keep scrolling? Plan your own. You tap your choices, pick a look (realistic, 3D animated or comic), and you never stare at a blank page.</p>
+    <div class="taps" aria-hidden="true"><span class="on">Romance</span><span>Family drama</span><span>Betrayal</span><span>Comedy</span><span class="on">Atlanta</span><span>London</span><span>Accra</span><span>Dubai</span><span class="on">Slow burn</span><span>Big twist</span><span class="on">3D animated</span><span>Realistic</span><span>Comic</span></div>
     <div class="steps four">
       <div class="step"><b>Tap your story</b><span class="muted">Pick the kind of story, where it happens, the mood and how it ends.</span></div>
       <div class="step"><b>Get it written</b><span class="muted">Say "Write my series" in ChatGPT. You get the title, the cast and every episode, saved to your portal by itself.</span></div>
-      <div class="step"><b>Build your cast</b><span class="muted">Design each character by tapping, or let the story pick the look. Each one keeps the same face.</span></div>
-      <div class="step"><b>Film it scene by scene</b><span class="muted">Each episode comes as a storyboard. Your Director films the clips from it, so you get episodes, not just ideas.</span></div>
+      <div class="step"><b>Build your cast</b><span class="muted">Design each character by tapping, or let the story pick the look. Each one keeps the same face, and you pick each voice by ear.</span></div>
+      <div class="step"><b>Make it move</b><span class="muted">Tap Make my episode and your studio turns the scene pictures into a video with voices and captions. Want real movement? Your Director films it in your video app.</span></div>
     </div>
   </div>
 </section>
@@ -266,7 +270,9 @@ footer{color:#8b8090}
         <li>Finished 15-second reels: storyboard, start picture and filmed clips</li>
         <li>Your own mini drama series, written and planned episode by episode</li>
         <li>Product videos for TikTok Shop, with your character or your AI twin</li>
-        <li>A Director that films the clips for you</li>
+        <li>Story videos with voices and captions, made right in your studio</li>
+        <li>Story ads for local businesses, ending on their phone and website</li>
+        <li>A Director that films real movement for you</li>
         <li>Your creations saved in your own album, by character</li>
         <li>Quick fixes for "looks too AI," "her face changed" and more</li>
         <li>Short guided lessons with Monica, plus a members community</li>
@@ -278,7 +284,7 @@ footer{color:#8b8090}
       <ul class="list rules">
         <li>A promise of income. It helps you make content. What you earn depends on what you do with it.</li>
         <li>Magic. You still tap, check and post. Each video takes a few steps and a few minutes, and the clips are filmed in your own video app.</li>
-        <li>Free to run. Pictures and clips are made in your own AI and video accounts, so their costs are yours.</li>
+        <li>Free to run. Pictures are made in your own ChatGPT, voices on your own Google key (free to start, about 2 cents an episode after that), and moving clips in your own video app. Those costs are yours.</li>
         <li>A way to copy real people. No real faces except your own, no celebrities, no realistic AI children.</li>
         <li>A way to hide that it's AI. Turn on the AI label when you post.</li>
       </ul>
@@ -298,7 +304,9 @@ footer{color:#8b8090}
         <li>50+ ready-made video ideas, prompts already written</li>
         <li>Mini drama series, written for you episode by episode</li>
         <li>TikTok Shop product videos, plus top-selling products refreshed weekly</li>
-        <li>Claude, your Director, films and edits your clips</li>
+        <li>Story videos with voices, made right in your studio</li>
+        <li>Story ads for local businesses</li>
+        <li>Claude, your Director, films and edits real movement</li>
         <li>4 short guided lessons with Monica</li>
         <li>Dream Cast Studio members community</li>
         <li>Personal help from me, Monica, while you make your first videos</li>
@@ -306,7 +314,7 @@ footer{color:#8b8090}
       </ul>
       <a class="btn buy" href="#join">Start for $47</a>
       <p class="need">One video from a hired UGC creator can cost more than this whole studio.</p>
-      <p class="need">You'll need your own ChatGPT Plus account (or higher) and a video app for your clips. Your Director runs in Claude, so you'll need a paid Claude plan for it to film and edit your clips.</p>
+      <p class="need">You'll need your own ChatGPT Plus account (or higher). Story videos with voices are made right in your studio. For real movement, you'll also need a video app and a paid Claude plan for your Director.</p>
     </div>
   </div>
 </section>
