@@ -1902,7 +1902,7 @@ function srMakeCard(box, x, e){
     }catch(err){ st.textContent = err && err.user ? err.user : "Something stopped it. Tap Make my episode to try again."; console.log(err); }
     go.disabled=false; go.textContent="▶ Make it again"; };
   c.append(go, bar, st, out);
-  c.append(Object.assign(el("p","sr-hint","A free voice key covers about 20 lines a day; with billing on there's no daily limit. Then the video records for about as long as your episode. Keep this page open and in front until it says Done. No music is added, so you can pick a sound in TikTok or Instagram."),{style:"margin-top:8px"}));
+  c.append(Object.assign(el("p","sr-hint","A free voice key covers about 20 lines a day; with billing on there's no daily limit. Then the video records for about as long as your episode. Keep this page open until it says Done. No music is added, so you can pick a sound in TikTok or Instagram."),{style:"margin-top:8px"}));
   if(!hasKey || pics<all) c.append(Object.assign(el("p","sr-hint","The button turns on when every scene has a picture and your voice key is saved."),{style:"font-weight:700"}));
   box.append(c);
 }
@@ -1985,8 +1985,10 @@ async function srRender(x, e, ui){
   const done=new Promise(r=>rec.onstop=r);
   await ac.resume(); const t0=ac.currentTime+0.3;
   segs.forEach(g=>{ if(auds[g.i]){ const src=ac.createBufferSource(); src.buffer=auds[g.i]; src.connect(dest); src.start(t0+g.start+0.3); } });
-  draw(0); rec.start(250); ui.status("Making your video… keep this page open and in front.");
-  await new Promise(res=>{ const tick=()=>{ const now=ac.currentTime-t0; draw(Math.max(0,now)); ui.progress(0.4+0.6*Math.max(0,now)/total); if(now<total) requestAnimationFrame(tick); else res(); }; requestAnimationFrame(tick); });
+  draw(0); rec.start(250); ui.status("Making your video… keep this page open (you can switch tabs).");
+  // Draw from a worker's clock, not requestAnimationFrame: browsers pause animation frames in background tabs, which froze the video on its first frame.
+  const wurl=URL.createObjectURL(new Blob(["let t=setInterval(()=>postMessage(0),33); onmessage=()=>clearInterval(t);"],{type:"text/javascript"})), clock=new Worker(wurl);
+  await new Promise(res=>{ clock.onmessage=()=>{ const now=ac.currentTime-t0; draw(Math.max(0,now)); ui.progress(0.4+0.6*Math.max(0,now)/total); if(now>=total){ clock.postMessage(0); clock.terminate(); URL.revokeObjectURL(wurl); res(); } }; });
   rec.stop(); await done; stream.getTracks().forEach(tr=>tr.stop()); try{ await ac.close(); }catch(er){}
   const type=mime.split(";")[0], blob=new Blob(chunks,{type}); ui.progress(1);
   return { url:URL.createObjectURL(blob), ext: type==="video/mp4"?"mp4":"webm" };
