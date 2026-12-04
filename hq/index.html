@@ -1275,11 +1275,13 @@ body.lite .cb .tiny{font-size:13px}
         <div class="chips" id="hpStyle"></div>
         <div id="hpWhoWrap"><p class="tiny cb-l" style="margin-top:10px">Pick your character:</p>
         <div class="chips" id="hpWho"></div></div>
-        <p class="tiny cb-l" style="margin-top:10px">Your scene idea (optional):</p>
+        <p class="tiny cb-l" style="margin-top:10px">Your idea (optional). Type it or speak it. It goes along when you tap Send:</p>
         <textarea id="hpScene" rows="2" maxlength="400" placeholder="Example: backyard movie-night party, projector pointing at a white sheet on the fence, blankets, popcorn, string lights" style="width:100%;box-sizing:border-box;border-radius:10px;padding:8px;font:inherit"></textarea>
+        <div id="hpMicRow"></div>
+        <div id="hpNext" class="cb-guide" hidden style="margin:10px 0"><div class="tag">✓ Sent, with your idea</div><p style="margin:6px 0">Now open your Dream Cast chat in ChatGPT and say exactly:</p><p style="margin:6px 0"><b style="font-size:18px">Make my product video</b> <button class="btn ghost" type="button" id="hpNextCopy" style="padding:4px 10px;font-size:13px">Copy</button></p><p class="tiny" style="margin:6px 0">Attach a photo of the product. You don't need to attach your character sheet: Dream Cast sends it for you.</p><a class="btn" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer" style="text-decoration:none;display:inline-block">Open ChatGPT</a></div>
         <ol class="steps easy">
           <li>Tap <button class="btn" type="button" id="hpSend" data-label="Send to Dream Cast ✨" style="padding:6px 12px;font-size:14px">Send to Dream Cast ✨</button></li>
-          <li>In ChatGPT (your Dream Cast chat, with her character sheet in it), say <b>Make my product video</b>. Attach a product picture if you have one.</li>
+          <li>In ChatGPT, in your Dream Cast chat, say exactly <b>Make my product video</b> and attach a product picture. Dream Cast sends her character sheet for you.</li>
           <li>If you wrote a scene idea, Dream Cast starts from it. If not, it suggests 10 scenes to pick from. Then it writes the voiceover, makes the picture and gives you the clip prompts.</li>
         </ol>
         <p class="tiny" style="margin:8px 0 0">No Dream Cast? <button class="btn ghost" type="button" id="hpCopy" data-label="Copy the message instead" style="padding:4px 10px;font-size:13px">Copy the message instead</button></p><pre class="tiny" id="hpLine" style="white-space:pre-wrap;margin:8px 0 0"></pre>
@@ -1917,7 +1919,7 @@ function hpDrawWho(){
   if(hpPick) $("hpLine").textContent=hpLineTxt();
 }
 function openMake(p){
-  hpPick=p; $("hpMake").hidden=false; $("hpMakeName").textContent=p.title.length>70?p.title.slice(0,70)+"…":p.title;
+  hpPick=p; $("hpMake").hidden=false; if($("hpNext")) $("hpNext").hidden=true; $("hpMakeName").textContent=p.title.length>70?p.title.slice(0,70)+"…":p.title;
   const st=$("hpStyle"); st.innerHTML=""; HP_STYLE.forEach(([k,t])=>{ const b=el("button","chip",t); b.type="button"; b.setAttribute("aria-pressed",k===hpStyleV); b.onclick=()=>{ hpStyleV=k; openMake(p); }; st.append(b); });
   $("hpLine").textContent=hpLineTxt(); hpLoadWho(); $("hpMake").scrollIntoView({behavior:"smooth",block:"center"});
 }
@@ -1931,7 +1933,27 @@ async function sendToDC(kind, title, payload, btn, say){
   if(error){ toast("Couldn't send. Try again."); return; }
   btn.textContent="Sent ✓"; setTimeout(()=>btn.textContent=btn.dataset.label, 4000);
   toast("Sent ✓ In ChatGPT, tell Dream Cast: "+say);
+  if(kind==="product" && $("hpNext")){ $("hpNext").hidden=false; $("hpNext").scrollIntoView({block:"nearest",behavior:"smooth"}); }
 }
+// Speak the product video idea instead of typing it (browser speech-to-text, free).
+(function hpMic(){
+  const row=$("hpMicRow"), ta=$("hpScene"); if(!row||!ta) return;
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  row.className="sr-row"; row.style.marginTop="8px"; row.style.alignItems="center";
+  if(!SR){ row.append(el("span","sr-hint","Want to talk instead? Tap the mic on your phone's keyboard and say your idea.")); return; }
+  const b=el("button","sr-btn line sm sr-mic"); b.type="button"; const hint=el("span","sr-hint","Tap and say your idea. Tap again when you're done.");
+  let rec=null; const idle=()=>{ b.textContent="🎤 Speak my idea"; b.classList.remove("on"); }; idle();
+  b.onclick=()=>{
+    if(rec){ try{ rec.stop(); }catch(e){} return; }
+    const r=new SR(); rec=r; r.lang="en-US"; r.interimResults=true; r.continuous=true; const start=ta.value.trim(); let said="";
+    r.onresult=(e)=>{ let fin="",tmp=""; for(let i=0;i<e.results.length;i++){ const t=e.results[i][0].transcript; if(e.results[i].isFinal) fin+=t; else tmp+=t; } said=fin; ta.value=((start?start+" ":"")+fin+tmp).slice(0,400); };
+    r.onerror=(e)=>{ if(e.error==="not-allowed"||e.error==="service-not-allowed") toast("Allow the microphone for this page, then try again."); else if(e.error!=="no-speech"&&e.error!=="aborted") toast("The mic stopped. Tap it to try again."); };
+    r.onend=()=>{ rec=null; idle(); hint.textContent= said ? "Got it. Fix any words above, then tap Send to Dream Cast." : "Tap and say your idea. Tap again when you're done."; };
+    try{ r.start(); b.textContent="⏹ Stop"; b.classList.add("on"); hint.textContent="Listening… say your idea."; }catch(e){ rec=null; idle(); toast("The mic didn't start. Tap it again."); }
+  };
+  row.append(b,hint);
+})();
+$("hpNextCopy") && ($("hpNextCopy").onclick=()=>{ navigator.clipboard.writeText("Make my product video").then(()=>toast("Copied ✓")).catch(()=>toast("Copy didn't work. Type it instead.")); });
 $("hpSend").onclick=e=>{ if(!hpPick) return; if(hpStyleV!=="Product only" && !hpWho){ toast("Pick your character first"); return; }
   sendToDC("product", "Product video: "+hpPick.title, { product:hpPick.title, style:hpStyleV, character_id: hpStyleV!=="Product only" && hpWho ? hpWho.id : null, scene: hpSceneV() || null }, e.currentTarget, "Make my product video"); };
 $("mpAdd").onclick=async()=>{
