@@ -42,7 +42,7 @@ h2{font-family:var(--disp);font-size:16px;letter-spacing:.06em;margin:0 0 8px}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px}
 .compose{display:grid;gap:10px}
 .compose .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
-textarea,input[type=text],input[type=email]{width:100%;background:var(--void);border:1px solid var(--line);color:var(--fg);border-radius:10px;padding:11px 12px;font:inherit}
+textarea,input[type=text],input[type=email],input[type=password],#gateSignin #code{width:100%;background:var(--void);border:1px solid var(--line);color:var(--fg);border-radius:10px;padding:11px 12px;font:inherit}
 textarea{min-height:80px;resize:vertical}
 select{background:var(--void);border:1px solid var(--line);color:var(--fg);border-radius:10px;padding:9px 10px;font:inherit}
 .btn{font-weight:700;font-size:14px;border:none;border-radius:10px;padding:11px 16px;background:var(--neon);color:var(--ink);cursor:pointer;box-shadow:0 0 14px rgba(71,215,255,.5)}
@@ -80,6 +80,12 @@ pre.prompt{white-space:pre-wrap;overflow-wrap:anywhere;max-height:340px;overflow
 ol.steps{padding-left:22px;display:grid;gap:8px;margin:8px 0 0}
 .gate{max-width:520px;margin:6vh auto 0;text-align:center}
 .gate .panel{display:grid;gap:12px;text-align:left}
+.gbtn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;font-weight:700;font-size:15px;padding:12px 16px;border-radius:10px;border:1px solid #dadce0;background:#fff;color:#1f1f1f;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.12)}
+.gbtn:hover{background:#f7f7f7}
+.gstep{display:grid;gap:10px}.gstep[hidden]{display:none}
+.ordiv{display:flex;align-items:center;gap:10px;color:var(--muted);font-family:var(--mono);font-size:11px;text-transform:uppercase;letter-spacing:.08em}
+.ordiv:before,.ordiv:after{content:"";flex:1;height:1px;background:var(--line)}
+#gateSignin .linkbtn{justify-self:start;text-align:left}
 .msg{font-family:var(--mono);font-size:12px;color:var(--gold);min-height:1em}
 .err{color:var(--bad)}
 .toast{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--neon);color:var(--ink);font-weight:700;padding:10px 16px;border-radius:999px;box-shadow:0 0 20px rgba(71,215,255,.6);z-index:20}
@@ -349,11 +355,31 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
   <div class="eyebrow">● Members only</div>
   <h1>Enter the command deck</h1>
   <div class="panel">
-    <label for="email">Your email (the one you used to buy)</label>
-    <input id="email" type="email" autocomplete="email" placeholder="you@example.com">
-    <button class="btn" id="sendLink" type="button">Email me a sign-in link</button>
+    <button class="gbtn" id="googleBtn" type="button"><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.5l6.7-6.7C35.6 2.4 30.2 0 24 0 14.6 0 6.6 5.4 2.6 13.2l7.8 6.1C12.3 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8c4.4-4.1 7.1-10.1 7.1-17.5z"/><path fill="#FBBC05" d="M10.4 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.3.8-4.7l-7.8-6.1C1 16.5 0 20.1 0 24s1 7.5 2.6 10.8l7.8-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.9 2.3-8.4 2.3-6.3 0-11.7-4.1-13.6-9.8l-7.8 6.1C6.6 42.6 14.6 48 24 48z"/></svg><span>Continue with Google</span></button>
+    <p class="tiny" style="margin:0;text-align:center">Use the Google account with the email you bought with.</p>
+    <div class="ordiv"><span>or use your email</span></div>
+    <div id="pwStep" class="gstep">
+      <label for="email">Your email (the one you used to buy)</label>
+      <input id="email" type="email" autocomplete="email" placeholder="you@example.com">
+      <label for="password">Password</label>
+      <input id="password" type="password" autocomplete="current-password" placeholder="Your password">
+      <button class="btn" id="pwSignin" type="button">Sign in</button>
+      <button class="linkbtn" id="codeStart" type="button">First time here, or forgot your password? Get a 6-digit code</button>
+    </div>
+    <div id="codeStep" class="gstep" hidden>
+      <label for="code">We emailed a 6-digit code to <b id="codeEmail"></b></label>
+      <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="123456">
+      <button class="btn" id="codeVerify" type="button">Continue</button>
+      <button class="linkbtn" id="codeBack" type="button">← Back</button>
+    </div>
+    <div id="newPwStep" class="gstep" hidden>
+      <label for="newPw">Make a password so you can sign in fast next time</label>
+      <input id="newPw" type="password" autocomplete="new-password" placeholder="At least 8 characters">
+      <button class="btn" id="newPwSave" type="button">Save password</button>
+      <button class="linkbtn" id="newPwSkip" type="button">Skip for now</button>
+    </div>
     <p class="msg" id="signinMsg" role="status"></p>
-    <p class="tiny">No password needed. We email you a link; tap it and you're in.</p>
+    <p class="tiny">You stay signed in on this device, so you won't need to do this every visit.</p>
   </div>
 </section>
 
@@ -1341,16 +1367,59 @@ function ago(ts){ const s=(Date.now()-new Date(ts))/1000; if(s<60) return "just 
 async function copyText(t, btn){ try{ await navigator.clipboard.writeText(t); btn.textContent="Copied ✓"; }catch(e){ btn.textContent="Copy failed. Select the text instead"; } setTimeout(()=>btn.textContent=btn.dataset.label,1800); }
 
 // ---------- auth ----------
-$("sendLink").onclick = async () => {
-  const email = $("email").value.trim().toLowerCase();
-  if(!/^\S+@\S+\.\S+$/.test(email)){ $("signinMsg").textContent="Type a valid email."; return; }
-  $("sendLink").disabled = true; $("signinMsg").textContent = "Sending…";
-  const { error } = await sb.auth.signInWithOtp({ email, options:{ emailRedirectTo: location.origin + "/hq/" } });
-  $("sendLink").disabled = false;
-  const wait = error && /security purposes|after \d+ seconds|rate limit/i.test(error.message || "");
-  $("signinMsg").textContent = wait ? "A sign-in link was just sent to your email. Check your inbox (and spam) and tap it. Need a new one? Try again in a minute."
-    : error ? ("That didn't send: " + error.message) : "Check your email and tap the link. (Check spam too.)";
+let settingPw = false;
+const msg = t => { $("signinMsg").textContent = t; };
+const show = id => { ["pwStep","codeStep","newPwStep"].forEach(x => $(x).hidden = (x !== id)); };
+const getEmail = () => { const e = $("email").value.trim().toLowerCase(); if(!/^\S+@\S+\.\S+$/.test(e)){ msg("Type the email you used to buy."); return ""; } return e; };
+const busy = (btn, on) => { $(btn).disabled = on; };
+
+$("googleBtn").onclick = async () => {
+  msg("Opening Google…");
+  const { error } = await sb.auth.signInWithOAuth({ provider:"google", options:{ redirectTo: location.origin + location.pathname + location.search } });
+  if (error) msg("Google sign-in didn't open: " + error.message);
 };
+$("pwSignin").onclick = async () => {
+  const email = getEmail(); if(!email) return;
+  const password = $("password").value;
+  if(!password){ msg("Type your password, or tap \"Get a 6-digit code\" if you don't have one yet."); return; }
+  busy("pwSignin", true); msg("Signing in…");
+  const { error } = await sb.auth.signInWithPassword({ email, password });
+  busy("pwSignin", false);
+  if (error) msg(/invalid/i.test(error.message) ? "That email and password don't match. First time, or forgot it? Tap \"Get a 6-digit code\" below." : "Couldn't sign in: " + error.message);
+};
+$("password").addEventListener("keydown", e => { if(e.key === "Enter") $("pwSignin").click(); });
+$("codeStart").onclick = async () => {
+  const email = getEmail(); if(!email) return;
+  busy("codeStart", true); msg("Sending your code…");
+  const { error } = await sb.auth.signInWithOtp({ email, options:{ emailRedirectTo: location.origin + "/hq/" } });
+  busy("codeStart", false);
+  const wait = error && /security purposes|after \d+ seconds|rate limit/i.test(error.message || "");
+  if (error && !wait) { msg("That didn't send: " + error.message); return; }
+  $("codeEmail").textContent = email; show("codeStep"); $("code").focus();
+  msg(wait ? "A code was just sent. Check your inbox (and spam). Need a new one? Try again in a minute." : "Check your email (and spam) for the code.");
+};
+$("codeBack").onclick = () => { show("pwStep"); msg(""); };
+$("codeVerify").onclick = async () => {
+  const token = $("code").value.replace(/\D/g,"");
+  if(token.length < 6){ msg("Type the code from your email."); return; }
+  busy("codeVerify", true); msg("Checking…"); settingPw = true;
+  const { error } = await sb.auth.verifyOtp({ email: $("codeEmail").textContent, token, type:"email" });
+  busy("codeVerify", false);
+  if (error) { settingPw = false; msg(/expired|invalid/i.test(error.message) ? "That code is wrong or expired. Go back and get a new one." : "Couldn't check the code: " + error.message); return; }
+  show("newPwStep"); msg("You're in! One last step."); $("newPw").focus();
+};
+$("code").addEventListener("keydown", e => { if(e.key === "Enter") $("codeVerify").click(); });
+async function finishSignin(){ settingPw = false; msg(""); boot(); }
+$("newPwSave").onclick = async () => {
+  const password = $("newPw").value;
+  if(password.length < 8){ msg("Use at least 8 characters."); return; }
+  busy("newPwSave", true); msg("Saving…");
+  const { error } = await sb.auth.updateUser({ password });
+  busy("newPwSave", false);
+  if (error) { msg("Couldn't save it: " + error.message + " You can skip for now."); return; }
+  toast("Password saved ✓"); finishSignin();
+};
+$("newPwSkip").onclick = finishSignin;
 $("signOut").onclick = async () => { await sb.auth.signOut(); location.hash=""; location.reload(); };
 
 // Read any error Supabase put in the link (e.g. expired link), then clean the URL.
@@ -1359,7 +1428,7 @@ const linkErr = (() => {
   return h.get("error_description") || q.get("error_description") || "";
 })();
 function cleanUrl(){
-  if (/access_token|error=|refresh_token|type=magiclink/.test(location.hash) || location.search.includes("error")) {
+  if (/access_token|error=|refresh_token|type=magiclink|provider_token/.test(location.hash) || location.search.includes("error")) {
     history.replaceState(null, "", location.pathname);
   }
 }
@@ -1372,7 +1441,7 @@ async function boot(session){
   if(!session){
     booting = false;
     $("gateSignin").hidden=false; $("statusText").textContent="SIGN IN";
-    if (linkErr) $("signinMsg").textContent = "That link expired or was already used. Send yourself a new one below.";
+    if (linkErr) $("signinMsg").textContent = "That sign-in didn't go through. Try Google, or get a 6-digit code below.";
     return;
   }
   $("gateSignin").hidden=true;
@@ -1386,7 +1455,7 @@ async function boot(session){
   await ensureMe(); setupCommunity(); loadWaits(); await viewInit(); route();
 }
 sb.auth.onAuthStateChange((evt, session) => {
-  if (session && !me) setTimeout(() => boot(session), 0);
+  if (session && !me && !settingPw) setTimeout(() => boot(session), 0);
 });
 
 async function ensureMe(){
