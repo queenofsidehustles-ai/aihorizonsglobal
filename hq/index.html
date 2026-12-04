@@ -724,7 +724,7 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
     <!-- CHARACTER BUILDER -->
     <section data-pane="builder" class="cb" hidden>
       <div class="studio-tabs" data-tabs></div>
-      <div class="hero"><div class="eyebrow">● Dream Cast · Step 1</div><h1>Make your character</h1><p>First time? Connect Dream Cast in the yellow box (one time). Then name her and tap what she looks like (A to E). Tap <b>Try her on</b> (F), then meet her in ChatGPT, change anything you like, and say <b>"Keep her."</b> Then add her character sheet under <b>Your characters</b> so you can see her here. That's it.</p></div>
+      <div class="hero"><div class="eyebrow">● Dream Cast · Step 1</div><h1>Make your character</h1><p>First time? Connect Dream Cast in the yellow box (one time). Then name her and tap what she looks like (A to E). Tap <b>Try her on</b> (F), then meet her in ChatGPT, change anything you like, and say <b>"Keep her."</b> Then add her character sheet under <b>Your characters</b> so you can see her here. That's it. <b>All your sheets live under Your characters, lower on this page</b>, with a ⬇ Download sheet button on each.</p></div>
 
       <div class="panel dc-setup" id="dcSetup" style="margin-bottom:16px">
         <div class="dc-pre">Before you start</div>
@@ -3008,6 +3008,7 @@ function cbDrawSheets(){
       im.style.cursor="pointer"; im.title="Show "+c.name+" on the ID card"; im.onclick=()=>{ cbIdShow=c; cbIdDraw(); const card=document.querySelector(".cb-id"); if(card) card.scrollIntoView({behavior:"smooth",block:"nearest"}); }; }
     else { const ph=el("div","cb-sheet-ph"); ph.innerHTML=SH_PH; ph.append(el("p","tiny","Her sheet will look like this: 4 body views, 2 close-ups and her features.")); card.append(ph); }
     const row=el("div","row cb-row"), add=el("button","btn"+(has?" ghost":""),has?"Change picture":"＋ Add her sheet"); add.type="button"; add.onclick=()=>inp.click(); row.append(add);
+    if(has){ const dl=el("button","btn","⬇ Download sheet"); dl.type="button"; dl.onclick=async()=>{ const fn=(c.name||"character").replace(/[^\w ]+/g,"").trim()+" sheet.jpg"; if(c.sheet_path){ const { data } = await sb.storage.from(SH_BUCKET).createSignedUrl(c.sheet_path, 600, { download: fn }); if(data&&data.signedUrl){ location.href=data.signedUrl; return; } toast("Couldn't download. Try again."); } else { const a=document.createElement("a"); a.href=local; a.download=fn; a.click(); } }; row.append(dl); }
     if(has){ const rm=el("button","btn ghost","Remove"); rm.type="button"; rm.onclick=()=>shRemove(c); row.append(rm); }
     card.append(row, inp, vcRow(c)); grid.append(card);
     });
