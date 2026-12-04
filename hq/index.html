@@ -1867,7 +1867,7 @@ function srMoveChooser(box, x, tool){
   opt(tool==="Story Panels","🖼","Story Panels","Your pictures slowly zoom while the voices talk. Made right here.","Free · ready in minutes",()=>set("Story Panels"));
   opt(false,"🔑","Real movement, made here","Your pictures come to life with your own video key.","Coming next",null,true);
   opt(tool!=="Story Panels","🎬","Director Mode","Claude films every clip in Flow for you, then joins them.","Uses video credits · needs Claude",()=>set("Flow"));
-  c.append(g); box.append(c);
+  c.append(g); const kr=el("div","sr-row"); kr.style.marginTop="10px"; kr.append(srBtn("🔑 My keys","line sm",()=>keysOpen(()=>srDraw())), el("span","sr-hint","Your voice key (and video key later) live here.")); c.append(kr); box.append(c);
 }
 function srVoiceFor(name){
   const n=String(name||"").trim().toLowerCase(), ch=(sr.chars||[]).find(c=>c.name.toLowerCase()===n), m=((sr.cur&&sr.cur.cast_list)||[]).find(c=>String(c.name).toLowerCase()===n);
@@ -1885,7 +1885,7 @@ function srMakeCard(box, x, e){
   const ul=el("ul","mk-list");
   const li=(ok, text, btn)=>{ const l=el("li"); l.append(el("span",null,ok?"✅":"⬜"), el("span",null,text)); if(btn) l.append(btn); ul.append(l); };
   li(pics===all, `Pictures: ${pics} of ${all} ready`+(pics===all?"":" (make the missing ones above first)"));
-  li(hasKey, hasKey?"Voice key saved":"Add your free voice key", hasKey?null:srBtn("Add my voice key","sm",()=>keysOpen(()=>srDraw())));
+  li(hasKey, hasKey?"Voice key saved":"Add your free voice key", srBtn(hasKey?"🔑 My keys":"Add my voice key", hasKey?"line sm":"sm", ()=>keysOpen(()=>srDraw())));
   srSpeakers().forEach(w=>{ const v=srVoiceFor(w);
     if(v.ok) li(true, `${w}'s voice: ${vcLabel(v.ch.voice)}`);
     else li(false, `${w} has no voice picked yet (a standard voice will be used)`, v.ch ? srBtn("Give "+w+" a voice","line sm",()=>vcOpen(v.ch, async()=>{ await srCharsLoad(); srDraw(); })) : null); });
