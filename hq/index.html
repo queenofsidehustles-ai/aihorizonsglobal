@@ -1890,6 +1890,7 @@ function srMakeCard(box, x, e){
     if(v.ok) li(true, `${w}'s voice: ${vcLabel(v.ch.voice)}`);
     else li(false, `${w} has no voice picked yet (a standard voice will be used)`, v.ch ? srBtn("Give "+w+" a voice","line sm",()=>vcOpen(v.ch, async()=>{ await srCharsLoad(); srDraw(); })) : null); });
   c.append(ul);
+  c.append(srAdBox(x));
   const go=srBtn("▶ Make my episode", null, null); go.disabled = !(pics===all && all>0 && hasKey);
   const st=el("p","sr-hint"), bar=el("div","mk-bar"), fill=el("i"); bar.append(fill); bar.hidden=true; const out=el("div"); out.style.marginTop="12px";
   go.onclick=async()=>{ go.disabled=true; bar.hidden=false; out.innerHTML="";
@@ -1905,6 +1906,25 @@ function srMakeCard(box, x, e){
   if(!hasKey || pics<all) c.append(Object.assign(el("p","sr-hint","The button turns on when every scene has a picture and your voice key is saved."),{style:"font-weight:700"}));
   box.append(c);
 }
+
+// "This is an ad": business details for the end card (saved with the series).
+function srAdCard(x){ const a=(x.choices||{}).ad_card; return a && a.on && a.name ? a : null; }
+function srAdBox(x){
+  const a=Object.assign({ on:false, name:"", tagline:"", area:"", phone:"", web:"" }, (x.choices||{}).ad_card||{});
+  const w=el("div","sr-card"); w.style.cssText="margin:10px 0;background:#fffaf0;border-color:#e3b75a";
+  const top=el("label","sr-row"); top.style.cssText="align-items:center;gap:10px;cursor:pointer"; const cb=el("input"); cb.type="checkbox"; cb.checked=a.on; cb.style.cssText="width:22px;height:22px";
+  top.append(cb, el("span","sr-q","🏷 This is an ad for a business")); w.append(top);
+  w.append(Object.assign(el("p","sr-hint","Turn this on and the video ends with the business's name, area, phone and website instead of \"Follow for the next series.\""),{style:"margin-top:4px"}));
+  const f=el("div"); f.hidden=!a.on; f.style.marginTop="8px";
+  const field=(k,label,ph)=>{ f.append(Object.assign(el("p","sr-hint",label),{style:"margin:8px 0 4px;font-weight:700"})); const i=el("input"); i.type="text"; i.maxLength=80; i.placeholder=ph; i.value=a[k]||""; i.style.cssText="width:100%;box-sizing:border-box;border-radius:10px;padding:10px;font:inherit;border:1px solid #d9cfd6"; i.oninput=()=>{ a[k]=i.value; }; f.append(i); };
+  field("name","Business name","Like: Dazzle & Shine Maids"); field("tagline","Short line on top (optional)","Like: Same-day cleaning"); field("area","Where they work","Like: Orlando & Lake Nona"); field("phone","Phone","Like: (689) 999-0194"); field("web","Website","Like: dazzleandshinemaids.com");
+  const save=srBtn("Save ad details","sm",async()=>{ if(a.on && !String(a.name).trim()){ toast("Add the business name"); return; } const ch=Object.assign({}, x.choices||{}, { ad_card:{ on:a.on, name:String(a.name).trim(), tagline:String(a.tagline).trim(), area:String(a.area).trim(), phone:String(a.phone).trim(), web:String(a.web).trim() } });
+    const { error } = await sb.from("story_series").update({ choices:ch }).eq("id", x.id); if(error){ toast("Couldn't save. Try again."); return; } x.choices=ch; toast("Ad details saved ✓ Tap Make my episode."); });
+  save.style.marginTop="12px"; f.append(save); w.append(f);
+  cb.onchange=()=>{ a.on=cb.checked; f.hidden=!a.on; if(!a.on){ save.click(); } };
+  return w;
+}
+
 async function srRender(x, e, ui){
   const W=720, H=1280, sleep=ms=>new Promise(r=>setTimeout(r,ms)), fail=t=>{ const er=new Error(t); er.user=t; return er; };
   await srLoadScenes(); const sc=sr.scenes; if(!sc.length) throw fail("This episode has no scenes yet.");
@@ -1921,7 +1941,7 @@ async function srRender(x, e, ui){
       catch(err){ if(err.message==="slow" && t<3){ ui.status("Google asked us to slow down. Waiting 20 seconds…"); await sleep(20000); } else throw fail(vcErr(err)); } }
     auds.push(await ac.decodeAudioData(await (await fetch(url)).arrayBuffer())); await sleep(500);
   }
-  const START=2.2, END=2.6, segs=[]; let t=START;
+  const ad=srAdCard(x), START=2.2, END=ad?4:2.6, segs=[]; let t=START;
   sc.forEach((s,i)=>{ const d=Math.max(2.8,(auds[i]?auds[i].duration:0)+0.8); segs.push({i,s,start:t,dur:d}); t+=d; });
   const total=t+END;
   const cv=document.createElement("canvas"); cv.width=W; cv.height=H; const ctx=cv.getContext("2d");
@@ -1934,10 +1954,17 @@ async function srRender(x, e, ui){
     ctx.fillStyle="#fff"; ctx.font="800 58px system-ui,sans-serif"; wrap(big,W-100).forEach((l,i)=>ctx.fillText(l,W/2,H*0.5+i*66));
     if(sub){ ctx.fillStyle="rgba(255,255,255,.85)"; ctx.font="600 30px system-ui,sans-serif"; wrap(sub,W-120).forEach((l,i)=>ctx.fillText(l,W/2,H*0.66+i*40)); } };
   const last=!((x.episodes||[]).some(q=>q.n===e.n+1));
+  const adCard=a=>{ const g=ctx.createLinearGradient(0,0,0,H); g.addColorStop(0,"#1d2340"); g.addColorStop(1,"#3a2a5c"); ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+    ctx.strokeStyle="rgba(243,211,139,.7)"; ctx.lineWidth=4; ctx.strokeRect(40,40,W-80,H-80); ctx.textAlign="center";
+    let y=H*0.30; if(a.tagline){ ctx.fillStyle="#f3d38b"; ctx.font="700 34px system-ui,sans-serif"; wrap(a.tagline,W-140).forEach(l=>{ ctx.fillText(l,W/2,y); y+=44; }); y+=30; }
+    ctx.fillStyle="#fff"; ctx.font="800 66px system-ui,sans-serif"; wrap(a.name,W-120).forEach(l=>{ ctx.fillText(l,W/2,y); y+=74; });
+    if(a.area){ y+=10; ctx.fillStyle="rgba(255,255,255,.85)"; ctx.font="600 34px system-ui,sans-serif"; wrap("📍 "+a.area,W-140).forEach(l=>{ ctx.fillText(l,W/2,y); y+=44; }); }
+    y+=50; if(a.phone){ ctx.fillStyle="#f3d38b"; ctx.font="800 58px system-ui,sans-serif"; ctx.fillText(a.phone,W/2,y); y+=70; }
+    if(a.web){ ctx.fillStyle="#fff"; ctx.font="700 36px system-ui,sans-serif"; wrap(a.web,W-120).forEach(l=>{ ctx.fillText(l,W/2,y); y+=46; }); } };
   const draw=now=>{
     ctx.fillStyle="#000"; ctx.fillRect(0,0,W,H);
     if(now<START){ card(x.title||"My series","EPISODE "+e.n, e.title||""); }
-    else if(now>=total-END){ card(last?"Follow for the next series":"Episode "+(e.n+1)+" tomorrow", x.title||"", "Follow so you don't miss it"); }
+    else if(now>=total-END){ if(ad) adCard(ad); else card(last?"Follow for the next series":"Episode "+(e.n+1)+" tomorrow", x.title||"", "Follow so you don't miss it"); }
     else { const g=segs.find(q=>now>=q.start && now<q.start+q.dur)||segs[segs.length-1], p=(now-g.start)/g.dur, dir=g.i%2?-1:1;
       const prev=segs[g.i-1], fade=Math.min(1,(now-g.start)/0.35);
       if(prev && fade<1) cover(imgs[prev.i],1.08,dir*-24,1);
