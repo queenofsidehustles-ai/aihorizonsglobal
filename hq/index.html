@@ -1867,7 +1867,7 @@ function srMoveChooser(box, x, tool){
   opt(tool==="Story Panels","🖼","Story Panels","Your pictures slowly zoom while the voices talk. Made right here.","Free · ready in minutes",()=>set("Story Panels"));
   opt(false,"🔑","Real movement, made here","Your pictures come to life with your own video key.","Coming next",null,true);
   opt(tool!=="Story Panels","🎬","Director Mode","Claude films every clip in Flow for you, then joins them.","Uses video credits · needs Claude",()=>set("Flow"));
-  c.append(g); box.append(c);
+  c.append(g); const kr=el("div","sr-row"); kr.style.marginTop="10px"; kr.append(srBtn("🔑 My keys","line sm",()=>keysOpen(()=>srDraw())), el("span","sr-hint","Your voice key (and video key later) live here.")); c.append(kr); box.append(c);
 }
 function srVoiceFor(name){
   const n=String(name||"").trim().toLowerCase(), ch=(sr.chars||[]).find(c=>c.name.toLowerCase()===n), m=((sr.cur&&sr.cur.cast_list)||[]).find(c=>String(c.name).toLowerCase()===n);
@@ -1885,7 +1885,7 @@ function srMakeCard(box, x, e){
   const ul=el("ul","mk-list");
   const li=(ok, text, btn)=>{ const l=el("li"); l.append(el("span",null,ok?"✅":"⬜"), el("span",null,text)); if(btn) l.append(btn); ul.append(l); };
   li(pics===all, `Pictures: ${pics} of ${all} ready`+(pics===all?"":" (make the missing ones above first)"));
-  li(hasKey, hasKey?"Voice key saved":"Add your free voice key", hasKey?null:srBtn("Add my voice key","sm",()=>keysOpen(()=>srDraw())));
+  li(hasKey, hasKey?"Voice key saved":"Add your free voice key", srBtn(hasKey?"🔑 My keys":"Add my voice key", hasKey?"line sm":"sm", ()=>keysOpen(()=>srDraw())));
   srSpeakers().forEach(w=>{ const v=srVoiceFor(w);
     if(v.ok) li(true, `${w}'s voice: ${vcLabel(v.ch.voice)}`);
     else li(false, `${w} has no voice picked yet (a standard voice will be used)`, v.ch ? srBtn("Give "+w+" a voice","line sm",()=>vcOpen(v.ch, async()=>{ await srCharsLoad(); srDraw(); })) : null); });
@@ -2847,11 +2847,11 @@ async function vcSpeak(text, voice, direction){
   const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${VC_MODEL}:generateContent`,{ method:"POST", headers:{"Content-Type":"application/json","x-goog-api-key":key},
     body:JSON.stringify({ contents:[{parts:[{text:direction+"\n\n"+text}]}], generationConfig:{ responseModalities:["AUDIO"], speechConfig:{ voiceConfig:{ prebuiltVoiceConfig:{ voiceName:voice } } } } }) });
   const j=await r.json().catch(()=>({}));
-  if(!r.ok){ const e=new Error(r.status===429?"slow":(r.status===400||r.status===401||r.status===403)?"badkey":"fail"); e.detail=j&&j.error&&j.error.message; throw e; }
+  if(!r.ok){ const e=new Error(r.status===429?"slow":r.status===402?"nocredit":(r.status===400||r.status===401||r.status===403)?"badkey":"fail"); e.detail=j&&j.error&&j.error.message; throw e; }
   const part=(((j.candidates||[])[0]||{}).content||{}).parts||[], au=part.find(p=>p.inlineData);
   if(!au) throw new Error("fail"); return vcWav(au.inlineData.data, au.inlineData.mimeType);
 }
-const vcErr=e=> e.message==="nokey"?"Add your free Google voice key first (yellow box)." : e.message==="slow"?"Google says slow down. Wait about a minute, then tap again." : e.message==="badkey"?"That key didn't work. Copy the whole key again from Google AI Studio and save it." : "The voice didn't come through. Tap again.";
+const vcErr=e=> e.message==="nokey"?"Add your free Google voice key first (yellow box)." : e.message==="slow"?"Google says slow down. Wait about a minute, then tap again." : e.message==="badkey"?"That key didn't work. Copy the whole key again from Google AI Studio and save it." : e.message==="nocredit"?"Your Google key is out of prepaid credits. Add credits in Google AI Studio, or use a free key from a project without billing (My keys → Remove, then paste the new key)." : "The voice didn't come through. Tap again.";
 function vcLabel(v){ return v ? `${v.accent||"Natural"} · ${(v.age||"Adult").toLowerCase()} · ${(v.tone||"Warm").toLowerCase()}` : ""; }
 function vcRow(c){
   const row=el("div","vc-row"), v=c.voice;
@@ -2905,7 +2905,7 @@ function vcOpen(c, onSaved){
       if(!st.line.trim()){ toast("Type a line for the samples."); return; }
       go.disabled=true; go.textContent="Making voices…";
       const dir=vcDirection(st); st.opts=VC_POOL[st.gender][st.age].map(v=>({voice:v})); drawOpts();
-      for(const o of st.opts){ try{ o.url=await vcSpeak(st.line.trim(), o.voice, dir); }catch(e){ o.err=vcErr(e); if(e.message==="badkey"||e.message==="nokey"){ drawOpts(); break; } } drawOpts(); await new Promise(r=>setTimeout(r,700)); }
+      for(const o of st.opts){ try{ o.url=await vcSpeak(st.line.trim(), o.voice, dir); }catch(e){ o.err=vcErr(e); if(e.message==="badkey"||e.message==="nokey"||e.message==="nocredit"){ drawOpts(); break; } } drawOpts(); await new Promise(r=>setTimeout(r,700)); }
       go.disabled=false; go.textContent="▶ Hear 4 new takes";
     };
     box.append(go, list); drawOpts();
