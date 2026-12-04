@@ -1902,7 +1902,7 @@ function srMakeCard(box, x, e){
     }catch(err){ st.textContent = err && err.user ? err.user : "Something stopped it. Tap Make my episode to try again."; console.log(err); }
     go.disabled=false; go.textContent="▶ Make it again"; };
   c.append(go, bar, st, out);
-  c.append(Object.assign(el("p","sr-hint","With a free voice key, voices can take a few minutes (Google limits free keys); with billing on it's fast. Then the video records for about as long as your episode. Keep this page open and in front until it says Done. No music is added, so you can pick a sound in TikTok or Instagram."),{style:"margin-top:8px"}));
+  c.append(Object.assign(el("p","sr-hint","A free voice key covers about 20 lines a day; with billing on there's no daily limit. Then the video records for about as long as your episode. Keep this page open and in front until it says Done. No music is added, so you can pick a sound in TikTok or Instagram."),{style:"margin-top:8px"}));
   if(!hasKey || pics<all) c.append(Object.assign(el("p","sr-hint","The button turns on when every scene has a picture and your voice key is saved."),{style:"font-weight:700"}));
   box.append(c);
 }
@@ -2854,7 +2854,7 @@ async function shAdd(c, file){
 const shUrls = {};
 
 // ---------- Character voices (Google Gemini, on the member's own free key) ----------
-const VC_MODEL="gemini-3.1-flash-tts-preview", VC_KEY="dc_gemini_key";
+const VC_MODEL="gemini-3.1-flash-tts-preview", VC_BACKUP=["gemini-2.5-flash-preview-tts"], VC_KEY="dc_gemini_key";
 const VC_POOL={
   Woman:{ Young:["Leda","Aoede","Zephyr","Laomedeia"], Adult:["Kore","Sulafat","Despina","Achernar"], Elder:["Gacrux","Vindemiatrix","Sulafat","Kore"] },
   Man:{ Young:["Puck","Achird","Zubenelgenubi","Umbriel"], Adult:["Orus","Iapetus","Algieba","Schedar"], Elder:["Charon","Algenib","Rasalgethi","Sadaltager"] } };
@@ -2876,9 +2876,14 @@ function vcWav(b64, mime){
 }
 async function vcSpeak(text, voice, direction){
   const key=vcKeyGet(); if(!key) throw new Error("nokey");
-  const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${VC_MODEL}:generateContent`,{ method:"POST", headers:{"Content-Type":"application/json","x-goog-api-key":key},
-    body:JSON.stringify({ contents:[{parts:[{text:direction+"\n\n"+text}]}], generationConfig:{ responseModalities:["AUDIO"], speechConfig:{ voiceConfig:{ prebuiltVoiceConfig:{ voiceName:voice } } } } }) });
-  const j=await r.json().catch(()=>({}));
+  // Each Gemini voice model has its own daily allowance on free keys, so try the backup model when the main one is used up.
+  let r, j;
+  for(const model of [VC_MODEL, ...VC_BACKUP]){
+    r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,{ method:"POST", headers:{"Content-Type":"application/json","x-goog-api-key":key},
+      body:JSON.stringify({ contents:[{parts:[{text:direction+"\n\n"+text}]}], generationConfig:{ responseModalities:["AUDIO"], speechConfig:{ voiceConfig:{ prebuiltVoiceConfig:{ voiceName:voice } } } } }) });
+    j=await r.json().catch(()=>({}));
+    if(r.status!==429) break;
+  }
   if(!r.ok){ const e=new Error(r.status===429?"slow":r.status===402?"nocredit":(r.status===400||r.status===401||r.status===403)?"badkey":"fail"); e.detail=j&&j.error&&j.error.message; throw e; }
   const part=(((j.candidates||[])[0]||{}).content||{}).parts||[], au=part.find(p=>p.inlineData);
   if(!au) throw new Error("fail"); return vcWav(au.inlineData.data, au.inlineData.mimeType);
@@ -2910,7 +2915,7 @@ function vcOpen(c, onSaved){
     const kb=el("div","vc-key"), has=!!vcKeyGet();
     if(has){ kb.append(el("span","tiny","✓ Your Google voice key is saved on this device. ")); const ch=el("button","btn ghost","Change key"); ch.type="button"; ch.style.padding="2px 8px"; ch.style.fontSize="12px"; ch.onclick=()=>{ vcKeySet(""); draw(); }; kb.append(ch); }
     else {
-      kb.innerHTML='<b>One-time setup: your free Google voice key (about 2 minutes)</b><ol class="tiny" style="margin:6px 0 8px;padding-left:18px"><li>Open <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio</a> and sign in with your Google account.</li><li>Tap <b>Create API key</b>, then <b>Copy</b>.</li><li>Paste it below and tap <b>Save</b>.</li></ol><p class="tiny" style="margin:0 0 6px">Your key stays only on this device. Voices run on your own Google account: free to start (a free key is slow: a few minutes per episode, sometimes 10+), or about 2 cents per episode and fast if you turn on billing.</p>';
+      kb.innerHTML='<b>One-time setup: your free Google voice key (about 2 minutes)</b><ol class="tiny" style="margin:6px 0 8px;padding-left:18px"><li>Open <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio</a> and sign in with your Google account.</li><li>Tap <b>Create API key</b>, then <b>Copy</b>.</li><li>Paste it below and tap <b>Save</b>.</li></ol><p class="tiny" style="margin:0 0 6px">Your key stays only on this device. Voices run on your own Google account: a free key covers about 20 voice lines a day (2 to 3 short episodes), or turn on billing for unlimited lines at about 2 cents an episode.</p>';
       const inp=el("input"); inp.type="password"; inp.placeholder="Paste your key here"; inp.autocomplete="off";
       const sv=el("button","btn","Save"); sv.type="button"; sv.style.marginTop="6px"; sv.onclick=()=>{ const k=inp.value.trim(); if(k.length<20){ toast("That looks too short. Copy the whole key."); return; } vcKeySet(k); toast("Key saved ✓"); draw(); };
       kb.append(inp, sv);
