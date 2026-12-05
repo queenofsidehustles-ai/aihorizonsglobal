@@ -637,7 +637,7 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
         <h2>The easy way</h2>
         <ol class="steps easy">
           <li>In your Dream Cast chat, under the picture you like, say: <b>Make it move</b> <button class="btn ghost" type="button" id="mvEasy" data-label="Copy" style="padding:4px 10px;font-size:13px">Copy</button>. Add what she does or says if you want, like <i>"she sips her latte and says Saturday mornings are mine."</i></li>
-          <li>Save that picture to your phone. Copy the video prompt Dream Cast gives you.</li>
+          <li>Download that picture (tap it, then the download arrow). Copy the video prompt Dream Cast gives you.</li>
           <li>Open your video app (we recommend Google Flow). Start a new clip <b>from your picture</b>, paste the prompt, and make it.</li>
           <li>Download the video. Post it with the AI label turned on.</li>
         </ol>
@@ -655,9 +655,12 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
           <label class="tiny cb-l" for="mvSay">What does she say? (optional, one or two short sentences)</label>
           <div class="mv-in"><input type="text" id="mvSay" maxlength="200" placeholder="Like: This is my secret morning boost!"><button class="mv-mic" type="button" data-for="mvSay" aria-label="Speak instead of typing">🎤</button></div>
           <p class="tiny" id="mvMicMsg" style="margin:4px 0 0" aria-live="polite"></p>
-          <p class="tiny cb-l" style="margin:12px 0 4px"><b>Pick one:</b></p>
-          <button class="btn" type="button" id="mvSend" data-label="Send to Dream Cast ✨">Send to Dream Cast ✨</button> <span class="tiny">then in ChatGPT, with the picture, say <b>Make it move</b></span><br><button class="btn ghost" type="button" id="mvCopy" data-label="Quick: copy my video prompt" style="margin-top:8px">Quick: copy my video prompt</button>
+          <button class="btn" type="button" id="mvCopy" data-label="Copy my video prompt" style="margin-top:12px;font-size:17px;padding:14px 22px">Copy my video prompt</button>
+          <p class="tiny" style="margin:8px 0 0"><b>Next: paste it in Google Flow</b>, with your picture (steps below). Not in ChatGPT, not in Claude: Flow is what makes her move. <a href="https://labs.google/fx/tools/flow" target="_blank" rel="noopener noreferrer">Open Google Flow</a></p>
+          <details class="tiny" style="margin-top:10px"><summary>Other ways to get the prompt</summary>
+          <button class="btn ghost" type="button" id="mvSend" data-label="Send to Dream Cast ✨" style="margin-top:8px">Send to Dream Cast ✨</button> <span class="tiny">then in ChatGPT, under the picture, say <b>Make it move</b>, and paste what it gives you in Flow</span><br>
           <button class="btn ghost" type="button" id="mvAsk" data-label="Creative: have my AI write it" style="margin-top:8px">Creative: have my AI write it</button>
+          </details>
           <p class="tiny" id="mvNext" aria-live="polite" style="margin:8px 0 0"></p>
           <details class="tiny" style="margin-top:8px"><summary>What's the difference?</summary><p><b>Quick</b> turns your words into a ready prompt right away. <b>Creative</b> copies a message for your own Claude or ChatGPT. Paste it, add your picture, and your AI writes a fresh, more detailed prompt for you.</p></details>
           <ol class="steps easy">
@@ -1174,8 +1177,8 @@ body.lite .cb .tiny{font-size:13px}
             <li>Start a new chat. Type <b>@Dream</b>, pick <b>Dream Cast</b> and say <b>Hi</b>. That opens your studio.</li>
             <li>Then (no @ needed) say: <b id="cbTryLine">Make a picture of my character</b><span class="cbTwinTip" hidden> and attach your best photo of yourself</span> <button class="btn ghost" type="button" id="cbTryCopy" data-label="Copy" style="padding:4px 10px;font-size:13px">Copy</button></li>
             <li>Not quite right? Just say what to change, like <i>"shorter hair"</i> or <i>"warmer skin."</i></li>
-            <li>Love her? Say <b>"Keep her."</b> Dream Cast saves her here in HQ and makes her character sheet.</li>
-            <li>Her sheet shows up under <b>Your characters</b> below. It's in your ChatGPT library too: in every new chat tap <b>+</b> → <b>Add from library</b> and type her name. No downloading.</li>
+            <li>Love her? Say <b>"Keep her."</b> Then say <b>"Make her sheet."</b> When the sheet shows, say <b>"Save it"</b> (ChatGPT doesn't always save it by itself).</li>
+            <li>Come back here and scroll down to <b>Character sheets</b>. Open the album for her series, or <b>Avatars and product characters</b>. Her sheet is there (this page updates by itself when you come back). It's in your ChatGPT library too: in every new chat tap <b>+</b> → <b>Add from library</b> and type her name. No downloading.</li>
           </ol>
           <p class="tiny" style="margin:4px 0 10px">Can't find Dream Cast? In ChatGPT's message box, type <b>@Dream</b>. A small list pops up. Tap <b>Dream Cast</b>. Not in the list? It isn't connected yet. Tap <a href="#" id="cbTryConnect">Need your link again?</a> and follow the steps.</p>
           <a class="btn" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer" style="text-decoration:none;text-align:center;display:inline-block">Open ChatGPT</a>
@@ -1184,6 +1187,7 @@ body.lite .cb .tiny{font-size:13px}
         <p class="tiny cb-l" style="margin-top:12px">Your characters</p>
         <div class="chips" id="cbSaved"></div>
         <p class="tiny">✓ kept = she's final. ✎ trying on = still a draft. Saved in your HQ account, on any phone or computer.</p>
+        <p class="tiny cb-l" style="margin-top:14px">Character sheets <span style="font-weight:400">· tap an album to open it, then ⬇ Download sheet</span></p>
         <div class="cb-albums" id="cbSheets"></div>
         <p class="tiny" id="cbSheetsNote" hidden>A sheet you added here is kept on this phone or computer only. Keep the original in your photos too.</p>
       </div>
@@ -2768,6 +2772,7 @@ const CB_DEF = {mode:"avatar",shot:"Headshot",gender:"Woman",look:"Very attracti
 let cb = JSON.parse(JSON.stringify(CB_DEF));
 let cbWho = null; // saved character for scenes
 let cbChars = [];
+document.addEventListener("visibilitychange", ()=>{ if(!document.hidden && /^#(builder)?$/.test(location.hash||"#builder") && $("cbSheets") && $("cbSheets").offsetParent){ cbSeries=null; cbFetch(); } });
 async function cbFetch(){
   let { data, error } = await sb.from("characters").select("id,name,lock,status,sheet_path,voice").order("created_at");
   if(error){ ({ data, error } = await sb.from("characters").select("id,name,lock,status,sheet_path").order("created_at")); }
