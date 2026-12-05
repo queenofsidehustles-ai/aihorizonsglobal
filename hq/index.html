@@ -650,7 +650,7 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
           <p class="tiny" id="mvWho" style="margin:8px 0 0"></p>
           <p class="tiny cb-l" style="margin-bottom:4px">Quick ideas (tap one, or say your own):</p>
           <div class="chips" id="mvIdeas"></div>
-          <label class="tiny cb-l" for="mvWhat">What should happen in the video?</label>
+          <label class="tiny cb-l" for="mvWhat">What should happen in the video? <span style="font-weight:400">Use only what's in the picture: no glass in her hand, no sipping.</span></label>
           <div class="mv-in"><input type="text" id="mvWhat" maxlength="240" placeholder="Like: she pours a green smoothie and takes a sip"><button class="mv-mic" type="button" data-for="mvWhat" aria-label="Speak instead of typing">🎤</button></div>
           <label class="tiny cb-l" for="mvSay">What does she say? (optional, one or two short sentences)</label>
           <div class="mv-in"><input type="text" id="mvSay" maxlength="200" placeholder="Like: This is my secret morning boost!"><button class="mv-mic" type="button" data-for="mvSay" aria-label="Speak instead of typing">🎤</button></div>
@@ -1837,7 +1837,7 @@ function srDrawBoard(box){
     if(!pnl) br.append(srCopyBtn("Copy film prompt", s.film_prompt||"", "line sm"));
     const ck=el("label","sr-check"); if(pnl) ck.hidden=true; const inp=el("input"); inp.type="checkbox"; inp.checked=!!s.filmed; inp.onchange=async()=>{ s.filmed=inp.checked; await sb.from("story_scenes").update({ filmed:inp.checked }).eq("id", s.id); }; ck.append(inp,"Filmed"); br.append(ck);
     d.append(br); c.append(pic,d); box.append(c); });
-  box.append(Object.assign(el("p","sr-hint","Scene pictures: in your Dream Cast chat, attach your character sheets (+ → Add from library) and paste what you copied. Each picture lands on its card here."),{style:"margin-top:8px"}));
+  box.append(Object.assign(el("p","sr-hint","Attach the character sheets once at the start of the chat (type @ and the name). Clothes changed? Add: same outfit as her sheet. A picture showed in ChatGPT but not here? Say: @Dream Save that picture to scene 3 (use the right number), then tap I'm back. Check now."),{style:"margin-top:8px"}));
   srMoveChooser(box, x, tool);
   if(pnl){ srMakeCard(box, x, e); srWatch(); return; }
   { const tc=el("div","sr-card"); const tr=el("div","sr-row"); tr.append(el("span","sr-q","Which video tool?"));
@@ -1912,14 +1912,16 @@ async function epSave(x, n, blob, ext){
   const { error } = await sb.from("story_series").update({ choices:ch }).eq("id", x.id); if(error){ console.log(error); return null; }
   x.choices=ch; return videos[String(n)];
 }
+// Links are made fresh on every tap, so a page left open for hours still downloads.
+async function epGet(path, name){ const { data, error } = await sb.storage.from(EP_BUCKET).createSignedUrl(path, 600, { download:name }); if(error||!data){ toast("Couldn't reach your video. Refresh the page and tap again."); return; } const a=document.createElement("a"); a.href=data.signedUrl; a.download=name; document.body.append(a); a.click(); a.remove(); }
 async function epCard(x, n, poster){
   const v=epVid(x, n); if(!v) return null;
-  const [w, d] = await Promise.all([ sb.storage.from(EP_BUCKET).createSignedUrl(v.path, 3600), sb.storage.from(EP_BUCKET).createSignedUrl(v.path, 3600, { download: epName(x, n, v.ext) }) ]);
-  if(!w.data || !d.data) return null;
+  const w = await sb.storage.from(EP_BUCKET).createSignedUrl(v.path, 3600);
+  if(!w.data) return null;
   const c=el("div","sr-card hot"); c.style.marginTop="14px";
   c.append(el("div","sr-q","🎬 Your finished episode"));
-  const vid=el("video"); vid.controls=true; vid.playsInline=true; vid.preload="metadata"; vid.src=w.data.signedUrl; if(poster) vid.poster=poster; vid.style.cssText="width:100%;max-width:300px;border-radius:14px;display:block;margin:10px 0;background:#000";
-  const a=el("a","sr-btn","⬇ Download my video"); a.href=d.data.signedUrl; a.style.cssText="font-size:17px;padding:14px 22px;display:inline-block";
+  const vid=el("video"); vid.controls=true; vid.playsInline=true; vid.preload="metadata"; vid.src=w.data.signedUrl; vid.addEventListener("error", async()=>{ if(vid.dataset.retry) return; vid.dataset.retry="1"; const r=await sb.storage.from(EP_BUCKET).createSignedUrl(v.path, 3600); if(r.data) vid.src=r.data.signedUrl; }); if(poster) vid.poster=poster; vid.style.cssText="width:100%;max-width:300px;border-radius:14px;display:block;margin:10px 0;background:#000";
+  const a=el("button","sr-btn","⬇ Download my video"); a.type="button"; a.onclick=()=>epGet(v.path, epName(x, n, v.ext)); a.style.cssText="font-size:17px;padding:14px 22px;display:inline-block";
   c.append(vid, a, Object.assign(el("p","sr-hint","Saved in your studio: it's here (and in My creations) on any device. Made it again? The newest one replaces this one."),{style:"margin-top:8px"}));
   return c;
 }
@@ -2456,10 +2458,9 @@ async function loadEpisodes(){
   const items=[]; (data||[]).forEach(x=>{ const vs=(x.choices||{}).videos||{}; Object.keys(vs).sort((a,b)=>a-b).forEach(n=>{ if(vs[n]&&vs[n].path) items.push({ x, n, v:vs[n] }); }); });
   list.innerHTML=""; if(!items.length){ wrap.hidden=true; return; } wrap.hidden=false;
   for(const it of items){
-    const d=await sb.storage.from(EP_BUCKET).createSignedUrl(it.v.path, 3600, { download: epName(it.x, it.n, it.v.ext) });
     const row=el("div","sr-row"); row.style.cssText="align-items:center;gap:10px;margin:8px 0;flex-wrap:wrap";
     row.append(el("b",null,`${it.x.title||"My series"} · Episode ${it.n}`));
-    if(d.data){ const a=el("a","btn","⬇ Download"); a.href=d.data.signedUrl; row.append(a); }
+    { const a=el("button","btn","⬇ Download"); a.type="button"; a.onclick=()=>epGet(it.v.path, epName(it.x, it.n, it.v.ext)); row.append(a); }
     list.append(row);
   }
 }
@@ -2589,7 +2590,7 @@ const MV_IDEAS=[
 function mvWhatTxt(){ return ($("mvWhat").value||"").trim() || "a natural moment from the picture"; }
 function mvPrompt(){
   const say = ($("mvSay").value||"").trim();
-  return `Vertical 9:16 video, about 8 seconds, starting from this exact picture. Keep her face, hair, outfit and the background exactly the same the whole time. What happens: ${mvWhatTxt()}. Anything she holds stays in her hands and is used the right way (she drinks only from a cup or glass). Nothing appears or disappears. Natural, small movements. Steady camera with a slow push-in, natural light.` + (say ? ` She looks at the camera and says: "${say}"` : " No talking.") + " Natural background sound, no music, no text on screen.";
+  return `Vertical 9:16 video, about 8 seconds, starting from this exact picture. Keep her face, hair, outfit and the background exactly the same the whole time. What happens: ${mvWhatTxt()}. Anything she holds stays in her hands and is used the right way (she drinks only from a cup or glass). She only uses things already in the picture: if something in the action isn't there (like a glass), skip that part instead of using something else. Nothing appears or disappears. Natural, small movements. Steady camera with a slow push-in, natural light.` + (say ? ` She looks at the camera and says: "${say}"` : " No talking.") + " Natural background sound, no music, no text on screen.";
 }
 function mvAskMsg(){
   const say = ($("mvSay").value||"").trim();
@@ -2659,7 +2660,7 @@ async function mvSendDirector(btn){
   const title=((who?who.name+" · ":"")+(what||mvPick.title||"one clip")).slice(0,70);
   const prompt=mvPrompt();
   btn.disabled=true;
-  const { error } = await sb.from("video_plans").insert({ user_id:session.user.id, kind:"clip", title, character_id:mvPick.character_id||null, start_path:mvPick.picture_path, packet:mvPacket(title, mvPick.picture_path, prompt), filmed:false });
+  const { error } = await sb.from("video_plans").insert({ user_id:session.user.id, kind:"clip", ref:"clip-"+Date.now(), title, character_id:mvPick.character_id||null, start_path:mvPick.picture_path, packet:mvPacket(title, mvPick.picture_path, prompt), filmed:false });
   btn.disabled=false;
   if(error){ console.log(error); msg.textContent="Couldn't send it. Try again."; return; }
   const line=`Director Mode: film my "${title}"`;
@@ -3008,7 +3009,7 @@ async function vcSpeak(text, voice, direction){
   if(!au) throw new Error("fail"); return vcWav(au.inlineData.data, au.inlineData.mimeType);
 }
 const vcErr=e=> e.message==="nokey"?"Add your free Google voice key first (yellow box)." : e.message==="slow"?"Google says slow down. Wait about a minute, then tap again." : e.message==="badkey"?"That key didn't work. Copy the whole key again from Google AI Studio and save it." : e.message==="nocredit"?"Your Google key is out of prepaid credits. Add credits in Google AI Studio, or use a free key from a project without billing (My keys → Remove, then paste the new key)." : "The voice didn't come through. Tap again.";
-function vcLabel(v){ return v ? `${v.accent||"Natural"} · ${(v.age||"Adult").toLowerCase()} · ${(v.tone||"Warm").toLowerCase()}` : ""; }
+function vcLabel(v){ return v ? `${v.voice?v.voice+" · ":""}${v.accent||"Natural"} · ${(v.age||"Adult").toLowerCase()} · ${(v.tone||"Warm").toLowerCase()}` : ""; }
 function vcRow(c){
   const row=el("div","vc-row"), v=c.voice;
   row.append(el("span","vc-lbl", v ? "🎙 "+vcLabel(v) : "🎙 No voice yet"));
@@ -3051,7 +3052,7 @@ function vcOpen(c, onSaved){
     const nm=el("input"); nm.type="text"; nm.maxLength=200; nm.placeholder="Like: Chioma is Chee-OH-mah, Obinna is Oh-BEE-nah"; nm.value=st.say_names; nm.oninput=()=>st.say_names=nm.value; box.append(nm);
     const go=el("button","btn","▶ Hear 4 voices"); go.type="button"; go.style.marginTop="12px";
     const list=el("div","vc-opts");
-    const drawOpts=()=>{ list.innerHTML=""; st.opts.forEach((o,i)=>{ const card=el("div","vc-opt"+(st.pick===o.voice?" on":"")); card.append(el("b",null,"Voice "+(i+1)));
+    const drawOpts=()=>{ list.innerHTML=""; st.opts.forEach((o,i)=>{ const card=el("div","vc-opt"+(st.pick===o.voice?" on":"")); card.append(el("b",null,o.voice));
       if(o.url){ const a=el("audio"); a.controls=true; a.src=o.url; a.style.width="100%"; card.append(a);
         const use=el("button","btn"+(st.pick===o.voice?"":" ghost"), st.pick===o.voice?"✓ Chosen":"Use this voice"); use.type="button"; use.onclick=()=>{ st.pick=o.voice; drawOpts(); }; card.append(use); }
       else card.append(el("span","tiny",o.err||"Making it…"));
