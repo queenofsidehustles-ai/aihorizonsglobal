@@ -573,7 +573,7 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
           <div class="tag">When your list is ready</div>
           <ol class="steps easy">
             <li>In ChatGPT, start a new chat. Type <b>@Dream</b>, pick <b>Dream Cast</b> and say <b>Hi</b>.</li>
-            <li>Attach her character sheet (tap <b>+</b>).</li>
+            <li>Attach her character sheet (tap <b>+</b> → <b>Add from library</b>, type her name).</li>
             <li>Then say: <b>Make my shoot list</b> <button class="btn ghost" type="button" id="shootCopy" data-label="Copy" style="padding:4px 10px;font-size:13px">Copy</button></li>
           </ol>
           <a class="btn" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer" style="text-decoration:none;text-align:center;display:inline-block">Open ChatGPT</a>
@@ -688,7 +688,7 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
         <button class="btn" type="button" id="sbSend" data-label="Send to Dream Cast ✨" style="margin-top:10px">Send to Dream Cast ✨</button> <button class="btn ghost" type="button" id="sbCopy" data-label="Copy message instead" style="margin-top:10px">Copy message instead</button>
         <p class="tiny" id="sbNext" aria-live="polite" style="margin:8px 0 0"></p>
         <ol class="steps easy">
-          <li>Open ChatGPT (her Project, if she has one). Attach her character sheet. Paste and send.</li>
+          <li>Open ChatGPT. Attach her character sheet (tap <b>+</b> → <b>Add from library</b>, type her name). Paste and send.</li>
           <li>It writes the plan and makes one storyboard picture. Like it? Type <i>"Make the scene 1 picture."</i></li>
           <li>Take that picture and scene 1's video prompt to your video app (see <b>Turn one picture into a video</b> above). Repeat for each scene.</li>
           <li>Most apps make 8-second clips. Trim each one to its best few seconds and put them together in CapCut.</li>
@@ -1035,7 +1035,7 @@ body.lite .cb .tiny{font-size:13px}
     "2. In ChatGPT, type @Dream, pick Dream Cast and say “Hi.” Then say “Make a picture of Adjoa.”",
     "3. Not quite right? Just say what to change. Dream Cast makes a new one.",
     "4. Love her? Say “Keep her.” She's saved in HQ and you get her character sheet.",
-    "5. Save the sheet to your phone. Now add scenes to your shoot list in Step 2! 🎬"];
+    "5. Her sheet is saved here and in your ChatGPT library. Now add scenes to your shoot list in Step 2! 🎬"];
   let run=0, playing=false, cur=0;
   const sleep=(ms,r)=>new Promise((ok,no)=>setTimeout(()=>r===run?ok():no("stop"),ms));
   const scene=n=>document.querySelectorAll("#dcjStage .dcj-sc").forEach(s=>s.classList.toggle("on",s.dataset.s===n));
@@ -1062,7 +1062,7 @@ body.lite .cb .tiny{font-size:13px}
     if(n===1){ scene("gpt"); await sleep(400,r); await click($("dcjTyped").parentElement,r); await say("Hi",r); bot("🎬 Welcome to Dream Cast! What are we making today?"); await sleep(700,r); $("dcjTag").style.display="none"; await type($("dcjTyped"),"Make a picture of Adjoa",r); await sleep(300,r); { const d=document.createElement("div"); d.className="dcj-me"; d.textContent="Make a picture of Adjoa"; log.append(d); } $("dcjTyped").textContent=""; await sleep(500,r); bot("Here's Adjoa! ✨ Love her, or want to change something?","dcj-pic"); await sleep(1800,r); }
     if(n===2){ scene("gpt"); await sleep(400,r); await say("Longer hair please",r); bot("Better? Want another change, or should I keep her?","dcj-pic long"); await sleep(1800,r); }
     if(n===3){ scene("gpt"); await sleep(400,r); await say("Keep her",r); bot("Saved ✓ Adjoa is kept in HQ. Here's her sheet:","dcj-sheet"); await sleep(2000,r); }
-    if(n===4){ scene("gpt"); await sleep(300,r); bot("💛 Save this sheet to your phone. In every new chat, attach it and tell me the scene. 🎬"); const last=log.querySelector(".dcj-sheet"); if(last) await click(last,r); await sleep(2400,r); }
+    if(n===4){ scene("gpt"); await sleep(300,r); bot("💛 Your sheet is saved. In every new chat tap + → Add from library, pick her sheet and tell me the scene. 🎬"); const last=log.querySelector(".dcj-sheet"); if(last) await click(last,r); await sleep(2400,r); }
   }
   async function play(from){ const r=++run; playing=true; $("dcjPlay").textContent="❚❚ Pause";
     try{ for(let i=from;i<STEPS.length;i++) await step(i,r); $("dcjPlay").textContent="↻ Replay"; playing=false; cur=0; }catch(e){} }
@@ -1158,7 +1158,7 @@ body.lite .cb .tiny{font-size:13px}
             <li>Open ChatGPT and start a new chat. <span class="cbTwinTip" hidden>Attach your best photo of yourself first. </span>Paste and send. <a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">Open ChatGPT</a></li>
             <li>Not quite right? Just say what to change, like <i>"shorter hair"</i> or <i>"warmer skin."</i></li>
             <li>Love her? Tap <button class="btn" type="button" id="cbTrySheet" data-label="Copy sheet prompt" style="padding:6px 12px;font-size:14px">Copy sheet prompt</button> and paste it in the same chat. That makes her character sheet.</li>
-            <li>Save the sheet to your phone. Then add it under <b>Your characters</b> below so you can see her here.</li>
+            <li>Her sheet is in your ChatGPT library (tap <b>+</b> → <b>Add from library</b> in any chat). If it isn't under <b>Your characters</b> below yet, add it there too.</li>
           </ol>
           <p class="tiny" style="margin:4px 0 0">Ready to stop copying? <a href="#" id="cbTryUp">Connect Dream Cast</a> (one time, about 2 minutes).</p>
           </div>
@@ -1170,7 +1170,7 @@ body.lite .cb .tiny{font-size:13px}
             <li>Then (no @ needed) say: <b id="cbTryLine">Make a picture of my character</b><span class="cbTwinTip" hidden> and attach your best photo of yourself</span> <button class="btn ghost" type="button" id="cbTryCopy" data-label="Copy" style="padding:4px 10px;font-size:13px">Copy</button></li>
             <li>Not quite right? Just say what to change, like <i>"shorter hair"</i> or <i>"warmer skin."</i></li>
             <li>Love her? Say <b>"Keep her."</b> Dream Cast saves her here in HQ and makes her character sheet.</li>
-            <li>Her sheet shows up under <b>Your characters</b> below. Save it to your phone too. You'll attach it in every new chat.</li>
+            <li>Her sheet shows up under <b>Your characters</b> below. It's in your ChatGPT library too: in every new chat tap <b>+</b> → <b>Add from library</b> and type her name. No downloading.</li>
           </ol>
           <p class="tiny" style="margin:4px 0 10px">Can't find Dream Cast? In ChatGPT's message box, type <b>@Dream</b>. A small list pops up. Tap <b>Dream Cast</b>. Not in the list? It isn't connected yet. Tap <a href="#" id="cbTryConnect">Need your link again?</a> and follow the steps.</p>
           <a class="btn" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer" style="text-decoration:none;text-align:center;display:inline-block">Open ChatGPT</a>
@@ -1216,7 +1216,7 @@ body.lite .cb .tiny{font-size:13px}
         <p class="muted" style="font-size:14px">Pick the way you like. Both keep <b class="cbHomeName">your character</b> looking the same.</p>
         <div class="grid">
           <div class="card"><div class="tag">Quick way · no setup</div><h4>Start each chat with this</h4>
-            <p class="tiny" style="margin:0">Open a <b>new chat</b>, attach her character sheet, paste this and send. Then just say scenes, like <i>"now at the beach in a red dress."</i> It remembers for the whole chat.</p>
+            <p class="tiny" style="margin:0">Open a <b>new chat</b>, attach her character sheet (tap <b>+</b> → <b>Add from library</b>, type her name), paste this and send. Then just say scenes, like <i>"now at the beach in a red dress."</i> It remembers for the whole chat.</p>
             <button class="btn" type="button" id="cbStarterCopy" data-label="Copy starter message" style="margin-top:10px">Copy starter message</button>
             <p class="tiny">Tip: save it in your phone's Notes so it's always handy.</p></div>
           <div class="card"><div class="tag">Best way · 5-minute setup</div><h4>Make her a ChatGPT Project</h4>
@@ -1820,7 +1820,7 @@ function srDrawBoard(box){
     if(!pnl) br.append(srCopyBtn("Copy film prompt", s.film_prompt||"", "line sm"));
     const ck=el("label","sr-check"); if(pnl) ck.hidden=true; const inp=el("input"); inp.type="checkbox"; inp.checked=!!s.filmed; inp.onchange=async()=>{ s.filmed=inp.checked; await sb.from("story_scenes").update({ filmed:inp.checked }).eq("id", s.id); }; ck.append(inp,"Filmed"); br.append(ck);
     d.append(br); c.append(pic,d); box.append(c); });
-  box.append(Object.assign(el("p","sr-hint","Scene pictures: in your Dream Cast chat, attach your character sheets and paste what you copied. Each picture lands on its card here."),{style:"margin-top:8px"}));
+  box.append(Object.assign(el("p","sr-hint","Scene pictures: in your Dream Cast chat, attach your character sheets (+ → Add from library) and paste what you copied. Each picture lands on its card here."),{style:"margin-top:8px"}));
   srMoveChooser(box, x, tool);
   if(pnl){ srMakeCard(box, x, e); srWatch(); return; }
   { const tc=el("div","sr-card"); const tr=el("div","sr-row"); tr.append(el("span","sr-q","Which video tool?"));
@@ -2557,7 +2557,7 @@ function initMove(){ if(initMove.done) return; initMove.done=1;
   const drawSb=()=>{ ss.innerHTML=""; ["Product video (UGC)","Mini story","Day in my life","How-to / tips"].forEach(t=>{ const c=el("button","chip",t); c.type="button"; c.setAttribute("aria-pressed",sbStyle===t); c.onclick=()=>{ sbStyle=t; drawSb(); }; ss.append(c); });
     sl.innerHTML=""; [[3,"15 sec · 3 scenes"],[5,"30 sec · 5 scenes"],[7,"Mini story · 7 scenes"]].forEach(([n,t])=>{ const c=el("button","chip",t); c.type="button"; c.setAttribute("aria-pressed",sbLen===n); c.onclick=()=>{ sbLen=n; drawSb(); }; sl.append(c); }); };
   drawSb();
-  $("sbCopy").onclick=e=>{ copyText(sbPrompt(),e.currentTarget); $("sbNext").innerHTML="<b>Copied!</b> Now open ChatGPT, attach her character sheet, paste and send."; };
+  $("sbCopy").onclick=e=>{ copyText(sbPrompt(),e.currentTarget); $("sbNext").innerHTML="<b>Copied!</b> Now open ChatGPT, attach her character sheet (+ → Add from library), paste and send."; };
   $("mvSend").onclick=e=>{ sendToDC("move", "Make it move: "+mvWhatTxt(), { character_id: scWho?scWho.id:null, what: ($("mvWhat").value||"").trim(), say: ($("mvSay").value||"").trim() }, e.currentTarget, "Make it move"); };
   $("sbSend").onclick=e=>{ sendToDC("video_plan", "Video plan: "+(($("sbIdea").value||"").trim()||sbStyle), { character_id: scWho?scWho.id:null, idea: ($("sbIdea").value||"").trim(), style: sbStyle, scenes: sbLen }, e.currentTarget, "Make my video plan"); };
   $("mvCopy").onclick=e=>{ copyText(mvPrompt(),e.currentTarget); $("mvNext").innerHTML="<b>Copied!</b> Now open your video app, add your ONE picture, paste and tap Generate."; };
