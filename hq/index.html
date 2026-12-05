@@ -179,6 +179,10 @@ body.cb-on .shell,body.wide .shell{grid-template-columns:220px minmax(0,1fr)}
 .mc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;padding:4px 16px 16px}
 .mc-grid figure{margin:0}.mc-grid img{width:100%;aspect-ratio:9/16;object-fit:cover;border-radius:12px;background:#eee;display:block}
 .mc-grid figcaption{margin-top:4px;line-height:1.3}
+.mv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:14px;margin-top:12px}
+.mv-grid figure{margin:0}.mv-grid video{width:100%;aspect-ratio:9/16;object-fit:cover;border-radius:12px;background:#111;display:block}
+.mv-grid figcaption{margin-top:6px;line-height:1.3;font-weight:600}
+.mv-grid .sr-row{display:flex;gap:6px;margin-top:6px}.mv-grid .sr-row .btn{padding:4px 10px;font-size:13px;text-decoration:none}
 body.cb-on .side,body.wide .side{display:none}
 .cb-prog{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;margin:0 0 14px;padding:10px 14px;border-radius:14px;background:rgba(4,6,12,.82);border:1px solid rgba(155,230,255,.2);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
 .cb-prog-bar{position:absolute;left:0;right:0;bottom:0;height:3px;background:rgba(155,230,255,.12);border-radius:0 0 14px 14px;overflow:hidden}
@@ -703,6 +707,14 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
         <h2 style="margin-top:0">🎬 Ready to film</h2>
         <p class="tiny">Reels and product videos Dream Cast planned for you. On your computer, open Claude (with Claude in Chrome) and say the line on the card. Claude reads the plan from here and films it in your video app. No copy and paste.</p>
         <div id="rtfList"></div>
+      </div>
+      <div class="panel mc">
+        <h2 style="margin-top:0">🎞 My videos</h2>
+        <p class="tiny">Your finished videos, all in one place. Tap the button, pick the video on your phone or computer, and it saves here.</p>
+        <button class="btn" type="button" id="mvAdd">+ Add a finished video</button>
+        <input type="file" id="mvFile" accept="video/mp4,video/quicktime,video/webm" hidden>
+        <p class="tiny" id="mvStatus" hidden></p>
+        <div id="mvList" class="mv-grid"></div>
       </div>
       <div class="panel mc">
         <h2 style="margin-top:0">My creations</h2>
@@ -2383,7 +2395,7 @@ function drawShoot(){
 // Ready to film: plans Dream Cast saved (video_plans). Director Mode reads the packet in each card's "Director packet".
 async function loadPlans(){
   const wrap = $("readyToFilm"), list = $("rtfList"); if(!wrap || !list) return;
-  const { data, error } = await sb.from("video_plans").select("id,kind,title,start_path,packet,updated_at").eq("filmed",false).order("updated_at",{ascending:false}).limit(20);
+  const { data, error } = await sb.from("video_plans").select("id,kind,title,character_id,start_path,packet,updated_at").eq("filmed",false).order("updated_at",{ascending:false}).limit(20);
   list.innerHTML = ""; if(error || !data || !data.length){ wrap.hidden = true; return; } wrap.hidden = false;
   data.forEach(p=>{
     const c = el("div","rtf"); c.id = "plan-"+p.id; c.dataset.title = p.title;
@@ -2395,14 +2407,62 @@ async function loadPlans(){
     const r = el("div","sr-row"); r.style.marginTop="6px";
     const cp = el("button","btn ghost","Copy what to say"); cp.type="button"; cp.dataset.label=cp.textContent; cp.onclick=()=>copyText(line,cp);
     const done = el("button","btn ghost","Filmed ✓ remove"); done.type="button"; done.onclick=async()=>{ await sb.from("video_plans").update({ filmed:true }).eq("id",p.id); loadPlans(); };
-    r.append(cp, done); b.append(r);
+    const up = el("button","btn","Upload the finished video"); up.type="button"; up.onclick=()=>pickVideo({ title:p.title, character_id:p.character_id, plan_id:p.id });
+    r.append(up, cp, done); b.append(r);
     const d = el("details"); d.className = "director-packet"; d.append(el("summary","tiny","Director packet (Claude reads this. Backup: copy it and paste it in Claude yourself.)"));
     const pre = el("pre"); pre.textContent = p.packet; const cpk = el("button","btn ghost","Copy the Director packet"); cpk.type="button"; cpk.dataset.label=cpk.textContent; cpk.onclick=()=>copyText(p.packet,cpk);
     d.append(pre, cpk); b.append(d); c.append(b); list.append(c);
   });
 }
+// My videos: finished videos the member uploads (my_videos rows + files in the private "my-videos" bucket).
+const MV_BUCKET = "my-videos";
+let mvPending = null;
+function pickVideo(meta){ mvPending = meta || null; const f = $("mvFile"); if(f){ f.value = ""; f.click(); } }
+function mvSay(t){ const s = $("mvStatus"); if(!s) return; s.textContent = t || ""; s.hidden = !t; }
+async function uploadVideo(file, meta){
+  if(!file) return;
+  if(!/^video\//.test(file.type||"video/mp4")){ toast("That isn't a video file."); return; }
+  if(file.size > 250*1024*1024){ toast("That video is over 250 MB. Try a shorter or smaller one."); return; }
+  if(!me){ toast("Please sign in again."); return; }
+  const def = (meta && meta.title) || file.name.replace(/\.[^.]+$/,"").replace(/[_-]+/g," ").trim() || "My video";
+  const title = meta && meta.title ? def : (prompt("Name this video:", def) || "").trim();
+  if(!title) return;
+  const ext = (file.name.match(/\.(mp4|mov|webm)$/i)||[".mp4"])[0].toLowerCase();
+  const path = me.id + "/" + Date.now() + "-" + Math.random().toString(36).slice(2,8) + ext;
+  $("mvAdd").disabled = true; mvSay("Saving “"+title+"”… keep this page open.");
+  const { error:upErr } = await sb.storage.from(MV_BUCKET).upload(path, file, { contentType: file.type || "video/mp4", upsert:false });
+  if(upErr){ $("mvAdd").disabled = false; mvSay(""); toast("Couldn't save the video. Try again."); return; }
+  const row = { title:title.slice(0,200), video_path:path, character_id:(meta&&meta.character_id)||null, plan_id:(meta&&meta.plan_id)||null };
+  const { error } = await sb.from("my_videos").insert(row);
+  $("mvAdd").disabled = false; mvSay("");
+  if(error){ await sb.storage.from(MV_BUCKET).remove([path]); toast("Couldn't save the video. Try again."); return; }
+  if(meta && meta.plan_id) await sb.from("video_plans").update({ filmed:true }).eq("id", meta.plan_id);
+  toast("Saved to My videos 🎞"); if(meta && meta.plan_id) loadPlans(); loadMyVideos();
+  const p = document.querySelector('[data-pane="creations"]'); if(p && !p.hidden) $("mvList").scrollIntoView({ behavior:"smooth", block:"nearest" });
+}
+async function loadMyVideos(){
+  const box = $("mvList"); if(!box) return;
+  const { data, error } = await sb.from("my_videos").select("id,title,video_path,created_at").order("created_at",{ascending:false});
+  box.innerHTML = "";
+  if(error){ box.append(el("p","tiny","Couldn't load your videos. Refresh and try again.")); return; }
+  if(!data || !data.length){ box.append(el("p","tiny","No videos yet. When Claude films one for you, add it here so your work lives in one place.")); return; }
+  data.forEach(v=>{
+    const f = el("figure"); const vid = el("video"); vid.controls = true; vid.preload = "metadata"; vid.playsInline = true; f.append(vid, el("figcaption",null,v.title));
+    const r = el("div","sr-row"); const dl = el("a","btn ghost","Download"); dl.target="_blank"; dl.rel="noopener";
+    const rm = el("button","btn ghost","Remove"); rm.type="button";
+    rm.onclick=async()=>{ if(!confirm("Remove “"+v.title+"” from My videos? This deletes the saved copy.")) return; await sb.storage.from(MV_BUCKET).remove([v.video_path]); await sb.from("my_videos").delete().eq("id",v.id); loadMyVideos(); };
+    r.append(dl, rm); f.append(r); box.append(f);
+    sb.storage.from(MV_BUCKET).createSignedUrl(v.video_path, 3600).then(({data:d})=>{ if(d && d.signedUrl){ vid.src = d.signedUrl + "#t=0.5"; dl.href = d.signedUrl; } });
+    sb.storage.from(MV_BUCKET).createSignedUrl(v.video_path, 3600, { download: (v.title.replace(/[^\w .-]+/g,"").trim()||"video") + ".mp4" }).then(({data:d})=>{ if(d && d.signedUrl) dl.href = d.signedUrl; });
+  });
+}
+document.addEventListener("DOMContentLoaded", ()=>{
+  const a = $("mvAdd"), f = $("mvFile"); if(!a || !f) return;
+  a.onclick = ()=>pickVideo(null);
+  f.onchange = ()=>{ const file = f.files && f.files[0]; const m = mvPending; mvPending = null; uploadVideo(file, m); };
+});
 async function loadCreations(){
-  loadPlans();
+  loadPlans(); loadMyVideos();
   const box = $("mcAlbum"); if(!box) return;
   if(!scChars.length){ try{ await loadScWho(); }catch(e){} }
   const { data, error } = await sb.from("shoot_list").select("id,title,category,character_id,picture_path,created_at").not("picture_path","is",null).order("created_at",{ascending:false});
