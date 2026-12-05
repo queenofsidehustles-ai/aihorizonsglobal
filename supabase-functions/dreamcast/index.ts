@@ -192,7 +192,8 @@ const TOOLS = [
   },
 ];
 
-const pron = (c: Char) => (/^A man\b/.test(c.lock || "") ? { he: "he", his: "his", one: "him" } : { he: "she", his: "her", one: "her" });
+const isMan = (lock?: string) => { const s = String(lock || "").split(/[.;]/)[0]; return /\b(man|male|gentleman|guy|boy|father|husband)\b/i.test(s) && !/\b(woman|female|lady|girl)\b/i.test(s); };
+const pron = (c: Char) => (isMan(c.lock) ? { he: "he", his: "his", one: "him" } : { he: "she", his: "her", one: "her" });
 const sheetRule = (n: string) => `If my attached picture is a character sheet showing ${n} from several angles, it is the SAME person. Show only ONE ${n} in each picture.`;
 const refLock = (c: Char) => { const p = pron(c); return `Use my attached picture or character sheet of ${c.name} as the exact reference. Keep ${p.his} face, skin tone, undertone, hair and body shape exactly the same. Do not beautify, slim or change ${p.his} age. ${sheetRule(c.name)} The sheet sets only ${p.his} face, skin, hair and body, never the clothes: dress ${p.one} for the scene (if no outfit is named, a stylish outfit that fits the scene, never the sheet's plain top, sports bra, leggings or workout clothes).\n\nWho ${c.name} is: ${c.lock}`; };
 
@@ -811,7 +812,7 @@ Deno.serve(async (req) => {
     try {
       if (m.method === "initialize") {
         const want = (m.params?.protocolVersion as string) || VERSIONS[0];
-        out.push({ jsonrpc: "2.0", id: m.id, result: { protocolVersion: VERSIONS.includes(want) ? want : VERSIONS[1], capabilities: { tools: { listChanged: false } }, serverInfo: { name: "dream-cast", title: "Dream Cast", version: "1.6.3" }, instructions: INSTRUCTIONS } });
+        out.push({ jsonrpc: "2.0", id: m.id, result: { protocolVersion: VERSIONS.includes(want) ? want : VERSIONS[1], capabilities: { tools: { listChanged: false } }, serverInfo: { name: "dream-cast", title: "Dream Cast", version: "1.6.4" }, instructions: INSTRUCTIONS } });
       } else if (m.method === "ping") {
         out.push({ jsonrpc: "2.0", id: m.id, result: {} });
       } else if (m.method === "tools/list") {
