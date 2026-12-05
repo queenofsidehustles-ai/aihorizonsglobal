@@ -650,7 +650,7 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
           <p class="tiny" id="mvWho" style="margin:8px 0 0"></p>
           <p class="tiny cb-l" style="margin-bottom:4px">Quick ideas (tap one, or say your own):</p>
           <div class="chips" id="mvIdeas"></div>
-          <label class="tiny cb-l" for="mvWhat">What should happen in the video?</label>
+          <label class="tiny cb-l" for="mvWhat">What should happen in the video? <span style="font-weight:400">Use only what's in the picture: no glass in her hand, no sipping.</span></label>
           <div class="mv-in"><input type="text" id="mvWhat" maxlength="240" placeholder="Like: she pours a green smoothie and takes a sip"><button class="mv-mic" type="button" data-for="mvWhat" aria-label="Speak instead of typing">🎤</button></div>
           <label class="tiny cb-l" for="mvSay">What does she say? (optional, one or two short sentences)</label>
           <div class="mv-in"><input type="text" id="mvSay" maxlength="200" placeholder="Like: This is my secret morning boost!"><button class="mv-mic" type="button" data-for="mvSay" aria-label="Speak instead of typing">🎤</button></div>
@@ -2590,7 +2590,7 @@ const MV_IDEAS=[
 function mvWhatTxt(){ return ($("mvWhat").value||"").trim() || "a natural moment from the picture"; }
 function mvPrompt(){
   const say = ($("mvSay").value||"").trim();
-  return `Vertical 9:16 video, about 8 seconds, starting from this exact picture. Keep her face, hair, outfit and the background exactly the same the whole time. What happens: ${mvWhatTxt()}. Anything she holds stays in her hands and is used the right way (she drinks only from a cup or glass). Nothing appears or disappears. Natural, small movements. Steady camera with a slow push-in, natural light.` + (say ? ` She looks at the camera and says: "${say}"` : " No talking.") + " Natural background sound, no music, no text on screen.";
+  return `Vertical 9:16 video, about 8 seconds, starting from this exact picture. Keep her face, hair, outfit and the background exactly the same the whole time. What happens: ${mvWhatTxt()}. Anything she holds stays in her hands and is used the right way (she drinks only from a cup or glass). She only uses things already in the picture: if something in the action isn't there (like a glass), skip that part instead of using something else. Nothing appears or disappears. Natural, small movements. Steady camera with a slow push-in, natural light.` + (say ? ` She looks at the camera and says: "${say}"` : " No talking.") + " Natural background sound, no music, no text on screen.";
 }
 function mvAskMsg(){
   const say = ($("mvSay").value||"").trim();
