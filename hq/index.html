@@ -1837,7 +1837,7 @@ function srDrawBoard(box){
     if(!pnl) br.append(srCopyBtn("Copy film prompt", s.film_prompt||"", "line sm"));
     const ck=el("label","sr-check"); if(pnl) ck.hidden=true; const inp=el("input"); inp.type="checkbox"; inp.checked=!!s.filmed; inp.onchange=async()=>{ s.filmed=inp.checked; await sb.from("story_scenes").update({ filmed:inp.checked }).eq("id", s.id); }; ck.append(inp,"Filmed"); br.append(ck);
     d.append(br); c.append(pic,d); box.append(c); });
-  box.append(Object.assign(el("p","sr-hint","Scene pictures: in your Dream Cast chat, attach your character sheets (+ → Add from library) and paste what you copied. Each picture lands on its card here."),{style:"margin-top:8px"}));
+  box.append(Object.assign(el("p","sr-hint","Attach the character sheets once at the start of the chat (type @ and the name). Clothes changed? Add: same outfit as her sheet. A picture showed in ChatGPT but not here? Say: @Dream Save that picture to scene 3 (use the right number), then tap I'm back. Check now."),{style:"margin-top:8px"}));
   srMoveChooser(box, x, tool);
   if(pnl){ srMakeCard(box, x, e); srWatch(); return; }
   { const tc=el("div","sr-card"); const tr=el("div","sr-row"); tr.append(el("span","sr-q","Which video tool?"));
