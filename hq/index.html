@@ -1878,7 +1878,7 @@ function srMoveChooser(box, x, tool){
 function srVoiceFor(name){
   const n=String(name||"").trim().toLowerCase(), ch=(sr.chars||[]).find(c=>c.name.toLowerCase()===n), m=((sr.cur&&sr.cur.cast_list)||[]).find(c=>String(c.name).toLowerCase()===n);
   if(ch && ch.voice && ch.voice.voice) return { voice:ch.voice.voice, direction:ch.voice.direction||vcDirection(ch.voice), ok:true, ch };
-  const man = ch ? /^A man\b/.test(ch.lock||"") : (m ? srIsMan(m) : false);
+  const man = ch ? isMan(ch.lock||"") : (m ? srIsMan(m) : false);
   // No saved voice: give each speaker a different standard voice, older-sounding when the story says so.
   const look=String((m&&(m.look||m.about))||(ch&&ch.lock)||""), age=/\b(5\d|6\d|7\d|8\d)s\b|elder|grand|mother-in-law|father-in-law/i.test(look+" "+((m&&m.role)||""))?"Elder":/\b(late teens|early 20s|20s)\b/i.test(look)?"Young":"Adult";
   const pool=VC_POOL[man?"Man":"Woman"][age], idx=Math.max(0,srSpeakers().indexOf(name));
@@ -2049,6 +2049,8 @@ function srDrawFinish(box){
 // Story Room → character designer. Set when she taps Build character on a cast card.
 let srCast = null;
 // Is this cast member a man? Uses the series' own answer when it has one, otherwise a careful guess she can switch.
+// Is this character a man? Reads the first sentence of the look ("A man", "A handsome Black man in his 40s", "A tall gentleman").
+function isMan(lock){ const t=String(lock||"").split(/[.;]/)[0]; return /\b(man|male|gentleman|guy|boy|father|husband)\b/i.test(t) && !/\b(woman|female|lady|girl)\b/i.test(t); }
 function srIsMan(m){ if(m.gender) return /^m/i.test(m.gender); const t=[m.role,m.about,m.look].join(" "); return /\b(man|male|he|his|him|beard|bearded|groom|brother|uncle|husband|father|son|boyfriend|gentleman)\b/i.test(t) && !/\b(woman|she)\b/i.test(t); }
 function srLookFor(c){ const l=String(c.look||"").trim(); return (/^a (wo)?man\b/i.test(l) ? l : (c.man?"A man. ":"A woman. ")+l).slice(0,4000); }
 function srCastApply(){
@@ -2825,7 +2827,7 @@ function cbPrompt(){
 function cbScenePrompt(){
   const who = cbWho || {name:"your character", lock:cbLock()};
   const sc = CB.scene.find(x=>x[0]===cb.scene);
-  const she = /^A man\b/.test(who.lock) ? "he" : "she";
+  const she = isMan(who.lock) ? "he" : "she";
   let act = sc[1].replace(/\bher\b/g, she==="he"?"his":"her");
   const p = [];
   p.push(`Use my attached photo of ${who.name} as the exact reference. Keep the same face, skin tone, hair and features exactly the same. Do not beautify or change the age. ${sheetRule(who.name)}`);
@@ -2838,7 +2840,7 @@ function cbScenePrompt(){
 function cbMovePrompt(){
   const who = cbWho || {name:"the person", lock:cbLock()};
   const sc = CB.scene.find(x=>x[0]===cb.scene);
-  const his = /^A man\b/.test(who.lock||"");
+  const his = isMan(who.lock||"");
   const act0 = his ? sc[1].replace(/\bher\b/g,"his") : sc[1];
   return `Vertical 9:16 video, 8 seconds, starting from this exact picture. Keep ${who.name}'s face, hair and outfit exactly the same. ${who.name} ${act0.replace(/^holding/,"holds").replace(/^opening/,"opens").replace(/^sitting/,"sits").replace(/^full-length mirror selfie/,"takes a mirror selfie").replace(/^cooking/,"cooks").replace(/^at the gym/,"rests at the gym").replace(/^working/,"works").replace(/^in a dramatic close-up/,"reacts in a dramatic close-up").replace(/^styled/,"arranges a styled shot")}. Natural small movements, a slow camera push-in. ${who.name} says: "[YOUR LINE, one or two short sentences]" Natural background sound, no music, no text on screen.`;
 }
@@ -2946,11 +2948,11 @@ function vcRow(c){
   if(v){ const p=el("button","btn ghost","▶"); p.type="button"; p.style.padding="4px 10px"; p.title="Hear "+c.name;
     p.onclick=async()=>{ p.disabled=true; p.textContent="…"; try{ new Audio(await vcSpeak(v.line||`Hi, I'm ${c.name}.`, v.voice, vcDirection(v))).play(); }catch(e){ toast(vcErr(e)); if(e.message==="nokey") vcOpen(c); } p.disabled=false; p.textContent="▶"; };
     row.append(p); }
-  const b=el("button","btn"+(v?" ghost":""), v?"Change":"Give "+(/^A man\b/.test(c.lock||"")?"him":"her")+" a voice"); b.type="button"; b.style.padding="4px 10px"; b.onclick=()=>vcOpen(c);
+  const b=el("button","btn"+(v?" ghost":""), v?"Change":"Give "+(isMan(c.lock||"")?"him":"her")+" a voice"); b.type="button"; b.style.padding="4px 10px"; b.onclick=()=>vcOpen(c);
   row.append(b); return row;
 }
 function vcOpen(c, onSaved){
-  const man=/^A man\b/.test(c.lock||""), cur=c.voice||{};
+  const man=isMan(c.lock||""), cur=c.voice||{};
   const st={ gender:cur.gender||(man?"Man":"Woman"), age:cur.age||"Adult", accent:cur.accent||"American", strength:cur.strength||"Clear", tone:cur.tone||"Warm", say_names:cur.say_names||"",
     line:cur.line||`Hi, I'm ${c.name}. You will not believe what happened today.`, pick:cur.voice||"", opts:[] };
   const ov=el("div","vc-ov"), box=el("div","vc-box"); ov.append(box); document.body.append(ov);
@@ -3155,7 +3157,7 @@ document.querySelector(".dcd-stage-wrap")?.addEventListener("click",()=>toast("T
 
 }
 function cbHomeWho(){ if(cbWho) return cbWho; const n=($("cbName")&&$("cbName").value||"").trim(); return {name:n||"my character", lock:cbLock()}; }
-function cbHer(w){ return /^A man\b/.test(w.lock||"") ? ["he","his","him"] : ["she","her","her"]; }
+function cbHer(w){ return isMan(w.lock||"") ? ["he","his","him"] : ["she","her","her"]; }
 function cbSheetPrompt(){ const w=cbHomeWho(), [he,his]=cbHer(w); return `Create a professional character reference sheet of this exact person, ${w.name}. One wide 16:9 image on a plain light gray background, laid out like this:\n- Top row: 4 full-body views of ${w.name} standing relaxed: front, left side, right side and back.\n- Bottom left: 2 face close-ups: straight on, and three-quarter.\n- Right side: a clean panel with the name "${w.name}" at the top and short labeled lines: age, face shape, skin tone and undertone, eyes, nose, lips, brows, hair, body type, makeup, and any jewelry or piercings (say which side).\n\nIt is the SAME person in every view. Keep the face, skin tone, hair, makeup, body shape and proportions exactly the same as my attached picture. Do not beautify or change ${his} age.\nSame plain fitted black top and pants and white sneakers in every view. Soft even studio light, calm expression with a slight smile. No props, no logos, no watermark. Spell every word clearly.\n\nWho ${w.name} is: ${w.lock}\n\nBefore you make it: if anything about ${his} look is unclear or doesn't match the picture (like hair color, or which side a piercing or mark is on), ask me up to 2 short questions first. If everything is clear, make it right away.`; }
 function cbStarter(){ const w=cbHomeWho(), [he,his]=cbHer(w); return `For this whole chat, my attached picture is my character, ${w.name}. ${sheetRule(w.name)}\nIn every picture you make in this chat: keep ${his} face, skin tone, undertone, hair and body exactly the same as the attached picture. Do not beautify, slim or change ${his} age. Natural photo look: real skin texture, healthy glow and flattering light. No plastic skin or heavy beauty filters. Vertical 9:16. No text, logos or watermarks.\nWho ${w.name} is: ${w.lock}\nIf something I ask would change ${his} look and it's unclear (like hair color, or which side a mark is on), ask me one short question first.\nSay "Ready" and wait. Then I'll tell you scenes in a few words, and you make each picture.`; }
 function cbProject(){ const w=cbHomeWho(), [he,his]=cbHer(w); return `You are my picture studio for my character, ${w.name}.\n\nWho ${w.name} is: ${w.lock}\n\nRules for every picture:\n1. Always use the picture or character sheet I attach (or the one in this project's files) as ${w.name}'s exact reference. Keep ${his} face, skin tone, undertone, hair and body shape exactly the same. Do not beautify, slim or change ${his} age.\n2. A character sheet shows the SAME person from several angles. Show only ONE ${w.name} in each picture.\n3. If I attach another picture (an outfit or a place), use it only for that: the outfit, or the setting. Never copy anyone else's face or body.\n4. Natural photo look: real skin texture, healthy glow, flattering light. Keep ${w.name} as attractive as in the reference. No plastic skin or heavy beauty filters.\n5. Vertical 9:16 unless I ask for something else. No text, logos or watermarks.\n6. When I describe a scene in a few words, fill in the details yourself and make the picture right away, keeping ${w.name}'s look the same.\n7. If something I ask would change ${w.name}'s look and it's unclear (like hair color, or which side a piercing or mark is on), ask me one short question first. Otherwise don't ask, just make it.`; }
