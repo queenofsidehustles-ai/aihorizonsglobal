@@ -662,6 +662,13 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
           <button class="btn ghost" type="button" id="mvAsk" data-label="Creative: have my AI write it" style="margin-top:8px">Creative: have my AI write it</button>
           </details>
           <p class="tiny" id="mvNext" aria-live="polite" style="margin:8px 0 0"></p>
+          <div class="mv-dm" style="margin-top:16px;padding:12px 14px;border:2px dashed #c9a2c0;border-radius:14px;background:#fff8fd">
+            <p class="tiny cb-l" style="margin:0 0 4px"><b>🎬 Done for you: Director Mode</b> <span style="font-weight:400">· needs Claude on a computer</span></p>
+            <p class="tiny" style="margin:0 0 8px">Tap the picture you want to move, fill in what happens above, then tap Send. Claude puts the picture in Flow, makes the clip and downloads it for you.</p>
+            <div id="mvPics" style="display:flex;gap:8px;overflow-x:auto;padding-bottom:6px"><p class="tiny">Loading your pictures…</p></div>
+            <button class="btn" type="button" id="mvDirector" style="margin-top:8px">🎬 Send to Director Mode</button>
+            <p class="tiny" id="mvDmMsg" aria-live="polite" style="margin:8px 0 0"></p>
+          </div>
           <details class="tiny" style="margin-top:8px"><summary>What's the difference?</summary><p><b>Quick</b> turns your words into a ready prompt right away. <b>Creative</b> copies a message for your own Claude or ChatGPT. Paste it, add your picture, and your AI writes a fresh, more detailed prompt for you.</p></details>
           <ol class="steps easy">
             <li>Open your video app. <a href="https://labs.google/fx/tools/flow" target="_blank" rel="noopener noreferrer">Open Google Flow</a> (recommended).</li>
@@ -2430,7 +2437,7 @@ async function loadPlans(){
     const c = el("div","rtf"); c.id = "plan-"+p.id; c.dataset.title = p.title;
     const im = el("img"); im.alt = p.title; if(p.start_path) shootUrl(p.start_path).then(u=>{ if(u) im.src=u; }); c.append(im);
     const b = el("div"); b.style.flex = "1"; b.style.minWidth = "0";
-    b.append(el("div","tag", p.kind==="reel" ? "Scene Drops reel" : "Product video"), el("h4",null,p.title));
+    b.append(el("div","tag", p.kind==="reel" ? "Scene Drops reel" : p.kind==="clip" ? "One clip · Director Mode" : "Product video"), el("h4",null,p.title));
     const line = `Director Mode: film my "${p.title}"`;
     b.append(el("div","tiny","Say this to Claude on your computer:"), el("div","say",line));
     const r = el("div","sr-row"); r.style.marginTop="6px";
@@ -2605,7 +2612,61 @@ function sbPrompt(){
   const secs = {3:15,5:30,7:30}[sbLen];
   return `I'm attaching ${who}'s character sheet. Plan a vertical video, about ${secs} seconds, in ${sbLen} scenes, starring ${who}.\nIdea: ${idea}\nKind of video: ${sbStyle}\n\nStep 1. Write the storyboard. For each scene give:\n- Scene number and seconds (like 0-3s)\n- Visual: what we see\n- Camera: the shot (close-up, wide, slow push-in...)\n- POV: whose eyes we see it through\n- Action: what moves or happens\n- Line: what ${who} says, if anything (one short sentence)\nKeep it simple and real. Nothing appears or disappears. ${who} looks exactly like the sheet in every scene. ${sheetRule(who)}\n\nStep 2. Make ONE storyboard picture: all ${sbLen} scenes in a numbered grid of small vertical frames, the same ${who} in every frame.\n\nStep 3. Under the storyboard, give me for each scene:\n- Picture prompt: to make that scene's starting picture of ${who}.\n- Video prompt: under 80 words, vertical 9:16, starts from that picture, natural small movements, natural sound, no music, no text on screen.\n\nIf the idea is unclear, ask me one short question first. When we're done, I'll say "Make the scene 1 picture" and we'll go scene by scene.`;
 }
+// Director Mode for one clip: the member picks a saved picture; the plan (with a self-contained packet) goes to Ready to film.
+let mvPick=null;
+async function mvLoadPics(){
+  const box=$("mvPics"); if(!box) return;
+  const { data } = await sb.from("shoot_list").select("id,title,character_id,picture_path,created_at").not("picture_path","is",null).order("created_at",{ascending:false}).limit(12);
+  box.innerHTML=""; const rows=data||[];
+  if(!rows.length){ box.append(el("p","tiny","No saved pictures yet. Make one in 2 Make posts first.")); return; }
+  rows.forEach((r,i)=>{ const b=el("button"); b.type="button"; b.title=r.title||"Picture"; b.style.cssText="flex:0 0 auto;width:76px;height:112px;padding:0;border-radius:10px;overflow:hidden;border:3px solid transparent;background:#eee;cursor:pointer";
+    const im=el("img"); im.alt=r.title||""; im.style.cssText="width:100%;height:100%;object-fit:cover"; shootUrl(r.picture_path).then(u=>{ if(u) im.src=u; }); b.append(im);
+    b.onclick=()=>{ mvPick=r; box.querySelectorAll("button").forEach(x=>x.style.borderColor="transparent"); b.style.borderColor="#7a1f5c"; $("mvDmMsg").textContent="Picked: "+(r.title||"this picture"); };
+    box.append(b); if(i===0) b.click(); });
+}
+function mvPacket(title, path, prompt){
+  return `DIRECTOR MODE · ONE CLIP: "${title}"
+Work in her Chrome with Claude in Chrome. Never buy credits, upgrade, post, share or delete anything. Never type passwords.
+
+1. Get the picture link. In her studio tab (aihorizonsglobal.com/hq, signed in) run this JavaScript and keep the link it returns:
+(await sb.storage.from("scene-pictures").createSignedUrl("${path}", 3600)).data.signedUrl
+
+2. Open flow.google.com in a new tab and start a New project.
+
+3. Open the settings chip next to the arrow: Video → Frames → 9:16, model Veo 3.1 - Lite, x1. Read the credit cost shown (about 10). Tell her the cost and wait for her yes.
+
+4. Put the picture in Flow yourself (no dragging, no file window). In the Flow tab run this JavaScript, with the link from step 1 in place of LINK:
+window.__dcFiles=[]; { const b=await fetch("LINK").then(r=>r.blob()); window.__dcFiles.push(new File([b],"start.jpg",{type:b.type||"image/jpeg"})); }
+if(!window.__dcPatched){ const o=HTMLInputElement.prototype.click; HTMLInputElement.prototype.click=function(){ if(this.type==="file"&&window.__dcFiles&&window.__dcFiles.length){ const dt=new DataTransfer(); dt.items.add(window.__dcFiles.shift()); this.files=dt.files; this.dispatchEvent(new Event("change",{bubbles:true})); return; } return o.call(this); }; window.__dcPatched=1; }
+Then click Start, then Upload media. The picture appears (start.jpg). Click Add to prompt.
+
+5. Paste this prompt in the prompt box and click the arrow:
+${prompt}
+
+6. If Flow says the prompt is about "prominent people", remove any names from the prompt and generate again (she is not charged for the failed try).
+
+7. When the clip is ready, look at it: same face, outfit and place as the picture. If the face drifted, ask her before trying once more. Download it (720p) and tell her it's in her Downloads. You can't hear sound, so ask her to listen.
+
+8. When she's happy, tell her to tap "Filmed ✓ remove" on this card in My creations → Ready to film.`;
+}
+async function mvSendDirector(btn){
+  const msg=$("mvDmMsg");
+  if(!mvPick){ msg.textContent="Tap a picture first."; return; }
+  const { data:{ session } } = await sb.auth.getSession(); if(!session){ msg.textContent="Please sign in again."; return; }
+  const who=(scChars||[]).find(c=>c.id===mvPick.character_id);
+  const what=($("mvWhat").value||"").trim();
+  const title=((who?who.name+" · ":"")+(what||mvPick.title||"one clip")).slice(0,70);
+  const prompt=mvPrompt();
+  btn.disabled=true;
+  const { error } = await sb.from("video_plans").insert({ user_id:session.user.id, kind:"clip", title, character_id:mvPick.character_id||null, start_path:mvPick.picture_path, packet:mvPacket(title, mvPick.picture_path, prompt), filmed:false });
+  btn.disabled=false;
+  if(error){ console.log(error); msg.textContent="Couldn't send it. Try again."; return; }
+  const line=`Director Mode: film my "${title}"`;
+  msg.innerHTML=""; msg.append(el("b",null,"Sent ✓ "), "It's in My creations → Ready to film. On your computer, tell Claude: ", el("span","say",line), " ");
+  const cp=el("button","btn ghost","Copy what to say"); cp.type="button"; cp.style.cssText="padding:4px 10px;font-size:13px"; cp.dataset.label=cp.textContent; cp.onclick=()=>copyText(line,cp); msg.append(cp);
+}
 function initMove(){ if(initMove.done) return; initMove.done=1;
+  mvLoadPics(); $("mvDirector").onclick=e=>mvSendDirector(e.currentTarget);
   $("mvEasy").onclick=e=>copyText("Make it move",e.currentTarget);
   const ss=$("sbStyle"), sl=$("sbLen");
   const drawSb=()=>{ ss.innerHTML=""; ["Product video (UGC)","Mini story","Day in my life","How-to / tips"].forEach(t=>{ const c=el("button","chip",t); c.type="button"; c.setAttribute("aria-pressed",sbStyle===t); c.onclick=()=>{ sbStyle=t; drawSb(); }; ss.append(c); });
