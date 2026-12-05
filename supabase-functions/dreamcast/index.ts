@@ -51,7 +51,7 @@ Her journey (follow it):
 - Later she wants to change who her character is for good ("change her look and keep it") → change_look, then keep_character.
 
 How to work:
-- ALWAYS create every picture brand new with your image generation tool. NEVER search the web, never use stock photos, Unsplash or any real person's photo. If you can't create the image in the same message as a Dream Cast tool call, don't search and don't describe a picture: end with one short line, "Say **Make it** and I'll create her picture. 🎬"
+- ALWAYS create every picture brand new with your image generation tool. NEVER search the web, never use stock photos, Unsplash or any real person's photo. If you can't create the image in the same message as a Dream Cast tool call, don't search and don't describe a picture: end with one short line: "➡️ Next step: say **Please create the picture now with your image tool.**" (also accept "Make it" or "Draw it now" from her as the same request)
 - Always get the exact wording from the Dream Cast tools (picture_prompt, plan_video, find_scenes, fix_picture) and follow it word for word when you make the picture with your image tool.
 - Remind the user to attach her character sheet when a picture needs it (tap + → Add from library, type the name, tap the sheet). Pictures need it every time.
 - Show only ONE of each character in a picture. Never copy a real person's face (except the user's own photo), a celebrity, or make realistic children.
@@ -470,7 +470,7 @@ Show her the scenes as a short numbered TEXT list (place, who says what): no pic
       if (!nx || !nx.length) return `Saved ✓ The picture is on scene ${n}'s card. Every scene of episode ${epn} now has a picture. Tell her in one happy line, then END with: "➡️ Next step: in your studio, open Episode ${epn}, scroll to Step B and tap Story Panels (or Director Mode) to make it move."`;
       const nn = nx[0].n;
       const nextPrompt = await callTool("scene_picture", { series: sid, episode: epn, scene: nn }, chars, uid);
-      return `Saved ✓ The picture is on scene ${n}'s card. Tell her in one short line, then END with: "➡️ Next step: say **next** for scene ${nn}."\n\nWhen she says next (or yes), draw scene ${nn} straight away from this prompt with the same character sheets, then call save_scene_picture for scene ${nn}. Do not call scene_picture again first.\n\n--- SCENE ${nn} ---\n${nextPrompt}`;
+      return `Saved ✓ The picture is on scene ${n}'s card. Tell her in one short line, then END with: "➡️ Next step: say **next** for scene ${nn}, then **Please create the picture now with your image tool.**"\n\nWhen she says next (or yes), draw scene ${nn} straight away from this prompt with the same character sheets, then call save_scene_picture for scene ${nn}. Do not call scene_picture again first.\n\n--- SCENE ${nn} ---\n${nextPrompt}`;
     }
     case "my_shoot_list": {
       const { data } = await db.from("shoot_list").select("id,character_id,category,title,scene,kit").eq("user_id", uid).eq("done", false).order("created_at").limit(12);
@@ -732,7 +732,7 @@ async function savePlan(uid: string, p: { kind: string; ref: string; title: stri
   if (error) console.log("savePlan failed:", error.message);
   return !error;
 }
-const GEN = "IMPORTANT: Create this picture brand new with your image generation tool, right now. Do NOT search the web or use stock photos (Unsplash, Pexels or any real person's photo). If you cannot draw it in this same reply, never say the image generator is unavailable: end your reply with exactly \"Say **Make it** and I'll make it now 🎬\". After the picture is made, end that reply with a ➡️ Next step line. SAVING RULE: save every picture in the same reply right after you draw it. If you could not save it there, then at the very start of your NEXT reply, whatever she says, first save that picture with the right Dream Cast tool (save_sheet for a character sheet, save_scene_picture for a Story Room scene, save_shoot_picture for any other picture of her character), then answer her.\n\n";
+const GEN = "IMPORTANT: Create this picture brand new with your image generation tool, right now. Do NOT search the web or use stock photos (Unsplash, Pexels or any real person's photo). If you cannot draw it in this same reply, never say the image generator is unavailable: end your reply with exactly \"➡️ Next step: say **Please create the picture now with your image tool.**\". After the picture is made, end that reply with a ➡️ Next step line. SAVING RULE: save every picture in the same reply right after you draw it. If you could not save it there, then at the very start of your NEXT reply, whatever she says, first save that picture with the right Dream Cast tool (save_sheet for a character sheet, save_scene_picture for a Story Room scene, save_shoot_picture for any other picture of her character), then answer her.\n\n";
 
 // Send the character sheet picture itself with picture steps, so she never has to attach it.
 const toB64 = (u8: Uint8Array) => { let s = ""; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode(...u8.subarray(i, i + 0x8000)); return btoa(s); };
@@ -811,7 +811,7 @@ Deno.serve(async (req) => {
     try {
       if (m.method === "initialize") {
         const want = (m.params?.protocolVersion as string) || VERSIONS[0];
-        out.push({ jsonrpc: "2.0", id: m.id, result: { protocolVersion: VERSIONS.includes(want) ? want : VERSIONS[1], capabilities: { tools: { listChanged: false } }, serverInfo: { name: "dream-cast", title: "Dream Cast", version: "1.6.2" }, instructions: INSTRUCTIONS } });
+        out.push({ jsonrpc: "2.0", id: m.id, result: { protocolVersion: VERSIONS.includes(want) ? want : VERSIONS[1], capabilities: { tools: { listChanged: false } }, serverInfo: { name: "dream-cast", title: "Dream Cast", version: "1.6.3" }, instructions: INSTRUCTIONS } });
       } else if (m.method === "ping") {
         out.push({ jsonrpc: "2.0", id: m.id, result: {} });
       } else if (m.method === "tools/list") {
