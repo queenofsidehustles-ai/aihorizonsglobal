@@ -704,6 +704,11 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
         <p class="tiny">Reels and product videos Dream Cast planned for you. On your computer, open Claude (with Claude in Chrome) and say the line on the card. Claude reads the plan from here and films it in your video app. No copy and paste.</p>
         <div id="rtfList"></div>
       </div>
+      <div class="panel mc" id="myEpisodes" hidden>
+        <h2 style="margin-top:0">🎬 My episodes</h2>
+        <p class="tiny">Every episode video you made in Story Room. Tap Download to save it to your phone or computer.</p>
+        <div id="epList"></div>
+      </div>
       <div class="panel mc">
         <h2 style="margin-top:0">My creations</h2>
         <p class="tiny">Every picture Dream Cast saved from ChatGPT, sorted by character. Tap a name to open their album, tap a picture to open or save it.</p>
@@ -1792,6 +1797,7 @@ function srDrawBoard(box){
   const x=sr.cur; if(!x){ srGo("list"); return; } const e=srEp(), tool=srTool();
   box.append(srHead("Episode "+e.n+" storyboard", e.title||""));
   const r=el("div","sr-row"); r.style.marginTop="12px"; const back=el("button","sr-back","Back to my series"); back.type="button"; back.onclick=()=>srGo("series"); const all=el("button","sr-back","All my series"); all.type="button"; all.onclick=()=>srGo("list"); r.append(back, all); box.append(r);
+  if(epVid(x, e.n)){ const slot=el("div"); box.append(slot); const s1=sr.scenes.find(q=>q.picture_path && sr.urls[q.picture_path] && sr.urls[q.picture_path].url); epCard(x, e.n, s1?sr.urls[s1.picture_path].url:"").then(c=>{ if(c) slot.append(c); }); }
   if(!sr.scenes.length){
     const say=`Storyboard episode ${e.n} of ${x.title}`;
     const c=el("div","sr-card hot"); c.append(el("div","sr-q","This episode needs its storyboard")); const ol=el("ol"); const l1=el("li"); l1.append("In your Dream Cast chat in ChatGPT, say: "); l1.append(el("span","sr-say",say)); ol.append(l1, el("li",null,"It plans every scene and saves them here as cards.")); c.append(ol);
@@ -1879,6 +1885,32 @@ function srVoiceFor(name){
   return { voice: pool[idx%pool.length], direction: vcDirection({ gender:man?"Man":"Woman", age, accent:"American", tone:"Warm" }), ok:false, ch, man };
 }
 function srSpeakers(){ const out=[]; sr.scenes.forEach(s=>{ if(s.who && s.line && !/^no one$/i.test(s.who) && !out.includes(s.who)) out.push(s.who); }); return out; }
+// Finished episodes are saved to the member's studio (my-videos bucket), so they are there on any device, any day.
+const EP_BUCKET="my-videos";
+function epVid(x, n){ const v=((x.choices||{}).videos||{})[String(n)]; return v && v.path ? v : null; }
+function epName(x, n, ext){ return `${String(x.title||"My series").replace(/[^\w &'-]+/g,"").trim()} - Episode ${n}.${ext||"mp4"}`; }
+async function epSave(x, n, blob, ext){
+  const { data:{ session } } = await sb.auth.getSession(); if(!session) return null;
+  const path=`${session.user.id}/episodes/${x.id}-e${n}.${ext||"mp4"}`;
+  await sb.storage.from(EP_BUCKET).remove([path]);
+  const up=await sb.storage.from(EP_BUCKET).upload(path, blob, { contentType: blob.type||"video/mp4" });
+  if(up.error){ console.log(up.error); return null; }
+  const videos=Object.assign({}, (x.choices||{}).videos||{}); videos[String(n)]={ path, ext:ext||"mp4", at:new Date().toISOString() };
+  const ch=Object.assign({}, x.choices||{}, { videos });
+  const { error } = await sb.from("story_series").update({ choices:ch }).eq("id", x.id); if(error){ console.log(error); return null; }
+  x.choices=ch; return videos[String(n)];
+}
+async function epCard(x, n, poster){
+  const v=epVid(x, n); if(!v) return null;
+  const [w, d] = await Promise.all([ sb.storage.from(EP_BUCKET).createSignedUrl(v.path, 3600), sb.storage.from(EP_BUCKET).createSignedUrl(v.path, 3600, { download: epName(x, n, v.ext) }) ]);
+  if(!w.data || !d.data) return null;
+  const c=el("div","sr-card hot"); c.style.marginTop="14px";
+  c.append(el("div","sr-q","🎬 Your finished episode"));
+  const vid=el("video"); vid.controls=true; vid.playsInline=true; vid.preload="metadata"; vid.src=w.data.signedUrl; if(poster) vid.poster=poster; vid.style.cssText="width:100%;max-width:300px;border-radius:14px;display:block;margin:10px 0;background:#000";
+  const a=el("a","sr-btn","⬇ Download my video"); a.href=d.data.signedUrl; a.style.cssText="font-size:17px;padding:14px 22px;display:inline-block";
+  c.append(vid, a, Object.assign(el("p","sr-hint","Saved in your studio: it's here (and in My creations) on any device. Made it again? The newest one replaces this one."),{style:"margin-top:8px"}));
+  return c;
+}
 function srMakeCard(box, x, e){
   const c=el("div","sr-card"); c.style.marginTop="12px"; c.append(el("div","sr-q","🖼 Make my episode"));
   const pics=sr.scenes.filter(s=>s.picture_path && sr.urls[s.picture_path] && sr.urls[s.picture_path].url).length, all=sr.scenes.length, hasKey=!!vcKeyGet();
@@ -1895,10 +1927,13 @@ function srMakeCard(box, x, e){
   const st=el("p","sr-hint"), bar=el("div","mk-bar"), fill=el("i"); bar.append(fill); bar.hidden=true; const out=el("div"); out.style.marginTop="12px";
   go.onclick=async()=>{ go.disabled=true; bar.hidden=false; out.innerHTML="";
     try{ const r=await srRender(x, e, { status:t=>st.textContent=t, progress:f=>fill.style.width=Math.round(Math.min(1,Math.max(0,f))*100)+"%" });
-      st.textContent="Done ✓ Watch it with the sound on, then download it.";
-      const v=el("video"); v.controls=true; v.playsInline=true; v.src=r.url; v.style.cssText="width:100%;max-width:320px;border-radius:14px;display:block;margin-bottom:10px;background:#000";
-      const a=el("a","sr-btn sm","⬇ Download my episode"); a.href=r.url; a.download=`${x.title||"My series"} - Episode ${e.n}.${r.ext}`;
-      out.append(v, a); if(r.ext!=="mp4") out.append(Object.assign(el("p","sr-hint","Your browser saved it as a .webm video. If TikTok won't take it, make it again in the newest Google Chrome, which saves .mp4."),{style:"margin-top:8px"}));
+      st.textContent="Saving your video to your studio…";
+      const blob=await fetch(r.url).then(q=>q.blob()); const saved=await epSave(x, e.n, blob, r.ext);
+      const s1=sr.scenes.find(q=>q.picture_path && sr.urls[q.picture_path] && sr.urls[q.picture_path].url), poster=s1?sr.urls[s1.picture_path].url:"";
+      const card = saved ? await epCard(x, e.n, poster) : null;
+      if(card){ st.textContent="Done ✓ Saved in your studio. Watch it with the sound on, then tap Download my video."; out.append(card); setTimeout(()=>card.scrollIntoView({behavior:"smooth",block:"center"}),100); }
+      else { st.textContent="Done ✓ Download it now: this one couldn't be saved to your studio."; const v=el("video"); v.controls=true; v.playsInline=true; v.src=r.url; if(poster) v.poster=poster; v.style.cssText="width:100%;max-width:300px;border-radius:14px;display:block;margin-bottom:10px;background:#000";
+        const a=el("a","sr-btn","⬇ Download my video"); a.href=r.url; a.download=epName(x, e.n, r.ext); a.style.cssText="font-size:17px;padding:14px 22px;display:inline-block"; out.append(v, a); } if(r.ext!=="mp4") out.append(Object.assign(el("p","sr-hint","Your browser saved it as a .webm video. If TikTok won't take it, make it again in the newest Google Chrome, which saves .mp4."),{style:"margin-top:8px"}));
     }catch(err){ st.textContent = err && err.user ? err.user : "Something stopped it. Tap Make my episode to try again."; console.log(err); }
     go.disabled=false; go.textContent="▶ Make it again"; };
   c.append(go, bar, st, out);
@@ -1981,7 +2016,7 @@ async function srRender(x, e, ui){
   const stream=new MediaStream([...cv.captureStream(30).getVideoTracks(), ...dest.stream.getAudioTracks()]);
   const mime=["video/mp4;codecs=avc1.42E01E,mp4a.40.2","video/mp4","video/webm;codecs=vp9,opus","video/webm"].find(m=>window.MediaRecorder && MediaRecorder.isTypeSupported(m));
   if(!mime) throw fail("This browser can't make videos. Open Dream Cast Studio in Google Chrome on a computer and try again.");
-  const rec=new MediaRecorder(stream,{ mimeType:mime, videoBitsPerSecond:5000000 }), chunks=[]; rec.ondataavailable=ev=>{ if(ev.data && ev.data.size) chunks.push(ev.data); };
+  const rec=new MediaRecorder(stream,{ mimeType:mime, videoBitsPerSecond:1500000 }), chunks=[]; rec.ondataavailable=ev=>{ if(ev.data && ev.data.size) chunks.push(ev.data); };
   const done=new Promise(r=>rec.onstop=r);
   await ac.resume(); const t0=ac.currentTime+0.3;
   segs.forEach(g=>{ if(auds[g.i]){ const src=ac.createBufferSource(); src.buffer=auds[g.i]; src.connect(dest); src.start(t0+g.start+0.3); } });
@@ -2401,8 +2436,21 @@ async function loadPlans(){
     d.append(pre, cpk); b.append(d); c.append(b); list.append(c);
   });
 }
+async function loadEpisodes(){
+  const wrap=$("myEpisodes"), list=$("epList"); if(!wrap||!list) return;
+  const { data } = await sb.from("story_series").select("id,title,choices").order("updated_at",{ascending:false}).limit(50);
+  const items=[]; (data||[]).forEach(x=>{ const vs=(x.choices||{}).videos||{}; Object.keys(vs).sort((a,b)=>a-b).forEach(n=>{ if(vs[n]&&vs[n].path) items.push({ x, n, v:vs[n] }); }); });
+  list.innerHTML=""; if(!items.length){ wrap.hidden=true; return; } wrap.hidden=false;
+  for(const it of items){
+    const d=await sb.storage.from(EP_BUCKET).createSignedUrl(it.v.path, 3600, { download: epName(it.x, it.n, it.v.ext) });
+    const row=el("div","sr-row"); row.style.cssText="align-items:center;gap:10px;margin:8px 0;flex-wrap:wrap";
+    row.append(el("b",null,`${it.x.title||"My series"} · Episode ${it.n}`));
+    if(d.data){ const a=el("a","btn","⬇ Download"); a.href=d.data.signedUrl; row.append(a); }
+    list.append(row);
+  }
+}
 async function loadCreations(){
-  loadPlans();
+  loadPlans(); loadEpisodes();
   const box = $("mcAlbum"); if(!box) return;
   if(!scChars.length){ try{ await loadScWho(); }catch(e){} }
   const { data, error } = await sb.from("shoot_list").select("id,title,category,character_id,picture_path,created_at").not("picture_path","is",null).order("created_at",{ascending:false});
