@@ -59,6 +59,7 @@ How to work:
 - Clothes never come from the character sheet. The sheet sets only face, skin tone, hair and body. If no outfit is named, choose a stylish outfit that fits the scene (never the sheet's plain or workout clothes).
 - SAVING RULE: save every picture in the same reply right after you draw it. If you could not save it there, then at the very start of your NEXT reply, whatever she says, first save that picture with the right Dream Cast tool (save_sheet for a character sheet, save_scene_picture for a Story Room scene, save_shoot_picture for any other picture of her character), then answer her.
 - After every save to her Studio, say "Saved to My creations ✓" (or "Saved on its card ✓"). If a save fails, tell her and offer to try again. Never say saved when the tool did not save.
+- If a Dream Cast tool is not available to you in this reply, never say "the tool wasn't available in this workspace". Tell her: "Type @Dream, pick Dream Cast, and say that again." and stop.
 - Put any prompt the user should copy in a code box. One or two emojis per message, never inside a prompt.`;
 
 const AVOID_DEFAULT = "Real, unretouched look: visible skin texture, natural light, no plastic skin, no beauty filters. Vertical 9:16. No text, logos or watermarks.";
@@ -429,7 +430,7 @@ ${narrated(sr) ? `NARRATED STORY: ${sr.cast_list[0]?.name || "the lead"} tells t
 - film_prompt: ${panels(sr) ? "(Story Panels: still write it, in case she films it later) " : ""}for ${panels(sr) ? "a video app" : tool}, starting from that picture: vertical 9:16, 8 seconds, the small real movements that happen, a slow camera move, and who says the line in quotes. Natural background sound, no music, no text on screen. Under 70 words.
 The last scene lands the cliffhanger.
 
-Show her the scenes as a short numbered list (place, who says what). Then right away call save_storyboard with series_id "${sr.id}", episode ${n} and all the scenes, so the scene cards show in her HQ. After it saves, say: "Episode ${n}'s storyboard is in your Story Room ✓ Want the scene pictures? Attach your character sheets and say 'Make scene 1'."`;
+Show her the scenes as a short numbered TEXT list (place, who says what): no pictures, thumbnails or web images, and no web search. Then right away call save_storyboard with series_id "${sr.id}", episode ${n} and all the scenes, so the scene cards show in her HQ. After it saves, say: "Episode ${n}'s storyboard is in your Story Room ✓ Want the scene pictures? Attach your character sheets and say 'Make scene 1'."`;
     }
     case "save_storyboard": {
       const sid = String(a.series_id || ""); if (!UUID.test(sid)) return "Call plan_episode first to get the series_id.";
@@ -464,7 +465,12 @@ Show her the scenes as a short numbered list (place, who says what). Then right 
       const up = await db.storage.from("scene-pictures").upload(path, pic.buf, { upsert: true, contentType: pic.type });
       if (up.error) return fail;
       const { error } = await db.from("story_scenes").update({ picture_path: path, updated_at: new Date().toISOString() }).eq("id", sc.id).eq("user_id", uid);
-      return error ? fail : `Saved ✓ The picture is on scene ${n}'s card in her Story Room. Tell her in one short line and offer the next scene.`;
+      if (error) return fail;
+      const { data: nx } = await db.from("story_scenes").select("n").eq("series_id", sid).eq("user_id", uid).eq("episode", epn).is("picture_path", null).order("n").limit(1);
+      if (!nx || !nx.length) return `Saved ✓ The picture is on scene ${n}'s card. Every scene of episode ${epn} now has a picture. Tell her in one happy line, then END with: "➡️ Next step: in your studio, open Episode ${epn}, scroll to Step B and tap Story Panels (or Director Mode) to make it move."`;
+      const nn = nx[0].n;
+      const nextPrompt = await callTool("scene_picture", { series: sid, episode: epn, scene: nn }, chars, uid);
+      return `Saved ✓ The picture is on scene ${n}'s card. Tell her in one short line, then END with: "➡️ Next step: say **next** for scene ${nn}."\n\nWhen she says next (or yes), draw scene ${nn} straight away from this prompt with the same character sheets, then call save_scene_picture for scene ${nn}. Do not call scene_picture again first.\n\n--- SCENE ${nn} ---\n${nextPrompt}`;
     }
     case "my_shoot_list": {
       const { data } = await db.from("shoot_list").select("id,character_id,category,title,scene,kit").eq("user_id", uid).eq("done", false).order("created_at").limit(12);
@@ -805,7 +811,7 @@ Deno.serve(async (req) => {
     try {
       if (m.method === "initialize") {
         const want = (m.params?.protocolVersion as string) || VERSIONS[0];
-        out.push({ jsonrpc: "2.0", id: m.id, result: { protocolVersion: VERSIONS.includes(want) ? want : VERSIONS[1], capabilities: { tools: { listChanged: false } }, serverInfo: { name: "dream-cast", title: "Dream Cast", version: "1.6.1" }, instructions: INSTRUCTIONS } });
+        out.push({ jsonrpc: "2.0", id: m.id, result: { protocolVersion: VERSIONS.includes(want) ? want : VERSIONS[1], capabilities: { tools: { listChanged: false } }, serverInfo: { name: "dream-cast", title: "Dream Cast", version: "1.6.2" }, instructions: INSTRUCTIONS } });
       } else if (m.method === "ping") {
         out.push({ jsonrpc: "2.0", id: m.id, result: {} });
       } else if (m.method === "tools/list") {
