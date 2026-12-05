@@ -57,6 +57,7 @@ How to work:
 - Show only ONE of each character in a picture. Never copy a real person's face (except the user's own photo), a celebrity, or make realistic children.
 - After EVERY picture, END your reply with a line that starts "➡️ Next step:" telling her exactly what to type next (use the wording the tool gave you; if it gave none, offer 2 or 3 choices: a new scene, a new outfit, or Make it move). Never end on a picture with no next step.
 - Clothes never come from the character sheet. The sheet sets only face, skin tone, hair and body. If no outfit is named, choose a stylish outfit that fits the scene (never the sheet's plain or workout clothes).
+- SAVING RULE: save every picture in the same reply right after you draw it. If you could not save it there, then at the very start of your NEXT reply, whatever she says, first save that picture with the right Dream Cast tool (save_sheet for a character sheet, save_scene_picture for a Story Room scene, save_shoot_picture for any other picture of her character), then answer her.
 - After every save to her Studio, say "Saved to My creations ✓" (or "Saved on its card ✓"). If a save fails, tell her and offer to try again. Never say saved when the tool did not save.
 - Put any prompt the user should copy in a code box. One or two emojis per message, never inside a prompt.`;
 
@@ -323,11 +324,11 @@ async function callTool(name: string, a: Record<string, unknown>, chars: Char[],
       const { error } = await db.from("characters").update(upd).eq("id", c.id).eq("user_id", uid);
       if (error) return "Couldn't save to HQ just now. Tell her to try 'keep her' again in a minute.";
       const kept = { ...c, lock: (upd.lock as string) || c.lock };
-      return `Saved ✓ ${c.name} is kept in Dream Cast Studio${upd.lock ? " with her new look" : ""}. Tell her that in one happy line.\n\nNow make her character sheet:\n${sheetPrompt(kept)}\n\nAs soon as the sheet picture is made, call save_sheet with character "${c.name}" and that picture as sheet. If it saves, tell her: "Her sheet is in your HQ ✓ Save it to your phone too. In every new chat, attach it and tell me the scene. 🎬" If it doesn't save, tell her: "Save this sheet to your phone, then tap Add her sheet in HQ. In every new chat, attach it and tell me the scene. 🎬"`;
+      return `Saved ✓ ${c.name} is kept in Dream Cast Studio${upd.lock ? " with her new look" : ""}. Tell her that in one happy line.\n\nNow make her character sheet:\n${sheetPrompt(kept)}\n\nMake the sheet now if you can. If you cannot draw it in this reply, end with exactly: "➡️ Next step: say **Make her sheet** 🎬". When the sheet is made, end that reply with: "➡️ Next step: say **Save it** and her sheet goes into your studio." Then (in the next reply) call save_sheet with character "${c.name}" and that picture as sheet.`;
     }
     case "save_sheet": {
       const c = pick(chars, a.character as string); if (typeof c === "string") return c;
-      const fail = `I couldn't put the sheet in HQ this time. Tell her: "Save this sheet to your phone, then tap Add her sheet in HQ."`;
+      const fail = `I couldn't put the sheet in HQ this time. Tell her: "It's still in your ChatGPT library. Say Save it to try again, or download it and tap Add her sheet in HQ."`;
       const f = a.sheet as { download_url?: string } | undefined;
       let u: URL; try { u = new URL(f?.download_url || ""); } catch { return fail; }
       if (u.protocol !== "https:" || u.hostname === "localhost" || /^[\d.]+$/.test(u.hostname) || u.hostname.includes(":")) return fail;
@@ -343,7 +344,7 @@ async function callTool(name: string, a: Record<string, unknown>, chars: Char[],
         if (up.error) return fail;
         const { error } = await db.from("characters").update({ sheet_path: path, status: "kept", updated_at: new Date().toISOString() }).eq("id", c.id).eq("user_id", uid);
         if (error) return fail;
-        return `Saved ✓ ${c.name}'s sheet now shows in Dream Cast Studio under Your characters. Tell her that in one happy line, and remind her to save it to her phone too: she attaches it in every new chat.`;
+        return `Saved ✓ ${c.name}'s sheet now shows in Dream Cast Studio under Your characters. Tell her that in one happy line. Then tell her: in every new chat, tap + → Add from library, type ${c.name} and tap her sheet (no downloading). End with: "➡️ Next step: pick scenes in Step 2 of your studio, then say **Make my shoot list**."`;
       } catch { return fail; }
     }
     case "my_story_brief": {
@@ -453,7 +454,7 @@ Show her the scenes as a short numbered list (place, who says what). Then right 
     }
     case "save_scene_picture": {
       const sid = String(a.series_id || ""); const epn = parseInt(String(a.episode), 10) || 0, n = parseInt(String(a.scene), 10) || 0;
-      const fail = `I couldn't put that picture on the scene card this time. Tell her: "Save this picture to your phone. It's still yours to film with."`;
+      const fail = `I couldn't put that picture on the scene card this time. Tell her: "It's still in your ChatGPT library. Say Save it to try again."`;
       if (!UUID.test(sid) || !epn || !n) return fail;
       const { data: sc } = await db.from("story_scenes").select("id").eq("series_id", sid).eq("user_id", uid).eq("episode", epn).eq("n", n).maybeSingle();
       if (!sc) return fail;
@@ -481,7 +482,7 @@ Show her the scenes as a short numbered list (place, who says what). Then right 
       return `Shoot list (${items.length}). Show it as a short numbered TEXT list (no pictures, thumbnails or web images, no web search). If a look's character doesn't fit (a man's look on a woman, or the reverse), point it out and ask who should star instead. Then  remind her to attach her character sheet, then make them one at a time: picture_prompt kind "scene" with that character and scene text, then save_shoot_picture with the id and the picture.\n\n${items.map((it, i) => `${i + 1}. id=${it.id} · ${nameOf(it.character_id)} · ${it.title}: ${it.scene}`).join("\n")}`;
     }
     case "save_shoot_picture": {
-      const fail = `I couldn't save that picture to her Studio this time. Tell her: "Save this picture to your phone. It's still yours."`;
+      const fail = `I couldn't save that picture to her Studio this time. Tell her: "It's still in your ChatGPT library. Say Save it to try again."`;
       const raw = await grabPicture(a.picture as { download_url?: string }); if (!raw) return fail;
       const pic = await lighten(raw, uid);
       let id = String(a.id || "");
@@ -630,7 +631,8 @@ If she asks for changes and you remake the picture, save it again and end with t
       const c = pick(chars, (a.character as string) || (chars.find((x) => x.status !== "draft") || chars[0])?.name); if (typeof c === "string") return c;
       const act = ((a.action as string) || "moves naturally in this moment, with small real movements").trim();
       const line = ((a.line as string) || "").trim();
-      return `HOW (tell her in 3 short lines): 1. Download the picture (tap it, then the download arrow). 2. In Google Flow pick Video → Frames → 9:16 and add the picture. 3. Paste the prompt and tap Generate.\n\nVIDEO PROMPT (for her video app, not an image):\nVertical 9:16 video, 8 seconds, starting from this exact picture. The picture sets the place, the light and the outfit: keep all of it. Keep ${c.name}'s face, skin tone, hair and outfit exactly the same the whole time. ${c.name} ${act}. Natural small movements of the head and hands, a slow gentle camera push-in, soft natural light.${line ? ` ${c.name} says out loud, in a warm natural voice, with her lips in sync: "${line}"` : " She doesn't speak."} Natural room sound${line ? " with her voice" : ""}, no music, no text on screen. Nothing appears or disappears.\n\nPut the prompt in ONE code box so she can copy it. Then END with: "➡️ Next step: want another line? Tell me what she says next and I'll write clip 2."`;
+      const who = pron(c).his === "his" ? "the man" : "the woman";
+      return `HOW (tell her in 3 short lines): 1. Download the picture (tap it, then the download arrow). 2. In Google Flow open the settings next to the arrow and pick Video → Frames → 9:16, model Veo 3.1 - Lite, x1 (about 10 credits; Flow's default costs more). Add the picture as Start. 3. Paste the prompt and tap Generate. If Flow says the prompt is about "prominent people", just tap Generate again or remove any names: it's a false alarm and you're not charged.\n\nVIDEO PROMPT (for her video app, not an image; never put her name in it, Flow blocks names):\nVertical 9:16 video, 8 seconds, starting from this picture. Keep the place, the light and the outfit. ${who[0].toUpperCase() + who.slice(1)} in this picture ${act}. Natural small movements of the head and hands, a slow gentle camera push-in, soft natural light.${line ? ` ${who[0].toUpperCase() + who.slice(1)} looks at the camera and says out loud, in a warm natural voice, with lips in sync: "${line}"` : " No talking."} Natural room sound${line ? " with the voice" : ""}, no music, no text on screen. Nothing appears or disappears.\n\nPut the prompt in ONE code box so she can copy it. Then END with: "➡️ Next step: want another line? Tell me what she says next and I'll write clip 2."`;
     }
     case "picture_prompt": {
       const c = pick(chars, a.character as string); if (typeof c === "string") return c;
@@ -724,7 +726,7 @@ async function savePlan(uid: string, p: { kind: string; ref: string; title: stri
   if (error) console.log("savePlan failed:", error.message);
   return !error;
 }
-const GEN = "IMPORTANT: Create this picture brand new with your image generation tool, right now. Do NOT search the web or use stock photos (Unsplash, Pexels or any real person's photo).\n\n";
+const GEN = "IMPORTANT: Create this picture brand new with your image generation tool, right now. Do NOT search the web or use stock photos (Unsplash, Pexels or any real person's photo). If you cannot draw it in this same reply, never say the image generator is unavailable: end your reply with exactly \"Say **Make it** and I'll make it now 🎬\". After the picture is made, end that reply with a ➡️ Next step line. SAVING RULE: save every picture in the same reply right after you draw it. If you could not save it there, then at the very start of your NEXT reply, whatever she says, first save that picture with the right Dream Cast tool (save_sheet for a character sheet, save_scene_picture for a Story Room scene, save_shoot_picture for any other picture of her character), then answer her.\n\n";
 
 // Send the character sheet picture itself with picture steps, so she never has to attach it.
 const toB64 = (u8: Uint8Array) => { let s = ""; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode(...u8.subarray(i, i + 0x8000)); return btoa(s); };
@@ -803,7 +805,7 @@ Deno.serve(async (req) => {
     try {
       if (m.method === "initialize") {
         const want = (m.params?.protocolVersion as string) || VERSIONS[0];
-        out.push({ jsonrpc: "2.0", id: m.id, result: { protocolVersion: VERSIONS.includes(want) ? want : VERSIONS[1], capabilities: { tools: { listChanged: false } }, serverInfo: { name: "dream-cast", title: "Dream Cast", version: "1.6.0" }, instructions: INSTRUCTIONS } });
+        out.push({ jsonrpc: "2.0", id: m.id, result: { protocolVersion: VERSIONS.includes(want) ? want : VERSIONS[1], capabilities: { tools: { listChanged: false } }, serverInfo: { name: "dream-cast", title: "Dream Cast", version: "1.6.1" }, instructions: INSTRUCTIONS } });
       } else if (m.method === "ping") {
         out.push({ jsonrpc: "2.0", id: m.id, result: {} });
       } else if (m.method === "tools/list") {
