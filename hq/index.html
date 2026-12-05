@@ -2660,7 +2660,7 @@ async function mvSendDirector(btn){
   const title=((who?who.name+" · ":"")+(what||mvPick.title||"one clip")).slice(0,70);
   const prompt=mvPrompt();
   btn.disabled=true;
-  const { error } = await sb.from("video_plans").insert({ user_id:session.user.id, kind:"clip", title, character_id:mvPick.character_id||null, start_path:mvPick.picture_path, packet:mvPacket(title, mvPick.picture_path, prompt), filmed:false });
+  const { error } = await sb.from("video_plans").insert({ user_id:session.user.id, kind:"clip", ref:"clip-"+Date.now(), title, character_id:mvPick.character_id||null, start_path:mvPick.picture_path, packet:mvPacket(title, mvPick.picture_path, prompt), filmed:false });
   btn.disabled=false;
   if(error){ console.log(error); msg.textContent="Couldn't send it. Try again."; return; }
   const line=`Director Mode: film my "${title}"`;
