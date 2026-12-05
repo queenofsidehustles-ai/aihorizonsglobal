@@ -1887,7 +1887,8 @@ function srMoveChooser(box, x, tool){
   c.append(g); const kr=el("div","sr-row"); kr.style.marginTop="10px"; kr.append(srBtn("🔑 My keys","line sm",()=>keysOpen(()=>srDraw())), el("span","sr-hint","Your voice key (and video key later) live here.")); c.append(kr); box.append(c);
 }
 function srVoiceFor(name){
-  const n=String(name||"").trim().toLowerCase(), ch=(sr.chars||[]).find(c=>c.name.toLowerCase()===n), m=((sr.cur&&sr.cur.cast_list)||[]).find(c=>String(c.name).toLowerCase()===n);
+  const n=String(name||"").trim().toLowerCase(), f=n.split(/\s+/)[0], same=x=>{ const k=String(x||"").trim().toLowerCase(); return k===n || (f && k.split(/\s+/)[0]===f); };
+  const ch=(sr.chars||[]).find(c=>c.name.toLowerCase()===n)||(sr.chars||[]).find(c=>same(c.name)), m=((sr.cur&&sr.cur.cast_list)||[]).find(c=>String(c.name).toLowerCase()===n)||((sr.cur&&sr.cur.cast_list)||[]).find(c=>same(c.name));
   if(ch && ch.voice && ch.voice.voice) return { voice:ch.voice.voice, direction:ch.voice.direction||vcDirection(ch.voice), ok:true, ch };
   const man = ch ? isMan(ch.lock||"") : (m ? srIsMan(m) : false);
   // No saved voice: give each speaker a different standard voice, older-sounding when the story says so.
