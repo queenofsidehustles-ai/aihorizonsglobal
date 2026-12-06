@@ -723,6 +723,11 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
         <p class="tiny">Reels and product videos Dream Cast planned for you. On your computer, open Claude (with Claude in Chrome) and say the line on the card. Claude reads the plan from here and films it in your video app. No copy and paste.</p>
         <div id="rtfList"></div>
       </div>
+      <div class="panel mc" id="myFinished" hidden>
+        <h2 style="margin-top:0">✅ Finished videos</h2>
+        <p class="tiny">Reels and videos you finished from Ready to film. Tap Download to save one to your phone or computer.</p>
+        <div id="finList"></div>
+      </div>
       <div class="panel mc" id="myEpisodes" hidden>
         <h2 style="margin-top:0">🎬 My episodes</h2>
         <p class="tiny">Every episode video you made in Story Room. Tap Download to save it to your phone or computer.</p>
@@ -2455,11 +2460,37 @@ async function loadPlans(){
     const r = el("div","sr-row"); r.style.marginTop="6px";
     const cp = el("button","btn ghost","Copy what to say"); cp.type="button"; cp.dataset.label=cp.textContent; cp.onclick=()=>copyText(line,cp);
     const done = el("button","btn ghost","Filmed ✓ remove"); done.type="button"; done.onclick=async()=>{ await sb.from("video_plans").update({ filmed:true }).eq("id",p.id); loadPlans(); };
-    r.append(cp, done); b.append(r);
+    // Add finished video: saves the reel in her studio (my-videos) and marks the card filmed.
+    const add = el("label","btn","⬆ Add finished video"); add.setAttribute("aria-label","Add finished video for "+p.title);
+    const fi = el("input"); fi.type="file"; fi.accept="video/mp4,video/quicktime,video/webm"; fi.hidden=true; fi.dataset.plan=p.id; add.append(fi);
+    fi.onchange=async()=>{ const f=fi.files&&fi.files[0]; if(!f) return; add.firstChild.textContent="Saving…"; const ok=await planVideoSave(p, f); if(!ok){ add.firstChild.textContent="⬆ Add finished video"; toast("Couldn't save that video. Try again."); return; } toast("Saved ✓ It's under Finished videos."); loadPlans(); loadFinished(); };
+    r.append(add, cp, done); b.append(r);
     const d = el("details"); d.className = "director-packet"; d.append(el("summary","tiny","Director packet (Claude reads this. Backup: copy it and paste it in Claude yourself.)"));
     const pre = el("pre"); pre.textContent = p.packet; const cpk = el("button","btn ghost","Copy the Director packet"); cpk.type="button"; cpk.dataset.label=cpk.textContent; cpk.onclick=()=>copyText(p.packet,cpk);
     d.append(pre, cpk); b.append(d); c.append(b); list.append(c);
   });
+}
+async function planVideoSave(p, file){
+  const { data:{ session } } = await sb.auth.getSession(); if(!session) return false;
+  const ext=((file.name||"").split(".").pop()||"mp4").toLowerCase().replace(/[^a-z0-9]/g,"")||"mp4";
+  const path=`${session.user.id}/reels/${p.id}.${ext}`;
+  await sb.storage.from(EP_BUCKET).remove([path]);
+  const up=await sb.storage.from(EP_BUCKET).upload(path, file, { contentType: file.type||"video/mp4" });
+  if(up.error){ console.log(up.error); return false; }
+  const { error } = await sb.from("video_plans").update({ video_path:path, filmed:true }).eq("id",p.id);
+  if(error){ console.log(error); return false; } return true;
+}
+async function loadFinished(){
+  const wrap=$("myFinished"), list=$("finList"); if(!wrap||!list) return;
+  const { data } = await sb.from("video_plans").select("id,title,video_path,updated_at").not("video_path","is",null).order("updated_at",{ascending:false}).limit(30);
+  list.innerHTML=""; if(!data||!data.length){ wrap.hidden=true; return; } wrap.hidden=false;
+  for(const p of data){
+    const row=el("div","rtf"); const vw=el("video"); vw.controls=true; vw.playsInline=true; vw.preload="metadata"; vw.style.cssText="width:120px;height:213px;object-fit:cover;border-radius:10px;flex:none;background:#000";
+    sb.storage.from(EP_BUCKET).createSignedUrl(p.video_path, 3600).then(r=>{ if(r.data) vw.src=r.data.signedUrl; });
+    const b=el("div"); b.style.flex="1"; b.append(el("div","tag","Finished video"), el("h4",null,p.title));
+    const a=el("button","btn","⬇ Download"); a.type="button"; const nm=String(p.title||"My video").replace(/[^\w &'-]+/g,"").trim()+"."+(p.video_path.split(".").pop()||"mp4"); a.onclick=()=>epGet(p.video_path, nm);
+    b.append(a); row.append(vw,b); list.append(row);
+  }
 }
 async function loadEpisodes(){
   const wrap=$("myEpisodes"), list=$("epList"); if(!wrap||!list) return;
@@ -2474,7 +2505,7 @@ async function loadEpisodes(){
   }
 }
 async function loadCreations(){
-  loadPlans(); loadEpisodes();
+  loadPlans(); loadFinished(); loadEpisodes();
   const box = $("mcAlbum"); if(!box) return;
   if(!scChars.length){ try{ await loadScWho(); }catch(e){} }
   const { data, error } = await sb.from("shoot_list").select("id,title,category,character_id,picture_path,created_at").not("picture_path","is",null).order("created_at",{ascending:false});
