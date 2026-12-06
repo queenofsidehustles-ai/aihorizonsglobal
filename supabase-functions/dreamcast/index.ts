@@ -510,6 +510,7 @@ Show her the scenes as a short numbered TEXT list (place, who says what): no pic
         const list = items.map((x, n) => `${n + 1}. ${x.title}${x.kit ? " (15-second reel)" : ""} · starring ${nameOf(x.character_id)} · id ${x.id}`).join("\n");
         const first = items[0];
         const fc = chars.find((x) => x.id === first.character_id) || chars.find((x) => x.status !== "draft") || chars[0];
+        if (first.kit && fc && !fc.sheet_path) return needSheet(fc);
         const startNow = first.kit && fc ? `\n\n--- START NOW WITH ITEM 1 (unless its character doesn't fit) ---\n${reelPlan(first, first.kit, fc, "storyboard", await isOwner(uid))}` : "";
         return `Shoot list (${items.length}, newest first):\n${list}\n\nDo NOT show this list. Item 1 is the look she just picked in Dream Cast Studio, so make only that one: say in one line "Starting with your newest pick: ${first.title} starring ${nameOf(first.character_id)}." and begin. Do NOT show any pictures, thumbnails or web images other than the ones you make, and do not search the web. If item 1's character doesn't fit (a man's look on a woman, or the reverse), ask who should star instead; when she answers, call reel_kit with that id and the character she chose. Never make your own plan for a reel item: always follow reel_kit. Item 1's storyboard instructions are below: start with them right away (storyboard sheet first).${items.length > 1 ? ` At the very end of your reply add one short line: "You also have ${items.length - 1} older pick${items.length > 2 ? "s" : ""} waiting. Say show my list to see ${items.length > 2 ? "them" : "it"}, or clear my list to remove ${items.length > 2 ? "them" : "it"}." If she says show my list, show the others as a short numbered TEXT list. If she says clear my list, call shoot_list_done with the ids of every item except item 1.` : ""} For later reel items, call reel_kit with the id. For the others: picture_prompt kind "scene", then save_shoot_picture with the id and the picture. One at a time; ask before moving to the next.${startNow}`;
       }
@@ -561,6 +562,7 @@ Show her the scenes as a short numbered TEXT list (place, who says what): no pic
       let c = chars.find((x) => x.id === row.character_id) || chars.find((x) => x.status !== "draft") || chars[0];
       if (a.character) { const pc = pick(chars, a.character as string); if (typeof pc === "string") return pc; c = pc; }
       if (!c) return "She has no saved character yet. Tell her to make one in Dream Cast Studio first.";
+      if (!c.sheet_path) return needSheet(c);
       const step = String(a.step || "storyboard");
       const owner = await isOwner(uid);
       const out = reelPlan(row, kit, c, step, owner);
@@ -727,6 +729,9 @@ If she asks for changes and you remake the picture, save it again and end with t
   }
   throw new Error("unknown tool");
 }
+
+// No sheet, no reel: without her sheet the picture tool invents a stranger, so make the sheet first.
+const needSheet = (c: Char) => `${c.name} has no character sheet in her Dream Cast Studio yet, so there is nothing to keep her face the same. Do NOT make any picture of ${c.name} yet and do not invent her. Tell her in two short lines: "${c.name} needs her character sheet first, so her face stays the same in every picture. Attach your favorite picture of ${c.name}, or say Try her on and I'll make one from her saved look." When she attaches a picture, make the character sheet from it with this prompt, then call save_sheet with character "${c.name}" and the sheet. When she says Try her on, call try_on with character "${c.name}". After the sheet is saved, start her shoot again with my_shoot_list.\n\n${sheetPrompt(c)}`;
 
 // A reel's outfit comes from the look, and hair from the character: her saved description can name everyday clothes
 // (e.g. an athleisure set) and a look can name a hairstyle (e.g. soft waves). Both used to reach the video and fight.
