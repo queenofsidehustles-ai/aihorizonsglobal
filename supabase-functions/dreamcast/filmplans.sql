@@ -22,3 +22,6 @@ create policy "video_plans: edit own" on public.video_plans for update to authen
 create policy "video_plans: remove own" on public.video_plans for delete to authenticated
   using (user_id = (select auth.uid()));
 -- Plans are written by Dream Cast (the server), so members get no insert policy.
+
+-- Finished videos: the member adds the finished reel to its Ready to film card (stored in my-videos/<uid>/reels/).
+alter table public.video_plans add column if not exists video_path text;
