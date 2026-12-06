@@ -277,7 +277,7 @@ kit("Yacht Deck",
  ["Golden hour", 3, "Slow orbit", "She looks out at the coast, wind in her hair."])
 kit("Paris Morning",
  "A Paris hotel balcony in soft morning light: wrought-iron railing, flower boxes with red geraniums, the Eiffel Tower in the distance, a small round marble table, sheer curtains drifting.",
- "Cream silk robe over a matching silk set, small pearl earrings, hair in a loose low bun, fresh glowing makeup. A latte and a croissant.",
+ "Long cream silk robe worn open over long-sleeved champagne silk pajamas (button-up top and wide-leg pants), small pearl earrings, fresh glowing makeup. A latte and a croissant.",
  ["The view", 2, "Wide shot", "The Eiffel Tower over rooftops, curtains drifting in."],
  ["Step out", 2.5, "Medium shot", "She steps through the curtains onto the balcony."],
  ["Latte", 2.5, "Close-up", "She lifts the latte with both hands."],
