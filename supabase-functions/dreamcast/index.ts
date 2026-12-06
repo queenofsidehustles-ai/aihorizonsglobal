@@ -614,13 +614,13 @@ Show her the scenes as a short numbered TEXT list (place, who says what): no pic
           const pl = (pr[0].payload || {}) as Record<string, string>;
           const sc = chars.find((x) => x.id === pl.character_id);
           if (!a.scene) await db.from("studio_requests").update({ done: true }).eq("user_id", uid).eq("kind", "product").eq("done", false);
-          return await callTool("product_video", { ...a, product: pl.product || a.product, style: a.style || pl.style, character: a.character || (sc ? sc.name : undefined), scene: a.scene || pl.scene || undefined, from_studio: true }, chars, uid);
+          return await callTool("product_video", { ...a, product: pl.product || a.product, style: pl.style || a.style, character: (sc ? sc.name : undefined) || a.character, scene: a.scene || pl.scene || undefined, from_studio: true }, chars, uid);
         }
         const { data: last } = await db.from("studio_requests").select("payload").eq("user_id", uid).eq("kind", "product").eq("done", true).gte("created_at", since).order("created_at", { ascending: false }).limit(1);
         if (a.scene && last && last.length) {
           const pl = (last[0].payload || {}) as Record<string, string>;
           const sc = chars.find((x) => x.id === pl.character_id);
-          return await callTool("product_video", { ...a, style: a.style || pl.style, character: a.character || (sc ? sc.name : undefined), from_studio: true }, chars, uid);
+          return await callTool("product_video", { ...a, style: pl.style || a.style, character: (sc ? sc.name : undefined) || a.character, from_studio: true }, chars, uid);
         }
       }
       const name = ((a.product as string) || "").trim(); if (!name) return "Ask which product.";
