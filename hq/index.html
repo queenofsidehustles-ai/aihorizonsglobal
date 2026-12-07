@@ -736,8 +736,13 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
     <section data-pane="creations" hidden>
       <div class="studio-tabs" data-tabs></div>
       <div class="hero"><div class="eyebrow">● Dream Cast · Step 3</div><h1>My creations</h1><p>Every picture you made, in one album per character. Under any picture tap <b>🎬 Make it move</b> and it becomes a short clip right here. Prefer Google Flow? <a href="#series">The Flow way →</a></p></div>
+      <div class="panel mc">
+        <h2 style="margin-top:0">My creations</h2>
+        <p class="tiny">One album per character. Versions of the same look sit side by side. Tap a picture to open or save it.</p>
+        <div id="mcAlbum"><p class="tiny">Loading…</p></div>
+      </div>
       <div class="panel mc" id="readyToFilm" hidden>
-        <h2 style="margin-top:0">🎬 Ready to film</h2>
+        <h2 style="margin-top:0">🎬 Ready to film with Director Mode (Claude + Flow)</h2>
         <p class="tiny">Reels and product videos Dream Cast planned for you. On your computer, open Claude (with Claude in Chrome) and say the line on the card. Claude reads the plan from here and films it in your video app. No copy and paste.</p>
         <div id="rtfList"></div>
       </div>
@@ -751,17 +756,12 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
         <p class="tiny">Every episode video you made in Story Room. Tap Download to save it to your phone or computer.</p>
         <div id="epList"></div>
       </div>
-      <div class="panel mc">
-        <h2 style="margin-top:0">My creations</h2>
-        <p class="tiny">One album per character. Versions of the same look sit side by side. Tap a picture to open or save it.</p>
-        <div id="mcAlbum"><p class="tiny">Loading…</p></div>
-      </div>
     </section>
 
     <section data-pane="drops" hidden>
       <div class="studio-tabs" data-tabs></div>
       <p class="tiny" style="margin:-4px 0 10px">Pick who's in the shoot, then tap <b>✨ Make it here</b> on any look. Want more ideas? <a href="#scenes">300+ Post ideas →</a></p>
-      <iframe class="drops-frame" id="dropsFrame" title="Scene Drops" data-src="drops/index.html" allow="clipboard-write; fullscreen" loading="lazy"></iframe>
+      <iframe class="drops-frame" id="dropsFrame" title="Scene Drops" data-src="drops/index.html?v=20261207" allow="clipboard-write; fullscreen" loading="lazy"></iframe>
     </section>
 
     <!-- STORY ROOM -->
