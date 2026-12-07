@@ -371,6 +371,15 @@ body.lite .door.dc .door-k,body.lite .door.dc .door-names,body.lite .door .door-
 
 /* Dream Cast studio tabs: the selected tab is pink, to match the studio (was blue) */
 body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#ff5fbe);border-color:#ffd0ec;box-shadow:0 0 18px rgba(255,79,184,.55)}
+
+/* Fold-away sections: one part open at a time */
+.acc>.acc-h{cursor:pointer;position:relative;padding-right:34px;user-select:none}
+.acc>.acc-h::after{content:"▾";position:absolute;right:4px;top:50%;transform:translateY(-50%) rotate(180deg);font-size:18px;color:#47d7ff;transition:transform .2s}
+.acc.closed>.acc-h::after{transform:translateY(-50%)}
+.acc.closed>:not(.acc-h){display:none!important}
+.acc.closed{padding-top:12px!important;padding-bottom:12px!important;opacity:.92}
+.acc.closed>.acc-h h2,.acc.closed>h2.acc-h{margin-bottom:0}
+.acc-next{margin-top:14px}
 </style></head><body>
 <script>(function(){ try{ var d=new URLSearchParams(location.search).get("door")||localStorage.getItem("sos_door"); var h=location.hash.slice(1), dcPane=["builder","scenes","series","story","drops","creations","products","dckit"].indexOf(h)>-1; if(d!=="biz"&&(d!=="both"||dcPane||!h)) document.body.classList.add("lite"); if(d==="dc") document.body.classList.add("only-dc"); }catch(e){ document.body.classList.add("lite"); } })();</script>
 
@@ -473,7 +482,7 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
         <a class="door dc" href="#builder">
           <span class="door-k">Dream Cast</span>
           <b>Make my content</b>
-          <span>Design your AI character by tapping, then meet her in ChatGPT. Her look and her character sheet save here by themselves. Then scenes, short videos and mini series.</span>
+          <span>Design your AI character by tapping, then make her pictures and clips right here. Same face every time. Then scenes, short videos and mini series.</span>
           <span class="door-names">ChatGPT plug-in · Story Studio · Frame</span>
           <span class="door-go">Start here: make your character →</span>
         </a>
@@ -488,6 +497,13 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
       <p class="tiny" id="homeDoorsNote" style="margin-top:12px">Not sure? Pick one now. Both are included and you can switch any time.</p>
 
       <div id="homeDc" hidden>
+        <div class="doors">
+          <a class="door dc" href="#builder"><span class="door-k">Step 1</span><b>Make your character</b><span>Design her by tapping, then make her picture right here. Her face is saved for every picture.</span><span class="door-go">Start here →</span></a>
+          <a class="door dc" href="#drops"><span class="door-k">Step 2</span><b>Make pictures</b><span>Pick a look and tap Make it here. She appears in it in about a minute.</span><span class="door-go">Open scenes →</span></a>
+          <a class="door dc" href="#creations"><span class="door-k">Step 3</span><b>Make it move</b><span>Under any picture in My creations, tap Make it move. The clip lands right next to it.</span><span class="door-go">Open videos →</span></a>
+          <a class="door dc" href="#story"><span class="door-k">Step 4</span><b>Plan a mini series</b><span>Tap your choices in the Story Room and get the story, the cast and every episode.</span><span class="door-go">Open Story Room →</span></a>
+        </div>
+        <details class="mk-alt" style="margin:14px 0"><summary>Lessons and classes</summary>
         <div class="home-lessons">
           <div class="hl-top"><span class="door-k">Start here · 4 short lessons</span><b>Watch these first, then make your series</b><span>Short guided lessons with Monica. Stuck later? Open the Help desk any time.</span></div>
           <div class="hl-grid">
@@ -506,12 +522,7 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
           </div>
           <p class="tiny" style="margin:10px 0 0">More classes coming soon: your AI twin, the cartoon look, talking videos and story ads.</p>
         </div>
-        <div class="doors">
-          <a class="door dc" href="#builder"><span class="door-k">Step 1</span><b>Make your character</b><span>Connect Dream Cast once, design her by tapping, then meet her in ChatGPT.</span><span class="door-go">Start here →</span></a>
-          <a class="door dc" href="#scenes"><span class="door-k">Step 2</span><b>Put her in scenes</b><span>Pick from 300+ scene ideas and build your shoot list.</span><span class="door-go">Open scenes →</span></a>
-          <a class="door dc" href="#series"><span class="door-k">Step 3</span><b>Make videos</b><span>Plan a short video scene by scene and get the prompt that makes her move.</span><span class="door-go">Open videos →</span></a>
-          <a class="door dc" href="#story"><span class="door-k">Step 4</span><b>Plan a mini series</b><span>Tap your choices in the Story Room and get the story, the cast and every episode.</span><span class="door-go">Open Story Room →</span></a>
-        </div>
+        </details>
         <div class="panel home-bonus"><div><b>Also in your membership: Build Your AI Team</b><p class="tiny" style="margin:4px 0 0">Five AI employees that help run a small business. It's tucked away so your studio stays simple.</p></div><button class="btn ghost" type="button" data-setview="both">Show it in my menu</button></div>
       </div>
 
@@ -1244,8 +1255,8 @@ body.lite .cb .tiny{font-size:13px}
       <div class="panel" style="margin-bottom:12px">
         <div class="cb-step"><span class="cb-n">G</span><h2>🎉 She's ready!</h2></div>
         <p class="muted" style="font-size:14px">Once her character sheet is saved, your star is done. Time to put her to work.</p>
-        <a class="btn" href="#scenes" style="text-decoration:none;text-align:center;display:inline-block">Next: pick scenes for your shoot list →</a>
-        <p class="tiny" style="margin-top:10px">Want to change her for good later (new haircut, new look)? In ChatGPT, tell Dream Cast: <i>"Change her look and keep it."</i> HQ updates by itself.</p>
+        <a class="btn" href="#drops" style="text-decoration:none;text-align:center;display:inline-block">Next: make her pictures →</a>
+        <p class="tiny" style="margin-top:10px">Want a new look later (new haircut)? Try her on again with the change, then tap 💛 make her sheet.</p>
       </div>
 
       <details class="cb-alt" style="margin:4px 0 12px"><summary class="btn ghost" style="display:inline-block;cursor:pointer">More tools: her full prompt, her ChatGPT home, new looks and fixes</summary>
@@ -3512,5 +3523,38 @@ function initBuilder(){
 }
 
 boot();
+</script>
+<script>
+/* Fold-away sections. Builder parts A to G open one at a time; My creations panels fold too.
+   Anything the page scrolls to opens its part first, so buttons that jump to a part still work. */
+(function(){
+  const ose=Element.prototype.scrollIntoView;
+  function open(p){ if(!p || !p.classList.contains("closed")) return;
+    const g=p.dataset.accGroup;
+    if(g) document.querySelectorAll('.acc[data-acc-group="'+g+'"]').forEach(o=>{ if(o!==p && !o.classList.contains("closed")){ o.classList.add("closed"); const h=o.querySelector(".acc-h"); if(h) h.setAttribute("aria-expanded","false"); } });
+    p.classList.remove("closed"); const h=p.querySelector(".acc-h"); if(h) h.setAttribute("aria-expanded","true"); }
+  window.accOpen=open;
+  Element.prototype.scrollIntoView=function(){ const p=this.closest && this.closest(".acc.closed"); if(p) open(p); return ose.apply(this,arguments); };
+  document.addEventListener("focusin",e=>{ const p=e.target.closest && e.target.closest(".acc.closed"); if(p) open(p); });
+  function make(p,h,group,isOpen){
+    p.classList.add("acc"); if(group) p.dataset.accGroup=group;
+    h.classList.add("acc-h"); h.tabIndex=0; h.setAttribute("role","button"); h.setAttribute("aria-expanded",String(isOpen));
+    if(!isOpen) p.classList.add("closed");
+    const t=()=>{ if(p.classList.contains("closed")) open(p); else { p.classList.add("closed"); h.setAttribute("aria-expanded","false"); } };
+    h.addEventListener("click",e=>{ if(e.target.closest("a,button,input,select,textarea,label")) return; t(); });
+    h.addEventListener("keydown",e=>{ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); t(); } });
+  }
+  function init(){
+    const steps=[...document.querySelectorAll(".cb-steps > .panel")];
+    steps.forEach((p,i)=>{ const h=p.querySelector(":scope > .cb-step"); if(!h) return; make(p,h,"cb",i===0);
+      if(i>=steps.length-1) return;
+      const b=document.createElement("button"); b.type="button"; b.className="btn ghost acc-next";
+      const nx=steps[i+1], nt=nx.querySelector("h2"); b.textContent="Next: "+(nt?nt.textContent:"next part")+" →";
+      b.onclick=()=>{ open(nx); nx.scrollIntoView({behavior:"smooth",block:"start"}); };
+      p.append(b); });
+    document.querySelectorAll('[data-pane="creations"] > .panel.mc').forEach(p=>{ const h=p.querySelector(":scope > h2"); if(h) make(p,h,null,!!p.querySelector("#mcAlbum")); });
+  }
+  if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",init); else init();
+})();
 </script>
 </body></html>
