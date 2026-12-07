@@ -108,7 +108,7 @@ Deno.serve(async (req) => {
   // ---- credit: is the key good? ----
   if (a.action === "credit") {
     const r = await kie(key, "/chat/credit");
-    if (r.code !== 200) return out({ ok: false, error: kieWhy(r.code, r.msg) });
+    if (r.code !== 200) { console.log("credit failed", r.code, r.msg, "keylen", key.length); return out({ ok: false, error: kieWhy(r.code, r.msg), detail: `kie.ai said: ${r.code} ${r.msg}`.slice(0, 200) }); }
     return out({ ok: true, credits: Number(r.data) || 0 });
   }
 
@@ -159,7 +159,7 @@ Deno.serve(async (req) => {
     }
 
     const r = await kie(key, "/jobs/createTask", { model, input: { prompt: prompt.slice(0, 5000), ...(images.length ? { image_urls: images } : {}), output_format: "png", aspect_ratio: ratio } });
-    if (r.code !== 200 || !r.data?.taskId) { console.log("createTask failed", r.code, r.msg); return out({ error: kieWhy(r.code, r.msg) }); }
+    if (r.code !== 200 || !r.data?.taskId) { console.log("createTask failed", r.code, r.msg); return out({ error: kieWhy(r.code, r.msg), detail: `kie.ai said: ${r.code} ${r.msg}`.slice(0, 200) }); }
     job.task_id = String(r.data.taskId);
     const { data: row, error } = await db.from("make_jobs").insert(job).select("id").single();
     if (error || !row) { console.log("job insert failed", error?.message); return out({ error: "Couldn't start. Tap again." }); }
