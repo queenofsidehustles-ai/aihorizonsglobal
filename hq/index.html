@@ -769,7 +769,7 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
     <section data-pane="drops" hidden>
       <div class="studio-tabs" data-tabs></div>
       <p class="tiny" style="margin:-4px 0 10px">Pick who's in the shoot, then tap <b>✨ Make it here</b> on any look. Want more ideas? <a href="#scenes">300+ Post ideas →</a></p>
-      <iframe class="drops-frame" id="dropsFrame" title="Scene Drops" data-src="drops/index.html?v=20261207e" allow="clipboard-write; fullscreen" loading="lazy"></iframe>
+      <iframe class="drops-frame" id="dropsFrame" title="Scene Drops" data-src="drops/index.html?v=20261207f" allow="clipboard-write; fullscreen" loading="lazy"></iframe>
     </section>
 
     <!-- STORY ROOM -->
@@ -2000,7 +2000,7 @@ async function faceUpload(c, file, btn){
 }
 // Make it move: this picture becomes a short clip (her own kie.ai key) and is kept with the picture.
 function mkMoveBox(x){
-  const d=el("details"); d.style.marginTop="4px"; d.append(el("summary","tiny",x.video_path?"🎬 Make another clip":"🎬 Make it move"));
+  const d=el("details"); d.style.marginTop="4px"; d.append(el("summary","tiny",(x.video_path?"🎬 Make another clip":"🎬 Make it move")+" · from about 20¢"));
   const inp=el("input"); inp.type="text"; inp.placeholder="What happens? (optional) like: she sips and smiles"; inp.style.cssText="width:100%;margin:6px 0;font-size:13px";
   const say=el("span","tiny");
   const go=(engine,label)=>{ const b=el("button","btn"+(engine==="veo"?" ghost":""),label); b.type="button"; b.style.cssText="padding:4px 8px;font-size:12px;margin:0 4px 4px 0";
@@ -2009,7 +2009,7 @@ function mkMoveBox(x){
       d.querySelectorAll("button").forEach(z=>z.disabled=false);
       if(r && r.url){ toast("Your clip is ready ✓"+(r.credits?" ("+r.credits+" kie.ai credits)":"")); loadCreations(); } };
     return b; };
-  d.append(inp, go("lite","Silent clip (cheapest)"), go("seedance_sound","With sound (Seedance)"), go("veo","With sound (Veo)"), el("div","tiny","For talking: type the line, like: she looks at the camera and says \"Saturday mornings are mine.\""), say);
+  d.append(inp, go("lite","Silent · 5 sec · about 20¢"), go("seedance_sound","With sound · 8 sec · about 35¢"), go("veo","With sound (Veo) · 8 sec · about 30¢"), el("div","tiny","For talking: type the line, like: she looks at the camera and says \"Saturday mornings are mine.\""), el("div","tiny","Paid on your kie.ai account. Prices are estimates from kie.ai and can change; the exact cost shows under the clip when it's done. A clip that fails costs nothing."), say);
   return d;
 }
 // Some ideas have blanks like [PRODUCT] or [OUTFIT]: ask for each one before making the picture.
@@ -2707,11 +2707,11 @@ async function loadCreations(){
 function sceneCard(s){
   const c = el("div","card"); c.append(el("div","tag",s[0]), el("h4",null,s[1]), el("p",null,s[2]));
   const start = s[0]==="Start here";
-  if(!start){ const mk = el("button","btn","✨ Make it here · about 2¢"); mk.type="button"; mk.onclick=()=>mkScene(s, c, mk); c.append(mk); }
+  if(!start){ const mk = el("button","btn","✨ Make it here · about 2¢"); mk.type="button"; mk.onclick=()=>mkScene(s, c, mk); c.append(mk);
+    const pro = el("button","btn ghost","📸 Extra-real · about 9¢"); pro.type="button"; pro.style.marginTop="8px"; pro.onclick=()=>mkScene(s, c, pro, "pro"); c.append(pro); }
   const more = el("details","sc-more"); more.append(el("summary","tiny",start?"Copy the words":"More options")); c.append(more);
   const box = el("div","sc-more-b"); more.append(box);
-  if(!start){ const pro = el("button","btn ghost","📸 Extra-real version (about 9¢)"); pro.type="button"; pro.onclick=()=>mkScene(s, c, pro, "pro"); box.append(pro);
-    const on = !!onList(s); const a = el("button","btn ghost",on?"✓ Saved for ChatGPT":"+ Save for ChatGPT"); a.type="button"; a.setAttribute("aria-pressed",on); a.onclick=()=>toggleShot(s,a); box.append(a); }
+  if(!start){ const on = !!onList(s); const a = el("button","btn ghost",on?"✓ Saved for ChatGPT":"+ Save for ChatGPT"); a.type="button"; a.setAttribute("aria-pressed",on); a.onclick=()=>toggleShot(s,a); box.append(a); }
   const b = el("button","btn ghost","Copy the words"); b.type="button"; b.dataset.label=b.textContent; b.onclick=()=>copyText(sceneFull(s),b); box.append(b);
   if(!start){ const p = el("a","btn ghost","Find ideas on Pinterest"); p.href=pinUrl(s); p.target="_blank"; p.rel="noopener noreferrer"; p.style.textAlign="center"; p.style.textDecoration="none"; box.append(p);
     if(s[0]!=="Mini Story"){ const q = el("button","btn ghost","Copy the Pinterest version"); q.type="button"; q.dataset.label=q.textContent; q.onclick=()=>copyText(scenePin(s),q); box.append(q);
