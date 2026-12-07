@@ -18,6 +18,9 @@ const KIE = "https://api.kie.ai/api/v1";
 const TEXT_MODEL = "google/nano-banana";      // a picture from words only (first try-on)
 const EDIT_MODEL = "google/nano-banana-edit"; // a picture from a reference picture (sheet, changes, scenes)
 const PRO_MODEL = "nano-banana-pro";          // stronger likeness, about 9 cents (Post ideas "Pro look")
+// Make it move (picture → short clip). "lite" = Seedance lite, silent, cheapest; "veo" = Google Veo 3.1, with sound.
+const MOVE_LITE = "bytedance/v1-lite-image-to-video";
+const MOVE_VEO = "veo-3-1";
 const MAX_WORKING = 4;
 
 const ORIGINS = ["https://aihorizonsglobal.com", "https://www.aihorizonsglobal.com", "https://mydreamcaststudio.com", "https://www.mydreamcaststudio.com"];
@@ -77,12 +80,16 @@ async function signed(bucket: string, path: string, secs = 3600): Promise<string
   return data?.signedUrl ?? null;
 }
 
-async function grab(url: string): Promise<{ buf: Uint8Array; type: string } | null> {
+const movePrompt = (who: string, motion: string, sound: boolean) => `Vertical 9:16 video starting from this exact picture. ${motion || `${who} moves naturally: a small smile, a slight turn of the head, relaxed hands, a slow gentle camera push-in.`}
+Keep the same person from start to finish: same face, skin tone, hair, body, outfit, makeup and jewelry. Keep the place and the light exactly the same. No extra people. Each hand has five fingers. Nothing appears, disappears or warps. No text or captions on screen. ${sound ? "Natural room sound, no music." : ""}`.trim();
+
+async function grab(url: string, video = false): Promise<{ buf: Uint8Array; type: string } | null> {
   let u: URL; try { u = new URL(url); } catch { return null; }
   if (u.protocol !== "https:") return null;
   const r = await fetch(u, { redirect: "follow" }); if (!r.ok) return null;
   const buf = new Uint8Array(await r.arrayBuffer());
-  if (buf.length < 1000 || buf.length > 25 * 1024 * 1024) return null;
+  if (buf.length < 1000 || buf.length > (video ? 80 : 25) * 1024 * 1024) return null;
+  if (video) return buf[4] === 0x66 && buf[5] === 0x74 && buf[6] === 0x79 && buf[7] === 0x70 ? { buf, type: "video/mp4" } : null;
   const type = buf[0] === 0x89 && buf[1] === 0x50 ? "image/png" : buf[0] === 0xff && buf[1] === 0xd8 ? "image/jpeg" : buf[0] === 0x52 && buf[8] === 0x57 ? "image/webp" : "";
   return type ? { buf, type } : null;
 }
@@ -114,6 +121,23 @@ Deno.serve(async (req) => {
     return out(error ? { error: "Couldn't save it. Tap again." } : { ok: true });
   }
 
+  // ---- upload_face: her own clear close-up (for a twin, her real photo) becomes the face reference ----
+  if (a.action === "upload_face") {
+    const cid = String(a.character_id || "");
+    if (!UUID.test(cid)) return out({ error: "Pick a character first." }, 400);
+    const { data: c } = await db.from("characters").select("id").eq("id", cid).eq("user_id", uid).maybeSingle();
+    if (!c) return out({ error: "I couldn't find that character." }, 404);
+    const m = /^data:image\/(jpeg|png|webp);base64,(.+)$/.exec(String(a.image || ""));
+    if (!m) return out({ error: "Pick a photo." }, 400);
+    let buf: Uint8Array; try { buf = Uint8Array.from(atob(m[2]), (ch) => ch.charCodeAt(0)); } catch { return out({ error: "Couldn't read that photo." }, 400); }
+    if (buf.length < 5000 || buf.length > 8 * 1024 * 1024) return out({ error: "That photo is too small or too big. Try another." }, 400);
+    const path = `${uid}/face/${cid}-${Date.now()}`;
+    const up = await db.storage.from("scene-pictures").upload(path, buf, { upsert: true, contentType: `image/${m[1]}` });
+    if (up.error) return out({ error: "Couldn't save it. Tap again." });
+    const { error } = await db.from("characters").update({ face_path: path, updated_at: new Date().toISOString() }).eq("id", cid).eq("user_id", uid);
+    return out(error ? { error: "Couldn't save it. Tap again." } : { ok: true });
+  }
+
   const key = clip(a.key, 300);
   if (key.length < 16) return out({ error: "nokey" }, 400);
 
@@ -127,15 +151,15 @@ Deno.serve(async (req) => {
   // ---- start: one picture ----
   if (a.action === "start") {
     const mode = String(a.mode || "");
-    if (!["try_on", "change", "sheet", "scene"].includes(mode)) return out({ error: "Unknown picture type." }, 400);
+    if (!["try_on", "change", "sheet", "scene", "move"].includes(mode)) return out({ error: "Unknown picture type." }, 400);
     const { count } = await db.from("make_jobs").select("id", { count: "exact", head: true }).eq("user_id", uid).eq("status", "working").gt("created_at", new Date(Date.now() - 15 * 60000).toISOString());
     if ((count || 0) >= MAX_WORKING) return out({ error: `You have ${count} pictures cooking. Wait for one to finish, then tap again.` });
 
     const job: Record<string, unknown> = { user_id: uid, mode };
-    let shoot: { id: string; title: string; scene: string; category: string | null; character_id: string | null } | null = null;
-    if (mode === "scene" && a.shoot_id) {
+    let shoot: { id: string; title: string; scene: string; category: string | null; character_id: string | null; picture_path?: string | null } | null = null;
+    if ((mode === "scene" || mode === "move") && a.shoot_id) {
       if (!UUID.test(String(a.shoot_id))) return out({ error: "That picture isn't in your Studio." }, 400);
-      const { data } = await db.from("shoot_list").select("id,title,scene,category,character_id").eq("id", String(a.shoot_id)).eq("user_id", uid).maybeSingle();
+      const { data } = await db.from("shoot_list").select("id,title,scene,category,character_id,picture_path").eq("id", String(a.shoot_id)).eq("user_id", uid).maybeSingle();
       if (!data) return out({ error: "That picture isn't in your Studio." }, 404);
       shoot = data;
     }
@@ -146,7 +170,18 @@ Deno.serve(async (req) => {
     job.character_id = c.id;
 
     let model = EDIT_MODEL, prompt = "", images: string[] = [], ratio = "9:16";
-    if (mode === "try_on") {
+    let input: Record<string, unknown> | null = null;
+    if (mode === "move") {
+      if (!shoot?.picture_path) return out({ error: "Pick a picture to make it move." }, 400);
+      const u = await signed("scene-pictures", shoot.picture_path); if (!u) return out({ error: "Couldn't reach that picture. Tap again." });
+      const veo = a.engine === "veo";
+      prompt = movePrompt(isMan(c.lock) ? "The man" : "The woman", clip(a.motion, 600), veo);
+      model = veo ? MOVE_VEO : MOVE_LITE;
+      input = veo
+        ? { prompt, image_urls: [u], aspect_ratio: "9:16", generation_type: "FIRST_AND_LAST_FRAMES_2_VIDEO", enable_translation: false }
+        : { prompt, image_url: u, resolution: "720p", duration: "5", camera_fixed: false, seed: -1 };
+      job.shoot_id = shoot.id; job.title = shoot.title; job.source_path = shoot.picture_path; job.changes = clip(a.motion, 600) || null; job.category = veo ? "veo" : "lite";
+    } else if (mode === "try_on") {
       model = TEXT_MODEL; prompt = tryOnPrompt(c);
     } else if (mode === "change" || mode === "sheet") {
       const src = String(a.source_job || "");
@@ -172,7 +207,7 @@ Deno.serve(async (req) => {
       prompt = `${refLock(c, !!f)}\n\nSCENE: ${scene}. Fill in natural, believable details (setting, light, pose, expression) that fit this scene.\n\n${await avoidText()}`;
     }
 
-    const input = model === PRO_MODEL
+    if (!input) input = model === PRO_MODEL
       ? { prompt: prompt.slice(0, 5000), image_input: images, aspect_ratio: ratio, resolution: "1K", output_format: "png" }
       : { prompt: prompt.slice(0, 5000), ...(images.length ? { image_urls: images } : {}), output_format: "png", aspect_ratio: ratio };
     const r = await kie(key, "/jobs/createTask", { model, input });
@@ -188,10 +223,11 @@ Deno.serve(async (req) => {
     const jid = String(a.job_id || ""); if (!UUID.test(jid)) return out({ error: "Unknown picture." }, 400);
     const { data: j } = await db.from("make_jobs").select("*").eq("id", jid).eq("user_id", uid).maybeSingle();
     if (!j) return out({ error: "Unknown picture." }, 404);
+    let used: number | null = null;
     const done = async () => {
-      const bucket = j.mode === "sheet" ? "character-sheets" : "scene-pictures";
+      const bucket = j.mode === "sheet" ? "character-sheets" : j.mode === "move" ? "my-videos" : "scene-pictures";
       const { data: k } = await db.from("make_jobs").select("status,result_path,shoot_id,error").eq("id", jid).single();
-      return out({ status: k!.status, error: k!.error, shoot_id: k!.shoot_id, url: k!.result_path ? await signed(bucket, k!.result_path) : null });
+      return out({ status: k!.status, error: k!.error, shoot_id: k!.shoot_id, credits: used, url: k!.result_path ? await signed(bucket, k!.result_path) : null });
     };
     if (j.status !== "working") return done();
 
@@ -204,6 +240,7 @@ Deno.serve(async (req) => {
       return done();
     }
     if (state !== "success") return out({ status: "working", progress: r.data?.progress ?? null });
+    used = Number(r.data?.creditsConsumed) || null;
 
     // Claim the job so two checks at once don't save it twice.
     const { data: claim } = await db.from("make_jobs").update({ status: "done", updated_at: new Date().toISOString() }).eq("id", jid).eq("status", "working").select("id");
@@ -211,11 +248,17 @@ Deno.serve(async (req) => {
     const fail = async (why: string) => { await db.from("make_jobs").update({ status: "failed", error: why }).eq("id", jid); return done(); };
     let urls: string[] = [];
     try { urls = JSON.parse(r.data?.resultJson || "{}").resultUrls || []; } catch { urls = []; }
-    const pic = urls[0] ? await grab(urls[0]) : null;
-    if (!pic) return fail("The picture was made but I couldn't bring it over. Tap Make again.");
+    const pic = urls[0] ? await grab(urls[0], j.mode === "move") : null;
+    if (!pic) return fail(j.mode === "move" ? "The clip was made but I couldn't bring it over. Tap Make it move again." : "The picture was made but I couldn't bring it over. Tap Make again.");
 
     let path = "", shootId: string | null = null;
-    if (j.mode === "sheet") {
+    if (j.mode === "move") {
+      shootId = j.shoot_id;
+      path = `${uid}/clips/${j.shoot_id}-${Date.now()}.mp4`;
+      const up = await db.storage.from("my-videos").upload(path, pic.buf, { upsert: true, contentType: "video/mp4" });
+      if (up.error) { console.log("clip upload failed", up.error.message); return fail("Couldn't save the clip. Tap again."); }
+      await db.from("shoot_list").update({ video_path: path }).eq("id", j.shoot_id).eq("user_id", uid);
+    } else if (j.mode === "sheet") {
       path = `${uid}/${j.character_id}`;
       const up = await db.storage.from("character-sheets").upload(path, pic.buf, { upsert: true, contentType: pic.type });
       if (up.error) return fail("Couldn't save her sheet. Tap again.");

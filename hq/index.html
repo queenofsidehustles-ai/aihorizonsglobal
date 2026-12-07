@@ -1943,8 +1943,37 @@ async function mkRun(body, say){
 // Pictures still cooking from an earlier visit: keep watching them so they land in My creations.
 async function mkResume(){
   if(!kieKeyGet()) return;
-  const { data } = await sb.from("make_jobs").select("id").eq("status","working").eq("mode","scene").gt("created_at", new Date(Date.now()-3600000).toISOString());
-  (data||[]).filter(j=>!mkWatching.has(j.id)).forEach(j=>mkWait(j.id).then(r=>{ if(r){ toast("A new picture landed in My creations ✓"); if(location.hash==="#creations") loadCreations(); } }));
+  const { data } = await sb.from("make_jobs").select("id").eq("status","working").in("mode",["scene","move"]).gt("created_at", new Date(Date.now()-3600000).toISOString());
+  (data||[]).filter(j=>!mkWatching.has(j.id)).forEach(j=>mkWait(j.id).then(r=>{ if(r){ toast("Something new landed in My creations ✓"); if(location.hash==="#creations") loadCreations(); } }));
+}
+// Face photo: a clear front-facing close-up (her own photo for a twin) that every new picture copies the face from.
+async function faceUpload(c, file, btn){
+  if(!/^image\//.test(file.type)){ toast("Pick a photo."); return; }
+  const label = btn.textContent; btn.disabled = true; btn.textContent = "Saving…";
+  try{
+    const img = await new Promise((ok,no)=>{ const i=new Image(); i.onload=()=>ok(i); i.onerror=no; i.src=URL.createObjectURL(file); });
+    const sc = Math.min(1, 1280/Math.max(img.naturalWidth, img.naturalHeight)), cv = document.createElement("canvas");
+    cv.width = Math.round(img.naturalWidth*sc); cv.height = Math.round(img.naturalHeight*sc); cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
+    const image = cv.toDataURL("image/jpeg", 0.9);
+    const { data:ss } = await sb.auth.getSession();
+    const r = await fetch(MK_URL, { method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer "+(ss&&ss.session?ss.session.access_token:""), apikey:SB_KEY }, body:JSON.stringify({ action:"upload_face", character_id:c.id, image }) }).then(r=>r.json()).catch(()=>({}));
+    if(r.ok){ toast("Face photo saved ✓ New pictures of "+c.name+" will match it"); await cbFetch(); } else toast(r.error||"Couldn't save. Try again.");
+  }catch(e){ toast("Couldn't read that photo. Try another."); }
+  btn.disabled = false; btn.textContent = label;
+}
+// Make it move: this picture becomes a short clip (her own kie.ai key) and is kept with the picture.
+function mkMoveBox(x){
+  const d=el("details"); d.style.marginTop="4px"; d.append(el("summary","tiny",x.video_path?"🎬 Make another clip":"🎬 Make it move"));
+  const inp=el("input"); inp.type="text"; inp.placeholder="What happens? (optional) like: she sips and smiles"; inp.style.cssText="width:100%;margin:6px 0;font-size:13px";
+  const say=el("span","tiny");
+  const go=(engine,label)=>{ const b=el("button","btn"+(engine==="veo"?" ghost":""),label); b.type="button"; b.style.cssText="padding:4px 8px;font-size:12px;margin:0 4px 4px 0";
+    b.onclick=async()=>{ d.querySelectorAll("button").forEach(z=>z.disabled=true);
+      const r=await mkRun({ mode:"move", shoot_id:x.id, engine, motion:inp.value.trim() }, t=>{ say.textContent=t||""; });
+      d.querySelectorAll("button").forEach(z=>z.disabled=false);
+      if(r && r.url){ toast("Your clip is ready ✓"+(r.credits?" ("+r.credits+" kie.ai credits)":"")); loadCreations(); } };
+    return b; };
+  d.append(inp, go("lite","Silent clip (cheapest)"), go("veo","With sound (Veo)"), say);
+  return d;
 }
 async function mkScene(s, card, btn, quality){
   if(!scWho){ toast("Pick who's starring first (top of this page)."); return; }
@@ -2597,7 +2626,8 @@ async function loadCreations(){
   loadPlans(); loadFinished(); loadEpisodes();
   const box = $("mcAlbum"); if(!box) return;
   if(!scChars.length){ try{ await loadScWho(); }catch(e){} }
-  const { data, error } = await sb.from("shoot_list").select("id,title,category,character_id,picture_path,created_at").not("picture_path","is",null).order("created_at",{ascending:false});
+  let { data, error } = await sb.from("shoot_list").select("id,title,category,character_id,picture_path,video_path,created_at").not("picture_path","is",null).order("created_at",{ascending:false});
+  if(error) ({ data, error } = await sb.from("shoot_list").select("id,title,category,character_id,picture_path,created_at").not("picture_path","is",null).order("created_at",{ascending:false}));
   box.innerHTML = ""; mkResume();
   if(error){ box.append(el("p","tiny","Couldn't load your creations. Refresh and try again.")); return; }
   const rows = data || [];
@@ -2615,6 +2645,8 @@ async function loadCreations(){
     const fill = ()=>{ if(g.dataset.done) return; g.dataset.done=1;
       list.forEach(x=>{ const f = el("figure"); const a = el("a"); a.target="_blank"; a.rel="noopener"; const im = el("img"); im.alt=x.title; im.loading="lazy"; a.append(im);
         f.append(a, el("figcaption","tiny", x.title)); g.append(f);
+        if(x.video_path){ const vd=el("video"); vd.controls=true; vd.playsInline=true; vd.preload="metadata"; vd.style.cssText="width:100%;border-radius:10px;margin-top:6px;background:#000"; sb.storage.from(EP_BUCKET).createSignedUrl(x.video_path,3600).then(({data})=>{ if(data) vd.src=data.signedUrl; }); f.append(vd); }
+        if(x.character_id) f.append(mkMoveBox(x));
         if(x.character_id){ const fc = el("button","btn ghost","🙂 Use as face"); fc.type="button"; fc.title="Use this picture as "+(who?who.name:"this character")+"'s face in every new picture"; fc.style.cssText="padding:2px 8px;font-size:12px;margin:4px 4px 0 0"; fc.onclick=async()=>{ fc.disabled=true; const { data:ss } = await sb.auth.getSession(); const r = await fetch(MK_URL,{ method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer "+(ss&&ss.session?ss.session.access_token:""), apikey:SB_KEY }, body:JSON.stringify({ action:"set_face", shoot_id:x.id }) }).then(r=>r.json()).catch(()=>({})); fc.disabled=false; toast(r.ok ? "Face saved ✓ New pictures of "+(who?who.name:"this character")+" will match it" : (r.error||"Couldn't save. Tap again.")); }; f.append(fc); }
         if(x.character_id && x.category!=="Saved from ChatGPT"){ const rd = el("button","btn ghost","↻ Redo"); rd.type="button"; rd.style.cssText="padding:2px 8px;font-size:12px;margin-top:4px"; rd.onclick=async()=>{ rd.disabled=true; const r = await mkRun({ mode:"scene", shoot_id:x.id }, t=>{ rd.textContent = t || "↻ Redo"; }); rd.disabled=false; rd.textContent="↻ Redo"; if(r){ toast("New version saved in My creations ✓"); loadCreations(); } }; f.append(rd); }
         shootUrl(x.picture_path).then(u=>{ if(u){ im.src=u; a.href=u; } }); }); };
@@ -2625,7 +2657,7 @@ async function loadCreations(){
 function sceneCard(s){
   const c = el("div","card"); c.append(el("div","tag",s[0]), el("h4",null,s[1]), el("p",null,s[2]));
   if(s[0]!=="Start here"){ const mk = el("button","btn","✨ Make it here"); mk.type="button"; mk.style.marginBottom="8px"; mk.onclick=()=>mkScene(s, c, mk); c.append(mk);
-    const pro = el("button","btn ghost","✨ Pro look (about 9¢)"); pro.type="button"; pro.style.cssText="margin-bottom:8px;font-size:13px;padding:6px 10px"; pro.onclick=()=>mkScene(s, c, pro, "pro"); c.append(pro); }
+    const pro = el("button","btn ghost","📸 Real-photo look (about 9¢)"); pro.type="button"; pro.style.cssText="margin-bottom:8px;font-size:13px;padding:6px 10px"; pro.onclick=()=>mkScene(s, c, pro, "pro"); c.append(pro); }
   if(s[0]!=="Start here"){ const on = !!onList(s); const a = el("button","btn",on?"✓ On your shoot list":"+ Add to shoot list"); a.type="button"; a.setAttribute("aria-pressed",on); a.onclick=()=>toggleShot(s,a); c.append(a); }
   const b = el("button","btn ghost","Copy prompt (copy-paste way)"); b.type="button"; b.dataset.label=b.textContent; b.style.marginTop="8px"; b.onclick=()=>copyText(sceneFull(s),b);
   c.append(b);
@@ -3278,6 +3310,7 @@ function cbDrawSheets(){
     const row=el("div","row cb-row"), add=el("button","btn"+(has?" ghost":""),has?"Change picture":"＋ Add her sheet"); add.type="button"; add.onclick=()=>inp.click(); row.append(add);
     if(has){ const dl=el("button","btn","⬇ Download sheet"); dl.type="button"; dl.onclick=async()=>{ const fn=(c.name||"character").replace(/[^\w ]+/g,"").trim()+" sheet.jpg"; if(c.sheet_path){ const { data } = await sb.storage.from(SH_BUCKET).createSignedUrl(c.sheet_path, 600, { download: fn }); if(data&&data.signedUrl){ location.href=data.signedUrl; return; } toast("Couldn't download. Try again."); } else { const a=document.createElement("a"); a.href=local; a.download=fn; a.click(); } }; row.append(dl); }
     if(has){ const rm=el("button","btn ghost","Remove"); rm.type="button"; rm.onclick=()=>shRemove(c); row.append(rm); }
+    { const fin=el("input"); fin.type="file"; fin.accept="image/*"; fin.hidden=true; const fb=el("button","btn ghost",c.face_path?"🙂 Change face photo":"🙂 Add face photo"); fb.type="button"; fb.title="A clear, front-facing close-up. Every new picture of "+c.name+" copies the face from it."; fb.onclick=()=>fin.click(); fin.onchange=()=>{ if(fin.files[0]) faceUpload(c, fin.files[0], fb); }; row.append(fb, fin); }
     card.append(row, inp, vcRow(c)); grid.append(card);
     });
   });
