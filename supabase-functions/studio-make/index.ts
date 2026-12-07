@@ -19,7 +19,7 @@ const TEXT_MODEL = "google/nano-banana";      // a picture from words only (firs
 const EDIT_MODEL = "google/nano-banana-edit"; // a picture from a reference picture (sheet, changes, scenes)
 const PRO_MODEL = "nano-banana-pro";          // stronger likeness, about 9 cents (Post ideas "Pro look")
 // Make it move (picture → short clip). "lite" = Seedance lite, silent, cheapest; "veo" = Google Veo 3.1, with sound.
-const MOVE_LITE = "bytedance/v1-lite-image-to-video";
+const MOVE_LITE = "bytedance/seedance-2-mini"; // cheapest current Seedance on kie.ai (v1-lite and 1.5 Pro were retired, Dec 2026)
 const MOVE_VEO = "veo-3-1";
 const MAX_WORKING = 4;
 
@@ -80,8 +80,10 @@ async function signed(bucket: string, path: string, secs = 3600): Promise<string
   return data?.signedUrl ?? null;
 }
 
-const movePrompt = (who: string, motion: string, sound: boolean) => `Vertical 9:16 video starting from this exact picture. ${motion || `${who} moves naturally: a small smile, a slight turn of the head, relaxed hands, a slow gentle camera push-in.`}
-Keep the same person from start to finish: same face, skin tone, hair, body, outfit, makeup and jewelry. Keep the place and the light exactly the same. No extra people. Each hand has five fingers. Nothing appears, disappears or warps. No text or captions on screen. ${sound ? "Natural room sound, no music." : ""}`.trim();
+const movePrompt = (who: string, motion: string, sound: boolean) => sound
+  ? `Vertical 9:16 video starting from this exact picture. ${motion || `${who} moves naturally: a small smile, a slight turn of the head, relaxed hands, a slow gentle camera push-in.`}
+Keep the same person from start to finish: same face, skin tone, hair, body, outfit, makeup and jewelry. Keep the place and the light exactly the same. No extra people. Each hand has five fingers. Nothing appears, disappears or warps. No text or captions on screen. Natural room sound, no music.`
+  : `${motion || `${who} smiles softly, turns ${who === "The man" ? "his" : "her"} head slightly and moves ${who === "The man" ? "his" : "her"} hands naturally`}. Slow gentle camera push-in. Same person, same outfit, same place and light the whole time. No extra people.`.slice(0, 480);
 
 async function grab(url: string, video = false): Promise<{ buf: Uint8Array; type: string } | null> {
   let u: URL; try { u = new URL(url); } catch { return null; }
@@ -179,7 +181,7 @@ Deno.serve(async (req) => {
       model = veo ? MOVE_VEO : MOVE_LITE;
       input = veo
         ? { prompt, image_urls: [u], aspect_ratio: "9:16", generation_type: "FIRST_AND_LAST_FRAMES_2_VIDEO", enable_translation: false }
-        : { prompt, image_url: u, resolution: "720p", duration: "5", camera_fixed: false, seed: -1 };
+        : { prompt, first_frame_url: u, aspect_ratio: "9:16", resolution: "720p", duration: 5, generate_audio: false };
       job.shoot_id = shoot.id; job.title = shoot.title; job.source_path = shoot.picture_path; job.changes = clip(a.motion, 600) || null; job.category = veo ? "veo" : "lite";
     } else if (mode === "try_on") {
       model = TEXT_MODEL; prompt = tryOnPrompt(c);
@@ -237,7 +239,8 @@ Deno.serve(async (req) => {
     if (r.code !== 200) return out({ status: "working", note: kieWhy(r.code, r.msg) });
     const state = String(r.data?.state || "");
     if (state === "fail") {
-      const why = kieWhy(0, String(r.data?.failMsg || ""));
+      console.log("task failed", j.mode, j.category, r.data?.failCode, r.data?.failMsg);
+      const why = kieWhy(0, String(r.data?.failMsg || "")) + (r.data?.failMsg ? ` (kie.ai: ${String(r.data.failMsg).slice(0, 120)})` : "");
       await db.from("make_jobs").update({ status: "failed", error: why, updated_at: new Date().toISOString() }).eq("id", jid).eq("status", "working");
       return done();
     }
