@@ -19,8 +19,8 @@ Deno.serve(async (req) => {
   const { data: { user } } = await db.auth.getUser(auth.replace(/^Bearer\s+/i, ""));
   if (!user) return out({ error: "Please sign in again." }, 401);
   const asUser = createClient(URL_, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: auth } }, auth: { persistSession: false } });
-  const { data: admin } = await asUser.rpc("is_admin");
-  if (admin !== true) return out({ error: "Only the host can set samples." }, 403);
+  const { data: admin } = await asUser.rpc("can_set_samples");
+  if (admin !== true) return out({ error: "This account can't set samples." }, 403);
 
   const a = await req.json().catch(() => ({})) as { shoot_id?: string; kind?: string; look?: string };
   const look = String(a.look || "").replace(/\s+/g, " ").trim().slice(0, 120);
