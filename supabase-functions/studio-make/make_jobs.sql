@@ -37,3 +37,6 @@ alter table public.shoot_list add column if not exists video_path text;
 alter table public.make_jobs drop constraint if exists make_jobs_mode_check;
 alter table public.make_jobs add constraint make_jobs_mode_check check (mode in ('try_on','change','sheet','scene','move'));
 alter table public.shoot_list add column if not exists video_path text;
+
+-- What each picture or clip cost on the member's kie.ai account (shown in My creations).
+alter table public.make_jobs add column if not exists credits integer;

@@ -137,6 +137,7 @@ ol.steps.easy{font-size:15.5px;gap:10px}
 .cb-sheet img{width:100%;border-radius:10px;display:block;background:#0a0f1a}
 .vc-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;padding:6px 8px;border-radius:10px;background:rgba(155,230,255,.07)}
 .vc-row .vc-lbl{flex:1;min-width:0}
+.mk-alt{margin:0 0 14px}.mk-alt>summary{cursor:pointer;font-weight:700;font-size:14px;padding:10px 12px;border:1px dashed #d9cfd6;border-radius:12px;list-style:none}.mk-alt[open]>summary{margin-bottom:10px}
 .mk-box{border:1px solid #f0c9e4;border-radius:14px;padding:12px;margin:0 0 14px;background:#fff7fc}
 .mk-img{width:100%;max-width:300px;border-radius:14px;display:block;margin:10px 0;background:#f3eef2}
 .mk-say{font-size:13px;margin-left:8px}
@@ -439,9 +440,10 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
     <a href="#team" data-view="team" class="biznav"><span class="ic">◈</span>My AI Team</a>
     <a href="#kit" data-view="kit" class="biznav"><span class="ic">▣</span>Team Installer</a>
     <div class="navlbl dc">Dream Cast · make my content</div>
-    <a href="#builder" data-view="builder" data-views="builder scenes series story" class="dcnav"><span class="ic">✦</span>Dream Cast studio</a>
-    <a href="#drops" data-view="drops" class="dcnav"><span class="ic">✨</span>Scene Drops</a>
-    <a href="#creations" data-view="creations" class="dcnav"><span class="ic">🖼</span>My creations</a>
+    <a href="#builder" data-view="builder" class="dcnav"><span class="ic">1</span>My characters</a>
+    <a href="#drops" data-view="drops" data-views="drops scenes" class="dcnav"><span class="ic">2</span>Make pictures</a>
+    <a href="#creations" data-view="creations" data-views="creations series" class="dcnav"><span class="ic">3</span>My creations</a>
+    <a href="#story" data-view="story" class="dcnav"><span class="ic">4</span>Story Room</a>
     <a href="#products" data-view="products" class="dcnav"><span class="ic">🛍</span>Shop Trends</a>
     <a href="#dckit" data-view="dckit" class="dcnav"><span class="ic">✧</span>Dream Cast Installer</a>
     <div class="navlbl">Together</div>
@@ -721,6 +723,8 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
 
     <!-- SCENE DROPS -->
     <section data-pane="creations" hidden>
+      <div class="studio-tabs" data-tabs></div>
+      <div class="hero"><div class="eyebrow">● Dream Cast · Step 3</div><h1>My creations</h1><p>Every picture you made, in one album per character. Under any picture tap <b>🎬 Make it move</b> and it becomes a short clip right here. Prefer Google Flow? <a href="#series">The Flow way →</a></p></div>
       <div class="panel mc" id="readyToFilm" hidden>
         <h2 style="margin-top:0">🎬 Ready to film</h2>
         <p class="tiny">Reels and product videos Dream Cast planned for you. On your computer, open Claude (with Claude in Chrome) and say the line on the card. Claude reads the plan from here and films it in your video app. No copy and paste.</p>
@@ -738,12 +742,14 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
       </div>
       <div class="panel mc">
         <h2 style="margin-top:0">My creations</h2>
-        <p class="tiny">Every picture Dream Cast saved from ChatGPT, sorted by character. Tap a name to open their album, tap a picture to open or save it.</p>
+        <p class="tiny">One album per character. Versions of the same look sit side by side. Tap a picture to open or save it.</p>
         <div id="mcAlbum"><p class="tiny">Loading…</p></div>
       </div>
     </section>
 
     <section data-pane="drops" hidden>
+      <div class="studio-tabs" data-tabs></div>
+      <p class="tiny" style="margin:-4px 0 10px">Pick who's in the shoot, then tap <b>✨ Make it here</b> on any look. Want more ideas? <a href="#scenes">300+ Post ideas →</a></p>
       <iframe class="drops-frame" id="dropsFrame" title="Scene Drops" data-src="drops/index.html" allow="clipboard-write; fullscreen" loading="lazy"></iframe>
     </section>
 
@@ -756,8 +762,9 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
     <!-- CHARACTER BUILDER -->
     <section data-pane="builder" class="cb" hidden>
       <div class="studio-tabs" data-tabs></div>
-      <div class="hero"><div class="eyebrow">● Dream Cast · Step 1</div><h1>Make your character</h1><p>First time? Connect Dream Cast in the yellow box (one time). Then name her and tap what she looks like (A to E). Tap <b>Try her on</b> (F), then meet her in ChatGPT, change anything you like, and say <b>"Keep her."</b> Then add her character sheet under <b>Your characters</b> so you can see her here. That's it. <b>All your sheets live under Your characters, lower on this page</b>, with a ⬇ Download sheet button on each.</p></div>
+      <div class="hero"><div class="eyebrow">● Dream Cast · Step 1</div><h1>Make your character</h1><p>Make her once, and she looks the same in every picture and video. Name her, tap her look, tap <b>Try her on</b>, then <b>✨ Make her picture here</b>. Love her? Make her sheet. It's all saved under <b>Your characters</b> lower on this page. Next step: <b>2 · Make pictures</b>.</p></div>
 
+      <details id="dcChatGPT" class="mk-alt"><summary>Prefer ChatGPT? Connect Dream Cast there (optional, no per-picture cost)</summary>
       <div class="panel dc-setup" id="dcSetup" style="margin-bottom:16px">
         <div class="dc-pre">Before you start</div>
         <div class="cb-step"><span class="cb-n">✦</span><h2>Connect Dream Cast (one time, about 2 minutes)</h2></div>
@@ -960,6 +967,9 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
   <div class="dcj-cap" id="dcjCap" aria-live="polite">Watch the whole thing in 1 minute</div>
   <div class="dcj-bar"><button type="button" class="dcj-play" id="dcjPlay">▶ Play</button><div class="dcj-dots" id="dcjDots"></div></div>
 </div>
+      </details>
+      <div class="cb-step" style="margin-top:10px"><span class="cb-n">♥</span><h2>Make her in 3 taps</h2></div>
+      <p class="tiny cb-l" style="margin:4px 0 10px">Name her (A), tap her look (B to E), then tap <b>Try her on</b> (F) and <b>✨ Make her picture here</b>. Love her? Tap <b>💛 make her sheet</b>. Done.</p>
 <style>
 .dc-pre{display:inline-block;font:700 11px/1 var(--mono,monospace);letter-spacing:.12em;text-transform:uppercase;color:#04060c;background:#ffd34d;padding:5px 9px;border-radius:999px;margin-bottom:8px}
 .dc-setup{border:2px solid #ffd34d!important}
@@ -1180,7 +1190,7 @@ body.lite .cb .tiny{font-size:13px}
 
       <div class="panel cb-out" style="margin-bottom:12px">
         <div class="cb-step"><span class="cb-n">F</span><h2>Try her on</h2></div>
-        <p class="muted" style="font-size:14px">Happy with your taps? Tap <b>Try her on</b>. Nothing is final yet: you'll see her in ChatGPT and change anything you want there.</p>
+        <p class="muted" style="font-size:14px">Happy with your taps? Tap <b>Try her on</b>. Nothing is final yet: you'll see her picture right here and can change anything you want.</p>
         <div class="row cb-row"><button class="btn" type="button" id="cbSave">✨ Try her on</button><button class="btn ghost" type="button" id="cbSurprise">🎲 Surprise me</button><button class="btn ghost" type="button" id="cbReset">Start over</button></div>
         <div id="cbTryBox" class="cb-guide" hidden>
           <div id="cbMake" class="mk-box">
@@ -1195,6 +1205,7 @@ body.lite .cb .tiny{font-size:13px}
             </div>
             <p class="tiny" style="margin:10px 0 0">Rather use ChatGPT? The steps below still work.</p>
           </div>
+          <details class="mk-alt"><summary>Prefer ChatGPT? Steps to meet her there</summary>
           <div id="cbTryPaste" hidden>
           <div class="tag">Now meet her in ChatGPT</div>
           <ol class="steps easy">
@@ -1219,10 +1230,12 @@ body.lite .cb .tiny{font-size:13px}
           <p class="tiny" style="margin:4px 0 10px">Can't find Dream Cast? In ChatGPT's message box, type <b>@Dream</b>. A small list pops up. Tap <b>Dream Cast</b>. Not in the list? It isn't connected yet. Tap <a href="#" id="cbTryConnect">Need your link again?</a> and follow the steps.</p>
           <a class="btn" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer" style="text-decoration:none;text-align:center;display:inline-block">Open ChatGPT</a>
           </div>
+          </details>
         </div>
-        <p class="tiny cb-l" style="margin-top:12px">Your characters</p>
+        <details class="mk-alt" style="margin-top:12px"><summary id="cbSavedSum">Your characters (tap to see the list)</summary>
         <div class="chips" id="cbSaved"></div>
         <p class="tiny">✓ kept = she's final. ✎ trying on = still a draft. Saved in your HQ account, on any phone or computer.</p>
+        </details>
         <p class="tiny cb-l" style="margin-top:14px">Character sheets <span style="font-weight:400">· tap an album to open it, then ⬇ Download sheet</span></p>
         <div class="cb-albums" id="cbSheets"></div>
         <p class="tiny" id="cbSheetsNote" hidden>A sheet you added here is kept on this phone or computer only. Keep the original in your photos too.</p>
@@ -1975,11 +1988,18 @@ function mkMoveBox(x){
   d.append(inp, go("lite","Silent clip (cheapest)"), go("veo","With sound (Veo)"), say);
   return d;
 }
+// Some ideas have blanks like [PRODUCT] or [OUTFIT]: ask for each one before making the picture.
+function mkFillBlanks(text){
+  const names = [...new Set((String(text).match(/\[[A-Z][A-Z ]{1,20}\]/g)||[]))];
+  for(const n of names){ const v = window.prompt("This idea needs one detail. "+n.slice(1,-1).toLowerCase().replace(/^./,c=>c.toUpperCase())+"? (leave empty to skip)", ""); if(v===null) return null; text = text.split(n).join(v.trim() || ""); }
+  return text.replace(/\(Upload the real product photo too\.\)\s*/g,"").replace(/\s+\./g,".").replace(/Wearing \.\s*/g,"");
+}
 async function mkScene(s, card, btn, quality){
   if(!scWho){ toast("Pick who's starring first (top of this page)."); return; }
   if(!scWho.sheet_path){ toast(scWho.name+" needs a character sheet first (Step 1)."); return; }
   btn.disabled = true; const label = btn.textContent;
-  const r = await mkRun({ mode:"scene", character_id:scWho.id, title:s[1], scene:s[2], category:s[0], quality:quality||"" }, t=>{ btn.textContent = t || label; });
+  const scene = mkFillBlanks(s[2]); if(scene===null){ btn.disabled=false; return; }
+  const r = await mkRun({ mode:"scene", character_id:scWho.id, title:s[1], scene, category:s[0], quality:quality||"" }, t=>{ btn.textContent = t || label; });
   btn.disabled = false; btn.textContent = label;
   if(!r || !r.url) return;
   const old = card.querySelector(".mk-img"); if(old) old.remove();
@@ -2631,7 +2651,10 @@ async function loadCreations(){
   box.innerHTML = ""; mkResume();
   if(error){ box.append(el("p","tiny","Couldn't load your creations. Refresh and try again.")); return; }
   const rows = data || [];
-  if(!rows.length){ box.append(el("p","tiny","Nothing saved yet. In ChatGPT, say \"Make my shoot list\" or \"Save this to Dream Cast\" and your pictures land here.")); return; }
+  if(!rows.length){ box.append(el("p","tiny","Nothing here yet. Go to 2 · Make pictures, pick a look and tap ✨ Make it here. Your pictures land here.")); return; }
+  // What each picture and clip cost on her kie.ai account (Studio-made only).
+  const cost = {}; try{ const { data:jb } = await sb.from("make_jobs").select("shoot_id,mode,credits").eq("status","done").not("shoot_id","is",null); (jb||[]).forEach(j=>{ const k=cost[j.shoot_id]||(cost[j.shoot_id]={}); if(j.credits) k[j.mode==="move"?"clip":"pic"]=j.credits; }); }catch(e){}
+  const money = c => c ? " · "+c+" credits (about "+Math.max(1,Math.round(c*0.5))+"¢)" : "";
   const groups = new Map();
   rows.forEach(r=>{ const k = r.character_id || "other"; if(!groups.has(k)) groups.set(k, []); groups.get(k).push(r); });
   const order = [...groups.keys()].sort((a,b)=> (a==="other") - (b==="other") || groups.get(b).length - groups.get(a).length);
@@ -2643,9 +2666,12 @@ async function loadCreations(){
     const g = el("div","mc-grid"); d.append(g);
     shootUrl(list[0].picture_path).then(u=>{ if(u) th.src=u; });
     const fill = ()=>{ if(g.dataset.done) return; g.dataset.done=1;
+      const per = {}; list.forEach(x=>{ per[x.title]=(per[x.title]||0)+1; });
+      const seen = {}; list.sort((a,b)=> a.title.localeCompare(b.title) || (a.created_at<b.created_at?1:-1));
       list.forEach(x=>{ const f = el("figure"); const a = el("a"); a.target="_blank"; a.rel="noopener"; const im = el("img"); im.alt=x.title; im.loading="lazy"; a.append(im);
-        f.append(a, el("figcaption","tiny", x.title)); g.append(f);
-        if(x.video_path){ const vd=el("video"); vd.controls=true; vd.playsInline=true; vd.preload="metadata"; vd.style.cssText="width:100%;border-radius:10px;margin-top:6px;background:#000"; sb.storage.from(EP_BUCKET).createSignedUrl(x.video_path,3600).then(({data})=>{ if(data) vd.src=data.signedUrl; }); f.append(vd); }
+        seen[x.title]=(seen[x.title]||0)+1;
+        f.append(a, el("figcaption","tiny", x.title + (per[x.title]>1 ? " · version "+seen[x.title]+" of "+per[x.title] : "") + money((cost[x.id]||{}).pic))); g.append(f);
+        if(x.video_path){ const vd=el("video"); vd.controls=true; vd.playsInline=true; vd.preload="metadata"; vd.style.cssText="width:100%;border-radius:10px;margin-top:6px;background:#000"; sb.storage.from(EP_BUCKET).createSignedUrl(x.video_path,3600).then(({data})=>{ if(data) vd.src=data.signedUrl; }); f.append(vd); if((cost[x.id]||{}).clip) f.append(el("div","tiny","🎬 clip"+money(cost[x.id].clip))); }
         if(x.character_id) f.append(mkMoveBox(x));
         if(x.character_id){ const fc = el("button","btn ghost","🙂 Use as face"); fc.type="button"; fc.title="Use this picture as "+(who?who.name:"this character")+"'s face in every new picture"; fc.style.cssText="padding:2px 8px;font-size:12px;margin:4px 4px 0 0"; fc.onclick=async()=>{ fc.disabled=true; const { data:ss } = await sb.auth.getSession(); const r = await fetch(MK_URL,{ method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer "+(ss&&ss.session?ss.session.access_token:""), apikey:SB_KEY }, body:JSON.stringify({ action:"set_face", shoot_id:x.id }) }).then(r=>r.json()).catch(()=>({})); fc.disabled=false; toast(r.ok ? "Face saved ✓ New pictures of "+(who?who.name:"this character")+" will match it" : (r.error||"Couldn't save. Tap again.")); }; f.append(fc); }
         if(x.character_id && x.category!=="Saved from ChatGPT"){ const rd = el("button","btn ghost","↻ Redo"); rd.type="button"; rd.style.cssText="padding:2px 8px;font-size:12px;margin-top:4px"; rd.onclick=async()=>{ rd.disabled=true; const r = await mkRun({ mode:"scene", shoot_id:x.id }, t=>{ rd.textContent = t || "↻ Redo"; }); rd.disabled=false; rd.textContent="↻ Redo"; if(r){ toast("New version saved in My creations ✓"); loadCreations(); } }; f.append(rd); }
@@ -2695,11 +2721,13 @@ async function loadScWho(){
   if(!scWho && scChars.length) scWho = scChars[scChars.length-1];
   const box=$("scWho"); box.innerHTML="";
   if(!scChars.length){ const a=el("a","chip","➕ Make my character first (Step 1)"); a.href="#builder"; a.style.textDecoration="none"; box.append(a); drawTools(); return; }
-  scChars.forEach(c=>{ const b=el("button","chip",c.name); b.type="button"; b.setAttribute("aria-pressed", !!scWho && scWho.id===c.id); b.onclick=()=>{ scWho=c; loadScWhoDraw(); }; box.append(b); });
-  const n=el("button","chip","No character"); n.type="button"; n.setAttribute("aria-pressed", !scWho); n.onclick=()=>{ scWho=null; loadScWhoDraw(); }; box.append(n);
+  const sel=el("select"); sel.id="scWhoSel"; sel.setAttribute("aria-label","Who's starring?"); sel.style.cssText="font-size:16px;padding:8px 10px;border-radius:10px;min-width:220px";
+  [...scChars].sort((a,b)=>a.name.localeCompare(b.name)).forEach(c=>{ const o=el("option",null,c.name+(c.sheet_path?"":" (no sheet yet)")); o.value=c.id; sel.append(o); });
+  const no=el("option",null,"No character"); no.value=""; sel.append(no);
+  sel.value = scWho ? scWho.id : ""; sel.onchange=()=>{ scWho = scChars.find(c=>c.id===sel.value)||null; loadScWhoDraw(); }; box.append(sel);
   drawTools();
 }
-function loadScWhoDraw(){ [...$("scWho").querySelectorAll("button")].forEach(b=>b.setAttribute("aria-pressed", scWho ? b.textContent===scWho.name : b.textContent==="No character")); drawTools(); }
+function loadScWhoDraw(){ const s=$("scWhoSel"); if(s) s.value = scWho ? scWho.id : ""; drawTools(); }
 // Scene Drops (hq/drops/, same-origin iframe) uses this to add looks to the shoot list that Dream Cast's "Make my shoot list" reads.
 window.dropsBridge = {
   async chars(){ if(!scChars.length){ try{ await loadScWho(); }catch(e){} } return scChars.map(c=>({ id:c.id, name:c.name })); },
@@ -2715,7 +2743,8 @@ window.dropsBridge = {
     const c = scChars.find(x=>x.id===characterId);
     if(!c){ toast("Pick who's in the shoot first."); return null; }
     if(!c.sheet_path){ toast(c.name+" needs a character sheet first (Step 1)."); return null; }
-    const r = await mkRun({ mode:"scene", character_id:c.id, title:String(title).slice(0,200), scene:String(scene).slice(0,4000), category:String(category||"").slice(0,60), quality:quality||"" }, say);
+    const filled = mkFillBlanks(scene); if(filled===null) return null;
+    const r = await mkRun({ mode:"scene", character_id:c.id, title:String(title).slice(0,200), scene:String(filled).slice(0,4000), category:String(category||"").slice(0,60), quality:quality||"" }, say);
     if(r && r.url) toast("Saved in My creations ✓");
     return r;
   }
@@ -2750,7 +2779,8 @@ function drawTools(){
   others.forEach(c=>{ const b=el("button","chip",c.name); b.type="button"; b.setAttribute("aria-pressed",c.id===duoId); b.onclick=()=>{ duoId=c.id; drawTools(); }; dw.append(b); });
 }
 function drawStudioTabs(v){
-  const T=[["builder","1","Your character","Make her once"],["scenes","2","Make posts","300+ ideas"],["series","3","Make videos","Clips and series"],["story","4","Story Room","Plan a mini series"]];
+  const T=[["builder","1","Your character","Make her once"],["drops","2","Make pictures","Pick a look, tap Make"],["creations","3","Make it move","Your pictures become clips"],["story","4","Story Room","Plan a mini series"]];
+  if(v==="scenes") v="drops"; if(v==="series") v="creations";
   document.querySelectorAll("[data-tabs]").forEach(box=>{ box.innerHTML=""; T.forEach(t=>{ const a=el("a"); a.href="#"+t[0]; if(t[0]===v){ a.className="on"; a.setAttribute("aria-current","page"); } const b=el("b",null,t[1]); const s=el("span"); s.append(document.createTextNode(t[2])); s.append(el("small",null,t[3])); a.append(b,s); box.append(a); }); });
 }
 
@@ -3118,6 +3148,7 @@ function cbChips(){
 }
 function cbDrawSaved(){
   const list = cbLoad(), box = $("cbSaved"), who = $("cbSceneWho");
+  if($("cbSavedSum")) $("cbSavedSum").textContent = "Your characters ("+list.length+") · tap to see the list";
   box.innerHTML = ""; who.innerHTML = "";
   if(!list.length){ box.append(el("span","tiny","No saved characters yet.")); }
   const cur = el("button","chip","Current build"); cur.type="button"; cur.setAttribute("aria-pressed", !cbWho); cur.onclick=()=>{ cbWho=null; cbDrawScene(); cbDrawSaved(); }; who.append(cur);
@@ -3460,7 +3491,7 @@ function initBuilder(){
   $("dcSkip").onclick=e=>{ e.preventDefault(); dcPaste(true); toast("No problem. You can connect later."); $("cbProg").scrollIntoView({behavior:"smooth",block:"start"}); };
   const dcSetDone=on=>{ $("dcSetup").hidden=on; $("dcDone").hidden=!on; $("dcSkipRow").hidden=on; };
   $("cbTryConnect").onclick=e=>{ e.preventDefault(); $("dcReopen").click(); };
-  $("dcReopen").onclick=e=>{ e.preventDefault(); dcSetDone(false); dcLoad(false); $("dcSetup").scrollIntoView({behavior:"smooth",block:"start"}); };
+  $("dcReopen").onclick=e=>{ e.preventDefault(); $("dcChatGPT").open=true; dcSetDone(false); dcLoad(false); $("dcSetup").scrollIntoView({behavior:"smooth",block:"start"}); };
   sb.from("dreamcast_keys").select("last_used_at").maybeSingle().then(({data})=>{ if(data&&data.last_used_at){ dcSetDone(true); dcPaste(false); } });
   $("dcCopy").onclick=e=>copyText($("dcLink").value,e.currentTarget);
   $("dcNew").onclick=async e=>{ e.preventDefault(); if(confirm("Make a new link? Your old link will stop working in ChatGPT, and you'll paste the new one there.")){ await dcLoad(true); toast("New link ready. Paste it in ChatGPT."); } };

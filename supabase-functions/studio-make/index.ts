@@ -190,9 +190,11 @@ Deno.serve(async (req) => {
       if (!s?.result_path) return out({ error: "Make her first picture first." }, 400);
       const u = await signed("scene-pictures", s.result_path); if (!u) return out({ error: "Couldn't reach her picture. Tap again." });
       images = [u]; job.source_path = s.result_path;
-      const changes = clip(a.changes, 600); if (changes) job.changes = changes;
+      let changes = clip(a.changes, 600);
+      if (changes && changes === changes.toUpperCase()) changes = changes.toLowerCase(); // typed in all caps
+      if (changes) job.changes = changes;
       if (mode === "change") { if (!changes) return out({ error: "Tell me what to change." }, 400); prompt = changePrompt(c, changes); }
-      else { prompt = sheetPrompt(c) + (changes ? `\nHer look includes these changes: ${changes}.` : ""); ratio = "16:9"; }
+      else { prompt = sheetPrompt(c) + (changes ? `\n${isMan(c.lock) ? "His" : "Her"} look includes these changes: ${changes}.` : ""); ratio = "16:9"; }
     } else {
       if (!c.sheet_path) return out({ error: `${c.name} needs a character sheet first (Step 1).` });
       const u = await signed("character-sheets", c.sheet_path); if (!u) return out({ error: "Couldn't reach her sheet. Tap again." });
@@ -280,7 +282,7 @@ Deno.serve(async (req) => {
       const up = await db.storage.from("scene-pictures").upload(path, pic.buf, { upsert: true, contentType: pic.type });
       if (up.error) return fail("Couldn't save her picture. Tap again.");
     }
-    await db.from("make_jobs").update({ result_path: path, shoot_id: shootId, updated_at: new Date().toISOString() }).eq("id", jid);
+    await db.from("make_jobs").update({ result_path: path, shoot_id: shootId, credits: used, updated_at: new Date().toISOString() }).eq("id", jid);
     return done();
   }
 
