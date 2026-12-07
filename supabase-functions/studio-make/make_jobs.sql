@@ -24,3 +24,6 @@ alter table public.make_jobs enable row level security;
 create policy "make_jobs: read own" on public.make_jobs for select to authenticated
   using (user_id = (select auth.uid()) and public.is_member());
 -- No insert/update/delete policies: only the studio-make function (service role) writes jobs.
+
+-- Face lock: the approved close-up of each character, sent with every picture alongside the sheet.
+alter table public.characters add column if not exists face_path text;
