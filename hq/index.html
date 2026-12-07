@@ -769,7 +769,7 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
     <section data-pane="drops" hidden>
       <div class="studio-tabs" data-tabs></div>
       <p class="tiny" style="margin:-4px 0 10px">Pick who's in the shoot, then tap <b>✨ Make it here</b> on any look. Want more ideas? <a href="#scenes">300+ Post ideas →</a></p>
-      <iframe class="drops-frame" id="dropsFrame" title="Scene Drops" data-src="drops/index.html?v=20261207f" allow="clipboard-write; fullscreen" loading="lazy"></iframe>
+      <iframe class="drops-frame" id="dropsFrame" title="Scene Drops" data-src="drops/index.html?v=20261207g" allow="clipboard-write; fullscreen" loading="lazy"></iframe>
     </section>
 
     <!-- STORY ROOM -->
@@ -1945,6 +1945,18 @@ function keysOpen(onDone){
 // ---------- Make it here (Dream Cast Studio v2): pictures made right in the Studio ----------
 // Uses the member's own kie.ai key from this device. The studio-make function uses it for that one call and never stores it.
 const MK_URL = SB_URL + "/functions/v1/studio-make";
+// Host only: make one of her pictures or clips the sample every member sees on a ready-made look.
+async function setSample(shootId, kind, look){
+  const { data } = await sb.auth.getSession(); const tok = data && data.session ? data.session.access_token : "";
+  try{ const r = await fetch(SB_URL + "/functions/v1/drop-sample", { method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer "+tok, apikey:SB_KEY }, body:JSON.stringify({ shoot_id:shootId, kind, look }) });
+    return await r.json(); }catch(e){ return { error:"Couldn't reach the studio. Tap again." }; }
+}
+function sampleBtn(x, kind){
+  const b=el("button","btn ghost",kind==="video"?"⭐ Clip as sample":"⭐ Picture as sample"); b.type="button"; b.title="Host only: show this to every member on a ready-made look"; b.style.cssText="padding:2px 8px;font-size:12px;margin:4px 4px 0 0";
+  b.onclick=async()=>{ const look=window.prompt("Which ready-made look is this the sample for? Type its name exactly as it shows in Make pictures.", String(x.title||"").replace(/^[^–-]+[–-]\s*/,"")); if(!look) return;
+    b.disabled=true; const t=b.textContent; b.textContent="Saving…"; const r=await setSample(x.id, kind, look.trim()); b.disabled=false; b.textContent=t;
+    if(r && r.ok){ toast("⭐ Now the sample for \""+look.trim()+"\" for everyone"); const f=$("dropsFrame"); if(f && f.contentWindow) try{ f.contentWindow.location.reload(); }catch(e){} } else mkErr((r&&r.error)||"Couldn't save the sample."); };
+  return b; }
 async function mkCall(body){
   const key = kieKeyGet(); if(!key) throw new Error("nokey");
   const { data } = await sb.auth.getSession(); const tok = data && data.session ? data.session.access_token : "";
@@ -2707,6 +2719,7 @@ async function loadCreations(){
         f.append(a, el("figcaption","tiny", x.title + (per[x.title]>1 ? " · version "+seen[x.title]+" of "+per[x.title] : "") + money((cost[x.id]||{}).pic))); g.append(f);
         if(x.video_path){ const vd=el("video"); vd.controls=true; vd.playsInline=true; vd.preload="metadata"; vd.style.cssText="width:100%;border-radius:10px;margin-top:6px;background:#000"; sb.storage.from(EP_BUCKET).createSignedUrl(x.video_path,3600).then(({data})=>{ if(data) vd.src=data.signedUrl; }); f.append(vd); if((cost[x.id]||{}).clip) f.append(el("div","tiny","🎬 clip"+money(cost[x.id].clip))); }
         if(x.character_id) f.append(mkMoveBox(x));
+        if(isHost){ f.append(sampleBtn(x,"image")); if(x.video_path) f.append(sampleBtn(x,"video")); }
         if(x.character_id){ const fc = el("button","btn ghost","🙂 Use as face"); fc.type="button"; fc.title="Use this picture as "+(who?who.name:"this character")+"'s face in every new picture"; fc.style.cssText="padding:2px 8px;font-size:12px;margin:4px 4px 0 0"; fc.onclick=async()=>{ fc.disabled=true; const { data:ss } = await sb.auth.getSession(); const r = await fetch(MK_URL,{ method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer "+(ss&&ss.session?ss.session.access_token:""), apikey:SB_KEY }, body:JSON.stringify({ action:"set_face", shoot_id:x.id }) }).then(r=>r.json()).catch(()=>({})); fc.disabled=false; toast(r.ok ? "Face saved ✓ New pictures of "+(who?who.name:"this character")+" will match it" : (r.error||"Couldn't save. Tap again.")); }; f.append(fc); }
         if(x.character_id && x.category!=="Saved from ChatGPT"){ const rd = el("button","btn ghost","↻ Redo"); rd.type="button"; rd.style.cssText="padding:2px 8px;font-size:12px;margin-top:4px"; rd.onclick=async()=>{ rd.disabled=true; const r = await mkRun({ mode:"scene", shoot_id:x.id }, t=>{ rd.textContent = t || "↻ Redo"; }); rd.disabled=false; rd.textContent="↻ Redo"; if(r){ toast("New version saved in My creations ✓"); loadCreations(); } }; f.append(rd); }
         shootUrl(x.picture_path).then(u=>{ if(u){ im.src=u; a.href=u; } }); }); };
@@ -2794,6 +2807,8 @@ window.dropsBridge = {
     return scChars.map(c=>({ id:c.id, name:c.name, group: grp[String(c.name||"").trim().toLowerCase()] || "Avatars and product characters" })); },
   pick(){ return scWho ? scWho.id : null; },
   isHost(){ return !!isHost; },
+  async samples(){ const out={}; try{ const { data } = await sb.from("drop_samples").select("look,kind,path"); (data||[]).forEach(r=>{ out[String(r.look).trim().toLowerCase()]={ kind:r.kind, url:sb.storage.from("samples").getPublicUrl(r.path).data.publicUrl }; }); }catch(e){} return out; },
+  async setSample(shootId, kind, look){ return setSample(shootId, kind, look); },
   async add(title, scene, category, characterId, kit){
     const { error } = await sb.from("shoot_list").insert({ title:String(title).slice(0,200), scene:String(scene).slice(0,4000), category:String(category||"").slice(0,60), character_id: characterId || null, kit: kit || null });
     if(!error){ try{ await loadShoot(); }catch(e){} }
