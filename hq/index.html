@@ -380,6 +380,17 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
 .acc.closed{padding-top:12px!important;padding-bottom:12px!important;opacity:.92}
 .acc.closed>.acc-h h2,.acc.closed>h2.acc-h{margin-bottom:0}
 .acc-next{margin-top:14px}
+
+/* Post ideas: goal tiles */
+.sc-who-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 14px}
+.sc-goals{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.sc-goal{position:relative;display:block;aspect-ratio:3/4;border-radius:16px;overflow:hidden;border:2px solid transparent;padding:0;cursor:pointer;background:#2a1430;text-align:left}
+.sc-goal img,.sc-goal video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.sc-goal::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,0) 35%,rgba(10,4,14,.85))}
+.sc-goal-t{position:absolute;left:12px;right:10px;bottom:10px;z-index:1;color:#fff;display:flex;flex-direction:column;gap:3px}
+.sc-goal-t b{font-size:16px;line-height:1.2}.sc-goal-t small{font-size:12px;opacity:.88;line-height:1.3}
+.sc-goal[aria-pressed="true"]{border-color:#ff5fa2;box-shadow:0 0 0 3px rgba(255,95,162,.35)}
+.sc-goal.plain{background:linear-gradient(135deg,#4a1c52,#8a2a6a)}
 </style></head><body>
 <script>(function(){ try{ var d=new URLSearchParams(location.search).get("door")||localStorage.getItem("sos_door"); var h=location.hash.slice(1), dcPane=["builder","scenes","series","story","drops","creations","products","dckit"].indexOf(h)>-1; if(d!=="biz"&&(d!=="both"||dcPane||!h)) document.body.classList.add("lite"); if(d==="dc") document.body.classList.add("only-dc"); }catch(e){ document.body.classList.add("lite"); } })();</script>
 
@@ -588,11 +599,19 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
     <!-- SCENES -->
     <section data-pane="scenes" hidden>
       <div class="studio-tabs" data-tabs></div>
-      <div class="hero"><div class="eyebrow">● Dream Cast · Step 2</div><h1>Post ideas</h1><p>Shop for scenes like you'd shop for outfits. Tap <b>✨ Make it here</b> and the picture lands in My creations in about a minute, using your own kie.ai key. Or tap <b>+ Add to shoot list</b> and make them in ChatGPT.</p></div>
+      <div class="hero"><div class="eyebrow">● Dream Cast · Step 2</div><h1>Post ideas</h1><p>300+ ready-written scene ideas, sorted by what you want to post. Pick who's starring, tap a goal, then tap <b>✨ Make it here</b> on any idea. The picture lands in My creations in about a minute.</p></div>
+      <div class="sc-who-row"><b>Who's starring?</b> <div class="chips" id="scWho"><span class="tiny">Loading…</span></div></div>
+      <div class="panel" id="sceneToday" style="margin-bottom:12px" hidden></div>
+      <h2 style="margin:6px 0 4px">What do you want to post?</h2>
+      <p class="tiny" style="margin:0 0 10px">Pick one, then narrow it down or search. Every idea has ✨ Make it here.</p>
+      <div class="sc-goals" id="sceneGoals"></div>
+      <input type="search" id="sceneSearch" placeholder="🔍 Search 300+ ideas (try gym, kitchen, Accra, unboxing)" aria-label="Search scene ideas" style="width:100%;margin:12px 0 10px">
+      <div class="chips" id="sceneChips"></div>
+      <p class="tiny" id="sceneCount" style="margin:6px 0 10px"></p>
+      <div class="grid" id="sceneGrid"></div>
+      <details class="mk-alt" style="margin:18px 0 0"><summary>Prefer ChatGPT? Your shoot list, copy-paste prompts and extra tools</summary>
       <div class="panel cb-out" style="margin-bottom:12px">
         <h2>🎬 Your shoot list</h2>
-        <p class="tiny cb-l">Who's starring?</p>
-        <div class="chips" id="scWho"><span class="tiny">Loading…</span></div>
         <div id="shootList" style="margin-top:12px"><span class="tiny">Loading…</span></div>
         <div class="cb-guide" style="margin-top:12px">
           <div class="tag">When your list is ready</div>
@@ -604,7 +623,6 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
           <a class="btn" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer" style="text-decoration:none;text-align:center;display:inline-block">Open ChatGPT</a>
         </div>
       </div>
-      <details style="margin:0 0 12px"><summary class="btn ghost" style="display:inline-block;cursor:pointer">No Dream Cast? Copy-paste way and extra tools</summary>
       <div class="panel" style="margin-bottom:12px">
         <h2>How it works</h2>
         <ol class="steps easy">
@@ -646,12 +664,6 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
         </div>
       </div>
       </details>
-      <div class="panel" id="sceneToday" style="margin-bottom:12px" hidden></div>
-            <h2 style="margin:6px 0 10px">Browse scenes</h2>
-            <input type="search" id="sceneSearch" placeholder="Search 300 scenes (try kitchen, unboxing, romance)" aria-label="Search scenes" style="width:100%;margin-bottom:10px">
-      <div class="chips" id="sceneChips"></div>
-      <p class="tiny" id="sceneCount" style="margin:6px 0 10px"></p>
-      <div class="grid" id="sceneGrid"></div>
     </section>
 
     <!-- SERIES -->
@@ -756,7 +768,7 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
     <section data-pane="drops" hidden>
       <div class="studio-tabs" data-tabs></div>
       <p class="tiny" style="margin:-4px 0 10px">Pick who's in the shoot, then tap <b>✨ Make it here</b> on any look. Want more ideas? <a href="#scenes">300+ Post ideas →</a></p>
-      <iframe class="drops-frame" id="dropsFrame" title="Scene Drops" data-src="drops/index.html?v=20261207c" allow="clipboard-write; fullscreen" loading="lazy"></iframe>
+      <iframe class="drops-frame" id="dropsFrame" title="Scene Drops" data-src="drops/index.html?v=20261207d" allow="clipboard-write; fullscreen" loading="lazy"></iframe>
     </section>
 
     <!-- STORY ROOM -->
@@ -2712,13 +2724,32 @@ function drawToday(){
   const s = pool[day % pool.length]; const box = $("sceneToday"); box.innerHTML="";
   box.append(el("div","tag","✦ Scene of the Day"), sceneCard(s)); box.hidden=false;
 }
+// Post ideas, sorted by what she wants to post. Each goal holds some of the library's topics.
+const SC_GOALS=[
+  ["sell","Sell a product","Product reviews, TikTok Shop, unboxings",["UGC & product","TikTok Shop by product","Product video in 4 shots"],{v:"drops/vid/projector.mp4"}],
+  ["life","Grow a lifestyle page","Routines, outfits, beauty, fitness, travel, home",["Lifestyle","Fashion & outfits","Beauty & self-care","Fitness & wellness","Travel","Home & family life","Kitchen & cooking"],{i:"drops/img/soft-latte.jpg"}],
+  ["story","Tell a story","Mini drama moments",["Mini Story"],{i:"drops/img/drama-toast.jpg"}],
+  ["biz","Business & creator","Work, side hustle, creator setups",["Business & work","Creator setups"],{i:"drops/img/soft-laptop.jpg"}],
+  ["hol","Holidays","Christmas, New Year, Valentine's and more",["Seasonal & holidays"],{v:"drops/vid/christmas.mp4"}],
+  ["faith","Faith & inspiration","Encouragement, gratitude, Sunday posts",["Faith & inspiration"],{i:"drops/img/soft-sidewalk.jpg"}],
+  ["all","Everything","Every idea, including Start here",null,null]];
+let sgoal="all";
 function drawScenes(){
-  const cats = ["All", ...new Set(SC.scenes.map(s=>s[0]))];
+  const goal=SC_GOALS.find(g=>g[0]===sgoal)||SC_GOALS[SC_GOALS.length-1], inGoal=s=>!goal[3]||goal[3].includes(s[0]);
+  const gb=$("sceneGoals"); gb.innerHTML="";
+  SC_GOALS.forEach(g=>{ const n=SC.scenes.filter(s=>!g[3]||g[3].includes(s[0])).length;
+    const b=el("button","sc-goal"+(g[4]?"":" plain")); b.type="button"; b.setAttribute("aria-pressed",g[0]===sgoal);
+    if(g[4]&&g[4].v){ const v=el("video"); v.src=g[4].v; v.muted=true; v.loop=true; v.autoplay=true; v.playsInline=true; v.setAttribute("aria-hidden","true"); b.append(v); }
+    else if(g[4]&&g[4].i){ const im=el("img"); im.src=g[4].i; im.alt=""; im.loading="lazy"; b.append(im); }
+    const t=el("span","sc-goal-t"); t.append(el("b",null,g[1]), el("small",null,n+" ideas · "+g[2])); b.append(t);
+    b.onclick=()=>{ sgoal=g[0]; scat="All"; drawScenes(); const c=$("sceneChips"); if(c) c.scrollIntoView({behavior:"smooth",block:"nearest"}); };
+    gb.append(b); });
+  const cats = ["All", ...new Set(SC.scenes.filter(inGoal).map(s=>s[0]))];
   const chips = $("sceneChips"); chips.innerHTML="";
-  cats.forEach(k => { const b=el("button","chip",k); b.type="button"; b.setAttribute("aria-pressed",k===scat); b.onclick=()=>{ scat=k; drawScenes(); }; chips.append(b); });
+  if(cats.length>2) cats.forEach(k => { const b=el("button","chip",k==="All"?(goal[0]==="all"?"All topics":"All in "+goal[1]):k); b.type="button"; b.setAttribute("aria-pressed",k===scat); b.onclick=()=>{ scat=k; drawScenes(); }; chips.append(b); });
   const q = ($("sceneSearch").value||"").trim().toLowerCase();
-  const list = SC.scenes.filter(s=>(scat==="All"||s[0]===scat) && (!q || (s[0]+" "+s[1]+" "+s[2]).toLowerCase().includes(q)));
-  $("sceneCount").textContent = `${list.length} scene${list.length===1?"":"s"}`;
+  const list = SC.scenes.filter(s=>(q ? true : inGoal(s)) && (q || scat==="All" || s[0]===scat) && (!q || (s[0]+" "+s[1]+" "+s[2]).toLowerCase().includes(q)));
+  $("sceneCount").textContent = q ? `${list.length} idea${list.length===1?"":"s"} match "${q}" (searching all 300+)` : `${list.length} idea${list.length===1?"":"s"} in ${goal[0]==="all"?"the library":goal[1]}${scat!=="All"?" · "+scat:""}`;
   const g = $("sceneGrid"); g.innerHTML="";
   list.forEach(s => g.append(sceneCard(s)));
   if(!list.length) g.append(el("p","muted","No scenes match. Try another word."));
@@ -2746,6 +2777,7 @@ window.dropsBridge = {
     const grp={}; series.forEach(x=>(x.cast_list||[]).forEach(m=>{ const k=String(m.name||"").trim().toLowerCase(); if(k && !grp[k]) grp[k]=x.title||"Untitled series"; }));
     return scChars.map(c=>({ id:c.id, name:c.name, group: grp[String(c.name||"").trim().toLowerCase()] || "Avatars and product characters" })); },
   pick(){ return scWho ? scWho.id : null; },
+  isHost(){ return !!isHost; },
   async add(title, scene, category, characterId, kit){
     const { error } = await sb.from("shoot_list").insert({ title:String(title).slice(0,200), scene:String(scene).slice(0,4000), category:String(category||"").slice(0,60), character_id: characterId || null, kit: kit || null });
     if(!error){ try{ await loadShoot(); }catch(e){} }
