@@ -2640,7 +2640,7 @@ async function loadCreations(){
 function sceneCard(s){
   const c = el("div","card"); c.append(el("div","tag",s[0]), el("h4",null,s[1]), el("p",null,s[2]));
   if(s[0]!=="Start here"){ const mk = el("button","btn","✨ Make it here"); mk.type="button"; mk.style.marginBottom="8px"; mk.onclick=()=>mkScene(s, c, mk); c.append(mk);
-    const pro = el("button","btn ghost","✨ Pro look (about 9¢)"); pro.type="button"; pro.style.cssText="margin-bottom:8px;font-size:13px;padding:6px 10px"; pro.onclick=()=>mkScene(s, c, pro, "pro"); c.append(pro); }
+    const pro = el("button","btn ghost","📸 Real-photo look (about 9¢)"); pro.type="button"; pro.style.cssText="margin-bottom:8px;font-size:13px;padding:6px 10px"; pro.onclick=()=>mkScene(s, c, pro, "pro"); c.append(pro); }
   if(s[0]!=="Start here"){ const on = !!onList(s); const a = el("button","btn",on?"✓ On your shoot list":"+ Add to shoot list"); a.type="button"; a.setAttribute("aria-pressed",on); a.onclick=()=>toggleShot(s,a); c.append(a); }
   const b = el("button","btn ghost","Copy prompt (copy-paste way)"); b.type="button"; b.dataset.label=b.textContent; b.style.marginTop="8px"; b.onclick=()=>copyText(sceneFull(s),b);
   c.append(b);
