@@ -1946,17 +1946,17 @@ async function mkResume(){
   const { data } = await sb.from("make_jobs").select("id").eq("status","working").eq("mode","scene").gt("created_at", new Date(Date.now()-3600000).toISOString());
   (data||[]).filter(j=>!mkWatching.has(j.id)).forEach(j=>mkWait(j.id).then(r=>{ if(r){ toast("A new picture landed in My creations ✓"); if(location.hash==="#creations") loadCreations(); } }));
 }
-async function mkScene(s, card, btn){
+async function mkScene(s, card, btn, quality){
   if(!scWho){ toast("Pick who's starring first (top of this page)."); return; }
   if(!scWho.sheet_path){ toast(scWho.name+" needs a character sheet first (Step 1)."); return; }
   btn.disabled = true; const label = btn.textContent;
-  const r = await mkRun({ mode:"scene", character_id:scWho.id, title:s[1], scene:s[2], category:s[0] }, t=>{ btn.textContent = t || label; });
+  const r = await mkRun({ mode:"scene", character_id:scWho.id, title:s[1], scene:s[2], category:s[0], quality:quality||"" }, t=>{ btn.textContent = t || label; });
   btn.disabled = false; btn.textContent = label;
   if(!r || !r.url) return;
   const old = card.querySelector(".mk-img"); if(old) old.remove();
   const a = el("a"); a.href = r.url; a.target = "_blank"; a.rel = "noopener"; const im = el("img","mk-img"); im.src = r.url; im.alt = s[1]; a.append(im);
   const p = el("p","tiny","Saved in "); const m = el("a",null,"My creations →"); m.href = "#creations"; p.append(m);
-  btn.after(a, p); btn.textContent = "↻ Make another"; toast("Saved in My creations ✓");
+  btn.after(a, p); if(!quality) btn.textContent = "↻ Make another"; toast("Saved in My creations ✓");
 }
 // Step 1: make her, change her, keep her (sheet), all here.
 const mkCb = { cid:null, job:null, changes:[] };
@@ -1966,7 +1966,7 @@ async function mkCbFirst(){
   if(!cbWho){ toast("Tap Try her on first."); return; }
   mkCb.cid = cbWho.id; mkCb.changes = []; mkCbBusy(true);
   const r = await mkRun({ mode:"try_on", character_id:mkCb.cid }, mkCbSay); mkCbBusy(false);
-  if(r && r.url){ mkCb.job = r.job_id; $("cbMakeImg").src = r.url; $("cbMakeOut").hidden = false; $("cbMakeGo").textContent = "✨ Start her over"; }
+  if(r && r.url){ mkCb.job = r.job_id; $("cbMakeImg").src = r.url; $("cbMakeOut").hidden = false; $("cbMakeGo").textContent = "✨ Start "+(cb.gender==="Man"?"him":"her")+" over"; }
 }
 async function mkCbChange(){
   const t = ($("cbMakeChange").value||"").trim(); if(!t){ toast("Type what to change first."); return; }
@@ -2615,6 +2615,7 @@ async function loadCreations(){
     const fill = ()=>{ if(g.dataset.done) return; g.dataset.done=1;
       list.forEach(x=>{ const f = el("figure"); const a = el("a"); a.target="_blank"; a.rel="noopener"; const im = el("img"); im.alt=x.title; im.loading="lazy"; a.append(im);
         f.append(a, el("figcaption","tiny", x.title)); g.append(f);
+        if(x.character_id){ const fc = el("button","btn ghost","🙂 Use as face"); fc.type="button"; fc.title="Use this picture as "+(who?who.name:"this character")+"'s face in every new picture"; fc.style.cssText="padding:2px 8px;font-size:12px;margin:4px 4px 0 0"; fc.onclick=async()=>{ fc.disabled=true; const { data:ss } = await sb.auth.getSession(); const r = await fetch(MK_URL,{ method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer "+(ss&&ss.session?ss.session.access_token:""), apikey:SB_KEY }, body:JSON.stringify({ action:"set_face", shoot_id:x.id }) }).then(r=>r.json()).catch(()=>({})); fc.disabled=false; toast(r.ok ? "Face saved ✓ New pictures of "+(who?who.name:"this character")+" will match it" : (r.error||"Couldn't save. Tap again.")); }; f.append(fc); }
         if(x.character_id && x.category!=="Saved from ChatGPT"){ const rd = el("button","btn ghost","↻ Redo"); rd.type="button"; rd.style.cssText="padding:2px 8px;font-size:12px;margin-top:4px"; rd.onclick=async()=>{ rd.disabled=true; const r = await mkRun({ mode:"scene", shoot_id:x.id }, t=>{ rd.textContent = t || "↻ Redo"; }); rd.disabled=false; rd.textContent="↻ Redo"; if(r){ toast("New version saved in My creations ✓"); loadCreations(); } }; f.append(rd); }
         shootUrl(x.picture_path).then(u=>{ if(u){ im.src=u; a.href=u; } }); }); };
     if(d.open) fill(); d.addEventListener("toggle", ()=>{ if(d.open) fill(); });
@@ -2623,7 +2624,8 @@ async function loadCreations(){
 }
 function sceneCard(s){
   const c = el("div","card"); c.append(el("div","tag",s[0]), el("h4",null,s[1]), el("p",null,s[2]));
-  if(s[0]!=="Start here"){ const mk = el("button","btn","✨ Make it here"); mk.type="button"; mk.style.marginBottom="8px"; mk.onclick=()=>mkScene(s, c, mk); c.append(mk); }
+  if(s[0]!=="Start here"){ const mk = el("button","btn","✨ Make it here"); mk.type="button"; mk.style.marginBottom="8px"; mk.onclick=()=>mkScene(s, c, mk); c.append(mk);
+    const pro = el("button","btn ghost","✨ Pro look (about 9¢)"); pro.type="button"; pro.style.cssText="margin-bottom:8px;font-size:13px;padding:6px 10px"; pro.onclick=()=>mkScene(s, c, pro, "pro"); c.append(pro); }
   if(s[0]!=="Start here"){ const on = !!onList(s); const a = el("button","btn",on?"✓ On your shoot list":"+ Add to shoot list"); a.type="button"; a.setAttribute("aria-pressed",on); a.onclick=()=>toggleShot(s,a); c.append(a); }
   const b = el("button","btn ghost","Copy prompt (copy-paste way)"); b.type="button"; b.dataset.label=b.textContent; b.style.marginTop="8px"; b.onclick=()=>copyText(sceneFull(s),b);
   c.append(b);
@@ -2969,7 +2971,8 @@ let cbWho = null; // saved character for scenes
 let cbChars = [];
 document.addEventListener("visibilitychange", ()=>{ if(!document.hidden && /^#(builder)?$/.test(location.hash||"#builder") && $("cbSheets") && $("cbSheets").offsetParent){ cbSeries=null; cbFetch(); } });
 async function cbFetch(){
-  let { data, error } = await sb.from("characters").select("id,name,lock,status,sheet_path,voice").order("created_at");
+  let { data, error } = await sb.from("characters").select("id,name,lock,status,sheet_path,voice,face_path").order("created_at");
+  if(error){ ({ data, error } = await sb.from("characters").select("id,name,lock,status,sheet_path,voice").order("created_at")); }
   if(error){ ({ data, error } = await sb.from("characters").select("id,name,lock,status,sheet_path").order("created_at")); }
   if(error){ ({ data, error } = await sb.from("characters").select("id,name,lock,status").order("created_at")); }
   if(!error) cbChars = data || [];
@@ -3223,6 +3226,11 @@ async function shUrlFor(c){
 }
 function cbIdPhoto(){
   const ph=$("cbIdPhoto"); if(!ph) return;
+  { const typed0=(($("cbName")&&$("cbName").value)||"").trim().toLowerCase(); const w0 = cbIdShow || (typed0 ? cbLoad().find(c=>c.name.toLowerCase()===typed0) : cbWho);
+    if(w0 && w0.face_path){ const k="face|"+w0.id+"|"+w0.face_path; if(ph.dataset.who===k && !ph.hidden) return; ph.dataset.who=k;
+      sb.storage.from("scene-pictures").createSignedUrl(w0.face_path, 3600).then(({data})=>{ if(ph.dataset.who!==k) return; if(data&&data.signedUrl){ ph.style.backgroundImage='url("'+data.signedUrl+'")'; ph.style.backgroundSize="cover"; ph.style.backgroundPosition="center 25%"; ph.hidden=false; } });
+      return; }
+    ph.style.backgroundSize=""; ph.style.backgroundPosition=""; }
   const typed=(($("cbName")&&$("cbName").value)||"").trim().toLowerCase();
   if(cbIdShow && !cbLoad().some(c=>c.id===cbIdShow.id)) cbIdShow=null;
   const who = cbIdShow || (typed ? cbLoad().find(c=>c.name.toLowerCase()===typed) : cbWho);
@@ -3384,7 +3392,8 @@ function initBuilder(){
     if(error){ toast("Couldn't save. Try again."); return; }
     await cbFetch(); cbWho = cbChars.find(c=>c.name.toLowerCase()===name.toLowerCase()) || null; cbDrawSaved(); cbDrawScene();
     $("cbTryLine").textContent = "Make a picture of "+name; document.querySelectorAll(".cbTwinTip").forEach(e=>e.hidden = cb.mode!=="twin");
-    $("cbMake").hidden = cb.mode==="twin"; if(mkCb.cid!==(cbWho&&cbWho.id)){ $("cbMakeOut").hidden = true; $("cbMakeGo").textContent = "✨ Make her picture here"; mkCb.job = null; }
+    $("cbMake").hidden = cb.mode==="twin";
+    { const m = cb.gender==="Man", her = m?"him":"her"; $("cbMake").querySelector(".tag").textContent = "✨ Make "+her+" right here (no ChatGPT)"; $("cbMakeSheet").textContent = "💛 Love "+her+": make "+(m?"his":"her")+" sheet"; if(!$("cbMakeGo").textContent.includes("over")) $("cbMakeGo").textContent = "✨ Make "+her+" picture here"; } if(mkCb.cid!==(cbWho&&cbWho.id)){ $("cbMakeOut").hidden = true; $("cbMakeGo").textContent = "✨ Make her picture here"; mkCb.job = null; }
     $("cbTryBox").hidden = false; $("cbTryBox").scrollIntoView({behavior:"smooth",block:"nearest"}); toast(name+" is ready to try on ✨"); srCastSaved(name);
   };
   $("cbTryCopy").onclick = e => copyText($("cbTryLine").textContent, e.currentTarget);

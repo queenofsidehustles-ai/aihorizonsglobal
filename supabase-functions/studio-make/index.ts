@@ -17,6 +17,7 @@ const KIE = "https://api.kie.ai/api/v1";
 // Models on kie.ai (change here if kie.ai renames them).
 const TEXT_MODEL = "google/nano-banana";      // a picture from words only (first try-on)
 const EDIT_MODEL = "google/nano-banana-edit"; // a picture from a reference picture (sheet, changes, scenes)
+const PRO_MODEL = "nano-banana-pro";          // stronger likeness, about 9 cents (Post ideas "Pro look")
 const MAX_WORKING = 4;
 
 const ORIGINS = ["https://aihorizonsglobal.com", "https://www.aihorizonsglobal.com", "https://mydreamcaststudio.com", "https://www.mydreamcaststudio.com"];
@@ -34,12 +35,12 @@ const AVOID_DEFAULT = "Real, unretouched look: visible skin texture, natural lig
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const clip = (v: unknown, n: number) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, n);
 
-type Char = { id: string; name: string; lock: string; status: string; start_prompt: string | null; sheet_path: string | null };
+type Char = { id: string; name: string; lock: string; status: string; start_prompt: string | null; sheet_path: string | null; face_path: string | null };
 
 // The same wording Dream Cast uses in ChatGPT (supabase-functions/dreamcast/index.ts), so pictures match either way.
 const isMan = (lock?: string) => { const s = String(lock || "").split(/[.;]/)[0]; return /\b(man|male|gentleman|guy|boy|father|husband)\b/i.test(s) && !/\b(woman|female|lady|girl)\b/i.test(s); };
 const pron = (c: Char) => (isMan(c.lock) ? { his: "his", one: "him" } : { his: "her", one: "her" });
-const refLock = (c: Char) => { const p = pron(c); return `Use the attached character sheet of ${c.name} as the exact reference. Keep ${p.his} face, skin tone, undertone, hair and body shape exactly the same. Do not beautify, slim or change ${p.his} age. The sheet shows ${c.name} from several angles: it is the SAME person. Show only ONE ${c.name} in the picture. The sheet sets only ${p.his} face, skin, hair and body, never the clothes: dress ${p.one} for the scene (if no outfit is named, a stylish outfit that fits the scene, never the sheet's plain top or workout clothes).\n\nWho ${c.name} is: ${c.lock}`; };
+const refLock = (c: Char, face = false) => { const p = pron(c); return `${face ? `Picture 1 is a close-up of ${c.name}'s face: copy ${p.his} face exactly from it (face shape, eyes, nose, lips, smile, skin tone, hairline, facial hair). Picture 2 is ${c.name}'s character sheet: use it for ${p.his} hair, skin tone and body. ` : ""}Use the attached ${face ? "pictures" : "character sheet"} of ${c.name} as the exact reference. Keep ${p.his} face, skin tone, undertone, hair and body shape exactly the same. Do not beautify, slim or change ${p.his} age. The sheet shows ${c.name} from several angles: it is the SAME person. Show only ONE ${c.name} in the picture. The sheet sets only ${p.his} face, skin, hair and body, never the clothes: dress ${p.one} for the scene (if no outfit is named, a stylish outfit that fits the scene, never the sheet's plain top or workout clothes).\n\nWho ${c.name} is: ${c.lock}`; };
 const sheetPrompt = (c: Char) => { const p = pron(c); return `Create a professional character reference sheet of this exact person, ${c.name}. One wide 16:9 image on a plain light gray background, laid out like this:\n- Top row: 4 full-body views of ${c.name} standing relaxed: front, left side, right side and back.\n- Bottom left: 2 face close-ups: straight on, and three-quarter.\n- Right side: a clean panel with the name "${c.name}" at the top and short labeled lines: age, face shape, skin tone and undertone, eyes, nose, lips, brows, hair, body type, makeup, and any jewelry or piercings (say which side).\n\nIt is the SAME person in every view. Keep the face, skin tone, hair, makeup, body shape and proportions exactly the same as the attached picture. Do not beautify or change ${p.his} age.\nSame plain fitted black top and pants and white sneakers in every view. Soft even studio light, calm expression with a slight smile. No props, no logos, no watermark. Spell every word clearly.\n\nWho ${c.name} is: ${c.lock}`; };
 const tryOnPrompt = (c: Char) => c.start_prompt && c.start_prompt.length > 40 ? c.start_prompt
   : `Make a realistic photo of ${c.name}: ${c.lock}\n\nNatural photo look: real skin texture, healthy glow, flattering natural light, a warm, relaxed expression. Vertical 9:16. No text, logos or watermarks.`;
@@ -102,13 +103,24 @@ Deno.serve(async (req) => {
   const uid = user.id;
 
   const a = await req.json().catch(() => ({})) as Record<string, unknown>;
+
+  // ---- set_face: pick one of her pictures as this character's face close-up (no kie.ai key needed) ----
+  if (a.action === "set_face") {
+    const sid = String(a.shoot_id || "");
+    if (!UUID.test(sid)) return out({ error: "Pick a picture first." }, 400);
+    const { data: row } = await db.from("shoot_list").select("character_id,picture_path").eq("id", sid).eq("user_id", uid).maybeSingle();
+    if (!row?.picture_path || !row.character_id) return out({ error: "That picture isn't linked to a character." });
+    const { error } = await db.from("characters").update({ face_path: row.picture_path, updated_at: new Date().toISOString() }).eq("id", row.character_id).eq("user_id", uid);
+    return out(error ? { error: "Couldn't save it. Tap again." } : { ok: true });
+  }
+
   const key = clip(a.key, 300);
   if (key.length < 16) return out({ error: "nokey" }, 400);
 
   // ---- credit: is the key good? ----
   if (a.action === "credit") {
     const r = await kie(key, "/chat/credit");
-    if (r.code !== 200) return out({ ok: false, error: kieWhy(r.code, r.msg) });
+    if (r.code !== 200) { console.log("credit failed", r.code, r.msg, "keylen", key.length); return out({ ok: false, error: kieWhy(r.code, r.msg), detail: `kie.ai said: ${r.code} ${r.msg}`.slice(0, 200) }); }
     return out({ ok: true, credits: Number(r.data) || 0 });
   }
 
@@ -129,7 +141,7 @@ Deno.serve(async (req) => {
     }
     const cid = String(a.character_id || shoot?.character_id || "");
     if (!UUID.test(cid)) return out({ error: "Pick who's starring first." }, 400);
-    const { data: c } = await db.from("characters").select("id,name,lock,status,start_prompt,sheet_path").eq("id", cid).eq("user_id", uid).maybeSingle() as { data: Char | null };
+    const { data: c } = await db.from("characters").select("id,name,lock,status,start_prompt,sheet_path,face_path").eq("id", cid).eq("user_id", uid).maybeSingle() as { data: Char | null };
     if (!c) return out({ error: "I couldn't find that character. Refresh and try again." }, 404);
     job.character_id = c.id;
 
@@ -149,17 +161,22 @@ Deno.serve(async (req) => {
     } else {
       if (!c.sheet_path) return out({ error: `${c.name} needs a character sheet first (Step 1).` });
       const u = await signed("character-sheets", c.sheet_path); if (!u) return out({ error: "Couldn't reach her sheet. Tap again." });
-      images = [u];
+      const f = c.face_path ? await signed("scene-pictures", c.face_path) : null;
+      images = f ? [f, u] : [u];
+      if (a.quality === "pro") model = PRO_MODEL;
       const scene = shoot ? shoot.scene : clip(a.scene, 4000);
       if (!scene) return out({ error: "Pick a scene first." }, 400);
       job.scene = scene; job.title = shoot ? shoot.title : (clip(a.title, 200) || "My picture");
       job.shoot_id = null; // a new My creations card is made when it's ready (a redo keeps the old one too)
       job.category = shoot ? shoot.category : clip(a.category, 60);
-      prompt = `${refLock(c)}\n\nSCENE: ${scene}. Fill in natural, believable details (setting, light, pose, expression) that fit this scene.\n\n${await avoidText()}`;
+      prompt = `${refLock(c, !!f)}\n\nSCENE: ${scene}. Fill in natural, believable details (setting, light, pose, expression) that fit this scene.\n\n${await avoidText()}`;
     }
 
-    const r = await kie(key, "/jobs/createTask", { model, input: { prompt: prompt.slice(0, 5000), ...(images.length ? { image_urls: images } : {}), output_format: "png", aspect_ratio: ratio } });
-    if (r.code !== 200 || !r.data?.taskId) { console.log("createTask failed", r.code, r.msg); return out({ error: kieWhy(r.code, r.msg) }); }
+    const input = model === PRO_MODEL
+      ? { prompt: prompt.slice(0, 5000), image_input: images, aspect_ratio: ratio, resolution: "1K", output_format: "png" }
+      : { prompt: prompt.slice(0, 5000), ...(images.length ? { image_urls: images } : {}), output_format: "png", aspect_ratio: ratio };
+    const r = await kie(key, "/jobs/createTask", { model, input });
+    if (r.code !== 200 || !r.data?.taskId) { console.log("createTask failed", model, r.code, r.msg); return out({ error: kieWhy(r.code, r.msg), detail: `kie.ai said: ${r.code} ${r.msg}`.slice(0, 200) }); }
     job.task_id = String(r.data.taskId);
     const { data: row, error } = await db.from("make_jobs").insert(job).select("id").single();
     if (error || !row) { console.log("job insert failed", error?.message); return out({ error: "Couldn't start. Tap again." }); }
@@ -204,6 +221,7 @@ Deno.serve(async (req) => {
       if (up.error) return fail("Couldn't save her sheet. Tap again.");
       const { data: c } = await db.from("characters").select("lock").eq("id", j.character_id).single();
       const upd: Record<string, unknown> = { sheet_path: path, status: "kept", updated_at: new Date().toISOString() };
+      if (j.source_path) upd.face_path = j.source_path; // the close-up she loved becomes the face reference for every picture
       if (j.changes && c && !String(c.lock).includes(j.changes)) upd.lock = `${c.lock} Updated look: ${j.changes}.`.slice(0, 4000);
       await db.from("characters").update(upd).eq("id", j.character_id).eq("user_id", uid);
     } else if (j.mode === "scene") {
