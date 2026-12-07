@@ -1469,7 +1469,7 @@ const SB_KEY = "sb_publishable_qoQhZYkspqzNy1ZdY3WDgQ_4KnWQbnk";
 const sb = supabase.createClient(SB_URL, SB_KEY);
 const $ = id => document.getElementById(id);
 const SPACES = [["announcements","Announcements"],["my-team","My AI Team"],["questions","Questions"],["wins","Wins"],["introductions","Introductions"]];
-let me = null, isHost = false, space = "all", authors = {};
+let me = null, isHost = false, canSample = false, space = "all", authors = {};
 
 function toast(t){ const el=$("toast"); el.textContent=t; el.hidden=false; clearTimeout(toast.t); toast.t=setTimeout(()=>el.hidden=true,2200); }
 function el(tag, cls, text){ const e=document.createElement(tag); if(cls) e.className=cls; if(text!=null) e.textContent=text; return e; }
@@ -1560,6 +1560,7 @@ async function boot(session){
   const acc = (data && data[0]) || {};
   if(error || !acc.member){ $("pendingEmail").textContent = me.email; $("gatePending").hidden=false; $("statusText").textContent="ACCESS PENDING"; return; }
   isHost = !!acc.host; $("hostNav").hidden = !isHost;
+  try{ const { data:cs } = await sb.rpc("can_set_samples"); canSample = cs===true; }catch(e){ canSample = isHost; }
   if(isHost){ sb.from("help_requests").select("id",{count:"exact",head:true}).eq("status","open").then(({count})=>{ if(count){ $("hostNav").lastChild.textContent = "Host panel ("+count+")"; toast(count+" help request"+(count>1?"s":"")+" waiting for you"); } }); }
   $("app").hidden=false; $("statusText").textContent="COMMAND DECK ONLINE";
   await ensureMe(); setupCommunity(); loadWaits(); await viewInit(); route();
@@ -2021,17 +2022,27 @@ async function faceUpload(c, file, btn){
   btn.disabled = false; btn.textContent = label;
 }
 // Make it move: this picture becomes a short clip (her own kie.ai key) and is kept with the picture.
+// Ready-made choices for Make it move, so nobody has to think of words.
+const MK_MOVES=["Smiles and slowly turns to the camera","Walks toward the camera with confidence","Sips the drink and smiles","Laughs and flips the hair","Does a slow spin to show the outfit","Waves hello to the camera","Looks back over the shoulder and smiles","Holds the product up close to the camera","Dances a little to the music","Leans in close to the camera and winks"];
+const MK_LINES=["Hey you guys, good morning!","Let me show you something.","You need this in your life.","Okay, this one is my favorite.","Wait for it…","The link is in my bio.","Follow for more!","Ready to go have some fun!","Happy holidays, everyone!","Happy New Year!","Saturday mornings are mine."];
 function mkMoveBox(x){
   const d=el("details"); d.style.marginTop="4px"; d.append(el("summary","tiny",(x.video_path?"🎬 Make another clip":"🎬 Make it move")+" · from about 20¢"));
-  const inp=el("input"); inp.type="text"; inp.placeholder="What happens? (optional) like: she sips and smiles"; inp.style.cssText="width:100%;margin:6px 0;font-size:13px";
+  const pick=(label,opts)=>{ const w=el("label","tiny"); w.style.cssText="display:block;margin:6px 0 2px;font-weight:700"; w.append(label); const sl=el("select"); sl.style.cssText="width:100%;font-size:13px;margin-top:2px"; opts.forEach(t=>{ const o=el("option",null,t||"(none)"); o.value=t; sl.append(o); }); w.append(sl); return [w,sl]; };
+  const [aw,act]=pick("What happens",["",...MK_MOVES]), [lw,line]=pick("What they say (with sound only)",["",...MK_LINES,"✏️ Type my own line…"]);
+  const inp=el("input"); inp.type="text"; inp.placeholder="Or type your own: what happens, or the line they say"; inp.style.cssText="width:100%;margin:6px 0;font-size:13px";
+  line.onchange=()=>{ if(line.value.startsWith("✏️")){ inp.placeholder="Type the line they say"; inp.focus(); } };
+  const motion=()=>{ const own=inp.value.trim(), ln=line.value.startsWith("✏️")?own:line.value, a=act.value;
+    if(ln) return `The person looks at the camera and says "${ln.replace(/"/g,"'")}" in the first seconds${a?", then "+a.charAt(0).toLowerCase()+a.slice(1):""}.`;
+    return [a, own].filter(Boolean).join(". "); };
   const say=el("span","tiny");
   const go=(engine,label)=>{ const b=el("button","btn"+(engine==="veo"?" ghost":""),label); b.type="button"; b.style.cssText="padding:4px 8px;font-size:12px;margin:0 4px 4px 0";
     b.onclick=async()=>{ d.querySelectorAll("button").forEach(z=>z.disabled=true);
-      const r=await mkRun({ mode:"move", shoot_id:x.id, engine, motion:inp.value.trim() }, t=>{ say.textContent=t||""; });
+      if(engine==="lite" && line.value){ say.textContent="A spoken line needs With sound. Tap one of those, or set What they say to (none)."; d.querySelectorAll("button").forEach(z=>z.disabled=false); return; }
+      const r=await mkRun({ mode:"move", shoot_id:x.id, engine, motion:motion() }, t=>{ say.textContent=t||""; });
       d.querySelectorAll("button").forEach(z=>z.disabled=false);
       if(r){ toast("Your clip is ready ✓ It's under the picture"+(r.credits?" ("+r.credits+" kie.ai credits)":"")); loadCreations(); } };
     return b; };
-  d.append(inp, go("lite","Silent · 5 sec · about 20¢"), go("seedance_sound","With sound · 8 sec · about 33¢"), go("veo","With sound (Veo) · 8 sec · about 30¢"), el("div","tiny","For talking: type the line, like: she looks at the camera and says \"Saturday mornings are mine.\""), el("div","tiny","Paid on your kie.ai account. Prices are what kie.ai charged in our tests and can change; the exact cost shows under the clip when it's done. A clip that fails costs nothing."), say);
+  d.append(aw, lw, inp, go("lite","Silent · 5 sec · about 20¢"), go("seedance_sound","With sound · 8 sec · about 33¢"), go("veo","With sound (Veo) · 8 sec · about 30¢"), el("div","tiny","Paid on your kie.ai account. Prices are what kie.ai charged in our tests and can change; the exact cost shows under the clip when it's done. A clip that fails costs nothing."), say);
   return d;
 }
 // Some ideas have blanks like [PRODUCT] or [OUTFIT]: ask for each one before making the picture.
@@ -2719,7 +2730,7 @@ async function loadCreations(){
         f.append(a, el("figcaption","tiny", x.title + (per[x.title]>1 ? " · version "+seen[x.title]+" of "+per[x.title] : "") + money((cost[x.id]||{}).pic))); g.append(f);
         if(x.video_path){ const vd=el("video"); vd.controls=true; vd.playsInline=true; vd.preload="metadata"; vd.style.cssText="width:100%;border-radius:10px;margin-top:6px;background:#000"; sb.storage.from(EP_BUCKET).createSignedUrl(x.video_path,3600).then(({data})=>{ if(data) vd.src=data.signedUrl; }); f.append(vd); if((cost[x.id]||{}).clip) f.append(el("div","tiny","🎬 clip"+money(cost[x.id].clip))); }
         if(x.character_id) f.append(mkMoveBox(x));
-        if(isHost){ f.append(sampleBtn(x,"image")); if(x.video_path) f.append(sampleBtn(x,"video")); }
+        if(canSample){ f.append(sampleBtn(x,"image")); if(x.video_path) f.append(sampleBtn(x,"video")); }
         if(x.character_id){ const fc = el("button","btn ghost","🙂 Use as face"); fc.type="button"; fc.title="Use this picture as "+(who?who.name:"this character")+"'s face in every new picture"; fc.style.cssText="padding:2px 8px;font-size:12px;margin:4px 4px 0 0"; fc.onclick=async()=>{ fc.disabled=true; const { data:ss } = await sb.auth.getSession(); const r = await fetch(MK_URL,{ method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer "+(ss&&ss.session?ss.session.access_token:""), apikey:SB_KEY }, body:JSON.stringify({ action:"set_face", shoot_id:x.id }) }).then(r=>r.json()).catch(()=>({})); fc.disabled=false; toast(r.ok ? "Face saved ✓ New pictures of "+(who?who.name:"this character")+" will match it" : (r.error||"Couldn't save. Tap again.")); }; f.append(fc); }
         if(x.character_id && x.category!=="Saved from ChatGPT"){ const rd = el("button","btn ghost","↻ Redo"); rd.type="button"; rd.style.cssText="padding:2px 8px;font-size:12px;margin-top:4px"; rd.onclick=async()=>{ rd.disabled=true; const r = await mkRun({ mode:"scene", shoot_id:x.id }, t=>{ rd.textContent = t || "↻ Redo"; }); rd.disabled=false; rd.textContent="↻ Redo"; if(r){ toast("New version saved in My creations ✓"); loadCreations(); } }; f.append(rd); }
         shootUrl(x.picture_path).then(u=>{ if(u){ im.src=u; a.href=u; } }); }); };
@@ -2806,7 +2817,7 @@ window.dropsBridge = {
     const grp={}; series.forEach(x=>(x.cast_list||[]).forEach(m=>{ const k=String(m.name||"").trim().toLowerCase(); if(k && !grp[k]) grp[k]=x.title||"Untitled series"; }));
     return scChars.map(c=>({ id:c.id, name:c.name, group: grp[String(c.name||"").trim().toLowerCase()] || "Avatars and product characters" })); },
   pick(){ return scWho ? scWho.id : null; },
-  isHost(){ return !!isHost; },
+  isHost(){ return !!(isHost||canSample); },
   async samples(){ const out={}; try{ const { data } = await sb.from("drop_samples").select("look,kind,path"); (data||[]).forEach(r=>{ out[String(r.look).trim().toLowerCase()]={ kind:r.kind, url:sb.storage.from("samples").getPublicUrl(r.path).data.publicUrl }; }); }catch(e){} return out; },
   async setSample(shootId, kind, look){ return setSample(shootId, kind, look); },
   async add(title, scene, category, characterId, kit){
