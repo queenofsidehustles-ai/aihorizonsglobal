@@ -382,6 +382,7 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
 .acc-next{margin-top:14px}
 
 /* Post ideas: goal tiles */
+.sc-more{margin-top:8px}.sc-more summary{cursor:pointer;font-weight:700}.sc-more-b{display:flex;flex-direction:column;gap:8px;margin-top:8px}
 .sc-who-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 14px}
 .sc-goals{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
 .sc-goal{position:relative;display:block;aspect-ratio:3/4;border-radius:16px;overflow:hidden;border:2px solid transparent;padding:0;cursor:pointer;background:#2a1430;text-align:left}
@@ -768,7 +769,7 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
     <section data-pane="drops" hidden>
       <div class="studio-tabs" data-tabs></div>
       <p class="tiny" style="margin:-4px 0 10px">Pick who's in the shoot, then tap <b>✨ Make it here</b> on any look. Want more ideas? <a href="#scenes">300+ Post ideas →</a></p>
-      <iframe class="drops-frame" id="dropsFrame" title="Scene Drops" data-src="drops/index.html?v=20261207d" allow="clipboard-write; fullscreen" loading="lazy"></iframe>
+      <iframe class="drops-frame" id="dropsFrame" title="Scene Drops" data-src="drops/index.html?v=20261207f" allow="clipboard-write; fullscreen" loading="lazy"></iframe>
     </section>
 
     <!-- STORY ROOM -->
@@ -1999,7 +2000,7 @@ async function faceUpload(c, file, btn){
 }
 // Make it move: this picture becomes a short clip (her own kie.ai key) and is kept with the picture.
 function mkMoveBox(x){
-  const d=el("details"); d.style.marginTop="4px"; d.append(el("summary","tiny",x.video_path?"🎬 Make another clip":"🎬 Make it move"));
+  const d=el("details"); d.style.marginTop="4px"; d.append(el("summary","tiny",(x.video_path?"🎬 Make another clip":"🎬 Make it move")+" · from about 20¢"));
   const inp=el("input"); inp.type="text"; inp.placeholder="What happens? (optional) like: she sips and smiles"; inp.style.cssText="width:100%;margin:6px 0;font-size:13px";
   const say=el("span","tiny");
   const go=(engine,label)=>{ const b=el("button","btn"+(engine==="veo"?" ghost":""),label); b.type="button"; b.style.cssText="padding:4px 8px;font-size:12px;margin:0 4px 4px 0";
@@ -2008,7 +2009,7 @@ function mkMoveBox(x){
       d.querySelectorAll("button").forEach(z=>z.disabled=false);
       if(r && r.url){ toast("Your clip is ready ✓"+(r.credits?" ("+r.credits+" kie.ai credits)":"")); loadCreations(); } };
     return b; };
-  d.append(inp, go("lite","Silent clip (cheapest)"), go("seedance_sound","With sound (Seedance)"), go("veo","With sound (Veo)"), el("div","tiny","For talking: type the line, like: she looks at the camera and says \"Saturday mornings are mine.\""), say);
+  d.append(inp, go("lite","Silent · 5 sec · about 20¢"), go("seedance_sound","With sound · 8 sec · about 35¢"), go("veo","With sound (Veo) · 8 sec · about 30¢"), el("div","tiny","For talking: type the line, like: she looks at the camera and says \"Saturday mornings are mine.\""), el("div","tiny","Paid on your kie.ai account. Prices are estimates from kie.ai and can change; the exact cost shows under the clip when it's done. A clip that fails costs nothing."), say);
   return d;
 }
 // Some ideas have blanks like [PRODUCT] or [OUTFIT]: ask for each one before making the picture.
@@ -2705,17 +2706,16 @@ async function loadCreations(){
 }
 function sceneCard(s){
   const c = el("div","card"); c.append(el("div","tag",s[0]), el("h4",null,s[1]), el("p",null,s[2]));
-  if(s[0]!=="Start here"){ const mk = el("button","btn","✨ Make it here"); mk.type="button"; mk.style.marginBottom="8px"; mk.onclick=()=>mkScene(s, c, mk); c.append(mk);
-    const pro = el("button","btn ghost","📸 Real-photo look (about 9¢)"); pro.type="button"; pro.style.cssText="margin-bottom:8px;font-size:13px;padding:6px 10px"; pro.onclick=()=>mkScene(s, c, pro, "pro"); c.append(pro); }
-  if(s[0]!=="Start here"){ const on = !!onList(s); const a = el("button","btn",on?"✓ On your shoot list":"+ Add to shoot list"); a.type="button"; a.setAttribute("aria-pressed",on); a.onclick=()=>toggleShot(s,a); c.append(a); }
-  const b = el("button","btn ghost","Copy prompt (copy-paste way)"); b.type="button"; b.dataset.label=b.textContent; b.style.marginTop="8px"; b.onclick=()=>copyText(sceneFull(s),b);
-  c.append(b);
-  if(s[0]!=="Start here" && s[0]!=="Mini Story"){
-    const dd = el("details"); dd.style.marginTop="8px"; dd.append(el("summary","tiny","Use a Pinterest picture (copy-paste way)")); c.append(dd);
-    const p = el("a","btn ghost","1. Find ideas on Pinterest"); p.href=pinUrl(s); p.target="_blank"; p.rel="noopener noreferrer"; p.style.textAlign="center"; p.style.textDecoration="none"; p.style.marginTop="8px"; dd.append(p);
-    const q = el("button","btn ghost","2. Saved one? Copy the Pinterest version"); q.type="button"; q.dataset.label=q.textContent; q.style.marginTop="8px"; q.onclick=()=>copyText(scenePin(s),q); dd.append(q);
-    dd.append(el("p","tiny","Pinterest version: screenshot the Pinterest picture. In ChatGPT add her picture or sheet first, the screenshot second, then paste. Two pictures at most."));
-  } else if(s[0]==="Mini Story"){ const p = el("a","btn ghost","Ideas on Pinterest"); p.href=pinUrl(s); p.target="_blank"; p.rel="noopener noreferrer"; p.style.textAlign="center"; p.style.textDecoration="none"; p.style.marginTop="8px"; c.append(p); }
+  const start = s[0]==="Start here";
+  if(!start){ const mk = el("button","btn","✨ Make it here · about 2¢"); mk.type="button"; mk.onclick=()=>mkScene(s, c, mk); c.append(mk);
+    const pro = el("button","btn ghost","📸 Extra-real · about 9¢"); pro.type="button"; pro.style.marginTop="8px"; pro.onclick=()=>mkScene(s, c, pro, "pro"); c.append(pro); }
+  const more = el("details","sc-more"); more.append(el("summary","tiny",start?"Copy the words":"More options")); c.append(more);
+  const box = el("div","sc-more-b"); more.append(box);
+  if(!start){ const on = !!onList(s); const a = el("button","btn ghost",on?"✓ Saved for ChatGPT":"+ Save for ChatGPT"); a.type="button"; a.setAttribute("aria-pressed",on); a.onclick=()=>toggleShot(s,a); box.append(a); }
+  const b = el("button","btn ghost","Copy the words"); b.type="button"; b.dataset.label=b.textContent; b.onclick=()=>copyText(sceneFull(s),b); box.append(b);
+  if(!start){ const p = el("a","btn ghost","Find ideas on Pinterest"); p.href=pinUrl(s); p.target="_blank"; p.rel="noopener noreferrer"; p.style.textAlign="center"; p.style.textDecoration="none"; box.append(p);
+    if(s[0]!=="Mini Story"){ const q = el("button","btn ghost","Copy the Pinterest version"); q.type="button"; q.dataset.label=q.textContent; q.onclick=()=>copyText(scenePin(s),q); box.append(q);
+      box.append(el("p","tiny","Pinterest version (ChatGPT way): screenshot a Pinterest picture. In ChatGPT add her picture or sheet first, the screenshot second, then paste.")); } }
   return c;
 }
 function drawToday(){
@@ -2764,9 +2764,15 @@ async function loadScWho(){
   const box=$("scWho"); box.innerHTML="";
   if(!scChars.length){ const a=el("a","chip","➕ Make my character first (Step 1)"); a.href="#builder"; a.style.textDecoration="none"; box.append(a); drawTools(); return; }
   const sel=el("select"); sel.id="scWhoSel"; sel.setAttribute("aria-label","Who's starring?"); sel.style.cssText="font-size:16px;padding:8px 10px;border-radius:10px;min-width:220px";
-  [...scChars].sort((a,b)=>a.name.localeCompare(b.name)).forEach(c=>{ const o=el("option",null,c.name+(c.sheet_path?"":" (no sheet yet)")); o.value=c.id; sel.append(o); });
-  const no=el("option",null,"No character"); no.value=""; sel.append(no);
-  sel.value = scWho ? scWho.id : ""; sel.onchange=()=>{ scWho = scChars.find(c=>c.id===sel.value)||null; loadScWhoDraw(); }; box.append(sel);
+  const fill=q=>{ q=String(q||"").trim().toLowerCase(); sel.innerHTML="";
+    const L=[...scChars].filter(c=>!q||c.name.toLowerCase().includes(q)).sort((a,b)=>a.name.localeCompare(b.name));
+    L.forEach(c=>{ const o=el("option",null,c.name+(c.sheet_path?"":" (no sheet yet)")); o.value=c.id; sel.append(o); });
+    if(!L.length){ const o=el("option",null,'No one called "'+q+'"'); o.value=""; sel.append(o); }
+    if(!q){ const no=el("option",null,"No character"); no.value=""; sel.append(no); } };
+  const find=el("input"); find.type="search"; find.placeholder="🔍 Type a name"; find.autocomplete="off"; find.setAttribute("aria-label","Find a character by name"); find.style.cssText="font-size:16px;padding:8px 10px;border-radius:10px;width:170px";
+  find.oninput=()=>{ fill(find.value); const f=scChars.find(c=>c.id===sel.value); if(f){ scWho=f; drawTools(); } };
+  fill(""); sel.value = scWho ? scWho.id : ""; sel.onchange=()=>{ scWho = scChars.find(c=>c.id===sel.value)||null; loadScWhoDraw(); };
+  box.append(find, sel);
   drawTools();
 }
 function loadScWhoDraw(){ const s=$("scWhoSel"); if(s) s.value = scWho ? scWho.id : ""; drawTools(); }
