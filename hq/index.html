@@ -1985,7 +1985,7 @@ function mkMoveBox(x){
       d.querySelectorAll("button").forEach(z=>z.disabled=false);
       if(r && r.url){ toast("Your clip is ready ✓"+(r.credits?" ("+r.credits+" kie.ai credits)":"")); loadCreations(); } };
     return b; };
-  d.append(inp, go("lite","Silent clip (cheapest)"), go("veo","With sound (Veo)"), say);
+  d.append(inp, go("lite","Silent clip (cheapest)"), go("seedance_sound","With sound (Seedance)"), go("veo","With sound (Veo)"), el("div","tiny","For talking: type the line, like: she looks at the camera and says \"Saturday mornings are mine.\""), say);
   return d;
 }
 // Some ideas have blanks like [PRODUCT] or [OUTFIT]: ask for each one before making the picture.
