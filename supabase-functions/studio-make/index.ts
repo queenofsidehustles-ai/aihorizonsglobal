@@ -177,11 +177,12 @@ Deno.serve(async (req) => {
       if (!shoot?.picture_path) return out({ error: "Pick a picture to make it move." }, 400);
       const u = await signed("scene-pictures", shoot.picture_path); if (!u) return out({ error: "Couldn't reach that picture. Tap again." });
       const veo = a.engine === "veo", talk = a.engine === "seedance_sound";
+      const want = Number(a.seconds); const secs = Number.isFinite(want) && want > 0 ? Math.max(4, Math.min(15, Math.round(want))) : (talk ? 8 : 5); // Seedance 2 Mini takes 4 to 15 seconds
       prompt = movePrompt(isMan(c.lock) ? "The man" : "The woman", clip(a.motion, 600), veo || talk);
       model = veo ? MOVE_VEO : MOVE_LITE;
       input = veo
         ? { prompt, image_urls: [u], aspect_ratio: "9:16", generation_type: "FIRST_AND_LAST_FRAMES_2_VIDEO", enable_translation: false }
-        : { prompt, first_frame_url: u, aspect_ratio: "9:16", resolution: "720p", duration: talk ? 8 : 5, generate_audio: talk };
+        : { prompt, first_frame_url: u, aspect_ratio: "9:16", resolution: "720p", duration: secs, generate_audio: talk };
       job.shoot_id = shoot.id; job.title = shoot.title; job.source_path = shoot.picture_path; job.changes = clip(a.motion, 600) || null; job.category = veo ? "veo" : talk ? "seedance_sound" : "lite";
     } else if (mode === "try_on") {
       model = TEXT_MODEL; prompt = tryOnPrompt(c);
