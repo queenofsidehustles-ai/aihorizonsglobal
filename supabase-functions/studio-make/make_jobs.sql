@@ -27,3 +27,13 @@ create policy "make_jobs: read own" on public.make_jobs for select to authentica
 
 -- Face lock: the approved close-up of each character, sent with every picture alongside the sheet.
 alter table public.characters add column if not exists face_path text;
+
+-- Make it move: picture → short clip, saved with the picture in My creations.
+alter table public.make_jobs drop constraint if exists make_jobs_mode_check;
+alter table public.make_jobs add constraint make_jobs_mode_check check (mode in ('try_on','change','sheet','scene','move'));
+alter table public.shoot_list add column if not exists video_path text;
+
+-- Make it move: picture → short clip, saved with the picture in My creations.
+alter table public.make_jobs drop constraint if exists make_jobs_mode_check;
+alter table public.make_jobs add constraint make_jobs_mode_check check (mode in ('try_on','change','sheet','scene','move'));
+alter table public.shoot_list add column if not exists video_path text;
