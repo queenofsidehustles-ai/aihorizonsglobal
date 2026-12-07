@@ -49,7 +49,7 @@ h2{font:800 clamp(28px,4vw,40px)/1.05 "Bodoni Moda",serif;margin:0;text-transfor
 .btn:focus-visible,.cov:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:16px}
 .card{background:var(--card);border-radius:18px;overflow:hidden;display:flex;flex-direction:column;border:1px solid var(--line)}
-.ph{aspect-ratio:9/14;position:relative;cursor:zoom-in;background:#000}
+.ph{aspect-ratio:9/14;position:relative;cursor:zoom-in;background:#000}.ph .snd{position:absolute;right:10px;bottom:10px;background:rgba(20,6,24,.8);color:#fff;font:700 13px Manrope,sans-serif;padding:6px 10px;border-radius:999px;pointer-events:none}
 .ph img,.ph video{width:100%;height:100%;object-fit:cover;display:block}
 .todo{aspect-ratio:9/14;display:flex;flex-direction:column;justify-content:flex-end;padding:16px;color:#fff;position:relative;overflow:hidden}
 .todo .tag{position:absolute;top:12px;left:12px;background:rgba(255,255,255,.18);backdrop-filter:blur(4px);font:700 12px Manrope;padding:4px 9px;border-radius:99px}
@@ -288,7 +288,7 @@ function cover(c){
 }
 function card(it,k){
   const [n,t,img,m,mo]=it, md=media(it), has=!!md, male=(m||img===1)?'<span class="male">Works for male characters</span>':'';
-  const top=has?`<div class="ph" data-k="${k}">${md&&md.v?`<video src="${esc(md.v)}" autoplay muted loop playsinline></video>`:`<img src="${esc(md.i)}" alt="${esc(n)}" loading="lazy">`}</div>`
+  const top=has?`<div class="ph" data-k="${k}">${md&&md.v?`<video src="${esc(md.v)}" autoplay muted loop playsinline></video>${SAMP[String(n).trim().toLowerCase()]?`<span class="snd">🔊 Tap to hear</span>`:""}`:`<img src="${esc(md.i)}" alt="${esc(n)}" loading="lazy">`}</div>`
     :`<div class="todo ${cur.cls||'glam'}"><span class="tag">Make it live</span><p>${esc(t)}</p></div>`;
   const rk=KIT(n);
   if(SOUND.has(n)) return `<article class="card">${top}<div class="meta"><b>${esc(n)}</b><p class="sub" style="margin:6px 0">${esc(t)}</p><p class="sub" style="margin:6px 0">🔊 Tap the video to play it with sound.</p><div class="row"><a class="btn" href="${MAKE[n]?MAKE[n][0]:'../#story'}" target="_top" style="text-decoration:none">${MAKE[n]?MAKE[n][1]:'Make one in Story Room'}</a></div></div></article>`;
@@ -330,7 +330,7 @@ async function makeHere(btn){
 }
 function toastMsg(m){const t=$("#toast");t.textContent=m;t.classList.add("on");setTimeout(()=>{t.classList.remove("on");t.textContent="Copied ✓ Now paste it into Dream Cast in ChatGPT"},3000);}
 function openShow(k){si=Math.max(0,shown.findIndex(o=>o.k===k));paint();$("#show").classList.add("on");}
-function paint(){const o=shown[si],md=media(o.it),im=$("#sImg"),vd=$("#sVid");if(md.v){im.style.display="none";vd.style.display="";const snd=SOUND.has(o.it[0]);vd.muted=!snd;vd.loop=!snd;vd.controls=snd;vd.src=md.v;if(snd)vd.currentTime=0;try{vd.play()}catch(e){}}else{vd.style.display="none";vd.removeAttribute("src");im.style.display="";im.src=md.i;im.alt=o.it[0];}{const k=KIT(o.it[0]);$("#sName").textContent=o.it[0]+(k?" · "+secs(k)+"-sec reel":"");}const ad=SOUND.has(o.it[0]);$("#sCopy").hidden=ad;const sb=$("#sShoot");sb.hidden=!BR||ad;sb.textContent="+ Add to shoot list";sb.classList.remove("done");}
+function paint(){const o=shown[si],md=media(o.it),im=$("#sImg"),vd=$("#sVid");if(md.v){im.style.display="none";vd.style.display="";const snd=SOUND.has(o.it[0])||!!SAMP[String(o.it[0]).trim().toLowerCase()];vd.muted=!snd;vd.loop=!snd;vd.controls=snd;vd.src=md.v;if(snd)vd.currentTime=0;try{vd.play()}catch(e){}}else{vd.style.display="none";vd.removeAttribute("src");im.style.display="";im.src=md.i;im.alt=o.it[0];}{const k=KIT(o.it[0]);$("#sName").textContent=o.it[0]+(k?" · "+secs(k)+"-sec reel":"");}const ad=SOUND.has(o.it[0]);$("#sCopy").hidden=ad;const sb=$("#sShoot");sb.hidden=!BR||ad;sb.textContent="+ Add to shoot list";sb.classList.remove("done");}
 function step(d){si=(si+d+shown.length)%shown.length;paint();}
 document.addEventListener("click",e=>{
   const cv=e.target.closest(".cov"); if(cv){location.hash=cv.dataset.id;return}
