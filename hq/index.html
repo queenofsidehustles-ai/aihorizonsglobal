@@ -1993,6 +1993,7 @@ function mkErr(msg){
 const mkBusy = m => /too many requests|busy|internal error|try again later/i.test(String(m||""));
 async function mkRun(body, say, retried){
   if(!kieKeyGet()){ mkNoKey(); return null; }
+  if(!retried){ const old=$("mkErrBar"); if(old) old.remove(); } // a new try clears the last error
   if(say) say(retried ? "Trying again…" : "Starting…");
   let s; try{ s = await mkCall({ action:"start", ...body }); }catch(e){ if(say) say(""); mkNoKey(); return null; }
   const again = async () => { if(say) say("kie.ai is busy. Trying again in 20s…"); await mkSleep(20000); return mkRun(body, say, true); };
