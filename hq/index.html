@@ -2056,15 +2056,20 @@ function mkMoveBox(x){
   const motion=()=>{ const own=inp.value.trim(), ln=line.value.startsWith("✏️")?own:line.value, a=act.value;
     if(ln) return `The person looks at the camera and says "${ln.replace(/"/g,"'")}" in the first seconds${a?", then "+a.charAt(0).toLowerCase()+a.slice(1):""}.`;
     return [a, own].filter(Boolean).join(". "); };
+  const [nw,len]=pick("How long",["5","8","10","15"]); [...len.options].forEach(o=>o.textContent=o.value+" seconds"); len.value="5";
+  const cents=n=>Math.round(n*4.1); // what kie.ai charged in our tests: about 8.2 credits a second, with or without sound
   const say=el("span","tiny");
   const go=(engine,label)=>{ const b=el("button","btn"+(engine==="veo"?" ghost":""),label); b.type="button"; b.style.cssText="padding:4px 8px;font-size:12px;margin:0 4px 4px 0";
     b.onclick=async()=>{ d.querySelectorAll("button").forEach(z=>z.disabled=true);
       if(engine==="lite" && line.value){ say.textContent="A spoken line needs With sound. Tap one of those, or set What they say to (none)."; d.querySelectorAll("button").forEach(z=>z.disabled=false); return; }
-      const r=await mkRun({ mode:"move", shoot_id:x.id, engine, motion:motion() }, t=>{ say.textContent=t||""; });
+      const r=await mkRun({ mode:"move", shoot_id:x.id, engine, motion:motion(), seconds: engine==="veo"?8:Number(len.value) }, t=>{ say.textContent=t||""; });
       d.querySelectorAll("button").forEach(z=>z.disabled=false);
       if(r){ toast("Your clip is ready ✓ It's under the picture"+(r.credits?" ("+r.credits+" kie.ai credits)":"")); loadCreations(); } };
     return b; };
-  d.append(aw, lw, inp, go("lite","Silent · 5 sec · about 20¢"), go("seedance_sound","With sound · 8 sec · about 33¢"), go("veo","With sound (Veo) · 8 sec · about 30¢"), el("div","tiny","Paid on your kie.ai account. Prices are what kie.ai charged in our tests and can change; the exact cost shows under the clip when it's done. A clip that fails costs nothing."), say);
+  const bS=go("lite",""), bW=go("seedance_sound",""), bV=go("veo","With sound (Veo) · 8 sec · about 30¢");
+  const price=()=>{ const n=Number(len.value); bS.textContent=`Silent · ${n} sec · about ${cents(n)}¢`; bW.textContent=`With sound · ${n} sec · about ${cents(n)}¢`; d.firstChild.textContent=(x.video_path?"🎬 Make another clip":"🎬 Make it move")+" · from about 20¢"; };
+  len.onchange=price; price();
+  d.append(aw, lw, inp, nw, bS, bW, bV, el("div","tiny","Paid on your kie.ai account. Prices are what kie.ai charged in our tests and can change; the exact cost shows under the clip when it's done. A clip that fails costs nothing."), say);
   return d;
 }
 // Some ideas have blanks like [PRODUCT] or [OUTFIT]: ask for each one before making the picture.
@@ -2753,6 +2758,11 @@ async function loadCreations(){
         if(x.video_path){ const vd=el("video"); vd.controls=true; vd.playsInline=true; vd.preload="metadata"; vd.style.cssText="width:100%;border-radius:10px;margin-top:6px;background:#000"; sb.storage.from(EP_BUCKET).createSignedUrl(x.video_path,3600).then(({data})=>{ if(data) vd.src=data.signedUrl; }); f.append(vd); if((cost[x.id]||{}).clip) f.append(el("div","tiny","🎬 clip"+money(cost[x.id].clip))); }
         if(x.character_id) f.append(mkMoveBox(x));
         if(canSample){ f.append(sampleBtn(x,"image")); if(x.video_path) f.append(sampleBtn(x,"video")); }
+        { const del=el("button","btn ghost","🗑 Delete"); del.type="button"; del.style.cssText="padding:2px 8px;font-size:12px;margin:4px 4px 0 0";
+          del.onclick=async()=>{ if(!del.dataset.sure){ del.dataset.sure="1"; del.textContent="Tap again to delete"+(x.video_path?" (picture and clip)":""); setTimeout(()=>{ del.dataset.sure=""; del.textContent="🗑 Delete"; },4000); return; }
+            del.disabled=true; const { error } = await sb.from("shoot_list").delete().eq("id", x.id).eq("user_id", me.id);
+            if(error){ del.disabled=false; mkErr("Couldn't delete it. Try again."); } else { toast("Deleted"); loadCreations(); } };
+          f.append(del); }
         if(x.character_id){ const fc = el("button","btn ghost","🙂 Use as face"); fc.type="button"; fc.title="Use this picture as "+(who?who.name:"this character")+"'s face in every new picture"; fc.style.cssText="padding:2px 8px;font-size:12px;margin:4px 4px 0 0"; fc.onclick=async()=>{ fc.disabled=true; const { data:ss } = await sb.auth.getSession(); const r = await fetch(MK_URL,{ method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer "+(ss&&ss.session?ss.session.access_token:""), apikey:SB_KEY }, body:JSON.stringify({ action:"set_face", shoot_id:x.id }) }).then(r=>r.json()).catch(()=>({})); fc.disabled=false; toast(r.ok ? "Face saved ✓ New pictures of "+(who?who.name:"this character")+" will match it" : (r.error||"Couldn't save. Tap again.")); }; f.append(fc); }
         if(x.character_id && x.category!=="Saved from ChatGPT"){ const rd = el("button","btn ghost","↻ Redo"); rd.type="button"; rd.style.cssText="padding:2px 8px;font-size:12px;margin-top:4px"; rd.onclick=async()=>{ rd.disabled=true; const r = await mkRun({ mode:"scene", shoot_id:x.id }, t=>{ rd.textContent = t || "↻ Redo"; }); rd.disabled=false; rd.textContent="↻ Redo"; if(r){ toast("New version saved in My creations ✓"); loadCreations(); } }; f.append(rd); }
         shootUrl(x.picture_path).then(u=>{ if(u){ im.src=u; a.href=u; } }); }); };
