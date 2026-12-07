@@ -1258,6 +1258,7 @@ body.lite .cb .tiny{font-size:13px}
         </div>
         <details class="mk-alt" style="margin-top:12px"><summary id="cbSavedSum">Your characters (tap to see the list)</summary>
         <div class="chips" id="cbSaved"></div>
+        <div style="margin-top:10px"><button class="btn ghost" type="button" id="cbCatchUp">✨ Fix all my characters: missing sheets and face close-ups</button> <span class="tiny" id="cbCatchSay"></span></div>
         <p class="tiny">✓ kept = she's final. ✎ trying on = still a draft. Saved in your HQ account, on any phone or computer.</p>
         </details>
         <p class="tiny cb-l" style="margin-top:14px">Character sheets <span style="font-weight:400">· tap an album to open it, then ⬇ Download sheet</span></p>
@@ -2022,6 +2023,27 @@ async function faceUpload(c, file, btn){
   btn.disabled = false; btn.textContent = label;
 }
 // Make it move: this picture becomes a short clip (her own kie.ai key) and is kept with the picture.
+// Catch-up: every character gets a sheet and a face close-up, so pictures look like them.
+// No sheet: try her on from her saved look, then make her sheet (its picture becomes her face). Sheet but no face: one close-up from the sheet, set as her face.
+const MK_FACE_SCENE="Close-up portrait headshot from the top of the head to the shoulders, looking straight at the camera with a soft natural smile, plain light-gray background, soft even light, plain simple top. Face sharp and clear, the same person exactly.";
+async function cbCatchUp(btn){
+  if(!kieKeyGet()){ mkNoKey(); return; }
+  const say=t=>{ $("cbCatchSay").textContent=t; };
+  const { data } = await sb.from("characters").select("id,name,sheet_path,face_path").eq("user_id", me.id);
+  const list=(data||[]).filter(c=>!/^test\b/i.test(c.name||""));
+  const noSheet=list.filter(c=>!c.sheet_path), noFace=list.filter(c=>c.sheet_path && !c.face_path);
+  if(!noSheet.length && !noFace.length){ say("All your characters have a sheet and a face close-up ✓"); return; }
+  const cents=noSheet.length*4+noFace.length*2;
+  if(!window.confirm(`${noSheet.length} need a sheet and ${noFace.length} need a face close-up. About ${cents}¢ on your kie.ai account. Start?`)) return;
+  btn.disabled=true; let done=0, ok=0; const total=noSheet.length+noFace.length; const tick=()=>say(`Working… ${done} of ${total} done`); tick();
+  const one=async c=>{ try{
+      if(!c.sheet_path){ const t=await mkRun({ mode:"try_on", character_id:c.id }); if(t&&t.job_id){ const sh=await mkRun({ mode:"sheet", character_id:c.id, source_job:t.job_id }); if(sh) ok++; } }
+      else { const r=await mkRun({ mode:"scene", character_id:c.id, scene:MK_FACE_SCENE, title:"Face close-up", category:"Face close-up" }); if(r&&r.shoot_id){ const f=await mkCall({ action:"set_face", shoot_id:r.shoot_id }); if(f&&f.ok) ok++; } }
+    }catch(e){} done++; tick(); };
+  const q=[...noSheet,...noFace]; await Promise.all([0,1].map(async()=>{ while(q.length) await one(q.shift()); }));
+  btn.disabled=false; say(`Done: ${ok} of ${total} fixed.${ok<total?" Tap again for the rest.":""}`); try{ await cbFetch(); }catch(e){}
+}
+document.addEventListener("click",e=>{ if(e.target && e.target.id==="cbCatchUp") cbCatchUp(e.target); });
 // Ready-made choices for Make it move, so nobody has to think of words.
 const MK_MOVES=["Smiles and slowly turns to the camera","Walks toward the camera with confidence","Sips the drink and smiles","Laughs and flips the hair","Does a slow spin to show the outfit","Waves hello to the camera","Looks back over the shoulder and smiles","Holds the product up close to the camera","Dances a little to the music","Leans in close to the camera and winks"];
 const MK_LINES=["Hey you guys, good morning!","Let me show you something.","You need this in your life.","Okay, this one is my favorite.","Wait for it…","The link is in my bio.","Follow for more!","Ready to go have some fun!","Happy holidays, everyone!","Happy New Year!","Saturday mornings are mine."];
