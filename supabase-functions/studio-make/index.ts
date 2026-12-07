@@ -19,7 +19,7 @@ const TEXT_MODEL = "google/nano-banana";      // a picture from words only (firs
 const EDIT_MODEL = "google/nano-banana-edit"; // a picture from a reference picture (sheet, changes, scenes)
 const PRO_MODEL = "nano-banana-pro";          // stronger likeness, about 9 cents (Post ideas "Pro look")
 // Make it move (picture → short clip). "lite" = Seedance lite, silent, cheapest; "veo" = Google Veo 3.1, with sound.
-const MOVE_LITE = "bytedance/seedance-2-fast"; // Seedance v1-lite and 1.5 Pro were retired on kie.ai (Dec 2026)
+const MOVE_LITE = "bytedance/seedance-2-mini"; // cheapest current Seedance on kie.ai (v1-lite and 1.5 Pro were retired, Dec 2026)
 const MOVE_VEO = "veo-3-1";
 const MAX_WORKING = 4;
 
