@@ -114,6 +114,23 @@ Deno.serve(async (req) => {
     return out(error ? { error: "Couldn't save it. Tap again." } : { ok: true });
   }
 
+  // ---- upload_face: her own clear close-up (for a twin, her real photo) becomes the face reference ----
+  if (a.action === "upload_face") {
+    const cid = String(a.character_id || "");
+    if (!UUID.test(cid)) return out({ error: "Pick a character first." }, 400);
+    const { data: c } = await db.from("characters").select("id").eq("id", cid).eq("user_id", uid).maybeSingle();
+    if (!c) return out({ error: "I couldn't find that character." }, 404);
+    const m = /^data:image\/(jpeg|png|webp);base64,(.+)$/.exec(String(a.image || ""));
+    if (!m) return out({ error: "Pick a photo." }, 400);
+    let buf: Uint8Array; try { buf = Uint8Array.from(atob(m[2]), (ch) => ch.charCodeAt(0)); } catch { return out({ error: "Couldn't read that photo." }, 400); }
+    if (buf.length < 5000 || buf.length > 8 * 1024 * 1024) return out({ error: "That photo is too small or too big. Try another." }, 400);
+    const path = `${uid}/face/${cid}-${Date.now()}`;
+    const up = await db.storage.from("scene-pictures").upload(path, buf, { upsert: true, contentType: `image/${m[1]}` });
+    if (up.error) return out({ error: "Couldn't save it. Tap again." });
+    const { error } = await db.from("characters").update({ face_path: path, updated_at: new Date().toISOString() }).eq("id", cid).eq("user_id", uid);
+    return out(error ? { error: "Couldn't save it. Tap again." } : { ok: true });
+  }
+
   const key = clip(a.key, 300);
   if (key.length < 16) return out({ error: "nokey" }, 400);
 
