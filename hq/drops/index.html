@@ -160,6 +160,7 @@ const C=[
 {id:"luxury-era",name:"Luxury Era",cls:"lux",badge:"Starring Simone",sub:"Penthouses, yachts, private jets. The life people want to step into, and the content brands pay for.",
  icon:'<svg viewBox="0 0 100 100" fill="none" stroke="#fff" stroke-width="3"><path d="M20 40l12-16h36l12 16-30 40z" fill="rgba(232,194,122,.25)"/><path d="M20 40h60M38 24l-6 16 18 40 18-40-6-16"/></svg>',
  items:[
+ ["Evening Glam in Luxury Kitchen","elegant evening dress and gold jewelry, leaning on the marble island of a luxury modern kitchen at night, warm pendant lights, a glass of wine, confident smile.",0,0,"She turns to the camera with a confident smile and lifts her glass."],
  ["Penthouse Night","black satin slip dress and diamond studs, standing at a floor-to-ceiling penthouse window high above a glittering city at night, champagne flute in hand, glancing back over her shoulder.",0,0,"She turns slowly from the window toward the camera and takes a slow sip of champagne, city lights twinkling behind her, gentle push-in."],
  ["Walk-In Closet","white fitted tank top, long sleek high ponytail and gold hoops, browsing a rail of satin and sequin dresses in a luxurious walk-in closet with warm golden lighting, pausing on a red satin dress.",0,0,"She slides the hangers apart, runs her fingers over the red satin dress, pulls it slightly forward, tilts her head and gives a subtle, satisfied smile."],
  ["Yacht Deck","white linen co-ord and gold sunglasses, lounging on the deck of a sleek white yacht on turquoise water, golden afternoon sun, wind in her hair.",0,0,"The yacht glides forward, her hair moves in the breeze, she lowers her sunglasses and smiles at the camera."],
@@ -256,6 +257,7 @@ let BR=null; try{ if(window.parent!==window && window.parent.dropsBridge) BR=win
 let WHO=null, CH=[];
 async function initBridge(){
   if(!BR) return; try{ CH=await BR.chars(); }catch(e){ CH=[]; }
+  if(BR.samples){ try{ SAMP=await BR.samples(); }catch(e){ SAMP={}; } }
   const pick=BR.pick&&BR.pick(); WHO=CH.find(c=>c.id===pick)||CH[CH.length-1]||null; drawWho(); render();
 }
 function whoOptions(q){
@@ -276,7 +278,8 @@ const SOUND=new Set(["A Taste of Yesterday · Ep 1","A Taste of Yesterday · Ep 
 const MAKE={"Behind the Mic":["../#series","Make one in Make it move"]};
 const VID={"A Taste of Yesterday · Ep 1":"tasteofy-e1","A Taste of Yesterday · Ep 2":"tasteofy-e2","Behind the Mic":"podcast-btm","You Need to Hear This":"pof-hear","Who Was Before Me?":"pof-before","The Guest List":"pof-guest","I Built a Life":"wlc-life","That's My Signature":"wlc-sign","She's Coming in 2 Hours":"ad-dazzle","Who Is This Man?":"bbu-who","Not Your Father by Blood":"bbu-blood","The Same Man":"bbu-same","I Can't Marry You":"bbu-marry","Penthouse Night":"penthouse","Walk-In Closet":"closet","Velvet & Tree Lights":"christmas","Snowy City Stroll":"snowy","Mirror Moment":"grwm","Gloss Pop":"lips","Blush Placement":"glam","Yacht Deck":"yacht","Soft Glam Eyes":"eyes","Lash Moment":"lash","Berry Holiday Lip":"berry","Holiday Party Glam":"party","Cozy Christmas Morning":"xmorning","Pink Glow Routine":"pinkglow","Sunlit Latte":"latte","Pilates Morning":"pilates","Reformer Flow":"reformer","Athleisure Errand":"errand","Sunday Reset":"reset","Smoothie Prep":"smoothie","Resort Season":"resort","Accra Market Day":"accra","Brunch Is Over":"brunch-voice","Engagement Toast":"cali1","Secret Text":"cali2","Dubai Gala Entrance":"dubai1","The Red Dress Stare":"pof-done","Black Tie Gala":"gala2","Hair Mist Moment":"hairmist","Rooftop Infinity Pool":"pool","Movie Night Projector":"projector"};
 const CV={"luxury-era":"penthouse","soft-life":"pilates","christmas-magic":"christmas","get-ready-with-me":"grwm","lip-combo-club":"lips","glam-lab":"glam","drama-series":"bbu-marry","product-videos":"projector","story-ads":"ad-dazzle","talking-videos":"podcast-btm"};
-const media=it=>VID[it[0]]?{v:VID[it[0]]}:(typeof it[2]==="string"?{i:it[2]}:null);
+let SAMP={};
+const media=it=>{ const sp=SAMP[String(it[0]).trim().toLowerCase()]; if(sp) return sp.kind==="video"?{v:sp.url}:{i:sp.url}; return VID[it[0]]?{v:`vid/${VID[it[0]]}.mp4`}:(typeof it[2]==="string"?{i:`img/${it[2]}.jpg`}:null); };
 let cur=C[0], shown=[], si=0;
 function cover(c){
   const pics=c.items.filter(i=>media(i)).length;
@@ -285,7 +288,7 @@ function cover(c){
 }
 function card(it,k){
   const [n,t,img,m,mo]=it, md=media(it), has=!!md, male=(m||img===1)?'<span class="male">Works for male characters</span>':'';
-  const top=has?`<div class="ph" data-k="${k}">${md&&md.v?`<video src="vid/${md.v}.mp4" autoplay muted loop playsinline></video>`:`<img src="img/${img}.jpg" alt="${esc(n)}" loading="lazy">`}</div>`
+  const top=has?`<div class="ph" data-k="${k}">${md&&md.v?`<video src="${esc(md.v)}" autoplay muted loop playsinline></video>`:`<img src="${esc(md.i)}" alt="${esc(n)}" loading="lazy">`}</div>`
     :`<div class="todo ${cur.cls||'glam'}"><span class="tag">Make it live</span><p>${esc(t)}</p></div>`;
   const rk=KIT(n);
   if(SOUND.has(n)) return `<article class="card">${top}<div class="meta"><b>${esc(n)}</b><p class="sub" style="margin:6px 0">${esc(t)}</p><p class="sub" style="margin:6px 0">🔊 Tap the video to play it with sound.</p><div class="row"><a class="btn" href="${MAKE[n]?MAKE[n][0]:'../#story'}" target="_top" style="text-decoration:none">${MAKE[n]?MAKE[n][1]:'Make one in Story Room'}</a></div></div></article>`;
@@ -327,7 +330,7 @@ async function makeHere(btn){
 }
 function toastMsg(m){const t=$("#toast");t.textContent=m;t.classList.add("on");setTimeout(()=>{t.classList.remove("on");t.textContent="Copied ✓ Now paste it into Dream Cast in ChatGPT"},3000);}
 function openShow(k){si=Math.max(0,shown.findIndex(o=>o.k===k));paint();$("#show").classList.add("on");}
-function paint(){const o=shown[si],md=media(o.it),im=$("#sImg"),vd=$("#sVid");if(md.v){im.style.display="none";vd.style.display="";const snd=SOUND.has(o.it[0]);vd.muted=!snd;vd.loop=!snd;vd.controls=snd;vd.src=`vid/${md.v}.mp4`;if(snd)vd.currentTime=0;try{vd.play()}catch(e){}}else{vd.style.display="none";vd.removeAttribute("src");im.style.display="";im.src=`img/${md.i}.jpg`;im.alt=o.it[0];}{const k=KIT(o.it[0]);$("#sName").textContent=o.it[0]+(k?" · "+secs(k)+"-sec reel":"");}const ad=SOUND.has(o.it[0]);$("#sCopy").hidden=ad;const sb=$("#sShoot");sb.hidden=!BR||ad;sb.textContent="+ Add to shoot list";sb.classList.remove("done");}
+function paint(){const o=shown[si],md=media(o.it),im=$("#sImg"),vd=$("#sVid");if(md.v){im.style.display="none";vd.style.display="";const snd=SOUND.has(o.it[0]);vd.muted=!snd;vd.loop=!snd;vd.controls=snd;vd.src=md.v;if(snd)vd.currentTime=0;try{vd.play()}catch(e){}}else{vd.style.display="none";vd.removeAttribute("src");im.style.display="";im.src=md.i;im.alt=o.it[0];}{const k=KIT(o.it[0]);$("#sName").textContent=o.it[0]+(k?" · "+secs(k)+"-sec reel":"");}const ad=SOUND.has(o.it[0]);$("#sCopy").hidden=ad;const sb=$("#sShoot");sb.hidden=!BR||ad;sb.textContent="+ Add to shoot list";sb.classList.remove("done");}
 function step(d){si=(si+d+shown.length)%shown.length;paint();}
 document.addEventListener("click",e=>{
   const cv=e.target.closest(".cov"); if(cv){location.hash=cv.dataset.id;return}
@@ -355,9 +358,10 @@ async function makeSamples(btn){
   if(!WHO){ toastMsg("Pick who's in the shoot first"); return; }
   const todo=cur.items.map((it,k)=>({it,k})).filter(o=>!media(o.it)); if(!todo.length) return;
   btn.disabled=true; let done=0, ok=0; const label=()=>{ btn.textContent=`⭐ Making samples… ${done} of ${todo.length}`; }; label();
-  const one=async o=>{ let r=null; try{ r=await BR.make(o.it[0], picPrompt(o.it), cur.name, WHO.id, "", ()=>{}); }catch(e){} done++; if(r&&r.url) ok++; label(); };
+  const one=async o=>{ let r=null; try{ r=await BR.make(o.it[0], picPrompt(o.it), cur.name, WHO.id, "", ()=>{}); }catch(e){}
+    if(r&&r.url&&r.shoot_id&&BR.setSample){ const p=await BR.setSample(r.shoot_id,"image",o.it[0]); if(p&&p.ok){ SAMP[String(o.it[0]).trim().toLowerCase()]={kind:"image",url:p.url}; ok++; } } done++; label(); };
   const q=todo.slice(); await Promise.all([0,1,2].map(async()=>{ while(q.length) await one(q.shift()); }));
-  btn.textContent=`⭐ Done: ${ok} of ${todo.length} made. Tell Claude the samples are ready.`; btn.disabled=false;
+  btn.textContent=`⭐ Done: ${ok} of ${todo.length} are now samples for everyone.`; btn.disabled=false; render();
 }
 go(location.hash.slice(1));
 initBridge();
