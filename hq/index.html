@@ -2676,6 +2676,16 @@ window.dropsBridge = {
     const { error } = await sb.from("shoot_list").insert({ title:String(title).slice(0,200), scene:String(scene).slice(0,4000), category:String(category||"").slice(0,60), character_id: characterId || null, kit: kit || null });
     if(!error){ try{ await loadShoot(); }catch(e){} }
     return !error;
+  },
+  // Make the picture right here (her own kie.ai key). Returns { url } or null.
+  async make(title, scene, category, characterId, quality, say){
+    if(!scChars.length){ try{ await loadScWho(); }catch(e){} }
+    const c = scChars.find(x=>x.id===characterId);
+    if(!c){ toast("Pick who's in the shoot first."); return null; }
+    if(!c.sheet_path){ toast(c.name+" needs a character sheet first (Step 1)."); return null; }
+    const r = await mkRun({ mode:"scene", character_id:c.id, title:String(title).slice(0,200), scene:String(scene).slice(0,4000), category:String(category||"").slice(0,60), quality:quality||"" }, say);
+    if(r && r.url) toast("Saved in My creations ✓");
+    return r;
   }
 };
 let osMode="one", duoId=null;

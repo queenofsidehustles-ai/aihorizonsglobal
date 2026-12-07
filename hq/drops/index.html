@@ -221,7 +221,7 @@ async function initBridge(){
 }
 function drawWho(){
   const b=$("#bridge"); if(!BR||!b) return;
-  b.innerHTML=`<div class="howto"><b>How it works:</b> pick who's in the shoot, tap <b>+ Add to shoot list</b> on the looks you want, then in ChatGPT tell Dream Cast: <b>Make my shoot list</b>. It makes them with your saved character.</div>`+
+  b.innerHTML=`<div class="howto"><b>How it works:</b> pick who's in the shoot, then tap <b>✨ Make it here</b> on any look. The picture lands in My creations in about a minute, made with your own kie.ai key. Prefer ChatGPT? Tap <b>+ Add to shoot list</b> and tell Dream Cast: <b>Make my shoot list</b>.</div>`+
    (CH.length?`<div class="who"><b>Who's in the shoot?</b>${CH.map(c=>`<button class="chip" type="button" data-who="${esc(c.id)}" aria-pressed="${!!WHO&&WHO.id===c.id}">${esc(c.name)}</button>`).join("")}</div>`:`<p class="howto">Make your character first in <b>Dream Cast studio → 1 · Your character</b>, then come back here.</p>`);
 }
 const SOUND=new Set(["A Taste of Yesterday · Ep 1","A Taste of Yesterday · Ep 2","Behind the Mic","Brunch Is Over","The Red Dress Stare","You Need to Hear This","Who Was Before Me?","The Guest List","I Built a Life","That's My Signature","She's Coming in 2 Hours","Who Is This Man?","Not Your Father by Blood","The Same Man","I Can't Marry You"]);
@@ -241,7 +241,7 @@ function card(it,k){
     :`<div class="todo ${cur.cls||'glam'}"><span class="tag">Make it live</span><p>${esc(t)}</p></div>`;
   const rk=KIT(n);
   if(SOUND.has(n)) return `<article class="card">${top}<div class="meta"><b>${esc(n)}</b><p class="sub" style="margin:6px 0">${esc(t)}</p><p class="sub" style="margin:6px 0">🔊 Tap the video to play it with sound.</p><div class="row"><a class="btn" href="${MAKE[n]?MAKE[n][0]:'../#story'}" target="_top" style="text-decoration:none">${MAKE[n]?MAKE[n][1]:'Make one in Story Room'}</a></div></div></article>`;
-  return `<article class="card">${top}<div class="meta"><b>${esc(n)}</b>${male}${shotsHtml(it)}<div class="row">${BR?`<button class="btn" data-shoot="${k}">+ Add to shoot list</button><button class="btn ghost" data-copy="${k}">Copy picture prompt</button>`:`<button class="btn" data-copy="${k}">Copy picture prompt</button>`}${rk?`<button class="btn ghost" data-reel="${k}">Copy reel prompt</button>`:(mo?`<button class="btn ghost" data-motion="${k}">Copy motion</button>`:'')}</div></div></article>`;
+  return `<article class="card">${top}<div class="meta"><b>${esc(n)}</b>${male}${shotsHtml(it)}<div class="row">${BR?`${BR.make?`<button class="btn" data-make="${k}">✨ Make it here</button><button class="btn ghost" data-make="${k}" data-pro="1">✨ Pro look (about 9¢)</button>`:''}<button class="btn${BR.make?' ghost':''}" data-shoot="${k}">+ Add to shoot list</button><button class="btn ghost" data-copy="${k}">Copy picture prompt</button>`:`<button class="btn" data-copy="${k}">Copy picture prompt</button>`}${rk?`<button class="btn ghost" data-reel="${k}">Copy reel prompt</button>`:(mo?`<button class="btn ghost" data-motion="${k}">Copy motion</button>`:'')}</div></div></article>`;
 }
 function render(){
   $("#rail").innerHTML=C.map(cover).join("");
@@ -266,6 +266,17 @@ async function shoot(btn){
   if(ok){ btn.textContent="Added ✓"; btn.classList.add("done"); toastMsg("Added ✓ In ChatGPT, tell Dream Cast: Make my shoot list"); }
   else toastMsg("Couldn't add. Try again.");
 }
+// Make it here: the picture is made in the Studio with her own kie.ai key and lands in My creations.
+async function makeHere(btn){
+  if(!BR||!BR.make) return; if(!WHO){ toastMsg("Make your character first in Dream Cast studio → 1 · Your character"); return; }
+  const it=cur.items[+btn.dataset.make], label=btn.textContent; btn.disabled=true;
+  let r=null; try{ r=await BR.make(it[0], picPrompt(it), cur.name, WHO.id, btn.dataset.pro?"pro":"", t=>{ btn.textContent=t||label; }); }catch(e){}
+  btn.disabled=false; btn.textContent=label;
+  if(!r||!r.url) return;
+  const card=btn.closest(".card"), top=card&&card.querySelector(".ph,.todo");
+  if(top){ const ph=document.createElement("div"); ph.className="ph"; const a=document.createElement("a"); a.href=r.url; a.target="_blank"; a.rel="noopener"; const im=document.createElement("img"); im.src=r.url; im.alt=it[0]; a.append(im); ph.append(a); top.replaceWith(ph); }
+  toastMsg("Saved in My creations ✓ "+WHO.name+" is in it");
+}
 function toastMsg(m){const t=$("#toast");t.textContent=m;t.classList.add("on");setTimeout(()=>{t.classList.remove("on");t.textContent="Copied ✓ Now paste it into Dream Cast in ChatGPT"},3000);}
 function openShow(k){si=Math.max(0,shown.findIndex(o=>o.k===k));paint();$("#show").classList.add("on");}
 function paint(){const o=shown[si],md=media(o.it),im=$("#sImg"),vd=$("#sVid");if(md.v){im.style.display="none";vd.style.display="";const snd=SOUND.has(o.it[0]);vd.muted=!snd;vd.loop=!snd;vd.controls=snd;vd.src=`vid/${md.v}.mp4`;if(snd)vd.currentTime=0;try{vd.play()}catch(e){}}else{vd.style.display="none";vd.removeAttribute("src");im.style.display="";im.src=`img/${md.i}.jpg`;im.alt=o.it[0];}{const k=KIT(o.it[0]);$("#sName").textContent=o.it[0]+(k?" · "+secs(k)+"-sec reel":"");}const ad=SOUND.has(o.it[0]);$("#sCopy").hidden=ad;const sb=$("#sShoot");sb.hidden=!BR||ad;sb.textContent="+ Add to shoot list";sb.classList.remove("done");}
@@ -273,6 +284,7 @@ function step(d){si=(si+d+shown.length)%shown.length;paint();}
 document.addEventListener("click",e=>{
   const cv=e.target.closest(".cov"); if(cv){location.hash=cv.dataset.id;return}
   const wb=e.target.closest("[data-who]"); if(wb){WHO=CH.find(c=>c.id===wb.dataset.who)||null;drawWho();return}
+  const mk=e.target.closest("[data-make]"); if(mk){makeHere(mk);return}
   const sh=e.target.closest("[data-shoot]"); if(sh){shoot(sh);return}
   const cp=e.target.closest("[data-copy]"); if(cp){copy(picPrompt(cur.items[+cp.dataset.copy]),cp);return}
   const rl=e.target.closest("[data-reel]"); if(rl){copy(reelPrompt(cur.items[+rl.dataset.reel]),rl);return}
