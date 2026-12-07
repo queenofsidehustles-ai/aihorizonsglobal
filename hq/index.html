@@ -756,7 +756,7 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
     <section data-pane="drops" hidden>
       <div class="studio-tabs" data-tabs></div>
       <p class="tiny" style="margin:-4px 0 10px">Pick who's in the shoot, then tap <b>✨ Make it here</b> on any look. Want more ideas? <a href="#scenes">300+ Post ideas →</a></p>
-      <iframe class="drops-frame" id="dropsFrame" title="Scene Drops" data-src="drops/index.html?v=20261207" allow="clipboard-write; fullscreen" loading="lazy"></iframe>
+      <iframe class="drops-frame" id="dropsFrame" title="Scene Drops" data-src="drops/index.html?v=20261207b" allow="clipboard-write; fullscreen" loading="lazy"></iframe>
     </section>
 
     <!-- STORY ROOM -->
@@ -2741,7 +2741,10 @@ async function loadScWho(){
 function loadScWhoDraw(){ const s=$("scWhoSel"); if(s) s.value = scWho ? scWho.id : ""; drawTools(); }
 // Scene Drops (hq/drops/, same-origin iframe) uses this to add looks to the shoot list that Dream Cast's "Make my shoot list" reads.
 window.dropsBridge = {
-  async chars(){ if(!scChars.length){ try{ await loadScWho(); }catch(e){} } return scChars.map(c=>({ id:c.id, name:c.name })); },
+  async chars(){ if(!scChars.length){ try{ await loadScWho(); }catch(e){} }
+    let series=cbSeries; if(!series || !series.length){ try{ const { data } = await sb.from("story_series").select("title,cast_list").eq("status","written").order("updated_at",{ascending:false}).limit(30); series=data||[]; }catch(e){ series=[]; } }
+    const grp={}; series.forEach(x=>(x.cast_list||[]).forEach(m=>{ const k=String(m.name||"").trim().toLowerCase(); if(k && !grp[k]) grp[k]=x.title||"Untitled series"; }));
+    return scChars.map(c=>({ id:c.id, name:c.name, group: grp[String(c.name||"").trim().toLowerCase()] || "Avatars and product characters" })); },
   pick(){ return scWho ? scWho.id : null; },
   async add(title, scene, category, characterId, kit){
     const { error } = await sb.from("shoot_list").insert({ title:String(title).slice(0,200), scene:String(scene).slice(0,4000), category:String(category||"").slice(0,60), character_id: characterId || null, kit: kit || null });
