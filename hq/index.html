@@ -735,19 +735,14 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
     <!-- SCENE DROPS -->
     <section data-pane="creations" hidden>
       <div class="studio-tabs" data-tabs></div>
-      <div class="hero"><div class="eyebrow">● Dream Cast · Step 3</div><h1>My creations</h1><p>Every picture you made, in one album per character. Under any picture tap <b>🎬 Make it move</b> and it becomes a short clip right here. Prefer Google Flow? <a href="#series">The Flow way →</a></p></div>
+      <div class="hero"><div class="eyebrow">● Dream Cast · Step 3</div><h1>My creations</h1><p>Everything you made, in one album per character. Under any picture, tap <b>🎬 Make it move</b> and the clip lands right next to it.</p></div>
       <div class="panel mc">
-        <h2 style="margin-top:0">My creations</h2>
+        <h2 style="margin-top:0">📸 Pictures and clips</h2>
         <p class="tiny">One album per character. Versions of the same look sit side by side. Tap a picture to open or save it.</p>
         <div id="mcAlbum"><p class="tiny">Loading…</p></div>
       </div>
-      <div class="panel mc" id="readyToFilm" hidden>
-        <h2 style="margin-top:0">🎬 Ready to film with Director Mode (Claude + Flow)</h2>
-        <p class="tiny">Reels and product videos Dream Cast planned for you. On your computer, open Claude (with Claude in Chrome) and say the line on the card. Claude reads the plan from here and films it in your video app. No copy and paste.</p>
-        <div id="rtfList"></div>
-      </div>
       <div class="panel mc" id="myFinished" hidden>
-        <h2 style="margin-top:0">✅ Finished videos</h2>
+        <h2 style="margin-top:0">🎞 Finished videos</h2>
         <p class="tiny">Reels and videos you finished from Ready to film. Tap Download to save one to your phone or computer.</p>
         <div id="finList"></div>
       </div>
@@ -761,13 +756,18 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
     <section data-pane="drops" hidden>
       <div class="studio-tabs" data-tabs></div>
       <p class="tiny" style="margin:-4px 0 10px">Pick who's in the shoot, then tap <b>✨ Make it here</b> on any look. Want more ideas? <a href="#scenes">300+ Post ideas →</a></p>
-      <iframe class="drops-frame" id="dropsFrame" title="Scene Drops" data-src="drops/index.html?v=20261207" allow="clipboard-write; fullscreen" loading="lazy"></iframe>
+      <iframe class="drops-frame" id="dropsFrame" title="Scene Drops" data-src="drops/index.html?v=20261207b" allow="clipboard-write; fullscreen" loading="lazy"></iframe>
     </section>
 
     <!-- STORY ROOM -->
     <section data-pane="story" hidden>
       <div class="studio-tabs" data-tabs></div>
       <div class="sr" id="sr"></div>
+      <div class="panel mc" id="readyToFilm" style="margin-top:16px" hidden>
+        <h2 style="margin-top:0">🎬 Director Mode: ready to film</h2>
+        <p class="tiny">The backup way, for longer movies. These are plans waiting to be filmed by Claude in Google Flow. On your computer, open Claude (with Claude in Chrome) and say the line on the card. When the video is done, tap <b>Add finished video</b> and it moves to My creations. <a href="#series">How the Flow way works →</a></p>
+        <div id="rtfList"></div>
+      </div>
     </section>
 
     <!-- CHARACTER BUILDER -->
@@ -1651,7 +1651,7 @@ function route(){
   if(v==="scenes" && !loaded.scenes){ loaded.scenes=1; loadScenes(); }
   if(v==="scenes"){ loadScWho(); }
   if(v==="series"){ initMove(); (scChars.length ? Promise.resolve() : loadScWho()).then(()=>{ $("mvWho").innerHTML = scWho ? "Character: <b>"+scWho.name.replace(/[<>&]/g,"")+"</b> (change it in <a href='#scenes'>2 Make posts</a>)" : "No character picked. That's okay: the prompt works for any picture."; }); }
-  if(v==="story"){ srInit(); } else srStop();
+  if(v==="story"){ srInit(); loadPlans(); } else srStop();
   if(v==="drops"){ const f=$("dropsFrame"); if(f && !f.src) f.src=f.dataset.src+"?v="+Date.now(); }
 
   if(v==="builder" && !loaded.builder){ loaded.builder=1; initBuilder(); }
@@ -2741,7 +2741,10 @@ async function loadScWho(){
 function loadScWhoDraw(){ const s=$("scWhoSel"); if(s) s.value = scWho ? scWho.id : ""; drawTools(); }
 // Scene Drops (hq/drops/, same-origin iframe) uses this to add looks to the shoot list that Dream Cast's "Make my shoot list" reads.
 window.dropsBridge = {
-  async chars(){ if(!scChars.length){ try{ await loadScWho(); }catch(e){} } return scChars.map(c=>({ id:c.id, name:c.name })); },
+  async chars(){ if(!scChars.length){ try{ await loadScWho(); }catch(e){} }
+    let series=cbSeries; if(!series || !series.length){ try{ const { data } = await sb.from("story_series").select("title,cast_list").eq("status","written").order("updated_at",{ascending:false}).limit(30); series=data||[]; }catch(e){ series=[]; } }
+    const grp={}; series.forEach(x=>(x.cast_list||[]).forEach(m=>{ const k=String(m.name||"").trim().toLowerCase(); if(k && !grp[k]) grp[k]=x.title||"Untitled series"; }));
+    return scChars.map(c=>({ id:c.id, name:c.name, group: grp[String(c.name||"").trim().toLowerCase()] || "Avatars and product characters" })); },
   pick(){ return scWho ? scWho.id : null; },
   async add(title, scene, category, characterId, kit){
     const { error } = await sb.from("shoot_list").insert({ title:String(title).slice(0,200), scene:String(scene).slice(0,4000), category:String(category||"").slice(0,60), character_id: characterId || null, kit: kit || null });
@@ -2790,7 +2793,7 @@ function drawTools(){
   others.forEach(c=>{ const b=el("button","chip",c.name); b.type="button"; b.setAttribute("aria-pressed",c.id===duoId); b.onclick=()=>{ duoId=c.id; drawTools(); }; dw.append(b); });
 }
 function drawStudioTabs(v){
-  const T=[["builder","1","Your character","Make her once"],["drops","2","Make pictures","Pick a look, tap Make"],["creations","3","Make it move","Your pictures become clips"],["story","4","Story Room","Plan a mini series"]];
+  const T=[["builder","1","Your character","Make her once"],["drops","2","Make pictures","Pick a look, tap Make"],["creations","3","My creations","Pictures, clips, Make it move"],["story","4","Story Room","Plan a mini series"]];
   if(v==="scenes") v="drops"; if(v==="series") v="creations";
   document.querySelectorAll("[data-tabs]").forEach(box=>{ box.innerHTML=""; T.forEach(t=>{ const a=el("a"); a.href="#"+t[0]; if(t[0]===v){ a.className="on"; a.setAttribute("aria-current","page"); } const b=el("b",null,t[1]); const s=el("span"); s.append(document.createTextNode(t[2])); s.append(el("small",null,t[3])); a.append(b,s); box.append(a); }); });
 }
@@ -3552,7 +3555,7 @@ boot();
       const nx=steps[i+1], nt=nx.querySelector("h2"); b.textContent="Next: "+(nt?nt.textContent:"next part")+" →";
       b.onclick=()=>{ open(nx); nx.scrollIntoView({behavior:"smooth",block:"start"}); };
       p.append(b); });
-    document.querySelectorAll('[data-pane="creations"] > .panel.mc').forEach(p=>{ const h=p.querySelector(":scope > h2"); if(h) make(p,h,null,!!p.querySelector("#mcAlbum")); });
+    document.querySelectorAll('[data-pane="creations"] > .panel.mc, #readyToFilm').forEach(p=>{ const h=p.querySelector(":scope > h2"); if(h) make(p,h,null,!!p.querySelector("#mcAlbum")); });
   }
   if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",init); else init();
 })();

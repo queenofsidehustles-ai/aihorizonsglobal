@@ -219,10 +219,17 @@ async function initBridge(){
   if(!BR) return; try{ CH=await BR.chars(); }catch(e){ CH=[]; }
   const pick=BR.pick&&BR.pick(); WHO=CH.find(c=>c.id===pick)||CH[CH.length-1]||null; drawWho(); render();
 }
+function whoOptions(){
+  const opt=c=>`<option value="${esc(c.id)}"${!!WHO&&WHO.id===c.id?" selected":""}>${esc(c.name)}</option>`, byName=(a,b)=>String(a.name).localeCompare(String(b.name));
+  const G={}; CH.forEach(c=>{ const g=c.group||"Your characters"; (G[g]=G[g]||[]).push(c); });
+  const names=Object.keys(G).sort((a,b)=>(a==="Avatars and product characters")-(b==="Avatars and product characters")||a.localeCompare(b));
+  if(names.length<2) return CH.slice().sort(byName).map(opt).join("");
+  return names.map(g=>`<optgroup label="${esc(g)}">${G[g].sort(byName).map(opt).join("")}</optgroup>`).join("");
+}
 function drawWho(){
   const b=$("#bridge"); if(!BR||!b) return;
   const g=$("#gptBtn"); if(g) g.hidden=true;
-  b.innerHTML=(CH.length?`<div class="who"><label for="whoSel"><b>Who's in the shoot?</b></label><select id="whoSel">${CH.map(c=>`<option value="${esc(c.id)}"${!!WHO&&WHO.id===c.id?" selected":""}>${esc(c.name)}</option>`).join("")}</select></div>`:`<p class="howto">Make your character first in <b>Dream Cast studio → 1 · Your character</b>, then come back here.</p>`)+`<p class="howto tiny-how">Pictures land in <b>My creations</b>, made with your own kie.ai key. Prefer ChatGPT? Tap <b>+ Add to shoot list</b> and tell Dream Cast: <b>Make my shoot list</b>.</p>`;
+  b.innerHTML=(CH.length?`<div class="who"><label for="whoSel"><b>Who's in the shoot?</b></label><select id="whoSel">${whoOptions()}</select></div>`:`<p class="howto">Make your character first in <b>Dream Cast studio → 1 · Your character</b>, then come back here.</p>`)+`<p class="howto tiny-how">Pictures land in <b>My creations</b>, made with your own kie.ai key. Prefer ChatGPT? Tap <b>+ Add to shoot list</b> and tell Dream Cast: <b>Make my shoot list</b>.</p>`;
 }
 const SOUND=new Set(["A Taste of Yesterday · Ep 1","A Taste of Yesterday · Ep 2","Behind the Mic","Brunch Is Over","The Red Dress Stare","You Need to Hear This","Who Was Before Me?","The Guest List","I Built a Life","That's My Signature","She's Coming in 2 Hours","Who Is This Man?","Not Your Father by Blood","The Same Man","I Can't Marry You"]);
 const MAKE={"Behind the Mic":["../#series","Make one in Make it move"]};
