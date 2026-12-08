@@ -89,6 +89,15 @@ ol.steps{padding-left:22px;display:grid;gap:8px;margin:8px 0 0}
 #gateSignin .linkbtn{justify-self:start;text-align:left}
 .msg{font-family:var(--mono);font-size:12px;color:var(--gold);min-height:1em}
 .err{color:var(--bad)}
+.mc-tools{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:0 0 10px}
+.mc-tools input{flex:1 1 200px;min-height:40px;padding:8px 12px;border-radius:12px;border:1px solid var(--line);font:inherit}
+.mc-sw{display:flex;gap:6px}
+.mc-albums{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;align-items:start}
+.mc-albums>.mc-who{margin:0}
+.mc-albums>.mc-who[open]{grid-column:1/-1}
+.mc-albums>.mc-who>summary{flex-wrap:wrap;row-gap:0}
+.mc-albums>.mc-who>summary>.tiny{flex-basis:100%;order:3;margin-left:56px;margin-top:-8px}
+.mc-albums>.mc-who>summary::after{order:2}
 .mc-new{margin:0 0 12px;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--panel)}
 .mc-new-h{font-weight:800;font-size:15px;margin-bottom:8px}
 .mc-new-row{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px}
@@ -2791,7 +2800,7 @@ async function loadEpisodes(){
     list.append(row);
   }
 }
-let mcSeq=0;
+let mcSeq=0, mcMode="all", mcQ="";
 async function loadCreations(){
   const my=++mcSeq; // a newer load wins, so two quick refreshes never double the album
   loadPlans(); loadFinished(); loadEpisodes();
@@ -2804,14 +2813,28 @@ async function loadCreations(){
   if(my!==mcSeq) return;
   box.innerHTML = ""; mkResume();
   if(error){ box.append(el("p","tiny","Couldn't load your creations. Refresh and try again.")); return; }
-  const rows = data || [];
+  const allRows = data || [];
+  const rows = mcMode==="clips" ? allRows.filter(r=>r.video_path) : allRows;
+  if(allRows.length){ // search and the Everything / Clips switch
+    const bar = el("div","mc-tools");
+    const q = el("input"); q.type="search"; q.placeholder="🔍 Find a character…"; q.value=mcQ; q.setAttribute("aria-label","Find a character");
+    q.oninput=()=>{ mcQ=q.value; mcFilter(box); };
+    const sw = el("div","mc-sw");
+    [["all","Everything"],["clips","🎬 Clips only"]].forEach(([m,t])=>{ const b=el("button","chip",t); b.type="button"; b.setAttribute("aria-pressed",mcMode===m); b.onclick=()=>{ if(mcMode!==m){ mcMode=m; loadCreations(); } }; sw.append(b); });
+    bar.append(q, sw); box.append(bar);
+  }
+  if(!rows.length && allRows.length){ box.append(el("p","tiny","No clips yet. Under any picture, tap 🎬 Make it move.")); return; }
   if(!rows.length){ box.append(el("p","tiny","Nothing here yet. Go to 2 · Make pictures, pick a look and tap ✨ Make it here. Your pictures land here.")); return; }
   // What each picture and clip cost on her kie.ai account (Studio-made only).
   const cost = {}; try{ const { data:jb } = await sb.from("make_jobs").select("shoot_id,mode,credits").eq("status","done").not("shoot_id","is",null); (jb||[]).forEach(j=>{ const k=cost[j.shoot_id]||(cost[j.shoot_id]={}); if(j.credits) k[j.mode==="move"?"clip":"pic"]=j.credits; }); }catch(e){}
   const money = c => c ? " · "+c+" credits (about "+Math.max(1,Math.round(c*0.5))+"¢)" : "";
   const groups = new Map();
   rows.forEach(r=>{ const k = r.character_id || "other"; if(!groups.has(k)) groups.set(k, []); groups.get(k).push(r); });
-  const order = [...groups.keys()].sort((a,b)=> (a==="other") - (b==="other") || groups.get(b).length - groups.get(a).length);
+  // The character you worked on last comes first.
+  const lastAt = {}; const bump=(k,t)=>{ if(t && (!lastAt[k] || t>lastAt[k])) lastAt[k]=t; };
+  rows.forEach(r=>bump(r.character_id||"other", r.created_at));
+  const rowById = new Map(rows.map(r=>[r.id,r])); recent.forEach(j=>{ const r=rowById.get(j.shoot_id); if(r) bump(r.character_id||"other", j.updated_at); });
+  const order = [...groups.keys()].sort((a,b)=> (a==="other") - (b==="other") || String(lastAt[b]||"").localeCompare(String(lastAt[a]||"")));
   const byId = new Map(rows.map(r=>[r.id,r])), seenNew = new Set(), news = [];
   recent.forEach(j=>{ const r=byId.get(j.shoot_id); if(r && !seenNew.has(r.id) && news.length<4){ seenNew.add(r.id); news.push({ r, clip: j.mode==="move" && !!r.video_path, at: j.updated_at }); } });
   const openKey = news.length ? (news[0].r.character_id || "other") : order[0];
@@ -2827,10 +2850,12 @@ async function loadCreations(){
       row.append(t); });
     jm.append(row, el("p","tiny","Tap one to jump to it. Clips sit under their picture.")); box.append(jm);
   }
+  const wrap = el("div","mc-albums"); box.append(wrap);
   order.forEach((k,gi)=>{
     const list = groups.get(k), who = scChars.find(c=>c.id===k);
-    const d = el("details","mc-who"); dets[k]=d; if(k===openKey) d.open = true;
-    const sm = el("summary"); const th = el("img","mc-av"); th.alt=""; sm.append(th, el("b",null, who ? who.name : "Other pictures"), el("span","tiny"," · "+list.length+" picture"+(list.length===1?"":"s")));
+    const d = el("details","mc-who"); dets[k]=d; d.dataset.name=(who ? who.name : "Other pictures").toLowerCase(); if(k===openKey) d.open = true;
+    d.addEventListener("toggle", ()=>{ if(d.open){ wrap.querySelectorAll("details.mc-who[open]").forEach(o=>{ if(o!==d) o.open=false; }); setTimeout(()=>d.scrollIntoView({behavior:"smooth",block:"nearest"}),50); } });
+    const sm = el("summary"); const th = el("img","mc-av"); th.alt=""; sm.append(th, el("b",null, who ? who.name : "Other pictures"), el("span","tiny", list.length+" picture"+(list.length===1?"":"s")+(list.filter(x=>x.video_path).length ? " · "+list.filter(x=>x.video_path).length+" clip"+(list.filter(x=>x.video_path).length===1?"":"s") : "")));
     d.append(sm);
     const g = el("div","mc-grid"); d.append(g);
     shootUrl(list[0].picture_path).then(u=>{ if(u) th.src=u; });
@@ -2852,9 +2877,13 @@ async function loadCreations(){
         if(x.character_id && x.category!=="Saved from ChatGPT"){ const rd = el("button","btn ghost","↻ Redo"); rd.type="button"; rd.style.cssText="padding:2px 8px;font-size:12px;margin-top:4px"; rd.onclick=async()=>{ rd.disabled=true; const r = await mkRun({ mode:"scene", shoot_id:x.id }, t=>{ rd.textContent = t || "↻ Redo"; }); rd.disabled=false; rd.textContent="↻ Redo"; if(r){ toast("New version saved in My creations ✓"); loadCreations(); } }; f.append(rd); }
         shootUrl(x.picture_path).then(u=>{ if(u){ im.src=u; a.href=u; } }); }); };
     if(d.open) fill(); d.addEventListener("toggle", ()=>{ if(d.open) fill(); });
-    box.append(d);
+    wrap.append(d);
   });
+  mcFilter(box);
 }
+function mcFilter(box){ const q=mcQ.trim().toLowerCase(); let n=0;
+  box.querySelectorAll("details.mc-who").forEach(d=>{ const hit=!q || d.dataset.name.includes(q); d.hidden=!hit; if(hit) n++; });
+  let m=box.querySelector(".mc-none"); if(!n && q){ if(!m){ m=el("p","tiny mc-none"); box.append(m); } m.textContent="No character named “"+mcQ.trim()+"”."; } else if(m) m.remove(); }
 function sceneCard(s){
   const c = el("div","card"); c.append(el("div","tag",s[0]), el("h4",null,s[1]), el("p",null,s[2]));
   const start = s[0]==="Start here";
