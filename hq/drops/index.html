@@ -258,6 +258,11 @@ let WHO=null, CH=[];
 async function initBridge(){
   if(!BR) return; try{ CH=await BR.chars(); }catch(e){ CH=[]; }
   if(BR.samples){ try{ SAMP=await BR.samples(); }catch(e){ SAMP={}; } }
+  // Looks of her own (a sample with a collection name and no ready-made look of that name) become their own collections, first in the row.
+  const have=new Set(C.flatMap(c=>c.items.map(i=>String(i[0]).trim().toLowerCase())));
+  const mine={}; Object.values(SAMP).forEach(sp=>{ if(!sp.collection || have.has(String(sp.look).trim().toLowerCase())) return; (mine[sp.collection]=mine[sp.collection]||[]).push([sp.look, sp.scene||sp.look, 0, 0, ""]); });
+  Object.keys(mine).reverse().forEach(name=>{ const id="own-"+name.toLowerCase().replace(/[^a-z0-9]+/g,"-"); if(!C.some(c=>c.id===id)) C.unshift({ id, name, cls:"lux", badge:"Yours", sub:"Looks you added yourself.", items:mine[name] }); });
+  if(BR.setLooks) BR.setLooks(C.flatMap(c=>c.items.map(i=>i[0])));
   const pick=BR.pick&&BR.pick(); WHO=CH.find(c=>c.id===pick)||CH[CH.length-1]||null; drawWho(); render();
 }
 function whoOptions(q){
