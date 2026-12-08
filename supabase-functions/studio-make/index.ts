@@ -203,13 +203,25 @@ Deno.serve(async (req) => {
       const u = await signed("character-sheets", c.sheet_path); if (!u) return out({ error: "Couldn't reach her sheet. Tap again." });
       const f = c.face_path ? await signed("scene-pictures", c.face_path) : null;
       images = f ? [f, u] : [u];
+      // A product video: the real product picture goes last, so the product looks exactly right.
+      let prod: string | null = null;
+      const pm = /^data:image\/(jpeg|png|webp);base64,(.+)$/.exec(String(a.product_image || ""));
+      if (pm) {
+        let pb: Uint8Array; try { pb = Uint8Array.from(atob(pm[2]), (ch) => ch.charCodeAt(0)); } catch { return out({ error: "Couldn't read that product photo." }, 400); }
+        if (pb.length < 2000 || pb.length > 8 * 1024 * 1024) return out({ error: "That product photo is too small or too big. Try another." }, 400);
+        const pp = `${uid}/products/${Date.now()}`;
+        const up = await db.storage.from("scene-pictures").upload(pp, pb, { upsert: true, contentType: `image/${pm[1]}` });
+        if (up.error) return out({ error: "Couldn't save the product photo. Tap again." });
+        prod = await signed("scene-pictures", pp);
+      } else if (/^https:\/\/[^\s]+$/.test(String(a.product_url || ""))) prod = String(a.product_url).slice(0, 2000);
+      if (prod) images.push(prod);
       if (a.quality === "pro") model = PRO_MODEL;
       const scene = shoot ? shoot.scene : clip(a.scene, 4000);
       if (!scene) return out({ error: "Pick a scene first." }, 400);
       job.scene = scene; job.title = shoot ? shoot.title : (clip(a.title, 200) || "My picture");
       job.shoot_id = null; // a new My creations card is made when it's ready (a redo keeps the old one too)
       job.category = shoot ? shoot.category : clip(a.category, 60);
-      prompt = `${refLock(c, !!f)}\n\nSCENE: ${scene}. Fill in natural, believable details (setting, light, pose, expression) that fit this scene.\n\n${await avoidText()}`;
+      prompt = `${refLock(c, !!f)}\n\nSCENE: ${scene}. Fill in natural, believable details (setting, light, pose, expression) that fit this scene.${prod ? "\n\nTHE PRODUCT: the last attached picture is the real product. Show this exact product: same shape, colors, label, logo and packaging. Do not change, redesign or invent the product or the words on it." : ""}\n\n${await avoidText()}`;
     }
 
     if (!input) input = model === PRO_MODEL
