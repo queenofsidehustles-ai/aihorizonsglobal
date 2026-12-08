@@ -6,6 +6,7 @@
 <title>Dream Cast Scene Drops</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,600;6..96,800&family=Manrope:wght@400;600;700&display=swap">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("dc_theme")==="dark"?"dark":"light";addEventListener("storage",function(e){if(e.key==="dc_theme")document.documentElement.dataset.theme=e.newValue==="dark"?"dark":"light"})}catch(e){}</script>
 <style>
 /* VOICE: glossy, exciting, a beauty-magazine lookbook for a TikTok live
    IDEA: a magazine's "collections" spread: big themed covers, tap one, scroll the looks
@@ -17,6 +18,7 @@
 --soft:light-dark(#6f5d68,#bba9b5);--line:light-dark(#e7dbe2,#3a2c3a);
 --pink1:#ff4f9a;--pink2:#ff9a7b;--gold:#e8c27a}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root[data-theme=dark]{--bg:#121212;--card:#242424;--ink:#f5f5f5;--soft:#bdb4ba;--line:#3a3a3a}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,system-ui,sans-serif;overflow-x:clip}
 .band{padding:clamp(22px,3.5vw,48px) max(4vw,16px)}
