@@ -88,7 +88,14 @@ ol.steps{padding-left:22px;display:grid;gap:8px;margin:8px 0 0}
 #gateSignin .linkbtn{justify-self:start;text-align:left}
 .msg{font-family:var(--mono);font-size:12px;color:var(--gold);min-height:1em}
 .err{color:var(--bad)}
-.toast{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--neon);color:var(--ink);font-weight:700;padding:10px 16px;border-radius:999px;box-shadow:0 0 20px rgba(71,215,255,.6);z-index:20}
+.dcbar{display:none}
+body.dc .dcbar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:50;justify-content:center;gap:4px;padding:6px 8px calc(6px + env(safe-area-inset-bottom,0px));background:rgba(28,10,34,.96);border-top:1px solid rgba(255,95,162,.45);box-shadow:0 -6px 20px rgba(0,0,0,.35);backdrop-filter:blur(8px)}
+.dcbar a,.dcbar button{flex:1 1 0;max-width:140px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 4px;border-radius:10px;border:0;background:none;color:#f4e9f7;font:600 12px/1.2 system-ui;text-decoration:none;cursor:pointer}
+.dcbar .bi{font-size:19px;line-height:1}
+.dcbar a.on{background:rgba(255,95,162,.18);color:#fff}
+.dcbar a:hover,.dcbar button:hover{background:rgba(255,255,255,.08)}
+body.dc{padding-bottom:76px;--barH:84px}
+.toast{position:fixed;left:50%;bottom:max(var(--barH,18px),env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--neon);color:var(--ink);font-weight:700;padding:10px 16px;border-radius:999px;box-shadow:0 0 20px rgba(71,215,255,.6);z-index:20}
 .cb-step{display:flex;align-items:center;gap:10px;margin-bottom:6px}.cb-step h2{margin:0}
 .cb-n{width:28px;height:28px;flex:none;border-radius:50%;display:grid;place-items:center;font-family:var(--mono);font-weight:700;color:var(--ink);background:var(--neon);box-shadow:0 0 12px rgba(71,215,255,.6)}
 .cb-l{margin:12px 0 6px;text-transform:uppercase;letter-spacing:.08em}
@@ -1996,14 +2003,14 @@ async function mkWait(job_id, say, quiet){
 }
 // A message that stays on screen until she closes it (toasts vanish too fast for errors).
 function mkErr(msg){
-  let b=$("mkErrBar"); if(!b){ b=el("div"); b.id="mkErrBar"; b.setAttribute("role","alert"); b.style.cssText="position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:9999;max-width:min(560px,92vw);background:#2a0f2e;color:#fff;border:2px solid #ff5fa2;border-radius:14px;padding:12px 44px 12px 16px;font:600 15px/1.4 system-ui;box-shadow:0 10px 30px rgba(0,0,0,.35)";
+  let b=$("mkErrBar"); if(!b){ b=el("div"); b.id="mkErrBar"; b.setAttribute("role","alert"); b.style.cssText="position:fixed;left:50%;bottom:var(--barH,20px);transform:translateX(-50%);z-index:9999;max-width:min(560px,92vw);background:#2a0f2e;color:#fff;border:2px solid #ff5fa2;border-radius:14px;padding:12px 44px 12px 16px;font:600 15px/1.4 system-ui;box-shadow:0 10px 30px rgba(0,0,0,.35)";
     const x=el("button",null,"✕"); x.type="button"; x.setAttribute("aria-label","Close"); x.style.cssText="position:absolute;right:8px;top:8px;background:none;border:0;color:#fff;font-size:18px;cursor:pointer"; x.onclick=()=>b.remove(); b.append(el("span"),x); document.body.append(b); }
   b.firstChild.textContent=msg;
 }
 // A "ready" bar that stays until closed, with a button straight to My creations.
 function mkOk(msg){
   const old=$("mkErrBar"); if(old) old.remove();
-  let b=$("mkOkBar"); if(!b){ b=el("div"); b.id="mkOkBar"; b.setAttribute("role","status"); b.style.cssText="position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:9999;max-width:min(560px,92vw);background:#0f3b2a;color:#fff;border:2px solid #3ddc97;border-radius:14px;padding:12px 44px 12px 16px;font:600 15px/1.4 system-ui;box-shadow:0 10px 30px rgba(0,0,0,.35);display:flex;gap:12px;align-items:center;flex-wrap:wrap";
+  let b=$("mkOkBar"); if(!b){ b=el("div"); b.id="mkOkBar"; b.setAttribute("role","status"); b.style.cssText="position:fixed;left:50%;bottom:var(--barH,20px);transform:translateX(-50%);z-index:9999;max-width:min(560px,92vw);background:#0f3b2a;color:#fff;border:2px solid #3ddc97;border-radius:14px;padding:12px 44px 12px 16px;font:600 15px/1.4 system-ui;box-shadow:0 10px 30px rgba(0,0,0,.35);display:flex;gap:12px;align-items:center;flex-wrap:wrap";
     const x=el("button",null,"✕"); x.type="button"; x.setAttribute("aria-label","Close"); x.style.cssText="position:absolute;right:8px;top:8px;background:none;border:0;color:#fff;font-size:18px;cursor:pointer"; x.onclick=()=>b.remove();
     const go=el("button","btn","Open My creations →"); go.type="button"; go.style.cssText="padding:6px 12px;font-size:14px"; go.onclick=()=>{ b.remove(); location.hash="#creations"; try{ loadCreations(); }catch(e){} };
     b.append(el("span"),go,x); document.body.append(b); }
@@ -3716,5 +3723,18 @@ boot();
   }
   if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",init); else init();
 })();
+</script>
+<nav class="dcbar" id="dcBar" aria-label="Quick links">
+  <a href="#builder" data-v="builder"><span class="bi">👩🏾</span>Characters</a>
+  <a href="#drops" data-v="drops scenes"><span class="bi">📸</span>Pictures</a>
+  <a href="#creations" data-v="creations series"><span class="bi">🎬</span>Creations</a>
+  <a href="#products" data-v="products"><span class="bi">🛍</span>Products</a>
+  <button type="button" id="dcTop"><span class="bi">⬆️</span>Top</button>
+</nav>
+<script>
+document.getElementById("dcTop").onclick=()=>window.scrollTo({top:0,behavior:"smooth"});
+document.querySelectorAll("#dcBar a").forEach(a=>a.addEventListener("click",()=>setTimeout(()=>window.scrollTo({top:0}),30)));
+function dcBarOn(){ const v=(location.hash||"#home").slice(1); document.querySelectorAll("#dcBar a").forEach(a=>a.classList.toggle("on",a.dataset.v.split(" ").includes(v))); }
+window.addEventListener("hashchange",dcBarOn); dcBarOn();
 </script>
 </body></html>
