@@ -22,12 +22,13 @@ Deno.serve(async (req) => {
   const { data: admin } = await asUser.rpc("can_set_samples");
   if (admin !== true) return out({ error: "This account can't set samples." }, 403);
 
-  const a = await req.json().catch(() => ({})) as { shoot_id?: string; kind?: string; look?: string };
+  const a = await req.json().catch(() => ({})) as { shoot_id?: string; kind?: string; look?: string; collection?: string };
   const look = String(a.look || "").replace(/\s+/g, " ").trim().slice(0, 120);
   const kind = a.kind === "video" ? "video" : "image";
   if (!look) return out({ error: "Which look is it for?" }, 400);
   if (!UUID.test(String(a.shoot_id || ""))) return out({ error: "Pick a picture or clip." }, 400);
-  const { data: row } = await db.from("shoot_list").select("picture_path,video_path").eq("id", a.shoot_id).eq("user_id", user.id).maybeSingle();
+  const collection = String(a.collection || "").replace(/\s+/g, " ").trim().slice(0, 60) || null; // set only for a brand-new look of her own
+  const { data: row } = await db.from("shoot_list").select("picture_path,video_path,scene").eq("id", a.shoot_id).eq("user_id", user.id).maybeSingle();
   const [bucket, src] = kind === "video" ? ["my-videos", row?.video_path] : ["scene-pictures", row?.picture_path];
   if (!src) return out({ error: kind === "video" ? "That one has no clip yet." : "That one has no picture." }, 400);
   const { data: file, error: dl } = await db.storage.from(bucket).download(src);
@@ -37,7 +38,7 @@ Deno.serve(async (req) => {
   const up = await db.storage.from("samples").upload(path, file, { contentType: type, upsert: true });
   if (up.error) return out({ error: "Couldn't save the sample. Tap again." });
   const { data: old } = await db.from("drop_samples").select("path").eq("look", look).maybeSingle();
-  const { error } = await db.from("drop_samples").upsert({ look, kind, path, updated_at: new Date().toISOString() });
+  const { error } = await db.from("drop_samples").upsert({ look, kind, path, collection, scene: row?.scene ? String(row.scene).slice(0, 4000) : null, updated_at: new Date().toISOString() });
   if (error) return out({ error: "Couldn't save the sample. Tap again." });
   if (old?.path && old.path !== path) await db.storage.from("samples").remove([old.path]);
   return out({ ok: true, url: db.storage.from("samples").getPublicUrl(path).data.publicUrl });

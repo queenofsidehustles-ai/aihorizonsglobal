@@ -769,7 +769,7 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
     <section data-pane="drops" hidden>
       <div class="studio-tabs" data-tabs></div>
       <p class="tiny" style="margin:-4px 0 10px">Pick who's in the shoot, then tap <b>✨ Make it here</b> on any look. Want more ideas? <a href="#scenes">300+ Post ideas →</a></p>
-      <iframe class="drops-frame" id="dropsFrame" title="Scene Drops" data-src="drops/index.html?v=20261207h" allow="clipboard-write; fullscreen" loading="lazy"></iframe>
+      <iframe class="drops-frame" id="dropsFrame" title="Scene Drops" data-src="drops/index.html?v=20261208a" allow="clipboard-write; fullscreen" loading="lazy"></iframe>
     </section>
 
     <!-- STORY ROOM -->
@@ -1956,15 +1956,17 @@ function keysOpen(onDone){
 // Uses the member's own kie.ai key from this device. The studio-make function uses it for that one call and never stores it.
 const MK_URL = SB_URL + "/functions/v1/studio-make";
 // Host only: make one of her pictures or clips the sample every member sees on a ready-made look.
-async function setSample(shootId, kind, look){
+async function setSample(shootId, kind, look, collection){
   const { data } = await sb.auth.getSession(); const tok = data && data.session ? data.session.access_token : "";
-  try{ const r = await fetch(SB_URL + "/functions/v1/drop-sample", { method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer "+tok, apikey:SB_KEY }, body:JSON.stringify({ shoot_id:shootId, kind, look }) });
+  try{ const r = await fetch(SB_URL + "/functions/v1/drop-sample", { method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer "+tok, apikey:SB_KEY }, body:JSON.stringify({ shoot_id:shootId, kind, look, collection:collection||null }) });
     return await r.json(); }catch(e){ return { error:"Couldn't reach the studio. Tap again." }; }
 }
 function sampleBtn(x, kind){
   const b=el("button","btn ghost",kind==="video"?"⭐ Clip as sample":"⭐ Picture as sample"); b.type="button"; b.title="Host only: show this to every member on a ready-made look"; b.style.cssText="padding:2px 8px;font-size:12px;margin:4px 4px 0 0";
-  b.onclick=async()=>{ const look=window.prompt("Which ready-made look is this the sample for? Type its name exactly as it shows in Make pictures.", String(x.title||"").replace(/^[^–-]+[–-]\s*/,"")); if(!look) return;
-    b.disabled=true; const t=b.textContent; b.textContent="Saving…"; const r=await setSample(x.id, kind, look.trim()); b.disabled=false; b.textContent=t;
+  b.onclick=async()=>{ const look=window.prompt("Which look is this for? Type a ready-made look's name from Make pictures, or a NEW name to add it as your own look.", String(x.title||"").replace(/^[^–-]+[–-]\s*/,"")); if(!look) return;
+    const names=(window.__dropLooks||[]).map(n=>String(n).trim().toLowerCase()); let col="";
+    if(!names.includes(look.trim().toLowerCase())){ col=window.prompt(`"${look.trim()}" will be a new look of your own. Which collection should it go in? Type an existing name to add to it, or a new name.`, window.__lastCol||"My Picks"); if(!col) return; window.__lastCol=col.trim(); }
+    b.disabled=true; const t=b.textContent; b.textContent="Saving…"; const r=await setSample(x.id, kind, look.trim(), col.trim()); b.disabled=false; b.textContent=t;
     if(r && r.ok){ toast("⭐ Now the sample for \""+look.trim()+"\" for everyone"); const f=$("dropsFrame"); if(f && f.contentWindow) try{ f.contentWindow.location.reload(); }catch(e){} } else mkErr((r&&r.error)||"Couldn't save the sample."); };
   return b; }
 async function mkCall(body){
@@ -1998,6 +2000,15 @@ function mkErr(msg){
     const x=el("button",null,"✕"); x.type="button"; x.setAttribute("aria-label","Close"); x.style.cssText="position:absolute;right:8px;top:8px;background:none;border:0;color:#fff;font-size:18px;cursor:pointer"; x.onclick=()=>b.remove(); b.append(el("span"),x); document.body.append(b); }
   b.firstChild.textContent=msg;
 }
+// A "ready" bar that stays until closed, with a button straight to My creations.
+function mkOk(msg){
+  const old=$("mkErrBar"); if(old) old.remove();
+  let b=$("mkOkBar"); if(!b){ b=el("div"); b.id="mkOkBar"; b.setAttribute("role","status"); b.style.cssText="position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:9999;max-width:min(560px,92vw);background:#0f3b2a;color:#fff;border:2px solid #3ddc97;border-radius:14px;padding:12px 44px 12px 16px;font:600 15px/1.4 system-ui;box-shadow:0 10px 30px rgba(0,0,0,.35);display:flex;gap:12px;align-items:center;flex-wrap:wrap";
+    const x=el("button",null,"✕"); x.type="button"; x.setAttribute("aria-label","Close"); x.style.cssText="position:absolute;right:8px;top:8px;background:none;border:0;color:#fff;font-size:18px;cursor:pointer"; x.onclick=()=>b.remove();
+    const go=el("button","btn","Open My creations →"); go.type="button"; go.style.cssText="padding:6px 12px;font-size:14px"; go.onclick=()=>{ b.remove(); location.hash="#creations"; try{ loadCreations(); }catch(e){} };
+    b.append(el("span"),go,x); document.body.append(b); }
+  b.firstChild.textContent=msg;
+}
 const mkBusy = m => /too many requests|busy|internal error|try again later/i.test(String(m||""));
 async function mkRun(body, say, retried){
   if(!kieKeyGet()){ mkNoKey(); return null; }
@@ -2007,6 +2018,7 @@ async function mkRun(body, say, retried){
   if(!s.ok){ if(!retried && mkBusy(s.error+" "+(s.detail||""))) return again(); mkErr(s.error||"Couldn't start. Tap again."); if(say) say(""); return null; }
   const r = await mkWait(s.job_id, say, true);
   if(r && r.failed){ if(!retried && mkBusy(r.error)) return again(); mkErr(r.error||"That one didn't work. Tap again. It cost nothing."); return null; }
+  if(r && !retried && (body.mode==="scene" || body.mode==="move") && !body.quiet) mkOk(body.mode==="move" ? "Your clip is ready ✓" : "Your picture is ready ✓");
   return r;
 }
 // Pictures still cooking from an earlier visit: keep watching them so they land in My creations.
@@ -2058,12 +2070,15 @@ const MK_LINES=["Hey you guys, good morning!","Let me show you something.","Okay
 function mkMoveBox(x){
   const d=el("details"); d.style.marginTop="4px"; d.append(el("summary","tiny",(x.video_path?"🎬 Make another clip":"🎬 Make it move")+" · from about 20¢"));
   const pick=(label,opts)=>{ const w=el("label","tiny"); w.style.cssText="display:block;margin:6px 0 2px;font-weight:700"; w.append(label); const sl=el("select"); sl.style.cssText="width:100%;font-size:13px;margin-top:2px"; opts.forEach(t=>{ const o=el("option",null,t||"(none)"); o.value=t; sl.append(o); }); w.append(sl); return [w,sl]; };
-  const [aw,act]=pick("What happens",["",...MK_MOVES]), [lw,line]=pick("What they say (with sound only)",["",...MK_LINES,"✏️ Type my own line…"]);
-  const inp=el("input"); inp.type="text"; inp.placeholder="Or type your own: what happens, or the line they say"; inp.style.cssText="width:100%;margin:6px 0;font-size:13px";
-  line.onchange=()=>{ if(line.value.startsWith("✏️")){ inp.placeholder="Type the line they say"; inp.focus(); } };
-  const motion=()=>{ const own=inp.value.trim(), ln=line.value.startsWith("✏️")?own:line.value, a=act.value;
+  const [aw,act]=pick("What happens",["",...MK_MOVES,"✏️ Type my own…"]), [lw,line]=pick("What they say (with sound only)",["",...MK_LINES,"✏️ Type my own line…"]);
+  const box=ph=>{ const i=el("input"); i.type="text"; i.placeholder=ph; i.hidden=true; i.style.cssText="width:100%;margin:4px 0 2px;font-size:13px"; return i; };
+  const actIn=box("Type what happens, like: she twirls and laughs"), inp=box("Type the line they say, like: Good morning, you guys!");
+  aw.append(actIn); lw.append(inp);
+  act.onchange=()=>{ actIn.hidden=!act.value.startsWith("✏️"); if(!actIn.hidden) actIn.focus(); };
+  line.onchange=()=>{ inp.hidden=!line.value.startsWith("✏️"); if(!inp.hidden) inp.focus(); };
+  const motion=()=>{ const own=inp.value.trim(), ln=line.value.startsWith("✏️")?own:line.value, a=act.value.startsWith("✏️")?actIn.value.trim():act.value;
     if(ln) return `The person looks at the camera and says "${ln.replace(/"/g,"'")}" in the first seconds${a?", then "+a.charAt(0).toLowerCase()+a.slice(1):""}.`;
-    return [a, own].filter(Boolean).join(". "); };
+    return a; };
   const [nw,len]=pick("How long",["5","8","10","15"]); [...len.options].forEach(o=>o.textContent=o.value+" seconds"); len.value="5";
   const cents=n=>Math.round(n*4.1); // what kie.ai charged in our tests: about 8.2 credits a second, with or without sound
   const say=el("span","tiny");
@@ -2077,7 +2092,7 @@ function mkMoveBox(x){
   const bS=go("lite",""), bW=go("seedance_sound",""), bV=go("veo","With sound (Veo) · 8 sec · about 30¢");
   const price=()=>{ const n=Number(len.value); bS.textContent=`Silent · ${n} sec · about ${cents(n)}¢`; bW.textContent=`With sound · ${n} sec · about ${cents(n)}¢`; d.firstChild.textContent=(x.video_path?"🎬 Make another clip":"🎬 Make it move")+" · from about 20¢"; };
   len.onchange=price; price();
-  d.append(aw, lw, inp, nw, bS, bW, bV, el("div","tiny","Paid on your kie.ai account. Prices are what kie.ai charged in our tests and can change; the exact cost shows under the clip when it's done. A clip that fails costs nothing."), say);
+  d.append(aw, lw, nw, bS, bW, bV, el("div","tiny","Paid on your kie.ai account. Prices are what kie.ai charged in our tests and can change; the exact cost shows under the clip when it's done. A clip that fails costs nothing."), say);
   return d;
 }
 // Some ideas have blanks like [PRODUCT] or [OUTFIT]: ask for each one before making the picture.
@@ -2885,7 +2900,8 @@ window.dropsBridge = {
     return scChars.map(c=>({ id:c.id, name:c.name, group: grp[String(c.name||"").trim().toLowerCase()] || "Avatars and product characters" })); },
   pick(){ return scWho ? scWho.id : null; },
   isHost(){ return !!(isHost||canSample); },
-  async samples(){ const out={}; try{ const { data } = await sb.from("drop_samples").select("look,kind,path"); (data||[]).forEach(r=>{ out[String(r.look).trim().toLowerCase()]={ kind:r.kind, url:sb.storage.from("samples").getPublicUrl(r.path).data.publicUrl }; }); }catch(e){} return out; },
+  async samples(){ const out={}; try{ const { data } = await sb.from("drop_samples").select("look,kind,path,collection,scene,updated_at").order("updated_at"); (data||[]).forEach(r=>{ out[String(r.look).trim().toLowerCase()]={ look:r.look, kind:r.kind, collection:r.collection, scene:r.scene, url:sb.storage.from("samples").getPublicUrl(r.path).data.publicUrl }; }); }catch(e){} return out; },
+  setLooks(names){ window.__dropLooks=names||[]; },
   async setSample(shootId, kind, look){ return setSample(shootId, kind, look); },
   async add(title, scene, category, characterId, kit){
     const { error } = await sb.from("shoot_list").insert({ title:String(title).slice(0,200), scene:String(scene).slice(0,4000), category:String(category||"").slice(0,60), character_id: characterId || null, kit: kit || null });
