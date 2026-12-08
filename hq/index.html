@@ -4,6 +4,7 @@
 <meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Michroma&family=Sora:wght@400;600;700;800&family=JetBrains+Mono:wght@500&display=swap">
+<script>try{if(localStorage.getItem("dc_theme")==="dark")document.documentElement.classList.add("dk")}catch(e){}</script>
 <style>
 /* SOS HQ members site: sci-fi command deck. Left rail, center view, right status column; one column on phones. */
 :root{--void:#04060c;--deck:#0a1120;--panel:#0c1424;--line:#1b2a44;--fg:#e8f0fb;--muted:#8ea1bd;
@@ -404,7 +405,7 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
 
 <header class="top">
   <div class="brand"><img src="/images/sos-logo.png" alt="SOS: Systems Over Stress"><span class="t">SOS HQ</span></div>
-  <div class="status"><span class="hi" id="hiName" hidden></span><span class="pulse"></span><span id="statusText">COMMAND DECK</span><button class="linkbtn" id="signOut" type="button" hidden>Sign out</button></div>
+  <div class="status"><span class="hi" id="hiName" hidden></span><span class="pulse"></span><span id="statusText">COMMAND DECK</span><button class="dktog" id="dkTog" type="button" aria-pressed="false">🌙 Dark</button><button class="linkbtn" id="signOut" type="button" hidden>Sign out</button></div>
 </header>
 
 <!-- Sign-in -->
@@ -776,7 +777,7 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
     <section data-pane="drops" hidden>
       <div class="studio-tabs" data-tabs></div>
       <p class="tiny" style="margin:-4px 0 10px">Pick who's in the shoot, then tap <b>✨ Make it here</b> on any look. Want more ideas? <a href="#scenes">300+ Post ideas →</a></p>
-      <iframe class="drops-frame" id="dropsFrame" title="Scene Drops" data-src="drops/index.html?v=20261208a" allow="clipboard-write; fullscreen" loading="lazy"></iframe>
+      <iframe class="drops-frame" id="dropsFrame" title="Scene Drops" data-src="drops/index.html?v=20261208b" allow="clipboard-write; fullscreen" loading="lazy"></iframe>
     </section>
 
     <!-- STORY ROOM -->
@@ -3736,5 +3737,139 @@ document.getElementById("dcTop").onclick=()=>window.scrollTo({top:0,behavior:"sm
 document.querySelectorAll("#dcBar a").forEach(a=>a.addEventListener("click",()=>setTimeout(()=>window.scrollTo({top:0}),30)));
 function dcBarOn(){ const v=(location.hash||"#home").slice(1); document.querySelectorAll("#dcBar a").forEach(a=>a.classList.toggle("on",a.dataset.v.split(" ").includes(v))); }
 window.addEventListener("hashchange",dcBarOn); dcBarOn();
+</script>
+<style id="dkCss">
+html.dk body.lite .gbtn{border:1px solid #3a3a3a;background:#242424;color:#f5f5f5}
+html.dk body.lite .gbtn:hover{background:#2c2c2c}
+html.dk body.lite .mk-alt>summary{border:1px dashed #3a3a3a}
+html.dk body.lite .mk-box{background:#2c2c2c}
+html.dk body.lite .mk-img{background:#2c2c2c}
+html.dk body.lite .vc-box{background:#242424;border:1px solid #3a3a3a;color:#f5f5f5}
+html.dk body.lite .vc-box input[type=text],html.dk body.lite .vc-box input[type=password]{border:1px solid #3a3a3a;background:#242424;color:#f5f5f5}
+html.dk body.lite .vc-box .chip{background:#2c2c2c;border:1px solid #3a3a3a;color:#f5f5f5}
+html.dk body.lite .vc-box a{color:#ff6fc8}
+html.dk body.lite .mv-opt{border:2px solid #3a3a3a;background:#242424;color:#f5f5f5}
+html.dk body.lite .mv-tag{background:#2c2c2c;color:#ff6fc8}
+html.dk body.lite .mk-list li{border-bottom:1px dashed #3a3a3a}
+html.dk body.lite .mk-bar{background:#2c2c2c}
+html.dk body.lite .vc-key{background:#2c2c2c}
+html.dk body.lite .vc-opt{border:1px solid #3a3a3a}
+html.dk body.lite .rtf{border:1px solid var(--line,#3a3a3a);background:#242424}
+html.dk body.lite .rtf img{background:#2c2c2c}
+html.dk body.lite .rtf .say{background:#2c2c2c}
+html.dk body.lite .rtf pre{background:#2c2c2c}
+html.dk body.lite .mc-who{border:1px solid var(--line,#3a3a3a);background:#242424}
+html.dk body.lite .mc-av{background:#2c2c2c}
+html.dk body.lite .mc-grid img{background:#2c2c2c}
+html.dk body.lite .sr{background:radial-gradient(900px 520px at 8% -8%,rgba(122,15,85,.06),transparent 62%),#2c2c2c}
+html.dk body.lite .sr-steps span{background:#242424}
+html.dk body.lite .sr-card{background:linear-gradient(180deg,#242424,#2c2c2c);box-shadow:0 10px 24px rgba(36,26,43,.08),inset 0 1px 0 #3a3a3a}
+html.dk body.lite .sr-k{color:#e3b75a}
+html.dk body.lite .sr-o{background:linear-gradient(180deg,#242424,#2c2c2c);border:1px solid #3a3a3a;box-shadow:inset 0 1px 0 #3a3a3a,0 2px 0 #3a3a3a,0 5px 10px rgba(36,26,43,.08)}
+html.dk body.lite .sr-help{color:#e3b75a}
+html.dk body.lite .sr-btn.line{background:#242424;color:#ff6fc8}
+html.dk body.lite .sr-back{background:#242424}
+html.dk body.lite .sr textarea{background:#2c2c2c}
+html.dk body.lite .sr-face{background:#2c2c2c;color:#e3b75a}
+html.dk body.lite .sr-pink{color:#ff6fc8}
+html.dk body.lite .sr-ep .n{color:#e3b75a}
+html.dk body.lite .sr-pic{border:2px dashed #3a3a3a;background:#2c2c2c}
+html.dk body.lite .sr-prompt{background:#2c2c2c}
+html.dk body.lite .sr-say{background:#2c2c2c}
+html.dk body.lite .rail a{color:#bdb4ba}
+html.dk body.lite .rail a .ic,html.dk body.lite .rail a.dcnav .ic,html.dk body.lite .navlbl.dc{color:#ff6fc8}
+html.dk body.lite .navlbl.biz{color:#bdb4ba}
+html.dk body.lite .rail a.on{background:#242424;color:#f5f5f5}
+html.dk body.lite input,html.dk body.lite textarea,html.dk body.lite select{background:#242424;border-color:#3a3a3a;color:#f5f5f5}
+html.dk body.lite .studio-tabs a{background:linear-gradient(180deg,#242424,#2c2c2c);border-color:#3a3a3a;box-shadow:0 2px 0 #3a3a3a,0 5px 10px rgba(36,26,43,.08);color:#bdb4ba}
+html.dk body.lite .studio-tabs a b{border-color:#3a3a3a;color:#ff6fc8}
+html.dk body.lite .home-watch{background:linear-gradient(180deg,#242424,#2c2c2c);border:1px solid #3a3a3a;color:#f5f5f5}
+html.dk body.lite .home-watch .door-k{color:#ff6fc8}
+html.dk body.lite .home-watch span:not(.door-k){color:#bdb4ba}
+html.dk body.lite .home-lessons{background:linear-gradient(180deg,#242424,#2c2c2c);border:1px solid #3a3a3a;color:#f5f5f5}
+html.dk body.lite .home-lessons .door-k{color:#ff6fc8}
+html.dk body.lite .home-lessons span:not(.door-k){color:#bdb4ba}
+html.dk body.lite .door.dc,html.dk body.lite .door.biz{background:linear-gradient(180deg,#242424,#2c2c2c);border:1px solid #3a3a3a}
+html.dk body.lite .door.dc .door-k,html.dk body.lite .door.dc .door-names,html.dk body.lite .door .door-go{color:#ff6fc8}
+html.dk body.lite .dcd-side{border-right:1px solid #3a3a3a}
+html.dk body.lite .dcd-input{border:1px solid #3a3a3a}
+html.dk body.lite .dcd-pop{border:1px solid #3a3a3a}
+html.dk body.lite .dcd-menu{border:1px solid #3a3a3a}
+html.dk body.lite .dcd-f{border:1px solid #3a3a3a}
+html.dk body.lite .dcd-chk i.on{box-shadow:inset 0 0 0 2px #3a3a3a}
+html.dk body.lite .dcj-box{border:1px solid #3a3a3a}
+html.dk body.lite .cb .panel{background:#242424;border:1px solid #3a3a3a}
+html.dk body.lite .cb .card{background:#2c2c2c;border-color:#3a3a3a}
+html.dk body.lite .cb .chip{background:#242424;border:1px solid #3a3a3a;box-shadow:0 2px 0 #3a3a3a;color:#f5f5f5}
+html.dk body.lite .cb .btn.ghost{background:#242424;border:1px solid #3a3a3a;box-shadow:0 2px 0 #3a3a3a;color:#ff6fc8}
+html.dk body.lite .cb-prog{background:rgba(36,36,36,.94);border:1px solid #3a3a3a}
+html.dk body.lite .cb-prog-bar{background:#2c2c2c}
+html.dk body.lite .cb-prog-dots button{background:#242424;border-color:#3a3a3a;color:#bdb4ba}
+html.dk body.lite .cb-sheet{background:#2c2c2c;border-color:#3a3a3a}
+html.dk body.lite .cb-sheet img{background:#2c2c2c}
+html.dk body.lite .cb-term{border-color:#3a3a3a}
+html.dk body.lite .cb-term-h{background:#2c2c2c;color:#bdb4ba}
+html.dk body.lite .cb-term pre.prompt{background:#2c2c2c;color:#f5f5f5}
+html.dk body.lite .dc-done{background:#2c2c2c!important;color:#8fe0b0}
+html.dk body.lite .dc-done b{color:#6fd49a}
+html.dk body.lite .dc-done .tiny{color:#9ad8b3}
+html.dk body.lite .dc-done a{color:#6fd49a}
+html.dk body.lite .dcd,html.dk body.lite .dcj{border-color:#3a3a3a}
+html.dk body.lite .cb .cb-l{color:#bdb4ba}
+
+/* Dream Cast dark mode (toggle in the top bar; saved in this browser). Brand pinks, plums and gold stay. */
+html.dk body.lite{--void:#121212;--deck:#242424;--panel:#242424;--line:#3a3a3a;--fg:#f5f5f5;--muted:#bdb4ba;--neon:#ff6fc8;--neon2:#e0b3ff;--gold:#e3b75a;--ink:#ffffff;color-scheme:dark;background-color:#121212;background-image:radial-gradient(70rem 30rem at 50% -10%,rgba(255,79,184,.08),transparent 65%)}
+html.dk body.lite .btn{background:linear-gradient(135deg,#4a1650,#a81f6e);color:#fff}
+html.dk body.lite .chip[aria-pressed="true"]{color:#fff;background:linear-gradient(135deg,#4a1650,#a81f6e);border-color:#a81f6e}
+html.dk body.lite .panel,html.dk body.lite .card{box-shadow:0 10px 24px rgba(0,0,0,.35)}
+html.dk body.lite .top{box-shadow:0 12px 26px rgba(0,0,0,.45)}
+html.dk body.lite input::placeholder,html.dk body.lite textarea::placeholder{color:#8f8a8d}
+html.dk body.lite [data-dk~=bg]{background-color:#242424!important}
+html.dk body.lite [data-dk~=bgi]{background-image:none!important}
+html.dk body.lite [data-dk~=fg]{color:#f5f5f5!important}
+html.dk body.lite [data-dk~=fgm]{color:#bdb4ba!important}
+html.dk body.lite [data-dk~=fga]{color:#ff6fc8!important}
+html.dk body.lite [data-dk~=bd]{border-color:#3a3a3a!important}
+html.dk #mkOkBar,html.dk #mkErrBar{box-shadow:0 10px 30px rgba(0,0,0,.6)}
+html.dk body.lite .sr{--plum:#f5f5f5;--soft:#bdb4ba;--ln:#3a3a3a;background:none}
+.dktog{font-family:var(--mono);font-size:11px;background:none;border:1px solid var(--line);color:var(--muted);border-radius:8px;padding:5px 10px;cursor:pointer;white-space:nowrap}
+</style>
+<script>
+// ---------- Light / dark mode for Dream Cast (saved in this browser as dc_theme) ----------
+(function(){
+  const KEY="dc_theme", root=document.documentElement, btn=document.getElementById("dkTog");
+  const hex=c=>{ const m=/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?/.exec(c||""); return m && (m[4]===undefined || +m[4]>.5) ? [+m[1],+m[2],+m[3]] : null; };
+  const lightN=c=>c && Math.min(...c)>=200 && Math.max(...c)-Math.min(...c)<=32;
+  const darkT=c=>c && Math.max(...c)<=110;
+  const PLUM=c=>c && c[0]>=110 && c[0]<=190 && c[1]<=60 && c[2]>=70 && c[2]<=130; // #8f1a5f, #a81f6e, #7a0f55
+  const MUTE=c=>c && Math.max(...c)>=80 && Math.max(...c)<=115 && Math.max(...c)-Math.min(...c)<=25;
+  function mark(e){
+    const s=e.style; if(!s || !e.getAttribute("style")){ if(e.dataset && e.dataset.dk) delete e.dataset.dk; return; }
+    const t=[], bg=hex(s.backgroundColor), img=s.backgroundImage||"";
+    let keptBg=false;
+    if(lightN(bg)) t.push("bg"); else if(bg) keptBg=true;
+    if(img && img!=="none" && img.includes("gradient")){ const cs=(img.match(/rgba?\([^)]*\)/g)||[]).map(hex).filter(Boolean); if(cs.length && cs.every(lightN)){ t.push("bgi","bg"); } else keptBg=true; }
+    const bd=hex(s.borderTopColor)||hex(s.borderLeftColor); if(lightN(bd)) t.push("bd");
+    const fg=hex(s.color);
+    if(fg && !keptBg){ if(PLUM(fg)) t.push("fga"); else if(MUTE(fg)) t.push("fgm"); else if(darkT(fg)) t.push("fg"); }
+    if(t.length) e.dataset.dk=[...new Set(t)].join(" "); else if(e.dataset.dk) delete e.dataset.dk;
+  }
+  function scan(r){ if(!root.classList.contains("dk")) return; (r||document.body).querySelectorAll("[style]").forEach(mark); }
+  let q=null; const mo=new MutationObserver(ms=>{ if(!root.classList.contains("dk")) return;
+    for(const m of ms){ if(m.type==="attributes") mark(m.target); else m.addedNodes.forEach(n=>{ if(n.nodeType===1){ if(n.hasAttribute("style")) mark(n); n.querySelectorAll && n.querySelectorAll("[style]").forEach(mark); } }); } });
+  mo.observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:["style"]});
+  function frame(){ const f=document.getElementById("dropsFrame"); try{ const d=f && f.contentDocument; if(d && d.documentElement) d.documentElement.dataset.theme=root.classList.contains("dk")?"dark":"light"; }catch(e){} }
+  function apply(dark,save){
+    root.classList.toggle("dk",dark);
+    if(save){ try{ localStorage.setItem(KEY,dark?"dark":"light"); }catch(e){} }
+    if(btn){ btn.textContent=dark?"☀️ Light":"🌙 Dark"; btn.setAttribute("aria-pressed",dark?"true":"false"); btn.title=dark?"Switch to light mode":"Switch to dark mode"; }
+    if(dark) scan(); frame();
+  }
+  let saved=null; try{ saved=localStorage.getItem(KEY); }catch(e){}
+  apply(saved==="dark",false);
+  if(btn) btn.onclick=()=>apply(!root.classList.contains("dk"),true);
+  const f=document.getElementById("dropsFrame"); if(f) f.addEventListener("load",frame);
+  window.addEventListener("storage",e=>{ if(e.key===KEY) apply(e.newValue==="dark",false); });
+})();
 </script>
 </body></html>
