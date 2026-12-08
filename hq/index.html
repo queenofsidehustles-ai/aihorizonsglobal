@@ -98,6 +98,7 @@ ol.steps{padding-left:22px;display:grid;gap:8px;margin:8px 0 0}
 .mc-albums>.mc-who>summary{flex-wrap:wrap;row-gap:0}
 .mc-albums>.mc-who>summary>.tiny{flex-basis:100%;order:3;margin-left:56px;margin-top:-8px}
 .mc-albums>.mc-who>summary::after{order:2}
+.sr-who{min-height:36px;border-radius:999px;padding:0 12px;border:1px solid var(--ln,#e6e0e4);font:inherit;font-size:14px;max-width:160px}
 .mc-new{margin:0 0 12px;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--panel)}
 .mc-new-h{font-weight:800;font-size:15px;margin-bottom:8px}
 .mc-new-row{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px}
@@ -1904,8 +1905,30 @@ function srEditBody(){
   return `My clips are named Shot 01, Shot 02 and so on. Use them in this order. These are the spoken lines, for the captions:\n${lines}\n\nStart card: "${x.title} · Episode ${e.n}${e.title?": "+e.title:""}".\nEnd card: "${last?"Follow for the next series":"Episode "+(e.n+1)+" tomorrow"}".\nCaptions on every spoken line, never over faces. Add the small "AI-generated" tag. No music: I add a sound from the app when I post.\nSend me one finished vertical video, then I will tell you what to fix.`;
 }
 
+// Cast members who can be in a picture made here (they need a character sheet).
+function srFaces(){ return (scChars||[]).filter(c=>c.sheet_path); }
+function srSceneWho(s){ const f=srFaces(); if(!f.length) return null; const txt=((s.who||"")+" "+(s.picture_prompt||"")+" "+(s.action||"")).toLowerCase();
+  const cast=((sr.cur&&sr.cur.cast_list)||[]).map(m=>String(m.name||"").toLowerCase());
+  const hit=f.find(c=>(s.who||"").toLowerCase().includes(c.name.toLowerCase().split(" ")[0])) || f.find(c=>cast.includes(c.name.toLowerCase()) && txt.includes(c.name.toLowerCase().split(" ")[0])) || f.find(c=>cast.includes(c.name.toLowerCase()));
+  return hit || null; }
+// Make one scene's picture here and put it on its card. Returns true, or false when it stopped.
+async function srMakeScene(s, charId, say, quiet){
+  if(!scChars.length){ try{ await loadScWho(); }catch(e){} }
+  const c = charId ? srFaces().find(x=>x.id===charId) : srSceneWho(s);
+  if(!c){ mkErr("Scene "+s.n+": pick whose face is in it. Build and keep your cast first (Step 4)."); return false; }
+  const scene = String(s.picture_prompt || [s.place, s.action].filter(Boolean).join(". ")).replace(/\b(attach(ed)?|upload(ed)?)\b[^.]*\bsheets?\b[^.]*\.?/gi,"").trim();
+  if(!scene){ mkErr("Scene "+s.n+" has no description yet."); return false; }
+  const x=sr.cur;
+  const r = await mkRun({ mode:"scene", character_id:c.id, title:(x.title||"Story")+" · Ep "+sr.ep+" · Scene "+s.n, scene:scene.slice(0,4000), category:"Story Room", quiet:!!quiet }, say);
+  if(!r || !r.shoot_id) return false;
+  const { data:row } = await sb.from("shoot_list").select("picture_path").eq("id", r.shoot_id).maybeSingle();
+  if(row && row.picture_path){ await sb.from("story_scenes").update({ picture_path: row.picture_path }).eq("id", s.id); s.picture_path=row.picture_path; }
+  if(!quiet){ await srLoadScenes(); srDraw(); }
+  return true; }
+let srFacesAsked=false;
 function srDrawBoard(box){
-  const x=sr.cur; if(!x){ srGo("list"); return; } const e=srEp(), tool=srTool();
+  const x=sr.cur; if(!x){ srGo("list"); return; }
+  if(!scChars.length && !srFacesAsked){ srFacesAsked=true; loadScWho().then(()=>{ if(sr.view==="board") srDraw(); }).catch(()=>{}); } const e=srEp(), tool=srTool();
   box.append(srHead("Episode "+e.n+" storyboard", e.title||""));
   const r=el("div","sr-row"); r.style.marginTop="12px"; const back=el("button","sr-back","Back to my series"); back.type="button"; back.onclick=()=>srGo("series"); const all=el("button","sr-back","All my series"); all.type="button"; all.onclick=()=>srGo("list"); r.append(back, all); box.append(r);
   if(epVid(x, e.n)){ const slot=el("div"); box.append(slot); const s1=sr.scenes.find(q=>q.picture_path && sr.urls[q.picture_path] && sr.urls[q.picture_path].url); epCard(x, e.n, s1?sr.urls[s1.picture_path].url:"").then(c=>{ if(c) slot.append(c); }); }
@@ -1918,8 +1941,18 @@ function srDrawBoard(box){
   const pnl = tool==="Story Panels";
   box.append(Object.assign(el("p","sr-hint","Step A: make a picture for every scene. Step B (bottom of this page): pick how your video moves and make it."),{style:"margin-top:10px;font-weight:700"}));
   const todo=sr.scenes.filter(s=>!(s.picture_path && sr.urls[s.picture_path] && sr.urls[s.picture_path].url));
+  if(todo.length){ // Make the scene pictures right here (her kie.ai key, about 2¢ each). Faces come from the cast's sheets.
+    const hc=el("div","sr-card hot"); hc.append(el("div","sr-q","✨ Make "+(todo.length>1?"all "+todo.length+" scene pictures":"the scene picture")+" here"));
+    hc.append(Object.assign(el("p","sr-hint","About 2¢ each on your kie.ai key, about a minute each. Faces come from your cast's character sheets. Each picture lands on its scene card below, and in My creations."),{style:"margin-top:6px"}));
+    const say=el("p","sr-hint"); say.style.cssText="margin-top:8px;font-weight:700"; say.setAttribute("aria-live","polite");
+    const all=srBtn(todo.length>1?"✨ Make all "+todo.length+" · about "+(todo.length*2)+"¢":"✨ Make it here · about 2¢","sm",async()=>{ all.disabled=true; let n=0, made=0;
+      for(const sc of todo){ n++; const ok=await srMakeScene(sc, null, t=>{ say.textContent="Scene "+sc.n+" ("+n+" of "+todo.length+"): "+(t||"saving…"); }, true); if(ok===false) break; made++; }
+      say.textContent=""; all.disabled=false; await srLoadScenes(); srDraw(); if(made) mkOk(made===1 ? "Your scene picture is ready ✓" : made+" scene pictures are ready ✓"); });
+    const ar=el("div","sr-row"); ar.style.marginTop="10px"; ar.append(all); hc.append(ar, say); box.append(hc);
+  }
   if(todo.length>1){
-    const ac=el("div","sr-card hot"); ac.append(el("div","sr-q","Make your "+todo.length+" pictures, one scene at a time"));
+    const ac=el("details","sr-card"); ac.append(Object.assign(el("summary",null,"Prefer ChatGPT? Make them there instead"),{style:"cursor:pointer;font-weight:700"}));
+    ac.append(el("div","sr-q","Make your "+todo.length+" pictures, one scene at a time"));
     const ol=el("ol"); ol.append(el("li",null,"In ChatGPT, open a new chat. Attach the character sheets: type @ and her name, tap her sheet (do the same for each person in the episode)."), el("li",null,"Type @Dream, pick Dream Cast, and paste what you copied from the first scene card below (Copy: make just this one)."), el("li",null,"If ChatGPT only describes the scene, say: Please create the picture now with your image tool. The picture lands on its card here ✓."), el("li",null,"Then just say next for each scene. If ChatGPT ever says Dream Cast isn't available, type @Dream, pick Dream Cast, and say it again.")); ac.append(ol);
     ac.append(Object.assign(el("p","sr-hint","Why one at a time? When you ask for all the pictures at once, ChatGPT often makes them but forgets to save them here. If a picture shows in ChatGPT but not on its card, say: Save that picture to scene 3 (use the right number)."),{style:"margin-top:8px"}));
     const ar=el("div","sr-row"); ar.style.marginTop="12px"; ar.append(srGpt()); ac.append(ar);
@@ -1933,7 +1966,12 @@ function srDrawBoard(box){
     if(!pnl){ const fp=el("div","sr-prompt"); fp.style.marginTop="8px"; fp.append(el("b",null,"Film prompt: "), s.film_prompt||""); d.append(fp); }
     const br=el("div","sr-row"); br.style.marginTop="10px"; const say=`Make scene ${s.n} of episode ${e.n} of ${x.title}`;
     if(url){ const a=el("a","sr-btn line sm","Download picture"); a.href=url; a.download=`ep${e.n}-scene${s.n}`; a.target="_blank"; a.rel="noopener noreferrer"; br.append(a); }
-    else br.append(srCopyBtn("Copy: make just this one", say, "line sm"));
+    { const who=srSceneWho(s); const sel=el("select","sr-who"); sel.setAttribute("aria-label","Whose face is in scene "+s.n);
+      srFaces().forEach(ch=>{ const o=el("option",null,ch.name); o.value=ch.id; if(who && who.id===ch.id) o.selected=true; sel.append(o); });
+      const mk=srBtn(url?"↻ Make a new one · 2¢":"✨ Make it here · about 2¢", url?"line sm":"sm", async()=>{ mk.disabled=true; const lbl=mk.textContent; await srMakeScene(s, sel.value, t=>{ mk.textContent=t||lbl; }); mk.disabled=false; mk.textContent=lbl; });
+      if(srFaces().length) br.append(mk, sel); else br.append(Object.assign(el("span","sr-hint","Build and keep your cast first (Step 4), then you can make this picture here."),{}));
+    }
+    if(!url) br.append(srCopyBtn("Copy for ChatGPT", say, "line sm"));
     if(!pnl) br.append(srCopyBtn("Copy film prompt", s.film_prompt||"", "line sm"));
     const ck=el("label","sr-check"); if(pnl) ck.hidden=true; const inp=el("input"); inp.type="checkbox"; inp.checked=!!s.filmed; inp.onchange=async()=>{ s.filmed=inp.checked; await sb.from("story_scenes").update({ filmed:inp.checked }).eq("id", s.id); }; ck.append(inp,"Filmed"); br.append(ck);
     d.append(br); c.append(pic,d); box.append(c); });
