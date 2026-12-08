@@ -89,6 +89,13 @@ ol.steps{padding-left:22px;display:grid;gap:8px;margin:8px 0 0}
 #gateSignin .linkbtn{justify-self:start;text-align:left}
 .msg{font-family:var(--mono);font-size:12px;color:var(--gold);min-height:1em}
 .err{color:var(--bad)}
+.mc-new{margin:0 0 12px;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--panel)}
+.mc-new-h{font-weight:800;font-size:15px;margin-bottom:8px}
+.mc-new-row{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px}
+.mc-new-t{display:flex;flex-direction:column;gap:3px;text-align:left;background:none;border:1px solid var(--line);border-radius:12px;padding:6px;cursor:pointer;color:inherit;font:inherit}
+.mc-new-t img{width:100%;aspect-ratio:9/14;object-fit:cover;border-radius:8px;background:#0002}
+.mc-new-k{font-weight:700;font-size:13px}
+.mc-flash{outline:3px solid #ff5fbe;outline-offset:4px;border-radius:12px;transition:outline-color .4s}
 .dcbar{display:none}
 body.dc .dcbar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:50;justify-content:center;gap:4px;padding:6px 8px calc(6px + env(safe-area-inset-bottom,0px));background:rgba(28,10,34,.96);border-top:1px solid rgba(255,95,162,.45);box-shadow:0 -6px 20px rgba(0,0,0,.35);backdrop-filter:blur(8px)}
 .dcbar a,.dcbar button{flex:1 1 0;max-width:140px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 4px;border-radius:10px;border:0;background:none;color:#f4e9f7;font:600 12px/1.2 system-ui;text-decoration:none;cursor:pointer}
@@ -2784,12 +2791,17 @@ async function loadEpisodes(){
     list.append(row);
   }
 }
+let mcSeq=0;
 async function loadCreations(){
+  const my=++mcSeq; // a newer load wins, so two quick refreshes never double the album
   loadPlans(); loadFinished(); loadEpisodes();
   const box = $("mcAlbum"); if(!box) return;
   if(!scChars.length){ try{ await loadScWho(); }catch(e){} }
   let { data, error } = await sb.from("shoot_list").select("id,title,category,character_id,picture_path,video_path,created_at").not("picture_path","is",null).order("created_at",{ascending:false});
   if(error) ({ data, error } = await sb.from("shoot_list").select("id,title,category,character_id,picture_path,created_at").not("picture_path","is",null).order("created_at",{ascending:false}));
+  // Newest finished pictures and clips first, whoever they're of.
+  let recent=[]; try{ const { data:rj } = await sb.from("make_jobs").select("shoot_id,mode,updated_at").eq("status","done").in("mode",["scene","move"]).not("shoot_id","is",null).order("updated_at",{ascending:false}).limit(12); recent=rj||[]; }catch(e){}
+  if(my!==mcSeq) return;
   box.innerHTML = ""; mkResume();
   if(error){ box.append(el("p","tiny","Couldn't load your creations. Refresh and try again.")); return; }
   const rows = data || [];
@@ -2800,9 +2812,24 @@ async function loadCreations(){
   const groups = new Map();
   rows.forEach(r=>{ const k = r.character_id || "other"; if(!groups.has(k)) groups.set(k, []); groups.get(k).push(r); });
   const order = [...groups.keys()].sort((a,b)=> (a==="other") - (b==="other") || groups.get(b).length - groups.get(a).length);
+  const byId = new Map(rows.map(r=>[r.id,r])), seenNew = new Set(), news = [];
+  recent.forEach(j=>{ const r=byId.get(j.shoot_id); if(r && !seenNew.has(r.id) && news.length<4){ seenNew.add(r.id); news.push({ r, clip: j.mode==="move" && !!r.video_path, at: j.updated_at }); } });
+  const openKey = news.length ? (news[0].r.character_id || "other") : order[0];
+  const dets = {};
+  if(news.length){
+    const jm = el("div","mc-new"); jm.append(el("div","mc-new-h","🆕 Just made"));
+    const row = el("div","mc-new-row");
+    news.forEach(n=>{ const t=el("button","mc-new-t"); t.type="button"; t.title="Show it in the album";
+      const im=el("img"); im.alt=n.r.title; im.loading="lazy"; shootUrl(n.r.picture_path).then(u=>{ if(u) im.src=u; });
+      const mins=Math.max(0,Math.round((Date.now()-new Date(n.at))/60000));
+      t.append(im, el("span","mc-new-k", n.clip?"🎬 Clip":"🖼 Picture"), el("span","tiny", (n.r.title||"").slice(0,40)+" · "+(mins<1?"just now":mins<60?mins+" min ago":mins<1440?Math.round(mins/60)+" h ago":Math.round(mins/1440)+" d ago")));
+      t.onclick=()=>{ const d=dets[n.r.character_id||"other"]; if(d) d.open=true; setTimeout(()=>{ const f=$("mc-"+n.r.id); if(f){ f.scrollIntoView({behavior:"smooth",block:"center"}); f.classList.add("mc-flash"); setTimeout(()=>f.classList.remove("mc-flash"),2400); } },60); };
+      row.append(t); });
+    jm.append(row, el("p","tiny","Tap one to jump to it. Clips sit under their picture.")); box.append(jm);
+  }
   order.forEach((k,gi)=>{
     const list = groups.get(k), who = scChars.find(c=>c.id===k);
-    const d = el("details","mc-who"); if(gi===0) d.open = true;
+    const d = el("details","mc-who"); dets[k]=d; if(k===openKey) d.open = true;
     const sm = el("summary"); const th = el("img","mc-av"); th.alt=""; sm.append(th, el("b",null, who ? who.name : "Other pictures"), el("span","tiny"," · "+list.length+" picture"+(list.length===1?"":"s")));
     d.append(sm);
     const g = el("div","mc-grid"); d.append(g);
@@ -2810,7 +2837,7 @@ async function loadCreations(){
     const fill = ()=>{ if(g.dataset.done) return; g.dataset.done=1;
       const per = {}; list.forEach(x=>{ per[x.title]=(per[x.title]||0)+1; });
       const seen = {}; list.sort((a,b)=> a.title.localeCompare(b.title) || (a.created_at<b.created_at?1:-1));
-      list.forEach(x=>{ const f = el("figure"); const a = el("a"); a.target="_blank"; a.rel="noopener"; const im = el("img"); im.alt=x.title; im.loading="lazy"; a.append(im);
+      list.forEach(x=>{ const f = el("figure"); f.id="mc-"+x.id; const a = el("a"); a.target="_blank"; a.rel="noopener"; const im = el("img"); im.alt=x.title; im.loading="lazy"; a.append(im);
         seen[x.title]=(seen[x.title]||0)+1;
         f.append(a, el("figcaption","tiny", x.title + (per[x.title]>1 ? " · version "+seen[x.title]+" of "+per[x.title] : "") + money((cost[x.id]||{}).pic))); g.append(f);
         if(x.video_path){ const vd=el("video"); vd.controls=true; vd.playsInline=true; vd.preload="metadata"; vd.style.cssText="width:100%;border-radius:10px;margin-top:6px;background:#000"; sb.storage.from(EP_BUCKET).createSignedUrl(x.video_path,3600).then(({data})=>{ if(data) vd.src=data.signedUrl; }); f.append(vd); if((cost[x.id]||{}).clip) f.append(el("div","tiny","🎬 clip"+money(cost[x.id].clip))); }
