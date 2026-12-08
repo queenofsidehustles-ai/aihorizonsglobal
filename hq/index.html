@@ -2409,10 +2409,11 @@ async function hpProductUrl(){ if(!hpPick) return null; if(hpPick.image_url) ret
   if(hpPick.source_product_id){ try{ const { data } = await sb.from("hot_products").select("image_url").eq("product_id", hpPick.source_product_id).limit(1).maybeSingle(); return data && data.image_url || null; }catch(e){} } return null; }
 async function hpMakeHere(btn){
   const say=t=>{ $("hpHereSay").textContent=t||""; };
-  if(hpStyleV==="Product only"){ say("Pick She talks to camera or Hands only. Product-only pictures are coming soon."); return; }
-  if(!hpWho){ say("Pick your character first."); return; }
+  const stop=t=>{ say(t); mkErr(t); };
+  if(hpStyleV==="Product only"){ stop("Pick “She talks to camera” or “Hands only”. Product-only pictures are coming soon."); return; }
+  if(!hpWho){ stop("Pick your character first (under Pick your character)."); return; }
   const url = hpOwnImg ? null : await hpProductUrl();
-  if(!hpOwnImg && !url){ say("This product has no picture. Tap 📷 Use my own product photo."); return; }
+  if(!hpOwnImg && !url){ stop("This product has no picture saved. Tap 📷 Use my own product photo first (a screenshot of the product works)."); return; }
   const idea=(typeof hpSceneV==="function" && hpSceneV()) || "";
   const name=hpPick.title.length>90?hpPick.title.slice(0,90):hpPick.title;
   const scene = hpStyleV==="Hands only"
@@ -2429,7 +2430,8 @@ document.addEventListener("change",e=>{ if(!e.target || e.target.id!=="hpImgFile
   const rd=new FileReader(); rd.onload=()=>{ hpOwnImg=String(rd.result); $("hpImgNote").textContent="your photo ("+f.name+")"; }; rd.readAsDataURL(f); });
 function openMake(p){
   if(!hpPick || hpPick!==p){ hpOwnImg=null; if($("hpImgNote")) $("hpImgNote").textContent="the shop's picture"; }
-  hpPick=p; $("hpMake").hidden=false; if($("hpNext")) $("hpNext").hidden=true; $("hpMakeName").textContent=p.title.length>70?p.title.slice(0,70)+"…":p.title;
+  hpPick=p; $("hpMake").hidden=false;
+  if(!hpOwnImg) hpProductUrl().then(u=>{ if(hpPick===p && !hpOwnImg && $("hpImgNote")) $("hpImgNote").innerHTML = u ? "the shop's picture" : "<b>none saved for this product: add your own photo</b>"; }); if($("hpNext")) $("hpNext").hidden=true; $("hpMakeName").textContent=p.title.length>70?p.title.slice(0,70)+"…":p.title;
   const st=$("hpStyle"); st.innerHTML=""; HP_STYLE.forEach(([k,t])=>{ const b=el("button","chip",t); b.type="button"; b.setAttribute("aria-pressed",k===hpStyleV); b.onclick=()=>{ hpStyleV=k; openMake(p); }; st.append(b); });
   $("hpLine").textContent=hpLineTxt(); hpLoadWho(); $("hpMake").scrollIntoView({behavior:"smooth",block:"center"});
 }
