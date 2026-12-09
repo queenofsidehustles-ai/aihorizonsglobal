@@ -2450,7 +2450,7 @@ function drawHot(){
     const top=el("div"); top.style.cssText="display:flex;gap:10px;align-items:flex-start";
     top.append(el("b",null,"#"+(i+1)));
     const t=el("div"); t.style.flex="1";
-    const name=r.url?el("a",null,r.title):el("span",null,r.title); if(r.url){ name.href=r.url; name.target="_blank"; name.rel="noopener noreferrer"; } name.style.fontWeight="700";
+    const name=r.url?el("a",null,r.title):el("span",null,r.title); if(r.url){ name.href=r.url; name.target="_blank"; name.rel="noopener noreferrer"; } name.style.cssText="font-weight:700;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden"; name.title=r.title;
     t.append(name);
     const g=r.growth_pct==null?"":(r.growth_pct>=0?" · 📈 +":" · 📉 ")+Math.round(r.growth_pct)+"%";
     t.append(el("div","tiny",(r.price!=null?"$"+Number(r.price).toFixed(2)+" · ":"")+fmtN(r.units_sold)+" sold this week"+g+(r.commission_pct!=null?" · 💰 "+r.commission_pct+"% commission":"")));
