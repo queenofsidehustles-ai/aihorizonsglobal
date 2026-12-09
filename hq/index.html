@@ -447,11 +447,11 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
       <label for="password">Password</label>
       <input id="password" type="password" autocomplete="current-password" placeholder="Your password">
       <button class="btn" id="pwSignin" type="button">Sign in</button>
-      <button class="linkbtn" id="codeStart" type="button">First time here, or forgot your password? Get a 6-digit code</button>
+      <button class="linkbtn" id="codeStart" type="button">First time here, or forgot your password? Get a sign-in code</button>
     </div>
     <div id="codeStep" class="gstep" hidden>
-      <label for="code">We emailed a 6-digit code to <b id="codeEmail"></b></label>
-      <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="123456">
+      <label for="code">We emailed a sign-in code to <b id="codeEmail"></b></label>
+      <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="Type the code from your email">
       <button class="btn" id="codeVerify" type="button">Continue</button>
       <button class="linkbtn" id="codeBack" type="button">← Back</button>
     </div>
@@ -1533,11 +1533,11 @@ $("googleBtn").onclick = async () => {
 $("pwSignin").onclick = async () => {
   const email = getEmail(); if(!email) return;
   const password = $("password").value;
-  if(!password){ msg("Type your password, or tap \"Get a 6-digit code\" if you don't have one yet."); return; }
+  if(!password){ msg("Type your password, or tap \"Get a sign-in code\" if you don't have one yet."); return; }
   busy("pwSignin", true); msg("Signing in…");
   const { error } = await sb.auth.signInWithPassword({ email, password });
   busy("pwSignin", false);
-  if (error) msg(/invalid/i.test(error.message) ? "That email and password don't match. First time, or forgot it? Tap \"Get a 6-digit code\" below." : "Couldn't sign in: " + error.message);
+  if (error) msg(/invalid/i.test(error.message) ? "That email and password don't match. First time, or forgot it? Tap \"Get a sign-in code\" below." : "Couldn't sign in: " + error.message);
 };
 $("password").addEventListener("keydown", e => { if(e.key === "Enter") $("pwSignin").click(); });
 $("codeStart").onclick = async () => {
@@ -1593,7 +1593,7 @@ async function boot(session){
   if(!session){
     booting = false;
     $("gateSignin").hidden=false; $("statusText").textContent="SIGN IN";
-    if (linkErr) $("signinMsg").textContent = "That sign-in didn't go through. Try Google, or get a 6-digit code below.";
+    if (linkErr) $("signinMsg").textContent = "That sign-in didn't go through. Try Google, or get a sign-in code below.";
     return;
   }
   $("gateSignin").hidden=true;
