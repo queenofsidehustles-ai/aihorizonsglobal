@@ -54,9 +54,9 @@ h2{font:800 clamp(28px,4vw,40px)/1.05 "Bodoni Moda",serif;margin:0;text-transfor
 .card{background:var(--card);border-radius:18px;overflow:hidden;display:flex;flex-direction:column;border:1px solid var(--line)}
 .ph{aspect-ratio:9/14;position:relative;cursor:zoom-in;background:#000}.ph .snd{position:absolute;right:10px;bottom:10px;background:rgba(20,6,24,.8);color:#fff;font:700 13px Manrope,sans-serif;padding:6px 10px;border-radius:999px;pointer-events:none}
 .ph img,.ph video{width:100%;height:100%;object-fit:cover;display:block}
-.todo{aspect-ratio:9/14;display:flex;flex-direction:column;justify-content:flex-end;padding:16px;color:#fff;position:relative;overflow:hidden}
+.todo{aspect-ratio:4/3;display:flex;flex-direction:column;justify-content:flex-start;padding:50px 16px 16px;color:#fff;position:relative;overflow:hidden}
 .todo .tag{position:absolute;top:12px;left:12px;background:rgba(255,255,255,.18);backdrop-filter:blur(4px);font:700 12px Manrope;padding:4px 9px;border-radius:99px}
-.todo p{margin:0;font-size:14px;line-height:1.45;opacity:.92;display:-webkit-box;-webkit-line-clamp:7;-webkit-box-orient:vertical;overflow:hidden}
+.todo p{margin:0;font-size:14px;line-height:1.45;opacity:.92;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden}
 .meta{padding:12px 14px 14px;display:flex;flex-direction:column;gap:10px;flex:1}
 .meta b{font:700 17px/1.2 Manrope}
 .shots{font-size:13px;line-height:1.45;color:#5b4656}.shots summary{cursor:pointer;font-weight:700;color:#e8c27a}.shots ol{margin:8px 0 0;padding-left:20px}.shots li{margin:0 0 6px}.shots li span{opacity:.75}.kset{margin:6px 0 0}
@@ -299,7 +299,7 @@ function cover(c){
 function card(it,k){
   const [n,t,img,m,mo]=it, md=media(it), has=!!md, male=(m||img===1)?'<span class="male">Works for male characters</span>':'';
   const top=has?`<div class="ph" data-k="${k}">${md&&md.v?`<video src="${esc(md.v)}" autoplay muted loop playsinline></video>${SAMP[String(n).trim().toLowerCase()]?`<span class="snd">🔊 Tap to hear</span>`:""}`:`<img src="${esc(md.i)}" alt="${esc(n)}" loading="lazy">`}</div>`
-    :`<div class="todo ${cur.cls||'glam'}"><span class="tag">Ready to make</span><p>${esc(t)}</p></div>`;
+    :`<div class="todo ${cur.cls||'glam'}"><span class="tag">Ready to make</span><p>${esc(String(t).charAt(0).toUpperCase()+String(t).slice(1))}</p></div>`;
   const rk=KIT(n);
   if(SOUND.has(n)) return `<article class="card">${top}<div class="meta"><b>${esc(n)}</b><p class="sub" style="margin:6px 0">${esc(t)}</p><p class="sub" style="margin:6px 0">🔊 Tap the video to play it with sound.</p><div class="row"><a class="btn" href="${MAKE[n]?MAKE[n][0]:'../#story'}" target="_top" style="text-decoration:none">${MAKE[n]?MAKE[n][1]:'Make one in Story Room'}</a></div></div></article>`;
   return `<article class="card">${top}<div class="meta"><b>${esc(n)}</b>${male}${shotsHtml(it)}${BR&&BR.make?`<div class="row"><button class="btn" data-make="${k}">✨ Make it here <small class="cost">about 2¢</small></button><button class="btn ghost" data-make="${k}" data-pro="1">📸 Extra-real <small class="cost">about 9¢</small></button></div><details class="more"><summary>More options</summary><div class="row"><button class="btn ghost" data-shoot="${k}">+ Save for ChatGPT</button><button class="btn ghost" data-copy="${k}">Copy the words</button>${rk?`<button class="btn ghost" data-reel="${k}">Copy reel plan</button>`:(mo?`<button class="btn ghost" data-motion="${k}">Copy movement words</button>`:'')}</div></details>`:`<div class="row">${BR?`<button class="btn" data-shoot="${k}">+ Add to shoot list</button>`:''}<button class="btn${BR?' ghost':''}" data-copy="${k}">Copy picture prompt</button>${rk?`<button class="btn ghost" data-reel="${k}">Copy reel prompt</button>`:(mo?`<button class="btn ghost" data-motion="${k}">Copy motion</button>`:'')}</div>`}</div></article>`;
