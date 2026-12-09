@@ -4101,13 +4101,13 @@ body.dm-open #dmFab,body.dm-touring #dmFab{display:none}
   const $=id=>document.getElementById(id);
   const mk=(t,c,x)=>{ const e=document.createElement(t); if(c) e.className=c; if(x!=null) e.textContent=x; return e; };
   const PAGES={
-    classroom:{name:"Classroom", lessons:[1]},
+    classroom:{name:"Classroom", lessons:[1], tours:["classroom"]},
     builder:{name:"Make your character", lessons:[2,6], tours:["character","connect"]},
-    drops:{name:"Make pictures (Scene Drops)", lessons:[3]}, scenes:{name:"Post ideas", lessons:[3]},
-    creations:{name:"My creations", lessons:[4]}, series:{name:"Make it move", lessons:[4]},
-    products:{name:"Shop Trends", lessons:[5]},
+    drops:{name:"Make pictures (Scene Drops)", lessons:[3], tours:["drops"]}, scenes:{name:"Post ideas", lessons:[3], tours:["scenes"]},
+    creations:{name:"My creations", lessons:[4], tours:["creations"]}, series:{name:"Make it move", lessons:[4], tours:["series"]},
+    products:{name:"Shop Trends", lessons:[5], tours:["products"]},
     story:{name:"Story Room", lessons:[7,8,9], tours:["story"]},
-    dckit:{name:"Dream Cast Installer", lessons:[11,12]}
+    dckit:{name:"Dream Cast Installer", lessons:[11,12], tours:["dckit"]}
   };
   const STARTERS={
     builder:["How do I make my first character?","How do I connect Dream Cast to ChatGPT?"],
@@ -4116,8 +4116,12 @@ body.dm-open #dmFab,body.dm-touring #dmFab{display:none}
     products:["How do I make a product video?"], dckit:["What do I need for Director Mode?"], classroom:["Where should I start?"]
   };
   const page=()=> (location.hash||"#home").slice(1);
-  const vis=e=> e && e.offsetParent!==null && e.getClientRects().length>0;
+  const vis=e=> { if(!e || e.offsetParent===null || !e.getClientRects().length) return false; const fe=e.ownerDocument.defaultView.frameElement; return !fe || vis(fe); };
   const paneEl=()=> document.querySelector('[data-pane="'+page()+'"]');
+  function frameDoc(){ const p=paneEl(), f=p&&p.querySelector("iframe"); try{ return f&&f.contentDocument&&f.contentDocument.body ? f.contentDocument.body : null; }catch(e){ return null; } }
+  function roots(){ return [paneEl(), frameDoc()].filter(Boolean); }
+  function q(sel, txt, root){ for(const r of (root?[root]:roots())){ const t=txt&&txt.toLowerCase(); const e=[...r.querySelectorAll(sel)].find(x=>vis(x) && (!t || (x.textContent||x.placeholder||"").replace(/\s+/g," ").toLowerCase().includes(t))); if(e) return e; } return null; }
+  function rectOf(el){ const r=el.getBoundingClientRect(); const fe=el.ownerDocument.defaultView.frameElement; if(!fe) return r; const f=fe.getBoundingClientRect(); return {left:r.left+f.left, top:r.top+f.top, right:r.right+f.left, bottom:r.bottom+f.top, width:r.width, height:r.height}; }
   function byText(root, txt){ if(!root) return null; const t=txt.toLowerCase();
     return [...root.querySelectorAll("button,a,summary,label")].find(e=>vis(e) && (e.textContent||"").trim().toLowerCase().includes(t)) || null; }
   function cbPart(letter){ const n=[...document.querySelectorAll('[data-pane="builder"] .cb-steps .cb-n')].find(x=>x.textContent.trim()===letter); return n ? (n.closest(".panel")||n.closest(".cb-step")) : null; }
@@ -4143,6 +4147,53 @@ body.dm-open #dmFab,body.dm-touring #dmFab{display:none}
         {find:()=>{ const b=$("dcBox"); return b && vis(b) ? b.querySelector("ol") : null; }, text:"Now open ChatGPT and follow these 5 steps. Come back here any time."}
       ];
     }},
+    classroom:{title:"Your Classroom", steps:()=>{
+      if(typeof crOpen!=="undefined" && crOpen!==null) return [
+        {find:()=>q(".cr-play"), text:"Tap her picture to play the lesson. It plays right here."},
+        {find:()=>q(".cr-done"), text:"When you finish, tap Mark done. A lesson that plays to the end checks itself."},
+        {find:()=>q("button,a","Next module")||q("a","Make your character"), text:"Then move on to the next module."}];
+      return [
+        {find:()=>q("#crMods .cr-card"), text:"Start with Module 1. Tap it to see its lessons."},
+        {find:()=>$("crProg"), text:"Your progress shows here. It fills up as you finish lessons."}];
+    }},
+    drops:{title:"Make pictures", steps:()=>[
+      {find:()=>q("#whoSel"), text:"First, pick who's in the picture. Your saved characters show here."},
+      {find:()=>q("button.cov"), text:"Pick a collection. Each one is a set of ready-made scenes."},
+      {find:()=>q("button","Make it here"), text:"Tap ✨ Make it here under the scene you like. She appears in about a minute, about 2¢."},
+      {find:()=>q("summary","More options"), text:"Rather make it in ChatGPT? More options has Save for ChatGPT and Copy the words."}
+    ]},
+    scenes:{title:"Post ideas", steps:()=>[
+      {find:()=>q("button","Tell a story")||q("button","Sell a product"), text:"Pick what you want to post. Tell a story is for mini drama moments."},
+      {find:()=>q("button","Start here"), text:"Not sure? Tap Start here for the easiest ideas."},
+      {find:()=>q("#scWhoSel"), text:"Pick who's in it."},
+      {find:()=>q("button","Make it here"), text:"Tap ✨ Make it here. About 2¢ a picture."}
+    ]},
+    creations:{title:"My creations", steps:()=>[
+      {find:()=>q("button","Everything"), text:"All your pictures and clips live here. Tap Clips only to see just the videos."},
+      {find:()=>q("summary","pictures"), text:"Each character has an album. Tap it to open or close it."},
+      {find:()=>q("summary","Make it move"), text:"Under a picture, tap 🎬 Make it move to turn it into a clip."},
+      {find:()=>q("button","Silent"), text:"Pick silent or with sound. The price is on each button."},
+      {find:()=>q("h2,h3","My episodes"), text:"Finished episodes show down here."}
+    ]},
+    series:{title:"Make it move", steps:()=>[
+      {find:()=>q("button","Pour and sip"), text:"Pick a movement, or skip this and write your own."},
+      {find:()=>$("mvWhat"), text:"Say what she does in your own words. Tap 🎤 to speak it."},
+      {find:()=>$("mvSay"), text:"Want her to talk? Type her line here. Leave it empty for no talking."},
+      {find:()=>$("mvCopy"), text:"Tap Copy my video prompt."},
+      {find:()=>q("a","Open Google Flow"), text:"Then open Google Flow, add her picture as the start, and paste."},
+      {find:()=>$("mvDirector"), text:"Or tap Send to Director Mode and let Claude film it."}
+    ]},
+    products:{title:"Shop Trends", steps:()=>[
+      {find:()=>q("button","Beauty"), text:"Pick a category."},
+      {find:()=>q("button","Most sold"), text:"Sort by most sold, growing fastest or best commission."},
+      {find:()=>q("button","Add to my products"), text:"Like one? Tap + Add to my products to keep it."},
+      {find:()=>q("button","Make a video"), text:"Tap 🎬 Make a video and your character shows it off."}
+    ]},
+    dckit:{title:"Set up Director Mode", steps:()=>[
+      {find:()=>q("button","Copy the Dream Cast Installer"), text:"Tap Copy the Dream Cast Installer. That's the only thing to copy."},
+      {find:()=>q("summary","Peek inside"), text:"Curious what it says? Peek inside. You don't need to read it."},
+      {tip:true, find:()=>null, text:"Now open Claude, start a new chat, paste it and tap send. Claude walks you through the rest. Lesson 11 shows every step."}
+    ]},
     story:{title:"Story Room", steps:()=>{
       const r=$("sr"), v=(typeof sr!=="undefined"&&sr&&sr.view)||"list", T=t=>()=>byText(r,t);
       if(v==="s1") return [
@@ -4180,12 +4231,13 @@ body.dm-open #dmFab,body.dm-touring #dmFab{display:none}
     tip.append(mk("div","dm-k",opts.kicker||"Dramatina")); tip.append(mk("div",null,html));
     const row=mk("div","dm-row"); (opts.buttons||[]).forEach(b=>{ const x=mk("button",b.go?"go":(b.skip?"dm-skip":""),b.t); x.type="button"; x.onclick=b.on; row.append(x); }); tip.append(row);
     const place=()=>{
-      if(target && vis(target)){ const r=target.getBoundingClientRect(), p=8; Object.assign(s.style,{display:"block",left:(r.left-p)+"px",top:(r.top-p)+"px",width:(r.width+2*p)+"px",height:(r.height+2*p)+"px"});
+      if(target && vis(target)){ const r=rectOf(target), p=8; Object.assign(s.style,{display:"block",left:(r.left-p)+"px",top:(r.top-p)+"px",width:(r.width+2*p)+"px",height:(r.height+2*p)+"px"});
         const tw=tip.offsetWidth, th=tip.offsetHeight, below=r.bottom+16+th<innerHeight;
         tip.style.left=Math.max(12,Math.min(innerWidth-tw-12,r.left))+"px"; tip.style.top=(below? r.bottom+16 : Math.max(12,r.top-th-16))+"px"; }
       else { s.style.display="none"; tip.style.left=Math.max(12,(innerWidth-tip.offsetWidth)/2)+"px"; tip.style.top=Math.max(12,(innerHeight-tip.offsetHeight)/2)+"px"; }
     };
-    if(target && vis(target)){ const r=target.getBoundingClientRect(); if(r.top<70||r.bottom>innerHeight-120) target.scrollIntoView({block:"center",behavior:"smooth"}); }
+    if(target && vis(target)){ const r=rectOf(target); if(r.top<70||r.bottom>innerHeight-120) target.scrollIntoView({block:"center",behavior:"smooth"});
+      const w=target.ownerDocument.defaultView; if(w!==window && !w.__dmScroll){ w.__dmScroll=1; w.addEventListener("scroll",()=>spotOn.place&&spotOn.place(),true); } }
     place(); setTimeout(place,350); setTimeout(place,700); spotOn.place=place;
   }
   function spotOff(){ const s=$("dmSpot"), t=$("dmTip"); if(s) s.remove(); if(t) t.remove(); document.body.classList.remove("dm-touring"); tour=null; spotOn.place=null; }
@@ -4201,7 +4253,7 @@ body.dm-open #dmFab,body.dm-touring #dmFab{display:none}
   }
   function showStep(dir){
     dir=dir||1; let el=null;
-    while(tour.i>=0 && tour.i<tour.use.length){ el=tour.use[tour.i].s.find(); if(el) break; tour.i+=dir; }
+    while(tour.i>=0 && tour.i<tour.use.length){ const st=tour.use[tour.i].s; el=st.find(); if(el||st.tip) break; tour.i+=dir; }
     if(tour.i<0){ tour.i=0; return showStep(1); }
     if(tour.i>=tour.use.length){ spotOff(); return; }
     const {use,i,title}=tour, x=use[i], last=i===use.length-1;
@@ -4215,11 +4267,11 @@ body.dm-open #dmFab,body.dm-touring #dmFab{display:none}
   function closePanel(){ $("dmPanel").hidden=true; document.body.classList.remove("dm-open"); $("dmFab").setAttribute("aria-expanded","false"); }
   function openPanel(){ draw(); $("dmPanel").hidden=false; document.body.classList.add("dm-open"); $("dmFab").setAttribute("aria-expanded","true"); }
   $("dmFab").onclick=openPanel;
-  function seeList(){ const p=paneEl(); if(!p) return []; const out=[]; const seen=new Set();
-    p.querySelectorAll("button,a.btn,a.sr-btn,summary,.door,.cr-card").forEach(e=>{ if(!vis(e)) return; const t=(e.textContent||"").replace(/\s+/g," ").trim(); if(t.length<2||t.length>60||seen.has(t)) return; seen.add(t); out.push(t); });
+  function seeList(){ const rs=roots(); if(!rs.length) return []; const out=[]; const seen=new Set();
+    rs.forEach(p=>p.querySelectorAll("button,a.btn,a.sr-btn,summary,.door,.cr-card").forEach(e=>{ if(!vis(e)) return; const t=(e.textContent||"").replace(/\s+/g," ").trim(); if(t.length<2||t.length>60||seen.has(t)) return; seen.add(t); out.push(t); }));
     return out.slice(0,40); }
-  function findLabel(lbl){ const p=paneEl(); if(!p||!lbl) return null; const t=lbl.trim().toLowerCase();
-    const all=[...p.querySelectorAll("button,a,summary,.door,.cr-card")].filter(vis);
+  function findLabel(lbl){ const rs=roots(); if(!rs.length||!lbl) return null; const t=lbl.trim().toLowerCase();
+    const all=rs.flatMap(p=>[...p.querySelectorAll("button,a,summary,.door,.cr-card")]).filter(vis);
     return all.find(e=>(e.textContent||"").replace(/\s+/g," ").trim().toLowerCase()===t) || all.find(e=>(e.textContent||"").toLowerCase().includes(t)) || null; }
   function lessonBtn(id){ const L=(typeof CR_LESSONS!=="undefined"?CR_LESSONS:[])[id-1]; if(!L) return null;
     const b=mk("button","dm-btn"); b.type="button"; b.innerHTML="<span aria-hidden='true'>▶</span>"; const s=mk("span"); s.append(mk("span",null,"Lesson "+id+": "+L.t), mk("small",null,L.len+" · plays right here")); b.append(s);
