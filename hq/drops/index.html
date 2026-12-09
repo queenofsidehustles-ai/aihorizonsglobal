@@ -306,7 +306,7 @@ function card(it,k){
 function render(){
   $("#rail").innerHTML=C.map(cover).join("");
   shown=cur.items.map((it,k)=>({it,k})).filter(o=>media(o.it));
-  $("#view").innerHTML=`<div class="bar"><div><h2>${esc(cur.name)}</h2><p class="sub">${esc(cur.sub)}</p></div>${shown.length?'<button class="btn" id="showBtn">Show mode for the live</button>':''}${BR&&BR.isHost&&BR.isHost()&&BR.make&&cur.items.some(it=>!media(it))?`<button class="btn ghost" id="sampleBtn">⭐ Host: make sample pictures (${cur.items.filter(it=>!media(it)).length})</button>`:''}</div>
+  $("#view").innerHTML=`<div class="bar"><div><h2>${esc(cur.name)}</h2><p class="sub">${esc(cur.sub)}</p></div>${shown.length?'<button class="btn" id="showBtn">Show mode</button>':''}${BR&&BR.isHost&&BR.isHost()&&BR.make&&cur.items.some(it=>!media(it))?`<button class="btn ghost" id="sampleBtn">⭐ Host: make sample pictures (${cur.items.filter(it=>!media(it)).length})</button>`:''}</div>
   <div class="grid">${cur.items.map(card).join("")}</div>
   ${shown.length<cur.items.length?'<div class="note">These tiles are waiting for Simone. Copy scene into Dream Cast for the picture, then Copy motion into Flow with that picture to bring her to life.</div>':''}`;
 }
