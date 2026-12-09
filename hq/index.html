@@ -327,6 +327,10 @@ background:radial-gradient(900px 520px at 8% -8%,rgba(122,15,85,.06),transparent
 .sr-opts{display:flex;flex-wrap:wrap;gap:9px;margin-top:10px}
 .sr-o{min-height:44px;padding:0 16px;border-radius:999px;font-weight:700;font-size:15px;cursor:pointer;color:var(--plum);background:linear-gradient(180deg,#fff,#f4f0f3);border:1px solid #d9cfd6;box-shadow:inset 0 1px 0 #fff,0 2px 0 #d9cfd6,0 5px 10px rgba(36,26,43,.08)}
 .sr-o[aria-pressed="true"]{color:#fff;background:linear-gradient(135deg,var(--p1),var(--p2));border-color:var(--p2);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 3px 0 #2f0d33,0 8px 14px rgba(74,22,80,.35)}
+html:not(.dk) body.lite{color-scheme:light}
+html:not(.dk) body.lite input[type=checkbox]{accent-color:#7a0f55}
+.sr-band .sr-o{color:#fff;background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.35);box-shadow:none}
+.sr-band .sr-o[aria-pressed="true"]{color:var(--plum);background:#fff;border-color:#fff;box-shadow:0 0 0 3px rgba(242,217,166,.75)}
 .sr-help{min-height:44px;padding:0 14px;border-radius:999px;background:transparent;border:1px dashed #8a6410;color:#8a6410;font-weight:700;font-size:14px;cursor:pointer}
 .sr-btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 22px;border-radius:13px;border:none;cursor:pointer;font-weight:800;font-size:15px;color:#fff;text-decoration:none;background:linear-gradient(135deg,var(--p1),var(--p2));box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 4px 0 #2f0d33,0 12px 22px rgba(74,22,80,.4)}
 .sr-btn.line{background:#fff;color:#8f1a5f;border:1px solid var(--p2);box-shadow:none}
@@ -352,12 +356,12 @@ background:radial-gradient(900px 520px at 8% -8%,rgba(122,15,85,.06),transparent
 .sr-check input{width:20px;height:20px}
 .studio-tabs{grid-template-columns:repeat(4,minmax(0,1fr))}
 .drops-frame{width:100%;height:calc(100vh - 190px);min-height:620px;border:0;border-radius:18px;background:#19131a;display:block}
+label.btn.ghost:has(#hpImgFile){display:inline-block;max-width:100%;white-space:normal;margin-top:4px}
 @media (max-width:700px){
   .drops-frame{height:calc(100dvh - 84px);min-height:0;border-radius:12px}
   .sr-say{display:inline;-webkit-box-decoration-break:clone;box-decoration-break:clone;line-height:1.9;padding:3px 8px}
   #hpCats{display:flex;flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:6px}
   #hpCats .chip{flex:0 0 auto}
-  label.btn.ghost:has(#hpImgFile){display:inline-block;max-width:100%;white-space:normal;margin-top:4px}
 }
 @media (max-width:900px){.studio-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:640px){.studio-tabs{grid-template-columns:1fr}.sr{padding:10px}.sr-pic{width:96px;height:171px}}
@@ -430,7 +434,7 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
 
 <header class="top">
   <div class="brand"><img src="/images/sos-logo.png" alt="SOS: Systems Over Stress"><span class="t">SOS HQ</span></div>
-  <div class="status"><span class="hi" id="hiName" hidden></span><span class="pulse"></span><span id="statusText">COMMAND DECK</span><button class="dktog" id="dkTog" type="button" aria-pressed="false">🌙 Dark</button><button class="linkbtn" id="signOut" type="button" hidden>Sign out</button></div>
+  <div class="status"><span class="hi" id="hiName" hidden></span><span class="pulse"></span><span id="statusText"></span><button class="dktog" id="dkTog" type="button" aria-pressed="false">🌙 Dark</button><button class="linkbtn" id="signOut" type="button" hidden>Sign out</button></div>
 </header>
 
 <!-- Sign-in -->
@@ -447,11 +451,11 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
       <label for="password">Password</label>
       <input id="password" type="password" autocomplete="current-password" placeholder="Your password">
       <button class="btn" id="pwSignin" type="button">Sign in</button>
-      <button class="linkbtn" id="codeStart" type="button">First time here, or forgot your password? Get a 6-digit code</button>
+      <button class="linkbtn" id="codeStart" type="button">First time here, or forgot your password? Get a sign-in code</button>
     </div>
     <div id="codeStep" class="gstep" hidden>
-      <label for="code">We emailed a 6-digit code to <b id="codeEmail"></b></label>
-      <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="123456">
+      <label for="code">We emailed a sign-in code to <b id="codeEmail"></b></label>
+      <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="Type the code from your email">
       <button class="btn" id="codeVerify" type="button">Continue</button>
       <button class="linkbtn" id="codeBack" type="button">← Back</button>
     </div>
@@ -522,7 +526,7 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
 
     <!-- HOME: two doors -->
     <section data-pane="home" hidden>
-      <div class="hero"><div class="eyebrow">● Welcome to your HQ</div><h1 id="homeHi">Where do you want to start?</h1><p id="homeSub">Pick the one you came for. You can add the other any time.</p></div>
+      <div class="hero"><div class="eyebrow" id="homeEye">● Welcome to your HQ</div><h1 id="homeHi">Where do you want to start?</h1><p id="homeSub">Pick the one you came for. You can add the other any time.</p></div>
       <div class="doors" id="homeDoors">
         <a class="door dc" href="#builder">
           <span class="door-k">Dream Cast</span>
@@ -547,10 +551,11 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
           <a class="door dc" href="#drops"><span class="door-k">Step 2</span><b>Make pictures</b><span>Pick a look and tap Make it here. She appears in it in about a minute.</span><span class="door-go">Open scenes →</span></a>
           <a class="door dc" href="#creations"><span class="door-k">Step 3</span><b>Make it move</b><span>Under any picture in My creations, tap Make it move. The clip lands right next to it.</span><span class="door-go">Open videos →</span></a>
           <a class="door dc" href="#story"><span class="door-k">Step 4</span><b>Plan a mini series</b><span>Tap your choices in the Story Room and get the story, the cast and every episode.</span><span class="door-go">Open Story Room →</span></a>
+          <a class="door dc" href="#dckit"><span class="door-k">Optional · Claude</span><b>Set up your studio in Claude</b><span>Want Claude to film your episodes (Director Mode)? One paste sets it up. Needs a paid Claude plan.</span><span class="door-go">Set it up →</span></a>
         </div>
         <details class="mk-alt" open style="margin:14px 0"><summary>Lessons and classes</summary>
         <div class="home-lessons">
-          <div class="hl-top"><span class="door-k">Start here · 4 short lessons</span><b>Watch these first, then make your series</b><span>Short guided lessons with Monica. Stuck later? Open the Help desk any time.</span></div>
+          <div class="hl-top"><span class="door-k">Start here · short lessons</span><b>Watch these first, then make your series</b><span>Short guided lessons with Monica. Stuck later? Open the Help desk any time.</span></div>
           <div class="hl-grid">
             <div class="lesson"><video controls preload="none" playsinline poster="media/dream-cast-lesson-1.jpg" src="media/dream-cast-lesson-1.mp4"></video><span class="door-k">Lesson 1 · 1:34</span><b>Plan your series</b><span>Connect Dream Cast, tap your story, and learn the hook, drama and cliffhanger.</span></div>
             <div class="lesson"><video controls preload="none" playsinline poster="media/dream-cast-lesson-2.jpg" src="media/dream-cast-lesson-2.mp4?v=2"></video><span class="door-k">Lesson 2 · 1:34</span><b>Build your cast and storyboard</b><span>Give your characters faces and voices that stay the same, then make every scene picture.</span></div>
@@ -757,7 +762,7 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
             <li>On your computer, in Claude, say: <i>"Director Mode: Episode 1 of [your series]."</i> It tells you the cost first and waits for your yes.</li>
             <li>It films every clip, shows them to you, then puts the episode together in the same chat.</li>
           </ol>
-          <p class="tiny">Director Mode needs the free "Claude in Chrome" add-on on a computer. Full steps: <a href="#kit">Mini Story Quick Start</a> in your kit.</p></div>
+          <p class="tiny">Director Mode needs the free "Claude in Chrome" add-on on a computer. One-time setup: <a href="#dckit">Set up your studio</a> (one paste in Claude).</p></div>
       </div>
       <div class="panel" style="margin-top:12px">
         <div class="tag">Plan it first · storyboard</div><h2 style="margin-top:6px">Plan a short video, scene by scene</h2>
@@ -931,7 +936,7 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
   const fit=()=>{ stage.style.transform=`scale(${wrap.clientWidth/640})`; };
   new ResizeObserver(fit).observe(wrap); fit();
   const STEPS=[
-    "1. In HQ, tap “Show my Dream Cast link,” then “Copy my link.”",
+    "1. In your studio, tap “Show my Dream Cast link,” then “Copy my link.”",
     "2. Open ChatGPT and tap Plugins on the left.",
     "3. Tap Add (top right), then “Add custom MCP server.”",
     "4. Name it Dream Cast, paste your link, pick “No authentication,” tick the box, tap “Create as a plugin.”",
@@ -1533,11 +1538,11 @@ $("googleBtn").onclick = async () => {
 $("pwSignin").onclick = async () => {
   const email = getEmail(); if(!email) return;
   const password = $("password").value;
-  if(!password){ msg("Type your password, or tap \"Get a 6-digit code\" if you don't have one yet."); return; }
+  if(!password){ msg("Type your password, or tap \"Get a sign-in code\" if you don't have one yet."); return; }
   busy("pwSignin", true); msg("Signing in…");
   const { error } = await sb.auth.signInWithPassword({ email, password });
   busy("pwSignin", false);
-  if (error) msg(/invalid/i.test(error.message) ? "That email and password don't match. First time, or forgot it? Tap \"Get a 6-digit code\" below." : "Couldn't sign in: " + error.message);
+  if (error) msg(/invalid/i.test(error.message) ? "That email and password don't match. First time, or forgot it? Tap \"Get a sign-in code\" below." : "Couldn't sign in: " + error.message);
 };
 $("password").addEventListener("keydown", e => { if(e.key === "Enter") $("pwSignin").click(); });
 $("codeStart").onclick = async () => {
@@ -1572,7 +1577,7 @@ $("newPwSave").onclick = async () => {
   toast("Password saved ✓"); finishSignin();
 };
 $("newPwSkip").onclick = finishSignin;
-$("signOut").onclick = async () => { await sb.auth.signOut(); location.hash=""; location.reload(); };
+$("signOut").onclick = async () => { await sb.auth.signOut({scope:"local"}); location.hash=""; location.reload(); };
 
 // Read any error Supabase put in the link (e.g. expired link), then clean the URL.
 const linkErr = (() => {
@@ -1593,7 +1598,7 @@ async function boot(session){
   if(!session){
     booting = false;
     $("gateSignin").hidden=false; $("statusText").textContent="SIGN IN";
-    if (linkErr) $("signinMsg").textContent = "That sign-in didn't go through. Try Google, or get a 6-digit code below.";
+    if (linkErr) $("signinMsg").textContent = "That sign-in didn't go through. Try Google, or get a sign-in code below.";
     return;
   }
   $("gateSignin").hidden=true;
@@ -1604,7 +1609,7 @@ async function boot(session){
   isHost = !!acc.host; $("hostNav").hidden = !isHost;
   try{ const { data:cs } = await sb.rpc("can_set_samples"); canSample = cs===true; }catch(e){ canSample = isHost; }
   if(isHost){ sb.from("help_requests").select("id",{count:"exact",head:true}).eq("status","open").then(({count})=>{ if(count){ $("hostNav").lastChild.textContent = "Host panel ("+count+")"; toast(count+" help request"+(count>1?"s":"")+" waiting for you"); } }); }
-  $("app").hidden=false; $("statusText").textContent="COMMAND DECK ONLINE";
+  $("app").hidden=false; $("statusText").textContent= hqView==="dc" ? "STUDIO OPEN" : "COMMAND DECK ONLINE";
   await ensureMe(); setupCommunity(); loadWaits(); await viewInit(); route();
 }
 sb.auth.onAuthStateChange((evt, session) => {
@@ -1670,7 +1675,8 @@ function viewApply(){
   $("homeDc").hidden = hqView!=="dc"; $("homeBiz").hidden = hqView!=="biz"; $("homeView").hidden = !hqView;
   $("homeViewNow").textContent = hqView==="dc" ? "content only" : hqView==="biz" ? "business only" : "both";
   const n=myFirst(), hi=$("homeHi"), sub=$("homeSub");
-  if(hqView==="dc"){ hi.textContent=(n ? n+", let's" : "Let's")+" make your character."; sub.textContent="New here? Watch the 4 short lessons below first, then start with Step 1."; }
+  { const ey=$("homeEye"); if(ey) ey.textContent = hqView==="dc" ? "● Welcome to your studio" : "● Welcome to your HQ"; }
+  if(hqView==="dc"){ hi.textContent=(n ? n+", let's" : "Let's")+" make your character."; sub.textContent="New here? Watch the short lessons below first, then start with Step 1."; }
   else if(hqView==="biz"){ hi.textContent=(n ? n+", let's" : "Let's")+" get your team hired."; sub.textContent="Two steps. Your team checks in here once it's set up."; }
   else if(hqView==="both"){ hi.textContent=(n ? n+", where" : "Where")+" do you want to go?"; sub.textContent="Both sides are in your menu."; }
   else { hi.textContent=(n ? n+", where" : "Where")+" do you want to start?"; sub.textContent="Pick the one you came for. You can add the other any time."; }
@@ -1992,7 +1998,7 @@ function srDrawBoard(box){
   const band=el("div","sr-band"); band.style.marginTop="14px"; band.append(el("div","sr-q","Want it filmed and put together for you?"));
   band.append(el("div","sub", tool==="Flow" ? "Director Mode: Claude opens Flow in your Chrome, films every clip, then joins them into one finished episode. You approve the cost first." : "Director Mode is tested on Flow. On "+(tool==="Another tool"?"other tools":tool)+" it can try, and will ask you when it needs help."));
   const dol=el("ol"); dol.style.cssText="margin:10px 0 0;padding-left:20px;line-height:1.6";
-  const d0=el("li"); d0.append(Object.assign(el("b",null,"First time only: "),{}), "open "); const dk=el("a",null,"Dream Cast Installer"); dk.href="#dckit"; dk.style.cssText="color:#8f1a5f;font-weight:700"; d0.append(dk, ", copy it, paste it in Claude, and say yes to the update. Skip this after the first time.");
+  const d0=el("li"); d0.append(Object.assign(el("b",null,"First time only: "),{}), "open "); const dk=el("a",null,"Dream Cast Installer"); dk.href="#dckit"; dk.style.cssText="color:#f2d9a6;font-weight:700;text-decoration:underline"; d0.append(dk, ", copy it, paste it in Claude, and say yes to the update. Skip this after the first time.");
   const d1=el("li"); d1.append("On your computer, open Claude (it needs the free Claude in Chrome add-on)."); const d2=el("li"); d2.append("Say: "); d2.append(Object.assign(el("span","sr-say",dsay),{style:"color:#2a1438"}));
   dol.append(d0,d1,d2, el("li",null,"Claude opens this page, reads the Director packet below, tells you the credits, and waits for your yes. Then it films, shows you the clips, and puts the episode together.")); band.append(dol);
   const br=el("div","sr-row"); br.style.marginTop="12px"; br.append(srCopyBtn("Copy what to say in Claude", dsay, "gold sm"), srBtn("I filmed my clips myself. Next","line sm",()=>srGo("finish"))); band.append(br); box.append(band);
@@ -2086,6 +2092,7 @@ async function mkRun(body, say, retried){
   let s; try{ s = await mkCall({ action:"start", ...body }); }catch(e){ if(say) say(""); if(e && e.message==="nokey") mkNoKey(); else mkErr(MK_DOWN); return null; }
   const again = async () => { if(say) say("kie.ai is busy. Trying again in 20s…"); await mkSleep(20000); return mkRun(body, say, true); };
   if(!s.ok){ const busy=mkBusy(s.error+" "+(s.detail||"")); if(!retried && busy) return again(); mkErr(busy ? MK_DOWN : (s.error||"Couldn't start. Tap again.")); if(say) say(""); return null; }
+  if(say) say("Making it… about a minute");
   const r = await mkWait(s.job_id, say, true);
   if(r && r.failed){ const busy=mkBusy(r.error); if(!retried && busy) return again(); mkErr(busy ? MK_DOWN : (r.error||"That one didn't work. Tap again. It cost nothing.")); return null; }
   if(r && !retried && (body.mode==="scene" || body.mode==="move") && !body.quiet) mkOk(body.mode==="move" ? "Your clip is ready ✓" : "Your picture is ready ✓");
@@ -2449,7 +2456,7 @@ function drawHot(){
     const top=el("div"); top.style.cssText="display:flex;gap:10px;align-items:flex-start";
     top.append(el("b",null,"#"+(i+1)));
     const t=el("div"); t.style.flex="1";
-    const name=r.url?el("a",null,r.title):el("span",null,r.title); if(r.url){ name.href=r.url; name.target="_blank"; name.rel="noopener noreferrer"; } name.style.fontWeight="700";
+    const name=r.url?el("a",null,r.title):el("span",null,r.title); if(r.url){ name.href=r.url; name.target="_blank"; name.rel="noopener noreferrer"; } name.style.cssText="font-weight:700;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden"; name.title=r.title;
     t.append(name);
     const g=r.growth_pct==null?"":(r.growth_pct>=0?" · 📈 +":" · 📉 ")+Math.round(r.growth_pct)+"%";
     t.append(el("div","tiny",(r.price!=null?"$"+Number(r.price).toFixed(2)+" · ":"")+fmtN(r.units_sold)+" sold this week"+g+(r.commission_pct!=null?" · 💰 "+r.commission_pct+"% commission":"")));
