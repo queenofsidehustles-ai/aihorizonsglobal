@@ -398,6 +398,37 @@ body.lite .hero h1{color:#fff}
 .home-lessons .door-k{font-family:var(--mono);font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:#8f1a5f}
 .home-lessons b{font-family:var(--disp);font-size:clamp(15px,1.8vw,19px);letter-spacing:.03em}
 .home-lessons span:not(.door-k){color:#5f5563;font-size:14px}
+
+/* Classroom */
+.cr-start{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:18px;align-items:center;padding:16px;border-radius:20px;margin-bottom:14px;text-decoration:none;background:linear-gradient(180deg,#fff,#fbf9fa);border:1px solid #e6e0e4;box-shadow:0 10px 24px rgba(36,26,43,.08);color:#241a2b}
+.cr-start img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:14px;display:block}
+.cr-start>div{display:flex;flex-direction:column;gap:8px}
+.cr-start .door-k,.cr-card .door-k,.cr-mhead .door-k{font-family:var(--mono);font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:#8f1a5f}
+.cr-start b{font-family:var(--disp);font-size:clamp(17px,2.2vw,22px);letter-spacing:.03em}
+.cr-start span:not(.door-k){color:#5f5563;font-size:14.5px}
+.cr-start .door-go{color:#7a0f55!important;font-weight:700}
+@media (max-width:720px){.cr-start{grid-template-columns:1fr}}
+.cr-prog{margin:4px 0 16px;color:#5f5563;font-size:15px}
+.cr-bar{height:8px;border-radius:8px;background:#efe6ec;overflow:hidden;margin-top:6px}.cr-bar i{display:block;height:100%;background:linear-gradient(90deg,#a81f6e,#d4a64a);border-radius:8px}
+.cr-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+@media (max-width:720px){.cr-grid{grid-template-columns:1fr}}
+.cr-card{display:flex;flex-direction:column;gap:6px;padding:0 0 14px;border-radius:18px;overflow:hidden;background:#fff;border:1px solid #e6e0e4;box-shadow:0 10px 24px rgba(36,26,43,.08);color:#241a2b;text-align:left;cursor:pointer;font:inherit}
+button.cr-card{width:100%}
+.cr-card:hover{transform:translateY(-2px);box-shadow:0 14px 30px rgba(36,26,43,.12)}
+.cr-card img,.cr-card video{width:100%;aspect-ratio:16/9;object-fit:cover;display:block;background:#2a1438}
+.cr-card .cr-in{display:flex;flex-direction:column;gap:6px;padding:4px 16px 0}
+.cr-card b{font-family:var(--disp);font-size:clamp(16px,2vw,19px);letter-spacing:.03em}
+.cr-card .cr-sub{color:#5f5563;font-size:14px}
+.cr-card.done .door-k::after{content:"  ✓ done";color:#2e7d4f;letter-spacing:.1em}
+.cr-lesson{cursor:default}
+.cr-lesson .cr-play{position:relative;display:block;border:0;padding:0;background:none;cursor:pointer;width:100%}
+.cr-lesson .cr-play::after{content:"▶";position:absolute;left:80%;top:53%;transform:translate(-50%,-50%);width:64px;height:64px;border-radius:50%;background:rgba(122,15,85,.88);color:#fff;font-size:24px;display:flex;align-items:center;justify-content:center;padding-left:4px;box-shadow:0 6px 18px rgba(0,0,0,.3)}
+.cr-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:6px}
+.cr-row .btn{padding:8px 14px;font-size:14px}
+.cr-done{background:#fff!important;color:#7a0f55!important;border:1.5px solid #7a0f55!important}
+.cr-done.on{background:#2e7d4f!important;color:#fff!important;border-color:#2e7d4f!important}
+.cr-back{margin:0 0 14px}
+.cr-mhead{margin:0 0 14px;color:#241a2b}.cr-mhead h2{margin:4px 0}
 .hl-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 .hl-grid .lesson{display:flex;flex-direction:column;gap:6px}
 .hl-grid video{width:100%;aspect-ratio:16/9;border-radius:14px;background:#2a1438;display:block;margin-bottom:4px}
@@ -430,7 +461,7 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
 .sc-goal[aria-pressed="true"]{border-color:#ff5fa2;box-shadow:0 0 0 3px rgba(255,95,162,.35)}
 .sc-goal.plain{background:linear-gradient(135deg,#4a1c52,#8a2a6a)}
 </style></head><body>
-<script>(function(){ try{ var d=new URLSearchParams(location.search).get("door")||localStorage.getItem("sos_door"); var h=location.hash.slice(1), dcPane=["builder","scenes","series","story","drops","creations","products","dckit"].indexOf(h)>-1; if(d!=="biz"&&(d!=="both"||dcPane||!h)) document.body.classList.add("lite"); if(d==="dc") document.body.classList.add("only-dc"); }catch(e){ document.body.classList.add("lite"); } })();</script>
+<script>(function(){ try{ var d=new URLSearchParams(location.search).get("door")||localStorage.getItem("sos_door"); var h=location.hash.slice(1), dcPane=["classroom","builder","scenes","series","story","drops","creations","products","dckit"].indexOf(h)>-1; if(d!=="biz"&&(d!=="both"||dcPane||!h)) document.body.classList.add("lite"); if(d==="dc") document.body.classList.add("only-dc"); }catch(e){ document.body.classList.add("lite"); } })();</script>
 
 <header class="top">
   <div class="brand"><img src="/images/sos-logo.png" alt="SOS: Systems Over Stress"><span class="t">SOS HQ</span></div>
@@ -498,6 +529,7 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
     <a href="#team" data-view="team" class="biznav"><span class="ic">◈</span>My AI Team</a>
     <a href="#kit" data-view="kit" class="biznav"><span class="ic">▣</span>Team Installer</a>
     <div class="navlbl dc">Dream Cast · make my content</div>
+    <a href="#classroom" data-view="classroom" class="dcnav"><span class="ic">▶</span>Classroom</a>
     <a href="#builder" data-view="builder" class="dcnav"><span class="ic">1</span>My characters</a>
     <a href="#drops" data-view="drops" data-views="drops scenes" class="dcnav"><span class="ic">2</span>Make pictures</a>
     <a href="#creations" data-view="creations" data-views="creations series" class="dcnav"><span class="ic">3</span>My creations</a>
@@ -546,6 +578,10 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
       <p class="tiny" id="homeDoorsNote" style="margin-top:12px">Not sure? Pick one now. Both are included and you can switch any time.</p>
 
       <div id="homeDc" hidden>
+        <a class="cr-start" href="#classroom">
+          <img src="media/dream-cast-module-1.jpg" alt="" loading="lazy">
+          <div><span class="door-k">Start here · your Classroom</span><b>12 short lessons with Monica</b><span id="crHomeProg">Watch them in order, then make your series. Stuck later? Open the Help desk any time.</span><span class="door-go">Open my Classroom →</span></div>
+        </a>
         <div class="doors">
           <a class="door dc" href="#builder"><span class="door-k">Step 1</span><b>Make your character</b><span>Design her by tapping, then make her picture right here. Her face is saved for every picture.</span><span class="door-go">Start here →</span></a>
           <a class="door dc" href="#drops"><span class="door-k">Step 2</span><b>Make pictures</b><span>Pick a look and tap Make it here. She appears in it in about a minute.</span><span class="door-go">Open scenes →</span></a>
@@ -553,34 +589,6 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
           <a class="door dc" href="#story"><span class="door-k">Step 4</span><b>Plan a mini series</b><span>Tap your choices in the Story Room and get the story, the cast and every episode.</span><span class="door-go">Open Story Room →</span></a>
           <a class="door dc" href="#dckit"><span class="door-k">Optional · Claude</span><b>Set up your studio in Claude</b><span>Want Claude to film your episodes (Director Mode)? One paste sets it up. Needs a paid Claude plan.</span><span class="door-go">Set it up →</span></a>
         </div>
-        <details class="mk-alt" open style="margin:14px 0"><summary>Lessons and classes</summary>
-        <div class="home-lessons">
-          <div class="hl-top"><span class="door-k">Start here · short lessons</span><b>Watch these in order, then make your series</b><span>Twelve short lessons with Monica. Lessons 11 and 12 are optional. Stuck later? Open the Help desk any time.</span></div>
-          <div class="hl-grid">
-            <div class="lesson"><video controls preload="none" playsinline poster="media/dream-cast-p2-lesson-1.jpg" src="media/dream-cast-p2-lesson-1.mp4"></video><span class="door-k">Lesson 1 · 2:20</span><b>Welcome, setup and what it costs</b><span>Your two keys, what everything costs, and your path through the lessons.</span></div>
-            <div class="lesson"><video controls preload="none" playsinline poster="media/dream-cast-p2-lesson-2.jpg" src="media/dream-cast-p2-lesson-2.mp4"></video><span class="door-k">Lesson 2 · 1:17</span><b>Make your character</b><span>Build your star by tapping. Her face stays the same in every picture.</span></div>
-            <div class="lesson"><video controls preload="none" playsinline poster="media/dream-cast-p2-lesson-3.jpg" src="media/dream-cast-p2-lesson-3.mp4"></video><span class="door-k">Lesson 3 · 1:05</span><b>Make pictures with Scene Drops</b><span>Pick a look, tap Make it here, and she appears in about a minute.</span></div>
-            <div class="lesson"><video controls preload="none" playsinline poster="media/dream-cast-p2-lesson-4.jpg" src="media/dream-cast-p2-lesson-4.mp4"></video><span class="door-k">Lesson 4 · 1:08</span><b>Make it move</b><span>Turn any picture into a short clip. She walks, smiles and even talks.</span></div>
-            <div class="lesson"><video controls preload="none" playsinline poster="media/dream-cast-p2-lesson-5.jpg" src="media/dream-cast-p2-lesson-5.mp4"></video><span class="door-k">Lesson 5 · 1:17</span><b>TikTok Shop product videos</b><span>See what's selling, then have your character show it off.</span></div>
-            <div class="lesson"><video controls preload="none" playsinline poster="media/dream-cast-p2-lesson-6.jpg" src="media/dream-cast-p2-lesson-6.mp4"></video><span class="door-k">Lesson 6 · 1:23</span><b>Connect Dream Cast to ChatGPT</b><span>A one-time setup, one tap at a time.</span></div>
-            <div class="lesson"><video controls preload="none" playsinline poster="media/dream-cast-p2-lesson-7.jpg" src="media/dream-cast-p2-lesson-7.mp4"></video><span class="door-k">Lesson 7 · 1:52</span><b>Story Room: write your series</b><span>Tap your choices and ChatGPT writes every episode.</span></div>
-            <div class="lesson"><video controls preload="none" playsinline poster="media/dream-cast-p2-lesson-8.jpg" src="media/dream-cast-p2-lesson-8.mp4"></video><span class="door-k">Lesson 8 · 1:15</span><b>Storyboard and scene pictures</b><span>Your episode drawn out scene by scene, made for you.</span></div>
-            <div class="lesson"><video controls preload="none" playsinline poster="media/dream-cast-p2-lesson-9.jpg" src="media/dream-cast-p2-lesson-9.mp4"></video><span class="door-k">Lesson 9 · 1:18</span><b>Finished episode with Story Panels</b><span>Voices, captions and a slow cinematic zoom, for free.</span></div>
-            <div class="lesson"><video controls preload="none" playsinline poster="media/dream-cast-p2-lesson-10.jpg" src="media/dream-cast-p2-lesson-10.mp4"></video><span class="door-k">Lesson 10 · 1:59</span><b>The ChatGPT way, start to finish</b><span>Do almost everything inside ChatGPT, no kie.ai key.</span></div>
-            <div class="lesson"><video controls preload="none" playsinline poster="media/dream-cast-p2-lesson-11.jpg" src="media/dream-cast-p2-lesson-11.mp4"></video><span class="door-k">Lesson 11 · 4:46</span><b>Director Mode setup, one time</b><span>Optional. Set up Claude to film your episodes. Needs a paid Claude plan.</span></div>
-            <div class="lesson"><video controls preload="none" playsinline poster="media/dream-cast-p2-lesson-12.jpg" src="media/dream-cast-p2-lesson-12.mp4"></video><span class="door-k">Lesson 12 · 1:47</span><b>Director Mode: let Claude film it</b><span>Optional. Claude films your episode while you sip your tea.</span></div>
-          </div>
-        </div>
-        <div class="home-lessons">
-          <div class="hl-top"><span class="door-k">Classes · step by step</span><b>Follow along, one tap at a time</b><span>Each class shows every tap on screen. Watch, pause, and do it with me.</span></div>
-          <div class="hl-grid">
-            <div class="lesson"><video controls preload="none" playsinline poster="media/dream-cast-class-1.jpg" src="media/dream-cast-class-1.mp4"></video><span class="door-k">Class 1 · 1:35</span><b>Make your character</b><span>Name her, tap her look, keep her and save her sheet. Her face stays the same.</span></div>
-            <div class="lesson"><video controls preload="none" playsinline poster="media/dream-cast-class-3.jpg" src="media/dream-cast-class-3.mp4"></video><span class="door-k">Class 3 · 1:15</span><b>A week of posts with Scene Drops</b><span>Pick looks, make your shoot list in ChatGPT, and find every picture in My creations.</span></div>
-            <div class="lesson"><video controls preload="none" playsinline poster="media/dream-cast-class-8.jpg" src="media/dream-cast-class-8.mp4"></video><span class="door-k">Class 8 · 2:21</span><b>Build a mini series</b><span>Story Room to finished episode: cast, voices, scene pictures and Story Panels.</span></div>
-          </div>
-          <p class="tiny" style="margin:10px 0 0">More classes coming soon: your AI twin, the cartoon look, talking videos and story ads.</p>
-        </div>
-        </details>
         <div class="panel home-bonus"><div><b>Also in your membership: Build Your AI Team</b><p class="tiny" style="margin:4px 0 0">Five AI employees that help run a small business. It's tucked away so your studio stays simple.</p></div><button class="btn ghost" type="button" data-setview="both">Show it in my menu</button></div>
       </div>
 
@@ -593,6 +601,15 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
       </div>
 
       <p class="tiny home-view" id="homeView" hidden>Showing: <b id="homeViewNow"></b> · <a href="#" data-setview="dc">Content only</a> · <a href="#" data-setview="biz">Business only</a> · <a href="#" data-setview="both">Both</a></p>
+    </section>
+
+
+    <!-- CLASSROOM: lessons in modules -->
+    <section data-pane="classroom" hidden>
+      <div class="hero"><div class="eyebrow">● Dream Cast · Classroom</div><h1>Your Classroom</h1><p>12 short lessons in 4 modules. Watch them in order. Tap <b>Mark done</b> when you finish one, and your progress saves here.</p></div>
+      <div class="cr-prog" id="crProg"></div>
+      <div id="crMods" class="cr-grid"></div>
+      <div id="crMod" hidden></div>
     </section>
 
     <!-- MY TEAM: Live Office -->
@@ -1664,7 +1681,7 @@ const loaded = {};
 // Set by the page she bought from, the door she picks, or the switch on Home. Kept on her account when the
 // members.track column exists (see supabase-functions/hq-view.sql), and on this device either way.
 let hqView = null, curPane = (location.hash.slice(1) || "home");
-const DC_PANES = ["builder","scenes","series","story","drops","creations","products","dckit"];
+const DC_PANES = ["classroom","builder","scenes","series","story","drops","creations","products","dckit"];
 // Content pages are light; business pages stay dark. A content-only member gets the light look everywhere.
 function liteApply(){ document.body.classList.toggle("lite", DC_PANES.includes(curPane) || hqView==="dc"); }
 const VIEWS = ["dc","biz","both"];
@@ -1684,7 +1701,7 @@ function viewApply(){
   $("homeViewNow").textContent = hqView==="dc" ? "content only" : hqView==="biz" ? "business only" : "both";
   const n=myFirst(), hi=$("homeHi"), sub=$("homeSub");
   { const ey=$("homeEye"); if(ey) ey.textContent = hqView==="dc" ? "● Welcome to your studio" : "● Welcome to your HQ"; }
-  if(hqView==="dc"){ hi.textContent=(n ? n+", let's" : "Let's")+" make your character."; sub.textContent="New here? Watch the short lessons below first, then start with Step 1."; }
+  if(hqView==="dc"){ hi.textContent=(n ? n+", let's" : "Let's")+" make your character."; sub.textContent="New here? Start in your Classroom, then make your character."; }
   else if(hqView==="biz"){ hi.textContent=(n ? n+", let's" : "Let's")+" get your team hired."; sub.textContent="Two steps. Your team checks in here once it's set up."; }
   else if(hqView==="both"){ hi.textContent=(n ? n+", where" : "Where")+" do you want to go?"; sub.textContent="Both sides are in your menu."; }
   else { hi.textContent=(n ? n+", where" : "Where")+" do you want to start?"; sub.textContent="Pick the one you came for. You can add the other any time."; }
@@ -1717,7 +1734,8 @@ function route(){
   document.body.classList.toggle("wide", v==="drops" || v==="creations");
   if(v==="creations") loadCreations();
   document.body.classList.toggle("dc", DC_PANES.includes(v)); curPane=v; liteApply();
-  if(v==="home") viewApply();
+  if(v==="home"){ viewApply(); crHome(); }
+  if(v==="classroom"){ crOpen=null; crDraw(); }
   if(v==="team"){ loadTeam(); }
   if((v==="kit"||v==="dckit") && !loaded.kit){ loaded.kit=1; loadKit(); }
   if(v==="scenes" && !loaded.scenes){ loaded.scenes=1; loadScenes(); }
@@ -1735,6 +1753,54 @@ function route(){
 }
 window.addEventListener("hashchange", () => { if(me) route(); });
 
+
+// ---------- Classroom (lessons in modules; progress saved on this device) ----------
+const CR_LESSONS = [{"t": "Welcome, setup and what it costs", "d": "Your two keys, what everything costs, and your path through the lessons.", "len": "2:20"}, {"t": "Make your character", "d": "Build your star by tapping. Her face stays the same in every picture.", "len": "1:17"}, {"t": "Make pictures with Scene Drops", "d": "Pick a look, tap Make it here, and she appears in about a minute.", "len": "1:05"}, {"t": "Make it move", "d": "Turn any picture into a short clip. She walks, smiles and even talks.", "len": "1:08"}, {"t": "TikTok Shop product videos", "d": "See what's selling, then have your character show it off.", "len": "1:17"}, {"t": "Connect Dream Cast to ChatGPT", "d": "A one-time setup, one tap at a time.", "len": "1:23"}, {"t": "Story Room: write your series", "d": "Tap your choices and ChatGPT writes every episode.", "len": "1:52"}, {"t": "Storyboard and scene pictures", "d": "Your episode drawn out scene by scene, made for you.", "len": "1:15"}, {"t": "Finished episode with Story Panels", "d": "Voices, captions and a slow cinematic zoom, for free.", "len": "1:18"}, {"t": "The ChatGPT way, start to finish", "d": "Do almost everything inside ChatGPT, no kie.ai key.", "len": "1:59"}, {"t": "Director Mode setup, one time", "d": "Optional. Set up Claude to film your episodes. Needs a paid Claude plan.", "len": "4:46"}, {"t": "Director Mode: let Claude film it", "d": "Optional. Claude films your episode while you sip your tea.", "len": "1:47"}];
+const CR_MODS = [{t:"Get started",ids:[1,2]},{t:"Pictures and clips",ids:[3,4,5]},{t:"Make your series",ids:[6,7,8,9,10]},{t:"Director Mode",ids:[11,12],opt:true}];
+let crOpen = null;
+function crDone(){ try{ return new Set(JSON.parse(localStorage.getItem("dc_lessons_done")||"[]")); }catch(e){ return new Set(); } }
+function crSave(set){ try{ localStorage.setItem("dc_lessons_done", JSON.stringify([...set])); }catch(e){} }
+function crBar(n, of){ const b=el("div","cr-bar"); const i=document.createElement("i"); i.style.width=Math.round(100*n/of)+"%"; b.append(i); return b; }
+function crHome(){ const h=$("crHomeProg"); if(!h) return; const n=crDone().size; if(n>0) h.textContent = n>=12 ? "You finished all 12 lessons. Rewatch any time." : n+" of 12 lessons done. Pick up where you left off."; }
+function crDraw(){
+  const done=crDone(), pr=$("crProg"); pr.innerHTML="";
+  const all=CR_LESSONS.length, n=[...done].filter(i=>i>=1&&i<=all).length;
+  pr.append(document.createTextNode(n ? n+" of "+all+" lessons done" : "Start with Module 1. Each lesson is 1 to 5 minutes."), crBar(n, all));
+  const mods=$("crMods"), one=$("crMod");
+  if(crOpen===null){
+    mods.hidden=false; one.hidden=true; mods.innerHTML="";
+    CR_MODS.forEach((m,k)=>{
+      const c=el("button","cr-card"); c.type="button"; const d=m.ids.filter(i=>done.has(i)).length;
+      if(d===m.ids.length) c.classList.add("done");
+      const im=document.createElement("img"); im.src="media/dream-cast-module-"+(k+1)+".jpg"; im.alt=""; im.loading="lazy";
+      const inn=el("div","cr-in"); inn.append(el("span","door-k","Module "+(k+1)+(m.opt?" · optional":"")), el("b",null,m.t), el("span","cr-sub",d+" of "+m.ids.length+" lessons done"), crBar(d, m.ids.length));
+      c.append(im, inn); c.onclick=()=>{ crOpen=k; crDraw(); window.scrollTo({top:0,behavior:"smooth"}); }; mods.append(c);
+    });
+    return;
+  }
+  mods.hidden=true; one.hidden=false; one.innerHTML="";
+  const m=CR_MODS[crOpen];
+  const back=el("button","btn ghost cr-back","← All modules"); back.type="button"; back.onclick=()=>{ crOpen=null; crDraw(); };
+  const head=el("div","cr-mhead"); head.append(el("span","door-k","Module "+(crOpen+1)+(m.opt?" · optional":"")), el("h2",null,m.t));
+  const g=el("div","cr-grid");
+  m.ids.forEach(id=>{
+    const L=CR_LESSONS[id-1], c=el("div","cr-card cr-lesson"); if(done.has(id)) c.classList.add("done");
+    const play=el("button","cr-play"); play.type="button"; play.setAttribute("aria-label","Play lesson "+id);
+    const im=document.createElement("img"); im.src="media/dream-cast-p2-lesson-"+id+".jpg"; im.alt=""; im.loading="lazy"; play.append(im);
+    play.onclick=()=>{ const v=document.createElement("video"); v.controls=true; v.playsInline=true; v.autoplay=true; v.src="media/dream-cast-p2-lesson-"+id+".mp4"; v.poster=im.src;
+      v.onended=()=>{ const s=crDone(); if(!s.has(id)){ s.add(id); crSave(s); tick(); } }; play.replaceWith(v); v.play().catch(()=>{}); };
+    const inn=el("div","cr-in"); inn.append(el("span","door-k","Lesson "+id+" · "+L.len), el("b",null,L.t), el("span","cr-sub",L.d));
+    const row=el("div","cr-row"), mk=el("button","btn cr-done"); mk.type="button";
+    function tick(){ const on=crDone().has(id); mk.classList.toggle("on",on); mk.textContent = on ? "Done ✓" : "Mark done"; c.classList.toggle("done",on); crProgOnly(); }
+    mk.onclick=()=>{ const s=crDone(); s.has(id)?s.delete(id):s.add(id); crSave(s); tick(); };
+    row.append(mk); inn.append(row); c.append(play, inn); g.append(c); tick();
+  });
+  const foot=el("div","cr-row"); foot.style.marginTop="18px";
+  if(crOpen<CR_MODS.length-1){ const nx=el("button","btn","Next module: "+CR_MODS[crOpen+1].t+" →"); nx.type="button"; nx.onclick=()=>{ crOpen++; crDraw(); window.scrollTo({top:0,behavior:"smooth"}); }; foot.append(nx); }
+  else { const go=el("a","btn","Make your character →"); go.href="#builder"; foot.append(go); }
+  one.append(back, head, g, foot);
+}
+function crProgOnly(){ const done=crDone(), pr=$("crProg"), all=CR_LESSONS.length, n=[...done].filter(i=>i>=1&&i<=all).length; pr.innerHTML=""; pr.append(document.createTextNode(n ? n+" of "+all+" lessons done" : "Start with Module 1. Each lesson is 1 to 5 minutes."), crBar(n, all)); }
 
 // ---------- Story Room (mini series: tap choices → ChatGPT writes it → cards here → storyboard → film → put together) ----------
 const SR_Q = [
@@ -3846,6 +3912,7 @@ boot();
 })();
 </script>
 <nav class="dcbar" id="dcBar" aria-label="Quick links">
+  <a href="#classroom" data-v="classroom"><span class="bi">🎓</span>Lessons</a>
   <a href="#builder" data-v="builder"><span class="bi">👩🏾</span>Characters</a>
   <a href="#drops" data-v="drops scenes"><span class="bi">📸</span>Pictures</a>
   <a href="#creations" data-v="creations series"><span class="bi">🎬</span>Creations</a>
