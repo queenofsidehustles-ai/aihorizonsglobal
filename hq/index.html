@@ -72,6 +72,8 @@ select{background:var(--void);border:1px solid var(--line);color:var(--fg);borde
 .team{display:grid;gap:8px}.team div{display:flex;align-items:center;justify-content:space-between;font-size:14px;padding:8px 10px;border-radius:10px;background:var(--void);border:1px solid var(--line)}
 .dot{width:8px;height:8px;border-radius:50%;background:var(--neon);box-shadow:0 0 8px var(--neon);display:inline-block;margin-right:8px}.dot.g{background:var(--gold);box-shadow:0 0 8px var(--gold)}
 .tiny{font-family:var(--mono);font-size:11px;color:var(--muted)}
+body.lite .tiny{font-family:var(--body);font-size:13.5px;line-height:1.45}
+body.lite #gateSignin .linkbtn{font-family:var(--body);font-size:14px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:8px;min-width:0}
 .card .tag{font-family:var(--mono);font-size:11px;letter-spacing:.12em;color:var(--gold);text-transform:uppercase}
@@ -462,7 +464,7 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
 (function(){ var d=null; try{ d=new URLSearchParams(location.search).get("door")||localStorage.getItem("sos_door"); }catch(e){}
   if(d==="biz"||d==="both") return;
   document.body.classList.add("lite");
-  var t=document.querySelector(".brand .t"); if(t) t.textContent="DREAM CAST";
+  var t=document.querySelector(".brand .t"); if(t) t.textContent="DREAM CAST"; var lg=document.querySelector(".brand img"); if(lg){ lg.src="/images/dream-cast-studio-logo.png"; lg.alt="Dream Cast Studio"; lg.style.borderRadius="10px"; } var fv=document.querySelector('link[rel="icon"]'); if(fv) fv.href="/images/dream-cast-icon.png";
   var h=document.querySelector("#gateSignin h1"); if(h) h.textContent="Welcome to your studio"; document.title="Dream Cast Studio";
 })();
 </script>
@@ -539,7 +541,7 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
           <a class="door dc" href="#creations"><span class="door-k">Step 3</span><b>Make it move</b><span>Under any picture in My creations, tap Make it move. The clip lands right next to it.</span><span class="door-go">Open videos →</span></a>
           <a class="door dc" href="#story"><span class="door-k">Step 4</span><b>Plan a mini series</b><span>Tap your choices in the Story Room and get the story, the cast and every episode.</span><span class="door-go">Open Story Room →</span></a>
         </div>
-        <details class="mk-alt" style="margin:14px 0"><summary>Lessons and classes</summary>
+        <details class="mk-alt" open style="margin:14px 0"><summary>Lessons and classes</summary>
         <div class="home-lessons">
           <div class="hl-top"><span class="door-k">Start here · 4 short lessons</span><b>Watch these first, then make your series</b><span>Short guided lessons with Monica. Stuck later? Open the Help desk any time.</span></div>
           <div class="hl-grid">
@@ -793,7 +795,7 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
     <section data-pane="drops" hidden>
       <div class="studio-tabs" data-tabs></div>
       <p class="tiny" style="margin:-4px 0 10px">Pick who's in the shoot, then tap <b>✨ Make it here</b> on any look. Want more ideas? <a href="#scenes">300+ Post ideas →</a></p>
-      <iframe class="drops-frame" id="dropsFrame" title="Scene Drops" data-src="drops/index.html?v=20261208b" allow="clipboard-write; fullscreen" loading="lazy"></iframe>
+      <iframe class="drops-frame" id="dropsFrame" title="Scene Drops" data-src="drops/index.html?v=20261208c" allow="clipboard-write; fullscreen" loading="lazy"></iframe>
     </section>
 
     <!-- STORY ROOM -->
@@ -1016,7 +1018,7 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
   <div class="dcj-bar"><button type="button" class="dcj-play" id="dcjPlay">▶ Play</button><div class="dcj-dots" id="dcjDots"></div></div>
 </div>
       </details>
-      <div class="cb-step" style="margin-top:10px"><span class="cb-n">♥</span><h2>Make her in 3 taps</h2></div>
+      <div class="cb-step" style="margin-top:10px"><span class="cb-n">♥</span><h2>Make her, one part at a time</h2></div>
       <p class="tiny cb-l" style="margin:4px 0 10px">Name her (A), tap her look (B to E), then tap <b>Try her on</b> (F) and <b>✨ Make her picture here</b>. Love her? Tap <b>💛 make her sheet</b>. Done.</p>
 <style>
 .dc-pre{display:inline-block;font:700 11px/1 var(--mono,monospace);letter-spacing:.12em;text-transform:uppercase;color:#04060c;background:#ffd34d;padding:5px 9px;border-radius:999px;margin-bottom:8px}
@@ -1238,7 +1240,7 @@ body.lite .cb .tiny{font-size:13px}
 
       <div class="panel cb-out" style="margin-bottom:12px">
         <div class="cb-step"><span class="cb-n">F</span><h2>Try her on</h2></div>
-        <p class="muted" style="font-size:14px">Happy with your taps? Tap <b>Try her on</b>. Nothing is final yet: you'll see her picture right here and can change anything you want.</p>
+        <p class="muted" style="font-size:14px">Happy with your taps? Tap <b>Try her on</b>. Nothing is final yet. Next, tap <b>✨ Make her picture here</b> to see her, and change anything you want.</p>
         <div class="row cb-row"><button class="btn" type="button" id="cbSave">✨ Try her on</button><button class="btn ghost" type="button" id="cbSurprise">🎲 Surprise me</button><button class="btn ghost" type="button" id="cbReset">Start over</button></div>
         <div id="cbTryBox" class="cb-guide" hidden>
           <div id="cbMake" class="mk-box">
@@ -1391,7 +1393,7 @@ body.lite .cb .tiny{font-size:13px}
     <!-- HELP -->
     <!-- HOT PRODUCTS -->
     <section data-pane="products" hidden>
-      <div class="hero"><div class="eyebrow">● Dream Cast · Hot Products</div><h1>What's selling on TikTok Shop</h1><p>The top 25 sellers in each category, updated every morning. Pick one, add it to your products, and let Dream Cast make the video. <span class="tiny" id="hpWhen"></span></p></div>
+      <div class="hero"><div class="eyebrow">● Dream Cast · Hot Products</div><h1>What's selling on TikTok Shop</h1><p>The top 25 sellers in each category, updated every week. Pick one, add it to your products, and let Dream Cast make the video. <span class="tiny" id="hpWhen"></span></p></div>
       <div class="panel" id="hpAdmin" hidden style="margin-bottom:12px;border:2px solid #ffd34d">
         <div class="dc-pre">Only you see this</div>
         <p class="tiny" style="margin:4px 0 8px">The list updates by itself once a day. Tap below to update it right now (about 2 minutes, about 70¢).</p>
@@ -1518,7 +1520,7 @@ const busy = (btn, on) => { $(btn).disabled = on; };
 
 $("googleBtn").onclick = async () => {
   msg("Opening Google…");
-  const { error } = await sb.auth.signInWithOAuth({ provider:"google", options:{ redirectTo: location.origin + location.pathname + location.search } });
+  const { error } = await sb.auth.signInWithOAuth({ provider:"google", options:{ redirectTo: location.origin + location.pathname + location.search, queryParams:{ prompt:"select_account" } } });
   if (error) msg("Google sign-in didn't open: " + error.message);
 };
 $("pwSignin").onclick = async () => {
@@ -1604,8 +1606,10 @@ sb.auth.onAuthStateChange((evt, session) => {
 
 async function ensureMe(){
   const { data } = await sb.from("members").select("first_name,business").eq("user_id", me.id).maybeSingle();
-  if(!data){ await sb.from("members").insert({ user_id: me.id }); }
-  else { $("myName").value = data.first_name || ""; $("myBiz").value = data.business || ""; }
+  const md=(me.user_metadata||{}), gFirst=String(md.given_name||md.full_name||md.name||"").trim().split(/\s+/)[0].slice(0,40);
+  if(!data){ await sb.from("members").insert({ user_id: me.id, first_name: gFirst||null }); $("myName").value=gFirst; }
+  else { $("myName").value = data.first_name || ""; $("myBiz").value = data.business || "";
+    if(!data.first_name && gFirst){ $("myName").value=gFirst; sb.from("members").update({ first_name:gFirst }).eq("user_id", me.id).then(()=>{}); } }
   greet(); startPresence();
 }
 function myFirst(){ return ($("myName").value||"").trim(); }
@@ -1767,6 +1771,7 @@ function srMic(card, ta){
 async function srInit(){
   if(!sr.ready){ sr.ready=true; document.addEventListener("visibilitychange", ()=>{ if(!document.hidden && location.hash==="#story" && (sr.view==="wait"||sr.view==="board")) srCheck(true); }); }
   if(!srCast && !sr.keep) sr.view="list"; sr.keep=false;
+  { const box=$("sr"); if(box && !box.children.length){ const c=el("div","sr-card"); c.append(el("p","sr-hint","Loading your Story Room…")); box.append(c); } }
   await srLoad(); srDraw();
 }
 async function srLoad(){
@@ -1808,7 +1813,7 @@ function srDraw(){
 function srDrawList(box){
   box.append(srHead("Story Room", "Tap your choices. Get a full mini series: the story, the cast, every episode, and a storyboard to film from."));
   if(sr.missing){ const c=el("div","sr-card"); c.append(el("div","sr-q","Story Room is being set up")); c.append(el("p","sr-hint","It isn't switched on for your account yet. Check back soon, or ask in the Help desk.")); box.append(c); return; }
-  if(sr.connected===false){ const cc=el("div","sr-card"); cc.style.borderColor="#e3b75a"; cc.append(el("div","sr-q","First: connect Dream Cast (one time)")); cc.append(el("p","sr-hint","Dream Cast is the helper inside ChatGPT that writes your series and saves it here. Connect it once in Step 1, then come back.")); const a=el("a","sr-btn sm","Connect Dream Cast"); a.href="#builder"; a.style.marginTop="10px"; a.style.display="inline-block"; cc.append(a); box.append(cc); }
+  if(sr.connected===false){ const cc=el("div","sr-card"); cc.style.borderColor="#e3b75a"; cc.append(el("div","sr-q","First: connect Dream Cast (one time)")); cc.append(el("p","sr-hint","Dream Cast is the helper inside ChatGPT that writes your series and saves it here. Connect it once in Step 1, then come back.")); const a=el("a","sr-btn sm","Connect Dream Cast"); a.href="#builder"; a.style.marginTop="10px"; a.style.display="inline-flex"; a.style.alignItems="center"; a.style.justifyContent="center"; a.style.lineHeight="1.2"; cc.append(a); box.append(cc); }
   const start=el("div","sr-card hot sr-row sr-between"); const t=el("div"); t.append(el("div","sr-q", sr.list.length ? "Start another series" : "Start your first series")); t.append(el("p","sr-hint","About 2 minutes of tapping. Your ChatGPT does the writing, so there is no extra AI bill."));
   start.append(t, srBtn("Start a new series", null, ()=>{ sr.cur=null; sr.ch=SR_DEF(); sr.idea=""; srGo("s1"); })); box.append(start);
   if(!sr.list.length) return;
@@ -1823,7 +1828,7 @@ function srDrawList(box){
 
 function srDrawForm(box){
   const first = sr.view==="s1";
-  box.append(srHead("Story Room", first ? "Screen 1 of 2: your story." : "Screen 2 of 2: how many characters and episodes."));
+  box.append(srHead("Story Room", first ? "Tap your choices. Takes about 2 minutes." : "Last screen: how many characters and episodes."));
   if(first){ const c=el("div","sr-card"); c.style.borderColor="#e3b75a"; const l=el("label","sr-q","Already have an idea? "); l.htmlFor="srIdea"; l.append(el("span","sr-hint","Optional. Skip this and just tap below."));
     const ta=el("textarea"); ta.id="srIdea"; ta.maxLength=600; ta.rows=2; ta.placeholder="Example: Two sisters fight over their late mother's shop."; ta.value=sr.idea; ta.oninput=()=>{ sr.idea=ta.value; }; ta.style.marginTop="8px";
     ta.onkeydown=(ev)=>{ if(ev.key==="Enter" && !ev.shiftKey){ ev.preventDefault(); sr.idea=ta.value; ta.blur(); const q=box.querySelectorAll(".sr-card")[1]; if(q) q.scrollIntoView({behavior:"smooth",block:"start"}); } };
@@ -1836,7 +1841,7 @@ function srDrawForm(box){
     const draw=()=>{ row.innerHTML=""; opts.forEach(o=>{ const on=multi?sr.ch[k].includes(o):sr.ch[k]===o; const b=el("button","sr-o",o); b.type="button"; b.setAttribute("aria-pressed", on);
       b.onclick=()=>{ if(multi){ sr.ch[k]=on?sr.ch[k].filter(x=>x!==o):sr.ch[k].concat([o]); } else sr.ch[k]=o; draw(); }; row.append(b); });
       if(k==="look"){ const h=el("p","sr-hint",SR_LOOK_HINT[sr.ch.look]||""); h.style.marginTop="8px"; row.append(Object.assign(el("div"),{style:"flex-basis:100%"}), h); }
-      if(k==="kind"){ const h=el("p","sr-hint",/narrat/i.test(sr.ch.kind||"")?"🎙 One voice tells the story, like a voice note or a diary. Quick and cheap to make.":"🎭 Characters talk to each other in scenes, like Blood Between Us."); h.style.marginTop="8px"; row.append(Object.assign(el("div"),{style:"flex-basis:100%"}), h); } };
+      if(k==="kind"){ const h=el("p","sr-hint",/narrat/i.test(sr.ch.kind||"")?"🎙 One voice tells the story, like a voice note or a diary. Quick and cheap to make.":"🎭 Characters talk to each other in scenes, like a TV drama."); h.style.marginTop="8px"; row.append(Object.assign(el("div"),{style:"flex-basis:100%"}), h); } };
     draw(); box.append(c); });
   const cta=el("div","sr-band sr-row sr-between"); cta.style.marginTop="14px"; const t=el("div"); t.style.flex="1 1 320px";
   if(first){ t.append(el("div","sr-q","Next: how many characters and episodes.")); cta.append(t, srBtn("Next", null, ()=>srGo("s2"))); }
@@ -1877,10 +1882,11 @@ function srDrawSeries(box){
     if(have){ const vb=srBtn(have.voice?"🎙 "+vcLabel(have.voice):"🎙 Give "+(srIsMan(m)?"him":"her")+" a voice", have.voice?"line sm":"sm", ()=>vcOpen(have, async()=>{ await srCharsLoad(); srDraw(); })); vb.style.marginTop="8px"; vb.style.marginLeft="6px"; c.append(vb); }
     cols.append(c); });
   box.append(cols);
-  box.append(Object.assign(el("p","sr-hint","Build character opens the designer with the name filled in. Tap the look you want, or tap Surprise me to use the look from your story. Build and keep your main characters before you make scene pictures, so each face stays the same."),{style:"margin-top:8px"}));
+  box.append(Object.assign(el("p","sr-hint","Build character opens the designer with the name filled in. Tap the look you want, or tap Use her look from the story. Build and keep your main characters before you make scene pictures, so each face stays the same."),{style:"margin-top:8px"}));
   box.append(Object.assign(el("div","sr-q","Step 2: Storyboard each episode"),{style:"margin-top:18px"}));
   (x.episodes||[]).forEach(e=>{ const c=el("div","sr-card sr-ep"); c.append(el("div","n","EP "+e.n)); const t=el("div","t"); t.append(el("div","sr-q",e.title)); t.append(el("p","sr-hint",e.hook||"")); const cl=el("p","sr-pink"); cl.style.fontSize="14px"; cl.textContent="Cliffhanger: "+(e.cliffhanger||""); t.append(cl);
-    c.append(t, srBtn("Open storyboard","line sm", async()=>{ sr.ep=e.n; sr.scenes=[]; await srLoadScenes(); srGo("board"); })); box.append(c); });
+    const ob=srBtn("Open storyboard","line sm", async()=>{ ob.disabled=true; ob.textContent="Opening…"; sr.ep=e.n; sr.scenes=[]; await srLoadScenes(); srGo("board"); }); ob.dataset.ep=e.n; c.append(t, ob); box.append(c); });
+  sb.from("story_scenes").select("episode").eq("series_id", x.id).then(({data})=>{ const done=new Set((data||[]).map(r=>r.episode)); box.querySelectorAll("button[data-ep]").forEach(b=>{ if(done.has(+b.dataset.ep)){ const n=(data||[]).filter(r=>r.episode===+b.dataset.ep).length; b.textContent="✓ "+n+" scenes · Open"; } }); });
   const r3=el("div","sr-row"); r3.style.marginTop="14px"; const b2=el("button","sr-back","All my series"); b2.type="button"; b2.onclick=()=>srGo("list"); r3.append(b2); box.append(r3);
 }
 
@@ -1962,7 +1968,7 @@ function srDrawBoard(box){
 const KIE_KEY="dc_kie_key";
 async function srCharsLoad(){ try{ let r = await sb.from("characters").select("id,name,status,lock,voice").order("created_at"); if(r.error) r = await sb.from("characters").select("id,name,status").order("created_at"); if(!r.error) sr.chars = r.data || []; }catch(e){} }
 const kieKeyGet=()=>{ try{ return localStorage.getItem(KIE_KEY)||""; }catch(e){ return ""; } };
-function keysOpen(onDone){
+function keysOpen(onDone, only){
   const ov=el("div","vc-ov"), box=el("div","vc-box"); ov.append(box); document.body.append(ov); const close=()=>{ ov.remove(); if(onDone) onDone(); }; ov.onclick=ev=>{ if(ev.target===ov) close(); };
   const draw=()=>{ box.innerHTML=""; box.append(el("h2",null,"🔑 My keys"), el("p","tiny","Keys are like a library card for an AI tool. They stay only on this device. You pay the tool directly, never us."));
     const card=(title,why,steps,link,get,set)=>{ const k=el("div","vc-key"); k.append(el("b",null,title)); k.append(el("p","tiny",why));
@@ -1971,8 +1977,8 @@ function keysOpen(onDone){
         const inp=el("input"); inp.type="password"; inp.placeholder="Paste your key here"; inp.autocomplete="off"; const sv=el("button","btn","Save"); sv.type="button"; sv.style.marginTop="6px";
         sv.onclick=()=>{ const v=inp.value.trim(); if(v.length<20){ toast("That looks too short. Copy the whole key."); return; } set(v); toast("Key saved ✓"); draw(); }; k.append(inp, sv); }
       box.append(k); };
-    card("🎙 Voice key (Google, free)", "Gives your characters their voices.", ["", "Tap Create API key and pick Create API key in new project (a new project stays free), then Copy.", "Paste it below and tap Save. It's saved on this device only: on a new phone or browser, paste it again."], ["Google AI Studio","https://aistudio.google.com/apikey"], vcKeyGet, vcKeySet);
-    card("🎨 Picture and video key (kie.ai)", "Makes your pictures and character sheets right here (about 2¢ a picture), and next, real movement. You add credits on kie.ai and pay kie.ai directly, never us.", ["", "Find API Key in your account, then Copy.", "Paste it below and tap Save."], ["kie.ai","https://kie.ai"], kieKeyGet, v=>{ try{ v?localStorage.setItem(KIE_KEY,v):localStorage.removeItem(KIE_KEY); }catch(e){} if(v) mkCheckKey(); });
+    if(only!=="kie") card("🎙 Voice key (Google, free)", "Gives your characters their voices.", ["", "Tap Create API key and pick Create API key in new project (a new project stays free), then Copy.", "Paste it below and tap Save. It's saved on this device only: on a new phone or browser, paste it again."], ["Google AI Studio","https://aistudio.google.com/apikey"], vcKeyGet, vcKeySet);
+    if(only!=="voice") card("🎨 Picture and video key (kie.ai)", "Makes your pictures and character sheets right here (about 2¢ a picture), and next, real movement. You add credits on kie.ai and pay kie.ai directly, never us.", ["", "Add a few dollars of credits first (about $5 makes a lot of pictures).", "Find API Key in your account, then Copy.", "Paste it below and tap Save."], ["kie.ai","https://kie.ai"], kieKeyGet, v=>{ try{ v?localStorage.setItem(KIE_KEY,v):localStorage.removeItem(KIE_KEY); }catch(e){} if(v) mkCheckKey(); });
     const done=el("button","btn","Done"); done.type="button"; done.style.marginTop="10px"; done.onclick=close; box.append(done); };
   draw();
 }
@@ -2001,7 +2007,7 @@ async function mkCall(body){
   if(j.error==="nokey") throw new Error("nokey");
   return j;
 }
-function mkNoKey(){ toast("Add your kie.ai key first (one time)."); keysOpen(); }
+function mkNoKey(){ toast("Add your kie.ai key first (one time)."); keysOpen(null,"kie"); }
 async function mkCheckKey(){ try{ const r = await mkCall({ action:"credit" }); toast(r.ok ? "Key works ✓ "+Math.floor(r.credits)+" kie.ai credits" : (r.error||"That key didn't work.")); }catch(e){} }
 const mkSleep = ms => new Promise(r=>setTimeout(r, ms));
 const mkWatching = new Set();
@@ -2033,15 +2039,16 @@ function mkOk(msg){
     b.append(el("span"),go,x); document.body.append(b); }
   b.firstChild.textContent=msg;
 }
-const mkBusy = m => /too many requests|busy|internal error|try again later/i.test(String(m||""));
+const mkBusy = m => /too many requests|busy|internal error|try again later|dns|error sending request|failed to fetch|network|timed? ?out|unavailable|couldn't reach|\b5\d\d\b/i.test(String(m||""));
+const MK_DOWN = "The picture service (kie.ai) isn't answering right now. Nothing was charged. Try again in a few minutes, or make her in ChatGPT instead (the steps are under the button).";
 async function mkRun(body, say, retried){
   if(!kieKeyGet()){ mkNoKey(); return null; }
   if(say) say(retried ? "Trying again…" : "Starting…");
-  let s; try{ s = await mkCall({ action:"start", ...body }); }catch(e){ if(say) say(""); mkNoKey(); return null; }
+  let s; try{ s = await mkCall({ action:"start", ...body }); }catch(e){ if(say) say(""); if(e && e.message==="nokey") mkNoKey(); else mkErr(MK_DOWN); return null; }
   const again = async () => { if(say) say("kie.ai is busy. Trying again in 20s…"); await mkSleep(20000); return mkRun(body, say, true); };
-  if(!s.ok){ if(!retried && mkBusy(s.error+" "+(s.detail||""))) return again(); mkErr(s.error||"Couldn't start. Tap again."); if(say) say(""); return null; }
+  if(!s.ok){ const busy=mkBusy(s.error+" "+(s.detail||"")); if(!retried && busy) return again(); mkErr(busy ? MK_DOWN : (s.error||"Couldn't start. Tap again.")); if(say) say(""); return null; }
   const r = await mkWait(s.job_id, say, true);
-  if(r && r.failed){ if(!retried && mkBusy(r.error)) return again(); mkErr(r.error||"That one didn't work. Tap again. It cost nothing."); return null; }
+  if(r && r.failed){ const busy=mkBusy(r.error); if(!retried && busy) return again(); mkErr(busy ? MK_DOWN : (r.error||"That one didn't work. Tap again. It cost nothing.")); return null; }
   if(r && !retried && (body.mode==="scene" || body.mode==="move") && !body.quiet) mkOk(body.mode==="move" ? "Your clip is ready ✓" : "Your picture is ready ✓");
   return r;
 }
@@ -2165,7 +2172,6 @@ function srMoveChooser(box, x, tool){
   const opt=(on, icon, title, line, tag, fn, off)=>{ const b=el("button","mv-opt"); b.type="button"; b.setAttribute("aria-pressed", on); if(off) b.disabled=true; b.append(el("b",null,icon+" "+title), el("span",null,line)); if(tag) b.append(el("div","mv-tag",tag)); if(fn && !off) b.onclick=fn; g.append(b); };
   const set=async t=>{ sr.cur.film_tool=t; srDraw(); await sb.from("story_series").update({ film_tool:t }).eq("id", x.id); };
   opt(tool==="Story Panels","🖼","Story Panels","Your pictures slowly zoom while the voices talk. Made right here.","Free · ready in minutes",()=>set("Story Panels"));
-  opt(false,"🔑","Real movement, made here","Your pictures come to life with your own video key.","Coming next",null,true);
   opt(tool!=="Story Panels","🎬","Director Mode","Claude films every clip in Flow for you, then joins them.","Uses video credits · needs Claude",()=>set("Flow"));
   c.append(g); const kr=el("div","sr-row"); kr.style.marginTop="10px"; kr.append(srBtn("🔑 My keys","line sm",()=>keysOpen(()=>srDraw())), el("span","sr-hint","Your voice key (and video key later) live here.")); c.append(kr); box.append(c);
 }
@@ -2214,7 +2220,7 @@ function srMakeCard(box, x, e){
   const ul=el("ul","mk-list");
   const li=(ok, text, btn)=>{ const l=el("li"); l.append(el("span",null,ok?"✅":"⬜"), el("span",null,text)); if(btn) l.append(btn); ul.append(l); };
   li(pics===all, `Pictures: ${pics} of ${all} ready`+(pics===all?"":" (make the missing ones above first)"));
-  li(hasKey, hasKey?"Voice key saved":"Add your free voice key", srBtn(hasKey?"🔑 My keys":"Add my voice key", hasKey?"line sm":"sm", ()=>keysOpen(()=>srDraw())));
+  li(hasKey, hasKey?"Voice key saved":"Add your free voice key", srBtn(hasKey?"🔑 My keys":"Add my voice key", hasKey?"line sm":"sm", ()=>keysOpen(()=>srDraw(), hasKey?null:"voice")));
   srSpeakers().forEach(w=>{ const v=srVoiceFor(w);
     if(v.ok) li(true, `${w}'s voice: ${vcLabel(v.ch.voice)}`);
     else li(false, `${w} has no voice picked yet (a standard voice will be used)`, v.ch ? srBtn("Give "+w+" a voice","line sm",()=>vcOpen(v.ch, async()=>{ await srCharsLoad(); srDraw(); })) : null); });
@@ -2361,7 +2367,7 @@ function srCastApply(){
   ["Woman","Man"].forEach(t=>{ const b=el("button","sr-o",t); b.type="button"; b.setAttribute("aria-pressed", (t==="Man")===!!srCast.man); b.onclick=()=>{ srCast.man = t==="Man"; srCastApply(); }; g.append(b); }); band.append(g);
   const want = srCast.man ? "Man" : "Woman"; const chip=[...document.querySelectorAll('[data-cb="gender"] button')].find(b=>b.textContent.trim()===want); if(chip && chip.getAttribute("aria-pressed")!=="true") chip.click();
   const r=el("div","sr-row"); r.style.marginTop="12px";
-  r.append(srBtn("Surprise me: use the story's look", "sm", async()=>{ const name=srCast.name, row={ lock:srLookFor(srCast), start_prompt:null, status:"draft", updated_at:new Date().toISOString() };
+  r.append(srBtn("Use "+(srCast.man?"his":"her")+" look from the story", "sm", async()=>{ const name=srCast.name, row={ lock:srLookFor(srCast), start_prompt:null, status:"draft", updated_at:new Date().toISOString() };
     const ex=(cbChars||[]).find(c=>c.name.toLowerCase()===name.toLowerCase());
     if(ex && ex.status!=="draft" && !confirm(name+" is already kept. Replace the look with the one from your story?")) return;
     const { error } = ex ? await sb.from("characters").update(row).eq("id", ex.id) : await sb.from("characters").insert({ name, ...row });
@@ -3288,6 +3294,7 @@ async function cbFetch(){
     if(old.length){ for(const c of old){ if(!cbChars.some(x=>x.name===c.name)) await sb.from("characters").insert({name:c.name, lock:c.lock}); }
       localStorage.removeItem("sos_characters_v1"); const r = await sb.from("characters").select("id,name,lock").order("created_at"); if(!r.error) cbChars = r.data||[]; } }catch(e){}
   cbDrawSaved(); cbDrawHome();
+  { const cu=$("cbCatchUp"); if(cu) cu.parentElement.hidden = !((cbChars||[]).some(c=>c.status!=="draft")); }
 }
 function cbLoad(){ return cbChars; }
 const cbv = (k, lab) => { const r = CB[k].find(x=>x[0]===(lab!==undefined?lab:cb[k])); return r ? r[1] : ""; };
@@ -3660,6 +3667,7 @@ function cbProgInit(){
     steps.forEach(s=>io.observe(s));
   }
   set(0);
+  document.querySelector(".cb-steps") && document.querySelector(".cb-steps").addEventListener("click",()=>setTimeout(()=>{ let bi=-1,bh=0; steps.forEach((s,i)=>{ const h=s.offsetHeight; if(h>bh){bh=h;bi=i;} }); if(bi>-1 && bh>140) set(bi); },350));
   const card=$("cbId");
   if(card && !matchMedia("(prefers-reduced-motion: reduce)").matches){
     card.addEventListener("mousemove",e=>{ const r=card.getBoundingClientRect(), x=(e.clientX-r.left)/r.width-.5, y=(e.clientY-r.top)/r.height-.5; card.style.transform=`perspective(800px) rotateY(${x*12}deg) rotateX(${-y*12}deg)`; });
@@ -3703,7 +3711,7 @@ function initBuilder(){
     $("cbTryLine").textContent = "Make a picture of "+name; document.querySelectorAll(".cbTwinTip").forEach(e=>e.hidden = cb.mode!=="twin");
     $("cbMake").hidden = cb.mode==="twin";
     { const m = cb.gender==="Man", her = m?"him":"her"; $("cbMake").querySelector(".tag").textContent = "✨ Make "+her+" right here (no ChatGPT)"; $("cbMakeSheet").textContent = "💛 Love "+her+": make "+(m?"his":"her")+" sheet"; if(!$("cbMakeGo").textContent.includes("over")) $("cbMakeGo").textContent = "✨ Make "+her+" picture here"; } if(mkCb.cid!==(cbWho&&cbWho.id)){ $("cbMakeOut").hidden = true; $("cbMakeGo").textContent = "✨ Make her picture here"; mkCb.job = null; }
-    $("cbTryBox").hidden = false; $("cbTryBox").scrollIntoView({behavior:"smooth",block:"nearest"}); toast(name+" is ready to try on ✨"); srCastSaved(name);
+    $("cbTryBox").hidden = false; $("cbTryBox").scrollIntoView({behavior:"smooth",block:"nearest"}); toast("Now tap ✨ Make her picture here to see "+name); srCastSaved(name);
   };
   $("cbTryCopy").onclick = e => copyText($("cbTryLine").textContent, e.currentTarget);
   $("cbMakeGo").onclick = mkCbFirst; $("cbMakeAgain").onclick = mkCbFirst; $("cbMakeApply").onclick = mkCbChange; $("cbMakeSheet").onclick = mkCbSheet;
