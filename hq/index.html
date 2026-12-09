@@ -2086,6 +2086,7 @@ async function mkRun(body, say, retried){
   let s; try{ s = await mkCall({ action:"start", ...body }); }catch(e){ if(say) say(""); if(e && e.message==="nokey") mkNoKey(); else mkErr(MK_DOWN); return null; }
   const again = async () => { if(say) say("kie.ai is busy. Trying again in 20s…"); await mkSleep(20000); return mkRun(body, say, true); };
   if(!s.ok){ const busy=mkBusy(s.error+" "+(s.detail||"")); if(!retried && busy) return again(); mkErr(busy ? MK_DOWN : (s.error||"Couldn't start. Tap again.")); if(say) say(""); return null; }
+  if(say) say("Making it… about a minute");
   const r = await mkWait(s.job_id, say, true);
   if(r && r.failed){ const busy=mkBusy(r.error); if(!retried && busy) return again(); mkErr(busy ? MK_DOWN : (r.error||"That one didn't work. Tap again. It cost nothing.")); return null; }
   if(r && !retried && (body.mode==="scene" || body.mode==="move") && !body.quiet) mkOk(body.mode==="move" ? "Your clip is ready ✓" : "Your picture is ready ✓");
