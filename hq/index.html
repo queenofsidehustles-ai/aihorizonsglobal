@@ -352,6 +352,13 @@ background:radial-gradient(900px 520px at 8% -8%,rgba(122,15,85,.06),transparent
 .sr-check input{width:20px;height:20px}
 .studio-tabs{grid-template-columns:repeat(4,minmax(0,1fr))}
 .drops-frame{width:100%;height:calc(100vh - 190px);min-height:620px;border:0;border-radius:18px;background:#19131a;display:block}
+@media (max-width:700px){
+  .drops-frame{height:calc(100dvh - 84px);min-height:0;border-radius:12px}
+  .sr-say{display:inline;-webkit-box-decoration-break:clone;box-decoration-break:clone;line-height:1.9;padding:3px 8px}
+  #hpCats{display:flex;flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:6px}
+  #hpCats .chip{flex:0 0 auto}
+  label.btn.ghost:has(#hpImgFile){display:inline-block;max-width:100%;white-space:normal;margin-top:4px}
+}
 @media (max-width:900px){.studio-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:640px){.studio-tabs{grid-template-columns:1fr}.sr{padding:10px}.sr-pic{width:96px;height:171px}}
 /* Story Room page: light backdrop so the whole screen matches the Story Room (plum top bar, blush page, white cards) */
@@ -1703,7 +1710,7 @@ function route(){
   if(v==="scenes"){ loadScWho(); }
   if(v==="series"){ initMove(); (scChars.length ? Promise.resolve() : loadScWho()).then(()=>{ $("mvWho").innerHTML = scWho ? "Character: <b>"+scWho.name.replace(/[<>&]/g,"")+"</b> (change it in <a href='#scenes'>2 Make posts</a>)" : "No character picked. That's okay: the prompt works for any picture."; }); }
   if(v==="story"){ srInit(); loadPlans(); } else srStop();
-  if(v==="drops"){ const f=$("dropsFrame"); if(f && !f.src) f.src=f.dataset.src+"?v="+Date.now(); }
+  if(v==="drops"){ const f=$("dropsFrame"); if(f && !f.src) f.src=f.dataset.src+"?v="+Date.now(); if(f && innerWidth<=700) setTimeout(()=>f.scrollIntoView({block:"start",behavior:"smooth"}),350); }
 
   if(v==="builder" && !loaded.builder){ loaded.builder=1; initBuilder(); }
   else if(v==="builder" && cbSeries===null) cbSeriesLoad();
@@ -2471,9 +2478,9 @@ let hpWho=null, hpChars=null;
 function hpSceneV(){ const t=$("hpScene"); return t ? t.value.trim().slice(0,400) : ""; }
 function hpLineTxt(){ const star = (hpStyleV!=="Product only" && hpWho) ? ` Star: ${hpWho.name}.` : ""; const sc = hpSceneV(); return `Make a product video for "${hpPick.title}". Style: ${hpStyleV}.${star}${sc ? ` Scene: ${sc}.` : ""}`; }
 async function hpLoadWho(){
-  if(hpChars===null){ try{ const { data } = await sb.from("characters").select("id,name,status").order("created_at"); hpChars = data || []; }catch(e){ hpChars = []; } }
+  if(hpChars===null){ try{ const { data } = await sb.from("characters").select("id,name,status,sheet_path,updated_at").order("created_at"); hpChars = data || []; }catch(e){ hpChars = []; } }
   if(hpWho && !hpChars.some(c=>c.id===hpWho.id)) hpWho=null;
-  if(!hpWho && hpChars.length) hpWho = hpChars[hpChars.length-1];
+  if(!hpWho && hpChars.length){ const ready=hpChars.filter(c=>c.sheet_path).sort((a,b)=>String(b.updated_at||"").localeCompare(String(a.updated_at||""))); hpWho = ready[0] || hpChars[hpChars.length-1]; }
   hpDrawWho();
 }
 function hpDrawWho(){
