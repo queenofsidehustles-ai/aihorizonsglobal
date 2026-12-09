@@ -107,7 +107,7 @@ textarea.fb{position:fixed;left:-9999px}
 const KEEP="Use my Dream Cast character exactly as on the reference sheet (same face, skin tone, hair and body). ";
 const END=" Vertical 9:16, photorealistic, natural skin texture, editorial lighting, high detail.";
 const C=[
-{id:"christmas-magic",name:"Christmas Magic",cls:"xmas",badge:"New drop",sub:"Holiday glam, cozy mornings and party nights. Make two or three before your live so this cover fills with her pictures.",
+{id:"christmas-magic",name:"Christmas Magic",cls:"xmas",badge:"New drop",sub:"Holiday glam, cozy mornings and party nights. Make two or three and this cover fills with her pictures.",
  icon:'<svg viewBox="0 0 100 100" fill="none" stroke="#fff" stroke-width="3"><path d="M50 8l7 14 15 2-11 10 3 15-14-7-14 7 3-15-11-10 15-2z" fill="#e8c27a" stroke="none"/><path d="M50 40L22 88h56z"/><path d="M34 66h32M28 78h44"/></svg>',
  items:[
  ["Velvet & Tree Lights","burgundy velvet off-shoulder gown, standing beside a tall flocked Christmas tree in a gilded ballroom, warm chandelier glow, glancing back over her shoulder.",0,0,"She glances over her shoulder at the camera, tree lights twinkle, slow orbit around her."],
@@ -288,15 +288,17 @@ const CV={"luxury-era":"penthouse","soft-life":"pilates","christmas-magic":"chri
 let SAMP={};
 const media=it=>{ const sp=SAMP[String(it[0]).trim().toLowerCase()]; if(sp) return sp.kind==="video"?{v:sp.url}:{i:sp.url}; return VID[it[0]]?{v:`vid/${VID[it[0]]}.mp4`}:(typeof it[2]==="string"?{i:`img/${it[2]}.jpg`}:null); };
 let cur=C[0], shown=[], si=0;
+const DEF_ICON='<svg viewBox="0 0 100 100" fill="none" stroke="#fff" stroke-width="3"><path d="M50 14l8 20 20 8-20 8-8 20-8-20-20-8 20-8z" fill="#e8c27a" stroke="none"/><circle cx="78" cy="76" r="6"/><circle cx="24" cy="78" r="4"/></svg>';
 function cover(c){
   const pics=c.items.filter(i=>media(i)).length;
-  const inner=CV[c.id]?`<video src="vid/${CV[c.id]}.mp4" autoplay muted loop playsinline></video>`:c.cover?`<img src="img/${c.cover}.jpg" alt="" loading="lazy">`:`<div class="made ${c.cls}">${c.icon}</div>`;
+  const first=c.items.map(media).find(Boolean);
+  const inner=CV[c.id]?`<video src="vid/${CV[c.id]}.mp4" autoplay muted loop playsinline></video>`:c.cover?`<img src="img/${c.cover}.jpg" alt="" loading="lazy">`:first?(first.v?`<video src="${esc(first.v)}" autoplay muted loop playsinline></video>`:`<img src="${esc(first.i)}" alt="" loading="lazy">`):`<div class="made ${c.cls||'glam'}">${c.icon||DEF_ICON}</div>`;
   return `<button class="cov${c===cur?' on':''}" role="tab" aria-selected="${c===cur}" data-id="${c.id}">${inner}${c.badge?`<span class="badge">${c.badge}</span>`:''}<span class="nm">${esc(c.name)}</span><span class="ct">${c.items.length} scene${c.items.length===1?'':'s'}${pics?'':' · ready to make'}</span></button>`;
 }
 function card(it,k){
   const [n,t,img,m,mo]=it, md=media(it), has=!!md, male=(m||img===1)?'<span class="male">Works for male characters</span>':'';
   const top=has?`<div class="ph" data-k="${k}">${md&&md.v?`<video src="${esc(md.v)}" autoplay muted loop playsinline></video>${SAMP[String(n).trim().toLowerCase()]?`<span class="snd">🔊 Tap to hear</span>`:""}`:`<img src="${esc(md.i)}" alt="${esc(n)}" loading="lazy">`}</div>`
-    :`<div class="todo ${cur.cls||'glam'}"><span class="tag">Make it live</span><p>${esc(t)}</p></div>`;
+    :`<div class="todo ${cur.cls||'glam'}"><span class="tag">Ready to make</span><p>${esc(t)}</p></div>`;
   const rk=KIT(n);
   if(SOUND.has(n)) return `<article class="card">${top}<div class="meta"><b>${esc(n)}</b><p class="sub" style="margin:6px 0">${esc(t)}</p><p class="sub" style="margin:6px 0">🔊 Tap the video to play it with sound.</p><div class="row"><a class="btn" href="${MAKE[n]?MAKE[n][0]:'../#story'}" target="_top" style="text-decoration:none">${MAKE[n]?MAKE[n][1]:'Make one in Story Room'}</a></div></div></article>`;
   return `<article class="card">${top}<div class="meta"><b>${esc(n)}</b>${male}${shotsHtml(it)}${BR&&BR.make?`<div class="row"><button class="btn" data-make="${k}">✨ Make it here <small class="cost">about 2¢</small></button><button class="btn ghost" data-make="${k}" data-pro="1">📸 Extra-real <small class="cost">about 9¢</small></button></div><details class="more"><summary>More options</summary><div class="row"><button class="btn ghost" data-shoot="${k}">+ Save for ChatGPT</button><button class="btn ghost" data-copy="${k}">Copy the words</button>${rk?`<button class="btn ghost" data-reel="${k}">Copy reel plan</button>`:(mo?`<button class="btn ghost" data-motion="${k}">Copy movement words</button>`:'')}</div></details>`:`<div class="row">${BR?`<button class="btn" data-shoot="${k}">+ Add to shoot list</button>`:''}<button class="btn${BR?' ghost':''}" data-copy="${k}">Copy picture prompt</button>${rk?`<button class="btn ghost" data-reel="${k}">Copy reel prompt</button>`:(mo?`<button class="btn ghost" data-motion="${k}">Copy motion</button>`:'')}</div>`}</div></article>`;
