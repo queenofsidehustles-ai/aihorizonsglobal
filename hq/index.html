@@ -430,7 +430,7 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
 
 <header class="top">
   <div class="brand"><img src="/images/sos-logo.png" alt="SOS: Systems Over Stress"><span class="t">SOS HQ</span></div>
-  <div class="status"><span class="hi" id="hiName" hidden></span><span class="pulse"></span><span id="statusText">COMMAND DECK</span><button class="dktog" id="dkTog" type="button" aria-pressed="false">🌙 Dark</button><button class="linkbtn" id="signOut" type="button" hidden>Sign out</button></div>
+  <div class="status"><span class="hi" id="hiName" hidden></span><span class="pulse"></span><span id="statusText"></span><button class="dktog" id="dkTog" type="button" aria-pressed="false">🌙 Dark</button><button class="linkbtn" id="signOut" type="button" hidden>Sign out</button></div>
 </header>
 
 <!-- Sign-in -->
@@ -550,7 +550,7 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
         </div>
         <details class="mk-alt" open style="margin:14px 0"><summary>Lessons and classes</summary>
         <div class="home-lessons">
-          <div class="hl-top"><span class="door-k">Start here · 4 short lessons</span><b>Watch these first, then make your series</b><span>Short guided lessons with Monica. Stuck later? Open the Help desk any time.</span></div>
+          <div class="hl-top"><span class="door-k">Start here · short lessons</span><b>Watch these first, then make your series</b><span>Short guided lessons with Monica. Stuck later? Open the Help desk any time.</span></div>
           <div class="hl-grid">
             <div class="lesson"><video controls preload="none" playsinline poster="media/dream-cast-lesson-1.jpg" src="media/dream-cast-lesson-1.mp4"></video><span class="door-k">Lesson 1 · 1:34</span><b>Plan your series</b><span>Connect Dream Cast, tap your story, and learn the hook, drama and cliffhanger.</span></div>
             <div class="lesson"><video controls preload="none" playsinline poster="media/dream-cast-lesson-2.jpg" src="media/dream-cast-lesson-2.mp4?v=2"></video><span class="door-k">Lesson 2 · 1:34</span><b>Build your cast and storyboard</b><span>Give your characters faces and voices that stay the same, then make every scene picture.</span></div>
@@ -1572,7 +1572,7 @@ $("newPwSave").onclick = async () => {
   toast("Password saved ✓"); finishSignin();
 };
 $("newPwSkip").onclick = finishSignin;
-$("signOut").onclick = async () => { await sb.auth.signOut(); location.hash=""; location.reload(); };
+$("signOut").onclick = async () => { await sb.auth.signOut({scope:"local"}); location.hash=""; location.reload(); };
 
 // Read any error Supabase put in the link (e.g. expired link), then clean the URL.
 const linkErr = (() => {
@@ -1604,7 +1604,7 @@ async function boot(session){
   isHost = !!acc.host; $("hostNav").hidden = !isHost;
   try{ const { data:cs } = await sb.rpc("can_set_samples"); canSample = cs===true; }catch(e){ canSample = isHost; }
   if(isHost){ sb.from("help_requests").select("id",{count:"exact",head:true}).eq("status","open").then(({count})=>{ if(count){ $("hostNav").lastChild.textContent = "Host panel ("+count+")"; toast(count+" help request"+(count>1?"s":"")+" waiting for you"); } }); }
-  $("app").hidden=false; $("statusText").textContent="COMMAND DECK ONLINE";
+  $("app").hidden=false; $("statusText").textContent= hqView==="dc" ? "STUDIO OPEN" : "COMMAND DECK ONLINE";
   await ensureMe(); setupCommunity(); loadWaits(); await viewInit(); route();
 }
 sb.auth.onAuthStateChange((evt, session) => {
@@ -1670,7 +1670,7 @@ function viewApply(){
   $("homeDc").hidden = hqView!=="dc"; $("homeBiz").hidden = hqView!=="biz"; $("homeView").hidden = !hqView;
   $("homeViewNow").textContent = hqView==="dc" ? "content only" : hqView==="biz" ? "business only" : "both";
   const n=myFirst(), hi=$("homeHi"), sub=$("homeSub");
-  if(hqView==="dc"){ hi.textContent=(n ? n+", let's" : "Let's")+" make your character."; sub.textContent="New here? Watch the 4 short lessons below first, then start with Step 1."; }
+  if(hqView==="dc"){ hi.textContent=(n ? n+", let's" : "Let's")+" make your character."; sub.textContent="New here? Watch the short lessons below first, then start with Step 1."; }
   else if(hqView==="biz"){ hi.textContent=(n ? n+", let's" : "Let's")+" get your team hired."; sub.textContent="Two steps. Your team checks in here once it's set up."; }
   else if(hqView==="both"){ hi.textContent=(n ? n+", where" : "Where")+" do you want to go?"; sub.textContent="Both sides are in your menu."; }
   else { hi.textContent=(n ? n+", where" : "Where")+" do you want to start?"; sub.textContent="Pick the one you came for. You can add the other any time."; }
