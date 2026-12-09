@@ -129,7 +129,7 @@ Deno.serve(async (req) => {
     }
 
     const lk = lookOf(sr.choices as Record<string, unknown> | null);
-    const tail = lk === "Realistic" ? await avoidText() : "Vertical 9:16. No text, speech bubbles, logos or watermarks.";
+    const tail = (lk === "Realistic" ? await avoidText() : "Vertical 9:16. No text, speech bubbles, logos or watermarks.") + " Never show real brand names, logos or writing on clothes, boxes, signs or products.";
     const refLine = refs.length
       ? `The attached pictures are character sheets (${refs.join("; ")}). Each sheet shows ONE person from several angles. Use each sheet for that person's face shape, skin tone, hair and build${lk === "Realistic" ? "" : ", drawn in the style below"}. The sheets set only faces, skin, hair and bodies, never the clothes: dress everyone for the scene.\n\n`
       : "";
