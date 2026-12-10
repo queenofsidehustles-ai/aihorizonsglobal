@@ -1,0 +1,8 @@
+# Never commit secrets
+.env
+.env.*
+*.pem
+*.key
+supabase/.temp/
+.DS_Store
+node_modules/
