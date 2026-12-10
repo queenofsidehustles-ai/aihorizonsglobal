@@ -140,6 +140,51 @@ Deno.serve(async (req) => {
     return out(error ? { error: "Couldn't save it. Tap again." } : { ok: true });
   }
 
+  // ---- import_picture: a picture she already has (made somewhere else) goes into this character's album ----
+  if (a.action === "import_picture") {
+    const cid = String(a.character_id || "");
+    if (!UUID.test(cid)) return out({ error: "Pick a character first." }, 400);
+    const { data: c } = await db.from("characters").select("id,name").eq("id", cid).eq("user_id", uid).maybeSingle();
+    if (!c) return out({ error: "I couldn't find that character." }, 404);
+    const m = /^data:image\/(jpeg|png|webp);base64,(.+)$/.exec(String(a.image || ""));
+    if (!m) return out({ error: "Pick a picture." }, 400);
+    let buf: Uint8Array; try { buf = Uint8Array.from(atob(m[2]), (ch) => ch.charCodeAt(0)); } catch { return out({ error: "Couldn't read that picture." }, 400); }
+    if (buf.length < 5000 || buf.length > 8 * 1024 * 1024) return out({ error: "That picture is too small or too big. Try another." }, 400);
+    const path = `${uid}/shoot/${crypto.randomUUID()}-${Date.now()}`;
+    const up = await db.storage.from("scene-pictures").upload(path, buf, { upsert: true, contentType: `image/${m[1]}` });
+    if (up.error) return out({ error: "Couldn't save it. Tap again." });
+    const { data: row, error } = await db.from("shoot_list").insert({ user_id: uid, character_id: cid, title: clip(a.title, 120) || `${c.name} · my picture`, scene: "Uploaded picture", category: "My uploads", done: true, picture_path: path }).select("id").single();
+    if (error) { await db.storage.from("scene-pictures").remove([path]); return out({ error: "Couldn't save it. Tap again." }); }
+    if (a.as_face) await db.from("characters").update({ face_path: path, updated_at: new Date().toISOString() }).eq("id", cid).eq("user_id", uid);
+    return out({ ok: true, id: row.id });
+  }
+
+  // ---- describe: write her look (the "lock") from her sheet or face picture, so every prompt keeps her the same ----
+  if (a.action === "describe") {
+    const cid = String(a.character_id || "");
+    if (!UUID.test(cid)) return out({ error: "Pick a character first." }, 400);
+    const { data: c } = await db.from("characters").select("id,name,sheet_path,face_path").eq("id", cid).eq("user_id", uid).maybeSingle();
+    if (!c) return out({ error: "I couldn't find that character." }, 404);
+    const AI = Deno.env.get("ANTHROPIC_API_KEY") ?? "";
+    if (!AI) return out({ error: "Describing isn't switched on yet." });
+    const src = c.sheet_path ? ["character-sheets", c.sheet_path] : c.face_path ? ["scene-pictures", c.face_path] : null;
+    if (!src) return out({ error: "Add her picture first." });
+    const dl = await db.storage.from(src[0]).download(src[1]);
+    if (dl.error || !dl.data) return out({ error: "Couldn't open her picture." });
+    const bytes = new Uint8Array(await dl.data.arrayBuffer());
+    const mt = bytes[0] === 0x89 ? "image/png" : bytes[0] === 0x52 ? "image/webp" : "image/jpeg";
+    let b64 = ""; for (let i = 0; i < bytes.length; i += 32768) b64 += String.fromCharCode(...bytes.subarray(i, i + 32768)); b64 = btoa(b64);
+    const ask = "This is an AI-generated fictional character (not a real person). Write the look description an image generator needs to draw this exact same character every time. One paragraph, 90 to 150 words, plain words. Start with 'A woman' or 'A man' and the age range (for example 'A woman in her mid 20s'). Cover: skin tone and undertone, face shape, eyes, brows, nose, lips, hair (texture, length, color, style), makeup, freckles, marks, piercings, tattoos, jewelry, build, then her signature outfit. Describe bags and clothes without brand names or logos. No names, no story, no camera or background words. Output only the paragraph.";
+    const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "x-api-key": AI, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+      body: JSON.stringify({ model: Deno.env.get("HELP_MODEL") ?? "claude-sonnet-5-5", max_tokens: 500, messages: [{ role: "user", content: [{ type: "image", source: { type: "base64", media_type: mt, data: b64 } }, { type: "text", text: ask }] }] }) }).catch(() => null);
+    const j = r ? await r.json().catch(() => null) : null;
+    const lock = clip(j?.content?.[0]?.text, 1500);
+    if (!lock || !/^A (woman|man|girl|boy|person)/i.test(lock)) return out({ error: "Couldn't describe her this time." });
+    const start = `Vertical full-body portrait. Head to feet fully in frame. Looking at the camera with a natural, confident expression.\n\n${lock}`;
+    await db.from("characters").update({ lock, start_prompt: start, updated_at: new Date().toISOString() }).eq("id", cid).eq("user_id", uid);
+    return out({ ok: true, lock });
+  }
+
   const key = clip(a.key, 300);
   if (key.length < 16) return out({ error: "nokey" }, 400);
 

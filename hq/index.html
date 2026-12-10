@@ -1319,6 +1319,17 @@ body.lite .cb .tiny{font-size:13px}
           </div>
           </details>
         </div>
+        <details class="mk-alt" id="cbBring" style="margin-top:12px"><summary>📥 Bring my character (I already have her picture)</summary>
+          <p class="tiny" style="margin:6px 0 10px">Made her somewhere else, like ChatGPT, HeyGen or Midjourney? Bring her in here. We save her picture, write her look for you, and she's ready for pictures, Story Room and videos.</p>
+          <label class="tiny cb-l" for="cbBrName">1. Her name</label>
+          <input id="cbBrName" maxlength="60" placeholder="Like: Mika Shimizu" style="width:100%;margin:4px 0 10px">
+          <label class="tiny cb-l" for="cbBrFace">2. Her picture (a clear one where you can see her face)</label>
+          <input id="cbBrFace" type="file" accept="image/jpeg,image/png,image/webp" style="display:block;margin:4px 0 10px">
+          <label class="tiny cb-l" for="cbBrSheet">3. Her character sheet (only if you have one)</label>
+          <input id="cbBrSheet" type="file" accept="image/jpeg,image/png,image/webp" style="display:block;margin:4px 0 12px">
+          <button class="btn" type="button" id="cbBrGo">📥 Bring her in</button> <span class="tiny" id="cbBrSay"></span>
+          <p class="tiny" style="margin-top:8px">Only bring characters you made or have the right to use. No real people without their OK.</p>
+        </details>
         <div style="margin-top:12px"><button class="btn ghost" type="button" id="cbCatchUp">✨ Fix all my characters: missing sheets and face close-ups</button> <span class="tiny" id="cbCatchSay"></span></div>
         <details class="mk-alt" style="margin-top:12px"><summary id="cbSavedSum">Your characters (tap to see the list)</summary>
         <div class="chips" id="cbSaved"></div>
@@ -2215,6 +2226,50 @@ async function cbCatchUp(btn){
   btn.disabled=false; say(`Done: ${ok} of ${total} fixed.${ok<total?" Tap again for the rest.":""}`); try{ await cbFetch(); }catch(e){}
 }
 document.addEventListener("click",e=>{ if(e.target && e.target.id==="cbCatchUp") cbCatchUp(e.target); });
+// Bring my character: a character she already made somewhere else (picture, optional sheet) becomes a kept character here.
+async function cbShrink(file, max){
+  const img = await new Promise((ok,no)=>{ const i=new Image(); i.onload=()=>ok(i); i.onerror=no; i.src=URL.createObjectURL(file); });
+  const sc = Math.min(1, max/Math.max(img.naturalWidth, img.naturalHeight)), cv = document.createElement("canvas");
+  cv.width = Math.round(img.naturalWidth*sc); cv.height = Math.round(img.naturalHeight*sc); cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
+  return cv.toDataURL("image/jpeg", 0.9);
+}
+async function cbMake(body){
+  const { data:ss } = await sb.auth.getSession();
+  return fetch(MK_URL, { method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer "+(ss&&ss.session?ss.session.access_token:""), apikey:SB_KEY }, body:JSON.stringify(body) }).then(r=>r.json()).catch(()=>({}));
+}
+async function cbBring(btn){
+  const say = $("cbBrSay"), name = ($("cbBrName").value||"").trim(), face = $("cbBrFace").files[0], sheet = $("cbBrSheet").files[0];
+  if(!name){ toast("Type her name first."); $("cbBrName").focus(); return; }
+  if(!face){ toast("Pick her picture."); return; }
+  if((cbChars||[]).some(c=>(c.name||"").toLowerCase()===name.toLowerCase())){ toast("You already have a character named "+name+". Pick another name."); return; }
+  btn.disabled = true; const label = btn.textContent;
+  let cid = null;
+  try{
+    btn.textContent = "Saving her…"; say.textContent = "Step 1 of 3: saving her";
+    const { data:row, error } = await sb.from("characters").insert({ name, lock:"A character brought in from her own picture.", status:"kept" }).select("id").single();
+    if(error || !row) throw new Error("Couldn't save her. Try again.");
+    cid = row.id;
+    if(sheet){
+      const blob = await (await fetch(await cbShrink(sheet, 2048))).blob(), path = me.id+"/"+crypto.randomUUID();
+      const up = await sb.storage.from("character-sheets").upload(path, blob, { contentType:"image/jpeg", upsert:true });
+      if(!up.error) await sb.from("characters").update({ sheet_path:path }).eq("id", cid);
+    }
+    say.textContent = "Step 2 of 3: adding her picture to My creations";
+    const r = await cbMake({ action:"import_picture", character_id:cid, image: await cbShrink(face, 1600), title: name+" · my picture", as_face:true });
+    if(!r.ok) throw new Error(r.error||"Couldn't save her picture. Try again.");
+    btn.textContent = "Writing her look…"; say.textContent = "Step 3 of 3: writing her look (about 20 seconds)";
+    const d = await cbMake({ action:"describe", character_id:cid });
+    await cbFetch();
+    $("cbBrName").value=""; $("cbBrFace").value=""; $("cbBrSheet").value="";
+    say.textContent = d.ok ? "Done ✓ "+name+" is under Your characters." : "Saved ✓ I couldn't write her look this time. Open her under Your characters and type it in.";
+    toast(name+" is in your studio ✓"+(sheet?"":" Tip: make her sheet too, so every picture matches."));
+  }catch(e){
+    if(cid){ await sb.from("characters").delete().eq("id", cid); }
+    say.textContent = ""; toast(e.message||"Something went wrong. Try again.");
+  }
+  btn.disabled = false; btn.textContent = label;
+}
+document.addEventListener("click",e=>{ if(e.target && e.target.id==="cbBrGo") cbBring(e.target); });
 // Ready-made choices for Make it move, so nobody has to think of words.
 const MK_MOVES=["Smiles and slowly turns to the camera","Walks toward the camera with confidence","Sips the drink and smiles","Laughs and flips the hair","Does a slow spin to show the outfit","Waves hello to the camera","Looks back over the shoulder and smiles","Holds the product up close to the camera","Dances a little to the music","Leans in close to the camera and winks"];
 const MK_LINES=["Hey you guys, good morning!","Let me show you something.","Okay, this changed my whole routine.","Okay, this one is my favorite.","Wait for it…","The link is in my bio.","Follow for more!","Ready to go have some fun!","Happy holidays, everyone!","Happy New Year!","Saturday mornings are mine."]; // plain, everyday lines: phrases that are also song titles can trip kie.ai's copyright check on the audio
