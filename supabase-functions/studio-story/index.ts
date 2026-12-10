@@ -16,7 +16,7 @@ const EDIT_MODEL = "google/nano-banana-edit";
 const ORIGINS = ["https://aihorizonsglobal.com", "https://www.aihorizonsglobal.com", "https://mydreamcaststudio.com", "https://www.mydreamcaststudio.com"];
 const cors = (req: Request) => {
   const o = req.headers.get("origin") || "";
-  const ok = ORIGINS.includes(o) || /^https:\/\/deploy-preview-\d+--celebrated-pika-89ca04\.netlify\.app$/.test(o);
+  const ok = ORIGINS.includes(o);
   return {
     "Access-Control-Allow-Origin": ok ? o : ORIGINS[0],
     "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
