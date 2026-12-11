@@ -185,8 +185,19 @@ Deno.serve(async (req) => {
     return out({ ok: true, lock });
   }
 
-  const key = clip(a.key, 300);
-  if (key.length < 16) return out({ error: "nokey" }, 400);
+  // Free taste: a new member's first pictures run on the studio's own kie.ai key (HOST_KIE_KEY),
+  // so she sees her character before any setup. Pictures only, never clips. After that, her own key.
+  const HOST_KEY = Deno.env.get("HOST_KIE_KEY") ?? "";
+  const TRIAL_N = Number(Deno.env.get("TRIAL_PICTURES") ?? "3");
+  const trialUsed = async () => { const { count } = await db.from("make_jobs").select("id", { count: "exact", head: true }).eq("user_id", uid).eq("trial", true).neq("status", "failed"); return count || 0; };
+  let key = clip(a.key, 300), trial = false;
+  if (key.length < 16) {
+    if (HOST_KEY && a.action === "start" && String(a.mode || "") !== "move") {
+      const used = await trialUsed();
+      if (used < TRIAL_N) { key = HOST_KEY; trial = true; }
+      else return out({ error: "nokey", trial_done: true }, 400);
+    } else if (!(HOST_KEY && a.action === "check")) return out({ error: "nokey" }, 400);
+  }
 
   // ---- credit: is the key good? ----
   if (a.action === "credit") {
@@ -203,6 +214,7 @@ Deno.serve(async (req) => {
     if ((count || 0) >= MAX_WORKING) return out({ error: `You have ${count} pictures cooking. Wait for one to finish, then tap again.` });
 
     const job: Record<string, unknown> = { user_id: uid, mode };
+    if (trial) job.trial = true;
     let shoot: { id: string; title: string; scene: string; category: string | null; character_id: string | null; picture_path?: string | null } | null = null;
     if ((mode === "scene" || mode === "move") && a.shoot_id) {
       if (!UUID.test(String(a.shoot_id))) return out({ error: "That picture isn't in your Studio." }, 400);
@@ -277,7 +289,7 @@ Deno.serve(async (req) => {
     job.task_id = String(r.data.taskId);
     const { data: row, error } = await db.from("make_jobs").insert(job).select("id").single();
     if (error || !row) { console.log("job insert failed", error?.message); return out({ error: "Couldn't start. Tap again." }); }
-    return out({ ok: true, job_id: row.id });
+    return out({ ok: true, job_id: row.id, ...(trial ? { trial: true, trial_left: Math.max(0, TRIAL_N - (await trialUsed())) } : {}) });
   }
 
   // ---- check: is it ready? ----
@@ -292,8 +304,10 @@ Deno.serve(async (req) => {
       return out({ status: k!.status, error: k!.error, shoot_id: k!.shoot_id, credits: used, url: k!.result_path ? await signed(bucket, k!.result_path) : null });
     };
     if (j.status !== "working") return done();
+    const jobKey = j.trial ? HOST_KEY : key;
+    if (jobKey.length < 16) return out({ error: "nokey" }, 400);
 
-    const r = await kie(key, `/jobs/recordInfo?taskId=${encodeURIComponent(j.task_id)}`);
+    const r = await kie(jobKey, `/jobs/recordInfo?taskId=${encodeURIComponent(j.task_id)}`);
     if (r.code !== 200) return out({ status: "working", note: kieWhy(r.code, r.msg) });
     const state = String(r.data?.state || "");
     if (state === "fail") {
