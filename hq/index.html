@@ -2853,7 +2853,7 @@ async function vdAdminStatus(){
 $("vdKeySave").onclick=async()=>{
   const k=($("vdKey").value||"").trim(); if(!k){ $("vdKey").focus(); return; }
   const {data,error}=await sb.functions.invoke("viral-refresh",{body:{action:"set_key",key:k}});
-  if(error||data?.error){ toast(data?.error||"Couldn't save the key."); return; }
+  if(error||data?.error){ let msg=data?.error; if(!msg&&error?.context?.json){ try{ msg=(await error.context.json())?.error; }catch(e){} } toast(msg||"Couldn't save the key."); return; }
   $("vdKey").value=""; toast("Gemini key saved ✓"); vdAdminStatus();
 };
 $("vdRefresh").onclick=async()=>{
