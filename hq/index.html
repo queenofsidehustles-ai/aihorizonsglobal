@@ -2002,7 +2002,7 @@ function srDrawSeries(box){
   const cols=el("div","sr-cols"); cols.style.marginTop="10px";
   (x.cast_list||[]).forEach(m=>{ const c=el("div","sr-card"); c.append(el("div","sr-face",(m.name||"?").slice(0,1).toUpperCase())); c.append(Object.assign(el("div","sr-q",m.name),{style:"margin-top:8px"})); c.append(el("div","sr-pink",m.role||"")); c.append(Object.assign(el("p","sr-hint",m.about||""),{style:"margin-top:4px"}));
     const have=sr.chars.find(ch=>ch.name.toLowerCase()===String(m.name).toLowerCase()), kept=have && have.status!=="draft";
-    const st=el("p","sr-hint"); st.style.cssText="margin-top:8px;font-weight:700;color:"+(kept?"#1d7a46":have?"#8a6410":"#5f5563"); st.textContent = kept ? "Kept ✓ Face is locked" : have ? "Designed. In ChatGPT say: Make a picture of "+m.name+". Then say: keep "+(srIsMan(m)?"him":"her") : "Not built yet"; c.append(st);
+    const st=el("p","sr-hint"); st.style.cssText="margin-top:8px;font-weight:700;color:"+(kept?"#1d7a46":have?"#8a6410":"#5f5563"); st.textContent = kept ? "Kept ✓ Face is locked" : have ? "Designed. Tap Design again, make "+(srIsMan(m)?"his":"her")+" picture, then keep "+(srIsMan(m)?"him":"her") : "Not built yet"; c.append(st);
     const b=srBtn(kept?"Change the look":have?"Design again":"Build character", kept||have?"line sm":"sm", ()=>{ srCast={ name:String(m.name).slice(0,40), look:String(m.look||m.about||""), title:x.title||"your series", man:srIsMan(m) }; location.hash="#builder"; });
     b.style.marginTop="8px"; c.append(b);
     if(have){ const vb=srBtn(have.voice?"🎙 "+vcLabel(have.voice):"🎙 Give "+(srIsMan(m)?"him":"her")+" a voice", have.voice?"line sm":"sm", ()=>vcOpen(have, async()=>{ await srCharsLoad(); srDraw(); })); vb.style.marginTop="8px"; vb.style.marginLeft="6px"; c.append(vb); }
@@ -2585,9 +2585,15 @@ function srCastApply(){
 function srCastSaved(name){
   if(!srCast || srCast.name.toLowerCase()!==String(name).toLowerCase()) return;
   const bar=$("srCastBar"); if(!bar) return; bar.innerHTML=""; const band=el("div","sr-band"); band.append(el("div","k","Story Room cast")); band.append(el("h1",null,name+" is ready to try on"));
-  const ol=el("ol"); ol.style.cssText="margin:8px 0 0;padding-left:20px;line-height:1.6"; const l1=el("li"); l1.append("In your Dream Cast chat in ChatGPT, say: "); l1.append(Object.assign(el("span","sr-say","Make a picture of "+name),{style:"color:#2a1438"})); ol.append(l1, el("li",null,"Change anything you want. When you love the look, say: keep "+(srCast.man?"him":"her")), el("li",null,"Come back and build the next cast member.")); band.append(ol);
-  const r=el("div","sr-row"); r.style.marginTop="12px"; r.append(srCopyBtn("Copy: Make a picture of "+name, "Make a picture of "+name, "sm")); const g=srGpt(); g.className="sr-btn gold sm"; r.append(g);
-  const back=el("button","sr-btn gold sm","Back to my cast"); back.type="button"; back.onclick=()=>{ srCast=null; sr.keep=true; location.hash="#story"; }; r.append(back); band.append(r); bar.append(band); bar.scrollIntoView({behavior:"smooth",block:"start"});
+  const pr=srCast.man?"him":"her", Pr=srCast.man?"His":"Her";
+  const ol=el("ol"); ol.style.cssText="margin:8px 0 0;padding-left:20px;line-height:1.6";
+  ol.append(el("li",null,"Tap Try "+pr+" on, then ✨ Make "+pr+" picture here (about 2¢)."), el("li",null,"Love the look? Tap 💛 to keep "+pr+". "+Pr+" face is then locked for every scene."), el("li",null,"Come back and build the next cast member.")); band.append(ol);
+  const r=el("div","sr-row"); r.style.marginTop="12px";
+  r.append(srBtn("Take me there ↓","sm",()=>{ const f=[...document.querySelectorAll('[data-pane="builder"] .cb-steps .cb-n')].find(x=>x.textContent.trim()==="F"); const t=f?(f.closest(".panel")||f.closest(".cb-step")):$("cbMakeGo"); if(t){ if(t.tagName==="DETAILS") t.open=true; t.scrollIntoView({behavior:"smooth",block:"center"}); } }));
+  const back=el("button","sr-btn gold sm","Back to my cast"); back.type="button"; back.onclick=()=>{ srCast=null; sr.keep=true; location.hash="#story"; }; r.append(back); band.append(r);
+  const alt=el("details"); alt.style.marginTop="10px"; alt.append(Object.assign(el("summary",null,"Prefer ChatGPT?"),{style:"cursor:pointer;font-size:13px;opacity:.85"}));
+  const ar=el("div","sr-row"); ar.style.marginTop="8px"; ar.append(el("span","sub","In your Dream Cast chat say: Make a picture of "+name+", then: keep "+pr+". ")); ar.append(srCopyBtn("Copy: Make a picture of "+name, "Make a picture of "+name, "sm")); const g=srGpt(); g.className="sr-btn line sm"; ar.append(g); alt.append(ar); band.append(alt);
+  bar.append(band); bar.scrollIntoView({behavior:"smooth",block:"start"});
 }
 
 // ---------- hot products ----------
@@ -4219,17 +4225,23 @@ body.dm-open #dmRing,body.dm-open #dmHint,body.dm-touring #dmRing,body.dm-tourin
   function rectOf(el){ const r=el.getBoundingClientRect(); const fe=el.ownerDocument.defaultView.frameElement; if(!fe) return r; const f=fe.getBoundingClientRect(); return {left:r.left+f.left, top:r.top+f.top, right:r.right+f.left, bottom:r.bottom+f.top, width:r.width, height:r.height}; }
   function byText(root, txt){ if(!root) return null; const t=txt.toLowerCase();
     return [...root.querySelectorAll("button,a,summary,label")].find(e=>vis(e) && (e.textContent||"").trim().toLowerCase().includes(t)) || null; }
+  function cbMakeOk(){ const g=$("cbMakeGo"); return !!(g && vis(g)); }
   function cbPart(letter){ const n=[...document.querySelectorAll('[data-pane="builder"] .cb-steps .cb-n')].find(x=>x.textContent.trim()===letter); return n ? (n.closest(".panel")||n.closest(".cb-step")) : null; }
 
   // ---- tours: each step finds its element when shown; missing steps are skipped
   const TOURS={
     character:{title:"Make your character", steps:()=>[
+      {stay:true, find:()=>{ const b=$("srCastBar"); return b && vis(b) ? byText(b,"look from the story") : null; }, text:"Building a cast member for your series? Tap this to use the look from your story. Or tap your own choices below."},
+      {find:()=>{ const b=$("srCastBar"); return b && vis(b) && byText(b,"Take me there") && !cbMakeOk() ? byText(b,"Take me there") : null; }, text:"Next, make this cast member's picture right here. Tap Take me there."},
+      {find:()=>{ const b=$("srCastBar"); return b && vis(b) && !byText(b,"look from the story") && !cbMakeOk() ? (vis($("cbSave"))?$("cbSave"):cbPart("F")) : null; }, text:"Tap ✨ Try her on. Nothing is final yet."},
+      {find:()=>{ const b=$("srCastBar"); return b && vis(b) && !byText(b,"look from the story") && cbMakeOk() ? $("cbMakeGo") : null; }, text:"Tap ✨ Make her picture here. Love the look? Tap 💛 to keep her, so her face stays the same in every scene. Then tap Back to my cast."},
+      {find:()=>{ const b=$("srCastBar"); return b && vis(b) ? byText(b,"Back to my cast") : null; }, text:"Done with this one? Tap Back to my cast and build the next person."},
       {find:()=>cbPart("A"), text:"Start here. Give her a name. Any name you like."},
       {find:()=>cbPart("B"), text:"Tap the basics: her age, and more. Just tap, no typing."},
       {find:()=>cbPart("C"), text:"Pick her face and skin."},
       {find:()=>cbPart("D"), text:"Pick her hair, body and style."},
       {find:()=>cbPart("E"), text:"Make it look real. Tap the look you want."},
-      {find:()=>cbPart("F"), text:"Tap Try her on. Nothing is final yet."},
+      {find:()=>vis($("cbSave"))?$("cbSave"):cbPart("F"), text:"Tap ✨ Try her on. Nothing is final yet."},
       {find:()=>vis($("cbMakeGo"))?$("cbMakeGo"):null, text:"Tap ✨ Make her picture here. In about 30 seconds you'll see her. Love her? Tap 💛 to make her sheet."}
     ]},
     connect:{title:"Connect Dream Cast to ChatGPT", steps:()=>{
