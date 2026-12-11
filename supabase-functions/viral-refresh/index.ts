@@ -165,6 +165,8 @@ Return JSON only, with these keys:
 - "copy": 3 things to copy in your own version.
 - "skip": 2 things NOT to copy (anything that belongs to this creator, or things that would hurt a beginner).
 - "idea": one sentence: how a Dream Cast Studio member could make their own version starring their AI character.
+- "story_idea": 2 or 3 sentences a member can drop into a mini series planner: a NEW original premise in the same format (new characters, new setting, same kind of hook and twist). Under 500 characters.
+- "first_shot": one picture description for the opening frame of THEIR version, to make with their AI character: where she is, what she's doing, her expression, the light, the camera angle. Say "the character" instead of a name. No real people, no brands, no text on screen. Under 350 characters.
 - "on_screen_text": true or false: does the video rely on words written on screen?
 - "talking": true or false: does someone talk to the camera?`;
 
@@ -174,9 +176,9 @@ const SCHEMA = {
     format: { type: "STRING" }, hook: { type: "STRING" },
     beats: { type: "ARRAY", items: { type: "OBJECT", properties: { time: { type: "STRING" }, what: { type: "STRING" } }, required: ["time", "what"] } },
     why: { type: "ARRAY", items: { type: "STRING" } }, copy: { type: "ARRAY", items: { type: "STRING" } }, skip: { type: "ARRAY", items: { type: "STRING" } },
-    idea: { type: "STRING" }, on_screen_text: { type: "BOOLEAN" }, talking: { type: "BOOLEAN" },
+    idea: { type: "STRING" }, story_idea: { type: "STRING" }, first_shot: { type: "STRING" }, on_screen_text: { type: "BOOLEAN" }, talking: { type: "BOOLEAN" },
   },
-  required: ["format", "hook", "beats", "why", "copy", "skip", "idea"],
+  required: ["format", "hook", "beats", "why", "copy", "skip", "idea", "story_idea", "first_shot"],
 };
 
 async function explainOne(token: string, key: string, v: any, m: any, nicheLabel: string): Promise<string | null> {
