@@ -1,0 +1,394 @@
+// Dream Cast Studio partner program API.
+// Public:  click, invite            (no sign-in)
+// Partner: me, join, connect, stripe_login
+// Owner:   owner, add, set_status, pay
+// All tables are locked by RLS; this function is the only way in.
+import { createClient } from "npm:@supabase/supabase-js@2.45.4";
+
+const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+const OWNER_EMAILS = (Deno.env.get("PARTNER_OWNER_EMAILS") ?? "queenofsidehustles@gmail.com").toLowerCase().split(",").map((s) => s.trim());
+const SITE = "https://aihorizonsglobal.com";
+const HOLD_DAYS = 14;
+const CODE_RE = /^[a-z0-9][a-z0-9_-]{1,29}$/;
+const DAY = 86400000;
+
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, "Content-Type": "application/json" } });
+const fail = (msg: string, s = 400) => json({ error: msg }, s);
+
+// ---------- Stripe (Dream Cast account) ----------
+async function stripeKey(): Promise<string> {
+  let k = Deno.env.get("STRIPE_SECRET_KEY_DC") ?? "";
+  if (!k) {
+    const { data } = await admin.from("app_secrets").select("value").eq("name", "STRIPE_SECRET_KEY_DC").maybeSingle();
+    k = data?.value ?? "";
+  }
+  return k;
+}
+function form(obj: Record<string, unknown>, prefix = ""): string[] {
+  const out: string[] = [];
+  for (const [k, v] of Object.entries(obj)) {
+    if (v === undefined || v === null) continue;
+    const key = prefix ? `${prefix}[${k}]` : k;
+    if (typeof v === "object") out.push(...form(v as Record<string, unknown>, key));
+    else out.push(`${encodeURIComponent(key)}=${encodeURIComponent(String(v))}`);
+  }
+  return out;
+}
+async function stripe(method: string, path: string, body?: Record<string, unknown>, idem?: string) {
+  const key = await stripeKey();
+  if (!key) throw new Error("Payouts aren't switched on yet. Monica needs to add the Stripe key.");
+  const headers: Record<string, string> = { Authorization: `Bearer ${key}`, "Content-Type": "application/x-www-form-urlencoded" };
+  if (idem) headers["Idempotency-Key"] = idem;
+  const res = await fetch(`https://api.stripe.com/v1/${path}`, { method, headers, body: body ? form(body).join("&") : undefined });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data?.error?.message ?? `Stripe error ${res.status}`);
+  return data;
+}
+
+// ---------- helpers ----------
+async function userFrom(req: Request) {
+  const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
+  if (!token) return null;
+  const { data, error } = await admin.auth.getUser(token);
+  if (error || !data.user?.email) return null;
+  return { id: data.user.id, email: data.user.email.toLowerCase(), meta: data.user.user_metadata ?? {} };
+}
+const isOwner = (email: string) => OWNER_EMAILS.includes(email);
+const maskEmail = (e: string) => {
+  const [u, d] = (e ?? "").split("@");
+  return u ? `${u.slice(0, 2)}${"•".repeat(Math.max(2, Math.min(6, u.length - 2)))}@${d ?? ""}` : "";
+};
+const partnerLink = (code: string) => `${SITE}/faceless/?ref=${code}`;
+const inviteLink = (code: string) => `${SITE}/partners/?by=${code}`;
+const isReady = (c: { status: string; created_at: string; role: string }) =>
+  c.status === "pending" && (c.role === "clawback" || Date.now() - new Date(c.created_at).getTime() >= HOLD_DAYS * DAY);
+
+function series(days: number, rows: { at: string; v: number; k: string }[]) {
+  const start = new Date(); start.setUTCHours(0, 0, 0, 0); start.setTime(start.getTime() - (days - 1) * DAY);
+  const out = Array.from({ length: days }, (_, i) => ({ d: new Date(start.getTime() + i * DAY).toISOString().slice(0, 10), sales: 0, earned: 0, clicks: 0 }));
+  for (const r of rows) {
+    const i = Math.floor((new Date(r.at).getTime() - start.getTime()) / DAY);
+    if (i < 0 || i >= days) continue;
+    const row = out[i] as unknown as Record<string, number>;
+    row[r.k] = (row[r.k] ?? 0) + r.v;
+  }
+  return out;
+}
+
+function money(rows: { amount_cents: number; status: string; created_at: string; role: string }[]) {
+  const t = { earned: 0, ready: 0, waiting: 0, held: 0, paid: 0 };
+  for (const c of rows) {
+    if (c.status === "void") continue;
+    t.earned += c.amount_cents;
+    if (c.status === "paid") t.paid += c.amount_cents;
+    else if (c.status === "held") t.held += c.amount_cents;
+    else if (isReady(c)) t.ready += c.amount_cents;
+    else t.waiting += c.amount_cents;
+  }
+  if (t.ready < 0) { t.waiting += t.ready; t.ready = 0; }
+  return t;
+}
+
+// Refresh a partner's Stripe status when it might have changed.
+async function refreshStripe(p: any) {
+  if (!p.stripe_account || p.payouts_enabled) return p;
+  try {
+    const a = await stripe("GET", `accounts/${p.stripe_account}`);
+    const ok = !!a.payouts_enabled && a.capabilities?.transfers === "active";
+    if (ok) { await admin.from("partners").update({ payouts_enabled: true }).eq("id", p.id); p.payouts_enabled = true; }
+    p.stripe_needs = a.requirements?.currently_due?.length ? "more info" : null;
+  } catch (_) { /* keep going without Stripe */ }
+  return p;
+}
+
+// ---------- partner dashboard data ----------
+async function partnerData(p: any) {
+  const since = new Date(Date.now() - 365 * DAY).toISOString();
+  const [{ data: comms }, { data: clicks }, { data: team }, { data: payouts }] = await Promise.all([
+    admin.from("commissions").select("id,role,amount_cents,status,created_at,purchase_session,purchases(email,partner_id,amount_cents)")
+      .eq("partner_id", p.id).order("created_at", { ascending: false }).limit(1000),
+    admin.from("partner_clicks").select("created_at").eq("partner_id", p.id).gte("created_at", since).limit(20000),
+    admin.from("partners").select("id,name,code,status,created_at").eq("recruiter_id", p.id).order("created_at"),
+    admin.from("partner_payouts").select("amount_cents,status,created_at,error").eq("partner_id", p.id).order("created_at", { ascending: false }).limit(100),
+  ]);
+  const c: any[] = comms ?? [];
+  const teamIds = (team ?? []).map((t) => t.id);
+  const nameById: Record<string, string> = Object.fromEntries((team ?? []).map((t) => [t.id, t.name]));
+
+  // Team stats: their clicks and own sales, plus what you earned from them.
+  let teamRows: any[] = [];
+  if (teamIds.length) {
+    const [{ data: tc }, { data: tclk }] = await Promise.all([
+      admin.from("commissions").select("partner_id,role,amount_cents,status").in("partner_id", teamIds).eq("role", "seller"),
+      admin.from("partner_clicks").select("partner_id").in("partner_id", teamIds).gte("created_at", since).limit(20000),
+    ]);
+    teamRows = (team ?? []).map((t) => {
+      const sales = (tc ?? []).filter((x) => x.partner_id === t.id && x.status !== "void");
+      const mine = c.filter((x) => x.role === "recruiter" && x.status !== "void" && x.purchases?.partner_id === t.id);
+      return {
+        name: t.name, code: t.code, status: t.status, joined: t.created_at,
+        clicks: (tclk ?? []).filter((x) => x.partner_id === t.id).length,
+        sales: sales.length,
+        you_earned: mine.reduce((s, x) => s + x.amount_cents, 0),
+      };
+    });
+  }
+
+  const sales = c.filter((x) => x.role !== "clawback").map((x) => ({
+    at: x.created_at, buyer: maskEmail(x.purchases?.email ?? ""), role: x.role,
+    by: x.role === "recruiter" ? (nameById[x.purchases?.partner_id] ?? "Your team") : "You",
+    sale_cents: x.purchases?.amount_cents ?? 0, amount_cents: x.amount_cents,
+    status: x.status === "pending" ? (isReady(x) ? "ready" : "waiting") : x.status,
+    ready_on: new Date(new Date(x.created_at).getTime() + HOLD_DAYS * DAY).toISOString(),
+  }));
+  const pts = [
+    ...c.filter((x) => x.role === "seller" && x.status !== "void").map((x) => ({ at: x.created_at, v: 1, k: "sales" })),
+    ...c.filter((x) => x.status !== "void").map((x) => ({ at: x.created_at, v: x.amount_cents, k: "earned" })),
+    ...(clicks ?? []).map((x) => ({ at: x.created_at, v: 1, k: "clicks" })),
+  ];
+  const ownSales = c.filter((x) => x.role === "seller" && x.status !== "void").length;
+  const clickCount = (clicks ?? []).length;
+  return {
+    partner: {
+      name: p.name, email: p.email, code: p.code, status: p.status, country: p.country,
+      link: partnerLink(p.code),
+      can_recruit: !p.recruiter_id, invite: !p.recruiter_id ? inviteLink(p.code) : null,
+      payouts_enabled: p.payouts_enabled, stripe_connected: !!p.stripe_account, stripe_needs: p.stripe_needs ?? null,
+    },
+    stats: { clicks: clickCount, sales: ownSales, team_sales: teamRows.reduce((s, t) => s + t.sales, 0), conversion: clickCount ? Math.round((ownSales / clickCount) * 1000) / 10 : 0, ...money(c) },
+    series: series(90, pts),
+    sales, team: teamRows, payouts: payouts ?? [], hold_days: HOLD_DAYS,
+  };
+}
+
+// ---------- owner data ----------
+async function ownerData() {
+  const since = new Date(Date.now() - 365 * DAY).toISOString();
+  const [{ data: partners }, { data: comms }, { data: purchases }, { data: clicks }] = await Promise.all([
+    admin.from("partners").select("*").order("created_at"),
+    admin.from("commissions").select("partner_id,role,amount_cents,status,created_at,purchase_session").limit(20000),
+    admin.from("purchases").select("stripe_session_id,email,amount_cents,net_cents,created_at,partner_id,referrer,revoked_at,account")
+      .eq("account", "dc").order("created_at", { ascending: false }).limit(5000),
+    admin.from("partner_clicks").select("partner_id,created_at").gte("created_at", since).limit(50000),
+  ]);
+  const P = partners ?? [], C = comms ?? [], S = purchases ?? [], K = clicks ?? [];
+  const byId: Record<string, any> = Object.fromEntries(P.map((p) => [p.id, p]));
+  const rows = P.map((p) => {
+    const mine = C.filter((c) => c.partner_id === p.id);
+    return {
+      id: p.id, name: p.name, email: p.email, code: p.code, status: p.status, country: p.country, social: p.social,
+      recruiter: p.recruiter_id ? byId[p.recruiter_id]?.name ?? "" : "", joined: p.created_at,
+      payouts_enabled: p.payouts_enabled, stripe_connected: !!p.stripe_account,
+      clicks: K.filter((k) => k.partner_id === p.id).length,
+      sales: mine.filter((c) => c.role === "seller" && c.status !== "void").length,
+      link: partnerLink(p.code), ...money(mine),
+    };
+  });
+  const live = S.filter((s) => !s.revoked_at);
+  const partnerComm = C.filter((c) => c.partner_id);
+  const owed = money(partnerComm);
+  const pts = [
+    ...live.map((s) => ({ at: s.created_at, v: 1, k: "sales" })),
+    ...live.map((s) => ({ at: s.created_at, v: s.net_cents ?? s.amount_cents, k: "earned" })),
+    ...K.map((k) => ({ at: k.created_at, v: 1, k: "clicks" })),
+  ];
+  const split: Record<string, Record<string, number>> = {};
+  for (const c of C) { (split[c.purchase_session] ??= {})[c.role] = c.amount_cents; }
+  const sales = S.slice(0, 300).map((s) => ({
+    at: s.created_at, buyer: maskEmail(s.email), gross_cents: s.amount_cents, net_cents: s.net_cents,
+    partner: s.partner_id ? byId[s.partner_id]?.name ?? "" : "", code: s.partner_id ? byId[s.partner_id]?.code ?? "" : "",
+    recruiter: s.partner_id && byId[s.partner_id]?.recruiter_id ? byId[byId[s.partner_id].recruiter_id]?.name ?? "" : "",
+    you_cents: split[s.stripe_session_id]?.owner ?? s.net_cents ?? null,
+    revoked: !!s.revoked_at,
+  }));
+  return {
+    owner: true,
+    stats: {
+      sales: live.length, partner_sales: live.filter((s) => s.partner_id).length,
+      gross: live.reduce((a, s) => a + (s.amount_cents ?? 0), 0),
+      net: live.reduce((a, s) => a + (s.net_cents ?? s.amount_cents ?? 0), 0),
+      you_kept: C.filter((c) => c.role === "owner" && c.status !== "void").reduce((a, c) => a + c.amount_cents, 0),
+      clicks: K.length, partners: P.filter((p) => p.status === "approved").length,
+      pending_partners: P.filter((p) => p.status === "pending").length,
+      owe_ready: owed.ready, owe_waiting: owed.waiting, owe_held: owed.held, paid_out: owed.paid,
+    },
+    series: series(90, pts), partners: rows, sales, hold_days: HOLD_DAYS,
+    stripe_ready: !!(await stripeKey()),
+  };
+}
+
+// ---------- payouts ----------
+async function payPartner(id: string) {
+  const { data: p } = await admin.from("partners").select("*").eq("id", id).maybeSingle();
+  if (!p) throw new Error("Partner not found");
+  await refreshStripe(p);
+  if (!p.stripe_account || !p.payouts_enabled) throw new Error(`${p.name} hasn't finished Stripe setup yet`);
+  const { data: comms } = await admin.from("commissions").select("id,amount_cents,status,created_at,role").eq("partner_id", id).eq("status", "pending");
+  const ready = (comms ?? []).filter(isReady);
+  const total = ready.reduce((s, c) => s + c.amount_cents, 0);
+  if (total < 100) return { name: p.name, paid_cents: 0, note: "Nothing ready to pay" };
+  const { data: payout, error } = await admin.from("partner_payouts").insert({ partner_id: id, amount_cents: total, status: "sent" }).select().single();
+  if (error) throw new Error(error.message);
+  try {
+    const t = await stripe("POST", "transfers", {
+      amount: total, currency: "usd", destination: p.stripe_account,
+      description: `Dream Cast Studio partner payout · ${p.name}`,
+      metadata: { partner_id: id, payout_id: payout.id },
+    }, `payout-${payout.id}`);
+    await admin.from("partner_payouts").update({ stripe_transfer_id: t.id }).eq("id", payout.id);
+    await admin.from("commissions").update({ status: "paid", payout_id: payout.id }).in("id", ready.map((c) => c.id));
+    return { name: p.name, paid_cents: total };
+  } catch (e) {
+    await admin.from("partner_payouts").update({ status: "failed", error: String((e as Error).message) }).eq("id", payout.id);
+    throw e;
+  }
+}
+
+// ---------- router ----------
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (req.method !== "POST") return json({ ok: true });
+  let body: any = {};
+  try { body = await req.json(); } catch (_) { /* empty */ }
+  const action = String(body.action ?? "");
+
+  try {
+    // ----- public -----
+    if (action === "click") {
+      const code = String(body.code ?? "").toLowerCase().trim();
+      if (!CODE_RE.test(code)) return json({ ok: false });
+      const { data: p } = await admin.from("partners").select("id,status").eq("code", code).maybeSingle();
+      if (!p || p.status === "declined") return json({ ok: false });
+      await admin.from("partner_clicks").insert({ partner_id: p.id });
+      return json({ ok: true });
+    }
+    if (action === "invite") {
+      const code = String(body.code ?? "").toLowerCase().trim();
+      const { data: p } = await admin.from("partners").select("name,status,recruiter_id").eq("code", code).maybeSingle();
+      if (!p || p.status !== "approved" || p.recruiter_id) return json({ ok: false });
+      return json({ ok: true, name: p.name.split(/\s+/)[0] });
+    }
+
+    // ----- signed in -----
+    const user = await userFrom(req);
+    if (!user) return fail("Please sign in", 401);
+    const owner = isOwner(user.email);
+
+    if (action === "me") {
+      const { data: p } = await admin.from("partners").select("*").eq("email", user.email).maybeSingle();
+      const out: any = { email: user.email, owner };
+      if (p) out.dashboard = await partnerData(await refreshStripe(p));
+      if (owner && body.view !== "partner") out.ownerData = await ownerData();
+      return json(out);
+    }
+
+    if (action === "join") {
+      const { data: existing } = await admin.from("partners").select("id").eq("email", user.email).maybeSingle();
+      if (existing) return fail("You already have a partner account");
+      const name = String(body.name ?? "").trim().slice(0, 60);
+      const code = String(body.code ?? "").toLowerCase().trim();
+      if (!name) return fail("Please add your name");
+      if (!CODE_RE.test(code)) return fail("Your link name can use letters, numbers, - and _ (2 to 30 characters)");
+      if (["admin", "monica", "dreamcast", "dream-cast", "owner", "sos", "test"].includes(code)) return fail("That link name is taken");
+      if (!body.agree) return fail("Please agree to the partner terms");
+      let recruiter_id: string | null = null;
+      const by = String(body.by ?? "").toLowerCase().trim();
+      if (by) {
+        const { data: r } = await admin.from("partners").select("id,status,recruiter_id").eq("code", by).maybeSingle();
+        if (r && r.status === "approved" && !r.recruiter_id) recruiter_id = r.id; // two levels only
+      }
+      const { error } = await admin.from("partners").insert({
+        email: user.email, name, code, recruiter_id,
+        country: String(body.country ?? "US").toUpperCase().slice(0, 2),
+        social: String(body.social ?? "").trim().slice(0, 120) || null,
+        terms_accepted_at: new Date().toISOString(),
+      });
+      if (error) return fail(error.code === "23505" ? "That link name is taken. Try another." : error.message);
+      try { await admin.rpc("text_monica", { p_agent: "Partners", p_body: `New Dream Cast partner request: ${name} (${user.email}), link name "${code}". Approve in your partner dashboard.` }); } catch (_) { /* text is optional */ }
+      return json({ ok: true });
+    }
+
+    if (action === "connect" || action === "stripe_login") {
+      const { data: p } = await admin.from("partners").select("*").eq("email", user.email).maybeSingle();
+      if (!p) return fail("No partner account");
+      if (p.status !== "approved") return fail("You can set up payouts once Monica approves you");
+      if (action === "stripe_login") {
+        if (!p.stripe_account) return fail("Set up payouts first");
+        const l = await stripe("POST", `accounts/${p.stripe_account}/login_links`);
+        return json({ url: l.url });
+      }
+      let acct = p.stripe_account;
+      if (!acct) {
+        const country = (p.country || "US").toUpperCase();
+        const a = await stripe("POST", "accounts", {
+          type: "express", country, email: p.email,
+          capabilities: { transfers: { requested: true } },
+          ...(country !== "US" ? { tos_acceptance: { service_agreement: "recipient" } } : {}),
+          business_profile: { product_description: "Affiliate partner promoting Dream Cast Studio", url: partnerLink(p.code) },
+          metadata: { partner_id: p.id, code: p.code },
+        }, `acct-${p.id}`);
+        acct = a.id;
+        await admin.from("partners").update({ stripe_account: acct }).eq("id", p.id);
+      }
+      const link = await stripe("POST", "account_links", {
+        account: acct, type: "account_onboarding",
+        refresh_url: `${SITE}/partners/?stripe=retry`, return_url: `${SITE}/partners/?stripe=done`,
+      });
+      return json({ url: link.url });
+    }
+
+    // ----- owner only -----
+    if (!owner) return fail("Not allowed", 403);
+
+    if (action === "add") {
+      const email = String(body.email ?? "").toLowerCase().trim();
+      const name = String(body.name ?? "").trim();
+      const code = String(body.code ?? "").toLowerCase().trim();
+      if (!email.includes("@") || !name || !CODE_RE.test(code)) return fail("Add a name, an email and a link name");
+      let recruiter_id: string | null = null;
+      if (body.recruiter) {
+        const { data: r } = await admin.from("partners").select("id,recruiter_id").eq("code", String(body.recruiter).toLowerCase()).maybeSingle();
+        if (!r) return fail("Recruiter not found");
+        if (r.recruiter_id) return fail("Two levels only: that recruiter was recruited by someone else");
+        recruiter_id = r.id;
+      }
+      const { error } = await admin.from("partners").insert({
+        email, name, code, recruiter_id, status: "approved", approved_at: new Date().toISOString(),
+        country: String(body.country ?? "US").toUpperCase().slice(0, 2),
+      });
+      if (error) return fail(error.code === "23505" ? "That email or link name is already used" : error.message);
+      return json({ ok: true, link: partnerLink(code) });
+    }
+
+    if (action === "set_status") {
+      const status = String(body.status ?? "");
+      if (!["approved", "paused", "declined"].includes(status)) return fail("Bad status");
+      const patch: any = { status };
+      if (status === "approved") patch.approved_at = new Date().toISOString();
+      const { error } = await admin.from("partners").update(patch).eq("id", body.id);
+      if (error) return fail(error.message);
+      if (status === "approved") await admin.from("commissions").update({ status: "pending" }).eq("partner_id", body.id).eq("status", "held");
+      return json({ ok: true });
+    }
+
+    if (action === "pay") {
+      const ids: string[] = body.all
+        ? ((await admin.from("partners").select("id").eq("payouts_enabled", true)).data ?? []).map((x) => x.id)
+        : [String(body.id)];
+      const results = [];
+      for (const id of ids) {
+        try { results.push(await payPartner(id)); } catch (e) { results.push({ id, error: (e as Error).message }); }
+      }
+      return json({ ok: true, results });
+    }
+
+    return fail("Unknown action");
+  } catch (e) {
+    return fail((e as Error).message ?? "Something went wrong", 500);
+  }
+});

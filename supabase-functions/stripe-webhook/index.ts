@@ -87,6 +87,12 @@ async function grant(s: any, account: "sos" | "dc") {
   const { error: allowErr } = await admin.from("member_allowlist").upsert({ email, note }, { onConflict: "email", ignoreDuplicates: true });
   if (allowErr) return json({ error: allowErr.message }, 500);
 
+  // Partner program: split this sale between the partner, her recruiter and Monica.
+  // Safe to repeat. A problem here never blocks the buyer's access.
+  if (account === "dc") {
+    try { await recordPartnerSale(s); } catch (e) { console.error("partner split failed", (e as Error).message); }
+  }
+
   if (!inserted || inserted.length === 0) return json({ ok: true, note: "already processed" });
 
   // The door travels in the link, so she lands on the right side on any device.
@@ -95,13 +101,44 @@ async function grant(s: any, account: "sos" | "dc") {
   return json({ ok: true, invite_sent: !otpErr, invite_error: otpErr?.message ?? null });
 }
 
+// What's left after Stripe's fee. Uses the real fee when the Dream Cast key is set,
+// otherwise Stripe's standard US card fee (2.9% + 30c).
+async function netAfterFee(s: any): Promise<number> {
+  const gross = s.amount_total ?? 0;
+  if (gross <= 0) return 0;
+  const pi = typeof s.payment_intent === "string" ? s.payment_intent : s.payment_intent?.id;
+  let key = Deno.env.get("STRIPE_SECRET_KEY_DC") ?? "";
+  if (!key) {
+    const { data } = await admin.from("app_secrets").select("value").eq("name", "STRIPE_SECRET_KEY_DC").maybeSingle();
+    key = data?.value ?? "";
+  }
+  if (key && pi) {
+    try {
+      const r = await fetch(`https://api.stripe.com/v1/payment_intents/${pi}?expand[]=latest_charge.balance_transaction`, { headers: { Authorization: `Bearer ${key}` } });
+      const d = await r.json();
+      const bt = d?.latest_charge?.balance_transaction;
+      if (r.ok && bt && typeof bt.fee === "number") return gross - bt.fee;
+    } catch (_) { /* fall back to the estimate */ }
+  }
+  return gross - (Math.round(gross * 0.029) + 30);
+}
+
+async function recordPartnerSale(s: any) {
+  const net = await netAfterFee(s);
+  const { error } = await admin.rpc("record_commissions", { p_session: s.id, p_net: net });
+  if (error) throw new Error(error.message);
+}
+
 // Full refund or a dispute: take access away, unless she has another paid purchase.
 async function revoke(paymentIntent: string | null, reason: string) {
   if (!paymentIntent) return json({ ignored: "no payment intent" });
   const { data: rows, error } = await admin.from("purchases").update({ revoked_at: new Date().toISOString(), revoked_reason: reason })
-    .eq("payment_intent", paymentIntent).is("revoked_at", null).select("email");
+    .eq("payment_intent", paymentIntent).is("revoked_at", null).select("email,stripe_session_id");
   if (error) return json({ error: error.message }, 500);
   if (!rows?.length) return json({ ok: true, note: "no matching purchase" });
+  for (const r of rows) {
+    try { await admin.rpc("reverse_commissions", { p_session: r.stripe_session_id }); } catch (e) { console.error("partner reverse failed", (e as Error).message); }
+  }
   const email = rows[0].email;
   const { count } = await admin.from("purchases").select("stripe_session_id", { count: "exact", head: true }).eq("email", email).is("revoked_at", null);
   if ((count ?? 0) === 0) await admin.from("member_allowlist").delete().eq("email", email);
@@ -128,3 +165,4 @@ Deno.serve(async (req) => {
       return json({ ignored: event.type });
   }
 });
+

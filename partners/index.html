@@ -1,0 +1,485 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Dream Cast Studio · Partners</title>
+<meta name="description" content="Share Dream Cast Studio, track your sales and get paid. The Dream Cast Studio partner program.">
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Michroma&family=Sora:wght@400;600;700;800&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+:root{--bg:#f3f1f6;--card:#fff;--line:#e6e1ec;--fg:#1d1726;--muted:#6f667c;--pink:#e2449f;--pink2:#ff7bc4;--violet:#7a5cf0;--gold:#c99a3a;--ok:#1f9d6b;--warn:#c27a12;--bad:#c93a4a;
+--grad:linear-gradient(135deg,#ff5fb5,#c84cf0);--disp:"Michroma","Sora",system-ui,sans-serif;--body:"Sora",system-ui,sans-serif;--mono:"JetBrains Mono",ui-monospace,monospace}
+*{box-sizing:border-box}html,body{margin:0}[hidden]{display:none!important}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);font-size:15px;line-height:1.5;
+background-image:radial-gradient(60rem 26rem at 50% -10%,rgba(226,68,159,.13),transparent 70%)}
+a{color:var(--pink)}
+button,input,select{font:inherit}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--violet);outline-offset:2px}
+.wrap{max-width:1120px;margin:0 auto;padding:0 16px 60px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 0}
+.brand{font-family:var(--disp);font-size:13px;letter-spacing:.14em;color:var(--fg);text-decoration:none}
+.brand b{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.who{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
+.chip{font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;border-radius:999px;padding:4px 10px;background:#f6e8f2;color:var(--pink);white-space:nowrap}
+.chip.ok{background:#e3f5ee;color:var(--ok)}.chip.warn{background:#fbf0dd;color:var(--warn)}.chip.bad{background:#fbe5e8;color:var(--bad)}.chip.gray{background:#eeebf2;color:var(--muted)}
+h1,h2,h3{margin:0;font-family:var(--disp);letter-spacing:.02em;font-weight:400}
+h1{font-size:clamp(22px,3.6vw,30px);margin:6px 0 4px}
+h2{font-size:17px;margin-bottom:12px}
+h3{font-size:13px;letter-spacing:.06em}
+.sub{color:var(--muted);margin:0 0 18px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:12px;padding:11px 18px;font-weight:700;cursor:pointer;color:#fff;background:var(--grad);box-shadow:0 6px 18px rgba(226,68,159,.25);text-decoration:none;white-space:nowrap}
+.btn:hover{filter:brightness(1.05)}.btn:disabled{opacity:.5;cursor:default}
+.btn.ghost{background:#fff;color:var(--fg);border:1px solid var(--line);box-shadow:none}
+.btn.sm{padding:7px 12px;font-size:13px;border-radius:10px}
+.btn.ok{background:var(--ok);box-shadow:none}.btn.bad{background:#fff;color:var(--bad);border:1px solid #f0c9cf;box-shadow:none}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;box-shadow:0 1px 2px rgba(29,23,38,.04)}
+.gate{max-width:440px;margin:6vh auto 0;text-align:center}
+.gate .card{padding:28px 22px}
+.gate input{width:100%;margin:8px 0}
+.or{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:12px;margin:16px 0}.or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
+input[type=text],input[type=email],select{border:1px solid var(--line);border-radius:12px;padding:11px 12px;background:#fff;color:var(--fg);width:100%}
+label{display:block;font-weight:600;font-size:13px;margin:12px 0 4px;text-align:left}
+.hint{font-size:12px;color:var(--muted);text-align:left;margin-top:4px}
+.msg{font-size:13px;margin-top:10px;color:var(--muted)}.msg.err{color:var(--bad)}
+.check{display:flex;gap:10px;align-items:flex-start;text-align:left;font-weight:400;font-size:13px;margin-top:14px}
+.check input{margin-top:3px;width:18px;height:18px;accent-color:var(--pink)}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding:4px;background:#fff;border:1px solid var(--line);border-radius:14px;margin:14px 0 18px;scrollbar-width:none}
+.tabs button{border:0;background:none;border-radius:10px;padding:9px 14px;font-weight:600;color:var(--muted);cursor:pointer;white-space:nowrap}
+.tabs button[aria-selected=true]{background:var(--grad);color:#fff}
+.stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.stat{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 16px;position:relative;overflow:hidden}
+.stat::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--grad)}
+.stat .k{font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.stat .v{font-size:24px;font-weight:800;margin-top:4px;font-variant-numeric:tabular-nums}
+.stat .s{font-size:12px;color:var(--muted)}
+.grid2{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px}
+.chart-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.seg{display:inline-flex;background:#f3f0f7;border-radius:10px;padding:3px}
+.seg button{border:0;background:none;padding:6px 10px;border-radius:8px;font-size:12px;font-weight:600;color:var(--muted);cursor:pointer}
+.seg button[aria-pressed=true]{background:#fff;color:var(--fg);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.chart{width:100%;height:auto;display:block}
+.chart .bar{fill:url(#g)}.chart .bar:hover{opacity:.8}
+.chart text{font-family:var(--mono);font-size:10px;fill:var(--muted)}
+.chart .gl{stroke:#eee9f2}
+.tip{position:fixed;pointer-events:none;background:var(--fg);color:#fff;font-size:12px;padding:6px 9px;border-radius:8px;z-index:9}
+.linkbox{display:flex;gap:8px;align-items:center;background:#f8f5fb;border:1px dashed #dccfe6;border-radius:12px;padding:10px 12px;margin:8px 0}
+.linkbox code{flex:1;font-family:var(--mono);font-size:12px;word-break:break-all}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);text-align:left;font-weight:500;padding:8px 10px;border-bottom:1px solid var(--line)}
+td{padding:11px 10px;border-bottom:1px solid #f1edf4;vertical-align:middle}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+tr:last-child td{border-bottom:0}
+.empty{color:var(--muted);text-align:center;padding:26px 10px}
+.banner{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;border-radius:16px;padding:14px 16px;margin-bottom:16px;background:#fff7e8;border:1px solid #f2dfb5}
+.banner.pink{background:#fdf0f7;border-color:#f3cfe3}
+.banner p{margin:0}
+.caption{background:#f8f5fb;border-radius:12px;padding:12px;margin:10px 0;font-size:14px;white-space:pre-wrap}
+.actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--fg);color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;z-index:10}
+.mini{font-size:12px;color:var(--muted)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}.row>*{flex:1;min-width:160px}
+@media (max-width:900px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.stats .stat:first-child{grid-column:span 2}.grid2{grid-template-columns:1fr}}
+@media (max-width:640px){
+  table.cards thead{display:none}
+  table.cards tr{display:block;border:1px solid var(--line);border-radius:14px;padding:6px 4px;margin-bottom:10px;background:#fff}
+  table.cards td{display:flex;justify-content:space-between;gap:12px;border:0;padding:6px 10px;text-align:right}
+  table.cards td::before{content:attr(data-l);font-family:var(--mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);text-align:left}
+  table.cards td.n{text-align:right}
+  .actions{justify-content:flex-end}
+}
+</style></head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="brand" href="/faceless/"><b>DREAM CAST</b> PARTNERS</a>
+    <div class="who"><span id="whoEmail"></span><button class="btn ghost sm" id="signOut" hidden>Sign out</button></div>
+  </header>
+
+  <!-- Sign in -->
+  <section class="gate" id="gateSignin" hidden>
+    <div class="card">
+      <span class="chip">Partner program</span>
+      <h1>Share Dream Cast. Get paid.</h1>
+      <p class="sub" id="inviteLine">Sign in to see your sales, or to apply as a partner.</p>
+      <button class="btn" id="googleBtn" style="width:100%">Continue with Google</button>
+      <div class="or">or get a sign-in link by email</div>
+      <input type="email" id="emailIn" placeholder="you@email.com" autocomplete="email">
+      <button class="btn ghost" id="emailBtn" style="width:100%">Email me a sign-in link</button>
+      <p class="msg" id="signinMsg"></p>
+    </div>
+  </section>
+
+  <!-- Apply -->
+  <section class="gate" id="gateJoin" hidden>
+    <div class="card" style="text-align:left">
+      <span class="chip">Apply</span>
+      <h1>Become a Dream Cast partner</h1>
+      <p class="sub" id="joinLine">You earn 50% of what's left after Stripe's fee on every sale through your link. On a $97 sale that's about $46.95.</p>
+      <label for="jName">Your name</label>
+      <input type="text" id="jName" maxlength="60" autocomplete="name">
+      <label for="jCode">Your link name</label>
+      <input type="text" id="jCode" maxlength="30" autocapitalize="none" spellcheck="false">
+      <div class="hint">Your link will be: <b id="jPreview">aihorizonsglobal.com/faceless/?ref=…</b></div>
+      <label for="jCountry">Country you live in</label>
+      <select id="jCountry"></select>
+      <div class="hint">Payouts go through Stripe. Stripe can't pay people in every country.</div>
+      <label for="jSocial">Where you'll share it (optional)</label>
+      <input type="text" id="jSocial" maxlength="120" placeholder="@yourtiktok, Facebook group, etc.">
+      <label class="check"><input type="checkbox" id="jAgree"> <span>I agree to the <a href="/partners/terms.html" target="_blank">Dream Cast partner terms</a>.</span></label>
+      <button class="btn" id="joinBtn" style="width:100%;margin-top:16px">Send my application</button>
+      <p class="msg" id="joinMsg"></p>
+    </div>
+  </section>
+
+  <!-- Waiting for approval -->
+  <section class="gate" id="gatePending" hidden>
+    <div class="card">
+      <span class="chip warn">Waiting for approval</span>
+      <h1>Thanks for applying</h1>
+      <p class="sub">Monica reviews every partner. Once you're approved, your link, sales and payout setup will show up here.</p>
+      <div class="linkbox"><code id="pendLink"></code></div>
+      <p class="mini">You can share your link now. Sales are saved and count once you're approved.</p>
+    </div>
+  </section>
+
+  <!-- Partner dashboard -->
+  <main id="appPartner" hidden>
+    <span class="chip" id="pRole">Partner</span>
+    <h1 id="pHello">Welcome</h1>
+    <p class="sub">Your Dream Cast sales, earnings and payouts.</p>
+    <div class="banner pink" id="payBanner" hidden>
+      <p><b>Set up payouts so you can get paid.</b><br><span class="mini" id="payBannerText">It takes about 5 minutes with Stripe. Your bank details go to Stripe, not to us.</span></p>
+      <button class="btn" data-connect>Set up payouts</button>
+    </div>
+    <nav class="tabs" role="tablist" id="pTabs"></nav>
+    <div id="pView"></div>
+  </main>
+
+  <!-- Owner dashboard -->
+  <main id="appOwner" hidden>
+    <span class="chip">Owner</span>
+    <h1>Partner program</h1>
+    <p class="sub">Every Dream Cast sale, who brought it in, and what you owe.</p>
+    <div class="banner" id="stripeBanner" hidden>
+      <p><b>Payouts are not switched on yet.</b><br><span class="mini">Add your Dream Cast Stripe secret key to the studio's secrets and turn on Connect in Stripe. Sales and splits are tracked meanwhile.</span></p>
+    </div>
+    <nav class="tabs" role="tablist" id="oTabs"></nav>
+    <div id="oView"></div>
+  </main>
+
+  <p class="msg" id="loadMsg" style="text-align:center"></p>
+</div>
+<div class="toast" id="toast" hidden role="status"></div>
+<div class="tip" id="tip" hidden></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+const SB_URL = "https://npomhoaxigydsxgqziwd.supabase.co";
+const SB_KEY = "sb_publishable_qoQhZYkspqzNy1ZdY3WDgQ_4KnWQbnk";
+const API = SB_URL + "/functions/v1/partners";
+const sb = supabase.createClient(SB_URL, SB_KEY);
+const $ = id => document.getElementById(id);
+const COUNTRIES = [["US","United States"],["GH","Ghana"],["NG","Nigeria"],["GB","United Kingdom"],["CA","Canada"],["JM","Jamaica"],["KE","Kenya"],["ZA","South Africa"],["AE","United Arab Emirates"],["AU","Australia"],["DE","Germany"],["FR","France"],["NL","Netherlands"],["IE","Ireland"],["TT","Trinidad and Tobago"],["BS","Bahamas"],["PH","Philippines"],["IN","India"],["MX","Mexico"],["BR","Brazil"],["XX","Other"]];
+
+let session = null, me = null, view = "", ownerMode = true;
+const params = new URLSearchParams(location.search);
+const by = (params.get("by") || localStorage.getItem("dc_partner_by") || "").toLowerCase().replace(/[^a-z0-9_-]/g,"");
+if (params.get("by")) try{ localStorage.setItem("dc_partner_by", by); }catch(e){}
+
+function el(tag, attrs, ...kids){ const e=document.createElement(tag); if(attrs) for(const [k,v] of Object.entries(attrs)){ if(k==="class") e.className=v; else if(k==="text") e.textContent=v; else if(k.startsWith("on")) e.addEventListener(k.slice(2),v); else if(v!==false&&v!=null) e.setAttribute(k,v===true?"":v); } for(const k of kids){ if(k==null||k===false) continue; e.append(k instanceof Node?k:document.createTextNode(String(k))); } return e; }
+const usd = c => (c<0?"−":"") + "$" + (Math.abs(c||0)/100).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
+const usd0 = c => "$" + Math.round((c||0)/100).toLocaleString();
+const day = ts => new Date(ts).toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"});
+function toast(t){ const e=$("toast"); e.textContent=t; e.hidden=false; clearTimeout(toast.t); toast.t=setTimeout(()=>e.hidden=true,2600); }
+async function copy(text, btn){ try{ await navigator.clipboard.writeText(text); const o=btn.textContent; btn.textContent="Copied ✓"; setTimeout(()=>btn.textContent=o,1600); }catch(e){ toast("Couldn't copy. Press and hold the text instead."); } }
+
+async function api(action, data={}){
+  const headers = { "Content-Type":"application/json", apikey: SB_KEY };
+  if (session) headers.Authorization = "Bearer " + session.access_token;
+  const r = await fetch(API, { method:"POST", headers, body: JSON.stringify({ action, ...data }) });
+  const j = await r.json().catch(()=>({ error:"Something went wrong" }));
+  if (!r.ok || j.error) throw new Error(j.error || "Something went wrong");
+  return j;
+}
+
+function show(id){ for(const s of ["gateSignin","gateJoin","gatePending","appPartner","appOwner"]) $(s).hidden = s!==id; }
+
+// ---------- sign in ----------
+$("googleBtn").onclick = async () => {
+  const { error } = await sb.auth.signInWithOAuth({ provider:"google", options:{ redirectTo: location.origin + "/partners/" + (by?("?by="+by):""), queryParams:{ prompt:"select_account" } } });
+  if (error) $("signinMsg").textContent = error.message;
+};
+$("emailBtn").onclick = async () => {
+  const email = $("emailIn").value.trim(); if(!email.includes("@")) { $("signinMsg").textContent="Type your email first."; return; }
+  $("emailBtn").disabled = true;
+  const { error } = await sb.auth.signInWithOtp({ email, options:{ emailRedirectTo: location.origin + "/partners/" + (by?("?by="+by):""), shouldCreateUser:true } });
+  $("emailBtn").disabled = false;
+  $("signinMsg").className = "msg" + (error?" err":"");
+  $("signinMsg").textContent = error ? error.message : "Check your email for the sign-in link. It opens this page.";
+};
+$("signOut").onclick = async () => { await sb.auth.signOut(); location.href = "/partners/"; };
+
+async function boot(){
+  ({ data:{ session } } = await sb.auth.getSession());
+  if (params.get("code")||location.hash.includes("access_token")) history.replaceState(null,"",location.pathname+(by?("?by="+by):""));
+  if (!session){
+    show("gateSignin");
+    if (by) api("invite",{ code:by }).then(r=>{ if(r.ok) $("inviteLine").textContent = r.name + " invited you to sell Dream Cast Studio. Sign in to apply."; }).catch(()=>{});
+    return;
+  }
+  $("whoEmail").textContent = session.user.email; $("signOut").hidden = false;
+  await load();
+  if (params.get("stripe")==="done") toast("Thanks! Stripe is checking your details.");
+}
+sb.auth.onAuthStateChange((evt, s) => { if (evt==="SIGNED_IN" && !session) { session = s; boot(); } });
+
+async function load(){
+  $("loadMsg").textContent = "Loading…";
+  try { me = await api("me", { view: ownerMode ? "owner" : "partner" }); }
+  catch(e){ $("loadMsg").textContent = e.message; return; }
+  $("loadMsg").textContent = "";
+  if (me.owner && ownerMode) return renderOwner();
+  if (!me.dashboard) return renderJoin();
+  if (me.dashboard.partner.status === "pending") { $("pendLink").textContent = me.dashboard.partner.link; return show("gatePending"); }
+  renderPartner();
+}
+
+// ---------- apply ----------
+function renderJoin(){
+  show("gateJoin");
+  const sel = $("jCountry"); if(!sel.options.length) COUNTRIES.forEach(([c,n])=>sel.append(el("option",{value:c,text:n})));
+  const md = session.user.user_metadata||{};
+  if(!$("jName").value) $("jName").value = (md.full_name||md.name||"").slice(0,60);
+  const slug = s => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,30);
+  const upd = () => { $("jPreview").textContent = "aihorizonsglobal.com/faceless/?ref=" + ($("jCode").value||"…"); };
+  if(!$("jCode").value) $("jCode").value = slug(($("jName").value||"").split(" ")[0]);
+  $("jName").oninput = () => { if(!$("jCode").dataset.touched) $("jCode").value = slug($("jName").value.split(" ")[0]); upd(); };
+  $("jCode").oninput = () => { $("jCode").dataset.touched=1; $("jCode").value = $("jCode").value.toLowerCase().replace(/[^a-z0-9_-]/g,""); upd(); };
+  upd();
+  if (by) api("invite",{ code:by }).then(r=>{ if(r.ok) $("joinLine").textContent = r.name + " invited you. You earn 50% of what's left after Stripe's fee on every sale through your link (about $46.95 on a $97 sale)."; }).catch(()=>{});
+  $("joinBtn").onclick = async () => {
+    $("joinBtn").disabled = true; $("joinMsg").className="msg"; $("joinMsg").textContent="Sending…";
+    try {
+      await api("join",{ name:$("jName").value, code:$("jCode").value, country:$("jCountry").value==="XX"?"":$("jCountry").value, social:$("jSocial").value, agree:$("jAgree").checked, by });
+      try{ localStorage.removeItem("dc_partner_by"); }catch(e){}
+      await load();
+    } catch(e){ $("joinMsg").className="msg err"; $("joinMsg").textContent=e.message; $("joinBtn").disabled=false; }
+  };
+}
+
+// ---------- shared pieces ----------
+function statCard(k, v, s){ return el("div",{class:"stat"}, el("div",{class:"k",text:k}), el("div",{class:"v",text:v}), s?el("div",{class:"s",text:s}):null); }
+function tabs(navId, items, current, onPick){
+  const nav=$(navId); nav.innerHTML="";
+  items.forEach(([key,label])=>nav.append(el("button",{role:"tab","aria-selected":String(key===current),onclick:()=>onPick(key)},label)));
+}
+function linkBox(url){
+  const b = el("button",{class:"btn sm",onclick:e=>copy(url,e.currentTarget)},"Copy");
+  return el("div",{class:"linkbox"}, el("code",{text:url}), b);
+}
+function chartCard(series, title){
+  let metric = "earned", range = 30;
+  const card = el("div",{class:"card"});
+  const head = el("div",{class:"chart-head"}, el("h2",{text:title, style:"margin:0"}));
+  const segM = el("div",{class:"seg"}), segR = el("div",{class:"seg"});
+  const box = el("div");
+  const draw = () => {
+    [...segM.children].forEach(b=>b.setAttribute("aria-pressed", String(b.dataset.v===metric)));
+    [...segR.children].forEach(b=>b.setAttribute("aria-pressed", String(+b.dataset.v===range)));
+    box.innerHTML=""; box.append(svgBars(series.slice(-range), metric));
+  };
+  [["earned","Money"],["sales","Sales"],["clicks","Clicks"]].forEach(([v,l])=>segM.append(el("button",{"data-v":v,onclick:()=>{metric=v;draw();}},l)));
+  [[7,"7d"],[30,"30d"],[90,"90d"]].forEach(([v,l])=>segR.append(el("button",{"data-v":v,onclick:()=>{range=v;draw();}},l)));
+  head.append(el("div",{style:"display:flex;gap:8px;flex-wrap:wrap"}, segM, segR));
+  card.append(head, box); draw(); return card;
+}
+function svgBars(rows, metric){
+  const W=innerWidth<640?360:640,H=innerWidth<640?230:220,pl=44,pb=24,pt=10, NS="http://www.w3.org/2000/svg";
+  const vals = rows.map(r=>r[metric]||0); const max = Math.max(1,...vals);
+  const nice = metric==="earned" ? Math.ceil(max/500)*500 || 500 : Math.max(2,Math.ceil(max));
+  const svg = document.createElementNS(NS,"svg"); svg.setAttribute("viewBox",`0 0 ${W} ${H}`); svg.setAttribute("class","chart"); svg.setAttribute("role","img");
+  svg.innerHTML = `<defs><linearGradient id="g" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#ff5fb5"/><stop offset="1" stop-color="#c84cf0"/></linearGradient></defs>`;
+  const total = vals.reduce((a,b)=>a+b,0);
+  svg.setAttribute("aria-label", `${metric} over the last ${rows.length} days: total ${metric==="earned"?usd(total):total}`);
+  for(let i=0;i<=4;i++){ const y=pt+(H-pt-pb)*(i/4); const v=nice*(1-i/4);
+    const l=document.createElementNS(NS,"line"); l.setAttribute("x1",pl); l.setAttribute("x2",W); l.setAttribute("y1",y); l.setAttribute("y2",y); l.setAttribute("class","gl"); svg.append(l);
+    const t=document.createElementNS(NS,"text"); t.setAttribute("x",pl-6); t.setAttribute("y",y+3); t.setAttribute("text-anchor","end"); t.textContent = metric==="earned"?usd0(v):Math.round(v); svg.append(t); }
+  const bw=(W-pl)/rows.length;
+  rows.forEach((r,i)=>{ const v=r[metric]||0; const h=(H-pt-pb)*(v/nice); const x=pl+i*bw+bw*.15;
+    const b=document.createElementNS(NS,"rect"); b.setAttribute("x",x); b.setAttribute("y",H-pb-h); b.setAttribute("width",Math.max(1,bw*.7)); b.setAttribute("height",Math.max(v?2:0,h)); b.setAttribute("rx",Math.min(4,bw*.3)); b.setAttribute("class","bar");
+    const label = `${new Date(r.d+"T12:00:00").toLocaleDateString(undefined,{month:"short",day:"numeric"})}: ${metric==="earned"?usd(v):v+" "+metric}`;
+    b.addEventListener("mousemove",e=>{ const t=$("tip"); t.textContent=label; t.hidden=false; t.style.left=(e.clientX+12)+"px"; t.style.top=(e.clientY-30)+"px"; });
+    b.addEventListener("mouseleave",()=>$("tip").hidden=true);
+    svg.append(b);
+    const every = rows.length>40?(W<400?30:15):rows.length>10?(W<400?10:5):1;
+    if(i%every===0){ const t=document.createElementNS(NS,"text"); t.setAttribute("x",x+bw*.35); t.setAttribute("y",H-6); t.setAttribute("text-anchor","middle"); t.textContent=new Date(r.d+"T12:00:00").toLocaleDateString(undefined,{month:"short",day:"numeric"}); svg.append(t); }
+  });
+  return svg;
+}
+function table(cols, rows, emptyText){
+  if(!rows.length) return el("div",{class:"empty",text:emptyText});
+  const t=el("table",{class:"cards"}); const tr=el("tr");
+  cols.forEach(c=>tr.append(el("th",{class:c.n?"n":"",text:c.h}))); t.append(el("thead",null,tr));
+  const tb=el("tbody"); rows.forEach(r=>{ const row=el("tr"); cols.forEach(c=>{ const v=c.f(r); row.append(el("td",{class:c.n?"n":"","data-l":c.h}, v)); }); tb.append(row); }); t.append(tb);
+  return el("div",{style:"overflow-x:auto"},t);
+}
+const statusChip = s => { const m={ready:["Ready to pay","ok"],waiting:["Waiting","warn"],paid:["Paid","gray"],held:["On hold","bad"],void:["Cancelled","bad"],approved:["Approved","ok"],pending:["Needs approval","warn"],paused:["Paused","bad"],declined:["Declined","bad"]}[s]||[s,"gray"]; return el("span",{class:"chip "+m[1],text:m[0]}); };
+
+// ---------- partner view ----------
+function renderPartner(){
+  show("appPartner");
+  const d = me.dashboard, p = d.partner, s = d.stats;
+  $("pHello").textContent = "Hi " + p.name.split(" ")[0];
+  $("pRole").textContent = p.can_recruit ? "Partner · can build a team" : "Partner";
+  $("payBanner").hidden = p.payouts_enabled;
+  if(!p.payouts_enabled && p.stripe_connected) $("payBannerText").textContent = "You started Stripe setup. Finish it so payouts can reach you.";
+  document.querySelectorAll("[data-connect]").forEach(b=>b.onclick=connect);
+  if (me.owner) { $("pRole").textContent += " · you're the owner"; }
+  const items = [["overview","Overview"],["sales","Sales"]]; if(p.can_recruit) items.push(["team","My team"]); items.push(["share","Share kit"],["payouts","Payouts"]);
+  if (me.owner) items.push(["owner","Owner view →"]);
+  const pick = k => { if(k==="owner"){ ownerMode=true; load(); return; } view=k; tabs("pTabs",items,k,pick); drawPartner(k); };
+  pick(view && items.some(i=>i[0]===view) ? view : "overview");
+}
+function drawPartner(k){
+  const d=me.dashboard, p=d.partner, s=d.stats, v=$("pView"); v.innerHTML="";
+  if(k==="overview"){
+    v.append(el("div",{class:"stats"},
+      statCard("Earned", usd(s.earned), `${s.sales} sale${s.sales===1?"":"s"}${p.can_recruit?` · ${s.team_sales} from your team`:""}`),
+      statCard("Ready to pay", usd(s.ready), "Paid out by Monica"),
+      statCard("Waiting", usd(s.waiting+s.held), `Ready ${d.hold_days} days after each sale`),
+      statCard("Paid to you", usd(s.paid), "All time"),
+      statCard("Link clicks", s.clicks.toLocaleString(), s.clicks?`${s.conversion}% bought`:"Last 12 months")));
+    const right = el("div",{class:"card"}, el("h2",{text:"Your link"}), linkBox(p.link),
+      el("p",{class:"mini"},"Anyone who buys within 60 days of tapping your link counts as your sale."),
+      p.invite ? el("div",null, el("h2",{text:"Recruit sellers",style:"margin-top:18px"}), linkBox(p.invite), el("p",{class:"mini"},"People who apply with this link join your team. They keep 50% of their sales, and you and Monica split the rest.")) : null);
+    v.append(el("div",{class:"grid2"}, chartCard(d.series,"Your results"), right));
+    const recent = d.sales.slice(0,5);
+    v.append(el("div",{class:"card",style:"margin-top:16px"}, el("h2",{text:"Latest sales"}), salesTable(recent, p.can_recruit)));
+  }
+  if(k==="sales") v.append(el("div",{class:"card"}, el("h2",{text:"All your sales"}), salesTable(d.sales, p.can_recruit)));
+  if(k==="team"){
+    v.append(el("div",{class:"card"}, el("h2",{text:"Invite people to sell with you"}), linkBox(p.invite),
+      el("p",{class:"mini"},"They apply, Monica approves, and they get their own link and dashboard. On each of their sales they keep 50%, you get 25% and Monica gets 25% (after Stripe's fee).")));
+    v.append(el("div",{class:"card",style:"margin-top:16px"}, el("h2",{text:"My team"}), table([
+      {h:"Name",f:r=>r.name},{h:"Status",f:r=>statusChip(r.status)},{h:"Joined",f:r=>day(r.joined)},
+      {h:"Clicks",n:1,f:r=>r.clicks},{h:"Sales",n:1,f:r=>r.sales},{h:"You earned",n:1,f:r=>usd(r.you_earned)}],
+      d.team, "No one on your team yet. Share your invite link above.")));
+  }
+  if(k==="share"){
+    const cap1 = `I've been making AI reels and mini dramas with my own AI character, and the face stays the same in every post. No camera, no editing.\n\nIt's called Dream Cast Studio 👇\n${p.link}`;
+    const cap2 = `If you want to post on TikTok but don't want to be on camera, look at this. You design your AI character once, then tap a look and she shows up in it.\n\n${p.link}`;
+    const cap3 = `Mini dramas are blowing up right now. Dream Cast Studio writes the story for you and keeps your characters looking the same in every scene.\n\nTake a look: ${p.link}`;
+    const capCard = t => el("div",null, el("div",{class:"caption",text:t}), el("button",{class:"btn ghost sm",onclick:e=>copy(t,e.currentTarget)},"Copy caption"));
+    v.append(el("div",{class:"card"}, el("h2",{text:"Your link"}), linkBox(p.link),
+      el("p",{class:"mini"},"Tip: say plainly that you earn from this link (for example #ad or \"affiliate link\"). It's required, and it builds trust."),
+      el("h2",{text:"Ready-made captions",style:"margin-top:18px"}), capCard(cap1), capCard(cap2), capCard(cap3)));
+  }
+  if(k==="payouts"){
+    const stripeBox = el("div",{class:"card"}, el("h2",{text:"Payout setup"}),
+      p.payouts_enabled ? el("p",null, statusChip("approved"), " Stripe is set up. Payouts land in your bank account.")
+                        : el("p",null, "Payouts are sent by Stripe straight to your bank. Set it up once and you're done."),
+      p.payouts_enabled ? el("button",{class:"btn ghost",onclick:stripeLogin},"Open my Stripe payouts")
+                        : el("button",{class:"btn",onclick:connect}, p.stripe_connected?"Finish Stripe setup":"Set up payouts"),
+      el("p",{class:"mini",style:"margin-top:10px"},`Each sale is ready to pay ${d.hold_days} days after it happens. Monica sends payouts from the ready balance.`));
+    v.append(stripeBox);
+    v.append(el("div",{class:"card",style:"margin-top:16px"}, el("h2",{text:"Payout history"}), table([
+      {h:"Date",f:r=>day(r.created_at)},{h:"Amount",n:1,f:r=>usd(r.amount_cents)},{h:"Status",f:r=>r.status==="sent"?statusChip("paid"):el("span",{class:"chip bad",text:"Failed"})}],
+      d.payouts, "No payouts yet.")));
+  }
+}
+function salesTable(rows, team){
+  const cols=[{h:"Date",f:r=>day(r.at)},{h:"Buyer",f:r=>r.buyer}];
+  if(team) cols.push({h:"Sold by",f:r=>r.by});
+  cols.push({h:"Sale",n:1,f:r=>usd(r.sale_cents)},{h:"You earn",n:1,f:r=>usd(r.amount_cents)},{h:"Status",f:r=>{ const c=statusChip(r.status); if(r.status==="waiting") c.title="Ready on "+day(r.ready_on); return c; }});
+  return table(cols, rows, "No sales yet. Share your link to get your first one.");
+}
+async function connect(e){
+  const b=e.currentTarget; b.disabled=true; const o=b.textContent; b.textContent="Opening Stripe…";
+  try{ const r=await api("connect"); location.href=r.url; }catch(err){ toast(err.message); b.disabled=false; b.textContent=o; }
+}
+async function stripeLogin(e){ const b=e.currentTarget; b.disabled=true; try{ const r=await api("stripe_login"); window.open(r.url,"_blank"); }catch(err){ toast(err.message); } b.disabled=false; }
+
+// ---------- owner view ----------
+function renderOwner(){
+  show("appOwner");
+  const o=me.ownerData;
+  $("stripeBanner").hidden = o.stripe_ready;
+  const items=[["overview","Overview"],["partners",`Partners${o.stats.pending_partners?` (${o.stats.pending_partners} new)`:""}`],["sales","Sales"],["add","Add partner"]];
+  if (me.dashboard) items.push(["mine","My partner view →"]);
+  const pick=k=>{ if(k==="mine"){ ownerMode=false; load(); return; } view=k; tabs("oTabs",items,k,pick); drawOwner(k); };
+  pick(["overview","partners","sales","add"].includes(view)?view:"overview");
+}
+function drawOwner(k){
+  const o=me.ownerData, s=o.stats, v=$("oView"); v.innerHTML="";
+  if(k==="overview"){
+    v.append(el("div",{class:"stats"},
+      statCard("You kept", usd(s.you_kept), `${s.sales} sales · ${usd0(s.gross)} before fees`),
+      statCard("Owe now", usd(s.owe_ready), "Ready to pay partners"),
+      statCard("Owe soon", usd(s.owe_waiting+s.owe_held), `Inside the ${o.hold_days}-day wait`),
+      statCard("Paid to partners", usd(s.paid_out), "All time"),
+      statCard("Partner sales", String(s.partner_sales), `${s.partners} active partners · ${s.clicks.toLocaleString()} clicks`)));
+    const top = [...o.partners].sort((a,b)=>b.sales-a.sales).slice(0,6);
+    const right = el("div",{class:"card"}, el("h2",{text:"Top partners"}), table([
+      {h:"Partner",f:r=>r.name},{h:"Sales",n:1,f:r=>r.sales},{h:"Earned",n:1,f:r=>usd(r.earned)}], top, "No partners yet."),
+      s.owe_ready>0 ? el("button",{class:"btn",style:"width:100%;margin-top:12px",onclick:e=>pay(e,null)},`Pay everyone ready (${usd(s.owe_ready)})`) : null);
+    v.append(el("div",{class:"grid2"}, chartCard(o.series,"All Dream Cast sales"), right));
+    if(s.pending_partners) v.prepend(el("div",{class:"banner pink"}, el("p",null, el("b",{text:`${s.pending_partners} partner request${s.pending_partners>1?"s":""} waiting for you.`})), el("button",{class:"btn",onclick:()=>{ view="partners"; renderOwner(); }},"Review")));
+  }
+  if(k==="partners"){
+    v.append(el("div",{class:"card"}, el("h2",{text:"Partners"}), table([
+      {h:"Partner",f:r=>el("div",null, el("b",{text:r.name}), el("div",{class:"mini",text:r.email}), r.social?el("div",{class:"mini",text:r.social}):null)},
+      {h:"Link name",f:r=>r.code},
+      {h:"Recruited by",f:r=>r.recruiter||"You"},
+      {h:"Status",f:r=>statusChip(r.status)},
+      {h:"Clicks",n:1,f:r=>r.clicks},{h:"Sales",n:1,f:r=>r.sales},
+      {h:"Ready",n:1,f:r=>usd(r.ready)},{h:"Paid",n:1,f:r=>usd(r.paid)},
+      {h:"Payouts",f:r=>r.payouts_enabled?el("span",{class:"chip ok",text:"Stripe ✓"}):el("span",{class:"chip gray",text:r.stripe_connected?"Not finished":"Not set up"})},
+      {h:"",f:r=>{ const a=el("div",{class:"actions"});
+        if(r.status!=="approved") a.append(el("button",{class:"btn ok sm",onclick:e=>setStatus(e,r.id,"approved")},"Approve"));
+        if(r.status==="pending") a.append(el("button",{class:"btn bad sm",onclick:e=>setStatus(e,r.id,"declined")},"Decline"));
+        if(r.status==="approved") a.append(el("button",{class:"btn ghost sm",onclick:e=>setStatus(e,r.id,"paused")},"Pause"));
+        if(r.ready>=100&&r.payouts_enabled) a.append(el("button",{class:"btn sm",onclick:e=>pay(e,r.id)},`Pay ${usd(r.ready)}`));
+        a.append(el("button",{class:"btn ghost sm",onclick:e=>copy(r.link,e.currentTarget)},"Copy link"));
+        return a; }}],
+      o.partners, "No partners yet. Add Endi from the Add partner tab.")));
+  }
+  if(k==="sales"){
+    v.append(el("div",{class:"card"}, el("h2",{text:"Dream Cast sales"}), table([
+      {h:"Date",f:r=>day(r.at)},{h:"Buyer",f:r=>r.buyer},
+      {h:"Partner",f:r=>r.partner?(r.partner+(r.recruiter?` (team ${r.recruiter})`:"")):"Direct"},
+      {h:"Sale",n:1,f:r=>usd(r.gross_cents)},{h:"After fee",n:1,f:r=>r.net_cents==null?"—":usd(r.net_cents)},
+      {h:"You keep",n:1,f:r=>r.revoked?el("span",{class:"chip bad",text:"Refunded/disputed"}):(r.you_cents==null?"—":usd(r.you_cents))}],
+      o.sales, "No sales yet.")));
+  }
+  if(k==="add"){
+    const f = { name:el("input",{type:"text",id:"aName"}), email:el("input",{type:"email",id:"aEmail"}), code:el("input",{type:"text",id:"aCode",autocapitalize:"none"}), rec:el("select",{id:"aRec"}), country:el("select",{id:"aCountry"}) };
+    f.rec.append(el("option",{value:"",text:"No one (reports to you)"}));
+    o.partners.filter(p=>!p.recruiter&&p.status==="approved").forEach(p=>f.rec.append(el("option",{value:p.code,text:p.name})));
+    COUNTRIES.forEach(([c,n])=>f.country.append(el("option",{value:c,text:n})));
+    const msg = el("p",{class:"msg"});
+    const go = el("button",{class:"btn",style:"margin-top:16px",onclick:async e=>{
+      e.currentTarget.disabled=true; msg.className="msg"; msg.textContent="Adding…";
+      try{ const r=await api("add",{ name:f.name.value, email:f.email.value, code:f.code.value, recruiter:f.rec.value, country:f.country.value==="XX"?"":f.country.value });
+        msg.textContent=""; view="partners"; await load(); toast("Added. Copy their link from the Partners list.");
+      }catch(err){ msg.className="msg err"; msg.textContent=err.message; e.currentTarget.disabled=false; } }},"Add partner");
+    v.append(el("div",{class:"card",style:"max-width:560px"}, el("h2",{text:"Add a partner yourself"}),
+      el("p",{class:"mini"},"Use this for partners you've already agreed terms with, like Endi. They're approved right away. They sign in at aihorizonsglobal.com/partners with this email to see their dashboard."),
+      el("label",{for:"aName",text:"Name"}), f.name, el("label",{for:"aEmail",text:"Email they'll sign in with"}), f.email,
+      el("label",{for:"aCode",text:"Link name"}), f.code, el("label",{for:"aRec",text:"Recruited by"}), f.rec,
+      el("label",{for:"aCountry",text:"Country"}), f.country, go, msg));
+  }
+}
+async function setStatus(e,id,status){ e.currentTarget.disabled=true; try{ await api("set_status",{id,status}); toast("Saved"); await load(); }catch(err){ toast(err.message); e.currentTarget.disabled=false; } }
+async function pay(e,id){
+  const b=e.currentTarget; if(!confirmPay(id)) return; b.disabled=true; b.textContent="Paying…";
+  try{ const r=await api("pay", id?{id}:{all:true}); const ok=r.results.filter(x=>x.paid_cents>0), bad=r.results.filter(x=>x.error);
+    toast(ok.length?`Paid ${ok.map(x=>x.name+" "+usd(x.paid_cents)).join(", ")}`:(bad[0]?.error||"Nothing ready to pay")); await load();
+  }catch(err){ toast(err.message); b.disabled=false; }
+}
+function confirmPay(id){
+  if (confirmPay.armed===id) { confirmPay.armed=undefined; return true; }
+  confirmPay.armed=id; toast("Tap again to send the payout through Stripe"); setTimeout(()=>{ if(confirmPay.armed===id) confirmPay.armed=undefined; },4000); return false;
+}
+
+boot();
+</script>
+</body></html>
