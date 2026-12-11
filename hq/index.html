@@ -1299,7 +1299,7 @@ body.lite .cb .tiny{font-size:13px}
         <div id="cbTryBox" class="cb-guide" hidden>
           <div id="cbMake" class="mk-box">
             <div class="tag">✨ Make her right here (no ChatGPT)</div>
-            <p class="tiny" style="margin:6px 0">Uses your own kie.ai key: about 2¢ a picture, paid to kie.ai, never to us.</p>
+            <p class="tiny" style="margin:6px 0">Your first 3 pictures are free. After that it uses your own kie.ai key: about 2¢ a picture, paid to kie.ai, never to us.</p>
             <button class="btn" type="button" id="cbMakeGo">✨ Make her picture here</button><span class="tiny mk-say" id="cbMakeSay" aria-live="polite"></span>
             <div id="cbMakeOut" hidden>
               <img id="cbMakeImg" class="mk-img" alt="Your character">
@@ -2475,7 +2475,7 @@ async function mkCbChange(){
 async function mkCbSheet(){
   if(!mkCb.job){ toast("Make her picture first."); return; }
   mkCbBusy(true); const r = await mkRun({ mode:"sheet", character_id:mkCb.cid, source_job:mkCb.job, changes:mkCb.changes.join("; ") }, mkCbSay2); mkCbBusy(false);
-  if(r){ await cbFetch(); toast("Her sheet is saved under Your characters ✓"); const sh = $("cbSheets"); if(sh) sh.scrollIntoView({ behavior:"smooth", block:"start" }); }
+  if(r){ window.__dcSheetDone = mkCb.cid; await cbFetch(); toast("Her sheet is saved under Your characters ✓"); const sh = $("cbSheets"); if(sh) sh.scrollIntoView({ behavior:"smooth", block:"start" }); }
 }
 function srMoveChooser(box, x, tool){
   const c=el("div","sr-card hot"); c.style.marginTop="18px"; c.append(el("div","sr-q","Step B: How should your video move?"));
@@ -4543,13 +4543,14 @@ body.dm-open #dmRing,body.dm-open #dmHint,body.dm-touring #dmRing,body.dm-tourin
       {find:()=>{ const b=$("srCastBar"); return b && vis(b) && !byText(b,"look from the story") && !cbMakeOk() ? (vis($("cbSave"))?$("cbSave"):cbPart("F")) : null; }, text:"Tap ✨ Try her on. Nothing is final yet."},
       {find:()=>{ const b=$("srCastBar"); return b && vis(b) && !byText(b,"look from the story") && cbMakeOk() ? $("cbMakeGo") : null; }, text:"Tap ✨ Make her picture here. Love the look? Tap 💛 to keep her, so her face stays the same in every scene. Then tap Back to my cast."},
       {find:()=>{ const b=$("srCastBar"); return b && vis(b) ? byText(b,"Back to my cast") : null; }, text:"Done with this one? Tap Back to my cast and build the next person."},
-      {find:()=>cbPart("A"), text:"Start here. Give her a name. Any name you like."},
-      {find:()=>cbPart("B"), text:"Tap the basics: her age, and more. Just tap, no typing."},
-      {find:()=>cbPart("C"), text:"Pick her face and skin."},
-      {find:()=>cbPart("D"), text:"Pick her hair, body and style."},
-      {find:()=>cbPart("E"), text:"Make it look real. Tap the look you want."},
-      {find:()=>vis($("cbSave"))?$("cbSave"):cbPart("F"), text:"Tap ✨ Try her on. Nothing is final yet."},
-      {find:()=>vis($("cbMakeGo"))?$("cbMakeGo"):null, text:"Tap ✨ Make her picture here. In about 30 seconds you'll see her. Love her? Tap 💛 to make her sheet."}
+      {find:()=>cbPart("A"), done:()=>{ const n=$("cbName"); return !!(n && n.value.trim()); }, text:"Start here. Give her a name. Any name you like."},
+      {find:()=>vis($("cbSave"))?$("cbSave"):cbPart("F"), done:()=>cbMakeOk(), text:"Tap ✨ Try her on. Want to change her look first? Open parts B to E and tap what you like. Nothing is final yet."},
+      {find:()=>cbMakeOk()?$("cbMakeGo"):null, done:()=>{ const o=$("cbMakeOut"); return !!(o && !o.hidden); }, text:"Tap ✨ Make her picture here. In about a minute you'll see her."},
+      {find:()=>vis($("cbMakeSheet"))?$("cbMakeSheet"):null, done:()=>typeof mkCb!=="undefined" && window.__dcSheetDone===mkCb.cid, text:"Love her? Tap 💛 make her sheet. Her face is then saved for every picture. Not quite right? Tap ↻ Try again."}
+    ]},
+    home:{title:"Welcome", steps:()=>[
+      {find:()=>{ const e=document.querySelector('#homeDc .cr-start'); return e && vis(e) ? e : null; }, text:"New here? Start with your Classroom: short lessons that show you everything, step by step."},
+      {find:()=>{ const e=document.querySelector('#homeDc a.door[href="#builder"]'); return e && vis(e) ? e : null; }, text:"Ready? Make your character. Tap Step 1."}
     ]},
     connect:{title:"Connect Dream Cast to ChatGPT", steps:()=>{
       const d=$("dcChatGPT"); if(d) d.open=true;
@@ -4759,7 +4760,7 @@ body.dm-open #dmRing,body.dm-open #dmHint,body.dm-touring #dmRing,body.dm-tourin
   }
 
   // ---- auto guide: lights up the next thing to tap on every studio page, without waiting to be asked
-  const AUTO_TOUR={classroom:"classroom",builder:"character",drops:"drops",scenes:"scenes",creations:"creations",series:"series",products:"products",story:"story",dckit:"dckit"};
+  const AUTO_TOUR={home:"home",classroom:"classroom",builder:"character",drops:"drops",scenes:"scenes",creations:"creations",series:"series",products:"products",story:"story",dckit:"dckit"};
   const G_OFF="dc_guide_off", G_DONE="dc_guide_done";
   let guideOff=false, gDone={}, gState={}, gCur=null, gLastKey=null;
   try{ guideOff=localStorage.getItem(G_OFF)==="1"; gDone=JSON.parse(localStorage.getItem(G_DONE)||"{}")||{}; }catch(e){}
@@ -4772,15 +4773,27 @@ body.dm-open #dmRing,body.dm-open #dmHint,body.dm-touring #dmRing,body.dm-tourin
   function gSteps(){ const T=TOURS[AUTO_TOUR[page()]]; if(!T) return []; try{ return T.steps()||[]; }catch(e){ return []; } }
   function gRefresh(){
     const k=gKey();
-    if(guideOff || !AUTO_TOUR[page()] || !document.body.classList.contains("dc") || document.body.classList.contains("dm-open") || document.body.classList.contains("dm-touring") || document.hidden || document.querySelector(".vc-ov")){ gHide(); return; }
+    const onStudio = document.body.classList.contains("dc") || (page()==="home" && document.body.classList.contains("only-dc"));
+    if(guideOff || !AUTO_TOUR[page()] || !onStudio || document.body.classList.contains("dm-open") || document.body.classList.contains("dm-touring") || document.hidden || document.querySelector(".vc-ov")){ gHide(); return; }
     if(k!==gLastKey){ if(k.startsWith("story:")) gState[k]={i:0}; gLastKey=k; }
-    if(gDone[k]){ gHide(); return; }
     const steps=gSteps(); const st=gState[k]||(gState[k]={i:0});
-    let i=st.i, el=null; while(i<steps.length){ el=steps[i].find(); if(el) break; i++; }
-    if(!el){ if(st.i>0 && i>=steps.length && !k.startsWith("story:")){ gDone[k]=1; gSave(); } gHide(); return; }
+    let i=st.i, el=null; while(i<steps.length){ const sp=steps[i]; let d=false; try{ d=!!(sp.done && sp.done()); }catch(e){} if(!d){ el=sp.find(); if(el) break; } i++; }
+    if(!el){ const nx=gNext(); if(nx){ gCur={el:nx.el, step:{}, i:steps.length, n:steps.length, k}; gDraw(nx.el, nx.text, "next", steps.length); return; } gHide(); return; }
     st.i=i; const step=steps[i]; gCur={el, step, i, n:steps.length, k};
     gDraw(el, typeof step.text==="function"?step.text():step.text, i, steps.length);
   }
+  // When a page is finished, Dramatina points to the next one (until she hides tips).
+  const G_NEXT={ classroom:["builder","Next: make your character. Tap 1 · Your character."],
+    builder:["drops","Her sheet is saved ✓ Next: tap 2 · Make pictures and put her in a scene."],
+    drops:["creations","Your pictures land in My creations. Tap 3 · My creations to see them and make them move."],
+    scenes:["creations","Your pictures land in My creations. Tap 3 · My creations to see them."],
+    creations:["story","Next: plan a mini series. Tap 4 · Story Room."],
+    series:["creations","Make clips right here: tap 3 · My creations, then 🎬 Make it move."],
+    products:["creations","Your product videos land in My creations. Tap 3 · My creations."],
+    dckit:["story","Next: tap 4 · Story Room and plan your series."] };
+  function gNext(){ const n=G_NEXT[page()]; if(!n) return null; const sel='a[href="#'+n[0]+'"]', pane=paneEl();
+    const el=(pane && [...pane.querySelectorAll("[data-tabs] "+sel)].find(vis)) || [...document.querySelectorAll("#nav "+sel)].find(vis) || [...document.querySelectorAll(sel)].find(vis);
+    return el ? { el, text:n[1] } : null; }
   function gDraw(target, text, i, n){
     let ring=$("dmRing"), tip=$("dmHint");
     if(!ring){ ring=mk("div"); ring.id="dmRing"; ring.setAttribute("aria-hidden","true"); document.body.append(ring); }
@@ -4820,7 +4833,7 @@ body.dm-open #dmRing,body.dm-open #dmHint,body.dm-touring #dmRing,body.dm-tourin
     const w=doc.defaultView; if(w && w!==window) w.addEventListener("scroll",gPlace,true); }
   gHook(document);
   addEventListener("scroll",gPlace,true); addEventListener("resize",gPlace);
-  addEventListener("hashchange",()=>{ gHide(); setTimeout(gRefresh,500); });
+  addEventListener("hashchange",()=>{ gHide(); gState={}; gLastKey=null; setTimeout(gRefresh,500); });
   setInterval(()=>{ const f=frameDoc(); if(f) gHook(f.ownerDocument); gRefresh(); },1200);
   setTimeout(gRefresh,900);
   const _off=spotOff; spotOff=function(){ _off(); setTimeout(gRefresh,300); };
