@@ -268,8 +268,10 @@ Deno.serve(async (req) => {
 
   if (action === "set_key") {
     if (who !== "admin") return out({ error: "Only Monica can do this." }, 403);
-    const k = String(key || "").trim();
-    if (!/^[A-Za-z0-9_\-]{20,80}$/.test(k)) return out({ error: "That doesn't look like a Gemini key. It starts with AIza." }, 400);
+    // Pasted keys often carry spaces, line breaks or quotes from the copy; strip them.
+    const raw = String(key || "").replace(/[\u200B-\u200D\uFEFF]/g, "");
+    const k = raw.match(/AIza[0-9A-Za-z_\-]{30,}/)?.[0] ?? raw.replace(/[\s"'`]/g, "");
+    if (!/^[A-Za-z0-9_.\-]{20,200}$/.test(k)) return out({ error: "That doesn't look like a Gemini key. Copy it again from Google AI Studio; it starts with AIza." }, 400);
     const { error } = await db.from("app_secrets").upsert({ name: "GEMINI_API_KEY", value: k, updated_at: new Date().toISOString() });
     return error ? out({ error: "Couldn't save the key." }, 500) : out({ saved: true });
   }
