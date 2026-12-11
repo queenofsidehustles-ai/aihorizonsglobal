@@ -222,6 +222,35 @@ async function ownerData() {
   };
 }
 
+// ---------- welcome ----------
+// Adds an approved partner to the MailerLite "Dream Cast Partners" group, which sends the welcome email,
+// then texts Monica. Never blocks the approval if something is missing.
+const ML_GROUP = Deno.env.get("MAILERLITE_PARTNER_GROUP") ?? "206547602541381264";
+async function welcome(p: any): Promise<string> {
+  let key = Deno.env.get("MAILERLITE_API_KEY") ?? "";
+  if (!key) {
+    const { data } = await admin.from("app_secrets").select("value").eq("name", "MAILERLITE_API_KEY").maybeSingle();
+    key = data?.value ?? "";
+  }
+  let emailed = "not sent (MailerLite key not set)";
+  if (key) {
+    try {
+      const r = await fetch("https://connect.mailerlite.com/api/subscribers", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({
+          email: p.email, groups: [ML_GROUP],
+          fields: { name: String(p.name).split(/\s+/)[0], last_name: String(p.name).split(/\s+/).slice(1).join(" ") || null,
+            partner_link: partnerLink(p.code), partner_invite_link: p.recruiter_id ? null : inviteLink(p.code) },
+        }),
+      });
+      emailed = r.ok ? "welcome email sent" : `welcome email failed (${r.status})`;
+    } catch (e) { emailed = `welcome email failed (${(e as Error).message})`; }
+  }
+  try { await admin.rpc("text_monica", { p_agent: "Partners", p_body: `${p.name} is now a Dream Cast partner (${partnerLink(p.code)}). ${emailed}.` }); } catch (_) { /* optional */ }
+  return emailed;
+}
+
 // ---------- payouts ----------
 async function payPartner(id: string) {
   const { data: p } = await admin.from("partners").select("*").eq("id", id).maybeSingle();
@@ -362,7 +391,8 @@ Deno.serve(async (req) => {
         country: String(body.country ?? "US").toUpperCase().slice(0, 2),
       });
       if (error) return fail(error.code === "23505" ? "That email or link name is already used" : error.message);
-      return json({ ok: true, link: partnerLink(code) });
+      const welcomed = await welcome({ email, name, code, recruiter_id });
+      return json({ ok: true, link: partnerLink(code), welcome: welcomed });
     }
 
     if (action === "set_status") {
@@ -370,10 +400,15 @@ Deno.serve(async (req) => {
       if (!["approved", "paused", "declined"].includes(status)) return fail("Bad status");
       const patch: any = { status };
       if (status === "approved") patch.approved_at = new Date().toISOString();
+      const { data: before } = await admin.from("partners").select("*").eq("id", body.id).maybeSingle();
       const { error } = await admin.from("partners").update(patch).eq("id", body.id);
       if (error) return fail(error.message);
-      if (status === "approved") await admin.from("commissions").update({ status: "pending" }).eq("partner_id", body.id).eq("status", "held");
-      return json({ ok: true });
+      let welcomed: string | null = null;
+      if (status === "approved") {
+        await admin.from("commissions").update({ status: "pending" }).eq("partner_id", body.id).eq("status", "held");
+        if (before && !before.approved_at) welcomed = await welcome(before); // first approval only
+      }
+      return json({ ok: true, welcome: welcomed });
     }
 
     if (action === "pay") {

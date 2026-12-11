@@ -459,7 +459,7 @@ function drawOwner(k){
     const go = el("button",{class:"btn",style:"margin-top:16px",onclick:async e=>{
       e.currentTarget.disabled=true; msg.className="msg"; msg.textContent="Adding…";
       try{ const r=await api("add",{ name:f.name.value, email:f.email.value, code:f.code.value, recruiter:f.rec.value, country:f.country.value==="XX"?"":f.country.value });
-        msg.textContent=""; view="partners"; await load(); toast("Added. Copy their link from the Partners list.");
+        msg.textContent=""; view="partners"; await load(); toast("Added · "+(r.welcome||"")+". Copy their link from the Partners list.");
       }catch(err){ msg.className="msg err"; msg.textContent=err.message; e.currentTarget.disabled=false; } }},"Add partner");
     v.append(el("div",{class:"card",style:"max-width:560px"}, el("h2",{text:"Add a partner yourself"}),
       el("p",{class:"mini"},"Use this for partners you've already agreed terms with, like Endi. They're approved right away. They sign in at aihorizonsglobal.com/partners with this email to see their dashboard."),
@@ -468,7 +468,7 @@ function drawOwner(k){
       el("label",{for:"aCountry",text:"Country"}), f.country, go, msg));
   }
 }
-async function setStatus(e,id,status){ e.currentTarget.disabled=true; try{ await api("set_status",{id,status}); toast("Saved"); await load(); }catch(err){ toast(err.message); e.currentTarget.disabled=false; } }
+async function setStatus(e,id,status){ e.currentTarget.disabled=true; try{ const r=await api("set_status",{id,status}); toast(r.welcome?("Approved · "+r.welcome):"Saved"); await load(); }catch(err){ toast(err.message); e.currentTarget.disabled=false; } }
 async function pay(e,id){
   const b=e.currentTarget; if(!confirmPay(id)) return; b.disabled=true; b.textContent="Paying…";
   try{ const r=await api("pay", id?{id}:{all:true}); const ok=r.results.filter(x=>x.paid_cents>0), bad=r.results.filter(x=>x.error);
