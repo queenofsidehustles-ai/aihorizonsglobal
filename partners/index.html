@@ -322,7 +322,7 @@ function table(cols, rows, emptyText){
   const tb=el("tbody"); rows.forEach(r=>{ const row=el("tr"); cols.forEach(c=>{ const v=c.f(r); row.append(el("td",{class:c.n?"n":"","data-l":c.h}, v)); }); tb.append(row); }); t.append(tb);
   return el("div",{style:"overflow-x:auto"},t);
 }
-const statusChip = s => { const m={ready:["Ready to pay","ok"],waiting:["Waiting","warn"],paid:["Paid","gray"],held:["On hold","bad"],void:["Cancelled","bad"],approved:["Approved","ok"],pending:["Needs approval","warn"],paused:["Paused","bad"],declined:["Declined","bad"]}[s]||[s,"gray"]; return el("span",{class:"chip "+m[1],text:m[0]}); };
+const statusChip = s => { const m={ready:["Not paid yet","warn"],waiting:["Waiting","warn"],paid:["Paid","gray"],held:["On hold","bad"],void:["Cancelled","bad"],approved:["Approved","ok"],pending:["Needs approval","warn"],paused:["Paused","bad"],declined:["Declined","bad"]}[s]||[s,"gray"]; return el("span",{class:"chip "+m[1],text:m[0]}); };
 
 // ---------- partner view ----------
 function renderPartner(){
@@ -344,8 +344,8 @@ function drawPartner(k){
   if(k==="overview"){
     v.append(el("div",{class:"stats"},
       statCard("Earned", usd(s.earned), `${s.sales} sale${s.sales===1?"":"s"}${p.can_recruit?` · ${s.team_sales} from your team`:""}`),
-      statCard("Ready to pay", usd(s.ready), "Paid out by Monica"),
-      statCard("Waiting", usd(s.waiting+s.held), `Ready ${d.hold_days} days after each sale`),
+      statCard("Sales", String(s.sales), p.can_recruit?`${s.team_sales} more from your team`:"Through your link"),
+      statCard("Not paid yet", usd(s.ready+s.waiting+s.held), p.payouts_enabled?"Sent to Stripe right after each sale":"Set up payouts to receive it"),
       statCard("Paid to you", usd(s.paid), "All time"),
       statCard("Link clicks", s.clicks.toLocaleString(), s.clicks?`${s.conversion}% bought`:"Last 12 months")));
     const right = el("div",{class:"card"}, el("h2",{text:"Your link"}), linkBox(p.link),
@@ -379,7 +379,7 @@ function drawPartner(k){
                         : el("p",null, "Payouts are sent by Stripe straight to your bank. Set it up once and you're done."),
       p.payouts_enabled ? el("button",{class:"btn ghost",onclick:stripeLogin},"Open my Stripe payouts")
                         : el("button",{class:"btn",onclick:connect}, p.stripe_connected?"Finish Stripe setup":"Set up payouts"),
-      el("p",{class:"mini",style:"margin-top:10px"},`Each sale is ready to pay ${d.hold_days} days after it happens. Monica sends payouts from the ready balance.`));
+      el("p",{class:"mini",style:"margin-top:10px"},"Your share is sent to your Stripe account automatically, the same day as each sale. Stripe then deposits it in your bank on its normal schedule. If a sale is refunded or disputed later, that amount comes out of your next payout."));
     v.append(stripeBox);
     v.append(el("div",{class:"card",style:"margin-top:16px"}, el("h2",{text:"Payout history"}), table([
       {h:"Date",f:r=>day(r.created_at)},{h:"Amount",n:1,f:r=>usd(r.amount_cents)},{h:"Status",f:r=>r.status==="sent"?statusChip("paid"):el("span",{class:"chip bad",text:"Failed"})}],
@@ -413,8 +413,8 @@ function drawOwner(k){
   if(k==="overview"){
     v.append(el("div",{class:"stats"},
       statCard("You kept", usd(s.you_kept), `${s.sales} sales · ${usd0(s.gross)} before fees`),
-      statCard("Owe now", usd(s.owe_ready), "Ready to pay partners"),
-      statCard("Owe soon", usd(s.owe_waiting+s.owe_held), `Inside the ${o.hold_days}-day wait`),
+      statCard("Owe now", usd(s.owe_ready), "Not sent yet (paid automatically when possible)"),
+      statCard("Waiting on setup", usd(s.owe_setup||0), "Partners who haven't finished Stripe"),
       statCard("Paid to partners", usd(s.paid_out), "All time"),
       statCard("Partner sales", String(s.partner_sales), `${s.partners} active partners · ${s.clicks.toLocaleString()} clicks`)));
     const top = [...o.partners].sort((a,b)=>b.sales-a.sales).slice(0,6);
@@ -459,7 +459,7 @@ function drawOwner(k){
     const go = el("button",{class:"btn",style:"margin-top:16px",onclick:async e=>{
       e.currentTarget.disabled=true; msg.className="msg"; msg.textContent="Adding…";
       try{ const r=await api("add",{ name:f.name.value, email:f.email.value, code:f.code.value, recruiter:f.rec.value, country:f.country.value==="XX"?"":f.country.value });
-        msg.textContent=""; view="partners"; await load(); toast("Added. Copy their link from the Partners list.");
+        msg.textContent=""; view="partners"; await load(); toast("Added · "+(r.welcome||"")+". Copy their link from the Partners list.");
       }catch(err){ msg.className="msg err"; msg.textContent=err.message; e.currentTarget.disabled=false; } }},"Add partner");
     v.append(el("div",{class:"card",style:"max-width:560px"}, el("h2",{text:"Add a partner yourself"}),
       el("p",{class:"mini"},"Use this for partners you've already agreed terms with, like Endi. They're approved right away. They sign in at aihorizonsglobal.com/partners with this email to see their dashboard."),
@@ -468,7 +468,7 @@ function drawOwner(k){
       el("label",{for:"aCountry",text:"Country"}), f.country, go, msg));
   }
 }
-async function setStatus(e,id,status){ e.currentTarget.disabled=true; try{ await api("set_status",{id,status}); toast("Saved"); await load(); }catch(err){ toast(err.message); e.currentTarget.disabled=false; } }
+async function setStatus(e,id,status){ e.currentTarget.disabled=true; try{ const r=await api("set_status",{id,status}); toast(r.welcome?("Approved · "+r.welcome):"Saved"); await load(); }catch(err){ toast(err.message); e.currentTarget.disabled=false; } }
 async function pay(e,id){
   const b=e.currentTarget; if(!confirmPay(id)) return; b.disabled=true; b.textContent="Paying…";
   try{ const r=await api("pay", id?{id}:{all:true}); const ok=r.results.filter(x=>x.paid_cents>0), bad=r.results.filter(x=>x.error);
