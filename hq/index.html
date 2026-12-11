@@ -541,7 +541,7 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
     <a href="#creations" data-view="creations" data-views="creations series" class="dcnav"><span class="ic">3</span>My creations</a>
     <a href="#story" data-view="story" class="dcnav"><span class="ic">4</span>Story Room</a>
     <a href="#products" data-view="products" class="dcnav"><span class="ic">🛍</span>Shop Trends</a>
-    <a href="#viral" data-view="viral" class="dcnav"><span class="ic">🔥</span>Viral Drops</a>
+    <a href="#viral" data-view="viral" class="dcnav"><span class="ic">🔥</span>Viral Drops <small style="font-size:11px;opacity:.7">· soon</small></a>
     <a href="#dckit" data-view="dckit" class="dcnav"><span class="ic">✧</span>Dream Cast Installer</a>
     <div class="navlbl">Together</div>
     <a href="#community" data-view="community"><span class="ic">◉</span>Community</a>
@@ -1461,13 +1461,14 @@ body.lite .cb .tiny{font-size:13px}
       <div class="hero"><div class="eyebrow">● Dream Cast · Viral Drops</div><h1>What's going viral, and why</h1><p>Each week we find the videos that got far more views than their creator usually gets. Tap one to see why it worked, then make your own version with your character. <span class="tiny" id="vdWhen"></span></p></div>
       <div class="panel" id="vdAdmin" hidden style="margin-bottom:12px;border:2px solid #ffd34d">
         <div class="dc-pre">Only you see this</div>
-        <p class="tiny" style="margin:4px 0 8px">Updates by itself every Sunday night. Tap below to update now (search about 10 minutes, then the breakdowns fill in over about an hour; about $1 on Apify).</p>
+        <p class="tiny" style="margin:4px 0 8px"><b>Paused: members see "Coming soon".</b> 3 niches (AI mini dramas, Faceless storytelling, Nollywood &amp; Ghana drama), up to about $2.50 on Apify per refresh. When your Apify limit has room, tap Refresh now to fill the list, then ask Claude to switch Viral Drops back on (that also restarts the Sunday updates).</p>
         <button class="btn" type="button" id="vdRefresh">🔄 Refresh now</button> <span class="tiny" id="vdStatus"></span>
         <div id="vdKeyRow" style="margin-top:10px">
           <p class="tiny" style="margin:0 0 6px"><b>Gemini key</b> (writes the breakdowns, free from Google AI Studio): <span id="vdKeyNote">checking…</span></p>
           <input type="password" id="vdKey" placeholder="Paste your Gemini key (starts with AIza)" autocomplete="off" style="width:min(100%,360px);border-radius:10px;padding:8px;font:inherit"> <button class="btn ghost" type="button" id="vdKeySave">Save key</button>
         </div>
       </div>
+      <div class="panel" id="vdSoon" hidden style="text-align:center;padding:28px 18px"><div style="font-size:40px">🔥</div><h2 style="margin:6px 0">Coming soon</h2><p style="max-width:46ch;margin:0 auto">Every week, the videos that did far better than their creator usually does, with a plain-words breakdown of why they worked and a one-tap way to make your own version. We're getting it ready for you.</p></div>
       <div class="chips" id="vdNiches" style="margin-bottom:12px"></div>
       <div id="vdList"></div>
       <p class="tiny" style="margin-top:10px">Learn the format, never copy the video. Use your own character, your own words and your own sound, and turn on the AI label when you post.</p>
@@ -2921,8 +2922,12 @@ let vdNiches=[], vdNiche=null, vdRows=[], vdOpen=null, vdMakeFor=null, vdWho=nul
 const VD_GO={story:["#story","Story Room"], drops:["#drops","Make pictures"], products:["#products","Shop Trends"]};
 const vdN=n=>n==null?"–":Number(n)>=1e6?(Math.round(Number(n)/1e5)/10)+"M":fmtN(n);
 function vdAgo(t){ if(!t) return ""; const d=Math.round((Date.now()-Date.parse(t))/864e5); return d<=0?"today":d===1?"1 day ago":d+" days ago"; }
+const VIRAL_SOON = true;
 async function loadViral(){
   $("vdAdmin").hidden=!isHost; if(isHost) vdAdminStatus();
+  // Viral Drops is paused until the Apify budget allows weekly refreshes. Flip VIRAL_SOON to false to open it.
+  $("vdSoon").hidden=!VIRAL_SOON; $("vdNiches").hidden=VIRAL_SOON; $("vdList").hidden=VIRAL_SOON;
+  if(VIRAL_SOON) return;
   if(!vdNiches.length){ const {data}=await sb.from("viral_niches").select("slug,label,make_target").eq("active",true).order("sort"); vdNiches=data||[]; vdNiche=vdNiches[0]?.slug; }
   const c=$("vdNiches"); c.innerHTML=""; vdNiches.forEach(n=>{ const b=el("button","chip",n.label); b.type="button"; b.setAttribute("aria-pressed",n.slug===vdNiche); b.onclick=()=>{ vdNiche=n.slug; vdOpen=null; vdMakeFor=null; loadViral(); }; c.append(b); });
   const {data}=await sb.from("viral_videos").select("*").eq("niche",vdNiche).order("rank").limit(20); vdRows=data||[];
