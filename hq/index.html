@@ -461,7 +461,7 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
 .sc-goal[aria-pressed="true"]{border-color:#ff5fa2;box-shadow:0 0 0 3px rgba(255,95,162,.35)}
 .sc-goal.plain{background:linear-gradient(135deg,#4a1c52,#8a2a6a)}
 </style></head><body>
-<script>(function(){ try{ var d=new URLSearchParams(location.search).get("door")||localStorage.getItem("sos_door"); var h=location.hash.slice(1), dcPane=["classroom","builder","scenes","series","story","drops","creations","products","dckit"].indexOf(h)>-1; if(d!=="biz"&&(d!=="both"||dcPane||!h)) document.body.classList.add("lite"); if(d==="dc") document.body.classList.add("only-dc"); }catch(e){ document.body.classList.add("lite"); } })();</script>
+<script>(function(){ try{ var d=new URLSearchParams(location.search).get("door")||localStorage.getItem("sos_door"); var h=location.hash.slice(1), dcPane=["classroom","builder","scenes","series","story","drops","creations","products","viral","dckit"].indexOf(h)>-1; if(d!=="biz"&&(d!=="both"||dcPane||!h)) document.body.classList.add("lite"); if(d==="dc") document.body.classList.add("only-dc"); }catch(e){ document.body.classList.add("lite"); } })();</script>
 
 <header class="top">
   <div class="brand"><img src="/images/sos-logo.png" alt="SOS: Systems Over Stress"><span class="t">SOS HQ</span></div>
@@ -535,6 +535,7 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
     <a href="#creations" data-view="creations" data-views="creations series" class="dcnav"><span class="ic">3</span>My creations</a>
     <a href="#story" data-view="story" class="dcnav"><span class="ic">4</span>Story Room</a>
     <a href="#products" data-view="products" class="dcnav"><span class="ic">🛍</span>Shop Trends</a>
+    <a href="#viral" data-view="viral" class="dcnav"><span class="ic">🔥</span>Viral Drops</a>
     <a href="#dckit" data-view="dckit" class="dcnav"><span class="ic">✧</span>Dream Cast Installer</a>
     <div class="navlbl">Together</div>
     <a href="#community" data-view="community"><span class="ic">◉</span>Community</a>
@@ -1439,6 +1440,23 @@ body.lite .cb .tiny{font-size:13px}
     </section>
 
     <!-- HELP -->
+    <!-- VIRAL DROPS -->
+    <section data-pane="viral" hidden>
+      <div class="hero"><div class="eyebrow">● Dream Cast · Viral Drops</div><h1>What's going viral, and why</h1><p>Each week we find the videos that got far more views than their creator usually gets. Tap one to see why it worked, then make your own version with your character. <span class="tiny" id="vdWhen"></span></p></div>
+      <div class="panel" id="vdAdmin" hidden style="margin-bottom:12px;border:2px solid #ffd34d">
+        <div class="dc-pre">Only you see this</div>
+        <p class="tiny" style="margin:4px 0 8px">Updates by itself every Sunday night. Tap below to update now (search about 10 minutes, then the breakdowns fill in over about an hour; about $1 on Apify).</p>
+        <button class="btn" type="button" id="vdRefresh">🔄 Refresh now</button> <span class="tiny" id="vdStatus"></span>
+        <div id="vdKeyRow" style="margin-top:10px">
+          <p class="tiny" style="margin:0 0 6px"><b>Gemini key</b> (writes the breakdowns, free from Google AI Studio): <span id="vdKeyNote">checking…</span></p>
+          <input type="password" id="vdKey" placeholder="Paste your Gemini key (starts with AIza)" autocomplete="off" style="width:min(100%,360px);border-radius:10px;padding:8px;font:inherit"> <button class="btn ghost" type="button" id="vdKeySave">Save key</button>
+        </div>
+      </div>
+      <div class="chips" id="vdNiches" style="margin-bottom:12px"></div>
+      <div id="vdList"></div>
+      <p class="tiny" style="margin-top:10px">Learn the format, never copy the video. Use your own character, your own words and your own sound, and turn on the AI label when you post.</p>
+    </section>
+
     <!-- HOT PRODUCTS -->
     <section data-pane="products" hidden>
       <div class="hero"><div class="eyebrow">● Dream Cast · Hot Products</div><h1>What's selling on TikTok Shop</h1><p>The top 25 sellers in each category, updated every week. Pick one, add it to your products, and let Dream Cast make the video. <span class="tiny" id="hpWhen"></span></p></div>
@@ -1692,7 +1710,7 @@ const loaded = {};
 // Set by the page she bought from, the door she picks, or the switch on Home. Kept on her account when the
 // members.track column exists (see supabase-functions/hq-view.sql), and on this device either way.
 let hqView = null, curPane = (location.hash.slice(1) || "home");
-const DC_PANES = ["classroom","builder","scenes","series","story","drops","creations","products","dckit"];
+const DC_PANES = ["classroom","builder","scenes","series","story","drops","creations","products","viral","dckit"];
 // Content pages are light; business pages stay dark. A content-only member gets the light look everywhere.
 function liteApply(){ document.body.classList.toggle("lite", DC_PANES.includes(curPane) || hqView==="dc"); }
 const VIEWS = ["dc","biz","both"];
@@ -1759,6 +1777,7 @@ function route(){
   else if(v==="builder" && cbSeries===null) cbSeriesLoad();
   if(v==="builder") srCastApply();
   if(v==="products"){ hpChars=null; loadHot(); }
+  if(v==="viral"){ loadViral(); }
   if(v==="help"){ loadHelp(); }
   if(v==="host"){ loadAllow(); loadHostHelp(); loadHostWait(); loadConsults(); }
 }
@@ -2732,6 +2751,119 @@ $("hpRefresh").onclick=async()=>{
   st.textContent="Updating… about 2 minutes. You can leave this page.";
   for(let i=0;i<30;i++){ await new Promise(r=>setTimeout(r,10000)); const {data:c}=await sb.functions.invoke("hot-refresh",{body:{action:"collect"}}); if(c?.done){ st.textContent="Done ✓ "+(c.rows??0)+" products"+(c.cost?" · cost "+c.cost:""); b.disabled=false; loadHot(); return; } }
   st.textContent="Still working. Check back in a few minutes."; b.disabled=false;
+};
+
+// ---------- viral drops (weekly outlier videos + Gemini breakdowns, filled by the viral-refresh function) ----------
+let vdNiches=[], vdNiche=null, vdRows=[], vdOpen=null, vdMakeFor=null, vdWho=null, vdChars=null;
+const VD_GO={story:["#story","Story Room"], drops:["#drops","Make pictures"], products:["#products","Shop Trends"]};
+const vdN=n=>n==null?"–":Number(n)>=1e6?(Math.round(Number(n)/1e5)/10)+"M":fmtN(n);
+function vdAgo(t){ if(!t) return ""; const d=Math.round((Date.now()-Date.parse(t))/864e5); return d<=0?"today":d===1?"1 day ago":d+" days ago"; }
+async function loadViral(){
+  $("vdAdmin").hidden=!isHost; if(isHost) vdAdminStatus();
+  if(!vdNiches.length){ const {data}=await sb.from("viral_niches").select("slug,label,make_target").eq("active",true).order("sort"); vdNiches=data||[]; vdNiche=vdNiches[0]?.slug; }
+  const c=$("vdNiches"); c.innerHTML=""; vdNiches.forEach(n=>{ const b=el("button","chip",n.label); b.type="button"; b.setAttribute("aria-pressed",n.slug===vdNiche); b.onclick=()=>{ vdNiche=n.slug; vdOpen=null; vdMakeFor=null; loadViral(); }; c.append(b); });
+  const {data}=await sb.from("viral_videos").select("*").eq("niche",vdNiche).order("rank").limit(20); vdRows=data||[];
+  const when=vdRows[0]?.refreshed_at; $("vdWhen").textContent= when ? "Updated "+new Date(when).toLocaleDateString([], {month:"short",day:"numeric"})+"." : "";
+  drawViral();
+}
+function vdList(title, items, mark){ const w=el("div"); w.style.margin="10px 0 0"; w.append(el("b",null,title)); const ul=el("ul"); ul.style.cssText="margin:4px 0 0;padding-left:18px"; (items||[]).forEach(t=>ul.append(el("li",null,(mark||"")+t))); w.append(ul); return w; }
+function vdBreakdown(r){
+  const box=el("div","cb-guide"); box.style.margin="10px 0 0";
+  const b=r.breakdown;
+  if(!b){ box.append(el("p","tiny", r.status==="failed" ? "We couldn't break this one down. Watch it on TikTok and look at its first 3 seconds." : "The breakdown is being written. Check back in a little while.")); return box; }
+  if(b.format) box.append(el("div","tag","Format: "+b.format));
+  const h=el("p"); h.style.margin="8px 0 0"; h.append(el("b",null,"⚡ The hook (first 3 seconds): "), document.createTextNode(b.hook||"")); box.append(h);
+  if(b.beats?.length){ const w=el("div"); w.style.margin="10px 0 0"; w.append(el("b",null,"🎞 Scene by scene")); const ol=el("ol"); ol.style.cssText="margin:4px 0 0;padding-left:20px"; b.beats.forEach(x=>{ const li=el("li"); li.append(el("span","tiny",(x.time||"")+" "), document.createTextNode(x.what||"")); ol.append(li); }); w.append(ol); box.append(w); }
+  box.append(vdList("💡 Why it worked", b.why), vdList("✅ Copy this in your version", b.copy), vdList("🚫 Don't copy", b.skip));
+  if(b.idea){ const p=el("p"); p.style.margin="10px 0 0"; p.append(el("b",null,"🎬 Your version: "), document.createTextNode(b.idea)); box.append(p); }
+  return box;
+}
+function vdStory(r){ const b=r.breakdown||{}; return String(b.story_idea||b.idea||"").slice(0,600); }
+function vdShot(r){ const b=r.breakdown||{}; return String(b.first_shot||b.idea||"").slice(0,400); }
+// "Make my version": everything happens from here, already filled in. The member checks it and taps once.
+function vdMakePanel(r, target){
+  const box=el("div","cb-guide"); box.style.cssText="margin:10px 0 0;border:2px solid var(--neon)";
+  const kind=(vdNiches.find(n=>n.slug===r.niche)||{}).make_target||"story";
+  const ta=el("textarea"); ta.rows=4; ta.style.cssText="width:100%;box-sizing:border-box;border-radius:10px;padding:8px;font:inherit;margin-top:6px";
+  const say=el("span","tiny"); say.style.marginLeft="8px";
+  if(kind==="story"){
+    box.append(el("div","tag","✨ Your own series idea, in the same format"));
+    ta.maxLength=600; ta.value=vdStory(r); box.append(ta, el("p","tiny","Change any words you like. It goes into the Story Room for you, then you tap your choices and Write my series."));
+    const go=el("button","btn","Open Story Room with this idea →"); go.type="button";
+    go.onclick=()=>{ const idea=ta.value.trim(); if(!idea){ ta.focus(); return; } sr.cur=null; sr.ch=SR_DEF(); if(r.niche==="naija-ghana") sr.ch.place="Accra"; if(r.niche==="faceless") sr.ch.kind="Narrated: one person tells the story"; sr.idea=idea; sr.view="s1"; sr.keep=true; if(location.hash==="#story"){ srDraw(); } else location.hash="#story"; toast("Your idea is in ✓ Now tap your choices"); };
+    box.append(go);
+  } else if(kind==="products"){
+    box.append(el("div","tag","✨ Your product video idea, in the same format"));
+    ta.maxLength=400; ta.value=vdShot(r); box.append(ta, el("p","tiny","Next, pick the product you want to show. This idea will already be in the box."));
+    const go=el("button","btn","Pick my product in Shop Trends →"); go.type="button";
+    go.onclick=()=>{ const t=$("hpScene"); if(t) t.value=ta.value.trim().slice(0,400); location.hash="#products"; toast("Your idea is in ✓ Now pick a product and tap Make a video"); };
+    box.append(go);
+  } else {
+    box.append(el("div","tag","✨ The opening shot of your version"));
+    const who=el("div","chips"); who.style.margin="6px 0 0"; box.append(el("p","tiny","Who's starring?"), who);
+    const drawWho=()=>{ who.innerHTML="";
+      if(!vdChars || !vdChars.length){ const a=el("a","chip","➕ Make my character first (Step 1)"); a.href="#builder"; a.style.textDecoration="none"; who.append(a); return; }
+      vdChars.forEach(c=>{ const b=el("button","chip",c.name); b.type="button"; b.setAttribute("aria-pressed", !!vdWho && vdWho.id===c.id); b.onclick=()=>{ vdWho=c; drawWho(); }; who.append(b); }); };
+    (async()=>{ if(vdChars===null){ try{ const { data } = await sb.from("characters").select("id,name,sheet_path,updated_at").order("created_at"); vdChars=data||[]; }catch(e){ vdChars=[]; } }
+      if(!vdWho && vdChars.length){ const ready=vdChars.filter(c=>c.sheet_path).sort((a,b)=>String(b.updated_at||"").localeCompare(String(a.updated_at||""))); vdWho=ready[0]||vdChars[vdChars.length-1]; } drawWho(); })();
+    ta.maxLength=400; ta.value=vdShot(r); box.append(ta, el("p","tiny","Change any words you like. It lands in My creations in about a minute. Then tap 🎬 Make it move under it."));
+    const go=el("button","btn","✨ Make it here · about 2¢"); go.type="button";
+    go.onclick=async()=>{ if(!vdWho){ toast("Pick who's starring first."); return; } if(!vdWho.sheet_path){ toast(vdWho.name+" needs a character sheet first (Step 1)."); return; }
+      const scene=ta.value.trim(); if(!scene){ ta.focus(); return; } go.disabled=true; const label=go.textContent;
+      const res=await mkRun({ mode:"scene", character_id:vdWho.id, title:("Viral: "+((r.breakdown||{}).format||"my version")).slice(0,200), scene:scene.slice(0,4000), category:"Viral Drops" }, t=>{ go.textContent=t||label; });
+      go.disabled=false; go.textContent=label;
+      if(res){ say.innerHTML=""; const a=el("a",null,"See it in My creations →"); a.href="#creations"; say.append(a); } };
+    box.append(go);
+  }
+  box.append(say);
+  return box;
+}
+function drawViral(){
+  const L=$("vdList"); L.innerHTML="";
+  if(!vdRows.length){ L.append(el("p","tiny","Nothing here yet. The list fills in after the first weekly update.")); return; }
+  const target=VD_GO[(vdNiches.find(n=>n.slug===vdNiche)||{}).make_target]||VD_GO.story;
+  vdRows.forEach((r,i)=>{
+    const card=el("div","panel"); card.style.cssText="margin-bottom:10px;padding:12px 14px";
+    const top=el("div"); top.style.cssText="display:flex;gap:12px;align-items:flex-start";
+    if(r.cover_path){ const a=el("a"); a.href=r.url||"#"; a.target="_blank"; a.rel="noopener noreferrer"; const im=el("img"); im.src=sb.storage.from("viral-covers").getPublicUrl(r.cover_path).data.publicUrl; im.alt=""; im.loading="lazy"; im.style.cssText="width:84px;height:150px;object-fit:cover;border-radius:12px;display:block;background:#000"; a.append(im); top.append(a); }
+    const t=el("div"); t.style.flex="1"; t.style.minWidth="0";
+    const badge=el("div","tag", r.outlier>=2 ? `🔥 ${r.outlier>=10?Math.round(r.outlier):r.outlier}× more views than followers` : "🔥 Top video this week"); t.append(badge);
+    const cap=el("div",null,r.caption||"(no caption)"); cap.style.cssText="font-weight:700;margin-top:6px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden"; t.append(cap);
+    t.append(el("div","tiny",[ "#"+(i+1), vdN(r.views)+" views", r.author?"@"+r.author:"", r.author_fans!=null?vdN(r.author_fans)+" followers":"", vdAgo(r.posted_at) ].filter(Boolean).join(" · ")));
+    if(r.breakdown?.format) t.append(el("div","tiny","Format: "+r.breakdown.format));
+    top.append(t); card.append(top);
+    const btns=el("div"); btns.style.cssText="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap";
+    const see=el("button","btn",vdOpen===r.id?"Hide breakdown":"📖 See why it worked"); see.type="button"; see.onclick=()=>{ vdOpen = vdOpen===r.id ? null : r.id; drawViral(); };
+    const watch=el("a","btn ghost","▶ Watch on TikTok"); watch.href=r.url||"#"; watch.target="_blank"; watch.rel="noopener noreferrer"; watch.style.textDecoration="none";
+    const mk=el("button","btn ghost","✨ Make my version"); mk.type="button"; mk.disabled=!r.breakdown; if(!r.breakdown) mk.title="Ready once the breakdown is written";
+    mk.onclick=()=>{ vdMakeFor = vdMakeFor===r.id ? null : r.id; drawViral(); };
+    btns.append(see,watch,mk); card.append(btns);
+    if(vdOpen===r.id) card.append(vdBreakdown(r));
+    if(vdMakeFor===r.id) card.append(vdMakePanel(r, target));
+    L.append(card);
+  });
+}
+async function vdAdminStatus(){
+  const {data}=await sb.functions.invoke("viral-refresh",{body:{action:"status"}});
+  if(!data || data.error){ $("vdKeyNote").textContent="couldn't check"; return data; }
+  $("vdKeyNote").textContent = data.hasGemini ? "✓ saved" : "not added yet";
+  const c=data.counts||{}; if(!$("vdRefresh").disabled) $("vdStatus").textContent=`${c.done||0} explained · ${(c.picked||0)+(c.ready||0)} waiting · ${c.failed||0} skipped`;
+  return data;
+}
+$("vdKeySave").onclick=async()=>{
+  const k=($("vdKey").value||"").trim(); if(!k){ $("vdKey").focus(); return; }
+  const {data,error}=await sb.functions.invoke("viral-refresh",{body:{action:"set_key",key:k}});
+  if(error||data?.error){ toast(data?.error||"Couldn't save the key."); return; }
+  $("vdKey").value=""; toast("Gemini key saved ✓"); vdAdminStatus();
+};
+$("vdRefresh").onclick=async()=>{
+  const b=$("vdRefresh"), st=$("vdStatus"); b.disabled=true; st.textContent="Starting…";
+  const {data,error}=await sb.functions.invoke("viral-refresh",{body:{action:"start"}});
+  if(error||data?.error){ st.textContent=(data?.error)||"Couldn't start. Try again."; b.disabled=false; return; }
+  st.textContent="Searching TikTok… You can leave this page; it keeps going.";
+  for(let i=0;i<60;i++){ await new Promise(r=>setTimeout(r,30000)); const {data:c}=await sb.functions.invoke("viral-refresh",{body:{action:"tick"}});
+    if(c && !c.error){ st.textContent = c.still_working ? `Working… ${c.still_working} left${c.breakdowns && typeof c.breakdowns==="string" ? " · "+c.breakdowns : ""}` : "Done ✓"; if(location.hash==="#viral") loadViral(); if(!c.still_working) break; } }
+  b.disabled=false; vdAdminStatus();
 };
 
 // ---------- community ----------
