@@ -127,6 +127,13 @@ async function recordPartnerSale(s: any) {
   const net = await netAfterFee(s);
   const { error } = await admin.rpc("record_commissions", { p_session: s.id, p_net: net });
   if (error) throw new Error(error.message);
+  // Same-day payout: send partner shares to their Stripe accounts right away.
+  const r = await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/partners`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")}` },
+    body: JSON.stringify({ action: "autopay", session: s.id }),
+  });
+  if (!r.ok) console.error("partner autopay failed", r.status, await r.text());
 }
 
 // Full refund or a dispute: take access away, unless she has another paid purchase.
