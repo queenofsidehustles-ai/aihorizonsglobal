@@ -6,10 +6,21 @@
 // A full refund or a dispute takes access away again.
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 
-const SECRETS: { secret: string; account: "sos" | "dc" }[] = [
-  { secret: Deno.env.get("STRIPE_WEBHOOK_SECRET") ?? "", account: "sos" },
-  { secret: Deno.env.get("STRIPE_WEBHOOK_SECRET_DC") ?? "", account: "dc" },
-].filter((s) => s.secret);
+// The Dream Cast secret can live in Edge Function secrets or in the private app_secrets table.
+let SECRETS: { secret: string; account: "sos" | "dc" }[] | null = null;
+async function secrets() {
+  if (SECRETS) return SECRETS;
+  let dc = Deno.env.get("STRIPE_WEBHOOK_SECRET_DC") ?? "";
+  if (!dc) {
+    const { data } = await admin.from("app_secrets").select("value").eq("name", "STRIPE_WEBHOOK_SECRET_DC").maybeSingle();
+    dc = data?.value ?? "";
+  }
+  SECRETS = [
+    { secret: Deno.env.get("STRIPE_WEBHOOK_SECRET") ?? "", account: "sos" as const },
+    { secret: dc, account: "dc" as const },
+  ].filter((s) => s.secret);
+  return SECRETS;
+}
 const SOS_PAYMENT_LINK = Deno.env.get("SOS_PAYMENT_LINK") ?? ""; // optional plink_... on the original account
 const KIT_PRICES = [4700, 6700, 9700]; // original account only: list price in cents, before any coupon
 const HQ_URL = "https://aihorizonsglobal.com/hq/";
@@ -38,7 +49,7 @@ async function verify(body: string, header: string | null): Promise<"sos" | "dc"
   const sigs = parts.filter((p) => p.startsWith("v1=")).map((p) => p.slice(3));
   if (!t || !sigs.length) return null;
   if (Math.abs(Date.now() / 1000 - Number(t)) > 300) return null;
-  for (const s of SECRETS) {
+  for (const s of await secrets()) {
     const expected = await sign(s.secret, `${t}.${body}`);
     if (sigs.some((v) => safeEqual(v, expected))) return s.account;
   }
