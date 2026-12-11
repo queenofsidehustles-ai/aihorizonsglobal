@@ -6,7 +6,8 @@
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 
 const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
-const OWNER_EMAILS = (Deno.env.get("PARTNER_OWNER_EMAILS") ?? "queenofsidehustles@gmail.com").toLowerCase().split(",").map((s) => s.trim());
+// Monica's two accounts always own the affiliate back office; PARTNER_OWNER_EMAILS can add more.
+const OWNER_EMAILS = [...new Set(["queenofsidehustles@gmail.com", "sosaidemo@gmail.com", ...(Deno.env.get("PARTNER_OWNER_EMAILS") ?? "").toLowerCase().split(",").map((s) => s.trim()).filter(Boolean)])];
 const SITE = "https://aihorizonsglobal.com";
 const HOLD_DAYS = 0; // same-day payouts: partners are paid right after each sale
 const CODE_RE = /^[a-z0-9][a-z0-9_-]{1,29}$/;
