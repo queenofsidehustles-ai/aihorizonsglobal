@@ -1831,7 +1831,7 @@ const SR_Q = [
 const SR_DEF = () => ({ genre:["Family soap"], feel:["Emotional"], kind:"Drama: people talk to each other", look:"Realistic", place:"Atlanta", who:"General audience", watch:"TikTok", len:"1 to 3 minutes", eps:"8", mains:"3", support:"Yes", cast:"Create new characters" });
 const SR_TOOLS = ["Flow","Higgsfield","Another tool"]; // Director Mode tools. "Story Panels" is the free, made-here option.
 const SR_LOOK_HINT = { "Realistic":"📷 Looks like real people, like a TV drama.", "3D animated":"🧸 Cartoon-movie look: big eyes, soft and warm.", "Comic":"💥 Drawn like a comic book, bold colors." };
-const SR_STEPS = [["s1","1 Pick your story"],["s2","2 Pick cast size"],["wait","3 ChatGPT writes it"],["series","4 Build your cast"],["board","5 Storyboard"],["finish","6 Make it move"]];
+const SR_STEPS = [["s1","1 Pick your story"],["s2","2 Pick cast size"],["wait","3 We write it"],["series","4 Build your cast"],["board","5 Storyboard"],["finish","6 Make it move"]];
 const SR_COLS = "id,status,choices,idea,title,logline,story,cast_list,episodes,film_tool,updated_at";
 const SR_BUCKET = "scene-pictures";
 let sr = { view:"list", list:[], cur:null, ch:SR_DEF(), idea:"", ep:1, scenes:[], urls:{}, timer:null, ready:false, missing:false, chars:[] };
@@ -1939,7 +1939,7 @@ function srDrawList(box){
   box.append(srHead("Story Room", "Tap your choices. Get a full mini series: the story, the cast, every episode, and a storyboard to film from."));
   if(sr.missing){ const c=el("div","sr-card"); c.append(el("div","sr-q","Story Room is being set up")); c.append(el("p","sr-hint","It isn't switched on for your account yet. Check back soon, or ask in the Help desk.")); box.append(c); return; }
   if(sr.connected===false){ const cc=el("div","sr-card"); cc.style.borderColor="#e3b75a"; cc.append(el("div","sr-q","First: connect Dream Cast (one time)")); cc.append(el("p","sr-hint","Dream Cast is the helper inside ChatGPT that writes your series and saves it here. Connect it once in Step 1, then come back.")); const a=el("a","sr-btn sm","Connect Dream Cast"); a.href="#builder"; a.style.marginTop="10px"; a.style.display="inline-flex"; a.style.alignItems="center"; a.style.justifyContent="center"; a.style.lineHeight="1.2"; cc.append(a); box.append(cc); }
-  const start=el("div","sr-card hot sr-row sr-between"); const t=el("div"); t.append(el("div","sr-q", sr.list.length ? "Start another series" : "Start your first series")); t.append(el("p","sr-hint","About 2 minutes of tapping. Your ChatGPT does the writing, so there is no extra AI bill."));
+  const start=el("div","sr-card hot sr-row sr-between"); const t=el("div"); t.append(el("div","sr-q", sr.list.length ? "Start another series" : "Start your first series")); t.append(el("p","sr-hint","About 2 minutes of tapping. We write the story for you right here."));
   start.append(t, srBtn("Start a new series", null, ()=>{ sr.cur=null; sr.ch=SR_DEF(); sr.idea=""; srGo("s1"); })); box.append(start);
   if(!sr.list.length) return;
   box.append(Object.assign(el("div","sr-q","Your series"),{style:"margin-top:18px"}));
@@ -4177,6 +4177,17 @@ body.dm-open #dmFab,body.dm-touring #dmFab{display:none}
 #dmTip .dm-row button.go{background:#7a0f55;color:#fff}
 #dmTip .dm-row .dm-skip{margin-left:auto;border:0;background:none;color:#6b6070;font-weight:600}
 @media (prefers-reduced-motion:reduce){#dmSpot{transition:none}}
+#dmRing{position:fixed;z-index:58;border-radius:14px;pointer-events:none;display:none;box-shadow:0 0 0 3px #e3b75a,0 0 0 9px rgba(227,183,90,.3);animation:dmPulse 1.6s ease-in-out infinite}
+@keyframes dmPulse{0%,100%{box-shadow:0 0 0 3px #e3b75a,0 0 0 8px rgba(227,183,90,.35)}50%{box-shadow:0 0 0 3px #e3b75a,0 0 0 15px rgba(227,183,90,.08)}}
+#dmHint{position:fixed;z-index:59;display:none;width:min(300px,calc(100vw - 24px));background:#fff;color:#241a2b;border-radius:14px;padding:11px 13px;border:2px solid #e3b75a;box-shadow:0 12px 30px rgba(36,26,43,.28);font-size:14.5px;line-height:1.4}
+#dmHint .dm-k{margin-bottom:4px;color:#8f1a5f}
+#dmHint .dm-row{margin-top:8px;gap:6px}
+#dmHint button{padding:6px 11px;border-radius:9px;border:1.5px solid #7a0f55;background:#7a0f55;color:#fff;font:700 13px system-ui;cursor:pointer}
+#dmHint button.dm-go{background:#e3b75a;border-color:#e3b75a;color:#2a1438}
+#dmHint button.dm-skip{margin-left:auto;border:0;background:none;color:#6b6070;font-weight:600;padding:6px 4px}
+body.dm-open #dmRing,body.dm-open #dmHint,body.dm-touring #dmRing,body.dm-touring #dmHint{display:none!important}
+@media (prefers-reduced-motion:reduce){#dmRing{animation:none}}
+
 </style>
 <button type="button" id="dmFab" aria-haspopup="dialog" aria-controls="dmPanel"><span class="dm-av" aria-hidden="true">🎬</span>Dramatina</button>
 <div id="dmPanel" role="dialog" aria-label="Dramatina, your studio guide" hidden></div>
@@ -4247,6 +4258,7 @@ body.dm-open #dmFab,body.dm-touring #dmFab{display:none}
       {find:()=>q("summary","More options"), text:"Rather make it in ChatGPT? More options has Save for ChatGPT and Copy the words."}
     ]},
     scenes:{title:"Post ideas", steps:()=>[
+      {find:()=>q("a","Make my character first"), text:"First, make your character. Tap here. It's all tapping, about 2 minutes."},
       {find:()=>q("button","Tell a story")||q("button","Sell a product"), text:"Pick what you want to post. Tell a story is for mini drama moments."},
       {find:()=>q("button","Start here"), text:"Not sure? Tap Start here for the easiest ideas."},
       {find:()=>q("#scWhoSel"), text:"Pick who's in it."},
@@ -4257,7 +4269,8 @@ body.dm-open #dmFab,body.dm-touring #dmFab{display:none}
       {find:()=>q("summary","pictures"), text:"Each character has an album. Tap it to open or close it."},
       {find:()=>q("summary","Make it move"), text:"Under a picture, tap 🎬 Make it move to turn it into a clip."},
       {find:()=>q("button","Silent"), text:"Pick silent or with sound. The price is on each button."},
-      {find:()=>q("h2,h3","My episodes"), text:"Finished episodes show down here."}
+      {find:()=>q("h2,h3","My episodes"), text:"Finished episodes show down here."},
+      {find:()=>q(".stab,a,button","Make pictures"), text:"Nothing here yet. Tap Make pictures and make your first one. It lands here."}
     ]},
     series:{title:"Make it move", steps:()=>[
       {find:()=>q("button","Pour and sip"), text:"Pick a movement, or skip this and write your own."},
@@ -4287,23 +4300,35 @@ body.dm-open #dmFab,body.dm-touring #dmFab{display:none}
       if(v==="s2") return [
         {find:()=>r.querySelector(".sr-card"), text:"Pick how many characters and episodes."},
         {find:T("Write my series"), text:"Tap Write my series. Your choices are saved."}];
+      const busy=(lbl,busyTxt,idleTxt)=>({ stay:true,
+        find:()=>{ const b=byText(r,lbl); return b ? (b.disabled ? (b.closest(".sr-card")||b) : b) : null; },
+        text:()=>{ const b=byText(r,lbl); return b && b.disabled ? busyTxt : idleTxt; } });
+      const gptBox={find:()=>{ const d=r.querySelector("details.sr-card"); return d && !d.open ? d.querySelector("summary") : null; }, text:"Rather use ChatGPT? Tap here to see how."};
       if(v==="wait") return [
+        busy("Write it here","Your series is being written right here. Keep this page open. About 30 seconds, then your story shows up.","Tap ✨ Write it here. Your series is written right here in about 30 seconds. No ChatGPT needed."),
+        gptBox,
         {find:T("Open ChatGPT"), text:"Open ChatGPT and start a new chat. Type @Dream and pick Dream Cast."},
         {find:T("Copy: Write my series"), text:"Tap this to copy what to say, then paste it in ChatGPT."},
         {find:T("I'm back"), text:"When ChatGPT is done, come back and tap I'm back. Check now."}];
       if(v==="series") return [
         {find:T("Build character"), text:"First, build each character. Tap Build character on her card."},
         {find:T("🎙"), text:"Tap the 🎙 voice button to pick and hear her voice."},
-        {find:T("Open storyboard"), text:"Then tap Open storyboard on an episode."}];
+        {find:()=>byText(r,"Open storyboard")||(r&&[...r.querySelectorAll("button[data-ep]")].find(vis))||null, text:"Then tap Open storyboard on an episode. Start with Episode 1."}];
       if(v==="board") return [
-        {find:T("Make all"), text:"Tap ✨ Make all here to make every scene picture. About 2¢ each."},
-        {find:T("Make it here"), text:"Or make one scene at a time with ✨ Make it here."}];
+        busy("Storyboard it here","Planning every scene right here. Keep this page open. About a minute.","This episode needs its storyboard first. Tap ✨ Storyboard it here. About a minute."),
+        busy("Make all","Making your scene pictures. Keep this page open.","Tap ✨ Make all here to make every scene picture. About 2¢ each, paid to kie.ai."),
+        {stay:true, find:()=>byText(r,"Making scene"), text:"Making your scene pictures one by one. Keep this page open."},
+        {find:T("Make the rest here"), text:"A few pictures are still missing. Tap ✨ Make the rest here."},
+        {find:T("Make my episode"), text:"Your pictures are in. Tap ▶ Make my episode and leave this tab open while it records."},
+        {find:T("Copy what to say in Claude"), text:"Want Claude to film it? Tap this, then paste it in Claude on your computer. Filmed the clips yourself? Tap I filmed my clips myself. Next."}];
       if(v==="finish") return [
         {find:T("My keys"), text:"Story Panels needs a free Google voice key. Tap 🔑 My keys to add it."},
         {find:T("Make my episode"), text:"Then tap ▶ Make my episode and leave this tab open while it records."}];
-      return [
-        {find:T("Start a new series"), text:"Tap Start a new series. It takes about 2 minutes of tapping."},
-        {find:()=>byText(r,"Continue")||byText(r,"Open"), text:"Already started one? Tap Continue or Open to pick up where you left off."}];
+      const mine=()=>byText(r,"Continue")||byText(r,"Open");
+      const startNew={find:T("Start a new series"), text:"Tap Start a new series. It takes about 2 minutes of tapping."};
+      if(typeof sr!=="undefined" && sr.list && sr.list.length) return [
+        {find:mine, text:"Pick up where you left off: tap Open on your series. Want a brand new one? Start a new series is at the top."}, startNew];
+      return [startNew];
     }}
   };
 
@@ -4341,15 +4366,15 @@ body.dm-open #dmFab,body.dm-touring #dmFab{display:none}
     if(tour.i<0){ tour.i=0; return showStep(1); }
     if(tour.i>=tour.use.length){ spotOff(); return; }
     const {use,i,title}=tour, x=use[i], last=i===use.length-1;
-    spotOn(el, x.s.text, {kicker:title+" · step "+(i+1)+" of "+use.length, buttons:[
+    spotOn(el, typeof x.s.text==="function"?x.s.text():x.s.text, {kicker:title+" · step "+(i+1)+" of "+use.length, buttons:[
       ...(i>0?[{t:"Back",on:()=>{ tour.i--; showStep(-1); }}]:[]),
       {t:last?"Done ✓":"Next",go:1,on:()=>{ if(last){ spotOff(); } else { tour.i++; showStep(); } }},
       {t:"Close",skip:1,on:spotOff}]});
   }
 
   // ---- panel
-  function closePanel(){ $("dmPanel").hidden=true; document.body.classList.remove("dm-open"); $("dmFab").setAttribute("aria-expanded","false"); }
-  function openPanel(){ draw(); $("dmPanel").hidden=false; document.body.classList.add("dm-open"); $("dmFab").setAttribute("aria-expanded","true"); }
+  function closePanel(){ $("dmPanel").hidden=true; document.body.classList.remove("dm-open"); $("dmFab").setAttribute("aria-expanded","false"); setTimeout(()=>{ try{ gRefresh(); }catch(e){} },300); }
+  function openPanel(){ draw(); $("dmPanel").hidden=false; document.body.classList.add("dm-open"); try{ gHide(); }catch(e){} $("dmFab").setAttribute("aria-expanded","true"); }
   $("dmFab").onclick=openPanel;
   function seeList(){ const rs=roots(); if(!rs.length) return []; const out=[]; const seen=new Set();
     rs.forEach(p=>p.querySelectorAll("button,a.btn,a.sr-btn,summary,.door,.cr-card").forEach(e=>{ if(!vis(e)) return; const t=(e.textContent||"").replace(/\s+/g," ").trim(); if(t.length<2||t.length>60||seen.has(t)) return; seen.add(t); out.push(t); }));
@@ -4367,6 +4392,11 @@ body.dm-open #dmFab,body.dm-touring #dmFab{display:none}
     const P=PAGES[page()]||{name:"Studio",lessons:[]}, box=$("dmPanel"); box.innerHTML="";
     const h=mk("div","dm-head"); h.append(mk("span","dm-av","🎬")); const hh=mk("div"); hh.append(mk("b",null,"Dramatina"), mk("small",null,"Your studio guide · "+P.name)); h.append(hh);
     const x=mk("button","dm-x","✕"); x.type="button"; x.setAttribute("aria-label","Close Dramatina"); x.onclick=closePanel; h.append(x); box.append(h);
+    if(AUTO_TOUR[page()]){ const g=mk("div","dm-sec"); g.append(mk("div","dm-k","Guide me as I go"));
+      const r=mk("div","dm-row"); r.style.marginTop="0"; const t=mk("button","dm-btn"+(guideOff?"":" go"),guideOff?"💡 Tips are off. Turn them on":"💡 Tips are on. I light up what to tap next"); t.type="button"; t.style.marginBottom="0";
+      t.onclick=()=>{ setGuide(guideOff); draw(); }; r.append(t); g.append(r);
+      if(!guideOff){ const a=mk("button","dm-chips"); a.type="button"; a.textContent="↺ Start this screen's tips over"; a.style.cssText="border:0;background:none;color:#8f1a5f;font:600 13px system-ui;cursor:pointer;padding:8px 0 0"; a.onclick=()=>{ autoReset(); closePanel(); }; g.append(a); }
+      box.append(g); }
     if(P.tours && P.tours.length){ const s=mk("div","dm-sec"); s.append(mk("div","dm-k","Show me step by step"));
       P.tours.forEach(k=>{ const b=mk("button","dm-btn go"); b.type="button"; const sp=mk("span"); sp.append(mk("span",null,"👆 "+TOURS[k].title), mk("small",null,"I'll light up each thing to tap")); b.append(sp); b.onclick=()=>startTour(k); s.append(b); });
       box.append(s); }
@@ -4394,7 +4424,74 @@ body.dm-open #dmFab,body.dm-touring #dmFab{display:none}
     const more=mk("a","dm-tiny","Still stuck? Send it to Monica in the Help desk →"); more.href="#help"; more.onclick=closePanel; row.append(more); $("dmOut").append(row);
     try{ if(typeof loadHelp==="function" && location.hash==="#help") loadHelp(); }catch(e){}
   }
-  window.dmTour=startTour;
+
+  // ---- auto guide: lights up the next thing to tap on every studio page, without waiting to be asked
+  const AUTO_TOUR={classroom:"classroom",builder:"character",drops:"drops",scenes:"scenes",creations:"creations",series:"series",products:"products",story:"story",dckit:"dckit"};
+  const G_OFF="dc_guide_off", G_DONE="dc_guide_done";
+  let guideOff=false, gDone={}, gState={}, gCur=null, gLastKey=null;
+  try{ guideOff=localStorage.getItem(G_OFF)==="1"; gDone=JSON.parse(localStorage.getItem(G_DONE)||"{}")||{}; }catch(e){}
+  const gKey=()=>{ const p=page(); return p==="story" ? "story:"+((typeof sr!=="undefined"&&sr&&sr.view)||"list") : p; };
+  const gSave=()=>{ try{ localStorage.setItem(G_DONE,JSON.stringify(gDone)); }catch(e){} };
+  function setGuide(on){ guideOff=!on; try{ localStorage.setItem(G_OFF,guideOff?"1":"0"); }catch(e){} if(on){ delete gDone[gKey()]; gSave(); gState={}; } gRefresh(); }
+  function autoReset(){ const k=gKey(); delete gDone[k]; gSave(); gState[k]={i:0}; guideOff=false; try{ localStorage.setItem(G_OFF,"0"); }catch(e){} setTimeout(gRefresh,200); }
+  function gHide(){ const a=$("dmRing"), b=$("dmHint"); if(a) a.style.display="none"; if(b) b.style.display="none"; gCur=null; }
+  const actionable=el=>el && /^(BUTTON|A|SUMMARY|SELECT)$/.test(el.tagName);
+  function gSteps(){ const T=TOURS[AUTO_TOUR[page()]]; if(!T) return []; try{ return T.steps()||[]; }catch(e){ return []; } }
+  function gRefresh(){
+    const k=gKey();
+    if(guideOff || !AUTO_TOUR[page()] || !document.body.classList.contains("dc") || document.body.classList.contains("dm-open") || document.body.classList.contains("dm-touring") || document.hidden || document.querySelector(".vc-ov")){ gHide(); return; }
+    if(k!==gLastKey){ if(k.startsWith("story:")) gState[k]={i:0}; gLastKey=k; }
+    if(gDone[k]){ gHide(); return; }
+    const steps=gSteps(); const st=gState[k]||(gState[k]={i:0});
+    let i=st.i, el=null; while(i<steps.length){ el=steps[i].find(); if(el) break; i++; }
+    if(!el){ if(st.i>0 && i>=steps.length && !k.startsWith("story:")){ gDone[k]=1; gSave(); } gHide(); return; }
+    st.i=i; const step=steps[i]; gCur={el, step, i, n:steps.length, k};
+    gDraw(el, typeof step.text==="function"?step.text():step.text, i, steps.length);
+  }
+  function gDraw(target, text, i, n){
+    let ring=$("dmRing"), tip=$("dmHint");
+    if(!ring){ ring=mk("div"); ring.id="dmRing"; ring.setAttribute("aria-hidden","true"); document.body.append(ring); }
+    if(!tip){ tip=mk("div"); tip.id="dmHint"; tip.setAttribute("role","status"); document.body.append(tip); }
+    const sig=text+"|"+i; if(tip.dataset.sig!==sig){ tip.dataset.sig=sig; tip.innerHTML="";
+      const top=mk("div","dm-k"); top.textContent="💡 Dramatina · next step"; tip.append(top, mk("div","dm-txt",text));
+      const row=mk("div","dm-row"); const gone=mk("button","dm-go","Show me"); gone.type="button"; gone.textContent="👇 Show me where"; gone.onclick=()=>{ if(gCur) gCur.el.scrollIntoView({block:"center",behavior:"smooth"}); }; gone.dataset.role="show";
+      const nx=mk("button",null,"Got it, next"); nx.type="button"; nx.onclick=()=>{ if(gCur){ const s=gState[gCur.k]; if(s) s.i=gCur.i+1; } gRefresh(); };
+      const off=mk("button","dm-skip","Hide tips"); off.type="button"; off.onclick=()=>{ setGuide(false); if(typeof toast==="function") toast("Tips are off. Turn them back on in Dramatina 🎬"); };
+      row.append(gone,nx,off); tip.append(row); }
+    ring.style.display="block"; tip.style.display="block"; gPlace();
+  }
+  function gPlace(){
+    const ring=$("dmRing"), tip=$("dmHint"); if(!gCur||!ring||!tip||tip.style.display==="none") return;
+    if(!vis(gCur.el)){ gRefresh(); return; }
+    const bar=parseFloat(getComputedStyle(document.body).getPropertyValue("--barH"))||0, low=innerHeight-bar;
+    const r=rectOf(gCur.el), p=6, on=r.top<low-28 && r.bottom>64;
+    const show=tip.querySelector('[data-role="show"]'); if(show) show.hidden=on;
+    if(!on){ ring.style.display="none"; tip.classList.add("dm-dock"); tip.style.left=Math.max(12,(innerWidth-tip.offsetWidth)/2)+"px"; const fab=$("dmFab"), fr=fab&&fab.offsetParent?fab.getBoundingClientRect():null; tip.style.top=((fr?Math.min(low,fr.top):low)-tip.offsetHeight-10)+"px"; return; }
+    tip.classList.remove("dm-dock"); ring.style.display="block";
+    Object.assign(ring.style,{left:(r.left-p)+"px",top:(r.top-p)+"px",width:(r.width+2*p)+"px",height:(r.height+2*p)+"px"});
+    const tw=tip.offsetWidth, th=tip.offsetHeight; let top=r.bottom+14; if(top+th>low) top=r.top-th-14; if(top<8) top=Math.max(8,Math.min(low-th, r.top+14));
+    tip.style.left=Math.max(12,Math.min(innerWidth-tw-12,r.left))+"px"; tip.style.top=top+"px";
+  }
+  function gTap(ev){
+    if(!gCur) return; const t=ev.target; if(!t||!t.closest) return; if(t.closest("#dmHint")) return;
+    const steps=gSteps(), st=gState[gCur.k]; if(!st) return;
+    for(let j=steps.length-1;j>=gCur.i;j--){ let e=null; try{ e=steps[j].find(); }catch(x){} if(!e||!e.contains(t)) continue;
+      if(actionable(e)){ st.i = (!steps[j].stay && (e.tagName==="SELECT" ? ev.type==="change" : ev.type==="click")) ? j+1 : j; }
+      else { st.i=j; gIdle(gCur.k, j, ev.type==="input" ? 4000 : 1800); }
+      break; }
+    setTimeout(gRefresh,350); setTimeout(gRefresh,1000);
+  }
+  let gT=null;
+  function gIdle(k, j, ms){ clearTimeout(gT); gT=setTimeout(()=>{ const s=gState[k]; if(s && s.i===j && gKey()===k){ s.i=j+1; gRefresh(); } }, ms); }
+  function gHook(doc){ if(!doc||doc.__dmG) return; doc.__dmG=1; doc.addEventListener("click",gTap,true); doc.addEventListener("change",gTap,true); doc.addEventListener("input",gTap,true);
+    const w=doc.defaultView; if(w && w!==window) w.addEventListener("scroll",gPlace,true); }
+  gHook(document);
+  addEventListener("scroll",gPlace,true); addEventListener("resize",gPlace);
+  addEventListener("hashchange",()=>{ gHide(); setTimeout(gRefresh,500); });
+  setInterval(()=>{ const f=frameDoc(); if(f) gHook(f.ownerDocument); gRefresh(); },1200);
+  setTimeout(gRefresh,900);
+  const _off=spotOff; spotOff=function(){ _off(); setTimeout(gRefresh,300); };
+  window.dmTour=startTour; window.dmGuide=setGuide;
 })();
 </script>
 
