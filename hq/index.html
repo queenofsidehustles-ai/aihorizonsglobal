@@ -517,7 +517,13 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
   <h1>Your access is being set up</h1>
   <div class="panel">
     <p>You're signed in as <b id="pendingEmail"></b>, but this email isn't on the Founding Members list yet.</p>
-    <p class="muted">If you just bought, give it a minute and refresh. Access unlocks automatically. Used a different email at checkout? Sign out and use that one.</p>
+    <p class="muted">Just bought? Give it a minute, then refresh. Access unlocks by itself.</p>
+  </div>
+  <div class="panel" style="margin-top:12px">
+    <p style="margin-top:0"><b>Paid with a different email?</b> Type it here. We'll send a sign-in code to that inbox.</p>
+    <input type="email" id="pendPaid" placeholder="The email you paid with" autocomplete="email" style="width:100%;margin:6px 0 10px">
+    <button class="btn" type="button" id="pendSend">Send my code</button>
+    <p class="tiny" id="pendMsg" role="status"></p>
   </div>
 </section>
 
@@ -734,9 +740,19 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
     <!-- SERIES -->
     <section data-pane="series" hidden>
       <div class="studio-tabs" data-tabs></div>
-      <div class="hero"><div class="eyebrow">● Dream Cast · Step 3</div><h1>Make it move</h1><p>ChatGPT makes pictures. A video app makes them move. This page shows you how, step by step.</p></div>
-      <div class="panel cb-out" style="margin-bottom:12px">
-        <h2>The easy way</h2>
+      <div class="hero"><div class="eyebrow">● Dream Cast · Step 3</div><h1>Make it move</h1><p>Turn any picture into a short clip right here in your studio. No other app needed.</p></div>
+      <div class="panel cb-out" id="mvHere" style="margin-bottom:12px;border:2px solid #e3b75a">
+        <h2>✨ The easiest way: right here</h2>
+        <ol class="steps easy">
+          <li>Open <b>My creations</b>.</li>
+          <li>Under the picture you like, tap <b>🎬 Make it move</b>.</li>
+          <li>Pick silent or with sound (the price is on each button). Your clip lands right next to the picture.</li>
+        </ol>
+        <a class="btn" href="#creations" id="mvGoCreations" style="text-decoration:none;display:inline-block">Open My creations →</a>
+        <p class="tiny" style="margin-top:8px">Clips use your own picture key (kie.ai). You pay kie.ai directly, never us.</p>
+      </div>
+      <details class="panel cb-out" style="margin-bottom:12px"><summary style="cursor:pointer;font-weight:700">Prefer another video app (like Google Flow)? Steps here</summary>
+        <h2 style="margin-top:12px">Using ChatGPT and Flow</h2>
         <ol class="steps easy">
           <li>In your Dream Cast chat, under the picture you like, say: <b>Make it move</b> <button class="btn ghost" type="button" id="mvEasy" data-label="Copy" style="padding:4px 10px;font-size:13px">Copy</button>. Add what she does or says if you want, like <i>"she sips her latte and says Saturday mornings are mine."</i></li>
           <li>Download that picture (tap it, then the download arrow). Copy the video prompt Dream Cast gives you.</li>
@@ -744,7 +760,7 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
           <li>Download the video. Post it with the AI label turned on.</li>
         </ol>
         <a class="btn ghost" href="https://labs.google/fx/tools/flow" target="_blank" rel="noopener noreferrer" style="text-decoration:none;display:inline-block">Open Google Flow</a>
-      </div>
+      </details>
       <div class="grid">
         <div class="card"><div class="tag">Easy · 5 minutes</div><h4>Turn one picture into a video</h4>
           <p class="tiny" style="margin:0"><b>Start with ONE finished picture</b> of her already in the scene. Make it in <a href="#scenes">2 Make posts</a> (Pinterest idea? Use <b>"Copy the Pinterest version"</b> there first). One finished picture keeps her face from changing.</p>
@@ -1610,6 +1626,16 @@ $("codeStart").onclick = async () => {
   msg(wait ? "A code was just sent. Check your inbox (and spam). Need a new one? Try again in a minute." : "Check your email (and spam) for the code.");
 };
 $("codeBack").onclick = () => { show("pwStep"); msg(""); };
+// Signed in with the wrong email: send a code to the email she paid with, right from the pending screen.
+$("pendSend").onclick = async () => {
+  const e = ($("pendPaid").value||"").trim().toLowerCase();
+  if(!/^\S+@\S+\.\S+$/.test(e)){ $("pendMsg").textContent = "Type the email you paid with."; return; }
+  $("pendSend").disabled = true; $("pendMsg").textContent = "Sending…";
+  await sb.auth.signOut({ scope:"local" }); me = null; booting = false;
+  $("gatePending").hidden = true; $("gateSignin").hidden = false; $("statusText").textContent = "SIGN IN"; $("signOut").hidden = true;
+  $("email").value = e; $("pendSend").disabled = false; $("codeStart").click();
+};
+$("pendPaid").addEventListener("keydown", ev => { if(ev.key === "Enter") $("pendSend").click(); });
 $("codeVerify").onclick = async () => {
   const token = $("code").value.replace(/\D/g,"");
   if(token.length < 6){ msg("Type the code from your email."); return; }
@@ -1842,15 +1868,15 @@ const SR_Q = [
   ["who", false, "Who is it for?", ["Women","Men","Teens","Families","General audience"]],
   ["watch", false, "Where will people watch it?", ["TikTok","Instagram","Facebook","YouTube","All of them"]],
   ["len", false, "How long is each episode?", ["Under 1 minute","1 to 3 minutes","3 to 10 minutes"]],
-  ["eps", false, "How many episodes?", ["5","8","10","12","15","20"]],
+  ["eps", false, "How many episodes? (3 is perfect for your first series)", ["3","5","8","10","12","15","20"]],
   ["mains", false, "How many main characters?", ["1","2","3","4","5","6 or more"]],
   ["support", false, "Add supporting characters?", ["Yes","No"]],
   ["cast", false, "Who plays them?", ["Use my Dream Cast characters","I will describe them","Create new characters"]],
 ];
-const SR_DEF = () => ({ genre:["Family soap"], feel:["Emotional"], kind:"Drama: people talk to each other", look:"Realistic", place:"Atlanta", who:"General audience", watch:"TikTok", len:"1 to 3 minutes", eps:"8", mains:"3", support:"Yes", cast:"Create new characters" });
+const SR_DEF = () => ({ genre:["Family soap"], feel:["Emotional"], kind:"Drama: people talk to each other", look:"Realistic", place:"Atlanta", who:"General audience", watch:"TikTok", len:"1 to 3 minutes", eps:"3", mains:"2", support:"Yes", cast:"Create new characters" });
 const SR_TOOLS = ["Flow","Higgsfield","Another tool"]; // Director Mode tools. "Story Panels" is the free, made-here option.
 const SR_LOOK_HINT = { "Realistic":"📷 Looks like real people, like a TV drama.", "3D animated":"🧸 Cartoon-movie look: big eyes, soft and warm.", "Comic":"💥 Drawn like a comic book, bold colors." };
-const SR_STEPS = [["s1","1 Pick your story"],["s2","2 Pick cast size"],["wait","3 ChatGPT writes it"],["series","4 Build your cast"],["board","5 Storyboard"],["finish","6 Make it move"]];
+const SR_STEPS = [["s1","1 Pick your story"],["s2","2 Pick cast size"],["wait","3 We write it"],["series","4 Build your cast"],["board","5 Storyboard"],["finish","6 Make it move"]];
 const SR_COLS = "id,status,choices,idea,title,logline,story,cast_list,episodes,film_tool,updated_at";
 const SR_BUCKET = "scene-pictures";
 let sr = { view:"list", list:[], cur:null, ch:SR_DEF(), idea:"", ep:1, scenes:[], urls:{}, timer:null, ready:false, missing:false, chars:[] };
@@ -1899,8 +1925,12 @@ async function srLoad(){
   try{ const k=await sb.from("dreamcast_keys").select("last_used_at").maybeSingle(); sr.connected = !k.error && !!(k.data && k.data.last_used_at); }catch(e){ sr.connected=true; }
 }
 async function srLoadScenes(){
-  if(!sr.cur) return; const { data } = await sb.from("story_scenes").select("id,n,place,who,line,action,picture_prompt,film_prompt,picture_path,filmed").eq("series_id", sr.cur.id).eq("episode", sr.ep).order("n");
+  if(!sr.cur) return; const cols="id,n,place,who,line,action,picture_prompt,film_prompt,picture_path,filmed";
+  let { data, error } = await sb.from("story_scenes").select(cols+",clip_path").eq("series_id", sr.cur.id).eq("episode", sr.ep).order("n");
+  if(error) ({ data } = await sb.from("story_scenes").select(cols).eq("series_id", sr.cur.id).eq("episode", sr.ep).order("n"));
   sr.scenes = data || [];
+  await Promise.all(sr.scenes.filter(s=>s.clip_path).map(async s=>{ const hit=sr.urls[s.clip_path]; if(hit && hit.at>Date.now()-3000000) return;
+    try{ const { data } = await sb.storage.from("my-videos").createSignedUrl(s.clip_path, 3600); if(data&&data.signedUrl) sr.urls[s.clip_path]={url:data.signedUrl, at:Date.now()}; }catch(e){} }));
   await Promise.all(sr.scenes.filter(s=>s.picture_path).map(async s=>{ const hit=sr.urls[s.picture_path]; if(hit && hit.at>Date.now()-3000000) return;
     try{ const { data } = await sb.storage.from(SR_BUCKET).createSignedUrl(s.picture_path, 3600); if(data&&data.signedUrl) sr.urls[s.picture_path]={url:data.signedUrl, at:Date.now()}; }catch(e){} }));
 }
@@ -1957,8 +1987,8 @@ function srDraw(){
 function srDrawList(box){
   box.append(srHead("Story Room", "Tap your choices. Get a full mini series: the story, the cast, every episode, and a storyboard to film from."));
   if(sr.missing){ const c=el("div","sr-card"); c.append(el("div","sr-q","Story Room is being set up")); c.append(el("p","sr-hint","It isn't switched on for your account yet. Check back soon, or ask in the Help desk.")); box.append(c); return; }
-  if(sr.connected===false){ const cc=el("div","sr-card"); cc.style.borderColor="#e3b75a"; cc.append(el("div","sr-q","First: connect Dream Cast (one time)")); cc.append(el("p","sr-hint","Dream Cast is the helper inside ChatGPT that writes your series and saves it here. Connect it once in Step 1, then come back.")); const a=el("a","sr-btn sm","Connect Dream Cast"); a.href="#builder"; a.style.marginTop="10px"; a.style.display="inline-flex"; a.style.alignItems="center"; a.style.justifyContent="center"; a.style.lineHeight="1.2"; cc.append(a); box.append(cc); }
-  const start=el("div","sr-card hot sr-row sr-between"); const t=el("div"); t.append(el("div","sr-q", sr.list.length ? "Start another series" : "Start your first series")); t.append(el("p","sr-hint","About 2 minutes of tapping. Your ChatGPT does the writing, so there is no extra AI bill."));
+  if(false && sr.connected===false){ /* writing happens in the studio now; ChatGPT is optional */ const cc=el("div","sr-card"); cc.style.borderColor="#e3b75a"; cc.append(el("div","sr-q","First: connect Dream Cast (one time)")); cc.append(el("p","sr-hint","Dream Cast is the helper inside ChatGPT that writes your series and saves it here. Connect it once in Step 1, then come back.")); const a=el("a","sr-btn sm","Connect Dream Cast"); a.href="#builder"; a.style.marginTop="10px"; a.style.display="inline-flex"; a.style.alignItems="center"; a.style.justifyContent="center"; a.style.lineHeight="1.2"; cc.append(a); box.append(cc); }
+  const start=el("div","sr-card hot sr-row sr-between"); const t=el("div"); t.append(el("div","sr-q", sr.list.length ? "Start another series" : "Start your first series")); t.append(el("p","sr-hint","About 2 minutes of tapping. We write the story for you right here."));
   start.append(t, srBtn("Start a new series", null, ()=>{ sr.cur=null; sr.ch=SR_DEF(); sr.idea=""; srGo("s1"); })); box.append(start);
   if(!sr.list.length) return;
   box.append(Object.assign(el("div","sr-q","Your series"),{style:"margin-top:18px"}));
@@ -1991,7 +2021,7 @@ function srDrawForm(box){
   if(first){ t.append(el("div","sr-q","Next: how many characters and episodes.")); cta.append(t, srBtn("Next", null, ()=>srGo("s2"))); }
   else { t.append(el("div","sr-q","Ready? Your choices will be saved.")); t.append(el("div","sub","We write it for you right here. Prefer ChatGPT? That works too."));
     const go=srBtn("Write my series", null, async()=>{ go.disabled=true; const row={ status:"brief", choices:sr.ch, idea:(sr.idea||"").trim().slice(0,600)||null, updated_at:new Date().toISOString() };
-      const q = sr.cur ? sb.from("story_series").update(row).eq("id", sr.cur.id).select(SR_COLS).maybeSingle() : sb.from("story_series").insert(row).select(SR_COLS).maybeSingle();
+      const q = sr.cur ? sb.from("story_series").update(row).eq("id", sr.cur.id).select(SR_COLS).maybeSingle() : sb.from("story_series").insert(Object.assign({ film_tool:"Story Panels" }, row)).select(SR_COLS).maybeSingle();
       const { data, error } = await q; go.disabled=false; if(error||!data){ toast("Couldn't save your choices. Try again."); return; } sr.cur=data; sr.autoWrite=true; await srLoad(); srGo("wait"); });
     cta.append(t, go); }
   box.append(cta);
@@ -2018,10 +2048,13 @@ function srDrawSeries(box){
   band.append(r); band.append(Object.assign(el("div","sub","To change it: tap Change something, paste it in your Dream Cast chat and add what you want, like \"more drama\"."),{style:"margin-top:8px;font-size:13px"})); box.append(band);
   if(x.story){ const c=el("div","sr-card"); c.append(el("div","sr-k","THE STORY")); c.append(Object.assign(el("p",null,x.story),{style:"margin-top:6px;line-height:1.55"})); box.append(c); }
   { const hd=el("div","sr-row sr-between"); hd.style.marginTop="18px"; hd.append(el("div","sr-q","Step 1: Build your cast")); const al=el("a","sr-btn line sm","See this cast's sheets"); al.href="#builder"; al.onclick=()=>{ cbAlbumOpen=x.id; cbSeries=null; }; hd.append(al); box.append(hd); }
+  { const todo=srCastTodo(x); if(todo.length){ const c=el("div","sr-card hot"); c.style.marginTop="10px"; const say=el("p","sr-hint","");
+      c.append(el("div","sr-q","✨ Make my whole cast in one tap"), Object.assign(el("p","sr-hint","Uses the looks from your story for "+todo.map(m=>m.name).join(", ")+". About 2 pictures each. You can change any look later."),{style:"margin-top:4px"}));
+      const r=el("div","sr-row"); r.style.marginTop="10px"; const b=srBtn("✨ Make my whole cast","sm"); b.onclick=()=>srWholeCast(x,b,t=>{ say.textContent=t; }); r.append(b); c.append(r, say); box.append(c); } }
   const cols=el("div","sr-cols"); cols.style.marginTop="10px";
   (x.cast_list||[]).forEach(m=>{ const c=el("div","sr-card"); c.append(el("div","sr-face",(m.name||"?").slice(0,1).toUpperCase())); c.append(Object.assign(el("div","sr-q",m.name),{style:"margin-top:8px"})); c.append(el("div","sr-pink",m.role||"")); c.append(Object.assign(el("p","sr-hint",m.about||""),{style:"margin-top:4px"}));
     const have=sr.chars.find(ch=>ch.name.toLowerCase()===String(m.name).toLowerCase()), kept=have && have.status!=="draft";
-    const st=el("p","sr-hint"); st.style.cssText="margin-top:8px;font-weight:700;color:"+(kept?"#1d7a46":have?"#8a6410":"#5f5563"); st.textContent = kept ? "Kept ✓ Face is locked" : have ? "Designed. In ChatGPT say: Make a picture of "+m.name+". Then say: keep "+(srIsMan(m)?"him":"her") : "Not built yet"; c.append(st);
+    const st=el("p","sr-hint"); st.style.cssText="margin-top:8px;font-weight:700;color:"+(kept?"#1d7a46":have?"#8a6410":"#5f5563"); st.textContent = kept ? "Kept ✓ Face is locked" : have ? "Designed. Tap Design again, make "+(srIsMan(m)?"his":"her")+" picture, then keep "+(srIsMan(m)?"him":"her") : "Not built yet"; c.append(st);
     const b=srBtn(kept?"Change the look":have?"Design again":"Build character", kept||have?"line sm":"sm", ()=>{ srCast={ name:String(m.name).slice(0,40), look:String(m.look||m.about||""), title:x.title||"your series", man:srIsMan(m) }; location.hash="#builder"; });
     b.style.marginTop="8px"; c.append(b);
     if(have){ const vb=srBtn(have.voice?"🎙 "+vcLabel(have.voice):"🎙 Give "+(srIsMan(m)?"him":"her")+" a voice", have.voice?"line sm":"sm", ()=>vcOpen(have, async()=>{ await srCharsLoad(); srDraw(); })); vb.style.marginTop="8px"; vb.style.marginLeft="6px"; c.append(vb); }
@@ -2029,12 +2062,46 @@ function srDrawSeries(box){
   box.append(cols);
   box.append(Object.assign(el("p","sr-hint","Build character opens the designer with the name filled in. Tap the look you want, or tap Use her look from the story. Build and keep your main characters before you make scene pictures, so each face stays the same."),{style:"margin-top:8px"}));
   box.append(Object.assign(el("div","sr-q","Step 2: Storyboard each episode"),{style:"margin-top:18px"}));
+  { const c=el("div","sr-card hot"); c.id="srAllBoards"; c.hidden=true; const say=el("p","sr-hint",""); const r=el("div","sr-row"); r.style.marginTop="8px";
+    const b=srBtn("✨ Storyboard all episodes","sm"); b.onclick=()=>srAllBoards(x,b,t=>{ say.textContent=t; }); r.append(b, el("span","sr-hint","About a minute each. Keep this page open."));
+    c.append(el("div","sr-q","Plan every episode in one tap"), r, say); box.append(c); }
   (x.episodes||[]).forEach(e=>{ const c=el("div","sr-card sr-ep"); c.append(el("div","n","EP "+e.n)); const t=el("div","t"); t.append(el("div","sr-q",e.title)); t.append(el("p","sr-hint",e.hook||"")); const cl=el("p","sr-pink"); cl.style.fontSize="14px"; cl.textContent="Cliffhanger: "+(e.cliffhanger||""); t.append(cl);
     const ob=srBtn("Open storyboard","line sm", async()=>{ ob.disabled=true; ob.textContent="Opening…"; sr.ep=e.n; sr.scenes=[]; await srLoadScenes(); srGo("board"); }); ob.dataset.ep=e.n; c.append(t, ob); box.append(c); });
-  sb.from("story_scenes").select("episode").eq("series_id", x.id).then(({data})=>{ const done=new Set((data||[]).map(r=>r.episode)); box.querySelectorAll("button[data-ep]").forEach(b=>{ if(done.has(+b.dataset.ep)){ const n=(data||[]).filter(r=>r.episode===+b.dataset.ep).length; b.textContent="✓ "+n+" scenes · Open"; } }); });
+  sb.from("story_scenes").select("episode").eq("series_id", x.id).then(({data})=>{ const done=new Set((data||[]).map(r=>r.episode));
+    const all=$("srAllBoards"); if(all) all.hidden = (x.episodes||[]).filter(e=>!done.has(e.n)).length<2; box.querySelectorAll("button[data-ep]").forEach(b=>{ if(done.has(+b.dataset.ep)){ const n=(data||[]).filter(r=>r.episode===+b.dataset.ep).length; b.textContent="✓ "+n+" scenes · Open"; } }); });
   const r3=el("div","sr-row"); r3.style.marginTop="14px"; const b2=el("button","sr-back","All my series"); b2.type="button"; b2.onclick=()=>srGo("list"); r3.append(b2); box.append(r3);
 }
 
+// One tap: every main character not kept yet gets her picture from the story's look, then her sheet (face locked).
+function srCastTodo(x){ return (x.cast_list||[]).filter(m=>{ const h=(sr.chars||[]).find(c=>c.name.toLowerCase()===String(m.name).toLowerCase()); return !h || h.status==="draft"; }); }
+async function srWholeCast(x, b, say){
+  const todo=srCastTodo(x); if(!todo.length){ toast("Your whole cast is kept ✓"); return; }
+  b.disabled=true; let ok=0;
+  for(const [i,m] of todo.entries()){
+    const name=String(m.name).slice(0,40), man=srIsMan(m);
+    say("Making "+name+" ("+(i+1)+" of "+todo.length+")… about a minute");
+    const row={ lock:srLookFor({ look:String(m.look||m.about||""), man }), start_prompt:null, status:"draft", updated_at:new Date().toISOString() };
+    let ch=(sr.chars||[]).find(c=>c.name.toLowerCase()===name.toLowerCase());
+    if(ch){ await sb.from("characters").update(row).eq("id", ch.id); }
+    else { const { data, error } = await sb.from("characters").insert({ name, ...row }).select("id,name,status").maybeSingle(); if(error||!data){ mkErr("Couldn't save "+name+". Tap again."); break; } ch=data; }
+    const t=await mkRun({ mode:"try_on", character_id:ch.id, quiet:true }, null); if(!t || !t.job_id) break;
+    say("Locking "+name+"'s face…");
+    const sh=await mkRun({ mode:"sheet", character_id:ch.id, source_job:t.job_id, quiet:true }, null); if(!sh) break; ok++;
+  }
+  b.disabled=false; say(ok ? ok+" of "+todo.length+" kept ✓" : ""); await srCharsLoad(); const y=window.scrollY; srDraw(); window.scrollTo(0,y);
+  if(ok===todo.length) toast("Your cast is ready 🎬 Next: storyboard your episodes.");
+}
+// One tap: storyboard every episode that doesn't have one yet (same fair-use limits as one at a time).
+async function srAllBoards(x, b, say){
+  b.disabled=true; srStop();
+  const { data } = await sb.from("story_scenes").select("episode").eq("series_id", x.id); const done=new Set((data||[]).map(r=>r.episode));
+  const todo=(x.episodes||[]).filter(e=>!done.has(e.n)); let ok=0;
+  for(const e of todo){ say("Planning episode "+e.n+" ("+(ok+1)+" of "+todo.length+")… keep this page open");
+    const res=await swCall({ action:"storyboard", series_id:x.id, episode:e.n }); swInfo=null;
+    if(!res.ok){ say(res.error==="limit" ? SW_FULL : res.error==="busy" ? "The studio writer is very busy. Tap again in a few minutes." : (res.error||"That didn't work. Tap again.")); break; }
+    ok++; }
+  b.disabled=false; if(ok===todo.length){ say(""); toast("Every episode is storyboarded 🎬"); } const y=window.scrollY; srDraw(); window.scrollTo(0,y);
+}
 function srEp(){ return ((sr.cur&&sr.cur.episodes)||[]).find(e=>e.n===sr.ep) || { n:sr.ep, title:"", cliffhanger:"" }; }
 function srToolHow(t){ return t==="Flow" ? "In Google Flow: choose Video, Frames, 9:16. Add this scene's picture, paste the film prompt, and generate."
   : "In your video tool: start a new video from this scene's picture (image to video), vertical 9:16, paste the film prompt, and generate."; }
@@ -2092,7 +2159,7 @@ function srDrawBoard(box){
     const rr=el("div","sr-row"); rr.style.marginTop="14px"; rr.append(srGpt(), srCopyBtn("Copy what to say", say, "sm"), srBtn("I'm back. Check now","line sm",()=>srCheck(false))); c.append(rr);
     c.append(Object.assign(el("p","sr-hint","Type @Dream and pick Dream Cast first, or nothing saves here. You can do every episode in the same chat: storyboard episode 2, episode 3… If ChatGPT writes it but it doesn't show here, say in that chat: @Dream save that"),{style:"margin-top:10px;font-weight:700"})); box.append(c); srWatch(); return;
   }
-  const pnl = tool==="Story Panels";
+  const pnl = tool==="Story Panels", here = tool==="Film here";
   box.append(Object.assign(el("p","sr-hint","Step A: make a picture for every scene. Step B (bottom of this page): pick how your video moves and make it."),{style:"margin-top:10px;font-weight:700"}));
   const todo=sr.scenes.filter(s=>!(s.picture_path && sr.urls[s.picture_path] && sr.urls[s.picture_path].url));
   if(todo.length){
@@ -2113,17 +2180,21 @@ function srDrawBoard(box){
     const d=el("div"); d.style.flex="1 1 340px"; d.append(el("div","sr-k","SCENE "+s.n)); d.append(el("div","sr-q",s.place||""));
     if(s.who && s.line && !/^no one$/i.test(s.who)){ const p=el("p"); p.style.margin="4px 0"; p.append(el("span","sr-pink",s.who+" says: "), "“"+s.line+"”"); d.append(p); }
     if(s.action) d.append(el("p","sr-hint",s.action));
-    if(!pnl){ const fp=el("div","sr-prompt"); fp.style.marginTop="8px"; fp.append(el("b",null,"Film prompt: "), s.film_prompt||""); d.append(fp); }
+    if(!pnl && !here){ const fp=el("div","sr-prompt"); fp.style.marginTop="8px"; fp.append(el("b",null,"Film prompt: "), s.film_prompt||""); d.append(fp); }
+    const cu=s.clip_path && sr.urls[s.clip_path] && sr.urls[s.clip_path].url;
+    if(cu){ const v=el("video"); v.src=cu; v.controls=true; v.playsInline=true; v.muted=true; v.style.cssText="width:140px;border-radius:12px;display:block;margin-top:8px;background:#000"; d.append(Object.assign(el("p","sr-hint","🎥 Clip ready ✓"),{style:"margin-top:8px;font-weight:700;color:#1d7a46"}), v); }
     const br=el("div","sr-row"); br.style.marginTop="10px"; const say=`Make scene ${s.n} of episode ${e.n} of ${x.title}`;
     br.append(srMakeHereBtn(x, e.n, s, url));
+    if(here && url){ const fb=srBtn(s.clip_path?"🎥 Film it again":"🎥 Film just this one","line sm"); fb.onclick=()=>srFilmAll(x, e, [s], srFilmPrefs(x), fb, t=>{ fb.title=t; toast(t||"Done"); }); br.append(fb); }
     if(url){ const a=el("a","sr-btn line sm","Download picture"); a.href=url; a.download=`ep${e.n}-scene${s.n}`; a.target="_blank"; a.rel="noopener noreferrer"; br.append(a); }
     else br.append(srCopyBtn("Or in ChatGPT: copy", say, "line sm"));
-    if(!pnl) br.append(srCopyBtn("Copy film prompt", s.film_prompt||"", "line sm"));
+    if(!pnl && !here) br.append(srCopyBtn("Copy film prompt", s.film_prompt||"", "line sm"));
     const ck=el("label","sr-check"); if(pnl) ck.hidden=true; const inp=el("input"); inp.type="checkbox"; inp.checked=!!s.filmed; inp.onchange=async()=>{ s.filmed=inp.checked; await sb.from("story_scenes").update({ filmed:inp.checked }).eq("id", s.id); }; ck.append(inp,"Filmed"); br.append(ck);
     d.append(br); c.append(pic,d); box.append(c); });
   box.append(Object.assign(el("p","sr-hint","Attach the character sheets once at the start of the chat (type @ and the name). Clothes changed? Add: same outfit as her sheet. A picture showed in ChatGPT but not here? Say: @Dream Save that picture to scene 3 (use the right number), then tap I'm back. Check now."),{style:"margin-top:8px"}));
   srMoveChooser(box, x, tool);
   if(pnl){ srMakeCard(box, x, e); srWatch(); return; }
+  if(here){ srFilmCard(box, x, e); return; }
   { const tc=el("div","sr-card"); const tr=el("div","sr-row"); tr.append(el("span","sr-q","Which video tool?"));
     SR_TOOLS.forEach(t=>{ const b=el("button","sr-o",t); b.type="button"; b.setAttribute("aria-pressed", t===tool); b.onclick=async()=>{ sr.cur.film_tool=t; srDraw(); await sb.from("story_series").update({ film_tool:t }).eq("id", x.id); }; tr.append(b); });
     tc.append(tr, Object.assign(el("p","sr-hint",srToolHow(tool)+" You pay your own filming tool."),{style:"margin-top:8px"})); box.append(tc); }
@@ -2178,14 +2249,17 @@ function sampleBtn(x, kind){
     if(r && r.ok){ toast("⭐ Now the sample for \""+look.trim()+"\" for everyone"); const f=$("dropsFrame"); if(f && f.contentWindow) try{ f.contentWindow.location.reload(); }catch(e){} } else mkErr((r&&r.error)||"Couldn't save the sample."); };
   return b; }
 async function mkCall(body){
-  const key = kieKeyGet(); if(!key) throw new Error("nokey");
+  const key = kieKeyGet(); // empty is OK: a new member's first pictures are a free taste on the studio's key
+  if(!key && body.action!=="start" && body.action!=="check") throw new Error("nokey");
   const { data } = await sb.auth.getSession(); const tok = data && data.session ? data.session.access_token : "";
   const r = await fetch(MK_URL, { method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer "+tok, apikey:SB_KEY }, body:JSON.stringify({ ...body, key }) });
   const j = await r.json().catch(()=>({ error:"Couldn't reach the studio. Tap again." }));
-  if(j.error==="nokey") throw new Error("nokey");
+  if(j.error==="nokey"){ if(j.trial_done) mkTrialDone=true; throw new Error("nokey"); }
+  if(j.trial && j.trial_left!=null) toast(j.trial_left>0 ? "🎁 Free picture! "+j.trial_left+" free left, then you add your own picture key." : "🎁 Your last free picture! Next time you'll add your own picture key (5 minutes, one time).");
   return j;
 }
-function mkNoKey(){ toast("Add your kie.ai key first (one time)."); keysOpen(null,"kie"); }
+let mkTrialDone=false;
+function mkNoKey(){ toast(mkTrialDone ? "Your free pictures are used up 🎉 Add your picture key to keep going (one time)." : "Add your picture key first (one time)."); keysOpen(null,"kie"); }
 async function mkCheckKey(){ try{ const r = await mkCall({ action:"credit" }); toast(r.ok ? "Key works ✓ "+Math.floor(r.credits)+" kie.ai credits" : (r.error||"That key didn't work.")); }catch(e){} }
 const mkSleep = ms => new Promise(r=>setTimeout(r, ms));
 const mkWatching = new Set();
@@ -2220,7 +2294,7 @@ function mkOk(msg){
 const mkBusy = m => /too many requests|busy|internal error|try again later|dns|error sending request|failed to fetch|network|timed? ?out|unavailable|couldn't reach|\b5\d\d\b/i.test(String(m||""));
 const MK_DOWN = "The picture service (kie.ai) isn't answering right now. Nothing was charged. Try again in a few minutes, or make her in ChatGPT instead (the steps are under the button).";
 async function mkRun(body, say, retried){
-  if(!kieKeyGet()){ mkNoKey(); return null; }
+  if(!kieKeyGet() && (body.mode==="move" || mkTrialDone)){ mkNoKey(); return null; }
   if(say) say(retried ? "Trying again…" : "Starting…");
   let s; try{ s = await mkCall({ action:"start", ...body }); }catch(e){ if(say) say(""); if(e && e.message==="nokey") mkNoKey(); else mkErr(MK_DOWN); return null; }
   const again = async () => { if(say) say("kie.ai is busy. Trying again in 20s…"); await mkSleep(20000); return mkRun(body, say, true); };
@@ -2233,7 +2307,6 @@ async function mkRun(body, say, retried){
 }
 // Pictures still cooking from an earlier visit: keep watching them so they land in My creations.
 async function mkResume(){
-  if(!kieKeyGet()) return;
   const { data } = await sb.from("make_jobs").select("id").eq("status","working").in("mode",["scene","move"]).gt("created_at", new Date(Date.now()-3600000).toISOString());
   (data||[]).filter(j=>!mkWatching.has(j.id)).forEach(j=>mkWait(j.id).then(r=>{ if(r){ toast("Something new landed in My creations ✓"); if(location.hash==="#creations") loadCreations(); } }));
 }
@@ -2397,7 +2470,8 @@ function srMoveChooser(box, x, tool){
   const opt=(on, icon, title, line, tag, fn, off)=>{ const b=el("button","mv-opt"); b.type="button"; b.setAttribute("aria-pressed", on); if(off) b.disabled=true; b.append(el("b",null,icon+" "+title), el("span",null,line)); if(tag) b.append(el("div","mv-tag",tag)); if(fn && !off) b.onclick=fn; g.append(b); };
   const set=async t=>{ sr.cur.film_tool=t; srDraw(); await sb.from("story_series").update({ film_tool:t }).eq("id", x.id); };
   opt(tool==="Story Panels","🖼","Story Panels","Your pictures slowly zoom while the voices talk. Made right here.","Free · ready in minutes",()=>set("Story Panels"));
-  opt(tool!=="Story Panels","🎬","Director Mode","Claude films every clip in Flow for you, then joins them.","Uses video credits · needs Claude",()=>set("Flow"));
+  opt(tool==="Film here","🎥","Film it here","Every scene becomes a real moving clip, made right here. You pick the video maker.","About 20¢ to 40¢ a scene · paid to kie.ai",()=>set("Film here"));
+  opt(tool!=="Story Panels" && tool!=="Film here","🎬","Use Google Flow","Director Mode: Claude films every clip in Flow for you, or film them yourself in any video app.","Uses your Google Flow credits · needs Claude on a computer",()=>set("Flow"));
   c.append(g); const kr=el("div","sr-row"); kr.style.marginTop="10px"; kr.append(srBtn("🔑 My keys","line sm",()=>keysOpen(()=>srDraw())), el("span","sr-hint","Your voice key (and video key later) live here.")); c.append(kr); box.append(c);
 }
 function srVoiceFor(name){
@@ -2470,6 +2544,78 @@ function srMakeCard(box, x, e){
   box.append(c);
 }
 
+
+// ---------- Film it here: every scene picture becomes a moving clip on her own kie.ai key, then the studio joins them ----------
+const SR_ENGINES=[
+  ["lite","🔇 Seedance · silent","Movement only. The studio adds your characters' voices (free voice key). Cheapest."],
+  ["sound","🗣 Seedance · with sound","Your characters say their lines inside the clip."],
+  ["veo","🎬 Google Veo · with sound","Top quality. Always 8 seconds a clip."]];
+const srFilmCents=(engine,secs)=> engine==="veo" ? 30 : Math.round(secs*4.1); // what kie.ai charged in our tests; the exact cost shows on kie.ai
+function srFilmPrefs(x){ return Object.assign({ engine:"lite", secs:5 }, (x.choices||{}).film||{}); }
+async function srFilmSave(x, f){ const ch=Object.assign({}, x.choices||{}, { film:f }); x.choices=ch; try{ await sb.from("story_series").update({ choices:ch }).eq("id", x.id); }catch(e){} }
+function srFilmCard(box, x, e){
+  const f=srFilmPrefs(x), c=el("div","sr-card hot"); c.style.marginTop="12px"; c.id="srFilm";
+  c.append(el("div","sr-q","🎥 Film it here"), Object.assign(el("p","sr-hint","Every scene picture becomes a short moving clip, made right here on your own kie.ai key. Then the studio joins them into your episode."),{style:"margin-top:4px"}));
+  // 1. the video maker
+  c.append(Object.assign(el("p","sr-hint","1. Pick your video maker"),{style:"margin-top:12px;font-weight:700"}));
+  const eg=el("div","mv-choice");
+  SR_ENGINES.forEach(([k,t,line])=>{ const b=el("button","mv-opt"); b.type="button"; b.setAttribute("aria-pressed", f.engine===k); b.append(el("b",null,t), el("span",null,line)); b.onclick=async()=>{ f.engine=k; await srFilmSave(x,f); const y=window.scrollY; srDraw(); window.scrollTo(0,y); }; eg.append(b); });
+  c.append(eg);
+  // 2. how long
+  if(f.engine!=="veo"){ c.append(Object.assign(el("p","sr-hint","2. How long is each clip?"),{style:"margin-top:12px;font-weight:700"}));
+    const lr=el("div","sr-row"); [5,8,10].forEach(n=>{ const b=el("button","sr-o",n+" seconds"); b.type="button"; b.setAttribute("aria-pressed", f.secs===n); b.onclick=async()=>{ f.secs=n; await srFilmSave(x,f); const y=window.scrollY; srDraw(); window.scrollTo(0,y); }; lr.append(b); }); c.append(lr); }
+  // 3. film them
+  const pics=sr.scenes.filter(s=>s.picture_path && sr.urls[s.picture_path]), todo=pics.filter(s=>!s.clip_path), filmed=sr.scenes.filter(s=>s.clip_path).length, all=sr.scenes.length;
+  const each=srFilmCents(f.engine, f.engine==="veo"?8:f.secs), cost=(todo.length*each/100).toFixed(2);
+  const N=f.engine==="veo"?2:3; c.append(Object.assign(el("p","sr-hint",N+". Film your scenes"),{style:"margin-top:12px;font-weight:700"}));
+  const say=el("p","sr-hint"); const r=el("div","sr-row"); r.style.marginTop="6px";
+  if(pics.length<all) r.append(el("span","sr-hint","Make every scene picture first (above). Then you can film them."));
+  else if(todo.length){ const go=srBtn("🎥 Film all "+todo.length+" scene"+(todo.length>1?"s":"")+" here · about $"+cost,"sm"); go.onclick=()=>srFilmAll(x, e, todo, f, go, t=>{ say.textContent=t; }); r.append(go); }
+  else r.append(el("span","sr-hint","✓ All "+all+" scenes are filmed."));
+  if(filmed && todo.length) r.append(el("span","sr-hint",filmed+" of "+all+" already filmed."));
+  c.append(r, say, Object.assign(el("p","sr-hint","About "+each+"¢ a scene, paid to kie.ai on your own account, never to us. Prices are what kie.ai charged in our tests and can change. A clip that fails costs nothing. Not happy with one clip? Tap Film it again on that scene."),{style:"margin-top:6px"}));
+  // 4. join them
+  c.append(Object.assign(el("p","sr-hint",(N+1)+". Put your episode together"),{style:"margin-top:14px;font-weight:700"}));
+  const hasVoice=!!vcKeyGet(), needVoice=f.engine==="lite";
+  if(needVoice && !hasVoice){ const kr=el("div","sr-row"); kr.append(el("span","sr-hint","Silent clips get your characters' voices from your free voice key."), srBtn("Add my voice key","sm",()=>keysOpen(()=>srDraw(),"voice"))); c.append(kr); }
+  c.append(srAdBox(x));
+  const join=srBtn("▶ Join my episode", null, null); join.disabled = !(all>0 && filmed===all);
+  const st=el("p","sr-hint"), bar=el("div","mk-bar"), fill=el("i"); bar.append(fill); bar.hidden=true; const out=el("div"); out.style.marginTop="12px";
+  join.onclick=async()=>{ join.disabled=true; bar.hidden=false; out.innerHTML="";
+    try{ const rr=await srRender(x, e, { status:t=>st.textContent=t, progress:p=>fill.style.width=Math.round(Math.min(1,Math.max(0,p))*100)+"%" }, { clips:true, voices: needVoice && hasVoice });
+      st.textContent="Saving your video to your studio…";
+      const blob=await fetch(rr.url).then(q=>q.blob()); const saved=await epSave(x, e.n, blob, rr.ext);
+      const s1=sr.scenes.find(q=>q.picture_path && sr.urls[q.picture_path]), poster=s1?sr.urls[s1.picture_path].url:"";
+      const card = saved ? await epCard(x, e.n, poster) : null;
+      if(card){ st.textContent="Done ✓ Saved in your studio. Watch it with the sound on, then tap Download my video."; out.append(card); }
+      else { st.textContent="Done ✓ Download it now: this one couldn't be saved to your studio."; const a=el("a","sr-btn","⬇ Download my video"); a.href=rr.url; a.download=epName(x, e.n, rr.ext); out.append(a); }
+    }catch(err){ st.textContent = err && err.user ? err.user : "Something stopped it. Tap Join my episode to try again."; console.log(err); }
+    join.disabled=false; join.textContent="▶ Join it again"; };
+  c.append(join, bar, st, out);
+  if(filmed<all) c.append(Object.assign(el("p","sr-hint","The button turns on when every scene is filmed. Keep this page open (and in front) while it joins."),{style:"font-weight:700"}));
+  box.append(c);
+}
+// Film up to 3 scenes at a time; each clip lands on its scene card.
+async function srFilmAll(x, e, todo, f, btn, say){
+  if(!kieKeyGet()){ mkNoKey(); return; }
+  btn.disabled=true; srStop(); let done=0, failed=0, stop=false; const q=todo.slice();
+  const one=async s=>{ const base={ series_id:x.id, episode:e.n, scene:s.n }; let st;
+    try{ st=await ssCall({ action:"film", engine:f.engine, seconds:f.secs, ...base }); }catch(er){ if(er.message==="nokey"){ stop=true; mkNoKey(); } failed++; return; }
+    if(!st.ok){ failed++; if(/credits|key/i.test(st.error||"")){ stop=true; mkErr(st.error); } return; }
+    for(let i=0;i<150 && !stop;i++){ await mkSleep(i<3?8000:5000);
+      let c; try{ c=await ssCall({ action:"film_check", task_id:st.task_id, ...base }); }catch(er){ continue; }
+      if(c.status==="done"){ done++; return; }
+      if(c.status==="failed"){ failed++; return; } }
+    failed++; };
+  const tell=()=>say("Filming your scenes… "+done+" of "+todo.length+" done"+(failed?" · "+failed+" didn't work":"")+". Keep this page open.");
+  tell(); const tick=setInterval(tell, 3000);
+  await Promise.all([0,1,2].map(async()=>{ while(q.length && !stop){ await one(q.shift()); tell(); } }));
+  clearInterval(tick); btn.disabled=false;
+  say(failed ? done+" filmed, "+failed+" didn't work (those cost nothing). Tap Film again for the rest." : "");
+  if(done) toast(done+" scene"+(done>1?"s":"")+" filmed 🎬");
+  await srLoadScenes(); const y=window.scrollY; srDraw(); window.scrollTo(0,y);
+}
+
 // "This is an ad": business details for the end card (saved with the series).
 function srAdCard(x){ const a=(x.choices||{}).ad_card; return a && a.on && a.name ? a : null; }
 function srAdBox(x){
@@ -2491,16 +2637,22 @@ function srAdBox(x){
 // Lines already voiced in this visit, so "Make it again" doesn't re-record them (free keys allow only a few a minute).
 const SR_VOICED=new Map(); let slowMode=false;
 function srVoiceKeyNext(sc,s){ const i=sc.indexOf(s); const nx=sc.slice(i+1).find(q=>q.who&&q.line&&!/^no one$/i.test(q.who)); if(!nx) return ""; const v=srVoiceFor(nx.who); return v.voice+"|"+v.direction+"|"+nx.line; }
-async function srRender(x, e, ui){
+async function srRender(x, e, ui, opt){
+  opt=opt||{};
   const W=720, H=1280, sleep=ms=>new Promise(r=>setTimeout(r,ms)), fail=t=>{ const er=new Error(t); er.user=t; return er; };
   await srLoadScenes(); const sc=sr.scenes; if(!sc.length) throw fail("This episode has no scenes yet.");
   ui.status("Getting your pictures…"); ui.progress(0.02);
-  const imgs=[]; for(const s of sc){ const u=s.picture_path && sr.urls[s.picture_path] && sr.urls[s.picture_path].url; if(!u) throw fail("Scene "+s.n+" has no picture yet.");
-    const b=await (await fetch(u)).blob(); imgs.push(await createImageBitmap(b)); }
   const AC=window.AudioContext||window.webkitAudioContext, ac=new AC();
+  const imgs=[], vids=[];
+  if(opt.clips){ let k0=0; for(const s of sc){ const u=s.clip_path && sr.urls[s.clip_path] && sr.urls[s.clip_path].url; if(!u) throw fail("Scene "+s.n+" isn't filmed yet.");
+      k0++; ui.status("Getting your clips: "+k0+" of "+sc.length+"…"); const b=await (await fetch(u)).blob(); const v=document.createElement("video"); v.src=URL.createObjectURL(b); v.playsInline=true; v.preload="auto"; v.muted=!!opt.voices;
+      await new Promise((ok,no)=>{ v.onloadeddata=ok; v.onerror=()=>no(fail("Scene "+s.n+"'s clip won't open. Tap Film it again on that scene.")); });
+      vids.push(v); imgs.push(v); } }
+  else for(const s of sc){ const u=s.picture_path && sr.urls[s.picture_path] && sr.urls[s.picture_path].url; if(!u) throw fail("Scene "+s.n+" has no picture yet.");
+    const b=await (await fetch(u)).blob(); imgs.push(await createImageBitmap(b)); }
   const auds=[]; let k=0; const spoken=sc.filter(s=>s.who&&s.line&&!/^no one$/i.test(s.who)).length;
   for(const s of sc){
-    if(!(s.who && s.line && !/^no one$/i.test(s.who))){ auds.push(null); continue; }
+    if(!(s.who && s.line && !/^no one$/i.test(s.who)) || (opt.clips && !opt.voices)){ auds.push(null); continue; }
     k++; ui.status(`Recording voices: line ${k} of ${spoken}…`); ui.progress(0.05+0.35*k/Math.max(1,spoken));
     const v=srVoiceFor(s.who), ck=v.voice+"|"+v.direction+"|"+s.line; let url=SR_VOICED.get(ck)||null;
     if(url) ui.status(`Line ${k} of ${spoken} already recorded ✓`);
@@ -2510,10 +2662,10 @@ async function srRender(x, e, ui){
     if(k<spoken && !SR_VOICED.has(srVoiceKeyNext(sc,s))) await sleep(slowMode?21000:500);
   }
   const ad=srAdCard(x), START=ad?0:2.2, END=ad?4:2.6, segs=[]; let t=START; // ads open straight on the hook
-  sc.forEach((s,i)=>{ const d=Math.max(2.8,(auds[i]?auds[i].duration:0)+0.8); segs.push({i,s,start:t,dur:d}); t+=d; });
+  sc.forEach((s,i)=>{ const d=opt.clips ? Math.max(vids[i].duration||5,(auds[i]?auds[i].duration+0.8:0)) : Math.max(2.8,(auds[i]?auds[i].duration:0)+0.8); segs.push({i,s,start:t,dur:d}); t+=d; });
   const total=t+END;
   const cv=document.createElement("canvas"); cv.width=W; cv.height=H; const ctx=cv.getContext("2d");
-  const cover=(img,z,px,alpha)=>{ const sc0=Math.max(W/img.width,H/img.height)*z, w=img.width*sc0, h=img.height*sc0; ctx.globalAlpha=alpha; ctx.drawImage(img,(W-w)/2+px,(H-h)/2,w,h); ctx.globalAlpha=1; };
+  const cover=(img,z,px,alpha)=>{ const iw=img.videoWidth||img.width, ih=img.videoHeight||img.height; if(!iw||!ih) return; const sc0=Math.max(W/iw,H/ih)*z, w=iw*sc0, h=ih*sc0; ctx.globalAlpha=alpha; ctx.drawImage(img,(W-w)/2+px,(H-h)/2,w,h); ctx.globalAlpha=1; };
   const wrap=(text,maxW)=>{ const words=String(text).split(/\s+/), lines=[]; let ln=""; words.forEach(w=>{ const tryL=ln?ln+" "+w:w; if(ctx.measureText(tryL).width>maxW && ln){ lines.push(ln); ln=w; } else ln=tryL; }); if(ln) lines.push(ln); return lines.slice(0,4); };
   const caption=(text)=>{ ctx.font="800 40px system-ui,-apple-system,Segoe UI,Roboto,sans-serif"; ctx.textAlign="center"; ctx.lineJoin="round"; const lines=wrap(text,W-110); let y=H*0.74;
     lines.forEach(l=>{ ctx.lineWidth=9; ctx.strokeStyle="rgba(0,0,0,.85)"; ctx.strokeText(l,W/2,y); ctx.fillStyle="#fff"; ctx.fillText(l,W/2,y); y+=50; }); };
@@ -2535,12 +2687,16 @@ async function srRender(x, e, ui){
     else if(now>=total-END){ if(ad) adCard(ad); else card(last?"Follow for the next series":"Episode "+(e.n+1)+" tomorrow", x.title||"", "Follow so you don't miss it"); }
     else { const g=segs.find(q=>now>=q.start && now<q.start+q.dur)||segs[segs.length-1], p=(now-g.start)/g.dur, dir=g.i%2?-1:1;
       const prev=segs[g.i-1], fade=Math.min(1,(now-g.start)/0.35);
-      if(prev && fade<1) cover(imgs[prev.i],1.08,dir*-24,1);
-      cover(imgs[g.i],1+0.08*p,dir*24*p,prev?fade:1);
-      if(auds[g.i] && now>g.start+0.25 && now<g.start+g.dur-0.25) caption(g.s.line); }
+      if(opt.clips){ const v=vids[g.i]; if(playing!==v){ if(playing) playing.pause(); playing=v; try{ v.currentTime=0; }catch(er){} v.play().catch(()=>{}); } cover(v,1,0,1);
+        if(g.s.who && g.s.line && !/^no one$/i.test(g.s.who) && now>g.start+0.25 && now<g.start+g.dur-0.25) caption(g.s.line); }
+      else { if(prev && fade<1) cover(imgs[prev.i],1.08,dir*-24,1);
+        cover(imgs[g.i],1+0.08*p,dir*24*p,prev?fade:1);
+        if(auds[g.i] && now>g.start+0.25 && now<g.start+g.dur-0.25) caption(g.s.line); } }
     ctx.textAlign="left"; ctx.font="600 20px system-ui,sans-serif"; ctx.fillStyle="rgba(255,255,255,.8)"; ctx.fillText("AI-generated",22,40);
   };
+  let playing=null;
   const dest=ac.createMediaStreamDestination();
+  if(opt.clips && !opt.voices) vids.forEach(v=>{ try{ v.muted=false; ac.createMediaElementSource(v).connect(dest); }catch(er){} });
   const stream=new MediaStream([...cv.captureStream(30).getVideoTracks(), ...dest.stream.getAudioTracks()]);
   const mime=["video/mp4;codecs=avc1.42E01E,mp4a.40.2","video/mp4","video/webm;codecs=vp9,opus","video/webm"].find(m=>window.MediaRecorder && MediaRecorder.isTypeSupported(m));
   if(!mime) throw fail("This browser can't make videos. Open Dream Cast Studio in Google Chrome on a computer and try again.");
@@ -2553,6 +2709,7 @@ async function srRender(x, e, ui){
   const wurl=URL.createObjectURL(new Blob(["let t=setInterval(()=>postMessage(0),33); onmessage=()=>clearInterval(t);"],{type:"text/javascript"})), clock=new Worker(wurl);
   await new Promise(res=>{ clock.onmessage=()=>{ const now=ac.currentTime-t0; draw(Math.max(0,now)); ui.progress(0.4+0.6*Math.max(0,now)/total); if(now>=total){ clock.postMessage(0); clock.terminate(); URL.revokeObjectURL(wurl); res(); } }; });
   rec.stop(); await done; stream.getTracks().forEach(tr=>tr.stop()); try{ await ac.close(); }catch(er){}
+  vids.forEach(v=>{ try{ v.pause(); URL.revokeObjectURL(v.src); }catch(er){} });
   const type=mime.split(";")[0], blob=new Blob(chunks,{type}); ui.progress(1);
   return { url:URL.createObjectURL(blob), ext: type==="video/mp4"?"mp4":"webm" };
 }
@@ -2604,9 +2761,15 @@ function srCastApply(){
 function srCastSaved(name){
   if(!srCast || srCast.name.toLowerCase()!==String(name).toLowerCase()) return;
   const bar=$("srCastBar"); if(!bar) return; bar.innerHTML=""; const band=el("div","sr-band"); band.append(el("div","k","Story Room cast")); band.append(el("h1",null,name+" is ready to try on"));
-  const ol=el("ol"); ol.style.cssText="margin:8px 0 0;padding-left:20px;line-height:1.6"; const l1=el("li"); l1.append("In your Dream Cast chat in ChatGPT, say: "); l1.append(Object.assign(el("span","sr-say","Make a picture of "+name),{style:"color:#2a1438"})); ol.append(l1, el("li",null,"Change anything you want. When you love the look, say: keep "+(srCast.man?"him":"her")), el("li",null,"Come back and build the next cast member.")); band.append(ol);
-  const r=el("div","sr-row"); r.style.marginTop="12px"; r.append(srCopyBtn("Copy: Make a picture of "+name, "Make a picture of "+name, "sm")); const g=srGpt(); g.className="sr-btn gold sm"; r.append(g);
-  const back=el("button","sr-btn gold sm","Back to my cast"); back.type="button"; back.onclick=()=>{ srCast=null; sr.keep=true; location.hash="#story"; }; r.append(back); band.append(r); bar.append(band); bar.scrollIntoView({behavior:"smooth",block:"start"});
+  const pr=srCast.man?"him":"her", Pr=srCast.man?"His":"Her";
+  const ol=el("ol"); ol.style.cssText="margin:8px 0 0;padding-left:20px;line-height:1.6";
+  ol.append(el("li",null,"Tap Try "+pr+" on, then ✨ Make "+pr+" picture here (about 2¢)."), el("li",null,"Love the look? Tap 💛 to keep "+pr+". "+Pr+" face is then locked for every scene."), el("li",null,"Come back and build the next cast member.")); band.append(ol);
+  const r=el("div","sr-row"); r.style.marginTop="12px";
+  r.append(srBtn("Take me there ↓","sm",()=>{ const f=[...document.querySelectorAll('[data-pane="builder"] .cb-steps .cb-n')].find(x=>x.textContent.trim()==="F"); const t=f?(f.closest(".panel")||f.closest(".cb-step")):$("cbMakeGo"); if(t){ if(t.tagName==="DETAILS") t.open=true; t.scrollIntoView({behavior:"smooth",block:"center"}); } }));
+  const back=el("button","sr-btn gold sm","Back to my cast"); back.type="button"; back.onclick=()=>{ srCast=null; sr.keep=true; location.hash="#story"; }; r.append(back); band.append(r);
+  const alt=el("details"); alt.style.marginTop="10px"; alt.append(Object.assign(el("summary",null,"Prefer ChatGPT?"),{style:"cursor:pointer;font-size:13px;opacity:.85"}));
+  const ar=el("div","sr-row"); ar.style.marginTop="8px"; ar.append(el("span","sub","In your Dream Cast chat say: Make a picture of "+name+", then: keep "+pr+". ")); ar.append(srCopyBtn("Copy: Make a picture of "+name, "Make a picture of "+name, "sm")); const g=srGpt(); g.className="sr-btn line sm"; ar.append(g); alt.append(ar); band.append(alt);
+  bar.append(band); bar.scrollIntoView({behavior:"smooth",block:"start"});
 }
 
 // ---------- hot products ----------
@@ -4309,6 +4472,17 @@ body.dm-open #dmFab,body.dm-touring #dmFab{display:none}
 #dmTip .dm-row button.go{background:#7a0f55;color:#fff}
 #dmTip .dm-row .dm-skip{margin-left:auto;border:0;background:none;color:#6b6070;font-weight:600}
 @media (prefers-reduced-motion:reduce){#dmSpot{transition:none}}
+#dmRing{position:fixed;z-index:58;border-radius:14px;pointer-events:none;display:none;box-shadow:0 0 0 3px #e3b75a,0 0 0 9px rgba(227,183,90,.3);animation:dmPulse 1.6s ease-in-out infinite}
+@keyframes dmPulse{0%,100%{box-shadow:0 0 0 3px #e3b75a,0 0 0 8px rgba(227,183,90,.35)}50%{box-shadow:0 0 0 3px #e3b75a,0 0 0 15px rgba(227,183,90,.08)}}
+#dmHint{position:fixed;z-index:59;display:none;width:min(300px,calc(100vw - 24px));background:#fff;color:#241a2b;border-radius:14px;padding:11px 13px;border:2px solid #e3b75a;box-shadow:0 12px 30px rgba(36,26,43,.28);font-size:14.5px;line-height:1.4}
+#dmHint .dm-k{margin-bottom:4px;color:#8f1a5f}
+#dmHint .dm-row{margin-top:8px;gap:6px}
+#dmHint button{padding:6px 11px;border-radius:9px;border:1.5px solid #7a0f55;background:#7a0f55;color:#fff;font:700 13px system-ui;cursor:pointer}
+#dmHint button.dm-go{background:#e3b75a;border-color:#e3b75a;color:#2a1438}
+#dmHint button.dm-skip{margin-left:auto;border:0;background:none;color:#6b6070;font-weight:600;padding:6px 4px}
+body.dm-open #dmRing,body.dm-open #dmHint,body.dm-touring #dmRing,body.dm-touring #dmHint{display:none!important}
+@media (prefers-reduced-motion:reduce){#dmRing{animation:none}}
+
 </style>
 <button type="button" id="dmFab" aria-haspopup="dialog" aria-controls="dmPanel"><span class="dm-av" aria-hidden="true">🎬</span>Dramatina</button>
 <div id="dmPanel" role="dialog" aria-label="Dramatina, your studio guide" hidden></div>
@@ -4341,17 +4515,23 @@ body.dm-open #dmFab,body.dm-touring #dmFab{display:none}
   function rectOf(el){ const r=el.getBoundingClientRect(); const fe=el.ownerDocument.defaultView.frameElement; if(!fe) return r; const f=fe.getBoundingClientRect(); return {left:r.left+f.left, top:r.top+f.top, right:r.right+f.left, bottom:r.bottom+f.top, width:r.width, height:r.height}; }
   function byText(root, txt){ if(!root) return null; const t=txt.toLowerCase();
     return [...root.querySelectorAll("button,a,summary,label")].find(e=>vis(e) && (e.textContent||"").trim().toLowerCase().includes(t)) || null; }
+  function cbMakeOk(){ const g=$("cbMakeGo"); return !!(g && vis(g)); }
   function cbPart(letter){ const n=[...document.querySelectorAll('[data-pane="builder"] .cb-steps .cb-n')].find(x=>x.textContent.trim()===letter); return n ? (n.closest(".panel")||n.closest(".cb-step")) : null; }
 
   // ---- tours: each step finds its element when shown; missing steps are skipped
   const TOURS={
     character:{title:"Make your character", steps:()=>[
+      {stay:true, find:()=>{ const b=$("srCastBar"); return b && vis(b) ? byText(b,"look from the story") : null; }, text:"Building a cast member for your series? Tap this to use the look from your story. Or tap your own choices below."},
+      {find:()=>{ const b=$("srCastBar"); return b && vis(b) && byText(b,"Take me there") && !cbMakeOk() ? byText(b,"Take me there") : null; }, text:"Next, make this cast member's picture right here. Tap Take me there."},
+      {find:()=>{ const b=$("srCastBar"); return b && vis(b) && !byText(b,"look from the story") && !cbMakeOk() ? (vis($("cbSave"))?$("cbSave"):cbPart("F")) : null; }, text:"Tap ✨ Try her on. Nothing is final yet."},
+      {find:()=>{ const b=$("srCastBar"); return b && vis(b) && !byText(b,"look from the story") && cbMakeOk() ? $("cbMakeGo") : null; }, text:"Tap ✨ Make her picture here. Love the look? Tap 💛 to keep her, so her face stays the same in every scene. Then tap Back to my cast."},
+      {find:()=>{ const b=$("srCastBar"); return b && vis(b) ? byText(b,"Back to my cast") : null; }, text:"Done with this one? Tap Back to my cast and build the next person."},
       {find:()=>cbPart("A"), text:"Start here. Give her a name. Any name you like."},
       {find:()=>cbPart("B"), text:"Tap the basics: her age, and more. Just tap, no typing."},
       {find:()=>cbPart("C"), text:"Pick her face and skin."},
       {find:()=>cbPart("D"), text:"Pick her hair, body and style."},
       {find:()=>cbPart("E"), text:"Make it look real. Tap the look you want."},
-      {find:()=>cbPart("F"), text:"Tap Try her on. Nothing is final yet."},
+      {find:()=>vis($("cbSave"))?$("cbSave"):cbPart("F"), text:"Tap ✨ Try her on. Nothing is final yet."},
       {find:()=>vis($("cbMakeGo"))?$("cbMakeGo"):null, text:"Tap ✨ Make her picture here. In about 30 seconds you'll see her. Love her? Tap 💛 to make her sheet."}
     ]},
     connect:{title:"Connect Dream Cast to ChatGPT", steps:()=>{
@@ -4380,6 +4560,7 @@ body.dm-open #dmFab,body.dm-touring #dmFab{display:none}
       {find:()=>q("summary","More options"), text:"Rather make it in ChatGPT? More options has Save for ChatGPT and Copy the words."}
     ]},
     scenes:{title:"Post ideas", steps:()=>[
+      {find:()=>q("a","Make my character first"), text:"First, make your character. Tap here. It's all tapping, about 2 minutes."},
       {find:()=>q("button","Tell a story")||q("button","Sell a product"), text:"Pick what you want to post. Tell a story is for mini drama moments."},
       {find:()=>q("button","Start here"), text:"Not sure? Tap Start here for the easiest ideas."},
       {find:()=>q("#scWhoSel"), text:"Pick who's in it."},
@@ -4390,9 +4571,11 @@ body.dm-open #dmFab,body.dm-touring #dmFab{display:none}
       {find:()=>q("summary","pictures"), text:"Each character has an album. Tap it to open or close it."},
       {find:()=>q("summary","Make it move"), text:"Under a picture, tap 🎬 Make it move to turn it into a clip."},
       {find:()=>q("button","Silent"), text:"Pick silent or with sound. The price is on each button."},
-      {find:()=>q("h2,h3","My episodes"), text:"Finished episodes show down here."}
+      {find:()=>q("h2,h3","My episodes"), text:"Finished episodes show down here."},
+      {find:()=>q(".stab,a,button","Make pictures"), text:"Nothing here yet. Tap Make pictures and make your first one. It lands here."}
     ]},
     series:{title:"Make it move", steps:()=>[
+      {find:()=>$("mvGoCreations"), text:"The easiest way: tap Open My creations, then 🎬 Make it move under any picture. It's all done right here."},
       {find:()=>q("button","Pour and sip"), text:"Pick a movement, or skip this and write your own."},
       {find:()=>$("mvWhat"), text:"Say what she does in your own words. Tap 🎤 to speak it."},
       {find:()=>$("mvSay"), text:"Want her to talk? Type her line here. Leave it empty for no talking."},
@@ -4428,23 +4611,40 @@ body.dm-open #dmFab,body.dm-touring #dmFab{display:none}
       if(v==="s2") return [
         {find:()=>r.querySelector(".sr-card"), text:"Pick how many characters and episodes."},
         {find:T("Write my series"), text:"Tap Write my series. Your choices are saved."}];
+      const busy=(lbl,busyTxt,idleTxt)=>({ stay:true,
+        find:()=>{ const b=byText(r,lbl); return b ? (b.disabled ? (b.closest(".sr-card")||b) : b) : null; },
+        text:()=>{ const b=byText(r,lbl); return b && b.disabled ? busyTxt : idleTxt; } });
+      const gptBox={find:()=>{ const d=r.querySelector("details.sr-card"); return d && !d.open ? d.querySelector("summary") : null; }, text:"Rather use ChatGPT? Tap here to see how."};
       if(v==="wait") return [
+        busy("Write it here","Your series is being written right here. Keep this page open. About 30 seconds, then your story shows up.","Tap ✨ Write it here. Your series is written right here in about 30 seconds. No ChatGPT needed."),
+        gptBox,
         {find:T("Open ChatGPT"), text:"Open ChatGPT and start a new chat. Type @Dream and pick Dream Cast."},
         {find:T("Copy: Write my series"), text:"Tap this to copy what to say, then paste it in ChatGPT."},
         {find:T("I'm back"), text:"When ChatGPT is done, come back and tap I'm back. Check now."}];
       if(v==="series") return [
-        {find:T("Build character"), text:"First, build each character. Tap Build character on her card."},
+        busy("Make my whole cast","Making your cast. Keep this page open, about a minute per person.","Tap ✨ Make my whole cast. Everyone gets their picture from your story, and their face is locked."),
+        {find:T("Build character"), text:"Or build one character at a time. Tap Build character on her card."},
         {find:T("🎙"), text:"Tap the 🎙 voice button to pick and hear her voice."},
-        {find:T("Open storyboard"), text:"Then tap Open storyboard on an episode."}];
+        busy("Storyboard all episodes","Planning your episodes. Keep this page open, about a minute each.","Tap ✨ Storyboard all episodes to plan every episode in one go."),
+        {find:()=>byText(r,"Open storyboard")||(r&&[...r.querySelectorAll("button[data-ep]")].find(vis))||null, text:"Then tap Open storyboard on an episode. Start with Episode 1."}];
       if(v==="board") return [
-        {find:T("Make all"), text:"Tap ✨ Make all here to make every scene picture. About 2¢ each."},
-        {find:T("Make it here"), text:"Or make one scene at a time with ✨ Make it here."}];
+        busy("Storyboard it here","Planning every scene right here. Keep this page open. About a minute.","This episode needs its storyboard first. Tap ✨ Storyboard it here. About a minute."),
+        busy("Make all","Making your scene pictures. Keep this page open.","Tap ✨ Make all here to make every scene picture. About 2¢ each, paid to kie.ai."),
+        {stay:true, find:()=>byText(r,"Making scene"), text:"Making your scene pictures one by one. Keep this page open."},
+        {find:T("Make the rest here"), text:"A few pictures are still missing. Tap ✨ Make the rest here."},
+        {find:T("Make my episode"), text:"Your pictures are in. Tap ▶ Make my episode and leave this tab open while it records."},
+        {find:()=>{ const c=$("srFilm"); return c && vis(c) ? c.querySelector(".mv-choice") : null; }, text:"Pick your video maker. Silent is cheapest (the studio adds the voices). With sound, your characters talk inside the clip."},
+        busy("Film all","Filming your scenes. Keep this page open, a few minutes.","Tap 🎥 Film all scenes here. The cost is on the button, paid to kie.ai on your own account."),
+        {find:T("Join my episode"), text:"Every scene is filmed. Tap ▶ Join my episode and keep this page open while it records."},
+        {find:T("Copy what to say in Claude"), text:"Want Claude to film it? Tap this, then paste it in Claude on your computer. Filmed the clips yourself? Tap I filmed my clips myself. Next."}];
       if(v==="finish") return [
         {find:T("My keys"), text:"Story Panels needs a free Google voice key. Tap 🔑 My keys to add it."},
         {find:T("Make my episode"), text:"Then tap ▶ Make my episode and leave this tab open while it records."}];
-      return [
-        {find:T("Start a new series"), text:"Tap Start a new series. It takes about 2 minutes of tapping."},
-        {find:()=>byText(r,"Continue")||byText(r,"Open"), text:"Already started one? Tap Continue or Open to pick up where you left off."}];
+      const mine=()=>byText(r,"Continue")||byText(r,"Open");
+      const startNew={find:T("Start a new series"), text:"Tap Start a new series. It takes about 2 minutes of tapping."};
+      if(typeof sr!=="undefined" && sr.list && sr.list.length) return [
+        {find:mine, text:"Pick up where you left off: tap Open on your series. Want a brand new one? Start a new series is at the top."}, startNew];
+      return [startNew];
     }}
   };
 
@@ -4482,15 +4682,15 @@ body.dm-open #dmFab,body.dm-touring #dmFab{display:none}
     if(tour.i<0){ tour.i=0; return showStep(1); }
     if(tour.i>=tour.use.length){ spotOff(); return; }
     const {use,i,title}=tour, x=use[i], last=i===use.length-1;
-    spotOn(el, x.s.text, {kicker:title+" · step "+(i+1)+" of "+use.length, buttons:[
+    spotOn(el, typeof x.s.text==="function"?x.s.text():x.s.text, {kicker:title+" · step "+(i+1)+" of "+use.length, buttons:[
       ...(i>0?[{t:"Back",on:()=>{ tour.i--; showStep(-1); }}]:[]),
       {t:last?"Done ✓":"Next",go:1,on:()=>{ if(last){ spotOff(); } else { tour.i++; showStep(); } }},
       {t:"Close",skip:1,on:spotOff}]});
   }
 
   // ---- panel
-  function closePanel(){ $("dmPanel").hidden=true; document.body.classList.remove("dm-open"); $("dmFab").setAttribute("aria-expanded","false"); }
-  function openPanel(){ draw(); $("dmPanel").hidden=false; document.body.classList.add("dm-open"); $("dmFab").setAttribute("aria-expanded","true"); }
+  function closePanel(){ $("dmPanel").hidden=true; document.body.classList.remove("dm-open"); $("dmFab").setAttribute("aria-expanded","false"); setTimeout(()=>{ try{ gRefresh(); }catch(e){} },300); }
+  function openPanel(){ draw(); $("dmPanel").hidden=false; document.body.classList.add("dm-open"); try{ gHide(); }catch(e){} $("dmFab").setAttribute("aria-expanded","true"); }
   $("dmFab").onclick=openPanel;
   function seeList(){ const rs=roots(); if(!rs.length) return []; const out=[]; const seen=new Set();
     rs.forEach(p=>p.querySelectorAll("button,a.btn,a.sr-btn,summary,.door,.cr-card").forEach(e=>{ if(!vis(e)) return; const t=(e.textContent||"").replace(/\s+/g," ").trim(); if(t.length<2||t.length>60||seen.has(t)) return; seen.add(t); out.push(t); }));
@@ -4508,6 +4708,11 @@ body.dm-open #dmFab,body.dm-touring #dmFab{display:none}
     const P=PAGES[page()]||{name:"Studio",lessons:[]}, box=$("dmPanel"); box.innerHTML="";
     const h=mk("div","dm-head"); h.append(mk("span","dm-av","🎬")); const hh=mk("div"); hh.append(mk("b",null,"Dramatina"), mk("small",null,"Your studio guide · "+P.name)); h.append(hh);
     const x=mk("button","dm-x","✕"); x.type="button"; x.setAttribute("aria-label","Close Dramatina"); x.onclick=closePanel; h.append(x); box.append(h);
+    if(AUTO_TOUR[page()]){ const g=mk("div","dm-sec"); g.append(mk("div","dm-k","Guide me as I go"));
+      const r=mk("div","dm-row"); r.style.marginTop="0"; const t=mk("button","dm-btn"+(guideOff?"":" go"),guideOff?"💡 Tips are off. Turn them on":"💡 Tips are on. I light up what to tap next"); t.type="button"; t.style.marginBottom="0";
+      t.onclick=()=>{ setGuide(guideOff); draw(); }; r.append(t); g.append(r);
+      if(!guideOff){ const a=mk("button","dm-chips"); a.type="button"; a.textContent="↺ Start this screen's tips over"; a.style.cssText="border:0;background:none;color:#8f1a5f;font:600 13px system-ui;cursor:pointer;padding:8px 0 0"; a.onclick=()=>{ autoReset(); closePanel(); }; g.append(a); }
+      box.append(g); }
     if(P.tours && P.tours.length){ const s=mk("div","dm-sec"); s.append(mk("div","dm-k","Show me step by step"));
       P.tours.forEach(k=>{ const b=mk("button","dm-btn go"); b.type="button"; const sp=mk("span"); sp.append(mk("span",null,"👆 "+TOURS[k].title), mk("small",null,"I'll light up each thing to tap")); b.append(sp); b.onclick=()=>startTour(k); s.append(b); });
       box.append(s); }
@@ -4535,7 +4740,74 @@ body.dm-open #dmFab,body.dm-touring #dmFab{display:none}
     const more=mk("a","dm-tiny","Still stuck? Send it to Monica in the Help desk →"); more.href="#help"; more.onclick=closePanel; row.append(more); $("dmOut").append(row);
     try{ if(typeof loadHelp==="function" && location.hash==="#help") loadHelp(); }catch(e){}
   }
-  window.dmTour=startTour;
+
+  // ---- auto guide: lights up the next thing to tap on every studio page, without waiting to be asked
+  const AUTO_TOUR={classroom:"classroom",builder:"character",drops:"drops",scenes:"scenes",creations:"creations",series:"series",products:"products",story:"story",dckit:"dckit"};
+  const G_OFF="dc_guide_off", G_DONE="dc_guide_done";
+  let guideOff=false, gDone={}, gState={}, gCur=null, gLastKey=null;
+  try{ guideOff=localStorage.getItem(G_OFF)==="1"; gDone=JSON.parse(localStorage.getItem(G_DONE)||"{}")||{}; }catch(e){}
+  const gKey=()=>{ const p=page(); return p==="story" ? "story:"+((typeof sr!=="undefined"&&sr&&sr.view)||"list") : p; };
+  const gSave=()=>{ try{ localStorage.setItem(G_DONE,JSON.stringify(gDone)); }catch(e){} };
+  function setGuide(on){ guideOff=!on; try{ localStorage.setItem(G_OFF,guideOff?"1":"0"); }catch(e){} if(on){ delete gDone[gKey()]; gSave(); gState={}; } gRefresh(); }
+  function autoReset(){ const k=gKey(); delete gDone[k]; gSave(); gState[k]={i:0}; guideOff=false; try{ localStorage.setItem(G_OFF,"0"); }catch(e){} setTimeout(gRefresh,200); }
+  function gHide(){ const a=$("dmRing"), b=$("dmHint"); if(a) a.style.display="none"; if(b) b.style.display="none"; gCur=null; }
+  const actionable=el=>el && /^(BUTTON|A|SUMMARY|SELECT)$/.test(el.tagName);
+  function gSteps(){ const T=TOURS[AUTO_TOUR[page()]]; if(!T) return []; try{ return T.steps()||[]; }catch(e){ return []; } }
+  function gRefresh(){
+    const k=gKey();
+    if(guideOff || !AUTO_TOUR[page()] || !document.body.classList.contains("dc") || document.body.classList.contains("dm-open") || document.body.classList.contains("dm-touring") || document.hidden || document.querySelector(".vc-ov")){ gHide(); return; }
+    if(k!==gLastKey){ if(k.startsWith("story:")) gState[k]={i:0}; gLastKey=k; }
+    if(gDone[k]){ gHide(); return; }
+    const steps=gSteps(); const st=gState[k]||(gState[k]={i:0});
+    let i=st.i, el=null; while(i<steps.length){ el=steps[i].find(); if(el) break; i++; }
+    if(!el){ if(st.i>0 && i>=steps.length && !k.startsWith("story:")){ gDone[k]=1; gSave(); } gHide(); return; }
+    st.i=i; const step=steps[i]; gCur={el, step, i, n:steps.length, k};
+    gDraw(el, typeof step.text==="function"?step.text():step.text, i, steps.length);
+  }
+  function gDraw(target, text, i, n){
+    let ring=$("dmRing"), tip=$("dmHint");
+    if(!ring){ ring=mk("div"); ring.id="dmRing"; ring.setAttribute("aria-hidden","true"); document.body.append(ring); }
+    if(!tip){ tip=mk("div"); tip.id="dmHint"; tip.setAttribute("role","status"); document.body.append(tip); }
+    const sig=text+"|"+i; if(tip.dataset.sig!==sig){ tip.dataset.sig=sig; tip.innerHTML="";
+      const top=mk("div","dm-k"); top.textContent="💡 Dramatina · next step"; tip.append(top, mk("div","dm-txt",text));
+      const row=mk("div","dm-row"); const gone=mk("button","dm-go","Show me"); gone.type="button"; gone.textContent="👇 Show me where"; gone.onclick=()=>{ if(gCur) gCur.el.scrollIntoView({block:"center",behavior:"smooth"}); }; gone.dataset.role="show";
+      const nx=mk("button",null,"Got it, next"); nx.type="button"; nx.onclick=()=>{ if(gCur){ const s=gState[gCur.k]; if(s) s.i=gCur.i+1; } gRefresh(); };
+      const off=mk("button","dm-skip","Hide tips"); off.type="button"; off.onclick=()=>{ setGuide(false); if(typeof toast==="function") toast("Tips are off. Turn them back on in Dramatina 🎬"); };
+      row.append(gone,nx,off); tip.append(row); }
+    ring.style.display="block"; tip.style.display="block"; gPlace();
+  }
+  function gPlace(){
+    const ring=$("dmRing"), tip=$("dmHint"); if(!gCur||!ring||!tip||tip.style.display==="none") return;
+    if(!vis(gCur.el)){ gRefresh(); return; }
+    const bar=parseFloat(getComputedStyle(document.body).getPropertyValue("--barH"))||0, low=innerHeight-bar;
+    const r=rectOf(gCur.el), p=6, on=r.top<low-28 && r.bottom>64;
+    const show=tip.querySelector('[data-role="show"]'); if(show) show.hidden=on;
+    if(!on){ ring.style.display="none"; tip.classList.add("dm-dock"); tip.style.left=Math.max(12,(innerWidth-tip.offsetWidth)/2)+"px"; const fab=$("dmFab"), fr=fab&&fab.offsetParent?fab.getBoundingClientRect():null; tip.style.top=((fr?Math.min(low,fr.top):low)-tip.offsetHeight-10)+"px"; return; }
+    tip.classList.remove("dm-dock"); ring.style.display="block";
+    Object.assign(ring.style,{left:(r.left-p)+"px",top:(r.top-p)+"px",width:(r.width+2*p)+"px",height:(r.height+2*p)+"px"});
+    const tw=tip.offsetWidth, th=tip.offsetHeight; let top=r.bottom+14; if(top+th>low) top=r.top-th-14; if(top<8) top=Math.max(8,Math.min(low-th, r.top+14));
+    tip.style.left=Math.max(12,Math.min(innerWidth-tw-12,r.left))+"px"; tip.style.top=top+"px";
+  }
+  function gTap(ev){
+    if(!gCur) return; const t=ev.target; if(!t||!t.closest) return; if(t.closest("#dmHint")) return;
+    const steps=gSteps(), st=gState[gCur.k]; if(!st) return;
+    for(let j=steps.length-1;j>=gCur.i;j--){ let e=null; try{ e=steps[j].find(); }catch(x){} if(!e||!e.contains(t)) continue;
+      if(actionable(e)){ st.i = (!steps[j].stay && (e.tagName==="SELECT" ? ev.type==="change" : ev.type==="click")) ? j+1 : j; }
+      else { st.i=j; gIdle(gCur.k, j, ev.type==="input" ? 4000 : 1800); }
+      break; }
+    setTimeout(gRefresh,350); setTimeout(gRefresh,1000);
+  }
+  let gT=null;
+  function gIdle(k, j, ms){ clearTimeout(gT); gT=setTimeout(()=>{ const s=gState[k]; if(s && s.i===j && gKey()===k){ s.i=j+1; gRefresh(); } }, ms); }
+  function gHook(doc){ if(!doc||doc.__dmG) return; doc.__dmG=1; doc.addEventListener("click",gTap,true); doc.addEventListener("change",gTap,true); doc.addEventListener("input",gTap,true);
+    const w=doc.defaultView; if(w && w!==window) w.addEventListener("scroll",gPlace,true); }
+  gHook(document);
+  addEventListener("scroll",gPlace,true); addEventListener("resize",gPlace);
+  addEventListener("hashchange",()=>{ gHide(); setTimeout(gRefresh,500); });
+  setInterval(()=>{ const f=frameDoc(); if(f) gHook(f.ownerDocument); gRefresh(); },1200);
+  setTimeout(gRefresh,900);
+  const _off=spotOff; spotOff=function(){ _off(); setTimeout(gRefresh,300); };
+  window.dmTour=startTour; window.dmGuide=setGuide;
 })();
 </script>
 
