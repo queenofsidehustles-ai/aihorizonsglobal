@@ -4322,6 +4322,7 @@ body.dm-open #dmFab,body.dm-touring #dmFab{display:none}
     drops:{name:"Make pictures (Scene Drops)", lessons:[3], tours:["drops"]}, scenes:{name:"Post ideas", lessons:[3], tours:["scenes"]},
     creations:{name:"My creations", lessons:[4], tours:["creations"]}, series:{name:"Make it move", lessons:[4], tours:["series"]},
     products:{name:"Shop Trends", lessons:[5], tours:["products"]},
+    viral:{name:"Viral Drops", lessons:[], tours:["viral"]},
     story:{name:"Story Room", lessons:[7,8,9], tours:["story"]},
     dckit:{name:"Dream Cast Installer", lessons:[11,12], tours:["dckit"]}
   };
@@ -4329,7 +4330,7 @@ body.dm-open #dmFab,body.dm-touring #dmFab{display:none}
     builder:["How do I make my first character?","How do I connect Dream Cast to ChatGPT?"],
     story:["What do I do on this screen?","My scene pictures aren't showing"],
     drops:["How do I make a picture here?"], creations:["How do I make a picture move?"],
-    products:["How do I make a product video?"], dckit:["What do I need for Director Mode?"], classroom:["Where should I start?"]
+    products:["How do I make a product video?"], viral:["How do I make my own version?","What does the 🔥 number mean?"], dckit:["What do I need for Director Mode?"], classroom:["Where should I start?"]
   };
   const page=()=> (location.hash||"#home").slice(1);
   const vis=e=> { if(!e || e.offsetParent===null || !e.getClientRects().length) return false; const fe=e.ownerDocument.defaultView.frameElement; return !fe || vis(fe); };
@@ -4404,6 +4405,14 @@ body.dm-open #dmFab,body.dm-touring #dmFab{display:none}
       {find:()=>q("button","Most sold"), text:"Sort by most sold, growing fastest or best commission."},
       {find:()=>q("button","Add to my products"), text:"Like one? Tap + Add to my products to keep it."},
       {find:()=>q("button","Make a video"), text:"Tap 🎬 Make a video and your character shows it off."}
+    ]},
+    viral:{title:"Viral Drops", steps:()=>[
+      {find:()=>q("#vdNiches .chip"), text:"Pick a niche. Each one has this week's top 10 videos that took off."},
+      {find:()=>q("#vdList .tag"), text:"The 🔥 number shows how many times more views it got than the creator has followers. A big number means the format worked, not just a big account."},
+      {find:()=>q("button","See why it worked"), text:"Tap 📖 See why it worked. You'll see the hook, each scene, and what to copy and what not to copy."},
+      {find:()=>q("a","Watch on TikTok"), text:"Want to see the real video? ▶ Watch on TikTok opens it."},
+      {find:()=>q("button","Make my version"), text:"Tap ✨ Make my version. Your own idea is already written for you, starring your character."},
+      {find:()=>q("button","Open Story Room with this idea")||q("button","Make it here")||q("button","Pick my product"), text:"Change any words you like, then tap here. Your idea goes straight in. No copying, no pasting."}
     ]},
     dckit:{title:"Set up Director Mode", steps:()=>[
       {find:()=>q("button","Copy the Dream Cast Installer"), text:"Tap Copy the Dream Cast Installer. That's the only thing to copy."},
