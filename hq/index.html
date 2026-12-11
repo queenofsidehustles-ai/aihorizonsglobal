@@ -2452,7 +2452,7 @@ function srMoveChooser(box, x, tool){
   const set=async t=>{ sr.cur.film_tool=t; srDraw(); await sb.from("story_series").update({ film_tool:t }).eq("id", x.id); };
   opt(tool==="Story Panels","🖼","Story Panels","Your pictures slowly zoom while the voices talk. Made right here.","Free · ready in minutes",()=>set("Story Panels"));
   opt(tool==="Film here","🎥","Film it here","Every scene becomes a real moving clip, made right here. You pick the video maker.","About 20¢ to 40¢ a scene · paid to kie.ai",()=>set("Film here"));
-  opt(tool!=="Story Panels" && tool!=="Film here","🎬","Use your free Google Flow credits","Director Mode: Claude films every clip in Flow for you, or film them yourself in any video app.","Free Flow credits · needs Claude on a computer",()=>set("Flow"));
+  opt(tool!=="Story Panels" && tool!=="Film here","🎬","Use Google Flow","Director Mode: Claude films every clip in Flow for you, or film them yourself in any video app.","Uses your Google Flow credits · needs Claude on a computer",()=>set("Flow"));
   c.append(g); const kr=el("div","sr-row"); kr.style.marginTop="10px"; kr.append(srBtn("🔑 My keys","line sm",()=>keysOpen(()=>srDraw())), el("span","sr-hint","Your voice key (and video key later) live here.")); c.append(kr); box.append(c);
 }
 function srVoiceFor(name){
