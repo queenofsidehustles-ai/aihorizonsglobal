@@ -1904,20 +1904,22 @@ async function swCall(body){
   return fetch(SW_URL, { method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer "+(ss&&ss.session?ss.session.access_token:"") }, body:JSON.stringify(body) }).then(r=>r.json()).catch(()=>({ error:"Couldn't reach the writer. Check your internet and tap again." }));
 }
 async function swStatus(){ if(swInfo && swInfo.at>Date.now()-60000) return swInfo; const r=await swCall({ action:"status" }); swInfo={ on:!!r.on, left:r.left||{series:0,board:0}, at:Date.now() }; return swInfo; }
-function swLeftLine(n, what){ return n>0 ? n+" "+what+(n>1?"s":"")+" left today" : "You've used today's "+what+"s. More tomorrow, or use ChatGPT below."; }
+const SW_FULL="You've written a lot this month 🎉 Keep going in ChatGPT below. It works the same way.";
 // Big button that writes right here. kind: "series" or "board".
+function swOpenGpt(c){ setTimeout(()=>{ const d=c.parentElement&&c.parentElement.querySelector("details.sr-card"); if(d) d.open=true; }, 50); }
 function swCard(kind, title, onDone){
   const c=el("div","sr-card hot"), q=el("div","sr-q",title), say=el("p","sr-hint",""); say.style.marginTop="6px";
   const b=srBtn(kind==="series"?"✨ Write it here":"✨ Storyboard it here", null); const r=el("div","sr-row"); r.style.marginTop="10px"; r.append(b);
   c.append(q, Object.assign(el("p","sr-hint",kind==="series"?"Takes about 30 seconds. No ChatGPT needed.":"Takes about a minute. Every scene comes back as a card."),{style:"margin-top:4px"}), r, say);
-  b.disabled=true; swStatus().then(i=>{ const n=kind==="series"?i.left.series:i.left.board; if(!i.on){ c.hidden=true; return; } b.disabled=n<1; say.textContent=swLeftLine(n, kind==="series"?"series write":"storyboard"); if(n>0 && kind==="series" && sr.autoWrite){ sr.autoWrite=false; b.click(); } });
+  b.disabled=true; swStatus().then(i=>{ const n=kind==="series"?i.left.series:i.left.board; if(!i.on){ c.hidden=true; return; } b.disabled=n<1; if(n<1){ say.textContent=SW_FULL; swOpenGpt(c); } if(n>0 && kind==="series" && sr.autoWrite){ sr.autoWrite=false; b.click(); } });
   b.onclick=async()=>{
     b.disabled=true; srStop(); const t0=Date.now(); const tick=setInterval(()=>{ say.textContent=(kind==="series"?"Writing your series… ":"Planning every scene… ")+Math.round((Date.now()-t0)/1000)+"s. Keep this page open."; }, 1000);
     const x=sr.cur, res=await swCall(kind==="series" ? { action:"write_series", series_id:x&&x.id } : { action:"storyboard", series_id:x&&x.id, episode:srEp().n });
     clearInterval(tick); swInfo=null;
     if(res.ok){ say.textContent="Done ✓"; await onDone(); return; }
     b.disabled=false; srWatch();
-    say.textContent = res.error==="limit" ? swLeftLine(0, kind==="series"?"series write":"storyboard") : res.error==="busy" ? "The studio writer is very busy today. Use ChatGPT below for now." : res.error==="off" ? "Writing here is paused. Use ChatGPT below." : (res.error||"That didn't work. Tap again.");
+    if(res.error==="limit"){ b.disabled=true; swOpenGpt(c); }
+    say.textContent = res.error==="limit" ? SW_FULL : res.error==="busy" ? "The studio writer is very busy today. Use ChatGPT below for now." : res.error==="off" ? "Writing here is paused. Use ChatGPT below." : (res.error||"That didn't work. Tap again.");
   };
   return c;
 }
@@ -1983,7 +1985,7 @@ function srDrawWait(box){
   const ol=el("ol"); const l1=el("li"); l1.append("Open ChatGPT and start a new chat. Type ", el("b",null,"@Dream"), ", pick ", el("b",null,"Dream Cast"), "."); const l2=el("li"); l2.append("Say: "); l2.append(el("span","sr-say","Write my series")); const l3=el("li",null,"Read it. Ask for changes if you want. Then come back here. Your series will be waiting.");
   ol.append(l1,l2,l3); c.append(ol);
   const r=el("div","sr-row"); r.style.marginTop="14px"; r.append(srGpt(), srCopyBtn("Copy: Write my series","Write my series","sm"), srBtn("I'm back. Check now","line sm",()=>srCheck(false))); c.append(r);
-  c.append(Object.assign(el("p","sr-hint","Open ChatGPT only opens ChatGPT. Type @Dream and pick Dream Cast first, or nothing saves here. This page checks by itself every few seconds while it is open."),{style:"margin-top:10px"})); box.append(c);
+  c.append(Object.assign(el("p","sr-hint","Type @Dream and pick Dream Cast first, or nothing saves here. If ChatGPT writes it but it doesn't show here, say in that chat: @Dream save that. This page checks by itself while it's open."),{style:"margin-top:10px"})); box.append(c);
   const r2=el("div","sr-row"); r2.style.marginTop="12px"; const b=el("button","sr-back","Change my choices"); b.type="button"; b.onclick=()=>srGo("s1"); const b2=el("button","sr-back","All my series"); b2.type="button"; b2.onclick=()=>srGo("list"); r2.append(b,b2); box.append(r2);
   srWatch();
 }
@@ -2069,7 +2071,7 @@ function srDrawBoard(box){
     box.append(swCard("board", "This episode needs its storyboard", async()=>{ await srLoadScenes(); toast("Episode "+e.n+" storyboard is ready 🎬"); srDraw(); window.scrollTo(0,0); }));
     const c=el("details","sr-card"); c.style.marginTop="12px"; c.append(Object.assign(el("summary","sr-q","Prefer ChatGPT? Storyboard it there"),{style:"cursor:pointer"})); const ol=el("ol"); const l1=el("li"); l1.append("In your Dream Cast chat in ChatGPT, type @Dream, pick Dream Cast, then say: "); l1.append(el("span","sr-say",say)); ol.append(l1, el("li",null,"It plans every scene and saves them here as cards.")); c.append(ol);
     const rr=el("div","sr-row"); rr.style.marginTop="14px"; rr.append(srGpt(), srCopyBtn("Copy what to say", say, "sm"), srBtn("I'm back. Check now","line sm",()=>srCheck(false))); c.append(rr);
-    c.append(Object.assign(el("p","sr-hint","Open ChatGPT only opens ChatGPT. In the chat, type @Dream and pick Dream Cast first, or nothing saves here. A new chat for each episode works best."),{style:"margin-top:10px;font-weight:700"})); box.append(c); srWatch(); return;
+    c.append(Object.assign(el("p","sr-hint","Type @Dream and pick Dream Cast first, or nothing saves here. You can do every episode in the same chat: storyboard episode 2, episode 3… If ChatGPT writes it but it doesn't show here, say in that chat: @Dream save that"),{style:"margin-top:10px;font-weight:700"})); box.append(c); srWatch(); return;
   }
   const pnl = tool==="Story Panels";
   box.append(Object.assign(el("p","sr-hint","Step A: make a picture for every scene. Step B (bottom of this page): pick how your video moves and make it."),{style:"margin-top:10px;font-weight:700"}));
