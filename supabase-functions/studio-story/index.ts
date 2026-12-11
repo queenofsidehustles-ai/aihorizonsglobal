@@ -5,6 +5,9 @@
 // Actions (POST JSON, member's Supabase login in the Authorization header):
 //   start {key, series_id, episode, scene} → starts one scene picture; returns the kie.ai task id
 //   check {key, task_id, series_id, episode, scene} → asks kie.ai if it's ready; when ready, puts it on the scene card
+//   film {key, series_id, episode, scene, engine, seconds} → films the scene picture into a moving clip ("Film it here")
+//        engine: "lite" = Seedance, silent (studio adds the voices) · "sound" = Seedance, characters speak · "veo" = Google Veo 3.1, with sound
+//   film_check {key, task_id, series_id, episode, scene} → when the clip is ready, saves it on the scene card (story_scenes.clip_path)
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
@@ -12,6 +15,9 @@ const db = createClient(URL_, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth
 const KIE = "https://api.kie.ai/api/v1";
 const TEXT_MODEL = "google/nano-banana";
 const EDIT_MODEL = "google/nano-banana-edit";
+// Film it here (same models as Make it move in studio-make).
+const MOVE_LITE = "bytedance/seedance-2-mini";
+const MOVE_VEO = "veo-3-1";
 
 const ORIGINS = ["https://aihorizonsglobal.com", "https://www.aihorizonsglobal.com", "https://mydreamcaststudio.com", "https://www.mydreamcaststudio.com"];
 const cors = (req: Request) => {
@@ -70,12 +76,13 @@ async function signed(bucket: string, path: string, secs = 3600): Promise<string
   const { data } = await db.storage.from(bucket).createSignedUrl(path, secs);
   return data?.signedUrl ?? null;
 }
-async function grab(url: string): Promise<{ buf: Uint8Array; type: string } | null> {
+async function grab(url: string, video = false): Promise<{ buf: Uint8Array; type: string } | null> {
   let u: URL; try { u = new URL(url); } catch { return null; }
   if (u.protocol !== "https:") return null;
   const r = await fetch(u, { redirect: "follow" }); if (!r.ok) return null;
   const buf = new Uint8Array(await r.arrayBuffer());
-  if (buf.length < 1000 || buf.length > 25 * 1024 * 1024) return null;
+  if (buf.length < 1000 || buf.length > (video ? 80 : 25) * 1024 * 1024) return null;
+  if (video) return buf[4] === 0x66 && buf[5] === 0x74 && buf[6] === 0x79 && buf[7] === 0x70 ? { buf, type: "video/mp4" } : null;
   const type = buf[0] === 0x89 && buf[1] === 0x50 ? "image/png" : buf[0] === 0xff && buf[1] === 0xd8 ? "image/jpeg" : buf[0] === 0x52 && buf[8] === 0x57 ? "image/webp" : "";
   return type ? { buf, type } : null;
 }
@@ -164,6 +171,53 @@ Deno.serve(async (req) => {
     const { error } = await db.from("story_scenes").update({ picture_path: path, updated_at: new Date().toISOString() }).eq("id", sc.id).eq("user_id", uid);
     if (error) return out({ status: "failed", error: "Couldn't save it to the scene card. Tap again." });
     return out({ status: "done", credits: Number(r.data?.creditsConsumed) || null, url: await signed("scene-pictures", path) });
+  }
+
+  // ---- film: this scene's picture becomes a moving clip, on her own kie.ai key ----
+  if (a.action === "film") {
+    const sid = String(a.series_id || ""), epn = parseInt(String(a.episode), 10) || 0, n = parseInt(String(a.scene), 10) || 0;
+    if (!UUID.test(sid) || !epn || !n) return out({ error: "Pick a scene first." }, 400);
+    const { data: sc } = await db.from("story_scenes").select("id,who,line,action,film_prompt,picture_path").eq("series_id", sid).eq("user_id", uid).eq("episode", epn).eq("n", n).maybeSingle();
+    if (!sc) return out({ error: "That scene isn't saved yet. Refresh and try again." }, 404);
+    if (!sc.picture_path) return out({ error: `Scene ${n} needs its picture first.` });
+    const u = await signed("scene-pictures", sc.picture_path); if (!u) return out({ error: "Couldn't reach the scene picture. Tap again." });
+    const engine = a.engine === "veo" ? "veo" : a.engine === "sound" ? "sound" : "lite", sound = engine !== "lite";
+    const want = Number(a.seconds); const secs = Number.isFinite(want) && want > 0 ? Math.max(4, Math.min(15, Math.round(want))) : 5;
+    const speaks = sc.who && sc.line && !/^no one$/i.test(String(sc.who));
+    const what = clip(sc.film_prompt || sc.action, sound ? 1200 : 300);
+    const keep = "Keep everyone exactly as in the picture: same faces, skin tone, hair, bodies and outfits. Same place and light. No extra people. Each hand has five fingers. Nothing warps. No text or captions on screen.";
+    const prompt = sound
+      ? `Vertical 9:16 video starting from this exact picture. ${what}${speaks ? ` ${clip(sc.who, 60)} says: "${clip(sc.line, 300).replace(/"/g, "'")}" in a natural voice, lips in sync. Only ${clip(sc.who, 60)} speaks; everyone else keeps their lips still.` : " No one speaks."} ${keep} Natural room sound, no music.`
+      : `${what} Slow gentle camera movement. ${keep} No one talks.`.slice(0, 480);
+    const input = engine === "veo"
+      ? { prompt, image_urls: [u], aspect_ratio: "9:16", generation_type: "FIRST_AND_LAST_FRAMES_2_VIDEO", enable_translation: false }
+      : { prompt, first_frame_url: u, aspect_ratio: "9:16", resolution: "720p", duration: secs, generate_audio: sound };
+    const r = await kie(key, "/jobs/createTask", { model: engine === "veo" ? MOVE_VEO : MOVE_LITE, input });
+    if (r.code !== 200 || !r.data?.taskId) { console.log("film createTask failed", engine, r.code, r.msg); return out({ error: kieWhy(r.code, r.msg), detail: `kie.ai said: ${r.code} ${r.msg}`.slice(0, 200) }); }
+    return out({ ok: true, task_id: String(r.data.taskId) });
+  }
+
+  // ---- film_check: is the clip ready? When it is, save it on the scene card ----
+  if (a.action === "film_check") {
+    const tid = clip(a.task_id, 120), sid = String(a.series_id || ""), epn = parseInt(String(a.episode), 10) || 0, n = parseInt(String(a.scene), 10) || 0;
+    if (!tid || !UUID.test(sid) || !epn || !n) return out({ error: "Unknown clip." }, 400);
+    const { data: sc } = await db.from("story_scenes").select("id").eq("series_id", sid).eq("user_id", uid).eq("episode", epn).eq("n", n).maybeSingle();
+    if (!sc) return out({ error: "That scene isn't saved anymore." }, 404);
+    const r = await kie(key, `/jobs/recordInfo?taskId=${encodeURIComponent(tid)}`);
+    if (r.code !== 200) return out({ status: "working", note: kieWhy(r.code, r.msg) });
+    const state = String(r.data?.state || "");
+    if (state === "fail") return out({ status: "failed", error: kieWhy(0, String(r.data?.failMsg || "")).replace("picture", "clip") + (r.data?.failMsg ? ` (kie.ai: ${String(r.data.failMsg).slice(0, 120)})` : "") });
+    if (state !== "success") return out({ status: "working", progress: r.data?.progress ?? null });
+    let urls: string[] = [];
+    try { urls = JSON.parse(r.data?.resultJson || "{}").resultUrls || []; } catch { urls = []; }
+    const vid = urls[0] ? await grab(urls[0], true) : null;
+    if (!vid) return out({ status: "failed", error: "The clip was made but I couldn't bring it over. Tap Film again." });
+    const path = `${uid}/story/${sid}/e${epn}-s${n}-${Date.now()}.mp4`;
+    const up = await db.storage.from("my-videos").upload(path, vid.buf, { upsert: true, contentType: "video/mp4" });
+    if (up.error) return out({ status: "failed", error: "Couldn't save the clip. Tap again." });
+    const { error } = await db.from("story_scenes").update({ clip_path: path, filmed: true, updated_at: new Date().toISOString() }).eq("id", sc.id).eq("user_id", uid);
+    if (error) return out({ status: "failed", error: "Couldn't save the clip to the scene card. Tap again." });
+    return out({ status: "done", credits: Number(r.data?.creditsConsumed) || null, url: await signed("my-videos", path) });
   }
 
   return out({ error: "Unknown action." }, 400);
