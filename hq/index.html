@@ -548,6 +548,7 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
     <a href="#help" data-view="help"><span class="ic">?</span>Help desk</a>
     <a href="#store" data-view="store"><span class="ic">⬡</span>Add-on store</a>
     <a href="#host" data-view="host" id="hostNav" hidden><span class="ic">★</span>Host panel</a>
+    <a href="/partners/" id="affNav" target="_blank" rel="noopener" hidden><span class="ic">💸</span>Affiliates</a>
   </nav></aside>
 
   <main class="main" id="main">
@@ -1699,7 +1700,7 @@ async function boot(session){
   const { data, error } = await sb.rpc("my_access");
   const acc = (data && data[0]) || {};
   if(error || !acc.member){ $("pendingEmail").textContent = me.email; $("gatePending").hidden=false; $("statusText").textContent="ACCESS PENDING"; return; }
-  isHost = !!acc.host; $("hostNav").hidden = !isHost;
+  isHost = !!acc.host; $("hostNav").hidden = !isHost; $("affNav").hidden = !isHost;
   try{ const { data:cs } = await sb.rpc("can_set_samples"); canSample = cs===true; }catch(e){ canSample = isHost; }
   if(isHost){ sb.from("help_requests").select("id",{count:"exact",head:true}).eq("status","open").then(({count})=>{ if(count){ $("hostNav").lastChild.textContent = "Host panel ("+count+")"; toast(count+" help request"+(count>1?"s":"")+" waiting for you"); } }); }
   $("app").hidden=false; $("statusText").textContent= hqView==="dc" ? "STUDIO OPEN" : "COMMAND DECK ONLINE";
