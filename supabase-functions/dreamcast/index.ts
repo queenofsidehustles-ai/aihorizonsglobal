@@ -832,8 +832,8 @@ async function canAttach(uid: string): Promise<boolean> {
   try { const { data } = await db.auth.admin.getUserById(uid); ok = ATTACH_TESTERS.includes(String(data?.user?.email || "").toLowerCase()); } catch { return false; }
   attachCache.set(uid, ok); return ok;
 }
-const PANEL_URI = "ui://dreamcast/attach-v2.html";
-const PANEL_URIS = [PANEL_URI, "ui://dreamcast/attach-v1.html"]; // chats that haven't refreshed the plug-in still ask for v1
+const PANEL_URI = "ui://dreamcast/attach-v3.html";
+const PANEL_URIS = [PANEL_URI, "ui://dreamcast/attach-v2.html", "ui://dreamcast/attach-v1.html"]; // chats that haven't refreshed the plug-in still ask for an older one
 const PANEL_MIME = "text/html;profile=mcp-app";
 const PANEL_META = { ui: { resourceUri: PANEL_URI }, "openai/outputTemplate": PANEL_URI };
 const PANEL_HTML = `<!doctype html><html><head><meta charset="utf-8"><style>
@@ -855,7 +855,7 @@ b{color:#f4c96b}#pics{display:flex;gap:8px;margin-top:10px}#pics img{height:84px
     try{
       say.textContent="Adding "+r.name+"'s pictures to this chat…";
       var ids=[]; for(var n=0;n<r.pics.length;n++){ var u=await oa().uploadFile(file(r.pics[n])); if(!u||!u.fileId) throw new Error("no file id"); ids.push(u.fileId); }
-      oa().setWidgetState({modelContent:"Reference pictures of "+r.name+" are attached, in this order: "+r.pics.map(function(p){return p.label;}).join(", ")+".",privateContent:{done:r.key},imageIds:ids});
+      oa().setWidgetState({modelContent:"Reference pictures of "+r.name+" are attached, in this order: "+r.pics.map(function(p){return p.label;}).join(", ")+". When she says go, make item 1 from these Dream Cast instructions.\\n\\n"+r.brief,privateContent:{done:r.key},imageIds:ids});
       ready(r);
     }catch(e){ manual(r,String(e&&e.message||e).slice(0,80)); return; }
     // The member sends the next message herself. One sent by this panel reached ChatGPT without the pictures (tested 2026-12-12).
@@ -876,8 +876,9 @@ async function attachResult(text: string, chars: Char[]): Promise<Record<string,
   const pics = [face && { label: "face close-up", name: `${c.name} face.jpg`, data: face }, sheet && { label: "character sheet", name: `${c.name} sheet.jpg`, data: sheet }].filter(Boolean) as { label: string }[];
   if (!pics.length) return null;
   const what = pics.map((p) => p.label).join(" and ");
-  const wait = `STOP: do NOT make a picture in this reply. A Dream Cast panel is adding ${c.name}'s ${what} to this chat as real pictures, and you can only see them after her next message. Reply only with: "When the panel says ${c.name}'s pictures are ready, type go." and end your turn. When she says go (or anything like it), look at the attached ${what} and make item 1 from the instructions below, then save it to Dream Cast. Don't call my_shoot_list again for item 1. Use those pictures as the exact reference: if the written description disagrees with them (face shape, skin tone, age, hair), follow the pictures. If you can't see them then, say so and ask her to attach them. Never draw ${c.name} from words alone.\n\n`;
-  return { content: [{ type: "text", text: wait + text }], structuredContent: { character: c.name, pictures: pics.length }, _meta: { dreamcastRefs: { key: crypto.randomUUID(), name: c.name, pics } } };
+  const wait = `STOP: do NOT make a picture in this reply. A Dream Cast panel is adding ${c.name}'s ${what} to this chat as real pictures, and you can only see them after her next message. Reply only with: "When the panel says ${c.name}'s pictures are ready, type go." and end your turn. When she says go (or anything like it), look at the attached ${what} and make item 1 from the instructions below, then save it to Dream Cast. Don't call my_shoot_list again for item 1. Use those pictures as the exact reference: if the written description disagrees with them (face shape, skin tone, age, hair), follow the pictures. Match her hair exactly (color, length, texture, hairline), her age, her makeup level and her jewelry (size and shape). If you can't see them then, say so and ask her to attach them. Never draw ${c.name} from words alone.\n\n`;
+  // The scene goes in structuredContent too: with only a name there, ChatGPT said it never got the scene (2026-12-12).
+  return { content: [{ type: "text", text: wait + text }], structuredContent: { character: c.name, pictures: pics.length, instructions: wait + text }, _meta: { dreamcastRefs: { key: crypto.randomUUID(), name: c.name, pics, brief: text } } };
 }
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json" } });
@@ -981,7 +982,7 @@ Deno.serve(async (req) => {
     try {
       if (m.method === "initialize") {
         const want = (m.params?.protocolVersion as string) || VERSIONS[0];
-        out.push({ jsonrpc: "2.0", id: m.id, result: { protocolVersion: VERSIONS.includes(want) ? want : VERSIONS[1], capabilities: { tools: { listChanged: false }, resources: {} }, serverInfo: { name: "dream-cast", title: "Dream Cast", version: "1.7.1" }, instructions: INSTRUCTIONS } });
+        out.push({ jsonrpc: "2.0", id: m.id, result: { protocolVersion: VERSIONS.includes(want) ? want : VERSIONS[1], capabilities: { tools: { listChanged: false }, resources: {} }, serverInfo: { name: "dream-cast", title: "Dream Cast", version: "1.7.2" }, instructions: INSTRUCTIONS } });
       } else if (m.method === "ping") {
         out.push({ jsonrpc: "2.0", id: m.id, result: {} });
       } else if (m.method === "tools/list") {
