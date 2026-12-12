@@ -3,7 +3,7 @@
 // and the series look (Realistic, 3D animated, Comic) decides the style. The "real photo" line is only added for Realistic.
 // The member's own kie.ai key comes from her device with every request. It is used for that one call and never stored.
 // Actions (POST JSON, member's Supabase login in the Authorization header):
-//   start {key, series_id, episode, scene} → starts one scene picture; returns the kie.ai task id
+//   start {key, series_id, episode, scene, engine} → engine "gpt" = ChatGPT engine, anything else = Budget (Nano Banana). Starts one scene picture; returns the kie.ai task id
 //   check {key, task_id, series_id, episode, scene} → asks kie.ai if it's ready; when ready, puts it on the scene card
 //   film {key, series_id, episode, scene, engine, seconds} → films the scene picture into a moving clip ("Film it here")
 //        engine: "lite" = Seedance, silent (studio adds the voices) · "sound" = Seedance, characters speak · "veo" = Google Veo 3.1, with sound
@@ -15,6 +15,9 @@ const db = createClient(URL_, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth
 const KIE = "https://api.kie.ai/api/v1";
 const TEXT_MODEL = "google/nano-banana";
 const EDIT_MODEL = "google/nano-banana-edit";
+// The engine behind ChatGPT pictures, about 5 cents. Same settings as studio-make.
+const GPT_TEXT = "gpt-image-2-6/sunburst-text-to-image";
+const GPT_EDIT = "gpt-image-2-6/sunburst-image-to-image";
 // Film it here (same models as Make it move in studio-make).
 const MOVE_LITE = "bytedance/seedance-2-mini";
 const MOVE_VEO = "veo-3-1";
@@ -90,6 +93,22 @@ async function grab(url: string, video = false): Promise<{ buf: Uint8Array; type
 type CastMember = { name: string; look?: string; about?: string };
 type Char = { id: string; name: string; lock: string; sheet_path: string | null; face_path: string | null };
 
+// Who is really in a scene picture. Whole names only ("jewellery" is not the Jeweller, "hawkers" is not the Hawker),
+// taken from the picture itself, so someone only mentioned in the action isn't drawn in.
+const TITLE = /^(mr|mrs|ms|miss|dr|sir|lady|lord|chief|king|queen|prince|princess|honourable|honorable|hon|bishop|pastor|reverend|rev|father|mother|sister|brother|auntie|aunty|aunt|uncle|madam|madame|maame|mama|papa|detective|officer|captain|judge|professor|prof|alhaji|alhaja)\.?$/i;
+const hasName = (text: string, name: string) => new RegExp(`(?<![\\p{L}\\p{N}])${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}])`, "iu").test(text);
+const callName = (name: string) => { const w = name.trim().split(/\s+/); return w.length > 1 && TITLE.test(w[0]) ? w[1] : w[0]; };
+function peopleIn<T extends { name: string }>(cast: T[], text: string): T[] {
+  const full = (c: T) => { const w = c.name.trim().split(/\s+/); return hasName(text, c.name.trim()) || (w.length > 2 && TITLE.test(w[0]) && hasName(text, `${w[0]} ${w[w.length - 1]}`)); };
+  const same = (a: T, b: T) => callName(a.name).toLowerCase() === callName(b.name).toLowerCase();
+  return cast.filter((c) => c.name && (full(c) || (hasName(text, callName(c.name)) && !cast.some((o) => o !== c && o.name && same(o, c) && full(o)))));
+}
+function sceneCast<T extends { name: string }>(cast: T[], sc: { picture_prompt?: string | null; who?: string | null; action?: string | null }): T[] {
+  const attach = (/^\s*ATTACH:\s*([^\u2014\n]+)\u2014/.exec(sc.action || "") || [])[1] || "";
+  for (const t of [`${sc.picture_prompt || ""} . ${attach}`, sc.who || "", sc.action || ""]) { const hit = peopleIn(cast, t); if (hit.length) return hit; }
+  return /^\s*(no one|nobody|none)?\s*$/i.test(sc.who || "") ? [] : cast.slice(0, 2);
+}
+
 Deno.serve(async (req) => {
   const CORS = cors(req);
   const out = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...CORS, "Content-Type": "application/json" } });
@@ -115,36 +134,46 @@ Deno.serve(async (req) => {
 
     const { data: sr } = await db.from("story_series").select("id,title,choices,cast_list").eq("id", sid).eq("user_id", uid).maybeSingle();
     if (!sr) return out({ error: "I couldn't find that series. Refresh and try again." }, 404);
-    const { data: sc } = await db.from("story_scenes").select("id,n,who,action,picture_prompt").eq("series_id", sid).eq("user_id", uid).eq("episode", epn).eq("n", n).maybeSingle();
+    const { data: sc } = await db.from("story_scenes").select("id,n,place,who,action,picture_prompt").eq("series_id", sid).eq("user_id", uid).eq("episode", epn).eq("n", n).maybeSingle();
     if (!sc) return out({ error: "That scene isn't saved yet. Refresh and try again." }, 404);
     const { data: chars } = await db.from("characters").select("id,name,lock,sheet_path,face_path").eq("user_id", uid) as { data: Char[] | null };
 
-    // Who is in it: the cast members named in the scene (or the first two), with her saved look when she built them.
+    const engine = a.engine === "gpt" ? "gpt" : "budget"; // older pages send nothing and stay on Budget
     const cast: CastMember[] = Array.isArray(sr.cast_list) ? sr.cast_list : [];
-    const text = `${sc.picture_prompt || ""} ${sc.who || ""} ${sc.action || ""}`.toLowerCase();
-    const named = cast.filter((c) => c.name && text.includes(String(c.name).toLowerCase().split(" ")[0]));
-    const inScene = (named.length ? named : cast.slice(0, 2)).slice(0, 3);
-    const images: string[] = []; const refs: string[] = [];
-    const looks: string[] = [];
+    const inScene = sceneCast(cast, sc).slice(0, 3);
+    const lk = lookOf(sr.choices as Record<string, unknown> | null);
+    const images: string[] = [], refs: string[] = [], looks: string[] = [];
     for (const c of inScene) {
       const saved = (chars || []).find((x) => x.name.toLowerCase() === String(c.name).toLowerCase());
-      if (saved?.sheet_path) {
-        const u = await signed("character-sheets", saved.sheet_path);
-        if (u) { images.push(u); refs.push(`picture ${images.length} is ${c.name}'s character sheet`); }
-      }
+      const face = saved?.face_path ? await signed("scene-pictures", saved.face_path) : null;
+      if (face) { images.push(face); refs.push(`Picture ${images.length}: close-up of ${c.name}'s face.`); }
+      const sheet = saved?.sheet_path ? await signed("character-sheets", saved.sheet_path) : null;
+      if (sheet) { images.push(sheet); refs.push(`Picture ${images.length}: ${c.name}'s character sheet (ONE person from several angles).`); }
       looks.push(saved ? `${c.name}: ${saved.lock}` : `${c.name}: ${c.look || c.about || ""}`);
     }
+    // Same place, same people, earlier in this episode: that picture sets the outfits and the room, so they don't change from scene to scene.
+    let before = 0;
+    if (inScene.length && sc.place) {
+      const { data: prev } = await db.from("story_scenes").select("n,place,who,action,picture_prompt,picture_path").eq("series_id", sid).eq("user_id", uid).eq("episode", epn).lt("n", n).not("picture_path", "is", null).order("n");
+      const here = (v: unknown) => clip(v, 200).toLowerCase(); let best = 0, path = "";
+      for (const q of prev || []) { if (here(q.place) !== here(sc.place)) continue; const k = sceneCast(cast, q).filter((m) => inScene.some((c) => c.name === m.name)).length; if (k > best) { best = k; path = q.picture_path; before = q.n; } }
+      const u = path ? await signed("scene-pictures", path) : null;
+      if (u) { images.push(u); refs.push(`Picture ${images.length}: an earlier scene in this same place. Use it ONLY for the room and for the clothes of the people who are in both scenes, unless SCENE names different clothes. Never copy a face, hair or body from it, and do not repeat its pose or camera angle.`); } else before = 0;
+    }
 
-    const lk = lookOf(sr.choices as Record<string, unknown> | null);
     const tail = (lk === "Realistic" ? await avoidText() : "Vertical 9:16. No text, speech bubbles, logos or watermarks.") + " Never show real brand names, logos or writing on clothes, boxes, signs or products.";
     const refLine = refs.length
-      ? `The attached pictures are character sheets (${refs.join("; ")}). Each sheet shows ONE person from several angles. Use each sheet for that person's face shape, skin tone, hair and build${lk === "Realistic" ? "" : ", drawn in the style below"}. The sheets set only faces, skin, hair and bodies, never the clothes: dress everyone for the scene.\n\n`
+      ? `ATTACHED PICTURES, in order:\n${refs.join("\n")}\nThe close-up and the sheet are the truth for that person: copy the face shape, eyes, nose, lips, skin tone, hair length and texture, age and build exactly${lk === "Realistic" ? "" : ", drawn in the style below"}. If any written words disagree with them, follow the pictures. Do not beautify, lighten skin, slim, or change anyone's age. Sheets never set the clothes: dress everyone for the scene.\n\n`
       : "";
-    const prompt = `${refLine}SCENE: ${clip(sc.picture_prompt || sc.action, 3000)}\n\nSTYLE (every picture in this series): ${STYLE[lk]}\n\nWho is in it (keep each person exactly like this):\n${looks.join("\n")}\n\nShow each person only once. No extra people. ${tail}`;
+    const who = looks.length ? `Who is in it:\n${looks.join("\n")}\n\nShow each of these people only once. Add other people only if SCENE mentions them, in the background, and never looking like the people above. Show the moment as it happens, not a posed photo: people look at the camera only if SCENE says so.` : "Show only what SCENE describes.";
+    const prompt = `${refLine}SCENE: ${clip(sc.picture_prompt || sc.action, 3000)}\n\nSTYLE (every picture in this series): ${STYLE[lk]}\n\n${who} ${tail}`.slice(0, 18000);
 
-    const model = images.length ? EDIT_MODEL : TEXT_MODEL;
-    const input = { prompt: prompt.slice(0, 5000), ...(images.length ? { image_urls: images } : {}), output_format: "png", aspect_ratio: "9:16" };
+    const model = engine === "gpt" ? (images.length ? GPT_EDIT : GPT_TEXT) : images.length ? EDIT_MODEL : TEXT_MODEL;
+    const input = engine === "gpt"
+      ? { prompt, ...(images.length ? { input_urls: images } : {}), aspect_ratio: "9:16", resolution: "1K", quality: "high", output_format: "png" }
+      : { prompt, ...(images.length ? { image_urls: images } : {}), output_format: "png", aspect_ratio: "9:16" };
     const r = await kie(key, "/jobs/createTask", { model, input });
+    console.log("scene", epn, n, engine, inScene.length, "people", images.length, "pictures", before ? `outfits from scene ${before}` : "");
     if (r.code !== 200 || !r.data?.taskId) { console.log("createTask failed", r.code, r.msg); return out({ error: kieWhy(r.code, r.msg), detail: `kie.ai said: ${r.code} ${r.msg}`.slice(0, 200) }); }
 
     return out({ ok: true, task_id: String(r.data.taskId) });
