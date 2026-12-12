@@ -18,8 +18,7 @@ const KIE = "https://api.kie.ai/api/v1";
 const TEXT_MODEL = "google/nano-banana";      // a picture from words only (first try-on)
 const EDIT_MODEL = "google/nano-banana-edit"; // a picture from a reference picture (sheet, changes, scenes)
 const PRO_MODEL = "nano-banana-pro";          // stronger likeness, about 9 cents (Post ideas "Pro look")
-const GPT_MODEL = "gpt-image-2-6/sunburst-image-to-image"; // the picture maker ChatGPT uses. Billed by size, so the real cost is saved in make_jobs.credits
-const GPT_TESTERS = ["queenofsidehustles@gmail.com", "sosaidemo@gmail.com"]; // testing: only these accounts can use it
+const GPT_MODEL = "gpt-image-2-6/sunburst-image-to-image"; // the engine behind ChatGPT pictures and the main "Make it here" button, about 5 cents. Billed by size, so the real cost is saved in make_jobs.credits
 // Make it move (picture → short clip). "lite" = Seedance lite, silent, cheapest; "veo" = Google Veo 3.1, with sound.
 const MOVE_LITE = "bytedance/seedance-2-mini"; // cheapest current Seedance on kie.ai (v1-lite and 1.5 Pro were retired, Dec 2026)
 const MOVE_VEO = "veo-3-1";
@@ -275,10 +274,7 @@ Deno.serve(async (req) => {
       } else if (/^https:\/\/[^\s]+$/.test(String(a.product_url || ""))) prod = String(a.product_url).slice(0, 2000);
       if (prod) images.push(prod);
       if (a.quality === "pro") model = PRO_MODEL;
-      if (a.quality === "gpt") {
-        if (!GPT_TESTERS.includes(String(user.email || "").toLowerCase())) return out({ error: "ChatGPT quality isn't open yet." }, 403);
-        model = GPT_MODEL;
-      }
+      if (a.quality === "gpt" && !trial) model = GPT_MODEL; // free pictures are paid by the studio, so they stay on the Budget engine
       const scene = shoot ? shoot.scene : clip(a.scene, 4000);
       if (!scene) return out({ error: "Pick a scene first." }, 400);
       job.scene = scene; job.title = shoot ? shoot.title : (clip(a.title, 200) || "My picture");

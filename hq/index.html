@@ -163,6 +163,8 @@ ol.steps.easy{font-size:15.5px;gap:10px}
 .cb-sheet img{width:100%;border-radius:10px;display:block;background:#0a0f1a}
 .vc-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;padding:6px 8px;border-radius:10px;background:rgba(155,230,255,.07)}
 .vc-row .vc-lbl{flex:1;min-width:0}
+.ways{margin:0 0 14px;border:1px solid var(--line);border-radius:16px;background:var(--panel);padding:14px}.ways h2{margin:0 0 10px;font-size:18px}.ways-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:10px}.ways-g>div{border:1px solid var(--line);border-radius:12px;padding:12px}.ways-g>.top1{border:2px solid var(--neon)}.ways-g b{display:block}.ways-g .amt{font-weight:700;font-size:14px;margin:2px 0 6px}.ways-g p{margin:0;font-size:14px;line-height:1.45}.ways-g a{display:inline-block;margin-top:8px;font-weight:700;font-size:14px}
+.btn .cost{display:block;font-weight:600;font-size:12px;opacity:.85;margin-top:2px}
 .mk-alt{margin:0 0 14px}.mk-alt>summary{cursor:pointer;font-weight:700;font-size:14px;padding:10px 12px;border:1px dashed #d9cfd6;border-radius:12px;list-style:none}.mk-alt[open]>summary{margin-bottom:10px}
 .mk-box{border:1px solid #f0c9e4;border-radius:14px;padding:12px;margin:0 0 14px;background:#fff7fc}
 .mk-img{width:100%;max-width:300px;border-radius:14px;display:block;margin:10px 0;background:#f3eef2}
@@ -673,6 +675,7 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
       <div class="studio-tabs" data-tabs></div>
       <div class="hero"><div class="eyebrow">● Dream Cast · Step 2</div><h1>Post ideas</h1><p>300+ ready-written scene ideas, sorted by what you want to post. Pick who's starring, tap a goal, then tap <b>✨ Make it here</b> on any idea. The picture lands in My creations in about a minute.</p></div>
       <div class="sc-who-row"><b>Who's starring?</b> <div class="chips" id="scWho"><span class="tiny">Loading…</span></div></div>
+      <div class="ways" data-ways></div>
       <div class="panel" id="sceneToday" style="margin-bottom:12px" hidden></div>
       <h2 style="margin:6px 0 4px">What do you want to post?</h2>
       <p class="tiny" style="margin:0 0 10px">Pick one, then narrow it down or search. Every idea has ✨ Make it here.</p>
@@ -681,7 +684,7 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
       <div class="chips" id="sceneChips"></div>
       <p class="tiny" id="sceneCount" style="margin:6px 0 10px"></p>
       <div class="grid" id="sceneGrid"></div>
-      <details class="mk-alt" style="margin:18px 0 0"><summary>Prefer ChatGPT? Your shoot list, copy-paste prompts and extra tools</summary>
+      <details class="mk-alt" id="gptWay" style="margin:18px 0 0"><summary>Prefer ChatGPT? Your shoot list, copy-paste prompts and extra tools</summary>
       <div class="panel cb-out" style="margin-bottom:12px">
         <h2>🎬 Your shoot list</h2>
         <div id="shootList" style="margin-top:12px"><span class="tiny">Loading…</span></div>
@@ -692,7 +695,7 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
             <li>Attach her <b>face close-up</b> and her <b>character sheet</b> (tap <b>+</b> → <b>Add from library</b>, type her name). Not in your library? Download them from the studio first. Once per chat is enough.</li>
             <li>Then say: <b>Make my shoot list</b> <button class="btn ghost" type="button" id="shootCopy" data-label="Copy" style="padding:4px 10px;font-size:13px">Copy</button></li>
           </ol>
-          <p class="tiny" style="margin:0 0 10px">Don't skip the pictures: without them ChatGPT guesses her face from words. Want no attaching at all? Tap <b>✨ Make it here</b> on a scene instead.</p>
+          <p class="tiny" style="margin:0 0 10px">Don't skip the pictures: without them ChatGPT guesses her face from words. Her face may still need a fix or two: tell ChatGPT what to change. Want no attaching at all? Tap <b>✨ Make it here</b> on a scene instead (about 5¢).</p>
           <a class="btn" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer" style="text-decoration:none;text-align:center;display:inline-block">Open ChatGPT</a>
         </div>
       </div>
@@ -851,7 +854,8 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
     <section data-pane="drops" hidden>
       <div class="studio-tabs" data-tabs></div>
       <p class="tiny" style="margin:-4px 0 10px">Pick who's in the shoot, then tap <b>✨ Make it here</b> on any look. Want more ideas? <a href="#scenes">300+ Post ideas →</a></p>
-      <iframe class="drops-frame" id="dropsFrame" title="Scene Drops" data-src="drops/index.html?v=20261209a" allow="clipboard-write; fullscreen" loading="lazy"></iframe>
+      <div class="ways" data-ways></div>
+      <iframe class="drops-frame" id="dropsFrame" title="Scene Drops" data-src="drops/index.html?v=20261212a" allow="clipboard-write; fullscreen" loading="lazy"></iframe>
     </section>
 
     <!-- STORY ROOM -->
@@ -2242,7 +2246,7 @@ function keysOpen(onDone, only){
         sv.onclick=()=>{ const v=inp.value.trim(); if(v.length<20){ toast("That looks too short. Copy the whole key."); return; } set(v); toast("Key saved ✓"); draw(); }; k.append(inp, sv); }
       box.append(k); };
     if(only!=="kie") card("🎙 Voice key (Google, free)", "Gives your characters their voices.", ["", "Tap Create API key and pick Create API key in new project (a new project stays free), then Copy.", "Paste it below and tap Save. It's saved on this device only: on a new phone or browser, paste it again."], ["Google AI Studio","https://aistudio.google.com/apikey"], vcKeyGet, vcKeySet);
-    if(only!=="voice") card("🎨 Picture and video key (kie.ai)", "Makes your pictures and character sheets right here (about 2¢ a picture), and next, real movement. You add credits on kie.ai and pay kie.ai directly, never us.", ["", "Add a few dollars of credits first (about $5 makes a lot of pictures).", "Find API Key in your account, then Copy.", "Paste it below and tap Save."], ["kie.ai","https://kie.ai"], kieKeyGet, v=>{ try{ v?localStorage.setItem(KIE_KEY,v):localStorage.removeItem(KIE_KEY); }catch(e){} if(v) mkCheckKey(); });
+    if(only!=="voice") card("🎨 Picture and video key (kie.ai)", "Makes your pictures and character sheets right here (about 2¢ to 5¢ a picture), and next, real movement. You add credits on kie.ai and pay kie.ai directly, never us.", ["", "Add a few dollars of credits first (about $5 makes a lot of pictures).", "Find API Key in your account, then Copy.", "Paste it below and tap Save."], ["kie.ai","https://kie.ai"], kieKeyGet, v=>{ try{ v?localStorage.setItem(KIE_KEY,v):localStorage.removeItem(KIE_KEY); }catch(e){} if(v) mkCheckKey(); });
     const done=el("button","btn","Done"); done.type="button"; done.style.marginTop="10px"; done.onclick=close; box.append(done); };
   draw();
 }
@@ -2315,8 +2319,10 @@ async function mkRun(body, say, retried){
   const again = async () => { if(say) say("kie.ai is busy. Trying again in 20s…"); await mkSleep(20000); return mkRun(body, say, true); };
   if(!s.ok){ const busy=mkBusy(s.error+" "+(s.detail||"")); if(!retried && busy) return again(); mkErr(busy ? MK_DOWN : (s.error||"Couldn't start. Tap again.")); if(say) say(""); return null; }
   if(say) say("Making it… about a minute");
+  if(s.trial && body.quality==="gpt") toast("This one is free 🎉 Free pictures use the Budget engine. Add your kie.ai key for the ChatGPT engine.");
   const r = await mkWait(s.job_id, say, true);
   if(r && r.failed){ const busy=mkBusy(r.error); if(!retried && busy) return again(); mkErr(busy ? MK_DOWN : (r.error||"That one didn't work. Tap again. It cost nothing.")); return null; }
+  if(r && s.trial) r.trial = true;
   if(r && !retried && (body.mode==="scene" || body.mode==="move") && !body.quiet) mkOk(body.mode==="move" ? "Your clip is ready ✓" : "Your picture is ready ✓");
   return r;
 }
@@ -2447,17 +2453,17 @@ function mkFillBlanks(text){
 async function mkScene(s, card, btn, quality){
   if(!scWho){ toast("Pick who's starring first (top of this page)."); return; }
   if(!scWho.sheet_path){ toast(scWho.name+" needs a character sheet first (Step 1)."); return; }
-  btn.disabled = true; const label = btn.textContent;
+  btn.disabled = true; const label = btn.innerHTML;
   const scene = mkFillBlanks(s[2]); if(scene===null){ btn.disabled=false; return; }
-  const r = await mkRun({ mode:"scene", character_id:scWho.id, title:s[1], scene, category:s[0], quality:quality||"" }, t=>{ btn.textContent = t || label; });
-  btn.disabled = false; btn.textContent = label;
+  const r = await mkRun({ mode:"scene", character_id:scWho.id, title:s[1], scene, category:s[0], quality:quality||"" }, t=>{ if(t) btn.textContent = t; else btn.innerHTML = label; });
+  btn.disabled = false; btn.innerHTML = label;
   if(!r || !r.url) return;
   const old = card.querySelector(".mk-img"); if(old) old.remove();
   const a = el("a"); a.href = r.url; a.target = "_blank"; a.rel = "noopener"; const im = el("img","mk-img"); im.src = r.url; im.alt = s[1]; a.append(im);
-  const p = el("p","tiny","Saved in "); const m = el("a",null,"My creations →"); m.href = "#creations"; p.append(m); if(quality==="gpt" && mkCost(r)) p.append(" · This one used "+mkCost(r));
-  btn.after(a, p); if(!quality) btn.textContent = "↻ Make another"; toast("Saved in My creations ✓");
+  const p = el("p","tiny","Saved in "); const m = el("a",null,"My creations →"); m.href = "#creations"; p.append(m); if(quality==="gpt" && !r.trial && mkCost(r)) p.append(" · This one used "+mkCost(r));
+  btn.after(a, p); if(quality==="gpt") btn.firstChild.textContent = "↻ Make another "; toast("Saved in My creations ✓");
 }
-// What kie.ai really charged (1 credit = half a cent). Shown on the ChatGPT quality test.
+// What kie.ai really charged (1 credit = half a cent). Shown after a ChatGPT-engine picture, since its price moves a little.
 function mkCost(r){ return r && r.credits ? r.credits+" kie.ai credits, about "+(Math.round(r.credits*5)/10)+"¢" : ""; }
 // Step 1: make her, change her, keep her (sheet), all here.
 const mkCb = { cid:null, job:null, changes:[] };
@@ -3397,7 +3403,7 @@ async function loadCreations(){
         if(x.character_id) f.append(mkMoveBox(x));
         if(canSample){ f.append(sampleBtn(x,"image")); if(x.video_path) f.append(sampleBtn(x,"video")); }
         if(x.character_id){ const fc = el("button","btn ghost","🙂 Use as face"); fc.type="button"; fc.title="Use this picture as "+(who?who.name:"this character")+"'s face in every new picture"; fc.style.cssText="padding:2px 8px;font-size:12px;margin:4px 4px 0 0"; fc.onclick=async()=>{ fc.disabled=true; const { data:ss } = await sb.auth.getSession(); const r = await fetch(MK_URL,{ method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer "+(ss&&ss.session?ss.session.access_token:""), apikey:SB_KEY }, body:JSON.stringify({ action:"set_face", shoot_id:x.id }) }).then(r=>r.json()).catch(()=>({})); fc.disabled=false; toast(r.ok ? "Face saved ✓ New pictures of "+(who?who.name:"this character")+" will match it" : (r.error||"Couldn't save. Tap again.")); }; f.append(fc); }
-        if(x.character_id && x.category!=="Saved from ChatGPT"){ const rd = el("button","btn ghost","↻ Redo"); rd.type="button"; rd.style.cssText="padding:2px 8px;font-size:12px;margin-top:4px"; rd.onclick=async()=>{ rd.disabled=true; const r = await mkRun({ mode:"scene", shoot_id:x.id }, t=>{ rd.textContent = t || "↻ Redo"; }); rd.disabled=false; rd.textContent="↻ Redo"; if(r){ toast("New version saved in My creations ✓"); loadCreations(); } }; f.append(rd); }
+        if(x.character_id && x.category!=="Saved from ChatGPT"){ const rd = el("button","btn ghost","↻ Redo · about 5¢"); rd.type="button"; rd.style.cssText="padding:2px 8px;font-size:12px;margin-top:4px"; rd.onclick=async()=>{ rd.disabled=true; const r = await mkRun({ mode:"scene", shoot_id:x.id, quality:"gpt" }, t=>{ rd.textContent = t || "↻ Redo · about 5¢"; }); rd.disabled=false; rd.textContent="↻ Redo · about 5¢"; if(r){ toast("New version saved in My creations ✓"); loadCreations(); } }; f.append(rd); }
         { const del=el("button","btn ghost","🗑 Delete"); del.type="button"; del.style.cssText="padding:2px 8px;font-size:12px;margin:4px 4px 0 0";
           del.onclick=async()=>{ if(!del.dataset.sure){ del.dataset.sure="1"; del.textContent="Tap again to delete"+(x.video_path?" (picture and clip)":""); setTimeout(()=>{ del.dataset.sure=""; del.textContent="🗑 Delete"; },4000); return; }
             del.disabled=true; const { error } = await sb.from("shoot_list").delete().eq("id", x.id).eq("user_id", me.id);
@@ -3412,12 +3418,22 @@ async function loadCreations(){
 function mcFilter(box){ const q=mcQ.trim().toLowerCase(); let n=0;
   box.querySelectorAll("details.mc-who").forEach(d=>{ const hit=!q || d.dataset.name.includes(q); d.hidden=!hit; if(hit) n++; });
   let m=box.querySelector(".mc-none"); if(!n && q){ if(!m){ m=el("p","tiny mc-none"); box.append(m); } m.textContent="No character named “"+mcQ.trim()+"”."; } else if(m) m.remove(); }
+// The three ways to make a picture, side by side. Shown on Make pictures and Post ideas.
+function drawWays(){
+  document.querySelectorAll("[data-ways]").forEach(w=>{
+    w.innerHTML = `<h2>3 ways to make your picture</h2><div class="ways-g">
+      <div class="top1"><b>✨ Make it here</b><div class="amt">About 5¢ · one tap</div><p>Same picture engine as ChatGPT. We send her close-up, her sheet and the scene for you, so there's nothing to upload.</p></div>
+      <div><b>💰 Budget version</b><div class="amt">About 2¢ · one tap</div><p>Uses Google's Nano Banana engine. Nothing to upload. Good for trying ideas before you pick a favorite.</p></div>
+      <div><b>💬 Make it in ChatGPT</b><div class="amt">No extra charge · more steps</div><p>Uses your own ChatGPT account and its picture limits. You upload her close-up and sheet, then ask for the scene. Her face may need a fix or two.</p><a href="#scenes" data-gptway>Show me the steps →</a></div>
+    </div><p class="tiny" style="margin:10px 0 0">The 5¢ and 2¢ prices are paid to kie.ai with your own key, never to us. Prices can change a little.</p>`; });
+}
+drawWays();
+document.addEventListener("click", e=>{ if(!e.target.closest("[data-gptway]")) return; const d=$("gptWay"); d.open=true; setTimeout(()=>d.scrollIntoView({ behavior:"smooth", block:"start" }), 250); });
 function sceneCard(s){
   const c = el("div","card"); c.append(el("div","tag",s[0]), el("h4",null,s[1]), el("p",null,s[2]));
   const start = s[0]==="Start here";
-  if(!start){ const mk = el("button","btn","✨ Make it here · about 2¢"); mk.type="button"; mk.onclick=()=>mkScene(s, c, mk); c.append(mk);
-    const pro = el("button","btn ghost","📸 Extra-real · about 9¢"); pro.type="button"; pro.style.marginTop="8px"; pro.onclick=()=>mkScene(s, c, pro, "pro"); c.append(pro);
-    if(isHost||canSample){ const g = el("button","btn ghost","🧪 ChatGPT quality · test"); g.type="button"; g.style.marginTop="8px"; g.onclick=()=>mkScene(s, c, g, "gpt"); c.append(g); } }
+  if(!start){ const mk = el("button","btn","✨ Make it here "); mk.type="button"; mk.append(el("small","cost","Same engine as ChatGPT · about 5¢")); mk.onclick=()=>mkScene(s, c, mk, "gpt"); c.append(mk);
+    const bud = el("button","btn ghost","💰 Budget version "); bud.type="button"; bud.append(el("small","cost","Google Nano Banana · about 2¢")); bud.style.marginTop="8px"; bud.onclick=()=>mkScene(s, c, bud); c.append(bud); }
   const more = el("details","sc-more"); more.append(el("summary","tiny",start?"Copy the words":"More options")); c.append(more);
   const box = el("div","sc-more-b"); more.append(box);
   if(!start){ const on = !!onList(s); const a = el("button","btn ghost",on?"✓ Saved for ChatGPT":"+ Save for ChatGPT"); a.type="button"; a.setAttribute("aria-pressed",on); a.onclick=()=>toggleShot(s,a); box.append(a); }
@@ -3514,7 +3530,7 @@ window.dropsBridge = {
     const filled = mkFillBlanks(scene); if(filled===null) return null;
     const r = await mkRun({ mode:"scene", character_id:c.id, title:String(title).slice(0,200), scene:String(filled).slice(0,4000), category:String(category||"").slice(0,60), quality:quality||"" }, say);
     if(r && r.url) toast("Saved in My creations ✓");
-    if(r && quality==="gpt") r.cost = mkCost(r);
+    if(r && quality==="gpt" && !r.trial) r.cost = mkCost(r);
     return r;
   }
 };
@@ -4584,7 +4600,7 @@ body.dm-open #dmRing,body.dm-open #dmHint,body.dm-touring #dmRing,body.dm-tourin
     drops:{title:"Make pictures", steps:()=>[
       {find:()=>q("#whoSel"), text:"First, pick who's in the picture. Your saved characters show here."},
       {find:()=>q("button.cov"), text:"Pick a collection. Each one is a set of ready-made scenes."},
-      {find:()=>q("button","Make it here"), text:"Tap ✨ Make it here under the scene you like. She appears in about a minute, about 2¢."},
+      {find:()=>q("button","Make it here"), text:"Tap ✨ Make it here under the scene you like. She appears in about a minute, about 5¢. Budget version is about 2¢."},
       {find:()=>q("summary","More options"), text:"Rather make it in ChatGPT? More options has Save for ChatGPT and Copy the words."}
     ]},
     scenes:{title:"Post ideas", steps:()=>[
@@ -4592,7 +4608,7 @@ body.dm-open #dmRing,body.dm-open #dmHint,body.dm-touring #dmRing,body.dm-tourin
       {find:()=>q("button","Tell a story")||q("button","Sell a product"), text:"Pick what you want to post. Tell a story is for mini drama moments."},
       {find:()=>q("button","Start here"), text:"Not sure? Tap Start here for the easiest ideas."},
       {find:()=>q("#scWhoSel"), text:"Pick who's in it."},
-      {find:()=>q("button","Make it here"), text:"Tap ✨ Make it here. About 2¢ a picture."}
+      {find:()=>q("button","Make it here"), text:"Tap ✨ Make it here, about 5¢ a picture. Budget version is about 2¢."}
     ]},
     creations:{title:"My creations", steps:()=>[
       {find:()=>q("button","Everything"), text:"All your pictures and clips live here. Tap Clips only to see just the videos."},
