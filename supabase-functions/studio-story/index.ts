@@ -90,6 +90,8 @@ async function grab(url: string, video = false): Promise<{ buf: Uint8Array; type
   return type ? { buf, type } : null;
 }
 
+// A saved look often ends with the clothes from its sheet (a plain T-shirt), which fought with the scene's clothes.
+const CLOTHES = "CLOTHES: the sheets and the descriptions decide the face, hair and body. SCENE decides the clothes: if it names an outfit, uniform or hat, draw exactly that and ignore any clothes in the sheets or descriptions. If SCENE names no clothes, keep what the person wears in the earlier scene picture if they are in it; otherwise use the clothes in their description.";
 // What went wrong most in real scenes: floating props, invented props, and background people who look like the cast.
 const SCENE_RULES = "Every object someone uses is held properly in a hand or resting on a surface; nothing floats, and any tool the action names is in the picture. Add no story objects nobody mentioned: no cake, candles, balloons, gifts, rings or signs unless the scene says so. Background people stay soft, out of focus or turned away, so no one could mistake them for a main character.";
 type CastMember = { name: string; look?: string; about?: string };
@@ -167,9 +169,9 @@ Deno.serve(async (req) => {
 
     const tail = (lk === "Realistic" ? await avoidText() : "Vertical 9:16. No text, speech bubbles, logos or watermarks.") + " Never show real brand names, logos or writing on clothes, boxes, signs or products.";
     const refLine = refs.length
-      ? `ATTACHED PICTURES, in order:\n${refs.join("\n")}\n${inScene.length ? `The close-up and the sheet are the truth for that person: copy the face shape, eyes, nose, lips, skin tone, hair length and texture, age and build exactly${lk === "Realistic" ? "" : ", drawn in the style below"}. If any written words disagree with them, follow the pictures. Do not beautify, lighten skin, slim, or change anyone's age. Sheets never set the clothes: dress everyone for the scene.` : "There are no main characters in this scene."}\n\n`
+      ? `ATTACHED PICTURES, in order:\n${refs.join("\n")}\n${inScene.length ? `The close-up and the sheet are the truth for that person: copy the face shape, eyes, nose, lips, skin tone, hair length and texture, age and build exactly${lk === "Realistic" ? "" : ", drawn in the style below"}. If any written words disagree with them, follow the pictures. Do not beautify, lighten skin, slim, or change anyone's age. Sheets never set the clothes.` : "There are no main characters in this scene."}\n\n`
       : "";
-    const who = looks.length ? `Who is in it:\n${looks.join("\n")}\n\nShow each of these people only once. Add other people only if SCENE mentions them, in the background, and never looking like the people above. Show the moment as it happens, not a posed photo: people look at the camera only if SCENE says so.` : "Show only what SCENE describes.";
+    const who = looks.length ? `Who is in it:\n${looks.join("\n")}\n\n${CLOTHES}\n\nShow each of these people only once. Add other people only if SCENE mentions them, in the background, and never looking like the people above. Show the moment as it happens, not a posed photo: people look at the camera only if SCENE says so.` : "Show only what SCENE describes.";
     // The action and the spoken line carry details the picture words often leave out (the fork he taps with, why they're clapping).
     const act = clip(String(sc.action || "").replace(/^\s*ATTACH:[^\u2014\n]*\u2014\s*/, ""), 400), said = /^\s*(no one|nobody|none)?\s*$/i.test(sc.who || "") ? "" : clip(sc.line, 240);
     const moment = (sc.picture_prompt && act ? `\n\nWHAT IS HAPPENING: ${act} ${inScene.length ? 'Anyone named here who is not listed under "Who is in it" is off camera.' : "No main characters are on camera."}` : "") + (said ? `\n\nTHE MOMENT, for mood only, never written in the picture: ${clip(sc.who, 60)} says "${said}"` : "");
