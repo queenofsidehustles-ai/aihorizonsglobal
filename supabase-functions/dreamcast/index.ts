@@ -832,35 +832,33 @@ async function canAttach(uid: string): Promise<boolean> {
   try { const { data } = await db.auth.admin.getUserById(uid); ok = ATTACH_TESTERS.includes(String(data?.user?.email || "").toLowerCase()); } catch { return false; }
   attachCache.set(uid, ok); return ok;
 }
-const PANEL_URI = "ui://dreamcast/attach-v1.html";
+const PANEL_URI = "ui://dreamcast/attach-v2.html";
+const PANEL_URIS = [PANEL_URI, "ui://dreamcast/attach-v1.html"]; // chats that haven't refreshed the plug-in still ask for v1
 const PANEL_MIME = "text/html;profile=mcp-app";
 const PANEL_META = { ui: { resourceUri: PANEL_URI }, "openai/outputTemplate": PANEL_URI };
 const PANEL_HTML = `<!doctype html><html><head><meta charset="utf-8"><style>
 body{margin:0;padding:14px 16px;font:15px/1.45 system-ui,sans-serif;background:#2a0f2e;color:#fff}
 b{color:#f4c96b}#pics{display:flex;gap:8px;margin-top:10px}#pics img{height:84px;border-radius:8px}
-button{margin-top:10px;padding:9px 14px;border:0;border-radius:10px;background:#f4c96b;color:#2a0f2e;font:600 15px system-ui;cursor:pointer}
-</style></head><body><div id="say" role="status">Getting her pictures…</div><div id="pics"></div><button id="go" hidden>Make the picture</button><script>
+</style></head><body><div id="say" role="status">Getting her pictures…</div><div id="pics"></div><script>
 (function(){
-  var say=document.getElementById("say"),pics=document.getElementById("pics"),go=document.getElementById("go"),started=false;
+  var say=document.getElementById("say"),pics=document.getElementById("pics"),started=false;
   function oa(){return window.openai||{};}
   function find(o,d){ if(!o||typeof o!=="object"||d>6) return null; if(o.dreamcastRefs) return o.dreamcastRefs; for(var k in o){ var r=find(o[k],d+1); if(r) return r; } return null; }
   function file(p){ var s=atob(p.data),u=new Uint8Array(s.length); for(var i=0;i<s.length;i++) u[i]=s.charCodeAt(i); return new File([u],p.name,{type:"image/jpeg"}); }
-  function send(r){ return Promise.resolve(oa().sendFollowUpMessage({prompt:r.prompt})); }
-  function ready(r){ say.innerHTML=""; var b=document.createElement("b"); b.textContent=r.name; say.append(b,"'s pictures are in this chat ✓"); }
+  function ready(r){ say.innerHTML=""; var b=document.createElement("b"); b.textContent=r.name; var g=document.createElement("b"); g.textContent="go"; say.append(b,"'s pictures are ready ✓ Now type ",g," in the chat."); }
   function manual(r,why){ say.textContent="Couldn't load the pictures by themselves"+(why?" ("+why+")":"")+". Please attach "+r.name+"'s close-up and character sheet (tap +), then say: Make my shoot list."; }
   async function run(r){
     if(started) return; started=true;
     var st=oa().widgetState; if(st&&st.privateContent&&st.privateContent.done===r.key){ ready(r); return; }
     r.pics.forEach(function(p){ var i=new Image(); i.alt=p.name; i.src="data:image/jpeg;base64,"+p.data; pics.append(i); });
-    if(!oa().uploadFile||!oa().setWidgetState||!oa().sendFollowUpMessage){ manual(r,"not supported here"); return; }
+    if(!oa().uploadFile||!oa().setWidgetState){ manual(r,"not supported here"); return; }
     try{
       say.textContent="Adding "+r.name+"'s pictures to this chat…";
       var ids=[]; for(var n=0;n<r.pics.length;n++){ var u=await oa().uploadFile(file(r.pics[n])); if(!u||!u.fileId) throw new Error("no file id"); ids.push(u.fileId); }
       oa().setWidgetState({modelContent:"Reference pictures of "+r.name+" are attached, in this order: "+r.pics.map(function(p){return p.label;}).join(", ")+".",privateContent:{done:r.key},imageIds:ids});
       ready(r);
     }catch(e){ manual(r,String(e&&e.message||e).slice(0,80)); return; }
-    go.onclick=function(){ go.hidden=true; send(r).catch(function(){ go.hidden=false; }); };
-    try{ await new Promise(function(k){setTimeout(k,600);}); await send(r); }catch(e){ go.hidden=false; }
+    // The member sends the next message herself. One sent by this panel reached ChatGPT without the pictures (tested 2026-12-12).
   }
   function look(x){ var r=find(x,0)||find(oa().toolResponseMetadata,0); if(r) run(r); }
   window.addEventListener("openai:set_globals",function(e){ look(e.detail); });
@@ -878,9 +876,8 @@ async function attachResult(text: string, chars: Char[]): Promise<Record<string,
   const pics = [face && { label: "face close-up", name: `${c.name} face.jpg`, data: face }, sheet && { label: "character sheet", name: `${c.name} sheet.jpg`, data: sheet }].filter(Boolean) as { label: string }[];
   if (!pics.length) return null;
   const what = pics.map((p) => p.label).join(" and ");
-  const wait = `STOP: do NOT make a picture in this reply. A Dream Cast panel is adding ${c.name}'s ${what} to this chat as real pictures. Reply only with: "Adding ${c.name}'s pictures…" and end your turn. A message saying her pictures are attached comes next: then follow the instructions below, with those pictures as the exact reference. If you still can't see them then, say so and ask her to attach them. Never draw ${c.name} from words alone.\n\n`;
-  const prompt = `${c.name}'s ${what} are attached. Use them as the exact reference pictures for the image. If the written description disagrees with the pictures (face shape, skin tone, age, hair), follow the pictures. Now make item 1 from the Dream Cast instructions already in this chat (don't call my_shoot_list again), then save it to Dream Cast. If you can't see the attached pictures, tell me and don't draw.`;
-  return { content: [{ type: "text", text: wait + text }], structuredContent: { character: c.name, pictures: pics.length }, _meta: { dreamcastRefs: { key: crypto.randomUUID(), name: c.name, prompt, pics } } };
+  const wait = `STOP: do NOT make a picture in this reply. A Dream Cast panel is adding ${c.name}'s ${what} to this chat as real pictures, and you can only see them after her next message. Reply only with: "When the panel says ${c.name}'s pictures are ready, type go." and end your turn. When she says go (or anything like it), look at the attached ${what} and make item 1 from the instructions below, then save it to Dream Cast. Don't call my_shoot_list again for item 1. Use those pictures as the exact reference: if the written description disagrees with them (face shape, skin tone, age, hair), follow the pictures. If you can't see them then, say so and ask her to attach them. Never draw ${c.name} from words alone.\n\n`;
+  return { content: [{ type: "text", text: wait + text }], structuredContent: { character: c.name, pictures: pics.length }, _meta: { dreamcastRefs: { key: crypto.randomUUID(), name: c.name, pics } } };
 }
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json" } });
@@ -984,7 +981,7 @@ Deno.serve(async (req) => {
     try {
       if (m.method === "initialize") {
         const want = (m.params?.protocolVersion as string) || VERSIONS[0];
-        out.push({ jsonrpc: "2.0", id: m.id, result: { protocolVersion: VERSIONS.includes(want) ? want : VERSIONS[1], capabilities: { tools: { listChanged: false }, resources: {} }, serverInfo: { name: "dream-cast", title: "Dream Cast", version: "1.7.0" }, instructions: INSTRUCTIONS } });
+        out.push({ jsonrpc: "2.0", id: m.id, result: { protocolVersion: VERSIONS.includes(want) ? want : VERSIONS[1], capabilities: { tools: { listChanged: false }, resources: {} }, serverInfo: { name: "dream-cast", title: "Dream Cast", version: "1.7.1" }, instructions: INSTRUCTIONS } });
       } else if (m.method === "ping") {
         out.push({ jsonrpc: "2.0", id: m.id, result: {} });
       } else if (m.method === "tools/list") {
@@ -1000,8 +997,8 @@ Deno.serve(async (req) => {
       } else if (m.method === "resources/list") {
         out.push({ jsonrpc: "2.0", id: m.id, result: { resources: await canAttach(krow.user_id) ? [{ uri: PANEL_URI, name: "Dream Cast pictures", mimeType: PANEL_MIME }] : [] } });
       } else if (m.method === "resources/read") {
-        if (m.params?.uri !== PANEL_URI) out.push(rpcErr(m.id, -32002, "Resource not found"));
-        else out.push({ jsonrpc: "2.0", id: m.id, result: { contents: [{ uri: PANEL_URI, mimeType: PANEL_MIME, text: PANEL_HTML, _meta: { ui: { prefersBorder: true } } }] } });
+        if (!PANEL_URIS.includes(String(m.params?.uri))) out.push(rpcErr(m.id, -32002, "Resource not found"));
+        else out.push({ jsonrpc: "2.0", id: m.id, result: { contents: [{ uri: m.params.uri, mimeType: PANEL_MIME, text: PANEL_HTML, _meta: { ui: { prefersBorder: true } } }] } });
       } else if (m.method === "prompts/list") {
         out.push({ jsonrpc: "2.0", id: m.id, result: { prompts: [] } });
       } else {
