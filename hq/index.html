@@ -548,7 +548,7 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
     <a href="#help" data-view="help"><span class="ic">?</span>Help desk</a>
     <a href="#store" data-view="store"><span class="ic">⬡</span>Add-on store</a>
     <a href="#host" data-view="host" id="hostNav" hidden><span class="ic">★</span>Host panel</a>
-    <a href="/partners/" id="affNav" target="_blank" rel="noopener" hidden><span class="ic">💸</span>Affiliates</a>
+    <a href="/partners/" id="affNav" data-view="partners" target="_blank" rel="noopener" hidden><span class="ic">💸</span>Affiliates</a>
   </nav></aside>
 
   <main class="main" id="main">
@@ -1797,7 +1797,7 @@ function route(){
   let v = (location.hash || "#home").slice(1);
   if(!document.querySelector(`[data-pane="${v}"]`) || (v==="host" && !isHost)) v = "home";
   document.querySelectorAll("[data-pane]").forEach(p => p.hidden = p.dataset.pane !== v);
-  document.querySelectorAll("#nav a").forEach(a => a.classList.toggle("on", (a.dataset.views||a.dataset.view).split(" ").includes(v)));
+  document.querySelectorAll("#nav a").forEach(a => a.classList.toggle("on", (a.dataset.views||a.dataset.view||"").split(" ").includes(v)));
   drawStudioTabs(v);
   document.body.classList.toggle("cb-on", v==="builder");
   document.body.classList.toggle("wide", v==="drops" || v==="creations");
