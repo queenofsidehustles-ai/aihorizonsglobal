@@ -1933,11 +1933,18 @@ function srMic(card, ta){
   };
   row.append(b, hint); card.append(row);
 }
+// A refresh reopens the series or episode she was on (this tab only). Tapping Story Room in the menu still opens the list.
+let srBack = location.hash==="#story" ? (()=>{ try{ return JSON.parse(sessionStorage.getItem("sos_story_place")||"null"); }catch(e){ return null; } })() : null;
+function srPlaceSave(){ try{ if(sr.cur && ["series","board","finish"].includes(sr.view)) sessionStorage.setItem("sos_story_place", JSON.stringify({ id:sr.cur.id, view:sr.view, ep:sr.ep })); else sessionStorage.removeItem("sos_story_place"); }catch(e){} }
+async function srReopen(){
+  const p=srBack; if(!p || srCast) return; const hit=sr.list.find(x=>x.id===p.id && x.status==="written"); if(!hit) return;
+  sr.cur=hit; sr.ep=p.ep||1; if(p.view!=="series") await srLoadScenes(); sr.view=p.view;
+}
 async function srInit(){
   if(!sr.ready){ sr.ready=true; document.addEventListener("visibilitychange", ()=>{ if(!document.hidden && location.hash==="#story" && (sr.view==="wait"||sr.view==="board")) srCheck(true); }); }
   if(!srCast && !sr.keep) sr.view="list"; sr.keep=false;
   { const box=$("sr"); if(box && !box.children.length){ const c=el("div","sr-card"); c.append(el("p","sr-hint","Loading your Story Room…")); box.append(c); } }
-  await srLoad(); srDraw();
+  await srLoad(); await srReopen(); srBack=null; srDraw();
 }
 async function srLoad(){
   const { data, error } = await sb.from("story_series").select(SR_COLS).order("updated_at",{ascending:false}).limit(30);
@@ -2002,7 +2009,7 @@ function srHead(title, sub){
   return band;
 }
 function srDraw(){
-  const box=$("sr"); if(!box) return; box.innerHTML="";
+  const box=$("sr"); if(!box) return; box.innerHTML=""; srPlaceSave();
   ({ list:srDrawList, s1:srDrawForm, s2:srDrawForm, wait:srDrawWait, series:srDrawSeries, board:srDrawBoard, finish:srDrawFinish }[sr.view] || srDrawList)(box);
 }
 
@@ -2015,7 +2022,7 @@ function srDrawList(box){
   if(!sr.list.length) return;
   box.append(Object.assign(el("div","sr-q","Your series"),{style:"margin-top:18px"}));
   sr.list.forEach(x=>{ const c=el("div","sr-card sr-row sr-between"); const d=el("div"); d.style.flex="1 1 300px";
-    if(x.status==="written"){ d.append(el("div","sr-q",x.title||"Untitled series")); d.append(el("p","sr-hint",x.logline||"")); d.append(el("p","sr-hint",(x.episodes||[]).length+" episodes · updated "+ago(x.updated_at)));
+    if(x.status==="written"){ d.append(el("div","sr-q",x.title||"Untitled series")); d.append(el("p","sr-hint",x.logline||"")); d.append(el("p","sr-hint",(x.episodes||[]).length+((x.episodes||[]).length===1?" episode":" episodes")+" · updated "+ago(x.updated_at)));
       c.append(d, srBtn("Open", "sm", ()=>{ sr.cur=x; srGo("series"); })); }
     else { d.append(el("div","sr-q","Waiting to be written")); d.append(el("p","sr-hint",srSummary(x.choices||{})));
       c.append(d, srBtn("Continue", "sm", ()=>{ sr.cur=x; sr.ch=Object.assign(SR_DEF(), x.choices||{}); sr.idea=x.idea||""; srGo("wait"); })); }
@@ -2064,6 +2071,7 @@ function srDrawWait(box){
 function srDrawSeries(box){
   const x=sr.cur; if(!x){ srGo("list"); return; }
   const band=srHead(x.title||"Your series", x.logline||""); const r=el("div","sr-row"); r.style.marginTop="14px";
+  if((x.episodes||[]).length) r.append(srBtn((x.episodes.length>1?"Go to my episodes":"Go to my episode")+" ↓","sm", ()=>{ const t=$("srEps"); if(t) t.scrollIntoView({ behavior:"smooth", block:"start" }); }));
   r.append(srCopyBtn("Change something", ()=>`Change my series "${x.title}": `, "gold sm"));
   { const all=el("button","sr-btn gold sm","All my series"); all.type="button"; all.onclick=()=>srGo("list"); r.append(all); }
   r.append(srBtn("Try another direction","gold sm", async()=>{ if(!confirm("Start this series over with new choices? The current story will be replaced when the new one is written.")) return; sr.ch=Object.assign(SR_DEF(), x.choices||{}); sr.idea=x.idea||""; srGo("s1"); }));
@@ -2084,7 +2092,7 @@ function srDrawSeries(box){
     cols.append(c); });
   box.append(cols);
   box.append(Object.assign(el("p","sr-hint","Build character opens the designer with the name filled in. Tap the look you want, or tap Use her look from the story. Build and keep your main characters before you make scene pictures, so each face stays the same."),{style:"margin-top:8px"}));
-  box.append(Object.assign(el("div","sr-q","Step 2: Storyboard each episode"),{style:"margin-top:18px"}));
+  box.append(Object.assign(el("div","sr-q","Step 2: Storyboard each episode"),{id:"srEps",style:"margin-top:18px;scroll-margin-top:90px"}));
   { const c=el("div","sr-card hot"); c.id="srAllBoards"; c.hidden=true; const say=el("p","sr-hint",""); const r=el("div","sr-row"); r.style.marginTop="8px";
     const b=srBtn("✨ Storyboard all episodes","sm"); b.onclick=()=>srAllBoards(x,b,t=>{ say.textContent=t; }); r.append(b, el("span","sr-hint","About a minute each. Keep this page open."));
     c.append(el("div","sr-q","Plan every episode in one tap"), r, say); box.append(c); }
