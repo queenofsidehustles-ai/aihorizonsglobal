@@ -689,9 +689,9 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
           <div class="tag">When your list is ready</div>
           <ol class="steps easy">
             <li>In ChatGPT, start a new chat. Type <b>@Dream</b>, pick <b>Dream Cast</b> and say <b>Hi</b>.</li>
-            <li>Attach her character sheet (tap <b>+</b> → <b>Add from library</b>, type her name).</li>
-            <li>Then say: <b>Make my shoot list</b> <button class="btn ghost" type="button" id="shootCopy" data-label="Copy" style="padding:4px 10px;font-size:13px">Copy</button></li>
+            <li>Say: <b>Make my shoot list</b> <button class="btn ghost" type="button" id="shootCopy" data-label="Copy" style="padding:4px 10px;font-size:13px">Copy</button></li>
           </ol>
+          <p class="tiny" style="margin:0 0 10px">Dream Cast sends her character sheet for you. If the face is ever wrong, attach her sheet (tap <b>+</b> → <b>Add from library</b>, type her name) and say: <b>Remake it using this sheet for her exact face.</b></p>
           <a class="btn" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer" style="text-decoration:none;text-align:center;display:inline-block">Open ChatGPT</a>
         </div>
       </div>
@@ -3493,6 +3493,10 @@ window.dropsBridge = {
   setLooks(names){ window.__dropLooks=names||[]; },
   async setSample(shootId, kind, look){ return setSample(shootId, kind, look); },
   async add(title, scene, category, characterId, kit){
+    // Already waiting for this character? Don't add it twice (double taps).
+    let q = sb.from("shoot_list").select("id").eq("done",false).eq("title",String(title).slice(0,200)).eq("scene",String(scene).slice(0,4000));
+    q = characterId ? q.eq("character_id",characterId) : q.is("character_id",null);
+    const { data: dup } = await q.limit(1); if(dup && dup.length) return true;
     const { error } = await sb.from("shoot_list").insert({ title:String(title).slice(0,200), scene:String(scene).slice(0,4000), category:String(category||"").slice(0,60), character_id: characterId || null, kit: kit || null });
     if(!error){ try{ await loadShoot(); }catch(e){} }
     return !error;
