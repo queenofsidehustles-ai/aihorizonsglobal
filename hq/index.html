@@ -1239,9 +1239,23 @@ body.lite .cb .tiny{font-size:13px}
             <li>No filters, no beauty mode, no heavy edits.</li>
             <li>Hair the way you usually wear it, and the earrings or glasses you always wear.</li>
             <li>Phone at eye level, about an arm's length away. Neutral face or a soft smile.</li>
-            <li>Take 3: straight on, a little to the left, a little to the right.</li>
-            <li>Then tap the choices below that match <b>your real features</b>. They help the app keep your face, skin tone and hair the same.</li>
+            <li>Only you in the photo. No sunglasses. Look straight at the camera.</li>
           </ol>
+        </div>
+        <div id="cbTwin" class="cb-guide" hidden>
+          <div class="tag">📷 Upload your photo</div>
+          <p style="margin:6px 0;font-size:14px">Dream Cast reads your features from your photo and fills everything in. No choosing.</p>
+          <label style="display:flex;gap:8px;align-items:flex-start;font-size:14px;margin:8px 0"><input type="checkbox" id="cbTwOk" style="margin-top:3px"> <span>This is a photo of me, and I'm 18 or older.</span></label>
+          <div class="row cb-row"><button class="btn" type="button" id="cbTwPick">📷 Upload my photo</button></div>
+          <input type="file" id="cbTwFile" accept="image/*" aria-label="Your photo" hidden>
+          <p class="tiny" id="cbTwSay" aria-live="polite" style="margin:8px 0 0"></p>
+          <img id="cbTwImg" alt="Your photo" hidden style="display:block;max-width:180px;max-height:240px;border-radius:12px;margin:10px 0">
+          <div id="cbTwOut" hidden>
+            <label class="tiny cb-l" for="cbTwLook">What I see in your photo (fix anything that's off)</label>
+            <textarea id="cbTwLook" rows="7" maxlength="1500" style="width:100%"></textarea>
+            <div class="row cb-row" style="margin-top:8px"><button class="btn" type="button" id="cbTwGo">✨ Next: make my twin</button></div>
+          </div>
+          <p class="tiny" style="margin:10px 0 0">Your photo is saved privately in your account. It's sent to the AI tools that read it and make your pictures.</p>
         </div>
         <div id="cbPhotoGuide" class="cb-guide" hidden>
           <div class="tag">📷 Start from a picture</div>
@@ -3903,7 +3917,33 @@ const cbv = (k, lab) => { const r = CB[k].find(x=>x[0]===(lab!==undefined?lab:cb
 const cbList = (k) => cb[k].map(l=>cbv(k,l)).filter(Boolean);
 function cbJoin(a){ return a.length<2 ? (a[0]||"") : a.slice(0,-1).join(", ")+" and "+a[a.length-1]; }
 
+// My twin: she uploads her photo, the Studio reads her features, and her pictures are made from that photo.
+let cbTw = { img:null, look:"", n:0 };
+function cbTwDraw(){ const im=$("cbTwImg"); im.hidden=!cbTw.img; im.style.display=cbTw.img?"block":"none"; if(cbTw.img) im.src=cbTw.img; else im.removeAttribute("src"); $("cbTwOut").hidden=!cbTw.look; $("cbTwLook").value=cbTw.look; $("cbTwPick").textContent=cbTw.img?"📷 Use a different photo":"📷 Upload my photo"; }
+function cbTwClear(){ cbTw={ img:null, look:"", n:cbTw.n+1 }; $("cbTwSay").textContent=""; $("cbTwOk").checked=false; $("cbTwPick").disabled=false; cbTwDraw(); }
+async function cbTwRead(file){
+  const n=++cbTw.n, say=$("cbTwSay"), btn=$("cbTwPick");
+  cbTw.img=null; cbTw.look=""; cbTwDraw(); btn.disabled=true; say.textContent="Opening your photo…";
+  try{
+    let img; try{ img=await cbShrink(file, 1600); }catch(e){ throw new Error("I couldn't open that photo. Try a JPG or a screenshot of it."); }
+    if(n!==cbTw.n) return;
+    cbTw.img=img; cbTwDraw(); say.textContent="Reading your features… about 20 seconds";
+    const r=await cbMake({ action:"read_photo", image:img }); if(n!==cbTw.n) return;
+    if(!r.ok) throw new Error(r.error||"I couldn't read that photo. Try again.");
+    cbTw.look=r.look; Object.entries(r.picks||{}).forEach(([k,v])=>{ if(CB[k] && CB[k].some(x=>x[0]===v)) cb[k]=v; });
+    say.textContent="Done ✓ I filled in your features for you."; cbTwDraw(); cbDraw();
+  }catch(e){ if(n===cbTw.n){ cbTw.img=null; cbTwDraw(); say.textContent=e.message; } }
+  finally{ if(n===cbTw.n) btn.disabled=false; }
+}
+function cbTwInit(){
+  $("cbTwPick").onclick=()=>{ if(!$("cbTwOk").checked){ toast("Tick the box first: it's your own photo."); $("cbTwOk").focus(); return; } $("cbTwFile").click(); };
+  $("cbTwFile").onchange=e=>{ const f=e.target.files[0]; e.target.value=""; if(f) cbTwRead(f); };
+  $("cbTwLook").oninput=e=>{ cbTw.look=e.target.value; const pre=$("cbPrompt"); pre.textContent=cbPrompt(); cbDrawScene(); };
+  $("cbTwGo").onclick=()=>$("cbSave").click();
+}
+
 function cbLock(){
+  if(cb.mode==="twin") return cbTw.look.trim() || `A ${cbv("gender")}, exactly as shown in the attached photo.`;
   const she = cb.gender==="Man" ? "He" : "She", her = cb.gender==="Man" ? "his" : "her";
   const man = cb.gender==="Man";
   const hairLine = man ? (cb.mcut==="Bald" ? `He has ${cbv("mcut")} and ${cbv("fhair")}.` : `He has ${cbv("hcolor")} hair cut in ${cbv("mcut")}, and ${cbv("fhair")}.`)
@@ -3933,7 +3973,12 @@ function cbTwinLine(){
 function cbPrompt(){
   const she = cb.gender==="Man" ? "He" : "She";
   const parts = [];
-  if(cb.mode==="twin") parts.push(cbTwinLine());
+  if(cb.mode==="twin"){ // the photo leads: her features come from it, never from taps
+    const [type, frame] = cbv("shot").split("|");
+    return [cbTwinLine(), `Vertical ${type} of this same person. ${frame} ${she} is looking at the camera with a relaxed, confident expression.`, cbLock(),
+      `${she} is wearing ${cbv("outfit")}. Background: ${cbv("bg")}. Light: ${cbv("light")}. ${cbv("cam")[0].toUpperCase()+cbv("cam").slice(1)}.`,
+      "Real skin texture like an unretouched photo. No plastic or waxy skin, no beauty filter. Photorealistic. No text, no watermark, no logos. Vertical 9:16."].join("\n\n");
+  }
   if(cb.mode==="photo"){ const k=cbList("keep"); parts.push(k.length ? `Use my attached picture only as a starting point. Keep these exactly the same as in the picture: ${cbJoin(k)}. Change everything else to match the description below. The result must look like one real, original person.` : "Use my attached picture only for the pose and framing. Make a new, original person who matches the description below."); }
   const [shotType, framing] = cbv("shot").split("|");
   parts.push(`Vertical ${shotType} of a ${cbv("gender")} in ${cb.gender==="Man"?"his":"her"} ${cbv("age")}. ${framing} ${she} is looking at the camera with a warm, confident expression and a slight, genuine smile, eyes bright and engaged. Good posture, shoulders relaxed.`);
@@ -4209,7 +4254,9 @@ function cbDraw(){
   if(man){ cb.hair = cb.mcut==="Bald" ? "Bald" : (cb.mcut==="Locs" ? "Locs" : "Short cut"); cb.hlen = cb.mcut==="Locs" ? "Shoulder" : "Very short"; cb.hstyle="Worn down"; }
   document.querySelectorAll(".cb-w").forEach(e=>e.hidden=man); document.querySelectorAll(".cb-m").forEach(e=>e.hidden=!man);
   cbChips();
-  $("cbGuide").hidden = cb.mode!=="twin"; $("cbPhotoGuide").hidden = cb.mode!=="photo";
+  { const tw = cb.mode==="twin"; $("cbGuide").hidden = !tw; $("cbTwin").hidden = !tw;
+    document.querySelectorAll(".cb-steps > .panel").forEach((p,i)=>{ const b=$("cbProgDots").children[i]; if(i>=1 && i<=3){ p.hidden=tw; p.style.display=tw?"none":""; if(b) b.hidden=tw; } if(i===0){ const nx=p.querySelector(".acc-next"); if(nx) nx.style.display=tw?"none":""; } }); }
+  $("cbPhotoGuide").hidden = cb.mode!=="photo";
   const p = cbPrompt(), pre = $("cbPrompt");
   if(pre.textContent && pre.textContent!==p){ pre.classList.remove("flash"); void pre.offsetWidth; pre.classList.add("flash"); }
   pre.textContent = p; cbIdDraw();
@@ -4298,25 +4345,31 @@ function cbDrawHome(){ const w=cbHomeWho(); document.querySelectorAll(".cbHomeNa
 let cbUpdId = null;
 function cbDrawUpd(){ const box=$("cbUpdWho"); if(!box) return; box.innerHTML=""; if(!cbChars.length){ box.append(el("span","tiny","Tap Try her on in part F first.")); return; } if(!cbChars.some(c=>c.id===cbUpdId)) cbUpdId = (cbWho&&cbWho.id) || cbChars[cbChars.length-1].id; cbChars.forEach(c=>{ const b=el("button","chip",c.name); b.type="button"; b.setAttribute("aria-pressed", c.id===cbUpdId); b.onclick=()=>{ cbUpdId=c.id; cbDrawUpd(); }; box.append(b); }); }
 function initBuilder(){
-  cbDrawSaved(); cbDraw(); cbFetch(); cbProgInit();
+  cbTwInit(); cbDrawSaved(); cbProgInit(); cbDraw(); cbFetch();
   $("cbCopy").onclick = e => copyText(cbPrompt(), e.currentTarget);
   $("cbSceneCopy").onclick = e => copyText(cbScenePrompt(), e.currentTarget);
   $("cbMove").onclick = e => copyText(cbMovePrompt(), e.currentTarget);
   $("cbProduct").onchange = cbDrawScene;
-  $("cbReset").onclick = () => { cb = JSON.parse(JSON.stringify(CB_DEF)); cbWho=null; $("cbCustom").value=""; cbDraw(); cbDrawSaved(); };
+  $("cbReset").onclick = () => { cb = JSON.parse(JSON.stringify(CB_DEF)); cbWho=null; cbTwClear(); $("cbCustom").value=""; cbDraw(); cbDrawSaved(); };
   $("cbSurprise").onclick = () => { ["shot","age","face","depth","under","eyes","eyecolor","nose","lips","brows","hair","hlen","hstyle","hcolor","body","makeup","outfit","bg","light","mcut","fhair"].forEach(k=>cb[k]=cbRand(CB[k])); if(cb.gender==="Man"){ cb.makeup="Bare"; cb.body="Athletic"; } if(cb.hair==="Bald") cb.hair="Wavy"; cb.mode="avatar"; cbDraw(); toast("New character rolled 🎲"); };
   $("cbSave").onclick = async () => {
     const name = ($("cbName").value||"").trim(); if(!name){ toast("Give her a name first (part A)"); $("cbName").focus(); return; }
+    const twin = cb.mode==="twin";
+    if(twin && !(cbTw.img && cbTw.look.trim())){ toast("Upload your photo first (part A)"); $("cbTwin").scrollIntoView({behavior:"smooth",block:"center"}); return; }
     const btn = $("cbSave"); btn.disabled = true;
     const lock = cbLock(), start_prompt = cbPrompt().slice(0,8000), ex = cbChars.find(c=>c.name.toLowerCase()===name.toLowerCase());
     if(ex && ex.status!=="draft" && !confirm(name+" is already kept. Replace her look with these new taps?")){ btn.disabled=false; return; }
     const row = {lock, start_prompt, status:"draft", updated_at:new Date().toISOString()};
-    const { error } = ex ? await sb.from("characters").update(row).eq("id", ex.id) : await sb.from("characters").insert({name, ...row});
+    const { data:saved, error } = ex ? await sb.from("characters").update(row).eq("id", ex.id).select("id").single() : await sb.from("characters").insert({name, ...row}).select("id").single();
+    if(!error && twin){ // her photo goes with her, so the picture is made from it
+      $("cbTwGo").disabled = true; const u = await cbMake({ action:"upload_face", character_id:saved.id, image:cbTw.img }); $("cbTwGo").disabled = false;
+      if(!u.ok){ btn.disabled = false; await cbFetch(); toast(u.error||"Couldn't save your photo. Try again."); return; }
+    }
     btn.disabled = false;
     if(error){ toast("Couldn't save. Try again."); return; }
     await cbFetch(); cbWho = cbChars.find(c=>c.name.toLowerCase()===name.toLowerCase()) || null; cbDrawSaved(); cbDrawScene();
     $("cbTryLine").textContent = "Make a picture of "+name; document.querySelectorAll(".cbTwinTip").forEach(e=>e.hidden = cb.mode!=="twin");
-    $("cbMake").hidden = cb.mode==="twin";
+    $("cbMake").hidden = false;
     cbEngDraw();
     { const m = cb.gender==="Man", her = m?"him":"her"; $("cbMake").querySelector(".tag").textContent = "✨ Make "+her+" right here (no ChatGPT)"; $("cbMakeSheet").textContent = "💛 Love "+her+": make "+(m?"his":"her")+" sheet"; if(!$("cbMakeGo").textContent.includes("over")) $("cbMakeGo").textContent = "✨ Make "+her+" picture here"; } if(mkCb.cid!==(cbWho&&cbWho.id)){ $("cbMakeOut").hidden = true; $("cbMakeGo").textContent = "✨ Make her picture here"; mkCb.job = null; }
     $("cbTryBox").hidden = false; $("cbTryBox").scrollIntoView({behavior:"smooth",block:"nearest"}); toast("Now tap ✨ Make her picture here to see "+name); srCastSaved(name);

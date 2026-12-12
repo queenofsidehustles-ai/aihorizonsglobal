@@ -8,6 +8,8 @@
 //            mode change: {source_job, changes}      → same person with her changes
 //            mode sheet:  {source_job, changes?}     → her character sheet (saved under Your characters)
 //            mode scene:  {scene, title, category} or {shoot_id} → a post picture (saved in My creations)
+//            (a twin's try_on, change and sheet also use her own uploaded photo)
+//   read_photo {image}                              → reads her features from her own photo (no kie.ai key needed)
 //   check   {key, job_id}                           → asks kie.ai if it's ready; when ready, saves it and returns its link
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 
@@ -50,6 +52,34 @@ const sheetPrompt = (c: Char) => { const p = pron(c); return `Create a professio
 const tryOnPrompt = (c: Char) => c.start_prompt && c.start_prompt.length > 40 ? c.start_prompt
   : `Make a realistic photo of ${c.name}: ${c.lock}\n\nNatural photo look: real skin texture, healthy glow, flattering natural light, a warm, relaxed expression. Vertical 9:16. No text, logos or watermarks.`;
 const changePrompt = (c: Char, changes: string) => `Make a new picture of this same person, ${c.name}, with these changes: ${changes}.\nKeep everything else exactly the same as the attached picture: same face, same person, same setting and light. Show only one person.\nNatural photo look: real skin texture, flattering natural light. Vertical 9:16. No text, logos or watermarks.`;
+
+// A twin: she uploaded her own photo and the Studio wrote the prompt from it. Her real photo leads every step, and it stays her face reference.
+const TWIN_MARK = "Use my attached photo as the exact reference";
+const isTwin = (c: Char) => !!c.face_path && /\/face\//.test(c.face_path) && String(c.start_prompt || "").startsWith(TWIN_MARK);
+const twinRef = (c: Char) => `\n\nThe LAST attached picture is a real photo of ${c.name}. It is the truth for ${pron(c).his} face: match the face shape, eyes, nose, lips, skin tone, hairline and age to it exactly. Use it only for ${pron(c).his} likeness, not for the clothes, pose or background.`;
+// What the Studio can tick from a photo (same labels as the taps in hq/index.html, CB).
+const PICKS: Record<string, string[]> = {
+  gender: ["Woman", "Man"], age: ["Early 20s", "Mid 20s", "Late 20s", "30s", "40s", "50s", "60+"],
+  face: ["Oval", "Round", "Heart", "Square", "Long", "Diamond"],
+  depth: ["Fair", "Light", "Light-medium", "Medium", "Tan", "Brown", "Deep brown", "Rich deep"],
+  under: ["Cool (pink)", "Warm (golden)", "Neutral", "Olive", "Red-brown"],
+  eyes: ["Almond", "Round", "Hooded", "Monolid", "Deep-set", "Upturned"], eyecolor: ["Dark brown", "Brown", "Hazel", "Green", "Blue", "Gray"],
+  nose: ["Straight", "Small", "Broad", "Wide bridge", "Aquiline"], lips: ["Full", "Medium", "Thin", "Full lower lip", "Defined bow"],
+  brows: ["Natural full", "Thin arched", "Straight", "Soft feathered"],
+  hair: ["Straight", "Wavy", "Curly", "Coily", "Locs", "Braids", "Twists", "Short cut", "Bald"], hlen: ["Very short", "Chin", "Shoulder", "Mid-back", "Long"],
+  hstyle: ["Worn down", "Ponytail", "Bun", "Afro / picked out", "Half up", "Silk press"],
+  hcolor: ["Black", "Dark brown", "Brown", "Honey blonde", "Blonde", "Auburn", "Burgundy", "Gray / silver"],
+  mcut: ["Low fade", "Taper fade", "Waves", "Buzz cut", "Textured crop", "Twists on top", "Locs", "Styled back", "Bald"],
+  fhair: ["Clean-shaven", "Light stubble", "Short beard", "Full beard", "Goatee"],
+  body: ["Slim", "Athletic", "Average", "Curvy", "Plus-size", "Muscular"], makeup: ["Bare", "Natural", "Soft glam", "Full glam"],
+};
+const PHOTO_WHY: Record<string, string> = {
+  no_face: "I couldn't find a clear face in that photo. Try a close, front-facing one.",
+  many: "There's more than one person in that photo. Use one with only you in it.",
+  covered: "Your face is partly covered in that photo. Take off sunglasses or anything over your face and try again.",
+  blurry: "That photo is too dark or blurry to read. Face a window and try again.",
+  child: "Twins are for adults only. Use a photo of yourself, 18 or older.",
+};
 
 let avoidCache: { at: number; text: string } | null = null;
 async function avoidText(): Promise<string> {
@@ -187,6 +217,37 @@ Deno.serve(async (req) => {
     return out({ ok: true, lock });
   }
 
+  // ---- read_photo: look at her own photo and write her features for her (nothing is saved here) ----
+  if (a.action === "read_photo") {
+    const m = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(String(a.image || ""));
+    if (!m) return out({ error: "Pick a photo." }, 400);
+    if (m[2].length < 7000 || m[2].length > 7 * 1024 * 1024) return out({ error: "That photo is too small or too big. Try another." }, 400);
+    const AI = Deno.env.get("ANTHROPIC_API_KEY") ?? "";
+    if (!AI) return out({ error: "Reading photos isn't switched on yet." });
+    const ask = `A member uploaded this photo of themselves to make their own digital twin. Write down only what is visible, so an image generator can match it. Do not name or identify the person and do not guess ethnicity. Be accurate, not flattering.
+
+Answer with JSON only: {"problem": null, "look": "...", "picks": {...}}
+
+"problem": null when the photo is usable. Otherwise one of: "no_face" (no clear human face), "many" (more than one person is prominent), "covered" (sunglasses, mask or hand hides the face), "blurry" (too dark or blurry), "child" (the person looks under 18). With a problem, leave look empty and picks {}.
+
+"look": one paragraph, 90 to 150 plain words. Start with "A woman in her" or "A man in his" and the age range. Cover: face shape, skin tone and undertone, eyes and eye color, brows, nose, lips, hair (texture, color, length, how it is worn), facial hair, makeup, freckles or marks, glasses, piercings and jewelry (which side of the picture), and build if it shows. No clothes, background, camera or personality words.
+
+"picks": the closest label for each key, copied exactly from these lists. Leave out a key you can't see.
+${JSON.stringify(PICKS)}`;
+    const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "x-api-key": AI, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+      body: JSON.stringify({ model: Deno.env.get("HELP_MODEL") ?? "claude-sonnet-5-5", max_tokens: 4000, messages: [{ role: "user", content: [{ type: "image", source: { type: "base64", media_type: `image/${m[1]}`, data: m[2] } }, { type: "text", text: ask }] }] }) }).catch(() => null);
+    const j = r ? await r.json().catch(() => null) : null;
+    const text = String((j?.content || []).find((b: { type: string }) => b.type === "text")?.text || "");
+    let got: { problem?: string | null; look?: string; picks?: Record<string, unknown> } | null = null;
+    try { got = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)); } catch { /* handled below */ }
+    if (got?.problem) return out({ error: PHOTO_WHY[got.problem] || PHOTO_WHY.no_face });
+    const look = clip(got?.look, 1500);
+    if (!got || !/^A (woman|man|person)\b/i.test(look)) { console.log("read_photo failed", r?.status, j?.error?.type, j?.stop_reason); return out({ error: "I couldn't read that photo this time. Tap to try again." }); }
+    const picks: Record<string, string> = {};
+    for (const k of Object.keys(PICKS)) { const v = got.picks?.[k]; if (typeof v === "string" && PICKS[k].includes(v)) picks[k] = v; }
+    return out({ ok: true, look, picks });
+  }
+
   // Free taste: a new member's first pictures run on the studio's own kie.ai key (HOST_KIE_KEY),
   // so she sees her character before any setup. Pictures only, never clips. After that, her own key.
   const HOST_KEY = Deno.env.get("HOST_KIE_KEY") ?? "";
@@ -245,6 +306,10 @@ Deno.serve(async (req) => {
       job.shoot_id = shoot.id; job.title = shoot.title; job.source_path = shoot.picture_path; job.changes = clip(a.motion, 600) || null; job.category = veo ? "veo" : talk ? "seedance_sound" : "lite";
     } else if (mode === "try_on") {
       model = a.quality === "gpt" && !trial ? GPT_TEXT : TEXT_MODEL; prompt = tryOnPrompt(c);
+      if (isTwin(c)) { // made from her own photo, not from words
+        const u = await signed("scene-pictures", c.face_path!); if (!u) return out({ error: "Couldn't reach your photo. Tap again." });
+        images = [u]; model = a.quality === "gpt" && !trial ? GPT_MODEL : EDIT_MODEL;
+      }
     } else if (mode === "change" || mode === "sheet") {
       const src = String(a.source_job || "");
       if (!UUID.test(src)) return out({ error: "Make her first picture first." }, 400);
@@ -258,6 +323,7 @@ Deno.serve(async (req) => {
       if (changes) job.changes = changes;
       if (mode === "change") { if (!changes) return out({ error: "Tell me what to change." }, 400); prompt = changePrompt(c, changes); }
       else { prompt = sheetPrompt(c) + (changes ? `\n${isMan(c.lock) ? "His" : "Her"} look includes these changes: ${changes}.` : ""); ratio = "16:9"; }
+      if (isTwin(c)) { const f = await signed("scene-pictures", c.face_path!); if (f) { images.push(f); prompt = prompt.replaceAll("attached picture", "first attached picture") + twinRef(c) + (changes ? ` The only differences from the photo are the changes asked for: ${changes}.` : ""); } }
     } else {
       if (!c.sheet_path) return out({ error: `${c.name} needs a character sheet first (Step 1).` });
       const u = await signed("character-sheets", c.sheet_path); if (!u) return out({ error: "Couldn't reach her sheet. Tap again." });
@@ -346,9 +412,9 @@ Deno.serve(async (req) => {
       path = `${uid}/${j.character_id}`;
       const up = await db.storage.from("character-sheets").upload(path, pic.buf, { upsert: true, contentType: pic.type });
       if (up.error) return fail("Couldn't save her sheet. Tap again.");
-      const { data: c } = await db.from("characters").select("lock").eq("id", j.character_id).single();
+      const { data: c } = await db.from("characters").select("lock,start_prompt,face_path").eq("id", j.character_id).single();
       const upd: Record<string, unknown> = { sheet_path: path, status: "kept", updated_at: new Date().toISOString() };
-      if (j.source_path) upd.face_path = j.source_path; // the close-up she loved becomes the face reference for every picture
+      if (j.source_path && !(c && isTwin(c as Char))) upd.face_path = j.source_path; // the close-up she loved becomes the face reference for every picture
       if (j.changes && c && !String(c.lock).includes(j.changes)) upd.lock = `${c.lock} Updated look: ${j.changes}.`.slice(0, 4000);
       await db.from("characters").update(upd).eq("id", j.character_id).eq("user_id", uid);
     } else if (j.mode === "scene") {
