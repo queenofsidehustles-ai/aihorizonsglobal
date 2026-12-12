@@ -91,7 +91,7 @@ async function grab(url: string, video = false): Promise<{ buf: Uint8Array; type
 }
 
 // A saved look often ends with the clothes from its sheet (a plain T-shirt), which fought with the scene's clothes.
-const CLOTHES = "CLOTHES: the sheets and the descriptions decide the face, hair and body. SCENE decides the clothes: if it names an outfit, uniform or hat, draw exactly that and ignore any clothes in the sheets or descriptions. If SCENE names no clothes, keep what the person wears in the earlier scene picture if they are in it; otherwise use the clothes in their description.";
+const CLOTHES = "CLOTHES: the sheets and the descriptions decide the face, hair and body. SCENE decides the clothes: if it names an outfit, uniform or hat, draw exactly that and ignore any clothes in the sheets or descriptions. If SCENE names no clothes, keep what the person wears in the earlier scene picture if they are in it and it is not from another day; otherwise use the clothes in their description.";
 // What went wrong most in real scenes: floating props, invented props, and background people who look like the cast.
 const SCENE_RULES = "Every object someone uses is held properly in a hand or resting on a surface; nothing floats, and any tool the action names is in the picture. Add no story objects nobody mentioned: no cake, candles, balloons, gifts, rings or signs unless the scene says so. Background people stay soft, out of focus or turned away, so no one could mistake them for a main character.";
 type CastMember = { name: string; look?: string; about?: string };
@@ -155,16 +155,20 @@ Deno.serve(async (req) => {
       if (sheet) { images.push(sheet); refs.push(`Picture ${images.length}: ${c.name}'s character sheet (ONE person from several angles).`); }
       looks.push(saved ? `${c.name}: ${saved.lock}` : `${c.name}: ${c.look || c.about || ""}`);
     }
-    // Same place, earlier in this episode: that picture sets the room (and the outfits of anyone in both), so they don't change from scene to scene.
+    // Same place, earlier in this episode (or, the first time here this episode, in an earlier one): that picture sets the room (and the outfits of anyone in both), so they don't change from scene to scene.
     // Best match is the one sharing the most people; with nobody in common, the first picture of that place sets the room.
-    let before = 0, shared = 0;
+    let before = "", shared = 0;
     if (sc.place) {
-      const { data: prev } = await db.from("story_scenes").select("n,place,who,action,picture_prompt,picture_path").eq("series_id", sid).eq("user_id", uid).eq("episode", epn).lt("n", n).not("picture_path", "is", null).order("n");
-      const here = (v: unknown) => clip(v, 200).toLowerCase(); let best = -1, path = "";
-      for (const q of prev || []) { if (here(q.place) !== here(sc.place)) continue; const k = sceneCast(cast, q).filter((m) => inScene.some((c) => c.name === m.name)).length; if (k > best) { best = k; path = q.picture_path; before = q.n; } }
+      const { data: prev } = await db.from("story_scenes").select("episode,n,place,who,action,picture_prompt,picture_path").eq("series_id", sid).eq("user_id", uid).lte("episode", epn).not("picture_path", "is", null).order("episode").order("n");
+      const here = (v: unknown) => clip(v, 200).replace(/\([^)]*\)/g, " ").replace(/\s+/g, " ").trim().toLowerCase(); let best = -1, path = "";
+      const same = (prev || []).filter((q) => here(q.place) === here(sc.place) && (q.episode < epn || q.n < n));
+      const today = same.filter((q) => q.episode === epn), pool = today.length ? today : same;
+      // A confessional is one spot and one outfit all season. Anywhere else, a new episode is a new day with new clothes.
+      const newDay = !today.length && !/confession/i.test(String(sc.place));
+      for (const q of pool) { const k = sceneCast(cast, q).filter((m) => inScene.some((c) => c.name === m.name)).length; if (k > best) { best = k; path = q.picture_path; before = `${q.episode}-${q.n}`; } }
       shared = Math.max(best, 0);
       const u = path ? await signed("scene-pictures", path) : null;
-      if (u) { images.push(u); refs.push(`Picture ${images.length}: an earlier scene in this same place. Keep the same room: walls, windows, furniture, lights and table setting. ${shared ? "Also keep the clothes of the people who are in both scenes, unless SCENE names different clothes. Never copy a face, hair or body from it" : "The people in it are NOT in this scene: do not draw them or copy their faces, hair or clothes"}, and do not repeat its pose or camera angle.`); } else before = 0;
+      if (u) { images.push(u); refs.push(`Picture ${images.length}: an earlier scene in this same place. Keep the same room: walls, windows, furniture, lights and table setting. ${shared && newDay ? "It is from another day: do NOT copy anyone's clothes, face, hair or body from it" : shared ? "Also keep the clothes of the people who are in both scenes, unless SCENE names different clothes. Never copy a face, hair or body from it" : "The people in it are NOT in this scene: do not draw them or copy their faces, hair or clothes"}, and do not repeat its pose or camera angle.`); } else before = "";
     }
 
     const tail = (lk === "Realistic" ? await avoidText() : "Vertical 9:16. No text, speech bubbles, logos or watermarks.") + " Never show real brand names, logos or writing on clothes, boxes, signs or products.";
