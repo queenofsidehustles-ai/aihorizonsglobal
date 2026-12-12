@@ -3859,7 +3859,7 @@ function cbLock(){
     `${her[0].toUpperCase()+her.slice(1)} skin is ${cbv("depth")} ${cbv("under")}.`,
     `${she} has ${cbv("eyecolor")} ${cbv("eyes")}, ${cbv("nose")}, ${cbv("lips")} and ${brows}.`,
     hairLine,
-    (cb.shot!=="Headshot" ? `${she} has ${cbv("body")}.` : ""),
+    (man || cb.shot!=="Headshot" ? `${she} has ${man && cb.body==="Plus-size" ? "a big, broad build" : cbv("body")}.` : ""), // men always get a build, so nothing guesses it
     (man ? (cb.makeup!=="Bare" ? `Grooming: ${cbv("makeup").replace(/makeup/,"grooming")}.` : "") : `Makeup: ${cbv("makeup")}.`),
     ex.length ? `${she} wears ${cbJoin(ex)}.` : "",
     (cb.custom||"").trim() ? `Also: ${(cb.custom||"").trim().replace(/[.\s]+$/,"")}.` : ""
@@ -3921,10 +3921,11 @@ function cbChips(){
     const k = box.dataset.cb, single = box.hasAttribute("data-single");
     box.innerHTML = "";
     CB[k].forEach(r=>{
+      if(k==="body" && r[0]==="Curvy" && cb.gender==="Man") return; // "curvy, hourglass" is worded for women
       const b = el("button","chip"); b.type="button"; const sw = cbSwatch(k, r[0]); if(sw) b.append(sw); b.append(document.createTextNode(r[0]));
       const on = single ? cb[k]===r[0] : cb[k].includes(r[0]);
       b.setAttribute("aria-pressed", on);
-      b.onclick = () => { if(k==="gender" && cb.gender!==r[0]){ cb.makeup = r[0]==="Man" ? "Bare" : "Soft glam"; if(r[0]==="Man"){ cb.lips="Medium"; cb.brows="Straight"; cb.light="Side light"; } else { cb.lips="Full"; cb.brows="Natural full"; cb.light="Window daylight"; } } if(single) cb[k]=r[0]; else { cb[k] = cb[k].includes(r[0]) ? cb[k].filter(x=>x!==r[0]) : [...cb[k], r[0]]; } cbDraw(); };
+      b.onclick = () => { if(k==="gender" && cb.gender!==r[0]){ cb.makeup = r[0]==="Man" ? "Bare" : "Soft glam"; if(r[0]==="Man"){ cb.lips="Medium"; cb.brows="Straight"; cb.light="Side light"; cb.body="Athletic"; } else { cb.body="Average"; cb.lips="Full"; cb.brows="Natural full"; cb.light="Window daylight"; } } if(single) cb[k]=r[0]; else { cb[k] = cb[k].includes(r[0]) ? cb[k].filter(x=>x!==r[0]) : [...cb[k], r[0]]; } cbDraw(); };
       box.append(b);
     });
   });
@@ -4241,7 +4242,7 @@ function initBuilder(){
   $("cbMove").onclick = e => copyText(cbMovePrompt(), e.currentTarget);
   $("cbProduct").onchange = cbDrawScene;
   $("cbReset").onclick = () => { cb = JSON.parse(JSON.stringify(CB_DEF)); cbWho=null; $("cbCustom").value=""; cbDraw(); cbDrawSaved(); };
-  $("cbSurprise").onclick = () => { ["shot","age","face","depth","under","eyes","eyecolor","nose","lips","brows","hair","hlen","hstyle","hcolor","body","makeup","outfit","bg","light","mcut","fhair"].forEach(k=>cb[k]=cbRand(CB[k])); if(cb.gender==="Man") cb.makeup="Bare"; if(cb.hair==="Bald") cb.hair="Wavy"; cb.mode="avatar"; cbDraw(); toast("New character rolled 🎲"); };
+  $("cbSurprise").onclick = () => { ["shot","age","face","depth","under","eyes","eyecolor","nose","lips","brows","hair","hlen","hstyle","hcolor","body","makeup","outfit","bg","light","mcut","fhair"].forEach(k=>cb[k]=cbRand(CB[k])); if(cb.gender==="Man"){ cb.makeup="Bare"; cb.body="Athletic"; } if(cb.hair==="Bald") cb.hair="Wavy"; cb.mode="avatar"; cbDraw(); toast("New character rolled 🎲"); };
   $("cbSave").onclick = async () => {
     const name = ($("cbName").value||"").trim(); if(!name){ toast("Give her a name first (part A)"); $("cbName").focus(); return; }
     const btn = $("cbSave"); btn.disabled = true;
