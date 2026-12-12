@@ -275,10 +275,23 @@ async function findSeries(uid: string, idOrTitle?: string): Promise<Series | str
 }
 
 // A cast member's look: her saved Dream Cast character if the name matches, otherwise the look written with the series.
-function castLooks(sr: Series, chars: Char[], text: string): string {
-  const t = text.toLowerCase();
-  const inScene = sr.cast_list.filter((c) => c.name && t.includes(c.name.toLowerCase().split(" ")[0]));
-  return (inScene.length ? inScene : sr.cast_list.slice(0, 2)).map((c) => {
+// Who is really in a scene picture. Whole names only ("jewellery" is not the Jeweller, "hawkers" is not the Hawker),
+// taken from the picture itself, so someone only mentioned in the action isn't drawn in.
+const TITLE = /^(mr|mrs|ms|miss|dr|sir|lady|lord|chief|king|queen|prince|princess|honourable|honorable|hon|bishop|pastor|reverend|rev|father|mother|sister|brother|auntie|aunty|aunt|uncle|madam|madame|maame|mama|papa|detective|officer|captain|judge|professor|prof|alhaji|alhaja)\.?$/i;
+const hasName = (text: string, name: string) => new RegExp(`(?<![\\p{L}\\p{N}])${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}])`, "iu").test(text);
+const callName = (name: string) => { const w = name.trim().split(/\s+/); return w.length > 1 && TITLE.test(w[0]) ? w[1] : w[0]; };
+function peopleIn<T extends { name: string }>(cast: T[], text: string): T[] {
+  const full = (c: T) => { const w = c.name.trim().split(/\s+/); return hasName(text, c.name.trim()) || (w.length > 2 && TITLE.test(w[0]) && hasName(text, `${w[0]} ${w[w.length - 1]}`)); };
+  const same = (a: T, b: T) => callName(a.name).toLowerCase() === callName(b.name).toLowerCase();
+  return cast.filter((c) => c.name && (full(c) || (hasName(text, callName(c.name)) && !cast.some((o) => o !== c && o.name && same(o, c) && full(o)))));
+}
+function sceneCast<T extends { name: string }>(cast: T[], sc: { picture_prompt?: string | null; who?: string | null; action?: string | null }): T[] {
+  const attach = (/^\s*ATTACH:\s*([^\u2014\n]+)\u2014/.exec(sc.action || "") || [])[1] || "";
+  for (const t of [`${sc.picture_prompt || ""} . ${attach}`, sc.who || "", sc.action || ""]) { const hit = peopleIn(cast, t); if (hit.length) return hit; }
+  return /^\s*(no one|nobody|none)?\s*$/i.test(sc.who || "") ? [] : cast.slice(0, 2);
+}
+function castLooks(sr: Series, chars: Char[], sc: { picture_prompt?: string | null; who?: string | null; action?: string | null }): string {
+  return sceneCast(sr.cast_list, sc).map((c) => {
     const saved = chars.find((x) => x.name.toLowerCase() === c.name.toLowerCase());
     return saved ? `${c.name} (saved character, use her attached character sheet as the exact reference): ${saved.lock}` : `${c.name}: ${c.look || c.about}`;
   }).join("\n");
@@ -374,7 +387,7 @@ async function callTool(name: string, a: Record<string, unknown>, chars: Char[],
         const path = `${uid}/${c.id}`;
         const up = await db.storage.from("character-sheets").upload(path, buf, { upsert: true, contentType: type });
         if (up.error) return fail;
-        const { error } = await db.from("characters").update({ sheet_path: path, status: "kept", updated_at: new Date().toISOString() }).eq("id", c.id).eq("user_id", uid);
+        const { error } = await db.from("characters").update({ sheet_path: path, status: "kept", engine: "gpt", updated_at: new Date().toISOString() }).eq("id", c.id).eq("user_id", uid);
         if (error) return fail;
         return `Saved ✓ ${c.name}'s sheet now shows in Dream Cast Studio under Your characters. Tell her that in one happy line. Then tell her: in every new chat, tap + → Add from library, type ${c.name} and tap her sheet (no downloading). End with: "➡️ Next step: pick scenes in Step 2 of your studio, then say **Make my shoot list**."`;
       } catch { return fail; }
@@ -482,7 +495,7 @@ Show her the scenes as a short numbered TEXT list (place, who says what): no pic
       const epn = parseInt(String(a.episode), 10) || 1, n = parseInt(String(a.scene), 10) || 1;
       const { data: sc } = await db.from("story_scenes").select("n,place,who,line,action,picture_prompt").eq("series_id", sr.id).eq("user_id", uid).eq("episode", epn).eq("n", n).maybeSingle();
       if (!sc) return `Episode ${epn} of "${sr.title}" has no scene ${n} yet. If the episode has no storyboard, call plan_episode first.`;
-      const looks = castLooks(sr, chars, `${sc.picture_prompt} ${sc.who || ""} ${sc.action || ""}`);
+      const looks = castLooks(sr, chars, sc);
       const lk = lookOf(sr), scAvoid = lk === "Realistic" ? avoid : "Vertical 9:16. No text, speech bubbles, logos or watermarks.";
       return `ATTACH: the character sheet of each person in this scene (if she has them).\n\nPROMPT:\n${sc.picture_prompt}\n\nSTYLE (every picture in this series): ${STYLE[lk]}${lk === "Realistic" ? "" : " Use the sheet for each person's face shape, skin tone, hair and build, drawn in this style."}\n\nWho is in it (keep each person exactly like this, and like their attached sheet if there is one):\n${looks}\n\nShow each person only once. No extra people. ${scAvoid}\n\nLIKENESS CHECK before you save it: compare each person with their attached sheet (face shape, skin tone, hair length and texture, build). If anyone is off, say what in one line and remake the picture right away. Hair and body always come from the sheet, never from the scene.\n\nAfter the picture is made, call save_scene_picture with series_id "${sr.id}", episode ${epn}, scene ${n} and that picture, so it shows on the scene card in her HQ. Then say: "Scene ${n} is on its card in HQ ✓ Next scene?"`;
     }

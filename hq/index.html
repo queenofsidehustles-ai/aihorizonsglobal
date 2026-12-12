@@ -1305,7 +1305,10 @@ body.lite .cb .tiny{font-size:13px}
         <div id="cbTryBox" class="cb-guide" hidden>
           <div id="cbMake" class="mk-box">
             <div class="tag">✨ Make her right here (no ChatGPT)</div>
-            <p class="tiny" style="margin:6px 0">Your first 3 pictures are free. After that it uses your own kie.ai key: about 2¢ a picture, paid to kie.ai, never to us.</p>
+            <p class="tiny" style="margin:6px 0">Your first 3 pictures are free. After that it uses your own kie.ai key, paid to kie.ai, never to us.</p>
+            <p class="tiny cb-l" style="margin:8px 0 0">Pick your picture engine</p>
+            <div id="cbEngBox"></div>
+            <p class="tiny" style="margin:8px 0 10px">Stay with the one you pick: your story scenes start on the same engine, so the look stays the same. Free pictures always use Budget.</p>
             <button class="btn" type="button" id="cbMakeGo">✨ Make her picture here</button><span class="tiny mk-say" id="cbMakeSay" aria-live="polite"></span>
             <div id="cbMakeOut" hidden>
               <img id="cbMakeImg" class="mk-img" alt="Your character">
@@ -1896,7 +1899,7 @@ const SR_DEF = () => ({ genre:["Family soap"], feel:["Emotional"], kind:"Drama: 
 const SR_TOOLS = ["Flow","Higgsfield","Another tool"]; // Director Mode tools. "Story Panels" is the free, made-here option.
 const SR_LOOK_HINT = { "Realistic":"📷 Looks like real people, like a TV drama.", "3D animated":"🧸 Cartoon-movie look: big eyes, soft and warm.", "Comic":"💥 Drawn like a comic book, bold colors." };
 const SR_STEPS = [["s1","1 Pick your story"],["s2","2 Pick cast size"],["wait","3 We write it"],["series","4 Build your cast"],["board","5 Storyboard"],["finish","6 Make it move"]];
-const SR_COLS = "id,status,choices,idea,title,logline,story,cast_list,episodes,film_tool,updated_at";
+const SR_COLS = "id,status,choices,idea,title,logline,story,cast_list,episodes,film_tool,picture_engine,updated_at";
 const SR_BUCKET = "scene-pictures";
 let sr = { view:"list", list:[], cur:null, ch:SR_DEF(), idea:"", ep:1, scenes:[], urls:{}, timer:null, ready:false, missing:false, chars:[] };
 
@@ -1939,7 +1942,7 @@ async function srInit(){
 async function srLoad(){
   const { data, error } = await sb.from("story_series").select(SR_COLS).order("updated_at",{ascending:false}).limit(30);
   sr.missing = !!error; sr.list = data || [];
-  try{ let r = await sb.from("characters").select("id,name,status,lock,voice").order("created_at"); if(r.error) r = await sb.from("characters").select("id,name,status").order("created_at"); if(!r.error) sr.chars = r.data || []; }catch(e){}
+  try{ let r = await sb.from("characters").select("id,name,status,lock,voice,engine").order("created_at"); if(r.error) r = await sb.from("characters").select("id,name,status").order("created_at"); if(!r.error) sr.chars = r.data || []; }catch(e){}
   if(sr.cur){ const hit=sr.list.find(x=>x.id===sr.cur.id); if(hit) sr.cur=hit; }
   try{ const k=await sb.from("dreamcast_keys").select("last_used_at").maybeSingle(); sr.connected = !k.error && !!(k.data && k.data.last_used_at); }catch(e){ sr.connected=true; }
 }
@@ -2069,6 +2072,7 @@ function srDrawSeries(box){
   { const hd=el("div","sr-row sr-between"); hd.style.marginTop="18px"; hd.append(el("div","sr-q","Step 1: Build your cast")); const al=el("a","sr-btn line sm","See this cast's sheets"); al.href="#builder"; al.onclick=()=>{ cbAlbumOpen=x.id; cbSeries=null; }; hd.append(al); box.append(hd); }
   { const todo=srCastTodo(x); if(todo.length){ const c=el("div","sr-card hot"); c.style.marginTop="10px"; const say=el("p","sr-hint","");
       c.append(el("div","sr-q","✨ Make my whole cast in one tap"), Object.assign(el("p","sr-hint","Uses the looks from your story for "+todo.map(m=>m.name).join(", ")+". About 2 pictures each. You can change any look later."),{style:"margin-top:4px"}));
+      c.append(engPick(srEngine(x), todo.length*2, todo.length+(todo.length>1?" people":" person"), k=>srSetEngine(x,k)), Object.assign(el("p","sr-hint","Pick one and stay with it: your scenes start on the same engine, so everyone keeps the same look. Paid to kie.ai, never to us."),{style:"margin-top:8px"}));
       const r=el("div","sr-row"); r.style.marginTop="10px"; const b=srBtn("✨ Make my whole cast","sm"); b.onclick=()=>srWholeCast(x,b,t=>{ say.textContent=t; }); r.append(b); c.append(r, say); box.append(c); } }
   const cols=el("div","sr-cols"); cols.style.marginTop="10px";
   (x.cast_list||[]).forEach(m=>{ const c=el("div","sr-card"); c.append(el("div","sr-face",(m.name||"?").slice(0,1).toUpperCase())); c.append(Object.assign(el("div","sr-q",m.name),{style:"margin-top:8px"})); c.append(el("div","sr-pink",m.role||"")); c.append(Object.assign(el("p","sr-hint",m.about||""),{style:"margin-top:4px"}));
@@ -2093,6 +2097,26 @@ function srDrawSeries(box){
 
 // One tap: every main character not kept yet gets her picture from the story's look, then her sheet (face locked).
 function srCastTodo(x){ return (x.cast_list||[]).filter(m=>{ const h=(sr.chars||[]).find(c=>c.name.toLowerCase()===String(m.name).toLowerCase()); return !h || h.status==="draft"; }); }
+// Picture engine: picked when she builds a character, then Story Room scenes start on the same one. She can switch any time.
+const ENG = { budget:{ icon:"💰", name:"Budget", cents:2, line:"Google Nano Banana engine. Cheapest. Faces can change a little from picture to picture." }, gpt:{ icon:"✨", name:"ChatGPT engine", cents:5, line:"Same picture engine as ChatGPT. Closest match to the same face." } };
+const engMoney = c => c<100 ? "about "+c+"¢" : "about $"+(c/100).toFixed(2);
+function engPick(cur, count, unit, onPick){
+  const g=el("div","mv-choice"); g.setAttribute("role","group"); g.setAttribute("aria-label","Picture engine");
+  ["budget","gpt"].forEach(k=>{ const o=ENG[k], b=el("button","mv-opt"); b.type="button"; b.dataset.eng=k; b.setAttribute("aria-pressed", k===cur); b.append(el("b",null,o.icon+" "+o.name), el("span",null,o.line), document.createElement("br"), el("span","mv-tag",unit+": "+engMoney(o.cents*count)));
+    b.onclick=()=>{ g.querySelectorAll("button").forEach(q=>q.setAttribute("aria-pressed", q===b)); onPick(k); }; g.append(b); });
+  return g;
+}
+// The series' own pick wins. No pick yet: ChatGPT engine only when every cast member built so far used it, otherwise Budget.
+function srEngine(x){
+  if(x.picture_engine) return x.picture_engine;
+  const names=(x.cast_list||[]).map(m=>String(m.name).toLowerCase()), have=(sr.chars||[]).filter(c=>c.status!=="draft" && names.includes(c.name.toLowerCase()));
+  return have.length && have.every(c=>c.engine==="gpt") ? "gpt" : "budget";
+}
+async function srSetEngine(x, k){
+  if(srRun){ toast("Your new choice starts after this batch."); }
+  x.picture_engine=k; const { error } = await sb.from("story_series").update({ picture_engine:k }).eq("id", x.id); if(error) toast("Couldn't save your choice. It still works until you leave this page.");
+}
+
 // One Stop bar for every "make them all" job. It floats, so it stays in reach after a redraw or on another tab.
 // Stop means: start nothing new. What kie.ai already started is paid for, so it finishes and saves.
 let srRun = null;
@@ -2108,7 +2132,7 @@ function srRunStart(text){
 }
 async function srWholeCast(x, b, say){
   const todo=srCastTodo(x); if(!todo.length){ toast("Your whole cast is kept ✓"); return; }
-  const run=srRunStart("Making your cast…"); if(!run) return;
+  const run=srRunStart("Making your cast…"); if(!run) return; const quality=srEngine(x);
   b.disabled=true; let ok=0;
   try{
   for(const [i,m] of todo.entries()){ if(run.stop) break;
@@ -2118,9 +2142,9 @@ async function srWholeCast(x, b, say){
     let ch=(sr.chars||[]).find(c=>c.name.toLowerCase()===name.toLowerCase());
     if(ch){ await sb.from("characters").update(row).eq("id", ch.id); }
     else { const { data, error } = await sb.from("characters").insert({ name, ...row }).select("id,name,status").maybeSingle(); if(error||!data){ mkErr("Couldn't save "+name+". Tap again."); break; } ch=data; }
-    const t=await mkRun({ mode:"try_on", character_id:ch.id, quiet:true }, null); if(!t || !t.job_id || run.stop) break;
+    const t=await mkRun({ mode:"try_on", character_id:ch.id, quality, quiet:true }, null); if(!t || !t.job_id || run.stop) break;
     say("Locking "+name+"'s face…");
-    const sh=await mkRun({ mode:"sheet", character_id:ch.id, source_job:t.job_id, quiet:true }, null); if(!sh) break; ok++;
+    const sh=await mkRun({ mode:"sheet", character_id:ch.id, source_job:t.job_id, quality, quiet:true }, null); if(!sh) break; ok++;
   }
   } finally { run.end(); }
   b.disabled=false; say(ok ? ok+" of "+todo.length+" kept ✓" : ""); await srCharsLoad(); const y=window.scrollY; srDraw(); window.scrollTo(0,y);
@@ -2168,9 +2192,9 @@ async function ssCall(body){
   const r = await fetch(SS_URL, { method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer "+tok, apikey:SB_KEY }, body:JSON.stringify({ ...body, key }) });
   const j = await r.json().catch(()=>({ error:MK_DOWN })); if(j.error==="nokey") throw new Error("nokey"); return j;
 }
-async function srMakeScene(x, epn, s, say){
+async function srMakeScene(x, epn, s, say, eng){
   const base={ series_id:x.id, episode:epn, scene:s.n }; let st;
-  try{ st=await ssCall({ action:"start", ...base }); }catch(e){ if(e && e.message==="nokey") mkNoKey(); else mkErr(MK_DOWN); return false; }
+  try{ st=await ssCall({ action:"start", engine:eng||srEngine(x), ...base }); }catch(e){ if(e && e.message==="nokey") mkNoKey(); else mkErr(MK_DOWN); return false; }
   if(!st.ok){ mkErr(st.error||"Couldn't start. Tap again."); return false; }
   const t0=Date.now();
   for(let i=0;i<120;i++){ await mkSleep(i<2?7000:4000);
@@ -2181,7 +2205,7 @@ async function srMakeScene(x, epn, s, say){
   if(say) say("Still cooking. Tap I'm back. Check now in a minute."); return false;
 }
 function srMakeHereBtn(x, epn, s, url){
-  const w=el("span"); const b=srBtn(url?"↻ Make it again here":"✨ Make it here", url?"line sm":"sm"); const say=el("span","sr-hint"); say.style.marginLeft="6px";
+  const w=el("span"); const b=srBtn(url?"↻ Make it again here":"✨ Make it here", url?"line sm":"sm"); b.textContent+=" · "+ENG[srEngine(x)].cents+"¢"; const say=el("span","sr-hint"); say.style.marginLeft="6px";
   b.onclick=async()=>{ b.disabled=true; const ok=await srMakeScene(x, epn, s, t=>{ say.textContent=t; }); b.disabled=false; if(ok){ toast("Scene "+s.n+" picture is on its card ✓"); await srLoadScenes(); const y=window.scrollY; srDraw(); window.scrollTo(0,y); } };
   w.append(b, say); return w;
 }
@@ -2200,10 +2224,12 @@ function srDrawBoard(box){
   const pnl = tool==="Story Panels", here = tool==="Film here";
   box.append(Object.assign(el("p","sr-hint","Step A: make a picture for every scene. Step B (bottom of this page): pick how your video moves and make it."),{style:"margin-top:10px;font-weight:700"}));
   const todo=sr.scenes.filter(s=>!(s.picture_path && sr.urls[s.picture_path] && sr.urls[s.picture_path].url));
+  { const ec=el("div","sr-card"); ec.append(el("div","sr-q","Pick your picture engine"), Object.assign(el("p","sr-hint","Use the one you built your characters with, so everyone keeps the same look. Every scene sends their face close-ups and sheets for you. Paid to kie.ai, never to us."),{style:"margin-top:4px"}));
+    const n=todo.length||sr.scenes.length; ec.append(engPick(srEngine(x), n, n+(n>1?" scenes":" scene"), async k=>{ await srSetEngine(x,k); const y=window.scrollY; if(!srRun) srDraw(); window.scrollTo(0,y); })); box.append(ec); }
   if(todo.length){
     const mk=el("div","sr-card hot"); mk.append(el("div","sr-q","✨ Make the "+todo.length+" missing picture"+(todo.length>1?"s":"")+" right here"));
-    mk.append(Object.assign(el("p","sr-hint","Uses your kie.ai key: about 2¢ a picture, paid to kie.ai. Build and keep your characters first, so each face stays the same."),{style:"margin-top:4px"}));
-    const all=srBtn("✨ Make all "+todo.length+" here","sm", async()=>{ const run=srRunStart("Making your scene pictures…"); if(!run) return; all.disabled=true; let made=0; try{ for(const s of todo){ if(run.stop) break; all.textContent="Making scene "+s.n+"…"; run.say("Making scene "+s.n+" · "+made+" of "+todo.length+" done"); const ok=await srMakeScene(x, e.n, s); if(!ok) break; made++; } } finally { run.end(); } if(run.stop) toast("Stopped ✓ "+made+" of "+todo.length+" made"); all.disabled=false; all.textContent="✨ Make the rest here"; await srLoadScenes(); const y=window.scrollY; srDraw(); window.scrollTo(0,y); });
+    mk.append(Object.assign(el("p","sr-hint",ENG[srEngine(x)].name+": "+engMoney(ENG[srEngine(x)].cents*todo.length)+" for "+todo.length+". Build and keep your characters first, so each face stays the same. Tip: make one scene first and check the faces."),{style:"margin-top:4px"}));
+    const all=srBtn("✨ Make all "+todo.length+" here","sm", async()=>{ const run=srRunStart("Making your scene pictures…"); if(!run) return; all.disabled=true; let made=0; const eng=srEngine(x); try{ for(const s of todo){ if(run.stop) break; all.textContent="Making scene "+s.n+"…"; run.say("Making scene "+s.n+" · "+made+" of "+todo.length+" done"); const ok=await srMakeScene(x, e.n, s, null, eng); if(!ok) break; made++; } } finally { run.end(); } if(run.stop) toast("Stopped ✓ "+made+" of "+todo.length+" made"); all.disabled=false; all.textContent="✨ Make the rest here"; await srLoadScenes(); const y=window.scrollY; srDraw(); window.scrollTo(0,y); });
     const mr=el("div","sr-row"); mr.style.marginTop="10px"; mr.append(all); mk.append(mr); box.append(mk);
   }
   if(todo.length>1){
@@ -2253,7 +2279,7 @@ function srDrawBoard(box){
 
 // ---------- Step B: how the episode moves (Story Panels made here, a video key, or Director Mode) ----------
 const KIE_KEY="dc_kie_key";
-async function srCharsLoad(){ try{ let r = await sb.from("characters").select("id,name,status,lock,voice").order("created_at"); if(r.error) r = await sb.from("characters").select("id,name,status").order("created_at"); if(!r.error) sr.chars = r.data || []; }catch(e){} }
+async function srCharsLoad(){ try{ let r = await sb.from("characters").select("id,name,status,lock,voice,engine").order("created_at"); if(r.error) r = await sb.from("characters").select("id,name,status").order("created_at"); if(!r.error) sr.chars = r.data || []; }catch(e){} }
 const kieKeyGet=()=>{ try{ return localStorage.getItem(KIE_KEY)||""; }catch(e){ return ""; } };
 function keysOpen(onDone, only){
   const ov=el("div","vc-ov"), box=el("div","vc-box"); ov.append(box); document.body.append(ov); const close=()=>{ ov.remove(); if(onDone) onDone(); }; ov.onclick=ev=>{ if(ev.target===ov) close(); };
@@ -2489,21 +2515,25 @@ const mkCb = { cid:null, job:null, changes:[] };
 function mkCbSay(t){ $("cbMakeSay").textContent = t||""; }
 function mkCbSay2(t){ let s=$("cbMakeSay2"); if(!s){ s=el("span","tiny mk-say"); s.id="cbMakeSay2"; s.setAttribute("aria-live","polite"); s.style.marginLeft="8px"; const b=$("cbMakeSheet"); if(b) b.parentElement.append(s); } s.textContent=t||""; }
 function mkCbBusy(on){ ["cbMakeGo","cbMakeSheet","cbMakeAgain","cbMakeApply"].forEach(id=>{ const b=$(id); if(b) b.disabled=on; }); }
+// Her pick for this character, else what this character was built with, else her last pick, else Budget.
+let cbEng = { id:null, k:null };
+function cbEngNow(){ const id=cbWho&&cbWho.id; let last=null; try{ last=localStorage.getItem("sos_engine"); }catch(e){} return (cbEng.id===id && cbEng.k) || (cbWho&&cbWho.engine) || (ENG[last]?last:"budget"); }
+function cbEngDraw(){ const b=$("cbEngBox"); if(!b) return; b.innerHTML=""; b.append(engPick(cbEngNow(), 2, "Picture + sheet", k=>{ cbEng={ id:cbWho&&cbWho.id, k }; try{ localStorage.setItem("sos_engine",k); }catch(e){} })); }
 async function mkCbFirst(){
   if(!cbWho){ toast("Tap Try her on first."); return; }
   mkCb.cid = cbWho.id; mkCb.changes = []; mkCbBusy(true);
-  const r = await mkRun({ mode:"try_on", character_id:mkCb.cid }, mkCbSay); mkCbBusy(false);
+  const r = await mkRun({ mode:"try_on", character_id:mkCb.cid, quality:cbEngNow() }, mkCbSay); mkCbBusy(false);
   if(r && r.url){ mkCb.job = r.job_id; $("cbMakeImg").src = r.url; $("cbMakeOut").hidden = false; $("cbMakeGo").textContent = "✨ Start "+(cb.gender==="Man"?"him":"her")+" over"; }
 }
 async function mkCbChange(){
   const t = ($("cbMakeChange").value||"").trim(); if(!t){ toast("Type what to change first."); return; }
   if(!mkCb.job){ toast("Make her picture first."); return; }
-  mkCbBusy(true); const r = await mkRun({ mode:"change", character_id:mkCb.cid, source_job:mkCb.job, changes:t }, mkCbSay2); mkCbBusy(false);
+  mkCbBusy(true); const r = await mkRun({ mode:"change", character_id:mkCb.cid, source_job:mkCb.job, changes:t, quality:cbEngNow() }, mkCbSay2); mkCbBusy(false);
   if(r && r.url){ mkCb.job = r.job_id; mkCb.changes.push(t); $("cbMakeImg").src = r.url; $("cbMakeChange").value = ""; }
 }
 async function mkCbSheet(){
   if(!mkCb.job){ toast("Make her picture first."); return; }
-  mkCbBusy(true); const r = await mkRun({ mode:"sheet", character_id:mkCb.cid, source_job:mkCb.job, changes:mkCb.changes.join("; ") }, mkCbSay2); mkCbBusy(false);
+  mkCbBusy(true); const r = await mkRun({ mode:"sheet", character_id:mkCb.cid, source_job:mkCb.job, changes:mkCb.changes.join("; "), quality:cbEngNow() }, mkCbSay2); mkCbBusy(false);
   if(r){ window.__dcSheetDone = mkCb.cid; await cbFetch(); toast("Her sheet is saved under Your characters ✓"); const sh = $("cbSheets"); if(sh) sh.scrollIntoView({ behavior:"smooth", block:"start" }); }
 }
 function srMoveChooser(box, x, tool){
@@ -2806,7 +2836,7 @@ function srCastSaved(name){
   const bar=$("srCastBar"); if(!bar) return; bar.innerHTML=""; const band=el("div","sr-band"); band.append(el("div","k","Story Room cast")); band.append(el("h1",null,name+" is ready to try on"));
   const pr=srCast.man?"him":"her", Pr=srCast.man?"His":"Her";
   const ol=el("ol"); ol.style.cssText="margin:8px 0 0;padding-left:20px;line-height:1.6";
-  ol.append(el("li",null,"Tap Try "+pr+" on, then ✨ Make "+pr+" picture here (about 2¢)."), el("li",null,"Love the look? Tap 💛 to keep "+pr+". "+Pr+" face is then locked for every scene."), el("li",null,"Come back and build the next cast member.")); band.append(ol);
+  ol.append(el("li",null,"Tap Try "+pr+" on, then ✨ Make "+pr+" picture here (pick Budget or ChatGPT engine first)."), el("li",null,"Love the look? Tap 💛 to keep "+pr+". "+Pr+" face is then locked for every scene."), el("li",null,"Come back and build the next cast member.")); band.append(ol);
   const r=el("div","sr-row"); r.style.marginTop="12px";
   r.append(srBtn("Take me there ↓","sm",()=>{ const f=[...document.querySelectorAll('[data-pane="builder"] .cb-steps .cb-n')].find(x=>x.textContent.trim()==="F"); const t=f?(f.closest(".panel")||f.closest(".cb-step")):$("cbMakeGo"); if(t){ if(t.tagName==="DETAILS") t.open=true; t.scrollIntoView({behavior:"smooth",block:"center"}); } }));
   const back=el("button","sr-btn gold sm","Back to my cast"); back.type="button"; back.onclick=()=>{ srCast=null; sr.keep=true; location.hash="#story"; }; r.append(back); band.append(r);
@@ -3848,7 +3878,7 @@ let cbWho = null; // saved character for scenes
 let cbChars = [];
 document.addEventListener("visibilitychange", ()=>{ if(!document.hidden && /^#(builder)?$/.test(location.hash||"#builder") && $("cbSheets") && $("cbSheets").offsetParent){ cbSeries=null; cbFetch(); } });
 async function cbFetch(){
-  let { data, error } = await sb.from("characters").select("id,name,lock,status,sheet_path,voice,face_path").order("created_at");
+  let { data, error } = await sb.from("characters").select("id,name,lock,status,sheet_path,voice,face_path,engine").order("created_at");
   if(error){ ({ data, error } = await sb.from("characters").select("id,name,lock,status,sheet_path,voice").order("created_at")); }
   if(error){ ({ data, error } = await sb.from("characters").select("id,name,lock,status,sheet_path").order("created_at")); }
   if(error){ ({ data, error } = await sb.from("characters").select("id,name,lock,status").order("created_at")); }
@@ -4275,6 +4305,7 @@ function initBuilder(){
     await cbFetch(); cbWho = cbChars.find(c=>c.name.toLowerCase()===name.toLowerCase()) || null; cbDrawSaved(); cbDrawScene();
     $("cbTryLine").textContent = "Make a picture of "+name; document.querySelectorAll(".cbTwinTip").forEach(e=>e.hidden = cb.mode!=="twin");
     $("cbMake").hidden = cb.mode==="twin";
+    cbEngDraw();
     { const m = cb.gender==="Man", her = m?"him":"her"; $("cbMake").querySelector(".tag").textContent = "✨ Make "+her+" right here (no ChatGPT)"; $("cbMakeSheet").textContent = "💛 Love "+her+": make "+(m?"his":"her")+" sheet"; if(!$("cbMakeGo").textContent.includes("over")) $("cbMakeGo").textContent = "✨ Make "+her+" picture here"; } if(mkCb.cid!==(cbWho&&cbWho.id)){ $("cbMakeOut").hidden = true; $("cbMakeGo").textContent = "✨ Make her picture here"; mkCb.job = null; }
     $("cbTryBox").hidden = false; $("cbTryBox").scrollIntoView({behavior:"smooth",block:"nearest"}); toast("Now tap ✨ Make her picture here to see "+name); srCastSaved(name);
   };
@@ -4694,7 +4725,7 @@ body.dm-open #dmRing,body.dm-open #dmHint,body.dm-touring #dmRing,body.dm-tourin
         {find:()=>byText(r,"Open storyboard")||(r&&[...r.querySelectorAll("button[data-ep]")].find(vis))||null, text:"Then tap Open storyboard on an episode. Start with Episode 1."}];
       if(v==="board") return [
         busy("Storyboard it here","Planning every scene right here. Keep this page open. About a minute.","This episode needs its storyboard first. Tap ✨ Storyboard it here. About a minute."),
-        busy("Make all","Making your scene pictures. Keep this page open. Changed your mind? Tap ⏹ Stop.","Tap ✨ Make all here to make every scene picture. About 2¢ each, paid to kie.ai."),
+        busy("Make all","Making your scene pictures. Keep this page open. Changed your mind? Tap ⏹ Stop.","Tap ✨ Make all here to make every scene picture. The total is on the card, paid to kie.ai."),
         {stay:true, find:()=>byText(r,"Making scene"), text:"Making your scene pictures one by one. Keep this page open. Changed your mind? Tap ⏹ Stop."},
         {find:T("Make the rest here"), text:"A few pictures are still missing. Tap ✨ Make the rest here."},
         {find:T("Make my episode"), text:"Your pictures are in. Tap ▶ Make my episode and leave this tab open while it records."},

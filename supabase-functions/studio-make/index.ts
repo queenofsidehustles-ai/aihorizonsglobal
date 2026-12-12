@@ -18,6 +18,7 @@ const KIE = "https://api.kie.ai/api/v1";
 const TEXT_MODEL = "google/nano-banana";      // a picture from words only (first try-on)
 const EDIT_MODEL = "google/nano-banana-edit"; // a picture from a reference picture (sheet, changes, scenes)
 const PRO_MODEL = "nano-banana-pro";          // stronger likeness, about 9 cents (Post ideas "Pro look")
+const GPT_TEXT = "gpt-image-2-6/sunburst-text-to-image"; // same engine, for a character's very first picture
 const GPT_MODEL = "gpt-image-2-6/sunburst-image-to-image"; // the engine behind ChatGPT pictures and the main "Make it here" button, about 5 cents. Billed by size, so the real cost is saved in make_jobs.credits
 // Make it move (picture → short clip). "lite" = Seedance lite, silent, cheapest; "veo" = Google Veo 3.1, with sound.
 const MOVE_LITE = "bytedance/seedance-2-mini"; // cheapest current Seedance on kie.ai (v1-lite and 1.5 Pro were retired, Dec 2026)
@@ -243,7 +244,7 @@ Deno.serve(async (req) => {
         : { prompt, first_frame_url: u, aspect_ratio: "9:16", resolution: "720p", duration: secs, generate_audio: talk };
       job.shoot_id = shoot.id; job.title = shoot.title; job.source_path = shoot.picture_path; job.changes = clip(a.motion, 600) || null; job.category = veo ? "veo" : talk ? "seedance_sound" : "lite";
     } else if (mode === "try_on") {
-      model = TEXT_MODEL; prompt = tryOnPrompt(c);
+      model = a.quality === "gpt" && !trial ? GPT_TEXT : TEXT_MODEL; prompt = tryOnPrompt(c);
     } else if (mode === "change" || mode === "sheet") {
       const src = String(a.source_job || "");
       if (!UUID.test(src)) return out({ error: "Make her first picture first." }, 400);
@@ -251,6 +252,7 @@ Deno.serve(async (req) => {
       if (!s?.result_path) return out({ error: "Make her first picture first." }, 400);
       const u = await signed("scene-pictures", s.result_path); if (!u) return out({ error: "Couldn't reach her picture. Tap again." });
       images = [u]; job.source_path = s.result_path;
+      if (a.quality === "gpt" && !trial) model = GPT_MODEL;
       let changes = clip(a.changes, 600);
       if (changes && changes === changes.toUpperCase()) changes = changes.toLowerCase(); // typed in all caps
       if (changes) job.changes = changes;
@@ -283,7 +285,7 @@ Deno.serve(async (req) => {
       prompt = `${refLock(c, !!f)}\n\nSCENE: ${scene}. Fill in natural, believable details (setting, light, pose, expression) that fit this scene.${model === GPT_MODEL ? `\n\nThe attached pictures of ${c.name} are the truth. If the written description disagrees with them (face shape, skin tone, age, hair), follow the pictures.` : ""}${prod ? "\n\nTHE PRODUCT: the last attached picture is the real product. Show this exact product: same shape, colors, label, logo and packaging. Do not change, redesign or invent the product or the words on it." : ""}\n\n${await avoidText()}`;
     }
 
-    if (!input && model === GPT_MODEL) input = { prompt: prompt.slice(0, 20000), input_urls: images, aspect_ratio: ratio, resolution: "1K", quality: "high", output_format: "png" };
+    if (!input && (model === GPT_MODEL || model === GPT_TEXT)) input = { prompt: prompt.slice(0, 20000), ...(images.length ? { input_urls: images } : {}), aspect_ratio: ratio, resolution: "1K", quality: "high", output_format: "png" };
     if (!input) input = model === PRO_MODEL
       ? { prompt: prompt.slice(0, 5000), image_input: images, aspect_ratio: ratio, resolution: "1K", output_format: "png" }
       : { prompt: prompt.slice(0, 5000), ...(images.length ? { image_urls: images } : {}), output_format: "png", aspect_ratio: ratio };
@@ -291,6 +293,8 @@ Deno.serve(async (req) => {
     if (r.code !== 200 || !r.data?.taskId) { console.log("createTask failed", model, r.code, r.msg); return out({ error: kieWhy(r.code, r.msg), detail: `kie.ai said: ${r.code} ${r.msg}`.slice(0, 200) }); }
     job.task_id = String(r.data.taskId);
     const { data: row, error } = await db.from("make_jobs").insert(job).select("id").single();
+    // Remember the engine she built this character with, so Story Room scenes start on the same one.
+    if ((mode === "try_on" || mode === "sheet") && (a.quality === "gpt" || a.quality === "budget")) await db.from("characters").update({ engine: trial ? "budget" : a.quality }).eq("id", c.id).eq("user_id", uid);
     if (error || !row) { console.log("job insert failed", error?.message); return out({ error: "Couldn't start. Tap again." }); }
     return out({ ok: true, job_id: row.id, ...(trial ? { trial: true, trial_left: Math.max(0, TRIAL_N - (await trialUsed())) } : {}) });
   }
