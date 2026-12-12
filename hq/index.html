@@ -2093,32 +2093,51 @@ function srDrawSeries(box){
 
 // One tap: every main character not kept yet gets her picture from the story's look, then her sheet (face locked).
 function srCastTodo(x){ return (x.cast_list||[]).filter(m=>{ const h=(sr.chars||[]).find(c=>c.name.toLowerCase()===String(m.name).toLowerCase()); return !h || h.status==="draft"; }); }
+// One Stop bar for every "make them all" job. It floats, so it stays in reach after a redraw or on another tab.
+// Stop means: start nothing new. What kie.ai already started is paid for, so it finishes and saves.
+let srRun = null;
+function srRunStart(text){
+  if(srRun){ toast("Something is still being made. Tap ⏹ Stop first, or let it finish."); return null; }
+  const run = srRun = { stop:false }; const old=$("srStopBar"); if(old) old.remove();
+  const b=el("div"); b.id="srStopBar"; b.setAttribute("role","status"); b.style.cssText="position:fixed;left:50%;bottom:calc(var(--barH,20px) + 8px);transform:translateX(-50%);z-index:9998;width:max-content;max-width:min(560px,92vw);background:#2a0f2e;color:#fff;border:2px solid #ff5fa2;border-radius:14px;padding:8px 8px 8px 16px;font:600 15px/1.4 system-ui;box-shadow:0 10px 30px rgba(0,0,0,.35);display:flex;gap:12px;align-items:center";
+  const t=el("span",null,text), x=el("button",null,"⏹ Stop"); x.type="button"; x.style.cssText="flex:none;min-height:44px;padding:0 18px;border:0;border-radius:11px;background:#fff;color:#8f1a5f;font:800 15px system-ui;cursor:pointer";
+  x.onclick=()=>{ run.stop=true; x.remove(); t.textContent="Stopping. Nothing new will start. What's already being made will finish and save."; b.style.paddingRight="16px"; };
+  b.append(t, x); document.body.append(b);
+  run.say=m=>{ if(!run.stop) t.textContent=m; }; run.end=()=>{ b.remove(); if(srRun===run) srRun=null; };
+  return run;
+}
 async function srWholeCast(x, b, say){
   const todo=srCastTodo(x); if(!todo.length){ toast("Your whole cast is kept ✓"); return; }
+  const run=srRunStart("Making your cast…"); if(!run) return;
   b.disabled=true; let ok=0;
-  for(const [i,m] of todo.entries()){
+  try{
+  for(const [i,m] of todo.entries()){ if(run.stop) break;
     const name=String(m.name).slice(0,40), man=srIsMan(m);
-    say("Making "+name+" ("+(i+1)+" of "+todo.length+")… about a minute");
+    say("Making "+name+" ("+(i+1)+" of "+todo.length+")… about a minute"); run.say("Making "+name+" ("+(i+1)+" of "+todo.length+")");
     const row={ lock:srLookFor({ look:String(m.look||m.about||""), man }), start_prompt:null, status:"draft", updated_at:new Date().toISOString() };
     let ch=(sr.chars||[]).find(c=>c.name.toLowerCase()===name.toLowerCase());
     if(ch){ await sb.from("characters").update(row).eq("id", ch.id); }
     else { const { data, error } = await sb.from("characters").insert({ name, ...row }).select("id,name,status").maybeSingle(); if(error||!data){ mkErr("Couldn't save "+name+". Tap again."); break; } ch=data; }
-    const t=await mkRun({ mode:"try_on", character_id:ch.id, quiet:true }, null); if(!t || !t.job_id) break;
+    const t=await mkRun({ mode:"try_on", character_id:ch.id, quiet:true }, null); if(!t || !t.job_id || run.stop) break;
     say("Locking "+name+"'s face…");
     const sh=await mkRun({ mode:"sheet", character_id:ch.id, source_job:t.job_id, quiet:true }, null); if(!sh) break; ok++;
   }
+  } finally { run.end(); }
   b.disabled=false; say(ok ? ok+" of "+todo.length+" kept ✓" : ""); await srCharsLoad(); const y=window.scrollY; srDraw(); window.scrollTo(0,y);
   if(ok===todo.length) toast("Your cast is ready 🎬 Next: storyboard your episodes.");
 }
 // One tap: storyboard every episode that doesn't have one yet (same fair-use limits as one at a time).
 async function srAllBoards(x, b, say){
-  b.disabled=true; srStop();
+  const run=srRunStart("Planning your episodes…"); if(!run) return;
+  b.disabled=true; srStop(); let ok=0, todo=[];
+  try{
   const { data } = await sb.from("story_scenes").select("episode").eq("series_id", x.id); const done=new Set((data||[]).map(r=>r.episode));
-  const todo=(x.episodes||[]).filter(e=>!done.has(e.n)); let ok=0;
-  for(const e of todo){ say("Planning episode "+e.n+" ("+(ok+1)+" of "+todo.length+")… keep this page open");
+  todo=(x.episodes||[]).filter(e=>!done.has(e.n));
+  for(const e of todo){ if(run.stop){ say("Stopped. Tap again any time to plan the rest."); break; } run.say("Planning episode "+e.n+" ("+(ok+1)+" of "+todo.length+")"); say("Planning episode "+e.n+" ("+(ok+1)+" of "+todo.length+")… keep this page open");
     const res=await swCall({ action:"storyboard", series_id:x.id, episode:e.n }); swInfo=null;
     if(!res.ok){ say(res.error==="limit" ? SW_FULL : res.error==="busy" ? "The studio writer is very busy. Tap again in a few minutes." : (res.error||"That didn't work. Tap again.")); break; }
     ok++; }
+  } finally { run.end(); }
   b.disabled=false; if(ok===todo.length){ say(""); toast("Every episode is storyboarded 🎬"); } const y=window.scrollY; srDraw(); window.scrollTo(0,y);
 }
 function srEp(){ return ((sr.cur&&sr.cur.episodes)||[]).find(e=>e.n===sr.ep) || { n:sr.ep, title:"", cliffhanger:"" }; }
@@ -2184,7 +2203,7 @@ function srDrawBoard(box){
   if(todo.length){
     const mk=el("div","sr-card hot"); mk.append(el("div","sr-q","✨ Make the "+todo.length+" missing picture"+(todo.length>1?"s":"")+" right here"));
     mk.append(Object.assign(el("p","sr-hint","Uses your kie.ai key: about 2¢ a picture, paid to kie.ai. Build and keep your characters first, so each face stays the same."),{style:"margin-top:4px"}));
-    const all=srBtn("✨ Make all "+todo.length+" here","sm", async()=>{ all.disabled=true; for(const s of todo){ all.textContent="Making scene "+s.n+"…"; const ok=await srMakeScene(x, e.n, s); if(!ok) break; } all.disabled=false; all.textContent="✨ Make the rest here"; await srLoadScenes(); const y=window.scrollY; srDraw(); window.scrollTo(0,y); });
+    const all=srBtn("✨ Make all "+todo.length+" here","sm", async()=>{ const run=srRunStart("Making your scene pictures…"); if(!run) return; all.disabled=true; let made=0; try{ for(const s of todo){ if(run.stop) break; all.textContent="Making scene "+s.n+"…"; run.say("Making scene "+s.n+" · "+made+" of "+todo.length+" done"); const ok=await srMakeScene(x, e.n, s); if(!ok) break; made++; } } finally { run.end(); } if(run.stop) toast("Stopped ✓ "+made+" of "+todo.length+" made"); all.disabled=false; all.textContent="✨ Make the rest here"; await srLoadScenes(); const y=window.scrollY; srDraw(); window.scrollTo(0,y); });
     const mr=el("div","sr-row"); mr.style.marginTop="10px"; mr.append(all); mk.append(mr); box.append(mk);
   }
   if(todo.length>1){
@@ -2621,6 +2640,7 @@ function srFilmCard(box, x, e){
 // Film up to 3 scenes at a time; each clip lands on its scene card.
 async function srFilmAll(x, e, todo, f, btn, say){
   if(!kieKeyGet()){ mkNoKey(); return; }
+  const run=srRunStart("Filming your scenes…"); if(!run) return;
   btn.disabled=true; srStop(); let done=0, failed=0, stop=false; const q=todo.slice();
   const one=async s=>{ const base={ series_id:x.id, episode:e.n, scene:s.n }; let st;
     try{ st=await ssCall({ action:"film", engine:f.engine, seconds:f.secs, ...base }); }catch(er){ if(er.message==="nokey"){ stop=true; mkNoKey(); } failed++; return; }
@@ -2630,10 +2650,10 @@ async function srFilmAll(x, e, todo, f, btn, say){
       if(c.status==="done"){ done++; return; }
       if(c.status==="failed"){ failed++; return; } }
     failed++; };
-  const tell=()=>say("Filming your scenes… "+done+" of "+todo.length+" done"+(failed?" · "+failed+" didn't work":"")+". Keep this page open.");
+  const tell=()=>{ run.say("Filming · "+done+" of "+todo.length+" done"); say("Filming your scenes… "+done+" of "+todo.length+" done"+(failed?" · "+failed+" didn't work":"")+". Keep this page open."); };
   tell(); const tick=setInterval(tell, 3000);
-  await Promise.all([0,1,2].map(async()=>{ while(q.length && !stop){ await one(q.shift()); tell(); } }));
-  clearInterval(tick); btn.disabled=false;
+  await Promise.all([0,1,2].map(async()=>{ while(q.length && !stop && !run.stop){ await one(q.shift()); tell(); } })).finally(()=>{ clearInterval(tick); run.end(); });
+  btn.disabled=false;
   say(failed ? done+" filmed, "+failed+" didn't work (those cost nothing). Tap Film again for the rest." : "");
   if(done) toast(done+" scene"+(done>1?"s":"")+" filmed 🎬");
   await srLoadScenes(); const y=window.scrollY; srDraw(); window.scrollTo(0,y);
@@ -4674,8 +4694,8 @@ body.dm-open #dmRing,body.dm-open #dmHint,body.dm-touring #dmRing,body.dm-tourin
         {find:()=>byText(r,"Open storyboard")||(r&&[...r.querySelectorAll("button[data-ep]")].find(vis))||null, text:"Then tap Open storyboard on an episode. Start with Episode 1."}];
       if(v==="board") return [
         busy("Storyboard it here","Planning every scene right here. Keep this page open. About a minute.","This episode needs its storyboard first. Tap ✨ Storyboard it here. About a minute."),
-        busy("Make all","Making your scene pictures. Keep this page open.","Tap ✨ Make all here to make every scene picture. About 2¢ each, paid to kie.ai."),
-        {stay:true, find:()=>byText(r,"Making scene"), text:"Making your scene pictures one by one. Keep this page open."},
+        busy("Make all","Making your scene pictures. Keep this page open. Changed your mind? Tap ⏹ Stop.","Tap ✨ Make all here to make every scene picture. About 2¢ each, paid to kie.ai."),
+        {stay:true, find:()=>byText(r,"Making scene"), text:"Making your scene pictures one by one. Keep this page open. Changed your mind? Tap ⏹ Stop."},
         {find:T("Make the rest here"), text:"A few pictures are still missing. Tap ✨ Make the rest here."},
         {find:T("Make my episode"), text:"Your pictures are in. Tap ▶ Make my episode and leave this tab open while it records."},
         {find:()=>{ const c=$("srFilm"); return c && vis(c) ? c.querySelector(".mv-choice") : null; }, text:"Pick your video maker. Silent is cheapest (the studio adds the voices). With sound, your characters talk inside the clip."},
