@@ -157,10 +157,16 @@ Deno.serve(async (req) => {
     }
     // Same place, earlier in this episode (or, the first time here this episode, in an earlier one): that picture sets the room (and the outfits of anyone in both), so they don't change from scene to scene.
     // Best match is the one sharing the most people; with nobody in common, the first picture of that place sets the room.
-    let before = "", shared = 0;
+    let before = "", shared = 0, justBefore = "";
+    const here = (v: unknown) => clip(v, 200).replace(/\([^)]*\)/g, " ").replace(/\s+/g, " ").trim().toLowerCase();
+    const deed = (v: unknown) => clip(String(v || "").replace(/^\s*ATTACH:[^\u2014\n]*\u2014\s*/, ""), 400);
     if (sc.place) {
+      // What just happened here, so things stay as they were left (an opened box stays open) even when the copied picture is older.
+      const { data: past } = await db.from("story_scenes").select("n,place,action").eq("series_id", sid).eq("user_id", uid).eq("episode", epn).lt("n", n);
+      const last = (past || []).filter((q) => here(q.place) === here(sc.place)).sort((x, y) => y.n - x.n)[0];
+      if (last) justBefore = deed(last.action);
       const { data: prev } = await db.from("story_scenes").select("episode,n,place,who,action,picture_prompt,picture_path").eq("series_id", sid).eq("user_id", uid).lte("episode", epn).not("picture_path", "is", null).order("episode").order("n");
-      const here = (v: unknown) => clip(v, 200).replace(/\([^)]*\)/g, " ").replace(/\s+/g, " ").trim().toLowerCase(); let best = -1, path = "";
+      let best = -1, path = "";
       const same = (prev || []).filter((q) => here(q.place) === here(sc.place) && (q.episode < epn || q.n < n));
       const today = same.filter((q) => q.episode === epn), pool = today.length ? today : same;
       // A confessional is one spot and one outfit all season. Anywhere else, a new episode is a new day with new clothes.
@@ -177,8 +183,8 @@ Deno.serve(async (req) => {
       : "";
     const who = looks.length ? `Who is in it:\n${looks.join("\n")}\n\n${CLOTHES}\n\nShow each of these people only once. Add other people only if SCENE mentions them, in the background, and never looking like the people above. Show the moment as it happens, not a posed photo: people look at the camera only if SCENE says so.` : "Show only what SCENE describes.";
     // The action and the spoken line carry details the picture words often leave out (the fork he taps with, why they're clapping).
-    const act = clip(String(sc.action || "").replace(/^\s*ATTACH:[^\u2014\n]*\u2014\s*/, ""), 400), said = /^\s*(no one|nobody|none)?\s*$/i.test(sc.who || "") ? "" : clip(sc.line, 240);
-    const moment = (sc.picture_prompt && act ? `\n\nWHAT IS HAPPENING: ${act} ${inScene.length ? 'Anyone named here who is not listed under "Who is in it" is off camera.' : "No main characters are on camera."}` : "") + (said ? `\n\nTHE MOMENT, for mood only, never written in the picture: ${clip(sc.who, 60)} says "${said}"` : "");
+    const act = deed(sc.action), said = /^\s*(no one|nobody|none)?\s*$/i.test(sc.who || "") ? "" : clip(sc.line, 240);
+    const moment = (justBefore ? `\n\nJUST BEFORE THIS (already happened, do not draw it again or add its people): ${justBefore} Objects stay the way that left them (opened stays open, moved stays moved), even if an attached picture shows them differently, unless SCENE says otherwise.` : "") + (sc.picture_prompt && act ? `\n\nWHAT IS HAPPENING: ${act} ${inScene.length ? 'Anyone named here who is not listed under "Who is in it" is off camera.' : "No main characters are on camera."}` : "") + (said ? `\n\nTHE MOMENT, for mood only, never written in the picture: ${clip(sc.who, 60)} says "${said}"` : "");
     const prompt = `${refLine}SCENE: ${clip(sc.picture_prompt || sc.action, 3000)}${moment}\n\nRULES: ${SCENE_RULES}\n\nSTYLE (every picture in this series): ${STYLE[lk]}\n\n${who} ${tail}`.slice(0, 18000);
 
     const model = engine === "gpt" ? (images.length ? GPT_EDIT : GPT_TEXT) : images.length ? EDIT_MODEL : TEXT_MODEL;
