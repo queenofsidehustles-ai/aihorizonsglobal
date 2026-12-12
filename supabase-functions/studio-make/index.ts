@@ -18,6 +18,8 @@ const KIE = "https://api.kie.ai/api/v1";
 const TEXT_MODEL = "google/nano-banana";      // a picture from words only (first try-on)
 const EDIT_MODEL = "google/nano-banana-edit"; // a picture from a reference picture (sheet, changes, scenes)
 const PRO_MODEL = "nano-banana-pro";          // stronger likeness, about 9 cents (Post ideas "Pro look")
+const GPT_MODEL = "gpt-image-2-6/sunburst-image-to-image"; // the picture maker ChatGPT uses. Billed by size, so the real cost is saved in make_jobs.credits
+const GPT_TESTERS = ["queenofsidehustles@gmail.com", "sosaidemo@gmail.com"]; // testing: only these accounts can use it
 // Make it move (picture → short clip). "lite" = Seedance lite, silent, cheapest; "veo" = Google Veo 3.1, with sound.
 const MOVE_LITE = "bytedance/seedance-2-mini"; // cheapest current Seedance on kie.ai (v1-lite and 1.5 Pro were retired, Dec 2026)
 const MOVE_VEO = "veo-3-1";
@@ -273,14 +275,19 @@ Deno.serve(async (req) => {
       } else if (/^https:\/\/[^\s]+$/.test(String(a.product_url || ""))) prod = String(a.product_url).slice(0, 2000);
       if (prod) images.push(prod);
       if (a.quality === "pro") model = PRO_MODEL;
+      if (a.quality === "gpt") {
+        if (!GPT_TESTERS.includes(String(user.email || "").toLowerCase())) return out({ error: "ChatGPT quality isn't open yet." }, 403);
+        model = GPT_MODEL;
+      }
       const scene = shoot ? shoot.scene : clip(a.scene, 4000);
       if (!scene) return out({ error: "Pick a scene first." }, 400);
       job.scene = scene; job.title = shoot ? shoot.title : (clip(a.title, 200) || "My picture");
       job.shoot_id = null; // a new My creations card is made when it's ready (a redo keeps the old one too)
       job.category = shoot ? shoot.category : clip(a.category, 60);
-      prompt = `${refLock(c, !!f)}\n\nSCENE: ${scene}. Fill in natural, believable details (setting, light, pose, expression) that fit this scene.${prod ? "\n\nTHE PRODUCT: the last attached picture is the real product. Show this exact product: same shape, colors, label, logo and packaging. Do not change, redesign or invent the product or the words on it." : ""}\n\n${await avoidText()}`;
+      prompt = `${refLock(c, !!f)}\n\nSCENE: ${scene}. Fill in natural, believable details (setting, light, pose, expression) that fit this scene.${model === GPT_MODEL ? `\n\nThe attached pictures of ${c.name} are the truth. If the written description disagrees with them (face shape, skin tone, age, hair), follow the pictures.` : ""}${prod ? "\n\nTHE PRODUCT: the last attached picture is the real product. Show this exact product: same shape, colors, label, logo and packaging. Do not change, redesign or invent the product or the words on it." : ""}\n\n${await avoidText()}`;
     }
 
+    if (!input && model === GPT_MODEL) input = { prompt: prompt.slice(0, 20000), input_urls: images, aspect_ratio: ratio, resolution: "1K", quality: "high", output_format: "png" };
     if (!input) input = model === PRO_MODEL
       ? { prompt: prompt.slice(0, 5000), image_input: images, aspect_ratio: ratio, resolution: "1K", output_format: "png" }
       : { prompt: prompt.slice(0, 5000), ...(images.length ? { image_urls: images } : {}), output_format: "png", aspect_ratio: ratio };

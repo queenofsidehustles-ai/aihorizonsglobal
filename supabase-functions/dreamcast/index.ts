@@ -53,7 +53,7 @@ Her journey (follow it):
 How to work:
 - ALWAYS create every picture brand new with your image generation tool. NEVER search the web, never use stock photos, Unsplash or any real person's photo. If you can't create the image in the same message as a Dream Cast tool call, don't search and don't describe a picture: end with one short line: "➡️ Next step: say **Please create the picture now with your image tool.**" (also accept "Make it" or "Draw it now" from her as the same request)
 - Always get the exact wording from the Dream Cast tools (picture_prompt, plan_video, find_scenes, fix_picture) and follow it word for word when you make the picture with your image tool.
-- Every picture of a saved character needs her character sheet as the visual reference. Dream Cast sends it with the picture steps, so use that picture and don't ask her to attach it. NEVER draw a saved character from her written description alone: if you can't see her sheet in the tool result or in this chat, stop and ask her to attach it (tap + → Add from library, type the name, tap the sheet).
+- Every picture of a saved character needs her character sheet as the visual reference. Pictures attached in this chat work best: once per chat, ask her to attach the face close-up and the sheet if they aren't there yet. Dream Cast also sends the sheet with the picture steps, so never skip them. NEVER draw a saved character from her written description alone: if you can't see her sheet in the tool result or in this chat, stop and ask her to attach it (tap + → Add from library, type the name, tap the sheet).
 - Show only ONE of each character in a picture. Never copy a real person's face (except the user's own photo), a celebrity, or make realistic children.
 - After EVERY picture, END your reply with a line that starts "➡️ Next step:" telling her exactly what to type next (use the wording the tool gave you; if it gave none, offer 2 or 3 choices: a new scene, a new outfit, or Make it move). Never end on a picture with no next step.
 - Clothes never come from the character sheet. The sheet sets only face, skin tone, hair and body. If no outfit is named, choose a stylish outfit that fits the scene (never the sheet's plain or workout clothes).
@@ -103,7 +103,7 @@ const FIXES: [string, string][] = [
   ["Two of her", "Show only ONE of her. My reference is a character sheet of the same person from several angles, not several people."],
 ];
 
-type Char = { id: string; name: string; lock: string; status?: string; start_prompt?: string | null; sheet_path?: string | null };
+type Char = { id: string; name: string; lock: string; status?: string; start_prompt?: string | null; sheet_path?: string | null; face_path?: string | null };
 const R = { readOnlyHint: true, destructiveHint: false, openWorldHint: false };
 const W = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false };
 
@@ -785,9 +785,9 @@ const GEN = "IMPORTANT: Create this picture brand new with your image generation
 
 // Send the character sheet picture itself with picture steps, so she never has to attach it.
 const toB64 = (u8: Uint8Array) => { let s = ""; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode(...u8.subarray(i, i + 0x8000)); return btoa(s); };
-async function sheetImage(path: string): Promise<string | null> {
+async function sheetImage(path: string, bucket = "character-sheets"): Promise<string | null> {
   try {
-    const { data, error } = await db.storage.from("character-sheets").download(path);
+    const { data, error } = await db.storage.from(bucket).download(path);
     if (error || !data) return null;
     const buf = new Uint8Array(await data.arrayBuffer());
     let w = 0, h = 0, rgba: Uint8Array;
@@ -816,9 +816,71 @@ async function withSheets(text: string, chars: Char[]): Promise<{ type: string; 
   for (const c of who) { const b = await sheetImage(c.sheet_path!); if (b) imgs.push({ type: "image", data: b, mimeType: "image/jpeg" }); }
   if (!imgs.length) return [{ type: "text", text }];
   const names = who.slice(0, imgs.length).map((c) => c.name).join(" and ");
-  const note = `DREAM CAST SENT THE SHEET${imgs.length > 1 ? "S" : ""}: the picture${imgs.length > 1 ? "s" : ""} in this result ${imgs.length > 1 ? "are" : "is"} ${names}'s character sheet${imgs.length > 1 ? "s" : ""} from her Dream Cast Studio. Treat ${imgs.length > 1 ? "them" : "it"} as the attached character sheet: use ${imgs.length > 1 ? "them" : "it"} as the exact face, skin tone, hair and body reference for every picture. Do NOT ask her to attach the sheet. (Only if you truly cannot see the picture, ask her to attach it.)\n\n`;
+  const note = `DREAM CAST SENT THE SHEET${imgs.length > 1 ? "S" : ""}: the picture${imgs.length > 1 ? "s" : ""} in this result ${imgs.length > 1 ? "are" : "is"} ${names}'s character sheet${imgs.length > 1 ? "s" : ""} from her Dream Cast Studio. Treat ${imgs.length > 1 ? "them" : "it"} as the attached character sheet: use ${imgs.length > 1 ? "them" : "it"} as the exact face, skin tone, hair and body reference for every picture. Your picture maker copies a face best from pictures attached in this chat. So if she hasn't attached a picture of ${names} in this chat yet, don't draw yet: ask her once, in one short line, to attach the face close-up and the character sheet (tap + → Add from library), then make it. If she says to go ahead without them, use the picture in this result.\n\n`;
   content.push({ type: "text", text: note + text }, ...imgs);
   return content;
+}
+
+// ---------- TEST: auto-attach ----------
+// A picture inside a tool result isn't reliably used by ChatGPT's picture maker. For testers, my_shoot_list opens a small panel
+// that uploads her close-up and sheet into the chat as real files, then tells ChatGPT to start. If it works, open it to everyone.
+const ATTACH_TESTERS = ["queenofsidehustles@gmail.com", "sosaidemo@gmail.com"];
+const attachCache = new Map<string, boolean>();
+async function canAttach(uid: string): Promise<boolean> {
+  if (attachCache.has(uid)) return attachCache.get(uid)!;
+  let ok = false;
+  try { const { data } = await db.auth.admin.getUserById(uid); ok = ATTACH_TESTERS.includes(String(data?.user?.email || "").toLowerCase()); } catch { return false; }
+  attachCache.set(uid, ok); return ok;
+}
+const PANEL_URI = "ui://dreamcast/attach-v1.html";
+const PANEL_MIME = "text/html;profile=mcp-app";
+const PANEL_META = { ui: { resourceUri: PANEL_URI }, "openai/outputTemplate": PANEL_URI };
+const PANEL_HTML = `<!doctype html><html><head><meta charset="utf-8"><style>
+body{margin:0;padding:14px 16px;font:15px/1.45 system-ui,sans-serif;background:#2a0f2e;color:#fff}
+b{color:#f4c96b}#pics{display:flex;gap:8px;margin-top:10px}#pics img{height:84px;border-radius:8px}
+button{margin-top:10px;padding:9px 14px;border:0;border-radius:10px;background:#f4c96b;color:#2a0f2e;font:600 15px system-ui;cursor:pointer}
+</style></head><body><div id="say" role="status">Getting her pictures…</div><div id="pics"></div><button id="go" hidden>Make the picture</button><script>
+(function(){
+  var say=document.getElementById("say"),pics=document.getElementById("pics"),go=document.getElementById("go"),started=false;
+  function oa(){return window.openai||{};}
+  function find(o,d){ if(!o||typeof o!=="object"||d>6) return null; if(o.dreamcastRefs) return o.dreamcastRefs; for(var k in o){ var r=find(o[k],d+1); if(r) return r; } return null; }
+  function file(p){ var s=atob(p.data),u=new Uint8Array(s.length); for(var i=0;i<s.length;i++) u[i]=s.charCodeAt(i); return new File([u],p.name,{type:"image/jpeg"}); }
+  function send(r){ return Promise.resolve(oa().sendFollowUpMessage({prompt:r.prompt})); }
+  function ready(r){ say.innerHTML=""; var b=document.createElement("b"); b.textContent=r.name; say.append(b,"'s pictures are in this chat ✓"); }
+  function manual(r,why){ say.textContent="Couldn't load the pictures by themselves"+(why?" ("+why+")":"")+". Please attach "+r.name+"'s close-up and character sheet (tap +), then say: Make my shoot list."; }
+  async function run(r){
+    if(started) return; started=true;
+    var st=oa().widgetState; if(st&&st.privateContent&&st.privateContent.done===r.key){ ready(r); return; }
+    r.pics.forEach(function(p){ var i=new Image(); i.alt=p.name; i.src="data:image/jpeg;base64,"+p.data; pics.append(i); });
+    if(!oa().uploadFile||!oa().setWidgetState||!oa().sendFollowUpMessage){ manual(r,"not supported here"); return; }
+    try{
+      say.textContent="Adding "+r.name+"'s pictures to this chat…";
+      var ids=[]; for(var n=0;n<r.pics.length;n++){ var u=await oa().uploadFile(file(r.pics[n])); if(!u||!u.fileId) throw new Error("no file id"); ids.push(u.fileId); }
+      oa().setWidgetState({modelContent:"Reference pictures of "+r.name+" are attached, in this order: "+r.pics.map(function(p){return p.label;}).join(", ")+".",privateContent:{done:r.key},imageIds:ids});
+      ready(r);
+    }catch(e){ manual(r,String(e&&e.message||e).slice(0,80)); return; }
+    go.onclick=function(){ go.hidden=true; send(r).catch(function(){ go.hidden=false; }); };
+    try{ await new Promise(function(k){setTimeout(k,600);}); await send(r); }catch(e){ go.hidden=false; }
+  }
+  function look(x){ var r=find(x,0)||find(oa().toolResponseMetadata,0); if(r) run(r); }
+  window.addEventListener("openai:set_globals",function(e){ look(e.detail); });
+  window.addEventListener("message",function(e){ if(e.source!==window.parent) return; var m=e.data; if(!m||m.jsonrpc!=="2.0") return;
+    if(m.id==="dc-init"&&m.result) window.parent.postMessage({jsonrpc:"2.0",method:"ui/notifications/initialized",params:{}},"*");
+    if(m.method==="ui/notifications/tool-result") look(m.params); });
+  window.parent.postMessage({jsonrpc:"2.0",id:"dc-init",method:"ui/initialize",params:{appInfo:{name:"dream-cast-attach",version:"1.0.0"},appCapabilities:{},protocolVersion:"2026-01-26"}},"*");
+  look(null); setTimeout(function(){ look(null); if(!started) say.textContent="Still waiting for her pictures. If nothing happens, attach her close-up and sheet yourself (tap +)."; },6000);
+})();
+</script></body></html>`;
+// Returns null when there's nothing to attach, so the normal answer is used.
+async function attachResult(text: string, chars: Char[]): Promise<Record<string, unknown> | null> {
+  const c = chars.find((x) => x.sheet_path && text.includes(`ATTACH: ${x.name}'s character sheet`)); if (!c) return null;
+  const face = c.face_path ? await sheetImage(c.face_path, "scene-pictures") : null, sheet = await sheetImage(c.sheet_path!);
+  const pics = [face && { label: "face close-up", name: `${c.name} face.jpg`, data: face }, sheet && { label: "character sheet", name: `${c.name} sheet.jpg`, data: sheet }].filter(Boolean) as { label: string }[];
+  if (!pics.length) return null;
+  const what = pics.map((p) => p.label).join(" and ");
+  const wait = `STOP: do NOT make a picture in this reply. A Dream Cast panel is adding ${c.name}'s ${what} to this chat as real pictures. Reply only with: "Adding ${c.name}'s pictures…" and end your turn. A message saying her pictures are attached comes next: then follow the instructions below, with those pictures as the exact reference. If you still can't see them then, say so and ask her to attach them. Never draw ${c.name} from words alone.\n\n`;
+  const prompt = `${c.name}'s ${what} are attached. Use them as the exact reference pictures for the image. If the written description disagrees with the pictures (face shape, skin tone, age, hair), follow the pictures. Now make item 1 from the Dream Cast instructions already in this chat (don't call my_shoot_list again), then save it to Dream Cast. If you can't see the attached pictures, tell me and don't draw.`;
+  return { content: [{ type: "text", text: wait + text }], structuredContent: { character: c.name, pictures: pics.length }, _meta: { dreamcastRefs: { key: crypto.randomUUID(), name: c.name, prompt, pics } } };
 }
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json" } });
@@ -857,7 +919,7 @@ async function studioWrite(req: Request): Promise<Response> {
   const { count: all } = await db.from("studio_ai_usage").select("id", { count: "exact", head: true }).gte("created_at", new Date(Date.now() - 86400000).toISOString());
   if ((all ?? 0) >= LIMITS.all_day) return json({ error: "busy", left });
 
-  const { data: cdata } = await db.from("characters").select("id,name,lock,status,start_prompt,sheet_path").eq("user_id", uid).order("created_at");
+  const { data: cdata } = await db.from("characters").select("id,name,lock,status,start_prompt,sheet_path,face_path").eq("user_id", uid).order("created_at");
   const chars = (cdata || []) as Char[];
   let brief = "", tool = "", sid = String(a.series_id || ""), epn = 0;
   if (kind === "series") {
@@ -909,7 +971,7 @@ Deno.serve(async (req) => {
   let chars: Char[] | null = null;
   const loadChars = async () => {
     if (chars) return chars;
-    const { data } = await db.from("characters").select("id,name,lock,status,start_prompt,sheet_path").eq("user_id", krow.user_id).order("created_at");
+    const { data } = await db.from("characters").select("id,name,lock,status,start_prompt,sheet_path,face_path").eq("user_id", krow.user_id).order("created_at");
     chars = (data || []) as Char[];
     db.from("dreamcast_keys").update({ last_used_at: new Date().toISOString() }).eq("key", key).then(() => {});
     return chars;
@@ -922,19 +984,24 @@ Deno.serve(async (req) => {
     try {
       if (m.method === "initialize") {
         const want = (m.params?.protocolVersion as string) || VERSIONS[0];
-        out.push({ jsonrpc: "2.0", id: m.id, result: { protocolVersion: VERSIONS.includes(want) ? want : VERSIONS[1], capabilities: { tools: { listChanged: false } }, serverInfo: { name: "dream-cast", title: "Dream Cast", version: "1.6.6" }, instructions: INSTRUCTIONS } });
+        out.push({ jsonrpc: "2.0", id: m.id, result: { protocolVersion: VERSIONS.includes(want) ? want : VERSIONS[1], capabilities: { tools: { listChanged: false }, resources: {} }, serverInfo: { name: "dream-cast", title: "Dream Cast", version: "1.7.0" }, instructions: INSTRUCTIONS } });
       } else if (m.method === "ping") {
         out.push({ jsonrpc: "2.0", id: m.id, result: {} });
       } else if (m.method === "tools/list") {
-        out.push({ jsonrpc: "2.0", id: m.id, result: { tools: TOOLS } });
+        out.push({ jsonrpc: "2.0", id: m.id, result: { tools: await canAttach(krow.user_id) ? TOOLS.map((t) => t.name === "my_shoot_list" ? { ...t, _meta: PANEL_META } : t) : TOOLS } });
       } else if (m.method === "tools/call") {
         const name = m.params?.name as string;
         if (!TOOLS.some((t) => t.name === name)) { out.push(rpcErr(m.id, -32602, `Unknown tool: ${name}`)); continue; }
         const text = await callTool(name, (m.params?.arguments as Record<string, unknown>) || {}, await loadChars(), krow.user_id);
+        const att = name === "my_shoot_list" && await canAttach(krow.user_id) ? await attachResult(text, chars || []) : null;
+        if (att) { out.push({ jsonrpc: "2.0", id: m.id, result: { ...att, isError: false } }); continue; }
         const final = /PROMPT:|PLAN \(/.test(text) ? GEN + text : text;
         out.push({ jsonrpc: "2.0", id: m.id, result: { content: /PROMPT:|PLAN \(/.test(text) ? await withSheets(final, chars || []) : [{ type: "text", text: final }], isError: false } });
       } else if (m.method === "resources/list") {
-        out.push({ jsonrpc: "2.0", id: m.id, result: { resources: [] } });
+        out.push({ jsonrpc: "2.0", id: m.id, result: { resources: await canAttach(krow.user_id) ? [{ uri: PANEL_URI, name: "Dream Cast pictures", mimeType: PANEL_MIME }] : [] } });
+      } else if (m.method === "resources/read") {
+        if (m.params?.uri !== PANEL_URI) out.push(rpcErr(m.id, -32002, "Resource not found"));
+        else out.push({ jsonrpc: "2.0", id: m.id, result: { contents: [{ uri: PANEL_URI, mimeType: PANEL_MIME, text: PANEL_HTML, _meta: { ui: { prefersBorder: true } } }] } });
       } else if (m.method === "prompts/list") {
         out.push({ jsonrpc: "2.0", id: m.id, result: { prompts: [] } });
       } else {

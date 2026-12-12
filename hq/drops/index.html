@@ -303,7 +303,7 @@ function card(it,k){
     :`<div class="todo ${cur.cls||'glam'}"><span class="tag">Ready to make</span><p>${esc(String(t).charAt(0).toUpperCase()+String(t).slice(1))}</p></div>`;
   const rk=KIT(n);
   if(SOUND.has(n)) return `<article class="card">${top}<div class="meta"><b>${esc(n)}</b><p class="sub" style="margin:6px 0">${esc(t)}</p><p class="sub" style="margin:6px 0">🔊 Tap the video to play it with sound.</p><div class="row"><a class="btn" href="${MAKE[n]?MAKE[n][0]:'../#story'}" target="_top" style="text-decoration:none">${MAKE[n]?MAKE[n][1]:'Make one in Story Room'}</a></div></div></article>`;
-  return `<article class="card">${top}<div class="meta"><b>${esc(n)}</b>${male}${shotsHtml(it)}${BR&&BR.make?`<div class="row"><button class="btn" data-make="${k}">✨ Make it here <small class="cost">about 2¢</small></button><button class="btn ghost" data-make="${k}" data-pro="1">📸 Extra-real <small class="cost">about 9¢</small></button></div><details class="more"><summary>More options</summary><div class="row"><button class="btn ghost" data-shoot="${k}">+ Save for ChatGPT</button><button class="btn ghost" data-copy="${k}">Copy the words</button>${rk?`<button class="btn ghost" data-reel="${k}">Copy reel plan</button>`:(mo?`<button class="btn ghost" data-motion="${k}">Copy movement words</button>`:'')}</div></details>`:`<div class="row">${BR?`<button class="btn" data-shoot="${k}">+ Add to shoot list</button>`:''}<button class="btn${BR?' ghost':''}" data-copy="${k}">Copy picture prompt</button>${rk?`<button class="btn ghost" data-reel="${k}">Copy reel prompt</button>`:(mo?`<button class="btn ghost" data-motion="${k}">Copy motion</button>`:'')}</div>`}</div></article>`;
+  return `<article class="card">${top}<div class="meta"><b>${esc(n)}</b>${male}${shotsHtml(it)}${BR&&BR.make?`<div class="row"><button class="btn" data-make="${k}">✨ Make it here <small class="cost">about 2¢</small></button><button class="btn ghost" data-make="${k}" data-pro="1">📸 Extra-real <small class="cost">about 9¢</small></button>${BR.isHost&&BR.isHost()?`<button class="btn ghost" data-make="${k}" data-gpt="1">🧪 ChatGPT quality <small class="cost">test</small></button>`:''}</div><details class="more"><summary>More options</summary><div class="row"><button class="btn ghost" data-shoot="${k}">+ Save for ChatGPT</button><button class="btn ghost" data-copy="${k}">Copy the words</button>${rk?`<button class="btn ghost" data-reel="${k}">Copy reel plan</button>`:(mo?`<button class="btn ghost" data-motion="${k}">Copy movement words</button>`:'')}</div></details>`:`<div class="row">${BR?`<button class="btn" data-shoot="${k}">+ Add to shoot list</button>`:''}<button class="btn${BR?' ghost':''}" data-copy="${k}">Copy picture prompt</button>${rk?`<button class="btn ghost" data-reel="${k}">Copy reel prompt</button>`:(mo?`<button class="btn ghost" data-motion="${k}">Copy motion</button>`:'')}</div>`}</div></article>`;
 }
 function render(){
   $("#rail").innerHTML=C.map(cover).join("");
@@ -332,12 +332,13 @@ async function shoot(btn){
 async function makeHere(btn){
   if(!BR||!BR.make) return; if(!WHO){ toastMsg("Make your character first in Dream Cast studio → 1 · Your character"); return; }
   const it=cur.items[+btn.dataset.make], label=btn.textContent; btn.disabled=true;
-  let r=null; try{ r=await BR.make(it[0], picPrompt(it), cur.name, WHO.id, btn.dataset.pro?"pro":"", t=>{ btn.textContent=t||label; }); }catch(e){}
+  let r=null; try{ r=await BR.make(it[0], picPrompt(it), cur.name, WHO.id, btn.dataset.gpt?"gpt":btn.dataset.pro?"pro":"", t=>{ btn.textContent=t||label; }); }catch(e){}
   btn.disabled=false; btn.textContent=label;
   if(!r||!r.url) return;
   const card=btn.closest(".card"), top=card&&card.querySelector(".ph,.todo");
   if(top){ const ph=document.createElement("div"); ph.className="ph"; const a=document.createElement("a"); a.href=r.url; a.target="_blank"; a.rel="noopener"; const im=document.createElement("img"); im.src=r.url; im.alt=it[0]; a.append(im); ph.append(a); top.replaceWith(ph); }
   toastMsg("Saved in My creations ✓ "+WHO.name+" is in it");
+  if(r.cost){ const p=document.createElement("p"); p.className="sub"; p.style.margin="6px 0"; p.textContent="This one used "+r.cost; btn.closest(".row").after(p); }
 }
 function toastMsg(m){const t=$("#toast");t.textContent=m;t.classList.add("on");setTimeout(()=>{t.classList.remove("on");t.textContent="Copied ✓ Now paste it into Dream Cast in ChatGPT"},3000);}
 function openShow(k){si=Math.max(0,shown.findIndex(o=>o.k===k));paint();$("#show").classList.add("on");}
