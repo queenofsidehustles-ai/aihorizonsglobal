@@ -90,6 +90,8 @@ async function grab(url: string, video = false): Promise<{ buf: Uint8Array; type
   return type ? { buf, type } : null;
 }
 
+// What went wrong most in real scenes: floating props, invented props, and background people who look like the cast.
+const SCENE_RULES = "Every object someone uses is held properly in a hand or resting on a surface; nothing floats, and any tool the action names is in the picture. Add no story objects nobody mentioned: no cake, candles, balloons, gifts, rings or signs unless the scene says so. Background people stay soft, out of focus or turned away, so no one could mistake them for a main character.";
 type CastMember = { name: string; look?: string; about?: string };
 type Char = { id: string; name: string; lock: string; sheet_path: string | null; face_path: string | null };
 
@@ -134,7 +136,7 @@ Deno.serve(async (req) => {
 
     const { data: sr } = await db.from("story_series").select("id,title,choices,cast_list").eq("id", sid).eq("user_id", uid).maybeSingle();
     if (!sr) return out({ error: "I couldn't find that series. Refresh and try again." }, 404);
-    const { data: sc } = await db.from("story_scenes").select("id,n,place,who,action,picture_prompt").eq("series_id", sid).eq("user_id", uid).eq("episode", epn).eq("n", n).maybeSingle();
+    const { data: sc } = await db.from("story_scenes").select("id,n,place,who,line,action,picture_prompt").eq("series_id", sid).eq("user_id", uid).eq("episode", epn).eq("n", n).maybeSingle();
     if (!sc) return out({ error: "That scene isn't saved yet. Refresh and try again." }, 404);
     const { data: chars } = await db.from("characters").select("id,name,lock,sheet_path,face_path").eq("user_id", uid) as { data: Char[] | null };
 
@@ -151,22 +153,27 @@ Deno.serve(async (req) => {
       if (sheet) { images.push(sheet); refs.push(`Picture ${images.length}: ${c.name}'s character sheet (ONE person from several angles).`); }
       looks.push(saved ? `${c.name}: ${saved.lock}` : `${c.name}: ${c.look || c.about || ""}`);
     }
-    // Same place, same people, earlier in this episode: that picture sets the outfits and the room, so they don't change from scene to scene.
-    let before = 0;
-    if (inScene.length && sc.place) {
+    // Same place, earlier in this episode: that picture sets the room (and the outfits of anyone in both), so they don't change from scene to scene.
+    // Best match is the one sharing the most people; with nobody in common, the first picture of that place sets the room.
+    let before = 0, shared = 0;
+    if (sc.place) {
       const { data: prev } = await db.from("story_scenes").select("n,place,who,action,picture_prompt,picture_path").eq("series_id", sid).eq("user_id", uid).eq("episode", epn).lt("n", n).not("picture_path", "is", null).order("n");
-      const here = (v: unknown) => clip(v, 200).toLowerCase(); let best = 0, path = "";
+      const here = (v: unknown) => clip(v, 200).toLowerCase(); let best = -1, path = "";
       for (const q of prev || []) { if (here(q.place) !== here(sc.place)) continue; const k = sceneCast(cast, q).filter((m) => inScene.some((c) => c.name === m.name)).length; if (k > best) { best = k; path = q.picture_path; before = q.n; } }
+      shared = Math.max(best, 0);
       const u = path ? await signed("scene-pictures", path) : null;
-      if (u) { images.push(u); refs.push(`Picture ${images.length}: an earlier scene in this same place. Use it ONLY for the room and for the clothes of the people who are in both scenes, unless SCENE names different clothes. Never copy a face, hair or body from it, and do not repeat its pose or camera angle.`); } else before = 0;
+      if (u) { images.push(u); refs.push(`Picture ${images.length}: an earlier scene in this same place. Keep the same room: walls, windows, furniture, lights and table setting. ${shared ? "Also keep the clothes of the people who are in both scenes, unless SCENE names different clothes. Never copy a face, hair or body from it" : "The people in it are NOT in this scene: do not draw them or copy their faces, hair or clothes"}, and do not repeat its pose or camera angle.`); } else before = 0;
     }
 
     const tail = (lk === "Realistic" ? await avoidText() : "Vertical 9:16. No text, speech bubbles, logos or watermarks.") + " Never show real brand names, logos or writing on clothes, boxes, signs or products.";
     const refLine = refs.length
-      ? `ATTACHED PICTURES, in order:\n${refs.join("\n")}\nThe close-up and the sheet are the truth for that person: copy the face shape, eyes, nose, lips, skin tone, hair length and texture, age and build exactly${lk === "Realistic" ? "" : ", drawn in the style below"}. If any written words disagree with them, follow the pictures. Do not beautify, lighten skin, slim, or change anyone's age. Sheets never set the clothes: dress everyone for the scene.\n\n`
+      ? `ATTACHED PICTURES, in order:\n${refs.join("\n")}\n${inScene.length ? `The close-up and the sheet are the truth for that person: copy the face shape, eyes, nose, lips, skin tone, hair length and texture, age and build exactly${lk === "Realistic" ? "" : ", drawn in the style below"}. If any written words disagree with them, follow the pictures. Do not beautify, lighten skin, slim, or change anyone's age. Sheets never set the clothes: dress everyone for the scene.` : "There are no main characters in this scene."}\n\n`
       : "";
     const who = looks.length ? `Who is in it:\n${looks.join("\n")}\n\nShow each of these people only once. Add other people only if SCENE mentions them, in the background, and never looking like the people above. Show the moment as it happens, not a posed photo: people look at the camera only if SCENE says so.` : "Show only what SCENE describes.";
-    const prompt = `${refLine}SCENE: ${clip(sc.picture_prompt || sc.action, 3000)}\n\nSTYLE (every picture in this series): ${STYLE[lk]}\n\n${who} ${tail}`.slice(0, 18000);
+    // The action and the spoken line carry details the picture words often leave out (the fork he taps with, why they're clapping).
+    const act = clip(String(sc.action || "").replace(/^\s*ATTACH:[^\u2014\n]*\u2014\s*/, ""), 400), said = /^\s*(no one|nobody|none)?\s*$/i.test(sc.who || "") ? "" : clip(sc.line, 240);
+    const moment = (sc.picture_prompt && act ? `\n\nWHAT IS HAPPENING: ${act} ${inScene.length ? 'Anyone named here who is not listed under "Who is in it" is off camera.' : "No main characters are on camera."}` : "") + (said ? `\n\nTHE MOMENT, for mood only, never written in the picture: ${clip(sc.who, 60)} says "${said}"` : "");
+    const prompt = `${refLine}SCENE: ${clip(sc.picture_prompt || sc.action, 3000)}${moment}\n\nRULES: ${SCENE_RULES}\n\nSTYLE (every picture in this series): ${STYLE[lk]}\n\n${who} ${tail}`.slice(0, 18000);
 
     const model = engine === "gpt" ? (images.length ? GPT_EDIT : GPT_TEXT) : images.length ? EDIT_MODEL : TEXT_MODEL;
     const input = engine === "gpt"
