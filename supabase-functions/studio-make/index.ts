@@ -9,7 +9,11 @@
 //            mode sheet:  {source_job, changes?}     → her character sheet (saved under Your characters)
 //            mode scene:  {scene, title, category} or {shoot_id} → a post picture (saved in My creations)
 //            (a twin's try_on, change and sheet also use her own uploaded photo)
-//   read_photo {image}                              → reads her features from her own photo (no kie.ai key needed)
+//            (a character started "From a picture" uses the picture saved with upload_ref for her try_on)
+//            mode scene with product_id uses the photo of her own product; product_only: no character in it
+//   read_photo {image, kind?}                       → reads the features from a photo (no kie.ai key needed). kind "start" = a starting picture, not a twin
+//   upload_ref {character_id, image}                → the starting picture for a character made "From a picture"
+//   product_photo {product_id, image}               → her photo of her own product
 //   check   {key, job_id}                           → asks kie.ai if it's ready; when ready, saves it and returns its link
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 
@@ -57,6 +61,9 @@ const changePrompt = (c: Char, changes: string) => `Make a new picture of this s
 const TWIN_MARK = "Use my attached photo as the exact reference";
 const isTwin = (c: Char) => !!c.face_path && /\/face\//.test(c.face_path) && String(c.start_prompt || "").startsWith(TWIN_MARK);
 const twinRef = (c: Char) => `\n\nThe LAST attached picture is a real photo of ${c.name}. It is the truth for ${pron(c).his} face: match the face shape, eyes, nose, lips, skin tone, hairline and age to it exactly. Use it only for ${pron(c).his} likeness, not for the clothes, pose or background.`;
+// "From a picture (keep some, change some)": the page writes the prompt with what to keep, and the picture waits here until she tries her on.
+const START_MARK = "Use my attached picture only";
+const refPath = (uid: string, cid: string) => `${uid}/ref/${cid}`;
 // What the Studio can tick from a photo (same labels as the taps in hq/index.html, CB).
 const PICKS: Record<string, string[]> = {
   gender: ["Woman", "Man"], age: ["Early 20s", "Mid 20s", "Late 20s", "30s", "40s", "50s", "60+"],
@@ -80,6 +87,20 @@ const PHOTO_WHY: Record<string, string> = {
   blurry: "That photo is too dark or blurry to read. Face a window and try again.",
   child: "Twins are for adults only. Use a photo of yourself, 18 or older.",
 };
+const START_WHY: Record<string, string> = {
+  many: "There's more than one person in that picture. Use one with only one person in it.",
+  covered: "The face is partly covered in that picture. Try one without sunglasses or anything over the face.",
+  blurry: "That picture is too dark or blurry to read. Try a clearer one.",
+  child: "Characters here are adults only. Use a picture of someone 18 or older.",
+};
+// A picture sent from the page (data URL) → bytes, or why not.
+function dataPic(v: unknown, min: number, what: string): { buf: Uint8Array; type: string } | { error: string } {
+  const m = /^data:image\/(jpeg|png|webp);base64,(.+)$/.exec(String(v || ""));
+  if (!m) return { error: `Pick a ${what}.` };
+  let buf: Uint8Array; try { buf = Uint8Array.from(atob(m[2]), (ch) => ch.charCodeAt(0)); } catch { return { error: `Couldn't read that ${what}.` }; }
+  if (buf.length < min || buf.length > 8 * 1024 * 1024) return { error: `That ${what} is too small or too big. Try another.` };
+  return { buf, type: `image/${m[1]}` };
+}
 
 let avoidCache: { at: number; text: string } | null = null;
 async function avoidText(): Promise<string> {
@@ -112,9 +133,13 @@ async function signed(bucket: string, path: string, secs = 3600): Promise<string
   return data?.signedUrl ?? null;
 }
 
-const movePrompt = (who: string, motion: string, sound: boolean) => sound
+// A product with nobody in the picture: the product is the star, so nothing here talks about a face.
+const productMove = (motion: string, sound: boolean, asmr: string) => `Vertical 9:16 video starting from this exact picture. ${motion || "Slow, smooth camera push-in on the product while soft light moves across it."}
+The product stays exactly the same the whole time: same shape, size, colors, label and packaging. Never change or add words on it. Same place and light. If a hand shows, it has five fingers. Nothing appears, disappears or warps. No added text or captions.${sound ? (asmr ? ` ${asmrLine(asmr)}` : " Natural room sound, no music.") : ""}`;
+const asmrLine = (asmr: string) => `Sound is the star: crisp, quiet, close-up ASMR of ${asmr}, in time with what we see. Silent room, no music.`;
+const movePrompt = (who: string, motion: string, sound: boolean, asmr = "") => sound
   ? `Vertical 9:16 video starting from this exact picture. ${motion || `${who} moves naturally: a small smile, a slight turn of the head, relaxed hands, a slow gentle camera push-in.`}
-Keep the same person from start to finish: same face, skin tone, hair, body, outfit, makeup and jewelry. Keep the place and the light exactly the same. No extra people. Each hand has five fingers. Nothing appears, disappears or warps. No text or captions on screen. Natural room sound, no music.`
+Keep the same person from start to finish: same face, skin tone, hair, body, outfit, makeup and jewelry. Keep the place and the light exactly the same. No extra people. Each hand has five fingers. Nothing appears, disappears or warps. No text or captions on screen. ${asmr ? asmrLine(asmr) : "Natural room sound, no music."}`
   : `${motion || `${who} smiles softly, turns ${who === "The man" ? "his" : "her"} head slightly and moves ${who === "The man" ? "his" : "her"} hands naturally`}. Slow gentle camera push-in. Same person, same outfit, same place and light the whole time. No extra people.`.slice(0, 480);
 
 async function grab(url: string, video = false): Promise<{ buf: Uint8Array; type: string } | null> {
@@ -172,6 +197,33 @@ Deno.serve(async (req) => {
     return out(error ? { error: "Couldn't save it. Tap again." } : { ok: true });
   }
 
+  // ---- upload_ref: the starting picture for a character made "From a picture" (one per character, replaced each time) ----
+  if (a.action === "upload_ref") {
+    const cid = String(a.character_id || "");
+    if (!UUID.test(cid)) return out({ error: "Pick a character first." }, 400);
+    const { data: c } = await db.from("characters").select("id").eq("id", cid).eq("user_id", uid).maybeSingle();
+    if (!c) return out({ error: "I couldn't find that character." }, 404);
+    const p = dataPic(a.image, 5000, "picture"); if ("error" in p) return out({ error: p.error }, 400);
+    const up = await db.storage.from("scene-pictures").upload(refPath(uid, cid), p.buf, { upsert: true, contentType: p.type, cacheControl: "0" });
+    return out(up.error ? { error: "Couldn't save your picture. Tap again." } : { ok: true });
+  }
+
+  // ---- product_photo: her photo of her own product, used in every picture of it ----
+  if (a.action === "product_photo") {
+    const pid = String(a.product_id || "");
+    if (!UUID.test(pid)) return out({ error: "Pick a product first." }, 400);
+    const { data: prod } = await db.from("my_products").select("id,image_path").eq("id", pid).eq("user_id", uid).maybeSingle();
+    if (!prod) return out({ error: "I couldn't find that product." }, 404);
+    const p = dataPic(a.image, 2000, "product photo"); if ("error" in p) return out({ error: p.error }, 400);
+    const path = `${uid}/products/${pid}-${Date.now()}`;
+    const up = await db.storage.from("scene-pictures").upload(path, p.buf, { upsert: true, contentType: p.type });
+    if (up.error) return out({ error: "Couldn't save the product photo. Tap again." });
+    const { error } = await db.from("my_products").update({ image_path: path }).eq("id", pid).eq("user_id", uid);
+    if (error) { await db.storage.from("scene-pictures").remove([path]); return out({ error: "Couldn't save the product photo. Tap again." }); }
+    if (prod.image_path) await db.storage.from("scene-pictures").remove([prod.image_path]);
+    return out({ ok: true, path });
+  }
+
   // ---- import_picture: a picture she already has (made somewhere else) goes into this character's album ----
   if (a.action === "import_picture") {
     const cid = String(a.character_id || "");
@@ -224,7 +276,8 @@ Deno.serve(async (req) => {
     if (m[2].length < 7000 || m[2].length > 7 * 1024 * 1024) return out({ error: "That photo is too small or too big. Try another." }, 400);
     const AI = Deno.env.get("ANTHROPIC_API_KEY") ?? "";
     if (!AI) return out({ error: "Reading photos isn't switched on yet." });
-    const ask = `A member uploaded this photo of themselves to make their own digital twin. Write down only what is visible, so an image generator can match it. Do not name or identify the person and do not guess ethnicity. Be accurate, not flattering.
+    const start = a.kind === "start";
+    const ask = `${start ? "A member uploaded this picture (their own photo, or one AI made) as the starting point for a new, made-up character." : "A member uploaded this photo of themselves to make their own digital twin."} Write down only what is visible, so an image generator can match it. Do not name or identify the person and do not guess ethnicity. Be accurate, not flattering.
 
 Answer with JSON only: {"problem": null, "look": "...", "picks": {...}}
 
@@ -240,7 +293,7 @@ ${JSON.stringify(PICKS)}`;
     const text = String((j?.content || []).find((b: { type: string }) => b.type === "text")?.text || "");
     let got: { problem?: string | null; look?: string; picks?: Record<string, unknown> } | null = null;
     try { got = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)); } catch { /* handled below */ }
-    if (got?.problem) return out({ error: PHOTO_WHY[got.problem] || PHOTO_WHY.no_face });
+    if (got?.problem) return out({ error: (start && START_WHY[got.problem]) || PHOTO_WHY[got.problem] || PHOTO_WHY.no_face });
     const look = clip(got?.look, 1500);
     if (!got || !/^A (woman|man|person)\b/i.test(look)) { console.log("read_photo failed", r?.status, j?.error?.type, j?.stop_reason); return out({ error: "I couldn't read that photo this time. Tap to try again." }); }
     const picks: Record<string, string> = {};
@@ -285,11 +338,14 @@ ${JSON.stringify(PICKS)}`;
       if (!data) return out({ error: "That picture isn't in your Studio." }, 404);
       shoot = data;
     }
+    // A product picture with nobody in it, or a clip made from one, has no character.
+    const productOnly = mode === "scene" && a.product_only === true;
+    const noChar = productOnly || (mode === "move" && !!shoot && !shoot.character_id);
     const cid = String(a.character_id || shoot?.character_id || "");
-    if (!UUID.test(cid)) return out({ error: "Pick who's starring first." }, 400);
-    const { data: c } = await db.from("characters").select("id,name,lock,status,start_prompt,sheet_path,face_path").eq("id", cid).eq("user_id", uid).maybeSingle() as { data: Char | null };
+    if (!noChar && !UUID.test(cid)) return out({ error: "Pick who's starring first." }, 400);
+    const { data: c } = noChar ? { data: { id: "", name: "The product", lock: "", status: "kept", start_prompt: null, sheet_path: null, face_path: null } as Char } : await db.from("characters").select("id,name,lock,status,start_prompt,sheet_path,face_path").eq("id", cid).eq("user_id", uid).maybeSingle() as { data: Char | null };
     if (!c) return out({ error: "I couldn't find that character. Refresh and try again." }, 404);
-    job.character_id = c.id;
+    job.character_id = noChar ? null : c.id;
 
     let model = EDIT_MODEL, prompt = "", images: string[] = [], ratio = "9:16";
     let input: Record<string, unknown> | null = null;
@@ -298,7 +354,8 @@ ${JSON.stringify(PICKS)}`;
       const u = await signed("scene-pictures", shoot.picture_path); if (!u) return out({ error: "Couldn't reach that picture. Tap again." });
       const veo = a.engine === "veo", talk = a.engine === "seedance_sound";
       const want = Number(a.seconds); const secs = Number.isFinite(want) && want > 0 ? Math.max(4, Math.min(15, Math.round(want))) : (talk ? 8 : 5); // Seedance 2 Mini takes 4 to 15 seconds
-      prompt = movePrompt(isMan(c.lock) ? "The man" : "The woman", clip(a.motion, 600), veo || talk);
+      const asmr = clip(a.asmr, 160);
+      prompt = noChar ? productMove(clip(a.motion, 600), veo || talk, asmr) : movePrompt(isMan(c.lock) ? "The man" : "The woman", clip(a.motion, 600), veo || talk, asmr);
       model = veo ? MOVE_VEO : MOVE_LITE;
       input = veo
         ? { prompt, image_urls: [u], aspect_ratio: "9:16", generation_type: "FIRST_AND_LAST_FRAMES_2_VIDEO", enable_translation: false }
@@ -308,6 +365,9 @@ ${JSON.stringify(PICKS)}`;
       model = a.quality === "gpt" && !trial ? GPT_TEXT : TEXT_MODEL; prompt = tryOnPrompt(c);
       if (isTwin(c)) { // made from her own photo, not from words
         const u = await signed("scene-pictures", c.face_path!); if (!u) return out({ error: "Couldn't reach your photo. Tap again." });
+        images = [u]; model = a.quality === "gpt" && !trial ? GPT_MODEL : EDIT_MODEL;
+      } else if (String(c.start_prompt || "").startsWith(START_MARK)) { // made from the picture she started with
+        const u = await signed("scene-pictures", refPath(uid, c.id)); if (!u) return out({ error: "Upload your starting picture again in part A, then tap Try her on." });
         images = [u]; model = a.quality === "gpt" && !trial ? GPT_MODEL : EDIT_MODEL;
       }
     } else if (mode === "change" || mode === "sheet") {
@@ -325,10 +385,13 @@ ${JSON.stringify(PICKS)}`;
       else { prompt = sheetPrompt(c) + (changes ? `\n${isMan(c.lock) ? "His" : "Her"} look includes these changes: ${changes}.` : ""); ratio = "16:9"; }
       if (isTwin(c)) { const f = await signed("scene-pictures", c.face_path!); if (f) { images.push(f); prompt = prompt.replaceAll("attached picture", "first attached picture") + twinRef(c) + (changes ? ` The only differences from the photo are the changes asked for: ${changes}.` : ""); } }
     } else {
-      if (!c.sheet_path) return out({ error: `${c.name} needs a character sheet first (Step 1).` });
-      const u = await signed("character-sheets", c.sheet_path); if (!u) return out({ error: "Couldn't reach her sheet. Tap again." });
-      const f = c.face_path ? await signed("scene-pictures", c.face_path) : null;
-      images = f ? [f, u] : [u];
+      let f: string | null = null;
+      if (!noChar) {
+        if (!c.sheet_path) return out({ error: `${c.name} needs a character sheet first (Step 1).` });
+        const u = await signed("character-sheets", c.sheet_path); if (!u) return out({ error: "Couldn't reach her sheet. Tap again." });
+        f = c.face_path ? await signed("scene-pictures", c.face_path) : null;
+        images = f ? [f, u] : [u];
+      }
       // A product video: the real product picture goes last, so the product looks exactly right.
       let prod: string | null = null;
       const pm = /^data:image\/(jpeg|png|webp);base64,(.+)$/.exec(String(a.product_image || ""));
@@ -339,7 +402,14 @@ ${JSON.stringify(PICKS)}`;
         const up = await db.storage.from("scene-pictures").upload(pp, pb, { upsert: true, contentType: `image/${pm[1]}` });
         if (up.error) return out({ error: "Couldn't save the product photo. Tap again." });
         prod = await signed("scene-pictures", pp);
+      } else if (a.product_id) {
+        if (!UUID.test(String(a.product_id))) return out({ error: "Pick a product first." }, 400);
+        const { data: mine } = await db.from("my_products").select("image_path").eq("id", String(a.product_id)).eq("user_id", uid).maybeSingle();
+        if (!mine?.image_path) return out({ error: "Add a photo of this product first." });
+        prod = await signed("scene-pictures", mine.image_path);
+        if (!prod) return out({ error: "Couldn't reach the product photo. Tap again." });
       } else if (/^https:\/\/[^\s]+$/.test(String(a.product_url || ""))) prod = String(a.product_url).slice(0, 2000);
+      if (noChar && !prod) return out({ error: "Add a photo of this product first." });
       if (prod) images.push(prod);
       if (a.quality === "pro") model = PRO_MODEL;
       if (a.quality === "gpt" && !trial) model = GPT_MODEL; // free pictures are paid by the studio, so they stay on the Budget engine
@@ -348,7 +418,8 @@ ${JSON.stringify(PICKS)}`;
       job.scene = scene; job.title = shoot ? shoot.title : (clip(a.title, 200) || "My picture");
       job.shoot_id = null; // a new My creations card is made when it's ready (a redo keeps the old one too)
       job.category = shoot ? shoot.category : clip(a.category, 60);
-      prompt = `${refLock(c, !!f)}\n\nSCENE: ${scene}. Fill in natural, believable details (setting, light, pose, expression) that fit this scene.${model === GPT_MODEL ? `\n\nThe attached pictures of ${c.name} are the truth. If the written description disagrees with them (face shape, skin tone, age, hair), follow the pictures.` : ""}${prod ? "\n\nTHE PRODUCT: the last attached picture is the real product. Show this exact product: same shape, colors, label, logo and packaging. Do not change, redesign or invent the product or the words on it." : ""}\n\n${await avoidText()}`;
+      prompt = noChar ? `Make a realistic photo starring this product.\n\nSCENE: ${scene}. Fill in natural, believable details (surface, setting, light) that fit this product. Show the product at its true size.\n\nTHE PRODUCT: the attached picture is the real product. Show this exact product: same shape, colors, label, logo and packaging. Do not change, redesign or invent the product or the words on it. Use the picture only for the product, not for its background.\n\nReal, unretouched look with natural light. If hands show, they have five natural fingers. Never show a face. Vertical 9:16. No added text, captions or watermarks.`
+        : `${refLock(c, !!f)}\n\nSCENE: ${scene}. Fill in natural, believable details (setting, light, pose, expression) that fit this scene.${model === GPT_MODEL ? `\n\nThe attached pictures of ${c.name} are the truth. If the written description disagrees with them (face shape, skin tone, age, hair), follow the pictures.` : ""}${prod ? "\n\nTHE PRODUCT: the last attached picture is the real product. Show this exact product: same shape, colors, label, logo and packaging. Do not change, redesign or invent the product or the words on it." : ""}\n\n${await avoidText()}`;
     }
 
     if (!input && (model === GPT_MODEL || model === GPT_TEXT)) input = { prompt: prompt.slice(0, 20000), ...(images.length ? { input_urls: images } : {}), aspect_ratio: ratio, resolution: "1K", quality: "high", output_format: "png" };

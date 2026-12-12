@@ -114,6 +114,7 @@ body.dc .dcbar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:50;ju
 .dcbar a.on{background:rgba(255,95,162,.18);color:#fff}
 .dcbar a:hover,.dcbar button:hover{background:rgba(255,255,255,.08)}
 body.dc{padding-bottom:76px;--barH:84px}
+.toast button{background:none;border:0;padding:0 0 0 8px;font:inherit;color:inherit;text-decoration:underline;cursor:pointer}
 .toast{position:fixed;left:50%;bottom:max(var(--barH,18px),env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--neon);color:var(--ink);font-weight:700;padding:10px 16px;border-radius:999px;box-shadow:0 0 20px rgba(71,215,255,.6);z-index:20}
 .cb-step{display:flex;align-items:center;gap:10px;margin-bottom:6px}.cb-step h2{margin:0}
 .cb-n{width:28px;height:28px;flex:none;border-radius:50%;display:grid;place-items:center;font-family:var(--mono);font-weight:700;color:var(--ink);background:var(--neon);box-shadow:0 0 12px rgba(71,215,255,.6)}
@@ -152,6 +153,9 @@ ol.steps.easy{font-size:15.5px;gap:10px}
 .cb .chip[aria-pressed="true"]{color:var(--ink);background:linear-gradient(180deg,#9be6ff,#3cc4f0);border-color:#c9f1ff;transform:translateY(2px);
   box-shadow:0 1px 0 #04060c,0 0 18px rgba(71,215,255,.65),inset 0 1px 0 rgba(255,255,255,.6),inset 0 -2px 0 rgba(0,0,0,.15)}
 .cb .sw{width:16px;height:16px;border-radius:50%;flex:none;box-shadow:inset 0 -2px 3px rgba(0,0,0,.35),inset 0 2px 2px rgba(255,255,255,.35),0 0 0 2px rgba(255,255,255,.25)}
+.cb .chip.pic{flex-direction:column;gap:6px;padding:8px 8px 9px;width:112px;text-align:center;justify-content:flex-start;line-height:1.2}
+.cb .chip.pic svg{width:96px;height:64px;display:block;border-radius:9px;flex:none}
+@media (max-width:480px){.cb .chip.pic{width:calc(33.333% - 6px);min-width:0;padding:6px 4px 8px;font-size:12px}.cb .chip.pic svg{width:100%;height:auto}}
 .cb .btn{border-radius:12px;box-shadow:0 3px 0 #1a4f86,0 10px 22px -8px rgba(71,215,255,.7),inset 0 1px 0 rgba(255,255,255,.5);transition:transform .12s,box-shadow .12s}
 .cb .btn:active{transform:translateY(2px);box-shadow:0 1px 0 #1a4f86,0 4px 10px -4px rgba(71,215,255,.7)}
 .cb .btn.ghost{background:linear-gradient(180deg,rgba(71,215,255,.10),rgba(71,215,255,.02));box-shadow:0 3px 0 #04060c,inset 0 1px 0 rgba(255,255,255,.10)}
@@ -209,6 +213,11 @@ body.cb-on .shell,body.wide .shell{grid-template-columns:220px minmax(0,1fr)}
 .mc-who[open]>summary::after{transform:rotate(180deg)}
 .mc-av{width:44px;height:44px;border-radius:50%;object-fit:cover;background:#eee;flex:none}
 .mc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;padding:4px 16px 16px}
+.mp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px}
+.mp-card{border:1px solid var(--line);border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.mp-card .ph{width:100%;aspect-ratio:1;border-radius:10px;background:rgba(127,127,127,.12);display:grid;place-items:center;text-align:center;font-size:13px;overflow:hidden}
+.mp-card .ph img{width:100%;height:100%;object-fit:cover;display:block}
+.mp-card b{overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .mc-grid figure{margin:0}.mc-grid img{width:100%;aspect-ratio:9/16;object-fit:cover;border-radius:12px;background:#eee;display:block}
 .mc-grid figcaption{margin-top:4px;line-height:1.3}
 body.cb-on .side,body.wide .side{display:none}
@@ -463,7 +472,7 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
 .sc-goal[aria-pressed="true"]{border-color:#ff5fa2;box-shadow:0 0 0 3px rgba(255,95,162,.35)}
 .sc-goal.plain{background:linear-gradient(135deg,#4a1c52,#8a2a6a)}
 </style></head><body>
-<script>(function(){ try{ var d=new URLSearchParams(location.search).get("door")||localStorage.getItem("sos_door"); var h=location.hash.slice(1), dcPane=["classroom","builder","scenes","series","story","drops","creations","products","viral","dckit"].indexOf(h)>-1; if(d!=="biz"&&(d!=="both"||dcPane||!h)) document.body.classList.add("lite"); if(d==="dc") document.body.classList.add("only-dc"); }catch(e){ document.body.classList.add("lite"); } })();</script>
+<script>(function(){ try{ var d=new URLSearchParams(location.search).get("door")||localStorage.getItem("sos_door"); var h=location.hash.slice(1), dcPane=["classroom","builder","scenes","series","story","drops","creations","products","myproducts","viral","dckit"].indexOf(h)>-1; if(d!=="biz"&&(d!=="both"||dcPane||!h)) document.body.classList.add("lite"); if(d==="dc") document.body.classList.add("only-dc"); }catch(e){ document.body.classList.add("lite"); } })();</script>
 
 <header class="top">
   <div class="brand"><img src="/images/sos-logo.png" alt="SOS: Systems Over Stress"><span class="t">SOS HQ</span></div>
@@ -542,6 +551,7 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
     <a href="#drops" data-view="drops" data-views="drops scenes" class="dcnav"><span class="ic">2</span>Make pictures</a>
     <a href="#creations" data-view="creations" data-views="creations series" class="dcnav"><span class="ic">3</span>My creations</a>
     <a href="#story" data-view="story" class="dcnav"><span class="ic">4</span>Story Room</a>
+    <a href="#myproducts" data-view="myproducts" class="dcnav"><span class="ic">📦</span>My Products</a>
     <a href="#products" data-view="products" class="dcnav"><span class="ic">🛍</span>Shop Trends</a>
     <a href="#viral" data-view="viral" class="dcnav"><span class="ic">🔥</span>Viral Drops <small style="font-size:11px;opacity:.7">· soon</small></a>
     <a href="#dckit" data-view="dckit" class="dcnav"><span class="ic">✧</span>Dream Cast Installer</a>
@@ -597,6 +607,7 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
           <a class="door dc" href="#drops"><span class="door-k">Step 2</span><b>Make pictures</b><span>Pick a look and tap Make it here. She appears in it in about a minute.</span><span class="door-go">Open scenes →</span></a>
           <a class="door dc" href="#creations"><span class="door-k">Step 3</span><b>Make it move</b><span>Under any picture in My creations, tap Make it move. The clip lands right next to it.</span><span class="door-go">Open videos →</span></a>
           <a class="door dc" href="#story"><span class="door-k">Step 4</span><b>Plan a mini series</b><span>Tap your choices in the Story Room and get the story, the cast and every episode.</span><span class="door-go">Open Story Room →</span></a>
+          <a class="door dc" href="#myproducts"><span class="door-k">Sell something?</span><b>Bring your own products</b><span>Upload a photo of what you sell. Your character shows it off, or the product stars by itself.</span><span class="door-go">Open My Products →</span></a>
           <a class="door dc" href="#dckit"><span class="door-k">Optional · Claude</span><b>Set up your studio in Claude</b><span>Want Claude to film your episodes (Director Mode)? One paste sets it up. Needs a paid Claude plan.</span><span class="door-go">Set it up →</span></a>
         </div>
         <div class="panel home-bonus"><div><b>Also in your membership: Build Your AI Team</b><p class="tiny" style="margin:4px 0 0">Five AI employees that help run a small business. It's tucked away so your studio stays simple.</p></div><button class="btn ghost" type="button" data-setview="both">Show it in my menu</button></div>
@@ -855,7 +866,7 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
       <div class="studio-tabs" data-tabs></div>
       <p class="tiny" style="margin:-4px 0 10px">Pick who's in the shoot, then tap <b>✨ Make it here</b> on any look. Want more ideas? <a href="#scenes">300+ Post ideas →</a></p>
       <div class="ways" data-ways></div>
-      <iframe class="drops-frame" id="dropsFrame" title="Scene Drops" data-src="drops/index.html?v=20261212a" allow="clipboard-write; fullscreen" loading="lazy"></iframe>
+      <iframe class="drops-frame" id="dropsFrame" title="Scene Drops" data-src="drops/index.html?v=20261212b" allow="clipboard-write; fullscreen" loading="lazy"></iframe>
     </section>
 
     <!-- STORY ROOM -->
@@ -1243,9 +1254,9 @@ body.lite .cb .tiny{font-size:13px}
           </ol>
         </div>
         <div id="cbTwin" class="cb-guide" hidden>
-          <div class="tag">📷 Upload your photo</div>
-          <p style="margin:6px 0;font-size:14px">Dream Cast reads your features from your photo and fills everything in. No choosing.</p>
-          <label style="display:flex;gap:8px;align-items:flex-start;font-size:14px;margin:8px 0"><input type="checkbox" id="cbTwOk" style="margin-top:3px"> <span>This is a photo of me, and I'm 18 or older.</span></label>
+          <div class="tag" id="cbTwTag">📷 Upload your photo</div>
+          <p style="margin:6px 0;font-size:14px" id="cbTwLead">Dream Cast reads your features from your photo and fills everything in. No choosing.</p>
+          <label style="display:flex;gap:8px;align-items:flex-start;font-size:14px;margin:8px 0"><input type="checkbox" id="cbTwOk" style="margin-top:3px"> <span id="cbTwOkT">This is a photo of me, and I'm 18 or older.</span></label>
           <div class="row cb-row"><button class="btn" type="button" id="cbTwPick">📷 Upload my photo</button></div>
           <input type="file" id="cbTwFile" accept="image/*" aria-label="Your photo" hidden>
           <p class="tiny" id="cbTwSay" aria-live="polite" style="margin:8px 0 0"></p>
@@ -1255,16 +1266,13 @@ body.lite .cb .tiny{font-size:13px}
             <textarea id="cbTwLook" rows="7" maxlength="1500" style="width:100%"></textarea>
             <div class="row cb-row" style="margin-top:8px"><button class="btn" type="button" id="cbTwGo">✨ Next: make my twin</button></div>
           </div>
-          <p class="tiny" style="margin:10px 0 0">Your photo is saved privately in your account. It's sent to the AI tools that read it and make your pictures.</p>
+          <p class="tiny" id="cbTwPriv" style="margin:10px 0 0">Your photo is saved privately in your account. It's sent to the AI tools that read it and make your pictures.</p>
         </div>
         <div id="cbPhotoGuide" class="cb-guide" hidden>
-          <div class="tag">📷 Start from a picture</div>
-          <ol class="steps">
-            <li>Use <b>your own photo</b> or <b>a picture AI made</b>. Never a real person's photo from Google, Pinterest or social media, and never a celebrity.</li>
-            <li>Tap what to <b>keep</b> from the picture. Everything else comes from your taps below.</li>
-            <li>In ChatGPT, attach the picture <b>first</b>, then paste your prompt.</li>
-          </ol>
+          <div class="tag">✂️ Keep some, change some</div>
+          <p style="margin:6px 0;font-size:14px">After you upload, everything is kept except the outfit. <b>Want to change something?</b> Tap it off here, or just tap a new choice in parts B, C and D.</p>
           <p class="tiny cb-l">Keep from the picture</p><div class="chips" data-cb="keep"></div>
+          <div class="row cb-row"><button class="btn" type="button" id="cbStGo">✨ Try this character on</button></div>
         </div>
       </div>
 
@@ -1272,6 +1280,10 @@ body.lite .cb .tiny{font-size:13px}
         <div class="cb-step"><span class="cb-n">B</span><h2>The basics</h2></div>
         <p class="tiny cb-l">Shot type</p><div class="chips" data-cb="shot" data-single></div>
         <p class="tiny cb-l">Gender</p><div class="chips" data-cb="gender" data-single></div>
+        <p class="tiny cb-l">Heritage (tap one, or two for a mixed background)</p><div class="chips" data-cb="heritage"></div>
+        <label class="tiny cb-l" for="cbHerMore">Want to be more exact? Type it in (optional)</label>
+        <input type="text" id="cbHerMore" maxlength="60" placeholder="Like: Korean, Dominican, Nigerian or Samoan" style="width:100%">
+        <p class="tiny" style="margin:6px 0 0">Tapping one gives you a starting skin tone and hair. Every heritage comes in every shade, so change anything you like in parts C and D.</p>
         <p class="tiny cb-l">Age range</p><div class="chips" data-cb="age" data-single></div>
         <p class="tiny cb-l">Looks (how attractive should they be?)</p><div class="chips" data-cb="look" data-single></div>
       </div>
@@ -1509,6 +1521,58 @@ body.lite .cb .tiny{font-size:13px}
       <p class="tiny" style="margin-top:10px">Learn the format, never copy the video. Use your own character, your own words and your own sound, and turn on the AI label when you post.</p>
     </section>
 
+    <!-- MY PRODUCTS -->
+    <section data-pane="myproducts" hidden>
+      <div class="hero"><div class="eyebrow">● Dream Cast · My Products</div><h1>Bring your own products</h1><p>Sell something? Upload a photo of it, then make pictures and videos with it. Your shop, a client's product, anything you have the right to sell.</p></div>
+      <div class="panel" id="mpForm" style="margin-bottom:12px">
+        <h2 style="margin-top:0">+ Add a product</h2>
+        <p class="tiny cb-l">1. Its photo (clear, with the label showing)</p>
+        <div class="row cb-row" style="align-items:center"><button class="btn" type="button" id="mpPick">📷 Upload product photo</button><img id="mpPrev" alt="Your product photo" hidden style="width:84px;height:84px;object-fit:cover;border-radius:12px"></div>
+        <input type="file" id="mpFile" accept="image/*" aria-label="Product photo" hidden>
+        <label class="tiny cb-l" for="mpTitle">2. Product name</label><input type="text" id="mpTitle" maxlength="300" placeholder="Like: Gold balloon arch kit, 120 pieces" style="width:100%">
+        <details style="margin-top:10px"><summary class="tiny"><b>Add the price, link or details (optional)</b></summary>
+          <label class="tiny cb-l" for="mpPrice">Price</label><input type="text" id="mpPrice" maxlength="40" placeholder="$24.99">
+          <label class="tiny cb-l" for="mpUrl">Link</label><input type="url" id="mpUrl" maxlength="1000" placeholder="https://">
+          <label class="tiny cb-l" for="mpDetails">What's great about it?</label><textarea id="mpDetails" maxlength="2000" rows="3" placeholder="Like: sets up in 20 minutes, reusable, comes in 6 colors" style="width:100%"></textarea>
+        </details>
+        <button class="btn" type="button" id="mpAdd" style="margin-top:12px">Save product</button> <span class="tiny" id="mpSay" aria-live="polite"></span>
+      </div>
+      <div id="hpSlotMine">
+      <div class="panel" id="hpMake" hidden style="margin:16px 0;border:2px solid var(--neon)">
+        <h2 style="margin-top:0">🎬 Make a video for: <span id="hpMakeName"></span></h2>
+        <p class="tiny cb-l">Pick a style:</p>
+        <div class="chips" id="hpStyle"></div>
+        <div id="hpWhoWrap"><p class="tiny cb-l" style="margin-top:10px">Pick your character:</p>
+        <div class="chips" id="hpWho"></div></div>
+        <p class="tiny cb-l" style="margin-top:10px">Your idea (optional). Type it or speak it. It goes along when you tap Send:</p>
+        <textarea id="hpScene" rows="2" maxlength="400" placeholder="Example: backyard movie-night party, projector pointing at a white sheet on the fence, blankets, popcorn, string lights" style="width:100%;box-sizing:border-box;border-radius:10px;padding:8px;font:inherit"></textarea>
+        <div id="hpMicRow"></div>
+        <div id="hpHere" class="cb-guide" style="margin:12px 0;border:2px solid var(--neon)">
+          <div class="tag">✨ Make it right here, no ChatGPT</div>
+          <p class="tiny" style="margin:6px 0">Product picture: <span id="hpImgNote">the shop's picture</span>. <label class="btn ghost" style="padding:4px 10px;font-size:13px;cursor:pointer">📷 Use a different photo<input type="file" id="hpImgFile" accept="image/jpeg,image/png,image/webp" hidden></label></p>
+          <button class="btn" type="button" id="hpMakeHere">✨ Make the picture · about 2¢</button> <span class="tiny" id="hpHereSay"></span>
+          <p class="tiny" style="margin:6px 0 0">It lands in <b>My creations</b>. Then tap <b>🎬 Make it move</b> under it to turn it into a video.</p>
+        </div>
+        <details class="mk-alt" style="margin:10px 0"><summary>Prefer ChatGPT? Send it to Dream Cast instead</summary>
+        <div id="hpNext" class="cb-guide" hidden style="margin:10px 0"><div class="tag">✓ Sent, with your idea</div><p style="margin:6px 0">Now open your Dream Cast chat in ChatGPT and say exactly:</p><p style="margin:6px 0"><b style="font-size:18px">Make my product video</b> <button class="btn ghost" type="button" id="hpNextCopy" style="padding:4px 10px;font-size:13px">Copy</button></p><p class="tiny" style="margin:6px 0">Attach a photo of the product, plus your character's face close-up and sheet, so the face comes out right.</p><a class="btn" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer" style="text-decoration:none;display:inline-block">Open ChatGPT</a></div>
+        <ol class="steps easy">
+          <li>Tap <button class="btn" type="button" id="hpSend" data-label="Send to Dream Cast ✨" style="padding:6px 12px;font-size:14px">Send to Dream Cast ✨</button></li>
+          <li>In ChatGPT, in your Dream Cast chat, attach a product picture plus her face close-up and character sheet, and say exactly <b>Make my product video</b>.</li>
+          <li>If you wrote a scene idea, Dream Cast starts from it. If not, it suggests 10 scenes to pick from. Then it writes the voiceover, makes the picture and gives you the clip prompts.</li>
+        </ol>
+        <p class="tiny" style="margin:8px 0 0">No Dream Cast? <button class="btn ghost" type="button" id="hpCopy" data-label="Copy the message instead" style="padding:4px 10px;font-size:13px">Copy the message instead</button></p><pre class="tiny" id="hpLine" style="white-space:pre-wrap;margin:8px 0 0"></pre>
+        </details>
+      </div>
+
+      </div>
+      <div class="panel">
+        <h2 style="margin-top:0">📦 My products</h2>
+        <div id="mpList" class="mp-grid"></div>
+        <p class="tiny" style="margin:12px 0 0">Looking for something to sell? <a href="#products">See what's hot on TikTok Shop →</a></p>
+      </div>
+      <p class="tiny" style="margin-top:12px"><b>Keep it honest:</b> your AI presenter shows the product. She doesn't say she owns it or used it. Turn on TikTok's AI label, and no health claims ("cures," "lose weight").</p>
+    </section>
+
     <!-- HOT PRODUCTS -->
     <section data-pane="products" hidden>
       <div class="hero"><div class="eyebrow">● Dream Cast · Hot Products</div><h1>What's selling on TikTok Shop</h1><p>The top 25 sellers in each category, updated every week. Pick one, add it to your products, and let Dream Cast make the video. <span class="tiny" id="hpWhen"></span></p></div>
@@ -1522,43 +1586,12 @@ body.lite .cb .tiny{font-size:13px}
       <div id="hpList"></div>
       <p class="tiny" style="margin-top:10px">Numbers are TikTok Shop estimates for the last 7 days: good for comparing, not exact. Commission is what the shop pays you per sale.</p>
 
-      <div class="panel" id="hpMake" hidden style="margin:16px 0;border:2px solid var(--neon)">
-        <h2 style="margin-top:0">🎬 Make a video for: <span id="hpMakeName"></span></h2>
-        <p class="tiny cb-l">Pick a style:</p>
-        <div class="chips" id="hpStyle"></div>
-        <div id="hpWhoWrap"><p class="tiny cb-l" style="margin-top:10px">Pick your character:</p>
-        <div class="chips" id="hpWho"></div></div>
-        <p class="tiny cb-l" style="margin-top:10px">Your idea (optional). Type it or speak it. It goes along when you tap Send:</p>
-        <textarea id="hpScene" rows="2" maxlength="400" placeholder="Example: backyard movie-night party, projector pointing at a white sheet on the fence, blankets, popcorn, string lights" style="width:100%;box-sizing:border-box;border-radius:10px;padding:8px;font:inherit"></textarea>
-        <div id="hpMicRow"></div>
-        <div id="hpHere" class="cb-guide" style="margin:12px 0;border:2px solid var(--neon)">
-          <div class="tag">✨ Make it right here, no ChatGPT</div>
-          <p class="tiny" style="margin:6px 0">Product picture: <span id="hpImgNote">the shop's picture</span>. <label class="btn ghost" style="padding:4px 10px;font-size:13px;cursor:pointer">📷 Use my own product photo<input type="file" id="hpImgFile" accept="image/jpeg,image/png,image/webp" hidden></label></p>
-          <button class="btn" type="button" id="hpMakeHere">✨ Make the picture · about 2¢</button> <span class="tiny" id="hpHereSay"></span>
-          <p class="tiny" style="margin:6px 0 0">It lands in <b>My creations</b>. Then tap <b>🎬 Make it move</b> under it, pick a line, and tap With sound.</p>
-        </div>
-        <details class="mk-alt" style="margin:10px 0"><summary>Prefer ChatGPT? Send it to Dream Cast instead</summary>
-        <div id="hpNext" class="cb-guide" hidden style="margin:10px 0"><div class="tag">✓ Sent, with your idea</div><p style="margin:6px 0">Now open your Dream Cast chat in ChatGPT and say exactly:</p><p style="margin:6px 0"><b style="font-size:18px">Make my product video</b> <button class="btn ghost" type="button" id="hpNextCopy" style="padding:4px 10px;font-size:13px">Copy</button></p><p class="tiny" style="margin:6px 0">Attach a photo of the product, plus your character's face close-up and sheet, so the face comes out right.</p><a class="btn" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer" style="text-decoration:none;display:inline-block">Open ChatGPT</a></div>
-        <ol class="steps easy">
-          <li>Tap <button class="btn" type="button" id="hpSend" data-label="Send to Dream Cast ✨" style="padding:6px 12px;font-size:14px">Send to Dream Cast ✨</button></li>
-          <li>In ChatGPT, in your Dream Cast chat, attach a product picture plus her face close-up and character sheet, and say exactly <b>Make my product video</b>.</li>
-          <li>If you wrote a scene idea, Dream Cast starts from it. If not, it suggests 10 scenes to pick from. Then it writes the voiceover, makes the picture and gives you the clip prompts.</li>
-        </ol>
-        <p class="tiny" style="margin:8px 0 0">No Dream Cast? <button class="btn ghost" type="button" id="hpCopy" data-label="Copy the message instead" style="padding:4px 10px;font-size:13px">Copy the message instead</button></p><pre class="tiny" id="hpLine" style="white-space:pre-wrap;margin:8px 0 0"></pre>
-        </details>
-      </div>
+      <div id="hpSlotTrends"></div>
 
       <div class="panel" style="margin-top:16px">
-        <h2 style="margin-top:0">⭐ My products</h2>
-        <p class="tiny">Dream Cast can see these. Add from the list above, or add your own (your shop, a client's product, anything).</p>
-        <div id="mpList"></div>
-        <details style="margin-top:10px"><summary class="tiny"><b>+ Add my own product</b></summary>
-          <label class="tiny cb-l" for="mpTitle">Product name</label><input type="text" id="mpTitle" maxlength="300" placeholder="Like: Gold balloon arch kit, 120 pieces">
-          <label class="tiny cb-l" for="mpUrl">Link (optional)</label><input type="url" id="mpUrl" maxlength="1000" placeholder="https://">
-          <label class="tiny cb-l" for="mpPrice">Price (optional)</label><input type="text" id="mpPrice" maxlength="40" placeholder="$24.99">
-          <label class="tiny cb-l" for="mpDetails">What's great about it? (optional)</label><textarea id="mpDetails" maxlength="2000" rows="3" placeholder="Like: sets up in 20 minutes, reusable, comes in 6 colors"></textarea>
-          <button class="btn" type="button" id="mpAdd" style="margin-top:8px">Save product</button>
-        </details>
+        <h2 style="margin-top:0">📦 Have your own product?</h2>
+        <p class="tiny">Products you add from this list, and your own products with your own photos, live in My Products.</p>
+        <a class="btn" href="#myproducts" style="text-decoration:none;display:inline-block">Open My Products →</a>
       </div>
       <p class="tiny" style="margin-top:12px"><b>Keep it honest:</b> your AI presenter shows the product. She doesn't say she owns it or used it. Turn on TikTok's AI label, and no health claims ("cures," "lose weight").</p>
     </section>
@@ -1624,7 +1657,18 @@ const $ = id => document.getElementById(id);
 const SPACES = [["announcements","Announcements"],["my-team","My AI Team"],["questions","Questions"],["wins","Wins"],["introductions","Introductions"]];
 let me = null, isHost = false, canSample = false, space = "all", authors = {};
 
-function toast(t){ const el=$("toast"); el.textContent=t; el.hidden=false; clearTimeout(toast.t); toast.t=setTimeout(()=>el.hidden=true,2200); }
+// link = [words, what to do]: a toast that says where something went also takes her there.
+function toast(t, link){ const box=$("toast"); box.textContent=t; if(link){ const b=document.createElement("button"); b.type="button"; b.textContent=link[0]; b.onclick=()=>{ box.hidden=true; link[1](); }; box.append(" ", b); } box.hidden=false; clearTimeout(toast.t); toast.t=setTimeout(()=>box.hidden=true, link?9000:2200); }
+function flash(e){ e.classList.add("mc-flash"); setTimeout(()=>e.classList.remove("mc-flash"),2600); }
+// Go to a page and straight to one thing on it, once it has loaded.
+async function goTo(hash, sel){
+  if(location.hash!==hash) location.hash=hash;
+  for(let i=0;i<40;i++){ await new Promise(r=>setTimeout(r,150)); if(location.hash!==hash) return; const e=document.querySelector(sel); if(e && !e.hidden && e.offsetParent){ e.scrollIntoView({behavior:"smooth",block:e.offsetHeight>innerHeight*.8?"start":"center"}); flash(e); return; } }
+}
+// Open My creations at one picture: its album opens and the picture lights up.
+let mcGoto=null;
+function goCreation(id){ mcGoto=id||null; mcMode="all"; mcQ=""; if(location.hash==="#creations") loadCreations(); else location.hash="#creations"; }
+function goLink(text, fn){ const a=el("a",null,text); a.href="#creations"; a.style.fontWeight="700"; a.onclick=e=>{ e.preventDefault(); fn(); }; return a; }
 function el(tag, cls, text){ const e=document.createElement(tag); if(cls) e.className=cls; if(text!=null) e.textContent=text; return e; }
 function ago(ts){ const s=(Date.now()-new Date(ts))/1000; if(s<60) return "just now"; if(s<3600) return Math.floor(s/60)+"m ago"; if(s<86400) return Math.floor(s/3600)+"h ago"; return Math.floor(s/86400)+"d ago"; }
 async function copyText(t, btn){ try{ await navigator.clipboard.writeText(t); btn.textContent="Copied ✓"; }catch(e){ btn.textContent="Copy failed. Select the text instead"; } setTimeout(()=>btn.textContent=btn.dataset.label,1800); }
@@ -1772,7 +1816,7 @@ const loaded = {};
 // Set by the page she bought from, the door she picks, or the switch on Home. Kept on her account when the
 // members.track column exists (see supabase-functions/hq-view.sql), and on this device either way.
 let hqView = null, curPane = (location.hash.slice(1) || "home");
-const DC_PANES = ["classroom","builder","scenes","series","story","drops","creations","products","viral","dckit"];
+const DC_PANES = ["classroom","builder","scenes","series","story","drops","creations","products","myproducts","viral","dckit"];
 // Content pages are light; business pages stay dark. A content-only member gets the light look everywhere.
 function liteApply(){ document.body.classList.toggle("lite", DC_PANES.includes(curPane) || hqView==="dc"); }
 const VIEWS = ["dc","biz","both"];
@@ -1839,6 +1883,8 @@ function route(){
   else if(v==="builder" && cbSeries===null) cbSeriesLoad();
   if(v==="builder") srCastApply();
   if(v==="products"){ hpChars=null; loadHot(); }
+  if(v==="myproducts"){ hpChars=null; loadMine(); }
+  if(v==="products" || v==="myproducts") $("hpMake").hidden=true; // the make box belongs to the page she taps it from
   if(v==="viral"){ loadViral(); }
   if(v==="help"){ loadHelp(); }
   if(v==="host"){ loadAllow(); loadHostHelp(); loadHostWait(); loadConsults(); }
@@ -2368,14 +2414,13 @@ function mkErr(msg){
     const x=el("button",null,"✕"); x.type="button"; x.setAttribute("aria-label","Close"); x.style.cssText="position:absolute;right:8px;top:8px;background:none;border:0;color:#fff;font-size:18px;cursor:pointer"; x.onclick=()=>b.remove(); b.append(el("span"),x); document.body.append(b); }
   b.firstChild.textContent=msg;
 }
-// A "ready" bar that stays until closed, with a button straight to My creations.
-function mkOk(msg){
+// A "ready" bar that stays until closed, with a button straight to what was just made.
+function mkOk(msg, label, fn){
   const old=$("mkErrBar"); if(old) old.remove();
   let b=$("mkOkBar"); if(!b){ b=el("div"); b.id="mkOkBar"; b.setAttribute("role","status"); b.style.cssText="position:fixed;left:50%;bottom:var(--barH,20px);transform:translateX(-50%);z-index:9999;max-width:min(560px,92vw);background:#0f3b2a;color:#fff;border:2px solid #3ddc97;border-radius:14px;padding:12px 44px 12px 16px;font:600 15px/1.4 system-ui;box-shadow:0 10px 30px rgba(0,0,0,.35);display:flex;gap:12px;align-items:center;flex-wrap:wrap";
     const x=el("button",null,"✕"); x.type="button"; x.setAttribute("aria-label","Close"); x.style.cssText="position:absolute;right:8px;top:8px;background:none;border:0;color:#fff;font-size:18px;cursor:pointer"; x.onclick=()=>b.remove();
-    const go=el("button","btn","Open My creations →"); go.type="button"; go.style.cssText="padding:6px 12px;font-size:14px"; go.onclick=()=>{ b.remove(); location.hash="#creations"; try{ loadCreations(); }catch(e){} };
-    b.append(el("span"),go,x); document.body.append(b); }
-  b.firstChild.textContent=msg;
+    const go=el("button","btn"); go.type="button"; go.style.cssText="padding:6px 12px;font-size:14px"; b.append(el("span"),go,x); document.body.append(b); }
+  b.firstChild.textContent=msg; const g=b.children[1]; g.textContent=label||"Take me to it →"; g.onclick=()=>{ b.remove(); (fn||goCreation)(); };
 }
 const mkBusy = m => /too many requests|busy|internal error|try again later|dns|error sending request|failed to fetch|network|timed? ?out|unavailable|couldn't reach|\b5\d\d\b/i.test(String(m||""));
 const MK_DOWN = "The picture service (kie.ai) isn't answering right now. Nothing was charged. Try again in a few minutes, or make her in ChatGPT instead (the steps are under the button).";
@@ -2390,13 +2435,13 @@ async function mkRun(body, say, retried){
   const r = await mkWait(s.job_id, say, true);
   if(r && r.failed){ const busy=mkBusy(r.error); if(!retried && busy) return again(); mkErr(busy ? MK_DOWN : (r.error||"That one didn't work. Tap again. It cost nothing.")); return null; }
   if(r && s.trial) r.trial = true;
-  if(r && !retried && (body.mode==="scene" || body.mode==="move") && !body.quiet) mkOk(body.mode==="move" ? "Your clip is ready ✓" : "Your picture is ready ✓");
+  if(r && (body.mode==="scene" || body.mode==="move") && !body.quiet) mkOk(body.mode==="move" ? "Your clip is ready ✓" : "Your picture is ready ✓", "Take me to it →", ()=>goCreation(r.shoot_id));
   return r;
 }
 // Pictures still cooking from an earlier visit: keep watching them so they land in My creations.
 async function mkResume(){
   const { data } = await sb.from("make_jobs").select("id").eq("status","working").in("mode",["scene","move"]).gt("created_at", new Date(Date.now()-3600000).toISOString());
-  (data||[]).filter(j=>!mkWatching.has(j.id)).forEach(j=>mkWait(j.id).then(r=>{ if(r){ toast("Something new landed in My creations ✓"); if(location.hash==="#creations") loadCreations(); } }));
+  (data||[]).filter(j=>!mkWatching.has(j.id)).forEach(j=>mkWait(j.id).then(r=>{ if(r){ mkOk("Something you started earlier is ready ✓", "Take me to it →", ()=>goCreation(r.shoot_id)); if(location.hash==="#creations") loadCreations(); } }));
 }
 // Face photo: a clear front-facing close-up (her own photo for a twin) that every new picture copies the face from.
 async function faceUpload(c, file, btn){
@@ -2439,7 +2484,7 @@ document.addEventListener("click",e=>{ if(e.target && e.target.id==="cbCatchUp")
 async function cbShrink(file, max){
   const img = await new Promise((ok,no)=>{ const i=new Image(); i.onload=()=>ok(i); i.onerror=no; i.src=URL.createObjectURL(file); });
   const sc = Math.min(1, max/Math.max(img.naturalWidth, img.naturalHeight)), cv = document.createElement("canvas");
-  cv.width = Math.round(img.naturalWidth*sc); cv.height = Math.round(img.naturalHeight*sc); cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
+  cv.width = Math.round(img.naturalWidth*sc); cv.height = Math.round(img.naturalHeight*sc); const cx=cv.getContext("2d"); cx.fillStyle="#fff"; cx.fillRect(0, 0, cv.width, cv.height); cx.drawImage(img, 0, 0, cv.width, cv.height); // see-through pictures get white behind them, not black
   return cv.toDataURL("image/jpeg", 0.9);
 }
 async function cbMake(body){
@@ -2471,7 +2516,7 @@ async function cbBring(btn){
     await cbFetch();
     $("cbBrName").value=""; $("cbBrFace").value=""; $("cbBrSheet").value="";
     say.textContent = d.ok ? "Done ✓ "+name+" is under Your characters." : "Saved ✓ I couldn't write her look this time. Open her under Your characters and type it in.";
-    toast(name+" is in your studio ✓"+(sheet?"":" Tip: make her sheet too, so every picture matches."));
+    mkOk(name+" is in your studio ✓"+(sheet?"":" Tip: make her sheet too, so every picture matches."), "Take me there →", ()=>goTo("#builder","#cbSheets"));
   }catch(e){
     if(cid){ await sb.from("characters").delete().eq("id", cid); }
     say.textContent = ""; toast(e.message||"Something went wrong. Try again.");
@@ -2482,11 +2527,40 @@ document.addEventListener("click",e=>{ if(e.target && e.target.id==="cbBrGo") cb
 // Ready-made choices for Make it move, so nobody has to think of words.
 const MK_MOVES=["Smiles and slowly turns to the camera","Walks toward the camera with confidence","Sips the drink and smiles","Laughs and flips the hair","Does a slow spin to show the outfit","Waves hello to the camera","Looks back over the shoulder and smiles","Holds the product up close to the camera","Dances a little to the music","Leans in close to the camera and winks"];
 const MK_LINES=["Hey you guys, good morning!","Let me show you something.","Okay, this changed my whole routine.","Okay, this one is my favorite.","Wait for it…","The link is in my bio.","Follow for more!","Ready to go have some fun!","Happy holidays, everyone!","Happy New Year!","Saturday mornings are mine."]; // plain, everyday lines: phrases that are also song titles can trip kie.ai's copyright check on the audio
+const MK_PMOVES=["Slow push-in while soft light moves across the product","The product turns slowly to show every side","Fingertips tap softly on the product, then trace its edge","Hands slowly open the packaging","Hands lift the product and turn it so the label shows","A hand slides the product gently toward the camera"];
+// ASMR: what we hear. The words after the dot go into the video prompt.
+const MK_ASMR=[["Soft tapping","soft fingernail tapping"],["Crinkly packaging","packaging gently crinkling and opening"],["Pouring and fizz","liquid pouring and gentle fizzing"],["Brush strokes","soft brush strokes"],["Fabric rustling","fabric softly rustling"],["Chopping and sizzling","crisp chopping and gentle sizzling"],["Scooping and spreading","cream being scooped and spread"],["Keyboard clicks","soft keyboard clicks"]];
+// The words to paste in Google Flow (or any video app), built from the same choices as the buttons.
+function flowPrompt(x, motion, asmr){
+  const prod=isProd(x);
+  return `Vertical 9:16 video, 8 seconds, starting from this exact picture. ${motion || (prod ? "Slow push-in on the product while soft light moves across it." : "Natural small movements and a soft smile.")} `
+    + (prod ? "Keep the product exactly the same the whole time: same shape, colors, label and packaging." : "Keep the same face, hair, outfit and place exactly the same the whole time. No extra people.")
+    + " Only use things already in the picture. Nothing appears or disappears. Steady camera, natural light. "
+    + (asmr ? `Sound: crisp, quiet, close-up ASMR of ${asmr}, in time with what we see. No music.` : "Natural background sound, no music.") + " No text on screen.";
+}
+function flowBox(x, motion, asmr){
+  const d=el("details"); d.style.cssText="margin:8px 0 4px;padding:8px;border:1px dashed #c9a2c0;border-radius:10px";
+  d.append(el("summary","tiny","🎥 Use Google Flow instead"));
+  d.append(el("p","tiny","Uses your own Google Flow account and its credits, not kie.ai. Pick what happens above first, then:"));
+  const b=(t,fn,ghost)=>{ const z=el("button","btn"+(ghost?" ghost":""),t); z.type="button"; z.dataset.label=t; z.style.cssText="padding:4px 8px;font-size:12px;margin:0 4px 6px 0"; z.onclick=()=>fn(z); return z; };
+  d.append(b("1. Save the picture", async()=>{ const nm=(x.title||"My picture").replace(/[^\w &'-]+/g,"").trim().slice(0,60)+".png"; const { data }=await sb.storage.from("scene-pictures").createSignedUrl(x.picture_path, 600, { download:nm }); if(data&&data.signedUrl) location.href=data.signedUrl; else toast("Couldn't save it. Try again."); }),
+    b("2. Copy the words", z=>copyText(flowPrompt(x, motion(), asmr()), z)));
+  const a=el("a","btn","3. Open Google Flow"); a.href="https://labs.google/fx/tools/flow"; a.target="_blank"; a.rel="noopener noreferrer"; a.style.cssText="padding:4px 8px;font-size:12px;margin:0 4px 6px 0;text-decoration:none;display:inline-block"; d.append(a);
+  d.append(el("p","tiny","In Flow pick Video → Frames → 9:16, tap Start and add the picture, paste the words, then generate."));
+  const say=el("p","tiny"); say.setAttribute("aria-live","polite");
+  d.append(b("🎬 Or have Claude do it for me", async z=>{ z.disabled=true; const who=(scChars||[]).find(c=>c.id===x.character_id); const line=await dmSend(x, (who?who.name+" · ":"")+(x.title||"one clip"), flowPrompt(x, motion(), asmr())); z.disabled=false;
+      say.innerHTML=""; if(!line){ say.textContent="Couldn't send it. Try again."; return; }
+      say.append(el("b",null,"Sent ✓ "), "On your computer, tell Claude: ", el("span","say",line), " "); const cp=el("button","btn ghost","Copy what to say"); cp.type="button"; cp.style.cssText="padding:3px 8px;font-size:12px"; cp.dataset.label=cp.textContent; cp.onclick=()=>copyText(line,cp); say.append(cp, " ", goLink("See it under Ready to film →", ()=>goTo("#story","#readyToFilm"))); }, true), say);
+  return d;
+}
 function mkMoveBox(x){
   const d=el("details"); d.style.marginTop="4px"; d.append(el("summary","tiny",(x.video_path?"🎬 Make another clip":"🎬 Make it move")+" · from about 20¢"));
   d.addEventListener("toggle",()=>{ const f=d.closest("figure"); if(f){ f.style.gridColumn = d.open ? "1 / -1" : ""; f.style.maxWidth = d.open ? "420px" : ""; } });
   const pick=(label,opts)=>{ const w=el("label","tiny"); w.style.cssText="display:block;margin:6px 0 2px;font-weight:700"; w.append(label); const sl=el("select"); sl.style.cssText="width:100%;font-size:13px;margin-top:2px"; opts.forEach(t=>{ const o=el("option",null,t||"(none)"); o.value=t; sl.append(o); }); w.append(sl); return [w,sl]; };
-  const [aw,act]=pick("What happens",["",...MK_MOVES,"✏️ Type my own…"]); const [lw,line]=pick("What they say (with sound only)",["",...MK_LINES,"✏️ Type my own line…"]); act.value=MK_MOVES[0];
+  const prod=isProd(x), isAsmr=x.category==="ASMR Videos", moves=prod?MK_PMOVES:isAsmr?[MK_PMOVES[2],MK_PMOVES[3],MK_PMOVES[4],...MK_MOVES]:MK_MOVES;
+  const [aw,act]=pick("What happens",["",...moves,"✏️ Type my own…"]); const [lw,line]=pick("What they say (with sound only)",["",...MK_LINES,"✏️ Type my own line…"]); act.value=prod&&isAsmr?MK_PMOVES[2]:moves[0]; if(prod) lw.hidden=true;
+  const [sw,snd]=pick("Background sound (with sound only)",["Natural",...MK_ASMR.map(z=>"🎧 ASMR · "+z[0])]); if(isAsmr) snd.value="🎧 ASMR · "+MK_ASMR[0][0];
+  const asmr=()=>{ const z=MK_ASMR.find(q=>"🎧 ASMR · "+q[0]===snd.value); return z?z[1]:""; };
   const box=ph=>{ const i=el("input"); i.type="text"; i.placeholder=ph; i.hidden=true; i.style.cssText="width:100%;margin:4px 0 2px;font-size:13px"; return i; };
   const actIn=box("Type what happens, like: she twirls and laughs"), inp=box("Type the line they say, like: Good morning, you guys!");
   aw.append(actIn); lw.append(inp);
@@ -2500,15 +2574,16 @@ function mkMoveBox(x){
   const say=el("span","tiny");
   const go=(engine,label)=>{ const b=el("button","btn"+(engine==="veo"?" ghost":""),label); b.type="button"; b.style.cssText="padding:4px 8px;font-size:12px;margin:0 4px 4px 0";
     b.onclick=async()=>{ d.querySelectorAll("button").forEach(z=>z.disabled=true);
+      if(engine==="lite" && asmr()){ say.textContent="ASMR needs With sound. Tap one of those, or set Background sound to Natural."; d.querySelectorAll("button").forEach(z=>z.disabled=false); return; }
       if(engine==="lite" && line.value){ say.textContent="A spoken line needs With sound. Tap one of those, or set What they say to (none)."; d.querySelectorAll("button").forEach(z=>z.disabled=false); return; }
-      const r=await mkRun({ mode:"move", shoot_id:x.id, engine, motion:motion(), seconds: engine==="veo"?8:Number(len.value) }, t=>{ say.textContent=t||""; });
+      const r=await mkRun({ mode:"move", shoot_id:x.id, engine, motion:motion(), asmr:asmr(), seconds: engine==="veo"?8:Number(len.value) }, t=>{ say.textContent=t||""; });
       d.querySelectorAll("button").forEach(z=>z.disabled=false);
-      if(r){ toast("Your clip is ready ✓ It's under the picture"+(r.credits?" ("+r.credits+" kie.ai credits)":"")); loadCreations(); } };
+      if(r && location.hash==="#creations") loadCreations(); };
     return b; };
   const bS=go("lite",""), bW=go("seedance_sound",""), bV=go("veo","With sound (Veo) · 8 sec · about 30¢");
   const price=()=>{ const n=Number(len.value); bS.textContent=`Silent · ${n} sec · about ${cents(n)}¢`; bW.textContent=`With sound · ${n} sec · about ${cents(n)}¢`; d.firstChild.textContent=(x.video_path?"🎬 Make another clip":"🎬 Make it move")+" · from about 20¢"; };
   len.onchange=price; price();
-  d.append(aw, lw, nw, bS, bW, bV, el("div","tiny","Paid on your kie.ai account. Prices are what kie.ai charged in our tests and can change; the exact cost shows under the clip when it's done. A clip that fails costs nothing."), say);
+  d.append(aw, lw, sw, nw, bS, bW, bV, flowBox(x, motion, asmr), el("div","tiny","Paid on your kie.ai account. Prices are what kie.ai charged in our tests and can change; the exact cost shows under the clip when it's done. A clip that fails costs nothing."), say);
   return d;
 }
 // Some ideas have blanks like [PRODUCT] or [OUTFIT]: ask for each one before making the picture.
@@ -2527,7 +2602,7 @@ async function mkScene(s, card, btn, quality){
   if(!r || !r.url) return;
   const old = card.querySelector(".mk-img"); if(old) old.remove();
   const a = el("a"); a.href = r.url; a.target = "_blank"; a.rel = "noopener"; const im = el("img","mk-img"); im.src = r.url; im.alt = s[1]; a.append(im);
-  const p = el("p","tiny","Saved in "); const m = el("a",null,"My creations →"); m.href = "#creations"; p.append(m); if(quality==="gpt" && !r.trial && mkCost(r)) p.append(" · This one used "+mkCost(r));
+  const p = el("p","tiny","Saved in "); p.append(goLink("My creations →", ()=>goCreation(r.shoot_id))); if(quality==="gpt" && !r.trial && mkCost(r)) p.append(" · This one used "+mkCost(r));
   btn.after(a, p); if(quality==="gpt") btn.firstChild.textContent = "↻ Make another "; toast("Saved in My creations ✓");
 }
 // What kie.ai really charged (1 credit = half a cent). Shown after a ChatGPT-engine picture, since its price moves a little.
@@ -2556,7 +2631,7 @@ async function mkCbChange(){
 async function mkCbSheet(){
   if(!mkCb.job){ toast("Make her picture first."); return; }
   mkCbBusy(true); const r = await mkRun({ mode:"sheet", character_id:mkCb.cid, source_job:mkCb.job, changes:mkCb.changes.join("; "), quality:cbEngNow() }, mkCbSay2); mkCbBusy(false);
-  if(r){ window.__dcSheetDone = mkCb.cid; await cbFetch(); toast("Her sheet is saved under Your characters ✓"); const sh = $("cbSheets"); if(sh) sh.scrollIntoView({ behavior:"smooth", block:"start" }); }
+  if(r){ window.__dcSheetDone = mkCb.cid; await cbFetch(); mkOk("Her sheet is saved ✓ She's ready for pictures.", "Make her pictures →", ()=>{ location.hash="#drops"; }); const sh = $("cbSheets"); if(sh) sh.scrollIntoView({ behavior:"smooth", block:"start" }); }
 }
 function srMoveChooser(box, x, tool){
   const c=el("div","sr-card hot"); c.style.marginTop="18px"; c.append(el("div","sr-q","Step B: How should your video move?"));
@@ -2627,7 +2702,7 @@ function srMakeCard(box, x, e){
       const blob=await fetch(r.url).then(q=>q.blob()); const saved=await epSave(x, e.n, blob, r.ext);
       const s1=sr.scenes.find(q=>q.picture_path && sr.urls[q.picture_path] && sr.urls[q.picture_path].url), poster=s1?sr.urls[s1.picture_path].url:"";
       const card = saved ? await epCard(x, e.n, poster) : null;
-      if(card){ st.textContent="Done ✓ Saved in your studio. Watch it with the sound on, then tap Download my video."; out.append(card); setTimeout(()=>card.scrollIntoView({behavior:"smooth",block:"center"}),100); }
+      if(card){ st.textContent="Done ✓ Saved in your studio. Watch it with the sound on, then tap Download my video."; mkOk("Episode "+e.n+" is ready 🎬", "See my episodes →", ()=>goTo("#creations","#myEpisodes")); out.append(card); setTimeout(()=>card.scrollIntoView({behavior:"smooth",block:"center"}),100); }
       else { st.textContent="Done ✓ Download it now: this one couldn't be saved to your studio."; const v=el("video"); v.controls=true; v.playsInline=true; v.src=r.url; if(poster) v.poster=poster; v.style.cssText="width:100%;max-width:300px;border-radius:14px;display:block;margin-bottom:10px;background:#000";
         const a=el("a","sr-btn","⬇ Download my video"); a.href=r.url; a.download=epName(x, e.n, r.ext); a.style.cssText="font-size:17px;padding:14px 22px;display:inline-block"; out.append(v, a); } if(r.ext!=="mp4") out.append(Object.assign(el("p","sr-hint","Your browser saved it as a .webm video. If TikTok won't take it, make it again in the newest Google Chrome, which saves .mp4."),{style:"margin-top:8px"}));
     }catch(err){ st.textContent = err && err.user ? err.user : "Something stopped it. Tap Make my episode to try again."; console.log(err); }
@@ -2681,7 +2756,7 @@ function srFilmCard(box, x, e){
       const blob=await fetch(rr.url).then(q=>q.blob()); const saved=await epSave(x, e.n, blob, rr.ext);
       const s1=sr.scenes.find(q=>q.picture_path && sr.urls[q.picture_path]), poster=s1?sr.urls[s1.picture_path].url:"";
       const card = saved ? await epCard(x, e.n, poster) : null;
-      if(card){ st.textContent="Done ✓ Saved in your studio. Watch it with the sound on, then tap Download my video."; out.append(card); }
+      if(card){ st.textContent="Done ✓ Saved in your studio. Watch it with the sound on, then tap Download my video."; mkOk("Episode "+e.n+" is ready 🎬", "See my episodes →", ()=>goTo("#creations","#myEpisodes")); out.append(card); }
       else { st.textContent="Done ✓ Download it now: this one couldn't be saved to your studio."; const a=el("a","sr-btn","⬇ Download my video"); a.href=rr.url; a.download=epName(x, e.n, rr.ext); out.append(a); }
     }catch(err){ st.textContent = err && err.user ? err.user : "Something stopped it. Tap Join my episode to try again."; console.log(err); }
     join.disabled=false; join.textContent="▶ Join it again"; };
@@ -2707,7 +2782,7 @@ async function srFilmAll(x, e, todo, f, btn, say){
   await Promise.all([0,1,2].map(async()=>{ while(q.length && !stop && !run.stop){ await one(q.shift()); tell(); } })).finally(()=>{ clearInterval(tick); run.end(); });
   btn.disabled=false;
   say(failed ? done+" filmed, "+failed+" didn't work (those cost nothing). Tap Film again for the rest." : "");
-  if(done) toast(done+" scene"+(done>1?"s":"")+" filmed 🎬");
+  if(done) mkOk(done+" scene"+(done>1?"s":"")+" filmed 🎬", "Back to my story →", ()=>{ location.hash="#story"; });
   await srLoadScenes(); const y=window.scrollY; srDraw(); window.scrollTo(0,y);
 }
 
@@ -2870,7 +2945,7 @@ function srCastSaved(name){
 // ---------- hot products ----------
 let hpCats=[], hpCat=null, hpSortBy="units", hpRows=[], myProds=[], hpPick=null, hpStyleV="Full presenter";
 const HP_SORT=[["units","🔥 Most sold"],["growth","📈 Growing fastest"],["commission","💰 Best commission"]];
-const HP_STYLE=[["Full presenter","🗣️ She talks to camera"],["Hands only","🤲 Hands only"],["Product only","📦 Product only"]];
+const HP_STYLE=[["Full presenter","🗣️ She talks to camera"],["Hands only","🤲 Hands only"],["Product only","📦 Product by itself"],["ASMR","🎧 ASMR close-up"]];
 const fmtN=n=>n==null?"–":Number(n)>=1000?(Math.round(Number(n)/100)/10)+"K":String(Math.round(Number(n)));
 async function loadHot(){
   $("hpAdmin").hidden=!isHost;
@@ -2899,7 +2974,7 @@ function drawHot(){
     const btns=el("div"); btns.style.cssText="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap";
     const have=myProds.some(p=>p.source_product_id && p.source_product_id===r.product_id);
     const add=el("button","btn ghost",have?"✓ In my products":"+ Add to my products"); add.type="button"; add.disabled=have;
-    add.onclick=async()=>{ const {error}=await sb.from("my_products").insert({title:r.title,url:r.url,price:r.price!=null?"$"+Number(r.price).toFixed(2):null,category:r.category,source_product_id:r.product_id}); if(error){ toast("Couldn't save. Try again."); return; } toast("Added ✓"); await loadMine(); drawHot(); };
+    add.onclick=async()=>{ const {error}=await sb.from("my_products").insert({title:r.title,url:r.url,price:r.price!=null?"$"+Number(r.price).toFixed(2):null,category:r.category,source_product_id:r.product_id}); if(error){ toast("Couldn't save. Try again."); return; } toast("Added ✓", ["Open My Products →", ()=>goTo("#myproducts","#mpList")]); await loadMine(); drawHot(); };
     const mk=el("button","btn","🎬 Make a video"); mk.type="button"; mk.onclick=()=>openMake({title:r.title,url:r.url});
     btns.append(add,mk); card.append(btns); L.append(card);
   });
@@ -2907,18 +2982,33 @@ function drawHot(){
 async function loadMine(){
   const {data}=await sb.from("my_products").select("*").order("created_at",{ascending:false}); myProds=data||[];
   const L=$("mpList"); L.innerHTML="";
-  if(!myProds.length){ L.append(el("p","tiny","Nothing saved yet.")); return; }
+  if(!myProds.length){ L.append(el("p","tiny","Nothing here yet. Add your first product above.")); return; }
   myProds.forEach(p=>{
-    const row=el("div"); row.style.cssText="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 0;border-top:1px solid rgba(155,230,255,.15)";
-    const n=el("span",null,p.title+(p.price?" · "+p.price:"")); n.style.flex="1";
+    const card=el("div","mp-card"); card.id="mp-"+p.id;
+    const ph=el("div","ph"), fi=el("input"); fi.type="file"; fi.accept="image/*"; fi.hidden=true;
+    if(p.image_path){ const im=el("img"); im.alt=p.title; im.loading="lazy"; shootUrl(p.image_path).then(u=>{ if(u) im.src=u; }); ph.append(im); }
+    else if(p.source_product_id){ ph.append(el("span","tiny","Uses the shop's picture")); }
+    else ph.append(el("span","tiny","No photo yet"));
     const mk=el("button","btn","🎬 Make a video"); mk.type="button"; mk.onclick=()=>openMake(p);
-    const rm=el("button","btn ghost","Remove"); rm.type="button"; rm.onclick=async()=>{ await sb.from("my_products").delete().eq("id",p.id); await loadMine(); if(hpRows.length) drawHot(); };
-    row.append(n,mk,rm); L.append(row);
+    const up=el("button","btn ghost",p.image_path?"📷 Change photo":"📷 Add photo"); up.type="button"; up.onclick=()=>fi.click();
+    fi.onchange=async()=>{ const f=fi.files[0]; if(!f) return; up.disabled=true; up.textContent="Saving…"; const er=await mpPhoto(p.id, f); if(er){ up.disabled=false; up.textContent="📷 Add photo"; mkErr(er); return; } toast("Photo saved ✓"); loadMine(); };
+    const rm=el("button","btn ghost","🗑 Remove"); rm.type="button"; rm.onclick=async()=>{ if(!rm.dataset.sure){ rm.dataset.sure="1"; rm.textContent="Tap again to remove"; setTimeout(()=>{ rm.dataset.sure=""; rm.textContent="🗑 Remove"; },4000); return; }
+      const { error }=await sb.from("my_products").delete().eq("id",p.id); if(error){ toast("Couldn't remove it. Try again."); return; }
+      if(p.image_path){ try{ await sb.storage.from("scene-pictures").remove([p.image_path]); }catch(e){} } if(hpPick && hpPick.id===p.id) $("hpMake").hidden=true; await loadMine(); if(hpRows.length) drawHot(); };
+    card.append(ph, el("b",null,p.title)); if(p.price) card.append(el("span","tiny",p.price));
+    card.append(mk, up, rm, fi); L.append(card);
   });
 }
+// Save her photo of her own product. Returns what went wrong, or "".
+async function mpPhoto(id, file){
+  let img=file; if(typeof file!=="string"){ try{ img=await cbShrink(file, 1400); }catch(e){ return "I couldn't open that photo. Try a JPG or a screenshot of it."; } }
+  const u=await cbMake({ action:"product_photo", product_id:id, image:img }); return u.ok ? "" : (u.error||"Couldn't save the photo. Try again.");
+}
 let hpWho=null, hpChars=null;
+// Who the style needs: a character, only hands (hers if she has one), or nobody.
+const hpNeeds=()=>hpStyleV==="Full presenter" ? "who" : hpStyleV==="Product only" ? "none" : "hands";
 function hpSceneV(){ const t=$("hpScene"); return t ? t.value.trim().slice(0,400) : ""; }
-function hpLineTxt(){ const star = (hpStyleV!=="Product only" && hpWho) ? ` Star: ${hpWho.name}.` : ""; const sc = hpSceneV(); return `Make a product video for "${hpPick.title}". Style: ${hpStyleV}.${star}${sc ? ` Scene: ${sc}.` : ""}`; }
+function hpLineTxt(){ const star = (hpNeeds()!=="none" && hpWho) ? ` Star: ${hpWho.name}.` : ""; const sc = hpSceneV(); return `Make a product video for "${hpPick.title}". Style: ${hpStyleV}.${star}${sc ? ` Scene: ${sc}.` : ""}`; }
 async function hpLoadWho(){
   if(hpChars===null){ try{ const { data } = await sb.from("characters").select("id,name,status,sheet_path,updated_at").order("created_at"); hpChars = data || []; }catch(e){ hpChars = []; } }
   if(hpWho && !hpChars.some(c=>c.id===hpWho.id)) hpWho=null;
@@ -2926,7 +3016,7 @@ async function hpLoadWho(){
   hpDrawWho();
 }
 function hpDrawWho(){
-  const wrap=$("hpWhoWrap"), box=$("hpWho"); wrap.hidden = hpStyleV==="Product only"; box.innerHTML="";
+  const wrap=$("hpWhoWrap"), box=$("hpWho"); wrap.hidden = hpNeeds()==="none"; box.innerHTML="";
   if(!hpChars || !hpChars.length){ const a=el("a","chip","➕ Make my character first (Step 1)"); a.href="#builder"; a.style.textDecoration="none"; box.append(a); }
   else hpChars.forEach(c=>{ const b=el("button","chip",c.name); b.type="button"; b.setAttribute("aria-pressed", !!hpWho && hpWho.id===c.id); b.onclick=()=>{ hpWho=c; hpDrawWho(); }; box.append(b); });
   if(hpPick) $("hpLine").textContent=hpLineTxt();
@@ -2938,28 +3028,33 @@ async function hpProductUrl(){ if(!hpPick) return null; if(hpPick.image_url) ret
 async function hpMakeHere(btn){
   const say=t=>{ $("hpHereSay").textContent=t||""; };
   const stop=t=>{ say(t); mkErr(t); };
-  if(hpStyleV==="Product only"){ stop("Pick “She talks to camera” or “Hands only”. Product-only pictures are coming soon."); return; }
-  if(!hpWho){ stop("Pick your character first (under Pick your character)."); return; }
-  const url = hpOwnImg ? null : await hpProductUrl();
-  if(!hpOwnImg && !url){ stop("This product has no picture saved. Tap 📷 Use my own product photo first (a screenshot of the product works)."); return; }
-  const idea=(typeof hpSceneV==="function" && hpSceneV()) || "";
-  const name=hpPick.title.length>90?hpPick.title.slice(0,90):hpPick.title;
+  const need=hpNeeds(), who = need==="none" ? null : need==="hands" ? (hpWho && hpWho.sheet_path ? hpWho : null) : hpWho; // hands don't need a character: without one, any hands will do
+  if(need==="who" && !who){ stop("Pick your character first (under Pick your character)."); return; }
+  const mine = !hpOwnImg && hpPick.id && hpPick.image_path, url = hpOwnImg || mine ? null : await hpProductUrl();
+  if(!hpOwnImg && !mine && !url){ stop("This product has no picture saved. Tap 📷 Use a different photo first (a screenshot of the product works)."); return; }
+  const idea=hpSceneV();
+  const name=hpPick.title.length>90?hpPick.title.slice(0,90):hpPick.title, hands = who ? "her hands" : "a person's hands";
   const scene = hpStyleV==="Hands only"
-    ? `Close-up of her hands holding and showing ${name}, face not in the frame. ${idea || "A clean, bright surface and soft daylight that fit the product."}`
+    ? `Close-up of ${hands} holding and showing ${name}, face not in the frame. ${idea || "A clean, bright surface and soft daylight that fit the product."}`
+    : hpStyleV==="ASMR"
+    ? `Extreme close-up of ${hands} with neat nails resting lightly on ${name}, ready to tap it, face not in the frame. Rich texture and detail. ${idea || "A calm, tidy surface, soft side light and a softly blurred background, like an ASMR video."}`
+    : hpStyleV==="Product only"
+    ? `${name} by itself, the star of the picture, no people. ${idea || "A clean, beautiful surface with soft daylight and a simple background that fits the product, like a real brand photo."}`
     : `She holds ${name} up close to the camera and smiles, like a real TikTok Shop review. ${idea || "A bright, real-life setting that fits the product."}`;
   btn.disabled=true;
-  const r = await mkRun({ mode:"scene", character_id:hpWho.id, scene, title:name.slice(0,80), category:"Product Videos", ...(hpOwnImg ? { product_image:hpOwnImg } : { product_url:url }) }, say);
+  const r = await mkRun({ mode:"scene", ...(who ? { character_id:who.id } : { product_only:true }), scene, title:name.slice(0,80), category: hpStyleV==="ASMR" ? "ASMR Videos" : "Product Videos", ...(hpOwnImg ? { product_image:hpOwnImg } : mine ? { product_id:hpPick.id } : { product_url:url }) }, say);
   btn.disabled=false;
-  if(r && r.url){ say(""); toast("Your product picture is ready ✓ It's in My creations"); try{ loadCreations(); }catch(e){} }
+  if(r && r.url){ say(""); $("hpHereSay").append(goLink("✓ Ready. See it and make it move →", ()=>goCreation(r.shoot_id))); }
 }
 document.addEventListener("click",e=>{ if(e.target && e.target.id==="hpMakeHere") hpMakeHere(e.target); });
-document.addEventListener("change",e=>{ if(!e.target || e.target.id!=="hpImgFile") return; const f=e.target.files&&e.target.files[0]; if(!f) return;
-  if(f.size>6*1024*1024){ toast("That photo is too big. Try one under 6 MB."); return; }
-  const rd=new FileReader(); rd.onload=()=>{ hpOwnImg=String(rd.result); $("hpImgNote").textContent="your photo ("+f.name+")"; }; rd.readAsDataURL(f); });
+document.addEventListener("change",async e=>{ if(!e.target || e.target.id!=="hpImgFile") return; const f=e.target.files&&e.target.files[0]; if(!f) return;
+  try{ hpOwnImg=await cbShrink(f, 1400); $("hpImgNote").textContent="your photo ("+f.name+")"; }catch(err){ toast("I couldn't open that photo. Try a JPG or a screenshot of it."); } e.target.value=""; });
+const hpImgDefault=p=>p.image_path ? "your product photo ✓" : "the shop's picture";
 function openMake(p){
-  if(!hpPick || hpPick!==p){ hpOwnImg=null; if($("hpImgNote")) $("hpImgNote").textContent="the shop's picture"; }
+  if(!hpPick || hpPick!==p){ hpOwnImg=null; $("hpImgNote").textContent=hpImgDefault(p); $("hpHereSay").textContent=""; }
+  $(location.hash==="#products" ? "hpSlotTrends" : "hpSlotMine").append($("hpMake")); // the same make box serves both pages
   hpPick=p; $("hpMake").hidden=false;
-  if(!hpOwnImg) hpProductUrl().then(u=>{ if(hpPick===p && !hpOwnImg && $("hpImgNote")) $("hpImgNote").innerHTML = u ? "the shop's picture" : "<b>none saved for this product: add your own photo</b>"; }); if($("hpNext")) $("hpNext").hidden=true; $("hpMakeName").textContent=p.title.length>70?p.title.slice(0,70)+"…":p.title;
+  if(!hpOwnImg && !p.image_path) hpProductUrl().then(u=>{ if(hpPick===p && !hpOwnImg && $("hpImgNote")) $("hpImgNote").innerHTML = u ? "the shop's picture" : "<b>none saved for this product: add your own photo</b>"; }); if($("hpNext")) $("hpNext").hidden=true; $("hpMakeName").textContent=p.title.length>70?p.title.slice(0,70)+"…":p.title;
   const st=$("hpStyle"); st.innerHTML=""; HP_STYLE.forEach(([k,t])=>{ const b=el("button","chip",t); b.type="button"; b.setAttribute("aria-pressed",k===hpStyleV); b.onclick=()=>{ hpStyleV=k; openMake(p); }; st.append(b); });
   $("hpLine").textContent=hpLineTxt(); hpLoadWho(); $("hpMake").scrollIntoView({behavior:"smooth",block:"center"});
 }
@@ -2994,13 +3089,24 @@ async function sendToDC(kind, title, payload, btn, say){
   row.append(b,hint);
 })();
 $("hpNextCopy") && ($("hpNextCopy").onclick=()=>{ navigator.clipboard.writeText("Make my product video").then(()=>toast("Copied ✓")).catch(()=>toast("Copy didn't work. Type it instead.")); });
-$("hpSend").onclick=e=>{ if(!hpPick) return; if(hpStyleV!=="Product only" && !hpWho){ toast("Pick your character first"); return; }
-  sendToDC("product", "Product video: "+hpPick.title, { product:hpPick.title, style:hpStyleV, character_id: hpStyleV!=="Product only" && hpWho ? hpWho.id : null, scene: hpSceneV() || null }, e.currentTarget, "Make my product video"); };
+$("hpSend").onclick=e=>{ if(!hpPick) return; if(hpNeeds()!=="none" && !hpWho){ toast("Pick your character first"); return; }
+  const asmr=hpStyleV==="ASMR"; // Dream Cast in ChatGPT knows three styles: ASMR goes as hands only, with the ASMR idea in the scene
+  sendToDC("product", "Product video: "+hpPick.title, { product:hpPick.title, style: asmr?"Hands only":hpStyleV, character_id: hpNeeds()!=="none" && hpWho ? hpWho.id : null, scene: ((asmr?"ASMR close-up: hands gently tap and handle the product, quiet crisp sounds, no music. ":"")+(hpSceneV()||"")).trim() || null }, e.currentTarget, "Make my product video"); };
+let mpImg=null;
+const mpPrev=()=>{ const im=$("mpPrev"); im.hidden=!mpImg; if(mpImg) im.src=mpImg; else im.removeAttribute("src"); $("mpPick").textContent=mpImg?"📷 Use a different photo":"📷 Upload product photo"; };
+$("mpPick").onclick=()=>$("mpFile").click();
+$("mpFile").onchange=async e=>{ const f=e.target.files[0]; e.target.value=""; if(!f) return; try{ mpImg=await cbShrink(f, 1400); }catch(err){ toast("I couldn't open that photo. Try a JPG or a screenshot of it."); return; } mpPrev(); if(!$("mpTitle").value.trim()) $("mpTitle").focus(); };
 $("mpAdd").onclick=async()=>{
-  const title=($("mpTitle").value||"").trim(); if(!title){ toast("Add the product name"); $("mpTitle").focus(); return; }
-  const row={title, url:($("mpUrl").value||"").trim()||null, price:($("mpPrice").value||"").trim()||null, details:($("mpDetails").value||"").trim()||null};
-  const {error}=await sb.from("my_products").insert(row); if(error){ toast("Couldn't save. Check the link starts with https://"); return; }
-  ["mpTitle","mpUrl","mpPrice","mpDetails"].forEach(i=>$(i).value=""); toast("Saved ✓"); loadMine();
+  const title=($("mpTitle").value||"").trim(), say=$("mpSay"); if(!mpImg){ toast("Upload its photo first"); return; } if(!title){ toast("Add the product name"); $("mpTitle").focus(); return; }
+  let url=($("mpUrl").value||"").trim(); if(url && !/^https?:\/\//i.test(url)) url="https://"+url;
+  const b=$("mpAdd"); b.disabled=true; say.textContent="Saving…";
+  const row={title, url:url||null, price:($("mpPrice").value||"").trim()||null, details:($("mpDetails").value||"").trim()||null};
+  const {data, error}=await sb.from("my_products").insert(row).select("id").single();
+  if(error || !data){ b.disabled=false; say.textContent=""; toast("Couldn't save it. Try again."); return; }
+  const er=await mpPhoto(data.id, mpImg); b.disabled=false; say.textContent="";
+  ["mpTitle","mpUrl","mpPrice","mpDetails"].forEach(i=>$(i).value=""); mpImg=null; mpPrev(); await loadMine();
+  if(er) mkErr(title+" is saved, but its photo isn't: "+er+" Tap 📷 Add photo on it below."); else toast("Saved ✓");
+  const c=$("mp-"+data.id); if(c){ c.scrollIntoView({behavior:"smooth",block:"center"}); flash(c); }
 };
 $("hpRefresh").onclick=async()=>{
   const b=$("hpRefresh"), st=$("hpStatus"); b.disabled=true; st.textContent="Starting…";
@@ -3013,7 +3119,7 @@ $("hpRefresh").onclick=async()=>{
 
 // ---------- viral drops (weekly outlier videos + Gemini breakdowns, filled by the viral-refresh function) ----------
 let vdNiches=[], vdNiche=null, vdRows=[], vdOpen=null, vdMakeFor=null, vdWho=null, vdChars=null;
-const VD_GO={story:["#story","Story Room"], drops:["#drops","Make pictures"], products:["#products","Shop Trends"]};
+const VD_GO={story:["#story","Story Room"], drops:["#drops","Make pictures"], products:["#myproducts","My Products"]};
 const vdN=n=>n==null?"–":Number(n)>=1e6?(Math.round(Number(n)/1e5)/10)+"M":fmtN(n);
 function vdAgo(t){ if(!t) return ""; const d=Math.round((Date.now()-Date.parse(t))/864e5); return d<=0?"today":d===1?"1 day ago":d+" days ago"; }
 const VIRAL_SOON = true;
@@ -3057,8 +3163,8 @@ function vdMakePanel(r, target){
   } else if(kind==="products"){
     box.append(el("div","tag","✨ Your product video idea, in the same format"));
     ta.maxLength=400; ta.value=vdShot(r); box.append(ta, el("p","tiny","Next, pick the product you want to show. This idea will already be in the box."));
-    const go=el("button","btn","Pick my product in Shop Trends →"); go.type="button";
-    go.onclick=()=>{ const t=$("hpScene"); if(t) t.value=ta.value.trim().slice(0,400); location.hash="#products"; toast("Your idea is in ✓ Now pick a product and tap Make a video"); };
+    const go=el("button","btn","Pick my product →"); go.type="button";
+    go.onclick=()=>{ const t=$("hpScene"); if(t) t.value=ta.value.trim().slice(0,400); location.hash="#myproducts"; toast("Your idea is in ✓ Now pick a product and tap Make a video"); };
     box.append(go);
   } else {
     box.append(el("div","tag","✨ The opening shot of your version"));
@@ -3074,7 +3180,7 @@ function vdMakePanel(r, target){
       const scene=ta.value.trim(); if(!scene){ ta.focus(); return; } go.disabled=true; const label=go.textContent;
       const res=await mkRun({ mode:"scene", character_id:vdWho.id, title:("Viral: "+((r.breakdown||{}).format||"my version")).slice(0,200), scene:scene.slice(0,4000), category:"Viral Drops" }, t=>{ go.textContent=t||label; });
       go.disabled=false; go.textContent=label;
-      if(res){ say.innerHTML=""; const a=el("a",null,"See it in My creations →"); a.href="#creations"; say.append(a); } };
+      if(res){ say.innerHTML=""; say.append(goLink("See it in My creations →", ()=>goCreation(res.shoot_id))); } };
     box.append(go);
   }
   box.append(say);
@@ -3365,7 +3471,7 @@ async function loadPlans(){
     // Add finished video: saves the reel in her studio (my-videos) and marks the card filmed.
     const add = el("label","btn","⬆ Add finished video"); add.setAttribute("aria-label","Add finished video for "+p.title);
     const fi = el("input"); fi.type="file"; fi.accept="video/mp4,video/quicktime,video/webm"; fi.hidden=true; fi.dataset.plan=p.id; add.append(fi);
-    fi.onchange=async()=>{ const f=fi.files&&fi.files[0]; if(!f) return; add.firstChild.textContent="Saving…"; const ok=await planVideoSave(p, f); if(!ok){ add.firstChild.textContent="⬆ Add finished video"; toast("Couldn't save that video. Try again."); return; } toast("Saved ✓ It's under Finished videos."); loadPlans(); loadFinished(); };
+    fi.onchange=async()=>{ const f=fi.files&&fi.files[0]; if(!f) return; add.firstChild.textContent="Saving…"; const ok=await planVideoSave(p, f); if(!ok){ add.firstChild.textContent="⬆ Add finished video"; toast("Couldn't save that video. Try again."); return; } mkOk("Your video is saved ✓", "Take me to it →", ()=>goTo("#creations","#myFinished")); loadPlans(); loadFinished(); };
     r.append(add, cp, done); b.append(r);
     const d = el("details"); d.className = "director-packet"; d.append(el("summary","tiny","Director packet (Claude reads this. Backup: copy it and paste it in Claude yourself.)"));
     const pre = el("pre"); pre.textContent = p.packet; const cpk = el("button","btn ghost","Copy the Director packet"); cpk.type="button"; cpk.dataset.label=cpk.textContent; cpk.onclick=()=>copyText(p.packet,cpk);
@@ -3407,6 +3513,7 @@ async function loadEpisodes(){
   }
 }
 let mcSeq=0, mcMode="all", mcQ="";
+const isProd = x => !x.character_id && /^(Product|ASMR) Videos$/.test(x.category||"");
 async function loadCreations(){
   const my=++mcSeq; // a newer load wins, so two quick refreshes never double the album
   loadPlans(); loadFinished(); loadEpisodes();
@@ -3443,7 +3550,8 @@ async function loadCreations(){
   const order = [...groups.keys()].sort((a,b)=> (a==="other") - (b==="other") || String(lastAt[b]||"").localeCompare(String(lastAt[a]||"")));
   const byId = new Map(rows.map(r=>[r.id,r])), seenNew = new Set(), news = [];
   recent.forEach(j=>{ const r=byId.get(j.shoot_id); if(r && !seenNew.has(r.id) && news.length<4){ seenNew.add(r.id); news.push({ r, clip: j.mode==="move" && !!r.video_path, at: j.updated_at }); } });
-  const openKey = news.length ? (news[0].r.character_id || "other") : order[0];
+  const want = mcGoto ? byId.get(mcGoto) : null; mcGoto=null;
+  const openKey = want ? (want.character_id || "other") : news.length ? (news[0].r.character_id || "other") : order[0];
   const dets = {};
   if(news.length){
     const jm = el("div","mc-new"); jm.append(el("div","mc-new-h","🆕 Just made"));
@@ -3461,7 +3569,9 @@ async function loadCreations(){
     const list = groups.get(k), who = scChars.find(c=>c.id===k);
     const d = el("details","mc-who"); dets[k]=d; d.dataset.name=(who ? who.name : "Other pictures").toLowerCase(); if(k===openKey) d.open = true;
     d.addEventListener("toggle", ()=>{ if(d.open){ wrap.querySelectorAll("details.mc-who[open]").forEach(o=>{ if(o!==d) o.open=false; }); setTimeout(()=>d.scrollIntoView({behavior:"smooth",block:"nearest"}),50); } });
-    const sm = el("summary"); const th = el("img","mc-av"); th.alt=""; sm.append(th, el("b",null, who ? who.name : "Other pictures"), el("span","tiny", list.length+" picture"+(list.length===1?"":"s")+(list.filter(x=>x.video_path).length ? " · "+list.filter(x=>x.video_path).length+" clip"+(list.filter(x=>x.video_path).length===1?"":"s") : "")));
+    const oName = who ? who.name : list.every(isProd) ? "Products" : "Products and other pictures";
+    d.dataset.name=oName.toLowerCase();
+    const sm = el("summary"); const th = el("img","mc-av"); th.alt=""; sm.append(th, el("b",null, oName), el("span","tiny", list.length+" picture"+(list.length===1?"":"s")+(list.filter(x=>x.video_path).length ? " · "+list.filter(x=>x.video_path).length+" clip"+(list.filter(x=>x.video_path).length===1?"":"s") : "")));
     d.append(sm);
     const g = el("div","mc-grid"); d.append(g);
     shootUrl(list[0].picture_path).then(u=>{ if(u) th.src=u; });
@@ -3472,10 +3582,10 @@ async function loadCreations(){
         seen[x.title]=(seen[x.title]||0)+1;
         f.append(a, el("figcaption","tiny", x.title + (per[x.title]>1 ? " · version "+seen[x.title]+" of "+per[x.title] : "") + money((cost[x.id]||{}).pic))); g.append(f);
         if(x.video_path){ const vd=el("video"); vd.controls=true; vd.playsInline=true; vd.preload="metadata"; vd.style.cssText="width:100%;border-radius:10px;margin-top:6px;background:#000"; sb.storage.from(EP_BUCKET).createSignedUrl(x.video_path,3600).then(({data})=>{ if(data) vd.src=data.signedUrl; }); f.append(vd); if((cost[x.id]||{}).clip) f.append(el("div","tiny","🎬 clip"+money(cost[x.id].clip))); }
-        if(x.character_id) f.append(mkMoveBox(x));
+        if(x.character_id || isProd(x)) f.append(mkMoveBox(x));
         if(canSample){ if(x.video_path) f.append(sampleBtn(x,"video")); f.append(sampleBtn(x,"image")); }
-        if(x.character_id){ const fc = el("button","btn ghost","🙂 Use as face"); fc.type="button"; fc.title="Use this picture as "+(who?who.name:"this character")+"'s face in every new picture"; fc.style.cssText="padding:2px 8px;font-size:12px;margin:4px 4px 0 0"; fc.onclick=async()=>{ fc.disabled=true; const { data:ss } = await sb.auth.getSession(); const r = await fetch(MK_URL,{ method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer "+(ss&&ss.session?ss.session.access_token:""), apikey:SB_KEY }, body:JSON.stringify({ action:"set_face", shoot_id:x.id }) }).then(r=>r.json()).catch(()=>({})); fc.disabled=false; toast(r.ok ? "Face saved ✓ New pictures of "+(who?who.name:"this character")+" will match it" : (r.error||"Couldn't save. Tap again.")); }; f.append(fc); }
-        if(x.character_id && x.category!=="Saved from ChatGPT"){ const rd = el("button","btn ghost","↻ Redo · about 5¢"); rd.type="button"; rd.style.cssText="padding:2px 8px;font-size:12px;margin-top:4px"; rd.onclick=async()=>{ rd.disabled=true; const r = await mkRun({ mode:"scene", shoot_id:x.id, quality:"gpt" }, t=>{ rd.textContent = t || "↻ Redo · about 5¢"; }); rd.disabled=false; rd.textContent="↻ Redo · about 5¢"; if(r){ toast("New version saved in My creations ✓"); loadCreations(); } }; f.append(rd); }
+        if(x.character_id && x.category!=="ASMR Videos"){ const fc = el("button","btn ghost","🙂 Use as face"); fc.type="button"; fc.title="Use this picture as "+(who?who.name:"this character")+"'s face in every new picture"; fc.style.cssText="padding:2px 8px;font-size:12px;margin:4px 4px 0 0"; fc.onclick=async()=>{ fc.disabled=true; const { data:ss } = await sb.auth.getSession(); const r = await fetch(MK_URL,{ method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer "+(ss&&ss.session?ss.session.access_token:""), apikey:SB_KEY }, body:JSON.stringify({ action:"set_face", shoot_id:x.id }) }).then(r=>r.json()).catch(()=>({})); fc.disabled=false; toast(r.ok ? "Face saved ✓ New pictures of "+(who?who.name:"this character")+" will match it" : (r.error||"Couldn't save. Tap again.")); }; f.append(fc); }
+        if(x.character_id && !/^(Saved from ChatGPT|Product Videos|ASMR Videos)$/.test(x.category||"")){ /* a redo of a product picture would lose the real product photo */ const rd = el("button","btn ghost","↻ Redo · about 5¢"); rd.type="button"; rd.style.cssText="padding:2px 8px;font-size:12px;margin-top:4px"; rd.onclick=async()=>{ rd.disabled=true; const r = await mkRun({ mode:"scene", shoot_id:x.id, quality:"gpt" }, t=>{ rd.textContent = t || "↻ Redo · about 5¢"; }); rd.disabled=false; rd.textContent="↻ Redo · about 5¢"; if(r){ toast("New version saved in My creations ✓"); loadCreations(); } }; f.append(rd); }
         { const del=el("button","btn ghost","🗑 Delete"); del.type="button"; del.style.cssText="padding:2px 8px;font-size:12px;margin:4px 4px 0 0";
           del.onclick=async()=>{ if(!del.dataset.sure){ del.dataset.sure="1"; del.textContent="Tap again to delete"+(x.video_path?" (picture and clip)":""); setTimeout(()=>{ del.dataset.sure=""; del.textContent="🗑 Delete"; },4000); return; }
             del.disabled=true; const { error } = await sb.from("shoot_list").delete().eq("id", x.id).eq("user_id", me.id);
@@ -3486,6 +3596,7 @@ async function loadCreations(){
     wrap.append(d);
   });
   mcFilter(box);
+  if(want) setTimeout(()=>{ const f=$("mc-"+want.id); if(f){ f.scrollIntoView({behavior:"smooth",block:"center"}); flash(f); } }, 350);
 }
 function mcFilter(box){ const q=mcQ.trim().toLowerCase(); let n=0;
   box.querySelectorAll("details.mc-who").forEach(d=>{ const hit=!q || d.dataset.name.includes(q); d.hidden=!hit; if(hit) n++; });
@@ -3497,7 +3608,7 @@ function drawWays(){
       <div class="top1"><b>✨ Make it here</b><div class="amt">About 5¢ · one tap</div><p>Same picture engine as ChatGPT. We send her close-up, her sheet and the scene for you, so there's nothing to upload.</p></div>
       <div><b>💰 Budget version</b><div class="amt">About 2¢ · one tap</div><p>Uses Google's Nano Banana engine. Nothing to upload. Good for trying ideas before you pick a favorite.</p></div>
       <div><b>💬 Make it in ChatGPT</b><div class="amt">No extra charge · more steps</div><p>Uses your own ChatGPT account and its picture limits. You upload her close-up and sheet, then ask for the scene. Her face may need a fix or two.</p><a href="#scenes" data-gptway>Show me the steps →</a></div>
-    </div><p class="tiny" style="margin:10px 0 0">The 5¢ and 2¢ prices are paid to kie.ai with your own key, never to us. Prices can change a little.</p>`; });
+    </div><p class="tiny" style="margin:10px 0 0"><b>Want it to move after?</b> Open the picture in My creations and tap 🎬 Make it move. You can make the clip right there or with Google Flow.</p><p class="tiny" style="margin:6px 0 0">The 5¢ and 2¢ prices are paid to kie.ai with your own key, never to us. Prices can change a little.</p>`; });
 }
 drawWays();
 document.addEventListener("click", e=>{ if(!e.target.closest("[data-gptway]")) return; const d=$("gptWay"); d.open=true; setTimeout(()=>d.scrollIntoView({ behavior:"smooth", block:"start" }), 250); });
@@ -3593,6 +3704,7 @@ window.dropsBridge = {
     if(!error){ try{ await loadShoot(); }catch(e){} }
     return !error;
   },
+  open(id){ goCreation(id); },
   // Make the picture right here (her own kie.ai key). Returns { url } or null.
   async make(title, scene, category, characterId, quality, say){
     if(!scChars.length){ try{ await loadScWho(); }catch(e){} }
@@ -3712,23 +3824,24 @@ ${prompt}
 
 7. When the clip is ready, look at it: same face, outfit and place as the picture. If the face drifted, ask her before trying once more. Download it (720p) and tell her it's in her Downloads. You can't hear sound, so ask her to listen.
 
-8. When she's happy, tell her to tap "Filmed ✓ remove" on this card in My creations → Ready to film.`;
+8. When she's happy, tell her to tap "Filmed ✓ remove" on this card in Story Room, under Ready to film.`;
+}
+// Saves one clip to Ready to film. Returns the line to say to Claude, or "".
+async function dmSend(pic, name, prompt){
+  const { data:{ session } } = await sb.auth.getSession(); if(!session) return "";
+  const title=String(name).slice(0,70);
+  const { error } = await sb.from("video_plans").insert({ user_id:session.user.id, kind:"clip", ref:"clip-"+Date.now(), title, character_id:pic.character_id||null, start_path:pic.picture_path, packet:mvPacket(title, pic.picture_path, prompt), filmed:false });
+  if(error){ console.log(error); return ""; } return `Director Mode: film my "${title}"`;
 }
 async function mvSendDirector(btn){
   const msg=$("mvDmMsg");
   if(!mvPick){ msg.textContent="Tap a picture first."; return; }
-  const { data:{ session } } = await sb.auth.getSession(); if(!session){ msg.textContent="Please sign in again."; return; }
   const who=(scChars||[]).find(c=>c.id===mvPick.character_id);
   const what=($("mvWhat").value||"").trim();
-  const title=((who?who.name+" · ":"")+(what||mvPick.title||"one clip")).slice(0,70);
-  const prompt=mvPrompt();
-  btn.disabled=true;
-  const { error } = await sb.from("video_plans").insert({ user_id:session.user.id, kind:"clip", ref:"clip-"+Date.now(), title, character_id:mvPick.character_id||null, start_path:mvPick.picture_path, packet:mvPacket(title, mvPick.picture_path, prompt), filmed:false });
-  btn.disabled=false;
-  if(error){ console.log(error); msg.textContent="Couldn't send it. Try again."; return; }
-  const line=`Director Mode: film my "${title}"`;
-  msg.innerHTML=""; msg.append(el("b",null,"Sent ✓ "), "It's in My creations → Ready to film. On your computer, tell Claude: ", el("span","say",line), " ");
-  const cp=el("button","btn ghost","Copy what to say"); cp.type="button"; cp.style.cssText="padding:4px 10px;font-size:13px"; cp.dataset.label=cp.textContent; cp.onclick=()=>copyText(line,cp); msg.append(cp);
+  btn.disabled=true; const line=await dmSend(mvPick, (who?who.name+" · ":"")+(what||mvPick.title||"one clip"), mvPrompt()); btn.disabled=false;
+  if(!line){ msg.textContent="Couldn't send it. Try again."; return; }
+  msg.innerHTML=""; msg.append(el("b",null,"Sent ✓ "), "It's in Story Room, under Ready to film. On your computer, tell Claude: ", el("span","say",line), " ");
+  const cp=el("button","btn ghost","Copy what to say"); cp.type="button"; cp.style.cssText="padding:4px 10px;font-size:13px"; cp.dataset.label=cp.textContent; cp.onclick=()=>copyText(line,cp); msg.append(cp, " ", goLink("See it under Ready to film →", ()=>goTo("#story","#readyToFilm")));
 }
 function initMove(){ if(initMove.done) return; initMove.done=1;
   mvLoadPics(); $("mvDirector").onclick=e=>mvSendDirector(e.currentTarget);
@@ -3868,6 +3981,7 @@ const CB = {
   keep:[["Face shape","face shape"],["Eyes","eyes"],["Nose","nose"],["Lips","lips"],["Skin tone","skin tone and undertone"],["Hair","hair"],["Body shape","body shape"],["Outfit","outfit"]],
   shot:[["Headshot","headshot portrait|Framed from the top of the head to just below the shoulders."],["Half body","half-body portrait|Framed from the top of the head to the waist."],["Full body","full-body portrait|Head to feet fully in frame."],["Character sheet","character reference sheet|Three views side by side: front, three-quarter and side profile, same outfit and light in each."]],
   gender:[["Woman","woman"],["Man","man"]],
+  heritage:[["Black / African American","Black American"],["African","African"],["Caribbean","Caribbean"],["Latina / Latino","Latin American"],["White / Caucasian","white European"],["East Asian","East Asian"],["Southeast Asian","Southeast Asian"],["South Asian","South Asian"],["Middle Eastern / North African","Middle Eastern or North African"],["Pacific Islander","Pacific Islander"],["Native American / Indigenous","Native American"]],
   look:[["Everyday attractive","good-looking and approachable, like an attractive person you'd see in real life"],["Very attractive","very attractive, with balanced features, bright engaged eyes, healthy skin with a natural glow and a polished, well-groomed look"],["Model / influencer","strikingly attractive, with model-like features, high cheekbones, luminous healthy skin and a confident, magnetic presence, like a top lifestyle influencer"]],
   mcut:[["Low fade","a clean low fade with short hair on top and a sharp line-up"],["Taper fade","a taper fade with neat, textured hair on top"],["Waves","short brushed 360 waves with a crisp line-up"],["Buzz cut","a neat buzz cut with a crisp hairline"],["Textured crop","a textured crop with short sides"],["Twists on top","short twists on top with faded sides"],["Locs","neat, well-kept shoulder-length locs"],["Styled back","medium-length hair, neatly styled back"],["Bald","a clean-shaven bald head"]],
   fhair:[["Clean-shaven","clean-shaven"],["Light stubble","light, even stubble"],["Short beard","a short, neatly trimmed beard with clean, sharp lines"],["Full beard","a full, well-groomed beard with sharp, clean edges"],["Goatee","a neat goatee and mustache"]],
@@ -3894,7 +4008,12 @@ const CB = {
   cam:[["Pro camera","shot on a full-frame camera with an 85mm lens, shallow depth of field, natural color"],["Phone selfie","a casual front-facing phone photo, slightly imperfect framing, like a real social media post"],["Phone (someone else)","shot on a phone by a friend, natural and candid"]],
   scene:[["Skincare routine","standing at a bathroom sink in the morning, gently applying [PRODUCT] to her face with her fingertips, soft window light, real skin texture","My morning skincare routine 🧴 What I use is linked. Comment LINK"],["Product review (UGC)","holding [PRODUCT] up near her face and smiling, talking to the camera like a real customer review, in a bright bedroom","Honest thoughts on [PRODUCT] after a week 👀 Link in bio"],["Unboxing","opening a package on a kitchen counter and lifting out [PRODUCT], excited, hands in focus","Unboxing [PRODUCT] 📦 Was it worth it? Comment LINK"],["Get ready with me","sitting at a vanity mirror doing her makeup, chatting to the camera, morning light","GRWM ✨ Everything I used is linked. Comment LINK"],["Outfit of the day","full-length mirror selfie in a stylish outfit, phone in hand, clean bedroom","Today's fit 🤍 Comment LINK and I'll send every piece"],["Kitchen cooking","cooking at a home stove, stirring a pot and smiling, steam rising","Dinner in 20 minutes 🍲 Save this one"],["Gym","at the gym between sets, wiping sweat, water bottle in hand","No excuses today 💪 Who's training with me?"],["Café laptop","working on a laptop at a café table with a latte","Building my business one coffee at a time ☕"],["Car selfie","sitting in the driver's seat of a parked car, talking to the camera, daylight","Real talk from my car 🚗 You need to hear this"],["Mini-drama moment","in a dramatic close-up, eyes wide, reacting to shocking news, cinematic light","She did NOT see that coming 😳 Part 2?"],["Pinterest pin","styled flat-lay-style shot from above, holding [PRODUCT] beside aesthetic props, clean neutral colors","Save this for later 📌"]]
 };
-const CB_DEF = {mode:"avatar",shot:"Headshot",gender:"Woman",look:"Very attractive",mcut:"Low fade",fhair:"Short beard",age:"Mid 20s",face:"Oval",depth:"Brown",under:"Warm (golden)",eyes:"Almond",eyecolor:"Dark brown",nose:"Straight",lips:"Full",brows:"Natural full",hair:"Curly",hlen:"Shoulder",hstyle:"Worn down",hcolor:"Dark brown",body:"Average",makeup:"Soft glam",extras:[],real:["Visible pores"],outfit:"White tee",bg:"Plain white wall",light:"Window daylight",cam:"Pro camera",scene:"Skincare routine",keep:["Face shape","Skin tone"],custom:""};
+// A starting point only: used for the taps she hasn't touched yet.
+const CB_HER_START = {"Black / African American":["Brown","Warm (golden)","Coily","Black"],"African":["Deep brown","Red-brown","Coily","Black"],"Caribbean":["Brown","Warm (golden)","Curly","Black"],"Latina / Latino":["Tan","Warm (golden)","Wavy","Dark brown"],"White / Caucasian":["Light","Neutral","Wavy","Brown"],"East Asian":["Light-medium","Neutral","Straight","Black"],"Southeast Asian":["Medium","Warm (golden)","Straight","Black"],"South Asian":["Tan","Warm (golden)","Wavy","Black"],"Middle Eastern / North African":["Light-medium","Olive","Wavy","Dark brown"],"Pacific Islander":["Tan","Warm (golden)","Wavy","Black"],"Native American / Indigenous":["Tan","Red-brown","Straight","Black"]};
+const cbTouched = new Set();
+function cbHerStart(){ if(cb.heritage.length!==1 || cb.mode!=="avatar") return; const v=CB_HER_START[cb.heritage[0]]; if(v) ["depth","under","hair","hcolor"].forEach((k,i)=>{ if(!cbTouched.has(k)) cb[k]=v[i]; }); }
+function cbHerTxt(){ const more=(cb.herMore||"").trim().replace(/[.;]+/g," ").replace(/\s+/g," ").trim(), h=cbList("heritage"); return h.length>1 ? "mixed "+cbJoin(h)+(more?" ("+more+")":"") : h.length ? h[0]+(more?" ("+more+")":"") : more; }
+const CB_DEF = {mode:"avatar",heritage:[],herMore:"",shot:"Headshot",gender:"Woman",look:"Very attractive",mcut:"Low fade",fhair:"Short beard",age:"Mid 20s",face:"Oval",depth:"Brown",under:"Warm (golden)",eyes:"Almond",eyecolor:"Dark brown",nose:"Straight",lips:"Full",brows:"Natural full",hair:"Curly",hlen:"Shoulder",hstyle:"Worn down",hcolor:"Dark brown",body:"Average",makeup:"Soft glam",extras:[],real:["Visible pores"],outfit:"White tee",bg:"Plain white wall",light:"Window daylight",cam:"Pro camera",scene:"Skincare routine",keep:["Face shape","Skin tone"],custom:""};
 let cb = JSON.parse(JSON.stringify(CB_DEF));
 let cbWho = null; // saved character for scenes
 let cbChars = [];
@@ -3918,8 +4037,17 @@ const cbList = (k) => cb[k].map(l=>cbv(k,l)).filter(Boolean);
 function cbJoin(a){ return a.length<2 ? (a[0]||"") : a.slice(0,-1).join(", ")+" and "+a[a.length-1]; }
 
 // My twin: she uploads her photo, the Studio reads her features, and her pictures are made from that photo.
+// "From a picture" uses the same upload box: the Studio reads the picture and ticks the taps, then she keeps some and changes some.
+const TW_TXT = {
+  twin:{ tag:"📷 Upload your photo", lead:"Dream Cast reads your features from your photo and fills everything in. No choosing.", ok:"This is a photo of me, and I'm 18 or older.", pick:"📷 Upload my photo", again:"📷 Use a different photo", tick:"Tick the box first: it's your own photo.", alt:"Your photo", done:"Done ✓ I filled in your features for you.", priv:"Your photo is saved privately in your account. It's sent to the AI tools that read it and make your pictures." },
+  photo:{ tag:"📷 Upload your starting picture", lead:"Dream Cast reads the picture and taps the features for you. Then you keep what you like and change the rest.", ok:"This is my own photo or a picture AI made, of an adult. It isn't a celebrity or someone else's photo.", pick:"📷 Upload the picture", again:"📷 Use a different picture", tick:"Tick the box first, so we know the picture is okay to use.", alt:"Your starting picture", done:"Done ✓ I tapped the features I see. Now change anything you like.", priv:"The picture is saved privately in your account. It's sent to the AI tools that read it and make your character." }
+};
+const twTxt = () => TW_TXT[cb.mode==="photo" ? "photo" : "twin"];
+const cbUp = () => cb.mode==="twin" || cb.mode==="photo"; // the two ways that start from an upload
+// Tapping a new choice for something she was keeping means she wants it changed.
+const CB_KEEP_OF = { face:"Face shape", eyes:"Eyes", eyecolor:"Eyes", nose:"Nose", lips:"Lips", depth:"Skin tone", under:"Skin tone", hair:"Hair", hlen:"Hair", hstyle:"Hair", hcolor:"Hair", mcut:"Hair", body:"Body shape", outfit:"Outfit" };
 let cbTw = { img:null, look:"", n:0 };
-function cbTwDraw(){ const im=$("cbTwImg"); im.hidden=!cbTw.img; im.style.display=cbTw.img?"block":"none"; if(cbTw.img) im.src=cbTw.img; else im.removeAttribute("src"); $("cbTwOut").hidden=!cbTw.look; $("cbTwLook").value=cbTw.look; $("cbTwPick").textContent=cbTw.img?"📷 Use a different photo":"📷 Upload my photo"; }
+function cbTwDraw(){ const im=$("cbTwImg"); im.hidden=!cbTw.img; im.style.display=cbTw.img?"block":"none"; if(cbTw.img) im.src=cbTw.img; else im.removeAttribute("src"); $("cbTwOut").hidden=!(cbTw.look && cb.mode!=="photo"); $("cbTwLook").value=cbTw.look; const t=twTxt(); $("cbTwPick").textContent=cbTw.img?t.again:t.pick; $("cbTwTag").textContent=t.tag; $("cbTwLead").textContent=t.lead; $("cbTwOkT").textContent=t.ok; $("cbTwPriv").textContent=t.priv; im.alt=t.alt; }
 function cbTwClear(){ cbTw={ img:null, look:"", n:cbTw.n+1 }; $("cbTwSay").textContent=""; $("cbTwOk").checked=false; $("cbTwPick").disabled=false; cbTwDraw(); }
 async function cbTwRead(file){
   const n=++cbTw.n, say=$("cbTwSay"), btn=$("cbTwPick");
@@ -3928,18 +4056,20 @@ async function cbTwRead(file){
     let img; try{ img=await cbShrink(file, 1600); }catch(e){ throw new Error("I couldn't open that photo. Try a JPG or a screenshot of it."); }
     if(n!==cbTw.n) return;
     cbTw.img=img; cbTwDraw(); say.textContent="Reading your features… about 20 seconds";
-    const r=await cbMake({ action:"read_photo", image:img }); if(n!==cbTw.n) return;
+    const r=await cbMake({ action:"read_photo", image:img, kind: cb.mode==="photo" ? "start" : "twin" }); if(n!==cbTw.n) return;
     if(!r.ok) throw new Error(r.error||"I couldn't read that photo. Try again.");
     cbTw.look=r.look; Object.entries(r.picks||{}).forEach(([k,v])=>{ if(CB[k] && CB[k].some(x=>x[0]===v)) cb[k]=v; });
-    say.textContent="Done ✓ I filled in your features for you."; cbTwDraw(); cbDraw();
+    ["depth","under","hair","hcolor"].forEach(k=>cbTouched.add(k));
+    if(cb.mode==="photo") cb.keep = CB.keep.map(x=>x[0]).filter(x=>x!=="Outfit");
+    say.textContent=twTxt().done; cbTwDraw(); cbDraw();
   }catch(e){ if(n===cbTw.n){ cbTw.img=null; cbTwDraw(); say.textContent=e.message; } }
   finally{ if(n===cbTw.n) btn.disabled=false; }
 }
 function cbTwInit(){
-  $("cbTwPick").onclick=()=>{ if(!$("cbTwOk").checked){ toast("Tick the box first: it's your own photo."); $("cbTwOk").focus(); return; } $("cbTwFile").click(); };
+  $("cbTwPick").onclick=()=>{ if(!$("cbTwOk").checked){ toast(twTxt().tick); $("cbTwOk").focus(); return; } $("cbTwFile").click(); };
   $("cbTwFile").onchange=e=>{ const f=e.target.files[0]; e.target.value=""; if(f) cbTwRead(f); };
   $("cbTwLook").oninput=e=>{ cbTw.look=e.target.value; const pre=$("cbPrompt"); pre.textContent=cbPrompt(); cbDrawScene(); };
-  $("cbTwGo").onclick=()=>$("cbSave").click();
+  $("cbTwGo").onclick=$("cbStGo").onclick=()=>$("cbSave").click();
 }
 
 function cbLock(){
@@ -3953,6 +4083,7 @@ function cbLock(){
   return [
     `A ${cbv("gender")} in ${her} ${cbv("age")}.`,
     (cb.mode!=="twin" ? `${she} is ${man?"handsome":"beautiful"} and ${cbv("look")}${man?", with a well-defined jawline and a strong, masculine brow line":""}.` : ""),
+    (cbHerTxt() ? `${she} has ${cbHerTxt()} heritage, and ${her} features reflect it naturally.` : ""),
     `${she} has ${cbv("face")}.`,
     `${her[0].toUpperCase()+her.slice(1)} skin is ${cbv("depth")} ${cbv("under")}.`,
     `${she} has ${cbv("eyecolor")} ${cbv("eyes")}, ${cbv("nose")}, ${cbv("lips")} and ${brows}.`,
@@ -3979,7 +4110,7 @@ function cbPrompt(){
       `${she} is wearing ${cbv("outfit")}. Background: ${cbv("bg")}. Light: ${cbv("light")}. ${cbv("cam")[0].toUpperCase()+cbv("cam").slice(1)}.`,
       "Real skin texture like an unretouched photo. No plastic or waxy skin, no beauty filter. Photorealistic. No text, no watermark, no logos. Vertical 9:16."].join("\n\n");
   }
-  if(cb.mode==="photo"){ const k=cbList("keep"); parts.push(k.length ? `Use my attached picture only as a starting point. Keep these exactly the same as in the picture: ${cbJoin(k)}. Change everything else to match the description below. The result must look like one real, original person.` : "Use my attached picture only for the pose and framing. Make a new, original person who matches the description below."); }
+  if(cb.mode==="photo"){ const k=cbList("keep"); parts.push(k.length ? `Use my attached picture only as a starting point. Keep these exactly the same as in the picture: ${cbJoin(k)}. Change everything else to match the description below. If the description disagrees with the picture about something to keep, follow the picture. The result must look like one real, original person.` : "Use my attached picture only for the pose and framing. Make a new, original person who matches the description below."); }
   const [shotType, framing] = cbv("shot").split("|");
   parts.push(`Vertical ${shotType} of a ${cbv("gender")} in ${cb.gender==="Man"?"his":"her"} ${cbv("age")}. ${framing} ${she} is looking at the camera with a warm, confident expression and a slight, genuine smile, eyes bright and engaged. Good posture, shoulders relaxed.`);
   parts.push(cbLock().split(". ").slice(1).join(". "));
@@ -4025,16 +4156,16 @@ function cbChips(){
     box.innerHTML = "";
     CB[k].forEach(r=>{
       if(k==="body" && r[0]==="Curvy" && cb.gender==="Man") return; // "curvy, hourglass" is worded for women
-      const b = el("button","chip"); b.type="button"; const sw = cbSwatch(k, r[0]); if(sw) b.append(sw); b.append(document.createTextNode(r[0]));
+      const b = el("button","chip"); b.type="button"; const sw = cbSwatch(k, r[0]), pic = cbPic(k, r[0]); if(sw) b.append(sw); if(pic){ b.classList.add("pic"); b.insertAdjacentHTML("afterbegin", pic); } b.append(document.createTextNode(r[0]));
       const on = single ? cb[k]===r[0] : cb[k].includes(r[0]);
       b.setAttribute("aria-pressed", on);
-      b.onclick = () => { if(k==="gender" && cb.gender!==r[0]){ cb.makeup = r[0]==="Man" ? "Bare" : "Soft glam"; if(r[0]==="Man"){ cb.lips="Medium"; cb.brows="Straight"; cb.light="Side light"; cb.body="Athletic"; } else { cb.body="Average"; cb.lips="Full"; cb.brows="Natural full"; cb.light="Window daylight"; } } if(single) cb[k]=r[0]; else { cb[k] = cb[k].includes(r[0]) ? cb[k].filter(x=>x!==r[0]) : [...cb[k], r[0]]; } cbDraw(); };
+      b.onclick = () => { if(k==="gender" && cb.gender!==r[0]){ cb.makeup = r[0]==="Man" ? "Bare" : "Soft glam"; if(r[0]==="Man"){ cb.lips="Medium"; cb.brows="Straight"; cb.light="Side light"; cb.body="Athletic"; } else { cb.body="Average"; cb.lips="Full"; cb.brows="Natural full"; cb.light="Window daylight"; } } cbTouched.add(k); if(k==="heritage" && !cb[k].includes(r[0]) && cb[k].length>1){ toast("Pick up to two. Tap one to take it off first."); return; } if(single) cb[k]=r[0]; else { cb[k] = cb[k].includes(r[0]) ? cb[k].filter(x=>x!==r[0]) : [...cb[k], r[0]]; } if(k==="heritage") cbHerStart(); if(cb.mode==="photo" && CB_KEEP_OF[k]) cb.keep=cb.keep.filter(x=>x!==CB_KEEP_OF[k]); cbDraw(); };
       box.append(b);
     });
   });
   // mode chips store values, not labels
   const mb = document.querySelector('[data-cb="mode"]');
-  mb.querySelectorAll("button").forEach((b,i)=>{ const v=CB.mode[i][1]; b.setAttribute("aria-pressed", cb.mode===v); b.onclick=()=>{ cb.mode=v; cbDraw(); }; });
+  mb.querySelectorAll("button").forEach((b,i)=>{ const v=CB.mode[i][1]; b.setAttribute("aria-pressed", cb.mode===v); b.onclick=()=>{ const was=cbTw.mode; cb.mode=v; if(cbUp()){ if(was && was!==v) cbTwClear(); cbTw.mode=v; cbTwDraw(); } cbDraw(); }; }); // a twin photo and a starting picture need different OKs, so switching asks again
 }
 function cbDrawSaved(){
   const list = cbLoad(), box = $("cbSaved"), who = $("cbSceneWho");
@@ -4043,7 +4174,7 @@ function cbDrawSaved(){
   if(!list.length){ box.append(el("span","tiny","No saved characters yet.")); }
   const cur = el("button","chip","Current build"); cur.type="button"; cur.setAttribute("aria-pressed", !cbWho); cur.onclick=()=>{ cbWho=null; cbDrawScene(); cbDrawSaved(); }; who.append(cur);
   list.forEach((c,i)=>{
-    const b = el("button","chip",(c.status==="draft"?"✎ ":"✓ ")+c.name+"  🗑"); b.type="button"; b.title=(c.status==="draft"?"Trying on":"Kept")+". Tap to delete "+c.name; b.onclick=async()=>{ if(confirm("Delete "+c.name+"?")){ const { error } = await sb.from("characters").delete().eq("id", c.id); if(error){ toast("Couldn't delete. Try again."); return; } try{ localStorage.removeItem(shKey(c.id)); if(c.sheet_path) sb.storage.from(SH_BUCKET).remove([c.sheet_path]); }catch(e){} if(cbWho&&cbWho.name===c.name) cbWho=null; await cbFetch(); cbDrawScene(); } }; box.append(b);
+    const b = el("button","chip",(c.status==="draft"?"✎ ":"✓ ")+c.name+"  🗑"); b.type="button"; b.title=(c.status==="draft"?"Trying on":"Kept")+". Tap to delete "+c.name; b.onclick=async()=>{ if(confirm("Delete "+c.name+"?")){ const { error } = await sb.from("characters").delete().eq("id", c.id); if(error){ toast("Couldn't delete. Try again."); return; } try{ localStorage.removeItem(shKey(c.id)); if(c.sheet_path) sb.storage.from(SH_BUCKET).remove([c.sheet_path]); sb.storage.from("scene-pictures").remove([me.id+"/ref/"+c.id, ...(/\/face\//.test(c.face_path||"")?[c.face_path]:[])]); }catch(e){} if(cbWho&&cbWho.name===c.name) cbWho=null; await cbFetch(); cbDrawScene(); } }; box.append(b);
     const w = el("button","chip",c.name); w.type="button"; w.setAttribute("aria-pressed", !!cbWho && cbWho.name===c.name); w.onclick=()=>{ cbWho=c; cbDrawScene(); cbDrawSaved(); cbIdDraw(); }; who.append(w);
   });
   cbDrawSheets();
@@ -4254,9 +4385,9 @@ function cbDraw(){
   if(man){ cb.hair = cb.mcut==="Bald" ? "Bald" : (cb.mcut==="Locs" ? "Locs" : "Short cut"); cb.hlen = cb.mcut==="Locs" ? "Shoulder" : "Very short"; cb.hstyle="Worn down"; }
   document.querySelectorAll(".cb-w").forEach(e=>e.hidden=man); document.querySelectorAll(".cb-m").forEach(e=>e.hidden=!man);
   cbChips();
-  { const tw = cb.mode==="twin"; $("cbGuide").hidden = !tw; $("cbTwin").hidden = !tw;
+  { const tw = cb.mode==="twin"; $("cbGuide").hidden = !tw; $("cbTwin").hidden = !cbUp();
     document.querySelectorAll(".cb-steps > .panel").forEach((p,i)=>{ const b=$("cbProgDots").children[i]; if(i>=1 && i<=3){ p.hidden=tw; p.style.display=tw?"none":""; if(b) b.hidden=tw; } if(i===0){ const nx=p.querySelector(".acc-next"); if(nx) nx.style.display=tw?"none":""; } }); }
-  $("cbPhotoGuide").hidden = cb.mode!=="photo";
+  $("cbPhotoGuide").hidden = !(cb.mode==="photo" && cbTw.img && cbTw.look);
   const p = cbPrompt(), pre = $("cbPrompt");
   if(pre.textContent && pre.textContent!==p){ pre.classList.remove("flash"); void pre.offsetWidth; pre.classList.add("flash"); }
   pre.textContent = p; cbIdDraw();
@@ -4278,6 +4409,63 @@ const CB_OUT = {"White tee":"#e9ecec","Cozy knit":"#b98b5e","Blazer":"#2b3a55","
 const CB_FACE = {"Oval":[38,47],"Round":[42,44],"Heart":[40,46],"Square":[42,45],"Long":[35,51],"Diamond":[37,48]};
 function cbShade(hex, f){ const n=parseInt(hex.slice(1),16); let r=n>>16,g=(n>>8)&255,b=n&255; const t=f<0?0:255, a=Math.abs(f); r=Math.round((t-r)*a+r); g=Math.round((t-g)*a+g); b=Math.round((t-b)*a+b); return "#"+((1<<24)+(r<<16)+(g<<8)+b).toString(16).slice(1); }
 function cbSwatch(k, label){ const c = CB_SW[k] && CB_SW[k][label]; if(!c) return null; const s=el("span","sw"); s.style.background=c; return s; }
+// Small drawings on the feature taps, so nobody has to know what "hooded" or "almond" means. They use the skin, eye and hair colors she picked.
+// All are 96 x 64. Returns SVG text built only from the fixed shapes below.
+const PIC_EYE = { // [upper lid, lower lid, crease above it, iris x, iris y, iris size]
+  "Almond":["M14 36 Q46 12 82 32","Q50 53 14 36","M18 27 Q47 5 80 24",48,32,11.5],
+  "Round":["M20 34 Q48 4 76 34","Q48 60 20 34","M19 24 Q48 -4 77 24",48,33,14],
+  "Hooded":["M14 38 Q46 20 82 37","Q50 53 14 38","",48,37,11],
+  "Monolid":["M13 37 Q44 20 83 32","Q52 49 13 37","",48,35,11],
+  "Deep-set":["M18 39 Q47 18 78 38","Q49 54 18 39","M14 27 Q47 6 82 27",48,36,10.5],
+  "Upturned":["M14 42 Q42 16 84 22","Q58 52 14 42","M16 31 Q42 6 80 13",47,34,11.5] };
+const PIC_FACE = {
+  "Oval":"M48 5 C63 5 68 17 67 30 C66 46 57 60 48 60 C39 60 30 46 29 30 C28 17 33 5 48 5Z",
+  "Round":"M48 6 C66 6 73 20 72 34 C71 50 60 59 48 59 C36 59 25 50 24 34 C23 20 30 6 48 6Z",
+  "Heart":"M48 8 C62 1 74 12 71 27 C68 43 56 58 48 61 C40 58 28 43 25 27 C22 12 34 1 48 8Z",
+  "Square":"M48 5 C64 5 70 12 70 26 L69 43 C68 53 60 59 48 59 C36 59 28 53 27 43 L26 26 C26 12 32 5 48 5Z",
+  "Long":"M48 2 C60 2 64 13 64 29 C64 47 57 63 48 63 C39 63 32 47 32 29 C32 13 36 2 48 2Z",
+  "Diamond":"M48 4 C55 4 61 15 70 30 C65 44 55 57 48 61 C41 57 31 44 26 30 C35 15 41 4 48 4Z" };
+const PIC_NOSE = { // [bridge half-width, nostril half-width, nose tip size, side view]
+  "Straight":[4,11,5,"M68 6 L81 41 Q84 48 75 49 L66 50"],
+  "Small":[3.5,8.5,4,"M68 10 Q71 30 82 36 Q85 42 77 46 L66 48"],
+  "Broad":[6,16,8.5,"M68 8 Q70 28 79 37 Q90 48 77 52 L64 52"],
+  "Wide bridge":[9,17,7,"M66 6 Q73 27 81 39 Q87 50 76 52 L63 52"],
+  "Aquiline":[4.5,11,5,"M68 5 Q83 17 83 41 Q83 50 75 49 L66 50"] };
+const PIC_LIPS = { "Full":[11,15,4], "Medium":[8,10,3], "Thin":[4.5,5.5,2], "Full lower lip":[6,16,2.5], "Defined bow":[11,11,7.5] }; // [upper, lower, dip in the middle]
+const PIC_BROW = { "Natural full":"M10 42 Q44 14 86 32 Q46 27 13 53Z", "Thin arched":"M12 44 Q48 8 86 36 Q48 16 13 48Z", "Straight":"M10 27 L70 25 Q80 26 88 34 Q78 37 68 37 L12 40Z" };
+function cbPicHair(label, hair){
+  const lo=cbShade(hair,.28), bg=`<rect width="96" height="64" fill="#efe6ea"/>`, st=(d,w,c)=>`<path d="${d}" fill="none" stroke="${c||hair}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const rows=(n,f)=>Array.from({length:n},(_,i)=>f(i)).join("");
+  const wave=(x,a,step)=>{ let d=`M${x} -4`; for(let y=-4,k=0;y<68;y+=step,k++) d+=` q${k%2?-a:a} ${step/2} 0 ${step}`; return d; };
+  if(label==="Straight") return bg+`<rect width="96" height="64" fill="${hair}"/>`+rows(13,i=>st(`M${4+i*7.5} -2 L${4+i*7.5} 66`,1.3,lo));
+  if(label==="Wavy") return bg+`<rect width="96" height="64" fill="${hair}"/>`+rows(10,i=>st(wave(2+i*10,9,24),1.6,lo));
+  if(label==="Curly") return bg+rows(7,i=>rows(5,j=>`<circle cx="${8+i*13.5}" cy="${6+j*13+(i%2)*6}" r="7" fill="${hair}" stroke="${lo}" stroke-width="1.8"/><circle cx="${8+i*13.5}" cy="${6+j*13+(i%2)*6}" r="3" fill="none" stroke="${lo}" stroke-width="1.4"/>`));
+  if(label==="Coily") return bg+`<rect width="96" height="64" fill="${hair}"/>`+rows(15,i=>st(wave(2+i*6.6,4.6,5.2),1.1,lo));
+  if(label==="Locs") return bg+rows(8,i=>st(`M${7+i*11.8} -4 q3 34 0 72`,8.5)+rows(8,j=>st(`M${4+i*11.8} ${j*9} l7 3`,1,lo)));
+  if(label==="Braids") return bg+rows(7,i=>rows(9,j=>`<path d="M${8+i*13.4} ${j*8-2} q-7 2 -5 8 q6 1 5 -3 q-1 4 5 3 q2 -6 -5 -8Z" fill="${hair}" stroke="${lo}" stroke-width=".9"/>`));
+  if(label==="Twists") return bg+rows(7,i=>st(wave(8+i*13.4,5,14),4.5)+st(wave(8+i*13.4,-5,14),4.5,cbShade(hair,.16)));
+  const skin=CB_SW.depth[cb.depth]||"#8d5a3b", head=`<rect x="41" y="46" width="14" height="20" fill="${cbShade(skin,-.12)}"/><ellipse cx="48" cy="34" rx="17" ry="21" fill="${skin}"/><circle cx="42" cy="35" r="1.6" fill="#2a1a14"/><circle cx="54" cy="35" r="1.6" fill="#2a1a14"/><path d="M43 45 q5 4 10 0" fill="none" stroke="${cbShade(skin,-.45)}" stroke-width="1.6" stroke-linecap="round"/>`;
+  return bg+head+(label==="Short cut" ? `<path d="M30 33 Q28 10 48 10 Q68 10 66 33 Q63 21 48 20 Q33 21 30 33Z" fill="${hair}"/>` : `<path d="M40 18 q6 -4 12 -2" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="2" stroke-linecap="round"/>`);
+}
+function cbPic(k, label){
+  const skin=CB_SW.depth[cb.depth]||"#8d5a3b", dark=cbShade(skin,-.45), mid=cbShade(skin,-.2), iris=CB_SW.eyecolor[cb.eyecolor]||"#3b2314", hair=CB_SW.hcolor[cb.hcolor]||"#2f1d14", bg=`<rect width="96" height="64" fill="${skin}"/>`;
+  let in_="";
+  if(k==="eyes" && PIC_EYE[label]){ const [up,low,crease,ix,iy,ir]=PIC_EYE[label], id="pe"+label.replace(/\W/g,"");
+    in_=bg+(label==="Deep-set"?`<path d="M8 40 Q12 8 48 8 Q84 8 88 40 Q70 18 48 18 Q26 18 8 40Z" fill="${mid}"/>`:"")
+      +`<clipPath id="${id}"><path d="${up} ${low}Z"/></clipPath><path d="${up} ${low}Z" fill="#fbf7f4"/><g clip-path="url(#${id})"><circle cx="${ix}" cy="${iy}" r="${ir}" fill="${iris}"/><circle cx="${ix}" cy="${iy}" r="${ir*.48}" fill="#0d0907"/><circle cx="${ix+3.5}" cy="${iy-4}" r="2.2" fill="#fff"/></g>`
+      +(label==="Hooded"?`<path d="M8 40 Q14 10 48 10 Q82 10 89 40 Q70 25 48 25 Q26 25 8 40Z" fill="${cbShade(skin,-.09)}"/><path d="M9 39 Q26 25 48 25 Q70 25 88 39" fill="none" stroke="${dark}" stroke-width="2"/>`:"")
+      +`<path d="${up}" fill="none" stroke="#1a100c" stroke-width="3.2" stroke-linecap="round"/><path d="${up} ${low}" fill="none" stroke="${dark}" stroke-width="1.2"/>`+(crease?`<path d="${crease}" fill="none" stroke="${dark}" stroke-width="${label==="Deep-set"?2.4:1.7}" stroke-linecap="round"/>`:""); }
+  else if(k==="face" && PIC_FACE[label]) in_=`<rect width="96" height="64" fill="#efe6ea"/><path d="${PIC_FACE[label]}" fill="${skin}" stroke="${dark}" stroke-width="1.6"/><path d="M37 27 q3 -2.5 6.5 0 M52.5 27 q3.5 -2.5 6.5 0" fill="none" stroke="${dark}" stroke-width="1.6" stroke-linecap="round"/><circle cx="40" cy="31" r="1.7" fill="#1a100c"/><circle cx="56" cy="31" r="1.7" fill="#1a100c"/><path d="M48 32 l-2 7 h3.5" fill="none" stroke="${mid}" stroke-width="1.6" stroke-linecap="round"/><path d="M42 46 q6 4.5 12 0" fill="none" stroke="${dark}" stroke-width="2" stroke-linecap="round"/>`;
+  else if(k==="nose" && PIC_NOSE[label]){ const [bw,w,t,side]=PIC_NOSE[label], c=30;
+    in_=bg+`<path d="M${c-bw} 6 Q${c-bw+1} 26 ${c-w+3} 38 Q${c-w-3} 48 ${c-w+4} 49 M${c+bw} 6 Q${c+bw-1} 26 ${c+w-3} 38 Q${c+w+3} 48 ${c+w-4} 49" fill="none" stroke="${dark}" stroke-width="2" stroke-linecap="round"/><path d="M${c-t} 50 Q${c} 55 ${c+t} 50" fill="none" stroke="${dark}" stroke-width="2" stroke-linecap="round"/><ellipse cx="${c-w*.5}" cy="48.5" rx="${w*.2}" ry="1.8" fill="${dark}"/><ellipse cx="${c+w*.5}" cy="48.5" rx="${w*.2}" ry="1.8" fill="${dark}"/><path d="${side}" fill="none" stroke="${dark}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`; }
+  else if(k==="lips" && PIC_LIPS[label]){ const [u,l,b]=PIC_LIPS[label], y=31, lip=cbMix(skin,"#b5455a",.5);
+    in_=bg+`<path d="M14 ${y} Q32 ${y-u} 41 ${y-u*1.1} Q48 ${y-u*1.1+b*1.6} 55 ${y-u*1.1} Q64 ${y-u} 82 ${y} Q48 ${y+3} 14 ${y}Z" fill="${cbShade(lip,-.14)}"/><path d="M14 ${y} Q48 ${y+3} 82 ${y} Q68 ${y+l*1.15} 48 ${y+l*1.15} Q28 ${y+l*1.15} 14 ${y}Z" fill="${lip}"/><path d="M14 ${y} Q48 ${y+4} 82 ${y}" fill="none" stroke="${cbShade(lip,-.5)}" stroke-width="1.6" stroke-linecap="round"/><path d="M38 ${y+l*.62} q10 3 20 0" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="2" stroke-linecap="round"/>`; }
+  else if(k==="brows"){ const bh=cbShade(hair,-.15), eye=`<path d="M22 58 Q48 42 76 56" fill="none" stroke="#1a100c" stroke-width="2.6" stroke-linecap="round"/>`;
+    in_=bg+eye+(label==="Soft feathered" ? Array.from({length:17},(_,i)=>{ const x=11+i*4.4, y=41-16*Math.sin(Math.min(1,i/11)*Math.PI/2)+(i>11?(i-11)*2:0); return `<path d="M${x} ${y+6} q3 -6 ${i<11?6:9} ${i<11?-12:-5}" fill="none" stroke="${bh}" stroke-width="2" stroke-opacity=".85" stroke-linecap="round"/>`; }).join("") : PIC_BROW[label] ? `<path d="${PIC_BROW[label]}" fill="${bh}" stroke="${bh}" stroke-width="1.5" stroke-linejoin="round"/>` : ""); }
+  else if(k==="hair") in_=cbPicHair(label, hair);
+  return in_ ? `<svg viewBox="0 0 96 64" aria-hidden="true" focusable="false">${in_}</svg>` : "";
+}
+function cbMix(a, b, t){ const p=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)), x=p(a), y=p(b); return "#"+x.map((v,i)=>Math.round(v+(y[i]-v)*t).toString(16).padStart(2,"0")).join(""); }
 function cbIdDraw(){
   const svg = $("cbIdSvg"); if(!svg) return;
   const skin = CB_SW.depth[cb.depth]||"#8d5a3b", hair = CB_SW.hcolor[cb.hcolor]||"#2f1d14", eye = CB_SW.eyecolor[cb.eyecolor]||"#3b2314";
@@ -4304,7 +4492,7 @@ function cbIdDraw(){
   cbIdPhoto();
   const dl=$("cbIdDl"); dl.innerHTML="";
   const row=(k,v,sw)=>{ dl.append(el("dt",null,k)); const d=el("dd"); if(sw) d.append(sw); d.append(document.createTextNode(v)); dl.append(d); };
-  row("Shot",cb.shot); row("Who",(cb.gender==="Man"?"Man":"Woman")+", "+cb.age); row("Face",cb.face);
+  row("Shot",cb.shot); row("Who",(cb.gender==="Man"?"Man":"Woman")+", "+cb.age); if(cb.mode!=="twin" && cb.heritage.length) row("Heritage",cb.heritage.join(" + ")); row("Face",cb.face);
   row("Skin",cb.depth,cbSwatch("depth",cb.depth)); row("Undertone",cb.under,cbSwatch("under",cb.under));
   row("Eyes",cb.eyecolor+", "+cb.eyes.toLowerCase(),cbSwatch("eyecolor",cb.eyecolor));
   row("Hair",cb.gender==="Man"?(cb.mcut==="Bald"?"Bald":cb.hcolor+" "+cb.mcut.toLowerCase())+", "+cb.fhair.toLowerCase():cb.hair==="Bald"?"Bald":cb.hcolor+" "+cb.hair.toLowerCase()+", "+cb.hlen.toLowerCase(),cb.hair==="Bald"?null:cbSwatch("hcolor",cb.hcolor));
@@ -4350,19 +4538,19 @@ function initBuilder(){
   $("cbSceneCopy").onclick = e => copyText(cbScenePrompt(), e.currentTarget);
   $("cbMove").onclick = e => copyText(cbMovePrompt(), e.currentTarget);
   $("cbProduct").onchange = cbDrawScene;
-  $("cbReset").onclick = () => { cb = JSON.parse(JSON.stringify(CB_DEF)); cbWho=null; cbTwClear(); $("cbCustom").value=""; cbDraw(); cbDrawSaved(); };
+  $("cbReset").onclick = () => { cb = JSON.parse(JSON.stringify(CB_DEF)); cbWho=null; cbTouched.clear(); cbTwClear(); cbTw.mode=null; $("cbCustom").value=""; $("cbHerMore").value=""; cbDraw(); cbDrawSaved(); };
   $("cbSurprise").onclick = () => { ["shot","age","face","depth","under","eyes","eyecolor","nose","lips","brows","hair","hlen","hstyle","hcolor","body","makeup","outfit","bg","light","mcut","fhair"].forEach(k=>cb[k]=cbRand(CB[k])); if(cb.gender==="Man"){ cb.makeup="Bare"; cb.body="Athletic"; } if(cb.hair==="Bald") cb.hair="Wavy"; cb.mode="avatar"; cbDraw(); toast("New character rolled 🎲"); };
   $("cbSave").onclick = async () => {
     const name = ($("cbName").value||"").trim(); if(!name){ toast("Give her a name first (part A)"); $("cbName").focus(); return; }
     const twin = cb.mode==="twin";
-    if(twin && !(cbTw.img && cbTw.look.trim())){ toast("Upload your photo first (part A)"); $("cbTwin").scrollIntoView({behavior:"smooth",block:"center"}); return; }
+    if(cbUp() && !(cbTw.img && cbTw.look.trim())){ toast(twin ? "Upload your photo first (part A)" : "Upload your starting picture first (part A)"); $("cbTwin").scrollIntoView({behavior:"smooth",block:"center"}); return; }
     const btn = $("cbSave"); btn.disabled = true;
     const lock = cbLock(), start_prompt = cbPrompt().slice(0,8000), ex = cbChars.find(c=>c.name.toLowerCase()===name.toLowerCase());
     if(ex && ex.status!=="draft" && !confirm(name+" is already kept. Replace her look with these new taps?")){ btn.disabled=false; return; }
     const row = {lock, start_prompt, status:"draft", updated_at:new Date().toISOString()};
     const { data:saved, error } = ex ? await sb.from("characters").update(row).eq("id", ex.id).select("id").single() : await sb.from("characters").insert({name, ...row}).select("id").single();
-    if(!error && twin){ // her photo goes with her, so the picture is made from it
-      $("cbTwGo").disabled = true; const u = await cbMake({ action:"upload_face", character_id:saved.id, image:cbTw.img }); $("cbTwGo").disabled = false;
+    if(!error && cbUp()){ // the photo goes with her, so the picture is made from it
+      $("cbTwGo").disabled = $("cbStGo").disabled = true; const u = await cbMake({ action: twin ? "upload_face" : "upload_ref", character_id:saved.id, image:cbTw.img }); $("cbTwGo").disabled = $("cbStGo").disabled = false;
       if(!u.ok){ btn.disabled = false; await cbFetch(); toast(u.error||"Couldn't save your photo. Try again."); return; }
     }
     btn.disabled = false;
@@ -4386,6 +4574,7 @@ function initBuilder(){
   $("cbProjCopy").onclick = e => copyText(cbProject(), e.currentTarget);
   $("cbAskLook").onclick = e => copyText(CB_ASK, e.currentTarget);
   $("cbName").addEventListener("input", cbDrawHome);
+  $("cbHerMore").addEventListener("input", e=>{ cb.herMore=e.target.value; const pre=$("cbPrompt"); pre.textContent=cbPrompt(); cbDrawScene(); });
   $("cbCustom").addEventListener("input", e=>{ cb.custom=e.target.value; const pre=$("cbPrompt"); pre.textContent=cbPrompt(); cbDrawScene(); });
   const DC_URL="https://npomhoaxigydsxgqziwd.supabase.co/functions/v1/dreamcast/";
   const dcLoad=async(fresh)=>{ const { data, error } = await sb.rpc("dreamcast_my_key",{ new_key: !!fresh }); if(error||!data){ toast("Couldn't load your link. Refresh and try again."); return; } $("dcLink").value=DC_URL+data; $("dcBox").hidden=false; $("dcShow").hidden=true; };
@@ -4455,7 +4644,7 @@ boot();
   <a href="#builder" data-v="builder"><span class="bi">👩🏾</span>Characters</a>
   <a href="#drops" data-v="drops scenes"><span class="bi">📸</span>Pictures</a>
   <a href="#creations" data-v="creations series"><span class="bi">🎬</span>Creations</a>
-  <a href="#products" data-v="products"><span class="bi">🛍</span>Products</a>
+  <a href="#myproducts" data-v="myproducts products"><span class="bi">📦</span>Products</a>
   <button type="button" id="dcTop"><span class="bi">⬆️</span>Top</button>
 </nav>
 <script>
@@ -4655,7 +4844,7 @@ body.dm-open #dmRing,body.dm-open #dmHint,body.dm-touring #dmRing,body.dm-tourin
     builder:{name:"Make your character", lessons:[2,6], tours:["character","connect"]},
     drops:{name:"Make pictures (Scene Drops)", lessons:[3], tours:["drops"]}, scenes:{name:"Post ideas", lessons:[3], tours:["scenes"]},
     creations:{name:"My creations", lessons:[4], tours:["creations"]}, series:{name:"Make it move", lessons:[4], tours:["series"]},
-    products:{name:"Shop Trends", lessons:[5], tours:["products"]},
+    products:{name:"Shop Trends", lessons:[5], tours:["products"]}, myproducts:{name:"My Products", lessons:[5], tours:["myproducts"]},
     viral:{name:"Viral Drops", lessons:[], tours:["viral"]},
     story:{name:"Story Room", lessons:[7,8,9], tours:["story"]},
     dckit:{name:"Dream Cast Installer", lessons:[11,12], tours:["dckit"]}
@@ -4664,7 +4853,7 @@ body.dm-open #dmRing,body.dm-open #dmHint,body.dm-touring #dmRing,body.dm-tourin
     builder:["How do I make my first character?","How do I connect Dream Cast to ChatGPT?"],
     story:["What do I do on this screen?","My scene pictures aren't showing"],
     drops:["How do I make a picture here?"], creations:["How do I make a picture move?"],
-    products:["How do I make a product video?"], viral:["How do I make my own version?","What does the 🔥 number mean?"], dckit:["What do I need for Director Mode?"], classroom:["Where should I start?"]
+    products:["How do I make a product video?"], myproducts:["How do I make a video of my own product?"], viral:["How do I make my own version?","What does the 🔥 number mean?"], dckit:["What do I need for Director Mode?"], classroom:["Where should I start?"]
   };
   const page=()=> (location.hash||"#home").slice(1);
   const vis=e=> { if(!e || e.offsetParent===null || !e.getClientRects().length) return false; const fe=e.ownerDocument.defaultView.frameElement; return !fe || vis(fe); };
@@ -4743,6 +4932,12 @@ body.dm-open #dmRing,body.dm-open #dmHint,body.dm-touring #dmRing,body.dm-tourin
       {find:()=>$("mvCopy"), text:"Tap Copy my video prompt."},
       {find:()=>q("a","Open Google Flow"), text:"Then open Google Flow, add her picture as the start, and paste."},
       {find:()=>$("mvDirector"), text:"Or tap Send to Director Mode and let Claude film it."}
+    ]},
+    myproducts:{title:"My Products", steps:()=>[
+      {find:()=>$("mpPick"), done:()=>myProds.length>0||!!mpImg, text:"Start here. Upload a clear photo of your product."},
+      {find:()=>$("mpTitle"), done:()=>myProds.length>0||!!$("mpTitle").value.trim(), text:"Type its name."},
+      {find:()=>$("mpAdd"), done:()=>myProds.length>0, text:"Tap Save product."},
+      {find:()=>vis($("hpMakeHere"))?$("hpMakeHere"):q("button","Make a video"), text:()=>vis($("hpMakeHere"))?"Pick a style, then tap ✨ Make the picture.":"Tap 🎬 Make a video on your product."}
     ]},
     products:{title:"Shop Trends", steps:()=>[
       {find:()=>q("button","Beauty"), text:"Pick a category."},
@@ -4903,7 +5098,7 @@ body.dm-open #dmRing,body.dm-open #dmHint,body.dm-touring #dmRing,body.dm-tourin
   }
 
   // ---- auto guide: lights up the next thing to tap on every studio page, without waiting to be asked
-  const AUTO_TOUR={home:"home",classroom:"classroom",builder:"character",drops:"drops",scenes:"scenes",creations:"creations",series:"series",products:"products",story:"story",dckit:"dckit"};
+  const AUTO_TOUR={home:"home",classroom:"classroom",builder:"character",drops:"drops",scenes:"scenes",creations:"creations",series:"series",products:"products",myproducts:"myproducts",story:"story",dckit:"dckit"};
   const G_OFF="dc_guide_off", G_DONE="dc_guide_done";
   let guideOff=false, gDone={}, gState={}, gCur=null, gLastKey=null;
   try{ guideOff=localStorage.getItem(G_OFF)==="1"; gDone=JSON.parse(localStorage.getItem(G_DONE)||"{}")||{}; }catch(e){}
@@ -4932,6 +5127,7 @@ body.dm-open #dmRing,body.dm-open #dmHint,body.dm-touring #dmRing,body.dm-tourin
     scenes:["creations","Your pictures land in My creations. Tap 3 · My creations to see them."],
     creations:["story","Next: plan a mini series. Tap 4 · Story Room."],
     series:["creations","Make clips right here: tap 3 · My creations, then 🎬 Make it move."],
+    myproducts:["creations","Your product pictures land in My creations. Tap 3 · My creations to make them move."],
     products:["creations","Your product videos land in My creations. Tap 3 · My creations."],
     dckit:["story","Next: tap 4 · Story Room and plan your series."] };
   function gNext(){ const n=G_NEXT[page()]; if(!n) return null; const sel='a[href="#'+n[0]+'"]', pane=paneEl();

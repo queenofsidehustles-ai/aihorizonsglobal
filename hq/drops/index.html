@@ -338,7 +338,9 @@ async function makeHere(btn){
   const card=btn.closest(".card"), top=card&&card.querySelector(".ph,.todo");
   if(top){ const ph=document.createElement("div"); ph.className="ph"; const a=document.createElement("a"); a.href=r.url; a.target="_blank"; a.rel="noopener"; const im=document.createElement("img"); im.src=r.url; im.alt=it[0]; a.append(im); ph.append(a); top.replaceWith(ph); }
   toastMsg("Saved in My creations ✓ "+WHO.name+" is in it");
-  if(r.cost){ const p=document.createElement("p"); p.className="sub"; p.style.margin="6px 0"; p.textContent="This one used "+r.cost; btn.closest(".row").after(p); }
+  const old=btn.closest(".card").querySelector(".made"); if(old) old.remove();
+  const p=document.createElement("p"); p.className="sub made"; p.style.margin="6px 0"; if(BR.open){ const a=document.createElement("a"); a.href="#"; a.textContent="See it in My creations →"; a.style.fontWeight="700"; a.onclick=e=>{ e.preventDefault(); BR.open(r.shoot_id); }; p.append(a); }
+  if(r.cost) p.append((BR.open?" · ":"")+"This one used "+r.cost); btn.closest(".row").after(p);
 }
 function toastMsg(m){const t=$("#toast");t.textContent=m;t.classList.add("on");setTimeout(()=>{t.classList.remove("on");t.textContent="Copied ✓ Now paste it into Dream Cast in ChatGPT"},3000);}
 function openShow(k){si=Math.max(0,shown.findIndex(o=>o.k===k));paint();$("#show").classList.add("on");}
