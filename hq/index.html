@@ -2177,7 +2177,7 @@ function srToolHow(t){ return t==="Flow" ? "In Google Flow: choose Video, Frames
   : "In your video tool: start a new video from this scene's picture (image to video), vertical 9:16, paste the film prompt, and generate."; }
 function srDirectorMsg(){
   const x=sr.cur, e=srEp(), tool=srTool(), name = tool==="Flow" ? "Google Flow" : tool==="Another tool" ? "my video tool" : tool;
-  const cast=(x.cast_list||[]).map(m=>`- ${m.name} (${m.role}): ${m.look||m.about||""}`).join("\n");
+  const cast=(x.cast_list||[]).map(m=>{ const c=(sr.chars||[]).find(q=>q.status==="kept" && String(q.name).toLowerCase()===String(m.name).toLowerCase()); return `- ${m.name} (${m.role}): ${(c&&c.lock)||m.look||m.about||""}`; }).join("\n");
   const shots=sr.scenes.map(s=>`SHOT ${String(s.n).padStart(2,"0")} · ${s.place||""}${s.who&&s.line&&!/^no one$/i.test(s.who)?` · ${s.who} says: "${s.line}"`:""}\nPICTURE: ${s.picture_path?"already made, it is on this scene's card in my Dream Cast Studio Story Room (open the picture on the card and download it)":"make it from this prompt: "+s.picture_prompt}\nCLIP PROMPT: ${s.film_prompt}`).join("\n\n");
   return `Read my Story Studio instructions doc. Film Episode ${e.n} of my series "${x.title}" for me in ${name} (Director Mode). Tell me the cost in credits first and wait for my yes.${tool==="Flow"?"":"\nThis video tool is new for Director Mode. Go slowly, and ask me when a button is not where you expect."}\n\nThis is the episode packet from my Dream Cast Studio Story Room. Use the shots as written, in this order.\n\nLIKENESS LOCK (do this every time): for each person in a shot, attach a close-up of their face and a full-body picture cut from their character sheet (the biggest portrait and one full-length photo), not the whole sheet. The scene picture only sets the place and the light: add the line "Use the scene picture only for the place and light; face, hair and body come from the close-up and full-body pictures" to every clip prompt. Before filming, compare each scene picture with the sheets; if a face, skin tone, hair length or body is off, tell me so I remake that picture first. Film Shot 01 first and check the face before filming the rest.\n\nCAST\n${cast}\n\n${shots}\n\nWhen the clips are done, download them and name them Shot 01, Shot 02 and so on. Then tell me which ones to play and check (you can't hear sound, so I listen).\n\nTHEN FINISH THE EPISODE IN THIS SAME CHAT. When I say the clips look good, put Episode ${e.n} together. If you can't open my Downloads folder, ask me once to drag the clips into this chat.\n${srEditBody()}`;
 }
@@ -4009,6 +4009,8 @@ const shKey = id => "sos_sheet_"+id;
 function shGet(id){ try{ return localStorage.getItem(shKey(id)); }catch(e){ return null; } }
 function shShrink(file){ return new Promise((ok,no)=>{ const u=URL.createObjectURL(file), im=new Image(); im.onload=()=>{ const k=Math.min(1,1400/Math.max(im.width,im.height)), c=document.createElement("canvas"); c.width=Math.round(im.width*k); c.height=Math.round(im.height*k); c.getContext("2d").drawImage(im,0,0,c.width,c.height); URL.revokeObjectURL(u); ok(c.toDataURL("image/jpeg",.82)); }; im.onerror=()=>{ URL.revokeObjectURL(u); no(new Error("bad picture")); }; im.src=u; }); }
 const SH_BUCKET = "character-sheets";
+// The sheet is the one true look. A replaced sheet retires a face the Studio made from the old one; a face photo she uploaded herself stays.
+const shOldFace = c => !!(c.sheet_path && c.face_path && !/\/face\//.test(c.face_path));
 async function shAdd(c, file){
   if(!file) return;
   if(!/^image\//.test(file.type)){ toast("Pick a picture (a photo or screenshot)."); return; }
@@ -4017,12 +4019,14 @@ async function shAdd(c, file){
   try{ // first choice: her HQ account, so it shows on any phone or computer
     const blob = await (await fetch(d)).blob(), path = me.id+"/"+c.id;
     const up = await sb.storage.from(SH_BUCKET).upload(path, blob, {upsert:true, contentType:"image/jpeg"});
-    if(!up.error){ const r = await sb.from("characters").update({sheet_path:path, updated_at:new Date().toISOString()}).eq("id", c.id); saved = !r.error; }
+    if(!up.error){ const r = await sb.from("characters").update({sheet_path:path, ...(shOldFace(c)?{face_path:null}:{}), updated_at:new Date().toISOString()}).eq("id", c.id); saved = !r.error; }
   }catch(e){}
   if(saved){ try{ localStorage.removeItem(shKey(c.id)); }catch(e){} }
   else { try{ localStorage.setItem(shKey(c.id), d); }catch(e){ toast("This device is out of room for pictures. Remove an older sheet and try again."); return; } }
   if(c.status==="draft") await sb.from("characters").update({status:"kept", updated_at:new Date().toISOString()}).eq("id", c.id);
-  await cbFetch(); toast(c.name+"'s sheet is here ✓");
+  await cbFetch(); toast(c.name+"'s sheet is here ✓"+(saved?" Matching the written look to it…":""));
+  if(saved){ const d = await cbMake({ action:"describe", character_id:c.id }).catch(()=>({})); // her written look follows the sheet, so words and pictures agree
+    if(d && d.ok){ await cbFetch(); toast(c.name+"'s written look now matches the sheet ✓"); } else toast("The sheet is saved. I couldn't update "+c.name+"'s written look this time. Add the sheet again to retry."); }
 }
 const shUrls = {};
 
