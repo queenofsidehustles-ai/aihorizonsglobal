@@ -67,7 +67,8 @@ const maskEmail = (e: string) => {
   const [u, d] = (e ?? "").split("@");
   return u ? `${u.slice(0, 2)}${"•".repeat(Math.max(2, Math.min(6, u.length - 2)))}@${d ?? ""}` : "";
 };
-const partnerLink = (code: string) => `${SITE}/faceless/?ref=${code}`;
+// Partners share the Dream Cast domain; it forwards to the sales page and keeps ?ref= (and ?promo=).
+const partnerLink = (code: string) => `https://mydreamcaststudio.com/?ref=${code}`;
 const inviteLink = (code: string) => `${SITE}/partners/?by=${code}`;
 const isReady = (c: { status: string; created_at: string; role: string }) =>
   c.status === "pending" && (c.role === "clawback" || Date.now() - new Date(c.created_at).getTime() >= HOLD_DAYS * DAY);

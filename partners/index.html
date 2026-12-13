@@ -123,7 +123,7 @@ tr:last-child td{border-bottom:0}
       <input type="text" id="jName" maxlength="60" autocomplete="name">
       <label for="jCode">Your link name</label>
       <input type="text" id="jCode" maxlength="30" autocapitalize="none" spellcheck="false">
-      <div class="hint">Your link will be: <b id="jPreview">aihorizonsglobal.com/faceless/?ref=…</b></div>
+      <div class="hint">Your link will be: <b id="jPreview">mydreamcaststudio.com/?ref=…</b></div>
       <label for="jCountry">Country you live in</label>
       <select id="jCountry"></select>
       <div class="hint">Payouts go through Stripe. Stripe can't pay people in every country.</div>
@@ -288,7 +288,7 @@ function renderJoin(){
   const md = session.user.user_metadata||{};
   if(!$("jName").value) $("jName").value = (md.full_name||md.name||"").slice(0,60);
   const slug = s => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,30);
-  const upd = () => { $("jPreview").textContent = "aihorizonsglobal.com/faceless/?ref=" + ($("jCode").value||"…"); };
+  const upd = () => { $("jPreview").textContent = "mydreamcaststudio.com/?ref=" + ($("jCode").value||"…"); };
   if(!$("jCode").value) $("jCode").value = slug(($("jName").value||"").split(" ")[0]);
   $("jName").oninput = () => { if(!$("jCode").dataset.touched) $("jCode").value = slug($("jName").value.split(" ")[0]); upd(); };
   $("jCode").oninput = () => { $("jCode").dataset.touched=1; $("jCode").value = $("jCode").value.toLowerCase().replace(/[^a-z0-9_-]/g,""); upd(); };
