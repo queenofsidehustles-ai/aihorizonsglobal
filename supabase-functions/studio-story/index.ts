@@ -11,6 +11,7 @@
 //        engine: "lite" = Seedance, silent (studio adds the voices) · "sound" = Seedance, characters speak · "veo" = Google Veo 3.1, with sound
 //   film_check {key, task_id, series_id, episode, scene} → when the clip is ready, saves it on the scene card (story_scenes.clip_path)
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
+import { isKid, isKidsShow, KID_FILM, KID_STYLE, KIDS_WHY, kidsOpen, kidUnsafe } from "../_shared/kids.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
 const db = createClient(URL_, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
@@ -67,7 +68,7 @@ const AVOID_DEFAULT = "Real, unretouched look: visible skin texture, natural lig
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const clip = (v: unknown, n: number) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, n);
 
-const lookOf = (choices: Record<string, unknown> | null) => { const l = String(choices?.look || ""); return /3d|animat/i.test(l) ? "3D animated" : /comic/i.test(l) ? "Comic" : "Realistic"; };
+const lookOf = (choices: Record<string, unknown> | null) => { if (isKidsShow(choices)) return "3D animated"; const l = String(choices?.look || ""); return /3d|animat/i.test(l) ? "3D animated" : /comic/i.test(l) ? "Comic" : "Realistic"; };
 const STYLE: Record<string, string> = {
   "Realistic": "Real and cinematic, like a still from a TV drama, natural light.",
   "3D animated": "3D animated movie style: soft rounded features, expressive eyes, smooth stylized skin, warm cinematic lighting, detailed real-world set, like a frame from a modern animated family film. Original characters only, never an existing studio's characters. Keep every character's skin tone, hair and build exactly as described.",
@@ -142,6 +143,14 @@ function sceneCast<T extends { name: string }>(cast: T[], sc: { picture_prompt?:
   return /^\s*(no one|nobody|none)?\s*$/i.test(sc.who || "") ? [] : cast.slice(0, 2);
 }
 
+// Is there a child in this scene? Looks at the saved character first, then at what the story says.
+const kidIn = (people: CastMember[], chars: { name: string; lock: string }[] | null) => people.some((c) => isKid((chars || []).find((x) => x.name.toLowerCase() === String(c.name).toLowerCase())?.lock) || isKid(c.look));
+// Children only in a 3D animated story, only where kids are open, and only in kid-friendly scenes. Returns why not, or "".
+function kidStop(uid: string, choices: Record<string, unknown> | null, kid: boolean, words: unknown[]): string {
+  if (!kid && !isKidsShow(choices)) return "";
+  return !kidsOpen(uid) ? KIDS_WHY.closed : lookOf(choices) !== "3D animated" ? KIDS_WHY.look : kidUnsafe(...words) ? KIDS_WHY.words : "";
+}
+
 const here = (v: unknown) => clip(v, 200).replace(/\([^)]*\)/g, " ").replace(/\s+/g, " ").trim().toLowerCase();
 const deed = (v: unknown) => clip(String(v || "").replace(/^\s*ATTACH:[^\u2014\n]*\u2014\s*/, ""), 400);
 // The earlier picture that sets the room for this scene. Making a picture and checking it must use the same one.
@@ -209,6 +218,9 @@ Deno.serve(async (req) => {
     const cast: CastMember[] = Array.isArray(sr.cast_list) ? sr.cast_list : [];
     const inScene = sceneCast(cast, sc).slice(0, 3);
     const lk = lookOf(sr.choices as Record<string, unknown> | null);
+    const kids = isKidsShow(sr.choices as Record<string, unknown> | null) || kidIn(inScene, chars);
+    const stop = kidStop(uid, sr.choices as Record<string, unknown> | null, kids, [sc.action, sc.line, sc.picture_prompt]);
+    if (stop) return out({ error: stop });
     const images: string[] = [], refs: string[] = [], looks: string[] = [];
     for (const c of inScene) {
       const saved = (chars || []).find((x) => x.name.toLowerCase() === String(c.name).toLowerCase());
@@ -240,7 +252,7 @@ Deno.serve(async (req) => {
     // The action and the spoken line carry details the picture words often leave out (the fork he taps with, why they're clapping).
     const act = deed(sc.action), said = /^\s*(no one|nobody|none)?\s*$/i.test(sc.who || "") ? "" : clip(sc.line, 240);
     const moment = (justBefore ? `\n\nJUST BEFORE THIS (already happened, do not draw it again or add its people): ${justBefore} Objects stay the way that left them (opened stays open, moved stays moved), even if an attached picture shows them differently, unless SCENE says otherwise.` : "") + (sc.picture_prompt && act ? `\n\nWHAT IS HAPPENING: ${act} ${inScene.length ? 'Anyone named here who is not listed under "Who is in it" is off camera.' : "No main characters are on camera."}` : "") + (said ? `\n\nTHE MOMENT, for mood only, never written in the picture: ${clip(sc.who, 60)} says "${said}"` : "");
-    const prompt = `${refLine}SCENE: ${clip(sc.picture_prompt || sc.action, 3000)}${moment}\n\nRULES: ${SCENE_RULES}\n\nSTYLE (every picture in this series): ${STYLE[lk]}\n\n${who} ${tail}`.slice(0, 18000);
+    const prompt = `${refLine}SCENE: ${clip(sc.picture_prompt || sc.action, 3000)}${moment}\n\nRULES: ${SCENE_RULES}\n\nSTYLE (every picture in this series): ${STYLE[lk]}${kids ? ` ${KID_STYLE} Every child is fully dressed in everyday clothes.` : ""}\n\n${who} ${tail}`.slice(0, 18000);
 
     const model = engine === "gpt" ? (images.length ? GPT_EDIT : GPT_TEXT) : images.length ? EDIT_MODEL : TEXT_MODEL;
     const input = engine === "gpt"
@@ -340,6 +352,11 @@ Reply with ONLY this JSON: {"people":[{"name":"","picture":"","sheet":"","match"
     const { data: sc } = await db.from("story_scenes").select("id,who,line,action,film_prompt,picture_path").eq("series_id", sid).eq("user_id", uid).eq("episode", epn).eq("n", n).maybeSingle();
     if (!sc) return out({ error: "That scene isn't saved yet. Refresh and try again." }, 404);
     if (!sc.picture_path) return out({ error: `Scene ${n} needs its picture first.` });
+    const { data: sr } = await db.from("story_series").select("choices,cast_list").eq("id", sid).eq("user_id", uid).maybeSingle();
+    const { data: chars } = await db.from("characters").select("name,lock").eq("user_id", uid) as { data: { name: string; lock: string }[] | null };
+    const choices = (sr?.choices || null) as Record<string, unknown> | null, kids = isKidsShow(choices) || kidIn(sceneCast((sr?.cast_list || []) as CastMember[], sc), chars);
+    const stop = kidStop(uid, choices, kids, [sc.action, sc.line, sc.film_prompt]);
+    if (stop) return out({ error: stop });
     const u = await signed("scene-pictures", sc.picture_path); if (!u) return out({ error: "Couldn't reach the scene picture. Tap again." });
     const engine = a.engine === "veo" ? "veo" : a.engine === "sound" ? "sound" : "lite", sound = engine !== "lite";
     const want = Number(a.seconds); const secs = Number.isFinite(want) && want > 0 ? Math.max(4, Math.min(15, Math.round(want))) : 5;
@@ -347,8 +364,8 @@ Reply with ONLY this JSON: {"people":[{"name":"","picture":"","sheet":"","match"
     const what = clip(sc.film_prompt || sc.action, sound ? 1200 : 300);
     const keep = "Keep everyone exactly as in the picture: same faces, skin tone, hair, bodies and outfits. Same place and light. No extra people. Each hand has five fingers. Nothing warps. No text or captions on screen.";
     const prompt = sound
-      ? `Vertical 9:16 video starting from this exact picture. ${what}${speaks ? ` ${clip(sc.who, 60)} says: "${clip(sc.line, 300).replace(/"/g, "'")}" in a natural voice, lips in sync. Only ${clip(sc.who, 60)} speaks; everyone else keeps their lips still.` : " No one speaks."} ${keep} Natural room sound, no music.`
-      : `${what} Slow gentle camera movement. ${keep} No one talks.`.slice(0, 480);
+      ? `${kids ? `${KID_FILM} ` : ""}Vertical 9:16 video starting from this exact picture. ${what}${speaks ? ` ${clip(sc.who, 60)} says: "${clip(sc.line, 300).replace(/"/g, "'")}" in a ${kids ? "cheerful cartoon" : "natural"} voice, lips in sync. Only ${clip(sc.who, 60)} speaks; everyone else keeps their lips still.` : " No one speaks."} ${keep} Natural room sound, no music.`
+      : `${kids ? `${KID_FILM} ` : ""}${what} Slow gentle camera movement. ${keep} No one talks.`.slice(0, 480);
     const input = engine === "veo"
       ? { prompt, image_urls: [u], aspect_ratio: "9:16", generation_type: "FIRST_AND_LAST_FRAMES_2_VIDEO", enable_translation: false }
       : { prompt, first_frame_url: u, aspect_ratio: "9:16", resolution: "720p", duration: secs, generate_audio: sound };

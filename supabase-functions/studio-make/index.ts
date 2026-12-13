@@ -20,6 +20,7 @@ import { askKie, WHY } from "../_shared/kie_ai.ts";
 import { cast } from "./cast.ts";
 import { film } from "./film.ts";
 import { dayStart, LIMITS, mayGo, pocket, PRICE } from "./pocket.ts";
+import { isKid, kidChange, kidMove, kidProblem, KIDS_WHY, kidScene, kidSheet, kidsOpen, kidTryOn } from "../_shared/kids.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
 const db = createClient(URL_, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
@@ -132,6 +133,13 @@ const kieWhy = (code: number, msg: string) =>
   : /sensitive|policy|nsfw|safety/i.test(msg) ? "kie.ai said no to this picture. Try different words for the scene."
   : "kie.ai couldn't make it this time. Tap again.";
 
+// A cartoon kid: their look says so, or they were made as one (so rewriting the words can't turn them into a realistic person).
+async function kidChar(uid: string, c: { id: string; lock?: string | null }): Promise<boolean> {
+  if (isKid(c.lock)) return true;
+  const { count } = await db.from("make_jobs").select("id", { count: "exact", head: true }).eq("user_id", uid).eq("character_id", c.id).eq("category", "kid");
+  return (count || 0) > 0;
+}
+
 async function signed(bucket: string, path: string, secs = 3600): Promise<string | null> {
   const { data } = await db.storage.from(bucket).createSignedUrl(path, secs);
   return data?.signedUrl ?? null;
@@ -188,8 +196,9 @@ Deno.serve(async (req) => {
   if (a.action === "upload_face") {
     const cid = String(a.character_id || "");
     if (!UUID.test(cid)) return out({ error: "Pick a character first." }, 400);
-    const { data: c } = await db.from("characters").select("id").eq("id", cid).eq("user_id", uid).maybeSingle();
+    const { data: c } = await db.from("characters").select("id,lock").eq("id", cid).eq("user_id", uid).maybeSingle();
     if (!c) return out({ error: "I couldn't find that character." }, 404);
+    if (await kidChar(uid, c)) return out({ error: KIDS_WHY.photo }, 400);
     const m = /^data:image\/(jpeg|png|webp);base64,(.+)$/.exec(String(a.image || ""));
     if (!m) return out({ error: "Pick a photo." }, 400);
     let buf: Uint8Array; try { buf = Uint8Array.from(atob(m[2]), (ch) => ch.charCodeAt(0)); } catch { return out({ error: "Couldn't read that photo." }, 400); }
@@ -205,8 +214,9 @@ Deno.serve(async (req) => {
   if (a.action === "upload_ref") {
     const cid = String(a.character_id || "");
     if (!UUID.test(cid)) return out({ error: "Pick a character first." }, 400);
-    const { data: c } = await db.from("characters").select("id").eq("id", cid).eq("user_id", uid).maybeSingle();
+    const { data: c } = await db.from("characters").select("id,lock").eq("id", cid).eq("user_id", uid).maybeSingle();
     if (!c) return out({ error: "I couldn't find that character." }, 404);
+    if (await kidChar(uid, c)) return out({ error: KIDS_WHY.photo }, 400);
     const p = dataPic(a.image, 5000, "picture"); if ("error" in p) return out({ error: p.error }, 400);
     const up = await db.storage.from("scene-pictures").upload(refPath(uid, cid), p.buf, { upsert: true, contentType: p.type, cacheControl: "0" });
     return out(up.error ? { error: "Couldn't save your picture. Tap again." } : { ok: true });
@@ -232,8 +242,9 @@ Deno.serve(async (req) => {
   if (a.action === "import_picture") {
     const cid = String(a.character_id || "");
     if (!UUID.test(cid)) return out({ error: "Pick a character first." }, 400);
-    const { data: c } = await db.from("characters").select("id,name").eq("id", cid).eq("user_id", uid).maybeSingle();
+    const { data: c } = await db.from("characters").select("id,name,lock").eq("id", cid).eq("user_id", uid).maybeSingle();
     if (!c) return out({ error: "I couldn't find that character." }, 404);
+    if (await kidChar(uid, c)) return out({ error: KIDS_WHY.photo }, 400);
     const m = /^data:image\/(jpeg|png|webp);base64,(.+)$/.exec(String(a.image || ""));
     if (!m) return out({ error: "Pick a picture." }, 400);
     let buf: Uint8Array; try { buf = Uint8Array.from(atob(m[2]), (ch) => ch.charCodeAt(0)); } catch { return out({ error: "Couldn't read that picture." }, 400); }
@@ -259,8 +270,9 @@ Deno.serve(async (req) => {
     const { data: host } = await asMember.rpc("is_admin");
     if (host !== true) return out({ error: "Scenes with Dramatina aren't open yet." }, 403);
     const cid = String(a.character_id || ""); if (!UUID.test(cid)) return out({ error: "Pick who's starring first." }, 400);
-    const { data: c } = await db.from("characters").select("name,lock").eq("id", cid).eq("user_id", uid).maybeSingle();
+    const { data: c } = await db.from("characters").select("id,name,lock").eq("id", cid).eq("user_id", uid).maybeSingle();
     if (!c) return out({ error: "I couldn't find that character. Refresh and try again." }, 404);
+    if (await kidChar(uid, c)) return out({ error: KIDS_WHY.dramatina });
     return out(await film(a.key, { name: String(c.name), lock: String(c.lock || "") }, a.stage, a.turns, a.plan));
   }
 
@@ -283,8 +295,9 @@ Deno.serve(async (req) => {
   if (a.action === "describe") {
     const cid = String(a.character_id || "");
     if (!UUID.test(cid)) return out({ error: "Pick a character first." }, 400);
-    const { data: c } = await db.from("characters").select("id,name,sheet_path,face_path").eq("id", cid).eq("user_id", uid).maybeSingle();
+    const { data: c } = await db.from("characters").select("id,name,lock,sheet_path,face_path").eq("id", cid).eq("user_id", uid).maybeSingle();
     if (!c) return out({ error: "I couldn't find that character." }, 404);
+    if (await kidChar(uid, c)) return out({ error: KIDS_WHY.photo });
     const src = c.sheet_path ? ["character-sheets", c.sheet_path] : c.face_path ? ["scene-pictures", c.face_path] : null;
     if (!src) return out({ error: "Add her picture first." });
     const dl = await db.storage.from(src[0]).download(src[1]);
@@ -372,6 +385,13 @@ ${JSON.stringify(PICKS)}`;
     const { data: c } = noChar ? { data: { id: "", name: "The product", lock: "", status: "kept", start_prompt: null, sheet_path: null, face_path: null } as Char } : await db.from("characters").select("id,name,lock,status,start_prompt,sheet_path,face_path").eq("id", cid).eq("user_id", uid).maybeSingle() as { data: Char | null };
     if (!c) return out({ error: "I couldn't find that character. Refresh and try again." }, 404);
     job.character_id = noChar ? null : c.id;
+    const kid = !noChar && await kidChar(uid, c);
+    if (kid) {
+      if (!kidsOpen(uid)) return out({ error: KIDS_WHY.closed });
+      const bad = kidProblem(c.lock.replace(/ Updated look:/g, " "), a.changes, a.motion, a.fix, a.asmr, shoot?.scene, a.scene);
+      if (bad) return out({ error: bad });
+      if (a.product_image || a.product_id || a.product_url) return out({ error: KIDS_WHY.product });
+    }
 
     let model = EDIT_MODEL, prompt = "", images: string[] = [], ratio = "9:16";
     let input: Record<string, unknown> | null = null;
@@ -381,15 +401,16 @@ ${JSON.stringify(PICKS)}`;
       const veo = a.engine === "veo", talk = a.engine === "seedance_sound";
       const want = Number(a.seconds); const secs = Number.isFinite(want) && want > 0 ? Math.max(4, Math.min(15, Math.round(want))) : (talk ? 8 : 5); // Seedance 2 Mini takes 4 to 15 seconds
       const asmr = clip(a.asmr, 160);
-      prompt = noChar ? productMove(clip(a.motion, 600), veo || talk, asmr) : movePrompt(isMan(c.lock) ? "The man" : "The woman", clip(a.motion, 600), veo || talk, asmr);
+      prompt = noChar ? productMove(clip(a.motion, 600), veo || talk, asmr) : kid ? kidMove(clip(a.motion, 600), veo || talk) : movePrompt(isMan(c.lock) ? "The man" : "The woman", clip(a.motion, 600), veo || talk, asmr);
       model = veo ? MOVE_VEO : MOVE_LITE;
       input = veo
         ? { prompt, image_urls: [u], aspect_ratio: "9:16", generation_type: "FIRST_AND_LAST_FRAMES_2_VIDEO", enable_translation: false }
         : { prompt, first_frame_url: u, aspect_ratio: "9:16", resolution: "720p", duration: secs, generate_audio: talk };
       job.shoot_id = shoot.id; job.title = shoot.title; job.source_path = shoot.picture_path; job.changes = clip(a.motion, 600) || null; job.category = veo ? "veo" : talk ? "seedance_sound" : "lite";
     } else if (mode === "try_on") {
-      model = a.quality === "gpt" ? GPT_TEXT : TEXT_MODEL; prompt = tryOnPrompt(c);
-      if (isTwin(c)) { // made from her own photo, not from words
+      model = a.quality === "gpt" ? GPT_TEXT : TEXT_MODEL; prompt = kid ? kidTryOn(c) : tryOnPrompt(c);
+      if (kid) job.category = "kid"; // made from words only, never from a photo
+      else if (isTwin(c)) { // made from her own photo, not from words
         const u = await signed("scene-pictures", c.face_path!); if (!u) return out({ error: "Couldn't reach your photo. Tap again." });
         images = [u]; model = a.quality === "gpt" ? GPT_MODEL : EDIT_MODEL;
       } else if (String(c.start_prompt || "").startsWith(START_MARK)) { // made from the picture she started with
@@ -399,7 +420,8 @@ ${JSON.stringify(PICKS)}`;
     } else if (mode === "change" || mode === "sheet") {
       const src = String(a.source_job || "");
       if (!UUID.test(src)) return out({ error: "Make her first picture first." }, 400);
-      const { data: s } = await db.from("make_jobs").select("result_path").eq("id", src).eq("user_id", uid).eq("status", "done").maybeSingle();
+      const { data: s } = await db.from("make_jobs").select("result_path,category").eq("id", src).eq("user_id", uid).eq("status", "done").maybeSingle();
+      if (kid && s?.category !== "kid") return out({ error: `Make ${c.name}'s first picture first.` }, 400);
       if (!s?.result_path) return out({ error: "Make her first picture first." }, 400);
       const u = await signed("scene-pictures", s.result_path); if (!u) return out({ error: "Couldn't reach her picture. Tap again." });
       images = [u]; job.source_path = s.result_path;
@@ -407,15 +429,20 @@ ${JSON.stringify(PICKS)}`;
       let changes = clip(a.changes, 600);
       if (changes && changes === changes.toUpperCase()) changes = changes.toLowerCase(); // typed in all caps
       if (changes) job.changes = changes;
-      if (mode === "change") { if (!changes) return out({ error: "Tell me what to change." }, 400); prompt = changePrompt(c, changes); }
-      else { prompt = sheetPrompt(c) + (changes ? `\n${isMan(c.lock) ? "His" : "Her"} look includes these changes: ${changes}.` : ""); ratio = "16:9"; }
-      if (isTwin(c)) { const f = await signed("scene-pictures", c.face_path!); if (f) { images.push(f); prompt = prompt.replaceAll("attached picture", "first attached picture") + twinRef(c) + (changes ? ` The only differences from the photo are the changes asked for: ${changes}.` : ""); } }
+      if (mode === "change") { if (!changes) return out({ error: "Tell me what to change." }, 400); prompt = kid ? kidChange(c, changes) : changePrompt(c, changes); }
+      else { prompt = (kid ? kidSheet(c) : sheetPrompt(c)) + (changes ? `\n${isMan(c.lock) ? "His" : "Her"} look includes these changes: ${changes}.` : ""); ratio = "16:9"; }
+      if (kid) job.category = "kid";
+      else if (isTwin(c)) { const f = await signed("scene-pictures", c.face_path!); if (f) { images.push(f); prompt = prompt.replaceAll("attached picture", "first attached picture") + twinRef(c) + (changes ? ` The only differences from the photo are the changes asked for: ${changes}.` : ""); } }
     } else {
       let f: string | null = null;
       if (!noChar) {
         if (!c.sheet_path) return out({ error: `${c.name} needs a character sheet first (Step 1).` });
         const u = await signed("character-sheets", c.sheet_path); if (!u) return out({ error: "Couldn't reach her sheet. Tap again." });
-        f = c.face_path ? await signed("scene-pictures", c.face_path) : null;
+        if (kid) { // only a sheet made here counts, so a photo can't slip in
+          const { count: made } = await db.from("make_jobs").select("id", { count: "exact", head: true }).eq("user_id", uid).eq("character_id", c.id).eq("mode", "sheet").eq("category", "kid").eq("status", "done");
+          if (!made) return out({ error: `${c.name} needs a character sheet made here first (Step 1).` });
+        }
+        f = c.face_path && (!kid || c.face_path.includes("/tryon/")) ? await signed("scene-pictures", c.face_path) : null;
         images = f ? [f, u] : [u];
       }
       // A product video: the real product picture goes last, so the product looks exactly right.
@@ -455,6 +482,7 @@ ${JSON.stringify(PICKS)}`;
       job.shoot_id = null; // a new My creations card is made when it's ready (a redo keeps the old one too)
       job.category = shoot ? shoot.category : clip(a.category, 60);
       prompt = noChar ? `Make a realistic photo starring this product.\n\nSCENE: ${scene}. Fill in natural, believable details (surface, setting, light) that fit this product. Show the product at its true size.\n\nTHE PRODUCT: the attached picture is the real product. Show this exact product: same shape, colors, label, logo and packaging. Do not change, redesign or invent the product or the words on it. Use the picture only for the product, not for its background.\n\nReal, unretouched look with natural light. If hands show, they have five natural fingers. Never show a face. Vertical 9:16. No added text, captions or watermarks.`
+        : kid ? kidScene(c, scene, !!f)
         : `${refLock(c, !!f)}\n\nSCENE: ${scene}. Fill in natural, believable details (setting, light, pose, expression) that fit this scene.${model === GPT_MODEL ? `\n\nThe attached pictures of ${c.name} are the truth. If the written description disagrees with them (face shape, skin tone, age, hair), follow the pictures.` : ""}${prod ? "\n\nTHE PRODUCT: the last attached picture is the real product. Show this exact product: same shape, colors, label, logo and packaging. Do not change, redesign or invent the product or the words on it." : ""}\n\n${await avoidText()}`;
       prompt += fixOf;
     }
