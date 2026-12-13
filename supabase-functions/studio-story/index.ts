@@ -24,8 +24,32 @@ const GPT_EDIT = "gpt-image-2-6/sunburst-image-to-image";
 const MOVE_LITE = "bytedance/seedance-2-mini";
 const MOVE_VEO = "veo-3-1";
 
-// The picture check: reads pictures, answers in text. About a third of a cent.
-const EYES = "https://api.kie.ai/gemini-3-6-flash-openai/v1/chat/completions";
+// The picture check: models that read pictures and answer in text, all on the member's kie.ai key, well under a cent.
+// Tried in order: kie.ai pauses models without notice (on 2026-12-12 every low-cost Gemini was down), so one going down must not stop the check.
+const EYES = ["gpt-6-1-terra", "gemini-3-6-flash-openai", "gemini-4-hydrogen-openai"];
+type Part = { text?: string; url?: string };
+async function lookAt(key: string, parts: Part[]): Promise<{ said: string; credits: number | null; model: string } | { code: number; msg: string }> {
+  const end = Date.now() + 130000; let bad = { code: 503, msg: "no answer" };
+  for (const model of EYES) {
+    const left = end - Date.now(); if (left < 10000) break;
+    const gpt = model.startsWith("gpt-");
+    const url = gpt ? "https://api.kie.ai/codex/v1/responses" : `https://api.kie.ai/${model}/v1/chat/completions`;
+    const body = gpt
+      ? { model, stream: false, reasoning: { effort: "low" }, input: [{ role: "user", content: parts.map((q) => q.url ? { type: "input_image", image_url: q.url } : { type: "input_text", text: q.text }) }] }
+      : { stream: false, include_thoughts: false, reasoning_effort: "low", messages: [{ role: "user", content: parts.map((q) => q.url ? { type: "image_url", image_url: { url: q.url } } : { type: "text", text: q.text }) }] };
+    let j: any = null;
+    try {
+      const r = await fetch(url, { method: "POST", signal: AbortSignal.timeout(Math.min(left, 60000)), headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      j = await r.json().catch(() => ({ code: r.status, msg: "no answer" }));
+    } catch (e) { j = { code: 503, msg: `unavailable: ${String(e).slice(0, 80)}` }; }
+    const said = gpt ? (Array.isArray(j?.output) ? j.output : []).flatMap((o: any) => Array.isArray(o?.content) ? o.content : []).filter((c: any) => c?.type === "output_text").map((c: any) => String(c.text || "")).join("") : j?.choices?.[0]?.message?.content;
+    if (typeof said === "string" && said.trim()) return { said, credits: Number(j?.credits_consumed) || null, model };
+    bad = { code: Number(j?.code) || 500, msg: String(j?.msg || j?.error?.message || "no answer") };
+    console.log("inspect: no answer from", model, bad.code, bad.msg.slice(0, 160));
+    if ([401, 402, 429].includes(bad.code)) break; // her key, credits or speed limit: another model won't help
+  }
+  return bad;
+}
 
 const ORIGINS = ["https://aihorizonsglobal.com", "https://www.aihorizonsglobal.com", "https://mydreamcaststudio.com", "https://www.mydreamcaststudio.com"];
 const cors = (req: Request) => {
@@ -267,7 +291,7 @@ Deno.serve(async (req) => {
     const { data: chars } = await db.from("characters").select("id,name,lock,sheet_path,face_path").eq("user_id", uid) as { data: Char[] | null };
     const cast: CastMember[] = Array.isArray(sr.cast_list) ? sr.cast_list : [];
     const inScene = sceneCast(cast, sc).slice(0, 3), lk = lookOf(sr.choices as Record<string, unknown> | null);
-    const parts: unknown[] = [], show = (label: string, url: string) => { parts.push({ type: "text", text: label }, { type: "image_url", image_url: { url } }); };
+    const parts: Part[] = [], show = (label: string, url: string) => { parts.push({ text: label }, { url }); };
     show("NEW PICTURE, the one to check:", pic);
     const names: string[] = [];
     for (const c of inScene) {
@@ -290,27 +314,22 @@ SCENE: ${clip(sc.picture_prompt || sc.action, 2000)}
 HAPPENING: ${deed(sc.action)}
 
 Answer these:
-1. people: for each expected person, find them in NEW PICTURE and compare with their SHEET: face shape, eyes, nose, lips, apparent age, skin tone, hair length and texture, beard, build. match is "yes", "unsure", "no" (clearly a different-looking person, age, hair or build) or "missing" (expected in the picture but not there). Light, expression, makeup, angle and clothes are NOT reasons for "no". If SCENE gives them a hat, a new hairstyle or covered hair, that is not a reason either. A person HAPPENING only mentions or faces may be off camera: that is not missing.
+1. people: the picture maker often draws the WRONG person, so do not assume anyone is who they should be. For each expected person, find the one in NEW PICTURE who is meant to be them. First write what you really see: "picture" = that person's apparent age in years, gray hair or not, hair, beard, face shape, build, from NEW PICTURE only; "sheet" = the same things from their SHEET only. Then compare the two, and the eyes, nose and lips. An age more than about 10 years apart, gray hair or beard on only one of them, or a different beard is a "no". match is "yes", "unsure", "no" (clearly a different-looking person, age, hair or build) or "missing" (expected in the picture but not there). Light, expression, makeup, angle and clothes are NOT reasons for "no". If SCENE gives them a hat, a new hairstyle or covered hair, that is not a reason either. A person HAPPENING only mentions or faces may be off camera: that is not missing.
 2. room: compare the place with EARLIER SCENE: walls, windows, furniture, lights. ${ru ? 'match is "yes", "unsure" or "no" (clearly a different room). A different camera angle or the opposite side of the same room is fine.' : 'There is no earlier scene, so match is "yes".'}
 3. moment: does NEW PICTURE show what SCENE describes: the main action, and the important objects? match is "yes", "unsure" or "no" (the main action or a key object is clearly wrong or absent). Small details are not a "no".
 4. slips: up to 2 clear mistakes anyone would notice: extra fingers or limbs, the same person twice, an object floating, readable brand names. Usually empty.
 
 Say "no" only when you are sure. Each why is one short plain sentence under 15 words for a non-technical person, saying what is different, like "Kojo looks much older than his sheet." Use the person's name, never guess he or she. Leave why empty when match is "yes".
-Reply with ONLY this JSON: {"people":[{"name":"","match":"","why":""}],"room":{"match":"","why":""},"moment":{"match":"","why":""},"slips":[]}`;
-    parts.push({ type: "text", text: ask });
-    const t0 = Date.now();
-    let j: any = null;
-    try {
-      const r = await fetch(EYES, { method: "POST", signal: AbortSignal.timeout(90000), headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" }, body: JSON.stringify({ messages: [{ role: "user", content: parts }], stream: false, include_thoughts: false, reasoning_effort: "low" }) });
-      j = await r.json().catch(() => ({ code: r.status, msg: "no answer" }));
-    } catch (e) { j = { code: 503, msg: `unavailable: ${String(e).slice(0, 80)}` }; }
-    const said = j?.choices?.[0]?.message?.content, credits = Number(j?.credits_consumed) || null;
-    if (typeof said !== "string") { const code = Number(j?.code) || 500, msg = String(j?.msg || j?.error?.message || ""); console.log("inspect failed", code, msg.slice(0, 200)); return out({ error: code === 401 || code === 402 || code === 429 ? kieWhy(code, msg) : "The picture check isn't answering right now. Your picture is saved and fine to use.", detail: `kie.ai said: ${code} ${msg}`.slice(0, 200) }); }
+Reply with ONLY this JSON: {"people":[{"name":"","picture":"","sheet":"","match":"","why":""}],"room":{"match":"","why":""},"moment":{"match":"","why":""},"slips":[]}`;
+    parts.push({ text: ask });
+    const t0 = Date.now(), got = await lookAt(key, parts);
+    if (!("said" in got)) return out({ error: [401, 402, 429].includes(got.code) ? kieWhy(got.code, got.msg) : "The picture check isn't answering right now. Your picture is saved and fine to use.", detail: `kie.ai said: ${got.code} ${got.msg}`.slice(0, 200) });
+    const { said, credits, model } = got;
     const seen = readSeen(said);
-    console.log("inspect", epn, n, as !== n ? `as ${as}` : "", names.length, "people", ru ? "room" : "no room", credits, "credits", Date.now() - t0, "ms", JSON.stringify(j.usage || {}).slice(0, 200));
+    console.log("inspect", epn, n, as !== n ? `as ${as}` : "", names.length, "people", ru ? "room" : "no room", model, credits, "credits", Date.now() - t0, "ms");
     if (!seen) return out({ error: "The picture check gave an answer I couldn't read. Your picture is saved. Tap to check again.", credits });
     const problems = problemsOf(seen, names);
-    return out({ ok: true, good: !problems.length, problems, checked: { people: names, room: !!ru }, seen, credits });
+    return out({ ok: true, good: !problems.length, problems, checked: { people: names, room: !!ru }, seen, credits, model });
   }
 
   // ---- film: this scene's picture becomes a moving clip, on her own kie.ai key ----
