@@ -1331,10 +1331,10 @@ body.lite .cb .tiny{font-size:13px}
         <div id="cbTryBox" class="cb-guide" hidden>
           <div id="cbMake" class="mk-box">
             <div class="tag">✨ Make her right here (no ChatGPT)</div>
-            <p class="tiny" style="margin:6px 0">Your first 3 pictures are free. After that it uses your own kie.ai key, paid to kie.ai, never to us.</p>
+            <p class="tiny" style="margin:6px 0">It uses your own kie.ai key, paid to kie.ai, never to us. No key yet? Tap the button below and we'll show you how to get one (5 minutes, one time).</p>
             <p class="tiny cb-l" style="margin:8px 0 0">Pick your picture engine</p>
             <div id="cbEngBox"></div>
-            <p class="tiny" style="margin:8px 0 10px">Stay with the one you pick: your story scenes start on the same engine, so the look stays the same. Free pictures always use Budget.</p>
+            <p class="tiny" style="margin:8px 0 10px">Stay with the one you pick: your story scenes start on the same engine, so the look stays the same.</p>
             <button class="btn" type="button" id="cbMakeGo">✨ Make her picture here</button><span class="tiny mk-say" id="cbMakeSay" aria-live="polite"></span>
             <div id="cbMakeOut" hidden>
               <img id="cbMakeImg" class="mk-img" alt="Your character">
@@ -2034,30 +2034,31 @@ async function srCheck(quiet){
     if(JSON.stringify(sr.scenes.map(s=>[s.n,s.picture_path,s.line]))!==before){ const y=window.scrollY; srDraw(); window.scrollTo(0,y); } else if(!quiet) toast("Nothing new yet.");
   }
 }
-// Write it here: the studio writes the series and storyboards (Claude, with daily limits). ChatGPT stays as an option.
+// Write it here: the studio writes the series and storyboards on her own kie.ai key. ChatGPT stays as an option.
 const SW_URL = SB_URL + "/functions/v1/dreamcast/studio-write";
 let swInfo = null;
 async function swCall(body){
   const { data:ss } = await sb.auth.getSession();
-  return fetch(SW_URL, { method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer "+(ss&&ss.session?ss.session.access_token:"") }, body:JSON.stringify(body) }).then(r=>r.json()).catch(()=>({ error:"Couldn't reach the writer. Check your internet and tap again." }));
+  return fetch(SW_URL, { method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer "+(ss&&ss.session?ss.session.access_token:"") }, body:JSON.stringify({ ...body, key:kieKeyGet() }) }).then(r=>r.json()).catch(()=>({ error:"Couldn't reach the writer. Check your internet and tap again." }));
 }
 async function swStatus(){ if(swInfo && swInfo.at>Date.now()-60000) return swInfo; const r=await swCall({ action:"status" }); swInfo={ on:!!r.on, left:r.left||{series:0,board:0}, at:Date.now() }; return swInfo; }
-const SW_FULL="You've written a lot this month 🎉 Keep going in ChatGPT below. It works the same way.";
+const SW_NOKEY="Writing here uses your kie.ai key. Add it, then tap again. Or use ChatGPT below.";
 // Big button that writes right here. kind: "series" or "board".
 function swOpenGpt(c){ setTimeout(()=>{ const d=c.parentElement&&c.parentElement.querySelector("details.sr-card"); if(d) d.open=true; }, 50); }
 function swCard(kind, title, onDone){
   const c=el("div","sr-card hot"), q=el("div","sr-q",title), say=el("p","sr-hint",""); say.style.marginTop="6px";
   const b=srBtn(kind==="series"?"✨ Write it here":"✨ Storyboard it here", null); const r=el("div","sr-row"); r.style.marginTop="10px"; r.append(b);
-  c.append(q, Object.assign(el("p","sr-hint",kind==="series"?"Takes about 30 seconds. No ChatGPT needed.":"Takes about a minute. Every scene comes back as a card."),{style:"margin-top:4px"}), r, say);
-  b.disabled=true; swStatus().then(i=>{ const n=kind==="series"?i.left.series:i.left.board; if(!i.on){ c.hidden=true; return; } b.disabled=n<1; if(n<1){ say.textContent=SW_FULL; swOpenGpt(c); } if(n>0 && kind==="series" && sr.autoWrite){ sr.autoWrite=false; b.click(); } });
+  c.append(q, Object.assign(el("p","sr-hint",kind==="series"?"Takes about a minute. No ChatGPT needed. About 1¢ on your kie.ai key.":"Takes a minute or two. Every scene comes back as a card. About 2¢ on your kie.ai key."),{style:"margin-top:4px"}), r, say);
+  b.disabled=true; swStatus().then(i=>{ if(!i.on){ c.hidden=true; return; } b.disabled=false; if(kind==="series" && sr.autoWrite){ sr.autoWrite=false; b.click(); } });
   b.onclick=async()=>{
+    if(!kieKeyGet()){ say.textContent=SW_NOKEY; swOpenGpt(c); mkNoKey(); return; }
     b.disabled=true; srStop(); const t0=Date.now(); const tick=setInterval(()=>{ say.textContent=(kind==="series"?"Writing your series… ":"Planning every scene… ")+Math.round((Date.now()-t0)/1000)+"s. Keep this page open."; }, 1000);
     const x=sr.cur, res=await swCall(kind==="series" ? { action:"write_series", series_id:x&&x.id } : { action:"storyboard", series_id:x&&x.id, episode:srEp().n });
     clearInterval(tick); swInfo=null;
     if(res.ok){ say.textContent="Done ✓"; await onDone(); return; }
     b.disabled=false; srWatch();
-    if(res.error==="limit"){ b.disabled=true; swOpenGpt(c); }
-    say.textContent = res.error==="limit" ? SW_FULL : res.error==="busy" ? "The studio writer is very busy today. Use ChatGPT below for now." : res.error==="off" ? "Writing here is paused. Use ChatGPT below." : (res.error||"That didn't work. Tap again.");
+    if(res.why||res.error==="nokey") swOpenGpt(c);
+    say.textContent = res.error==="nokey" ? SW_NOKEY : res.error==="off" ? "Writing here is paused. Use ChatGPT below." : (res.error||"That didn't work. Tap again.");
   };
   return c;
 }
@@ -2154,7 +2155,7 @@ function srDrawSeries(box){
   box.append(Object.assign(el("p","sr-hint","Build character opens the designer with the name filled in. Tap the look you want, or tap Use her look from the story. Build and keep your main characters before you make scene pictures, so each face stays the same."),{style:"margin-top:8px"}));
   box.append(Object.assign(el("div","sr-q","Step 2: Storyboard each episode"),{id:"srEps",style:"margin-top:18px;scroll-margin-top:90px"}));
   { const c=el("div","sr-card hot"); c.id="srAllBoards"; c.hidden=true; const say=el("p","sr-hint",""); const r=el("div","sr-row"); r.style.marginTop="8px";
-    const b=srBtn("✨ Storyboard all episodes","sm"); b.onclick=()=>srAllBoards(x,b,t=>{ say.textContent=t; }); r.append(b, el("span","sr-hint","About a minute each. Keep this page open."));
+    const b=srBtn("✨ Storyboard all episodes","sm"); b.onclick=()=>srAllBoards(x,b,t=>{ say.textContent=t; }); r.append(b, el("span","sr-hint","About a minute or two and 2¢ each, on your kie.ai key. Keep this page open."));
     c.append(el("div","sr-q","Plan every episode in one tap"), r, say); box.append(c); }
   (x.episodes||[]).forEach(e=>{ const c=el("div","sr-card sr-ep"); c.append(el("div","n","EP "+e.n)); const t=el("div","t"); t.append(el("div","sr-q",e.title)); t.append(el("p","sr-hint",e.hook||"")); const cl=el("p","sr-pink"); cl.style.fontSize="14px"; cl.textContent="Cliffhanger: "+(e.cliffhanger||""); t.append(cl);
     const ob=srBtn("Open storyboard","line sm", async()=>{ ob.disabled=true; ob.textContent="Opening…"; sr.ep=e.n; sr.scenes=[]; await srLoadScenes(); srGo("board"); }); ob.dataset.ep=e.n; c.append(t, ob); box.append(c); });
@@ -2220,6 +2221,7 @@ async function srWholeCast(x, b, say){
 }
 // One tap: storyboard every episode that doesn't have one yet (same fair-use limits as one at a time).
 async function srAllBoards(x, b, say){
+  if(!kieKeyGet()){ say("Add your kie.ai key first, then tap again."); mkNoKey(); return; }
   const run=srRunStart("Planning your episodes…"); if(!run) return;
   b.disabled=true; srStop(); let ok=0, todo=[];
   try{
@@ -2227,7 +2229,7 @@ async function srAllBoards(x, b, say){
   todo=(x.episodes||[]).filter(e=>!done.has(e.n));
   for(const e of todo){ if(run.stop){ say("Stopped. Tap again any time to plan the rest."); break; } run.say("Planning episode "+e.n+" ("+(ok+1)+" of "+todo.length+")"); say("Planning episode "+e.n+" ("+(ok+1)+" of "+todo.length+")… keep this page open");
     const res=await swCall({ action:"storyboard", series_id:x.id, episode:e.n }); swInfo=null;
-    if(!res.ok){ say(res.error==="limit" ? SW_FULL : res.error==="busy" ? "The studio writer is very busy. Tap again in a few minutes." : (res.error||"That didn't work. Tap again.")); break; }
+    if(!res.ok){ say(res.error==="nokey" ? "Add your kie.ai key first, then tap again." : (res.error||"That didn't work. Tap again.")); break; }
     ok++; }
   } finally { run.end(); }
   b.disabled=false; if(ok===todo.length){ say(""); toast("Every episode is storyboarded 🎬"); } const y=window.scrollY; srDraw(); window.scrollTo(0,y);
@@ -2383,7 +2385,7 @@ function keysOpen(onDone, only){
         sv.onclick=()=>{ const v=inp.value.trim(); if(v.length<20){ toast("That looks too short. Copy the whole key."); return; } set(v); toast("Key saved ✓"); draw(); }; k.append(inp, sv); }
       box.append(k); };
     if(only!=="kie") card("🎙 Voice key (Google, free)", "Gives your characters their voices.", ["", "Tap Create API key and pick Create API key in new project (a new project stays free), then Copy.", "Paste it below and tap Save. It's saved on this device only: on a new phone or browser, paste it again."], ["Google AI Studio","https://aistudio.google.com/apikey"], vcKeyGet, vcKeySet);
-    if(only!=="voice") card("🎨 Picture and video key (kie.ai)", "Makes your pictures and character sheets right here (about 2¢ to 5¢ a picture), and next, real movement. You add credits on kie.ai and pay kie.ai directly, never us.", ["", "Add a few dollars of credits first (about $5 makes a lot of pictures).", "Find API Key in your account, then Copy.", "Paste it below and tap Save."], ["kie.ai","https://kie.ai"], kieKeyGet, v=>{ try{ v?localStorage.setItem(KIE_KEY,v):localStorage.removeItem(KIE_KEY); }catch(e){} if(v) mkCheckKey(); });
+    if(only!=="voice") card("🎨 Picture and video key (kie.ai)", "Runs everything the studio makes for you: pictures and character sheets (about 2¢ to 5¢ each), clips, story writing (1¢ to 2¢), reading your photos and full help answers (under 1¢). You add credits on kie.ai and pay kie.ai directly, never us.", ["", "Add a few dollars of credits first (about $5 makes a lot of pictures).", "Find API Key in your account, then Copy.", "Paste it below and tap Save."], ["kie.ai","https://kie.ai"], kieKeyGet, v=>{ try{ v?localStorage.setItem(KIE_KEY,v):localStorage.removeItem(KIE_KEY); }catch(e){} if(v) mkCheckKey(); });
     const done=el("button","btn","Done"); done.type="button"; done.style.marginTop="10px"; done.onclick=close; box.append(done); };
   draw();
 }
@@ -2405,17 +2407,15 @@ function sampleBtn(x, kind){
     if(r && r.ok){ toast("⭐ Now the sample for \""+look.trim()+"\" for everyone"); const f=$("dropsFrame"); if(f && f.contentWindow) try{ f.contentWindow.location.reload(); }catch(e){} } else mkErr((r&&r.error)||"Couldn't save the sample."); };
   return b; }
 async function mkCall(body){
-  const key = kieKeyGet(); // empty is OK: a new member's first pictures are a free taste on the studio's key
-  if(!key && body.action!=="start" && body.action!=="check") throw new Error("nokey");
+  const key = kieKeyGet(); // every picture runs on her own key
+  if(!key) throw new Error("nokey");
   const { data } = await sb.auth.getSession(); const tok = data && data.session ? data.session.access_token : "";
   const r = await fetch(MK_URL, { method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer "+tok, apikey:SB_KEY }, body:JSON.stringify({ ...body, key }) });
   const j = await r.json().catch(()=>({ error:"Couldn't reach the studio. Tap again." }));
-  if(j.error==="nokey"){ if(j.trial_done) mkTrialDone=true; throw new Error("nokey"); }
-  if(j.trial && j.trial_left!=null) toast(j.trial_left>0 ? "🎁 Free picture! "+j.trial_left+" free left, then you add your own picture key." : "🎁 Your last free picture! Next time you'll add your own picture key (5 minutes, one time).");
+  if(j.error==="nokey") throw new Error("nokey");
   return j;
 }
-let mkTrialDone=false;
-function mkNoKey(){ toast(mkTrialDone ? "Your free pictures are used up 🎉 Add your picture key to keep going (one time)." : "Add your picture key first (one time)."); keysOpen(null,"kie"); }
+function mkNoKey(){ toast("Add your kie.ai key first (one time)."); keysOpen(null,"kie"); }
 async function mkCheckKey(){ try{ const r = await mkCall({ action:"credit" }); toast(r.ok ? "Key works ✓ "+Math.floor(r.credits)+" kie.ai credits" : (r.error||"That key didn't work.")); }catch(e){} }
 const mkSleep = ms => new Promise(r=>setTimeout(r, ms));
 const mkWatching = new Set();
@@ -2449,21 +2449,20 @@ function mkOk(msg, label, fn){
 const mkBusy = m => /too many requests|busy|internal error|try again later|dns|error sending request|failed to fetch|network|timed? ?out|unavailable|couldn't reach|\b5\d\d\b/i.test(String(m||""));
 const MK_DOWN = "The picture service (kie.ai) isn't answering right now. Nothing was charged. Try again in a few minutes, or make her in ChatGPT instead (the steps are under the button).";
 async function mkRun(body, say, retried){
-  if(!kieKeyGet() && (body.mode==="move" || mkTrialDone)){ mkNoKey(); return null; }
+  if(!kieKeyGet()){ mkNoKey(); return null; }
   if(say) say(retried ? "Trying again…" : "Starting…");
   let s; try{ s = await mkCall({ action:"start", ...body }); }catch(e){ if(say) say(""); if(e && e.message==="nokey") mkNoKey(); else mkErr(MK_DOWN); return null; }
   const again = async () => { if(say) say("kie.ai is busy. Trying again in 20s…"); await mkSleep(20000); return mkRun(body, say, true); };
   if(!s.ok){ const busy=mkBusy(s.error+" "+(s.detail||"")); if(!retried && busy) return again(); mkErr(busy ? MK_DOWN : (s.error||"Couldn't start. Tap again.")); if(say) say(""); return null; }
   if(say) say("Making it… about a minute");
-  if(s.trial && body.quality==="gpt") toast("This one is free 🎉 Free pictures use the Budget engine. Add your kie.ai key for the ChatGPT engine.");
   const r = await mkWait(s.job_id, say, true);
   if(r && r.failed){ const busy=mkBusy(r.error); if(!retried && busy) return again(); mkErr(busy ? MK_DOWN : (r.error||"That one didn't work. Tap again. It cost nothing.")); return null; }
-  if(r && s.trial) r.trial = true;
   if(r && (body.mode==="scene" || body.mode==="move") && !body.quiet) mkOk(body.mode==="move" ? "Your clip is ready ✓" : "Your picture is ready ✓", "Take me to it →", ()=>goCreation(r.shoot_id));
   return r;
 }
 // Pictures still cooking from an earlier visit: keep watching them so they land in My creations.
 async function mkResume(){
+  if(!kieKeyGet()) return;
   const { data } = await sb.from("make_jobs").select("id").eq("status","working").in("mode",["scene","move"]).gt("created_at", new Date(Date.now()-3600000).toISOString());
   (data||[]).filter(j=>!mkWatching.has(j.id)).forEach(j=>mkWait(j.id).then(r=>{ if(r){ mkOk("Something you started earlier is ready ✓", "Take me to it →", ()=>goCreation(r.shoot_id)); if(location.hash==="#creations") loadCreations(); } }));
 }
@@ -2512,6 +2511,7 @@ async function cbShrink(file, max){
   return cv.toDataURL("image/jpeg", 0.9);
 }
 async function cbMake(body){
+  if(body.action==="describe"||body.action==="read_photo") body={ ...body, key:kieKeyGet() }; // the AI that reads pictures runs on her own key
   const { data:ss } = await sb.auth.getSession();
   return fetch(MK_URL, { method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer "+(ss&&ss.session?ss.session.access_token:""), apikey:SB_KEY }, body:JSON.stringify(body) }).then(r=>r.json()).catch(()=>({}));
 }
@@ -2539,7 +2539,7 @@ async function cbBring(btn){
     const d = await cbMake({ action:"describe", character_id:cid });
     await cbFetch();
     $("cbBrName").value=""; $("cbBrFace").value=""; $("cbBrSheet").value="";
-    say.textContent = d.ok ? "Done ✓ "+name+" is under Your characters." : "Saved ✓ I couldn't write her look this time. Open her under Your characters and type it in.";
+    say.textContent = d.ok ? "Done ✓ "+name+" is under Your characters." : "Saved ✓ "+(d.why?d.error+" Or type her look in":"I couldn't write her look this time. Type it in")+" under Your characters.";
     mkOk(name+" is in your studio ✓"+(sheet?"":" Tip: make her sheet too, so every picture matches."), "Take me there →", ()=>goTo("#builder","#cbSheets"));
   }catch(e){
     if(cid){ await sb.from("characters").delete().eq("id", cid); }
@@ -2626,7 +2626,7 @@ async function mkScene(s, card, btn, quality){
   if(!r || !r.url) return;
   const old = card.querySelector(".mk-img"); if(old) old.remove();
   const a = el("a"); a.href = r.url; a.target = "_blank"; a.rel = "noopener"; const im = el("img","mk-img"); im.src = r.url; im.alt = s[1]; a.append(im);
-  const p = el("p","tiny","Saved in "); p.append(goLink("My creations →", ()=>goCreation(r.shoot_id))); if(quality==="gpt" && !r.trial && mkCost(r)) p.append(" · This one used "+mkCost(r));
+  const p = el("p","tiny","Saved in "); p.append(goLink("My creations →", ()=>goCreation(r.shoot_id))); if(quality==="gpt" && mkCost(r)) p.append(" · This one used "+mkCost(r));
   btn.after(a, p); if(quality==="gpt") btn.firstChild.textContent = "↻ Make another "; toast("Saved in My creations ✓");
 }
 // What kie.ai really charged (1 credit = half a cent). Shown after a ChatGPT-engine picture, since its price moves a little.
@@ -3738,7 +3738,7 @@ window.dropsBridge = {
     const filled = mkFillBlanks(scene); if(filled===null) return null;
     const r = await mkRun({ mode:"scene", character_id:c.id, title:String(title).slice(0,200), scene:String(filled).slice(0,4000), category:String(category||"").slice(0,60), quality:quality||"" }, say);
     if(r && r.url) toast("Saved in My creations ✓");
-    if(r && quality==="gpt" && !r.trial) r.cost = mkCost(r);
+    if(r && quality==="gpt") r.cost = mkCost(r);
     return r;
   }
 };
@@ -3925,11 +3925,14 @@ async function loadHelp(){
 async function askHelp(){
   const question = $("helpQ").value.trim(); if(!question) { $("helpMsg").textContent="Type a question first."; return; }
   $("helpAsk").disabled = true; $("helpMsg").textContent = "Thinking…";
-  const { data, error } = await sb.functions.invoke("hq-help", { body:{ question } });
+  const { data, error } = await sb.functions.invoke("hq-help", { body:{ question, key:kieKeyGet() } });
   $("helpAsk").disabled = false;
   if(error){ let m="Help is busy. Try again in a minute."; try{ const j = await error.context.json(); if(j.error) m=j.error; }catch(e){} $("helpMsg").textContent=m; return; }
-  $("helpMsg").textContent=""; $("helpQ").value=""; loadHelp();
+  $("helpMsg").textContent=""; $("helpQ").value=""; const nk=helpKeyNote(data&&data.why); if(nk) $("helpMsg").append(nk); loadHelp();
 }
+// No key, or the key had a problem: she still gets a saved answer, with the way to get full ones.
+const HELP_WHY={ nokey:"That's a quick saved answer. Want full answers about your exact question? Add your kie.ai key (under 1¢ a question).", badkey:"That's a quick saved answer, because your kie.ai key didn't work. Save a fresh one.", nocredit:"That's a quick saved answer, because your kie.ai account is out of credits.", slow:"That's a quick saved answer. kie.ai is busy, so ask again in a minute.", down:"That's a quick saved answer. kie.ai isn't answering right now." };
+function helpKeyNote(why){ if(!HELP_WHY[why]) return null; const s=el("span","tiny",HELP_WHY[why]+" "); if(why==="nokey"||why==="badkey"){ const b=el("button","btn ghost","🔑 My keys"); b.type="button"; b.style.cssText="padding:2px 10px;font-size:13px"; b.onclick=()=>keysOpen(null,"kie"); s.append(b); } return s; }
 $("helpAsk").onclick = askHelp;
 function helpStarters(){ const box=$("helpStarters"); if(!box) return; box.innerHTML=""; (hqView==="biz" ? STARTERS_BIZ : hqView==="dc" ? STARTERS_DC : [...STARTERS_DC.slice(0,2), ...STARTERS_BIZ.slice(0,2)]).forEach(s => { const b=el("button","chip",s); b.type="button"; b.onclick=()=>{ $("helpQ").value=s; askHelp(); }; box.append(b); }); }
 helpStarters();
@@ -4075,6 +4078,7 @@ function cbTwDraw(){ const im=$("cbTwImg"); im.hidden=!cbTw.img; im.style.displa
 function cbTwClear(){ cbTw={ img:null, look:"", n:cbTw.n+1 }; $("cbTwSay").textContent=""; $("cbTwOk").checked=false; $("cbTwPick").disabled=false; cbTwDraw(); }
 async function cbTwRead(file){
   const n=++cbTw.n, say=$("cbTwSay"), btn=$("cbTwPick");
+  if(!kieKeyGet()){ say.textContent="Add your kie.ai key, then pick your picture again. Reading it costs less than 1¢."; mkNoKey(); return; }
   cbTw.img=null; cbTw.look=""; cbTwDraw(); btn.disabled=true; say.textContent="Opening your photo…";
   try{
     let img; try{ img=await cbShrink(file, 1600); }catch(e){ throw new Error("I couldn't open that photo. Try a JPG or a screenshot of it."); }
@@ -4226,7 +4230,7 @@ async function shAdd(c, file){
   if(c.status==="draft") await sb.from("characters").update({status:"kept", updated_at:new Date().toISOString()}).eq("id", c.id);
   await cbFetch(); toast(c.name+"'s sheet is here ✓"+(saved?" Matching the written look to it…":""));
   if(saved){ const d = await cbMake({ action:"describe", character_id:c.id }).catch(()=>({})); // her written look follows the sheet, so words and pictures agree
-    if(d && d.ok){ await cbFetch(); toast(c.name+"'s written look now matches the sheet ✓"); } else toast("The sheet is saved. I couldn't update "+c.name+"'s written look this time. Add the sheet again to retry."); }
+    if(d && d.ok){ await cbFetch(); toast(c.name+"'s written look now matches the sheet ✓"); } else toast("The sheet is saved. "+(d&&d.why ? d.error+" Then add the sheet again to update "+c.name+"'s written look." : "I couldn't update "+c.name+"'s written look this time. Add the sheet again to retry.")); }
 }
 const shUrls = {};
 
@@ -5110,11 +5114,11 @@ body.dm-open #dmRing,body.dm-open #dmHint,body.dm-touring #dmRing,body.dm-tourin
     const see=seeList(), P=PAGES[page()]||{name:"Studio"};
     $("dmAsk").disabled=true; $("dmMsg").textContent="Thinking…"; $("dmOut").innerHTML="";
     let data=null, err=null;
-    try{ const r=await sb.functions.invoke("hq-help",{ body:{ question:q, page:P.name, see } }); data=r.data; err=r.error; }catch(e){ err=e; }
+    try{ const r=await sb.functions.invoke("hq-help",{ body:{ question:q, page:P.name, see, key:kieKeyGet() } }); data=r.data; err=r.error; }catch(e){ err=e; }
     $("dmAsk").disabled=false;
     if(err||!data||!data.answer){ let m="I'm busy. Try again in a minute."; try{ const j=await err.context.json(); if(j.error) m=j.error; }catch(e){} $("dmMsg").textContent=m; return; }
     $("dmMsg").textContent=""; $("dmQ").value="";
-    const a=mk("div","dm-ans",data.answer); $("dmOut").append(a);
+    const a=mk("div","dm-ans",data.answer); $("dmOut").append(a); { const nk=helpKeyNote(data.why); if(nk) $("dmOut").append(nk); }
     const row=mk("div","dm-row"); const target=data.show?findLabel(data.show):null;
     if(target){ const b=mk("button","btn","👆 Show me where"); b.type="button"; b.onclick=()=>{ closePanel(); spotOn(target, "Tap here: "+data.show, {buttons:[{t:"Got it",go:1,on:spotOff}]}); }; row.append(b); }
     const more=mk("a","dm-tiny","Still stuck? Send it to Monica in the Help desk →"); more.href="#help"; more.onclick=closePanel; row.append(more); $("dmOut").append(row);
