@@ -2578,7 +2578,7 @@ function flowBox(x, motion, asmr){
   return d;
 }
 function mkMoveBox(x){
-  const d=el("details"); d.style.marginTop="4px"; d.append(el("summary","tiny",(x.video_path?"🎬 Make another clip":"🎬 Make it move")+" · from about 20¢"));
+  const d=el("details"); d.style.marginTop="4px"; d.append(el("summary","tiny",(x.video_path?"🎬 Make another clip":"🎬 Make it move")+" · from about 15¢"));
   d.addEventListener("toggle",()=>{ const f=d.closest("figure"); if(f){ f.style.gridColumn = d.open ? "1 / -1" : ""; f.style.maxWidth = d.open ? "420px" : ""; } });
   const pick=(label,opts)=>{ const w=el("label","tiny"); w.style.cssText="display:block;margin:6px 0 2px;font-weight:700"; w.append(label); const sl=el("select"); sl.style.cssText="width:100%;font-size:13px;margin-top:2px"; opts.forEach(t=>{ const o=el("option",null,t||"(none)"); o.value=t; sl.append(o); }); w.append(sl); return [w,sl]; };
   const prod=isProd(x), isAsmr=x.category==="ASMR Videos", moves=prod?MK_PMOVES:isAsmr?[MK_PMOVES[2],MK_PMOVES[3],MK_PMOVES[4],...MK_MOVES]:MK_MOVES;
@@ -2604,8 +2604,8 @@ function mkMoveBox(x){
       d.querySelectorAll("button").forEach(z=>z.disabled=false);
       if(r && location.hash==="#creations") loadCreations(); };
     return b; };
-  const bS=go("lite",""), bW=go("seedance_sound",""), bV=go("veo","With sound (Veo) · 8 sec · about 30¢");
-  const price=()=>{ const n=Number(len.value); bS.textContent=`Silent · ${n} sec · about ${cents(n)}¢`; bW.textContent=`With sound · ${n} sec · about ${cents(n)}¢`; d.firstChild.textContent=(x.video_path?"🎬 Make another clip":"🎬 Make it move")+" · from about 20¢"; };
+  const bS=go("lite",""), bW=go("seedance_sound",""), bV=go("veo","With sound (Veo) · 8 sec · about 15¢, sometimes up to 30¢");
+  const price=()=>{ const n=Number(len.value); bS.textContent=`Silent · ${n} sec · about ${cents(n)}¢`; bW.textContent=`With sound · ${n} sec · about ${cents(n)}¢`; d.firstChild.textContent=(x.video_path?"🎬 Make another clip":"🎬 Make it move")+" · from about 15¢"; };
   len.onchange=price; price();
   d.append(aw, lw, sw, nw, bS, bW, bV, flowBox(x, motion, asmr), el("div","tiny","Paid on your kie.ai account. Prices are what kie.ai charged in our tests and can change; the exact cost shows under the clip when it's done. A clip that fails costs nothing."), say);
   return d;
@@ -2663,7 +2663,7 @@ function srMoveChooser(box, x, tool){
   const opt=(on, icon, title, line, tag, fn, off)=>{ const b=el("button","mv-opt"); b.type="button"; b.setAttribute("aria-pressed", on); if(off) b.disabled=true; b.append(el("b",null,icon+" "+title), el("span",null,line)); if(tag) b.append(el("div","mv-tag",tag)); if(fn && !off) b.onclick=fn; g.append(b); };
   const set=async t=>{ sr.cur.film_tool=t; srDraw(); await sb.from("story_series").update({ film_tool:t }).eq("id", x.id); };
   opt(tool==="Story Panels","🖼","Story Panels","Your pictures slowly zoom while the voices talk. Made right here.","Free · ready in minutes",()=>set("Story Panels"));
-  opt(tool==="Film here","🎥","Film it here","Every scene becomes a real moving clip, made right here. You pick the video maker.","About 20¢ to 40¢ a scene · paid to kie.ai",()=>set("Film here"));
+  opt(tool==="Film here","🎥","Film it here","Every scene becomes a real moving clip, made right here. You pick the video maker.","About 15¢ to 40¢ a scene · paid to kie.ai",()=>set("Film here"));
   opt(tool!=="Story Panels" && tool!=="Film here","🎬","Use Google Flow","Director Mode: Claude films every clip in Flow for you, or film them yourself in any video app.","Uses your Google Flow credits · needs Claude on a computer",()=>set("Flow"));
   c.append(g); const kr=el("div","sr-row"); kr.style.marginTop="10px"; kr.append(srBtn("🔑 My keys","line sm",()=>keysOpen(()=>srDraw())), el("span","sr-hint","Your voice key (and video key later) live here.")); c.append(kr); box.append(c);
 }
@@ -2743,7 +2743,7 @@ const SR_ENGINES=[
   ["lite","🔇 Seedance · silent","Movement only. The studio adds your characters' voices (free voice key). Cheapest."],
   ["sound","🗣 Seedance · with sound","Your characters say their lines inside the clip."],
   ["veo","🎬 Google Veo · with sound","Top quality. Always 8 seconds a clip."]];
-const srFilmCents=(engine,secs)=> engine==="veo" ? 30 : Math.round(secs*4.1); // what kie.ai charged in our tests; the exact cost shows on kie.ai
+const srFilmCents=(engine,secs)=> engine==="veo" ? 15 : Math.round(secs*4.1); // what kie.ai charged in our tests (Veo: 15¢ five times, 30¢ once, so the page also says "up to 30¢"); the exact cost shows on kie.ai
 function srFilmPrefs(x){ return Object.assign({ engine:"lite", secs:5 }, (x.choices||{}).film||{}); }
 async function srFilmSave(x, f){ const ch=Object.assign({}, x.choices||{}, { film:f }); x.choices=ch; try{ await sb.from("story_series").update({ choices:ch }).eq("id", x.id); }catch(e){} }
 function srFilmCard(box, x, e){
@@ -2759,14 +2759,14 @@ function srFilmCard(box, x, e){
     const lr=el("div","sr-row"); [5,8,10].forEach(n=>{ const b=el("button","sr-o",n+" seconds"); b.type="button"; b.setAttribute("aria-pressed", f.secs===n); b.onclick=async()=>{ f.secs=n; await srFilmSave(x,f); const y=window.scrollY; srDraw(); window.scrollTo(0,y); }; lr.append(b); }); c.append(lr); }
   // 3. film them
   const pics=sr.scenes.filter(s=>s.picture_path && sr.urls[s.picture_path]), todo=pics.filter(s=>!s.clip_path), filmed=sr.scenes.filter(s=>s.clip_path).length, all=sr.scenes.length;
-  const each=srFilmCents(f.engine, f.engine==="veo"?8:f.secs), cost=(todo.length*each/100).toFixed(2);
+  const each=srFilmCents(f.engine, f.engine==="veo"?8:f.secs), veo=f.engine==="veo", cost=(todo.length*each/100).toFixed(2)+(veo?", up to $"+(todo.length*.3).toFixed(2):"");
   const N=f.engine==="veo"?2:3; c.append(Object.assign(el("p","sr-hint",N+". Film your scenes"),{style:"margin-top:12px;font-weight:700"}));
   const say=el("p","sr-hint"); const r=el("div","sr-row"); r.style.marginTop="6px";
   if(pics.length<all) r.append(el("span","sr-hint","Make every scene picture first (above). Then you can film them."));
   else if(todo.length){ const go=srBtn("🎥 Film all "+todo.length+" scene"+(todo.length>1?"s":"")+" here · about $"+cost,"sm"); go.onclick=()=>srFilmAll(x, e, todo, f, go, t=>{ say.textContent=t; }); r.append(go); }
   else r.append(el("span","sr-hint","✓ All "+all+" scenes are filmed."));
   if(filmed && todo.length) r.append(el("span","sr-hint",filmed+" of "+all+" already filmed."));
-  c.append(r, say, Object.assign(el("p","sr-hint","About "+each+"¢ a scene, paid to kie.ai on your own account, never to us. Prices are what kie.ai charged in our tests and can change. A clip that fails costs nothing. Not happy with one clip? Tap Film it again on that scene."),{style:"margin-top:6px"}));
+  c.append(r, say, Object.assign(el("p","sr-hint","About "+each+"¢ a scene"+(veo?", sometimes up to 30¢":"")+", paid to kie.ai on your own account, never to us. Prices are what kie.ai charged in our tests and can change. A clip that fails costs nothing. Not happy with one clip? Tap Film it again on that scene."),{style:"margin-top:6px"}));
   // 4. join them
   c.append(Object.assign(el("p","sr-hint",(N+1)+". Put your episode together"),{style:"margin-top:14px;font-weight:700"}));
   const hasVoice=!!vcKeyGet(), needVoice=f.engine==="lite";
@@ -5288,7 +5288,7 @@ body.dm-open #dmRing,body.dm-open #dmHint,body.dm-touring #dmRing,body.dm-tourin
   }
   // ---- scenes: Dramatina puts a saved character in a picture, then makes it move. Host accounts only for now.
   // Rule: a picture needs a yes unless "Just go" is on. A video ALWAYS needs its own tap or typed yes on a card that shows the price.
-  const VID={ silent:{ engine:"lite", seconds:5, cents:21, label:"Silent · 5 sec" }, sound:{ engine:"veo", seconds:8, cents:30, label:"With sound · 8 sec" } };
+  const VID={ silent:{ engine:"lite", seconds:5, cents:21, label:"Silent · 5 sec" }, sound:{ engine:"veo", seconds:8, cents:15, upTo:30, label:"With sound · 8 sec" } };
   let filmView=false, filmS=null, filmRunning=false, filmGen=0, filmChars=null, filmAll=false;
   // step: pick · talk · ready (picture cost card) · look (picture is up) · fix · again (cost card, redo) · move (video cards) · clip (video is up)
   const off=(gen,s)=>gen!==filmGen||fs()!==s; // started over, or someone else signed in
@@ -5410,11 +5410,11 @@ body.dm-open #dmRing,body.dm-open #dmHint,body.dm-touring #dmRing,body.dm-tourin
     else if(s.step==="fix") c.append(rowOf(btn("Never mind",0,()=>{ s.step=s.back||"look"; s.back=""; filmSave(); filmDraw(); })));
     else if(s.step==="again" && s.pend){ card.append(mk("b",null,s.pend.kind==="fix"?"Change: "+s.pend.fix:"A fresh take, same scene")); card.append(mk("div","dc-cost",castMoney()), rowOf(btn("Yes, make it",1,filmYes), btn("Not now",0,filmNo))); c.append(card); }
     else if(s.step==="move"){ const L=!!s.plan.line; card.append(mk("b",null,"🎬 Make it move")); if(L) P((fMan()?"He":"She")+" says: “"+s.plan.line+"”"); if(s.plan.motion) P("What happens: "+s.plan.motion); card.append(mk("div","dc-cost","From your kie.ai account. Tap one to start."));
-      const b=k=>btn(VID[k].label+" · about "+VID[k].cents+"¢",k===(L?"sound":"silent"),()=>filmRoll(k)); card.append(rowOf(...(L?[b("sound")]:[b("silent"),b("sound")]), btn("Not now",0,filmNo)), mk("div","dm-tiny","Prices are what kie.ai charged in our tests and can change a little.")); c.append(card); }
+      const b=k=>btn(VID[k].label+" · about "+VID[k].cents+"¢"+(VID[k].upTo?", sometimes up to "+VID[k].upTo+"¢":""),k===(L?"sound":"silent"),()=>filmRoll(k)); card.append(rowOf(...(L?[b("sound")]:[b("silent"),b("sound")]), btn("Not now",0,filmNo)), mk("div","dm-tiny","Prices are what kie.ai charged in our tests and can change a little.")); c.append(card); }
     else if(s.step==="clip") c.append(rowOf(btn("✨ New scene with "+s.who.name,1,()=>filmOver(true)), btn("Another video of this",0,()=>{ s.step="move"; filmAdd("dramatina","Sure. Same picture, new take. Tell me if you want something different."); filmDraw(); }), see()));
     if(s.step==="look" && !s.busy && !s.wait && s.vids) c.append(rowOf(see()));
     if(s.note){ const n=mk("div","dc-b",s.note); n.setAttribute("role","alert"); n.style.border="1.5px solid #c0173f"; c.append(n); }
-    if(s.step==="pick") c.append(mk("div","dm-tiny","Talking with me costs about 1¢ on your kie.ai key. A picture is about "+CAST_CENTS+"¢. A video is about "+VID.silent.cents+"¢ silent or "+VID.sound.cents+"¢ with sound, and I always ask first."));
+    if(s.step==="pick") c.append(mk("div","dm-tiny","Talking with me costs about 1¢ on your kie.ai key. A picture is about "+CAST_CENTS+"¢. A video is about "+VID.silent.cents+"¢ silent, or "+VID.sound.cents+"¢ with sound (sometimes up to "+VID.sound.upTo+"¢), and I always ask first."));
     if(s.pics||s.vids) c.append(mk("div","dm-tiny","This scene so far: "+mkCost({credits:Math.round((s.pics+s.vids)*10)/10})));
     if(!s.busy && !s.wait && !s.needKey && !(s.step==="pick" && !(Array.isArray(filmChars)&&filmChars.length))){
       const f=mk("div","dc-foot"), ta=mk("textarea"); ta.id="dcQ"; ta.maxLength=600; ta.value=s.draft||""; ta.setAttribute("aria-label","Tell Dramatina");
