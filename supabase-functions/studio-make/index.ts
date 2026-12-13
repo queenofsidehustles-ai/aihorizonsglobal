@@ -250,7 +250,7 @@ Deno.serve(async (req) => {
   if (a.action === "cast") {
     const { data: host } = await asMember.rpc("is_admin");
     if (host !== true) return out({ error: "Casting with Dramatina isn't open yet." }, 403);
-    return out(await cast(a.key, a.turns, a.look));
+    return out(await cast(a.key, a.turns, a.look, a.lane));
   }
 
   // ---- pocket: Dramatina's "Just go" switch, her daily limit, and what she has spent today. Costs nothing. Host accounts only for now. ----
