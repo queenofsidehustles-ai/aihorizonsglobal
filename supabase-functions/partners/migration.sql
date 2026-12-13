@@ -119,3 +119,31 @@ end $$;
 
 revoke all on function public.record_commissions(text, integer) from public, anon, authenticated;
 revoke all on function public.reverse_commissions(text) from public, anon, authenticated;
+
+-- Dec 13, 2026: partners must sign the current terms in the portal before their dashboard opens.
+alter table public.partners add column if not exists terms_version text;
+alter table public.partners add column if not exists terms_signed_name text;
+create table if not exists public.partner_terms_log (
+  id bigint generated always as identity primary key,
+  partner_id uuid not null references public.partners(id) on delete cascade,
+  email text not null,
+  version text not null,
+  signed_name text not null,
+  ip text,
+  user_agent text,
+  accepted_at timestamptz not null default now()
+);
+alter table public.partner_terms_log enable row level security;
+
+-- Payouts: each sale's share is sent 3 days after the sale. This runs every hour and pays whatever is ready.
+create or replace function public.partners_payday() returns void
+language plpgsql security definer set search_path to 'public' as $$
+begin
+  perform net.http_post(
+    url := 'https://npomhoaxigydsxgqziwd.supabase.co/functions/v1/partners',
+    headers := jsonb_build_object('content-type','application/json','x-cron-key',(select cron_key from public.hot_private where id=1)),
+    body := jsonb_build_object('action','payday'),
+    timeout_milliseconds := 120000);
+end $$;
+revoke all on function public.partners_payday() from public, anon, authenticated;
+select cron.schedule('partners-payday', '23 * * * *', $$select public.partners_payday()$$);
