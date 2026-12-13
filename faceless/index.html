@@ -391,8 +391,10 @@ footer{color:#8b8090}
 // Remember which page she came through, so her portal opens on the right side.
 try{ if(localStorage.getItem("sos_door")!=="both") localStorage.setItem("sos_door","dc"); }catch(e){}
 const STRIPE_LINK = "https://buy.stripe.com/5kQ4gzbMW0WR5cwdXZ4gg00";
-// Partner links: ?ref=code. The last partner link she tapped counts for 60 days.
-const REF_DAYS = 60;
+// Partner links: ?ref=code. Last click wins: the most recent partner link she tapped gets the sale,
+// for 90 days from that tap. Tapping any partner link (even the same one again) restarts the 90 days.
+// A visit with no ?ref (ads, search, typing the address) leaves the saved partner as it is.
+const REF_DAYS = 90;
 function partnerRef(){
   let fresh = "";
   try{
@@ -414,8 +416,11 @@ function partnerRef(){
 }
 const REF = partnerRef();
 // Discount links: ?ref=code&promo=CODE fills in the partner's discount code at checkout.
+// A new partner link replaces the last partner's discount too, so the buyer never sees one
+// partner's code on another partner's sale.
 const PROMO = (() => { try {
-  const q = new URLSearchParams(location.search).get("promo");
+  const sp = new URLSearchParams(location.search), q = sp.get("promo");
+  if (sp.get("ref")) sessionStorage.removeItem("dc_promo");
   if (q && /^[A-Za-z0-9_-]{2,40}$/.test(q)) { sessionStorage.setItem("dc_promo", q.toUpperCase()); }
   return sessionStorage.getItem("dc_promo") || "";
 } catch(e){ return ""; } })();
