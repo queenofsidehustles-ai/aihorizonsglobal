@@ -36,7 +36,7 @@ export async function askKie(rawKey: unknown, a: Ask): Promise<Got> {
       ? { model, stream: false, reasoning: { effort }, ...(a.tool ? { tools: [{ type: "function", ...a.tool }], tool_choice: "auto" } : {}),
           input: [{ role: "user", content: [...(a.image ? [{ type: "input_image", image_url: a.image }] : []), { type: "input_text", text: a.prompt }] }] }
       : claude
-      ? { model, stream: false, thinkingFlag: false, max_tokens: 2000, ...(a.tool ? { tools: [{ name: a.tool.name, description: a.tool.description, input_schema: a.tool.parameters }] } : {}),
+      ? { model, stream: false, ...(effort === "none" ? {} : { thinkingFlag: false }), max_tokens: 2000, ...(a.tool ? { tools: [{ name: a.tool.name, description: a.tool.description, input_schema: a.tool.parameters }] } : {}),
           messages: [{ role: "user", content: a.prompt }] } // words only: pictures go to the other engines
       : { stream: false, include_thoughts: false, reasoning_effort: effort === "none" ? "low" : effort, ...(a.tool ? { tools: [{ type: "function", function: a.tool }] } : {}),
           messages: [{ role: "user", content: [...(a.image ? [{ type: "image_url", image_url: { url: a.image } }] : []), { type: "text", text: a.prompt }] }] };
