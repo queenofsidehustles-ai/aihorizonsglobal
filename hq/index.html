@@ -5279,7 +5279,7 @@ body.dm-open #dmRing,body.dm-open #dmHint,body.dm-touring #dmRing,body.dm-tourin
     if(s.spent) c.append(mk("div","dm-tiny","Pictures so far: "+mkCost({credits:Math.round(s.spent*10)/10})));
     if(!s.busy && !s.wait && s.step!=="done"){
       const f=mk("div","dc-foot"), ta=mk("textarea"); ta.id="dcQ"; ta.maxLength=600; ta.value=s.draft||""; ta.setAttribute("aria-label","Tell Dramatina");
-      ta.placeholder = s.url ? "Tell me what to change…" : s.turns.length===1 ? "A woman in her 40s, natural hair, business suit…" : "Type your answer…"; ta.oninput=()=>{ s.draft=ta.value; castSave(); };
+      ta.placeholder = s.url ? "Tell me what to change…" : s.turns.length===1 ? "A woman in her 40s, natural hair…" : "Type your answer…"; ta.oninput=()=>{ s.draft=ta.value; castSave(); };
       ta.onkeydown=e=>{ if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){ e.preventDefault(); go(); } }; const go=()=>{ castQuiet(); castTell(ta.value); };
       const r=rowOf(btn("Send",1,go)); if(window.SpeechRecognition||window.webkitSpeechRecognition){ const m=btn("🎤 Talk",0,()=>castMic(m,ta)); m.style.order="-1"; r.append(m); } f.append(ta,r); box.append(f);
     }
