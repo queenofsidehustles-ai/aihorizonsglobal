@@ -392,9 +392,9 @@ footer{color:#8b8090}
 try{ if(localStorage.getItem("sos_door")!=="both") localStorage.setItem("sos_door","dc"); }catch(e){}
 const STRIPE_LINK = "https://buy.stripe.com/5kQ4gzbMW0WR5cwdXZ4gg00";
 // Partner links: ?ref=code. Last click wins: the most recent partner link she tapped gets the sale,
-// for 90 days from that tap. Tapping any partner link (even the same one again) restarts the 90 days.
+// for 180 days from that tap. Tapping any partner link (even the same one again) restarts the 180 days.
 // A visit with no ?ref (ads, search, typing the address) leaves the saved partner as it is.
-const REF_DAYS = 90;
+const REF_DAYS = 180;
 function partnerRef(){
   let fresh = "";
   try{
