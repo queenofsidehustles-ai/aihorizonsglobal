@@ -2267,10 +2267,32 @@ async function srMakeScene(x, epn, s, say, eng){
   const t0=Date.now();
   for(let i=0;i<120;i++){ await mkSleep(i<2?7000:4000);
     let c; try{ c=await ssCall({ action:"check", task_id:st.task_id, ...base }); }catch(e){ continue; }
-    if(c.status==="done"){ if(say) say(""); return true; }
+    if(c.status==="done"){ delete pcSeen[pcKey(x, epn, s.n)]; if(await pcOpen()){ if(say) say("Checking the faces and the room…"); await pcCheck(x, epn, s); } if(say) say(""); return true; }
     if(c.status==="failed" || (c.error && !c.status)){ if(say) say(""); mkErr(c.error||"That one didn't work. Tap again. It cost nothing."); return false; }
     if(say) say("Making it… "+Math.round((Date.now()-t0)/1000)+"s"); }
   if(say) say("Still cooking. Tap I'm back. Check now in a minute."); return false;
+}
+// The picture check (preview: the studio's own accounts). It only tells her what looks off. It never makes a new picture or spends on one by itself.
+let pcOn = null; const pcSeen = {};
+const pcKey = (x, epn, n)=> x.id+"-"+epn+"-"+n;
+async function pcOpen(){ if(pcOn===null){ try{ const { data } = await sb.rpc("is_admin"); pcOn = data===true; }catch(e){ return false; } } return pcOn; }
+async function pcCheck(x, epn, s){
+  const k=pcKey(x, epn, s.n);
+  try{ const r=await ssCall({ action:"inspect", series_id:x.id, episode:epn, scene:s.n }); pcSeen[k]=r; }catch(e){ if(e && e.message==="nokey"){ mkNoKey(); return null; } pcSeen[k]={ error:"The picture check isn't answering right now. Your picture is saved." }; }
+  return pcSeen[k];
+}
+function pcNote(x, epn, s){
+  const r=pcSeen[pcKey(x, epn, s.n)]; if(!r) return null;
+  const b=el("div"); b.dataset.pc=s.n; b.setAttribute("role","status"); b.style.cssText="margin-top:8px;padding:10px 12px;border-radius:12px;font-size:14px;line-height:1.45;border:1px solid "+(r.error?"#d9cfe0;background:#faf7fb":r.good?"#bfe3cd;background:#f0faf4":"#f0cf8a;background:#fff8e8");
+  if(r.error) b.append(r.error);
+  else if(r.good) b.append(Object.assign(el("b",null,"✓ Looks good. "),{style:"color:#1d7a46"}), r.checked.people.length?"Faces"+(r.checked.room?" and room":"")+" match.":r.checked.room?"The room matches.":"It fits the scene.");
+  else { b.append(el("b",null,"Take a look before you move on:")); const u=el("ul"); u.style.cssText="margin:4px 0 0;padding-left:18px"; r.problems.forEach(p=>u.append(el("li",null,p.text))); b.append(u, Object.assign(el("div","sr-hint","Like it anyway? Keep it. Want to fix it? Tap Make it again here."),{style:"margin-top:4px"})); }
+  return b;
+}
+function pcBtn(x, epn, s){
+  const b=srBtn("🔍 Check this picture","line sm"); b.hidden=pcOn!==true; if(pcOn===null) pcOpen().then(v=>{ b.hidden=!v; });
+  b.onclick=async()=>{ b.disabled=true; b.textContent="Checking…"; await pcCheck(x, epn, s); b.disabled=false; b.textContent="🔍 Check this picture"; if(!b.isConnected) return; const card=b.closest(".sr-card"), old=card.querySelector("[data-pc]"), now=pcNote(x, epn, s); if(old) old.remove(); if(now) b.parentNode.before(now); };
+  return b;
 }
 function srMakeHereBtn(x, epn, s, url){
   const w=el("span"); const b=srBtn(url?"↻ Make it again here":"✨ Make it here", url?"line sm":"sm"); b.textContent+=" · "+ENG[srEngine(x)].cents+"¢"; const say=el("span","sr-hint"); say.style.marginLeft="6px";
@@ -2297,7 +2319,7 @@ function srDrawBoard(box){
   if(todo.length){
     const mk=el("div","sr-card hot"); mk.append(el("div","sr-q","✨ Make the "+todo.length+" missing picture"+(todo.length>1?"s":"")+" right here"));
     mk.append(Object.assign(el("p","sr-hint",ENG[srEngine(x)].name+": "+engMoney(ENG[srEngine(x)].cents*todo.length)+" for "+todo.length+". Build and keep your characters first, so each face stays the same. Tip: make one scene first and check the faces."),{style:"margin-top:4px"}));
-    const all=srBtn("✨ Make all "+todo.length+" here","sm", async()=>{ const run=srRunStart("Making your scene pictures…"); if(!run) return; all.disabled=true; let made=0; const eng=srEngine(x); try{ for(const s of todo){ if(run.stop) break; all.textContent="Making scene "+s.n+"…"; run.say("Making scene "+s.n+" · "+made+" of "+todo.length+" done"); const ok=await srMakeScene(x, e.n, s, null, eng); if(!ok) break; made++; } } finally { run.end(); } if(run.stop) toast("Stopped ✓ "+made+" of "+todo.length+" made"); all.disabled=false; all.textContent="✨ Make the rest here"; await srLoadScenes(); const y=window.scrollY; srDraw(); window.scrollTo(0,y); });
+    const all=srBtn("✨ Make all "+todo.length+" here","sm", async()=>{ const run=srRunStart("Making your scene pictures…"); if(!run) return; all.disabled=true; let made=0; const eng=srEngine(x); try{ for(const s of todo){ if(run.stop) break; all.textContent="Making scene "+s.n+"…"; run.say("Making scene "+s.n+" · "+made+" of "+todo.length+" done"); const ok=await srMakeScene(x, e.n, s, null, eng); if(!ok) break; made++; } } finally { run.end(); } if(run.stop) toast("Stopped ✓ "+made+" of "+todo.length+" made"); else { const off=todo.filter(s=>{ const r=pcSeen[pcKey(x, e.n, s.n)]; return r && r.ok && !r.good; }).map(s=>s.n); if(off.length) toast("Take a look at scene"+(off.length>1?"s ":" ")+off.join(", ")); } all.disabled=false; all.textContent="✨ Make the rest here"; await srLoadScenes(); const y=window.scrollY; srDraw(); window.scrollTo(0,y); });
     const mr=el("div","sr-row"); mr.style.marginTop="10px"; mr.append(all); mk.append(mr); box.append(mk);
   }
   if(todo.length>1){
@@ -2317,11 +2339,13 @@ function srDrawBoard(box){
     if(cu){ const v=el("video"); v.src=cu; v.controls=true; v.playsInline=true; v.muted=true; v.style.cssText="width:140px;border-radius:12px;display:block;margin-top:8px;background:#000"; d.append(Object.assign(el("p","sr-hint","🎥 Clip ready ✓"),{style:"margin-top:8px;font-weight:700;color:#1d7a46"}), v); }
     const br=el("div","sr-row"); br.style.marginTop="10px"; const say=`Make scene ${s.n} of episode ${e.n} of ${x.title}`;
     br.append(srMakeHereBtn(x, e.n, s, url));
+    if(url) br.append(pcBtn(x, e.n, s));
     if(here && url){ const fb=srBtn(s.clip_path?"🎥 Film it again":"🎥 Film just this one","line sm"); fb.onclick=()=>srFilmAll(x, e, [s], srFilmPrefs(x), fb, t=>{ fb.title=t; toast(t||"Done"); }); br.append(fb); }
     if(url){ const a=el("a","sr-btn line sm","Download picture"); a.href=url; a.download=`ep${e.n}-scene${s.n}`; a.target="_blank"; a.rel="noopener noreferrer"; br.append(a); }
     else br.append(srCopyBtn("Or in ChatGPT: copy", say, "line sm"));
     if(!pnl && !here) br.append(srCopyBtn("Copy film prompt", s.film_prompt||"", "line sm"));
     const ck=el("label","sr-check"); if(pnl) ck.hidden=true; const inp=el("input"); inp.type="checkbox"; inp.checked=!!s.filmed; inp.onchange=async()=>{ s.filmed=inp.checked; await sb.from("story_scenes").update({ filmed:inp.checked }).eq("id", s.id); }; ck.append(inp,"Filmed"); br.append(ck);
+    const pn=url && pcNote(x, e.n, s); if(pn) d.append(pn);
     d.append(br); c.append(pic,d); box.append(c); });
   box.append(Object.assign(el("p","sr-hint","Attach the character sheets once at the start of the chat (type @ and the name). Clothes changed? Add: same outfit as her sheet. A picture showed in ChatGPT but not here? Say: @Dream Save that picture to scene 3 (use the right number), then tap I'm back. Check now."),{style:"margin-top:8px"}));
   srMoveChooser(box, x, tool);
