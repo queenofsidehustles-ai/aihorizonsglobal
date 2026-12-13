@@ -283,7 +283,7 @@ Deno.serve(async (req) => {
     const sid = String(a.series_id || ""), epn = parseInt(String(a.episode), 10) || 0, n = parseInt(String(a.scene), 10) || 0, as = parseInt(String(a.as), 10) || n;
     if (!UUID.test(sid) || !epn || !n) return out({ error: "Pick a scene first." }, 400);
     const { data: sr } = await db.from("story_series").select("choices,cast_list").eq("id", sid).eq("user_id", uid).maybeSingle();
-    const { data: rows } = await db.from("story_scenes").select("n,place,who,line,action,picture_prompt,picture_path").eq("series_id", sid).eq("user_id", uid).eq("episode", epn).in("n", [n, as]);
+    const { data: rows } = await db.from("story_scenes").select("id,n,place,who,line,action,picture_prompt,picture_path,updated_at").eq("series_id", sid).eq("user_id", uid).eq("episode", epn).in("n", [n, as]);
     const sc = (rows || []).find((q) => q.n === n), shot = (rows || []).find((q) => q.n === as);
     if (!sr || !sc) return out({ error: "I couldn't find that scene. Refresh and try again." }, 404);
     const pic = shot?.picture_path ? await signed("scene-pictures", shot.picture_path) : null;
@@ -329,7 +329,10 @@ Reply with ONLY this JSON: {"people":[{"name":"","picture":"","sheet":"","match"
     console.log("inspect", epn, n, as !== n ? `as ${as}` : "", names.length, "people", ru ? "room" : "no room", model, credits, "credits", Date.now() - t0, "ms");
     if (!seen) return out({ error: "The picture check gave an answer I couldn't read. Your picture is saved. Tap to check again.", credits });
     const problems = problemsOf(seen, names);
-    return out({ ok: true, good: !problems.length, problems, checked: { people: names, room: !!ru }, seen, credits, model });
+    const result = { good: !problems.length, problems, checked: { people: names, room: !!ru }, at: new Date().toISOString() };
+    // Keep it on the scene card. If the scene changed while we were looking (a new picture), this answer is about the old one: don't save it.
+    if (as === n) { const { error } = await db.from("story_scenes").update({ picture_check: result }).eq("id", sc.id).eq("user_id", uid).eq("updated_at", sc.updated_at); if (error) console.log("inspect: couldn't save", error.message); }
+    return out({ ok: true, ...result, seen, credits, model });
   }
 
   // ---- film: this scene's picture becomes a moving clip, on her own kie.ai key ----
