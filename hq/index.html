@@ -4850,10 +4850,11 @@ body.dm-open #dmFab,body.dm-touring #dmFab{display:none}
 #dmPanel .dc-chat{display:flex;flex-direction:column;gap:8px;padding:14px 16px}
 #dmPanel .dc-b{max-width:88%;padding:10px 13px;border-radius:16px 16px 16px 4px;background:#f7eef4;color:#241a2b;font-size:16px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}
 #dmPanel .dc-b.you{align-self:flex-end;background:#7a0f55;color:#fff;border-radius:16px 16px 4px 16px}
-#dmPanel .dc-pic{width:min(250px,80%);border-radius:14px;display:block;background:#f0e8ed}
+#dmPanel .dc-pic{align-self:flex-start;max-width:80%;max-height:min(46vh,420px);min-height:120px;border-radius:14px;display:block;background:#f0e8ed}
 #dmPanel .dc-foot{position:sticky;bottom:0;background:#fff;border-top:1px solid #f0e8ed;padding:12px 16px}
 #dmPanel .dc-foot textarea,#dmPanel .dc-card input{width:100%;box-sizing:border-box;border-radius:12px;border:1.5px solid #cdbdc8;padding:10px;font:16px/1.4 system-ui;color:#241a2b;background:#fff}
-#dmPanel .dc-foot textarea{min-height:56px;resize:vertical}
+#dmPanel .dc-foot textarea{height:46px;min-height:46px;resize:vertical;display:block}
+#dmPanel .dc-foot .dc-row{margin-top:8px}
 #dmPanel .dc-card{border:2px solid #e3b75a;border-radius:16px;padding:13px;background:#fffaf0;font-size:15px;line-height:1.45}
 #dmPanel .dc-card label{display:block;font-weight:700;margin:8px 0 4px}
 #dmPanel .dc-cost{font-weight:700;margin-top:10px}
@@ -5223,12 +5224,14 @@ body.dm-open #dmRing,body.dm-open #dmHint,body.dm-touring #dmRing,body.dm-tourin
     r.onend=()=>{ if(castRec!==r) return; castRec=null; const t=ta.value.trim(); if(t && !bad) castTell(t); else castDraw(); };
     try{ r.start(); b.textContent="⏹ Done talking"; b.classList.add("on"); }catch(e){ castRec=null; cs().note="The mic didn't start. Tap it again, or type instead."; castDraw(); }
   }
+  // Newest words at the bottom, but a new picture is shown from the top of the face, never scrolled past.
+  function castScroll(box){ const i=$("dcPic"), h=box.querySelector(".dm-head"); box.scrollTop=box.scrollHeight; if(i && cs().step==="look" && !cs().busy && h){ const gap=i.getBoundingClientRect().top-h.getBoundingClientRect().bottom-8; if(gap<0) box.scrollTop+=gap; } }
   function drawCast(box){
     const s=cs(), btn=(t,go,fn)=>{ const b=mk("button",go?"go":"",t); b.type="button"; b.onclick=fn; return b; }, rowOf=(...b)=>{ const r=mk("div","dc-row"); r.append(...b); return r; };
     const top=mk("div","dm-sec"), tr=mk("div","dc-row"); tr.style.marginTop="0"; tr.append(btn("← Back",0,()=>{ castQuiet(); castView=false; draw(); }), btn(castMute?"🔇 Voice off":"🔊 Voice on",0,()=>{ castMute=!castMute; try{ localStorage.setItem("dc_cast_mute",castMute?"1":"0"); }catch(e){} if(castMute) castAudio.pause(); castDraw(); }));
     if(s.turns.length>1 && !s.busy && !s.wait) tr.append(btn("Start over",0,castOver)); top.append(tr); box.append(top);
     const c=mk("div","dc-chat"); c.setAttribute("aria-live","polite"); s.turns.forEach(t=>c.append(mk("div","dc-b"+(t.who==="you"?" you":""),t.text))); box.append(c);
-    if(s.url && s.step!=="talk" && s.step!=="ready"){ const im=mk("img","dc-pic"); im.alt="Your picture of "+s.look.name; im.src=s.url; im.onload=()=>{ if(im.isConnected) box.scrollTop=box.scrollHeight; }; c.append(im); }
+    if(s.url && s.step!=="talk" && s.step!=="ready"){ const im=mk("img","dc-pic"); im.alt="Your picture of "+s.look.name; im.src=s.url; im.id="dcPic"; im.onload=()=>{ if(im.isConnected) castScroll(box); }; c.append(im); }
     const card=mk("div","dc-card"), cost=()=>{ card.append(mk("div","dc-cost",castMoney())); };
     if(s.busy==="think") c.append(mk("div","dc-b","Let me think…"));
     else if(s.busy==="save") c.append(mk("div","dc-b","Saving "+him()+"…"));
@@ -5250,7 +5253,7 @@ body.dm-open #dmRing,body.dm-open #dmHint,body.dm-touring #dmRing,body.dm-tourin
       ta.onkeydown=e=>{ if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){ e.preventDefault(); go(); } }; const go=()=>{ castQuiet(); castTell(ta.value); };
       const r=rowOf(btn("Send",1,go)); if(window.SpeechRecognition||window.webkitSpeechRecognition){ const m=btn("🎤 Talk",0,()=>castMic(m,ta)); m.style.order="-1"; r.append(m); } f.append(ta,r); box.append(f);
     }
-    box.scrollTop=box.scrollHeight; requestAnimationFrame(()=>{ box.scrollTop=box.scrollHeight; });
+    castScroll(box); requestAnimationFrame(()=>castScroll(box));
   }
   async function ask(){
     const q=($("dmQ").value||"").trim(); if(!q){ $("dmMsg").textContent="Type a question first."; return; }
