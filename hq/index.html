@@ -173,6 +173,13 @@ ol.steps.easy{font-size:15.5px;gap:10px}
 .mk-box{border:1px solid #f0c9e4;border-radius:14px;padding:12px;margin:0 0 14px;background:#fff7fc}
 .mk-img{width:100%;max-width:300px;border-radius:14px;display:block;margin:10px 0;background:#f3eef2}
 .mk-say{font-size:13px;margin-left:8px}
+.zm-ov{position:fixed;inset:0;background:rgba(18,6,22,.88);z-index:10050;display:flex;align-items:center;justify-content:center;padding:14px;cursor:zoom-out}
+.zm-ov img,.zm-ov video{max-width:100%;max-height:100%;object-fit:contain;border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.6);background:#000}
+.zm-ov img{height:100%;background:none}
+.zm-ov video{height:100%;cursor:auto}
+.zm-x{position:absolute;right:16px;top:16px;width:48px;height:48px;border-radius:50%;border:2px solid #fff;background:#a81f6e;color:#fff;font-size:22px;line-height:1;cursor:pointer}
+.zm-btn{padding:4px 10px;font-size:12px;margin:6px 4px 4px 0}
+.mk-img,.cb-sheet img,.mc-grid figure a img,.sr-pic img,#cbIdPhoto{cursor:zoom-in}
 .vc-ov{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:9999;display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:24px 12px}
 .vc-box{max-width:560px;width:100%;background:#fff;color:#2a1438;border:1px solid #e6e0e4;border-radius:18px;padding:18px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
 .vc-box h2{margin:0 0 4px;font-size:20px}
@@ -1356,7 +1363,7 @@ body.lite .cb .tiny{font-size:13px}
             <p class="tiny" style="margin:8px 0 10px">Stay with the one you pick: your story scenes start on the same engine, so the look stays the same.</p>
             <button class="btn" type="button" id="cbMakeGo">✨ Make her picture here</button><span class="tiny mk-say" id="cbMakeSay" aria-live="polite"></span>
             <div id="cbMakeOut" hidden>
-              <img id="cbMakeImg" class="mk-img" alt="Your character">
+              <img id="cbMakeImg" class="mk-img" alt="Your character"><p class="tiny" style="margin:4px 0 8px">🔍 Tap the picture to see it big.</p>
               <div class="row cb-row"><button class="btn" type="button" id="cbMakeSheet">💛 Love her: make her sheet</button><button class="btn ghost" type="button" id="cbMakeAgain">↻ Try again</button></div>
               <p class="tiny cb-l" style="margin-top:10px">Want a change? Say it in your own words.</p>
               <div class="row cb-row"><input type="text" id="cbMakeChange" placeholder="like shorter hair or warmer skin" style="flex:1;min-width:180px"><button class="btn ghost" type="button" id="cbMakeApply">Change it</button></div>
@@ -2370,7 +2377,7 @@ function srDrawBoard(box){
     if(s.action) d.append(el("p","sr-hint",s.action));
     if(!pnl && !here){ const fp=el("div","sr-prompt"); fp.style.marginTop="8px"; fp.append(el("b",null,"Film prompt: "), s.film_prompt||""); d.append(fp); }
     const cu=s.clip_path && sr.urls[s.clip_path] && sr.urls[s.clip_path].url;
-    if(cu){ const v=el("video"); v.src=cu; v.controls=true; v.playsInline=true; v.muted=true; v.style.cssText="width:140px;border-radius:12px;display:block;margin-top:8px;background:#000"; d.append(Object.assign(el("p","sr-hint","🎥 Clip ready ✓"),{style:"margin-top:8px;font-weight:700;color:#1d7a46"}), v); }
+    if(cu){ const v=el("video"); v.src=cu; v.controls=true; v.playsInline=true; v.muted=true; v.style.cssText="width:140px;border-radius:12px;display:block;margin-top:8px;background:#000"; d.append(Object.assign(el("p","sr-hint","🎥 Clip ready ✓"),{style:"margin-top:8px;font-weight:700;color:#1d7a46"}), v, zoomBtn(v)); }
     const br=el("div","sr-row"); br.style.marginTop="10px"; const say=`Make scene ${s.n} of episode ${e.n} of ${x.title}`;
     br.append(srMakeHereBtn(x, e.n, s, url));
     if(url) br.append(pcBtn(x, e.n, s));
@@ -2449,6 +2456,27 @@ async function mkCall(body){
 }
 function mkNoKey(){ toast("Add your kie.ai key first (one time)."); keysOpen(null,"kie"); }
 async function mkCheckKey(){ try{ const r = await mkCall({ action:"credit" }); toast(r.ok ? "Key works ✓ "+Math.floor(r.credits)+" kie.ai credits" : (r.error||"That key didn't work.")); }catch(e){} }
+// Tap any picture or clip to see it big on the same page (no download, no new tab), so a LIVE audience can see it too.
+function zoomOpen(src, o){
+  if(!src) return; o=o||{}; const old=document.querySelector(".zm-ov"); if(old) old.zmClose(); const back=document.activeElement;
+  const ov=el("div","zm-ov"); ov.setAttribute("role","dialog"); ov.setAttribute("aria-modal","true"); ov.setAttribute("aria-label",o.alt||(o.video?"Your clip":"Your picture"));
+  const m=el(o.video?"video":"img"); if(o.video){ m.controls=true; m.playsInline=true; m.loop=true; } else m.alt=o.alt||"Your picture"; m.src=src;
+  const x=el("button","zm-x","✕"); x.type="button"; x.setAttribute("aria-label","Close");
+  const key=e=>{ if(e.key==="Escape"){ e.stopPropagation(); close(); } else if(e.key==="Tab" && !o.video){ e.preventDefault(); x.focus(); } };
+  const close=()=>{ if(o.video) m.pause(); document.removeEventListener("keydown",key,true); ov.remove(); if(back && back.isConnected && back.focus) back.focus({preventScroll:true}); };
+  ov.zmClose=close; ov.onclick=e=>{ if(!(o.video && e.target===m)) close(); }; document.addEventListener("keydown",key,true);
+  ov.append(m,x); document.body.append(ov); x.focus({preventScroll:true});
+  if(o.video){ document.querySelectorAll("video").forEach(v=>{ if(v!==m && !v.muted) v.pause(); }); const p=m.play(); if(p&&p.catch) p.catch(()=>{}); }
+}
+function zoomBtn(v){ const b=el("button","btn ghost zm-btn","🔍 See it big"); b.type="button"; b.onclick=()=>{ v.pause(); zoomOpen(v.currentSrc||v.src,{video:true}); }; return b; }
+document.addEventListener("click", e=>{
+  const t=e.target; if(!t || e.defaultPrevented || e.metaKey || e.ctrlKey) return;
+  if(t.id==="cbIdPhoto"){ const m=/url\("?(.*?)"?\)/.exec(t.style.backgroundImage||""); if(m) zoomOpen(m[1]); return; }
+  if(t.tagName!=="IMG" || t.closest(".zm-ov,button,label,summary,header,nav") || t.naturalWidth<300 || t.clientWidth<90) return;
+  const a=t.closest("a"); if(a && a.href!==t.src) return; // a picture that links somewhere else keeps its link
+  if(!a && !t.closest("#app,.dc-b,.dc-card,.dc-pic,#cbMake")) return;
+  e.preventDefault(); zoomOpen(t.currentSrc||t.src,{alt:t.alt});
+});
 const mkSleep = ms => new Promise(r=>setTimeout(r, ms));
 const mkWatching = new Set();
 async function mkWait(job_id, say, quiet){
@@ -2489,6 +2517,7 @@ async function mkRun(body, say, retried){
   if(say) say("Making it… about a minute");
   const r = await mkWait(s.job_id, say, true);
   if(r && r.failed){ const busy=mkBusy(r.error); if(!retried && busy) return again(); mkErr(busy ? MK_DOWN : (r.error||"That one didn't work. Tap again. It cost nothing.")); return null; }
+  if(r && r.url && body.mode==="move" && !body.quiet && location.hash==="#creations") zoomOpen(r.url,{video:true}); // pop the new clip open, so it can't be missed
   if(r && (body.mode==="scene" || body.mode==="move") && !body.quiet) mkOk(body.mode==="move" ? "Your clip is ready ✓" : "Your picture is ready ✓", "Take me to it →", ()=>goCreation(r.shoot_id));
   return r;
 }
@@ -3643,7 +3672,7 @@ async function loadCreations(){
       list.forEach(x=>{ const f = el("figure"); f.id="mc-"+x.id; const a = el("a"); a.target="_blank"; a.rel="noopener"; const im = el("img"); im.alt=x.title; im.loading="lazy"; a.append(im);
         seen[x.title]=(seen[x.title]||0)+1;
         f.append(a, el("figcaption","tiny", x.title + (per[x.title]>1 ? " · version "+seen[x.title]+" of "+per[x.title] : "") + money((cost[x.id]||{}).pic))); g.append(f);
-        if(x.video_path){ const vd=el("video"); vd.controls=true; vd.playsInline=true; vd.preload="metadata"; vd.style.cssText="width:100%;border-radius:10px;margin-top:6px;background:#000"; sb.storage.from(EP_BUCKET).createSignedUrl(x.video_path,3600).then(({data})=>{ if(data) vd.src=data.signedUrl; }); f.append(vd); if((cost[x.id]||{}).clip) f.append(el("div","tiny","🎬 clip"+money(cost[x.id].clip))); }
+        if(x.video_path){ const vd=el("video"); vd.controls=true; vd.playsInline=true; vd.preload="metadata"; vd.style.cssText="width:100%;border-radius:10px;margin-top:6px;background:#000"; sb.storage.from(EP_BUCKET).createSignedUrl(x.video_path,3600).then(({data})=>{ if(data) vd.src=data.signedUrl; }); f.append(vd, zoomBtn(vd)); if((cost[x.id]||{}).clip) f.append(el("div","tiny","🎬 clip"+money(cost[x.id].clip))); }
         if(x.character_id || isProd(x)) f.append(mkMoveBox(x));
         if(canSample){ if(x.video_path) f.append(sampleBtn(x,"video")); f.append(sampleBtn(x,"image")); }
         if(x.character_id && x.category!=="ASMR Videos"){ const fc = el("button","btn ghost","🙂 Use as face"); fc.type="button"; fc.title="Use this picture as "+(who?who.name:"this character")+"'s face in every new picture"; fc.style.cssText="padding:2px 8px;font-size:12px;margin:4px 4px 0 0"; fc.onclick=async()=>{ fc.disabled=true; const { data:ss } = await sb.auth.getSession(); const r = await fetch(MK_URL,{ method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer "+(ss&&ss.session?ss.session.access_token:""), apikey:SB_KEY }, body:JSON.stringify({ action:"set_face", shoot_id:x.id }) }).then(r=>r.json()).catch(()=>({})); fc.disabled=false; toast(r.ok ? "Face saved ✓ New pictures of "+(who?who.name:"this character")+" will match it" : (r.error||"Couldn't save. Tap again.")); }; f.append(fc); }
@@ -4083,8 +4112,8 @@ const CB = {
 // A starting point only: used for the taps she hasn't touched yet.
 const CB_HER_START = {"Black / African American":["Brown","Warm (golden)","Coily","Black"],"African":["Deep brown","Red-brown","Coily","Black"],"Caribbean":["Brown","Warm (golden)","Curly","Black"],"Latina / Latino":["Tan","Warm (golden)","Wavy","Dark brown"],"White / Caucasian":["Light","Neutral","Wavy","Brown"],"East Asian":["Light-medium","Neutral","Straight","Black"],"Southeast Asian":["Medium","Warm (golden)","Straight","Black"],"South Asian":["Tan","Warm (golden)","Wavy","Black"],"Middle Eastern / North African":["Light-medium","Olive","Wavy","Dark brown"],"Pacific Islander":["Tan","Warm (golden)","Wavy","Black"],"Native American / Indigenous":["Tan","Red-brown","Straight","Black"]};
 const cbTouched = new Set();
-// Cartoon kids. While we're testing: the SOS demo account only. The server checks this too (supabase-functions/_shared/kids.ts). To open to everyone, set it to true in both places.
-const KIDS_FOR_ALL = false;
+// Cartoon kids: open to every member. The server has the same switch (supabase-functions/_shared/kids.ts). To close it again, set both to false (then only the SOS demo account has it).
+const KIDS_FOR_ALL = true;
 function kidsOn(){ return KIDS_FOR_ALL || String((me&&me.email)||"").toLowerCase()==="sosaidemo@gmail.com"; }
 const isToon = look => /\banimated cartoon\b/i.test(String(look||"").split(/[.;]/)[0]); // any kids' show character
 const isKidToon = look => /\bcartoon (girl|boy)\b/i.test(String(look||"").split(/[.;]/)[0]);
@@ -4455,7 +4484,7 @@ function cbDrawSheets(){
     if(has){ const im=el("img"); im.alt=c.name+"'s character sheet"; card.append(im);
       if(c.sheet_path) shUrlFor(c).then(u=>{ if(u) im.src=u; });
       else { im.src=local; onDevice=true; }
-      im.style.cursor="pointer"; im.title="Show "+c.name+" on the ID card"; im.onclick=()=>{ cbIdShow=c; cbIdDraw(); const card=document.querySelector(".cb-id"); if(card) card.scrollIntoView({behavior:"smooth",block:"nearest"}); }; }
+      im.style.cursor="pointer"; im.title="See "+c.name+"'s sheet big"; im.onclick=()=>{ cbIdShow=c; cbIdDraw(); }; }
     else { const ph=el("div","cb-sheet-ph"); ph.innerHTML=SH_PH; ph.append(el("p","tiny","Her sheet will look like this: 4 body views, 2 close-ups and her features.")); card.append(ph); }
     const row=el("div","row cb-row"), add=el("button","btn"+(has?" ghost":""),has?"Change picture":"＋ Add her sheet"); add.type="button"; add.onclick=()=>inp.click(); const toon=isToon(c.lock); if(!toon) row.append(add);
     if(has){ const dl=el("button","btn","⬇ Download sheet"); dl.type="button"; dl.onclick=async()=>{ const fn=(c.name||"character").replace(/[^\w ]+/g,"").trim()+" sheet.jpg"; if(c.sheet_path){ const { data } = await sb.storage.from(SH_BUCKET).createSignedUrl(c.sheet_path, 600, { download: fn }); if(data&&data.signedUrl){ location.href=data.signedUrl; return; } toast("Couldn't download. Try again."); } else { const a=document.createElement("a"); a.href=local; a.download=fn; a.click(); } }; row.append(dl); }
@@ -4481,7 +4510,7 @@ function cbDraw(){
   document.querySelectorAll(".cb-w").forEach(e=>e.hidden=man); document.querySelectorAll(".cb-m").forEach(e=>e.hidden=!man);
   cbChips();
   { const tw = cb.mode==="twin" || kid; $("cbGuide").hidden = cb.mode!=="twin"; $("cbTwin").hidden = !cbUp(); $("cbKid").hidden = !kid;
-    const toon = kid || isToon(cbWho&&cbWho.lock); ["cbMore","cbTryGpt","cbGptNote"].forEach(i=>{ $(i).hidden=toon; }); $("cbReadyGo").href = toon ? "#story" : "#drops"; $("cbReadyGo").textContent = toon ? "Next: put them in a Kids show →" : "Next: make her pictures →";
+    const toon = kid || isToon(cbWho&&cbWho.lock); ["cbMore","cbTryGpt","cbGptNote","cbBring"].forEach(i=>{ $(i).hidden=toon; }); $("cbReadyGo").href = toon ? "#story" : "#drops"; $("cbReadyGo").textContent = toon ? "Next: put them in a Kids show →" : "Next: make her pictures →";
     document.querySelectorAll(".cb-steps > .panel").forEach((p,i)=>{ const b=$("cbProgDots").children[i]; if(i>=1 && i<=4){ const off = i===4 ? kid : tw; p.hidden=off; p.style.display=off?"none":""; if(b) b.hidden=off; } if(i===0){ const nx=p.querySelector(".acc-next"); if(nx) nx.style.display=tw?"none":""; } }); }
   $("cbPhotoGuide").hidden = !(cb.mode==="photo" && cbTw.img && cbTw.look);
   const p = cbPrompt(), pre = $("cbPrompt");
@@ -4604,7 +4633,7 @@ function cbIdDraw(){
   row("Hair",cb.gender==="Man"?(cb.mcut==="Bald"?"Bald":cb.hcolor+" "+cb.mcut.toLowerCase())+", "+cb.fhair.toLowerCase():cb.hair==="Bald"?"Bald":cb.hcolor+" "+cb.hair.toLowerCase()+", "+cb.hlen.toLowerCase(),cb.hair==="Bald"?null:cbSwatch("hcolor",cb.hcolor));
   row("Makeup",cb.makeup);
   }
-  $("cbIdReal").closest(".cb-id-meter").style.display = kid ? "none" : "";
+  $("cbIdReal").closest(".cb-id-meter").style.display = kid || isToon(cbIdShow&&cbIdShow.lock) || (!cbIdShow && isToon(cbWho&&cbWho.lock)) ? "none" : "";
   if(cbIdShow){ $("cbIdName").textContent=cbIdShow.name.toUpperCase(); $("cbIdMode").textContent="SAVED"; dl.innerHTML=""; const look=(cbIdShow.lock||"").trim(); row("Look", look.length>230 ? look.slice(0,230).replace(/\s+\S*$/,"")+"…" : look); }
   const n=cb.real.length, lv = n===0?["Too smooth",35]:n<=2?["Just right",100]:n===3?["A bit rough",65]:["Too rough",35]; $("cbIdReal").style.width=lv[1]+"%"; $("cbIdRealN").textContent=lv[0];
 }
@@ -5474,7 +5503,7 @@ body.dm-open #dmRing,body.dm-open #dmHint,body.dm-touring #dmRing,body.dm-tourin
     if(pkOn() && !pkSet) top.append(Object.assign(mk("div","dm-tiny","Pictures today: "+usd(pk.spent)+" of "+usd(pk.limit)+". I still ask before every video."),{id:"dcPk"}));
     top.append(tr); box.append(top); if(pkSet && !s.busy){ drawPocket(box,btn,rowOf); return; }
     const c=mk("div","dc-chat"); c.setAttribute("aria-live","polite"); s.turns.forEach(t=>c.append(mk("div","dc-b"+(t.who==="you"?" you":""),t.text))); box.append(c);
-    if(s.vurl && s.step==="clip"){ const v=mk("video","dc-pic"); v.id="dcVid"; v.controls=true; v.playsInline=true; v.loop=true; v.preload="metadata"; v.poster=s.url; v.src=s.vurl; v.setAttribute("aria-label","Your video of "+s.who.name); v.onloadedmetadata=()=>{ if(v.isConnected && v.paused) filmScroll(box); }; c.append(v); }
+    if(s.vurl && s.step==="clip"){ const v=mk("video","dc-pic"); v.id="dcVid"; v.controls=true; v.playsInline=true; v.loop=true; v.preload="metadata"; v.poster=s.url; v.src=s.vurl; v.setAttribute("aria-label","Your video of "+s.who.name); v.onloadedmetadata=()=>{ if(v.isConnected && v.paused) filmScroll(box); }; c.append(v, zoomBtn(v)); }
     else if(s.url){ const im=mk("img","dc-pic"); im.id="dcPic"; im.alt="Your picture of "+s.who.name; im.src=s.url; im.onload=()=>{ if(im.isConnected) filmScroll(box); }; c.append(im); }
     const card=mk("div","dc-card"), P=t=>{ const p=mk("p",null,t); p.style.margin="8px 0 0"; card.append(p); }, see=()=>btn("See it in My creations",0,()=>{ castQuiet(); const id=s.shoot; filmView=false; closePanel(); goCreation(id); });
     if(s.busy==="think") c.append(mk("div","dc-b","Let me think…"));
