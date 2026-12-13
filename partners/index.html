@@ -387,7 +387,7 @@ function drawPartner(k){
       statCard("Paid to you", usd(s.paid), "All time"),
       statCard("Link clicks", s.clicks.toLocaleString(), s.clicks?`${s.conversion}% bought`:"Last 12 months")));
     const right = el("div",{class:"card"}, el("h2",{text:"Your link"}), linkBox(p.link),
-      el("p",{class:"mini"},"Anyone who buys within 60 days of tapping your link counts as your sale."),
+      el("p",{class:"mini"},"If someone buys within 180 days of tapping your link, and didn't tap another partner's link after yours, it's your sale."),
       p.invite ? el("div",null, el("h2",{text:"Recruit sellers",style:"margin-top:18px"}), linkBox(p.invite), el("p",{class:"mini"},"People who apply with this link join your team. They keep 50% of their sales, and you and Monica split the rest.")) : null);
     v.append(el("div",{class:"grid2"}, chartCard(d.series,"Your results"), right));
     const recent = d.sales.slice(0,5);
@@ -416,7 +416,7 @@ function drawPartner(k){
     v.append(el("div",{class:"card"}, el("h2",{text:"How the Dream Cast partner program works"}),
       el("ol",{class:"steps"},
         li("Share your link", "Post it in your bio, posts, lives, emails and groups. Say it's an affiliate link (#ad)."),
-        li("Someone buys Dream Cast Studio ($97)", "It counts as your sale if they buy within 60 days of tapping your link, on the same phone or computer."),
+        li("Someone buys Dream Cast Studio ($97)", "It counts as your sale if they buy within 180 days of tapping your link, on the same phone or computer. If they tap another partner's link after yours, that newer link gets the sale."),
         li("You earn 50%", "50% of what's left after Stripe's fee: about $46.94 on a $97 sale. On a discounted sale, 50% of the lower price."),
         li("You get paid through Stripe", "Your share is sent to your Stripe account 3 days after the sale, then to your bank. Set up payouts once on the Payouts tab."),
         p.can_recruit ? li("Build a team (optional)", "Invite people with your recruit link. They keep 50% of their sales, you get 25% and Monica gets 25%.") : null),
