@@ -6,7 +6,7 @@
 //   start {key, series_id, episode, scene, engine} → engine "gpt" = ChatGPT engine, anything else = Budget (Nano Banana). Starts one scene picture; returns the kie.ai task id
 //   check {key, task_id, series_id, episode, scene} → asks kie.ai if it's ready; when ready, puts it on the scene card
 //   inspect {key, series_id, episode, scene} → looks at the finished picture next to the cast sheets and the room, and says in plain words what's off.
-//        Never makes or changes a picture. Preview: the studio's own accounts only. {as: n} = test another scene's picture against this scene.
+//        Never makes or changes a picture. {as: n} = test another scene's picture against this scene.
 //   film {key, series_id, episode, scene, engine, seconds} → films the scene picture into a moving clip ("Film it here")
 //        engine: "lite" = Seedance, silent (studio adds the voices) · "sound" = Seedance, characters speak · "veo" = Google Veo 3.1, with sound
 //   film_check {key, task_id, series_id, episode, scene} → when the clip is ready, saves it on the scene card (story_scenes.clip_path)
@@ -278,8 +278,6 @@ Deno.serve(async (req) => {
 
   // ---- inspect: does the finished picture match the cast, the room and the scene? ----
   if (a.action === "inspect") {
-    const { data: tester } = await asMember.rpc("is_admin");
-    if (tester !== true) return out({ error: "The picture check isn't open yet." }, 403);
     const sid = String(a.series_id || ""), epn = parseInt(String(a.episode), 10) || 0, n = parseInt(String(a.scene), 10) || 0, as = parseInt(String(a.as), 10) || n;
     if (!UUID.test(sid) || !epn || !n) return out({ error: "Pick a scene first." }, 400);
     const { data: sr } = await db.from("story_series").select("choices,cast_list").eq("id", sid).eq("user_id", uid).maybeSingle();

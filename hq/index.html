@@ -2260,22 +2260,22 @@ async function ssCall(body){
   const r = await fetch(SS_URL, { method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer "+tok, apikey:SB_KEY }, body:JSON.stringify({ ...body, key }) });
   const j = await r.json().catch(()=>({ error:MK_DOWN })); if(j.error==="nokey") throw new Error("nokey"); return j;
 }
-async function srMakeScene(x, epn, s, say, eng){
+// wait: a list for "make them all". The check runs while the next picture is being made, so checking adds no time per scene.
+async function srMakeScene(x, epn, s, say, eng, wait){
   const base={ series_id:x.id, episode:epn, scene:s.n }; let st;
   try{ st=await ssCall({ action:"start", engine:eng||srEngine(x), ...base }); }catch(e){ if(e && e.message==="nokey") mkNoKey(); else mkErr(MK_DOWN); return false; }
   if(!st.ok){ mkErr(st.error||"Couldn't start. Tap again."); return false; }
   const t0=Date.now();
   for(let i=0;i<120;i++){ await mkSleep(i<2?7000:4000);
     let c; try{ c=await ssCall({ action:"check", task_id:st.task_id, ...base }); }catch(e){ continue; }
-    if(c.status==="done"){ delete pcSeen[pcKey(x, epn, s.n)]; delete sr.urls[s.picture_path]; /* same path, new picture: get a fresh link */ if(await pcOpen()){ if(say) say("Checking the faces and the room…"); await pcCheck(x, epn, s); } if(say) say(""); return true; }
+    if(c.status==="done"){ delete pcSeen[pcKey(x, epn, s.n)]; delete sr.urls[s.picture_path]; /* same path, new picture: get a fresh link */ const ck=pcCheck(x, epn, s); if(wait) wait.push(ck); else { if(say) say("Checking the faces and the room…"); await ck; } if(say) say(""); return true; }
     if(c.status==="failed" || (c.error && !c.status)){ if(say) say(""); mkErr(c.error||"That one didn't work. Tap again. It cost nothing."); return false; }
     if(say) say("Making it… "+Math.round((Date.now()-t0)/1000)+"s"); }
   if(say) say("Still cooking. Tap I'm back. Check now in a minute."); return false;
 }
-// The picture check (preview: the studio's own accounts). It only tells her what looks off. It never makes a new picture or spends on one by itself.
-let pcOn = null; const pcSeen = {};
+// The picture check, on her own kie.ai key. It only tells her what looks off. It never makes a new picture or spends on one by itself.
+const pcSeen = {};
 const pcKey = (x, epn, n)=> x.id+"-"+epn+"-"+n;
-async function pcOpen(){ if(pcOn===null){ try{ const { data } = await sb.rpc("is_admin"); pcOn = data===true; }catch(e){ return false; } } return pcOn; }
 async function pcCheck(x, epn, s){
   const k=pcKey(x, epn, s.n);
   try{ const r=await ssCall({ action:"inspect", series_id:x.id, episode:epn, scene:s.n }); pcSeen[k]=r; }catch(e){ if(e && e.message==="nokey"){ mkNoKey(); return null; } pcSeen[k]={ error:"The picture check isn't answering right now. Your picture is saved." }; }
@@ -2290,7 +2290,7 @@ function pcNote(x, epn, s){
   return b;
 }
 function pcBtn(x, epn, s){
-  const b=srBtn("🔍 Check this picture","line sm"); b.hidden=pcOn!==true; if(pcOn===null) pcOpen().then(v=>{ b.hidden=!v; });
+  const b=srBtn("🔍 Check this picture","line sm");
   b.onclick=async()=>{ b.disabled=true; b.textContent="Checking…"; await pcCheck(x, epn, s); b.disabled=false; b.textContent="🔍 Check this picture"; if(!b.isConnected) return; const card=b.closest(".sr-card"), old=card.querySelector("[data-pc]"), now=pcNote(x, epn, s); if(old) old.remove(); if(now) b.parentNode.before(now); };
   return b;
 }
@@ -2314,12 +2314,12 @@ function srDrawBoard(box){
   const pnl = tool==="Story Panels", here = tool==="Film here";
   box.append(Object.assign(el("p","sr-hint","Step A: make a picture for every scene. Step B (bottom of this page): pick how your video moves and make it."),{style:"margin-top:10px;font-weight:700"}));
   const todo=sr.scenes.filter(s=>!(s.picture_path && sr.urls[s.picture_path] && sr.urls[s.picture_path].url));
-  { const ec=el("div","sr-card"); ec.append(el("div","sr-q","Pick your picture engine"), Object.assign(el("p","sr-hint","Use the one you built your characters with, so everyone keeps the same look. Every scene sends their face close-ups and sheets for you. Paid to kie.ai, never to us."),{style:"margin-top:4px"}));
+  { const ec=el("div","sr-card"); ec.append(el("div","sr-q","Pick your picture engine"), Object.assign(el("p","sr-hint","Use the one you built your characters with, so everyone keeps the same look. Every scene sends their face close-ups and sheets for you. Paid to kie.ai, never to us."),{style:"margin-top:4px"}), Object.assign(el("p","sr-hint","🔍 Each new picture is checked for you: do the faces match your sheets, is it the same room? It adds less than 1¢ a picture. It can miss things, so always look for yourself."),{style:"margin-top:4px"}));
     const n=todo.length||sr.scenes.length; ec.append(engPick(srEngine(x), n, n+(n>1?" scenes":" scene"), async k=>{ await srSetEngine(x,k); const y=window.scrollY; if(!srRun) srDraw(); window.scrollTo(0,y); })); box.append(ec); }
   if(todo.length){
     const mk=el("div","sr-card hot"); mk.append(el("div","sr-q","✨ Make the "+todo.length+" missing picture"+(todo.length>1?"s":"")+" right here"));
     mk.append(Object.assign(el("p","sr-hint",ENG[srEngine(x)].name+": "+engMoney(ENG[srEngine(x)].cents*todo.length)+" for "+todo.length+". Build and keep your characters first, so each face stays the same. Tip: make one scene first and check the faces."),{style:"margin-top:4px"}));
-    const all=srBtn("✨ Make all "+todo.length+" here","sm", async()=>{ const run=srRunStart("Making your scene pictures…"); if(!run) return; all.disabled=true; let made=0; const eng=srEngine(x); try{ for(const s of todo){ if(run.stop) break; all.textContent="Making scene "+s.n+"…"; run.say("Making scene "+s.n+" · "+made+" of "+todo.length+" done"); const ok=await srMakeScene(x, e.n, s, null, eng); if(!ok) break; made++; } } finally { run.end(); } if(run.stop) toast("Stopped ✓ "+made+" of "+todo.length+" made"); else { const off=todo.filter(s=>{ const r=pcSeen[pcKey(x, e.n, s.n)]; return r && r.ok && !r.good; }).map(s=>s.n); if(off.length) toast("Take a look at scene"+(off.length>1?"s ":" ")+off.join(", ")); } all.disabled=false; all.textContent="✨ Make the rest here"; await srLoadScenes(); const y=window.scrollY; srDraw(); window.scrollTo(0,y); });
+    const all=srBtn("✨ Make all "+todo.length+" here","sm", async()=>{ const run=srRunStart("Making your scene pictures…"); if(!run) return; all.disabled=true; let made=0; const eng=srEngine(x), cks=[]; try{ for(const s of todo){ if(run.stop) break; all.textContent="Making scene "+s.n+"…"; run.say("Making scene "+s.n+" · "+made+" of "+todo.length+" done"); const ok=await srMakeScene(x, e.n, s, null, eng, cks); if(!ok) break; made++; } if(cks.length){ run.say("Checking the last pictures…"); await Promise.all(cks); } } finally { run.end(); } if(run.stop) toast("Stopped ✓ "+made+" of "+todo.length+" made"); else { const off=todo.filter(s=>{ const r=pcSeen[pcKey(x, e.n, s.n)]; return r && r.ok && !r.good; }).map(s=>s.n); if(off.length) toast("Take a look at scene"+(off.length>1?"s ":" ")+off.join(", ")); } all.disabled=false; all.textContent="✨ Make the rest here"; await srLoadScenes(); const y=window.scrollY; srDraw(); window.scrollTo(0,y); });
     const mr=el("div","sr-row"); mr.style.marginTop="10px"; mr.append(all); mk.append(mr); box.append(mk);
   }
   if(todo.length>1){
