@@ -18,6 +18,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { askKie, WHY } from "../_shared/kie_ai.ts";
 import { cast } from "./cast.ts";
+import { dayStart, LIMITS, mayGo, pocket, PRICE } from "./pocket.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
 const db = createClient(URL_, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
@@ -252,6 +253,21 @@ Deno.serve(async (req) => {
     return out(await cast(a.key, a.turns, a.look));
   }
 
+  // ---- pocket: Dramatina's "Just go" switch, her daily limit, and what she has spent today. Costs nothing. Host accounts only for now. ----
+  if (a.action === "pocket") {
+    const { data: host } = await asMember.rpc("is_admin");
+    if (host !== true) return out({ error: "Casting with Dramatina isn't open yet." }, 403);
+    if (a.on !== undefined || a.limit !== undefined) {
+      const row: Record<string, unknown> = { user_id: uid, updated_at: new Date().toISOString() };
+      if (a.on !== undefined) row.just_go = a.on === true;
+      if (a.limit !== undefined) { if (!LIMITS.includes(Number(a.limit))) return out({ error: "Pick one of the limits shown." }, 400); row.daily_cents = Number(a.limit); }
+      const { error } = await db.from("dramatina_settings").upsert(row, { onConflict: "user_id" });
+      if (error) return out({ error: "Couldn't save that. Tap again." });
+    }
+    const p = await pocket(db, uid, dayStart(a.day_start));
+    return out(p ? { ok: true, ...p } : { error: "I couldn't check today's spending. I'll ask before each picture." });
+  }
+
   // ---- describe: write her look (the "lock") from her sheet or face picture, so every prompt keeps her the same ----
   if (a.action === "describe") {
     const cid = String(a.character_id || "");
@@ -323,6 +339,13 @@ ${JSON.stringify(PICKS)}`;
     if ((count || 0) >= MAX_WORKING) return out({ error: `You have ${count} pictures cooking. Wait for one to finish, then tap again.` });
 
     const job: Record<string, unknown> = { user_id: uid, mode };
+    if (a.by === "dramatina") job.by_dramatina = true;
+    // "Just go": nobody tapped yes for this one, so it has to fit her daily limit. Pictures only, never video.
+    if (a.auto === true) {
+      const cents = PRICE[String(a.quality)], { data: host } = await asMember.rpc("is_admin");
+      if (host !== true || !job.by_dramatina || !cents || !["try_on", "change", "sheet"].includes(mode)) return out({ error: "I need your yes for that one.", why: "ask" });
+      if (!mayGo(await pocket(db, uid, dayStart(a.day_start)), cents)) return out({ error: "That would go past today's limit, so I need your yes first. Nothing was spent.", why: "ask" });
+    }
     let shoot: { id: string; title: string; scene: string; category: string | null; character_id: string | null; picture_path?: string | null } | null = null;
     if ((mode === "scene" || mode === "move") && a.shoot_id) {
       if (!UUID.test(String(a.shoot_id))) return out({ error: "That picture isn't in your Studio." }, 400);
@@ -456,7 +479,7 @@ ${JSON.stringify(PICKS)}`;
     // Claim the job so two checks at once don't save it twice.
     const { data: claim } = await db.from("make_jobs").update({ status: "done", updated_at: new Date().toISOString() }).eq("id", jid).eq("status", "working").select("id");
     if (!claim || !claim.length) return done();
-    const fail = async (why: string) => { await db.from("make_jobs").update({ status: "failed", error: why }).eq("id", jid); return done(); };
+    const fail = async (why: string) => { await db.from("make_jobs").update({ status: "failed", error: why, credits: used }).eq("id", jid); return done(); };
     let urls: string[] = [];
     try { urls = JSON.parse(r.data?.resultJson || "{}").resultUrls || []; } catch { urls = []; }
     const pic = urls[0] ? await grab(urls[0], j.mode === "move") : null;
