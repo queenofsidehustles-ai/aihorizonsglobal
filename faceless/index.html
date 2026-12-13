@@ -429,6 +429,21 @@ if (REF) BUY_PARAMS.set("client_reference_id", REF);
 if (PROMO) BUY_PARAMS.set("prefilled_promo_code", PROMO);
 const BUY_URL = STRIPE_LINK + (BUY_PARAMS.toString() ? "?" + BUY_PARAMS.toString() : "");
 document.querySelectorAll(".buy").forEach(b => { b.href = BUY_URL; });
+// Partner deal prices: when a known code arrives through a partner link, show the
+// discounted price on the page too, so buyers see it before checkout.
+// Add a line here for each new partner code (price must match the Stripe coupon).
+const PROMO_PRICES = { ENDI30: { price: 67, who: "Endi" } };
+const DEAL = PROMO_PRICES[PROMO];
+if (DEAL) { try {
+  const note = DEAL.who + "'s code";
+  document.querySelectorAll(".buy").forEach(b => {
+    b.innerHTML = "Start for $" + DEAL.price + " <small>with " + note + "</small>";
+  });
+  const pr = document.querySelector("#join .price");
+  if (pr) pr.innerHTML = '<s style="opacity:.45;font-size:.55em">$97</s> $' + DEAL.price;
+  const sub = document.querySelector("#join .price + .muted");
+  if (sub) sub.textContent = "one time · with " + note + " " + PROMO + ", applied at checkout";
+} catch(e){} }
 try{ const io=new IntersectionObserver(es=>es.forEach(e=>{const v=e.target; if(e.isIntersecting){v.preload="auto"; v.play().catch(()=>{});} else v.pause();}),{threshold:.35});
   document.querySelectorAll(".proof video").forEach(v=>io.observe(v)); }catch(e){}
 </script>
