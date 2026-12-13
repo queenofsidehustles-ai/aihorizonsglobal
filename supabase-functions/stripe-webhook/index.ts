@@ -127,7 +127,7 @@ async function recordPartnerSale(s: any) {
   const net = await netAfterFee(s);
   const { error } = await admin.rpc("record_commissions", { p_session: s.id, p_net: net });
   if (error) throw new Error(error.message);
-  // Same-day payout: send partner shares to their Stripe accounts right away.
+  // Partner shares are sent 3 days after the sale by the hourly payday schedule; this pays anything already due.
   const r = await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/partners`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")}` },

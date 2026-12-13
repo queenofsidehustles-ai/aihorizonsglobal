@@ -1,6 +1,7 @@
 // Dream Cast Studio partner program API.
 // Public:  click, invite            (no sign-in)
-// Partner: me, join, connect, stripe_login
+// Partner: me, accept_terms, join, connect, stripe_login
+// Schedule/webhook: payday, autopay
 // Owner:   owner, add, set_status, pay
 // All tables are locked by RLS; this function is the only way in.
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
@@ -9,7 +10,9 @@ const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE
 // Monica's two accounts always own the affiliate back office; PARTNER_OWNER_EMAILS can add more.
 const OWNER_EMAILS = [...new Set(["queenofsidehustles@gmail.com", "sosaidemo@gmail.com", ...(Deno.env.get("PARTNER_OWNER_EMAILS") ?? "").toLowerCase().split(",").map((s) => s.trim()).filter(Boolean)])];
 const SITE = "https://aihorizonsglobal.com";
-const HOLD_DAYS = 0; // same-day payouts: partners are paid right after each sale
+const HOLD_DAYS = 3; // each sale's share is sent 3 days after the sale (fraud and dispute window)
+// Bump this when partners/terms.html changes: every partner must accept the new version before their dashboard opens.
+const TERMS_VERSION = "2026-12-13";
 const CODE_RE = /^[a-z0-9][a-z0-9_-]{1,29}$/;
 const DAY = 86400000;
 
@@ -188,6 +191,7 @@ async function ownerData() {
       id: p.id, name: p.name, email: p.email, code: p.code, status: p.status, country: p.country, social: p.social,
       recruiter: p.recruiter_id ? byId[p.recruiter_id]?.name ?? "" : "", joined: p.created_at,
       payouts_enabled: p.payouts_enabled, stripe_connected: !!p.stripe_account,
+      terms_signed: termsDone(p) ? p.terms_accepted_at : null, terms_name: p.terms_signed_name ?? null,
       clicks: K.filter((k) => k.partner_id === p.id).length,
       sales: mine.filter((c) => c.role === "seller" && c.status !== "void").length,
       link: partnerLink(p.code), ...money(mine),
@@ -257,7 +261,20 @@ async function welcome(p: any): Promise<string> {
 }
 
 // ---------- payouts ----------
-async function payPartner(id: string, sourceCharge?: string) {
+// The charge behind a sale. Sending a share "from" that charge means Stripe moves it to the partner as soon as
+// the buyer's money clears, even while Stripe is still holding Dream Cast's own balance (new-account holds).
+async function chargeFor(session: string): Promise<string | undefined> {
+  const { data: pur } = await admin.from("purchases").select("payment_intent").eq("stripe_session_id", session).maybeSingle();
+  if (!pur?.payment_intent) return undefined;
+  try {
+    const pi = await stripe("GET", `payment_intents/${pur.payment_intent}`);
+    return typeof pi.latest_charge === "string" ? pi.latest_charge : pi.latest_charge?.id;
+  } catch (_) { return undefined; }
+}
+
+// One Stripe transfer per sale, each tied to that sale's charge. A refund or dispute claw-back is
+// taken out of the next sale that's big enough to cover it.
+async function payPartner(id: string) {
   const { data: p } = await admin.from("partners").select("*").eq("id", id).maybeSingle();
   if (!p) throw new Error("Partner not found");
   if (!p.stripe_account) throw new Error(`${p.name} hasn't set up payouts yet`);
@@ -266,33 +283,71 @@ async function payPartner(id: string, sourceCharge?: string) {
     if (!(a.payouts_enabled && a.capabilities?.transfers === "active")) throw new Error(`${p.name} hasn't finished Stripe setup yet`);
     await admin.from("partners").update({ payouts_enabled: true }).eq("id", id); p.payouts_enabled = true;
   }
-  const { data: comms } = await admin.from("commissions").select("id,amount_cents,status,created_at,role").eq("partner_id", id).eq("status", "pending");
+  const { data: comms } = await admin.from("commissions").select("id,amount_cents,status,created_at,role,purchase_session")
+    .eq("partner_id", id).eq("status", "pending").order("created_at");
   const ready = (comms ?? []).filter(isReady);
-  if (ready.reduce((s, c) => s + c.amount_cents, 0) < 100) return { name: p.name, paid_cents: 0, note: "Nothing ready to pay" };
-  const { data: payout, error } = await admin.from("partner_payouts").insert({ partner_id: id, amount_cents: 0, status: "sent" }).select().single();
-  if (error) throw new Error(error.message);
-  // Claim the lines first, so two payouts running at once can never pay the same sale twice.
-  const { data: claimed } = await admin.from("commissions").update({ status: "paid", payout_id: payout.id })
-    .in("id", ready.map((c) => c.id)).eq("status", "pending").select("id,amount_cents");
-  const total = (claimed ?? []).reduce((s, c) => s + c.amount_cents, 0);
-  const release = async (why: string) => {
-    if (claimed?.length) await admin.from("commissions").update({ status: "pending", payout_id: null }).in("id", claimed.map((c) => c.id));
-    await admin.from("partner_payouts").update({ status: "failed", error: why }).eq("id", payout.id);
-  };
-  if (total < 100) { await release("nothing left to pay"); return { name: p.name, paid_cents: 0, note: "Nothing ready to pay" }; }
-  try {
-    const t = await stripe("POST", "transfers", {
-      amount: total, currency: "usd", destination: p.stripe_account,
-      ...(sourceCharge ? { source_transaction: sourceCharge } : {}),
-      description: `Dream Cast Studio partner payout · ${p.name}`,
-      metadata: { partner_id: id, payout_id: payout.id },
-    }, `payout-${payout.id}`);
-    await admin.from("partner_payouts").update({ stripe_transfer_id: t.id, amount_cents: total }).eq("id", payout.id);
-    return { name: p.name, paid_cents: total };
-  } catch (e) {
-    await release(String((e as Error).message));
-    throw e;
+  const sales = new Map<string, any[]>();
+  for (const c of ready.filter((c) => c.amount_cents > 0)) sales.set(c.purchase_session, [...(sales.get(c.purchase_session) ?? []), c]);
+  const debts = ready.filter((c) => c.amount_cents < 0);
+  const plan = [...sales.entries()].map(([session, lines]) => ({ session, lines, amount: lines.reduce((s, c) => s + c.amount_cents, 0) }));
+  for (const d of debts) {
+    const g = plan.find((g) => g.amount + d.amount_cents >= 100);
+    if (g) { g.lines.push(d); g.amount += d.amount_cents; }
   }
+  let paid = 0;
+  const errors: string[] = [];
+  for (const g of plan.filter((g) => g.amount >= 100)) {
+    const { data: payout, error } = await admin.from("partner_payouts").insert({ partner_id: id, amount_cents: 0, status: "sent" }).select().single();
+    if (error) throw new Error(error.message);
+    // Claim the lines first, so two payouts running at once can never pay the same sale twice.
+    const { data: claimed } = await admin.from("commissions").update({ status: "paid", payout_id: payout.id })
+      .in("id", g.lines.map((c) => c.id)).eq("status", "pending").select("id,amount_cents");
+    const total = (claimed ?? []).reduce((s, c) => s + c.amount_cents, 0);
+    const release = async (why: string) => {
+      if (claimed?.length) await admin.from("commissions").update({ status: "pending", payout_id: null }).in("id", claimed.map((c) => c.id));
+      await admin.from("partner_payouts").update({ status: "failed", error: why }).eq("id", payout.id);
+    };
+    if ((claimed?.length ?? 0) !== g.lines.length || total < 100) { await release("already paid or changed"); continue; }
+    try {
+      const charge = await chargeFor(g.session);
+      const t = await stripe("POST", "transfers", {
+        amount: total, currency: "usd", destination: p.stripe_account,
+        ...(charge ? { source_transaction: charge } : {}),
+        transfer_group: g.session,
+        description: `Dream Cast Studio partner payout · ${p.name}`,
+        metadata: { partner_id: id, payout_id: payout.id, sale: g.session },
+      }, `payout-${payout.id}`);
+      await admin.from("partner_payouts").update({ stripe_transfer_id: t.id, amount_cents: total }).eq("id", payout.id);
+      paid += total;
+    } catch (e) {
+      await release(String((e as Error).message));
+      errors.push((e as Error).message);
+    }
+  }
+  if (!paid && errors.length) throw new Error(errors[0]);
+  return { name: p.name, paid_cents: paid, ...(paid ? {} : { note: "Nothing ready to pay" }), ...(errors.length ? { errors } : {}) };
+}
+
+async function payEveryone() {
+  const ids = ((await admin.from("partners").select("id").eq("payouts_enabled", true).eq("status", "approved")).data ?? []).map((x) => x.id);
+  const results = [];
+  for (const id of ids) {
+    try { results.push(await payPartner(id)); } catch (e) { results.push({ id, error: (e as Error).message }); }
+  }
+  return results;
+}
+
+const termsDone = (p: any) => !!p.terms_accepted_at && p.terms_version === TERMS_VERSION;
+async function logTerms(p: any, signedName: string, req: Request) {
+  const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || null;
+  const row = {
+    terms_accepted_at: new Date().toISOString(), terms_version: TERMS_VERSION, terms_signed_name: signedName,
+  };
+  await admin.from("partners").update(row).eq("id", p.id);
+  await admin.from("partner_terms_log").insert({
+    partner_id: p.id, email: p.email, version: TERMS_VERSION, signed_name: signedName,
+    ip, user_agent: (req.headers.get("user-agent") ?? "").slice(0, 300) || null,
+  });
 }
 
 // ---------- router ----------
@@ -320,26 +375,17 @@ Deno.serve(async (req) => {
       return json({ ok: true, name: p.name.split(/\s+/)[0] });
     }
 
-    // ----- internal: same-day payout right after a sale (called by stripe-webhook) -----
-    if (action === "autopay") {
+    // ----- internal: payouts run by the hourly schedule (x-cron-key) or the Stripe webhook (service key) -----
+    if (action === "autopay" || action === "payday") {
       const auth = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
-      if (!auth || auth !== Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")) return fail("Not allowed", 403);
-      const session = String(body.session ?? "");
-      const { data: rows } = await admin.from("commissions").select("partner_id").eq("purchase_session", session).eq("status", "pending").not("partner_id", "is", null);
-      let charge: string | undefined;
-      const { data: pur } = await admin.from("purchases").select("payment_intent").eq("stripe_session_id", session).maybeSingle();
-      if (pur?.payment_intent) {
-        try { const pi = await stripe("GET", `payment_intents/${pur.payment_intent}`); charge = typeof pi.latest_charge === "string" ? pi.latest_charge : pi.latest_charge?.id; } catch (_) { /* pay from balance instead */ }
+      const cronKey = req.headers.get("x-cron-key");
+      let ok = !!auth && auth === Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+      if (!ok && cronKey) {
+        const { data: k } = await admin.from("hot_private").select("cron_key").eq("id", 1).maybeSingle();
+        ok = !!k?.cron_key && cronKey === k.cron_key;
       }
-      const results = [];
-      for (const id of [...new Set((rows ?? []).map((r) => r.partner_id))]) {
-        try { results.push(await payPartner(id, charge)); }
-        catch (_) {
-          // Fall back to paying from the available balance (e.g. backlog larger than this sale).
-          try { results.push(await payPartner(id)); } catch (e) { results.push({ id, error: (e as Error).message }); }
-        }
-      }
-      return json({ ok: true, results });
+      if (!ok) return fail("Not allowed", 403);
+      return json({ ok: true, results: await payEveryone() });
     }
 
     // ----- signed in -----
@@ -350,9 +396,23 @@ Deno.serve(async (req) => {
     if (action === "me") {
       const { data: p } = await admin.from("partners").select("*").eq("email", user.email).maybeSingle();
       const out: any = { email: user.email, owner };
-      if (p) out.dashboard = await partnerData(await refreshStripe(p));
+      if (p && p.status !== "declined" && !termsDone(p)) {
+        out.needs_terms = { name: p.name, version: TERMS_VERSION, updated: !!p.terms_accepted_at };
+      } else if (p) out.dashboard = await partnerData(await refreshStripe(p));
       if (owner && body.view !== "partner") out.ownerData = await ownerData();
       return json(out);
+    }
+
+    if (action === "accept_terms") {
+      const { data: p } = await admin.from("partners").select("*").eq("email", user.email).maybeSingle();
+      if (!p) return fail("No partner account");
+      const signed = String(body.signed_name ?? "").trim().replace(/\s+/g, " ").slice(0, 80);
+      if (signed.length < 3 || !signed.includes(" ")) return fail("Type your full legal name to sign");
+      if (!body.agree) return fail("Tick the box to agree to the partner terms");
+      if (String(body.version ?? "") !== TERMS_VERSION) return fail("The terms were just updated. Reload the page to read the new version.");
+      await logTerms(p, signed, req);
+      try { await admin.rpc("text_monica", { p_agent: "Partners", p_body: `${p.name} signed the Dream Cast partner terms (version ${TERMS_VERSION}) as "${signed}".` }); } catch (_) { /* optional */ }
+      return json({ ok: true });
     }
 
     if (action === "join") {
@@ -370,13 +430,13 @@ Deno.serve(async (req) => {
         const { data: r } = await admin.from("partners").select("id,status,recruiter_id").eq("code", by).maybeSingle();
         if (r && r.status === "approved" && !r.recruiter_id) recruiter_id = r.id; // two levels only
       }
-      const { error } = await admin.from("partners").insert({
+      const { data: created, error } = await admin.from("partners").insert({
         email: user.email, name, code, recruiter_id,
         country: String(body.country ?? "US").toUpperCase().slice(0, 2),
         social: String(body.social ?? "").trim().slice(0, 120) || null,
-        terms_accepted_at: new Date().toISOString(),
-      });
+      }).select().single();
       if (error) return fail(error.code === "23505" ? "That link name is taken. Try another." : error.message);
+      await logTerms(created, name, req);
       try { await admin.rpc("text_monica", { p_agent: "Partners", p_body: `New Dream Cast partner request: ${name} (${user.email}), link name "${code}". Approve in your partner dashboard.` }); } catch (_) { /* text is optional */ }
       return json({ ok: true });
     }
@@ -385,6 +445,7 @@ Deno.serve(async (req) => {
       const { data: p } = await admin.from("partners").select("*").eq("email", user.email).maybeSingle();
       if (!p) return fail("No partner account");
       if (p.status !== "approved") return fail("You can set up payouts once Monica approves you");
+      if (!termsDone(p)) return fail("Please accept the partner terms first");
       if (action === "stripe_login") {
         if (!p.stripe_account) return fail("Set up payouts first");
         const l = await stripe("POST", `accounts/${p.stripe_account}/login_links`);
@@ -451,14 +512,9 @@ Deno.serve(async (req) => {
     }
 
     if (action === "pay") {
-      const ids: string[] = body.all
-        ? ((await admin.from("partners").select("id").eq("payouts_enabled", true)).data ?? []).map((x) => x.id)
-        : [String(body.id)];
-      const results = [];
-      for (const id of ids) {
-        try { results.push(await payPartner(id)); } catch (e) { results.push({ id, error: (e as Error).message }); }
-      }
-      return json({ ok: true, results });
+      if (body.all) return json({ ok: true, results: await payEveryone() });
+      try { return json({ ok: true, results: [await payPartner(String(body.id))] }); }
+      catch (e) { return json({ ok: true, results: [{ id: body.id, error: (e as Error).message }] }); }
     }
 
     return fail("Unknown action");

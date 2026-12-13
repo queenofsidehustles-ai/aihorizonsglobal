@@ -404,7 +404,16 @@ function partnerRef(){
   return "";
 }
 const REF = partnerRef();
-const BUY_URL = STRIPE_LINK + (REF ? "?client_reference_id=" + encodeURIComponent(REF) : "");
+// Discount links: ?ref=code&promo=CODE fills in the partner's discount code at checkout.
+const PROMO = (() => { try {
+  const q = new URLSearchParams(location.search).get("promo");
+  if (q && /^[A-Za-z0-9_-]{2,40}$/.test(q)) { sessionStorage.setItem("dc_promo", q.toUpperCase()); }
+  return sessionStorage.getItem("dc_promo") || "";
+} catch(e){ return ""; } })();
+const BUY_PARAMS = new URLSearchParams();
+if (REF) BUY_PARAMS.set("client_reference_id", REF);
+if (PROMO) BUY_PARAMS.set("prefilled_promo_code", PROMO);
+const BUY_URL = STRIPE_LINK + (BUY_PARAMS.toString() ? "?" + BUY_PARAMS.toString() : "");
 document.querySelectorAll(".buy").forEach(b => { b.href = BUY_URL; });
 try{ const io=new IntersectionObserver(es=>es.forEach(e=>{const v=e.target; if(e.isIntersecting){v.preload="auto"; v.play().catch(()=>{});} else v.pause();}),{threshold:.35});
   document.querySelectorAll(".proof video").forEach(v=>io.observe(v)); }catch(e){}

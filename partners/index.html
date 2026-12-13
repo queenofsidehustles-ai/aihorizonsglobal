@@ -42,6 +42,11 @@ label{display:block;font-weight:600;font-size:13px;margin:12px 0 4px;text-align:
 .msg{font-size:13px;margin-top:10px;color:var(--muted)}.msg.err{color:var(--bad)}
 .check{display:flex;gap:10px;align-items:flex-start;text-align:left;font-weight:400;font-size:13px;margin-top:14px}
 .check input{margin-top:3px;width:18px;height:18px;accent-color:var(--pink)}
+.gate.wide{max-width:760px}
+.termsFrame{width:100%;height:52vh;min-height:320px;border:1px solid #e6e1ec;border-radius:12px;background:#fff;margin:10px 0 4px}
+.steps{display:grid;gap:12px;margin:0;padding:0;list-style:none;counter-reset:s}
+.steps li{counter-increment:s;display:flex;gap:12px;align-items:flex-start}
+.steps li::before{content:counter(s);flex:none;width:28px;height:28px;border-radius:50%;background:var(--pink);color:#fff;font-weight:700;display:grid;place-items:center;font-size:14px}
 .tabs{display:flex;gap:6px;overflow-x:auto;padding:4px;background:#fff;border:1px solid var(--line);border-radius:14px;margin:14px 0 18px;scrollbar-width:none}
 .tabs button{border:0;background:none;border-radius:10px;padding:9px 14px;font-weight:600;color:var(--muted);cursor:pointer;white-space:nowrap}
 .tabs button[aria-selected=true]{background:var(--grad);color:#fff}
@@ -130,6 +135,22 @@ tr:last-child td{border-bottom:0}
     </div>
   </section>
 
+  <!-- Sign the partner terms (first sign-in, and again whenever the terms change) -->
+  <section class="gate wide" id="gateTerms" hidden>
+    <div class="card" style="text-align:left">
+      <span class="chip">Step 1 of 2 · Partner agreement</span>
+      <h1 id="tHello">Welcome! Read and sign your partner agreement</h1>
+      <p class="sub" id="tLine">Before your dashboard opens, please read the Dream Cast Studio Partner Terms below and sign them.</p>
+      <iframe class="termsFrame" src="/partners/terms.html" title="Dream Cast Studio Partner Terms"></iframe>
+      <p class="mini"><a href="/partners/terms.html" target="_blank">Open the terms in a new tab</a></p>
+      <label for="tName">Type your full legal name to sign</label>
+      <input type="text" id="tName" maxlength="80" autocomplete="name">
+      <label class="check"><input type="checkbox" id="tAgree"> <span>I've read the Dream Cast Studio Partner Terms and I agree to them. I understand that typing my name and tapping "I agree" is my electronic signature.</span></label>
+      <button class="btn" id="tBtn" style="width:100%;margin-top:16px">I agree, open my dashboard</button>
+      <p class="msg" id="tMsg"></p>
+    </div>
+  </section>
+
   <!-- Waiting for approval -->
   <section class="gate" id="gatePending" hidden>
     <div class="card">
@@ -201,7 +222,7 @@ async function api(action, data={}){
   return j;
 }
 
-function show(id){ for(const s of ["gateSignin","gateJoin","gatePending","appPartner","appOwner"]) $(s).hidden = s!==id; }
+function show(id){ for(const s of ["gateSignin","gateJoin","gateTerms","gatePending","appPartner","appOwner"]) $(s).hidden = s!==id; }
 
 // ---------- sign in ----------
 $("googleBtn").onclick = async () => {
@@ -238,9 +259,26 @@ async function load(){
   catch(e){ $("loadMsg").textContent = e.message; return; }
   $("loadMsg").textContent = "";
   if (me.owner && ownerMode) return renderOwner();
+  if (me.needs_terms) return renderTerms();
   if (!me.dashboard) return renderJoin();
   if (me.dashboard.partner.status === "pending") { $("pendLink").textContent = me.dashboard.partner.link; return show("gatePending"); }
   renderPartner();
+}
+
+// ---------- sign the terms ----------
+function renderTerms(){
+  show("gateTerms");
+  const t = me.needs_terms;
+  $("tHello").textContent = t.updated ? "Our partner terms were updated" : "Welcome, " + t.name.split(" ")[0] + "! Read and sign your partner agreement";
+  if (t.updated) $("tLine").textContent = "Please read the new version below and sign it to keep using your dashboard.";
+  if (!$("tName").value) $("tName").value = t.name;
+  $("tBtn").onclick = async () => {
+    $("tBtn").disabled = true; $("tMsg").className="msg"; $("tMsg").textContent="Saving your signature…";
+    try {
+      await api("accept_terms",{ signed_name:$("tName").value, agree:$("tAgree").checked, version:t.version });
+      $("tMsg").textContent=""; view="howto"; await load(); toast("Signed. Welcome to the team!");
+    } catch(e){ $("tMsg").className="msg err"; $("tMsg").textContent=e.message; $("tBtn").disabled=false; }
+  };
 }
 
 // ---------- apply ----------
@@ -334,7 +372,7 @@ function renderPartner(){
   if(!p.payouts_enabled && p.stripe_connected) $("payBannerText").textContent = "You started Stripe setup. Finish it so payouts can reach you.";
   document.querySelectorAll("[data-connect]").forEach(b=>b.onclick=connect);
   if (me.owner) { $("pRole").textContent += " · you're the owner"; }
-  const items = [["overview","Overview"],["sales","Sales"]]; if(p.can_recruit) items.push(["team","My team"]); items.push(["share","Share kit"],["payouts","Payouts"]);
+  const items = [["overview","Overview"],["sales","Sales"]]; if(p.can_recruit) items.push(["team","My team"]); items.push(["share","Share kit"],["payouts","Payouts"],["howto","How it works"]);
   if (me.owner) items.push(["owner","Owner view →"]);
   const pick = k => { if(k==="owner"){ ownerMode=true; load(); return; } view=k; tabs("pTabs",items,k,pick); drawPartner(k); };
   pick(view && items.some(i=>i[0]===view) ? view : "overview");
@@ -345,7 +383,7 @@ function drawPartner(k){
     v.append(el("div",{class:"stats"},
       statCard("Earned", usd(s.earned), `${s.sales} sale${s.sales===1?"":"s"}${p.can_recruit?` · ${s.team_sales} from your team`:""}`),
       statCard("Sales", String(s.sales), p.can_recruit?`${s.team_sales} more from your team`:"Through your link"),
-      statCard("Not paid yet", usd(s.ready+s.waiting+s.held), p.payouts_enabled?"Sent to Stripe right after each sale":"Set up payouts to receive it"),
+      statCard("Not paid yet", usd(s.ready+s.waiting+s.held), p.payouts_enabled?"Sent to Stripe 3 days after each sale":"Set up payouts to receive it"),
       statCard("Paid to you", usd(s.paid), "All time"),
       statCard("Link clicks", s.clicks.toLocaleString(), s.clicks?`${s.conversion}% bought`:"Last 12 months")));
     const right = el("div",{class:"card"}, el("h2",{text:"Your link"}), linkBox(p.link),
@@ -373,13 +411,26 @@ function drawPartner(k){
       el("p",{class:"mini"},"Tip: say plainly that you earn from this link (for example #ad or \"affiliate link\"). It's required, and it builds trust."),
       el("h2",{text:"Ready-made captions",style:"margin-top:18px"}), capCard(cap1), capCard(cap2), capCard(cap3)));
   }
+  if(k==="howto"){
+    const li = (b, t) => el("li",null, el("div",null, el("b",{text:b}), el("div",{class:"mini",text:t})));
+    v.append(el("div",{class:"card"}, el("h2",{text:"How the Dream Cast partner program works"}),
+      el("ol",{class:"steps"},
+        li("Share your link", "Post it in your bio, posts, lives, emails and groups. Say it's an affiliate link (#ad)."),
+        li("Someone buys Dream Cast Studio ($97)", "It counts as your sale if they buy within 60 days of tapping your link, on the same phone or computer."),
+        li("You earn 50%", "50% of what's left after Stripe's fee: about $46.95 on a $97 sale. On a discounted sale, 50% of the lower price."),
+        li("You get paid through Stripe", "Your share is sent to your Stripe account 3 days after the sale, then to your bank. Set up payouts once on the Payouts tab."),
+        p.can_recruit ? li("Build a team (optional)", "Invite people with your recruit link. They keep 50% of their sales, you get 25% and Monica gets 25%.") : null),
+      el("h2",{text:"Your link",style:"margin-top:18px"}), linkBox(p.link),
+      el("p",{class:"mini"},"Dream Cast Studio is a one-time purchase and a non-refundable digital product. If a sale is still refunded or disputed, its commission is cancelled."),
+      el("p",{class:"mini"}, "Your signed agreement: ", el("a",{href:"/partners/terms.html",target:"_blank",text:"Dream Cast Studio Partner Terms"}), ". Questions? Email admin@yaamansa.com.")));
+  }
   if(k==="payouts"){
     const stripeBox = el("div",{class:"card"}, el("h2",{text:"Payout setup"}),
       p.payouts_enabled ? el("p",null, statusChip("approved"), " Stripe is set up. Payouts land in your bank account.")
                         : el("p",null, "Payouts are sent by Stripe straight to your bank. Set it up once and you're done."),
       p.payouts_enabled ? el("button",{class:"btn ghost",onclick:stripeLogin},"Open my Stripe payouts")
                         : el("button",{class:"btn",onclick:connect}, p.stripe_connected?"Finish Stripe setup":"Set up payouts"),
-      el("p",{class:"mini",style:"margin-top:10px"},"Your share is sent to your Stripe account automatically, the same day as each sale. Stripe then deposits it in your bank on its normal schedule. If a sale is refunded or disputed later, that amount comes out of your next payout."));
+      el("p",{class:"mini",style:"margin-top:10px"},"Your share of each sale is sent to your Stripe account automatically, 3 days after the sale. If Stripe is still holding the buyer's payment, your share follows it as soon as Stripe releases it. Stripe then deposits it in your bank on its normal schedule. If a sale is refunded or disputed later, that amount comes out of your next payout."));
     v.append(stripeBox);
     v.append(el("div",{class:"card",style:"margin-top:16px"}, el("h2",{text:"Payout history"}), table([
       {h:"Date",f:r=>day(r.created_at)},{h:"Amount",n:1,f:r=>usd(r.amount_cents)},{h:"Status",f:r=>r.status==="sent"?statusChip("paid"):el("span",{class:"chip bad",text:"Failed"})}],
@@ -430,6 +481,7 @@ function drawOwner(k){
       {h:"Link name",f:r=>r.code},
       {h:"Recruited by",f:r=>r.recruiter||"You"},
       {h:"Status",f:r=>statusChip(r.status)},
+      {h:"Terms",f:r=>r.terms_signed?el("span",{class:"chip ok",title:"Signed as "+(r.terms_name||""),text:"Signed "+day(r.terms_signed)}):el("span",{class:"chip gray",text:"Not signed"})},
       {h:"Clicks",n:1,f:r=>r.clicks},{h:"Sales",n:1,f:r=>r.sales},
       {h:"Ready",n:1,f:r=>usd(r.ready)},{h:"Paid",n:1,f:r=>usd(r.paid)},
       {h:"Payouts",f:r=>r.payouts_enabled?el("span",{class:"chip ok",text:"Stripe ✓"}):el("span",{class:"chip gray",text:r.stripe_connected?"Not finished":"Not set up"})},
@@ -462,7 +514,7 @@ function drawOwner(k){
         msg.textContent=""; view="partners"; await load(); toast("Added · "+(r.welcome||"")+". Copy their link from the Partners list.");
       }catch(err){ msg.className="msg err"; msg.textContent=err.message; e.currentTarget.disabled=false; } }},"Add partner");
     v.append(el("div",{class:"card",style:"max-width:560px"}, el("h2",{text:"Add a partner yourself"}),
-      el("p",{class:"mini"},"Use this for partners you've already agreed terms with, like Endi. They're approved right away. They sign in at aihorizonsglobal.com/partners with this email to see their dashboard."),
+      el("p",{class:"mini"},"They're approved right away. The first time they sign in at aihorizonsglobal.com/partners with this email, they must read and sign the partner terms before their dashboard opens."),
       el("label",{for:"aName",text:"Name"}), f.name, el("label",{for:"aEmail",text:"Email they'll sign in with"}), f.email,
       el("label",{for:"aCode",text:"Link name"}), f.code, el("label",{for:"aRec",text:"Recruited by"}), f.rec,
       el("label",{for:"aCountry",text:"Country"}), f.country, go, msg));
