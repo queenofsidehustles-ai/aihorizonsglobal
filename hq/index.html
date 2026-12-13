@@ -2015,9 +2015,9 @@ async function srLoad(){
 }
 async function srLoadScenes(){
   if(!sr.cur) return; const cols="id,n,place,who,line,action,picture_prompt,film_prompt,picture_path,filmed";
-  let { data, error } = await sb.from("story_scenes").select(cols+",clip_path").eq("series_id", sr.cur.id).eq("episode", sr.ep).order("n");
+  let { data, error } = await sb.from("story_scenes").select(cols+",clip_path,picture_check").eq("series_id", sr.cur.id).eq("episode", sr.ep).order("n");
   if(error) ({ data } = await sb.from("story_scenes").select(cols).eq("series_id", sr.cur.id).eq("episode", sr.ep).order("n"));
-  sr.scenes = data || [];
+  sr.scenes = data || []; sr.scenes.forEach(s=>{ const k=pcKey(sr.cur, sr.ep, s.n); if(pcSeen[k] && pcSeen[k].ok) delete pcSeen[k]; }); // what's saved on the card is the latest
   await Promise.all(sr.scenes.filter(s=>s.clip_path).map(async s=>{ const hit=sr.urls[s.clip_path]; if(hit && hit.at>Date.now()-3000000) return;
     try{ const { data } = await sb.storage.from("my-videos").createSignedUrl(s.clip_path, 3600); if(data&&data.signedUrl) sr.urls[s.clip_path]={url:data.signedUrl, at:Date.now()}; }catch(e){} }));
   await Promise.all(sr.scenes.filter(s=>s.picture_path).map(async s=>{ const hit=sr.urls[s.picture_path]; if(hit && hit.at>Date.now()-3000000) return;
@@ -2267,7 +2267,7 @@ async function srMakeScene(x, epn, s, say, eng){
   const t0=Date.now();
   for(let i=0;i<120;i++){ await mkSleep(i<2?7000:4000);
     let c; try{ c=await ssCall({ action:"check", task_id:st.task_id, ...base }); }catch(e){ continue; }
-    if(c.status==="done"){ delete pcSeen[pcKey(x, epn, s.n)]; if(await pcOpen()){ if(say) say("Checking the faces and the room…"); await pcCheck(x, epn, s); } if(say) say(""); return true; }
+    if(c.status==="done"){ delete pcSeen[pcKey(x, epn, s.n)]; delete sr.urls[s.picture_path]; /* same path, new picture: get a fresh link */ if(await pcOpen()){ if(say) say("Checking the faces and the room…"); await pcCheck(x, epn, s); } if(say) say(""); return true; }
     if(c.status==="failed" || (c.error && !c.status)){ if(say) say(""); mkErr(c.error||"That one didn't work. Tap again. It cost nothing."); return false; }
     if(say) say("Making it… "+Math.round((Date.now()-t0)/1000)+"s"); }
   if(say) say("Still cooking. Tap I'm back. Check now in a minute."); return false;
@@ -2282,7 +2282,7 @@ async function pcCheck(x, epn, s){
   return pcSeen[k];
 }
 function pcNote(x, epn, s){
-  const r=pcSeen[pcKey(x, epn, s.n)]; if(!r) return null;
+  const r=pcSeen[pcKey(x, epn, s.n)] || s.picture_check; if(!r) return null;
   const b=el("div"); b.dataset.pc=s.n; b.setAttribute("role","status"); b.style.cssText="margin-top:8px;padding:10px 12px;border-radius:12px;font-size:14px;line-height:1.45;border:1px solid "+(r.error?"#d9cfe0;background:#faf7fb":r.good?"#bfe3cd;background:#f0faf4":"#f0cf8a;background:#fff8e8");
   if(r.error) b.append(r.error);
   else if(r.good) b.append(Object.assign(el("b",null,"✓ Looks good. "),{style:"color:#1d7a46"}), r.checked.people.length?"Faces"+(r.checked.room?" and room":"")+" match.":r.checked.room?"The room matches.":"It fits the scene.");
