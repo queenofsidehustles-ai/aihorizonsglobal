@@ -397,7 +397,7 @@ async function callTool(name: string, a: Record<string, unknown>, chars: Char[],
         const oldFace = !!(c.sheet_path && c.face_path && !c.face_path.includes("/face/"));
         const { error } = await db.from("characters").update({ sheet_path: path, ...(oldFace ? { face_path: null } : {}), status: "kept", engine: "gpt", updated_at: new Date().toISOString() }).eq("id", c.id).eq("user_id", uid);
         if (error) return fail;
-        return `Saved ✓ ${c.name}'s sheet now shows in Dream Cast Studio under Your characters. Tell her that in one happy line. Then tell her: in every new chat, tap + → Add from library, type ${c.name} and tap her sheet (no downloading). End with: "➡️ Next step: pick scenes in Step 2 of your studio, then say **Make my shoot list**."`;
+        return `Saved ✓ ${c.name}'s sheet now shows on ${c.name}'s own page in Dream Cast Studio, under My cast. Tell her that in one happy line. Then tell her: in every new chat, tap + → Add from library, type ${c.name} and tap her sheet (no downloading). End with: "➡️ Next step: pick scenes in Step 2 of your studio, then say **Make my shoot list**."`;
       } catch { return fail; }
     }
     case "my_story_brief": {

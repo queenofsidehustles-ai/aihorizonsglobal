@@ -282,7 +282,7 @@ function whoOptions(q){
 function drawWho(){
   const b=$("#bridge"); if(!BR||!b) return;
   const g=$("#gptBtn"); if(g) g.hidden=true;
-  b.innerHTML=(BR.picker?"":CH.length?`<div class="who"><label for="whoSel"><b>Who's in the shoot?</b></label><input id="whoFind" type="search" placeholder="🔍 Type a name" autocomplete="off" aria-label="Find a character by name"><select id="whoSel">${whoOptions()}</select></div>`:`<p class="howto">Make your character first in <b>Dream Cast studio → 1 · Your character</b>, then come back here.</p>`)+`<p class="howto tiny-how">Pictures land in <b>My creations</b>, made with your own kie.ai key. Prefer ChatGPT? Tap <b>+ Add to shoot list</b> and tell Dream Cast: <b>Make my shoot list</b>.</p>`;
+  b.innerHTML=(BR.picker?"":CH.length?`<div class="who"><label for="whoSel"><b>Who's in the shoot?</b></label><input id="whoFind" type="search" placeholder="🔍 Type a name" autocomplete="off" aria-label="Find a character by name"><select id="whoSel">${whoOptions()}</select></div>`:`<p class="howto">Make your character first in <b>Dream Cast studio → 1 · My cast</b>, then come back here.</p>`)+`<p class="howto tiny-how">Pictures land in <b>My creations</b>, made with your own kie.ai key. Prefer ChatGPT? Tap <b>+ Add to shoot list</b> and tell Dream Cast: <b>Make my shoot list</b>.</p>`;
 }
 const TALK=new Set(["Sunday Reset"]);
 const SOUND=new Set(["A Taste of Yesterday · Ep 1","A Taste of Yesterday · Ep 2","Behind the Mic","Brunch Is Over","The Red Dress Stare","You Need to Hear This","Who Was Before Me?","The Guest List","I Built a Life","That's My Signature","She's Coming in 2 Hours","Who Is This Man?","Not Your Father by Blood","The Same Man","I Can't Marry You"]);
@@ -323,7 +323,7 @@ function copy(text,btn){
 }
 function fb(text,ok,bad){const a=$("#fb");a.value=text;a.select();let done=false;try{done=document.execCommand("copy")}catch(e){} done?ok():bad();}
 async function shoot(btn){
-  if(!BR) return; if(!WHO){ toastMsg("Make your character first in Dream Cast studio → 1 · Your character"); return; }
+  if(!BR) return; if(!WHO){ toastMsg("Make your character first in Dream Cast studio → 1 · My cast"); return; }
   const it=cur.items[+btn.dataset.shoot]; btn.disabled=true;
   let ok=false; try{ ok=await BR.add(it[0], picPrompt(it), cur.name, WHO.id, KIT(it[0])); }catch(e){}
   btn.disabled=false;
@@ -332,7 +332,7 @@ async function shoot(btn){
 }
 // Make it here: the picture is made in the Studio with her own kie.ai key and lands in My creations.
 async function makeHere(btn){
-  if(!BR||!BR.make) return; if(!WHO){ toastMsg("Make your character first in Dream Cast studio → 1 · Your character"); return; }
+  if(!BR||!BR.make) return; if(!WHO){ toastMsg("Make your character first in Dream Cast studio → 1 · My cast"); return; }
   const it=cur.items[+btn.dataset.make], label=btn.innerHTML; btn.disabled=true;
   let r=null; try{ r=await BR.make(it[0], picPrompt(it), cur.name, WHO.id, btn.dataset.gpt?"gpt":"", t=>{ if(t) btn.textContent=t; else btn.innerHTML=label; }); }catch(e){}
   btn.disabled=false; btn.innerHTML=label;
