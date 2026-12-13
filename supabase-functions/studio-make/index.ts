@@ -17,6 +17,7 @@
 //   check   {key, job_id}                           → asks kie.ai if it's ready; when ready, saves it and returns its link
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { askKie, WHY } from "../_shared/kie_ai.ts";
+import { cast } from "./cast.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
 const db = createClient(URL_, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
@@ -242,6 +243,13 @@ Deno.serve(async (req) => {
     if (error) { await db.storage.from("scene-pictures").remove([path]); return out({ error: "Couldn't save it. Tap again." }); }
     if (a.as_face) await db.from("characters").update({ face_path: path, updated_at: new Date().toISOString() }).eq("id", cid).eq("user_id", uid);
     return out({ ok: true, id: row.id });
+  }
+
+  // ---- cast: Dramatina's casting talk. Only the two host accounts for now; opening it to members means removing this check. ----
+  if (a.action === "cast") {
+    const { data: host } = await asMember.rpc("is_admin");
+    if (host !== true) return out({ error: "Casting with Dramatina isn't open yet." }, 403);
+    return out(await cast(a.key, a.turns, a.look));
   }
 
   // ---- describe: write her look (the "lock") from her sheet or face picture, so every prompt keeps her the same ----
