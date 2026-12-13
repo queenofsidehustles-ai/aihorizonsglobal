@@ -4847,6 +4847,21 @@ body.dm-open #dmFab,body.dm-touring #dmFab{display:none}
 #dmTip .dm-k{margin-bottom:6px}
 #dmTip .dm-row button{padding:8px 14px;border-radius:10px;border:1.5px solid #7a0f55;background:#fff;color:#7a0f55;font:700 14px system-ui;cursor:pointer}
 #dmTip .dm-row button.go{background:#7a0f55;color:#fff}
+#dmPanel .dc-chat{display:flex;flex-direction:column;gap:8px;padding:14px 16px}
+#dmPanel .dc-b{max-width:88%;padding:10px 13px;border-radius:16px 16px 16px 4px;background:#f7eef4;color:#241a2b;font-size:16px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}
+#dmPanel .dc-b.you{align-self:flex-end;background:#7a0f55;color:#fff;border-radius:16px 16px 4px 16px}
+#dmPanel .dc-pic{width:min(250px,80%);border-radius:14px;display:block;background:#f0e8ed}
+#dmPanel .dc-foot{position:sticky;bottom:0;background:#fff;border-top:1px solid #f0e8ed;padding:12px 16px}
+#dmPanel .dc-foot textarea,#dmPanel .dc-card input{width:100%;box-sizing:border-box;border-radius:12px;border:1.5px solid #cdbdc8;padding:10px;font:16px/1.4 system-ui;color:#241a2b;background:#fff}
+#dmPanel .dc-foot textarea{min-height:56px;resize:vertical}
+#dmPanel .dc-card{border:2px solid #e3b75a;border-radius:16px;padding:13px;background:#fffaf0;font-size:15px;line-height:1.45}
+#dmPanel .dc-card label{display:block;font-weight:700;margin:8px 0 4px}
+#dmPanel .dc-cost{font-weight:700;margin-top:10px}
+#dmPanel .dc-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+#dmPanel .dc-row button{min-height:44px;padding:9px 15px;border-radius:12px;border:1.5px solid #7a0f55;background:#fff;color:#7a0f55;font:700 15px system-ui;cursor:pointer}
+#dmPanel .dc-row button.go{background:#7a0f55;color:#fff}
+#dmPanel .dc-row button.on{background:#c0173f;border-color:#c0173f;color:#fff}
+#dmPanel .dc-row button:disabled{opacity:.55;cursor:default}
 #dmTip .dm-row .dm-skip{margin-left:auto;border:0;background:none;color:#6b6070;font-weight:600}
 @media (prefers-reduced-motion:reduce){#dmSpot{transition:none}}
 #dmRing{position:fixed;z-index:58;border-radius:14px;pointer-events:none;display:none;box-shadow:0 0 0 3px #e3b75a,0 0 0 9px rgba(227,183,90,.3);animation:dmPulse 1.6s ease-in-out infinite}
@@ -5073,8 +5088,8 @@ body.dm-open #dmRing,body.dm-open #dmHint,body.dm-touring #dmRing,body.dm-tourin
   }
 
   // ---- panel
-  function closePanel(){ $("dmPanel").hidden=true; document.body.classList.remove("dm-open"); $("dmFab").setAttribute("aria-expanded","false"); setTimeout(()=>{ try{ gRefresh(); }catch(e){} },300); }
-  function openPanel(){ draw(); $("dmPanel").hidden=false; document.body.classList.add("dm-open"); try{ gHide(); }catch(e){} $("dmFab").setAttribute("aria-expanded","true"); }
+  function closePanel(){ castQuiet(); $("dmPanel").hidden=true; document.body.classList.remove("dm-open"); $("dmFab").setAttribute("aria-expanded","false"); setTimeout(()=>{ try{ gRefresh(); }catch(e){} },300); }
+  function openPanel(){ $("dmPanel").hidden=false; draw(); castCheck(); document.body.classList.add("dm-open"); try{ gHide(); }catch(e){} $("dmFab").setAttribute("aria-expanded","true"); }
   $("dmFab").onclick=openPanel;
   function seeList(){ const rs=roots(); if(!rs.length) return []; const out=[]; const seen=new Set();
     rs.forEach(p=>p.querySelectorAll("button,a.btn,a.sr-btn,summary,.door,.cr-card").forEach(e=>{ if(!vis(e)) return; const t=(e.textContent||"").replace(/\s+/g," ").trim(); if(t.length<2||t.length>60||seen.has(t)) return; seen.add(t); out.push(t); }));
@@ -5092,6 +5107,8 @@ body.dm-open #dmRing,body.dm-open #dmHint,body.dm-touring #dmRing,body.dm-tourin
     const P=PAGES[page()]||{name:"Studio",lessons:[]}, box=$("dmPanel"); box.innerHTML="";
     const h=mk("div","dm-head"); h.append(mk("span","dm-av","🎬")); const hh=mk("div"); hh.append(mk("b",null,"Dramatina"), mk("small",null,"Your studio guide · "+P.name)); h.append(hh);
     const x=mk("button","dm-x","✕"); x.type="button"; x.setAttribute("aria-label","Close Dramatina"); x.onclick=closePanel; h.append(x); box.append(h);
+    if(castOk===me?.id && castView){ drawCast(box); return; }
+    if(castOk===me?.id){ const g=mk("div","dm-sec"); g.append(mk("div","dm-k","Cast with me")); const b=mk("button","dm-btn go"); b.type="button"; b.style.marginBottom="0"; const sp=mk("span"); sp.append(mk("span",null,"🎭 "+(cs().turns.length>1?"Back to our casting call":"Make a character with me")), mk("small",null,"Tell me who you want. I'll do the rest. Only your accounts see this.")); b.append(sp); b.onclick=()=>castOpen(); g.append(b); box.append(g); }
     if(AUTO_TOUR[page()]){ const g=mk("div","dm-sec"); g.append(mk("div","dm-k","Guide me as I go"));
       const r=mk("div","dm-row"); r.style.marginTop="0"; const t=mk("button","dm-btn"+(guideOff?"":" go"),guideOff?"💡 Tips are off. Turn them on":"💡 Tips are on. I light up what to tap next"); t.type="button"; t.style.marginBottom="0";
       t.onclick=()=>{ setGuide(guideOff); draw(); }; r.append(t); g.append(r);
@@ -5108,6 +5125,132 @@ body.dm-open #dmRing,body.dm-open #dmHint,body.dm-touring #dmRing,body.dm-tourin
     ta.onkeydown=e=>{ if(e.key==="Enter"&&!e.shiftKey){ e.preventDefault(); ask(); } };
     const row=mk("div","dm-row"), go=mk("button","btn","Ask"); go.type="button"; go.id="dmAsk"; go.onclick=ask; const msg=mk("span","dm-tiny"); msg.id="dmMsg"; msg.setAttribute("role","status"); row.append(go,msg);
     const out=mk("div"); out.id="dmOut"; s.append(ta,row,out); box.append(s);
+  }
+  // ---- casting call: Dramatina makes a character by talking it through. Host accounts only for now.
+  // Rule: no picture ever starts without a fresh yes on a card that shows the cost. Everything runs on the member's own kie.ai key.
+  const CAST_CENTS=ENG.gpt.cents, castMoney=()=>"About "+CAST_CENTS+"¢, from your kie.ai account.";
+  const HELLO="Hey, come on in. You're the boss, I'm the director. Now, who are we casting today?";
+  let castOk=null, castAsked=null, castView=false, castS=null, castRec=null, castGen=0;
+  const castNew=()=>({ uid:me&&me.id, turns:[{who:"dramatina",text:HELLO}], step:"talk", look:null, cid:null, job:null, from:null, url:"", changes:[], pend:null, busy:"", spent:0 });
+  // step: talk (still describing) · ready (cost card, first picture) · look (picture is up) · fix (say what to change) · again (cost card, redo) · sheet (cost card, sheet) · done
+  function cs(){ if(!castS || castS.uid!==(me&&me.id)){ castS=null; try{ const k=JSON.parse(sessionStorage.getItem("dc_cast")||"null"); if(k && k.uid===(me&&me.id) && Array.isArray(k.turns)) castS=k; }catch(e){} if(!castS) castS=castNew(); if(castS.busy==="think") castS.busy=""; } return castS; }
+  const castSave=()=>{ try{ sessionStorage.setItem("dc_cast",JSON.stringify(castS)); }catch(e){} };
+  async function castCheck(){ if(!me || castAsked===me.id) return; const id=castAsked=me.id; try{ const { data, error }=await sb.rpc("is_admin"); if(error) castAsked=null; else if(data===true && me && me.id===id){ castOk=id; if(!$("dmPanel").hidden && !castView && !($("dmQ")&&$("dmQ").value)) draw(); } }catch(e){ castAsked=null; } }
+
+  // her recorded lines (one player, so phones keep letting her speak after the first tap)
+  const castAudio=new Audio(); let castMute=false; try{ castMute=localStorage.getItem("dc_cast_mute")==="1"; }catch(e){}
+  function castSay(n){ if(castMute || castRec || $("dmPanel").hidden || !castView) return; try{ castAudio.pause(); castAudio.src="media/dramatina/"+n+".mp3"; const p=castAudio.play(); if(p) p.catch(()=>{}); }catch(e){} }
+  function castQuiet(){ try{ castAudio.pause(); }catch(e){} if(castRec){ const r=castRec; castRec=null; try{ r.abort(); }catch(e){} } }
+
+  const castAdd=(who,text)=>{ cs().turns.push({who,text}); castSave(); };
+  function castDraw(){ if(castView && !$("dmPanel").hidden) draw(); }
+  function castOpen(){ const s=cs(); castView=true; draw(); if(s.turns.length===1) castSay("hello"); if(s.busy==="make" && !castRunning) castFind(); }
+  function castOver(){ castQuiet(); castGen++; castS=castNew(); castSave(); castDraw(); castSay("hello"); }
+  const castKey=()=>{ castSay("key"); castAdd("dramatina","Before we roll, I need your kie.ai key. Tap the button and I'll show you how."); cs().needKey=true; castDraw(); };
+  const him=()=>{ const l=cs().look; return l&&l.gender==="man"?"him":"her"; }, his=()=>him()==="him"?"his":"her";
+
+  async function castTell(text){
+    const s=cs(), t=(text||"").trim(), box=$("dcQ"); if(!t||s.busy) return; if(box) box.value=""; s.draft=""; s.needKey=false;
+    // a plain yes or no to the cost card, typed or spoken
+    const yes=/^(yes|yeah|yep|yes please|yes ma'?am|i'?m ready|ready|let'?s go|go ahead|do it|make (her|him))[.! ]*$/i.test(t), no=/^(no|nope|not yet|not now|no thanks|no thank you|wait|cancel|stop)[.! ]*$/i.test(t);
+    if(["ready","again","sheet"].includes(s.step) && (yes||no)){ castAdd("you",t); return yes ? castYes() : castNo(); }
+    if(s.step==="look" && (yes||no)){ castAdd("you",t); return yes ? castKeep() : castFix(); }
+    castAdd("you",t);
+    if(s.url && s.step!=="done"){ s.pend={ kind:"change", changes:t.slice(0,600), from:s.job }; s.step="again"; castAdd("dramatina","Got it. I'll keep the same face and change only that. Ready?"); castDraw(); return; }
+    if(!kieKeyGet()){ s.turns.pop(); s.draft=t; castKey(); return; }
+    s.busy="think"; castDraw(); const gen=castGen; let r=null;
+    try{ r=await mkCall({ action:"cast", turns:s.turns.filter(x=>x.who==="you"||x.ai), look:s.look }); }catch(e){ r={ error:"I couldn't reach the studio. Tap Send again." }; }
+    if(gen!==castGen) return; s.busy="";
+    if(!r||!r.ok){ s.turns.pop(); s.draft=t; s.note=(r&&r.error)||"I lost my train of thought. Tap Send again."; castSave(); castDraw(); return; }
+    s.note=""; s.turns.push({ who:"dramatina", text:r.say, ai:true });
+    if(r.ready){ const keep=s.look&&s.look.named&&!t.toLowerCase().includes(r.name.toLowerCase())?s.look.name:r.name; s.look={ name:keep, named:!!(s.look&&s.look.named), gender:r.gender, lock:r.lock, outfit:r.outfit, background:r.background, start_prompt:r.start_prompt }; s.step="ready"; castSay("ready"); }
+    else if(s.step!=="ready") castSay("more");
+    castSave(); castDraw();
+  }
+  function castNo(){ const s=cs(); if(s.step==="ready"){ s.step="talk"; castAdd("dramatina","No problem. What should I change about "+him()+"?"); castSay("fix"); } else if(s.step==="again"){ s.pend=null; s.step="look"; castAdd("dramatina","No problem. Nothing was made and nothing was spent."); } else if(s.step==="sheet"){ s.step="done"; castAdd("dramatina","No problem. "+s.look.name+" is saved. Come back here when you want the sheet."); } castSave(); castDraw(); }
+  function castFix(){ const s=cs(); s.step="fix"; castAdd("dramatina","No problem. Tell me what to fix."); castSay("fix"); castDraw(); const b=$("dcQ"); if(b) b.focus(); }
+  function castRedo(){ const s=cs(), l=s.last; s.pend = l&&l.kind==="change" ? { ...l } : { kind:"first" }; s.step="again"; castAdd("dramatina", s.pend.kind==="change" ? "I'll try that same change again. It's a new picture, so it costs the same. Ready?" : "I'll take it from the top with the same look. It's a new picture, so it costs the same. Ready?"); castDraw(); }
+
+  // save the character (a draft) so the picture has someone to belong to; never writes over one she already has
+  async function castRow(){
+    const s=cs(), l=s.look, row={ lock:l.lock, start_prompt:l.start_prompt, updated_at:new Date().toISOString() };
+    if(s.cid){ const { data, error }=await sb.from("characters").update({ name:l.name, ...row }).eq("id",s.cid).select("id"); if(error) return error.code==="23505"?"taken":"fail"; if(data&&data.length) return ""; s.cid=null; }
+    const { data:d, error:e }=await sb.from("characters").insert({ name:l.name, status:"draft", ...row }).select("id").single();
+    if(e||!d) return e&&e.code==="23505"?"taken":"fail"; s.cid=d.id; castSave(); return "";
+  }
+  let castRunning=false;
+  async function castYes(){
+    const s=cs(); if(s.busy||castRunning||!["ready","again","sheet"].includes(s.step)) return;
+    if(!kieKeyGet()){ castKey(); return; }
+    const step=s.step, p = step==="ready" ? { kind:"first" } : step==="sheet" ? { kind:"sheet" } : s.pend; if(!p) return;
+    if(step==="ready"){ const n=(($("dcName")&&$("dcName").value)||s.look.name||"").trim().slice(0,40); if(!n){ s.note="Give "+him()+" a name first."; castDraw(); return; } if(n!==s.look.name){ s.look.name=n; s.look.named=true; } }
+    castRunning=true; const gen=castGen; s.busy="make"; s.making=p; s.note=""; castSave(); castDraw();
+    if(step==="ready"){ const bad=await castRow(); if(bad){ castRunning=false; if(gen!==castGen) return; s.busy=""; s.note= bad==="taken" ? "You already have a character named "+s.look.name+". Type a different name, then tap Yes." : "I couldn't save "+him()+". Tap Yes again. Nothing was spent."; castSave(); castDraw(); return; } }
+    castSay("rolling"); const body={ character_id:s.cid, quality:"gpt" };
+    if(p.kind==="change") Object.assign(body,{ mode:"change", source_job:p.from, changes:p.changes }); else if(p.kind==="sheet") Object.assign(body,{ mode:"sheet", source_job:s.job, changes:s.changes.join("; ").slice(0,600) }); else body.mode="try_on";
+    const was=await castLast(body.mode); s.prev=was.id; castSave(); let r=null; try{ r=await mkRun(body, castTick(gen)); }catch(e){}
+    castRunning=false; if(gen!==castGen) return; if(!r||!r.url){ castFind(); return; } castGot(r);
+  }
+  const castTick=gen=>t=>{ if(gen===castGen && t){ const e=$("dcTick"); if(e) e.textContent=t; } };
+  async function castLast(mode){ try{ const { data, error }=await sb.from("make_jobs").select("id,status").eq("character_id",cs().cid).eq("mode",mode).order("created_at",{ascending:false}).limit(1); return error ? { blind:true, id:null } : { ...(data&&data[0]||{ id:null }) }; }catch(e){ return { blind:true, id:null }; } }
+  // No answer, or the page was closed while a picture was cooking: look it up, so a paid picture is never lost or paid for twice.
+  async function castFind(){
+    const s=cs(), gen=castGen; if(castRunning) return; castRunning=true; const mode=s.making&&s.making.kind==="sheet"?"sheet":s.making&&s.making.kind==="change"?"change":"try_on"; let r=null, j=null, blind=false;
+    const q=await castLast(mode); if(q.blind) blind=true; else if(q.id && q.id!==s.prev){ j=q; if(j.status!=="failed"){ try{ r=await mkWait(j.id, castTick(gen), true); }catch(e){ blind=true; } } }
+    castRunning=false; if(gen!==castGen) return; if(r && r.url) return castGot(r);
+    s.busy=""; const open=blind||(j&&j.status!=="failed"&&!(r&&r.failed)); s.wait=!!open;
+    castAdd("dramatina", open ? "That one is taking longer than usual. Tap Check again in a minute. Don't start a new one yet, so you don't pay twice." : "Hmm, that one didn't work. You can try it again."); if(!open) castSay("oops");
+    castSave(); castDraw();
+  }
+  function castGot(r){
+    const s=cs(), p=s.making||{kind:"first"}; s.busy=""; s.wait=false; s.spent+=Number(r.credits)||0; s.pend=null; s.making=null;
+    if(p.kind==="sheet"){ s.step="done"; s.sheet=true; castAdd("dramatina","All done. "+s.look.name+" is ready for the camera. "+(him()==="him"?"His":"Her")+" sheet is saved in Make your character."); castSay("done"); window.__dcSheetDone=s.cid; }
+    else { if(p.kind==="change"){ if(s.last&&s.last.kind==="change"&&s.last.from===p.from) s.changes.pop(); s.changes.push(p.changes); } else s.changes=[]; s.last=p; s.job=r.job_id; s.url=r.url; s.step="look"; castAdd("dramatina","Well, look at that. What do you think?"); castSay("reveal"); }
+    castSave(); castDraw(); try{ cbFetch(); }catch(e){}
+  }
+  // Keep costs nothing: it saves this exact picture as the character's face. The sheet is a separate yes.
+  async function castKeep(){
+    const s=cs(); if(s.busy||!s.job) return; const up=s.changes.length ? " Updated look: "+s.changes.join("; ").slice(0,600)+"." : "";
+    s.busy="save"; castDraw(); const { data, error }=await sb.from("characters").update({ lock:(s.look.lock+up).slice(0,4000), face_path:me.id+"/tryon/"+s.job, updated_at:new Date().toISOString() }).eq("id",s.cid).select("id");
+    s.busy=""; if(error||!data||!data.length){ s.note="I couldn't save that. Tap Keep again."; castDraw(); return; }
+    s.note=""; s.step="sheet"; castAdd("dramatina","That's a keeper. Great casting! Next is "+his()+" character sheet: "+s.look.name+" from every side, so the face stays the same in every scene. Ready?"); castSay("keep"); castDraw(); try{ cbFetch(); }catch(e){}
+  }
+  function castMic(b,ta){
+    const SR=window.SpeechRecognition||window.webkitSpeechRecognition; if(castRec){ const r=castRec; try{ r.stop(); }catch(e){} return; } castQuiet();
+    const r=new SR(); castRec=r; r.lang="en-US"; r.interimResults=true; r.continuous=true; const start=ta.value.trim(); let bad=false;
+    r.onresult=e=>{ if(castRec!==r) return; let t=""; for(let i=0;i<e.results.length;i++) t+=e.results[i][0].transcript; ta.value=((start?start+" ":"")+t).slice(0,600); cs().draft=ta.value; };
+    r.onerror=e=>{ if(e.error==="no-speech"||e.error==="aborted") return; bad=true; cs().note = e.error==="not-allowed"||e.error==="service-not-allowed" ? "Allow the microphone for this page, or type instead." : "The mic stopped. Tap it again, or type instead."; };
+    r.onend=()=>{ if(castRec!==r) return; castRec=null; const t=ta.value.trim(); if(t && !bad) castTell(t); else castDraw(); };
+    try{ r.start(); b.textContent="⏹ Done talking"; b.classList.add("on"); }catch(e){ castRec=null; cs().note="The mic didn't start. Tap it again, or type instead."; castDraw(); }
+  }
+  function drawCast(box){
+    const s=cs(), btn=(t,go,fn)=>{ const b=mk("button",go?"go":"",t); b.type="button"; b.onclick=fn; return b; }, rowOf=(...b)=>{ const r=mk("div","dc-row"); r.append(...b); return r; };
+    const top=mk("div","dm-sec"), tr=mk("div","dc-row"); tr.style.marginTop="0"; tr.append(btn("← Back",0,()=>{ castQuiet(); castView=false; draw(); }), btn(castMute?"🔇 Voice off":"🔊 Voice on",0,()=>{ castMute=!castMute; try{ localStorage.setItem("dc_cast_mute",castMute?"1":"0"); }catch(e){} if(castMute) castAudio.pause(); castDraw(); }));
+    if(s.turns.length>1 && !s.busy && !s.wait) tr.append(btn("Start over",0,castOver)); top.append(tr); box.append(top);
+    const c=mk("div","dc-chat"); c.setAttribute("aria-live","polite"); s.turns.forEach(t=>c.append(mk("div","dc-b"+(t.who==="you"?" you":""),t.text))); box.append(c);
+    if(s.url && s.step!=="talk" && s.step!=="ready"){ const im=mk("img","dc-pic"); im.alt="Your picture of "+s.look.name; im.src=s.url; im.onload=()=>{ if(im.isConnected) box.scrollTop=box.scrollHeight; }; c.append(im); }
+    const card=mk("div","dc-card"), cost=()=>{ card.append(mk("div","dc-cost",castMoney())); };
+    if(s.busy==="think") c.append(mk("div","dc-b","Let me think…"));
+    else if(s.busy==="save") c.append(mk("div","dc-b","Saving "+him()+"…"));
+    else if(s.busy==="make"){ const t=mk("div","dc-b","Quiet on the set! Give me about a minute."); const k=mk("div","dm-tiny",""); k.id="dcTick"; t.append(k); c.append(t); }
+    else if(s.needKey) c.append(rowOf(btn("🔑 Add my key",1,()=>{ castQuiet(); keysOpen(()=>{ if(kieKeyGet()){ s.needKey=false; castAdd("dramatina","Got it. Now tap Send."); if(s.step!=="talk") s.turns[s.turns.length-1].text="Got it. Now tap Yes."; } castDraw(); },"kie"); })));
+    else if(s.wait) c.append(rowOf(btn("Check again",1,()=>{ s.wait=false; s.busy="make"; castDraw(); castFind(); })));
+    else if(s.step==="ready"){ card.append(mk("b",null,"Here's who I see")); const l=mk("label",null,"Name"); l.htmlFor="dcName"; const n=mk("input"); n.id="dcName"; n.maxLength=40; n.value=s.look.name; n.oninput=()=>{ s.look.name=n.value; s.look.named=true; castSave(); }; card.append(l,n); const p=mk("p",null,s.look.lock+" Wearing "+s.look.outfit+"."); p.style.margin="10px 0 0"; card.append(p); cost(); card.append(rowOf(btn("Yes, make "+him(),1,castYes), btn("Change something",0,castNo))); c.append(card); }
+    else if(s.step==="look") c.append(rowOf(btn("💛 Keep "+him(),1,castKeep), btn("Change something",0,castFix), btn("Try again",0,castRedo)), mk("div","dm-tiny","Keeping is free. A change or another try is a new picture, and I'll ask first."));
+    else if(s.step==="fix") c.append(rowOf(btn("Never mind",0,()=>{ s.step="look"; castSave(); castDraw(); })));
+    else if(s.step==="again" && s.pend){ card.append(mk("b",null,s.pend.kind==="change"?"Change: "+s.pend.changes:"A fresh take, same look")); cost(); card.append(rowOf(btn("Yes, make it",1,castYes), btn("Not now",0,castNo))); c.append(card); }
+    else if(s.step==="sheet"){ card.append(mk("b",null,s.look.name+"'s character sheet")); cost(); card.append(rowOf(btn("Yes, make it",1,castYes), btn("Not now",0,castNo))); c.append(card); }
+    else if(s.step==="done") c.append(rowOf(...(s.sheet?[btn("Put "+him()+" in a picture",1,()=>{ castQuiet(); castView=false; closePanel(); location.hash="#drops"; })]:[btn("Make "+his()+" sheet",1,()=>{ s.step="sheet"; castSave(); castDraw(); })]), btn("Cast someone new",0,castOver)));
+    if(s.note) { const n=mk("div","dc-b",s.note); n.setAttribute("role","alert"); n.style.border="1.5px solid #c0173f"; c.append(n); }
+    if(s.turns.length===1) c.append(mk("div","dm-tiny","Talking with me costs less than 1¢ on your kie.ai key. Before every picture I tell you the cost and wait for your yes."));
+    if(s.spent) c.append(mk("div","dm-tiny","Pictures so far: "+mkCost({credits:Math.round(s.spent*10)/10})));
+    if(!s.busy && !s.wait && s.step!=="done"){
+      const f=mk("div","dc-foot"), ta=mk("textarea"); ta.id="dcQ"; ta.maxLength=600; ta.value=s.draft||""; ta.setAttribute("aria-label","Tell Dramatina");
+      ta.placeholder = s.url ? "Tell me what to change…" : s.turns.length===1 ? "A woman in her 40s, natural hair, business suit…" : "Type your answer…"; ta.oninput=()=>{ s.draft=ta.value; castSave(); };
+      ta.onkeydown=e=>{ if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){ e.preventDefault(); go(); } }; const go=()=>{ castQuiet(); castTell(ta.value); };
+      const r=rowOf(btn("Send",1,go)); if(window.SpeechRecognition||window.webkitSpeechRecognition){ const m=btn("🎤 Talk",0,()=>castMic(m,ta)); m.style.order="-1"; r.append(m); } f.append(ta,r); box.append(f);
+    }
+    box.scrollTop=box.scrollHeight; requestAnimationFrame(()=>{ box.scrollTop=box.scrollHeight; });
   }
   async function ask(){
     const q=($("dmQ").value||"").trim(); if(!q){ $("dmMsg").textContent="Type a question first."; return; }
