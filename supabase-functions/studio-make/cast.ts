@@ -5,6 +5,18 @@ import { askKie, WHY } from "../_shared/kie_ai.ts";
 const clip = (v: unknown, n: number) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, n);
 const S = (description: string) => ({ type: "string", description });
 
+const AGES = ["early 20s", "mid 20s", "late 20s", "30s", "40s", "50s", "60s", "70s", "80s"];
+
+// The age the member said always wins. Two different ages in the talk: the newest one.
+function ageOf(said: string[], picked: unknown): string {
+  const hits = said.flatMap((t) => [...t.matchAll(/\bin (?:her|his|their) (?:(early|mid|late)[- ]?)?([2-9]0)['’]?s\b/gi)]);
+  const p = AGES.includes(String(picked)) ? String(picked) : "", h = hits[hits.length - 1];
+  if (!h) return p;
+  const part = h[1]?.toLowerCase();
+  if (!part && p.endsWith(`${h[2]}s`)) return p;
+  return `${part ? part + " " : ""}${h[2]}s`;
+}
+
 const TOOL = {
   name: "casting",
   description: "Your reply to the member, plus everything known about the character so far.",
@@ -15,7 +27,8 @@ const TOOL = {
       ready: { type: "boolean", description: "true when you have enough to make the picture." },
       name: S("The character's first name. Use the member's. If they gave none, pick a fitting one. Empty only when ready is false."),
       gender: { type: "string", enum: ["woman", "man"] },
-      look: S("Only when ready. One paragraph, 80 to 140 plain words, starting 'A woman in her 40s.' or 'A man in his 30s.' Cover skin tone and undertone, face shape, eyes, brows, nose, lips, hair (texture, color, length, style), facial hair for a man, makeup or grooming, build, and any glasses, jewelry or marks. No clothes, background, camera or personality words."),
+      age: { type: "string", enum: AGES, description: "The character's age, exactly as the member said it." },
+      look: S("Only when ready. One paragraph, 80 to 140 plain words, starting 'She has' or 'He has'. Do not write the age or the name here. Cover skin tone and undertone, face shape, eyes, brows, nose, lips, hair (texture, color, length, style), facial hair for a man, makeup or grooming, build, and any glasses, jewelry or marks. Only write what is there, never what is missing (no 'no glasses'). No clothes, background, camera or personality words."),
       outfit: S("Only when ready. What they are wearing, a short phrase with no brand names."),
       background: S("Only when ready. Where they are, a short phrase. A plain, softly lit studio wall unless the member asked for a place."),
     },
@@ -56,8 +69,9 @@ export async function cast(key: unknown, rawTurns: unknown, rawLook: unknown): P
   const r = await askKie(key, { prompt, tool: TOOL, ms: 50000 });
   if (!r.ok) return { error: WHY[r.why], why: r.why };
   const a = r.args || {}, say = clip(a.say, 400);
-  const man = a.gender === "man", look = clip(a.look, 1500), name = clip(a.name, 40).replace(/[^\p{L}\p{M}\p{N} .'’-]/gu, "").trim();
-  const good = a.ready === true && !!name && look.length > 80 && /^A (woman|man) in (her|his) /.test(look);
+  const man = a.gender === "man", body = clip(a.look, 1500).replace(/^A (woman|man) in (her|his) [^.]{1,20}\.\s*/i, ""), age = ageOf(turns.filter((t) => t.me).map((t) => t.text), a.age), name = clip(a.name, 40).replace(/[^\p{L}\p{M}\p{N} .'’-]/gu, "").trim();
+  const look = `A ${man ? "man" : "woman"} in ${man ? "his" : "her"} ${age}. ${body}`;
+  const good = a.ready === true && !!name && !!age && /^(woman|man)$/.test(String(a.gender)) && body.length > 80;
   if (!good) {
     if (!say || a.ready === true) return { error: "I lost my train of thought. Tap Send again." };
     return { ok: true, ready: false, say, credits: r.credits };
