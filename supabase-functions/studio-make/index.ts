@@ -152,7 +152,7 @@ const asmrLine = (asmr: string) => `Sound is the star: crisp, quiet, close-up AS
 const movePrompt = (who: string, motion: string, sound: boolean, asmr = "") => sound
   ? `Vertical 9:16 video starting from this exact picture. ${motion || `${who} moves naturally: a small smile, a slight turn of the head, relaxed hands, a slow gentle camera push-in.`}
 Keep the same person from start to finish: same face, skin tone, hair, body, outfit, makeup and jewelry. Keep the place and the light exactly the same. No extra people. Each hand has five fingers. Nothing appears, disappears or warps. No text or captions on screen. ${asmr ? asmrLine(asmr) : "Natural room sound, no music."}`
-  : `${motion || `${who} smiles softly, turns ${who === "The man" ? "his" : "her"} head slightly and moves ${who === "The man" ? "his" : "her"} hands naturally`}. Slow gentle camera push-in. Same person, same outfit, same place and light the whole time. No extra people.`.slice(0, 480);
+  : `${(motion || `${who} smiles softly, turns ${who === "The man" ? "his" : "her"} head slightly and moves ${who === "The man" ? "his" : "her"} hands naturally`).slice(0, 240).replace(/[.!?\s]+$/, "")}. Slow gentle camera push-in. Keep the exact same person from the picture the whole time: same face, skin tone, hair color and length, makeup, jewelry and outfit. Same place and light. No extra people.`.slice(0, 480);
 
 async function grab(url: string, video = false): Promise<{ buf: Uint8Array; type: string } | null> {
   let u: URL; try { u = new URL(url); } catch { return null; }
