@@ -2450,6 +2450,7 @@ const mkBusy = m => /too many requests|busy|internal error|try again later|dns|e
 const MK_DOWN = "The picture service (kie.ai) isn't answering right now. Nothing was charged. Try again in a few minutes, or make her in ChatGPT instead (the steps are under the button).";
 async function mkRun(body, say, retried){
   if(!kieKeyGet()){ mkNoKey(); return null; }
+  if(!retried){ const old=$("mkErrBar"); if(old) old.remove(); } // a new try clears the last error
   if(say) say(retried ? "Trying again…" : "Starting…");
   let s; try{ s = await mkCall({ action:"start", ...body }); }catch(e){ if(say) say(""); if(e && e.message==="nokey") mkNoKey(); else mkErr(MK_DOWN); return null; }
   const again = async () => { if(say) say("kie.ai is busy. Trying again in 20s…"); await mkSleep(20000); return mkRun(body, say, true); };
