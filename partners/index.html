@@ -514,7 +514,7 @@ function drawOwner(k){
         msg.textContent=""; view="partners"; await load(); toast("Added · "+(r.welcome||"")+". Copy their link from the Partners list.");
       }catch(err){ msg.className="msg err"; msg.textContent=err.message; e.currentTarget.disabled=false; } }},"Add partner");
     v.append(el("div",{class:"card",style:"max-width:560px"}, el("h2",{text:"Add a partner yourself"}),
-      el("p",{class:"mini"},"They're approved right away. The first time they sign in at aihorizonsglobal.com/partners with this email, they must read and sign the partner terms before their dashboard opens."),
+      el("p",{class:"mini"},"They're approved right away. The first time they sign in at mydreamcaststudio.com/?partners with this email, they must read and sign the partner terms before their dashboard opens."),
       el("label",{for:"aName",text:"Name"}), f.name, el("label",{for:"aEmail",text:"Email they'll sign in with"}), f.email,
       el("label",{for:"aCode",text:"Link name"}), f.code, el("label",{for:"aRec",text:"Recruited by"}), f.rec,
       el("label",{for:"aCountry",text:"Country"}), f.country, go, msg));

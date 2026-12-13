@@ -69,7 +69,8 @@ const maskEmail = (e: string) => {
 };
 // Partners share the Dream Cast domain; it forwards to the sales page and keeps ?ref= (and ?promo=).
 const partnerLink = (code: string) => `https://mydreamcaststudio.com/?ref=${code}`;
-const inviteLink = (code: string) => `${SITE}/partners/?by=${code}`;
+// Invites also use the Dream Cast address; its forwarding page sends ?by= on to the portal.
+const inviteLink = (code: string) => `https://mydreamcaststudio.com/?by=${code}`;
 const isReady = (c: { status: string; created_at: string; role: string }) =>
   c.status === "pending" && (c.role === "clawback" || Date.now() - new Date(c.created_at).getTime() >= HOLD_DAYS * DAY);
 
