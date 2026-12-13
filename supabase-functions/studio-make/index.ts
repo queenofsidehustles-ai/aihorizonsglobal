@@ -11,11 +11,12 @@
 //            (a twin's try_on, change and sheet also use her own uploaded photo)
 //            (a character started "From a picture" uses the picture saved with upload_ref for her try_on)
 //            mode scene with product_id uses the photo of her own product; product_only: no character in it
-//   read_photo {image, kind?}                       → reads the features from a photo (no kie.ai key needed). kind "start" = a starting picture, not a twin
+//   read_photo {image, kind?}                       → reads the features from a photo (on her own kie.ai key). kind "start" = a starting picture, not a twin
 //   upload_ref {character_id, image}                → the starting picture for a character made "From a picture"
 //   product_photo {product_id, image}               → her photo of her own product
 //   check   {key, job_id}                           → asks kie.ai if it's ready; when ready, saves it and returns its link
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
+import { askKie, WHY } from "../_shared/kie_ai.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
 const db = createClient(URL_, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
@@ -249,8 +250,6 @@ Deno.serve(async (req) => {
     if (!UUID.test(cid)) return out({ error: "Pick a character first." }, 400);
     const { data: c } = await db.from("characters").select("id,name,sheet_path,face_path").eq("id", cid).eq("user_id", uid).maybeSingle();
     if (!c) return out({ error: "I couldn't find that character." }, 404);
-    const AI = Deno.env.get("ANTHROPIC_API_KEY") ?? "";
-    if (!AI) return out({ error: "Describing isn't switched on yet." });
     const src = c.sheet_path ? ["character-sheets", c.sheet_path] : c.face_path ? ["scene-pictures", c.face_path] : null;
     if (!src) return out({ error: "Add her picture first." });
     const dl = await db.storage.from(src[0]).download(src[1]);
@@ -259,10 +258,9 @@ Deno.serve(async (req) => {
     const mt = bytes[0] === 0x89 ? "image/png" : bytes[0] === 0x52 ? "image/webp" : "image/jpeg";
     let b64 = ""; for (let i = 0; i < bytes.length; i += 32768) b64 += String.fromCharCode(...bytes.subarray(i, i + 32768)); b64 = btoa(b64);
     const ask = "This is an AI-generated fictional character (not a real person). Write the look description an image generator needs to draw this exact same character every time. One paragraph, 90 to 150 words, plain words. Start with 'A woman' or 'A man' and the age range (for example 'A woman in her mid 20s'). Cover: skin tone and undertone, face shape, eyes, brows, nose, lips, hair (texture, length, color, style), makeup, freckles, marks, piercings, tattoos, jewelry, build, then her signature outfit. Describe bags and clothes without brand names or logos. No names, no story, no camera or background words. Output only the paragraph.";
-    const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "x-api-key": AI, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-      body: JSON.stringify({ model: Deno.env.get("HELP_MODEL") ?? "claude-sonnet-5-5", max_tokens: 500, messages: [{ role: "user", content: [{ type: "image", source: { type: "base64", media_type: mt, data: b64 } }, { type: "text", text: ask }] }] }) }).catch(() => null);
-    const j = r ? await r.json().catch(() => null) : null;
-    const lock = clip(j?.content?.[0]?.text, 1500);
+    const r = await askKie(a.key, { prompt: ask, image: `data:${mt};base64,${b64}` });
+    if (!r.ok) return out({ error: WHY[r.why], why: r.why });
+    const lock = clip(r.text, 1500);
     if (!lock || !/^A (woman|man|girl|boy|person)/i.test(lock)) return out({ error: "Couldn't describe her this time." });
     const start = `Vertical full-body portrait. Head to feet fully in frame. Looking at the camera with a natural, confident expression.\n\n${lock}`;
     await db.from("characters").update({ lock, start_prompt: start, updated_at: new Date().toISOString() }).eq("id", cid).eq("user_id", uid);
@@ -274,8 +272,6 @@ Deno.serve(async (req) => {
     const m = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(String(a.image || ""));
     if (!m) return out({ error: "Pick a photo." }, 400);
     if (m[2].length < 7000 || m[2].length > 7 * 1024 * 1024) return out({ error: "That photo is too small or too big. Try another." }, 400);
-    const AI = Deno.env.get("ANTHROPIC_API_KEY") ?? "";
-    if (!AI) return out({ error: "Reading photos isn't switched on yet." });
     const start = a.kind === "start";
     const ask = `${start ? "A member uploaded this picture (their own photo, or one AI made) as the starting point for a new, made-up character." : "A member uploaded this photo of themselves to make their own digital twin."} Write down only what is visible, so an image generator can match it. Do not name or identify the person and do not guess ethnicity. Be accurate, not flattering.
 
@@ -287,33 +283,22 @@ Answer with JSON only: {"problem": null, "look": "...", "picks": {...}}
 
 "picks": the closest label for each key, copied exactly from these lists. Leave out a key you can't see.
 ${JSON.stringify(PICKS)}`;
-    const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "x-api-key": AI, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-      body: JSON.stringify({ model: Deno.env.get("HELP_MODEL") ?? "claude-sonnet-5-5", max_tokens: 4000, messages: [{ role: "user", content: [{ type: "image", source: { type: "base64", media_type: `image/${m[1]}`, data: m[2] } }, { type: "text", text: ask }] }] }) }).catch(() => null);
-    const j = r ? await r.json().catch(() => null) : null;
-    const text = String((j?.content || []).find((b: { type: string }) => b.type === "text")?.text || "");
+    const r = await askKie(a.key, { prompt: ask, image: `data:image/${m[1]};base64,${m[2]}` });
+    if (!r.ok) return out({ error: WHY[r.why], why: r.why });
+    const text = r.text;
     let got: { problem?: string | null; look?: string; picks?: Record<string, unknown> } | null = null;
     try { got = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)); } catch { /* handled below */ }
     if (got?.problem) return out({ error: (start && START_WHY[got.problem]) || PHOTO_WHY[got.problem] || PHOTO_WHY.no_face });
     const look = clip(got?.look, 1500);
-    if (!got || !/^A (woman|man|person)\b/i.test(look)) { console.log("read_photo failed", r?.status, j?.error?.type, j?.stop_reason); return out({ error: "I couldn't read that photo this time. Tap to try again." }); }
+    if (!got || !/^A (woman|man|person)\b/i.test(look)) { console.log("read_photo failed", r.model); return out({ error: "I couldn't read that photo this time. Tap to try again." }); }
     const picks: Record<string, string> = {};
     for (const k of Object.keys(PICKS)) { const v = got.picks?.[k]; if (typeof v === "string" && PICKS[k].includes(v)) picks[k] = v; }
     return out({ ok: true, look, picks });
   }
 
-  // Free taste: a new member's first pictures run on the studio's own kie.ai key (HOST_KIE_KEY),
-  // so she sees her character before any setup. Pictures only, never clips. After that, her own key.
-  const HOST_KEY = Deno.env.get("HOST_KIE_KEY") ?? "";
-  const TRIAL_N = Number(Deno.env.get("TRIAL_PICTURES") ?? "3");
-  const trialUsed = async () => { const { count } = await db.from("make_jobs").select("id", { count: "exact", head: true }).eq("user_id", uid).eq("trial", true).neq("status", "failed"); return count || 0; };
-  let key = clip(a.key, 300), trial = false;
-  if (key.length < 16) {
-    if (HOST_KEY && a.action === "start" && String(a.mode || "") !== "move") {
-      const used = await trialUsed();
-      if (used < TRIAL_N) { key = HOST_KEY; trial = true; }
-      else return out({ error: "nokey", trial_done: true }, 400);
-    } else if (!(HOST_KEY && a.action === "check")) return out({ error: "nokey" }, 400);
-  }
+  // Everything below runs on her own key. The studio never pays for a member's pictures.
+  const key = clip(a.key, 300);
+  if (key.length < 16) return out({ error: "nokey" }, 400);
 
   // ---- credit: is the key good? ----
   if (a.action === "credit") {
@@ -330,7 +315,6 @@ ${JSON.stringify(PICKS)}`;
     if ((count || 0) >= MAX_WORKING) return out({ error: `You have ${count} pictures cooking. Wait for one to finish, then tap again.` });
 
     const job: Record<string, unknown> = { user_id: uid, mode };
-    if (trial) job.trial = true;
     let shoot: { id: string; title: string; scene: string; category: string | null; character_id: string | null; picture_path?: string | null } | null = null;
     if ((mode === "scene" || mode === "move") && a.shoot_id) {
       if (!UUID.test(String(a.shoot_id))) return out({ error: "That picture isn't in your Studio." }, 400);
@@ -362,13 +346,13 @@ ${JSON.stringify(PICKS)}`;
         : { prompt, first_frame_url: u, aspect_ratio: "9:16", resolution: "720p", duration: secs, generate_audio: talk };
       job.shoot_id = shoot.id; job.title = shoot.title; job.source_path = shoot.picture_path; job.changes = clip(a.motion, 600) || null; job.category = veo ? "veo" : talk ? "seedance_sound" : "lite";
     } else if (mode === "try_on") {
-      model = a.quality === "gpt" && !trial ? GPT_TEXT : TEXT_MODEL; prompt = tryOnPrompt(c);
+      model = a.quality === "gpt" ? GPT_TEXT : TEXT_MODEL; prompt = tryOnPrompt(c);
       if (isTwin(c)) { // made from her own photo, not from words
         const u = await signed("scene-pictures", c.face_path!); if (!u) return out({ error: "Couldn't reach your photo. Tap again." });
-        images = [u]; model = a.quality === "gpt" && !trial ? GPT_MODEL : EDIT_MODEL;
+        images = [u]; model = a.quality === "gpt" ? GPT_MODEL : EDIT_MODEL;
       } else if (String(c.start_prompt || "").startsWith(START_MARK)) { // made from the picture she started with
         const u = await signed("scene-pictures", refPath(uid, c.id)); if (!u) return out({ error: "Upload your starting picture again in part A, then tap Try her on." });
-        images = [u]; model = a.quality === "gpt" && !trial ? GPT_MODEL : EDIT_MODEL;
+        images = [u]; model = a.quality === "gpt" ? GPT_MODEL : EDIT_MODEL;
       }
     } else if (mode === "change" || mode === "sheet") {
       const src = String(a.source_job || "");
@@ -377,7 +361,7 @@ ${JSON.stringify(PICKS)}`;
       if (!s?.result_path) return out({ error: "Make her first picture first." }, 400);
       const u = await signed("scene-pictures", s.result_path); if (!u) return out({ error: "Couldn't reach her picture. Tap again." });
       images = [u]; job.source_path = s.result_path;
-      if (a.quality === "gpt" && !trial) model = GPT_MODEL;
+      if (a.quality === "gpt") model = GPT_MODEL;
       let changes = clip(a.changes, 600);
       if (changes && changes === changes.toUpperCase()) changes = changes.toLowerCase(); // typed in all caps
       if (changes) job.changes = changes;
@@ -412,7 +396,7 @@ ${JSON.stringify(PICKS)}`;
       if (noChar && !prod) return out({ error: "Add a photo of this product first." });
       if (prod) images.push(prod);
       if (a.quality === "pro") model = PRO_MODEL;
-      if (a.quality === "gpt" && !trial) model = GPT_MODEL; // free pictures are paid by the studio, so they stay on the Budget engine
+      if (a.quality === "gpt") model = GPT_MODEL;
       const scene = shoot ? shoot.scene : clip(a.scene, 4000);
       if (!scene) return out({ error: "Pick a scene first." }, 400);
       job.scene = scene; job.title = shoot ? shoot.title : (clip(a.title, 200) || "My picture");
@@ -431,9 +415,9 @@ ${JSON.stringify(PICKS)}`;
     job.task_id = String(r.data.taskId);
     const { data: row, error } = await db.from("make_jobs").insert(job).select("id").single();
     // Remember the engine she built this character with, so Story Room scenes start on the same one.
-    if ((mode === "try_on" || mode === "sheet") && (a.quality === "gpt" || a.quality === "budget")) await db.from("characters").update({ engine: trial ? "budget" : a.quality }).eq("id", c.id).eq("user_id", uid);
+    if ((mode === "try_on" || mode === "sheet") && (a.quality === "gpt" || a.quality === "budget")) await db.from("characters").update({ engine: a.quality }).eq("id", c.id).eq("user_id", uid);
     if (error || !row) { console.log("job insert failed", error?.message); return out({ error: "Couldn't start. Tap again." }); }
-    return out({ ok: true, job_id: row.id, ...(trial ? { trial: true, trial_left: Math.max(0, TRIAL_N - (await trialUsed())) } : {}) });
+    return out({ ok: true, job_id: row.id });
   }
 
   // ---- check: is it ready? ----
@@ -448,10 +432,8 @@ ${JSON.stringify(PICKS)}`;
       return out({ status: k!.status, error: k!.error, shoot_id: k!.shoot_id, credits: used, url: k!.result_path ? await signed(bucket, k!.result_path) : null });
     };
     if (j.status !== "working") return done();
-    const jobKey = j.trial ? HOST_KEY : key;
-    if (jobKey.length < 16) return out({ error: "nokey" }, 400);
 
-    const r = await kie(jobKey, `/jobs/recordInfo?taskId=${encodeURIComponent(j.task_id)}`);
+    const r = await kie(key, `/jobs/recordInfo?taskId=${encodeURIComponent(j.task_id)}`);
     if (r.code !== 200) return out({ status: "working", note: kieWhy(r.code, r.msg) });
     const state = String(r.data?.state || "");
     if (state === "fail") {
