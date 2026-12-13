@@ -2048,7 +2048,7 @@ function swOpenGpt(c){ setTimeout(()=>{ const d=c.parentElement&&c.parentElement
 function swCard(kind, title, onDone){
   const c=el("div","sr-card hot"), q=el("div","sr-q",title), say=el("p","sr-hint",""); say.style.marginTop="6px";
   const b=srBtn(kind==="series"?"✨ Write it here":"✨ Storyboard it here", null); const r=el("div","sr-row"); r.style.marginTop="10px"; r.append(b);
-  c.append(q, Object.assign(el("p","sr-hint",kind==="series"?"Takes about a minute. No ChatGPT needed. About 1¢ on your kie.ai key.":"Takes a minute or two. Every scene comes back as a card. About 2¢ on your kie.ai key."),{style:"margin-top:4px"}), r, say);
+  c.append(q, Object.assign(el("p","sr-hint",kind==="series"?"Takes about 30 seconds. No ChatGPT needed. Under 1¢ on your kie.ai key.":"Takes about a minute. Every scene comes back as a card. About 1¢ on your kie.ai key."),{style:"margin-top:4px"}), r, say);
   b.disabled=true; swStatus().then(i=>{ if(!i.on){ c.hidden=true; return; } b.disabled=false; if(kind==="series" && sr.autoWrite){ sr.autoWrite=false; b.click(); } });
   b.onclick=async()=>{
     if(!kieKeyGet()){ say.textContent=SW_NOKEY; swOpenGpt(c); mkNoKey(); return; }
@@ -2155,7 +2155,7 @@ function srDrawSeries(box){
   box.append(Object.assign(el("p","sr-hint","Build character opens the designer with the name filled in. Tap the look you want, or tap Use her look from the story. Build and keep your main characters before you make scene pictures, so each face stays the same."),{style:"margin-top:8px"}));
   box.append(Object.assign(el("div","sr-q","Step 2: Storyboard each episode"),{id:"srEps",style:"margin-top:18px;scroll-margin-top:90px"}));
   { const c=el("div","sr-card hot"); c.id="srAllBoards"; c.hidden=true; const say=el("p","sr-hint",""); const r=el("div","sr-row"); r.style.marginTop="8px";
-    const b=srBtn("✨ Storyboard all episodes","sm"); b.onclick=()=>srAllBoards(x,b,t=>{ say.textContent=t; }); r.append(b, el("span","sr-hint","About a minute or two and 2¢ each, on your kie.ai key. Keep this page open."));
+    const b=srBtn("✨ Storyboard all episodes","sm"); b.onclick=()=>srAllBoards(x,b,t=>{ say.textContent=t; }); r.append(b, el("span","sr-hint","About a minute and 1¢ each, on your kie.ai key. Keep this page open."));
     c.append(el("div","sr-q","Plan every episode in one tap"), r, say); box.append(c); }
   (x.episodes||[]).forEach(e=>{ const c=el("div","sr-card sr-ep"); c.append(el("div","n","EP "+e.n)); const t=el("div","t"); t.append(el("div","sr-q",e.title)); t.append(el("p","sr-hint",e.hook||"")); const cl=el("p","sr-pink"); cl.style.fontSize="14px"; cl.textContent="Cliffhanger: "+(e.cliffhanger||""); t.append(cl);
     const ob=srBtn("Open storyboard","line sm", async()=>{ ob.disabled=true; ob.textContent="Opening…"; sr.ep=e.n; sr.scenes=[]; await srLoadScenes(); srGo("board"); }); ob.dataset.ep=e.n; c.append(t, ob); box.append(c); });
@@ -2385,7 +2385,7 @@ function keysOpen(onDone, only){
         sv.onclick=()=>{ const v=inp.value.trim(); if(v.length<20){ toast("That looks too short. Copy the whole key."); return; } set(v); toast("Key saved ✓"); draw(); }; k.append(inp, sv); }
       box.append(k); };
     if(only!=="kie") card("🎙 Voice key (Google, free)", "Gives your characters their voices.", ["", "Tap Create API key and pick Create API key in new project (a new project stays free), then Copy.", "Paste it below and tap Save. It's saved on this device only: on a new phone or browser, paste it again."], ["Google AI Studio","https://aistudio.google.com/apikey"], vcKeyGet, vcKeySet);
-    if(only!=="voice") card("🎨 Picture and video key (kie.ai)", "Runs everything the studio makes for you: pictures and character sheets (about 2¢ to 5¢ each), clips, story writing (1¢ to 2¢), reading your photos and full help answers (under 1¢). You add credits on kie.ai and pay kie.ai directly, never us.", ["", "Add a few dollars of credits first (about $5 makes a lot of pictures).", "Find API Key in your account, then Copy.", "Paste it below and tap Save."], ["kie.ai","https://kie.ai"], kieKeyGet, v=>{ try{ v?localStorage.setItem(KIE_KEY,v):localStorage.removeItem(KIE_KEY); }catch(e){} if(v) mkCheckKey(); });
+    if(only!=="voice") card("🎨 Picture and video key (kie.ai)", "Runs everything the studio makes for you: pictures and character sheets (about 2¢ to 5¢ each), clips, and story writing, reading your photos and full help answers (about 1¢ or less). You add credits on kie.ai and pay kie.ai directly, never us.", ["", "Add a few dollars of credits first (about $5 makes a lot of pictures).", "Find API Key in your account, then Copy.", "Paste it below and tap Save."], ["kie.ai","https://kie.ai"], kieKeyGet, v=>{ try{ v?localStorage.setItem(KIE_KEY,v):localStorage.removeItem(KIE_KEY); }catch(e){} if(v) mkCheckKey(); });
     const done=el("button","btn","Done"); done.type="button"; done.style.marginTop="10px"; done.onclick=close; box.append(done); };
   draw();
 }
@@ -2535,7 +2535,7 @@ async function cbBring(btn){
     say.textContent = "Step 2 of 3: adding her picture to My creations";
     const r = await cbMake({ action:"import_picture", character_id:cid, image: await cbShrink(face, 1600), title: name+" · my picture", as_face:true });
     if(!r.ok) throw new Error(r.error||"Couldn't save her picture. Try again.");
-    btn.textContent = "Writing her look…"; say.textContent = "Step 3 of 3: writing her look (about 20 seconds)";
+    btn.textContent = "Writing her look…"; say.textContent = "Step 3 of 3: writing her look (up to a minute)";
     const d = await cbMake({ action:"describe", character_id:cid });
     await cbFetch();
     $("cbBrName").value=""; $("cbBrFace").value=""; $("cbBrSheet").value="";
@@ -4083,7 +4083,7 @@ async function cbTwRead(file){
   try{
     let img; try{ img=await cbShrink(file, 1600); }catch(e){ throw new Error("I couldn't open that photo. Try a JPG or a screenshot of it."); }
     if(n!==cbTw.n) return;
-    cbTw.img=img; cbTwDraw(); say.textContent="Reading your features… about 20 seconds";
+    cbTw.img=img; cbTwDraw(); say.textContent="Reading your features… this can take up to a minute";
     const r=await cbMake({ action:"read_photo", image:img, kind: cb.mode==="photo" ? "start" : "twin" }); if(n!==cbTw.n) return;
     if(!r.ok) throw new Error(r.error||"I couldn't read that photo. Try again.");
     cbTw.look=r.look; Object.entries(r.picks||{}).forEach(([k,v])=>{ if(CB[k] && CB[k].some(x=>x[0]===v)) cb[k]=v; });
