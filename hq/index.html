@@ -406,6 +406,17 @@ body.lite input,body.lite textarea,body.lite select{background:#fff;color:#2a143
 .ca-card b{font-size:15px;line-height:1.25;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.ca-card:hover,.ca-card:focus-visible{border-color:#a81f6e;box-shadow:0 0 0 2px #a81f6e}
 .ca-late{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}.ca-late .ca-card{min-height:0;border:0;padding:8px 2px;background:none}.ca-late .ca-card b{font-size:13px}
 .ca-none{grid-column:1/-1}.ca-back{display:inline-block;font-weight:700;color:#a81f6e;text-decoration:none;padding:6px 0 14px}
+.ca-count{margin-left:14px;font-size:14px;font-weight:700;color:#8a6f83}
+.ca-nav{position:sticky;top:50vh;height:0;z-index:20;pointer-events:none}
+.ca-arr{position:absolute;top:-40px;width:80px;height:80px;border-radius:50%;display:flex;align-items:center;justify-content:center;pointer-events:auto;text-decoration:none;color:#fff;background:linear-gradient(135deg,#4a1650,#a81f6e);border:3px solid #fff;box-shadow:0 10px 26px rgba(74,22,80,.4);transition:transform .12s,box-shadow .12s}
+.ca-arr-i{font-size:58px;line-height:1;font-weight:700;margin-top:-8px}.ca-prev .ca-arr-i{margin-left:-4px}.ca-next .ca-arr-i{margin-right:-4px}
+.ca.ca-navd{padding-left:58px;padding-right:58px}.ca-prev{left:-98px}.ca-next{right:-98px}
+.ca-arr:hover,.ca-arr:focus-visible{transform:scale(1.08);box-shadow:0 14px 32px rgba(74,22,80,.55);outline:0}.ca-arr.hit{animation:caHit .25s}
+@keyframes caHit{50%{transform:scale(.88)}}
+.ca-arr-n{position:absolute;top:calc(100% + 8px);max-width:150px;padding:4px 10px;border-radius:999px;background:#fff;color:#4a1650;border:1px solid #e6d3e0;font-size:13px;font-weight:700;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 4px 12px rgba(36,10,40,.15)}
+.ca-prev .ca-arr-n{left:24px}.ca-next .ca-arr-n{right:24px}html.dk .ca-arr{border-color:#2a2a2a}html.dk .ca-arr-n{background:#242424;color:#f3d9ea;border-color:#3a3a3a}
+@media (max-width:760px){.ca.ca-navd{padding-left:16px;padding-right:16px}.ca-arr{width:56px;height:56px;top:-28px;opacity:.92}.ca-arr-i{font-size:42px;margin-top:-6px}.ca-prev{left:-14px}.ca-next{right:-14px}.ca-arr-n{display:none}}
+@media (prefers-reduced-motion:reduce){.ca-arr{transition:none}.ca-arr.hit{animation:none}}
 .ca-two{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:26px;align-items:start}.ca-pic img{width:100%;aspect-ratio:3/4;object-fit:cover;object-position:center 15%;border-radius:18px;display:block;cursor:zoom-in}.ca-pic{text-align:center}
 .ca-info h1+p{margin:4px 0 14px}.ca-act{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 14px}.ca-act .btn{min-height:50px;font-size:16px}
 .ca-draft{border:1px solid #e3b75a;border-radius:14px;padding:14px;margin:0 0 14px}.ca-draft .btn{display:block;margin-top:10px}
@@ -4815,19 +4826,39 @@ function castGrid(){
   if(castSer && castSer!=="none" && !S.some(x=>x.id===castSer) && cbSeries.length) castSer="";
   se.innerHTML=""; [["","All series"],...S.map(x=>[x.id,x.title||"Untitled series"]),...(S.length?[["none","Not in a series"]]:[])].forEach(([v,t])=>{ const z=el("option",null,t); z.value=v; se.append(z); }); se.value=castSer; se.hidden=!S.length;
   ch.innerHTML=""; [["all","Everyone "+list.length],["w","Women "+n("w")],["m","Men "+n("m")],["k","🧸 Cartoons "+n("k")]].forEach(([k,t])=>{ if(k!=="all" && !n(k)) return; const b=el("button","chip",t); b.type="button"; b.setAttribute("aria-pressed",String(castKind===k)); b.onclick=()=>{ castKind=k; castGrid(); }; ch.append(b); });
-  const t=castQ.trim().toLowerCase(), ser=S.find(x=>x.id===castSer), plain=!t && castKind==="all" && !castSer && castSort==="az";
+  const t=castQ.trim().toLowerCase(), plain=!t && castKind==="all" && !castSer && castSort==="az";
   const card=(c,px)=>{ const a=el("a","ca-card"); a.href="#cast/"+c.id; a.append(castFace(c,px), el("b",null,c.name)); if(c.status==="draft") a.append(el("span","tiny","✎ not finished")); return a; };
   la.innerHTML=""; if(plain && list.length>8 && castShoots){ la.append(el("div","ca-k","Used lately")); const r=el("div","ca-late"); [...list].sort((a,b)=>castLast(b).localeCompare(castLast(a))).slice(0,6).forEach(c=>r.append(card(c,60))); la.append(r, el("div","ca-k","A to Z")); }
-  const show=list.filter(c=>(castKind==="all"||castKindOf(c)===castKind) && (!t||c.name.toLowerCase().includes(t)) && (!castSer || (castSer==="none" ? !S.some(x=>castIn(x,c)) : ser && castIn(ser,c)))).sort(castSort==="new" ? (a,b)=>castLast(b).localeCompare(castLast(a)) : byName);
+  const show=castShown(S);
   g.innerHTML=""; show.forEach(c=>g.append(card(c,92)));
   if(!show.length){ const p=el("p","muted ca-none",t?'No one called "'+castQ.trim()+'" here. ':"No one here yet. "); const b=el("button","btn ghost","Show everyone"); b.type="button"; b.onclick=()=>{ castQ=""; castKind="all"; castSer=""; $("castFind").value=""; castGrid(); }; p.append(b); g.append(p); }
 }
+// Who My cast is showing right now (her search, filters and sort), in that order.
+function castShown(S){
+  const list=cbChars, t=castQ.trim().toLowerCase(); S=S||(cbSeries||[]).filter(x=>list.some(c=>castIn(x,c))); const ser=S.find(x=>x.id===castSer);
+  return list.filter(c=>(castKind==="all"||castKindOf(c)===castKind) && (!t||c.name.toLowerCase().includes(t)) && (!castSer || (castSer==="none" ? !S.some(x=>castIn(x,c)) : ser && castIn(ser,c)))).sort(castSort==="new" ? (a,b)=>castLast(b).localeCompare(castLast(a)) : byName);
+}
+// The ‹ › arrows on a character's page flip through the cast in the same order as the list (everyone A to Z if she isn't in it), and wrap around at the ends.
+// Made for showing the cast on a LIVE: big side arrows, the ← → keys, or a swipe on her picture. Flipping doesn't pile up in Back, so Back still goes to the list.
+function castRing(c){ const L=castShown(); return L.some(x=>x.id===c.id) ? L : [...cbChars].sort(byName); }
+let castNext=null; // where a quick run of taps is heading, so fast taps never skip or repeat
+function castFlip(d){ const id=castNext||castOpenId, c=cbChars.find(x=>x.id===id); if(!c) return false; const R=castRing(c), n=R.length, i=R.findIndex(x=>x.id===id); if(n<2) return false;
+  const a=document.querySelector(".ca-arr.ca-"+(d<0?"prev":"next")); if(a){ a.classList.remove("hit"); void a.offsetWidth; a.classList.add("hit"); }
+  castNext=R[(i+d+n)%n].id; location.replace("#cast/"+castNext); return true; }
+addEventListener("keydown",e=>{ if((e.key!=="ArrowLeft"&&e.key!=="ArrowRight") || e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||e.defaultPrevented || curPane!=="cast" || !castOpenId) return;
+  const t=e.target; if(t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT|VIDEO|AUDIO)$/.test(t.tagName))) return; if(document.querySelector(".zm-ov,.vc-ov,.cp-box,[aria-modal=true]")) return;
+  if(castFlip(e.key==="ArrowLeft"?-1:1)) e.preventDefault(); });
 function castOne(box, c, fresh){
-  const again=box.dataset.mode===c.id, y=scrollY; box.dataset.mode=c.id; box.innerHTML="";
+  const again=box.dataset.mode===c.id, y=scrollY; box.dataset.mode=c.id; box.innerHTML=""; if(castNext===c.id) castNext=null;
   const toon=isToon(c.lock), man=castKindOf(c)==="m"||/\bcartoon (boy|man)\b/i.test(c.lock||""), her=man?"his":"her", him=man?"him":"her", pics=(castShoots||[]).filter(x=>x.character_id===c.id), has=!!(c.sheet_path||shGet(c.id));
   const p=el("div","panel ca"), back=el("a","ca-back","← My cast"); back.href="#cast"; p.append(back);
+  { const ring=castRing(c), i=ring.findIndex(x=>x.id===c.id), n=ring.length; if(n>1 && i>-1){ const nv=el("div","ca-nav");
+      const arr=d=>{ const o=ring[(i+d+n)%n], a=el("a","ca-arr ca-"+(d<0?"prev":"next")); a.href="#cast/"+o.id; a.setAttribute("aria-label",(d<0?"Back to ":"Next: ")+o.name); a.title=(d<0?"← ":"")+o.name+(d<0?"":" →")+" (or press the "+(d<0?"left":"right")+" arrow key)";
+        a.append(el("span","ca-arr-i",d<0?"‹":"›"), el("span","ca-arr-n",o.name)); a.onclick=e=>{ e.preventDefault(); castFlip(d); }; return a; };
+      nv.append(arr(-1),arr(1)); p.append(nv); p.classList.add("ca-navd"); back.after(el("span","ca-count",(i+1)+" of "+n)); } }
   const two=el("div","ca-two"), L=el("div","ca-pic"), R=el("div","ca-info"); two.append(L,R); p.append(two);
   const big=c.face_path||(pics[0]&&pics[0].picture_path); if(big){ const im=el("img"); im.alt=c.name; shootUrl(big).then(u=>{ if(u) im.src=u; }); L.append(im); } else L.append(castFace(c,200));
+  { let sx=null, sy=0; L.addEventListener("touchstart",e=>{ const t=e.touches[0]; sx=e.touches.length===1?t.clientX:null; sy=t.clientY; },{passive:true}); L.addEventListener("touchend",e=>{ if(sx===null) return; const t=e.changedTouches[0], dx=t.clientX-sx, dy=t.clientY-sy; sx=null; if(Math.abs(dx)>60 && Math.abs(dy)<Math.abs(dx)*.6) castFlip(dx>0?-1:1); }); }
   const inS=(cbSeries||[]).filter(x=>castIn(x,c)).map(x=>x.title);
   R.append(el("h1",null,c.name), el("p","muted",[toon?"🧸 Cartoon":man?"Man":"Woman", inS.length?"In "+inS.join(", "):""].filter(Boolean).join(" · ")));
   const draft=c.status==="draft"||!has;
