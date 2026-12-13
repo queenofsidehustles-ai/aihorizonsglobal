@@ -58,7 +58,7 @@ Limits:
 
 // Timed 2026-12-12 on kie.ai: Haiku 4.5 answered in 4 to 11 seconds for about a quarter of a cent, Sonnet 5.5 in 3 to 7 for about half a cent,
 // GPT 6.1 Terra in 13 to 50 and sometimes not at all. First one first; if it fails or takes too long, the next one answers.
-const ENGINES = ["claude-haiku-4-5", "claude-sonnet-5-5", "gpt-6-1-terra"];
+export const ENGINES = ["claude-haiku-4-5", "claude-sonnet-5-5", "gpt-6-1-terra"];
 
 type Turn = { who?: unknown; text?: unknown };
 

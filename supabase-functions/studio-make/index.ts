@@ -18,6 +18,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { askKie, WHY } from "../_shared/kie_ai.ts";
 import { cast } from "./cast.ts";
+import { film } from "./film.ts";
 import { dayStart, LIMITS, mayGo, pocket, PRICE } from "./pocket.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
@@ -253,6 +254,16 @@ Deno.serve(async (req) => {
     return out(await cast(a.key, a.turns, a.look));
   }
 
+  // ---- film: Dramatina plans a scene picture and its clip with the member. Thinking only. Host accounts only for now. ----
+  if (a.action === "film") {
+    const { data: host } = await asMember.rpc("is_admin");
+    if (host !== true) return out({ error: "Scenes with Dramatina aren't open yet." }, 403);
+    const cid = String(a.character_id || ""); if (!UUID.test(cid)) return out({ error: "Pick who's starring first." }, 400);
+    const { data: c } = await db.from("characters").select("name,lock").eq("id", cid).eq("user_id", uid).maybeSingle();
+    if (!c) return out({ error: "I couldn't find that character. Refresh and try again." }, 404);
+    return out(await film(a.key, { name: String(c.name), lock: String(c.lock || "") }, a.stage, a.turns, a.plan));
+  }
+
   // ---- pocket: Dramatina's "Just go" switch, her daily limit, and what she has spent today. Costs nothing. Host accounts only for now. ----
   if (a.action === "pocket") {
     const { data: host } = await asMember.rpc("is_admin");
@@ -343,7 +354,7 @@ ${JSON.stringify(PICKS)}`;
     // "Just go": nobody tapped yes for this one, so it has to fit her daily limit. Pictures only, never video.
     if (a.auto === true) {
       const cents = PRICE[String(a.quality)], { data: host } = await asMember.rpc("is_admin");
-      if (host !== true || !job.by_dramatina || !cents || !["try_on", "change", "sheet"].includes(mode)) return out({ error: "I need your yes for that one.", why: "ask" });
+      if (host !== true || !job.by_dramatina || !cents || !["try_on", "change", "sheet", "scene"].includes(mode)) return out({ error: "I need your yes for that one.", why: "ask" });
       if (!mayGo(await pocket(db, uid, dayStart(a.day_start)), cents)) return out({ error: "That would go past today's limit, so I need your yes first. Nothing was spent.", why: "ask" });
     }
     let shoot: { id: string; title: string; scene: string; category: string | null; character_id: string | null; picture_path?: string | null } | null = null;
@@ -426,6 +437,16 @@ ${JSON.stringify(PICKS)}`;
       } else if (/^https:\/\/[^\s]+$/.test(String(a.product_url || ""))) prod = String(a.product_url).slice(0, 2000);
       if (noChar && !prod) return out({ error: "Add a photo of this product first." });
       if (prod) images.push(prod);
+      // Fixing a scene: the picture they already have goes last, and only what they asked for changes.
+      const fix = clip(a.fix, 600); let fixOf = "";
+      if (fix && !noChar && !prod) {
+        if (!UUID.test(String(a.source_job))) return out({ error: "I couldn't find the picture to fix. Start a new one." }, 400);
+        const { data: old } = await db.from("make_jobs").select("result_path").eq("id", String(a.source_job)).eq("user_id", uid).eq("character_id", c.id).eq("mode", "scene").eq("status", "done").maybeSingle();
+        const ou = old?.result_path ? await signed("scene-pictures", old.result_path) : null;
+        if (!ou) return out({ error: "I couldn't reach the picture to fix. Tap again." });
+        images.push(ou);
+        fixOf = `\n\nTHE LAST attached picture is the version we have now. Make the same picture again: same place, framing, pose, light and clothes. Change ONLY this: ${fix}. If this change disagrees with the scene above, follow the change.`;
+      }
       if (a.quality === "pro") model = PRO_MODEL;
       if (a.quality === "gpt") model = GPT_MODEL;
       const scene = shoot ? shoot.scene : clip(a.scene, 4000);
@@ -435,6 +456,7 @@ ${JSON.stringify(PICKS)}`;
       job.category = shoot ? shoot.category : clip(a.category, 60);
       prompt = noChar ? `Make a realistic photo starring this product.\n\nSCENE: ${scene}. Fill in natural, believable details (surface, setting, light) that fit this product. Show the product at its true size.\n\nTHE PRODUCT: the attached picture is the real product. Show this exact product: same shape, colors, label, logo and packaging. Do not change, redesign or invent the product or the words on it. Use the picture only for the product, not for its background.\n\nReal, unretouched look with natural light. If hands show, they have five natural fingers. Never show a face. Vertical 9:16. No added text, captions or watermarks.`
         : `${refLock(c, !!f)}\n\nSCENE: ${scene}. Fill in natural, believable details (setting, light, pose, expression) that fit this scene.${model === GPT_MODEL ? `\n\nThe attached pictures of ${c.name} are the truth. If the written description disagrees with them (face shape, skin tone, age, hair), follow the pictures.` : ""}${prod ? "\n\nTHE PRODUCT: the last attached picture is the real product. Show this exact product: same shape, colors, label, logo and packaging. Do not change, redesign or invent the product or the words on it." : ""}\n\n${await avoidText()}`;
+      prompt += fixOf;
     }
 
     if (!input && (model === GPT_MODEL || model === GPT_TEXT)) input = { prompt: prompt.slice(0, 20000), ...(images.length ? { input_urls: images } : {}), aspect_ratio: ratio, resolution: "1K", quality: "high", output_format: "png" };

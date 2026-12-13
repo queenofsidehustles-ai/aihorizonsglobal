@@ -5109,7 +5109,8 @@ body.dm-open #dmRing,body.dm-open #dmHint,body.dm-touring #dmRing,body.dm-tourin
     const h=mk("div","dm-head"); h.append(mk("span","dm-av","🎬")); const hh=mk("div"); hh.append(mk("b",null,"Dramatina"), mk("small",null,"Your studio guide · "+P.name)); h.append(hh);
     const x=mk("button","dm-x","✕"); x.type="button"; x.setAttribute("aria-label","Close Dramatina"); x.onclick=closePanel; h.append(x); box.append(h);
     if(castOk===me?.id && castView){ drawCast(box); return; }
-    if(castOk===me?.id){ const g=mk("div","dm-sec"); g.append(mk("div","dm-k","Cast with me")); const b=mk("button","dm-btn go"); b.type="button"; b.style.marginBottom="0"; const sp=mk("span"); sp.append(mk("span",null,"🎭 "+(cs().turns.length>1?"Back to our casting call":"Make a character with me")), mk("small",null,"Tell me who you want. I'll do the rest. Only your accounts see this.")); b.append(sp); b.onclick=()=>castOpen(); g.append(b); box.append(g); }
+    if(castOk===me?.id && filmView){ drawFilm(box); return; }
+    if(castOk===me?.id){ const g=mk("div","dm-sec"); g.append(mk("div","dm-k","Cast with me")); const b=mk("button","dm-btn go"); b.type="button"; b.style.marginBottom="0"; const sp=mk("span"); sp.append(mk("span",null,"🎭 "+(cs().turns.length>1?"Back to our casting call":"Make a character with me")), mk("small",null,"Tell me who you want. I'll do the rest. Only your accounts see this.")); b.append(sp); b.onclick=()=>castOpen(); g.append(b); const b2=mk("button","dm-btn go"); b2.type="button"; b2.style.margin="8px 0 0"; const s2=mk("span"); s2.append(mk("span",null,"🎥 "+(fs().who?"Back to our scene":"Make a picture or video with me")), mk("small",null,"Pick a character and tell me the scene. Only your accounts see this.")); b2.append(s2); b2.onclick=()=>filmOpen(); g.append(b2); box.append(g); }
     if(AUTO_TOUR[page()]){ const g=mk("div","dm-sec"); g.append(mk("div","dm-k","Guide me as I go"));
       const r=mk("div","dm-row"); r.style.marginTop="0"; const t=mk("button","dm-btn"+(guideOff?"":" go"),guideOff?"💡 Tips are off. Turn them on":"💡 Tips are on. I light up what to tap next"); t.type="button"; t.style.marginBottom="0";
       t.onclick=()=>{ setGuide(guideOff); draw(); }; r.append(t); g.append(r);
@@ -5150,16 +5151,16 @@ body.dm-open #dmRing,body.dm-open #dmHint,body.dm-touring #dmRing,body.dm-tourin
   // step: talk (still describing) · ready (cost card, first picture) · look (picture is up) · fix (say what to change) · again (cost card, redo) · sheet (cost card, sheet) · done
   function cs(){ if(!castS || castS.uid!==(me&&me.id)){ castS=null; try{ const k=JSON.parse(sessionStorage.getItem("dc_cast")||"null"); if(k && k.uid===(me&&me.id) && Array.isArray(k.turns)) castS=k; }catch(e){} if(!castS) castS=castNew(); if(["think","check","save"].includes(castS.busy)) castS.busy=""; } return castS; }
   const castSave=()=>{ try{ sessionStorage.setItem("dc_cast",JSON.stringify(castS)); }catch(e){} };
-  async function castCheck(){ if(!me || castAsked===me.id) return; const id=castAsked=me.id; try{ const { data, error }=await sb.rpc("is_admin"); if(error) castAsked=null; else if(data===true && me && me.id===id){ castOk=id; if(!$("dmPanel").hidden && !castView && !($("dmQ")&&$("dmQ").value)) draw(); } }catch(e){ castAsked=null; } }
+  async function castCheck(){ if(!me || castAsked===me.id) return; const id=castAsked=me.id; try{ const { data, error }=await sb.rpc("is_admin"); if(error) castAsked=null; else if(data===true && me && me.id===id){ castOk=id; if(!$("dmPanel").hidden && !castView && !filmView && !($("dmQ")&&$("dmQ").value)) draw(); } }catch(e){ castAsked=null; } }
 
   // her recorded lines (one player, so phones keep letting her speak after the first tap)
   const castAudio=new Audio(); let castMute=false; try{ castMute=localStorage.getItem("dc_cast_mute")==="1"; }catch(e){}
-  function castSay(n){ if(castMute || castRec || $("dmPanel").hidden || !castView) return; try{ castAudio.pause(); castAudio.src="media/dramatina/"+n+".mp3"; const p=castAudio.play(); if(p) p.catch(()=>{}); }catch(e){} }
+  function castSay(n){ if(castMute || castRec || $("dmPanel").hidden || !(castView||filmView)) return; try{ castAudio.pause(); castAudio.src="media/dramatina/"+n+".mp3"; const p=castAudio.play(); if(p) p.catch(()=>{}); }catch(e){} }
   function castQuiet(){ try{ castAudio.pause(); }catch(e){} if(castRec){ const r=castRec; castRec=null; try{ r.abort(); }catch(e){} } }
 
   const castAdd=(who,text)=>{ cs().turns.push({who,text}); castSave(); };
-  function castDraw(){ if(castView && !$("dmPanel").hidden) draw(); }
-  function castOpen(){ const s=cs(); castView=true; pkSet=false; castPocket().then(()=>{ if(!castRec && !($("dcQ")&&$("dcQ").value) && document.activeElement!==$("dcName")) castDraw(); }); draw(); if(s.turns.length===1) castSay("hello"); if(s.busy==="make" && !castRunning) castFind(); }
+  function castDraw(){ if((castView||filmView) && !$("dmPanel").hidden) draw(); }
+  function castOpen(){ const s=cs(); castView=true; filmView=false; pkSet=false; castPocket().then(()=>{ if(!castRec && !($("dcQ")&&$("dcQ").value) && document.activeElement!==$("dcName")) castDraw(); }); draw(); if(s.turns.length===1) castSay("hello"); if(s.busy==="make" && !castRunning) castFind(); }
   function castOver(){ castQuiet(); castGen++; castS=castNew(); castSave(); castDraw(); castSay("hello"); }
   const castKey=()=>{ castSay("key"); castAdd("dramatina","Before we roll, I need your kie.ai key. Tap the button and I'll show you how."); cs().needKey=true; castDraw(); };
   const him=()=>{ const l=cs().look; return l&&l.gender==="man"?"him":"her"; }, his=()=>him()==="him"?"his":"her";
@@ -5231,20 +5232,20 @@ body.dm-open #dmRing,body.dm-open #dmHint,body.dm-touring #dmRing,body.dm-tourin
     s.busy=""; if(error||!data||!data.length){ s.note="I couldn't save that. Tap Keep again."; castDraw(); return; }
     s.note=""; s.step="sheet"; castAdd("dramatina","That's a keeper. Great casting! Next is "+his()+" character sheet: "+s.look.name+" from every side, so the face stays the same in every scene."+(pkOn()?"":" Ready?")); castSay("keep"); castDraw(); castGo(); try{ cbFetch(); }catch(e){}
   }
-  function castMic(b,ta){
+  function castMic(b,ta){ const film=filmView, me_=()=>film?fs():cs(), tell=film?filmTell:castTell;
     const SR=window.SpeechRecognition||window.webkitSpeechRecognition; if(castRec){ const r=castRec; try{ r.stop(); }catch(e){} return; } castQuiet();
     const r=new SR(); castRec=r; r.lang="en-US"; r.interimResults=true; r.continuous=true; const start=ta.value.trim(); let bad=false;
-    r.onresult=e=>{ if(castRec!==r) return; let t=""; for(let i=0;i<e.results.length;i++) t+=e.results[i][0].transcript; ta.value=((start?start+" ":"")+t).slice(0,600); cs().draft=ta.value; };
-    r.onerror=e=>{ if(e.error==="no-speech"||e.error==="aborted") return; bad=true; cs().note = e.error==="not-allowed"||e.error==="service-not-allowed" ? "Allow the microphone for this page, or type instead." : "The mic stopped. Tap it again, or type instead."; };
-    r.onend=()=>{ if(castRec!==r) return; castRec=null; const t=ta.value.trim(); if(t && !bad) castTell(t); else castDraw(); };
-    try{ r.start(); b.textContent="⏹ Done talking"; b.classList.add("on"); }catch(e){ castRec=null; cs().note="The mic didn't start. Tap it again, or type instead."; castDraw(); }
+    r.onresult=e=>{ if(castRec!==r) return; let t=""; for(let i=0;i<e.results.length;i++) t+=e.results[i][0].transcript; ta.value=((start?start+" ":"")+t).slice(0,600); me_().draft=ta.value; };
+    r.onerror=e=>{ if(e.error==="no-speech"||e.error==="aborted") return; bad=true; me_().note = e.error==="not-allowed"||e.error==="service-not-allowed" ? "Allow the microphone for this page, or type instead." : "The mic stopped. Tap it again, or type instead."; };
+    r.onend=()=>{ if(castRec!==r) return; castRec=null; const t=ta.value.trim(); if(t && !bad) tell(t); else castDraw(); };
+    try{ r.start(); b.textContent="⏹ Done talking"; b.classList.add("on"); }catch(e){ castRec=null; me_().note="The mic didn't start. Tap it again, or type instead."; castDraw(); }
   }
   // Newest words at the bottom, but a new picture is shown from the top of the face, never scrolled past.
   function castScroll(box){ const i=$("dcPic"), h=box.querySelector(".dm-head"); box.scrollTop=box.scrollHeight; if(i && cs().step==="look" && !cs().busy && h){ const gap=i.getBoundingClientRect().top-h.getBoundingClientRect().bottom-8; if(gap<0) box.scrollTop+=gap; } }
   function drawPocket(box,btn,rowOf){
     const w=mk("div","dc-chat"), c=mk("div","dc-card"), on=pkOn(); c.append(mk("b",null,on?"⚡ Just go is on":"⚡ Turn on Just go?"));
     const P=t=>{ const p=mk("p",null,t); p.style.margin="8px 0 0"; c.append(p); };
-    P("I'll make pictures, changes and character sheets without asking first. Each one is about "+CAST_CENTS+"¢, from your kie.ai account."); P("When I reach your limit for the day, I go back to asking. I only redo a picture when you tell me to. Videos always need your yes.");
+    P("I'll make characters, sheets, scene pictures and changes without asking first. Each one is about "+CAST_CENTS+"¢, from your kie.ai account."); P("When I reach your limit for the day, I go back to asking. I only redo a picture when you tell me to. Videos always need your yes.");
     if(on) P("Used today: "+usd(pk.spent)+" of "+usd(pk.limit)+".");
     const l=mk("label",null,"Most I can use in one day"); l.style.marginTop="12px"; c.append(l);
     const r=rowOf(...CAST_LIMITS.map(n=>{ const b=btn("$"+n/100,n===pkPick,()=>{ pkPick=n; castDraw(); }); b.setAttribute("aria-pressed",n===pkPick); return b; })); r.style.marginTop="4px"; c.append(r);
@@ -5273,7 +5274,7 @@ body.dm-open #dmRing,body.dm-open #dmHint,body.dm-touring #dmRing,body.dm-tourin
     else if(s.step==="fix") c.append(rowOf(btn("Never mind",0,()=>{ s.step="look"; castSave(); castDraw(); })));
     else if(s.step==="again" && s.pend){ card.append(mk("b",null,s.pend.kind==="change"?"Change: "+s.pend.changes:"A fresh take, same look")); cost(); card.append(rowOf(btn("Yes, make it",1,castYes), btn("Not now",0,castNo))); c.append(card); }
     else if(s.step==="sheet"){ card.append(mk("b",null,s.look.name+"'s character sheet")); cost(); card.append(rowOf(btn("Yes, make it",1,castYes), btn("Not now",0,castNo))); c.append(card); }
-    else if(s.step==="done") c.append(rowOf(...(s.sheet?[btn("Put "+him()+" in a picture",1,()=>{ castQuiet(); castView=false; closePanel(); location.hash="#drops"; })]:[btn("Make "+his()+" sheet",1,()=>{ s.step="sheet"; castSave(); castDraw(); })]), btn("Cast someone new",0,castOver)));
+    else if(s.step==="done") c.append(rowOf(...(s.sheet?[btn("🎥 Put "+him()+" in a scene with me",1,()=>filmOpen({ id:s.cid, name:s.look.name, man:him()==="him" })), btn("Pick a ready-made look",0,()=>{ castQuiet(); castView=false; closePanel(); location.hash="#drops"; })]:[btn("Make "+his()+" sheet",1,()=>{ s.step="sheet"; castSave(); castDraw(); })]), btn("Cast someone new",0,castOver)));
     if(s.note) { const n=mk("div","dc-b",s.note); n.setAttribute("role","alert"); n.style.border="1.5px solid #c0173f"; c.append(n); }
     if(s.turns.length===1) c.append(mk("div","dm-tiny","Talking with me costs less than 1¢ on your kie.ai key. "+(pkOn()?"Just go is on, so I'll start pictures without asking, about "+CAST_CENTS+"¢ each.":"Before every picture I tell you the cost and wait for your yes.")));
     if(s.spent) c.append(mk("div","dm-tiny","Pictures so far: "+mkCost({credits:Math.round(s.spent*10)/10})));
@@ -5284,6 +5285,144 @@ body.dm-open #dmRing,body.dm-open #dmHint,body.dm-touring #dmRing,body.dm-tourin
       const r=rowOf(btn("Send",1,go)); if(window.SpeechRecognition||window.webkitSpeechRecognition){ const m=btn("🎤 Talk",0,()=>castMic(m,ta)); m.style.order="-1"; r.append(m); } f.append(ta,r); box.append(f);
     }
     castScroll(box); requestAnimationFrame(()=>castScroll(box));
+  }
+  // ---- scenes: Dramatina puts a saved character in a picture, then makes it move. Host accounts only for now.
+  // Rule: a picture needs a yes unless "Just go" is on. A video ALWAYS needs its own tap or typed yes on a card that shows the price.
+  const VID={ silent:{ engine:"lite", seconds:5, cents:21, label:"Silent · 5 sec" }, sound:{ engine:"veo", seconds:8, cents:30, label:"With sound · 8 sec" } };
+  let filmView=false, filmS=null, filmRunning=false, filmGen=0, filmChars=null, filmAll=false;
+  // step: pick · talk · ready (picture cost card) · look (picture is up) · fix · again (cost card, redo) · move (video cards) · clip (video is up)
+  const off=(gen,s)=>gen!==filmGen||fs()!==s; // started over, or someone else signed in
+  const filmNew=()=>({ uid:me&&me.id, who:null, turns:[{who:"dramatina",text:"Let's shoot something. Who's starring today?"}], step:"pick", plan:null, job:null, shoot:null, url:"", vurl:"", pend:null, making:null, last:null, busy:"", pics:0, vids:0 });
+  function fs(){ if(!filmS || filmS.uid!==(me&&me.id)){ filmS=null; filmChars=null; try{ const k=JSON.parse(sessionStorage.getItem("dc_film")||"null"); if(k && k.uid===(me&&me.id) && Array.isArray(k.turns)) filmS=k; }catch(e){} if(!filmS) filmS=filmNew(); if(["think","check"].includes(filmS.busy)) filmS.busy=""; } return filmS; }
+  const filmSave=()=>{ try{ sessionStorage.setItem("dc_film",JSON.stringify(filmS)); }catch(e){} };
+  const filmAdd=(who,text,ai)=>{ fs().turns.push({ who, text, ...(ai?{ai:true}:{}) }); filmSave(); };
+  function filmDraw(){ if(filmView && !$("dmPanel").hidden) draw(); }
+  const fMan=()=>{ const w=fs().who; return !!(w&&w.man); }, fHim=()=>fMan()?"him":"her", fHis=()=>fMan()?"his":"her";
+  async function filmCast(){ const id=me&&me.id; try{ const { data, error }=await sb.from("characters").select("id,name,lock,sheet_path").order("updated_at",{ascending:false}); if(me&&me.id===id) filmChars = error ? "fail" : (data||[]).filter(c=>c.sheet_path).map(c=>({ id:c.id, name:c.name, man:/^A man\b/i.test(c.lock||"") })); }catch(e){ filmChars="fail"; } filmDraw(); }
+  // Picture and video links stop working after an hour, so get fresh ones when she comes back.
+  async function filmFresh(){ const s=fs(), gen=filmGen; if(!s.shoot) return; try{ const { data }=await sb.from("shoot_list").select("picture_path,video_path").eq("id",s.shoot).limit(1); const d=data&&data[0]; if(!d||off(gen,s)) return;
+    if(d.picture_path){ const u=await sb.storage.from("scene-pictures").createSignedUrl(d.picture_path,3600); if(u.data) s.url=u.data.signedUrl; } if(d.video_path && s.vurl){ const u=await sb.storage.from("my-videos").createSignedUrl(d.video_path,3600); if(u.data) s.vurl=u.data.signedUrl; } if(!off(gen,s)){ filmSave(); if(!castRec && !($("dcQ")&&$("dcQ").value)) filmDraw(); } }catch(e){} }
+  function filmOpen(who){
+    castQuiet(); castView=false; filmView=true; pkSet=false; let s=fs();
+    if(who && !s.busy && !(s.who&&s.who.id===who.id)){ filmGen++; filmS=s=filmNew(); filmPick(who); } else if(who && s.busy) s.note="We're still working on this one. When it's done, tap New scene for "+who.name+".";
+    draw(); filmCast(); filmFresh(); castPocket().then(()=>{ if(!castRec && !($("dcQ")&&$("dcQ").value)) filmDraw(); }); if(s.busy==="make" && !filmRunning) filmFind();
+  }
+  function filmOver(same){ const w=fs().who; castQuiet(); filmGen++; filmS=filmNew(); if(same&&w) filmPick(w); filmSave(); filmDraw(); filmCast(); }
+  function filmPick(c,quiet){ const s=fs(); s.who=c; s.step="talk"; filmAdd("you",c.name); if(!quiet) filmAdd("dramatina","Good choice. Where is "+c.name+", and what is "+(c.man?"he":"she")+" doing? If you want "+(c.man?"him":"her")+" to say something later, tell me the words.",true); filmSave(); filmDraw(); }
+  const filmKey=()=>{ castSay("key"); filmAdd("dramatina","Before we roll, I need your kie.ai key. Tap the button and I'll show you how."); fs().needKey=true; filmDraw(); };
+
+  async function filmTell(text){
+    const s=fs(), t=(text||"").trim(), box=$("dcQ"); if(!t||s.busy) return; if(box) box.value=""; s.draft=""; s.needKey=false; s.note="";
+    if(s.step==="pick"){ const L=Array.isArray(filmChars)?filmChars:[], l=t.toLowerCase(), hit=L.filter(c=>c.name.trim() && new RegExp("(^|[^\\p{L}\\p{N}])"+c.name.trim().toLowerCase().replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"($|[^\\p{L}\\p{N}])","u").test(l)).sort((a,b)=>b.name.length-a.name.length)[0];
+      if(!hit){ s.draft=t; s.note="Tap who's starring first. I kept your words."; filmSave(); filmDraw(); return; } const only=l.replace(/[.! ]+$/,"")===hit.name.trim().toLowerCase(); filmPick(hit,!only); if(only) return; s.turns.pop(); }
+    const yes=/^(yes|yeah|yep|yes please|yes ma'?am|i'?m ready|ready|let'?s go|go ahead|do it|make it|make it move)[.! ]*$/i.test(t), no=/^(no|nope|not yet|not now|no thanks|no thank you|wait|cancel|stop)[.! ]*$/i.test(t);
+    if(["ready","again"].includes(s.step) && (yes||no)){ filmAdd("you",t); return yes ? filmYes() : filmNo(); }
+    if(["look","clip"].includes(s.step) && no){ filmAdd("you",t); return filmFix(); }
+    if(s.step==="look" && yes){ filmAdd("you",t); return filmKeep(); }
+    if(s.step==="move"){
+      if(no){ filmAdd("you",t); return filmNo(); } const talks=!!s.plan.line;
+      const pick=/^(the )?(silent|no sound)( one)?[.! ]*$/i.test(t)?"silent":/^(the |with )?sound( one)?[.! ]*$/i.test(t)?"sound":"";
+      if((pick==="silent"&&!talks)||pick==="sound"||(yes&&talks)){ filmAdd("you",t); return filmRoll(pick||"sound"); }
+      if(yes){ filmAdd("you",t); filmAdd("dramatina","Silent, or with sound? Tap the one you want."); filmDraw(); return; }
+    }
+    if(!kieKeyGet()){ s.draft=t; filmKey(); return; }
+    filmAdd("you",t); const stage=s.step==="talk"||s.step==="ready"?"talk":s.step==="move"||s.step==="clip"?"move":"look";
+    s.busy="think"; filmDraw(); const gen=filmGen; let r=null;
+    try{ r=await mkCall({ action:"film", character_id:s.who.id, stage, turns:s.turns.slice(1).filter(x=>x.who==="you"||x.ai), plan:s.plan }); }catch(e){ r={ error:"I couldn't reach the studio. Tap Send again." }; }
+    if(off(gen,s)) return; s.busy="";
+    if(!r||!r.ok){ s.turns.pop(); s.draft=t; s.note=(r&&r.error)||"I lost my train of thought. Tap Send again."; filmSave(); filmDraw(); return; }
+    filmAdd("dramatina",r.say,true);
+    if(r.wants==="picture"){ s.plan={ title:r.title, scene:r.scene, motion:r.motion||"", line:r.line||"" }; s.step="ready"; }
+    else if(r.wants==="fix"){ if(!["again","fix"].includes(s.step)) s.back=s.step; s.pend={ kind:"fix", fix:r.fix, from:s.job }; s.step="again"; }
+    else if(r.wants==="video"){ s.plan.motion=r.motion||s.plan.motion; s.plan.line=r.line||""; s.step="move"; }
+    filmSave(); filmDraw(); if(r.wants==="picture"||r.wants==="fix") filmGo();
+  }
+  // "Just go" for pictures only. Over the limit, or anything unclear: the cost card stays up and waits. It never starts a video.
+  async function filmGo(){
+    const s=fs(); if(!pkOn() || !["ready","again"].includes(s.step) || !kieKeyGet()) return;
+    const gen=filmGen, step=s.step; s.busy="check"; filmDraw(); const p=await castPocket(); if(off(gen,s)) return; s.busy="";
+    if(!p || !p.on || p.spent+CAST_CENTS>p.limit){ filmAdd("dramatina", p&&p.on ? "We've used "+usd(p.spent)+" of your "+usd(p.limit)+" for today, so I'm checking with you first. Ready?" : "I'm checking with you first on this one. Ready?"); filmDraw(); return; }
+    if(s.step===step) filmYes(true);
+  }
+  function filmNo(){ const s=fs(); if(s.step==="ready"){ s.step="talk"; filmAdd("dramatina","No problem. What should I change?",true); } else if(s.step==="again"){ s.pend=null; s.step=s.back||"look"; s.back=""; filmAdd("dramatina","No problem. Nothing was made and nothing was spent."); } else if(s.step==="move"){ s.step=s.vurl?"clip":"look"; filmAdd("dramatina","No problem. Your picture is saved in My creations. We can make it move any time."); } filmSave(); filmDraw(); }
+  function filmFix(){ const s=fs(); s.back=s.step; s.step="fix"; filmAdd("dramatina","No problem. Tell me what to fix.",true); castSay("fix"); filmDraw(); const b=$("dcQ"); if(b) b.focus(); }
+  function filmRedo(){ const s=fs(); s.back=s.step; s.pend=s.last&&s.last.kind==="fix"?{ ...s.last }:{ kind:"first" }; s.step="again"; filmAdd("dramatina","I'll try that again. It's a new picture, so it costs the same."+(pkOn()?"":" Ready?")); filmDraw(); filmGo(); }
+  function filmKeep(){ const s=fs(); s.step="move"; if(!s.plan.motion && !s.plan.line) s.plan.motion=(fMan()?"He":"She")+" smiles softly and slowly turns to the camera."; filmAdd("dramatina","That's a keeper, and it's saved in My creations. Want me to make "+fHim()+" move? Here's what I'd film. Tell me if you want something different.",true); filmDraw(); }
+  // what the video maker is told (same shape as the tap-through Make it move box)
+  const filmMotion=p=>p.line ? "The person looks at the camera and says \""+p.line+"\" in the first seconds"+(p.motion?", then: "+p.motion:"")+(/[.!?]$/.test(p.motion||"")?"":".") : p.motion;
+  async function filmLast(mode){ try{ const { data, error }=await sb.from("make_jobs").select("id,status").eq("character_id",fs().who.id).eq("mode",mode).eq("by_dramatina",true).order("created_at",{ascending:false}).limit(1); return error ? { blind:true, id:null } : { ...(data&&data[0]||{ id:null }) }; }catch(e){ return { blind:true, id:null }; } }
+  const filmTick=gen=>t=>{ if(gen===filmGen && t){ const e=$("dcTick"); if(e) e.textContent=t; } };
+  async function filmMake(p, body){
+    const s=fs(); if(s.busy||filmRunning) return; if(!kieKeyGet()){ filmKey(); return; }
+    filmRunning=true; const gen=filmGen; s.busy="make"; s.making=p; s.note=""; filmSave(); filmDraw(); if(p.kind!=="video") castSay("rolling");
+    const was=await filmLast(body.mode); if(off(gen,s)){ filmRunning=false; return; } s.prev=was.id; filmSave(); let r=null; try{ r=await mkRun({ ...body, character_id:s.who.id, by:"dramatina", quiet:true }, filmTick(gen)); }catch(e){}
+    filmRunning=false; if(off(gen,s)) return; if(!r||!r.url){ filmFind(); return; } filmGot(r);
+  }
+  function filmYes(auto){
+    auto=auto===true; const s=fs(); if(s.busy||!["ready","again"].includes(s.step)) return; const p=s.step==="ready"?{ kind:"first" }:s.pend; if(!p) return;
+    return filmMake(p,{ mode:"scene", quality:"gpt", title:s.plan.title, scene:s.plan.scene, category:"Made with Dramatina", day_start:castDay(), ...(p.kind==="fix"?{ fix:p.fix, source_job:p.from }:{}), ...(auto?{ auto:true }:{}) });
+  }
+  function filmRoll(k){
+    const s=fs(), v=VID[k]; if(s.busy||s.step!=="move"||!v||!s.shoot||(k==="silent"&&s.plan.line)) return;
+    return filmMake({ kind:"video", v:k },{ mode:"move", shoot_id:s.shoot, engine:v.engine, seconds:v.seconds, motion:filmMotion(s.plan) });
+  }
+  // No answer, or the page was closed while something was cooking: look it up, so nothing paid for is lost or paid for twice.
+  async function filmFind(){
+    const s=fs(), gen=filmGen; if(filmRunning) return; filmRunning=true; const mode=s.making&&s.making.kind==="video"?"move":"scene"; let r=null, j=null, blind=false;
+    const q=await filmLast(mode); if(q.blind) blind=true; else if(q.id && q.id!==s.prev){ j=q; if(j.status!=="failed"){ try{ r=await mkWait(j.id, filmTick(gen), true); }catch(e){ blind=true; } } }
+    filmRunning=false; if(off(gen,s)) return; if(r && r.url) return filmGot(r);
+    s.busy=""; const open=blind||(j&&j.status!=="failed"&&!(r&&r.failed)); s.wait=!!open;
+    filmAdd("dramatina", open ? "That one is taking longer than usual. Tap Check again in a minute. Don't start a new one yet, so you don't pay twice." : "Hmm, that one didn't work. You can try it again."); if(!open) castSay("oops");
+    filmSave(); filmDraw();
+  }
+  function filmGot(r){
+    const s=fs(), p=s.making||{ kind:"first" }; s.busy=""; s.wait=false; s.making=null; s.pend=null;
+    if(p.kind==="video"){ s.vids+=Number(r.credits)||0; s.vurl=r.url; s.step="clip"; filmAdd("dramatina","And cut! Here's your video. It's saved in My creations too.",true); }
+    else { s.pics+=Number(r.credits)||0; if(p.kind==="fix"){ s.base=s.last&&s.last.kind==="fix"&&s.last.from===p.from?s.base:s.plan.scene; s.plan.scene=(s.base+" "+p.fix).slice(0,3000); } s.last=p; s.job=r.job_id; s.shoot=r.shoot_id; s.url=r.url; s.vurl=""; s.back=""; s.step="look"; filmAdd("dramatina","Well, look at that. What do you think?",true); castSay("reveal"); }
+    filmSave(); filmDraw(); castPocket().then(()=>{ if(pkOn() && !castRec && !($("dcQ")&&$("dcQ").value) && !($("dcVid")&&!$("dcVid").paused)) filmDraw(); });
+    if($("dmPanel").hidden||!filmView) mkOk(p.kind==="video"?"Your video is ready ✓":"Your picture is ready ✓","See it with Dramatina →",()=>{ openPanel(); filmOpen(); });
+    try{ if(location.hash==="#creations") loadCreations(); }catch(e){}
+  }
+  function filmScroll(box){ const i=$("dcVid")||$("dcPic"), s=fs(), h=box.querySelector(".dm-head"); box.scrollTop=box.scrollHeight; if(i && ["look","clip"].includes(s.step) && !s.busy && h){ const gap=i.getBoundingClientRect().top-h.getBoundingClientRect().bottom-8; if(gap<0) box.scrollTop+=gap; } }
+  function drawFilm(box){
+    const s=fs(), btn=(t,go,fn)=>{ const b=mk("button",go?"go":"",t); b.type="button"; b.onclick=fn; return b; }, rowOf=(...b)=>{ const r=mk("div","dc-row"); r.append(...b); return r; };
+    const top=mk("div","dm-sec"), tr=mk("div","dc-row"); tr.style.marginTop="0"; tr.append(btn("← Back",0,()=>{ castQuiet(); filmView=false; draw(); }), btn(castMute?"🔇 Voice off":"🔊 Voice on",0,()=>{ castMute=!castMute; try{ localStorage.setItem("dc_cast_mute",castMute?"1":"0"); }catch(e){} if(castMute) castAudio.pause(); filmDraw(); }));
+    if(s.who && !s.busy && !s.wait) tr.append(btn("Start over",0,()=>filmOver())); if(!s.busy) tr.append(btn(pkOn()?"⚡ Just go: on":"⚡ Just go: off",0,()=>{ castQuiet(); pkSet=!pkSet; pkNote=""; pkPick=pk?pk.limit:200; filmDraw(); }));
+    if(pkOn() && !pkSet) top.append(Object.assign(mk("div","dm-tiny","Pictures today: "+usd(pk.spent)+" of "+usd(pk.limit)+". I still ask before every video."),{id:"dcPk"}));
+    top.append(tr); box.append(top); if(pkSet && !s.busy){ drawPocket(box,btn,rowOf); return; }
+    const c=mk("div","dc-chat"); c.setAttribute("aria-live","polite"); s.turns.forEach(t=>c.append(mk("div","dc-b"+(t.who==="you"?" you":""),t.text))); box.append(c);
+    if(s.vurl && s.step==="clip"){ const v=mk("video","dc-pic"); v.id="dcVid"; v.controls=true; v.playsInline=true; v.loop=true; v.preload="metadata"; v.poster=s.url; v.src=s.vurl; v.setAttribute("aria-label","Your video of "+s.who.name); v.onloadedmetadata=()=>{ if(v.isConnected && v.paused) filmScroll(box); }; c.append(v); }
+    else if(s.url){ const im=mk("img","dc-pic"); im.id="dcPic"; im.alt="Your picture of "+s.who.name; im.src=s.url; im.onload=()=>{ if(im.isConnected) filmScroll(box); }; c.append(im); }
+    const card=mk("div","dc-card"), P=t=>{ const p=mk("p",null,t); p.style.margin="8px 0 0"; card.append(p); }, see=()=>btn("See it in My creations",0,()=>{ castQuiet(); const id=s.shoot; filmView=false; closePanel(); goCreation(id); });
+    if(s.busy==="think") c.append(mk("div","dc-b","Let me think…"));
+    else if(s.busy==="check") c.append(mk("div","dc-b","One second…"));
+    else if(s.busy==="make"){ const t=mk("div","dc-b",s.making&&s.making.kind==="video"?"Camera's rolling! A video takes about 2 to 4 minutes. You can keep using the Studio.":"Quiet on the set! Give me about a minute."), k=mk("div","dm-tiny",""); k.id="dcTick"; t.append(k); c.append(t); }
+    else if(s.needKey) c.append(rowOf(btn("🔑 Add my key",1,()=>{ castQuiet(); keysOpen(()=>{ if(kieKeyGet()){ s.needKey=false; filmAdd("dramatina","Got it. Now we can keep going."); } filmDraw(); },"kie"); })));
+    else if(s.wait) c.append(rowOf(btn("Check again",1,()=>{ s.wait=false; s.busy="make"; filmDraw(); filmFind(); })));
+    else if(s.step==="pick"){
+      if(filmChars===null) c.append(mk("div","dm-tiny","Getting your characters…"));
+      else if(filmChars==="fail") c.append(rowOf(btn("I couldn't load your characters. Try again",0,()=>{ filmChars=null; filmDraw(); filmCast(); })));
+      else if(!filmChars.length) c.append(mk("div","dc-b","You don't have a character with a sheet yet. Let's make one first."), rowOf(btn("🎭 Make a character with me",1,()=>{ filmView=false; castOpen(); })));
+      else { const L=filmAll?filmChars:filmChars.slice(0,8); c.append(rowOf(...L.map(x=>btn(x.name,0,()=>filmPick(x))), ...(filmChars.length>L.length?[btn("Show all "+filmChars.length,0,()=>{ filmAll=true; filmDraw(); })]:[]))); }
+    }
+    else if(s.step==="ready"){ card.append(mk("b",null,s.plan.title)); P(s.plan.scene); card.append(mk("div","dc-cost",castMoney()), rowOf(btn("Yes, make the picture",1,filmYes), btn("Change something",0,filmNo))); c.append(card); }
+    else if(s.step==="look") c.append(rowOf(btn("💛 Keep it",1,filmKeep), btn("Change something",0,filmFix), btn("Try again",0,filmRedo)), mk("div","dm-tiny",pkOn()?"Keeping is free. A change or another try starts right away. A video always waits for your yes.":"Keeping is free. A change or another try is a new picture, and I'll ask first."));
+    else if(s.step==="fix") c.append(rowOf(btn("Never mind",0,()=>{ s.step=s.back||"look"; s.back=""; filmSave(); filmDraw(); })));
+    else if(s.step==="again" && s.pend){ card.append(mk("b",null,s.pend.kind==="fix"?"Change: "+s.pend.fix:"A fresh take, same scene")); card.append(mk("div","dc-cost",castMoney()), rowOf(btn("Yes, make it",1,filmYes), btn("Not now",0,filmNo))); c.append(card); }
+    else if(s.step==="move"){ const L=!!s.plan.line; card.append(mk("b",null,"🎬 Make it move")); if(L) P((fMan()?"He":"She")+" says: “"+s.plan.line+"”"); if(s.plan.motion) P("What happens: "+s.plan.motion); card.append(mk("div","dc-cost","From your kie.ai account. Tap one to start."));
+      const b=k=>btn(VID[k].label+" · about "+VID[k].cents+"¢",k===(L?"sound":"silent"),()=>filmRoll(k)); card.append(rowOf(...(L?[b("sound")]:[b("silent"),b("sound")]), btn("Not now",0,filmNo)), mk("div","dm-tiny","Prices are what kie.ai charged in our tests and can change a little.")); c.append(card); }
+    else if(s.step==="clip") c.append(rowOf(btn("✨ New scene with "+s.who.name,1,()=>filmOver(true)), btn("Another video of this",0,()=>{ s.step="move"; filmAdd("dramatina","Sure. Same picture, new take. Tell me if you want something different."); filmDraw(); }), see()));
+    if(s.step==="look" && !s.busy && !s.wait && s.vids) c.append(rowOf(see()));
+    if(s.note){ const n=mk("div","dc-b",s.note); n.setAttribute("role","alert"); n.style.border="1.5px solid #c0173f"; c.append(n); }
+    if(s.step==="pick") c.append(mk("div","dm-tiny","Talking with me costs about 1¢ on your kie.ai key. A picture is about "+CAST_CENTS+"¢. A video is about "+VID.silent.cents+"¢ silent or "+VID.sound.cents+"¢ with sound, and I always ask first."));
+    if(s.pics||s.vids) c.append(mk("div","dm-tiny","This scene so far: "+mkCost({credits:Math.round((s.pics+s.vids)*10)/10})));
+    if(!s.busy && !s.wait && !s.needKey && !(s.step==="pick" && !(Array.isArray(filmChars)&&filmChars.length))){
+      const f=mk("div","dc-foot"), ta=mk("textarea"); ta.id="dcQ"; ta.maxLength=600; ta.value=s.draft||""; ta.setAttribute("aria-label","Tell Dramatina");
+      ta.placeholder = s.step==="pick"||s.step==="talk" ? "In a church kitchen, waving…" : s.step==="move"||s.step==="clip" ? "Tell me what should happen…" : "Tell me what to change…"; ta.oninput=()=>{ s.draft=ta.value; filmSave(); };
+      ta.onkeydown=e=>{ if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){ e.preventDefault(); go(); } }; const go=()=>{ castQuiet(); filmTell(ta.value); };
+      const r=rowOf(btn("Send",1,go)); if(window.SpeechRecognition||window.webkitSpeechRecognition){ const m=btn("🎤 Talk",0,()=>castMic(m,ta)); m.style.order="-1"; r.append(m); } f.append(ta,r); box.append(f);
+    }
+    filmScroll(box); requestAnimationFrame(()=>{ if(!($("dcVid")&&!$("dcVid").paused)) filmScroll(box); });
   }
   async function ask(){
     const q=($("dmQ").value||"").trim(); if(!q){ $("dmMsg").textContent="Type a question first."; return; }

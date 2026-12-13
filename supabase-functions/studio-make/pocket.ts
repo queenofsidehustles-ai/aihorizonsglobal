@@ -15,7 +15,8 @@ export type Pocket = { on: boolean; limit: number; spent: number };
 // deno-lint-ignore no-explicit-any
 export async function pocket(db: any, uid: string, since: string): Promise<Pocket | null> {
   const { data: s, error: e1 } = await db.from("dramatina_settings").select("just_go,daily_cents").eq("user_id", uid).maybeSingle();
-  const { data: jobs, error: e2 } = await db.from("make_jobs").select("status,credits").eq("user_id", uid).eq("by_dramatina", true).gte("created_at", since).limit(1000);
+  // Pictures only: a video always has its own yes, so it never uses up the picture limit.
+  const { data: jobs, error: e2 } = await db.from("make_jobs").select("status,credits").eq("user_id", uid).eq("by_dramatina", true).neq("mode", "move").gte("created_at", since).limit(1000);
   if (e1 || e2 || !Array.isArray(jobs)) return null;
   // A finished picture counts what it really cost. One still being made counts the full price. A failed one costs nothing unless kie.ai charged for it.
   const spent = jobs.reduce((t: number, j: { status: string; credits: number | null }) => t + (j.credits != null ? Number(j.credits) / 2 : j.status === "failed" ? 0 : PRICE.gpt), 0);
