@@ -5627,6 +5627,7 @@ body.dm-open #dmRing,body.dm-open #dmHint,body.dm-touring #dmRing,body.dm-tourin
   const filmNew=()=>({ uid:me&&me.id, who:null, turns:[{who:"dramatina",text:"Let's shoot something. Who's starring today?"}], step:"pick", plan:null, job:null, shoot:null, url:"", vurl:"", pend:null, making:null, last:null, busy:"", pics:0, vids:0 });
   function fs(){ if(!filmS || filmS.uid!==(me&&me.id)){ filmS=null; filmChars=null; try{ const k=JSON.parse(sessionStorage.getItem("dc_film")||"null"); if(k && k.uid===(me&&me.id) && Array.isArray(k.turns)) filmS=k; }catch(e){} if(!filmS) filmS=filmNew(); if(["think","check"].includes(filmS.busy)) filmS.busy=""; } return filmS; }
   const filmSave=()=>{ try{ sessionStorage.setItem("dc_film",JSON.stringify(filmS)); }catch(e){} };
+  const FILM_REVEAL="Well, look at that. What do you think?";
   const filmAdd=(who,text,ai)=>{ fs().turns.push({ who, text, ...(ai?{ai:true}:{}) }); filmSave(); };
   function filmDraw(){ if(filmView && !$("dmPanel").hidden) draw(); }
   const fMan=()=>{ const w=fs().who; return !!(w&&w.man); }, fHim=()=>fMan()?"him":"her", fHis=()=>fMan()?"his":"her";
@@ -5650,7 +5651,8 @@ body.dm-open #dmRing,body.dm-open #dmHint,body.dm-touring #dmRing,body.dm-tourin
     const yes=/^(yes|yeah|yep|yes please|yes ma'?am|i'?m ready|ready|let'?s go|go ahead|do it|make it|make it move)[.! ]*$/i.test(t), no=/^(no|nope|not yet|not now|no thanks|no thank you|wait|cancel|stop)[.! ]*$/i.test(t);
     if(["ready","again"].includes(s.step) && (yes||no)){ filmAdd("you",t); return yes ? filmYes() : filmNo(); }
     if(["look","clip"].includes(s.step) && no){ filmAdd("you",t); return filmFix(); }
-    if(s.step==="look" && yes){ filmAdd("you",t); return filmKeep(); }
+    // A bare yes keeps the picture, unless Dramatina just suggested a clip: then the yes goes to her, so the clip she offered is the one she plans.
+    if(s.step==="look" && yes && (s.turns.filter(x=>x.who==="dramatina").pop()||{}).text===FILM_REVEAL){ filmAdd("you",t); return filmKeep(); }
     if(s.step==="move"){
       if(no){ filmAdd("you",t); return filmNo(); } const talks=!!s.plan.line;
       const pick=/^(the )?(silent|no sound)( one)?[.! ]*$/i.test(t)?"silent":/^(the |with )?sound( one)?[.! ]*$/i.test(t)?"sound":"";
@@ -5710,7 +5712,7 @@ body.dm-open #dmRing,body.dm-open #dmHint,body.dm-touring #dmRing,body.dm-tourin
   function filmGot(r){
     const s=fs(), p=s.making||{ kind:"first" }; s.busy=""; s.wait=false; s.making=null; s.pend=null;
     if(p.kind==="video"){ s.vids+=Number(r.credits)||0; s.vurl=r.url; s.step="clip"; filmAdd("dramatina","And cut! Here's your video. It's saved in My creations too.",true); }
-    else { s.pics+=Number(r.credits)||0; if(p.kind==="fix"){ s.base=s.last&&s.last.kind==="fix"&&s.last.from===p.from?s.base:s.plan.scene; s.plan.scene=(s.base+" "+p.fix).slice(0,3000); } s.last=p; s.job=r.job_id; s.shoot=r.shoot_id; s.url=r.url; s.vurl=""; s.back=""; s.step="look"; filmAdd("dramatina","Well, look at that. What do you think?",true); castSay("reveal"); }
+    else { s.pics+=Number(r.credits)||0; if(p.kind==="fix"){ s.base=s.last&&s.last.kind==="fix"&&s.last.from===p.from?s.base:s.plan.scene; s.plan.scene=(s.base+" "+p.fix).slice(0,3000); } s.last=p; s.job=r.job_id; s.shoot=r.shoot_id; s.url=r.url; s.vurl=""; s.back=""; s.step="look"; filmAdd("dramatina",FILM_REVEAL,true); castSay("reveal"); }
     filmSave(); filmDraw(); castPocket().then(()=>{ if(pkOn() && !castRec && !($("dcQ")&&$("dcQ").value) && !($("dcVid")&&!$("dcVid").paused)) filmDraw(); });
     if($("dmPanel").hidden||!filmView) mkOk(p.kind==="video"?"Your video is ready ✓":"Your picture is ready ✓","See it with Dramatina →",()=>{ openPanel(); filmOpen(); });
     try{ if(location.hash==="#creations") loadCreations(); }catch(e){}

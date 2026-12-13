@@ -15,9 +15,9 @@ const TOOL = {
       say: S("What you say to the member. One or two short sentences, under 35 words, plain everyday words. If wants is 'ask', it ends with exactly one question."),
       wants: { type: "string", enum: ["ask", "picture", "fix", "video"], description: "ask = you need one more answer, or a limit applies. picture = the plan for a new picture is complete. fix = change something in the picture already made. video = the clip plan is complete or changed." },
       title: S("For 'picture': a short name for it, 2 to 5 words."),
-      scene: S("For 'picture': the still picture, 40 to 90 plain words. The place, the light, what they are wearing, the pose and expression at the very first moment of the clip. Never describe their face, skin, hair, age or body: the Studio already has those. No spoken words, no camera brand names."),
+      scene: S("For 'picture': the still picture, 40 to 90 plain words. The place, the light, what they are wearing, the pose and expression at the very first moment of the clip. Their face is turned toward the camera and clearly seen, never in profile, from behind or looking far away, so the clip can keep the same face. Never describe their face, skin, hair, age or body: the Studio already has those. No spoken words, no camera brand names."),
       fix: S("For 'fix': only what to change in the picture, in one clear sentence."),
-      motion: S("For 'picture' and 'video': what happens in the clip, one short sentence starting with what they do, such as 'She waves and smiles warmly'. One simple action that fits in 5 seconds. Do not repeat the spoken words here."),
+      motion: S("For 'picture' and 'video': what happens in the clip, one short sentence starting with what they do, such as 'She waves and smiles warmly'. One simple action that fits in 5 seconds. Keep the face toward the camera the whole time: no turning away, looking back over a shoulder or walking off. If you suggested an action earlier and the member said yes, use that action. Do not repeat the spoken words here."),
       line: S("The exact words they say out loud in the clip, only if the member asked for them to speak. 20 words at most. Otherwise empty."),
     },
     required: ["say", "wants"],
@@ -44,8 +44,8 @@ Limits:
 
 const STAGE: Record<string, string> = {
   talk: "There is no picture yet. Use 'ask' or 'picture'.",
-  look: "The picture is made and on the screen. If the member wants something in the picture to be different, use 'fix'. If they want movement or speaking, use 'video'. Use 'ask' only if you can't tell which.",
-  move: "The member kept the picture and is planning the clip. Use 'video' with the updated motion and line. If they clearly want the picture itself changed, use 'fix'.",
+  look: "The picture is made and on the screen. If the member wants something in the picture to be different, use 'fix'. If they want movement or speaking, or say yes to a clip you suggested, use 'video' with that action as the motion. Use 'ask' only if you can't tell which.",
+  move: "The member kept the picture and is planning the clip. Use 'video' with the updated motion and line. If you suggested an action and the member says yes, that action is the motion, replacing the old one. If they clearly want the picture itself changed, use 'fix'.",
 };
 
 type Turn = { who?: unknown; text?: unknown };
