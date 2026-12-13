@@ -28,7 +28,8 @@ const TOOL = {
       name: S("The character's first name. Use the member's. If they gave none, pick a fitting one. Empty only when ready is false."),
       gender: { type: "string", enum: ["woman", "man"] },
       age: { type: "string", enum: AGES, description: "The character's age, exactly as the member said it." },
-      look: S("Only when ready. One paragraph, 80 to 140 plain words, starting 'She has' or 'He has'. Do not write the age or the name here. Cover skin tone and undertone, face shape, eyes, brows, nose, lips, hair (texture, color, length, style), facial hair for a man, makeup or grooming, build, and any glasses, jewelry or marks. Only write what is there, never what is missing (no 'no glasses'). No clothes, background, camera or personality words."),
+      heritage: S("The character's heritage or ethnicity, as the member said it, such as 'Korean', 'Black American' or 'mixed Korean and Nigerian'. Empty only if the member never said one. Never guess it."),
+      look: S("Only when ready. One paragraph, 80 to 140 plain words, starting 'She has' or 'He has'. Do not write the age, the name or the heritage here. Make the features fit the heritage. Cover skin tone and undertone, face shape, eyes, brows, nose, lips, hair (texture, color, length, style), facial hair for a man, makeup or grooming, build, and any glasses, jewelry or marks. Only write what is there, never what is missing (no 'no glasses'). No clothes, background, camera or personality words."),
       outfit: S("Only when ready. What they are wearing, a short phrase with no brand names."),
       background: S("Only when ready. Where they are, a short phrase. A plain, softly lit studio wall unless the member asked for a place."),
     },
@@ -74,7 +75,10 @@ export async function cast(key: unknown, rawTurns: unknown, rawLook: unknown): P
   if (!r.ok) return { error: WHY[r.why], why: r.why };
   const a = r.args || {}, say = clip(a.say, 400);
   const man = a.gender === "man", body = clip(a.look, 1500).replace(/^A (woman|man) in (her|his) [^.]{1,20}\.\s*/i, ""), age = ageOf(turns.filter((t) => t.me).map((t) => t.text), a.age), name = clip(a.name, 40).replace(/[^\p{L}\p{M}\p{N} .'’-]/gu, "").trim();
-  const look = `A ${man ? "man" : "woman"} in ${man ? "his" : "her"} ${age}. ${body}`;
+  // Her heritage is written in here, in the same words the tap-through maker uses, so it can't be left out of the picture. A change keeps the earlier one.
+  const HER = /\b(?:He|She) has ([^.]{2,80}) heritage, and (?:his|her) features reflect it naturally\.\s*/;
+  const heritage = clip(a.heritage, 80).replace(/[.;]+/g, " ").replace(/\s*(heritage|ethnicity|descent)\s*$/i, "").trim() || HER.exec(clip(L.lock, 1500))?.[1] || "";
+  const look = `A ${man ? "man" : "woman"} in ${man ? "his" : "her"} ${age}. ${heritage ? `${man ? "He" : "She"} has ${heritage} heritage, and ${man ? "his" : "her"} features reflect it naturally. ` : ""}${body.replace(HER, "")}`;
   const good = a.ready === true && !!name && !!age && /^(woman|man)$/.test(String(a.gender)) && body.length > 80;
   if (!good) {
     if (!say || a.ready === true) return { error: "I lost my train of thought. Tap Send again." };
