@@ -2074,6 +2074,51 @@ function srMic(card, ta){
   };
   row.append(b, hint); card.append(row);
 }
+// Dramatina reads a finished story out loud. With the member's free Google voice key she uses her storyteller voice;
+// without one (or if Google says slow down) the device's own voice reads it, free and instant.
+const DRAM_VOICE="Sulafat", DRAM_DIR="Read this aloud as Dramatina, a warm, expressive storyteller introducing a TV drama to a friend. Natural pauses and feeling, like a real person telling a gripping story, not an announcer.";
+const srRd={ id:null, gen:0, audio:null, cache:{} };
+function srRdParts(x){
+  const kids=srKids(x.choices), out=[], push=t=>{ t=String(t||"").trim(); if(t) out.push(t); };
+  push((x.title||"Your series")+". "+(x.logline||""));
+  String(x.story||"").split(/\n+/).forEach(push);
+  if((x.episodes||[]).length){ push("Here are your episodes.");
+    x.episodes.forEach(e=>push(`Episode ${e.n}: ${e.title||""}. ${e.hook||""} ${e.cliffhanger?(kids?"How it ends: ":"Cliffhanger: ")+e.cliffhanger:""}`)); }
+  const chunks=[]; let cur=""; out.forEach(p=>{ if(cur && (cur+" "+p).length>900){ chunks.push(cur); cur=p; } else cur=cur?cur+"\n\n"+p:p; }); if(cur) chunks.push(cur);
+  return chunks;
+}
+function srRdUi(){ const b=$("srListen"), on=!!srRd.id && sr.cur && srRd.id===sr.cur.id; if(b){ b.textContent=on?"⏹ Stop reading":"🔊 Dramatina, read it to me"; b.classList.toggle("line",on); } }
+function srRdSay(t){ const s=$("srListenSay"); if(s) s.textContent=t||""; }
+function srRdStop(){ srRd.gen++; srRd.id=null; try{ if(srRd.audio) srRd.audio.pause(); }catch(e){} try{ speechSynthesis.cancel(); }catch(e){} srRdUi(); srRdSay(""); }
+function srRdVoice(){ const vs=(window.speechSynthesis&&speechSynthesis.getVoices())||[], en=vs.filter(v=>/^en/i.test(v.lang));
+  return en.find(v=>/natural|neural/i.test(v.name)&&/aria|jenny|ava|emma|female|samantha/i.test(v.name)) || en.find(v=>/natural|neural/i.test(v.name)) || en.find(v=>/samantha|google us english|aria|jenny|ava|zira/i.test(v.name)) || en[0] || null; }
+function srRdDevice(text, gen){ return new Promise(res=>{
+  if(!window.speechSynthesis){ res(false); return; }
+  const bits=text.match(/[^.!?\n]+[.!?]*["”']?\s*/g)||[text], v=srRdVoice(); let i=0; // a sentence at a time: long ones stall in some browsers
+  const next=()=>{ if(gen!==srRd.gen){ res(false); return; } if(i>=bits.length){ res(true); return; }
+    const u=new SpeechSynthesisUtterance(bits[i++].trim()); if(v){ u.voice=v; u.lang=v.lang; } u.rate=0.97; u.onend=next; u.onerror=()=>res(false); speechSynthesis.speak(u); };
+  next(); }); }
+function srRdPlay(url, gen){ return new Promise(res=>{ if(gen!==srRd.gen){ res(false); return; } const a=new Audio(url); srRd.audio=a; a.onended=()=>res(true); a.onerror=()=>res(false);
+  const p=a.play(); if(p) p.catch(()=>{ srRdStop(); srRdSay("Tap 🔊 to hear Dramatina read your story."); res(false); }); }); }
+async function srRdStart(x){
+  srRdStop(); const gen=srRd.gen, chunks=srRdParts(x); if(!chunks.length) return; srRd.id=x.id; srRdUi();
+  let gem=!!vcKeyGet(); const get=i=>{ const k=x.id+"|"+i+"|"+chunks[i]; if(!srRd.cache[k]) srRd.cache[k]=vcSpeak(chunks[i], DRAM_VOICE, DRAM_DIR).catch(e=>{ delete srRd.cache[k]; throw e; }); return srRd.cache[k]; };
+  srRdSay(gem?"Dramatina is getting ready to read…":"Dramatina is reading your story…");
+  for(let i=0;i<chunks.length;i++){
+    if(gen!==srRd.gen) return;
+    if(gem){ try{ const url=await get(i); if(gen!==srRd.gen) return; if(i+1<chunks.length) get(i+1).catch(()=>{}); srRdSay("Dramatina is reading your story…"); if(!(await srRdPlay(url,gen))) return; continue; }
+      catch(e){ gem=false; if(e.message==="badkey") toast(vcErr(e)); } }
+    srRdSay("Dramatina is reading your story…"); if(!(await srRdDevice(chunks[i],gen))) return;
+  }
+  if(gen===srRd.gen){ srRd.id=null; srRdUi(); srRdSay("That's your story. Build your cast next ↓"); }
+}
+function srRdCard(x){
+  const r=el("div","sr-row"); r.style.cssText="margin-top:10px;align-items:center";
+  const b=srBtn("🔊 Dramatina, read it to me","sm",()=>{ if(srRd.id===x.id) srRdStop(); else srRdStart(x); }); b.id="srListen";
+  const s=el("span","sr-hint",""); s.id="srListenSay"; r.append(b,s); return r;
+}
+addEventListener("hashchange",()=>{ if(location.hash!=="#story") srRdStop(); });
+if(window.speechSynthesis) speechSynthesis.onvoiceschanged=()=>{};
 // A refresh reopens the series or episode she was on (this tab only). Tapping Story Room in the menu still opens the list.
 let srBack = location.hash==="#story" ? (()=>{ try{ return JSON.parse(sessionStorage.getItem("sos_story_place")||"null"); }catch(e){ return null; } })() : null;
 function srPlaceSave(){ try{ if(sr.cur && ["series","board","finish"].includes(sr.view)) sessionStorage.setItem("sos_story_place", JSON.stringify({ id:sr.cur.id, view:sr.view, ep:sr.ep })); else sessionStorage.removeItem("sos_story_place"); }catch(e){} }
@@ -2108,7 +2153,7 @@ async function srLoadScenes(){
 async function srCheck(quiet){
   if(sr.view==="wait" && sr.cur){
     const { data } = await sb.from("story_series").select(SR_COLS).eq("id", sr.cur.id).maybeSingle();
-    if(data && data.status==="written"){ sr.cur=data; toast("Your series is here 🎬"); await srLoad(); srGo("series"); return; }
+    if(data && data.status==="written"){ sr.cur=data; sr.autoRead=data.id; toast("Your series is here 🎬"); await srLoad(); srGo("series"); return; }
     if(!quiet) toast("Not here yet. Finish in ChatGPT, then check again.");
   } else if(sr.view==="board" && sr.cur){
     const before=JSON.stringify(sr.scenes.map(s=>[s.n,s.picture_path,s.line])); await srLoadScenes();
@@ -2151,7 +2196,7 @@ function srHead(title, sub){
   return band;
 }
 function srDraw(){
-  const box=$("sr"); if(!box) return; box.innerHTML=""; srPlaceSave();
+  const box=$("sr"); if(!box) return; box.innerHTML=""; srPlaceSave(); if(srRd.id && (sr.view!=="series" || !sr.cur || sr.cur.id!==srRd.id)) srRdStop();
   ({ list:srDrawList, s1:srDrawForm, s2:srDrawForm, wait:srDrawWait, series:srDrawSeries, board:srDrawBoard, finish:srDrawFinish }[sr.view] || srDrawList)(box);
 }
 
@@ -2220,7 +2265,8 @@ function srDrawSeries(box){
   { const all=el("button","sr-btn gold sm","All my series"); all.type="button"; all.onclick=()=>srGo("list"); r.append(all); }
   r.append(srBtn("Try another direction","gold sm", async()=>{ if(!confirm("Start this series over with new choices? The current story will be replaced when the new one is written.")) return; sr.ch=Object.assign(SR_DEF(), x.choices||{}); sr.idea=x.idea||""; srGo("s1"); }));
   band.append(r); band.append(Object.assign(el("div","sub","To change it: tap Change something, paste it in your Dream Cast chat and add what you want, like \"more drama\"."),{style:"margin-top:8px;font-size:13px"})); box.append(band);
-  if(x.story){ const c=el("div","sr-card"); c.append(el("div","sr-k","THE STORY")); c.append(Object.assign(el("p",null,x.story),{style:"margin-top:6px;line-height:1.55"})); box.append(c); }
+  if(x.story){ const c=el("div","sr-card"); c.append(el("div","sr-k","THE STORY")); c.append(srRdCard(x)); c.append(Object.assign(el("p",null,x.story),{style:"margin-top:6px;line-height:1.55"})); box.append(c); setTimeout(srRdUi,0);
+    if(sr.autoRead===x.id){ sr.autoRead=null; let off=false; try{ off=localStorage.getItem("dc_cast_mute")==="1"; }catch(e){} if(!off) setTimeout(()=>{ if(sr.view==="series" && sr.cur && sr.cur.id===x.id) srRdStart(x); },400); } }
   { const hd=el("div","sr-row sr-between"); hd.style.marginTop="18px"; hd.append(el("div","sr-q","Step 1: Build your cast")); const al=el("a","sr-btn line sm","See this cast's sheets"); al.href="#cast"; al.onclick=()=>{ castSer=x.id; castKind="all"; castQ=""; $("castBox").dataset.mode=""; }; hd.append(al); box.append(hd); }
   { const todo=srCastTodo(x); if(todo.length){ const c=el("div","sr-card hot"); c.style.marginTop="10px"; const say=el("p","sr-hint","");
       c.append(el("div","sr-q","✨ Make my whole cast in one tap"), Object.assign(el("p","sr-hint","Uses the looks from your story for "+todo.map(m=>m.name).join(", ")+". About 2 pictures each. You can change any look later."),{style:"margin-top:4px"}));
@@ -4359,7 +4405,7 @@ const VC_MODEL="gemini-3.1-flash-tts-preview", VC_BACKUP=["gemini-2.5-flash-prev
 const VC_POOL={
   Woman:{ Young:["Leda","Aoede","Zephyr","Laomedeia"], Adult:["Kore","Sulafat","Despina","Achernar"], Elder:["Gacrux","Vindemiatrix","Sulafat","Kore"], Kid:["Leda","Zephyr","Laomedeia","Aoede"] },
   Man:{ Young:["Puck","Achird","Zubenelgenubi","Umbriel"], Adult:["Orus","Iapetus","Algieba","Schedar"], Elder:["Charon","Algenib","Rasalgethi","Sadaltager"], Kid:["Puck","Leda","Achird","Zephyr"] } };
-const VC_ACC={ "American":"an American accent", "African-American":"an African-American accent, like someone from Atlanta", "Nigerian":"a Nigerian accent", "Ghanaian":"a Ghanaian accent", "British":"a British accent", "Caribbean":"a Jamaican Caribbean accent", "Kenyan":"a Kenyan accent", "South African":"a South African accent" };
+const VC_ACC={ "American":"an American accent", "African-American":"an African-American accent, like someone from Atlanta", "Nigerian":"a Nigerian accent", "Ghanaian":"a Ghanaian accent", "British":"a British accent", "Caribbean":"a Jamaican Caribbean accent", "Kenyan":"a Kenyan accent", "South African":"a South African accent", "Spanish":"a Latin American Spanish accent, like a native Spanish speaker from Mexico or Puerto Rico speaking English", "Spanish (Spain)":"a Spanish accent from Spain, like a native speaker from Madrid speaking English" };
 const VC_TONES=["Warm","Calm","Confident","Playful","Stern","Soft","Dramatic"];
 const vcKeyGet=()=>{ try{ return localStorage.getItem(VC_KEY)||""; }catch(e){ return ""; } };
 const vcKeySet=v=>{ try{ v?localStorage.setItem(VC_KEY,v):localStorage.removeItem(VC_KEY); }catch(e){} };
@@ -5854,6 +5900,58 @@ body.dm-open #dmRing,body.dm-open #dmHint,body.dm-touring #dmRing,body.dm-tourin
   setTimeout(gRefresh,900);
   const _off=spotOff; spotOff=function(){ _off(); setTimeout(gRefresh,300); };
   window.dmTour=startTour; window.dmGuide=setGuide;
+})();
+</script>
+
+<style>
+.vt-mic{position:fixed;z-index:60;width:34px;height:34px;border-radius:50%;border:none;padding:0;cursor:pointer;font-size:16px;line-height:34px;text-align:center;color:#fff;background:linear-gradient(135deg,#4a1650,#a81f6e);box-shadow:0 2px 8px rgba(74,22,80,.35);display:none}
+.vt-mic.on{background:#d1153f;animation:vtPulse 1s ease-in-out infinite}
+@keyframes vtPulse{0%,100%{box-shadow:0 0 0 0 rgba(209,21,63,.55)}50%{box-shadow:0 0 0 8px rgba(209,21,63,0)}}
+.vt-pad{padding-right:44px!important}
+</style>
+<script>
+// Talk instead of type: a 🎤 on every typing box in the app (free, the browser's own speech-to-text).
+// Boxes that already have their own mic, passwords, keys, emails, links and read-only boxes are left alone.
+(function(){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition; if(!SR) return; // no browser mic: the phone keyboard's mic still works
+  const SKIP=new Set(["srIdea","hpScene","dcQ","mvWhat","mvSay","mpPrice","mpUrl","code","loLink","dcLink","addEmail"]);
+  const ok=f=>{ if(f.dataset.nomic!=null || SKIP.has(f.id) || f.readOnly || f.disabled) return false;
+    if(f.tagName==="TEXTAREA") return true; const t=(f.getAttribute("type")||"text").toLowerCase();
+    return (t==="text"||t==="search") && f.inputMode!=="numeric" && !/key|aiza|https?:/i.test(f.placeholder||""); };
+  const mics=new Map(); let rec=null, recFor=null;
+  function stop(){ if(rec){ const r=rec; try{ r.stop(); }catch(e){} } }
+  function listen(f,b){
+    if(rec){ const same=recFor===f; stop(); if(same) return; }
+    const r=new SR(); rec=r; recFor=f; r.lang=navigator.language||"en-US"; r.interimResults=true; r.continuous=true;
+    const start=f.value.replace(/\s+$/,""), max=f.maxLength>0?f.maxLength:100000;
+    r.onresult=e=>{ let t=""; for(let i=0;i<e.results.length;i++) t+=e.results[i][0].transcript; t=t.trim();
+      f.value=((start?start+" ":"")+t).slice(0,max); f.dispatchEvent(new Event("input",{bubbles:true})); };
+    r.onerror=e=>{ if(e.error==="not-allowed"||e.error==="service-not-allowed") toast("Allow the microphone for this page, then tap 🎤 again."); else if(e.error!=="no-speech"&&e.error!=="aborted") toast("The mic stopped. Tap 🎤 to try again."); };
+    r.onend=()=>{ if(rec!==r) return; rec=null; recFor=null; b.classList.remove("on"); b.textContent="🎤"; b.title="Talk instead of typing"; f.dispatchEvent(new Event("change",{bubbles:true})); };
+    try{ r.start(); b.classList.add("on"); b.textContent="⏹"; b.title="Tap when you're done talking"; toast("Listening… talk now. Tap ⏹ when you're done."); }
+    catch(e){ rec=null; recFor=null; toast("The mic didn't start. Tap 🎤 again."); }
+  }
+  function add(f){ if(mics.has(f) || !ok(f)) return;
+    const b=document.createElement("button"); b.type="button"; b.className="vt-mic"; b.textContent="🎤"; b.title="Talk instead of typing"; b.setAttribute("aria-label","Talk instead of typing");
+    b.addEventListener("mousedown",e=>e.preventDefault()); // keep the box focused on a computer
+    b.onclick=()=>listen(f,b); document.body.append(b); mics.set(f,b); f.classList.add("vt-pad"); }
+  // Place each mic inside the right edge of its box; hide it when the box is hidden, off screen or covered by a pop-up.
+  function place(){
+    mics.forEach((b,f)=>{
+      if(!f.isConnected){ if(recFor===f) stop(); b.remove(); mics.delete(f); return; }
+      const r=f.getBoundingClientRect(), vis=r.width>60 && r.height>16 && r.bottom>0 && r.top<innerHeight;
+      if(!vis){ b.style.display="none"; return; }
+      const x=r.right-40, y=f.tagName==="TEXTAREA" ? r.top+6 : r.top+(r.height-34)/2;
+      b.style.left=x+"px"; b.style.top=y+"px";
+      const hit=document.elementFromPoint(Math.min(innerWidth-1,Math.max(0,x+17)), Math.min(innerHeight-1,Math.max(0,y+17)));
+      b.style.display = (hit===f || hit===b || f.contains(hit)) ? "block" : "none";
+    });
+  }
+  let q=0; const soon=()=>{ if(!q) q=requestAnimationFrame(()=>{ q=0; place(); }); };
+  function scan(){ document.querySelectorAll("textarea,input").forEach(add); soon(); }
+  new MutationObserver(ms=>{ if(ms.some(m=>!(m.target.classList&&m.target.classList.contains("vt-mic")))) scan(); }).observe(document.body,{ childList:true, subtree:true, attributes:true, attributeFilter:["hidden","class","style","readonly","disabled"] });
+  addEventListener("scroll",soon,true); addEventListener("resize",soon); addEventListener("hashchange",()=>{ stop(); setTimeout(scan,50); });
+  setInterval(place,800); scan();
 })();
 </script>
 
