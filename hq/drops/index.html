@@ -88,7 +88,7 @@ textarea.fb{position:fixed;left:-9999px}
 <header class="band"><div class="wrap">
   <div class="brand">Dream Cast Studio · Scene Drops</div>
   <h1>Pick a look. Tap Make it here. She's in it in a minute.</h1>
-  <p class="lede">Every picture here was made with Dream Cast characters. Pick who's in the shoot, tap a collection, then tap ✨ Make it here. Her face stays the same, only the scene changes.</p>
+  <p class="lede">Every picture here was made with Dream Cast characters. Pick who it's for, tap a collection, then tap ✨ Make it here. Her face stays the same, only the scene changes.</p>
   <p id="gptBtn" style="margin:12px 0 0"><a class="btn" href="https://chatgpt.com/" target="_blank" rel="noopener" style="text-decoration:none;display:inline-block">Open ChatGPT ↗</a></p>
   <div id="bridge"></div>
   <div class="rail" id="rail" role="tablist" aria-label="Collections"></div>
@@ -268,6 +268,8 @@ async function initBridge(){
   if(BR.setLooks) BR.setLooks(C.flatMap(c=>c.items.map(i=>i[0])));
   const pick=BR.pick&&BR.pick(); WHO=CH.find(c=>c.id===pick)||CH[CH.length-1]||null; drawWho(); render();
 }
+// The studio page tells this page who the pictures are for.
+window.dropsWho=async id=>{ if(!CH.some(c=>c.id===id) && BR){ try{ CH=await BR.chars(); }catch(e){} } WHO=CH.find(c=>c.id===id)||WHO; };
 function whoOptions(q){
   q=String(q||"").trim().toLowerCase(); const L=q?CH.filter(c=>String(c.name).toLowerCase().includes(q)):CH;
   if(!L.length) return `<option value="">No one called "${esc(q)}"</option>`;
@@ -280,7 +282,7 @@ function whoOptions(q){
 function drawWho(){
   const b=$("#bridge"); if(!BR||!b) return;
   const g=$("#gptBtn"); if(g) g.hidden=true;
-  b.innerHTML=(CH.length?`<div class="who"><label for="whoSel"><b>Who's in the shoot?</b></label><input id="whoFind" type="search" placeholder="🔍 Type a name" autocomplete="off" aria-label="Find a character by name"><select id="whoSel">${whoOptions()}</select></div>`:`<p class="howto">Make your character first in <b>Dream Cast studio → 1 · Your character</b>, then come back here.</p>`)+`<p class="howto tiny-how">Pictures land in <b>My creations</b>, made with your own kie.ai key. Prefer ChatGPT? Tap <b>+ Add to shoot list</b> and tell Dream Cast: <b>Make my shoot list</b>.</p>`;
+  b.innerHTML=(BR.picker?"":CH.length?`<div class="who"><label for="whoSel"><b>Who's in the shoot?</b></label><input id="whoFind" type="search" placeholder="🔍 Type a name" autocomplete="off" aria-label="Find a character by name"><select id="whoSel">${whoOptions()}</select></div>`:`<p class="howto">Make your character first in <b>Dream Cast studio → 1 · Your character</b>, then come back here.</p>`)+`<p class="howto tiny-how">Pictures land in <b>My creations</b>, made with your own kie.ai key. Prefer ChatGPT? Tap <b>+ Add to shoot list</b> and tell Dream Cast: <b>Make my shoot list</b>.</p>`;
 }
 const TALK=new Set(["Sunday Reset"]);
 const SOUND=new Set(["A Taste of Yesterday · Ep 1","A Taste of Yesterday · Ep 2","Behind the Mic","Brunch Is Over","The Red Dress Stare","You Need to Hear This","Who Was Before Me?","The Guest List","I Built a Life","That's My Signature","She's Coming in 2 Hours","Who Is This Man?","Not Your Father by Blood","The Same Man","I Can't Marry You"]);
@@ -372,7 +374,7 @@ async function makeSamples(btn){
   if(!WHO){ toastMsg("Pick who's in the shoot first"); return; }
   const todo=cur.items.map((it,k)=>({it,k})).filter(o=>!media(o.it)); if(!todo.length) return;
   btn.disabled=true; let done=0, ok=0; const label=()=>{ btn.textContent=`⭐ Making samples… ${done} of ${todo.length}`; }; label();
-  const one=async o=>{ let r=null; try{ r=await BR.make(o.it[0], picPrompt(o.it), cur.name, WHO.id, "", ()=>{}); }catch(e){}
+  const one=async o=>{ let r=null; try{ r=await BR.make(o.it[0], picPrompt(o.it), cur.name, WHO.id, "", ()=>{}, true); }catch(e){}
     if(r&&r.url&&r.shoot_id&&BR.setSample){ const p=await BR.setSample(r.shoot_id,"image",o.it[0]); if(p&&p.ok){ SAMP[String(o.it[0]).trim().toLowerCase()]={kind:"image",url:p.url}; ok++; } } done++; label(); };
   const q=todo.slice(); await Promise.all([0,1,2].map(async()=>{ while(q.length) await one(q.shift()); }));
   btn.textContent=`⭐ Done: ${ok} of ${todo.length} are now samples for everyone.`; btn.disabled=false; render();
