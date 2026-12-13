@@ -4405,7 +4405,7 @@ const VC_MODEL="gemini-3.1-flash-tts-preview", VC_BACKUP=["gemini-2.5-flash-prev
 const VC_POOL={
   Woman:{ Young:["Leda","Aoede","Zephyr","Laomedeia"], Adult:["Kore","Sulafat","Despina","Achernar"], Elder:["Gacrux","Vindemiatrix","Sulafat","Kore"], Kid:["Leda","Zephyr","Laomedeia","Aoede"] },
   Man:{ Young:["Puck","Achird","Zubenelgenubi","Umbriel"], Adult:["Orus","Iapetus","Algieba","Schedar"], Elder:["Charon","Algenib","Rasalgethi","Sadaltager"], Kid:["Puck","Leda","Achird","Zephyr"] } };
-const VC_ACC={ "American":"an American accent", "African-American":"an African-American accent, like someone from Atlanta", "Nigerian":"a Nigerian accent", "Ghanaian":"a Ghanaian accent", "British":"a British accent", "Caribbean":"a Jamaican Caribbean accent", "Kenyan":"a Kenyan accent", "South African":"a South African accent" };
+const VC_ACC={ "American":"an American accent", "African-American":"an African-American accent, like someone from Atlanta", "Nigerian":"a Nigerian accent", "Ghanaian":"a Ghanaian accent", "British":"a British accent", "Caribbean":"a Jamaican Caribbean accent", "Kenyan":"a Kenyan accent", "South African":"a South African accent", "Spanish":"a Latin American Spanish accent, like a native Spanish speaker from Mexico or Puerto Rico speaking English", "Spanish (Spain)":"a Spanish accent from Spain, like a native speaker from Madrid speaking English" };
 const VC_TONES=["Warm","Calm","Confident","Playful","Stern","Soft","Dramatic"];
 const vcKeyGet=()=>{ try{ return localStorage.getItem(VC_KEY)||""; }catch(e){ return ""; } };
 const vcKeySet=v=>{ try{ v?localStorage.setItem(VC_KEY,v):localStorage.removeItem(VC_KEY); }catch(e){} };
