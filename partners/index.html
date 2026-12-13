@@ -118,7 +118,7 @@ tr:last-child td{border-bottom:0}
     <div class="card" style="text-align:left">
       <span class="chip">Apply</span>
       <h1>Become a Dream Cast partner</h1>
-      <p class="sub" id="joinLine">You earn 50% of what's left after Stripe's fee on every sale through your link. On a $97 sale that's about $46.95.</p>
+      <p class="sub" id="joinLine">You earn 50% of what's left after Stripe's fee on every sale through your link. On a $97 sale that's about $46.94.</p>
       <label for="jName">Your name</label>
       <input type="text" id="jName" maxlength="60" autocomplete="name">
       <label for="jCode">Your link name</label>
@@ -293,7 +293,7 @@ function renderJoin(){
   $("jName").oninput = () => { if(!$("jCode").dataset.touched) $("jCode").value = slug($("jName").value.split(" ")[0]); upd(); };
   $("jCode").oninput = () => { $("jCode").dataset.touched=1; $("jCode").value = $("jCode").value.toLowerCase().replace(/[^a-z0-9_-]/g,""); upd(); };
   upd();
-  if (by) api("invite",{ code:by }).then(r=>{ if(r.ok) $("joinLine").textContent = r.name + " invited you. You earn 50% of what's left after Stripe's fee on every sale through your link (about $46.95 on a $97 sale)."; }).catch(()=>{});
+  if (by) api("invite",{ code:by }).then(r=>{ if(r.ok) $("joinLine").textContent = r.name + " invited you. You earn 50% of what's left after Stripe's fee on every sale through your link (about $46.94 on a $97 sale)."; }).catch(()=>{});
   $("joinBtn").onclick = async () => {
     $("joinBtn").disabled = true; $("joinMsg").className="msg"; $("joinMsg").textContent="Sending…";
     try {
@@ -417,7 +417,7 @@ function drawPartner(k){
       el("ol",{class:"steps"},
         li("Share your link", "Post it in your bio, posts, lives, emails and groups. Say it's an affiliate link (#ad)."),
         li("Someone buys Dream Cast Studio ($97)", "It counts as your sale if they buy within 60 days of tapping your link, on the same phone or computer."),
-        li("You earn 50%", "50% of what's left after Stripe's fee: about $46.95 on a $97 sale. On a discounted sale, 50% of the lower price."),
+        li("You earn 50%", "50% of what's left after Stripe's fee: about $46.94 on a $97 sale. On a discounted sale, 50% of the lower price."),
         li("You get paid through Stripe", "Your share is sent to your Stripe account 3 days after the sale, then to your bank. Set up payouts once on the Payouts tab."),
         p.can_recruit ? li("Build a team (optional)", "Invite people with your recruit link. They keep 50% of their sales, you get 25% and Monica gets 25%.") : null),
       el("h2",{text:"Your link",style:"margin-top:18px"}), linkBox(p.link),

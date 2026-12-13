@@ -12,7 +12,7 @@ const OWNER_EMAILS = [...new Set(["queenofsidehustles@gmail.com", "sosaidemo@gma
 const SITE = "https://aihorizonsglobal.com";
 const HOLD_DAYS = 3; // each sale's share is sent 3 days after the sale (fraud and dispute window)
 // Bump this when partners/terms.html changes: every partner must accept the new version before their dashboard opens.
-const TERMS_VERSION = "2026-12-13";
+const TERMS_VERSION = "2026-12-13.2";
 const CODE_RE = /^[a-z0-9][a-z0-9_-]{1,29}$/;
 const DAY = 86400000;
 
