@@ -168,6 +168,8 @@ Return JSON only, with these keys:
 - "story_idea": 2 or 3 sentences a member can drop into a mini series planner: a NEW original premise in the same format (new characters, new setting, same kind of hook and twist). Under 500 characters.
 - "shots": one picture description for EACH item in "beats", same order, so a member can remake that exact moment with their AI character. Describe what is really in that moment of the video: the place, what she is doing with her hands, the props (plain, no brand names or logos), her expression, the light, and how close and from what angle the camera is. Say "the character" instead of a name. No real people, no text on screen. Each under 350 characters.
 - "first_shot": the same as the first item of "shots" (the real opening moment of this video, not a new idea).
+- "people": how many main people are on camera in the video (1, 2, 3 or more). Count only people who matter, not passers-by.
+- "beat_people": one number for EACH item in "beats", same order: how many main people are on camera in that moment.
 - "on_screen_text": true or false: does the video rely on words written on screen?
 - "talking": true or false: does someone talk to the camera?`;
 
@@ -177,7 +179,7 @@ const SCHEMA = {
     format: { type: "STRING" }, hook: { type: "STRING" },
     beats: { type: "ARRAY", items: { type: "OBJECT", properties: { time: { type: "STRING" }, what: { type: "STRING" } }, required: ["time", "what"] } },
     why: { type: "ARRAY", items: { type: "STRING" } }, copy: { type: "ARRAY", items: { type: "STRING" } }, skip: { type: "ARRAY", items: { type: "STRING" } },
-    idea: { type: "STRING" }, story_idea: { type: "STRING" }, first_shot: { type: "STRING" }, shots: { type: "ARRAY", items: { type: "STRING" } }, on_screen_text: { type: "BOOLEAN" }, talking: { type: "BOOLEAN" },
+    idea: { type: "STRING" }, story_idea: { type: "STRING" }, first_shot: { type: "STRING" }, shots: { type: "ARRAY", items: { type: "STRING" } }, people: { type: "INTEGER" }, beat_people: { type: "ARRAY", items: { type: "INTEGER" } }, on_screen_text: { type: "BOOLEAN" }, talking: { type: "BOOLEAN" },
   },
   required: ["format", "hook", "beats", "why", "copy", "skip", "idea", "story_idea", "first_shot", "shots"],
 };

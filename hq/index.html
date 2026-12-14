@@ -3468,7 +3468,7 @@ $("hpRefresh").onclick=async()=>{
 };
 
 // ---------- viral drops (weekly outlier videos + Gemini breakdowns, filled by the viral-refresh function) ----------
-let vdNiches=[], vdNiche=null, vdRows=[], vdOpen=null, vdMakeFor=null, vdWho=null, vdChars=null;
+let vdNiches=[], vdNiche=null, vdRows=[], vdOpen=null, vdMakeFor=null, vdWho=null, vdCo=null, vdChars=null;
 const vdN=n=>n==null?"–":Number(n)>=1e6?(Math.round(Number(n)/1e5)/10)+"M":fmtN(n);
 function vdAgo(t){ if(!t) return ""; const d=Math.round((Date.now()-Date.parse(t))/864e5); return d<=0?"today":d===1?"1 day ago":d+" days ago"; }
 const VIRAL_SOON = false; // opened Dec 14 2026 (weekly refresh on, Mondays)
@@ -3509,7 +3509,7 @@ async function wholeCall(body){ const { data } = await sb.auth.getSession(); con
   const r=await fetch(WHOLE_URL,{ method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer "+tok, apikey:SB_KEY }, body:JSON.stringify({ ...body, key:kieKeyGet() }) });
   return r.json().catch(()=>({ error:"Couldn't reach the studio. Tap again." })); }
 const vdMotion=x=>String(x.what||"").replace(/^\s*(she|he|they|the (creator|woman|man|girl|guy|host))\b/i,"The person");
-function vdWholeBox(r, shots, getWho){
+function vdWholeBox(r, shots, getWho, getCo){
   const w=el("div"); w.style.cssText="margin-top:16px;padding-top:12px;border-top:1px dashed var(--line)";
   const n=shots.length, cost=n*(VD_PIC_C+VD_CLIP_C), money=c=>c>=100?"$"+(c/100).toFixed(2):c+"¢";
   const title=()=>("Viral: "+((r.breakdown||{}).format||"my version")+" · "+((getWho()||{}).name||"")).slice(0,200);
@@ -3525,7 +3525,7 @@ function vdWholeBox(r, shots, getWho){
     if(!kieKeyGet()){ mkNoKey(); return; }
     if(!sure){ sure=true; btn.textContent=(cur&&cur.status==="failed"?"Tap again to finish":"Tap again to start")+" · about "+money(cost); setTimeout(()=>{ if(!busy){ sure=false; label(); } },6000); return; }
     busy=true; btn.disabled=true; btn.textContent="Starting…";
-    const res = cur && cur.status==="failed" ? await wholeCall({ action:"resume", id:cur.id }) : await wholeCall({ action:"start", character_id:who.id, title:title(), ref:String(r.id||""), scenes:shots.map(x=>({ text:x.text, motion:vdMotion(x) })) });
+    const res = cur && cur.status==="failed" ? await wholeCall({ action:"resume", id:cur.id }) : await wholeCall({ action:"start", character_id:who.id, ...(getCo&&getCo()?{ co_id:getCo().id }:{}), title:title(), ref:String(r.id||""), scenes:shots.map(x=>({ text:x.text, motion:vdMotion(x), two: x.people===1 ? false : true })) });
     busy=false; sure=false; btn.disabled=false;
     if(!res || !res.ok){ if(res && res.error==="nokey") mkNoKey(); else mkErr((res&&res.error)||"Couldn't start it. Tap again."); label(); return; }
     toast("Started ✓ You can close this page. It keeps going."); watch(res.id); };
@@ -3601,7 +3601,11 @@ function vdShot(r){ return (vdShots(r)[0]||{}).text || String((r.breakdown||{}).
 function vdShots(r){ const b=r.breakdown||{}, beats=Array.isArray(b.beats)?b.beats:[];
   const fromBeat=w=>String(w||"").replace(/^\s*(she|he|they|the (creator|woman|man|girl|guy|host))\b/i,"The character").replace(/^(?!the character)/i,"The character: ")+" Vertical phone-video frame, real-looking, natural light, any products plain with no brand logos, no text on screen.";
   return beats.map((x,i)=>{ const sh=Array.isArray(b.shots)?b.shots[i]:null; let t=sh?String(sh):(i===0&&b.first_shot&&!Array.isArray(b.shots)?null:fromBeat(x.what));
-    if(t===null) t=fromBeat(x.what); return { time:x.time||"", what:x.what||"", text:t.slice(0,400) }; }); }
+    if(t===null) t=fromBeat(x.what); const bp=Array.isArray(b.beat_people)?Number(b.beat_people[i]):NaN;
+    return { time:x.time||"", what:x.what||"", text:t.slice(0,400), people: bp>0 ? bp : null }; }); }
+// How many main people the video has: the breakdown says so (newer ones), or the scene words hint at it.
+function vdPeople(r){ const b=r.breakdown||{}; if(Number(b.people)>0) return Number(b.people);
+  return /\b(two|2) (women|men|people|friends|girls|guys|sisters|brothers)|\b(couple|husband|wife|boyfriend|girlfriend|her friend|his friend|bestie|best friend|mother-in-law|co-?worker|roommate)\b/i.test(JSON.stringify(b.beats||"")+" "+(b.idea||"")) ? 2 : 1; }
 // "Make my version": the same 3 steps on every niche. Pick who's starring, check the idea, tap once.
 // The picture lands right here, with 🎬 Make it move under it. The bigger tools are one small link below.
 function vdGoStory(r, idea){ sr.cur=null; sr.ch=SR_DEF(); if(r.niche==="naija-ghana") sr.ch.place="Accra"; if(r.niche==="faceless") sr.ch.kind="Narrated: one person tells the story"; sr.idea=idea; sr.view="s1"; sr.keep=true; if(location.hash==="#story"){ srDraw(); } else location.hash="#story"; toast("Your idea is in ✓ Now tap your choices"); }
@@ -3613,13 +3617,26 @@ function vdMakePanel(r){
   const who=el("div","chips"); who.style.margin="6px 0 0"; box.append(step("1. Who's starring?"), who);
   const drawWho=()=>{ who.innerHTML="";
     if(!vdChars || !vdChars.length){ const a=el("a","chip","➕ Make my character first (Step 1)"); a.href="#builder"; a.style.textDecoration="none"; who.append(a); return; }
-    castPick(who, { list:vdChars, cur:vdWho, onpick:c=>{ vdWho=c; drawWho(); } }); };
-  (async()=>{ if(vdChars===null){ try{ const { data } = await sb.from("characters").select("id,name,lock,sheet_path,face_path,updated_at").order("created_at"); vdChars=noToons(data); }catch(e){ vdChars=[]; } }
-    if(!vdWho && vdChars.length){ const ready=vdChars.filter(c=>c.sheet_path).sort((a,b)=>String(b.updated_at||"").localeCompare(String(a.updated_at||""))); vdWho=ready[0]||vdChars[vdChars.length-1]; } drawWho(); })();
+    castPick(who, { list:vdChars, cur:vdWho, onpick:c=>{ vdWho=c; drawWho(); drawCo(); } }); };
+  (async()=>{ await 0; if(vdChars===null){ try{ const { data } = await sb.from("characters").select("id,name,lock,sheet_path,face_path,updated_at").order("created_at"); vdChars=noToons(data); }catch(e){ vdChars=[]; } }
+    if(!vdWho && vdChars.length){ const ready=vdChars.filter(c=>c.sheet_path).sort((a,b)=>String(b.updated_at||"").localeCompare(String(a.updated_at||""))); vdWho=ready[0]||vdChars[vdChars.length-1]; } drawWho(); drawCo(); })();
+  // 👥 A second person: both faces stay the same in every scene.
+  const many=vdPeople(r)>=2; if(!many) vdCo=null;
+  const coBox=el("div"); coBox.style.margin="8px 0 0";
+  const drawCo=()=>{ coBox.innerHTML=""; const list=(vdChars||[]).filter(c=>c.sheet_path && (!vdWho || c.id!==vdWho.id)); if(vdCo && vdWho && vdCo.id===vdWho.id) vdCo=null;
+    const lab=el("label","tiny"); lab.style.cssText="display:block;font-weight:700"; lab.textContent=many?"👥 This video has 2 people. Who plays the other one?":"👥 Someone else in it? (optional)";
+    const sl=el("select"); sl.style.cssText="width:100%;max-width:420px;margin-top:4px;font:inherit;padding:6px;border-radius:10px";
+    const o0=el("option",null,many?"Nobody: make it just my character":"Nobody else"); o0.value=""; sl.append(o0);
+    list.forEach(c=>{ const o=el("option",null,c.name); o.value=c.id; sl.append(o); }); sl.value=vdCo?vdCo.id:"";
+    sl.onchange=()=>{ vdCo=list.find(c=>c.id===sl.value)||null; };
+    lab.append(sl); coBox.append(lab);
+    if(!list.length && many) coBox.append(el("p","tiny","Make a second character in Step 1 (with her sheet) to play the other person. Without one, the AI makes up the other person and their face can change from scene to scene."));
+    else coBox.append(el("p","tiny", many?"Both faces stay the same in every scene. Pick Nobody and the AI makes up the other person (their face can change).":"Pick one of your characters if the scene has a second person.")); };
+  box.append(coBox);
   const ta=el("textarea"); ta.rows=4; ta.maxLength=400; ta.value=vdShot(r); ta.style.cssText="width:100%;box-sizing:border-box;border-radius:10px;padding:8px;font:inherit;margin-top:6px";
-  const shots=vdShots(r);
+  const shots=vdShots(r); let curShot=0;
   if(shots.length){ const pick=el("div","chips"); pick.style.margin="6px 0 0"; const saw=el("p","tiny"); saw.style.margin="6px 0 0";
-    const choose=i=>{ ta.value=shots[i].text; saw.textContent="In the video: "+shots[i].what; [...pick.children].forEach((c,j)=>c.setAttribute("aria-pressed",String(j===i))); };
+    const choose=i=>{ curShot=i; ta.value=shots[i].text; saw.textContent="In the video: "+shots[i].what+(shots[i].people>=2?" (👥 "+shots[i].people+" people)":""); [...pick.children].forEach((c,j)=>c.setAttribute("aria-pressed",String(j===i))); };
     shots.forEach((x,i)=>{ const c=el("button","chip","Scene "+(i+1)+(x.time?" · "+x.time:"")); c.type="button"; c.onclick=()=>choose(i); pick.append(c); });
     box.append(step("2. Pick a scene from the video"), pick, saw, ta, el("p","tiny","This is the picture we'll make, starring your character. Change any words you like.")); choose(0); }
   else box.append(step("2. Your version (the opening shot)"), ta, el("p","tiny","Already written for you from the video. Change any words you like."));
@@ -3628,7 +3645,8 @@ function vdMakePanel(r){
   const out=el("div"); out.style.marginTop="8px";
   go.onclick=async()=>{ if(!vdWho){ toast("Pick who's starring first."); return; } if(!vdWho.sheet_path){ toast(vdWho.name+" needs a character sheet first (Step 1)."); return; }
     const scene=ta.value.trim(); if(!scene){ ta.focus(); return; } go.disabled=true; const label="✨ Make my version · about 2¢";
-    const res=await mkRun({ mode:"scene", character_id:vdWho.id, title:("Viral: "+((r.breakdown||{}).format||"my version")).slice(0,200), scene:scene.slice(0,4000), category:"Viral Drops", quiet:true }, t=>{ go.textContent=t||label; });
+    const co=vdCo && !(shots[curShot] && shots[curShot].people===1) ? { co_id:vdCo.id } : {};
+    const res=await mkRun({ mode:"scene", character_id:vdWho.id, ...co, title:("Viral: "+((r.breakdown||{}).format||"my version")).slice(0,200), scene:scene.slice(0,4000), category:"Viral Drops", quiet:true }, t=>{ go.textContent=t||label; });
     go.disabled=false; go.textContent=label;
     if(!res || !res.url) return;
     go.textContent="↻ Make another · about 2¢"; out.innerHTML="";
@@ -3640,7 +3658,7 @@ function vdMakePanel(r){
           if(!u) return; const vd=el("video"); vd.controls=true; vd.playsInline=true; vd.loop=true; vd.src=u; vd.style.cssText="max-width:220px;width:100%;border-radius:12px;display:block;margin-top:8px;background:#000"; mv.before(vd); const pl=vd.play(); if(pl&&pl.catch) pl.catch(()=>{}); } }); mv.open=true; out.append(mv); } }catch(e){}
     toast("Your version is ready ✓ Make it move is right under it"); };
   box.append(step("3. Make it"), go, say, out);
-  if(shots.length>1) box.append(vdWholeBox(r, shots, ()=>vdWho));
+  if(shots.length>1) box.append(vdWholeBox(r, shots, ()=>vdWho, ()=>vdCo));
   // The bigger tools, for anyone who wants more than one picture.
   const more=el("p","tiny"); more.style.margin="12px 0 0";
   const link=(t,fn)=>{ const l=el("a",null,t); l.href="#"; l.style.fontWeight="700"; l.onclick=e=>{ e.preventDefault(); fn(); }; return l; };

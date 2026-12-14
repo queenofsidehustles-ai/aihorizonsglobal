@@ -16,7 +16,7 @@ const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers
 const out = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...CORS, "Content-Type": "application/json" } });
 const clip = (v: unknown, n: number) => String(v ?? "").slice(0, n);
 
-type Scene = { text: string; motion: string; pic_job?: string | null; shoot_id?: string | null; clip_job?: string | null; clip_ok?: boolean; pic_tries?: number; clip_tries?: number };
+type Scene = { text: string; motion: string; co?: string | null; pic_job?: string | null; shoot_id?: string | null; clip_job?: string | null; clip_ok?: boolean; pic_tries?: number; clip_tries?: number };
 
 let cronKey = "";
 async function getCronKey() { if (!cronKey) { const { data } = await db.from("hot_private").select("cron_key").eq("id", 1).maybeSingle(); cronKey = data?.cron_key || ""; } return cronKey; }
@@ -68,7 +68,7 @@ async function step(w: any) {
         if (!s.pic_job && (s.pic_tries || 0) >= TRIES) return stop(`Scene ${i + 1}'s picture didn't work after ${TRIES} tries${c.error ? ` (${clip(c.error, 160)})` : ""}. Change its words, then tap Finish my whole video.`);
       }
       if (!s.shoot_id && !s.pic_job) {
-        const r = await studio(w.user_id, key, { action: "start", mode: "scene", character_id: w.character_id, scene: clip(s.text, 4000), title: clip(`${w.title} · scene ${i + 1}`, 200), category: "Viral Drops" });
+        const r = await studio(w.user_id, key, { action: "start", mode: "scene", character_id: w.character_id, ...(s.co ? { co_id: s.co } : {}), scene: clip(s.text, 4000), title: clip(`${w.title} · scene ${i + 1}`, 200), category: "Viral Drops" });
         if (r.ok && r.job_id) s.pic_job = r.job_id;
         else if (r.error === "nokey" || /key/i.test(String(r.error || "")) && !/busy/i.test(String(r.error || ""))) return stop(`kie.ai didn't accept your key: ${clip(r.error, 160)}. Check it in My keys, then tap Finish my whole video.`);
         else { s.pic_tries = (s.pic_tries || 0) + 1; if (s.pic_tries >= TRIES * 2) return stop(`Scene ${i + 1}'s picture couldn't start: ${clip(r.error, 160)}`); }
@@ -125,7 +125,15 @@ Deno.serve(async (req) => {
     const { data: c } = await db.from("characters").select("id,sheet_path").eq("id", cid).eq("user_id", uid).maybeSingle();
     if (!c) return out({ error: "Pick who's starring first." }, 400);
     if (!c.sheet_path) return out({ error: "She needs a character sheet first (Step 1)." }, 400);
-    const scenes: Scene[] = (Array.isArray(a.scenes) ? a.scenes : []).slice(0, MAX_SCENES).map((s: any) => ({ text: clip(s?.text, 4000), motion: clip(s?.motion, 600) })).filter((s: Scene) => s.text.trim());
+    let co: string | null = null;
+    if (a.co_id) {
+      const id2 = String(a.co_id); if (!UUID.test(id2) || id2 === cid) return out({ error: "Pick a different second character." }, 400);
+      const { data: c2 } = await db.from("characters").select("id,name,sheet_path").eq("id", id2).eq("user_id", uid).maybeSingle();
+      if (!c2) return out({ error: "I couldn't find the second character." }, 400);
+      if (!c2.sheet_path) return out({ error: `${c2.name} needs a character sheet first (Step 1).` }, 400);
+      co = c2.id;
+    }
+    const scenes: Scene[] = (Array.isArray(a.scenes) ? a.scenes : []).slice(0, MAX_SCENES).map((s: any) => ({ text: clip(s?.text, 4000), motion: clip(s?.motion, 600), co: co && s?.two !== false ? co : null })).filter((s: Scene) => s.text.trim());
     if (scenes.length < 2) return out({ error: "This video needs at least 2 scenes." }, 400);
     const { count } = await db.from("viral_wholes").select("id", { count: "exact", head: true }).eq("user_id", uid).in("status", ["pictures", "clips"]);
     if ((count || 0) >= 2) return out({ error: "You already have 2 whole videos being made. Start this one when one finishes." }, 400);
