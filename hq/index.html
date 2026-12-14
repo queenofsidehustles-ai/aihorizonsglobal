@@ -3455,12 +3455,10 @@ const VD_GO={story:["#story","Story Room"], drops:["#drops","Make pictures"], pr
 const vdN=n=>n==null?"–":Number(n)>=1e6?(Math.round(Number(n)/1e5)/10)+"M":fmtN(n);
 function vdAgo(t){ if(!t) return ""; const d=Math.round((Date.now()-Date.parse(t))/864e5); return d<=0?"today":d===1?"1 day ago":d+" days ago"; }
 const VIRAL_SOON = true;
-// Trends = Shop Trends + Viral Drops under one menu item. The "What's going viral" tab stays hidden from members while VIRAL_SOON.
+// Trends = Shop Trends + Viral Drops under one menu item, as two tabs. While VIRAL_SOON, the viral tab says "soon" and shows Coming soon.
 function trendTabs(v){
-  const viralOk = !VIRAL_SOON || isHost;
-  if(v==="viral" && !viralOk){ location.hash="#products"; return; }
-  document.querySelectorAll("[data-trendtabs]").forEach(box=>{ box.innerHTML=""; box.hidden=!viralOk;
-    [["products","🛍 What's selling"],["viral","🔥 What's going viral"+(VIRAL_SOON?" (only you see this)":"")]].forEach(([k,t])=>{ const b=el("a","chip",t); b.href="#"+k; b.setAttribute("aria-pressed", k===v); box.append(b); }); });
+  document.querySelectorAll("[data-trendtabs]").forEach(box=>{ box.innerHTML=""; box.hidden=false;
+    [["products","🛍 What's selling"],["viral","🔥 What's going viral"+(VIRAL_SOON?" · soon":"")]].forEach(([k,t])=>{ const b=el("a","chip",t); b.href="#"+k; b.setAttribute("aria-pressed", k===v); box.append(b); }); });
 }
 async function loadViral(){
   $("vdAdmin").hidden=!isHost; if(isHost) vdAdminStatus();
