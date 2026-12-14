@@ -2469,7 +2469,7 @@ function srSetsCard(box, x){
     if(t && t.card_text){ const det=el("details"); det.style.marginTop="8px"; det.append(Object.assign(el("summary",null,"See or change the Set Card"),{style:"cursor:pointer;font-weight:700;font-size:14px"}));
       const ta=el("textarea"); ta.value=t.card_text; ta.rows=5; ta.maxLength=1500; ta.style.cssText="width:100%;box-sizing:border-box;margin-top:8px;border-radius:10px;padding:10px;font:inherit;font-size:14px;border:1px solid #d9cfd6";
       const sv=srBtn("Save the card","sm",async()=>{ const v=ta.value.trim(); if(!v){ toast("The card can't be empty"); return; } const { error } = await sb.from("story_sets").update({ card_text:v, updated_at:new Date().toISOString() }).eq("id", t.id); if(error){ toast("Couldn't save. Try again."); return; } t.card_text=v; toast("Set Card saved ✓ Tap Make it again to redraw the set."); });
-      sv.style.marginTop="8px"; det.append(Object.assign(el("p","sr-hint","These words go on every scene picture made here. Change them, save, then tap Make it again to redraw the set."),{style:"margin-top:6px"}), ta, sv); d.append(det); }
+      sv.style.marginTop="8px"; const cp=srCopyBtn("Copy the Set Card", ()=>ta.value, "line sm"); cp.style.cssText="margin:8px 0 0 8px"; det.append(Object.assign(el("p","sr-hint","These words go on every scene picture made here, in the Studio and in your Dream Cast chat in ChatGPT. Change them, save, then tap Make it again to redraw the set."),{style:"margin-top:6px"}), ta, sv, cp); d.append(det); }
     row.append(thumb, d); c.append(row); });
   box.append(c);
 }
