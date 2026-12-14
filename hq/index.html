@@ -195,6 +195,7 @@ ol.steps.easy{font-size:15.5px;gap:10px}
 .zm-ov img,.zm-ov video{max-width:100%;max-height:100%;object-fit:contain;border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.6);background:#000}
 .zm-ov img{height:100%;background:none}
 .zm-ov video{height:100%;cursor:auto}
+.zm-arr{position:absolute;top:50%;transform:translateY(-50%);width:52px;height:52px;border-radius:50%;border:2px solid #fff;background:rgba(168,31,110,.9);color:#fff;font-size:34px;line-height:1;cursor:pointer;z-index:2;padding:0 0 4px}.zm-prev{left:12px}.zm-next{right:12px}.zm-n{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);background:rgba(0,0,0,.6);color:#fff;font:700 14px system-ui;padding:5px 12px;border-radius:20px;pointer-events:none}
 .zm-x{position:absolute;right:16px;top:16px;width:48px;height:48px;border-radius:50%;border:2px solid #fff;background:#a81f6e;color:#fff;font-size:22px;line-height:1;cursor:pointer}
 .zm-btn{padding:4px 10px;font-size:12px;margin:6px 4px 4px 0}
 .mk-img,.cb-sheet img,.mc-grid figure a img,.sr-pic img,#cbIdPhoto{cursor:zoom-in}
@@ -2697,10 +2698,18 @@ function zoomOpen(src, o){
   const ov=el("div","zm-ov"); ov.setAttribute("role","dialog"); ov.setAttribute("aria-modal","true"); ov.setAttribute("aria-label",o.alt||(o.video?"Your clip":"Your picture"));
   const m=el(o.video?"video":"img"); if(o.video){ m.controls=true; m.playsInline=true; m.loop=true; } else m.alt=o.alt||"Your picture"; m.src=src;
   const x=el("button","zm-x","✕"); x.type="button"; x.setAttribute("aria-label","Close");
-  const key=e=>{ if(e.key==="Escape"){ e.stopPropagation(); close(); } else if(e.key==="Tab" && o.actions){ e.preventDefault(); const F=[...ov.querySelectorAll("button")]; F[(F.indexOf(document.activeElement)+(e.shiftKey?-1:1)+F.length)%F.length].focus(); } else if(e.key==="Tab" && !o.video){ e.preventDefault(); x.focus(); } };
+  const key=e=>{ if(e.key==="Escape"){ e.stopPropagation(); close(); } else if((e.key==="ArrowLeft"||e.key==="ArrowRight") && ov.zmStep){ e.preventDefault(); e.stopPropagation(); ov.zmStep(e.key==="ArrowLeft"?-1:1); } else if(e.key==="Tab" && o.actions){ e.preventDefault(); const F=[...ov.querySelectorAll("button")]; F[(F.indexOf(document.activeElement)+(e.shiftKey?-1:1)+F.length)%F.length].focus(); } else if(e.key==="Tab" && !o.video){ e.preventDefault(); x.focus(); } };
   const close=()=>{ if(o.video) m.pause(); document.removeEventListener("keydown",key,true); ov.remove(); if(back && back.isConnected && back.focus) back.focus({preventScroll:true}); };
-  ov.zmClose=close; ov.onclick=e=>{ if(!(o.video && e.target===m)) close(); }; document.addEventListener("keydown",key,true);
+  ov.zmClose=close; ov.onclick=e=>{ if(ov.zmSwiped && Date.now()-ov.zmSwiped<400) return; if(!(o.video && e.target===m)) close(); }; document.addEventListener("keydown",key,true);
   ov.append(m,x); document.body.append(ov); x.focus({preventScroll:true});
+  // Album: ← → arrows, arrow keys and swipe go through the other pictures in the same album.
+  if(o.list && o.list.length>1 && !o.video){ let i=Math.max(0,o.list.findIndex(z=>z.src===src)); const n=o.list.length;
+    const cnt=el("div","zm-n"); const show=k=>{ i=(k+n)%n; m.src=o.list[i].src; m.alt=o.list[i].alt||"Your picture"; cnt.textContent=(i+1)+" of "+n; };
+    const arrow=(t,d,lab)=>{ const b=el("button","zm-arr zm-"+(d<0?"prev":"next"),t); b.type="button"; b.setAttribute("aria-label",lab); b.onclick=e=>{ e.stopPropagation(); show(i+d); }; return b; };
+    ov.append(arrow("‹",-1,"Previous picture"), arrow("›",1,"Next picture"), cnt); show(i);
+    ov.zmStep=d=>show(i+d);
+    let sx=null; ov.addEventListener("touchstart",e=>{ sx=e.touches[0].clientX; },{passive:true});
+    ov.addEventListener("touchend",e=>{ if(sx===null) return; const dx=e.changedTouches[0].clientX-sx; sx=null; if(Math.abs(dx)>50){ show(i+(dx<0?1:-1)); ov.zmSwiped=Date.now(); } },{passive:true}); }
   if(o.actions){ ov.classList.add("has-act"); const r=el("div","zm-act"); o.actions.forEach(([t,fn])=>{ const b=el("button",null,t); b.type="button"; b.onclick=e=>{ e.stopPropagation(); close(); if(fn) fn(); }; r.append(b); }); ov.append(r); }
   if(o.video){ document.querySelectorAll("video").forEach(v=>{ if(v!==m && !v.muted) v.pause(); }); const p=m.play(); if(p&&p.catch) p.catch(()=>{}); }
 }
@@ -2711,7 +2720,8 @@ document.addEventListener("click", e=>{
   if(t.tagName!=="IMG" || t.closest(".zm-ov,button,label,summary,header,nav") || t.naturalWidth<300 || t.clientWidth<90) return;
   const a=t.closest("a"); if(a && a.href!==t.src) return; // a picture that links somewhere else keeps its link
   if(!a && !t.closest("#app,.dc-b,.dc-card,.dc-pic,#cbMake")) return;
-  e.preventDefault(); zoomOpen(t.currentSrc||t.src,{alt:t.alt});
+  const g=t.closest(".mc-grid"); const list=g ? [...g.querySelectorAll("figure > a > img")].filter(z=>z.src).map(z=>({ src:z.currentSrc||z.src, alt:z.alt })) : null;
+  e.preventDefault(); zoomOpen(t.currentSrc||t.src,{alt:t.alt, list});
 });
 const mkSleep = ms => new Promise(r=>setTimeout(r, ms));
 const mkWatching = new Set();
@@ -2875,7 +2885,7 @@ function flowBox(x, motion, asmr){
       say.append(el("b",null,"Sent ✓ "), "On your computer, tell Claude: ", el("span","say",line), " "); const cp=el("button","btn ghost","Copy what to say"); cp.type="button"; cp.style.cssText="padding:3px 8px;font-size:12px"; cp.dataset.label=cp.textContent; cp.onclick=()=>copyText(line,cp); say.append(cp, " ", goLink("See it under Ready to film →", ()=>goTo("#story","#readyToFilm"))); }, true), say);
   return d;
 }
-function mkMoveBox(x){
+function mkMoveBox(x, opt){
   const d=el("details","mv"); d.style.marginTop="4px"; d.append(el("summary","tiny",(x.video_path?"🎬 Make another clip":"🎬 Make it move")+" · from about 15¢"));
   d.addEventListener("toggle",()=>{ const f=d.closest("figure"); if(f){ f.style.gridColumn = d.open ? "1 / -1" : ""; f.style.maxWidth = d.open ? "420px" : ""; } });
   const pick=(label,opts)=>{ const w=el("label","tiny"); w.style.cssText="display:block;margin:6px 0 2px;font-weight:700"; w.append(label); const sl=el("select"); sl.style.cssText="width:100%;font-size:13px;margin-top:2px"; opts.forEach(t=>{ const o=el("option",null,t||"(none)"); o.value=t; sl.append(o); }); w.append(sl); return [w,sl]; };
@@ -2900,7 +2910,7 @@ function mkMoveBox(x){
       if(engine==="lite" && line.value){ say.textContent="A spoken line needs With sound. Tap one of those, or set What they say to (none)."; d.querySelectorAll("button").forEach(z=>z.disabled=false); return; }
       const r=await mkRun({ mode:"move", shoot_id:x.id, engine, motion:motion(), asmr:asmr(), seconds: engine==="veo"?8:Number(len.value) }, t=>{ say.textContent=t||""; });
       d.querySelectorAll("button").forEach(z=>z.disabled=false);
-      if(r) mkRefresh(); };
+      if(r){ mkRefresh(); if(opt&&opt.onclip) opt.onclip(r); } };
     return b; };
   const bS=go("lite",""), bW=go("seedance_sound",""), bV=go("veo","With sound (Veo) · 8 sec · about 15¢, sometimes up to 30¢");
   const price=()=>{ const n=Number(len.value); bS.textContent=`Silent · ${n} sec · about ${cents(n)}¢`; bW.textContent=`With sound · ${n} sec · about ${cents(n)}¢`; d.firstChild.textContent=(x.video_path?"🎬 Make another clip":"🎬 Make it move")+" · from about 15¢"; };
@@ -3512,7 +3522,9 @@ function vdMakePanel(r){
     const a=el("a"); a.href=res.url; a.target="_blank"; a.rel="noopener"; const im=el("img","mk-img"); im.src=res.url; im.alt="My version"; im.style.cssText="max-width:220px;border-radius:12px;display:block"; a.append(im); out.append(a);
     const p=el("p","tiny","Saved in "); p.append(goLink("My creations →", ()=>goCreation(res.shoot_id))); out.append(p);
     try{ const { data:x } = await sb.from("shoot_list").select("id,title,category,character_id,picture_path,video_path,created_at").eq("id",res.shoot_id).maybeSingle();
-      if(x){ const mv=mkMoveBox(x); mv.open=true; out.append(mv); } }catch(e){}
+      if(x){ const mv=mkMoveBox(x, { onclip:async r2=>{ const old=out.querySelector("video"); if(old) old.remove();
+          let u=r2.url; if(!u){ const { data:y }=await sb.from("shoot_list").select("video_path").eq("id",x.id).maybeSingle(); if(y&&y.video_path){ const { data:sg }=await sb.storage.from(EP_BUCKET).createSignedUrl(y.video_path,3600); u=sg&&sg.signedUrl; } }
+          if(!u) return; const vd=el("video"); vd.controls=true; vd.playsInline=true; vd.loop=true; vd.src=u; vd.style.cssText="max-width:220px;width:100%;border-radius:12px;display:block;margin-top:8px;background:#000"; mv.before(vd); const pl=vd.play(); if(pl&&pl.catch) pl.catch(()=>{}); } }); mv.open=true; out.append(mv); } }catch(e){}
     toast("Your version is ready ✓ Make it move is right under it"); };
   box.append(step("3. Make it"), go, say, out);
   // The bigger tools, for anyone who wants more than one picture.
