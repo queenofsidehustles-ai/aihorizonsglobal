@@ -3496,7 +3496,12 @@ function vdBreakdown(r){
   return box;
 }
 function vdStory(r){ const b=r.breakdown||{}; return String(b.story_idea||b.idea||"").slice(0,600); }
-function vdShot(r){ const b=r.breakdown||{}; return String(b.first_shot||b.idea||"").slice(0,400); }
+function vdShot(r){ return (vdShots(r)[0]||{}).text || String((r.breakdown||{}).idea||"").slice(0,400); }
+// One picture per scene of the real video. New breakdowns write "shots"; older ones are built from the scene list.
+function vdShots(r){ const b=r.breakdown||{}, beats=Array.isArray(b.beats)?b.beats:[];
+  const fromBeat=w=>String(w||"").replace(/^\s*(she|he|they|the (creator|woman|man|girl|guy|host))\b/i,"The character").replace(/^(?!the character)/i,"The character: ")+" Vertical phone-video frame, real-looking, natural light, any products plain with no brand logos, no text on screen.";
+  return beats.map((x,i)=>{ const sh=Array.isArray(b.shots)?b.shots[i]:null; let t=sh?String(sh):(i===0&&b.first_shot&&!Array.isArray(b.shots)?null:fromBeat(x.what));
+    if(t===null) t=fromBeat(x.what); return { time:x.time||"", what:x.what||"", text:t.slice(0,400) }; }); }
 // "Make my version": the same 3 steps on every niche. Pick who's starring, check the idea, tap once.
 // The picture lands right here, with 🎬 Make it move under it. The bigger tools are one small link below.
 function vdGoStory(r, idea){ sr.cur=null; sr.ch=SR_DEF(); if(r.niche==="naija-ghana") sr.ch.place="Accra"; if(r.niche==="faceless") sr.ch.kind="Narrated: one person tells the story"; sr.idea=idea; sr.view="s1"; sr.keep=true; if(location.hash==="#story"){ srDraw(); } else location.hash="#story"; toast("Your idea is in ✓ Now tap your choices"); }
@@ -3512,7 +3517,12 @@ function vdMakePanel(r){
   (async()=>{ if(vdChars===null){ try{ const { data } = await sb.from("characters").select("id,name,lock,sheet_path,face_path,updated_at").order("created_at"); vdChars=noToons(data); }catch(e){ vdChars=[]; } }
     if(!vdWho && vdChars.length){ const ready=vdChars.filter(c=>c.sheet_path).sort((a,b)=>String(b.updated_at||"").localeCompare(String(a.updated_at||""))); vdWho=ready[0]||vdChars[vdChars.length-1]; } drawWho(); })();
   const ta=el("textarea"); ta.rows=4; ta.maxLength=400; ta.value=vdShot(r); ta.style.cssText="width:100%;box-sizing:border-box;border-radius:10px;padding:8px;font:inherit;margin-top:6px";
-  box.append(step("2. Your version (the opening shot)"), ta, el("p","tiny","Already written for you from the video. Change any words you like."));
+  const shots=vdShots(r);
+  if(shots.length){ const pick=el("div","chips"); pick.style.margin="6px 0 0"; const saw=el("p","tiny"); saw.style.margin="6px 0 0";
+    const choose=i=>{ ta.value=shots[i].text; saw.textContent="In the video: "+shots[i].what; [...pick.children].forEach((c,j)=>c.setAttribute("aria-pressed",String(j===i))); };
+    shots.forEach((x,i)=>{ const c=el("button","chip","Scene "+(i+1)+(x.time?" · "+x.time:"")); c.type="button"; c.onclick=()=>choose(i); pick.append(c); });
+    box.append(step("2. Pick a scene from the video"), pick, saw, ta, el("p","tiny","This is the picture we'll make, starring your character. Change any words you like.")); choose(0); }
+  else box.append(step("2. Your version (the opening shot)"), ta, el("p","tiny","Already written for you from the video. Change any words you like."));
   const go=el("button","btn","✨ Make my version · about 2¢"); go.type="button"; go.style.marginTop="10px";
   const say=el("span","tiny"); say.style.marginLeft="8px";
   const out=el("div"); out.style.marginTop="8px";
