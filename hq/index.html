@@ -5059,6 +5059,7 @@ function castOne(box, c, fresh){
   { const del=el("button","btn ghost","🗑 Delete "+c.name); del.type="button"; del.onclick=()=>castDel(c); mr.append(del); }
   const look=el("details","ca-more"); look.append(el("summary",null,"What "+her+" look says"), el("p","tiny",c.lock||"")); more.append(look);
   if(has){ const h=el("div","ca-k",(man?"His":"Her")+" character sheet · tap to see it big"), im=el("img","ca-sheet"); im.alt=c.name+"'s character sheet"; shUrlFor(c).then(u=>{ if(u) im.src=u; }); const dl=el("button","btn ghost","⬇ Download sheet"); dl.type="button"; dl.onclick=()=>castSheetGet(c); R.append(h,im,dl); if(!c.sheet_path) R.append(el("p","tiny","This sheet is kept on this phone or computer only. Keep the original in your photos too.")); }
+  if(!draft && !toon && has) R.append(packBox(c, man));
   R.append(more);
   const ph=el("div","ca-k ca-mine",c.name+"'s pictures and clips"+(pics.length?" · "+pics.length:"")); ph.id="castMine"; p.append(ph);
   if(castShoots===null) p.append(el("p","tiny","Loading…"));
@@ -5067,6 +5068,34 @@ function castOne(box, c, fresh){
   box.append(p);
   if(!again) scrollTo({top:0}); else scrollTo({top:y});
   if(castJump && fresh){ const j=castJump; castJump=null; const f=$("cf-"+j.move); if(f){ const m=f.querySelector("details.mv"); if(m) m.open=true; setTimeout(()=>{ f.scrollIntoView({behavior:"smooth",block:"start"}); flash(f); },200); } }
+}
+// ---- Expression pack: 25 pictures of one character (8 face angles, 9 expressions, 8 full-body), on her own kie.ai key.
+// Scene pictures in the Story Room then add the one that fits the scene, so the face stays the same.
+const PACK_SLOTS=[["a_front","Front"],["a_q_left","¾ left"],["a_q_right","¾ right"],["a_p_left","Left side"],["a_p_right","Right side"],["a_high","From above"],["a_low","From below"],["a_shoulder","Over shoulder"],
+  ["e_neutral","Calm"],["e_smile","Smile"],["e_laugh","Laugh"],["e_surprised","Surprised"],["e_thinking","Thinking"],["e_serious","Serious"],["e_sad","Sad"],["e_angry","Angry"],["e_smirk","Smirk"],
+  ["b_front","Body front"],["b_back","Body back"],["b_left","Body left"],["b_right","Body right"],["b_q_left","Body ¾ left"],["b_q_right","Body ¾ right"],["b_walk","Walking"],["b_seated","Sitting"]];
+function packBox(c, man){
+  const w=el("div","ca-pack"); w.style.cssText="margin-top:16px;padding:14px;border-radius:14px;border:1px solid #e6dcef;background:#fbf8fd";
+  const her=man?"his":"her", eng=c.engine==="gpt"?"gpt":"budget", cents=ENG[eng].cents;
+  const draw=pack=>{ w.innerHTML=""; const have=PACK_SLOTS.filter(([k])=>pack[k]), todo=PACK_SLOTS.filter(([k])=>!pack[k]);
+    w.append(el("div","ca-k","📸 Expression pack · "+have.length+" of 25"), Object.assign(el("p","tiny","25 pictures of "+c.name+": 8 face angles, 9 expressions and 8 full-body angles. Your story scenes then use the one that fits ("+her+" laughing face in a laughing scene), so "+her+" face stays the same. Optional."),{style:"margin:4px 0 8px"}));
+    if(todo.length){ const b=el("button","btn",(have.length?"Make the other "+todo.length:"Make "+her+" expression pack")+" · "+engMoney(cents*todo.length)); b.type="button"; const say=el("p","tiny"); say.style.marginTop="6px";
+      b.onclick=async()=>{ if(!kieKeyGet()){ mkNoKey(); return; } const run=srRunStart("Making "+c.name+"'s expression pack…"); if(!run) return; b.disabled=true; let done=0, failed=0, stop=false; const q=todo.slice();
+        const one=async([k])=>{ let st; try{ st=await ssCall({ action:"pack_start", character_id:c.id, slot:k, engine:eng }); }catch(e){ if(e.message==="nokey"){ stop=true; mkNoKey(); } failed++; return; }
+          if(!st.ok){ failed++; if(/credits|key|grown-up|sheet/i.test(st.error||"")){ stop=true; mkErr(st.error); } return; }
+          for(let i=0;i<90 && !stop;i++){ await mkSleep(i<2?7000:4000); let r; try{ r=await ssCall({ action:"pack_check", task_id:st.task_id, character_id:c.id, slot:k }); }catch(e){ continue; }
+            if(r.status==="done"){ pack[k]="new"; done++; return; } if(r.status==="failed"){ failed++; return; } } failed++; };
+        const tell=()=>{ run.say("Expression pack · "+done+" of "+todo.length+" done"); say.textContent=done+" of "+todo.length+" done"+(failed?" · "+failed+" didn't work (those cost nothing)":"")+". Keep this page open."; };
+        tell(); const tick=setInterval(tell,3000);
+        try{ await Promise.all([0,1,2].map(async()=>{ while(q.length && !stop && !run.stop){ await one(q.shift()); tell(); } })); } finally { clearInterval(tick); run.end(); }
+        b.disabled=false; if(done) toast(done+" pack picture"+(done>1?"s":"")+" made ✓"); load(); };
+      w.append(b, say); }
+    if(have.length){ const g=el("div"); g.style.cssText="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px";
+      have.forEach(([k,lab])=>{ const f=el("figure"); f.style.cssText="margin:0;width:62px;text-align:center;font-size:11px;color:#6b6478"; const im=el("img"); im.alt=c.name+" · "+lab; im.style.cssText="width:62px;height:110px;object-fit:cover;border-radius:8px;cursor:zoom-in;background:#eee";
+        sb.storage.from("scene-pictures").createSignedUrl(pack[k],3600).then(({data})=>{ if(data&&data.signedUrl){ im.src=data.signedUrl; im.onclick=()=>zoomOpen(data.signedUrl); } }); f.append(im, el("figcaption",null,lab)); g.append(f); });
+      w.append(g); } };
+  const load=async()=>{ const { data, error } = await sb.from("characters").select("pack").eq("id", c.id).maybeSingle(); if(error){ w.hidden=true; return; } draw((data&&data.pack)||{}); };
+  load(); return w;
 }
 async function castSheetGet(c){ const fn=(c.name||"character").replace(/[^\w ]+/g,"").trim()+" sheet.jpg";
   if(c.sheet_path){ const { data } = await sb.storage.from(SH_BUCKET).createSignedUrl(c.sheet_path, 600, { download: fn }); if(data&&data.signedUrl){ location.href=data.signedUrl; return; } toast("Couldn't download. Try again."); }
