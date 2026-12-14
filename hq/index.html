@@ -2934,7 +2934,7 @@ async function mkScene(s, card, btn, quality){
   if(!scWho.sheet_path){ toast(scWho.name+" needs a character sheet first (Step 1)."); return; }
   btn.disabled = true; const label = btn.innerHTML, whoId = scWho.id;
   const scene = mkFillBlanks(s[2]); if(scene===null){ btn.disabled=false; return; }
-  const r = await mkRun({ mode:"scene", character_id:scWho.id, title:s[1], scene, category:s[0], quality:quality||"" }, t=>{ if(t) btn.textContent = t; else btn.innerHTML = label; });
+  const r = await mkRun({ mode:"scene", character_id:scWho.id, title:s[1], scene, category:s[0], quality:quality||"", ...(s[3]||{}) }, t=>{ if(t) btn.textContent = t; else btn.innerHTML = label; });
   btn.disabled = false; btn.innerHTML = label;
   if(!r || !r.url) return;
   picReady(r, scAll.find(c=>c.id===whoId));
@@ -5272,7 +5272,7 @@ function castDone(id){ const c=cbChars.find(x=>x.id===id), nm=c?c.name:"Your cha
   else mkOk(nm+"'s sheet is saved ✓", "See "+nm+"'s page →", ()=>castGo(id)); }
 
 // ---------- Make pictures: who it's for, then Looks, More ideas or My own idea ----------
-let picsOwn=false, scAll=[], picsText="";
+let picsOwn=false, scAll=[], picsText="", picsFit="", picsFitWhere="";
 const KID_IDEAS=[
   ["School","First day of school","Standing at the front door of a cheerful school with a colorful backpack on, waving hello, morning sunshine, big excited smile"],
   ["School","Story time on the rug","Sitting cross-legged on a bright classroom rug holding an open picture book, shelves of books behind, soft window light"],
@@ -5289,7 +5289,7 @@ const KID_IDEAS=[
 function picsFrame(){ const f=$("dropsFrame"); try{ if(f && f.contentWindow && f.contentWindow.dropsWho && scWho && !isToon(scWho.lock)) f.contentWindow.dropsWho(scWho.id); }catch(e){} }
 function picsDraw(){
   const v=curPane; if(v!=="drops" && v!=="scenes") return; const pane=document.querySelector('[data-pane="'+v+'"]'), box=pane.querySelector("[data-pics]"); box.innerHTML="";
-  const toon=!!scWho && isToon(scWho.lock), over=toon||picsOwn; pane.classList.toggle("pics-only",over);
+  const toon=!!scWho && isToon(scWho.lock); if(toon && picsOwn==="outfit") picsOwn=false; const over=toon||!!picsOwn; pane.classList.toggle("pics-only",over);
   const p=el("div","panel pics"), top=el("div","pics-top"), w=el("div"); p.append(top); top.append(el("b",null,"Making for"), w);
   if(!scAll.length){ const a=el("a","btn","➕ Make my character first"); a.href="#builder"; w.append(a); }
   else { castPick(w,{ list:scAll, cur:scWho, none:v==="scenes"?"No character":"", label:"Making for", onpick:c=>{ scWho=c; scNone=!c; drawTools(); picsFrame(); picsDraw(); } });
@@ -5298,9 +5298,30 @@ function picsDraw(){
   const go=h=>()=>{ picsOwn=false; if(location.hash==="#"+h) picsDraw(); else location.hash="#"+h; };
   if(toon) tab("🧸 Kids ideas","Made for cartoon kids",!picsOwn,()=>{ picsOwn=false; picsDraw(); });
   else { tab("🖼 Looks","Samples you can see",!picsOwn&&v==="drops",go("drops")); tab("💡 More ideas","300+ written ideas",!picsOwn&&v==="scenes",go("scenes")); }
-  tab("✏️ My own idea","Type it yourself",picsOwn,()=>{ picsOwn=true; picsDraw(); }); p.append(sw); box.append(p);
+  tab("✏️ My own idea","Type it yourself",picsOwn===true,()=>{ picsOwn=true; picsDraw(); });
+  if(!toon) tab("👗 Outfit swap","Wear an outfit you saw",picsOwn==="outfit",()=>{ picsOwn="outfit"; picsDraw(); });
+  p.append(sw); box.append(p);
+  if(picsOwn==="outfit"){ picsOutfit(box); return; }
   if(picsOwn){ const c=el("div","card pics-own"), l=el("label",null,"What should we see? Say the place, the outfit and what's happening."), ta=el("textarea"); ta.id="picsTa"; l.htmlFor="picsTa"; ta.rows=3; ta.maxLength=1500; ta.value=picsText; ta.placeholder=toon?"Like: feeding ducks by a pond in yellow rain boots, sunny day":"Like: on a rooftop in Accra at sunset, gold dress, laughing with a drink in hand"; ta.oninput=()=>{ picsText=ta.value; }; c.append(l,ta); picsBtns(c,()=>{ const t=ta.value.trim(); if(!t){ ta.focus(); toast("Type your idea first."); return null; } return [toon?"Kids ideas":"My own idea", t.replace(/\s+/g," ").slice(0,48), t]; }); box.append(c); }
   else if(toon){ const g=el("div","grid pics-kids"); KID_IDEAS.forEach(s=>{ const c=el("div","card"); c.append(el("div","tag",s[0]), el("h4",null,s[1]), el("p",null,s[2]+".")); picsBtns(c,()=>["Kids ideas",s[1],s[2]]); g.append(c); }); box.append(g); }
+}
+// Outfit swap: she adds a screenshot of an outfit (Pinterest, a shop, anywhere). Her character wears it. Same face, same body.
+function picsOutfit(box){
+  const c=el("div","card pics-own"), who=scWho?scWho.name:"your character";
+  c.append(el("label",null,"1. Add the outfit picture"));
+  const tip=el("p","tiny"); tip.innerHTML="Saw an outfit you love? <b>Take a screenshot</b> of it. Mac: press <b>Command + Shift + 4</b> and drag a box around it. iPhone: press the <b>side button + volume up</b>. Pinterest's red Save button does not save it to your phone.";
+  const f=el("input"); f.type="file"; f.accept="image/*"; f.id="picsFitFile"; f.hidden=true;
+  const add=el("button","btn ghost",picsFit?"🔄 Pick a different outfit":"📎 Add the outfit picture"); add.type="button"; add.onclick=()=>f.click();
+  const prev=el("div"); if(picsFit){ const im=el("img"); im.src=picsFit; im.alt="The outfit"; im.style.cssText="max-width:160px;max-height:220px;border-radius:12px;display:block;margin:8px 0"; prev.append(im); }
+  f.onchange=async()=>{ const x=f.files&&f.files[0]; if(!x) return; try{ picsFit=await cbShrink(x,1400); }catch(e){ toast("I couldn't open that picture. Try a screenshot of it."); return; } picsDraw(); };
+  const l2=el("label",null,"2. Where is "+who+"? (you can skip this)"), w=el("input"); w.type="text"; w.id="picsFitWhere"; l2.htmlFor=w.id; w.maxLength=300; w.value=picsFitWhere; w.style.cssText="width:100%;box-sizing:border-box;margin:6px 0 12px;font-size:16px;padding:10px;border-radius:12px";
+  w.placeholder="Like: walking down a city street at sunset"; w.oninput=()=>{ picsFitWhere=w.value; };
+  c.append(tip, add, f, prev, l2, w, el("label",null,"3. Tap a button"));
+  c.append(el("p","tiny",who+" keeps "+(scWho&&isMan(scWho.lock)?"his":"her")+" own face and body. Only the clothes come from your picture."));
+  picsBtns(c,()=>{ if(!picsFit){ toast("Add the outfit picture first (step 1)."); add.focus(); return null; }
+    const where=picsFitWhere.trim().replace(/\s+/g," ");
+    return ["Outfit swap", where?("Outfit swap · "+where).slice(0,48):"Outfit swap", where||"Full body, standing relaxed, showing the whole outfit head to toe, on a clean simple background with soft daylight", { outfit_image:picsFit }]; });
+  box.append(c);
 }
 function picsBtns(card, get){ const b=(t,s,q,gh)=>{ const z=el("button","btn"+(gh?" ghost":""),t+" "); z.type="button"; z.append(el("small","cost",s)); z.onclick=()=>{ const x=get(); if(x) mkScene(x,card,z,q); }; card.append(z); };
   b("✨ Make it here","Same engine as ChatGPT · about 5¢","gpt"); b("💰 Budget version","Google Nano Banana · about 2¢","",1); }
