@@ -111,6 +111,17 @@ ol.steps{padding-left:22px;display:grid;gap:8px;margin:8px 0 0}
 body.dc .dcbar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:50;justify-content:center;gap:4px;padding:6px 8px calc(6px + env(safe-area-inset-bottom,0px));background:rgba(28,10,34,.96);border-top:1px solid rgba(255,95,162,.45);box-shadow:0 -6px 20px rgba(0,0,0,.35);backdrop-filter:blur(8px)}
 .dcbar a,.dcbar button{flex:1 1 0;max-width:140px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 4px;border-radius:10px;border:0;background:none;color:#f4e9f7;font:600 12px/1.2 system-ui;text-decoration:none;cursor:pointer}
 .dcbar .bi{font-size:19px;line-height:1}
+.keys-start{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin:0 0 14px;padding:18px 20px;border-radius:18px;border:2px solid #ff5fa2;background:linear-gradient(135deg,rgba(255,95,162,.14),rgba(140,90,255,.10))}
+.keys-start .ks-ic{font-size:34px;line-height:1}
+.keys-start .ks-txt{flex:1 1 240px}
+.keys-start .ks-txt b{display:block;font-size:19px;margin:2px 0 4px}
+.keys-start .ks-st{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.keys-start .ks-st span{font-size:13px;font-weight:700;padding:3px 10px;border-radius:999px;background:rgba(255,255,255,.7);color:#5a1440}
+.keys-start .ks-st span.ok{background:#d9f7e6;color:#0f6b3a}
+.keys-start.all-set{border-color:rgba(15,107,58,.45);background:rgba(15,107,58,.06)}
+.keys-start .btn{font-size:16px;padding:12px 20px}
+#nav a[data-keys] small{font-size:11px;margin-left:4px;opacity:.85}
+.vc-key .key-where{margin:4px 0 8px;padding:8px 10px;border-radius:10px;background:rgba(255,95,162,.10);font-size:13px}
 .dcbar a.on{background:rgba(255,95,162,.18);color:#fff}
 .dcbar a:hover,.dcbar button:hover{background:rgba(255,255,255,.08)}
 body.dc{padding-bottom:76px;--barH:84px}
@@ -595,6 +606,7 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
     <a href="#kit" data-view="kit" class="biznav"><span class="ic">▣</span>Team Installer</a>
     <div class="navlbl dc">Dream Cast · make my content</div>
     <a href="#classroom" data-view="classroom" class="dcnav"><span class="ic">▶</span>Classroom</a>
+    <a href="#keys" data-keys class="dcnav"><span class="ic">🔑</span>My keys<small id="keysNavSt"></small></a>
     <a href="#cast" data-view="cast" data-views="cast builder" class="dcnav"><span class="ic">1</span>My cast</a>
     <a href="#drops" data-view="drops" data-views="drops scenes" class="dcnav"><span class="ic">2</span>Make pictures</a>
     <a href="#creations" data-view="creations" data-views="creations series" class="dcnav"><span class="ic">3</span>My creations</a>
@@ -646,6 +658,12 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
       <p class="tiny" id="homeDoorsNote" style="margin-top:12px">Not sure? Pick one now. Both are included and you can switch any time.</p>
 
       <div id="homeDc" hidden>
+        <div class="keys-start" id="keysStart">
+          <span class="ks-ic">🔑</span>
+          <div class="ks-txt"><span class="door-k">Step 0 · do this first · one time</span><b id="keysStartT">Add your 2 keys</b><span id="keysStartS">Keys let your studio make pictures and voices. It takes about 5 minutes. We show you every tap.</span>
+            <div class="ks-st"><span id="ksPic">✗ Picture key</span><span id="ksVoice">✗ Voice key</span></div></div>
+          <button class="btn" type="button" data-keys id="keysStartB">🔑 Add my keys</button>
+        </div>
         <a class="cr-start" href="#classroom">
           <img src="media/dream-cast-module-1.jpg" alt="" loading="lazy">
           <div><span class="door-k">Start here · your Classroom</span><b>12 short lessons with Monica</b><span id="crHomeProg">Watch them in order, then make your series. Stuck later? Open the Help desk any time.</span><span class="door-go">Open my Classroom →</span></div>
@@ -1406,6 +1424,7 @@ body.lite .cb .tiny{font-size:13px}
           <div id="cbMake" class="mk-box">
             <div class="tag">✨ Make her right here (no ChatGPT)</div>
             <p class="tiny" style="margin:6px 0">It uses your own kie.ai key, paid to kie.ai, never to us. No key yet? Tap the button below and we'll show you how to get one (5 minutes, one time).</p>
+            <p id="cbKeyRow" style="margin:0 0 8px"><button class="btn ghost" type="button" data-keys="kie">🔑 Add my picture key</button></p>
             <p class="tiny cb-l" style="margin:8px 0 0">Pick your picture engine</p>
             <div id="cbEngBox"></div>
             <p class="tiny" style="margin:8px 0 10px">Stay with the one you pick: your story scenes start on the same engine, so the look stays the same.</p>
@@ -1927,6 +1946,7 @@ async function viewInit(){
 }
 function route(){
   let [v, arg] = (location.hash || "#home").slice(1).split("/");
+  if(v==="keys"){ const back=(curPane&&curPane!=="keys")?curPane:"home"; history.replaceState(null,"",location.pathname+location.search+"#"+back); v=back; setTimeout(()=>keysOpen(keysState),60); }
   if(!document.querySelector(`[data-pane="${v}"]`) || (v==="host" && !isHost)) v = "home";
   document.querySelectorAll("[data-pane]").forEach(p => p.hidden = p.dataset.pane !== v);
   document.querySelectorAll("#nav a").forEach(a => a.classList.toggle("on", (a.dataset.views||a.dataset.view||"").split(" ").includes(v)));
@@ -1939,6 +1959,7 @@ function route(){
   if(v==="drops" || v==="scenes"){ picsDraw(); loadScWho(); }
   liteApply();
   if(v==="home"){ viewApply(); crHome(); }
+  try{ keysState(); }catch(e){}
   if(v==="classroom"){ crOpen=null; crDraw(); }
   if(v==="team"){ loadTeam(); }
   if((v==="kit"||v==="dckit") && !loaded.kit){ loaded.kit=1; loadKit(); }
@@ -2506,15 +2527,16 @@ async function srCharsLoad(){ try{ let r = await sb.from("characters").select("i
 const kieKeyGet=()=>{ try{ return localStorage.getItem(KIE_KEY)||""; }catch(e){ return ""; } };
 function keysOpen(onDone, only){
   const ov=el("div","vc-ov"), box=el("div","vc-box"); ov.append(box); document.body.append(ov); const close=()=>{ ov.remove(); if(onDone) onDone(); }; ov.onclick=ev=>{ if(ev.target===ov) close(); };
-  const draw=()=>{ box.innerHTML=""; box.append(el("h2",null,"🔑 My keys"), el("p","tiny","Keys are like a library card for an AI tool. They stay only on this device. You pay the tool directly, never us."));
-    const card=(title,why,steps,link,get,set)=>{ const k=el("div","vc-key"); k.append(el("b",null,title)); k.append(el("p","tiny",why));
+  const draw=()=>{ box.innerHTML=""; box.append(el("h2",null,"🔑 My keys"), el("p","tiny","Keys are like a library card for an AI tool. They stay only on this device. You pay the tool directly, never us."), el("p","tiny","📍 Find this box any time: tap 🔑 My keys in the menu (on a phone, tap 🔑 Keys at the bottom)."));
+    const card=(title,why,steps,link,get,set,extra)=>{ const k=el("div","vc-key"); k.append(el("b",null,title)); k.append(el("p","tiny",why));
       if(get()){ k.append(el("span","tiny","✓ Saved on this device. ")); const ch=el("button","btn ghost","Remove"); ch.type="button"; ch.style.cssText="padding:2px 8px;font-size:12px"; ch.onclick=()=>{ set(""); draw(); }; k.append(ch); }
-      else { const ol=el("ol","tiny"); ol.style.cssText="margin:6px 0 8px;padding-left:18px"; steps.forEach((t,i)=>{ const li=el("li"); if(i===0){ li.append("Open "); const a=el("a",null,link[0]); a.href=link[1]; a.target="_blank"; a.rel="noopener noreferrer"; li.append(a, " and sign in."); } else li.textContent=t; ol.append(li); }); k.append(ol);
+      else { const ol=el("ol","tiny"); ol.style.cssText="margin:6px 0 8px;padding-left:18px"; steps.forEach((t,i)=>{ const li=el("li"); if(i===0){ li.append("Open "); const a=el("a",null,link[0]); a.href=link[1]; a.target="_blank"; a.rel="noopener noreferrer"; li.append(a, " and sign in. Continue with Google is easiest."); } else li.textContent=t; ol.append(li); }); k.append(ol);
+        if(extra){ const x=el("a","btn ghost",extra[0]); x.href=extra[1]; x.target="_blank"; x.rel="noopener noreferrer"; x.style.cssText="display:inline-block;margin:0 0 10px;padding:6px 12px;font-size:14px"; k.append(x); }
         const inp=el("input"); inp.type="password"; inp.placeholder="Paste your key here"; inp.autocomplete="off"; const sv=el("button","btn","Save"); sv.type="button"; sv.style.marginTop="6px";
         sv.onclick=()=>{ const v=inp.value.trim(); if(v.length<20){ toast("That looks too short. Copy the whole key."); return; } set(v); toast("Key saved ✓"); draw(); }; k.append(inp, sv); }
       box.append(k); };
-    if(only!=="kie") card("🎙 Voice key (Google, free)", "Gives your characters their voices.", ["", "Tap Create API key and pick Create API key in new project (a new project stays free), then Copy.", "Paste it below and tap Save. It's saved on this device only: on a new phone or browser, paste it again."], ["Google AI Studio","https://aistudio.google.com/apikey"], vcKeyGet, vcKeySet);
-    if(only!=="voice") card("🎨 Picture and video key (kie.ai)", "Runs everything the studio makes for you: pictures and character sheets (about 2¢ to 5¢ each), clips, and story writing, reading your photos and full help answers (about 1¢ or less). You add credits on kie.ai and pay kie.ai directly, never us.", ["", "Add a few dollars of credits first (about $5 makes a lot of pictures).", "Find API Key in your account, then Copy.", "Paste it below and tap Save."], ["kie.ai","https://kie.ai"], kieKeyGet, v=>{ try{ v?localStorage.setItem(KIE_KEY,v):localStorage.removeItem(KIE_KEY); }catch(e){} if(v) mkCheckKey(); });
+    if(only!=="voice") card("🎨 Picture and video key (kie.ai)", "Runs everything the studio makes for you: pictures and character sheets (about 2¢ to 5¢ each), clips, and story writing, reading your photos and full help answers (about 1¢ or less). You add credits on kie.ai and pay kie.ai directly, never us.", ["", "On the left side, tap Billing. Add $5. That makes a lot of pictures.", "Tap the button below: Open my kie.ai key page. Tap Create API Key. Name it Dream Cast.", "Tap Copy next to your new key. kie.ai only shows it once, so paste it in your Notes app too.", "Come back here. Paste it in the box below and tap Save. Wait for: Key works ✓"], ["kie.ai","https://kie.ai"], kieKeyGet, v=>{ try{ v?localStorage.setItem(KIE_KEY,v):localStorage.removeItem(KIE_KEY); }catch(e){} if(v) mkCheckKey(); keysState(); }, ["🔑 Open my kie.ai key page","https://kie.ai/api-key"]);
+    if(only!=="kie") card("🎙 Voice key (Google, free)", "Gives your characters their voices.", ["", "Tap Create API key and pick Create API key in new project (a new project stays free), then Copy.", "Paste it below and tap Save. It's saved on this device only: on a new phone or browser, paste it again."], ["Google AI Studio","https://aistudio.google.com/apikey"], vcKeyGet, v=>{ vcKeySet(v); keysState(); });
     const done=el("button","btn","Done"); done.type="button"; done.style.marginTop="10px"; done.onclick=close; box.append(done); };
   draw();
 }
@@ -2544,7 +2566,19 @@ async function mkCall(body){
   if(j.error==="nokey") throw new Error("nokey");
   return j;
 }
-function mkNoKey(){ toast("Add your kie.ai key first (one time)."); keysOpen(null,"kie"); }
+function mkNoKey(){ toast("Add your kie.ai key first (one time)."); keysOpen(keysState,"kie"); }
+// My keys is easy to find: menu, phone bar, a Step 0 card on Home, and #keys links all open the same box.
+function keysState(){ let pic=false, voice=false; try{ pic=!!kieKeyGet(); voice=!!vcKeyGet(); }catch(e){}
+  const set=(id,ok,txt)=>{ const e=$(id); if(e){ e.textContent=(ok?"✓ ":"✗ ")+txt+(ok?" saved":" missing"); e.classList.toggle("ok",ok); } };
+  set("ksPic",pic,"Picture key"); set("ksVoice",voice,"Voice key");
+  const all=pic&&voice, box=$("keysStart"); if(box) box.classList.toggle("all-set",all);
+  if($("keysStartT")) $("keysStartT").textContent = all ? "Your keys are saved ✓" : (pic||voice ? "Add your last key" : "Add your 2 keys");
+  if($("keysStartS")) $("keysStartS").textContent = all ? "You're all set on this device. New phone or browser? Paste them again here." : "Keys let your studio make pictures and voices. It takes about 5 minutes. We show you every tap.";
+  if($("keysStartB")) $("keysStartB").textContent = all ? "🔑 See my keys" : "🔑 Add my keys";
+  const n=$("keysNavSt"); if(n) n.textContent = all ? " ✓" : (pic||voice ? " · 1 of 2" : " · add");
+  const r=$("cbKeyRow"); if(r) r.hidden=pic; }
+document.addEventListener("click",ev=>{ const t=ev.target.closest&&ev.target.closest("[data-keys]"); if(!t) return; ev.preventDefault(); const only=t.dataset.keys; keysOpen(keysState, only==="kie"||only==="voice"?only:null); });
+window.addEventListener("storage",()=>{ try{ keysState(); }catch(e){} });
 async function mkCheckKey(){ try{ const r = await mkCall({ action:"credit" }); toast(r.ok ? "Key works ✓ "+Math.floor(r.credits)+" kie.ai credits" : (r.error||"That key didn't work.")); }catch(e){} }
 // Tap any picture or clip to see it big on the same page (no download, no new tab), so a LIVE audience can see it too.
 function zoomOpen(src, o){
@@ -5040,6 +5074,7 @@ boot();
 </script>
 <nav class="dcbar" id="dcBar" aria-label="Quick links">
   <a href="#classroom" data-v="classroom"><span class="bi">🎓</span>Lessons</a>
+  <a href="#keys" data-v="keys" data-keys><span class="bi">🔑</span>Keys</a>
   <a href="#cast" data-v="cast builder"><span class="bi">👩🏾</span>My cast</a>
   <a href="#drops" data-v="drops scenes"><span class="bi">📸</span>Pictures</a>
   <a href="#creations" data-v="creations series"><span class="bi">🎬</span>Creations</a>
@@ -5303,6 +5338,7 @@ body.dm-open #dmRing,body.dm-open #dmHint,body.dm-touring #dmRing,body.dm-tourin
       {find:()=>vis($("cbMakeSheet"))?$("cbMakeSheet"):null, done:()=>typeof mkCb!=="undefined" && window.__dcSheetDone===mkCb.cid, text:"Love her? Tap 💛 make her sheet. Her face is then saved for every picture. Not quite right? Tap ↻ Try again."}
     ]},
     home:{title:"Welcome", steps:()=>[
+      {find:()=>{ const e=$("keysStart"); return e && vis(e) && !e.classList.contains("all-set") ? e : null; }, done:()=>{ try{ return !!kieKeyGet() && !!vcKeyGet(); }catch(e){ return false; } }, text:"First, add your 2 keys. Tap 🔑 Add my keys. I'll show you every tap. You can always find them again under 🔑 My keys in the menu."},
       {find:()=>{ const e=document.querySelector('#homeDc .cr-start'); return e && vis(e) ? e : null; }, text:"New here? Start with your Classroom: short lessons that show you everything, step by step."},
       {find:()=>{ const e=document.querySelector('#homeDc a.door[href="#builder"]'); return e && vis(e) ? e : null; }, text:"Ready? Make your character. Tap Step 1."}
     ]},
