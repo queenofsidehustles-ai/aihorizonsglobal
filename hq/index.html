@@ -705,7 +705,7 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
 
     <!-- CLASSROOM: lessons in modules -->
     <section data-pane="classroom" hidden>
-      <div class="hero"><div class="eyebrow">● Dream Cast · Classroom</div><h1>Your Classroom</h1><p>12 short lessons in 4 modules. Watch them in order. Tap <b>Mark done</b> when you finish one, and your progress saves here.</p></div>
+      <div class="hero"><div class="eyebrow">● Dream Cast · Classroom</div><h1>Your Classroom</h1><p>9 short lessons in 3 modules, plus 2 optional modules. Watch them in order. Tap <b>Mark done</b> when you finish one, and your progress saves here.</p></div>
       <div class="cr-prog" id="crProg"></div>
       <div id="crMods" class="cr-grid"></div>
       <div id="crMod" hidden></div>
@@ -1997,11 +1997,11 @@ window.addEventListener("hashchange", () => { if(me) route(); });
 
 
 // ---------- Classroom (lessons in modules; progress saved on this device) ----------
-const CR_LESSONS = [{"t": "Get your 2 keys", "d": "Step by step: your picture key from kie.ai and your free voice key from Google.", "len": "4:07"}, {"t": "Make your character", "d": "Start in My cast. Build her part A to G, make her picture, then her sheet.", "len": "3:15"}, {"t": "Make pictures with Scene Drops", "d": "Pick who it is for, pick a look, tap Make it here. Or use More ideas or type your own.", "len": "2:09"}, {"t": "Make it move", "d": "Turn any picture into a clip: pick what she does and what she says, then tap.", "len": "1:55"}, {"t": "TikTok Shop product videos", "d": "Open Trends, pick a product, tap Make a video. Add a clear product photo, then make it move.", "len": "2:33"}, {"t": "Connect Dream Cast to ChatGPT", "d": "A one-time setup, one tap at a time.", "len": "1:23"}, {"t": "Story Room: write your series", "d": "Tap your choices and ChatGPT writes every episode.", "len": "1:52"}, {"t": "Storyboard and scene pictures", "d": "Your episode drawn out scene by scene, made for you.", "len": "1:15"}, {"t": "Finished episode with Story Panels", "d": "Voices, captions and a slow cinematic zoom, for free.", "len": "1:18"}, {"t": "The ChatGPT way, start to finish", "d": "Do almost everything inside ChatGPT, no kie.ai key.", "len": "1:59"}, {"t": "Director Mode setup, one time", "d": "Optional. Set up Claude to film your episodes. Needs a paid Claude plan.", "len": "4:46"}, {"t": "Director Mode: let Claude film it", "d": "Optional. Claude films your episode while you sip your tea.", "len": "1:47"}];
+const CR_LESSONS = [{"t": "Get your 2 keys", "d": "Step by step: your picture key from kie.ai and your free voice key from Google.", "len": "4:07"}, {"t": "Make your character", "d": "Start in My cast. Build her part A to G, make her picture, then her sheet.", "len": "3:15"}, {"t": "Make pictures with Scene Drops", "d": "Pick who it is for, pick a look, tap Make it here. Or use More ideas or type your own.", "len": "2:09"}, {"t": "Make it move", "d": "Turn any picture into a clip: pick what she does and what she says, then tap.", "len": "1:55"}, {"t": "TikTok Shop product videos", "d": "Open Trends, pick a product, tap Make a video. Add a clear product photo, then make it move.", "len": "2:33"}, {"t": "Story Room: plan your series", "d": "Tap your choices, pick who plays them, and the studio writes your whole series. About 30 seconds.", "len": "3:36"}, {"t": "Build your cast", "d": "Make your whole cast in one tap, or one at a time. Lock every face, and give everyone a voice.", "len": "3:03"}, {"t": "Storyboard and lock your locations", "d": "Plan every episode, build your sets so every room stays the same, then make and check every scene picture.", "len": "3:20"}, {"t": "Make it move, with voices", "d": "Story Panels (free) or Film it here. Locked voices, Fix this clip, Join my episode, then download.", "len": "4:24"}, {"t": "Connect Dream Cast to ChatGPT", "d": "Optional. A one-time setup, one tap at a time. Only if you want to use ChatGPT.", "len": "1:23"}, {"t": "Director Mode setup, one time", "d": "Optional. Set up Claude to film your episodes. Needs a paid Claude plan.", "len": "4:46"}, {"t": "Director Mode: let Claude film it", "d": "Optional. Claude films your episode while you sip your tea.", "len": "1:47"}, {"t": "The ChatGPT way, start to finish", "d": "Optional. Do almost everything inside ChatGPT, no kie.ai key.", "len": "1:59"}];
 // The lesson videos were filmed before My cast. These notes say what moved, until a lesson is filmed again.
-const CR_NEW = {"6": "The connect box moved: tap 1 · My cast, then ＋ New character. It's near the top, called Prefer ChatGPT?", "7": "The studio can write your series for you now: tap Write it here. ChatGPT is optional. To star someone you already made, open her page in My cast and tap Put her in a story.", "8": "The studio can write the storyboard too: tap Storyboard it here. Your cast's sheets are on their pages in My cast.", "10": "Character sheets are now in My cast: tap her name, then Download sheet. The connect box is under 1 · My cast, then ＋ New character."};
-const CR_VER = {1:"20261214",2:"20261214",3:"20261214",4:"20261214",5:"20261214"}; // bump when a lesson video is re-made, so phones load the new one
-const CR_MODS = [{t:"Get started",ids:[1,2]},{t:"Pictures and clips",ids:[3,4,5]},{t:"Make your series",ids:[6,7,8,9,10]},{t:"Director Mode",ids:[11,12],opt:true}];
+const CR_NEW = {"10": "The connect box moved: tap 1 · My cast, then ＋ New character. It's near the top, called Prefer ChatGPT?", "13": "Character sheets are now in My cast: tap her name, then Download sheet. The connect box is under 1 · My cast, then ＋ New character."};
+const CR_VER = {1:"20261214",2:"20261214",3:"20261214",4:"20261214",5:"20261214",6:"20261214b",7:"20261214b",8:"20261214b",9:"20261214b",10:"20261214b",13:"20261214b"}; // bump when a lesson video is re-made, so phones load the new one
+const CR_MODS = [{t:"Get started",ids:[1,2]},{t:"Pictures and clips",ids:[3,4,5]},{t:"Make your series",ids:[6,7,8,9]},{t:"Director Mode",ids:[11,12],opt:true},{t:"The ChatGPT way",ids:[10,13],opt:true}];
 let crOpen = null;
 function crDone(){ try{ return new Set(JSON.parse(localStorage.getItem("dc_lessons_done")||"[]")); }catch(e){ return new Set(); } }
 function crSave(set){ try{ localStorage.setItem("dc_lessons_done", JSON.stringify([...set])); }catch(e){} }
@@ -2444,7 +2444,7 @@ async function srMakeScene(x, epn, s, say, eng, wait){
   if(say) say("Still cooking. Tap I'm back. Check now in a minute."); return false;
 }
 // ---- Sets: each place in the series gets a Set Card and an empty wide shot, so every scene there shows the same room ----
-const srPlaceKey = p => String(p||"").replace(/\s+/g," ").trim().slice(0,200).replace(/\([^)]*\)/g," ").replace(/\s+/g," ").trim().toLowerCase();
+const srPlaceKey = p => String(p||"").replace(/[\u2018\u2019\u02bc`]/g,"'").replace(/[\u201c\u201d]/g,'"').replace(/\s+/g," ").trim().slice(0,200).replace(/\([^)]*\)/g," ").replace(/\s+/g," ").trim().toLowerCase();
 async function srLoadSets(){
   sr.sets=[]; if(!sr.cur) return;
   const { data, error } = await sb.from("story_sets").select("id,place,place_key,card_text,picture_path,night_path,reverse_path").eq("series_id", sr.cur.id);
@@ -2453,7 +2453,7 @@ async function srLoadSets(){
   await Promise.all(paths.map(async q=>{ const hit=sr.urls[q]; if(hit && hit.at>Date.now()-3000000) return;
     try{ const { data } = await sb.storage.from(SR_BUCKET).createSignedUrl(q, 3600); if(data&&data.signedUrl) sr.urls[q]={url:data.signedUrl, at:Date.now()}; }catch(e){} }));
 }
-const srSetOf = place => (sr.sets||[]).find(t=>t.place_key===srPlaceKey(place));
+const srSetOf = place => { const k=srPlaceKey(place), hits=(sr.sets||[]).filter(t=>srPlaceKey(t.place_key)===k); return hits.find(t=>t.picture_path)||hits[0]; };
 const srSetUrl = q => q && sr.urls[q] && sr.urls[q].url;
 // view: "wide" (the set itself), "night", "reverse" (other side of the room) or "fix" (the wide shot with one change)
 async function srBuildSet(x, place, view, fix, say){
@@ -5565,12 +5565,12 @@ body.dm-open #dmRing,body.dm-open #dmHint,body.dm-touring #dmRing,body.dm-tourin
   const PAGES={
     classroom:{name:"Classroom", lessons:[1], tours:["classroom"]},
     cast:{name:"My cast", lessons:[2], tours:["cast"]},
-    builder:{name:"Make your character", lessons:[2,6], tours:["character","connect"]},
+    builder:{name:"Make your character", lessons:[2,10], tours:["character","connect"]},
     drops:{name:"Make pictures (Scene Drops)", lessons:[3], tours:["drops"]}, scenes:{name:"Post ideas", lessons:[3], tours:["scenes"]},
     creations:{name:"My creations", lessons:[4], tours:["creations"]}, series:{name:"Make it move", lessons:[4], tours:["series"]},
     products:{name:"Trends", lessons:[5], tours:["products"]}, myproducts:{name:"My Products", lessons:[5], tours:["myproducts"]},
     viral:{name:"Viral Drops", lessons:[], tours:["viral"]},
-    story:{name:"Story Room", lessons:[7,8,9], tours:["story"]},
+    story:{name:"Story Room", lessons:[6,7,8,9], tours:["story"]},
     dckit:{name:"Dream Cast Installer", lessons:[11,12], tours:["dckit"]}
   };
   const STARTERS={

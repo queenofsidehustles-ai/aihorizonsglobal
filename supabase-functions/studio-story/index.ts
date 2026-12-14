@@ -162,7 +162,7 @@ function kidStop(uid: string, choices: Record<string, unknown> | null, kid: bool
   return !kidsOpen(uid) ? KIDS_WHY.closed : lookOf(choices) !== "3D animated" ? KIDS_WHY.look : kidUnsafe(...words) ? KIDS_WHY.words : "";
 }
 
-const here = (v: unknown) => clip(v, 200).replace(/\([^)]*\)/g, " ").replace(/\s+/g, " ").trim().toLowerCase();
+const here = (v: unknown) => clip(v, 200).replace(/[\u2018\u2019\u02bc`]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/\([^)]*\)/g, " ").replace(/\s+/g, " ").trim().toLowerCase();
 const deed = (v: unknown) => clip(String(v || "").replace(/^\s*ATTACH:[^\u2014\n]*\u2014\s*/, ""), 400);
 // The earlier picture that sets the room for this scene. Making a picture and checking it must use the same one.
 async function roomPicture(uid: string, sid: string, epn: number, n: number, place: string, cast: CastMember[], inScene: CastMember[]): Promise<{ path: string; from: string; shared: number; newDay: boolean }> {
@@ -180,9 +180,11 @@ async function roomPicture(uid: string, sid: string, epn: number, n: number, pla
 type SetRow = { id: string; place: string; place_key: string; card_text: string | null; picture_path: string | null; night_path: string | null; reverse_path: string | null };
 async function setFor(uid: string, sid: string, place: unknown): Promise<SetRow | null> {
   const k = here(place); if (!k) return null;
-  const { data, error } = await db.from("story_sets").select("id,place,place_key,card_text,picture_path,night_path,reverse_path").eq("series_id", sid).eq("user_id", uid).eq("place_key", k).maybeSingle();
-  if (error) return null;
-  return data as SetRow | null;
+  // Match on the cleaned name, so curly and straight apostrophes are the same place.
+  const { data, error } = await db.from("story_sets").select("id,place,place_key,card_text,picture_path,night_path,reverse_path").eq("series_id", sid).eq("user_id", uid);
+  if (error || !data) return null;
+  const hits = (data as SetRow[]).filter((r) => here(r.place_key) === k);
+  return hits.find((r) => r.picture_path) || hits[0] || null;
 }
 const NIGHT = /\b(night|nighttime|midnight|evening|dusk|after dark|late at night|moonlight|candlelit|lights off)\b/i;
 // Where a set's pictures live. One file per view; a "fix" overwrites the wide shot.
