@@ -15,12 +15,12 @@ import { encodeBase64 } from "jsr:@std/encoding/base64";
 const URL_ = Deno.env.get("SUPABASE_URL")!;
 const db = createClient(URL_, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 const ACTOR = "clockworks~tiktok-scraper";
-const PER_QUERY = 25;            // videos looked at per search word
+const PER_QUERY = 15;            // videos looked at per search word (lighter search: about $2.50 a refresh, Dec 2026)
 const TOP_N = 10;                // winners kept per niche
 const MIN_VIEWS = 20000;         // ignore small videos
 const MAX_DAYS = 21;             // only fresh videos
-const MAX_USD_SCAN = 0.5;        // spending cap per niche search
-const MAX_USD_DOWNLOAD = 1;      // spending cap for the one winners' download
+const MAX_USD_SCAN = 0.25;       // spending cap per niche search (8 niches: $2 at most)
+const MAX_USD_DOWNLOAD = 0.5;    // spending cap for the one winners' download
 const PER_TICK = 2;              // breakdowns written per tick (keeps each call well under the time limit)
 const MAX_VIDEO_BYTES = 18_000_000; // Gemini takes the video inline; bigger ones are skipped
 const GEMINI_MODELS = ["gemini-flash-latest", "gemini-2.5-flash"];
