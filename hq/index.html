@@ -2162,8 +2162,10 @@ async function srLoad(){
 }
 async function srLoadScenes(){
   if(!sr.cur) return; const cols="id,n,place,who,line,action,picture_prompt,film_prompt,picture_path,filmed";
-  let { data, error } = await sb.from("story_scenes").select(cols+",clip_path,picture_check").eq("series_id", sr.cur.id).eq("episode", sr.ep).order("n");
+  let { data, error } = await sb.from("story_scenes").select(cols+",clip_path,picture_check,film_fix").eq("series_id", sr.cur.id).eq("episode", sr.ep).order("n");
+  if(error) ({ data, error } = await sb.from("story_scenes").select(cols+",clip_path,picture_check").eq("series_id", sr.cur.id).eq("episode", sr.ep).order("n"));
   if(error) ({ data } = await sb.from("story_scenes").select(cols).eq("series_id", sr.cur.id).eq("episode", sr.ep).order("n"));
+  await srLoadSets();
   sr.scenes = data || []; sr.scenes.forEach(s=>{ const k=pcKey(sr.cur, sr.ep, s.n); if(pcSeen[k] && pcSeen[k].ok) delete pcSeen[k]; }); // what's saved on the card is the latest
   await Promise.all(sr.scenes.filter(s=>s.clip_path).map(async s=>{ const hit=sr.urls[s.clip_path]; if(hit && hit.at>Date.now()-3000000) return;
     try{ const { data } = await sb.storage.from("my-videos").createSignedUrl(s.clip_path, 3600); if(data&&data.signedUrl) sr.urls[s.clip_path]={url:data.signedUrl, at:Date.now()}; }catch(e){} }));
@@ -2425,6 +2427,101 @@ async function srMakeScene(x, epn, s, say, eng, wait){
     if(say) say("Making it… "+Math.round((Date.now()-t0)/1000)+"s"); }
   if(say) say("Still cooking. Tap I'm back. Check now in a minute."); return false;
 }
+// ---- Sets: each place in the series gets a Set Card and an empty wide shot, so every scene there shows the same room ----
+const srPlaceKey = p => String(p||"").replace(/\s+/g," ").trim().slice(0,200).replace(/\([^)]*\)/g," ").replace(/\s+/g," ").trim().toLowerCase();
+async function srLoadSets(){
+  sr.sets=[]; if(!sr.cur) return;
+  const { data, error } = await sb.from("story_sets").select("id,place,place_key,card_text,picture_path,night_path,reverse_path").eq("series_id", sr.cur.id);
+  sr.setsOff = !!error; if(error) return; sr.sets = data || [];
+  const paths=[]; sr.sets.forEach(t=>[t.picture_path,t.night_path,t.reverse_path].forEach(q=>{ if(q) paths.push(q); }));
+  await Promise.all(paths.map(async q=>{ const hit=sr.urls[q]; if(hit && hit.at>Date.now()-3000000) return;
+    try{ const { data } = await sb.storage.from(SR_BUCKET).createSignedUrl(q, 3600); if(data&&data.signedUrl) sr.urls[q]={url:data.signedUrl, at:Date.now()}; }catch(e){} }));
+}
+const srSetOf = place => (sr.sets||[]).find(t=>t.place_key===srPlaceKey(place));
+const srSetUrl = q => q && sr.urls[q] && sr.urls[q].url;
+// view: "wide" (the set itself), "night", "reverse" (other side of the room) or "fix" (the wide shot with one change)
+async function srBuildSet(x, place, view, fix, say){
+  let t=srSetOf(place);
+  if(!t || !t.card_text){ say("Writing the Set Card…"); let r; try{ r=await ssCall({ action:"set_card", series_id:x.id, place }); }catch(e){ if(e && e.message==="nokey") mkNoKey(); else mkErr(MK_DOWN); return false; }
+    if(!r.ok){ mkErr(r.error||"Couldn't write the Set Card. Tap again."); say(""); return false; } await srLoadSets(); t=srSetOf(place); }
+  say(view==="wide"?"Making the set picture…":"Making it…"); let st;
+  try{ st=await ssCall({ action:"set_start", series_id:x.id, place, view, fix, engine:srEngine(x) }); }catch(e){ if(e && e.message==="nokey") mkNoKey(); else mkErr(MK_DOWN); say(""); return false; }
+  if(!st.ok){ mkErr(st.error||"Couldn't start. Tap again."); say(""); return false; }
+  const t0=Date.now();
+  for(let i=0;i<120;i++){ await mkSleep(i<2?7000:4000);
+    let c; try{ c=await ssCall({ action:"set_check", task_id:st.task_id, series_id:x.id, place, view }); }catch(e){ continue; }
+    if(c.status==="done"){ say(""); await srLoadSets(); return true; }
+    if(c.status==="failed" || (c.error && !c.status)){ say(""); mkErr(c.error||"That one didn't work. Tap again. It cost nothing."); return false; }
+    say("Making it… "+Math.round((Date.now()-t0)/1000)+"s"); }
+  say("Still cooking. Come back in a minute."); return false;
+}
+function srSetsCard(box, x){
+  if(sr.setsOff) return;
+  const places=[]; sr.scenes.forEach(s=>{ const k=srPlaceKey(s.place); if(k && !places.some(p=>srPlaceKey(p)===k)) places.push(s.place); });
+  if(!places.length) return;
+  const cents=ENG[srEngine(x)].cents, c=el("div","sr-card"); c.style.marginTop="12px";
+  c.append(el("div","sr-q","🏠 Your sets"), Object.assign(el("p","sr-hint","Build each place once. Then every scene there shows the same room: same walls, windows, furniture and light. Build your sets first, then make your scene pictures. A set is a picture with no people, about "+cents+"¢ each, paid to kie.ai on your own key."),{style:"margin-top:4px"}));
+  const todo=places.filter(p=>{ const t=srSetOf(p); return !(t && t.picture_path); });
+  if(todo.length>1){ const all=srBtn("🏠 Build all "+todo.length+" sets · "+engMoney(cents*todo.length),"sm"), say=el("span","sr-hint"); say.style.marginLeft="6px";
+    all.onclick=async()=>{ const run=srRunStart("Building your sets…"); if(!run) return; all.disabled=true; let made=0;
+      try{ for(const p of todo){ if(run.stop) break; run.say("Building "+p+" · "+made+" of "+todo.length+" done"); const ok=await srBuildSet(x, p, "wide", "", t=>{ say.textContent=t; }); if(!ok) break; made++; } } finally { run.end(); }
+      all.disabled=false; if(made) toast(made+" set"+(made>1?"s":"")+" built ✓"); const y=window.scrollY; srDraw(); window.scrollTo(0,y); };
+    const r=el("div","sr-row"); r.style.marginTop="8px"; r.append(all, say); c.append(r); }
+  places.forEach(p=>{
+    const t=srSetOf(p), wide=t && srSetUrl(t.picture_path), row=el("div","sr-row"); row.style.cssText="margin-top:12px;align-items:flex-start;gap:12px;border-top:1px solid #eee2ea;padding-top:12px";
+    const thumb=el("div","sr-pic"+(wide?" has":"")); thumb.style.cssText="width:72px;min-width:72px;height:128px;font-size:11px";
+    if(wide){ const im=el("img"); im.src=wide; im.alt=p+" set"; im.loading="lazy"; im.style.cursor="zoom-in"; im.onclick=()=>zoomOpen(wide); thumb.append(im); } else thumb.textContent="No set yet";
+    const d=el("div"); d.style.flex="1 1 260px"; d.append(el("div","sr-q",p));
+    const say=el("span","sr-hint"); say.style.marginLeft="6px";
+    const go=(view, fix)=>async ev=>{ const b=ev.currentTarget; b.disabled=true; const ok=await srBuildSet(x, p, view, fix||"", m=>{ say.textContent=m; }); b.disabled=false; if(ok){ toast(view==="night"?"Night version ready ✓":view==="reverse"?"Other side of the room ready ✓":"Set ready ✓"); const y=window.scrollY; srDraw(); window.scrollTo(0,y); } };
+    const br=el("div","sr-row"); br.style.marginTop="6px";
+    if(!wide){ d.append(el("p","sr-hint","Not built yet. Scenes here will copy the room from the first picture made here.")); br.append(srBtn("🏠 Build this set · "+cents+"¢","sm",go("wide"))); }
+    else {
+      d.append(Object.assign(el("p","sr-hint","✓ Built. Every scene picture made here uses this room."),{style:"color:#1d7a46;font-weight:700"}));
+      const views=el("div","sr-row"); views.style.cssText="gap:8px;margin-top:6px";
+      [["night_path","🌙 Night"],["reverse_path","↩ Other side"]].forEach(([k,lab])=>{ const u=srSetUrl(t[k]); if(!u) return; const im=el("img"); im.src=u; im.alt=p+" "+lab; im.style.cssText="width:48px;height:85px;object-fit:cover;border-radius:8px;cursor:zoom-in"; im.onclick=()=>zoomOpen(u); const w=el("span","sr-hint"); w.style.cssText="display:flex;flex-direction:column;align-items:center;font-size:11px"; w.append(im, lab); views.append(w); });
+      if(views.children.length) d.append(views);
+      br.append(srBtn((t.night_path?"↻ ":"")+"🌙 Night version · "+cents+"¢","line sm",go("night")), srBtn((t.reverse_path?"↻ ":"")+"↩ Other side of the room · "+cents+"¢","line sm",go("reverse")));
+      const fx=srBtn("✏️ Fix something","line sm"); fx.onclick=()=>{ const f=el("div","sr-row"); f.style.cssText="margin-top:8px;width:100%"; const i=el("input"); i.type="text"; i.maxLength=200; i.placeholder="Like: take out the extra chair by the window"; i.style.cssText="flex:1 1 220px;border-radius:10px;padding:10px;font:inherit;border:1px solid #d9cfd6";
+        const ok=srBtn("Fix it · "+cents+"¢","sm"); ok.onclick=ev=>{ const v=i.value.trim(); if(!v){ toast("Say what to change"); return; } go("fix", v)(ev); }; f.append(i, ok); fx.replaceWith(f); i.focus(); };
+      br.append(fx, srBtn("↻ Make it again · "+cents+"¢","line sm",go("wide")));
+    }
+    br.append(say); d.append(br);
+    if(t && t.card_text){ const det=el("details"); det.style.marginTop="8px"; det.append(Object.assign(el("summary",null,"See or change the Set Card"),{style:"cursor:pointer;font-weight:700;font-size:14px"}));
+      const ta=el("textarea"); ta.value=t.card_text; ta.rows=5; ta.maxLength=1500; ta.style.cssText="width:100%;box-sizing:border-box;margin-top:8px;border-radius:10px;padding:10px;font:inherit;font-size:14px;border:1px solid #d9cfd6";
+      const sv=srBtn("Save the card","sm",async()=>{ const v=ta.value.trim(); if(!v){ toast("The card can't be empty"); return; } const { error } = await sb.from("story_sets").update({ card_text:v, updated_at:new Date().toISOString() }).eq("id", t.id); if(error){ toast("Couldn't save. Try again."); return; } t.card_text=v; toast("Set Card saved ✓ Tap Make it again to redraw the set."); });
+      sv.style.marginTop="8px"; const cp=srCopyBtn("Copy the Set Card", ()=>ta.value, "line sm"); cp.style.cssText="margin:8px 0 0 8px"; det.append(Object.assign(el("p","sr-hint","These words go on every scene picture made here, in the Studio and in your Dream Cast chat in ChatGPT. Change them, save, then tap Make it again to redraw the set."),{style:"margin-top:6px"}), ta, sv, cp); d.append(det); }
+    row.append(thumb, d); c.append(row); });
+  box.append(c);
+}
+
+// ---- Fix my clip: she taps what went wrong; the studio tells the video maker exactly that, then films it again ----
+const SR_FIXES=[
+  ["face","😕 Face changed","The video maker drifted away from the picture. The fix tells it to keep every face exactly as it starts."],
+  ["extra","👥 Someone extra showed up","The video maker added a person. The fix says: only the people already in the picture."],
+  ["hands","✋ Weird hands","Hands moving fast confuse video makers. The fix keeps hands still or out of frame."],
+  ["words","💬 Wrong words","The fix says to speak the line word for word and nothing else."],
+  ["fast","⚡ Too fast","Too much happening in one clip. The fix asks for one small, slow action."],
+  ["camera","🎥 Camera jumpy","The fix keeps the camera still, like on a tripod."]];
+function srFixBox(x, e, s){
+  const w=el("div"); w.style.marginTop="8px"; const on=new Set(s.film_fix||[]), f=srFilmPrefs(x);
+  if(on.size) w.append(Object.assign(el("p","sr-hint","🛠 Fixes on: "+SR_FIXES.filter(q=>on.has(q[0])).map(q=>q[1].replace(/^\S+\s/,"")).join(", ")),{style:"font-weight:700"}));
+  const open=srBtn("🛠 Fix this clip","line sm"); w.append(open);
+  open.onclick=()=>{ open.remove(); const p=el("div","sr-card"); p.style.cssText="margin-top:8px;padding:12px";
+    p.append(el("div","sr-q","What went wrong?"), Object.assign(el("p","sr-hint","Tap one or more. Then film it again. It costs the same as filming it once."),{style:"margin-top:2px"}));
+    const why=el("ul"); why.style.cssText="margin:8px 0 0;padding-left:18px;font-size:14px;line-height:1.45";
+    const show=()=>{ why.innerHTML=""; SR_FIXES.filter(q=>on.has(q[0])).forEach(q=>why.append(el("li",null,q[2]))); go.disabled=!on.size; };
+    const r=el("div","sr-row"); r.style.marginTop="8px";
+    SR_FIXES.filter(q=>q[0]!=="words" || f.engine!=="lite").forEach(([k,lab])=>{ const b=el("button","sr-o",lab); b.type="button"; b.setAttribute("aria-pressed", on.has(k)); b.onclick=()=>{ on.has(k)?on.delete(k):on.add(k); b.setAttribute("aria-pressed", on.has(k)); show(); }; r.append(b); });
+    const say=el("p","sr-hint"), go=srBtn("🎥 Film it again with the fix · about "+srFilmCents(f.engine, f.engine==="veo"?8:f.secs)+"¢","sm");
+    go.onclick=async()=>{ const list=[...on]; const { error } = await sb.from("story_scenes").update({ film_fix:list }).eq("id", s.id); if(error){ toast("Couldn't save the fix. Try again."); return; } s.film_fix=list;
+      await srFilmAll(x, e, [s], f, go, t=>{ say.textContent=t; }); };
+    const clear=srBtn("Clear the fixes","line sm",async()=>{ on.clear(); p.querySelectorAll(".sr-o").forEach(b=>b.setAttribute("aria-pressed",false)); show(); await sb.from("story_scenes").update({ film_fix:[] }).eq("id", s.id); s.film_fix=[]; toast("Fixes cleared"); });
+    const gr=el("div","sr-row"); gr.style.marginTop="10px"; gr.append(go); if(on.size) gr.append(clear);
+    p.append(r, why, gr, say); w.append(p); show(); };
+  return w;
+}
+
 // The picture check, on her own kie.ai key. It only tells her what looks off. It never makes a new picture or spends on one by itself.
 const pcSeen = {};
 const pcKey = (x, epn, n)=> x.id+"-"+epn+"-"+n;
@@ -2468,6 +2565,7 @@ function srDrawBoard(box){
   const todo=sr.scenes.filter(s=>!(s.picture_path && sr.urls[s.picture_path] && sr.urls[s.picture_path].url));
   { const ec=el("div","sr-card"); ec.append(el("div","sr-q","Pick your picture engine"), Object.assign(el("p","sr-hint","Use the one you built your characters with, so everyone keeps the same look. Every scene sends their face close-ups and sheets for you. Paid to kie.ai, never to us."),{style:"margin-top:4px"}), Object.assign(el("p","sr-hint","🔍 Each new picture is checked for you: do the faces match your sheets, is it the same room? It adds less than 1¢ a picture. It can miss things, so always look for yourself."),{style:"margin-top:4px"}));
     const n=todo.length||sr.scenes.length; ec.append(engPick(srEngine(x), n, n+(n>1?" scenes":" scene"), async k=>{ await srSetEngine(x,k); const y=window.scrollY; if(!srRun) srDraw(); window.scrollTo(0,y); })); box.append(ec); }
+  srSetsCard(box, x);
   if(todo.length){
     const mk=el("div","sr-card hot"); mk.append(el("div","sr-q","✨ Make the "+todo.length+" missing picture"+(todo.length>1?"s":"")+" right here"));
     mk.append(Object.assign(el("p","sr-hint",ENG[srEngine(x)].name+": "+engMoney(ENG[srEngine(x)].cents*todo.length)+" for "+todo.length+". Build and keep your characters first, so each face stays the same. Tip: make one scene first and check the faces."),{style:"margin-top:4px"}));
@@ -2488,7 +2586,7 @@ function srDrawBoard(box){
     if(s.action) d.append(el("p","sr-hint",s.action));
     if(!pnl && !here){ const fp=el("div","sr-prompt"); fp.style.marginTop="8px"; fp.append(el("b",null,"Film prompt: "), s.film_prompt||""); d.append(fp); }
     const cu=s.clip_path && sr.urls[s.clip_path] && sr.urls[s.clip_path].url;
-    if(cu){ const v=el("video"); v.src=cu; v.controls=true; v.playsInline=true; v.muted=true; v.style.cssText="width:140px;border-radius:12px;display:block;margin-top:8px;background:#000"; d.append(Object.assign(el("p","sr-hint","🎥 Clip ready ✓"),{style:"margin-top:8px;font-weight:700;color:#1d7a46"}), v, zoomBtn(v)); }
+    if(cu){ const v=el("video"); v.src=cu; v.controls=true; v.playsInline=true; v.muted=true; v.style.cssText="width:140px;border-radius:12px;display:block;margin-top:8px;background:#000"; d.append(Object.assign(el("p","sr-hint","🎥 Clip ready ✓"),{style:"margin-top:8px;font-weight:700;color:#1d7a46"}), v, zoomBtn(v)); if(here) d.append(srFixBox(x, e, s)); }
     const br=el("div","sr-row"); br.style.marginTop="10px"; const say=`Make scene ${s.n} of episode ${e.n} of ${x.title}`;
     br.append(srMakeHereBtn(x, e.n, s, url));
     if(url) br.append(pcBtn(x, e.n, s));
@@ -2945,6 +3043,9 @@ function srFilmCard(box, x, e){
   // 2. how long
   if(f.engine!=="veo"){ c.append(Object.assign(el("p","sr-hint","2. How long is each clip?"),{style:"margin-top:12px;font-weight:700"}));
     const lr=el("div","sr-row"); [5,8,10].forEach(n=>{ const b=el("button","sr-o",n+" seconds"); b.type="button"; b.setAttribute("aria-pressed", f.secs===n); b.onclick=async()=>{ f.secs=n; await srFilmSave(x,f); const y=window.scrollY; srDraw(); window.scrollTo(0,y); }; lr.append(b); }); c.append(lr); }
+  { const lk=el("label","sr-row"); lk.style.cssText="margin-top:12px;align-items:flex-start;gap:10px;cursor:pointer"; const cb=el("input"); cb.type="checkbox"; cb.checked=f.link!==false; cb.style.cssText="width:22px;height:22px;flex:none;margin-top:2px";
+    cb.onchange=async()=>{ f.link=cb.checked; await srFilmSave(x,f); toast(cb.checked?"Smooth cuts on ✓":"Smooth cuts off"); };
+    const tx=el("span"); tx.append(el("b",null,"🔗 Smooth cuts. "), "When two scenes in a row are in the same place, the first clip ends right where the next one starts, so the video flows with no jump."); lk.append(cb, tx); c.append(lk); }
   // 3. film them
   const pics=sr.scenes.filter(s=>s.picture_path && sr.urls[s.picture_path]), todo=pics.filter(s=>!s.clip_path), filmed=sr.scenes.filter(s=>s.clip_path).length, all=sr.scenes.length;
   const each=srFilmCents(f.engine, f.engine==="veo"?8:f.secs), veo=f.engine==="veo", cost=(todo.length*each/100).toFixed(2)+(veo?", up to $"+(todo.length*.3).toFixed(2):"");
@@ -2982,7 +3083,7 @@ async function srFilmAll(x, e, todo, f, btn, say){
   const run=srRunStart("Filming your scenes…"); if(!run) return;
   btn.disabled=true; srStop(); let done=0, failed=0, stop=false; const q=todo.slice();
   const one=async s=>{ const base={ series_id:x.id, episode:e.n, scene:s.n }; let st;
-    try{ st=await ssCall({ action:"film", engine:f.engine, seconds:f.secs, ...base }); }catch(er){ if(er.message==="nokey"){ stop=true; mkNoKey(); } failed++; return; }
+    try{ st=await ssCall({ action:"film", engine:f.engine, seconds:f.secs, link:f.link!==false, ...base }); }catch(er){ if(er.message==="nokey"){ stop=true; mkNoKey(); } failed++; return; }
     if(!st.ok){ failed++; if(/credits|key/i.test(st.error||"")){ stop=true; mkErr(st.error); } return; }
     for(let i=0;i<150 && !stop;i++){ await mkSleep(i<3?8000:5000);
       let c; try{ c=await ssCall({ action:"film_check", task_id:st.task_id, ...base }); }catch(er){ continue; }

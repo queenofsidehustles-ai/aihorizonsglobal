@@ -10,6 +10,13 @@
 //   film {key, series_id, episode, scene, engine, seconds} → films the scene picture into a moving clip ("Film it here")
 //        engine: "lite" = Seedance, silent (studio adds the voices) · "sound" = Seedance, characters speak · "veo" = Google Veo 3.1, with sound
 //   film_check {key, task_id, series_id, episode, scene} → when the clip is ready, saves it on the scene card (story_scenes.clip_path)
+//        film also reads story_scenes.film_fix (Fix my clip) and, with link not false, ends the clip on the next scene's picture
+//        when the next scene is in the same place ("smooth cuts").
+// Sets (story_sets, see sets.sql): one per place in a series, so every scene there shows the same room.
+//   set_card {key, series_id, place} → writes the Set Card (layout, landmarks, materials, light, props) from the story. Text only, under a cent.
+//   set_start {key, series_id, place, view, engine, fix?} → view "wide" = the empty wide shot · "night" · "reverse" (other side of the room)
+//        · "fix" = the wide shot with one change. Returns the kie.ai task id.
+//   set_check {key, task_id, series_id, place, view} → when ready, saves it on the set
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { isKid, isKidsShow, KID_FILM, KID_STYLE, KIDS_WHY, kidsOpen, kidUnsafe } from "../_shared/kids.ts";
 
@@ -165,6 +172,27 @@ async function roomPicture(uid: string, sid: string, epn: number, n: number, pla
   return { path, from, shared: Math.max(best, 0), newDay };
 }
 
+// The set for a place in this series (story_sets). Null when the member hasn't built it, or before sets.sql is run.
+type SetRow = { id: string; place: string; place_key: string; card_text: string | null; picture_path: string | null; night_path: string | null; reverse_path: string | null };
+async function setFor(uid: string, sid: string, place: unknown): Promise<SetRow | null> {
+  const k = here(place); if (!k) return null;
+  const { data, error } = await db.from("story_sets").select("id,place,place_key,card_text,picture_path,night_path,reverse_path").eq("series_id", sid).eq("user_id", uid).eq("place_key", k).maybeSingle();
+  if (error) return null;
+  return data as SetRow | null;
+}
+const NIGHT = /\b(night|nighttime|midnight|evening|dusk|after dark|late at night|moonlight|candlelit|lights off)\b/i;
+// Where a set's pictures live. One file per view; a "fix" overwrites the wide shot.
+const setPath = (uid: string, sid: string, id: string, view: string) => `${uid}/${sid}/set-${id}-${view === "night" ? "night" : view === "reverse" ? "reverse" : "wide"}`;
+// Fix my clip: what the member says went wrong → one plain line the video maker follows. Same keys as the Studio page.
+const FIXES: Record<string, string> = {
+  face: "Every face stays exactly as in the starting picture from the first frame to the last: no turning away, no fast head turns.",
+  extra: "Only the people already in the picture. Nobody walks in, no new faces anywhere, not even in the background.",
+  hands: "Hands stay relaxed and still, or out of frame. Anything held keeps its shape.",
+  words: "They say exactly the line given, word for word, and nothing else.",
+  fast: "Slow, calm movement. Only one small action in the whole clip.",
+  camera: "The camera stays still, like on a tripod. No zoom, no cuts, no shaking.",
+};
+
 // The check only speaks up when it is sure. "unsure" never becomes a warning: crying wolf would teach members to ignore it.
 type Seen = { people?: { name?: string; match?: string; why?: string }[]; room?: { match?: string; why?: string }; moment?: { match?: string; why?: string }; slips?: string[] };
 function readSeen(text: string): Seen | null {
@@ -232,6 +260,17 @@ Deno.serve(async (req) => {
     }
     // Same place, earlier in this episode (or, the first time here this episode, in an earlier one): that picture sets the room (and the outfits of anyone in both), so they don't change from scene to scene.
     // Best match is the one sharing the most people; with nobody in common, the first picture of that place sets the room.
+    // The set for this place (Sets): its wide shot and Set Card keep the room the same in every scene, even the first one here.
+    let setLine = "";
+    const set = sc.place ? await setFor(uid, sid, sc.place) : null;
+    if (set?.picture_path) {
+      const night = !!set.night_path && NIGHT.test(`${sc.picture_prompt || ""} ${sc.action || ""} ${sc.place || ""}`);
+      const su = await signed("scene-pictures", night ? set.night_path! : set.picture_path);
+      if (su) { images.push(su); refs.push(`Picture ${images.length}: THE SET, an empty wide shot of this place${night ? " at night" : ""}. This is the room: keep its layout, landmarks, materials, colors and light exactly. Use a closer or different camera angle when SCENE needs one, but it is the same room.`); }
+      const ru = set.reverse_path ? await signed("scene-pictures", set.reverse_path) : null;
+      if (ru) { images.push(ru); refs.push(`Picture ${images.length}: the OTHER SIDE of the same room. Use it when the camera looks back the other way.`); }
+    }
+    if (set?.card_text) setLine = `\n\nSET CARD (this place never changes): ${clip(set.card_text, 1500)}`;
     let before = "", shared = 0, justBefore = "";
     if (sc.place) {
       // What just happened here, so things stay as they were left (an opened box stays open) even when the copied picture is older.
@@ -252,7 +291,7 @@ Deno.serve(async (req) => {
     // The action and the spoken line carry details the picture words often leave out (the fork he taps with, why they're clapping).
     const act = deed(sc.action), said = /^\s*(no one|nobody|none)?\s*$/i.test(sc.who || "") ? "" : clip(sc.line, 240);
     const moment = (justBefore ? `\n\nJUST BEFORE THIS (already happened, do not draw it again or add its people): ${justBefore} Objects stay the way that left them (opened stays open, moved stays moved), even if an attached picture shows them differently, unless SCENE says otherwise.` : "") + (sc.picture_prompt && act ? `\n\nWHAT IS HAPPENING: ${act} ${inScene.length ? 'Anyone named here who is not listed under "Who is in it" is off camera.' : "No main characters are on camera."}` : "") + (said ? `\n\nTHE MOMENT, for mood only, never written in the picture: ${clip(sc.who, 60)} says "${said}"` : "");
-    const prompt = `${refLine}SCENE: ${clip(sc.picture_prompt || sc.action, 3000)}${moment}\n\nRULES: ${SCENE_RULES}\n\nSTYLE (every picture in this series): ${STYLE[lk]}${kids ? ` ${KID_STYLE} Every child is fully dressed in everyday clothes.` : ""}\n\n${who} ${tail}`.slice(0, 18000);
+    const prompt = `${refLine}SCENE: ${clip(sc.picture_prompt || sc.action, 3000)}${moment}${setLine}\n\nRULES: ${SCENE_RULES}\n\nSTYLE (every picture in this series): ${STYLE[lk]}${kids ? ` ${KID_STYLE} Every child is fully dressed in everyday clothes.` : ""}\n\n${who} ${tail}`.slice(0, 18000);
 
     const model = engine === "gpt" ? (images.length ? GPT_EDIT : GPT_TEXT) : images.length ? EDIT_MODEL : TEXT_MODEL;
     const input = engine === "gpt"
@@ -314,8 +353,14 @@ Deno.serve(async (req) => {
       if (face) show(`CLOSE-UP of ${c.name}:`, face);
     }
     const room = sc.place ? await roomPicture(uid, sid, epn, n, String(sc.place), cast, inScene) : null;
-    const ru = room?.path && room.path !== shot!.picture_path ? await signed("scene-pictures", room.path) : null;
+    let ru = room?.path && room.path !== shot!.picture_path ? await signed("scene-pictures", room.path) : null;
     if (ru) show("EARLIER SCENE in the same place:", ru);
+    else {
+      // No earlier scene here yet: the set's wide shot is the room to match (Sets).
+      const set = sc.place ? await setFor(uid, sid, sc.place) : null;
+      ru = set?.picture_path ? await signed("scene-pictures", set.picture_path) : null;
+      if (ru) show("EARLIER SCENE in the same place (an empty wide shot of the set):", ru);
+    }
     const ask = `You check pictures for a ${lk === "Realistic" ? "realistic" : lk} TV series before they are used. Compare NEW PICTURE with the others.
 
 PEOPLE expected, each shown once: ${names.length ? names.join("; ") : "nobody to compare"}.
@@ -349,7 +394,10 @@ Reply with ONLY this JSON: {"people":[{"name":"","picture":"","sheet":"","match"
   if (a.action === "film") {
     const sid = String(a.series_id || ""), epn = parseInt(String(a.episode), 10) || 0, n = parseInt(String(a.scene), 10) || 0;
     if (!UUID.test(sid) || !epn || !n) return out({ error: "Pick a scene first." }, 400);
-    const { data: sc } = await db.from("story_scenes").select("id,who,line,action,film_prompt,picture_path").eq("series_id", sid).eq("user_id", uid).eq("episode", epn).eq("n", n).maybeSingle();
+    const one = (cols: string) => db.from("story_scenes").select(cols).eq("series_id", sid).eq("user_id", uid).eq("episode", epn).eq("n", n).maybeSingle();
+    let got: any = await one("id,place,who,line,action,film_prompt,picture_path,film_fix");
+    if (got.error) got = await one("id,place,who,line,action,film_prompt,picture_path"); // before sets.sql is run
+    const sc: any = got.data;
     if (!sc) return out({ error: "That scene isn't saved yet. Refresh and try again." }, 404);
     if (!sc.picture_path) return out({ error: `Scene ${n} needs its picture first.` });
     const { data: sr } = await db.from("story_series").select("choices,cast_list").eq("id", sid).eq("user_id", uid).maybeSingle();
@@ -361,14 +409,24 @@ Reply with ONLY this JSON: {"people":[{"name":"","picture":"","sheet":"","match"
     const engine = a.engine === "veo" ? "veo" : a.engine === "sound" ? "sound" : "lite", sound = engine !== "lite";
     const want = Number(a.seconds); const secs = Number.isFinite(want) && want > 0 ? Math.max(4, Math.min(15, Math.round(want))) : 5;
     const speaks = sc.who && sc.line && !/^no one$/i.test(String(sc.who));
-    const what = clip(sc.film_prompt || sc.action, sound ? 1200 : 300);
+    // Fix my clip: the member's picks, as plain lines. They come first so the short silent prompt never cuts them off.
+    const fixes = (Array.isArray(sc.film_fix) ? sc.film_fix : []).map((k: string) => FIXES[k]).filter(Boolean).filter((t: string) => sound || t !== FIXES.words).join(" ");
+    // Smooth cuts: when the next scene is in the same place and has its picture, this clip ends right on it.
+    let last: string | null = null;
+    if (a.link !== false && sc.place) {
+      const { data: nx } = await db.from("story_scenes").select("place,picture_path").eq("series_id", sid).eq("user_id", uid).eq("episode", epn).eq("n", n + 1).maybeSingle();
+      if (nx?.picture_path && here(nx.place) === here(sc.place)) last = await signed("scene-pictures", nx.picture_path);
+    }
+    const ending = last ? "The clip ends exactly on the second picture: move naturally from the first picture into it." : "In the last second everyone settles and the camera holds still.";
+    const what = clip(sc.film_prompt || sc.action, sound ? 1200 : Math.max(120, 300 - fixes.length));
     const keep = "Keep everyone exactly as in the picture: same faces, skin tone, hair, bodies and outfits. Same place and light. No extra people. Each hand has five fingers. Nothing warps. No text or captions on screen.";
     const prompt = sound
-      ? `${kids ? `${KID_FILM} ` : ""}Vertical 9:16 video starting from this exact picture. ${what}${speaks ? ` ${clip(sc.who, 60)} says: "${clip(sc.line, 300).replace(/"/g, "'")}" in a ${kids ? "cheerful cartoon" : "natural"} voice, lips in sync. Only ${clip(sc.who, 60)} speaks; everyone else keeps their lips still.` : " No one speaks."} ${keep} Natural room sound, no music.`
-      : `${kids ? `${KID_FILM} ` : ""}${what} Slow gentle camera movement. ${keep} No one talks.`.slice(0, 480);
+      ? `${kids ? `${KID_FILM} ` : ""}${fixes ? `${fixes} ` : ""}Vertical 9:16 video starting from this exact picture. ${what}${speaks ? ` ${clip(sc.who, 60)} says: "${clip(sc.line, 300).replace(/"/g, "'")}" in a ${kids ? "cheerful cartoon" : "natural"} voice, lips in sync. Only ${clip(sc.who, 60)} speaks; everyone else keeps their lips still.` : " No one speaks."} ${ending} ${keep} Natural room sound, no music.`
+      : `${kids ? `${KID_FILM} ` : ""}${fixes ? `${fixes} ` : ""}${what} ${fixes.includes("tripod") ? "" : "Slow gentle camera movement. "}${ending} ${keep} No one talks.`.slice(0, 640);
     const input = engine === "veo"
-      ? { prompt, image_urls: [u], aspect_ratio: "9:16", generation_type: "FIRST_AND_LAST_FRAMES_2_VIDEO", enable_translation: false }
-      : { prompt, first_frame_url: u, aspect_ratio: "9:16", resolution: "720p", duration: secs, generate_audio: sound };
+      ? { prompt, image_urls: last ? [u, last] : [u], aspect_ratio: "9:16", generation_type: "FIRST_AND_LAST_FRAMES_2_VIDEO", enable_translation: false }
+      : { prompt, first_frame_url: u, ...(last ? { last_frame_url: last } : {}), aspect_ratio: "9:16", resolution: "720p", duration: secs, generate_audio: sound };
+    console.log("film", epn, n, engine, fixes ? "fixes" : "", last ? "smooth cut" : "");
     const r = await kie(key, "/jobs/createTask", { model: engine === "veo" ? MOVE_VEO : MOVE_LITE, input });
     if (r.code !== 200 || !r.data?.taskId) { console.log("film createTask failed", engine, r.code, r.msg); return out({ error: kieWhy(r.code, r.msg), detail: `kie.ai said: ${r.code} ${r.msg}`.slice(0, 200) }); }
     return out({ ok: true, task_id: String(r.data.taskId) });
@@ -395,6 +453,91 @@ Reply with ONLY this JSON: {"people":[{"name":"","picture":"","sheet":"","match"
     const { error } = await db.from("story_scenes").update({ clip_path: path, filmed: true, updated_at: new Date().toISOString() }).eq("id", sc.id).eq("user_id", uid);
     if (error) return out({ status: "failed", error: "Couldn't save the clip to the scene card. Tap again." });
     return out({ status: "done", credits: Number(r.data?.creditsConsumed) || null, url: await signed("my-videos", path) });
+  }
+
+  // ---- Sets: one Set Card and wide shot per place, so every scene there shows the same room ----
+  if (a.action === "set_card" || a.action === "set_start" || a.action === "set_check") {
+    const sid = String(a.series_id || ""), place = clip(a.place, 200), pk = here(place);
+    if (!UUID.test(sid) || !pk) return out({ error: "Pick a place first." }, 400);
+    const { data: sr } = await db.from("story_series").select("id,title,choices,story").eq("id", sid).eq("user_id", uid).maybeSingle();
+    if (!sr) return out({ error: "I couldn't find that series. Refresh and try again." }, 404);
+    const lk = lookOf(sr.choices as Record<string, unknown> | null);
+
+    // set_card: the Studio reads every scene written in this place and writes the card. Text only, on her key, under a cent.
+    if (a.action === "set_card") {
+      const { data: rows } = await db.from("story_scenes").select("episode,n,place,action,picture_prompt").eq("series_id", sid).eq("user_id", uid).order("episode").order("n");
+      const here_ = (rows || []).filter((q) => here(q.place) === pk).slice(0, 10);
+      const notes = here_.map((q) => `- ${clip(q.picture_prompt || q.action, 400)}`).join("\n") || "- (no scenes written here yet)";
+      const ask = `You design one reusable film set for a ${lk === "Realistic" ? "realistic" : lk} mini series called "${clip(sr.title, 120)}". The place: ${place}.
+Scenes that happen here:
+${notes}
+
+Design ONE fixed set that works for all of these scenes. Reply with ONLY this JSON:
+{"layout":"where the door, windows, main furniture and open floor are (left, right, back wall, center), 1-2 sentences","landmarks":["3 to 5 things that never move and make this place easy to recognize"],"materials":"floors, walls, counters, fabrics and their colors, 1 sentence","lighting":"light sources, direction, color and time of day, 1 sentence","props":["things that can move between scenes: cups, bags, papers"]}
+Plain words. No people, no brand names, no writing on signs.`;
+      const got = await lookAt(key, [{ text: ask }]);
+      if (!("said" in got)) return out({ error: [401, 402, 429].includes(got.code) ? kieWhy(got.code, got.msg) : "The set writer isn't answering right now. Nothing was charged. Try again in a minute.", detail: `kie.ai said: ${got.code} ${got.msg}`.slice(0, 200) });
+      let card: any = null;
+      try { const t = got.said, i = t.indexOf("{"), j = t.lastIndexOf("}"); card = JSON.parse(t.slice(i, j + 1)); } catch { card = null; }
+      if (!card || !card.layout) return out({ error: "The set writer gave an answer I couldn't read. Tap again. It cost less than a cent." });
+      const list = (v: unknown) => (Array.isArray(v) ? v : []).map((x) => clip(x, 120)).filter(Boolean).slice(0, 6);
+      const c = { layout: clip(card.layout, 400), landmarks: list(card.landmarks), materials: clip(card.materials, 300), lighting: clip(card.lighting, 300), props: list(card.props) };
+      const text = `${place}. Layout: ${c.layout} Landmarks that never move: ${c.landmarks.join("; ")}. Materials and colors: ${c.materials} Lighting: ${c.lighting} Things that can move: ${c.props.join("; ") || "none"}.`;
+      const { data: row, error } = await db.from("story_sets").upsert({ series_id: sid, user_id: uid, place, place_key: pk, card: c, card_text: text, updated_at: new Date().toISOString() }, { onConflict: "series_id,place_key" }).select("id,place,place_key,card,card_text,picture_path,night_path,reverse_path").single();
+      if (error) { console.log("set_card save", error.message); return out({ error: /story_sets/.test(error.message) ? "Sets aren't switched on yet. (Run sets.sql in Supabase.)" : "Couldn't save the set. Tap again." }); }
+      return out({ ok: true, set: row, credits: got.credits });
+    }
+
+    const set = await setFor(uid, sid, place);
+    if (!set) return out({ error: "Write the Set Card first." }, 400);
+    const view = ["night", "reverse", "fix"].includes(String(a.view)) ? String(a.view) : "wide";
+
+    // set_start: the empty wide shot, or a view of it. Views start from the wide shot, so the room stays the same.
+    if (a.action === "set_start") {
+      const base = set.picture_path ? await signed("scene-pictures", set.picture_path) : null;
+      if (view !== "wide" && !base) return out({ error: "Make the wide shot of this set first." });
+      const fix = clip(a.fix, 300);
+      if (view === "fix" && !fix) return out({ error: "Tell me what to change." });
+      const tail = (lk === "Realistic" ? await avoidText() : "Vertical 9:16. No text, speech bubbles, logos or watermarks.") + " Never show real brand names, logos or writing on signs or products.";
+      const card = `SET CARD: ${clip(set.card_text || place, 1500)}`;
+      const ask = view === "night" ? "The SAME room as the attached picture, same camera, same layout, landmarks and materials. The only change: it is night. Lamps and lights are on, the windows are dark, the light is warmer."
+        : view === "reverse" ? "The SAME room as the attached picture, seen from the opposite side: the camera stands near the back wall and looks back toward where the first camera stood. Same materials, colors, style and light. Every landmark stays where it really is in the room."
+        : view === "fix" ? `The same picture as the attached one. Change only this: ${fix}. Keep everything else exactly the same: camera, layout, landmarks, colors and light.`
+        : "An establishing wide shot of this place: eye level, wide lens, the whole room in view, clear layout, ready for scenes to be filmed here.";
+      const prompt = `${ask}\n\n${card}\n\nNo people at all: an empty set.\n\nSTYLE (every picture in this series): ${STYLE[lk]}\n\n${tail}`.slice(0, 8000);
+      const engine = a.engine === "gpt" ? "gpt" : "budget";
+      const model = engine === "gpt" ? (base && view !== "wide" ? GPT_EDIT : GPT_TEXT) : base && view !== "wide" ? EDIT_MODEL : TEXT_MODEL;
+      const imgs = base && view !== "wide" ? [base] : [];
+      const input = engine === "gpt"
+        ? { prompt, ...(imgs.length ? { input_urls: imgs } : {}), aspect_ratio: "9:16", resolution: "1K", quality: "high", output_format: "png" }
+        : { prompt, ...(imgs.length ? { image_urls: imgs } : {}), output_format: "png", aspect_ratio: "9:16" };
+      const r = await kie(key, "/jobs/createTask", { model, input });
+      if (r.code !== 200 || !r.data?.taskId) { console.log("set createTask failed", r.code, r.msg); return out({ error: kieWhy(r.code, r.msg), detail: `kie.ai said: ${r.code} ${r.msg}`.slice(0, 200) }); }
+      return out({ ok: true, task_id: String(r.data.taskId) });
+    }
+
+    // set_check: when it's ready, keep it on the set
+    const tid = clip(a.task_id, 120);
+    if (!tid) return out({ error: "Unknown picture." }, 400);
+    const r = await kie(key, `/jobs/recordInfo?taskId=${encodeURIComponent(tid)}`);
+    if (r.code !== 200) return out({ status: "working", note: kieWhy(r.code, r.msg) });
+    const state = String(r.data?.state || "");
+    if (state === "fail") return out({ status: "failed", error: kieWhy(0, String(r.data?.failMsg || "")) });
+    if (state !== "success") return out({ status: "working", progress: r.data?.progress ?? null });
+    let urls: string[] = [];
+    try { urls = JSON.parse(r.data?.resultJson || "{}").resultUrls || []; } catch { urls = []; }
+    const pic = urls[0] ? await grab(urls[0]) : null;
+    if (!pic) return out({ status: "failed", error: "The picture was made but I couldn't bring it over. Tap again." });
+    const path = setPath(uid, sid, set.id, view);
+    const up = await db.storage.from("scene-pictures").upload(path, pic.buf, { upsert: true, contentType: pic.type });
+    if (up.error) return out({ status: "failed", error: "Couldn't save it to the set. Tap again." });
+    const col = view === "night" ? "night_path" : view === "reverse" ? "reverse_path" : "picture_path";
+    // A new or fixed wide shot means the old night and other-side views no longer match it.
+    const patch: Record<string, unknown> = { [col]: path, updated_at: new Date().toISOString() };
+    if (col === "picture_path") { patch.night_path = null; patch.reverse_path = null; }
+    const { error } = await db.from("story_sets").update(patch).eq("id", set.id).eq("user_id", uid);
+    if (error) return out({ status: "failed", error: "Couldn't save it to the set. Tap again." });
+    return out({ status: "done", credits: Number(r.data?.creditsConsumed) || null, url: await signed("scene-pictures", path) });
   }
 
   return out({ error: "Unknown action." }, 400);
