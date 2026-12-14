@@ -3454,7 +3454,7 @@ let vdNiches=[], vdNiche=null, vdRows=[], vdOpen=null, vdMakeFor=null, vdWho=nul
 const VD_GO={story:["#story","Story Room"], drops:["#drops","Make pictures"], products:["#myproducts","My Products"]};
 const vdN=n=>n==null?"–":Number(n)>=1e6?(Math.round(Number(n)/1e5)/10)+"M":fmtN(n);
 function vdAgo(t){ if(!t) return ""; const d=Math.round((Date.now()-Date.parse(t))/864e5); return d<=0?"today":d===1?"1 day ago":d+" days ago"; }
-const VIRAL_SOON = true;
+const VIRAL_SOON = false; // opened Dec 14 2026 (weekly refresh on, Mondays)
 // Trends = Shop Trends + Viral Drops under one menu item, as two tabs. While VIRAL_SOON, the viral tab says "soon" and shows Coming soon.
 function trendTabs(v){
   document.querySelectorAll("[data-trendtabs]").forEach(box=>{ box.innerHTML=""; box.hidden=false;
