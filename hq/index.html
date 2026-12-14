@@ -3495,6 +3495,84 @@ function vdBreakdown(r){
   if(b.idea){ const p=el("p"); p.style.margin="10px 0 0"; p.append(el("b",null,"🎬 Your version: "), document.createTextNode(b.idea)); box.append(p); }
   return box;
 }
+// 🎬 Make the whole video: every scene becomes a picture, then a clip, then one joined video. Prices first, two taps to start.
+const VD_PIC_C=2, VD_CLIP_S=5, VD_CLIP_C=Math.round(VD_CLIP_S*4.1); // same kie.ai numbers as Make it move
+function vdWholeBox(r, shots, getWho){
+  const w=el("div"); w.style.cssText="margin-top:16px;padding-top:12px;border-top:1px dashed var(--line)";
+  const n=shots.length, cost=n*(VD_PIC_C+VD_CLIP_C), money=c=>c>=100?"$"+(c/100).toFixed(2):c+"¢";
+  w.append(el("div","tag","🎬 Or make the whole video"));
+  const info=el("p","tiny"); info.style.margin="6px 0 8px";
+  info.textContent="All "+n+" scenes, starring your character: "+n+" pictures, then "+n+" clips of "+VD_CLIP_S+" seconds with natural sound, joined into one video. About "+money(cost)+" on your kie.ai key. Takes about 10 to 20 minutes: keep this page open.";
+  const btn=el("button","btn","🎬 Make the whole video · about "+money(cost)); btn.type="button";
+  const list=el("ol","tiny"); list.style.cssText="margin:8px 0 0;padding-left:20px"; const rows=shots.map((x,i)=>{ const li=el("li",null,"Scene "+(i+1)+": waiting"); list.append(li); return li; });
+  const st=el("p","tiny"); st.style.fontWeight="700"; const out=el("div"); out.style.marginTop="10px";
+  const done={}; let busy=false, sure=false;
+  const label=()=>{ btn.textContent=Object.keys(done).length?"🎬 Finish my whole video":"🎬 Make the whole video · about "+money(cost); };
+  btn.onclick=async()=>{ if(busy) return; const who=getWho();
+    if(!who){ toast("Pick who's starring first."); return; } if(!who.sheet_path){ toast(who.name+" needs a character sheet first (Step 1)."); return; }
+    if(!kieKeyGet()){ mkNoKey(); return; }
+    if(!sure){ sure=true; btn.textContent="Tap again to start · about "+money(cost); setTimeout(()=>{ if(!busy){ sure=false; label(); } },6000); return; }
+    busy=true; btn.disabled=true; w.append(list); list.hidden=false; out.innerHTML="";
+    try{
+      // 1. the pictures, all at once
+      st.textContent="Making the pictures…";
+      await Promise.all(shots.map(async(x,i)=>{ const d=done[i]=done[i]||{}; if(d.shoot_id){ rows[i].textContent="Scene "+(i+1)+": picture ✓"; return; }
+        rows[i].textContent="Scene "+(i+1)+": making the picture…";
+        const res=await mkRun({ mode:"scene", character_id:who.id, title:("Viral: "+((r.breakdown||{}).format||"my version")+" · scene "+(i+1)).slice(0,200), scene:x.text.slice(0,4000), category:"Viral Drops", quiet:true }, null);
+        if(res && res.shoot_id){ d.shoot_id=res.shoot_id; rows[i].textContent="Scene "+(i+1)+": picture ✓"; } else rows[i].textContent="Scene "+(i+1)+": picture didn't work"; }));
+      if(shots.some((x,i)=>!done[i].shoot_id)) throw new Error("Some pictures didn't work. Tap Finish my whole video to try those again. The ones that worked are kept.");
+      // 2. the clips, all at once
+      st.textContent="Turning each picture into a clip… (a few minutes)";
+      await Promise.all(shots.map(async(x,i)=>{ const d=done[i]; if(d.clip){ rows[i].textContent="Scene "+(i+1)+": picture ✓ · clip ✓"; return; }
+        rows[i].textContent="Scene "+(i+1)+": picture ✓ · making the clip…";
+        const motion=String(x.what||"").replace(/^\s*(she|he|they|the (creator|woman|man|girl|guy|host))\b/i,"The person");
+        const res=await mkRun({ mode:"move", shoot_id:d.shoot_id, engine:"seedance_sound", motion, asmr:"", seconds:VD_CLIP_S, quiet:true }, null);
+        if(res){ d.clip=true; rows[i].textContent="Scene "+(i+1)+": picture ✓ · clip ✓"; } else rows[i].textContent="Scene "+(i+1)+": picture ✓ · clip didn't work"; }));
+      if(shots.some((x,i)=>!done[i].clip)) throw new Error("Some clips didn't work. Tap Finish my whole video to try those again. A clip that fails costs nothing.");
+      // 3. join them, in order
+      st.textContent="Joining your scenes into one video…";
+      const { data:rowsDb } = await sb.from("shoot_list").select("id,video_path").in("id", shots.map((x,i)=>done[i].shoot_id));
+      const urls=[]; for(let i=0;i<n;i++){ const v=(rowsDb||[]).find(q=>q.id===done[i].shoot_id); const sg=v&&v.video_path ? (await sb.storage.from(EP_BUCKET).createSignedUrl(v.video_path,3600)).data : null; if(!sg) throw new Error("Scene "+(i+1)+"'s clip couldn't be found. Tap Finish my whole video."); urls.push(sg.signedUrl); }
+      const rr=await vdJoin(urls, t=>st.textContent=t);
+      st.textContent="Saving it to My creations…";
+      const blob=await fetch(rr.url).then(q=>q.blob()); const { data:{ session } } = await sb.auth.getSession();
+      const title=("Viral: "+((r.breakdown||{}).format||"my version")+" · "+who.name).slice(0,200), path=session.user.id+"/reels/viral-"+Date.now()+"."+rr.ext;
+      const up=await sb.storage.from(EP_BUCKET).upload(path, blob, { contentType: blob.type||"video/mp4" });
+      let saved=false; if(!up.error){ const { error } = await sb.from("video_plans").insert({ user_id:session.user.id, kind:"reel", ref:"viral-"+Date.now(), title, character_id:who.id, packet:"", filmed:true, video_path:path }); saved=!error; }
+      const vd=el("video"); vd.controls=true; vd.playsInline=true; vd.src=rr.url; vd.style.cssText="max-width:240px;width:100%;border-radius:12px;display:block;background:#000"; out.append(vd);
+      const nm=title.replace(/[^\w &'-]+/g,"").trim()+"."+rr.ext;
+      const dl=el("button","btn","⬇ Download my video"); dl.type="button"; dl.style.marginTop="8px"; dl.onclick=()=>{ if(saved) epGet(path,nm); else { const a=document.createElement("a"); a.href=rr.url; a.download=nm; document.body.append(a); a.click(); a.remove(); } }; out.append(dl);
+      st.textContent = saved ? "Done ✓ Saved in My creations, under Finished videos. Turn on the AI label when you post." : "Done ✓ Download it now: it couldn't be saved to My creations.";
+      list.hidden=true; Object.keys(done).forEach(k=>delete done[k]);
+    }catch(err){ st.textContent=(err&&err.message)||"Something stopped it. Tap Finish my whole video to try again."; console.log(err); }
+    busy=false; sure=false; btn.disabled=false; label(); };
+  w.append(info, btn, st, out); return w;
+}
+// Plays the clips one after another into one video, with their own sound. Same way the Story Room joins episodes.
+async function vdJoin(urls, say){
+  const W=720, H=1280, fail=t=>new Error(t), AC=window.AudioContext||window.webkitAudioContext, ac=new AC(), vids=[];
+  for(let i=0;i<urls.length;i++){ say("Getting your clips: "+(i+1)+" of "+urls.length+"…"); const b=await (await fetch(urls[i])).blob(); const v=document.createElement("video"); v.src=URL.createObjectURL(b); v.playsInline=true; v.preload="auto";
+    await new Promise((ok,no)=>{ v.onloadeddata=ok; v.onerror=()=>no(fail("Scene "+(i+1)+"'s clip won't open.")); }); vids.push(v); }
+  const segs=[]; let t=0; vids.forEach((v,i)=>{ const d=v.duration||VD_CLIP_S; segs.push({i,start:t,dur:d}); t+=d; }); const total=t;
+  const cv=document.createElement("canvas"); cv.width=W; cv.height=H; const ctx=cv.getContext("2d");
+  const cover=v=>{ const iw=v.videoWidth, ih=v.videoHeight; if(!iw||!ih) return; const k=Math.max(W/iw,H/ih), w2=iw*k, h2=ih*k; ctx.drawImage(v,(W-w2)/2,(H-h2)/2,w2,h2); };
+  let playing=null;
+  const draw=now=>{ ctx.fillStyle="#000"; ctx.fillRect(0,0,W,H); const g=segs.find(q=>now>=q.start && now<q.start+q.dur)||segs[segs.length-1], v=vids[g.i];
+    if(playing!==v){ if(playing) playing.pause(); playing=v; try{ v.currentTime=0; }catch(e){} v.play().catch(()=>{}); } cover(v);
+    ctx.textAlign="left"; ctx.font="600 20px system-ui,sans-serif"; ctx.fillStyle="rgba(255,255,255,.8)"; ctx.fillText("AI-generated",22,40); };
+  const dest=ac.createMediaStreamDestination(); vids.forEach(v=>{ try{ v.muted=false; ac.createMediaElementSource(v).connect(dest); }catch(e){} });
+  const stream=new MediaStream([...cv.captureStream(30).getVideoTracks(), ...dest.stream.getAudioTracks()]);
+  const mime=["video/mp4;codecs=avc1.42E01E,mp4a.40.2","video/mp4","video/webm;codecs=vp9,opus","video/webm"].find(m=>window.MediaRecorder && MediaRecorder.isTypeSupported(m));
+  if(!mime) throw fail("This browser can't join videos. Open Dream Cast Studio in Google Chrome on a computer and tap Finish my whole video.");
+  const rec=new MediaRecorder(stream,{ mimeType:mime, videoBitsPerSecond:1500000 }), chunks=[]; rec.ondataavailable=ev=>{ if(ev.data && ev.data.size) chunks.push(ev.data); };
+  const stopped=new Promise(res=>rec.onstop=res); await ac.resume(); const t0=ac.currentTime+0.2;
+  draw(0); rec.start(250); say("Joining your scenes… keep this page open (you can switch tabs).");
+  const wurl=URL.createObjectURL(new Blob(["let t=setInterval(()=>postMessage(0),33); onmessage=()=>clearInterval(t);"],{type:"text/javascript"})), clock=new Worker(wurl);
+  await new Promise(res=>{ clock.onmessage=()=>{ const now=ac.currentTime-t0; draw(Math.max(0,now)); if(now>=total){ clock.postMessage(0); clock.terminate(); URL.revokeObjectURL(wurl); res(); } }; });
+  rec.stop(); await stopped; stream.getTracks().forEach(tr=>tr.stop()); try{ await ac.close(); }catch(e){}
+  vids.forEach(v=>{ try{ v.pause(); URL.revokeObjectURL(v.src); }catch(e){} });
+  const type=mime.split(";")[0]; return { url:URL.createObjectURL(new Blob(chunks,{type})), ext: type==="video/mp4"?"mp4":"webm" };
+}
 function vdStory(r){ const b=r.breakdown||{}; return String(b.story_idea||b.idea||"").slice(0,600); }
 function vdShot(r){ return (vdShots(r)[0]||{}).text || String((r.breakdown||{}).idea||"").slice(0,400); }
 // One picture per scene of the real video. New breakdowns write "shots"; older ones are built from the scene list.
@@ -3540,6 +3618,7 @@ function vdMakePanel(r){
           if(!u) return; const vd=el("video"); vd.controls=true; vd.playsInline=true; vd.loop=true; vd.src=u; vd.style.cssText="max-width:220px;width:100%;border-radius:12px;display:block;margin-top:8px;background:#000"; mv.before(vd); const pl=vd.play(); if(pl&&pl.catch) pl.catch(()=>{}); } }); mv.open=true; out.append(mv); } }catch(e){}
     toast("Your version is ready ✓ Make it move is right under it"); };
   box.append(step("3. Make it"), go, say, out);
+  if(shots.length>1) box.append(vdWholeBox(r, shots, ()=>vdWho));
   // The bigger tools, for anyone who wants more than one picture.
   const more=el("p","tiny"); more.style.margin="12px 0 0";
   const link=(t,fn)=>{ const l=el("a",null,t); l.href="#"; l.style.fontWeight="700"; l.onclick=e=>{ e.preventDefault(); fn(); }; return l; };
