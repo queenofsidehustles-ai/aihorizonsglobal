@@ -12,6 +12,7 @@
 //            (a twin's try_on, change and sheet also use her own uploaded photo)
 //            (a character started "From a picture" uses the picture saved with upload_ref for her try_on)
 //            mode scene with product_id uses the photo of her own product; product_only: no character in it
+//            mode scene with outfit_image: her character wears the outfit in that screenshot (Pinterest, a shop, anywhere)
 //   read_photo {image, kind?}                       → reads the features from a photo (on her own kie.ai key). kind "start" = a starting picture, not a twin
 //   upload_ref {character_id, image}                → the starting picture for a character made "From a picture"
 //   product_photo {product_id, image}               → her photo of her own product
@@ -403,6 +404,7 @@ ${JSON.stringify(PICKS)}`;
       const bad = kidProblem(c.lock.replace(/ Updated look:/g, " "), a.changes, a.motion, a.fix, a.asmr, shoot?.scene, a.scene);
       if (bad) return out({ error: bad });
       if (a.product_image || a.product_id || a.product_url) return out({ error: KIDS_WHY.product });
+      if (a.outfit_image) return out({ error: "Outfit swap is for grown-up characters. Pick one of those for this one." });
     }
 
     let model = EDIT_MODEL, prompt = "", images: string[] = [], ratio = "9:16";
@@ -476,9 +478,21 @@ ${JSON.stringify(PICKS)}`;
       } else if (/^https:\/\/[^\s]+$/.test(String(a.product_url || ""))) prod = String(a.product_url).slice(0, 2000);
       if (noChar && !prod) return out({ error: "Add a photo of this product first." });
       if (prod) images.push(prod);
+      // Outfit swap: a screenshot of clothes she loves goes last. Only the clothes come from it, never the person wearing them.
+      let outfit = false;
+      if (a.outfit_image) {
+        if (noChar) return out({ error: "Pick who's wearing it first." }, 400);
+        if (prod) return out({ error: "One extra picture at a time: do the outfit first, then the product with that new picture." }, 400);
+        const o = dataPic(a.outfit_image, 2000, "outfit picture"); if ("error" in o) return out({ error: o.error }, 400);
+        const op = `${uid}/outfits/${Date.now()}`;
+        const up = await db.storage.from("scene-pictures").upload(op, o.buf, { upsert: true, contentType: o.type });
+        if (up.error) return out({ error: "Couldn't save the outfit picture. Tap again." });
+        const ou = await signed("scene-pictures", op); if (!ou) return out({ error: "Couldn't reach the outfit picture. Tap again." });
+        images.push(ou); outfit = true;
+      }
       // Fixing a scene: the picture they already have goes last, and only what they asked for changes.
       const fix = clip(a.fix, 600); let fixOf = "";
-      if (fix && !noChar && !prod) {
+      if (fix && !noChar && !prod && !outfit) {
         if (!UUID.test(String(a.source_job))) return out({ error: "I couldn't find the picture to fix. Start a new one." }, 400);
         const { data: old } = await db.from("make_jobs").select("result_path").eq("id", String(a.source_job)).eq("user_id", uid).eq("character_id", c.id).eq("mode", "scene").eq("status", "done").maybeSingle();
         const ou = old?.result_path ? await signed("scene-pictures", old.result_path) : null;
@@ -496,6 +510,7 @@ ${JSON.stringify(PICKS)}`;
       prompt = noChar ? `Make a realistic photo starring this product.\n\nSCENE: ${scene}. Fill in natural, believable details (surface, setting, light) that fit this product. Show the product at its true size.\n\nTHE PRODUCT: the attached picture is the real product. Show this exact product: same shape, colors, label, logo and packaging. Do not change, redesign or invent the product or the words on it. Use the picture only for the product, not for its background.\n\nReal, unretouched look with natural light. If hands show, they have five natural fingers. Never show a face. Vertical 9:16. No added text, captions or watermarks.`
         : kid ? kidScene(c, scene, !!f)
         : `${refLock(c, !!f)}\n\nSCENE: ${scene}. Fill in natural, believable details (setting, light, pose, expression) that fit this scene.${model === GPT_MODEL ? `\n\nThe attached pictures of ${c.name} are the truth. If the written description disagrees with them (face shape, skin tone, age, hair), follow the pictures.` : ""}${prod ? "\n\nTHE PRODUCT: the last attached picture is the real product. Show this exact product: same shape, colors, label, logo and packaging. Do not change, redesign or invent the product or the words on it." : ""}\n\n${await avoidText()}`;
+      if (outfit) prompt += `\n\nTHE OUTFIT: the LAST attached picture shows clothes ${c.name} should wear. Dress ${c.name} in exactly this outfit: same pieces, style, colors, pattern, fabric and fit, and the same shoes and accessories if they show. Use that picture ONLY for the clothes. Never copy the face, hair, skin, body or identity of anyone in it, and never copy its background or pose. ${c.name}'s face and body come only from ${c.name}'s own pictures. Leave out any logos, brand names, text or watermarks from it.`;
       prompt += fixOf;
     }
 
