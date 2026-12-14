@@ -23,7 +23,7 @@ const MAX_USD_SCAN = 0.5;        // spending cap per niche search (Apify's minim
 const MAX_USD_DOWNLOAD = 0.5;    // spending cap for the one winners' download
 const PER_TICK = 2;              // breakdowns written per tick (keeps each call well under the time limit)
 const MAX_VIDEO_BYTES = 18_000_000; // Gemini takes the video inline; bigger ones are skipped
-const GEMINI_MODELS = ["gemini-flash-latest", "gemini-2.5-flash"];
+const GEMINI_MODELS = ["gemini-flash-latest", "gemini-3.5-flash", "gemini-3.1-flash-lite"]; // gemini-2.5-flash was retired for new users (Dec 2026)
 
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, content-type, apikey, x-client-info, x-cron-key", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const out = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...CORS, "Content-Type": "application/json" } });
@@ -200,7 +200,7 @@ async function explainOne(token: string, key: string, v: any, m: any, nicheLabel
       method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": key }, body,
     });
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) { last = `${model}: ${j?.error?.message || r.status}`; if (r.status === 404 || r.status === 429) continue; return last.slice(0, 300); }
+    if (!r.ok) { last = `${model}: ${j?.error?.message || r.status}`; continue; } // busy, retired or over quota: try the next model
     const txt = j?.candidates?.[0]?.content?.parts?.map((p: any) => p.text || "").join("") || "";
     try {
       const breakdown = JSON.parse(txt);
