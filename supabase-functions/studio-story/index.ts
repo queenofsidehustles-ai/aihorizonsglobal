@@ -17,6 +17,10 @@
 //   set_start {key, series_id, place, view, engine, fix?} → view "wide" = the empty wide shot · "night" · "reverse" (other side of the room)
 //        · "fix" = the wide shot with one change. Returns the kie.ai task id.
 //   set_check {key, task_id, series_id, place, view} → when ready, saves it on the set
+// Expression pack (characters.pack, see pack.sql): 25 pictures of one character, made one slot at a time.
+//   pack_start {key, character_id, slot, engine} → starts one pack picture from her face close-up and sheet
+//   pack_check {key, task_id, character_id, slot} → when ready, saves it in her pack
+//   Scene pictures then add the pack picture that fits the scene (her laughing face for a laughing scene).
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { isKid, isKidsShow, KID_FILM, KID_STYLE, KIDS_WHY, kidsOpen, kidUnsafe } from "../_shared/kids.ts";
 
@@ -193,6 +197,43 @@ const FIXES: Record<string, string> = {
   camera: "The camera stays still, like on a tripod. No zoom, no cuts, no shaking.",
 };
 
+// Expression pack: 8 face angles, 9 expressions, 8 full-body angles. Same keys on the Studio page.
+const PACK: Record<string, string> = {
+  a_front: "head and shoulders, facing the camera straight on, neutral face",
+  a_q_left: "head and shoulders, three-quarter view turned to her left, neutral face",
+  a_q_right: "head and shoulders, three-quarter view turned to her right, neutral face",
+  a_p_left: "head and shoulders, left side profile",
+  a_p_right: "head and shoulders, right side profile",
+  a_high: "head and shoulders, camera slightly above, looking up at the camera",
+  a_low: "head and shoulders, camera slightly below eye level",
+  a_shoulder: "head and shoulders, looking back over the shoulder at the camera",
+  e_neutral: "close-up of the face, calm neutral expression",
+  e_smile: "close-up of the face, soft warm smile",
+  e_laugh: "close-up of the face, big real laugh",
+  e_surprised: "close-up of the face, surprised, eyebrows up, mouth slightly open",
+  e_thinking: "close-up of the face, thinking, looking slightly away",
+  e_serious: "close-up of the face, serious and focused",
+  e_sad: "close-up of the face, sad, eyes glossy",
+  e_angry: "close-up of the face, angry, frowning",
+  e_smirk: "close-up of the face, confident smirk",
+  b_front: "full body head to toe, standing, facing the camera",
+  b_back: "full body head to toe, standing, seen from the back",
+  b_left: "full body head to toe, standing, left side view",
+  b_right: "full body head to toe, standing, right side view",
+  b_q_left: "full body head to toe, three-quarter view turned to her left",
+  b_q_right: "full body head to toe, three-quarter view turned to her right",
+  b_walk: "full body head to toe, walking toward the camera",
+  b_seated: "full body, sitting on a simple stool",
+};
+// Which pack picture fits a scene: the feeling the scene names, otherwise a three-quarter angle.
+const FEEL: [RegExp, string][] = [
+  [/\b(laugh\w*|giggl\w*|cracks? up|cackl\w*)\b/i, "e_laugh"], [/\b(cr(y|ies|ying)|tears?|sob\w*|sad\w*|heartbroken|grie\w*)\b/i, "e_sad"],
+  [/\b(angry|anger|furious|yell\w*|shout\w*|rage|fum(es|ing)|snaps?)\b/i, "e_angry"], [/\b(shock\w*|surpris\w*|gasp\w*|stunned)\b/i, "e_surprised"],
+  [/\b(smirk\w*|sly|smug)\b/i, "e_smirk"], [/\b(smil\w*|grin\w*|beam\w*|happy|delighted)\b/i, "e_smile"],
+  [/\b(think\w*|wonder\w*|ponder\w*|unsure)\b/i, "e_thinking"], [/\b(serious|stern|cold|glar\w*)\b/i, "e_serious"],
+];
+const feelOf = (text: string) => (FEEL.find(([re]) => re.test(text)) || [null, "a_q_left"])[1];
+
 // The check only speaks up when it is sure. "unsure" never becomes a warning: crying wolf would teach members to ignore it.
 type Seen = { people?: { name?: string; match?: string; why?: string }[]; room?: { match?: string; why?: string }; moment?: { match?: string; why?: string }; slips?: string[] };
 function readSeen(text: string): Seen | null {
@@ -240,7 +281,9 @@ Deno.serve(async (req) => {
     if (!sr) return out({ error: "I couldn't find that series. Refresh and try again." }, 404);
     const { data: sc } = await db.from("story_scenes").select("id,n,place,who,line,action,picture_prompt").eq("series_id", sid).eq("user_id", uid).eq("episode", epn).eq("n", n).maybeSingle();
     if (!sc) return out({ error: "That scene isn't saved yet. Refresh and try again." }, 404);
-    const { data: chars } = await db.from("characters").select("id,name,lock,sheet_path,face_path").eq("user_id", uid) as { data: Char[] | null };
+    let cq: any = await db.from("characters").select("id,name,lock,sheet_path,face_path,pack").eq("user_id", uid);
+    if (cq.error) cq = await db.from("characters").select("id,name,lock,sheet_path,face_path").eq("user_id", uid); // before pack.sql
+    const chars = cq.data as (Char & { pack?: Record<string, string> })[] | null;
 
     const engine = a.engine === "gpt" ? "gpt" : "budget"; // older pages send nothing and stay on Budget
     const cast: CastMember[] = Array.isArray(sr.cast_list) ? sr.cast_list : [];
@@ -256,6 +299,10 @@ Deno.serve(async (req) => {
       if (face) { images.push(face); refs.push(`Picture ${images.length}: close-up of ${c.name}'s face.`); }
       const sheet = saved?.sheet_path ? await signed("character-sheets", saved.sheet_path) : null;
       if (sheet) { images.push(sheet); refs.push(`Picture ${images.length}: ${c.name}'s character sheet (ONE person from several angles).`); }
+      // Expression pack: one more picture of this face, the one that fits the scene. Only with up to 2 people, so pictures stay under the limit.
+      const slot = feelOf(`${sc.picture_prompt || ""} ${sc.action || ""}`), pp = inScene.length <= 2 ? (saved?.pack?.[slot] || saved?.pack?.a_q_left) : null;
+      const pu = pp ? await signed("scene-pictures", pp) : null;
+      if (pu) { images.push(pu); refs.push(`Picture ${images.length}: ${c.name} again (same person), from ${c.name}'s photo set${slot.startsWith("e_") && saved?.pack?.[slot] ? `, showing this scene's feeling` : ""}.`); }
       looks.push(saved ? `${c.name}: ${saved.lock}` : `${c.name}: ${c.look || c.about || ""}`);
     }
     // Same place, earlier in this episode (or, the first time here this episode, in an earlier one): that picture sets the room (and the outfits of anyone in both), so they don't change from scene to scene.
@@ -537,6 +584,49 @@ Plain words. No people, no brand names, no writing on signs.`;
     if (col === "picture_path") { patch.night_path = null; patch.reverse_path = null; }
     const { error } = await db.from("story_sets").update(patch).eq("id", set.id).eq("user_id", uid);
     if (error) return out({ status: "failed", error: "Couldn't save it to the set. Tap again." });
+    return out({ status: "done", credits: Number(r.data?.creditsConsumed) || null, url: await signed("scene-pictures", path) });
+  }
+
+  // ---- Expression pack: one picture per tap, on her own key. The page runs the 25 slots, a few at a time. ----
+  if (a.action === "pack_start" || a.action === "pack_check") {
+    const cid = String(a.character_id || ""), slot = String(a.slot || "");
+    if (!UUID.test(cid) || !PACK[slot]) return out({ error: "Pick a character first." }, 400);
+    const { data: ch } = await db.from("characters").select("id,name,lock,sheet_path,face_path").eq("id", cid).eq("user_id", uid).maybeSingle();
+    if (!ch) return out({ error: "I couldn't find that character. Refresh and try again." }, 404);
+    if (a.action === "pack_start") {
+      if (isKid(ch.lock)) return out({ error: "Expression packs are for grown-up characters." });
+      const face = ch.face_path ? await signed("scene-pictures", ch.face_path) : null, sheet = ch.sheet_path ? await signed("character-sheets", ch.sheet_path) : null;
+      if (!face && !sheet) return out({ error: `${ch.name} needs a character sheet first.` });
+      const imgs = [face, sheet].filter(Boolean) as string[];
+      const prompt = `The SAME person as the attached ${imgs.length > 1 ? "pictures (a face close-up and a character sheet)" : "picture"}: copy the face shape, eyes, nose, lips, skin tone, hair, age, build and every mark (freckles, beauty marks, piercings) exactly. Do not beautify, lighten skin, slim or change the age. Same art style as the attached sheet: photo-real if it is a photo, the same 3D or drawn style if it is not.
+
+THIS PICTURE: ${PACK[slot]}.
+
+Plain light-gray studio background, soft even light, sharp focus. Clothes: the same outfit as the sheet. One person only. Vertical 9:16. No text, logos or watermarks.
+
+${ch.name}: ${clip(ch.lock, 1500)}`;
+      const engine = a.engine === "gpt" ? "gpt" : "budget";
+      const input = engine === "gpt" ? { prompt, input_urls: imgs, aspect_ratio: "9:16", resolution: "1K", quality: "high", output_format: "png" } : { prompt, image_urls: imgs, output_format: "png", aspect_ratio: "9:16" };
+      const r = await kie(key, "/jobs/createTask", { model: engine === "gpt" ? GPT_EDIT : EDIT_MODEL, input });
+      if (r.code !== 200 || !r.data?.taskId) { console.log("pack createTask failed", r.code, r.msg); return out({ error: kieWhy(r.code, r.msg), detail: `kie.ai said: ${r.code} ${r.msg}`.slice(0, 200) }); }
+      return out({ ok: true, task_id: String(r.data.taskId) });
+    }
+    const tid = clip(a.task_id, 120);
+    if (!tid) return out({ error: "Unknown picture." }, 400);
+    const r = await kie(key, `/jobs/recordInfo?taskId=${encodeURIComponent(tid)}`);
+    if (r.code !== 200) return out({ status: "working", note: kieWhy(r.code, r.msg) });
+    const state = String(r.data?.state || "");
+    if (state === "fail") return out({ status: "failed", error: kieWhy(0, String(r.data?.failMsg || "")) });
+    if (state !== "success") return out({ status: "working" });
+    let urls: string[] = [];
+    try { urls = JSON.parse(r.data?.resultJson || "{}").resultUrls || []; } catch { urls = []; }
+    const pic = urls[0] ? await grab(urls[0]) : null;
+    if (!pic) return out({ status: "failed", error: "The picture was made but I couldn't bring it over. Tap again." });
+    const path = `${uid}/pack/${cid}/${slot}`;
+    const up = await db.storage.from("scene-pictures").upload(path, pic.buf, { upsert: true, contentType: pic.type });
+    if (up.error) return out({ status: "failed", error: "Couldn't save it. Tap again." });
+    const { error } = await db.rpc("pack_put", { cid, uid, slot, path });
+    if (error) { console.log("pack_put", error.message); return out({ status: "failed", error: "Couldn't save it. Tap again." }); }
     return out({ status: "done", credits: Number(r.data?.creditsConsumed) || null, url: await signed("scene-pictures", path) });
   }
 
