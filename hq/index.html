@@ -3451,7 +3451,6 @@ $("hpRefresh").onclick=async()=>{
 
 // ---------- viral drops (weekly outlier videos + Gemini breakdowns, filled by the viral-refresh function) ----------
 let vdNiches=[], vdNiche=null, vdRows=[], vdOpen=null, vdMakeFor=null, vdWho=null, vdChars=null;
-const VD_GO={story:["#story","Story Room"], drops:["#drops","Make pictures"], products:["#myproducts","My Products"]};
 const vdN=n=>n==null?"–":Number(n)>=1e6?(Math.round(Number(n)/1e5)/10)+"M":fmtN(n);
 function vdAgo(t){ if(!t) return ""; const d=Math.round((Date.now()-Date.parse(t))/864e5); return d<=0?"today":d===1?"1 day ago":d+" days ago"; }
 const VIRAL_SOON = false; // opened Dec 14 2026 (weekly refresh on, Mondays)
@@ -3485,49 +3484,49 @@ function vdBreakdown(r){
 }
 function vdStory(r){ const b=r.breakdown||{}; return String(b.story_idea||b.idea||"").slice(0,600); }
 function vdShot(r){ const b=r.breakdown||{}; return String(b.first_shot||b.idea||"").slice(0,400); }
-// "Make my version": everything happens from here, already filled in. The member checks it and taps once.
-function vdMakePanel(r, target){
+// "Make my version": the same 3 steps on every niche. Pick who's starring, check the idea, tap once.
+// The picture lands right here, with 🎬 Make it move under it. The bigger tools are one small link below.
+function vdGoStory(r, idea){ sr.cur=null; sr.ch=SR_DEF(); if(r.niche==="naija-ghana") sr.ch.place="Accra"; if(r.niche==="faceless") sr.ch.kind="Narrated: one person tells the story"; sr.idea=idea; sr.view="s1"; sr.keep=true; if(location.hash==="#story"){ srDraw(); } else location.hash="#story"; toast("Your idea is in ✓ Now tap your choices"); }
+function vdMakePanel(r){
   const box=el("div","cb-guide"); box.style.cssText="margin:10px 0 0;border:2px solid var(--neon)";
   const kind=(vdNiches.find(n=>n.slug===r.niche)||{}).make_target||"story";
-  const ta=el("textarea"); ta.rows=4; ta.style.cssText="width:100%;box-sizing:border-box;border-radius:10px;padding:8px;font:inherit;margin-top:6px";
+  box.append(el("div","tag","✨ Make my version"));
+  const step=t=>{ const p=el("p",null); p.style.cssText="margin:10px 0 0;font-weight:700"; p.textContent=t; return p; };
+  const who=el("div","chips"); who.style.margin="6px 0 0"; box.append(step("1. Who's starring?"), who);
+  const drawWho=()=>{ who.innerHTML="";
+    if(!vdChars || !vdChars.length){ const a=el("a","chip","➕ Make my character first (Step 1)"); a.href="#builder"; a.style.textDecoration="none"; who.append(a); return; }
+    castPick(who, { list:vdChars, cur:vdWho, onpick:c=>{ vdWho=c; drawWho(); } }); };
+  (async()=>{ if(vdChars===null){ try{ const { data } = await sb.from("characters").select("id,name,lock,sheet_path,face_path,updated_at").order("created_at"); vdChars=noToons(data); }catch(e){ vdChars=[]; } }
+    if(!vdWho && vdChars.length){ const ready=vdChars.filter(c=>c.sheet_path).sort((a,b)=>String(b.updated_at||"").localeCompare(String(a.updated_at||""))); vdWho=ready[0]||vdChars[vdChars.length-1]; } drawWho(); })();
+  const ta=el("textarea"); ta.rows=4; ta.maxLength=400; ta.value=vdShot(r); ta.style.cssText="width:100%;box-sizing:border-box;border-radius:10px;padding:8px;font:inherit;margin-top:6px";
+  box.append(step("2. Your version (the opening shot)"), ta, el("p","tiny","Already written for you from the video. Change any words you like."));
+  const go=el("button","btn","✨ Make my version · about 2¢"); go.type="button"; go.style.marginTop="10px";
   const say=el("span","tiny"); say.style.marginLeft="8px";
-  if(kind==="story"){
-    box.append(el("div","tag","✨ Your own series idea, in the same format"));
-    ta.maxLength=600; ta.value=vdStory(r); box.append(ta, el("p","tiny","Change any words you like. It goes into the Story Room for you, then you tap your choices and Write my series."));
-    const go=el("button","btn","Open Story Room with this idea →"); go.type="button";
-    go.onclick=()=>{ const idea=ta.value.trim(); if(!idea){ ta.focus(); return; } sr.cur=null; sr.ch=SR_DEF(); if(r.niche==="naija-ghana") sr.ch.place="Accra"; if(r.niche==="faceless") sr.ch.kind="Narrated: one person tells the story"; sr.idea=idea; sr.view="s1"; sr.keep=true; if(location.hash==="#story"){ srDraw(); } else location.hash="#story"; toast("Your idea is in ✓ Now tap your choices"); };
-    box.append(go);
-  } else if(kind==="products"){
-    box.append(el("div","tag","✨ Your product video idea, in the same format"));
-    ta.maxLength=400; ta.value=vdShot(r); box.append(ta, el("p","tiny","Next, pick the product you want to show. This idea will already be in the box."));
-    const go=el("button","btn","Pick my product →"); go.type="button";
-    go.onclick=()=>{ const t=$("hpScene"); if(t) t.value=ta.value.trim().slice(0,400); location.hash="#myproducts"; toast("Your idea is in ✓ Now pick a product and tap Make a video"); };
-    box.append(go);
-  } else {
-    box.append(el("div","tag","✨ The opening shot of your version"));
-    const who=el("div","chips"); who.style.margin="6px 0 0"; box.append(el("p","tiny","Who's starring?"), who);
-    const drawWho=()=>{ who.innerHTML="";
-      if(!vdChars || !vdChars.length){ const a=el("a","chip","➕ Make my character first (Step 1)"); a.href="#builder"; a.style.textDecoration="none"; who.append(a); return; }
-      castPick(who, { list:vdChars, cur:vdWho, onpick:c=>{ vdWho=c; drawWho(); } }); };
-    (async()=>{ if(vdChars===null){ try{ const { data } = await sb.from("characters").select("id,name,lock,sheet_path,face_path,updated_at").order("created_at"); vdChars=noToons(data); }catch(e){ vdChars=[]; } }
-      if(!vdWho && vdChars.length){ const ready=vdChars.filter(c=>c.sheet_path).sort((a,b)=>String(b.updated_at||"").localeCompare(String(a.updated_at||""))); vdWho=ready[0]||vdChars[vdChars.length-1]; } drawWho(); })();
-    ta.maxLength=400; ta.value=vdShot(r); box.append(ta, el("p","tiny","Change any words you like. It lands in My creations in about a minute. Then tap 🎬 Make it move under it."));
-    const go=el("button","btn","✨ Make it here · about 2¢"); go.type="button";
-    go.onclick=async()=>{ if(!vdWho){ toast("Pick who's starring first."); return; } if(!vdWho.sheet_path){ toast(vdWho.name+" needs a character sheet first (Step 1)."); return; }
-      const scene=ta.value.trim(); if(!scene){ ta.focus(); return; } go.disabled=true; const label=go.textContent;
-      const res=await mkRun({ mode:"scene", character_id:vdWho.id, title:("Viral: "+((r.breakdown||{}).format||"my version")).slice(0,200), scene:scene.slice(0,4000), category:"Viral Drops" }, t=>{ go.textContent=t||label; });
-      go.disabled=false; go.textContent=label;
-      if(res){ say.innerHTML=""; say.append(goLink("See it in My creations →", ()=>goCreation(res.shoot_id))); } };
-    box.append(go);
-  }
-  box.append(say);
+  const out=el("div"); out.style.marginTop="8px";
+  go.onclick=async()=>{ if(!vdWho){ toast("Pick who's starring first."); return; } if(!vdWho.sheet_path){ toast(vdWho.name+" needs a character sheet first (Step 1)."); return; }
+    const scene=ta.value.trim(); if(!scene){ ta.focus(); return; } go.disabled=true; const label="✨ Make my version · about 2¢";
+    const res=await mkRun({ mode:"scene", character_id:vdWho.id, title:("Viral: "+((r.breakdown||{}).format||"my version")).slice(0,200), scene:scene.slice(0,4000), category:"Viral Drops", quiet:true }, t=>{ go.textContent=t||label; });
+    go.disabled=false; go.textContent=label;
+    if(!res || !res.url) return;
+    go.textContent="↻ Make another · about 2¢"; out.innerHTML="";
+    const a=el("a"); a.href=res.url; a.target="_blank"; a.rel="noopener"; const im=el("img","mk-img"); im.src=res.url; im.alt="My version"; im.style.cssText="max-width:220px;border-radius:12px;display:block"; a.append(im); out.append(a);
+    const p=el("p","tiny","Saved in "); p.append(goLink("My creations →", ()=>goCreation(res.shoot_id))); out.append(p);
+    try{ const { data:x } = await sb.from("shoot_list").select("id,title,category,character_id,picture_path,video_path,created_at").eq("id",res.shoot_id).maybeSingle();
+      if(x){ const mv=mkMoveBox(x); mv.open=true; out.append(mv); } }catch(e){}
+    toast("Your version is ready ✓ Make it move is right under it"); };
+  box.append(step("3. Make it"), go, say, out);
+  // The bigger tools, for anyone who wants more than one picture.
+  const more=el("p","tiny"); more.style.margin="12px 0 0";
+  const link=(t,fn)=>{ const l=el("a",null,t); l.href="#"; l.style.fontWeight="700"; l.onclick=e=>{ e.preventDefault(); fn(); }; return l; };
+  if(kind==="story") more.append("Want more than one scene? ", link("Turn it into a whole series →", ()=>vdGoStory(r, vdStory(r))));
+  else if(kind==="products") more.append("Selling something? ", link("Use one of my products instead →", ()=>{ const t=$("hpScene"); if(t) t.value=ta.value.trim().slice(0,400); location.hash="#myproducts"; toast("Your idea is in ✓ Now pick a product and tap Make a video"); }));
+  if(more.childNodes.length) box.append(more);
   return box;
 }
 function drawViral(){
   const L=$("vdList"); L.innerHTML="";
   if(!vdRows.length){ L.append(el("p","tiny","Nothing here yet. The list fills in after the first weekly update.")); return; }
-  const target=VD_GO[(vdNiches.find(n=>n.slug===vdNiche)||{}).make_target]||VD_GO.story;
-  vdRows.forEach((r,i)=>{
+    vdRows.forEach((r,i)=>{
     const card=el("div","panel"); card.style.cssText="margin-bottom:10px;padding:12px 14px";
     const top=el("div"); top.style.cssText="display:flex;gap:12px;align-items:flex-start";
     if(r.cover_path){ const a=el("a"); a.href=r.url||"#"; a.target="_blank"; a.rel="noopener noreferrer"; const im=el("img"); im.src=sb.storage.from("viral-covers").getPublicUrl(r.cover_path).data.publicUrl; im.alt=""; im.loading="lazy"; im.style.cssText="width:84px;height:150px;object-fit:cover;border-radius:12px;display:block;background:#000"; a.append(im); top.append(a); }
@@ -3544,7 +3543,7 @@ function drawViral(){
     mk.onclick=()=>{ vdMakeFor = vdMakeFor===r.id ? null : r.id; drawViral(); };
     btns.append(see,watch,mk); card.append(btns);
     if(vdOpen===r.id) card.append(vdBreakdown(r));
-    if(vdMakeFor===r.id) card.append(vdMakePanel(r, target));
+    if(vdMakeFor===r.id) card.append(vdMakePanel(r));
     L.append(card);
   });
 }
@@ -5557,7 +5556,7 @@ body.dm-open #dmRing,body.dm-open #dmHint,body.dm-touring #dmRing,body.dm-tourin
       {find:()=>q("button","See why it worked"), text:"Tap 📖 See why it worked. You'll see the hook, each scene, and what to copy and what not to copy."},
       {find:()=>q("a","Watch on TikTok"), text:"Want to see the real video? ▶ Watch on TikTok opens it."},
       {find:()=>q("button","Make my version"), text:"Tap ✨ Make my version. Your own idea is already written for you, starring your character."},
-      {find:()=>q("button","Open Story Room with this idea")||q("button","Make it here")||q("button","Pick my product"), text:"Change any words you like, then tap here. Your idea goes straight in. No copying, no pasting."}
+      {find:()=>q("button","Make my version · about")||q("button","Make it here"), text:"Pick who's starring, change any words you like, then tap here. Your picture shows right here, with Make it move under it."}
     ]},
     dckit:{title:"Set up Director Mode", steps:()=>[
       {find:()=>q("button","Copy the Dream Cast Installer"), text:"Tap Copy the Dream Cast Installer. That's the only thing to copy."},
