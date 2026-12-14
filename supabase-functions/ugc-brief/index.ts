@@ -93,6 +93,10 @@ Rules: never invent product claims the brief doesn't make (no medical or results
       const plan = JSON.parse(txt);
       plan.hooks = (plan.hooks || []).slice(0, 3).map((h: unknown) => clip(h, 160));
       plan.shots = (plan.shots || []).slice(0, 6).map((s: Record<string, unknown>) => ({ title: clip(s.title, 40), picture: clip(s.picture, 400), action: clip(s.action, 300), line: clip(s.line, 160), onscreen: words ? clip(s.onscreen, 80) : "" }));
+      // Hashtags sometimes come back glued into one string ("#ad','#AIgenerated"): split them back out.
+      plan.hashtags = [...new Set(String((plan.hashtags || []).join(" ")).split(/[\s,'"\[\]]+/).filter((t: string) => /^#\w/.test(t)).map((t: string) => t.slice(0, 40)))].slice(0, 10);
+      if (!plan.hashtags.some((t: string) => /^#ad$/i.test(t))) plan.hashtags.unshift("#ad");
+      if (!plan.hashtags.some((t: string) => /^#aigenerated$/i.test(t))) plan.hashtags.splice(1, 0, "#AIgenerated");
       if (!words) { plan.caption = ""; plan.hashtags = []; }
       return out({ ok: true, plan });
     } catch { last = `${model}: answer wasn't readable`; }
