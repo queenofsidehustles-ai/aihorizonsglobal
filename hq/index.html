@@ -2865,8 +2865,27 @@ async function cbBring(btn){
 }
 document.addEventListener("click",e=>{ if(e.target && e.target.id==="cbBrGo") cbBring(e.target); });
 // Ready-made choices for Make it move, so nobody has to think of words.
-const MK_MOVES=["Smiles and slowly turns to the camera","Walks toward the camera with confidence","Sips the drink and smiles","Laughs and flips the hair","Does a slow spin to show the outfit","Waves hello to the camera","Looks back over the shoulder and smiles","Holds the product up close to the camera","Dances a little to the music","Leans in close to the camera and winks"];
-const MK_LINES=["Hey you guys, good morning!","Let me show you something.","Okay, this changed my whole routine.","Okay, this one is my favorite.","Wait for it…","The link is in my bio.","Follow for more!","Ready to go have some fun!","Happy holidays, everyone!","Happy New Year!","Saturday mornings are mine."]; // plain, everyday lines: phrases that are also song titles can trip kie.ai's copyright check on the audio
+const MK_MOVE_GROUPS={
+ "Selfie":["Turns side to side in the mirror to show the outfit","Tilts the phone and smiles","Fixes her hair, then poses","Flips around to show the back of the outfit","Leans in close to the camera and winks"],
+ "Walking":["Walks toward the camera with confidence","Walks away and looks back over the shoulder","Crosses the street with a smile","Swings the shopping bags as she walks","Strolls slowly, sipping a coffee"],
+ "Car":["Opens the car door and slides in","Buckles up and smiles at the camera","Drives with one hand on the wheel, city passing by","Looks out the window at the lights","Steps out of the car and adjusts her coat"],
+ "Leaving":["Grabs her keys and bag","Does a final mirror check","Opens the front door and steps out","Puts on sunglasses and walks out"],
+ "Arriving":["Opens the curtains to the view","Drops her bag on the bed and spins","Steps onto the balcony and takes in the view","Walks into the room and gasps happily"],
+ "Getting ready":["Puts on earrings and smiles","Applies lipstick and blows a kiss","Sprays perfume and smiles","Zips up the dress and turns","Slips on her heels"],
+ "Product":["Holds the product up close to the camera","Opens the product and shows inside","Applies the product and smiles","Points to the label","Sets the product down and gives a thumbs up"],
+ "Relaxing":["Smiles and slowly turns to the camera","Sips the drink and smiles","Stretches and smiles in the sunlight","Turns a page of her book and looks up"],
+ "Celebrating":["Raises a glass and laughs","Dances a little to the music","Spins on the dance floor","Blows out the candles and claps","Laughs and flips the hair","Does a slow spin to show the outfit","Waves hello to the camera"],
+ "Camera moves":["Slow push-in while she smiles","The camera orbits slowly around her","Drone pull-back to reveal the whole place","Slow pan across the view, ending on her","Handheld follow as she walks"]};
+const MK_MOVES=Object.values(MK_MOVE_GROUPS).flat();
+const MK_LINE_GROUPS={
+ "Hooks":["Okay, wait. You need to see this.","Be honest, would you wear this?","I almost didn't post this.","Nobody talks about this enough.","POV: you finally treat yourself.","Stop scrolling for a second.","This is your sign.","Let me show you something."],
+ "Reviews":["Okay, this changed my whole routine.","Okay, this one is my favorite.","I've been using this for a week.","Here's my honest review.","Worth every penny.","I'm actually obsessed.","Would I buy it again? Yes."],
+ "Outfits":["Okay, so this is today's outfit.","There's something about a dress that makes you feel expensive.","The fit, the colour… I'm obsessed.","Brunch or date night? You tell me."],
+ "Travel":["Welcome to my dream trip.","Okay, this view is unreal.","Pack your bags, we're going.","I could get used to this.","Good morning from paradise."],
+ "Everyday":["Hey you guys, good morning!","Saturday mornings are mine.","Ready to go have some fun!","Wait for it…","Soft life, every day.","Grateful for today."],
+ "Sign-offs":["The link is in my bio.","Follow for more!","Save this for later.","Tell me in the comments.","See you in the next one."],
+ "Holidays":["Happy holidays, everyone!","Happy New Year!"]};
+const MK_LINES=Object.values(MK_LINE_GROUPS).flat();
 const MK_PMOVES=["Slow push-in while soft light moves across the product","The product turns slowly to show every side","Fingertips tap softly on the product, then trace its edge","Hands slowly open the packaging","Hands lift the product and turn it so the label shows","A hand slides the product gently toward the camera"];
 // ASMR: what we hear. The words after the dot go into the video prompt.
 const MK_ASMR=[["Soft tapping","soft fingernail tapping"],["Crinkly packaging","packaging gently crinkling and opening"],["Pouring and fizz","liquid pouring and gentle fizzing"],["Brush strokes","soft brush strokes"],["Fabric rustling","fabric softly rustling"],["Chopping and sizzling","crisp chopping and gentle sizzling"],["Scooping and spreading","cream being scooped and spread"],["Keyboard clicks","soft keyboard clicks"]];
@@ -2899,6 +2918,13 @@ function mkMoveBox(x, opt){
   const pick=(label,opts)=>{ const w=el("label","tiny"); w.style.cssText="display:block;margin:6px 0 2px;font-weight:700"; w.append(label); const sl=el("select"); sl.style.cssText="width:100%;font-size:13px;margin-top:2px"; opts.forEach(t=>{ const o=el("option",null,t||"(none)"); o.value=t; sl.append(o); }); w.append(sl); return [w,sl]; };
   const prod=isProd(x), isAsmr=x.category==="ASMR Videos", moves=prod?MK_PMOVES:isAsmr?[MK_PMOVES[2],MK_PMOVES[3],MK_PMOVES[4],...MK_MOVES]:MK_MOVES;
   const [aw,act]=pick("What happens",["",...moves,"✏️ Type my own…"]); const [lw,line]=pick("What they say (with sound only)",["",...MK_LINES,"✏️ Type my own line…"]); act.value=prod&&isAsmr?MK_PMOVES[2]:moves[0]; if(prod) lw.hidden=true;
+  // Moves and lines in groups, the ones that fit this picture first.
+  const fit=mkFitGroups(x);
+  const regroup=(sl, groups, first, tail)=>{ const keep=sl.value; sl.innerHTML=""; const o0=el("option",null,"(none)"); o0.value=""; sl.append(o0);
+    [...first.filter(g=>groups[g]), ...Object.keys(groups).filter(g=>!first.includes(g))].forEach(g=>{ const og=document.createElement("optgroup"); og.label=g; groups[g].forEach(t=>{ const o=el("option",null,t); o.value=t; og.append(o); }); sl.append(og); });
+    const ot=el("option",null,tail); ot.value=tail; sl.append(ot); sl.value=keep; };
+  if(!prod && !isAsmr){ regroup(act, MK_MOVE_GROUPS, fit, "✏️ Type my own…"); act.value=MK_MOVE_GROUPS[fit[0]]?MK_MOVE_GROUPS[fit[0]][0]:MK_MOVES[0]; }
+  if(!prod) regroup(line, MK_LINE_GROUPS, fit.includes("Product")?["Hooks","Reviews"]:fit.includes("Car")||fit.includes("Arriving")?["Travel","Hooks"]:["Hooks","Outfits"], "✏️ Type my own line…");
   const [sw,snd]=pick("Background sound (with sound only)",["Natural",...MK_ASMR.map(z=>"🎧 ASMR · "+z[0])]); if(isAsmr) snd.value="🎧 ASMR · "+MK_ASMR[0][0];
   const asmr=()=>{ const z=MK_ASMR.find(q=>"🎧 ASMR · "+q[0]===snd.value); return z?z[1]:""; };
   const box=ph=>{ const i=el("input"); i.type="text"; i.placeholder=ph; i.hidden=true; i.style.cssText="width:100%;margin:4px 0 2px;font-size:13px"; return i; };
@@ -2923,8 +2949,70 @@ function mkMoveBox(x, opt){
   const bS=go("lite",""), bW=go("seedance_sound",""), bV=go("veo","With sound (Veo) · 8 sec · about 15¢, sometimes up to 30¢");
   const price=()=>{ const n=Number(len.value); bS.textContent=`Silent · ${n} sec · about ${cents(n)}¢`; bW.textContent=`With sound · ${n} sec · about ${cents(n)}¢`; d.firstChild.textContent=(x.video_path?"🎬 Make another clip":"🎬 Make it move")+" · from about 15¢"; };
   len.onchange=price; price();
+  const dir=el("button","btn ghost","🎬 Direct it step by step"); dir.type="button"; dir.style.cssText="padding:4px 8px;font-size:12px;margin:6px 0"; dir.onclick=()=>{ dir.replaceWith(mkDirect(x, opt, ()=>d.querySelectorAll("button"))); };
+  if(!prod) d.append(dir);
   d.append(aw, lw, sw, nw, bS, bW, bV, flowBox(x, motion, asmr), el("div","tiny","Paid on your kie.ai account. Prices are what kie.ai charged in our tests and can change; the exact cost shows under the clip when it's done. A clip that fails costs nothing."), say);
   return d;
+}
+// Which move groups fit a picture: from how it was filmed (Scene Builder titles end in " · Mirror selfie") or its words.
+function mkFitGroups(x){ const t=((x.title||"")+" "+(x.category||"")+" "+(x.scene||"")).toLowerCase(), f=[];
+  if(/mirror|selfie/.test(t)) f.push("Selfie"); if(/car|suv|driv|jet|airport|yacht|convertible/.test(t)) f.push("Car"); if(/paparazzi|walk|street|stroll|crossing/.test(t)) f.push("Walking");
+  if(/door|leaving|hallway|elevator|driveway/.test(t)) f.push("Leaving"); if(/hotel|arriv|balcony|villa|view/.test(t)) f.push("Arriving"); if(/ready|vanity|makeup|lipstick|earring|grwm/.test(t)) f.push("Getting ready");
+  if(/product|ugc|unbox|serum|review/.test(t)) f.push("Product"); if(/party|birthday|toast|gala|red carpet|celebrat|dance/.test(t)) f.push("Celebrating"); if(/pool|spa|robe|beach|relax|reading|breakfast/.test(t)) f.push("Relaxing");
+  if(/drone|wide|landmark|safari|tower|bridge/.test(t)) f.push("Camera moves"); return f.length?f:["Relaxing","Walking"]; }
+// 🎬 Direct it step by step: goal, how it plays out, length, audio, her line, her voice, then a director's shot card to approve.
+const MK_DIRECT={
+ goals:{ "Fashion showcase":["Steps closer, angles her body, lifts her bag, then steps back to show the full outfit","Confident poses with small turns and natural hair movement","Fast outfit details: the dress, the waist, the jewellery, the shoes","Final mirror check, a confident smile, then she walks away"],
+  "TikTok Shop promo":["Holds the product up to the camera, shows it, uses it, smiles","Shows the problem, then the product as the fix","Unboxes it, reveals it, tries it","Points to the best detail, then gives a thumbs up"],
+  "Get ready with me":["Puts on earrings, applies lipstick, checks the mirror, grabs her bag","Sprays perfume, zips up the dress, slips on heels, spins","Fixes her hair, smiles at the mirror, picks up her phone"],
+  "Lifestyle vlog":["Sips her coffee, looks at the view, smiles at the camera","Walks through the place, stops, looks back over her shoulder","A slow moment: reading, looking up, laughing"],
+  "Cinematic campaign":["Slow push-in on her, she turns to the camera, a slow orbit around her","She walks toward the camera in slow motion, the light catches her","Drone pull-back from her face to the whole place"],
+  "Outfit of the day":["Mirror selfie: front, side, back, then a smile","Walks toward the camera, stops, poses, walks away","Shows the outfit top to bottom, then a twirl"],
+  "Travel moment":["Opens the curtains to the view and gasps happily","Walks along the shore and looks back","Raises a glass to the sunset and smiles"] },
+ audio:[["Natural sounds","natural sounds of the place, no music"],["Talking to camera","she talks to the camera, lips in sync"],["Voice-over","a voice-over in her voice while her lips don't move"],["No audio","silent, so I can add a trending sound later"]],
+ voices:["Warm and confident","Bubbly and playful","Soft and calm","Deep and sultry","British accent","American accent","Ghanaian accent","Nigerian accent","South African accent","Caribbean accent"],
+ lines:{ "Fashion showcase":["Okay, so this is today's outfit.","There's something about a dress that makes you feel expensive.","Be honest, would you wear this to brunch or save it for date night?","The fit, the colour, the way it hugs my waist… obsessed."],
+  "TikTok Shop promo":["Okay, wait. You need to see this.","I've been using this for a week, here's my honest take.","This is the one thing I'd buy again.","The link is in my bio, trust me."],
+  "Get ready with me":["Get ready with me for tonight.","Okay, the final touch.","Five minutes, and I'm out the door.","Earrings make the outfit, period."],
+  "Lifestyle vlog":["Slow mornings like this are my favourite.","Come spend the day with me.","Soft life, every day.","Grateful for today."],
+  "Cinematic campaign":["Some moments you just want to keep.","This is how it feels.","Effortless.","Made for this."],
+  "Outfit of the day":["Outfit of the day, let's go.","Rate this look from one to ten.","Simple, but it hits.","Would you wear this?"],
+  "Travel moment":["Okay, this view is unreal.","Welcome to my dream trip.","I could get used to this.","Good morning from paradise."] } };
+function mkDirect(x, opt, buttons){
+  const w=el("div","mk-dir"); w.style.cssText="border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin:6px 0";
+  const st={ goal:null, plays:"", secs:10, audio:"Natural sounds", line:"", voice:"" };
+  const draw=()=>{ w.innerHTML=""; const h=(t)=>{ const b=el("b",null,t); b.style.cssText="display:block;font-size:13px;margin:8px 0 4px"; w.append(b); };
+    const chips=(list,cur,on)=>{ const c=el("div","chips sb-chips"); list.forEach(v=>{ const b=el("button","chip",v); b.type="button"; b.style.fontSize="12px"; b.setAttribute("aria-pressed",String(v===cur)); b.onclick=()=>{ on(v); draw(); }; c.append(b); }); w.append(c); return c; };
+    w.append(el("div","tag","🎬 Direct your video"));
+    h("1. What's the goal?"); chips(Object.keys(MK_DIRECT.goals), st.goal, v=>{ st.goal=v; st.plays=""; st.line=""; });
+    if(!st.goal){ return; }
+    h("2. How does it play out?"); chips(MK_DIRECT.goals[st.goal], st.plays, v=>{ st.plays=v; });
+    const own=el("input"); own.type="text"; own.placeholder="✏️ Or describe what she does"; own.maxLength=240; own.style.cssText="width:100%;font-size:13px;margin-top:4px"; own.value=MK_DIRECT.goals[st.goal].includes(st.plays)?"":st.plays; own.onchange=()=>{ st.plays=own.value.trim(); draw(); }; w.append(own);
+    h("3. How long?"); chips(["5 seconds","10 seconds","15 seconds"], st.secs+" seconds", v=>{ st.secs=parseInt(v); });
+    h("4. Audio"); chips(MK_DIRECT.audio.map(a=>a[0]), st.audio, v=>{ st.audio=v; });
+    const talks=st.audio==="Talking to camera"||st.audio==="Voice-over";
+    if(talks){ h("5. What does she say?"); chips(MK_DIRECT.lines[st.goal], st.line, v=>{ st.line=v; });
+      const li=el("input"); li.type="text"; li.placeholder="✏️ Or write her own line"; li.maxLength=200; li.style.cssText="width:100%;font-size:13px;margin-top:4px"; li.value=MK_DIRECT.lines[st.goal].includes(st.line)?"":st.line; li.onchange=()=>{ st.line=li.value.trim(); draw(); }; w.append(li);
+      h("6. Her voice"); chips(MK_DIRECT.voices, st.voice, v=>{ st.voice=st.voice===v?"":v; }); }
+    if(!st.plays){ w.append(el("p","tiny","Pick how it plays out to see your shot card.")); return; }
+    // The director's shot card: the beats spread over the length.
+    const beats=st.plays.split(/,\s*(?:then\s+)?|\s+then\s+/i).map(b=>b.trim()).filter(Boolean).slice(0,4); const n=Math.max(beats.length,1), step=st.secs/n;
+    const timing=beats.map((b,i)=>Math.round(i*step)+"–"+Math.round((i+1)*step)+"s: "+b.replace(/^./,c=>c.toUpperCase())+(i===0&&talks&&st.line?" while she says her line":""));
+    const card=el("div","sb-card"); card.style.marginTop="10px"; const row=(k,v)=>{ const r=el("div","sb-line"); r.append(el("b",null,k)); r.append(el("span","tiny",v)); card.append(r); };
+    row("GOAL",st.goal); row("ACTION",st.plays); row("CAMERA","Vertical 9:16, steady, following her"); row("AUDIO",st.audio+(st.voice?" · "+st.voice+" voice":"")); if(talks&&st.line) row("LINE","\u201C"+st.line+"\u201D"); row("LENGTH",st.secs+" seconds · about "+Math.round(st.secs*4.1)+"¢"); row("TIMING",timing.join(" · "));
+    w.append(el("b",null,"Director's shot card"), card);
+    const say=el("span","tiny"); const ok=el("button","btn","✓ Approve and make it · about "+Math.round(st.secs*4.1)+"¢"); ok.type="button"; ok.style.marginTop="8px";
+    ok.onclick=async()=>{ if(talks && !st.line){ toast("Pick or write her line (step 5)."); return; }
+      const voice=st.voice?` Her voice: ${st.voice}.`:"", said=st.line.replace(/"/g,"'").replace(/[.!?…]+$/,"")+(/[?!]$/.test(st.line)?st.line.slice(-1):".");
+      const speak=st.audio==="Talking to camera"&&st.line?` She looks at the camera and says "${said}"${voice}`:st.audio==="Voice-over"&&st.line?` A voice-over in her voice says "${said}" while her lips stay closed.${voice}`:"";
+      const beatsSay=beats.map((b,i)=>Math.round(i*step)+"–"+Math.round((i+1)*step)+"s: she "+b.charAt(0).toLowerCase()+b.slice(1)+(i===0&&talks&&st.line?" while she says her line":""));
+      const motion=(`${beatsSay.join(". ")}.${speak}`).slice(0,600), engine=st.audio==="No audio"?"lite":"seedance_sound";
+      [...buttons()].forEach(b=>b.disabled=true); ok.disabled=true;
+      const r=await mkRun({ mode:"move", shoot_id:x.id, engine, motion, asmr:"", seconds:st.secs }, t=>{ say.textContent=t||""; });
+      [...buttons()].forEach(b=>b.disabled=false); ok.disabled=false;
+      if(r){ mkRefresh(); if(opt&&opt.onclip) opt.onclip(r); } };
+    w.append(ok, say); };
+  draw(); return w;
 }
 // Some ideas have blanks like [PRODUCT] or [OUTFIT]: ask for each one before making the picture.
 function mkFillBlanks(text){
@@ -3917,6 +4005,8 @@ function sbText(){ const f=sbFields(); return Object.keys(f).map(k=>{ const v=(s
 function sbSurprise(){ const g=sbPick(SBL.groups); sbS.g=g.id; sbS.place=sbPick(g.places); sbS.cap=sbPick(SBL.captures)[0]; sbS.moment=sbPick(sbMoments()); sbS.mood=sbPick(SBL.moods)[0]; sbS.vibe=Math.random()<.6?sbPick(SBL.vibes)[0]:null; sbS.outfit=null; sbS.story=sbPick(SBL.stories); sbS.edit={}; }
 function sbDraw(){
   const box=$("sbBox"); box.innerHTML="";
+  const tabs=el("div","chips sb-chips"); [["scene","🎬 Scene Builder"],["ugc","🛍️ UGC Brief"]].forEach(([k,t])=>{ const b=el("button","chip",t); b.type="button"; b.setAttribute("aria-pressed",String((sbS.mode||"scene")===k)); b.onclick=()=>{ sbS.mode=k; sbDraw(); }; tabs.append(b); }); box.append(tabs);
+  if(sbS.mode==="ugc"){ ugcDraw(box); return; }
   const head=el("div","sb-head"); head.append(el("h2",null,"🎬 Scene Builder")); box.append(head);
   box.append(el("p","tiny","Put your character anywhere: a marble kitchen, the Eiffel Tower, a Masai Mara safari, an Accra rooftop. Pick each part, check the preview, then make it. Tap 🎲 Surprise me for a fresh idea."));
   const who=el("p","tiny"); who.style.fontWeight="700"; who.textContent=scWho?"Starring: "+scWho.name+" (change who at the top of this page)":"Pick who's starring at the top of this page."; box.append(who);
@@ -3973,6 +4063,72 @@ function sbDraw(){
   const row=el("div","sb-row"); row.append(make("gpt","✨ Make it here","Best for landmarks and luxury · about 5¢"), make("","💰 Budget version","Google Nano Banana · about 2¢"));
   const cp=el("button","btn ghost","Copy for ChatGPT"); cp.type="button"; cp.dataset.label="Copy for ChatGPT"; cp.onclick=e=>{ if(!ready()) return; copyText((scWho?scWho.name+": "+(scWho.lock||"")+"\n\n":"")+sbText()+"\n\n"+sheetRule(scWho&&scWho.name), e.currentTarget); };
   row.append(cp); box.append(row, out);
+}
+// 🛍️ UGC Brief: paste what the brand asked for, pick the product, get 3 hooks and a shot list starring her with the real product.
+const UGC_FORMATS=[["","Let it choose"],["testimonial","Testimonial"],["problem","Problem and solution"],["unboxing","Unboxing"],["demo","Product demo"],["before_after","Before and after"],["tutorial","Tutorial"],["comparison","Comparison"],["first_try","First try reaction"],["routine","Routine"],["grwm","Get ready with me"],["day","Day in my life"],["shop_with_me","Shop with me"],["try_on","Try-on haul"],["skit","Skit"],["recipe","Recipe"],["slideshow","Slideshow"]];
+const ugc={ brief:"", format:"", pid:null, place:"", words:false, plan:null, hook:0, busy:false, secs:8 };
+async function ugcCall(body){ const { data } = await sb.auth.getSession(); const tok=data&&data.session?data.session.access_token:"";
+  const r=await fetch(SB_URL+"/functions/v1/ugc-brief",{ method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer "+tok, apikey:SB_KEY }, body:JSON.stringify(body) });
+  return r.json().catch(()=>({ error:"Couldn't reach the brief writer. Tap again." })); }
+function ugcDraw(box){
+  box.append(el("h2",null,"🛍️ UGC Brief"), el("p","tiny","Paste what the brand asked for, pick the product, and get 3 hooks plus a shot list starring your character holding the real product. Then make the pictures, or the whole video."));
+  const who=el("p","tiny"); who.style.fontWeight="700"; who.textContent=scWho?"Starring: "+scWho.name+" (change who at the top of this page)":"Pick who's starring at the top of this page."; box.append(who);
+  const step=t=>box.append(el("h3","sb-step",t));
+  step("1. The brand's brief");
+  const ta=el("textarea"); ta.rows=5; ta.maxLength=3000; ta.value=ugc.brief; ta.placeholder="Paste the brief here. Like: 30-second video for our vitamin C serum. Show it in a morning routine, mention it's gentle on sensitive skin, end with the 20% code."; ta.style.cssText="width:100%;box-sizing:border-box;border-radius:10px;padding:8px;font:inherit"; ta.oninput=()=>{ ugc.brief=ta.value; }; box.append(ta);
+  step("2. The format");
+  const fm=el("div","chips sb-chips"); UGC_FORMATS.forEach(([k,t])=>{ const b=el("button","chip",t); b.type="button"; b.setAttribute("aria-pressed",String(ugc.format===k)); b.onclick=()=>{ ugc.format=k; [...fm.children].forEach(c=>c.setAttribute("aria-pressed",String(c===b))); }; fm.append(b); }); box.append(fm);
+  step("3. The product");
+  const pr=el("div","chips sb-chips"); box.append(pr);
+  (async()=>{ if(!myProds || !myProds.length){ try{ const {data}=await sb.from("my_products").select("*").order("created_at",{ascending:false}); myProds=data||[]; }catch(e){ myProds=[]; } }
+    pr.innerHTML=""; const list=(myProds||[]);
+    list.forEach(p=>{ const b=el("button","chip",(p.image_path?"":"⚠️ ")+(p.title||"My product").slice(0,40)); b.type="button"; b.title=p.image_path?"":"Add a photo of this product in My Products first"; b.setAttribute("aria-pressed",String(ugc.pid===p.id)); b.onclick=()=>{ if(!p.image_path){ toast("Add a photo of this product in My Products first."); return; } ugc.pid=ugc.pid===p.id?null:p.id; ugc.pname=p.title||""; [...pr.children].forEach(c=>c.setAttribute("aria-pressed",String(c===b && ugc.pid===p.id))); }; pr.append(b); });
+    const add=el("a","chip","➕ Add a product (My Products)"); add.href="#myproducts"; add.style.textDecoration="none"; pr.append(add); })();
+  step("4. Where she films (optional)");
+  const pl=el("input"); pl.type="text"; pl.maxLength=300; pl.value=ugc.place; pl.placeholder="Like: bright bathroom vanity, morning light. Or leave it and the writer picks."; pl.style.cssText="width:100%"; pl.oninput=()=>{ ugc.place=pl.value; }; box.append(pl);
+  if(SBL){ const sug=el("div","chips sb-chips"); sug.style.marginTop="6px"; ["Spa bathroom","Vanity table","Marble kitchen island","Walk-in closet","Coffee shop window","Modern apartment","Passenger-seat selfie","Beach club daybed"].forEach(n=>{ const p=SBL.groups.flatMap(g=>g.places).find(x=>x[0]===n); if(!p) return; const b=el("button","chip",n); b.type="button"; b.onclick=()=>{ pl.value=p[0]+": "+p[1]; ugc.place=pl.value; }; sug.append(b); }); box.append(sug); }
+  const wl=el("label","cb-check"); const wc=el("input"); wc.type="checkbox"; wc.checked=ugc.words; wc.onchange=()=>{ ugc.words=wc.checked; }; wl.append(wc, " Also write the caption, hashtags and on-screen text"); wl.style.marginTop="10px"; box.append(wl);
+  const go=el("button","btn","✨ Build my shot list · free"); go.type="button"; go.style.marginTop="10px"; const say=el("span","tiny"); say.style.marginLeft="8px";
+  go.onclick=async()=>{ if(ugc.busy) return; if(!ugc.brief.trim() && !ugc.format){ toast("Paste the brief or pick a format."); return; } if(!ugc.pid){ toast("Pick the product (step 3)."); return; }
+    ugc.busy=true; go.disabled=true; say.textContent="Writing your hooks and shots… (about 20 seconds)";
+    const r=await ugcCall({ brief:ugc.brief, format:ugc.format, product:ugc.pname||"", place:ugc.place, star:scWho?scWho.name:"", words:ugc.words, shots:5 });
+    ugc.busy=false; go.disabled=false; say.textContent="";
+    if(!r||!r.ok){ mkErr((r&&r.error)||"Couldn't write it. Tap again."); return; } ugc.plan=r.plan; ugc.hook=0; sbDraw(); setTimeout(()=>{ const pc=$("ugcPlan"); if(pc) pc.scrollIntoView({behavior:"smooth",block:"start"}); },50); };
+  const row=el("div","sb-row"); row.append(go, say); box.append(row);
+  if(ugc.plan) ugcPlanDraw(box);
+}
+function ugcPlanDraw(box){
+  const P=ugc.plan, w=el("div","sb-card"); w.id="ugcPlan"; w.style.marginTop="14px";
+  w.append(el("h3",null,"Your shot list · "+(P.format||"UGC video")));
+  if(P.notes) w.append(el("p","tiny","Note: "+P.notes));
+  w.append(el("b",null,"Pick your hook (her first words):"));
+  const hk=el("div"); (P.hooks||[]).forEach((h,i)=>{ const l=el("label","cb-check"); const r=el("input"); r.type="radio"; r.name="ugcHook"; r.checked=i===ugc.hook; r.onchange=()=>{ ugc.hook=i; }; l.append(r," \u201C"+h+"\u201D"); hk.append(l); }); w.append(hk);
+  w.append(el("p","tiny","Where: "+(P.place||"")));
+  const shots=(P.shots||[]).map((s,i)=>({ ...s, line: i===0 && P.hooks && P.hooks[ugc.hook] ? P.hooks[ugc.hook] : s.line }));
+  shots.forEach((s,i)=>{ const c=el("div"); c.style.cssText="border-top:1px solid var(--line);padding-top:10px;margin-top:10px";
+    c.append(el("b",null,"Shot "+(i+1)+": "+s.title));
+    const t=el("textarea"); t.rows=3; t.value=s.picture; t.style.cssText="width:100%;box-sizing:border-box;border-radius:8px;padding:6px 8px;font:inherit;font-size:14px;margin-top:4px"; t.oninput=()=>{ P.shots[i].picture=t.value; }; c.append(t);
+    c.append(el("p","tiny","🎬 "+s.action+(s.line?" · 🗣️ \u201C"+s.line+"\u201D":"")+(s.onscreen?" · 📝 "+s.onscreen:"")));
+    const mk=el("button","btn ghost","✨ Make this picture · about 2¢"); mk.type="button"; const out=el("div");
+    mk.onclick=async()=>{ if(!scWho||!scWho.sheet_path){ toast("Pick who's starring (with a character sheet) at the top."); return; } mk.disabled=true; const keep=mk.textContent;
+      const r=await mkRun({ mode:"scene", character_id:scWho.id, product_id:ugc.pid, title:("UGC: "+(P.format||"")+" · "+s.title).slice(0,200), scene:(P.place?"SCENE: "+P.place+"\n":"")+"ACTION: "+P.shots[i].picture, category:"UGC Brief" }, x=>{ mk.textContent=x||keep; });
+      mk.disabled=false; mk.textContent=keep; if(!r||!r.url) return; const a=el("a"); a.href=r.url; a.target="_blank"; a.rel="noopener"; const im=el("img","mk-img"); im.src=r.url; im.alt=s.title; im.style.maxWidth="180px"; a.append(im); out.innerHTML=""; out.append(a); toast("Saved in My creations ✓"); };
+    c.append(mk, out); w.append(c); });
+  if(P.caption || (P.hashtags&&P.hashtags.length)){ const cap=(P.caption||"")+"\n\n"+(P.hashtags||[]).join(" "); w.append(el("b",null,"Caption")); const ct=el("textarea"); ct.rows=4; ct.value=cap.trim(); ct.style.cssText="width:100%;box-sizing:border-box;border-radius:8px;padding:6px 8px;font:inherit;font-size:14px"; w.append(ct);
+    const cc=el("button","btn ghost","Copy the caption"); cc.type="button"; cc.dataset.label="Copy the caption"; cc.onclick=e=>copyText(ct.value, e.currentTarget); w.append(cc); }
+  // The whole video: every shot becomes a picture with the product, then a clip with her line, joined into one video.
+  const n=shots.length, pick=el("select"); [5,8,10].forEach(v=>{ const o=el("option",null,v+" seconds a shot"); o.value=v; pick.append(o); }); pick.value=String(ugc.secs);
+  const cost=()=>{ const c=n*(2+Math.round(Number(pick.value)*4.1)); return c>=100?"$"+(c/100).toFixed(2):c+"¢"; };
+  const wb=el("button","btn","🎬 Make the whole video · about "+cost()); wb.type="button"; pick.onchange=()=>{ ugc.secs=Number(pick.value); wb.textContent="🎬 Make the whole video · about "+cost(); };
+  const ws=el("p","tiny"); let sure=false;
+  wb.onclick=async()=>{ if(!scWho||!scWho.sheet_path){ toast("Pick who's starring (with a character sheet) at the top."); return; } if(!kieKeyGet()){ mkNoKey(); return; }
+    if(!sure){ sure=true; wb.textContent="Tap again to start · about "+cost(); setTimeout(()=>{ sure=false; wb.textContent="🎬 Make the whole video · about "+cost(); },6000); return; }
+    wb.disabled=true; const res=await wholeCall({ action:"start", character_id:scWho.id, product_id:ugc.pid, seconds:Number(pick.value), title:("UGC: "+(P.format||"video")+" · "+scWho.name).slice(0,200), ref:"ugc-"+Date.now(),
+      scenes:shots.map((s,i)=>({ text:(P.place?"SCENE: "+P.place+"\n":"")+"ACTION: "+P.shots[i].picture, motion: s.line ? 'The person looks at the camera and says "'+s.line.replace(/"/g,"'")+'"'+(s.action?", then "+s.action.replace(/^The person /i,"").replace(/\.$/,""):"")+"." : s.action })) });
+    wb.disabled=false; sure=false; if(!res||!res.ok){ if(res&&res.error==="nokey") mkNoKey(); else mkErr((res&&res.error)||"Couldn't start it. Tap again."); wb.textContent="🎬 Make the whole video · about "+cost(); return; }
+    wb.hidden=true; ws.textContent="✓ Started. You can close this page: the studio makes every picture and clip, then joins them the next time Dream Cast Studio is open. It lands in My creations, under Finished videos."; toast("Started ✓"); };
+  const wr=el("div","sb-row"); wr.style.marginTop="14px"; wr.append(wb, pick); w.append(el("h3",null,"🎬 The whole video"), el("p","tiny","Every shot becomes a picture with your product, then a clip where she says her line, joined into one video with the AI-generated label. Brands and TikTok require AI disclosure, so say it's AI-made when you deliver or post."), wr, ws);
+  box.append(w);
 }
 function sheetRule(n){ n = n || "this person"; return `If my attached picture is a character sheet showing ${n} from several angles, it is the SAME person. Show only ONE ${n} in each picture.`; }
 function scShortOn(){ return !!($("scShort") && $("scShort").checked); }
