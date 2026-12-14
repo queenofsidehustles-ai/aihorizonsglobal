@@ -1,5 +1,6 @@
 // Dream Cast Studio v2, phase 1: make pictures right in the Studio (no ChatGPT, no copy-paste).
-// The member's own kie.ai key comes from her device with every request. It is used for that one call and never stored,
+// The member's own kie.ai key comes from her device with every request. It is used for that one call and never stored here
+// (the one exception is whole-video, which holds it locked for one Make the whole video and deletes it when done),
 // so she pays kie.ai directly and Monica never holds or carries anyone's credits.
 // Actions (POST JSON, member's Supabase login in the Authorization header):
 //   credit  {key}                                   → checks the key works and returns her kie.ai credit balance
@@ -171,16 +172,27 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
   if (req.method !== "POST") return out({ error: "POST only" }, 405);
 
-  // Who is asking: a signed-in Dream Cast Studio member.
-  const auth = req.headers.get("authorization") || "";
-  const { data: { user } } = await db.auth.getUser(auth.replace(/^Bearer\s+/i, ""));
-  if (!user) return out({ error: "Please sign in again." }, 401);
-  const asMember = createClient(URL_, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: auth } }, auth: { persistSession: false } });
-  const { data: member } = await asMember.rpc("is_member");
-  if (member !== true) return out({ error: "This is for Dream Cast Studio members." }, 403);
-  const uid = user.id;
-
   const a = await req.json().catch(() => ({})) as Record<string, unknown>;
+
+  // The whole-video runner (whole-video function) works for a member while her page is closed.
+  // It proves itself with the server's cron key, says which member, and may only start and check jobs.
+  // That member was checked when she tapped Make the whole video.
+  const cronKey = req.headers.get("x-cron-key") || "";
+  let uid = "", asMember: ReturnType<typeof createClient>;
+  const auth = req.headers.get("authorization") || "";
+  if (cronKey) {
+    const { data: k } = await db.from("hot_private").select("cron_key").eq("id", 1).maybeSingle();
+    if (!k || cronKey !== k.cron_key || !UUID.test(String(a.as_user || "")) || !["start", "check"].includes(String(a.action))) return out({ error: "Not allowed." }, 403);
+    uid = String(a.as_user); asMember = db;
+  } else {
+    // Who is asking: a signed-in Dream Cast Studio member.
+    const { data: { user } } = await db.auth.getUser(auth.replace(/^Bearer\s+/i, ""));
+    if (!user) return out({ error: "Please sign in again." }, 401);
+    asMember = createClient(URL_, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: auth } }, auth: { persistSession: false } });
+    const { data: member } = await asMember.rpc("is_member");
+    if (member !== true) return out({ error: "This is for Dream Cast Studio members." }, 403);
+    uid = user.id;
+  }
 
   // ---- set_face: pick one of her pictures as this character's face close-up (no kie.ai key needed) ----
   if (a.action === "set_face") {
