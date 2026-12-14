@@ -2406,8 +2406,8 @@ function srToolHow(t){ return t==="Flow" ? "In Google Flow: choose Video, Frames
   : "In your video tool: start a new video from this scene's picture (image to video), vertical 9:16, paste the film prompt, and generate."; }
 function srDirectorMsg(){
   const x=sr.cur, e=srEp(), tool=srTool(), name = tool==="Flow" ? "Google Flow" : tool==="Another tool" ? "my video tool" : tool;
-  const cast=(x.cast_list||[]).map(m=>{ const c=(sr.chars||[]).find(q=>q.status==="kept" && String(q.name).toLowerCase()===String(m.name).toLowerCase()); return `- ${m.name} (${m.role}): ${(c&&c.lock)||m.look||m.about||""}`; }).join("\n");
-  const shots=sr.scenes.map(s=>`SHOT ${String(s.n).padStart(2,"0")} · ${s.place||""}${s.who&&s.line&&!/^no one$/i.test(s.who)?` · ${s.who} says: "${s.line}"`:""}\nPICTURE: ${s.picture_path?"already made, it is on this scene's card in my Dream Cast Studio Story Room (open the picture on the card and download it)":"make it from this prompt: "+s.picture_prompt}\nCLIP PROMPT: ${s.film_prompt}`).join("\n\n");
+  const cast=(x.cast_list||[]).map(m=>{ const c=(sr.chars||[]).find(q=>q.status==="kept" && String(q.name).toLowerCase()===String(m.name).toLowerCase()); const vw=srVoiceWords(m.name); return `- ${m.name} (${m.role}): ${(c&&c.lock)||m.look||m.about||""}${vw?` VOICE: ${vw}`:""}`; }).join("\n");
+  const shots=sr.scenes.map(s=>`SHOT ${String(s.n).padStart(2,"0")} · ${s.place||""}${s.who&&s.line&&!/^no one$/i.test(s.who)?` · ${s.who} says: "${s.line}"`:""}\nPICTURE: ${s.picture_path?"already made, it is on this scene's card in my Dream Cast Studio Story Room (open the picture on the card and download it)":"make it from this prompt: "+s.picture_prompt}\nCLIP PROMPT: ${srFilmPrompt(s)}`).join("\n\n");
   return `Read my Story Studio instructions doc. Film Episode ${e.n} of my series "${x.title}" for me in ${name} (Director Mode). Tell me the cost in credits first and wait for my yes.${tool==="Flow"?"":"\nThis video tool is new for Director Mode. Go slowly, and ask me when a button is not where you expect."}\n\nThis is the episode packet from my Dream Cast Studio Story Room. Use the shots as written, in this order.\n\nLIKENESS LOCK (do this every time): for each person in a shot, attach a close-up of their face and a full-body picture cut from their character sheet (the biggest portrait and one full-length photo), not the whole sheet. The scene picture only sets the place and the light: add the line "Use the scene picture only for the place and light; face, hair and body come from the close-up and full-body pictures" to every clip prompt. Before filming, compare each scene picture with the sheets; if a face, skin tone, hair length or body is off, tell me so I remake that picture first. Film Shot 01 first and check the face before filming the rest.\n\nCAST\n${cast}\n\n${shots}\n\nWhen the clips are done, download them and name them Shot 01, Shot 02 and so on. Then tell me which ones to play and check (you can't hear sound, so I listen).\n\nTHEN FINISH THE EPISODE IN THIS SAME CHAT. When I say the clips look good, put Episode ${e.n} together. If you can't open my Downloads folder, ask me once to drag the clips into this chat.\n${srEditBody()}`;
 }
 function srEditMsg(){
@@ -2599,7 +2599,7 @@ function srDrawBoard(box){
     const d=el("div"); d.style.flex="1 1 340px"; d.append(el("div","sr-k","SCENE "+s.n)); d.append(el("div","sr-q",s.place||""));
     if(s.who && s.line && !/^no one$/i.test(s.who)){ const p=el("p"); p.style.margin="4px 0"; p.append(el("span","sr-pink",s.who+" says: "), "“"+s.line+"”"); d.append(p); }
     if(s.action) d.append(el("p","sr-hint",s.action));
-    if(!pnl && !here){ const fp=el("div","sr-prompt"); fp.style.marginTop="8px"; fp.append(el("b",null,"Film prompt: "), s.film_prompt||""); d.append(fp); }
+    if(!pnl && !here){ const fp=el("div","sr-prompt"); fp.style.marginTop="8px"; fp.append(el("b",null,"Film prompt: "), srFilmPrompt(s)); d.append(fp); }
     const cu=s.clip_path && sr.urls[s.clip_path] && sr.urls[s.clip_path].url;
     if(cu){ const v=el("video"); v.src=cu; v.controls=true; v.playsInline=true; v.muted=true; v.style.cssText="width:140px;border-radius:12px;display:block;margin-top:8px;background:#000"; d.append(Object.assign(el("p","sr-hint","🎥 Clip ready ✓"),{style:"margin-top:8px;font-weight:700;color:#1d7a46"}), v, zoomBtn(v)); if(here) d.append(srFixBox(x, e, s)); }
     const br=el("div","sr-row"); br.style.marginTop="10px"; const say=`Make scene ${s.n} of episode ${e.n} of ${x.title}`;
@@ -2608,7 +2608,7 @@ function srDrawBoard(box){
     if(here && url){ const fb=srBtn(s.clip_path?"🎥 Film it again":"🎥 Film just this one","line sm"); fb.onclick=()=>srFilmAll(x, e, [s], srFilmPrefs(x), fb, t=>{ fb.title=t; toast(t||"Done"); }); br.append(fb); }
     if(url){ const a=el("a","sr-btn line sm","Download picture"); a.href=url; a.download=`ep${e.n}-scene${s.n}`; a.target="_blank"; a.rel="noopener noreferrer"; br.append(a); }
     else br.append(srCopyBtn("Or in ChatGPT: copy", say, "line sm"));
-    if(!pnl && !here) br.append(srCopyBtn("Copy film prompt", s.film_prompt||"", "line sm"));
+    if(!pnl && !here) br.append(srCopyBtn("Copy film prompt", srFilmPrompt(s), "line sm"));
     const ck=el("label","sr-check"); if(pnl) ck.hidden=true; const inp=el("input"); inp.type="checkbox"; inp.checked=!!s.filmed; inp.onchange=async()=>{ s.filmed=inp.checked; await sb.from("story_scenes").update({ filmed:inp.checked }).eq("id", s.id); }; ck.append(inp,"Filmed"); br.append(ck);
     const pn=url && pcNote(x, e.n, s); if(pn) d.append(pn);
     d.append(br); c.append(pic,d); box.append(c); });
@@ -2990,6 +2990,9 @@ function srVoiceFor(name){
   const pool=VC_POOL[man?"Man":"Woman"][age], idx=Math.max(0,srSpeakers().indexOf(name));
   return { voice: pool[idx%pool.length], direction: vcDirection({ gender:man?"Man":"Woman", age, accent:"American", tone:age==="Kid"?"Playful":"Warm" }), ok:false, ch, man };
 }
+// Her saved voice as words, for Flow and other video apps (they make their own voices, so we send the accent and tone).
+function srVoiceWords(who){ if(!who||/^no one$/i.test(who)) return ""; const v=srVoiceFor(who); if(!v.ok) return ""; return String(v.direction||"").replace(/^Say this (in the voice of|as) /i,"").replace(/\s+/g," ").trim(); }
+function srFilmPrompt(s){ const fp=s.film_prompt||"", vw=s.line?srVoiceWords(s.who):""; if(!vw || fp.includes(vw)) return fp; return fp+`\n${s.who}'s voice: ${vw}`; }
 function srSpeakers(){ const out=[]; sr.scenes.forEach(s=>{ if(s.who && s.line && !/^no one$/i.test(s.who) && !out.includes(s.who)) out.push(s.who); }); return out; }
 // Finished episodes are saved to the member's studio (my-videos bucket), so they are there on any device, any day.
 const EP_BUCKET="my-videos";
@@ -4732,7 +4735,7 @@ function vcOpen(c, onSaved){
     wrap.append(cs); return wrap; };
   const draw=()=>{
     box.innerHTML="";
-    box.append(el("h2",null,"🎙 "+c.name+"'s voice"), el("p","tiny","Pick who "+(st.gender==="Man"?"he":"she")+" sounds like, hear 4 voices, and keep the one you love. "+(st.gender==="Man"?"He":"She")+" will sound the same in every episode."));
+    box.append(el("h2",null,"🎙 "+c.name+"'s voice"), el("p","tiny","Pick who "+(st.gender==="Man"?"he":"she")+" sounds like, hear 4 voices, and keep the one you love. "+(st.gender==="Man"?"He":"She")+" will sound the same in every episode."), el("p","tiny","Story Panels uses this exact voice. Flow and other video apps make their own voices. For those, we send the accent and tone, so the voice comes out close, not exact."));
     // key
     const kb=el("div","vc-key"), has=!!vcKeyGet();
     if(has){ kb.append(el("span","tiny","✓ Your Google voice key is saved on this device. ")); const ch=el("button","btn ghost","Change key"); ch.type="button"; ch.style.padding="2px 8px"; ch.style.fontSize="12px"; ch.onclick=()=>{ vcKeySet(""); draw(); }; kb.append(ch); }

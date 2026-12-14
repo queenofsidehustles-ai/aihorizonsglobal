@@ -105,7 +105,9 @@ const FIXES: [string, string][] = [
   ["Two of her", "Show only ONE of her. My reference is a character sheet of the same person from several angles, not several people."],
 ];
 
-type Char = { id: string; name: string; lock: string; status?: string; start_prompt?: string | null; sheet_path?: string | null; face_path?: string | null };
+type Char = { id: string; name: string; lock: string; status?: string; start_prompt?: string | null; sheet_path?: string | null; face_path?: string | null; voice?: { direction?: string } | null };
+// A saved voice as words a video app can follow (Flow and others make their own voices; this keeps the accent and tone the same).
+function voiceWords(c?: Char | null): string { const d = String(c?.voice?.direction || "").replace(/^Say this (in the voice of|as) /i, "").replace(/\s+/g, " ").trim(); return d.slice(0, 300); }
 const R = { readOnlyHint: true, destructiveHint: false, openWorldHint: false };
 const W = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false };
 
@@ -477,7 +479,7 @@ Show it to her in a warm, easy-to-read way (title, logline, cast, then the episo
       return `Storyboard for "${sr.title}", episode ${n}: ${ep.title} (series_id ${sr.id}).
 Series: ${sr.logline}
 Setting: ${clip(sr.choices?.place, 60) || "as in the story"}. Feel: ${listOf(sr.choices?.feel) || "as in the story"}.
-Cast:\n${sr.cast_list.map((c) => { const saved = chars.find((x) => x.name.toLowerCase() === c.name.toLowerCase()); const look = saved ? saved.lock : c.look; return `- ${c.name} (${c.role}): ${c.about}${look ? ` Look${saved ? " (she designed this one, use it exactly)" : ""}: ${look}` : ""}`; }).join("\n")}
+Cast:\n${sr.cast_list.map((c) => { const saved = chars.find((x) => x.name.toLowerCase() === c.name.toLowerCase()); const look = saved ? saved.lock : c.look; const vw = voiceWords(saved); return `- ${c.name} (${c.role}): ${c.about}${look ? ` Look${saved ? " (she designed this one, use it exactly)" : ""}: ${look}` : ""}${vw ? ` Voice: ${vw}` : ""}`; }).join("\n")}
 ${prev ? `Last episode ended: ${prev.cliffhanger}\n` : ""}This episode: ${ep.hook}
 It must end on: ${ep.cliffhanger}${kids ? `
 THIS IS A CARTOON SHOW FOR YOUNG CHILDREN: gentle, kind, funny, simple words. No violence, scary moments, romance or bathroom scenes. Children are always cartoons, fully dressed in their everyday outfits. Say "cartoon girl" or "cartoon boy" in every picture_prompt and film_prompt that shows a child.` : ""}
@@ -490,7 +492,7 @@ ${narrated(sr) ? `NARRATED STORY: ${sr.cast_list[0]?.name || "the lead"} tells t
 - picture_prompt: the ${panels(sr) ? "panel picture" : "starting still for the clip"}. Vertical 9:16. Style: ${STYLE[lookOf(sr)]} Name who is in it, what they wear, where they are and the moment, with a clear emotion on the speaker's face. One or two people at most. Say what each person holds and in which hand (a glass in one hand, a fork in the other), and what is on the table or around them, so nothing is left to guess. Describe the same place with the same words in every scene. When two people face each other across a counter, table or desk, say which side each one is on and what is behind them (the customer has the street behind her, the shopkeeper has his shelves), so the two shots cut together. If the moment could be mistaken for something else, rule it out (a pregnancy announcement at dinner: no cake, no candles). Family, staff or crowds are background only: soft focus or turned away. No text, speech bubbles, logos or watermarks.
 - film_prompt: ${panels(sr) ? "(Story Panels: still write it, in case she films it later) " : ""}for ${panels(sr) ? "a video app" : tool}, starting from that picture: vertical 9:16, 8 seconds, the small real movements that happen, a slow camera move, and who says the line in quotes. Natural background sound, no music, no text on screen. Under 70 words, then end it with these STRICT RULES lines word for word (they don't count toward the 70):
 ${((r: string) => kids ? r.replace("- Real skin texture with visible pores. No airbrushed or plastic look.", "- Everyone stays a 3D animated cartoon in the same style, never realistic.").replace("outfit, makeup and jewelry", "outfit") : r)(STRICT({ who: "characters", people: "the characters named in this scene", talk: "maybe" }).replace("Same characters from start to finish", "Each character stays the same from start to finish"))}
-Every character keeps the same natural accent in every scene.
+When a character in the cast list has a Voice line, every film_prompt where they speak describes their voice with those same words, right after their line (the video app makes its own voices, so this is how the accent and tone stay the same). Everyone else keeps the same natural accent in every scene.
 ${kids ? "The last scene shows the lesson and ends happy." : "The last scene lands the cliffhanger."}
 
 Show her the scenes as a short numbered TEXT list (place, who says what): no pictures, thumbnails or web images, and no web search. Then right away call save_storyboard with series_id "${sr.id}", episode ${n} and all the scenes, so the scene cards show in her HQ. After it saves, say: "Episode ${n}'s storyboard is in your Story Room ✓ Want the scene pictures? Attach your character sheets and say 'Make scene 1'."`;
@@ -951,7 +953,7 @@ async function studioWrite(req: Request): Promise<Response> {
   const kind = a.action === "storyboard" ? "board" : a.action === "write_series" ? "series" : "";
   if (!kind) return json({ error: "Unknown action." }, 400);
   if (!cleanKey(a.key)) return json({ error: "nokey", left });
-  const { data: cdata } = await db.from("characters").select("id,name,lock,status,start_prompt,sheet_path,face_path").eq("user_id", uid).order("created_at");
+  const { data: cdata } = await db.from("characters").select("id,name,lock,status,start_prompt,sheet_path,face_path,voice").eq("user_id", uid).order("created_at");
   const chars = (cdata || []) as Char[];
   let brief = "", tool = "", sid = String(a.series_id || ""), epn = 0;
   if (kind === "series") {
@@ -1004,7 +1006,7 @@ Deno.serve(async (req) => {
   let chars: Char[] | null = null;
   const loadChars = async () => {
     if (chars) return chars;
-    const { data } = await db.from("characters").select("id,name,lock,status,start_prompt,sheet_path,face_path").eq("user_id", krow.user_id).order("created_at");
+    const { data } = await db.from("characters").select("id,name,lock,status,start_prompt,sheet_path,face_path,voice").eq("user_id", krow.user_id).order("created_at");
     chars = ((data || []) as Char[]).filter((c) => !isKid(c.lock)); // cartoon kids are made in the studio only, where the rules are checked
     db.from("dreamcast_keys").update({ last_used_at: new Date().toISOString() }).eq("key", key).then(() => {});
     return chars;

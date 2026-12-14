@@ -448,7 +448,9 @@ Reply with ONLY this JSON: {"people":[{"name":"","picture":"","sheet":"","match"
     if (!sc) return out({ error: "That scene isn't saved yet. Refresh and try again." }, 404);
     if (!sc.picture_path) return out({ error: `Scene ${n} needs its picture first.` });
     const { data: sr } = await db.from("story_series").select("choices,cast_list").eq("id", sid).eq("user_id", uid).maybeSingle();
-    const { data: chars } = await db.from("characters").select("name,lock").eq("user_id", uid) as { data: { name: string; lock: string }[] | null };
+    let cv: any = await db.from("characters").select("name,lock,voice").eq("user_id", uid);
+    if (cv.error) cv = await db.from("characters").select("name,lock").eq("user_id", uid); // before the voice column
+    const chars = (cv.data || null) as { name: string; lock: string; voice?: { direction?: string } | null }[] | null;
     const choices = (sr?.choices || null) as Record<string, unknown> | null, kids = isKidsShow(choices) || kidIn(sceneCast((sr?.cast_list || []) as CastMember[], sc), chars);
     const stop = kidStop(uid, choices, kids, [sc.action, sc.line, sc.film_prompt]);
     if (stop) return out({ error: stop });
@@ -456,6 +458,10 @@ Reply with ONLY this JSON: {"people":[{"name":"","picture":"","sheet":"","match"
     const engine = a.engine === "veo" ? "veo" : a.engine === "sound" ? "sound" : "lite", sound = engine !== "lite";
     const want = Number(a.seconds); const secs = Number.isFinite(want) && want > 0 ? Math.max(4, Math.min(15, Math.round(want))) : 5;
     const speaks = sc.who && sc.line && !/^no one$/i.test(String(sc.who));
+    // Her saved voice for the speaker, as words: the video model makes its own voice, so this keeps the accent and tone the same.
+    const sw = String(sc.who || "").trim().toLowerCase(), sf = sw.split(/\s+/)[0];
+    const spk = speaks && chars ? (chars.find((c) => c.name.toLowerCase() === sw) || chars.find((c) => c.name.toLowerCase().split(/\s+/)[0] === sf)) : null;
+    const vw = kids ? "" : String(spk?.voice?.direction || "").replace(/^Say this (in the voice of|as) /i, "").replace(/\s+/g, " ").trim().slice(0, 300);
     // Fix my clip: the member's picks, as plain lines. They come first so the short silent prompt never cuts them off.
     const fixes = (Array.isArray(sc.film_fix) ? sc.film_fix : []).map((k: string) => FIXES[k]).filter(Boolean).filter((t: string) => sound || t !== FIXES.words).join(" ");
     // Smooth cuts: when the next scene is in the same place and has its picture, this clip ends right on it.
@@ -468,7 +474,7 @@ Reply with ONLY this JSON: {"people":[{"name":"","picture":"","sheet":"","match"
     const what = clip(sc.film_prompt || sc.action, sound ? 1200 : Math.max(120, 300 - fixes.length));
     const keep = "Keep everyone exactly as in the picture: same faces, skin tone, hair, bodies and outfits. Same place and light. No extra people. Each hand has five fingers. Nothing warps. No text or captions on screen.";
     const prompt = sound
-      ? `${kids ? `${KID_FILM} ` : ""}${fixes ? `${fixes} ` : ""}Vertical 9:16 video starting from this exact picture. ${what}${speaks ? ` ${clip(sc.who, 60)} says: "${clip(sc.line, 300).replace(/"/g, "'")}" in a ${kids ? "cheerful cartoon" : "natural"} voice, lips in sync. Only ${clip(sc.who, 60)} speaks; everyone else keeps their lips still.` : " No one speaks."} ${ending} ${keep} Natural room sound, no music.`
+      ? `${kids ? `${KID_FILM} ` : ""}${fixes ? `${fixes} ` : ""}Vertical 9:16 video starting from this exact picture. ${what}${speaks ? ` ${clip(sc.who, 60)} says: "${clip(sc.line, 300).replace(/"/g, "'")}" ${vw ? `Voice: ${vw}` : `in a ${kids ? "cheerful cartoon" : "natural"} voice.`} Lips in sync. Only ${clip(sc.who, 60)} speaks; everyone else keeps their lips still.` : " No one speaks."} ${ending} ${keep} Natural room sound, no music.`
       : `${kids ? `${KID_FILM} ` : ""}${fixes ? `${fixes} ` : ""}${what} ${fixes.includes("tripod") ? "" : "Slow gentle camera movement. "}${ending} ${keep} No one talks.`.slice(0, 640);
     const input = engine === "veo"
       ? { prompt, image_urls: last ? [u, last] : [u], aspect_ratio: "9:16", generation_type: "FIRST_AND_LAST_FRAMES_2_VIDEO", enable_translation: false }
