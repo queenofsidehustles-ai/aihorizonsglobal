@@ -497,6 +497,23 @@ ${JSON.stringify(PICKS)}`;
         : kid ? kidScene(c, scene, !!f)
         : `${refLock(c, !!f)}\n\nSCENE: ${scene}. Fill in natural, believable details (setting, light, pose, expression) that fit this scene.${model === GPT_MODEL ? `\n\nThe attached pictures of ${c.name} are the truth. If the written description disagrees with them (face shape, skin tone, age, hair), follow the pictures.` : ""}${prod ? "\n\nTHE PRODUCT: the last attached picture is the real product. Show this exact product: same shape, colors, label, logo and packaging. Do not change, redesign or invent the product or the words on it." : ""}\n\n${await avoidText()}`;
       prompt += fixOf;
+      // Two of her characters in one picture (Viral Drops "Who else is in it?"): both faces and sheets go along, in order.
+      const coId = String(a.co_id || "");
+      if (UUID.test(coId) && coId !== c.id && !noChar && !kid && !prod && !fixOf) {
+        const { data: c2 } = await db.from("characters").select("id,name,lock,status,start_prompt,sheet_path,face_path").eq("id", coId).eq("user_id", uid).maybeSingle() as { data: Char | null };
+        if (!c2) return out({ error: "I couldn't find the second character. Refresh and try again." }, 404);
+        if (!c2.sheet_path) return out({ error: `${c2.name} needs a character sheet first (Step 1).` });
+        if (await kidChar(uid, c2)) return out({ error: "Two-person pictures are for grown-up characters only." });
+        const s2 = await signed("character-sheets", c2.sheet_path), f2 = c2.face_path ? await signed("scene-pictures", c2.face_path) : null;
+        if (!s2) return out({ error: `Couldn't reach ${c2.name}'s sheet. Tap again.` });
+        const sheet1 = images[images.length - 1], face1 = images.length > 1 ? images[0] : null, refs: string[] = [];
+        images = [];
+        const add = (u: string | null, t: string) => { if (u) { images.push(u); refs.push(`Picture ${images.length}: ${t}`); } };
+        add(face1, `a close-up of ${c.name}'s face.`); add(sheet1, `${c.name}'s character sheet (several angles of the same one person).`);
+        add(f2, `a close-up of ${c2.name}'s face.`); add(s2, `${c2.name}'s character sheet (several angles of the same one person).`);
+        prompt = `ATTACHED PICTURES, in order:\n${refs.join("\n")}\nThe close-ups and sheets are the truth for each person: copy each face shape, eyes, nose, lips, skin tone, hair, age and build exactly. If any written words disagree with them, follow the pictures. Do not beautify, lighten skin, slim, or change anyone's age. Sheets never set the clothes: dress both people for the scene.\n\nWho is in it (show each of them exactly once, both clearly visible, and nobody else in front):\n- ${c.name}: ${clip(c.lock, 700)}\n- ${c2.name}: ${clip(c2.lock, 700)}\n\nSCENE: ${scene}\nIn this scene, "the character" means ${c.name}. The other person, friend, partner or second person in the scene is ${c2.name}.\n\nFill in natural, believable details (setting, light, pose, expression). Real, unretouched photo look. Vertical 9:16. No text, logos or watermarks, and no real brand names on anything.`;
+        job.changes = `with ${c2.name}`;
+      }
     }
 
     if (!input && (model === GPT_MODEL || model === GPT_TEXT)) input = { prompt: prompt.slice(0, 20000), ...(images.length ? { input_urls: images } : {}), aspect_ratio: ratio, resolution: "1K", quality: "high", output_format: "png" };
