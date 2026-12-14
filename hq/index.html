@@ -121,6 +121,13 @@ body.dc .dcbar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:50;ju
 .keys-start.all-set{border-color:rgba(15,107,58,.45);background:rgba(15,107,58,.06)}
 .keys-start .btn{font-size:16px;padding:12px 20px}
 #nav a[data-keys] small{font-size:11px;margin-left:4px;opacity:.85}
+.rail details.navgrp>summary{display:flex;align-items:center;gap:10px;padding:11px 14px;border-radius:12px;color:var(--muted);font-weight:600;border:1px solid transparent;cursor:pointer;list-style:none}
+.rail details.navgrp>summary::-webkit-details-marker{display:none}
+.rail details.navgrp>summary::after{content:"▾";margin-left:auto;font-size:12px;opacity:.7;transition:transform .15s}
+.rail details.navgrp[open]>summary::after{transform:rotate(180deg)}
+.rail details.navgrp>summary .ic{font-family:var(--mono);color:var(--neon);width:18px;text-align:center}
+.rail details.navgrp.on>summary{color:var(--fg)}
+.rail .navsub{display:flex;flex-direction:column;gap:6px;margin:4px 0 0 14px;padding-left:8px;border-left:1px solid rgba(127,127,127,.25)}
 .vc-key .key-where{margin:4px 0 8px;padding:8px 10px;border-radius:10px;background:rgba(255,95,162,.10);font-size:13px}
 .dcbar a.on{background:rgba(255,95,162,.18);color:#fff}
 .dcbar a:hover,.dcbar button:hover{background:rgba(255,255,255,.08)}
@@ -280,6 +287,7 @@ body.cb-on .side,body.wide .side{display:none}
 /* ---- Two doors + Live Office (Nov 24) ---- */
 .navlbl{font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);padding:12px 14px 2px;opacity:.85}
 @media (max-width:980px){.navlbl{display:none}}
+@media (max-width:980px){.rail details.navgrp{display:flex;align-items:center;flex:none}.rail details.navgrp>summary{white-space:nowrap}.rail .navsub{flex-direction:row;margin:0 0 0 4px;padding-left:6px}}
 .navlbl.biz{color:var(--neon)}.navlbl.dc{color:#ff8fd2}
 .rail a.dcnav .ic{color:#ff8fd2}
 .doors{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
@@ -287,7 +295,7 @@ body.cb-on .side,body.wide .side{display:none}
 @media (max-width:860px){.doors.three{grid-template-columns:1fr}}
 .home-bonus{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-top:14px}
 .home-view{margin-top:16px}
-body.only-dc .navlbl.biz,body.only-dc #nav a.biznav,body.only-biz .navlbl.dc,body.only-biz #nav a.dcnav{display:none}
+body.only-dc .navlbl.biz,body.only-dc #nav a.biznav,body.only-biz .navlbl.dc,body.only-biz #nav a.dcnav,body.only-biz #nav details.dcnav{display:none}
 @media (max-width:720px){.doors{grid-template-columns:1fr}}
 .door{display:flex;flex-direction:column;gap:10px;padding:22px;border-radius:20px;text-decoration:none;color:var(--fg);min-height:240px;transition:transform .15s,box-shadow .2s}
 .door:hover{transform:translateY(-2px)}
@@ -606,21 +614,24 @@ body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#
     <a href="#kit" data-view="kit" class="biznav"><span class="ic">▣</span>Team Installer</a>
     <div class="navlbl dc">Dream Cast · make my content</div>
     <a href="#classroom" data-view="classroom" class="dcnav"><span class="ic">▶</span>Classroom</a>
-    <a href="#keys" data-keys class="dcnav"><span class="ic">🔑</span>My keys<small id="keysNavSt"></small></a>
     <a href="#cast" data-view="cast" data-views="cast builder" class="dcnav"><span class="ic">1</span>My cast</a>
     <a href="#drops" data-view="drops" data-views="drops scenes" class="dcnav"><span class="ic">2</span>Make pictures</a>
     <a href="#creations" data-view="creations" data-views="creations series" class="dcnav"><span class="ic">3</span>My creations</a>
     <a href="#story" data-view="story" class="dcnav"><span class="ic">4</span>Story Room</a>
     <a href="#myproducts" data-view="myproducts" class="dcnav"><span class="ic">📦</span>My Products</a>
-    <a href="#products" data-view="products" class="dcnav"><span class="ic">🛍</span>Shop Trends</a>
-    <a href="#viral" data-view="viral" class="dcnav"><span class="ic">🔥</span>Viral Drops <small style="font-size:11px;opacity:.7">· soon</small></a>
-    <a href="#dckit" data-view="dckit" class="dcnav"><span class="ic">✧</span>Dream Cast Installer</a>
+    <a href="#products" data-view="products" data-views="products viral" class="dcnav"><span class="ic">🔥</span>Trends</a>
+    <details class="navgrp dcnav" id="setupNav"><summary><span class="ic">⚙️</span>Setup</summary><div class="navsub">
+      <a href="#keys" data-keys><span class="ic">🔑</span>My keys<small id="keysNavSt"></small></a>
+      <a href="#dckit" data-view="dckit"><span class="ic">✧</span>Dream Cast Installer</a>
+    </div></details>
     <div class="navlbl">Together</div>
     <a href="#community" data-view="community"><span class="ic">◉</span>Community</a>
     <a href="#help" data-view="help"><span class="ic">?</span>Help desk</a>
     <a href="#store" data-view="store"><span class="ic">⬡</span>Add-on store</a>
-    <a href="#host" data-view="host" id="hostNav" hidden><span class="ic">★</span>Host panel</a>
-    <a href="/partners/" id="affNav" data-view="partners" target="_blank" rel="noopener" hidden><span class="ic">💸</span>Affiliates</a>
+    <details class="navgrp" id="adminNav" hidden><summary><span class="ic">🔒</span><span id="adminNavT">Admin</span></summary><div class="navsub">
+      <a href="#host" data-view="host" id="hostNav" hidden><span class="ic">★</span>Host panel</a>
+      <a href="/partners/" id="affNav" data-view="partners" target="_blank" rel="noopener" hidden><span class="ic">💸</span>Affiliates</a>
+    </div></details>
   </nav></aside>
 
   <main class="main" id="main">
@@ -1578,7 +1589,7 @@ body.lite .cb .tiny{font-size:13px}
     <!-- HELP -->
     <!-- VIRAL DROPS -->
     <section data-pane="viral" hidden>
-      <div class="hero"><div class="eyebrow">● Dream Cast · Viral Drops</div><h1>What's going viral, and why</h1><p>See which videos are blowing up this week, learn why they worked, and make your own version with your character. <span class="tiny" id="vdWhen"></span></p></div>
+      <div class="hero"><div class="chips" data-trendtabs hidden style="margin-bottom:10px"></div><div class="eyebrow">● Dream Cast · Trends</div><h1>What's going viral, and why</h1><p>See which videos are blowing up this week, learn why they worked, and make your own version with your character. <span class="tiny" id="vdWhen"></span></p></div>
       <div class="panel" id="vdAdmin" hidden style="margin-bottom:12px;border:2px solid #ffd34d">
         <div class="dc-pre">Only you see this</div>
         <p class="tiny" style="margin:4px 0 8px"><b>Paused: members see "Coming soon".</b> All 8 niches, up to about $5 on Apify per refresh (about $20 a month for weekly updates). When your Apify limit has room, tap Refresh now to fill the list, then ask Claude to switch Viral Drops back on (that also restarts the Sunday updates).</p>
@@ -1660,7 +1671,7 @@ body.lite .cb .tiny{font-size:13px}
 
     <!-- HOT PRODUCTS -->
     <section data-pane="products" hidden>
-      <div class="hero"><div class="eyebrow">● Dream Cast · Hot Products</div><h1>What's selling on TikTok Shop</h1><p>The top 25 sellers in each category, updated every week. Pick one, add it to your products, and let Dream Cast make the video. <span class="tiny" id="hpWhen"></span></p></div>
+      <div class="hero"><div class="chips" data-trendtabs hidden style="margin-bottom:10px"></div><div class="eyebrow">● Dream Cast · Trends</div><h1>What's selling on TikTok Shop</h1><p>The top 25 sellers in each category, updated every week. Pick one, add it to your products, and let Dream Cast make the video. <span class="tiny" id="hpWhen"></span></p></div>
       <div class="panel" id="hpAdmin" hidden style="margin-bottom:12px;border:2px solid #ffd34d">
         <div class="dc-pre">Only you see this</div>
         <p class="tiny" style="margin:4px 0 8px">The list updates by itself once a day. Tap below to update it right now (about 2 minutes, about 70¢).</p>
@@ -1851,9 +1862,9 @@ async function boot(session){
   const { data, error } = await sb.rpc("my_access");
   const acc = (data && data[0]) || {};
   if(error || !acc.member){ $("pendingEmail").textContent = me.email; $("gatePending").hidden=false; $("statusText").textContent="ACCESS PENDING"; return; }
-  isHost = !!acc.host; $("hostNav").hidden = !isHost; $("affNav").hidden = !isHost;
+  isHost = !!acc.host; $("hostNav").hidden = !isHost; $("affNav").hidden = !isHost; $("adminNav").hidden = !isHost;
   try{ const { data:cs } = await sb.rpc("can_set_samples"); canSample = cs===true; }catch(e){ canSample = isHost; }
-  if(isHost){ sb.from("help_requests").select("id",{count:"exact",head:true}).eq("status","open").then(({count})=>{ if(count){ $("hostNav").lastChild.textContent = "Host panel ("+count+")"; toast(count+" help request"+(count>1?"s":"")+" waiting for you"); } }); }
+  if(isHost){ sb.from("help_requests").select("id",{count:"exact",head:true}).eq("status","open").then(({count})=>{ if(count){ $("hostNav").lastChild.textContent = "Host panel ("+count+")"; $("adminNavT").textContent = "Admin ("+count+")"; toast(count+" help request"+(count>1?"s":"")+" waiting for you"); } }); }
   $("app").hidden=false; $("statusText").textContent= hqView==="dc" ? "STUDIO OPEN" : "COMMAND DECK ONLINE";
   await ensureMe(); setupCommunity(); loadWaits(); await viewInit(); route();
 }
@@ -1914,7 +1925,7 @@ function viewApply(){
   const bt=document.querySelector(".brand .t"); if(bt) bt.textContent = hqView==="dc" ? "DREAM CAST" : "SOS HQ"; document.title = hqView==="dc" ? "Dream Cast Studio" : "SOS HQ";
   const stx=$("statusText"); if(stx && !$("app").hidden) stx.textContent = hqView==="dc" ? "STUDIO OPEN" : "COMMAND DECK ONLINE";
   const nav=$("nav"), biz=nav.querySelector(".navlbl.biz"), dcl=nav.querySelector(".navlbl.dc"), anchor=nav.querySelector('a[data-view="community"]').previousElementSibling;
-  const dcNodes=[dcl, ...nav.querySelectorAll("a.dcnav")], bizNodes=[biz, ...nav.querySelectorAll("a.biznav")];
+  const dcNodes=[dcl, ...nav.querySelectorAll("a.dcnav, details.dcnav")], bizNodes=[biz, ...nav.querySelectorAll("a.biznav")];
   [...(hqView==="biz" ? bizNodes : dcNodes), ...(hqView==="biz" ? dcNodes : bizNodes)].forEach(n=>{ if(n) nav.insertBefore(n, anchor); });
   $("homeDoors").hidden = $("homeDoorsNote").hidden = hqView==="dc" || hqView==="biz";
   $("homeDc").hidden = hqView!=="dc"; $("homeBiz").hidden = hqView!=="biz"; $("homeView").hidden = !hqView;
@@ -1950,6 +1961,8 @@ function route(){
   if(!document.querySelector(`[data-pane="${v}"]`) || (v==="host" && !isHost)) v = "home";
   document.querySelectorAll("[data-pane]").forEach(p => p.hidden = p.dataset.pane !== v);
   document.querySelectorAll("#nav a").forEach(a => a.classList.toggle("on", (a.dataset.views||a.dataset.view||"").split(" ").includes(v)));
+  document.querySelectorAll("#nav details.navgrp").forEach(d=>{ const on=!!d.querySelector("a.on"); d.classList.toggle("on", on); if(on) d.open=true; });
+  if(v==="products" || v==="viral") trendTabs(v);
   drawStudioTabs(v);
   document.body.classList.toggle("cb-on", v==="builder");
   document.body.classList.toggle("wide", v==="drops" || v==="scenes" || v==="creations" || v==="cast");
@@ -3442,6 +3455,11 @@ const VD_GO={story:["#story","Story Room"], drops:["#drops","Make pictures"], pr
 const vdN=n=>n==null?"–":Number(n)>=1e6?(Math.round(Number(n)/1e5)/10)+"M":fmtN(n);
 function vdAgo(t){ if(!t) return ""; const d=Math.round((Date.now()-Date.parse(t))/864e5); return d<=0?"today":d===1?"1 day ago":d+" days ago"; }
 const VIRAL_SOON = true;
+// Trends = Shop Trends + Viral Drops under one menu item, as two tabs. While VIRAL_SOON, the viral tab says "soon" and shows Coming soon.
+function trendTabs(v){
+  document.querySelectorAll("[data-trendtabs]").forEach(box=>{ box.innerHTML=""; box.hidden=false;
+    [["products","🛍 What's selling"],["viral","🔥 What's going viral"+(VIRAL_SOON?" · soon":"")]].forEach(([k,t])=>{ const b=el("a","chip",t); b.href="#"+k; b.setAttribute("aria-pressed", k===v); box.append(b); }); });
+}
 async function loadViral(){
   $("vdAdmin").hidden=!isHost; if(isHost) vdAdminStatus();
   // Viral Drops is paused until the Apify budget allows weekly refreshes. Flip VIRAL_SOON to false to open it.
@@ -5425,7 +5443,7 @@ body.dm-open #dmRing,body.dm-open #dmHint,body.dm-touring #dmRing,body.dm-tourin
     builder:{name:"Make your character", lessons:[2,6], tours:["character","connect"]},
     drops:{name:"Make pictures (Scene Drops)", lessons:[3], tours:["drops"]}, scenes:{name:"Post ideas", lessons:[3], tours:["scenes"]},
     creations:{name:"My creations", lessons:[4], tours:["creations"]}, series:{name:"Make it move", lessons:[4], tours:["series"]},
-    products:{name:"Shop Trends", lessons:[5], tours:["products"]}, myproducts:{name:"My Products", lessons:[5], tours:["myproducts"]},
+    products:{name:"Trends", lessons:[5], tours:["products"]}, myproducts:{name:"My Products", lessons:[5], tours:["myproducts"]},
     viral:{name:"Viral Drops", lessons:[], tours:["viral"]},
     story:{name:"Story Room", lessons:[7,8,9], tours:["story"]},
     dckit:{name:"Dream Cast Installer", lessons:[11,12], tours:["dckit"]}
@@ -5527,7 +5545,7 @@ body.dm-open #dmRing,body.dm-open #dmHint,body.dm-touring #dmRing,body.dm-tourin
       {find:()=>$("mpAdd"), done:()=>myProds.length>0, text:"Tap Save product."},
       {find:()=>vis($("hpMakeHere"))?$("hpMakeHere"):q("button","Make a video"), text:()=>vis($("hpMakeHere"))?"Pick a style, then tap ✨ Make the picture.":"Tap 🎬 Make a video on your product."}
     ]},
-    products:{title:"Shop Trends", steps:()=>[
+    products:{title:"Trends", steps:()=>[
       {find:()=>q("button","Beauty"), text:"Pick a category."},
       {find:()=>q("button","Most sold"), text:"Sort by most sold, growing fastest or best commission."},
       {find:()=>q("button","Add to my products"), text:"Like one? Tap + Add to my products to keep it."},
