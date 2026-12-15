@@ -1831,7 +1831,9 @@ body.lite .cb .tiny{font-size:13px}
 const IS_LIVE = /^(www\.)?(aihorizonsglobal|mydreamcaststudio)\.com$/.test(location.hostname);
 const SB_URL = IS_LIVE ? "https://npomhoaxigydsxgqziwd.supabase.co" : "https://bmxlqgnutzwjaphqxrak.supabase.co";
 const SB_KEY = IS_LIVE ? "sb_publishable_qoQhZYkspqzNy1ZdY3WDgQ_4KnWQbnk" : "sb_publishable_dcFnE6mDf0hv-jn7qk0IYA_aaBHUH72";
-if(!IS_LIVE){ const t=document.createElement("div"); t.textContent="TEST SITE · pictures and clips use real credits"; t.style.cssText="position:fixed;left:0;right:0;bottom:0;z-index:99999;background:#ff7a00;color:#000;font:700 13px/1.6 sans-serif;text-align:center;pointer-events:none"; document.body.append(t); document.title="TEST · "+document.title; }
+if(!IS_LIVE){ const t=document.createElement("div"); t.textContent="TEST SITE · pictures and clips use real credits"; t.style.cssText="position:fixed;left:0;right:0;bottom:0;z-index:99999;background:#ff7a00;color:#000;font:700 13px/1.6 sans-serif;text-align:center;pointer-events:none"; document.body.append(t); document.title="TEST · "+document.title;
+  const tv=document.createElement("script"); tv.src="test-video.js?v=1"; document.head.append(tv); // iPhones can't play this host's videos without it
+  const gb=document.getElementById("googleBtn"); if(gb){ const n=gb.nextElementSibling; gb.hidden=true; gb.style.display="none"; if(n) n.textContent="Test site: sign in with your email and password below."; } } // Google sign-in only knows the live site
 const sb = supabase.createClient(SB_URL, SB_KEY);
 const $ = id => document.getElementById(id);
 const SPACES = [["announcements","Announcements"],["my-team","My AI Team"],["questions","Questions"],["wins","Wins"],["introductions","Introductions"]];
