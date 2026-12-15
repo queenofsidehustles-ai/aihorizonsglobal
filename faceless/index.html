@@ -177,7 +177,7 @@ footer{color:#8b8090}
       <p class="lead">Design her once. Tap a look and she appears in it. Tap again and she moves. Reels, product videos and mini dramas, without filming, editing or writing a single prompt.</p>
       <div class="cta-row">
         <a class="btn buy" href="#join">Start for $97 <small>one time</small></a>
-        <span class="spots">◆ Founding price for the first 10 · Personal help from me until your first video is done</span>
+        <span class="spots">◆ 10 more founding spots just opened · Personal help from me until your first video is done</span>
       </div>
     </div>
     <div class="screen" aria-label="A reel made with Dream Cast">
@@ -338,7 +338,7 @@ footer{color:#8b8090}
     <div class="offer">
       <span class="eyebrow"><span class="pulse"></span>Founding Members</span>
       <div class="price">$97</div>
-      <div class="muted">one time · founding price for the first 10 members</div>
+      <div class="muted">one time · 10 more founding spots just opened</div>
       <ul class="list">
         <li>Dream Cast Studio: your character, face lock, pictures and clips in 3 taps</li>
         <li>Ready-made looks, prompts already written</li>
@@ -432,10 +432,10 @@ document.querySelectorAll(".buy").forEach(b => { b.href = BUY_URL; });
 // Partner deal prices: when a known code arrives through a partner link, show the
 // discounted price on the page too, so buyers see it before checkout.
 // Add a line here for each new partner code (price must match the Stripe coupon).
-const PROMO_PRICES = { ENDI30: { price: 67, who: "Endi" } };
+const PROMO_PRICES = { ENDI30: { price: 67, who: "Endi" }, DREAM27: { price: 67 } };
 const DEAL = PROMO_PRICES[PROMO];
 if (DEAL) { try {
-  const note = DEAL.who + "'s code";
+  const note = DEAL.who ? DEAL.who + "'s code" : "your code";
   document.querySelectorAll(".buy").forEach(b => {
     b.innerHTML = "Start for $" + DEAL.price + " <small>with " + note + "</small>";
   });
