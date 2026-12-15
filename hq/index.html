@@ -2319,7 +2319,9 @@ function srDrawForm(box){
   const first = sr.view==="s1";
   box.append(srHead("Story Room", first ? "Tap your choices. Takes about 2 minutes." : "Last screen: how many characters and episodes."));
   if(first){ const c=el("div","sr-card"); c.style.borderColor="#e3b75a"; const l=el("label","sr-q","Already have an idea? "); l.htmlFor="srIdea"; l.append(el("span","sr-hint","Optional. Skip this and just tap below."));
-    const ta=el("textarea"); ta.id="srIdea"; ta.maxLength=600; ta.rows=2; ta.placeholder="Example: Two sisters fight over their late mother's shop."; ta.value=sr.idea; ta.oninput=()=>{ sr.idea=ta.value; }; ta.style.marginTop="8px";
+    const ta=el("textarea"); ta.id="srIdea"; ta.maxLength=600; ta.rows=2; ta.placeholder="Example: Two sisters fight over their late mother's shop."; ta.value=sr.idea; ta.style.marginTop="8px";
+    const inIt=el("p","sr-hint"); inIt.id="srIdeaWho"; inIt.style.cssText="margin-top:6px;font-weight:700;color:#1d7a46"; inIt.setAttribute("aria-live","polite");
+    const whoSay=()=>{ const L=namedIn(sr.idea, sr.chars||[]); inIt.hidden=!L.length; inIt.textContent=L.length?"✓ Starring your "+L.map(c=>c.name).join(", ")+" from My cast":""; }; ta.oninput=()=>{ sr.idea=ta.value; whoSay(); }; setTimeout(()=>{ if(ta.parentElement){ ta.after(inIt); whoSay(); } },0);
     ta.onkeydown=(ev)=>{ if(ev.key==="Enter" && !ev.shiftKey){ ev.preventDefault(); sr.idea=ta.value; ta.blur(); const q=box.querySelectorAll(".sr-card")[1]; if(q) q.scrollIntoView({behavior:"smooth",block:"start"}); } };
     c.append(l, ta); srMic(c, ta); c.append(Object.assign(el("p","sr-hint","Done? Your idea is saved. Now tap your choices below, then tap Next at the bottom."),{style:"margin-top:8px;font-weight:700"})); box.append(c); }
   else { const r=el("div","sr-row"); r.style.marginTop="12px"; const b=el("button","sr-back","Back"); b.type="button"; b.onclick=()=>srGo("s1"); r.append(b, el("span","sr-hint","Your story so far: "+srSummary(sr.ch))); box.append(r); }
@@ -2429,7 +2431,7 @@ function srRunStart(text){
 }
 async function srWholeCast(x, b, say){
   const todo=srCastTodo(x); if(!todo.length){ toast("Your whole cast is kept ✓"); return; }
-  const run=srRunStart("Making your cast…"); if(!run) return; const quality=srEngine(x);
+  const run=srRunStart("Making your cast…"); if(!run) return; const quality=srEngine(x); await pendLoad();
   b.disabled=true; let ok=0;
   try{
   for(const [i,m] of todo.entries()){ if(run.stop) break;
@@ -2437,11 +2439,12 @@ async function srWholeCast(x, b, say){
     say("Making "+name+" ("+(i+1)+" of "+todo.length+")… about a minute"); run.say("Making "+name+" ("+(i+1)+" of "+todo.length+")");
     const row={ lock:srLookFor({ look:String(m.look||m.about||""), man }), start_prompt:null, status:"draft", updated_at:new Date().toISOString() };
     let ch=(sr.chars||[]).find(c=>c.name.toLowerCase()===name.toLowerCase());
-    if(ch){ await sb.from("characters").update(row).eq("id", ch.id); }
+    const mine=ch && ch.lock, pn=ch && pendOf(ch); // someone she already designed keeps her look, and a picture she already has is used, not bought again
+    if(ch){ if(!mine) await sb.from("characters").update(row).eq("id", ch.id); }
     else { const { data, error } = await sb.from("characters").insert({ name, ...row }).select("id,name,status").maybeSingle(); if(error||!data){ mkErr("Couldn't save "+name+". Tap again."); break; } ch=data; }
-    const t=await mkRun({ mode:"try_on", character_id:ch.id, quality, quiet:true }, null); if(!t || !t.job_id || run.stop) break;
+    const t=pn ? { job_id:pn.job } : await mkRun({ mode:"try_on", character_id:ch.id, quality, quiet:true }, null); if(!t || !t.job_id || run.stop) break;
     say("Locking "+name+"'s face…");
-    const sh=await mkRun({ mode:"sheet", character_id:ch.id, source_job:t.job_id, quality, quiet:true }, null); if(!sh) break; ok++;
+    const sh=await mkRun({ mode:"sheet", character_id:ch.id, source_job:t.job_id, ...(pn&&pn.changes.length?{ changes:pn.changes.join("; ") }:{}), quality, quiet:true }, null); if(!sh) break; ok++;
   }
   } finally { run.end(); }
   b.disabled=false; say(ok ? ok+" of "+todo.length+" kept ✓" : ""); await srCharsLoad(); const y=window.scrollY; srDraw(); window.scrollTo(0,y);
@@ -2890,8 +2893,12 @@ const mkRefresh = () => { if(curPane==="creations") loadCreations(); else if(cur
 // Pictures still cooking from an earlier visit: keep watching them so they land in My creations.
 async function mkResume(){
   if(!kieKeyGet() && !freeP.on) return;
-  const { data } = await sb.from("make_jobs").select("id").eq("status","working").in("mode",["scene","move"]).gt("created_at", new Date(Date.now()-3600000).toISOString());
-  (data||[]).filter(j=>!mkWatching.has(j.id)).forEach(j=>mkWait(j.id).then(r=>{ if(r){ mkOk("Something you started earlier is ready ✓", "Take me to it →", ()=>goCreation(r.shoot_id)); mkRefresh(); } }));
+  const { data } = await sb.from("make_jobs").select("id,mode,character_id,created_at").eq("status","working").in("mode",["scene","move","try_on","change","sheet"]).gt("created_at", new Date(Date.now()-86400000).toISOString());
+  const hour=Date.now()-3600000, who=["try_on","change","sheet"];
+  (data||[]).filter(j=>!mkWatching.has(j.id) && (who.includes(j.mode) || Date.parse(j.created_at)>hour)).forEach(j=>mkWait(j.id, null, who.includes(j.mode)).then(async r=>{ if(r && r.failed){ await pendLoad(); return; } if(r && who.includes(j.mode)){
+      if(!cbChars.some(c=>c.id===j.character_id)) return;
+      if(j.mode==="sheet"){ await cbFetch(); const c=cbChars.find(x=>x.id===j.character_id); mkOk(c.name+"'s sheet is saved ✓", "See "+(isMan(c.lock||"")?"him":"her")+" →", ()=>castGo(c.id)); } else { await pendLoad(); mkCbPop(j.character_id); }
+      if(curPane==="cast") castDraw(); return; } if(r){ mkOk("Something you started earlier is ready ✓", "Take me to it →", ()=>goCreation(r.shoot_id)); mkRefresh(); } }));
 }
 // Face photo: a clear front-facing close-up (her own photo for a twin) that every new picture copies the face from.
 async function faceUpload(c, file, btn){
@@ -3162,20 +3169,34 @@ function cbEngNow(){ const id=cbWho&&cbWho.id; let last=null; try{ last=localSto
 function cbEngDraw(){ const b=$("cbEngBox"); if(!b) return; b.innerHTML=""; b.append(engPick(cbEngNow(), 2, "Picture + sheet", k=>{ cbEng={ id:cbWho&&cbWho.id, k }; try{ localStorage.setItem("sos_engine",k); }catch(e){} })); }
 async function mkCbFirst(){
   if(!cbWho){ toast("Tap Try her on first."); return; }
-  mkCb.cid = cbWho.id; mkCb.changes = []; mkCbBusy(true);
-  const r = await mkRun({ mode:"try_on", character_id:mkCb.cid, quality:cbEngNow() }, mkCbSay); mkCbBusy(false);
-  if(r && r.url){ mkCb.job = r.job_id; $("cbMakeImg").src = r.url; $("cbMakeOut").hidden = false; $("cbMakeGo").textContent = "✨ Start "+(cbHe()?"him":"her")+" over"; }
+  const cid = mkCb.cid = cbWho.id; mkCbBusy(true);
+  const r = await mkRun({ mode:"try_on", character_id:cid, quality:cbEngNow() }, mkCbSay); mkCbBusy(false);
+  if(r && r.url) mkCbReady(cid, r, []);
 }
+// Her picture is done. Put it on the making page only if that page is still about her, and if she's looking somewhere else, pop up and take her to it.
+function mkCbPut(job, url, changes){ mkCb.job=job; mkCb.changes=changes; $("cbMakeImg").src=url; $("cbMakeOut").hidden=false; $("cbMakeGo").textContent="✨ Start "+(cbHe()?"him":"her")+" over"; }
+function mkCbReady(cid, r, changes){
+  const here = mkCb.cid===cid && cbWho && cbWho.id===cid; if(here) mkCbPut(r.job_id, r.url, changes);
+  const b=$("cbMake").getBoundingClientRect(), seen = here && curPane==="builder" && b.height>0 && b.bottom>80 && b.top<innerHeight-80 && !document.hidden;
+  if(!seen) mkCbPop(cid);
+  pendLoad().then(()=>{ if(curPane==="cast") castDraw(); });
+}
+function mkCbPop(cid){ const c=cbChars.find(x=>x.id===cid), he=c&&isMan(c.lock||""); mkOk((c?c.name:"Your character")+" is ready ✓", "See "+(he?"him":"her")+" →", ()=>mkCbSee(cid)); }
+function mkCbSee(cid){ const c=cbChars.find(x=>x.id===cid);
+  if(mkCb.cid===cid && cbWho && cbWho.id===cid && mkCb.job && !$("cbMakeOut").hidden && !$("cbMake").hidden){ location.hash="#builder"; setTimeout(()=>$("cbMakeOut").scrollIntoView({behavior:"smooth",block:"center"}),350); }
+  else if(c) castEdit(c); else location.hash="#cast"; }
 async function mkCbChange(){
   const t = ($("cbMakeChange").value||"").trim(); if(!t){ toast("Type what to change first."); return; }
   if(!mkCb.job){ toast("Make her picture first."); return; }
-  mkCbBusy(true); const r = await mkRun({ mode:"change", character_id:mkCb.cid, source_job:mkCb.job, changes:t, quality:cbEngNow() }, mkCbSay2); mkCbBusy(false);
-  if(r && r.url){ mkCb.job = r.job_id; mkCb.changes.push(t); $("cbMakeImg").src = r.url; $("cbMakeChange").value = ""; }
+  const cid = mkCb.cid, was = mkCb.changes.slice();
+  mkCbBusy(true); const r = await mkRun({ mode:"change", character_id:cid, source_job:mkCb.job, changes:t, quality:cbEngNow() }, mkCbSay2); mkCbBusy(false);
+  if(r && r.url){ if($("cbMakeChange").value.trim()===t) $("cbMakeChange").value = ""; mkCbReady(cid, r, [...was, t]); }
 }
 async function mkCbSheet(){
   if(!mkCb.job){ toast("Make her picture first."); return; }
-  mkCbBusy(true); const r = await mkRun({ mode:"sheet", character_id:mkCb.cid, source_job:mkCb.job, changes:mkCb.changes.join("; "), quality:cbEngNow() }, mkCbSay2); mkCbBusy(false);
-  if(r){ window.__dcSheetDone = mkCb.cid; await cbFetch(); castDone(mkCb.cid); }
+  const cid = mkCb.cid; // she may move on to someone else while this one is made
+  mkCbBusy(true); const r = await mkRun({ mode:"sheet", character_id:cid, source_job:mkCb.job, changes:mkCb.changes.join("; "), quality:cbEngNow() }, mkCbSay2); mkCbBusy(false);
+  if(r){ window.__dcSheetDone = cid; await cbFetch(); castDone(cid); }
 }
 function srMoveChooser(box, x, tool){
   const c=el("div","sr-card hot"); c.style.marginTop="18px"; c.append(el("div","sr-q","Step B: How should your video move?"));
@@ -4929,8 +4950,37 @@ async function cbFetch(){
   try{ const old = JSON.parse(localStorage.getItem("sos_characters_v1")||"[]");
     if(old.length){ for(const c of old){ if(!cbChars.some(x=>x.name===c.name)) await sb.from("characters").insert({name:c.name, lock:c.lock}); }
       localStorage.removeItem("sos_characters_v1"); const r = await sb.from("characters").select("id,name,lock").order("created_at"); if(!r.error) cbChars = r.data||[]; } }catch(e){}
+  await pendLoad();
   cbReady=true; cbDrawSaved(); cbDrawHome();
+  if(!mkResumed){ mkResumed=true; mkResume(); } // anything still cooking from before a refresh lands now
   { const cu=$("cbCatchUp"); if(cu) cu.parentElement.hidden = !((cbChars||[]).some(c=>c.status!=="draft")); }
+}
+// The newest finished picture of each character she hasn't kept yet. It's already paid for, so it's never lost: My cast shows it and "Finish her" brings it back.
+let pendRows = {}, pendWork = {}, mkResumed = false;
+async function pendLoad(){
+  try{ const { data, error } = await sb.from("make_jobs").select("id,character_id,mode,status,changes,source_path,result_path,created_at").in("mode",["try_on","change","sheet"]).in("status",["done","working"]).not("character_id","is",null).order("created_at",{ascending:false}).limit(1000);
+    if(error) return; const R={}, W={}, day=Date.now()-86400000;
+    (data||[]).forEach(j=>{ if(j.status==="working"){ if(j.mode!=="sheet" && Date.parse(j.created_at)>day) W[j.character_id]=j.id; } else if(j.result_path) (R[j.character_id]=R[j.character_id]||[]).push(j); });
+    pendRows=R; pendWork=W; }catch(e){}
+}
+function pendOf(c){
+  const L=(c&&pendRows[c.id])||[]; if(!L.length) return null;
+  if(L[0].mode==="sheet" && (c.sheet_path||c.face_path)) return null; // the newest thing is her sheet: she's kept
+  const j=L.find(x=>x.mode!=="sheet"); if(!j) return null;
+  if(c.sheet_path && !(c.updated_at && j.created_at>c.updated_at)) return null;
+  const ch=[]; let k=j; for(let i=0;k && k.mode==="change" && i<20;i++){ if(k.changes) ch.unshift(k.changes); const from=k.source_path; k=L.find(x=>x.result_path===from && x.mode!=="sheet"); }
+  return { job:j.id, path:j.result_path, changes:ch };
+}
+// Names she already made that show up in a story idea. Everyday words (Grace, Hope, Will) only count with a capital letter.
+const NAME_WORDS=/^(amber|angel|april|art|august|autumn|bill|blessing|chance|charity|chase|christian|crystal|daisy|dawn|destiny|eve|faith|frank|gift|grace|guy|happy|harmony|hope|iris|ivy|jack|jade|jewel|joy|june|justice|king|lily|love|major|mark|may|melody|mercy|miles|olive|patience|pearl|prince|princess|queen|ray|rich|rob|rose|ruby|sky|star|summer|sunny|true|violet|will|winter)$/i;
+function namedIn(text, chars){
+  let t=" "+String(text||"")+" "; const out=[], esc=x=>x.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
+  const hit=(nm)=>{ const re=new RegExp("(^|[^\\p{L}\\p{N}])("+esc(nm)+")(?![\\p{L}\\p{N}])","giu"); let ok=false; t=t.replace(re,(m,a,w)=>{ if(NAME_WORDS.test(nm) && w[0]===w[0].toLowerCase()) return m; ok=true; return a+"\u0001"; }); return ok; };
+  const L=chars.filter(c=>String(c.name||"").trim().length>1).sort((a,b)=>b.name.trim().length-a.name.trim().length);
+  L.forEach(c=>{ if(hit(c.name.trim())) out.push(c); });
+  const firsts={}; L.forEach(c=>{ const p=c.name.trim().split(/\s+/); if(p.length>1 && p[0].length>2 && !out.includes(c)) (firsts[p[0].toLowerCase()]=firsts[p[0].toLowerCase()]||[]).push(c); });
+  Object.entries(firsts).forEach(([f,a])=>{ if(a.length===1 && hit(a[0].name.trim().split(/\s+/)[0])) out.push(a[0]); });
+  return out;
 }
 function cbLoad(){ return cbChars; }
 const cbv = (k, lab) => { const r = CB[k].find(x=>x[0]===(lab!==undefined?lab:cb[k])); return r ? r[1] : ""; };
@@ -5506,7 +5556,7 @@ function faceSpot(im){ const W=200, H=Math.round(W*im.naturalHeight/im.naturalWi
 // Is this a tight close-up (skin fills the middle) or a half-body photo?
 function skinShare(im,x,y,w,h){ const cv=document.createElement("canvas"); cv.width=cv.height=24; const g=cv.getContext("2d"), W=im.naturalWidth, H=im.naturalHeight; g.drawImage(im,x*W,y*H,w*W,h*H,0,0,24,24); const d=g.getImageData(0,0,24,24).data; let n=0; for(let k=0;k<d.length;k+=4){ const R=d[k],G=d[k+1],B=d[k+2], cr=128+.5*R-.419*G-.081*B; if(R>G&&G>B*.9&&cr>137&&cr<178&&R+G+B>110) n++; } return n/576; }
 function castThumb(c){
-  const face=c.face_path||"", src=face||c.sheet_path||""; if(!src) return Promise.resolve(null);
+  const pn=!c.face_path && !c.sheet_path ? pendOf(c) : null, face=c.face_path||(pn&&pn.path)||"", src=face||c.sheet_path||""; if(!src) return Promise.resolve(null);
   const key="dc_th_"+c.id, ver="2|"+src+"|"+(c.updated_at||"");
   try{ const t=JSON.parse(localStorage.getItem(key)||"null"); if(t && t.v===ver) return Promise.resolve(t.d); }catch(e){}
   const k=c.id+ver; if(thBusy[k]) return thBusy[k];
@@ -5576,7 +5626,7 @@ function castGrid(){
   se.innerHTML=""; [["","All series"],...S.map(x=>[x.id,x.title||"Untitled series"]),...(S.length?[["none","Not in a series"]]:[])].forEach(([v,t])=>{ const z=el("option",null,t); z.value=v; se.append(z); }); se.value=castSer; se.hidden=!S.length;
   ch.innerHTML=""; [["all","Everyone "+list.length],["w","Women "+n("w")],["m","Men "+n("m")],["k","🧸 Cartoons "+n("k")]].forEach(([k,t])=>{ if(k!=="all" && !n(k)) return; const b=el("button","chip",t); b.type="button"; b.setAttribute("aria-pressed",String(castKind===k)); b.onclick=()=>{ castKind=k; castGrid(); }; ch.append(b); });
   const t=castQ.trim().toLowerCase(), plain=!t && castKind==="all" && !castSer && castSort==="az";
-  const card=(c,px)=>{ const a=el("a","ca-card"); a.href="#cast/"+c.id; a.append(castFace(c,px), el("b",null,c.name)); if(c.status==="draft") a.append(el("span","tiny","✎ not finished")); return a; };
+  const card=(c,px)=>{ const a=el("a","ca-card"); a.href="#cast/"+c.id; a.append(castFace(c,px), el("b",null,c.name)); if(c.status==="draft") a.append(el("span","tiny",pendOf(c)?"✎ picture ready":pendWork[c.id]?"⏳ being made":"✎ not finished")); return a; };
   la.innerHTML=""; if(plain && list.length>8 && castShoots){ la.append(el("div","ca-k","Used lately")); const r=el("div","ca-late"); [...list].sort((a,b)=>castLast(b).localeCompare(castLast(a))).slice(0,6).forEach(c=>r.append(card(c,60))); la.append(r, el("div","ca-k","A to Z")); }
   const show=castShown(S);
   g.innerHTML=""; show.forEach(c=>g.append(card(c,92)));
@@ -5606,12 +5656,12 @@ function castOne(box, c, fresh){
         a.append(el("span","ca-arr-i",d<0?"‹":"›"), el("span","ca-arr-n",o.name)); a.onclick=e=>{ e.preventDefault(); castFlip(d); }; return a; };
       nv.append(arr(-1),arr(1)); p.append(nv); p.classList.add("ca-navd"); back.after(el("span","ca-count",(i+1)+" of "+n)); } }
   const two=el("div","ca-two"), L=el("div","ca-pic"), R=el("div","ca-info"); two.append(L,R); p.append(two);
-  const big=c.face_path||(pics[0]&&pics[0].picture_path); if(big){ const im=el("img"); im.alt=c.name; shootUrl(big).then(u=>{ if(u) im.src=u; }); L.append(im); } else L.append(castFace(c,200));
+  const pn=pendOf(c), big=(!c.sheet_path&&!c.face_path&&pn&&pn.path)||c.face_path||(pics[0]&&pics[0].picture_path); if(big){ const im=el("img"); im.alt=c.name; shootUrl(big).then(u=>{ if(u) im.src=u; }); L.append(im); } else L.append(castFace(c,200));
   { let sx=null, sy=0; L.addEventListener("touchstart",e=>{ const t=e.touches[0]; sx=e.touches.length===1?t.clientX:null; sy=t.clientY; },{passive:true}); L.addEventListener("touchend",e=>{ if(sx===null) return; const t=e.changedTouches[0], dx=t.clientX-sx, dy=t.clientY-sy; sx=null; if(Math.abs(dx)>60 && Math.abs(dy)<Math.abs(dx)*.6) castFlip(dx>0?-1:1); }); }
   const inS=(cbSeries||[]).filter(x=>castIn(x,c)).map(x=>x.title);
   R.append(el("h1",null,c.name), el("p","muted",[toon?"🧸 Cartoon":man?"Man":"Woman", inS.length?"In "+inS.join(", "):""].filter(Boolean).join(" · ")));
   const draft=c.status==="draft"||!has;
-  if(draft){ const d=el("div","ca-draft"); d.append(el("b",null,"Almost ready. "), el("span",null,c.name+" needs a character sheet, so "+(man?"he":"she")+" looks the same in every picture. ")); const f=el("button","btn","Finish "+him+" →"); f.type="button"; f.onclick=()=>castEdit(c); d.append(f); R.append(d); }
+  if(draft){ const d=el("div","ca-draft"); d.append(el("b",null,"Almost ready. "), el("span",null,pn ? "You already made "+her+" picture. Tap to keep "+him+", change "+him+" or try again. " : c.name+" needs a character sheet, so "+(man?"he":"she")+" looks the same in every picture. ")); const f=el("button","btn","Finish "+him+" →"); f.type="button"; f.onclick=()=>castEdit(c); d.append(f); R.append(d); }
   const act=el("div","ca-act"), B=(t,fn,gh)=>{ const b=el("button","btn"+(gh?" ghost":""),t); b.type="button"; b.onclick=fn; act.append(b); return b; };
   if(!draft){
     B("📸 Make a picture",()=>{ scWho=scAll.find(x=>x.id===c.id)||c; picsOwn=false; location.hash="#scenes"; }).id="castPicBtn";
@@ -5687,8 +5737,16 @@ async function castDel(c){
 function castEdit(c){
   srCast=null; location.hash="#builder"; setTimeout(()=>{ cbWho=cbChars.find(x=>x.id===c.id)||c; cbIdShow=null; $("cbName").value=c.name; const t=isToon(c.lock), man=isMan(c.lock||"");
     cb.mode=isKidToon(c.lock)?"kid":"avatar"; if(cb.mode==="kid") cb.kidwho=/\bcartoon boy\b/i.test(c.lock)?"Boy":"Girl"; else cb.gender=man||/\bcartoon man\b/i.test(c.lock)?"Man":"Woman"; cbDraw(); cbEngDraw();
-    const he=cbHe(), her=he?"him":"her"; $("cbMake").hidden=false; $("cbTryBox").hidden=false; $("cbMake").querySelector(".tag").textContent="✨ "+c.name+": new picture, then change anything"; $("cbMakeGo").textContent="✨ Make "+her+" picture here"; $("cbMakeSheet").textContent="💛 Love "+her+": make "+(he?"his":"her")+" sheet"; if(mkCb.cid!==c.id){ $("cbMakeOut").hidden=true; mkCb.job=null; mkCb.cid=c.id; }
-    $("cbMakeGo").scrollIntoView({behavior:"smooth",block:"center"}); toast("First tap ✨ Make "+her+" picture here. Then say what to change."); }, 350);
+    const he=cbHe(), her=he?"him":"her"; $("cbMake").hidden=false; $("cbTryBox").hidden=false; $("cbMake").querySelector(".tag").textContent="✨ "+c.name+": new picture, then change anything"; $("cbMakeGo").textContent="✨ Make "+her+" picture here"; $("cbMakeSheet").textContent="💛 Love "+her+": make "+(he?"his":"her")+" sheet"; if(mkCb.cid!==c.id){ $("cbMakeOut").hidden=true; mkCb.job=null; mkCb.changes=[]; mkCb.cid=c.id; }
+    castBack(c, her); }, 350);
+}
+// Bring back the picture she already paid for, with Love / Change / Try again. Only a character with no picture yet is asked to make one.
+async function castBack(c, her){
+  await pendLoad(); const now=cbChars.find(x=>x.id===c.id)||c, p=pendOf(now); if(mkCb.cid!==c.id) return;
+  if(p && p.job!==mkCb.job){ const u=await shootUrl(p.path); if(mkCb.cid!==c.id) return; if(u) mkCbPut(p.job, u, p.changes); }
+  if(mkCb.job && !$("cbMakeOut").hidden){ $("cbMakeOut").scrollIntoView({behavior:"smooth",block:"center"}); toast("Here's "+c.name+" ✓ Love "+her+", change "+her+" or try again."); return; }
+  $("cbMakeGo").scrollIntoView({behavior:"smooth",block:"center"});
+  toast(pendWork[c.id] ? c.name+"'s picture is still being made. It pops up when it's ready, so no need to make another." : "First tap ✨ Make "+her+" picture here. Then say what to change.");
 }
 // The sheet is done: her page opens by itself. If she has moved on to something else, a button takes her there.
 function castDone(id){ const c=cbChars.find(x=>x.id===id), nm=c?c.name:"Your character";
