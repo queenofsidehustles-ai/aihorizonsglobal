@@ -420,9 +420,13 @@ ${JSON.stringify(PICKS)}`;
       const asmr = clip(a.asmr, 160);
       prompt = noChar ? productMove(clip(a.motion, 600), veo || talk, asmr) : kid ? kidMove(clip(a.motion, 600), veo || talk) : movePrompt(isMan(c.lock) ? "The man" : "The woman", clip(a.motion, 600), veo || talk, asmr, faceWords(c.lock));
       model = veo ? MOVE_VEO : MOVE_LITE;
+      // FACE LOCK: a character's clip starts AND ends on her real picture, so the engine has to bring back her
+      // exact face and body. It can't drift into someone else, whatever the move. (a.free_end turns it off.)
+      const lock = !noChar && a.free_end !== true;
+      if (lock) prompt += " The clip ends back on the starting picture: same face, body, pose and framing as the first frame.";
       input = veo
-        ? { prompt, image_urls: [u], aspect_ratio: "9:16", generation_type: "FIRST_AND_LAST_FRAMES_2_VIDEO", enable_translation: false }
-        : { prompt, first_frame_url: u, aspect_ratio: "9:16", resolution: "720p", duration: secs, generate_audio: talk };
+        ? { prompt, image_urls: lock ? [u, u] : [u], aspect_ratio: "9:16", generation_type: "FIRST_AND_LAST_FRAMES_2_VIDEO", enable_translation: false }
+        : { prompt, first_frame_url: u, ...(lock ? { last_frame_url: u } : {}), aspect_ratio: "9:16", resolution: "720p", duration: secs, generate_audio: talk };
       job.shoot_id = shoot.id; job.title = shoot.title; job.source_path = shoot.picture_path; job.changes = clip(a.motion, 600) || null; job.category = veo ? "veo" : talk ? "seedance_sound" : "lite";
     } else if (mode === "try_on") {
       model = a.quality === "gpt" ? GPT_TEXT : TEXT_MODEL; prompt = kid ? kidTryOn(c) : tryOnPrompt(c);
