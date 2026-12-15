@@ -574,9 +574,18 @@ html.dk .sb-tile,html.dk .sb-wopt,html.dk .qp-wrap{background:#242424;color:#f5f
   body.dc .studio-tabs a{flex-direction:column;gap:2px;padding:6px 2px;font-size:11px;text-align:center;line-height:1.15}
   body.dc .studio-tabs a b{width:22px;height:22px;font-size:12px}
   body.dc .studio-tabs small{display:none}
-  .pics-sw{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr))}
   .pics-sw small{display:none}
 }
+
+.ideas-sw{margin-top:10px;width:100%;display:flex}.ideas-sw button{flex:1;padding:8px 6px}.ideas-sw button b{font-size:14px}
+.qp-wrap.qp-full{border:0;padding:0;background:none;margin-top:0}.qp-wrap.qp-full>summary{display:none}
+.ugc-door{display:flex;flex-direction:column;gap:6px;align-items:flex-start;border:2px solid #a81f6e}.ugc-door b{font-size:17px}
+.zm-ov.has-ppl{padding-bottom:92px;padding-top:60px}
+.has-ppl .zm-arr{width:40px;height:40px;font-size:26px}
+.has-ppl .zm-n{top:18px;bottom:auto}
+.zm-ppl{position:absolute;left:0;right:0;bottom:16px;display:flex;justify-content:center;gap:10px;padding:0 10px;z-index:3}
+.zm-pp{display:flex;align-items:center;gap:8px;max-width:48%;min-height:58px;padding:0 18px;border-radius:999px;border:2px solid #fff;background:#fff;color:#a81f6e;font:800 17px system-ui;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.4)}
+.zm-pp-i{font-size:26px;line-height:1}.zm-pp-n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 </style></head><body>
 <script>(function(){ try{ var d=new URLSearchParams(location.search).get("door")||localStorage.getItem("sos_door"); var h=location.hash.slice(1), dcPane=["classroom","cast","builder","scenes","series","story","drops","creations","products","myproducts","viral","dckit"].indexOf(h.split("/")[0])>-1; if(d!=="biz"&&(d!=="both"||dcPane||!h)) document.body.classList.add("lite"); if(d==="dc") document.body.classList.add("only-dc"); }catch(e){ document.body.classList.add("lite"); } })();</script>
 
@@ -803,7 +812,7 @@ html.dk .sb-tile,html.dk .sb-wopt,html.dk .qp-wrap{background:#242424;color:#f5f
       <div data-pics></div>
       <div class="panel sb" id="sbBox" style="margin-bottom:16px"><p class="tiny">Loading the Scene Builder…</p></div>
       <details class="qp-wrap" id="qpWrap"><summary><b>⚡ Or pick a ready idea</b><small>300+ ideas made for you. Tap to open.</small></summary>
-      <h2 id="quickPicks" style="margin:10px 0 4px">⚡ Quick picks</h2>
+      <h2 id="quickPicks" style="margin:10px 0 4px">💡 Ready ideas</h2>
       <p class="tiny" style="margin:0 0 10px">Short on time? Pick one, then narrow it down or search. Every idea has ✨ Make it here.</p>
       <div class="panel" id="sceneToday" style="margin-bottom:12px" hidden></div>
       <details class="mk-alt"><summary>3 ways to make a picture, and what each one costs</summary><div class="ways" data-ways></div></details>
@@ -1714,6 +1723,7 @@ body.lite .cb .tiny{font-size:13px}
     <!-- HOT PRODUCTS -->
     <section data-pane="products" hidden>
       <div class="hero"><div class="chips" data-trendtabs hidden style="margin-bottom:10px"></div><div class="eyebrow">● Dream Cast · Trends</div><h1>What's selling on TikTok Shop</h1><p>The top 25 sellers in each category, updated every week. Pick one, add it to your products, and let Dream Cast make the video. <span class="tiny" id="hpWhen"></span></p></div>
+      <div class="panel ugc-door" style="margin-bottom:12px"><b>🛍️ Got a brand deal?</b><span class="tiny">Paste the brand's brief. Get 3 hooks and a shot list starring your character with the product.</span><button class="btn" type="button" id="ugcDoor">Start a UGC Brief</button></div>
       <div class="panel" id="hpAdmin" hidden style="margin-bottom:12px;border:2px solid #ffd34d">
         <div class="dc-pre">Only you see this</div>
         <p class="tiny" style="margin:4px 0 8px">The list updates by itself once a day. Tap below to update it right now (about 2 minutes, about 70¢).</p>
@@ -2747,12 +2757,18 @@ function zoomOpen(src, o){
   ov.append(m,x); document.body.append(ov); x.focus({preventScroll:true});
   // Album: ← → arrows, arrow keys and swipe go through the other pictures in the same album.
   if(o.list && o.list.length>1 && !o.video){ let i=Math.max(0,o.list.findIndex(z=>z.src===src)); const n=o.list.length;
-    const cnt=el("div","zm-n"); const show=k=>{ i=(k+n)%n; m.src=o.list[i].src; m.alt=o.list[i].alt||"Your picture"; cnt.textContent=(i+1)+" of "+n; };
+    const cnt=el("div","zm-n"); const show=k=>{ i=(k+n)%n; m.src=o.list[i].src; m.alt=o.list[i].alt||"Your picture"; cnt.textContent=(o.title?o.title+" · ":"")+(i+1)+" of "+n; };
     const arrow=(t,d,lab)=>{ const b=el("button","zm-arr zm-"+(d<0?"prev":"next"),t); b.type="button"; b.setAttribute("aria-label",lab); b.onclick=e=>{ e.stopPropagation(); show(i+d); }; return b; };
     ov.append(arrow("‹",-1,"Previous picture"), arrow("›",1,"Next picture"), cnt); show(i);
     ov.zmStep=d=>show(i+d);
     let sx=null; ov.addEventListener("touchstart",e=>{ sx=e.touches[0].clientX; },{passive:true});
     ov.addEventListener("touchend",e=>{ if(sx===null) return; const dx=e.changedTouches[0].clientX-sx; sx=null; if(Math.abs(dx)>50){ show(i+(dx<0?1:-1)); ov.zmSwiped=Date.now(); } },{passive:true}); }
+  else if(o.title){ ov.append(el("div","zm-n",o.title)); }
+  // My cast: big name buttons jump to the previous or next character, still big.
+  if(o.people){ ov.classList.add("has-ppl"); const r=el("div","zm-ppl");
+    [[-1,o.people.prev],[1,o.people.next]].forEach(([d,c])=>{ const b=el("button","zm-pp"); b.type="button"; b.setAttribute("aria-label",(d<0?"Previous character: ":"Next character: ")+c.name);
+      if(d<0) b.append(el("span","zm-pp-i","«")); b.append(el("span","zm-pp-n",c.name)); if(d>0) b.append(el("span","zm-pp-i","»"));
+      b.onclick=e=>{ e.stopPropagation(); o.people.go(d); }; r.append(b); }); ov.append(r); }
   if(o.actions){ ov.classList.add("has-act"); const r=el("div","zm-act"); o.actions.forEach(([t,fn])=>{ const b=el("button",null,t); b.type="button"; b.onclick=e=>{ e.stopPropagation(); close(); if(fn) fn(); }; r.append(b); }); ov.append(r); }
   if(o.video){ document.querySelectorAll("video").forEach(v=>{ if(v!==m && !v.muted) v.pause(); }); const p=m.play(); if(p&&p.catch) p.catch(()=>{}); }
 }
@@ -2767,8 +2783,22 @@ document.addEventListener("click", e=>{
   const pg=t.closest(".ca-pic") ? (t.closest(".ca")||document).querySelector(".ca-mc") : null, g=t.closest(".mc-grid")||pg;
   let list=g ? [...g.querySelectorAll("figure > a > img")].filter(z=>z.src).map(z=>({ src:z.currentSrc||z.src, alt:z.alt })) : null;
   if(list && !list.some(z=>z.src===(t.currentSrc||t.src))) list.unshift({ src:t.currentSrc||t.src, alt:t.alt });
-  e.preventDefault(); zoomOpen(t.currentSrc||t.src,{alt:t.alt, list});
+  let people=null, title="";
+  if(curPane==="cast" && castOpenId && (t.closest(".ca-pic")||t.closest(".ca-mc"))){ const c=cbChars.find(x=>x.id===castOpenId); if(c){ people=castPeople(c); title=c.name; } }
+  e.preventDefault(); zoomOpen(t.currentSrc||t.src,{alt:t.alt, list, people, title});
 });
+// Who has at least one picture, in My cast's order. The big pop-up's « » buttons walk through them.
+const castHasPic = c => !!c.face_path || (castShoots||[]).some(x=>x.character_id===c.id && x.picture_path);
+function castPeople(c){ const R=castRing(c).filter(x=>x.id===c.id||castHasPic(x)), n=R.length, i=R.findIndex(x=>x.id===c.id); if(n<2||i<0) return null;
+  return { prev:R[(i-1+n)%n], next:R[(i+1)%n], go:d=>castZoom(R[(i+d+n)%n]) }; }
+async function castZoom(o){
+  castNext=o.id; location.replace("#cast/"+o.id); // the page behind follows along
+  const pics=(castShoots||[]).filter(x=>x.character_id===o.id && x.picture_path);
+  const paths=[...new Set([o.face_path, ...pics.map(x=>x.picture_path)].filter(Boolean))];
+  const urls=(await Promise.all(paths.map(p=>shootUrl(p).catch(()=>null)))).filter(Boolean);
+  if(!urls.length){ toast("Couldn't load "+o.name+"'s pictures. Tap again."); return; }
+  zoomOpen(urls[0],{ alt:o.name, list:urls.map(u=>({ src:u, alt:o.name })), people:castPeople(o), title:o.name });
+}
 const mkSleep = ms => new Promise(r=>setTimeout(r, ms));
 const mkWatching = new Set();
 async function mkWait(job_id, say, quiet){
@@ -4058,11 +4088,12 @@ function sbVal(k){ const cap=SBL.captures.find(c=>c[0]===sbS.cap);
 function sbNext(k){ const i=SB_STEPS.findIndex(x=>x[0]===k); const nx=SB_STEPS.slice(i+1).find(x=>x[3] && !sbVal(x[0])); sbS.open = nx ? nx[0] : null; }
 function sbDraw(){
   const box=$("sbBox"); box.innerHTML="";
-  { const w=$("qpWrap"); if(w) w.hidden=false; }
-  if(sbS.mode==="ugc"){ ugcDraw(box); return; }
+  { const w=$("qpWrap"); if(w){ const on=sbS.mode==="ideas"; w.hidden=!on; w.classList.toggle("qp-full",on); if(on) w.open=true; } box.hidden=sbS.mode==="ideas"; }
+  if(sbS.mode==="ideas"){ document.body.classList.remove("sb-on"); return; }
+  if(sbS.mode==="ugc"){ document.body.classList.remove("sb-on"); ugcDraw(box); return; }
   if(sbS.open===undefined) sbS.open="where";
   const top=el("div","sb-row"); const intro=el("p","sb-intro","Answer 3 quick questions, then tap Make. "); intro.style.margin="0";
-  const qp=el("a",null,"Or pick a ready idea ↓"); qp.href="#quickPicks"; qp.style.fontWeight="700"; qp.onclick=e=>{ e.preventDefault(); const w=$("qpWrap"); if(w) w.open=true; const h=$("qpWrap"); if(h) h.scrollIntoView({behavior:"smooth",block:"start"}); }; intro.append(qp); top.append(intro);
+  const qp=el("a",null,"Or pick a ready idea 💡"); qp.href="#scenes"; qp.style.fontWeight="700"; qp.onclick=e=>{ e.preventDefault(); sbS.mode="ideas"; picsDraw(); sbDraw(); window.scrollTo({top:0,behavior:"smooth"}); }; intro.append(qp); top.append(intro);
   const sur=el("button","btn ghost","🎲 Surprise me"); sur.type="button"; sur.style.cssText="padding:6px 10px;font-size:13px"; sur.onclick=()=>{ sbSurprise(); sbS.open=null; sbDraw(); }; top.append(sur);
   if(sbVal("where")){ const clr=el("button","btn ghost","Start over"); clr.type="button"; clr.style.cssText="padding:6px 10px;font-size:13px"; clr.onclick=()=>{ Object.assign(sbS,{ place:null, cap:null, moment:"", mood:null, vibe:null, outfit:null, outfitText:"", story:"", edit:{}, open:"where", last:null, wear:undefined, sameOutfit:false, gPick:false, q:"" }); sbDraw(); }; top.append(clr); }
   box.append(top);
@@ -4160,6 +4191,7 @@ const ugc={ brief:"", format:"", pid:null, place:"", words:false, plan:null, hoo
 async function ugcCall(body){ const { data } = await sb.auth.getSession(); const tok=data&&data.session?data.session.access_token:"";
   const r=await fetch(SB_URL+"/functions/v1/ugc-brief",{ method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer "+tok, apikey:SB_KEY }, body:JSON.stringify(body) });
   return r.json().catch(()=>({ error:"Couldn't reach the brief writer. Tap again." })); }
+document.addEventListener("click",e=>{ const b=e.target.closest&&e.target.closest("#ugcDoor"); if(!b) return; ugc.plan=null; sbS.mode="ugc"; picsOwn=false; location.hash="#scenes"; setTimeout(()=>{ picsDraw(); if(SBL) sbDraw(); window.scrollTo(0,0); },300); });
 function ugcDraw(box){
   { const w=$("qpWrap"); if(w) w.hidden=true; }
   box.append(el("h2",null,"🛍️ UGC Brief"), el("p","tiny","Paste what the brand asked for, pick the product, and get 3 hooks plus a shot list starring your character holding the real product. Then make the pictures, or the whole video."));
@@ -5648,11 +5680,17 @@ function picsDraw(){
   const go=h=>()=>{ picsOwn=false; if(location.hash==="#"+h) picsDraw(); else location.hash="#"+h; };
   if(toon){ tab("🧸 Kids ideas","Made for cartoon kids",!picsOwn,()=>{ picsOwn=false; picsDraw(); }); tab("✏️ My own idea","Type it yourself",picsOwn===true,()=>{ picsOwn=true; picsDraw(); }); }
   else { const mode=m=>()=>{ sbS.mode=m; picsOwn=false; if(location.hash==="#scenes"){ picsDraw(); if(SBL) sbDraw(); } else { location.hash="#scenes"; setTimeout(()=>{ if(SBL) sbDraw(); },60); } };
-    tab("🎬 Build a scene","Put her anywhere",!picsOwn&&v==="scenes"&&sbS.mode!=="ugc",mode("scene"));
-    tab("🛍️ UGC Brief","A brand's brief, your product",!picsOwn&&v==="scenes"&&sbS.mode==="ugc",mode("ugc"));
-    tab("🖼 Looks","Samples you can see",!picsOwn&&v==="drops",go("drops")); }
-  if(!toon) tab("👗 Outfit swap","Wear an outfit you saw",picsOwn==="outfit",()=>{ picsOwn="outfit"; picsDraw(); });
-  p.append(sw); box.append(p);
+    const ideasOn=!picsOwn&&(v==="drops"||(v==="scenes"&&sbS.mode==="ideas"));
+    tab("🎬 Build a scene","Put her anywhere",!picsOwn&&v==="scenes"&&sbS.mode!=="ideas"&&sbS.mode!=="ugc",mode("scene"));
+    tab("💡 Ideas","Ready ideas and samples",ideasOn,()=>{ if(v==="drops"){ picsOwn=false; picsDraw(); return; } mode("ideas")(); }); 
+    tab("👗 Outfit swap","Wear an outfit you saw",picsOwn==="outfit",()=>{ picsOwn="outfit"; picsDraw(); });
+    p.append(sw);
+    // Inside Ideas: written ideas, or finished sample pictures.
+    if(ideasOn){ const sv=el("div","sb-eng ideas-sw"); sv.setAttribute("role","group"); sv.setAttribute("aria-label","Kind of ideas");
+      [["📝 Prompt ideas","scenes",v==="scenes"],["🖼 Sample pictures","drops",v==="drops"]].forEach(([t,h,on])=>{ const b=el("button",null); b.type="button"; b.append(el("b",null,t)); b.setAttribute("aria-pressed",String(on)); b.onclick=()=>{ if(on) return; if(h==="drops") go("drops")(); else mode("ideas")(); }; sv.append(b); }); p.append(sv); }
+    if(v==="scenes" && sbS.mode==="ugc" && !picsOwn){ const u=el("p","tiny"); u.style.margin="10px 0 0"; u.append("🛍️ You're in UGC Brief. "); const a=el("a",null,"← Back to My Products"); a.href="#products"; u.append(a); p.append(u); } }
+  if(toon) p.append(sw);
+  box.append(p);
   if(picsOwn==="outfit"){ picsOutfit(box); return; }
   if(picsOwn){ const c=el("div","card pics-own"), l=el("label",null,"What should we see? Say the place, the outfit and what's happening."), ta=el("textarea"); ta.id="picsTa"; l.htmlFor="picsTa"; ta.rows=3; ta.maxLength=1500; ta.value=picsText; ta.placeholder=toon?"Like: feeding ducks by a pond in yellow rain boots, sunny day":"Like: on a rooftop in Accra at sunset, gold dress, laughing with a drink in hand"; ta.oninput=()=>{ picsText=ta.value; }; c.append(l,ta); picsBtns(c,()=>{ const t=ta.value.trim(); if(!t){ ta.focus(); toast("Type your idea first."); return null; } return [toon?"Kids ideas":"My own idea", t.replace(/\s+/g," ").slice(0,48), t]; }); box.append(c); }
   else if(toon){ const g=el("div","grid pics-kids"); KID_IDEAS.forEach(s=>{ const c=el("div","card"); c.append(el("div","tag",s[0]), el("h4",null,s[1]), el("p",null,s[2]+".")); picsBtns(c,()=>["Kids ideas",s[1],s[2]]); g.append(c); }); box.append(g); }
@@ -6019,7 +6057,7 @@ body.dm-open #dmRing,body.dm-open #dmHint,body.dm-touring #dmRing,body.dm-tourin
       {find:()=>q(".sb-step-h"), text:"Three questions: where she is, what she's doing, what she's wearing. Only the place is needed."},
       {find:()=>q("button","Surprise me"), text:"No idea yet? 🎲 Surprise me fills everything in."},
       {find:()=>q("button","Make my picture"), text:"Tap ✨ Make my picture. 💰 is cheaper, ✨ is best. Your picture shows right here, with 🎬 Make it move under it."},
-      {find:()=>q("button","UGC Brief"), text:"Got a brand deal? 🛍️ UGC Brief turns their brief into hooks and a shot list with your product."}
+      {find:()=>q("button","Ideas"), text:"💡 Ideas has 300+ ready ideas and sample pictures. Got a brand deal? UGC Brief is on the My Products page."}
     ]},
     creations:{title:"My creations", steps:()=>[
       {find:()=>q("button","Everything"), text:"All your pictures and clips live here. Tap Clips only to see just the videos."},
