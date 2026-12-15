@@ -2035,6 +2035,7 @@ function route(){
   liteApply();
   if(v==="home"){ viewApply(); crHome(); }
   try{ keysState(); freeLoad(); }catch(e){}
+  if(me && !mkResumed && !cbReady && v!=="builder" && v!=="cast") cbFetch(); // any page: pictures that were cooking before a refresh are picked up
   if(v==="classroom"){ crOpen=null; crDraw(); }
   if(v==="team"){ loadTeam(); }
   if((v==="kit"||v==="dckit") && !loaded.kit){ loaded.kit=1; loadKit(); }
