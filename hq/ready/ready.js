@@ -4,7 +4,7 @@
 const R=window.READY, CAT="Ready-made videos", OUT_CR=4, FILM_CR=123, $r=()=>document.getElementById("rdBox");
 // Monica's finished ones, shipped with the Studio. Anything a host adds to the showcase comes first.
 const SHOW=[["coffee-run-2","Coffee Run"],["smoothie-time","Smoothie Time"],["accra-day-out","Accra Day Out"],["three-outfits","Three Outfits, One Mirror"],["coffee-run","Coffee Run"]].map(([f,t])=>({ t, v:"media/ready/"+f+".mp4", i:"media/ready/"+f+".jpg" }));
-let shown=SHOW, chars=[], who=null, cat="all", find="", seq=0, credits=null, prods=null, prod=null, openId=null;
+let stills={}, shown=SHOW, chars=[], who=null, cat="all", find="", seq=0, credits=null, prods=null, prod=null, openId=null;
 let cur=""; const busy={}, ready={}; // ready: a video that finished while she was on another page
 const  cents=c=>{ const n=c/2; return n<100 ? Math.round(n)+"¢" : "$"+(n/100).toFixed(2); };
 const ls={ get(k,d){ try{ return JSON.parse(localStorage.getItem(k))||d; }catch(e){ return d; } }, set(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} } };
@@ -30,7 +30,8 @@ async function open(arg){
   const [{data},sm]=await Promise.all([sb.from("characters").select("id,name,lock,status,sheet_path,face_path,updated_at").eq("user_id",me.id).order("created_at"), sb.from("drop_samples").select("look,kind,path").eq("collection",CAT).order("updated_at",{ascending:false}).then(r=>r.data||[],()=>[])]);
   if(my!==seq) return;
   chars=noToons(data).filter(c=>!/^test\b/i.test(c.name||""));
-  { const g={}, url=p=>sb.storage.from("samples").getPublicUrl(p).data.publicUrl; sm.forEach(s=>{ const pic=/ · cover$/.test(s.look), k=s.look.replace(/ · cover$/,""); (g[k]=g[k]||{ t:k.replace(/^Ready-made · /,"") })[pic?"i":"v"]=url(s.path); }); const mine=Object.values(g).filter(x=>x.v); shown=[...mine, ...SHOW]; }
+  { const g={}, url=p=>sb.storage.from("samples").getPublicUrl(p).data.publicUrl; sm.forEach(s=>{ const pic=/ · cover$/.test(s.look), k=s.look.replace(/ · cover$/,""); (g[k]=g[k]||{ t:k.replace(/^Ready-made · /,"") })[pic?"i":"v"]=url(s.path); }); const V=Object.values(g), low=t=>t.toLowerCase(), mine=V.filter(x=>x.v); shown=[...mine, ...SHOW.filter(x=>!mine.some(z=>low(z.t)===low(x.t)))];
+    stills={}; V.forEach(x=>{ if(x.i) stills[low(x.t)]=x.i; }); } // a still only, until someone films it: adding the real video to the showcase takes its place by itself
   const last=ls.get("dc_ready_who_"+me.id,""); who=chars.find(c=>who&&c.id===who.id)||chars.find(c=>c.id===last&&c.sheet_path)||chars.find(c=>c.sheet_path)||null;
   const m=openId && R.list.find(z=>z.id===openId), hero=document.querySelector('[data-pane="ready"] .hero'); hero.hidden=!!m; if(m) one(m); else all();
   const top=hero.hidden?box:hero.parentElement; if(top.getBoundingClientRect().top<0 || m) top.scrollIntoView({ block:"start" });
@@ -48,7 +49,7 @@ function all(){
   const p=el("div","panel"); p.append(el("h2",null,"Pick your video"), starring(all));
   const q=el("input"); q.type="search"; q.className="rd-find"; q.placeholder="🔍 Try gym, church, gift, kitchen"; q.setAttribute("aria-label","Find a video"); q.value=find; p.append(q);
   const ch=el("div","chips rd-cats"); [["all","All "+R.list.filter(fits).length],...R.cats].forEach(([k,t])=>{ const b=el("button","chip",t); b.type="button"; b.setAttribute("aria-pressed",String(cat===k)); b.onclick=()=>{ cat=k; find=""; all(); document.querySelector(".rd-cats").scrollIntoView({block:"nearest"}); }; ch.append(b); }); p.append(ch);
-  const g=el("div","rd-grid"); R.list.filter(m=>fits(m)&&(cat==="all"||m.c===cat)).forEach(m=>{ const a=el("a","rd-card"); a.href="#ready/"+m.id; a.dataset.f=[m.t,(R.cats.find(z=>z[0]===m.c)||[])[1],m.best||"",...m.shots,...m.places].join(" ").toLowerCase(); const s=sampleOf(m), top=el("div","rd-top"); if(s&&s.i){ const im=el("img"); im.src=s.i; im.alt=""; im.loading="lazy"; top.append(im); } else { top.classList.add("no"); top.append(el("span",null,m.e)); }
+  const g=el("div","rd-grid"); R.list.filter(m=>fits(m)&&(cat==="all"||m.c===cat)).forEach(m=>{ const a=el("a","rd-card"); a.href="#ready/"+m.id; a.dataset.f=[m.t,(R.cats.find(z=>z[0]===m.c)||[])[1],m.best||"",...m.shots,...m.places].join(" ").toLowerCase(); const s=sampleOf(m), pic=s&&s.i||stills[m.t.toLowerCase()], top=el("div","rd-top"); if(pic){ const im=el("img"); im.src=pic; im.alt=""; im.loading="lazy"; top.append(im); if(s) top.append(el("span","rd-has","▶ Watch")); } else { top.classList.add("no"); top.append(el("span",null,m.e)); }
     const d=el("div","rd-txt"); d.append(el("b",null,m.t), el("span",null,m.product?"Best for "+m.best:plain(m.shots[0]).replace(/\.$/,""))); a.append(top,d); g.append(a); });
   const none=el("p",null,"Nothing matches that. Try one word, like gym or church."); none.hidden=true;
   // Matches the start of words: "gym" finds Gym & fitness, "pray" finds prayer.
@@ -61,7 +62,7 @@ async function one(m){
   const box=$r(); box.innerHTML="";
   const back=el("a","ca-back","← All Tap & Go videos"); back.href="#ready"; box.append(back);
   const p=el("div","panel rd-one"); box.append(p); const s=sampleOf(m);
-  const head=el("div","rd-head"); if(s) head.append(playTile(s,"rd-tile")); const ht=el("div"); ht.append(el("h1",null,m.e+" "+m.t), el("p","muted","15 seconds · 5 moments · natural sound")); if(s) ht.append(el("p","tiny","Tap the picture to watch one that's finished.")); head.append(ht); p.append(head, starring(()=>one(m)));
+  const head=el("div","rd-head"); const still=stills[m.t.toLowerCase()]; if(s) head.append(playTile(s,"rd-tile")); else if(still){ const w=el("div","rd-tile"), im=el("img"); im.src=still; im.alt=""; w.append(im); head.append(w); } const ht=el("div"); ht.append(el("h1",null,m.e+" "+m.t), el("p","muted","15 seconds · 5 moments · natural sound")); if(s) ht.append(el("p","tiny","Tap the picture to watch one that's finished.")); head.append(ht); p.append(head, starring(()=>one(m)));
   if(!who) { p.append(el("p","tiny","Make a character and a sheet first, then come back here.")); return; }
   if(!fits(m)){ p.append(el("p",null,"This one is made for women. Pick another character, or another video.")); return; }
   const x=mixOf(m); save(m,x);
