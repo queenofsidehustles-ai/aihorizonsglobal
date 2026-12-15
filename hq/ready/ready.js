@@ -32,7 +32,8 @@ async function open(arg){
   chars=noToons(data).filter(c=>!/^test\b/i.test(c.name||""));
   { const g={}, url=p=>sb.storage.from("samples").getPublicUrl(p).data.publicUrl; sm.forEach(s=>{ const pic=/ · cover$/.test(s.look), k=s.look.replace(/ · cover$/,""); (g[k]=g[k]||{ t:k.replace(/^Ready-made · /,"") })[pic?"i":"v"]=url(s.path); }); const mine=Object.values(g).filter(x=>x.v); shown=[...mine, ...SHOW]; }
   const last=ls.get("dc_ready_who_"+me.id,""); who=chars.find(c=>who&&c.id===who.id)||chars.find(c=>c.id===last&&c.sheet_path)||chars.find(c=>c.sheet_path)||null;
-  const m=openId && R.list.find(z=>z.id===openId); if(m) one(m); else all();
+  const m=openId && R.list.find(z=>z.id===openId), hero=document.querySelector('[data-pane="ready"] .hero'); hero.hidden=!!m; if(m) one(m); else all();
+  const top=hero.hidden?box:hero.parentElement; if(top.getBoundingClientRect().top<0 || m) top.scrollIntoView({ block:"start" });
 }
 function starring(after){ const w=el("div","rd-who"); w.append(el("b",null,"Who's starring?")); const h=el("div"); w.append(h);
   if(!chars.length){ const a=el("a","btn","＋ Make my first character"); a.href="#builder"; h.append(a); return w; }
@@ -113,8 +114,9 @@ async function one(m){
   if(x.looks.some(l=>l.job)) LG.append(el("p","tiny","Getting your look…")); await back2(); if(!here()) return;
   drawLooks(); lock(); bal().then(foot); if(ready[key]){ const q=ready[key]; delete ready[key]; show(q); }
   // Looks or a film still going from before a refresh: follow them, never start them again.
-  x.looks.filter(l=>l.wait).forEach(l=>{ l.wait=0; if(busy[key]) return; l.say="Still making it…"; drawLooks(); mkWait(l.job,null,true).then(r=>{ l.say=""; if(r&&r.url) l.url=r.url; else if(r&&r.failed) l.job=null; save(m,keep(x)); drawLooks(); }); });
-  if(!busy[key]){ const { data:w }=await sb.from("make_jobs").select("id,created_at").eq("status","working").eq("mode","ready").eq("character_id",star.id).eq("changes",m.id).gt("created_at",new Date(Date.now()-3600000).toISOString()).limit(1);
+  const late=x.looks.filter(l=>l.wait); if(late.length && !busy[key]){ work("Making the look…"); late.forEach(l=>{ l.wait=0; l.say="Still making it…"; }); drawLooks();
+    await Promise.all(late.map(async l=>{ const r=await follow(l.job); l.say=""; if(r&&r.url) l.url=r.url; else l.job=null; save(m,keep(x)); drawLooks(); })); work(""); drawLooks(); }
+  if(!busy[key] && here()){ const { data:w }=await sb.from("make_jobs").select("id,created_at").eq("status","working").eq("mode","ready").eq("character_id",star.id).eq("changes",m.id).gt("created_at",new Date(Date.now()-3600000).toISOString()).limit(1);
     if(w&&w[0]&&here()&&!busy[key]){ work("🎬 Still filming…"); drawLooks(); const r=await follow(w[0].id); work(""); drawLooks(); if(r&&r.url) finished(r); else if(r&&r.error) mkErr(r.error); } }
 }
 // Someone else on this page may already be watching the job (the Studio picks up unfinished ones by itself). Then just wait for the answer.

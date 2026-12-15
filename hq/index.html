@@ -2080,7 +2080,7 @@ function route(){
 }
 // The Ready-made videos page loads its own two files the first time it's opened.
 let readyP=null;
-function readyGo(arg){ const add=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.src=f+"?v=20261215r"; t.onload=ok; t.onerror=no; document.head.append(t); });
+function readyGo(arg){ const add=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.src=f+"?v=20261215s"; t.onload=ok; t.onerror=no; document.head.append(t); });
   if(!readyP) readyP=add("ready/data.js").then(()=>add("ready/ready.js")); readyP.then(()=>{ if(curPane==="ready") window.readyOpen(arg); },()=>{ readyP=null; $("rdBox").textContent="Couldn't load this page. Refresh and try again."; }); }
 window.addEventListener("hashchange", () => { if(me) route(); });
 

@@ -19,11 +19,11 @@ export const outfitPrompt = (name: string, lock: string, his: string, outfit: st
 
 ${own
   ? `THE OUTFIT: the LAST attached picture shows the clothes to wear. Dress ${name} in exactly this outfit: same pieces, style, colors, pattern, fabric and fit, and the same shoes and accessories if they show. Use that picture ONLY for the clothes. Never copy the face, hair, skin, body or identity of anyone in it, and never copy its background or pose.`
-  : `THE OUTFIT: ${outfit}. It fits well and looks current and stylish. Never the plain black clothes from the sheet.`}${color ? `\nCOLOR: make the main pieces of this outfit ${color}. Keep the same pieces, cut and fabric, with shoes and accessories that go with ${color}.` : ""}
+  : `THE OUTFIT: ${outfit}. It fits well and looks current and stylish. Never the plain black clothes from the sheet.`}${color ? `\nCOLOR: make the main pieces of this outfit ${color}. This replaces the colors named above. Keep the same pieces, cut and fabric, with shoes and accessories that go with ${color}.` : ""}
 
 Standing relaxed, facing the camera, seen from head to toe with both feet showing, arms relaxed. Plain light gray studio background, soft even light. Real skin texture, real fabric. Nothing in the hands. No text, brand names, logos or emblems on anything. Vertical 9:16.
 
-Who ${name} is: ${one(lock, 900)}`;
+Who ${name} is (leave out any clothes named here): ${one(lock, 900)}`;
 
 export type ReadyIn = { faces: number; looks: number; place: string; shots: string[]; sounds: string; product: boolean };
 export function readyPrompt(r: ReadyIn): string {
