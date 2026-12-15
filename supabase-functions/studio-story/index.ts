@@ -318,7 +318,13 @@ async function settle(key: string, uid: string, kind: Kind, slot: string, a: Rec
   if (!j && tid) { // started by a page opened before this was built, or its number wasn't saved: keep it from here on
     const { data: o } = await mine().in("status", OPEN).maybeSingle();
     if (o && !(o as Job).task_id) { await db.from("story_jobs").update({ task_id: tid, status: "working", updated_at: now() }).eq("id", (o as Job).id); j = { ...(o as Job), task_id: tid, status: "working" }; }
-    else if (!o) { const { data: n } = await db.from("story_jobs").insert({ user_id: uid, kind, slot, ...about, task_id: tid, status: "working" }).select(JOB).maybeSingle(); j = n as Job | null; }
+    else if (!o) {
+      // Only a job kie.ai really has on this key, and that isn't already filed under another scene.
+      const { count } = await db.from("story_jobs").select("id", { count: "exact", head: true }).eq("user_id", uid).eq("task_id", tid);
+      const r = count ? null : await kie(key, `/jobs/recordInfo?taskId=${encodeURIComponent(tid)}`);
+      if (r && !r.sure) return { status: "working", note: "We couldn't check just now. Trying again." };
+      if (!r || r.code !== 200 || !r.data?.state || (r.data?.taskId && String(r.data.taskId) !== tid)) return { error: "Unknown " + THING(kind) + "." };
+      const { data: n } = await db.from("story_jobs").insert({ user_id: uid, kind, slot, ...about, task_id: tid, status: "working" }).select(JOB).maybeSingle(); j = n as Job | null; }
   }
   if (!j) return tid || jid ? { error: "Unknown " + THING(kind) + "." } : { status: "none" };
   if (j.status === "done") return { status: "done", credits: j.credits, url: await to.url() };
