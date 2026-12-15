@@ -2574,7 +2574,7 @@ const NET_LOST="We lost the connection and can't tell yet if this started. Check
 const NET_WAIT="We lost the connection. What you started is kept. Open this episode again to pick it up.";
 async function srFind(action, base){
   let none=0; for(let i=0;i<6;i++){ await mkSleep(i?5000:2500); let c; try{ c=await ssCall({ action, ...base }); }catch(e){ if(e && e.message==="nokey") return null; continue; }
-    if(c.status==="none"){ if(++none>=3) return { error:"That one didn't start. Tap again." }; continue; }
+    if(c.status==="none"){ if(++none>=3) return { error:"Your internet dropped before it reached the studio. Tap again." }; continue; }
     if(c.status==="unsure") return { ...c, unsure:true }; if(c.status) return { ok:true, now:c }; }
   return null; }
 // ---- Sets: each place in the series gets a Set Card and an empty wide shot, so every scene there shows the same room ----
