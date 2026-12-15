@@ -390,6 +390,9 @@ footer{color:#8b8090}
 <script>
 // Remember which page she came through, so her portal opens on the right side.
 try{ if(localStorage.getItem("sos_door")!=="both") localStorage.setItem("sos_door","dc"); }catch(e){}
+// Real addresses use the live database and real checkout. Any other address is the test site: test database, checkout off.
+const IS_LIVE = /^(www\.)?(aihorizonsglobal|mydreamcaststudio)\.com$/.test(location.hostname);
+if(!IS_LIVE){ const t=document.createElement("div"); t.textContent="TEST SITE. Members can't see this. Checkout is off."; t.style.cssText="position:fixed;left:0;right:0;bottom:0;z-index:99999;background:#ff7a00;color:#000;font:700 13px/1.6 sans-serif;text-align:center;pointer-events:none"; document.body.append(t); document.title="TEST · "+document.title; }
 const STRIPE_LINK = "https://buy.stripe.com/5kQ4gzbMW0WR5cwdXZ4gg00";
 // Partner links: ?ref=code. Last click wins: the most recent partner link she tapped gets the sale,
 // for 180 days from that tap. Tapping any partner link (even the same one again) restarts the 180 days.
@@ -407,7 +410,7 @@ function partnerRef(){
     if (saved && Date.now() - saved.at < REF_DAYS * 864e5) {
       if (fresh && sessionStorage.getItem("dc_ref_click") !== fresh) {
         sessionStorage.setItem("dc_ref_click", fresh);
-        fetch("https://npomhoaxigydsxgqziwd.supabase.co/functions/v1/partners", { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify({ action:"click", code: fresh }), keepalive:true }).catch(()=>{});
+        fetch((IS_LIVE ? "https://npomhoaxigydsxgqziwd.supabase.co" : "https://bmxlqgnutzwjaphqxrak.supabase.co") + "/functions/v1/partners", { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify({ action:"click", code: fresh }), keepalive:true }).catch(()=>{});
       }
       return saved.code;
     }
@@ -428,7 +431,7 @@ const BUY_PARAMS = new URLSearchParams();
 if (REF) BUY_PARAMS.set("client_reference_id", REF);
 if (PROMO) BUY_PARAMS.set("prefilled_promo_code", PROMO);
 const BUY_URL = STRIPE_LINK + (BUY_PARAMS.toString() ? "?" + BUY_PARAMS.toString() : "");
-document.querySelectorAll(".buy").forEach(b => { b.href = BUY_URL; });
+document.querySelectorAll(".buy").forEach(b => { if (IS_LIVE) { b.href = BUY_URL; return; } b.href = "#test-checkout-off"; b.removeAttribute("target"); });
 // Partner deal prices: when a known code arrives through a partner link, show the
 // discounted price on the page too, so buyers see it before checkout.
 // Add a line here for each new partner code (price must match the Stripe coupon).

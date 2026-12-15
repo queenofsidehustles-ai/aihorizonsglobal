@@ -81,7 +81,20 @@ h2{font:800 clamp(28px,4vw,40px)/1.05 "Bodoni Moda",serif;margin:0;text-transfor
 .show .btn.ghost{color:#fff;border-color:#555}
 textarea.fb{position:fixed;left:-9999px}
 @media(prefers-reduced-motion:reduce){.cov img,.toast{transition:none}}
-@media(max-width:600px){.cov{flex-basis:44vw}}
+.show .num{position:absolute;top:16px;left:16px;z-index:2;background:rgba(0,0,0,.65);color:#fff;font:700 14px Manrope;padding:6px 12px;border-radius:99px}
+.show .arr{position:absolute;top:42%;z-index:2;width:48px;height:48px;border-radius:50%;border:2px solid #fff;background:rgba(0,0,0,.55);color:#fff;font-size:28px;line-height:1;padding:0 0 4px;cursor:pointer}.show .arr.l{left:10px}.show .arr.r{right:10px}
+.show [hidden]{display:none}
+.upcat{display:none}
+.mine{position:absolute;left:10px;top:10px;z-index:1;background:#1f9d5a;color:#fff;font:700 12px Manrope;padding:4px 10px;border-radius:99px;pointer-events:none}
+@media(max-width:700px){
+  .band{padding-left:12px;padding-right:12px}h1{font-size:26px}.lede,.tiny-how,#bridge .howto.tiny-how{display:none}
+  .rail{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;overflow:visible;padding:12px 0 4px}
+  .cov{flex:none;aspect-ratio:1/1.15;border-radius:14px;padding:0 6px 8px}.cov .nm{font-size:clamp(10.5px,3.1vw,15px);line-height:1.1}.cov .ct{font-size:11px}.cov .badge{top:6px;left:6px;font-size:10px;padding:2px 7px}
+  .upcat{display:inline-flex;align-items:center}
+  .show{padding:0 0 max(10px,env(safe-area-inset-bottom))}.show img,.show video{border-radius:0}
+  .show .cap{padding:10px 10px 0;gap:8px}.show .cap span{flex:1 0 100%;font-size:18px}.show #sPrev,.show #sNext,.show #sClose{display:none}.show .cap .btn{padding:10px 14px;font-size:14px}
+  .show .x,.show .num{top:max(12px,env(safe-area-inset-top))}
+}
 </style>
 </head>
 <body>
@@ -97,7 +110,8 @@ textarea.fb{position:fixed;left:-9999px}
 <div class="show" id="show" role="dialog" aria-label="Show mode">
   <button class="x" id="sX" type="button" aria-label="Close">×</button>
   <img id="sImg" alt=""><video id="sVid" muted loop playsinline autoplay></video>
-  <div class="cap"><button class="btn ghost" id="sPrev">Previous</button><span id="sName"></span><button class="btn ghost" id="sNext">Next</button><button class="btn" id="sShoot" hidden>+ Add to shoot list</button><button class="btn" id="sCopy">Copy picture prompt</button><button class="btn ghost" id="sClose">Close</button></div>
+  <div class="num" id="sNum"></div><button class="arr l" id="sL" type="button" aria-label="Previous">‹</button><button class="arr r" id="sR" type="button" aria-label="Next">›</button>
+  <div class="cap"><button class="btn ghost" id="sPrev">Previous</button><span id="sName"></span><button class="btn ghost" id="sNext">Next</button><button class="btn" id="sGet" hidden>⬇ Save to my phone</button><button class="btn" id="sShoot" hidden>+ Add to shoot list</button><button class="btn" id="sCopy">Copy picture prompt</button><button class="btn ghost" id="sClose">Close</button></div>
 </div>
 <div class="toast" id="toast">Copied ✓ Now paste it into Dream Cast in ChatGPT</div>
 <div class="manual" id="manual"><div><b>Copy this scene</b><p>Your browser blocked the copy. Press Cmd + C (Ctrl + C on Windows), then paste it in ChatGPT.</p><textarea id="manualTxt" readonly></textarea><button class="btn" id="manualClose" type="button">Done</button></div></div>
@@ -269,8 +283,12 @@ async function initBridge(){
   const mine={}; Object.values(SAMP).forEach(sp=>{ if(!sp.collection || have.has(String(sp.look).trim().toLowerCase())) return; (mine[sp.collection]=mine[sp.collection]||[]).push([sp.look, sp.scene||sp.look, 0, 0, ""]); });
   Object.keys(mine).reverse().forEach(name=>{ const id="own-"+name.toLowerCase().replace(/[^a-z0-9]+/g,"-"); if(!C.some(c=>c.id===id)) C.unshift({ id, name, cls:"lux", badge:"Yours", sub:"Looks you added yourself.", items:mine[name] }); });
   if(BR.setLooks) BR.setLooks(C.flatMap(c=>c.items.map(i=>i[0])));
-  const pick=BR.pick&&BR.pick(); WHO=CH.find(c=>c.id===pick)||CH[CH.length-1]||null; drawWho(); render();
+  const pick=BR.pick&&BR.pick(); WHO=CH.find(c=>c.id===pick)||CH[CH.length-1]||null; await loadMine(); drawWho(); render();
 }
+// Called again each time she comes back to this page, so something she made, remade or deleted elsewhere shows right.
+async function loadMine(){ if(!BR||!BR.mine) return false; const m=await BR.mine(C.flatMap(c=>c.items.map(i=>i[0]))); if(!m) return false;
+  const sig=o=>Object.keys(o).sort().map(k=>k+":"+o[k].id+(o[k].v?"v":"")).join(); const changed=sig(m)!==sig(OWN); OWN=m; return changed; }
+window.dropsMine=async()=>{ if($("#show").classList.contains("on")||document.querySelector("[data-make]:disabled")) return; if(await loadMine()) render(); };
 // The studio page tells this page who the pictures are for.
 window.dropsWho=async id=>{ if(!CH.some(c=>c.id===id) && BR){ try{ CH=await BR.chars(); }catch(e){} } WHO=CH.find(c=>c.id===id)||WHO; };
 function whoOptions(q){
@@ -293,7 +311,12 @@ const MAKE={"Behind the Mic":["../#series","Make one in Make it move"]};
 const VID={"Sunshine Steps · Ep 1":"sunshine-e1","Coffee at Maboneng · Ep 1":"mab-e1","Coffee at Maboneng · Ep 2":"mab-e2","A Taste of Yesterday · Ep 1":"tasteofy-e1","A Taste of Yesterday · Ep 2":"tasteofy-e2","Behind the Mic":"podcast-btm","You Need to Hear This":"pof-hear","Who Was Before Me?":"pof-before","The Guest List":"pof-guest","I Built a Life":"wlc-life","That's My Signature":"wlc-sign","She's Coming in 2 Hours":"ad-dazzle","Who Is This Man?":"bbu-who","Not Your Father by Blood":"bbu-blood","The Same Man":"bbu-same","I Can't Marry You":"bbu-marry","Penthouse Night":"penthouse","Walk-In Closet":"closet","Velvet & Tree Lights":"christmas","Snowy City Stroll":"snowy","Mirror Moment":"grwm","Gloss Pop":"lips","Blush Placement":"glam","Yacht Deck":"yacht","Soft Glam Eyes":"eyes","Lash Moment":"lash","Berry Holiday Lip":"berry","Holiday Party Glam":"party","Cozy Christmas Morning":"xmorning","Pink Glow Routine":"pinkglow","Sunlit Latte":"latte","Pilates Morning":"pilates","Reformer Flow":"reformer","Athleisure Errand":"errand","Sunday Reset":"reset-talk","Smoothie Prep":"smoothie","Resort Season":"resort","Accra Market Day":"accra","Brunch Is Over":"brunch-voice","Engagement Toast":"cali1","Secret Text":"cali2","Dubai Gala Entrance":"dubai1","The Red Dress Stare":"pof-done","Black Tie Gala":"gala2","Hair Mist Moment":"hairmist","Rooftop Infinity Pool":"pool","Movie Night Projector":"projector"};
 const CV={"luxury-era":"penthouse","soft-life":"pilates","christmas-magic":"christmas","get-ready-with-me":"grwm","lip-combo-club":"lips","glam-lab":"glam","drama-series":"bbu-marry","product-videos":"projector","story-ads":"ad-dazzle","talking-videos":"podcast-btm"};
 let SAMP={};
-const media=it=>{ const sp=SAMP[String(it[0]).trim().toLowerCase()]; if(sp) return sp.kind==="video"?{v:sp.url}:{i:sp.url}; return VID[it[0]]?{v:`vid/${VID[it[0]]}.mp4`}:(typeof it[2]==="string"?{i:`img/${it[2]}.jpg`}:null); };
+// Her own pictures of a look (saved in My creations) take the sample's place and stay. Delete hers and the sample comes back.
+let OWN={}, peek=false; // peek: a host looking at what members start with
+const ownKey=it=>{ const c=C.find(q=>q.items.includes(it)); return String(it[0]).trim().toLowerCase()+"|"+String(c?c.name:"").trim().toLowerCase(); };
+const own=it=>peek?null:OWN[ownKey(it)]||null;
+const media=it=>{ const o=own(it); return o ? (o.v?{v:o.v}:{i:o.i}) : sampleOf(it); };
+const sampleOf=it=>{ const sp=SAMP[String(it[0]).trim().toLowerCase()]; if(sp) return sp.kind==="video"?{v:sp.url}:{i:sp.url}; return VID[it[0]]?{v:`vid/${VID[it[0]]}.mp4`}:(typeof it[2]==="string"?{i:`img/${it[2]}.jpg`}:null); };
 let cur=C[0], shown=[], si=0;
 const DEF_ICON='<svg viewBox="0 0 100 100" fill="none" stroke="#fff" stroke-width="3"><path d="M50 14l8 20 20 8-20 8-8 20-8-20-20-8 20-8z" fill="#e8c27a" stroke="none"/><circle cx="78" cy="76" r="6"/><circle cx="24" cy="78" r="4"/></svg>';
 function cover(c){
@@ -303,25 +326,53 @@ function cover(c){
   return `<button class="cov${c===cur?' on':''}" role="tab" aria-selected="${c===cur}" data-id="${c.id}">${inner}${c.badge?`<span class="badge">${c.badge}</span>`:''}<span class="nm">${esc(c.name)}</span><span class="ct">${c.items.length} scene${c.items.length===1?'':'s'}${pics?'':' · ready to make'}</span></button>`;
 }
 function card(it,k){
-  const [n,t,img,m,mo]=it, md=media(it), has=!!md, male=(m||img===1)?'<span class="male">Works for male characters</span>':'';
-  const top=has?`<div class="ph" data-k="${k}">${md&&md.v?`<video src="${esc(md.v)}" autoplay muted loop playsinline></video>${SAMP[String(n).trim().toLowerCase()]||TALK.has(n)?`<span class="snd">🔊 Tap to hear</span>`:""}`:`<img src="${esc(md.i)}" alt="${esc(n)}" loading="lazy">`}</div>`
+  const [n,t,img,m,mo]=it, md=media(it), has=!!md, my=own(it), tag=my?'<span class="mine">✓ Yours</span>':'', male=(m||img===1)?'<span class="male">Works for male characters</span>':'';
+  const top=has?`<div class="ph" data-k="${k}">${md&&md.v?`<video src="${esc(md.v)}" autoplay muted loop playsinline></video>${SAMP[String(n).trim().toLowerCase()]||TALK.has(n)?`<span class="snd">🔊 Tap to hear</span>`:""}`:`<img src="${esc(md.i)}" alt="${esc(n)}" loading="lazy">`}${tag}</div>`
     :`<div class="todo ${cur.cls||'glam'}"><span class="tag">Ready to make</span><p>${esc(String(t).charAt(0).toUpperCase()+String(t).slice(1))}</p></div>`;
   const rk=KIT(n);
-  if(SOUND.has(n)) return `<article class="card">${top}<div class="meta"><b>${esc(n)}</b><p class="sub" style="margin:6px 0">${esc(t)}</p><p class="sub" style="margin:6px 0">🔊 Tap the video to play it with sound.</p><div class="row"><a class="btn" href="${MAKE[n]?MAKE[n][0]:'../#story'}" target="_top" style="text-decoration:none">${MAKE[n]?MAKE[n][1]:'Make one in Story Room'}</a></div></div></article>`;
-  return `<article class="card">${top}<div class="meta"><b>${esc(n)}</b>${male}${shotsHtml(it)}${BR&&BR.make?`<div class="row"><button class="btn" data-make="${k}" data-gpt="1">✨ Make it here <small class="cost">Same engine as ChatGPT · about 5¢</small></button><button class="btn ghost" data-make="${k}">💰 Budget version <small class="cost">Google Nano Banana · about 2¢</small></button></div><details class="more"><summary>More options</summary><div class="row"><button class="btn ghost" data-shoot="${k}">+ Save for ChatGPT</button><button class="btn ghost" data-copy="${k}">Copy the words</button>${rk?`<button class="btn ghost" data-reel="${k}">Copy reel plan</button>`:(mo?`<button class="btn ghost" data-motion="${k}">Copy movement words</button>`:'')}</div></details>`:`<div class="row">${BR?`<button class="btn" data-shoot="${k}">+ Add to shoot list</button>`:''}<button class="btn${BR?' ghost':''}" data-copy="${k}">Copy picture prompt</button>${rk?`<button class="btn ghost" data-reel="${k}">Copy reel prompt</button>`:(mo?`<button class="btn ghost" data-motion="${k}">Copy motion</button>`:'')}</div>`}</div></article>`;
+  const get=has&&canGet(it)?`<div class="row"><button class="btn ghost" data-get="${k}">${GETL()}</button>${starHtml(it,k)}</div>`:"";
+  if(SOUND.has(n)) return `<article class="card">${top}<div class="meta"><b>${esc(n)}</b>${get}<p class="sub" style="margin:6px 0">${esc(t)}</p><p class="sub" style="margin:6px 0">🔊 Tap the video to play it with sound.</p><div class="row"><a class="btn" href="${MAKE[n]?MAKE[n][0]:'../#story'}" target="_top" style="text-decoration:none">${MAKE[n]?MAKE[n][1]:'Make one in Story Room'}</a></div></div></article>`;
+  return `<article class="card">${top}<div class="meta"><b>${esc(n)}</b>${get}${male}${shotsHtml(it)}${BR&&BR.make?`<div class="row"><button class="btn" data-make="${k}" data-gpt="1">✨ Make it here <small class="cost">Same engine as ChatGPT · about 5¢</small></button><button class="btn ghost" data-make="${k}">💰 Budget version <small class="cost">Google Nano Banana · about 2¢</small></button></div><details class="more"><summary>More options</summary><div class="row"><button class="btn ghost" data-shoot="${k}">+ Save for ChatGPT</button><button class="btn ghost" data-copy="${k}">Copy the words</button>${rk?`<button class="btn ghost" data-reel="${k}">Copy reel plan</button>`:(mo?`<button class="btn ghost" data-motion="${k}">Copy movement words</button>`:'')}</div></details>`:`<div class="row">${BR?`<button class="btn" data-shoot="${k}">+ Add to shoot list</button>`:''}<button class="btn${BR?' ghost':''}" data-copy="${k}">Copy picture prompt</button>${rk?`<button class="btn ghost" data-reel="${k}">Copy reel prompt</button>`:(mo?`<button class="btn ghost" data-motion="${k}">Copy motion</button>`:'')}</div>`}</div></article>`;
 }
+// Host only: her own picture is just on her screen. One tap makes it the sample every member starts with.
+const isH=()=>!!(BR&&BR.isHost&&BR.isHost());
+const starHtml=(it,k)=>isH()&&own(it)&&own(it).id&&BR.setSample?`<button class="btn ghost" data-star="${k}">⭐ Make it the sample for everyone</button>`:"";
+async function star(btn){ const it=cur.items[+btn.dataset.star], o=own(it); if(!o) return; const l=btn.textContent; btn.disabled=true; btn.textContent="Saving…";
+  let p=null; try{ p=await BR.setSample(o.id, o.v?"video":"image", it[0], String(cur.id).startsWith("own-")?cur.name:null); /* a look she added herself stays in its collection */ }catch(e){} btn.disabled=false;
+  if(p&&p.ok){ SAMP[String(it[0]).trim().toLowerCase()]={ ...SAMP[String(it[0]).trim().toLowerCase()], look:it[0], kind:o.v?"video":"image", url:p.url }; btn.textContent="⭐ Members see this one ✓"; toastMsg("Every member now sees this one for "+it[0]); } else { btn.textContent=l; toastMsg((p&&p.error)||"Couldn't save it. Tap again."); } }
 function render(){
   $("#rail").innerHTML=C.map(cover).join("");
   shown=cur.items.map((it,k)=>({it,k})).filter(o=>media(o.it));
-  $("#view").innerHTML=`<div class="bar"><div><h2>${esc(cur.name)}</h2><p class="sub">${esc(cur.sub)}</p></div>${shown.length?'<button class="btn" id="showBtn">Show mode</button>':''}${BR&&BR.isHost&&BR.isHost()&&BR.make&&cur.items.some(it=>!media(it))?`<button class="btn ghost" id="sampleBtn">⭐ Host: make sample pictures (${cur.items.filter(it=>!media(it)).length})</button>`:''}</div>
+  $("#view").innerHTML=`<div class="bar" id="catTop"><div><h2>${esc(cur.name)}</h2><p class="sub">${esc(cur.sub)}</p></div>${shown.length?'<button class="btn" id="showBtn">Show mode</button>':''}${BR&&BR.isHost&&BR.isHost()&&BR.make&&cur.items.some(it=>!sampleOf(it))?`<button class="btn ghost" id="sampleBtn">⭐ Host: make sample pictures (${cur.items.filter(it=>!sampleOf(it)).length})</button>`:''}${isH()?`<button class="btn ghost" data-peek="1" type="button">${peek?"← Back to my pictures":"👁 See what members start with"}</button>`:''}</div>
   <div class="grid">${cur.items.map(card).join("")}</div>
+  <p class="row upcat" style="margin:18px 0 0"><button class="btn ghost" data-up="1" type="button">↑ All collections</button><button class="btn" data-nextcat="1" type="button">Next: ${esc(nextCat().name)} →</button></p>
   ${shown.length<cur.items.length?'<div class="note">These tiles are waiting for Simone. Copy scene into Dream Cast for the picture, then Copy motion into Flow with that picture to bring her to life.</div>':''}`;
 }
+function nextCat(){ return C[(C.indexOf(cur)+1)%C.length]; }
 function go(id){cur=C.find(c=>c.id===id)||C[0];render();}
+const toPart=sel=>{ const e=$(sel); if(!e) return; if(innerWidth<=700 && BR && BR.scrollTo) setTimeout(()=>BR.scrollTo(e.getBoundingClientRect().top),60); else if(innerWidth<=700) e.scrollIntoView({block:"start",behavior:"smooth"}); };
+// Anyone can save the picture she made. The studio's own samples star the host's characters, so only host accounts can save those.
+const canGet=it=>!!own(it) || !!(BR&&BR.isHost&&BR.isHost());
+const onPhone=()=>navigator.maxTouchPoints>0 && /iPhone|iPad|iPod|Android|Macintosh/.test(navigator.userAgent);
+const GETL=()=>onPhone()?"⬇ Save to my phone":"⬇ Download";
+const got={}; // files already fetched, so a second tap opens the save menu right away
+async function getIt(it,btn){
+  const md=media(it); if(!md) return; const url=md.v||md.i, l=btn.dataset.gl||btn.textContent; btn.dataset.gl=l; btn.disabled=true; btn.textContent="Getting it ready…";
+  const back=()=>{ btn.disabled=false; btn.textContent=l; };
+  try{
+    if(!got[url]){ const r=await fetch(url); if(!r.ok) throw new Error(r.status); const b=await r.blob(); const ext=md.v?"mp4":(/png/.test(b.type)?"png":/webp/.test(b.type)?"webp":"jpg");
+      got[url]=new File([b], String(it[0]).replace(/[^\w -]+/g,"").trim().replace(/\s+/g," ")+"."+ext, { type:md.v?"video/mp4":(b.type||"image/jpeg") }); }
+    const f=got[url];
+    if(onPhone() && navigator.canShare && navigator.canShare({ files:[f] })){
+      try{ await navigator.share({ files:[f] }); back(); return; }
+      catch(e){ if(e.name==="AbortError"){ back(); return; } if(e.name==="NotAllowedError"){ btn.disabled=false; btn.textContent="✓ Ready. Tap to save"; return; } } }
+    const a=document.createElement("a"), u=URL.createObjectURL(f); a.href=u; a.download=f.name; document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),60000); back(); toastMsg("Saved ✓ Look in your Downloads");
+  }catch(e){ back(); toastMsg("Couldn't get that one. Check your internet and tap again."); }
+}
 function copy(text,btn){
-  const ok=()=>{const t=$("#toast");t.classList.add("on");setTimeout(()=>t.classList.remove("on"),2600);
+  const ok=()=>{toastMsg("Copied ✓ Now paste it into Dream Cast in ChatGPT");
     if(btn){const l=btn.dataset.l||btn.textContent;btn.dataset.l=l;btn.textContent="Copied ✓";btn.classList.add("done");setTimeout(()=>{btn.textContent=l;btn.classList.remove("done")},2200);}};
-  const bad=()=>{const m=$("#manual");$("#manualTxt").value=text;m.classList.add("on");$("#manualTxt").select();};
+  const bad=()=>{const m=$("#manual");$("#manualTxt").value=text;if(BR&&BR.big)BR.big(true);m.classList.add("on");$("#manualTxt").select();};
   try{navigator.clipboard.writeText(text).then(ok,()=>fb(text,ok,bad))}catch(e){fb(text,ok,bad)}
 }
 function fb(text,ok,bad){const a=$("#fb");a.value=text;a.select();let done=false;try{done=document.execCommand("copy")}catch(e){} done?ok():bad();}
@@ -341,18 +392,31 @@ async function makeHere(btn){
   btn.disabled=false; btn.innerHTML=label;
   if(!r||!r.url) return;
   const card=btn.closest(".card"), top=card&&card.querySelector(".ph,.todo");
-  if(top){ const ph=document.createElement("div"); ph.className="ph"; const a=document.createElement("a"); a.href=r.url; a.target="_blank"; a.rel="noopener"; const im=document.createElement("img"); im.src=r.url; im.alt=it[0]; a.append(im); ph.append(a); top.replaceWith(ph); }
+  peek=false; OWN[ownKey(it)]={ id:r.shoot_id, i:r.url, v:"" }; shown=cur.items.map((q,k)=>({it:q,k})).filter(o=>media(o.it));
+  if(top){ const ph=document.createElement("div"); ph.className="ph"; ph.dataset.k=btn.dataset.make; const im=document.createElement("img"); im.src=r.url; im.alt=it[0]; ph.append(im); const tg=document.createElement("span"); tg.className="mine"; tg.textContent="✓ Yours"; ph.append(tg); top.replaceWith(ph); }
+  { const had=card.querySelector("[data-get]"); if(had) had.closest(".row").remove(); const row=document.createElement("div"); row.className="row"; const g=document.createElement("button"); g.className="btn ghost"; g.type="button"; g.dataset.get=btn.dataset.make; g.textContent=GETL(); row.append(g); row.insertAdjacentHTML("beforeend", starHtml(it, btn.dataset.make)); card.querySelector(".meta b").after(row); }
   toastMsg("Saved in My creations ✓ "+WHO.name+" is in it");
   const old=btn.closest(".card").querySelector(".made"); if(old) old.remove();
   const p=document.createElement("p"); p.className="sub made"; p.style.margin="6px 0"; if(BR.open){ const a=document.createElement("a"); a.href="#"; a.textContent="See it in My creations →"; a.style.fontWeight="700"; a.onclick=e=>{ e.preventDefault(); BR.open(r.shoot_id); }; p.append(a); }
   if(r.cost) p.append((BR.open?" · ":"")+"This one used "+r.cost); btn.closest(".row").after(p);
 }
-function toastMsg(m){const t=$("#toast");t.textContent=m;t.classList.add("on");setTimeout(()=>{t.classList.remove("on");t.textContent="Copied ✓ Now paste it into Dream Cast in ChatGPT"},3000);}
-function openShow(k){si=Math.max(0,shown.findIndex(o=>o.k===k));paint();$("#show").classList.add("on");}
-function paint(){const o=shown[si],md=media(o.it),im=$("#sImg"),vd=$("#sVid");if(md.v){im.style.display="none";vd.style.display="";const snd=SOUND.has(o.it[0])||TALK.has(o.it[0])||!!SAMP[String(o.it[0]).trim().toLowerCase()];vd.muted=!snd;vd.loop=!snd;vd.controls=snd;vd.src=md.v;if(snd)vd.currentTime=0;try{vd.play()}catch(e){}}else{vd.style.display="none";vd.removeAttribute("src");im.style.display="";im.src=md.i;im.alt=o.it[0];}{const k=KIT(o.it[0]);$("#sName").textContent=o.it[0]+(k?" · "+secs(k)+"-sec reel":"");}const ad=SOUND.has(o.it[0]);$("#sCopy").hidden=ad;const sb=$("#sShoot");sb.hidden=!BR||ad;sb.textContent="+ Add to shoot list";sb.classList.remove("done");}
+function toastMsg(m){ if(BR&&BR.toast&&innerWidth<=700&&!$("#show").classList.contains("on")){ BR.toast(m); return; } const t=$("#toast");t.textContent=m;t.classList.add("on");setTimeout(()=>{t.classList.remove("on");t.textContent="Copied ✓ Now paste it into Dream Cast in ChatGPT"},3000);}
+function openShow(k){si=Math.max(0,shown.findIndex(o=>o.k===k));if(BR&&BR.big)BR.big(true);paint();$("#show").classList.add("on");}
+function closeShow(){ $("#show").classList.remove("on"); try{$("#sVid").pause()}catch(er){} if(BR&&BR.big)BR.big(false); }
+{ // Swipe left or right for the next one, down to close.
+  let sx=null,sy=0; const s=$("#show"); s.addEventListener("touchstart",e=>{ sx=e.touches.length===1?e.touches[0].clientX:null; sy=e.touches[0].clientY; },{passive:true});
+  s.addEventListener("touchend",e=>{ if(sx===null) return; const dx=e.changedTouches[0].clientX-sx, dy=e.changedTouches[0].clientY-sy; sx=null; if(Math.abs(dx)>45 && Math.abs(dx)>Math.abs(dy)) step(dx<0?1:-1); else if(dy>110 && Math.abs(dy)>Math.abs(dx)*1.5) closeShow(); },{passive:true}); }
+function paint(){const o=shown[si],md=media(o.it),im=$("#sImg"),vd=$("#sVid");if(md.v){im.style.display="none";vd.style.display="";const snd=SOUND.has(o.it[0])||TALK.has(o.it[0])||!!own(o.it)||!!SAMP[String(o.it[0]).trim().toLowerCase()];vd.muted=!snd;vd.loop=!snd;vd.controls=snd;vd.src=md.v;if(snd)vd.currentTime=0;try{vd.play()}catch(e){}}else{vd.style.display="none";vd.removeAttribute("src");im.style.display="";im.src=md.i;im.alt=o.it[0];}{const k=KIT(o.it[0]);$("#sName").textContent=o.it[0]+(k?" · "+secs(k)+"-sec reel":"");}$("#sNum").textContent=cur.name+" · "+(si+1)+" of "+shown.length;["#sL","#sR"].forEach(q=>{$(q).hidden=shown.length<2;});const gb=$("#sGet");gb.hidden=!canGet(o.it);gb.disabled=false;gb.textContent=GETL();delete gb.dataset.gl;const ad=SOUND.has(o.it[0]);$("#sCopy").hidden=ad;const sb=$("#sShoot");sb.hidden=!BR||ad;sb.textContent="+ Add to shoot list";sb.classList.remove("done");}
 function step(d){si=(si+d+shown.length)%shown.length;paint();}
 document.addEventListener("click",e=>{
-  const cv=e.target.closest(".cov"); if(cv){location.hash=cv.dataset.id;return}
+  const cv=e.target.closest(".cov"); if(cv){ if(location.hash.slice(1)===cv.dataset.id) toPart("#catTop"); else { jump=true; location.hash=cv.dataset.id; } return}
+  if(e.target.closest("[data-up]")){toPart("#rail");return}
+  if(e.target.closest("[data-nextcat]")){jump=true;location.hash=nextCat().id;return}
+  const sg=e.target.closest("[data-star]"); if(sg){star(sg);return}
+  if(e.target.closest("[data-peek]")){peek=!peek;render();return}
+  const gt=e.target.closest("[data-get]"); if(gt){getIt(cur.items[+gt.dataset.get],gt);return}
+  if(e.target.id==="sGet"){getIt(shown[si].it,e.target);return}
+  if(e.target.id==="sL")step(-1); if(e.target.id==="sR")step(1);
   const wb=e.target.closest("[data-who]"); if(wb){WHO=CH.find(c=>c.id===wb.dataset.who)||null;drawWho();return}
   const mk=e.target.closest("[data-make]"); if(mk){makeHere(mk);return}
   const sh=e.target.closest("[data-shoot]"); if(sh){shoot(sh);return}
@@ -364,18 +428,20 @@ document.addEventListener("click",e=>{
   if(e.target.id==="sampleBtn")makeSamples(e.target);
   if(e.target.id==="sPrev")step(-1); if(e.target.id==="sNext")step(1);
   if(e.target.id==="sCopy")copy(picPrompt(shown[si].it),e.target);
-  if(e.target.id==="manualClose")$("#manual").classList.remove("on");
-  if(e.target.id==="sClose"||e.target.id==="sX"||e.target.id==="show"){$("#show").classList.remove("on");try{$("#sVid").pause()}catch(er){}}
+  if(e.target.id==="manualClose"){$("#manual").classList.remove("on");if(BR&&BR.big&&!$("#show").classList.contains("on"))BR.big(false);}
+  if(e.target.id==="sClose"||e.target.id==="sX"||e.target.id==="show")closeShow();
   if(e.target.id==="sShoot"){const o=shown[si];const b=e.target;b.dataset.shoot=o.k;shoot(b);}
 });
 document.addEventListener("keydown",e=>{if(!$("#show").classList.contains("on"))return;
-  if(e.key==="ArrowRight")step(1);if(e.key==="ArrowLeft")step(-1);if(e.key==="Escape")$("#show").classList.remove("on");});
-window.addEventListener("hashchange",()=>go(location.hash.slice(1)));
+  if(e.key==="ArrowRight")step(1);if(e.key==="ArrowLeft")step(-1);if(e.key==="Escape")closeShow();});
+let jump=false; window.addEventListener("hashchange",()=>{ go(location.hash.slice(1)); if(jump){ jump=false; toPart("#catTop"); } });
+// Tell the studio page how tall this page is, so on a phone there is only one scroll.
+if(BR&&BR.size){ const tell=()=>{ if(!$("#show").classList.contains("on") && !$("#manual").classList.contains("on")) BR.size(document.body.offsetHeight); }; new ResizeObserver(tell).observe(document.body); window.parent.addEventListener("resize",tell); }
 // Host only: make a sample picture for every look in this collection that has none yet, with the character picked above.
 // They land in the host's My creations (category = collection name); Claude then copies them in as the public samples.
 async function makeSamples(btn){
   if(!WHO){ toastMsg("Pick who's in the shoot first"); return; }
-  const todo=cur.items.map((it,k)=>({it,k})).filter(o=>!media(o.it)); if(!todo.length) return;
+  const todo=cur.items.map((it,k)=>({it,k})).filter(o=>!sampleOf(o.it)); if(!todo.length) return;
   btn.disabled=true; let done=0, ok=0; const label=()=>{ btn.textContent=`⭐ Making samples… ${done} of ${todo.length}`; }; label();
   const one=async o=>{ let r=null; try{ r=await BR.make(o.it[0], picPrompt(o.it), cur.name, WHO.id, "", ()=>{}, true); }catch(e){}
     if(r&&r.url&&r.shoot_id&&BR.setSample){ const p=await BR.setSample(r.shoot_id,"image",o.it[0]); if(p&&p.ok){ SAMP[String(o.it[0]).trim().toLowerCase()]={kind:"image",url:p.url}; ok++; } } done++; label(); };

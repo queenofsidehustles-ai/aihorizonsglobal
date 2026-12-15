@@ -152,6 +152,7 @@ const TOOLS = [
         series_id: { type: "string" },
         episode: { type: "integer", minimum: 1, maximum: 60 },
         scenes: { type: "array", minItems: 1, maxItems: 16, items: { type: "object", properties: { n: { type: "integer" }, place: { type: "string" }, who: { type: "string", description: "Who speaks, or 'No one'" }, line: { type: "string", description: "The spoken line, 14 words or fewer. Empty if no one speaks." }, action: { type: "string", description: "What we see happen" }, picture_prompt: { type: "string" }, film_prompt: { type: "string" } }, required: ["n", "place", "action", "picture_prompt", "film_prompt"] } },
+        replace: { type: "boolean", description: "Only true when this episode already has a saved storyboard AND she said yes to changing or replacing it. Leave it out otherwise." },
       },
       required: ["series_id", "episode", "scenes"], additionalProperties: false,
     },
@@ -536,7 +537,13 @@ Show her the scenes as a short numbered TEXT list (place, who says what): no pic
       const epn = Math.min(Math.max(parseInt(String(a.episode), 10) || 1, 1), 60);
       const rows = (Array.isArray(a.scenes) ? a.scenes : []).slice(0, 16).map((x, i) => { const o = x as Record<string, unknown>; return { series_id: sid, user_id: uid, episode: epn, n: i + 1, place: clip(o.place, 160), who: clip(o.who, 60), line: clip(o.line, 240), action: clip(o.action, 400), picture_prompt: clip(o.picture_prompt, 1800), film_prompt: clip(o.film_prompt, 1200), updated_at: new Date().toISOString() }; }).filter((r) => r.picture_prompt && r.film_prompt);
       if (!rows.length) return "Each scene needs a picture_prompt and a film_prompt. Write them, then call save_storyboard again.";
-      const { error } = await db.from("story_scenes").upsert(rows, { onConflict: "series_id,episode,n" });
+      // An episode that already has scenes is never written over by accident: only when she says so (replace).
+      const there = await boardOf(uid, sid, epn); if (!there) return "Couldn't check what's already saved for this episode, so nothing was changed. It's safe in this chat; try save_storyboard again in a minute.";
+      if (there.scenes && a.replace !== true) return `${boardSaid(epn, there)} Nothing was changed. Ask her: "Do you want me to replace it?" If she says yes (or she already asked you to change or redo it), call save_storyboard again with all the scenes and replace set to true.`;
+      if (there.busy) return `A scene in episode ${epn} is still being made. Nothing was changed. Let it finish, then save again.`;
+      // insert (not upsert) for a new episode: if another tab saved it a moment ago, the database refuses instead of mixing the two.
+      const { error } = there.scenes ? await db.from("story_scenes").upsert(rows, { onConflict: "series_id,episode,n" }) : await db.from("story_scenes").insert(rows);
+      if (error?.code === "23505") return `Episode ${epn} just got its storyboard from another page. Nothing was changed.`;
       if (error) return "Couldn't save the storyboard to HQ just now. It's safe in this chat; try save_storyboard again in a minute.";
       await db.from("story_scenes").delete().eq("series_id", sid).eq("user_id", uid).eq("episode", epn).gt("n", rows.length);
       return `Saved ✓ ${rows.length} scenes for episode ${epn} of "${own.title}" are in her Story Room. Tell her in one happy line, then offer: "Want the scene pictures? Attach your character sheets and say 'Make scene 1'."`;
@@ -971,6 +978,15 @@ function kidsForm(form: unknown): unknown {
 
 const LEFT = { series: 99, board: 99 }; // no limits now that she pays for her own writing; pages opened earlier still read this
 
+// What an episode already has. null = couldn't look, which is never treated as empty.
+async function boardOf(uid: string, sid: string, epn: number): Promise<{ scenes: number; pics: number; clips: number; busy: boolean } | null> {
+  const { data, error } = await db.from("story_scenes").select("picture_path,clip_path").eq("series_id", sid).eq("user_id", uid).eq("episode", epn);
+  if (error || !data) { console.log("boardOf", error?.message); return null; }
+  const { count } = await db.from("story_jobs").select("id", { count: "exact", head: true }).eq("user_id", uid).eq("series_id", sid).eq("episode", epn).in("status", ["starting", "working", "made"]);
+  return { scenes: data.length, pics: data.filter((r) => r.picture_path).length, clips: data.filter((r) => r.clip_path).length, busy: (count || 0) > 0 };
+}
+const boardSaid = (epn: number, b: { scenes: number; pics: number; clips: number }) => `Episode ${epn} already has a storyboard: ${b.scenes} scenes, ${b.pics} with pictures, ${b.clips} filmed.`;
+
 async function studioWrite(req: Request): Promise<Response> {
   const { data: { user } } = await db.auth.getUser((req.headers.get("authorization") || "").replace(/^Bearer\s+/i, ""));
   if (!user) return json({ error: "Please sign in again." }, 401);
@@ -997,6 +1013,10 @@ async function studioWrite(req: Request): Promise<Response> {
   } else {
     if (!UUID.test(sid)) return json({ error: "Pick your series first." }, 400);
     epn = Math.min(Math.max(parseInt(String(a.episode), 10) || 1, 1), 60);
+    // Looked at before the writer is asked, so nothing is spent on an episode that is already planned.
+    const there = await boardOf(uid, sid, epn);
+    if (!there) return json({ error: "We couldn't check what's already saved for this episode, so we didn't start anything. Tap again in a minute.", left });
+    if (there.scenes) return json({ error: `${boardSaid(epn, there)} Nothing was changed.`, have: there.scenes, episode: epn, left });
     brief = await callTool("plan_episode", { series: sid, episode: epn }, chars, uid); tool = "save_storyboard";
     if (brief === KIDS_WHY.closed) return json({ error: brief });
     if (!brief.startsWith("Storyboard for")) return json({ error: brief.split(".")[0] + "." });
@@ -1009,7 +1029,7 @@ async function studioWrite(req: Request): Promise<Response> {
   if (!r.ok) return json({ error: r.why === "down" ? "The writer didn't finish this time. Wait a minute, then tap again." : WHY[r.why], why: r.why, left });
   const input = { ...r.args, series_id: sid, ...(kind === "board" ? { episode: epn } : {}) };
   const saved = await callTool(tool, input, chars, uid);
-  if (!saved.startsWith("Saved")) return json({ error: "Couldn't save it just now. Tap again." });
+  if (!saved.startsWith("Saved")) return json({ error: /already has|just got/.test(saved) ? saved.split(" Ask her")[0] : "Couldn't save it just now. Tap again.", ...(/already has|just got/.test(saved) ? { have: 1, episode: epn } : {}) });
   await db.from("studio_ai_usage").insert({ user_id: uid, kind, tokens_in: r.usage?.input_tokens ?? null, tokens_out: r.usage?.output_tokens ?? null });
   return json({ ok: true, series_id: sid, episode: epn || undefined, left });
 }

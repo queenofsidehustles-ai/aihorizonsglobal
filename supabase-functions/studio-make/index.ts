@@ -121,15 +121,21 @@ async function avoidText(): Promise<string> {
 }
 
 // kie.ai calls with the member's own key.
-async function kie(key: string, path: string, body?: unknown): Promise<{ code: number; msg: string; data: any }> {
-  const r = await fetch(KIE + path, {
-    method: body ? "POST" : "GET",
-    headers: { Authorization: `Bearer ${key}`, ...(body ? { "Content-Type": "application/json" } : {}) },
-    body: body ? JSON.stringify(body) : undefined,
-  });
-  const j = await r.json().catch(() => ({ code: r.status, msg: "no answer" }));
-  return { code: Number(j.code ?? r.status), msg: String(j.msg ?? ""), data: j.data };
+// sure: kie.ai itself answered. Without it (dropped connection, timeout, an error page) a job may or may not have started.
+async function kie(key: string, path: string, body?: unknown): Promise<{ code: number; msg: string; data: any; sure: boolean }> {
+  try {
+    const r = await fetch(KIE + path, {
+      method: body ? "POST" : "GET", signal: AbortSignal.timeout(60000),
+      headers: { Authorization: `Bearer ${key}`, ...(body ? { "Content-Type": "application/json" } : {}) },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const j = await r.json().catch(() => null);
+    if (!j || typeof j !== "object") return { code: r.ok ? 502 : r.status, msg: "no answer", data: null, sure: false };
+    return { code: Number(j.code ?? r.status), msg: String(j.msg ?? ""), data: j.data, sure: j.code != null };
+  } catch (e) { return { code: 503, msg: `unavailable: ${String(e).slice(0, 80)}`, data: null, sure: false }; }
 }
+const UNSURE = "The connection dropped while this was starting, so we can't tell if kie.ai began it. Look at your kie.ai log before you make it again.";
+const costOf = (d: any) => d?.creditsConsumed != null && Number(d.creditsConsumed) === 0 ? " kie.ai shows 0 credits used." : Number(d?.creditsConsumed) > 0 ? ` kie.ai shows ${Number(d.creditsConsumed)} credits used. Check your kie.ai log for a refund.` : " kie.ai normally refunds ones that fail. Your kie.ai log shows for sure.";
 const kieWhy = (code: number, msg: string) =>
   code === 401 || /auth|key|token/i.test(msg) ? "Your kie.ai key didn't work. Copy the whole key from kie.ai again and save it under My keys."
   : code === 402 || /credit|balance|insufficient/i.test(msg) ? "Your kie.ai account is out of credits. Add credits on kie.ai, then tap again."
@@ -164,8 +170,8 @@ Keep the same person from start to finish: same face, skin tone, hair, body, out
 async function grab(url: string, video = false): Promise<{ buf: Uint8Array; type: string } | null> {
   let u: URL; try { u = new URL(url); } catch { return null; }
   if (u.protocol !== "https:") return null;
-  const r = await fetch(u, { redirect: "follow" }); if (!r.ok) return null;
-  const buf = new Uint8Array(await r.arrayBuffer());
+  let buf: Uint8Array;
+  try { const r = await fetch(u, { redirect: "follow", signal: AbortSignal.timeout(90000) }); if (!r.ok) return null; buf = new Uint8Array(await r.arrayBuffer()); } catch { return null; }
   if (buf.length < 1000 || buf.length > (video ? 80 : 25) * 1024 * 1024) return null;
   if (video) return buf[4] === 0x66 && buf[5] === 0x74 && buf[6] === 0x79 && buf[7] === 0x70 ? { buf, type: "video/mp4" } : null;
   const type = buf[0] === 0x89 && buf[1] === 0x50 ? "image/png" : buf[0] === 0xff && buf[1] === 0xd8 ? "image/jpeg" : buf[0] === 0x52 && buf[8] === 0x57 ? "image/webp" : "";
@@ -390,6 +396,13 @@ ${JSON.stringify(PICKS)}`;
   if (a.action === "start") {
     const mode = String(a.mode || "");
     if (!["try_on", "change", "sheet", "scene", "move"].includes(mode)) return out({ error: "Unknown picture type." }, 400);
+    // The page picks this job's id before it asks. Asking twice with the same id can never make (or pay for) two.
+    const once = UUID.test(String(a.job_id || "")) ? String(a.job_id) : "";
+    if (once) {
+      const { data: had, error: he } = await db.from("make_jobs").select("id").eq("id", once).eq("user_id", uid).maybeSingle();
+      if (he) return out({ error: "We couldn't reach your Studio's records, so we didn't start anything. Tap again." });
+      if (had) return out({ ok: true, job_id: had.id, resumed: true });
+    }
     const { count } = await db.from("make_jobs").select("id", { count: "exact", head: true }).eq("user_id", uid).eq("status", "working").gt("created_at", new Date(Date.now() - 15 * 60000).toISOString());
     if ((count || 0) >= MAX_WORKING) return out({ error: `You have ${count} pictures cooking. Wait for one to finish, then tap again.` });
 
@@ -565,31 +578,48 @@ ${JSON.stringify(PICKS)}`;
       if (!got) return out({ error: "nokey", free_done: true }, 400);
       claim = String(got); job.trial = true;
     }
+    // Saved BEFORE kie.ai is asked, so a closed page or a dropped connection can't lose a paid job.
+    if (once) job.id = once;
+    const { data: row, error } = await db.from("make_jobs").insert(job).select("id").single();
+    if (error || !row) {
+      if (trial) await freeBack("id", claim);
+      if (once && error?.code === "23505") { const { data: had } = await db.from("make_jobs").select("id").eq("id", once).eq("user_id", uid).maybeSingle(); if (had) return out({ ok: true, job_id: had.id, resumed: true }); }
+      console.log("job insert failed", error?.message); return out({ error: "We couldn't reach your Studio's records, so we didn't start anything. Tap again." });
+    }
+    if (trial) await db.from("free_pictures").update({ job_id: row.id }).eq("id", claim);
     const r = await kie(key, "/jobs/createTask", { model, input });
-    if (r.code !== 200 || !r.data?.taskId) { console.log("createTask failed", trial ? "FREE" : "", model, r.code, r.msg);
+    if (r.code !== 200 || !r.data?.taskId) { console.log("createTask failed", trial ? "FREE" : "", model, r.code, r.msg, r.sure ? "" : "(no clear answer)");
+      if (!r.sure || r.code === 200) return out({ error: UNSURE, unsure: true, job_id: row.id }); // the job stays on file; check says what is known
+      await db.from("make_jobs").delete().eq("id", row.id).is("task_id", null); // kie.ai said no, so there is nothing to follow
       if (trial) { await freeBack("id", claim); if (r.code === 401 || r.code === 402) return out({ error: "nokey", free_off: true }, 400); }
       return out({ error: kieWhy(r.code, r.msg), detail: `kie.ai said: ${r.code} ${r.msg}`.slice(0, 200) }); }
-    job.task_id = String(r.data.taskId);
-    const { data: row, error } = await db.from("make_jobs").insert(job).select("id").single();
+    const keep = () => db.from("make_jobs").update({ task_id: String(r.data.taskId), updated_at: new Date().toISOString() }).eq("id", row.id);
+    let kept = await keep(); if (kept.error) kept = await keep();
+    if (kept.error) { console.log("task not saved", row.id, r.data.taskId, kept.error.message); return out({ error: UNSURE, unsure: true, job_id: row.id }); }
     // Remember the engine she built this character with, so Story Room scenes start on the same one.
     if ((mode === "try_on" || mode === "sheet") && (a.quality === "gpt" || a.quality === "budget")) await db.from("characters").update({ engine: a.quality }).eq("id", c.id).eq("user_id", uid);
-    if (error || !row) { console.log("job insert failed", error?.message); if (trial) await freeBack("id", claim); return out({ error: "Couldn't start. Tap again." }); }
-    if (trial) { await db.from("free_pictures").update({ job_id: row.id }).eq("id", claim); return out({ ok: true, job_id: row.id, trial: true, free_left: await freeLeft() }); }
+    if (trial) return out({ ok: true, job_id: row.id, trial: true, free_left: await freeLeft() });
     return out({ ok: true, job_id: row.id });
   }
 
   // ---- check: is it ready? ----
   if (a.action === "check") {
     const jid = String(a.job_id || ""); if (!UUID.test(jid)) return out({ error: "Unknown picture." }, 400);
-    const { data: j } = await db.from("make_jobs").select("*").eq("id", jid).eq("user_id", uid).maybeSingle();
-    if (!j) return out({ error: "Unknown picture." }, 404);
+    const { data: j, error: je } = await db.from("make_jobs").select("*").eq("id", jid).eq("user_id", uid).maybeSingle();
+    if (je) return out({ status: "working", note: "We couldn't check just now. Trying again." });
+    if (!j) return out({ error: "Unknown picture.", missing: true }, 404);
     let used: number | null = null;
     const done = async () => {
       const bucket = j.mode === "sheet" ? "character-sheets" : j.mode === "move" ? "my-videos" : "scene-pictures";
       const { data: k } = await db.from("make_jobs").select("status,result_path,shoot_id,error").eq("id", jid).single();
-      return out({ status: k!.status, error: k!.error, shoot_id: k!.shoot_id, credits: used, url: k!.result_path ? await signed(bucket, k!.result_path) : null });
+      return out({ status: k!.status, error: k!.error, ...(k!.status === "failed" && k!.error === UNSURE ? { unsure: true } : {}), shoot_id: k!.shoot_id, credits: used, url: k!.result_path ? await signed(bucket, k!.result_path) : null });
     };
     if (j.status !== "working") return done();
+    if (!j.task_id) { // its spot was saved, but kie.ai's answer never came back
+      if (Date.now() - new Date(j.created_at).getTime() < 180000) return out({ status: "working", note: "Just starting." });
+      await db.from("make_jobs").update({ status: "failed", error: UNSURE, updated_at: new Date().toISOString() }).eq("id", jid).eq("status", "working").is("task_id", null);
+      return out({ status: "failed", error: UNSURE, unsure: true });
+    }
 
     const jobKey = j.trial ? HOST_KEY : key; // a free picture is looked up with the key that made it
     if (jobKey.length < 16) return out({ error: "nokey" }, 400);
@@ -598,53 +628,63 @@ ${JSON.stringify(PICKS)}`;
     const state = String(r.data?.state || "");
     if (state === "fail") {
       console.log("task failed", j.mode, j.category, r.data?.failCode, r.data?.failMsg);
-      const why = kieWhy(0, String(r.data?.failMsg || "")) + (r.data?.failMsg ? ` (kie.ai: ${String(r.data.failMsg).slice(0, 120)})` : "");
-      await db.from("make_jobs").update({ status: "failed", error: why, updated_at: new Date().toISOString() }).eq("id", jid).eq("status", "working");
+      const why = kieWhy(0, String(r.data?.failMsg || "")) + (r.data?.failMsg ? ` (kie.ai: ${String(r.data.failMsg).slice(0, 120)})` : "") + costOf(r.data);
+      await db.from("make_jobs").update({ status: "failed", error: why, credits: Number(r.data?.creditsConsumed) || null, updated_at: new Date().toISOString() }).eq("id", jid).eq("status", "working");
       if (j.trial) await freeBack("job_id", jid); // it didn't work, so she gets that free one back
       return done();
     }
     if (state !== "success") return out({ status: "working", progress: r.data?.progress ?? null });
     used = Number(r.data?.creditsConsumed) || null;
 
-    // Claim the job so two checks at once don't save it twice.
-    const { data: claim } = await db.from("make_jobs").update({ status: "done", updated_at: new Date().toISOString() }).eq("id", jid).eq("status", "working").select("id");
-    if (!claim || !claim.length) return done();
-    const fail = async (why: string) => { await db.from("make_jobs").update({ status: "failed", error: why, credits: used }).eq("id", jid); if (j.trial) await freeBack("job_id", jid); return done(); };
+    // One save at a time, so two checks at once don't save it twice. The job stays "working" until everything is saved:
+    // if a step breaks, the next check repeats only the saving. It is never made (or paid for) again.
+    const iso = new Date().toISOString(), what = j.mode === "move" ? "clip" : "picture";
+    const { data: claim } = await db.from("make_jobs").update({ made_at: j.made_at || iso, claimed_at: iso, credits: used, updated_at: iso }).eq("id", jid).eq("status", "working")
+      .or(`claimed_at.is.null,claimed_at.lt.${new Date(Date.now() - 150000).toISOString()}`).select("id");
+    if (!claim || !claim.length) { const { data: k } = await db.from("make_jobs").select("status").eq("id", jid).single(); return k && k.status !== "working" ? done() : out({ status: "working", made: true, note: "Saving it now." }); }
+    const later = async (step: string, why = "") => {
+      const note = `Your ${what} is made, but it isn't saved here yet. We'll keep trying. You don't need to make it again.`;
+      console.log("made but not saved", j.mode, jid, step, why);
+      await db.from("make_jobs").update({ error: `${note} (${step})`, claimed_at: null }).eq("id", jid);
+      return out({ status: "working", made: true, step, note });
+    };
     let urls: string[] = [];
     try { urls = JSON.parse(r.data?.resultJson || "{}").resultUrls || []; } catch { urls = []; }
     const pic = urls[0] ? await grab(urls[0], j.mode === "move") : null;
-    if (!pic) return fail(j.mode === "move" ? "The clip was made but I couldn't bring it over. Tap Make it move again." : "The picture was made but I couldn't bring it over. Tap Make again.");
+    if (!pic) return later("download");
 
     let path = "", shootId: string | null = null;
     if (j.mode === "move") {
       shootId = j.shoot_id;
-      path = `${uid}/clips/${j.shoot_id}-${Date.now()}.mp4`;
+      path = `${uid}/clips/${j.shoot_id}-${jid}.mp4`;
       const up = await db.storage.from("my-videos").upload(path, pic.buf, { upsert: true, contentType: "video/mp4" });
-      if (up.error) { console.log("clip upload failed", up.error.message); return fail("Couldn't save the clip. Tap again."); }
-      await db.from("shoot_list").update({ video_path: path }).eq("id", j.shoot_id).eq("user_id", uid);
+      if (up.error) return later("storage", up.error.message);
+      const { error: le } = await db.from("shoot_list").update({ video_path: path }).eq("id", j.shoot_id).eq("user_id", uid); if (le) return later("card", le.message);
     } else if (j.mode === "sheet") {
       path = `${uid}/${j.character_id}`;
       const up = await db.storage.from("character-sheets").upload(path, pic.buf, { upsert: true, contentType: pic.type });
-      if (up.error) return fail("Couldn't save her sheet. Tap again.");
+      if (up.error) return later("storage", up.error.message);
       const { data: c } = await db.from("characters").select("lock,start_prompt,face_path").eq("id", j.character_id).single();
       const upd: Record<string, unknown> = { sheet_path: path, status: "kept", updated_at: new Date().toISOString() };
       if (j.source_path && !(c && isTwin(c as Char))) upd.face_path = j.source_path; // the close-up she loved becomes the face reference for every picture
       if (j.changes && c && !String(c.lock).includes(j.changes)) upd.lock = `${c.lock} Updated look: ${j.changes}.`.slice(0, 4000);
-      await db.from("characters").update(upd).eq("id", j.character_id).eq("user_id", uid);
+      const { error: ue } = await db.from("characters").update(upd).eq("id", j.character_id).eq("user_id", uid); if (ue) return later("card", ue.message);
     } else if (j.mode === "scene") {
-      const { data: row, error } = await db.from("shoot_list").insert({ user_id: uid, title: j.title, scene: j.scene, category: j.category || "Made in Studio", character_id: j.character_id, done: true }).select("id").single();
-      if (error || !row) return fail("Couldn't save it to My creations. Tap again.");
+      // The creation uses the job's own id, so saving again can't make a second copy.
+      const { data: row, error } = await db.from("shoot_list").upsert({ id: jid, user_id: uid, title: j.title, scene: j.scene, category: j.category || "Made in Studio", character_id: j.character_id, done: true }).select("id").single();
+      if (error || !row) return later("card", error?.message);
       shootId = row.id;
-      path = `${uid}/shoot/${row.id}-${Date.now()}`;
+      path = `${uid}/shoot/${row.id}`;
       const up = await db.storage.from("scene-pictures").upload(path, pic.buf, { upsert: true, contentType: pic.type });
-      if (up.error) { await db.from("shoot_list").delete().eq("id", row.id); return fail("Couldn't save it to My creations. Tap again."); }
-      await db.from("shoot_list").update({ picture_path: path }).eq("id", row.id).eq("user_id", uid);
+      if (up.error) { await db.from("shoot_list").delete().eq("id", row.id).is("picture_path", null); return later("storage", up.error.message); }
+      const { error: pe } = await db.from("shoot_list").update({ picture_path: path }).eq("id", row.id).eq("user_id", uid); if (pe) return later("card", pe.message);
     } else {
       path = `${uid}/tryon/${jid}`;
       const up = await db.storage.from("scene-pictures").upload(path, pic.buf, { upsert: true, contentType: pic.type });
-      if (up.error) return fail("Couldn't save her picture. Tap again.");
+      if (up.error) return later("storage", up.error.message);
     }
-    await db.from("make_jobs").update({ result_path: path, shoot_id: shootId, credits: used, updated_at: new Date().toISOString() }).eq("id", jid);
+    const { error: fe } = await db.from("make_jobs").update({ status: "done", error: null, claimed_at: null, result_path: path, shoot_id: shootId, credits: used, updated_at: new Date().toISOString() }).eq("id", jid);
+    if (fe) return later("record", fe.message);
     return done();
   }
 
