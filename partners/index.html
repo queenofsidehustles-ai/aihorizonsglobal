@@ -194,8 +194,11 @@ tr:last-child td{border-bottom:0}
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
-const SB_URL = "https://npomhoaxigydsxgqziwd.supabase.co";
-const SB_KEY = "sb_publishable_qoQhZYkspqzNy1ZdY3WDgQ_4KnWQbnk";
+// Real addresses use the live database and real checkout. Any other address is the test site: test database, checkout off.
+const IS_LIVE = /^(www\.)?(aihorizonsglobal|mydreamcaststudio)\.com$/.test(location.hostname);
+if(!IS_LIVE){ const t=document.createElement("div"); t.textContent="TEST SITE. Members can't see this. Checkout is off."; t.style.cssText="position:fixed;left:0;right:0;bottom:0;z-index:99999;background:#ff7a00;color:#000;font:700 13px/1.6 sans-serif;text-align:center;pointer-events:none"; document.body.append(t); document.title="TEST · "+document.title; }
+const SB_URL = IS_LIVE ? "https://npomhoaxigydsxgqziwd.supabase.co" : "https://bmxlqgnutzwjaphqxrak.supabase.co";
+const SB_KEY = IS_LIVE ? "sb_publishable_qoQhZYkspqzNy1ZdY3WDgQ_4KnWQbnk" : "sb_publishable_dcFnE6mDf0hv-jn7qk0IYA_aaBHUH72";
 const API = SB_URL + "/functions/v1/partners";
 const sb = supabase.createClient(SB_URL, SB_KEY);
 const $ = id => document.getElementById(id);

@@ -16,7 +16,7 @@ const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers
 const out = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...CORS, "Content-Type": "application/json" } });
 const clip = (v: unknown, n: number) => String(v ?? "").slice(0, n);
 
-type Scene = { text: string; motion: string; co?: string | null; pid?: string | null; secs?: number; pic_job?: string | null; shoot_id?: string | null; clip_job?: string | null; clip_ok?: boolean; pic_tries?: number; clip_tries?: number };
+type Scene = { text: string; motion: string; co?: string | null; pid?: string | null; secs?: number; pic_job?: string | null; shoot_id?: string | null; clip_job?: string | null; clip_ok?: boolean; pic_tries?: number; clip_tries?: number; pic_gone?: boolean; clip_gone?: boolean };
 
 let cronKey = "";
 async function getCronKey() { if (!cronKey) { const { data } = await db.from("hot_private").select("cron_key").eq("id", 1).maybeSingle(); cronKey = data?.cron_key || ""; } return cronKey; }
@@ -47,16 +47,25 @@ const forget = (wholeId: string) => db.from("whole_keys").delete().eq("whole_id"
 async function studio(uid: string, key: string, body: Record<string, unknown>) {
   try {
     const r = await fetch(`${URL_}/functions/v1/studio-make`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${SERVICE}`, "x-cron-key": await getCronKey() }, body: JSON.stringify({ ...body, key, as_user: uid }) });
-    return await r.json().catch(() => ({ error: "studio didn't answer" }));
-  } catch (e) { return { error: String(e).slice(0, 200) }; }
+    return await r.json().catch(() => ({ error: "studio didn't answer", unclear: true }));
+  } catch (e) { return { error: String(e).slice(0, 200), unclear: true }; }
 }
+const UNSURE_STOP = (i: number, what: string) => `The connection dropped while scene ${i + 1}'s ${what} was starting, so we can't tell if kie.ai began it. Look at your kie.ai log, then tap Finish my whole video.`;
 
+// One step at a time: the minute timer and her own tap can't both start the same scene.
 async function step(w: any) {
+  const { data: mine } = await db.from("viral_wholes").update({ step_at: new Date().toISOString() }).eq("id", w.id).or(`step_at.is.null,step_at.lt.${new Date(Date.now() - 420000).toISOString()}`).select("*");
+  if (!mine?.length) return;
+  try { await work(mine[0]); } finally { await db.from("viral_wholes").update({ step_at: null }).eq("id", w.id); }
+}
+async function work(w: any) {
   const now = new Date().toISOString(), scenes: Scene[] = Array.isArray(w.scenes) ? w.scenes : [];
   const stop = async (why: string) => { await db.from("viral_wholes").update({ status: "failed", error: why, scenes, updated_at: now }).eq("id", w.id); await forget(w.id); };
   if (Date.now() - new Date(w.created_at).getTime() > GIVE_UP_HOURS * 3600e3 && Date.now() - new Date(w.updated_at).getTime() > 3600e3) return stop("It took too long. Tap Finish my whole video to pick up where it stopped.");
   const key = await open(w.id); if (!key) return stop("Your key was cleared. Tap Finish my whole video to pick up where it stopped.");
-  let status = w.status as string;
+  let status = w.status as string; if (!["pictures", "clips"].includes(status)) return;
+  // The job's id is picked and saved here first. If the answer gets lost, the next check finds that same job instead of paying for another.
+  const note = async () => { const { error } = await db.from("viral_wholes").update({ scenes }).eq("id", w.id); return !error; };
 
   if (status === "pictures") {
     for (const [i, s] of scenes.entries()) {
@@ -64,13 +73,18 @@ async function step(w: any) {
       if (s.pic_job) {
         const c = await studio(w.user_id, key, { action: "check", job_id: s.pic_job });
         if (c.status === "done" && c.shoot_id) s.shoot_id = c.shoot_id;
+        else if (c.unsure) { s.pic_gone = true; return stop(UNSURE_STOP(i, "picture")); }
+        else if (c.missing) s.pic_job = null; // it never got as far as starting
         else if (c.status === "failed") { s.pic_job = null; s.pic_tries = (s.pic_tries || 0) + 1; }
         if (!s.pic_job && (s.pic_tries || 0) >= TRIES) return stop(`Scene ${i + 1}'s picture didn't work after ${TRIES} tries${c.error ? ` (${clip(c.error, 160)})` : ""}. Change its words, then tap Finish my whole video.`);
       }
       if (!s.shoot_id && !s.pic_job) {
-        const r = await studio(w.user_id, key, { action: "start", mode: "scene", character_id: w.character_id, ...(s.co ? { co_id: s.co } : {}), ...(s.pid ? { product_id: s.pid } : {}), scene: clip(s.text, 4000), title: clip(`${w.title} · scene ${i + 1}`, 200), category: "Viral Drops" });
-        if (r.ok && r.job_id) s.pic_job = r.job_id;
-        else if (r.error === "nokey" || /key/i.test(String(r.error || "")) && !/busy/i.test(String(r.error || ""))) return stop(`kie.ai didn't accept your key: ${clip(r.error, 160)}. Check it in My keys, then tap Finish my whole video.`);
+        s.pic_job = crypto.randomUUID(); if (!await note()) { s.pic_job = null; continue; }
+        const r = await studio(w.user_id, key, { action: "start", job_id: s.pic_job, mode: "scene", character_id: w.character_id, ...(s.co ? { co_id: s.co } : {}), ...(s.pid ? { product_id: s.pid } : {}), scene: clip(s.text, 4000), title: clip(`${w.title} · scene ${i + 1}`, 200), category: "Viral Drops" });
+        if (r.ok && r.job_id) { s.pic_job = r.job_id; continue; }
+        if (r.unclear || r.unsure) continue; // the next check says what happened to it
+        s.pic_job = null;
+        if (r.error === "nokey" || /key/i.test(String(r.error || "")) && !/busy/i.test(String(r.error || ""))) return stop(`kie.ai didn't accept your key: ${clip(r.error, 160)}. Check it in My keys, then tap Finish my whole video.`);
         else { s.pic_tries = (s.pic_tries || 0) + 1; if (s.pic_tries >= TRIES * 2) return stop(`Scene ${i + 1}'s picture couldn't start: ${clip(r.error, 160)}`); }
       }
     }
@@ -83,13 +97,17 @@ async function step(w: any) {
       if (s.clip_job) {
         const c = await studio(w.user_id, key, { action: "check", job_id: s.clip_job });
         if (c.status === "done") s.clip_ok = true;
+        else if (c.unsure) { s.clip_gone = true; return stop(UNSURE_STOP(i, "clip")); }
+        else if (c.missing) s.clip_job = null;
         else if (c.status === "failed") { s.clip_job = null; s.clip_tries = (s.clip_tries || 0) + 1; }
-        if (!s.clip_ok && !s.clip_job && (s.clip_tries || 0) >= TRIES) return stop(`Scene ${i + 1}'s clip didn't work after ${TRIES} tries${c.error ? ` (${clip(c.error, 160)})` : ""}. Tap Finish my whole video to try again. A clip that fails costs nothing.`);
+        if (!s.clip_ok && !s.clip_job && (s.clip_tries || 0) >= TRIES) return stop(`Scene ${i + 1}'s clip didn't work after ${TRIES} tries${c.error ? ` (${clip(c.error, 160)})` : ""}. Tap Finish my whole video to try again.`);
       }
       if (!s.clip_ok && !s.clip_job) {
-        const r = await studio(w.user_id, key, { action: "start", mode: "move", shoot_id: s.shoot_id, engine: "seedance_sound", motion: clip(s.motion, 600), asmr: "", seconds: s.secs || CLIP_SECONDS });
-        if (r.ok && r.job_id) s.clip_job = r.job_id;
-        else { s.clip_tries = (s.clip_tries || 0) + 1; if (s.clip_tries >= TRIES * 2) return stop(`Scene ${i + 1}'s clip couldn't start: ${clip(r.error, 160)}`); }
+        s.clip_job = crypto.randomUUID(); if (!await note()) { s.clip_job = null; continue; }
+        const r = await studio(w.user_id, key, { action: "start", job_id: s.clip_job, mode: "move", shoot_id: s.shoot_id, engine: "seedance_sound", motion: clip(s.motion, 600), asmr: "", seconds: s.secs || CLIP_SECONDS });
+        if (r.ok && r.job_id) { s.clip_job = r.job_id; continue; }
+        if (r.unclear || r.unsure) continue;
+        s.clip_job = null; { s.clip_tries = (s.clip_tries || 0) + 1; if (s.clip_tries >= TRIES * 2) return stop(`Scene ${i + 1}'s clip couldn't start: ${clip(r.error, 160)}`); }
       }
     }
     if (scenes.every((s) => s.clip_ok)) status = "join";
@@ -157,7 +175,10 @@ Deno.serve(async (req) => {
     const { data: w } = await db.from("viral_wholes").select("*").eq("id", id).eq("user_id", uid).maybeSingle();
     if (!w) return out({ error: "Unknown video." }, 404);
     if (w.status !== "failed") return out({ ok: true, id });
-    const scenes: Scene[] = (w.scenes || []).map((s: Scene, i: number) => ({ ...s, text: Array.isArray(a.texts) && a.texts[i] ? clip(a.texts[i], 4000) : s.text, pic_tries: 0, clip_tries: 0, pic_job: s.shoot_id ? s.pic_job : null, clip_job: s.clip_ok ? s.clip_job : null }));
+    // Jobs that were already started are kept and checked first, so nothing that finished is paid for twice.
+    // Only a picture whose words she changed, or one we lost track of, starts fresh.
+    const scenes: Scene[] = (w.scenes || []).map((s: Scene, i: number) => { const text = Array.isArray(a.texts) && a.texts[i] ? clip(a.texts[i], 4000) : s.text;
+      return { ...s, text, pic_tries: 0, clip_tries: 0, pic_job: !s.shoot_id && (s.pic_gone || text !== s.text) ? null : s.pic_job, clip_job: !s.clip_ok && s.clip_gone ? null : s.clip_job, pic_gone: false, clip_gone: false }; });
     const status = scenes.every((s) => s.shoot_id) ? (scenes.every((s) => s.clip_ok) ? "join" : "clips") : "pictures";
     const now = new Date().toISOString();
     await db.from("viral_wholes").update({ status, scenes, error: null, created_at: now, updated_at: now }).eq("id", id);

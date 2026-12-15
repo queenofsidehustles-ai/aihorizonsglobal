@@ -2241,13 +2241,68 @@ async function srLoadScenes(){
   if(!sr.cur) return; const cols="id,n,place,who,line,action,picture_prompt,film_prompt,picture_path,filmed";
   let { data, error } = await sb.from("story_scenes").select(cols+",clip_path,picture_check,film_fix").eq("series_id", sr.cur.id).eq("episode", sr.ep).order("n");
   if(error) ({ data, error } = await sb.from("story_scenes").select(cols+",clip_path,picture_check").eq("series_id", sr.cur.id).eq("episode", sr.ep).order("n"));
-  if(error) ({ data } = await sb.from("story_scenes").select(cols).eq("series_id", sr.cur.id).eq("episode", sr.ep).order("n"));
-  await srLoadSets();
-  sr.scenes = data || []; sr.scenes.forEach(s=>{ const k=pcKey(sr.cur, sr.ep, s.n); if(pcSeen[k] && pcSeen[k].ok) delete pcSeen[k]; }); // what's saved on the card is the latest
+  if(error) ({ data, error } = await sb.from("story_scenes").select(cols).eq("series_id", sr.cur.id).eq("episode", sr.ep).order("n"));
+  // Couldn't look: keep what's on the screen and say so. It never counts as "no storyboard".
+  sr.scenesErr = !!(error || !data); if(sr.scenesErr) return;
+  await srLoadSets(); await srLoadJobs();
+  sr.scenes = data; sr.scenes.forEach(s=>{ const k=pcKey(sr.cur, sr.ep, s.n); if(pcSeen[k] && pcSeen[k].ok) delete pcSeen[k]; }); // what's saved on the card is the latest
   await Promise.all(sr.scenes.filter(s=>s.clip_path).map(async s=>{ const hit=sr.urls[s.clip_path]; if(hit && hit.at>Date.now()-3000000) return;
     try{ const { data } = await sb.storage.from("my-videos").createSignedUrl(s.clip_path, 3600); if(data&&data.signedUrl) sr.urls[s.clip_path]={url:data.signedUrl, at:Date.now()}; }catch(e){} }));
   await Promise.all(sr.scenes.filter(s=>s.picture_path).map(async s=>{ const hit=sr.urls[s.picture_path]; if(hit && hit.at>Date.now()-3000000) return;
     try{ const { data } = await sb.storage.from(SR_BUCKET).createSignedUrl(s.picture_path, 3600); if(data&&data.signedUrl) sr.urls[s.picture_path]={url:data.signedUrl, at:Date.now()}; }catch(e){} }));
+}
+// Scene pictures and clips that were started and aren't saved yet (story_jobs). Keyed "film:2", "picture:2".
+async function srLoadJobs(){
+  const { data, error } = await sb.from("story_jobs").select("id,kind,episode,scene,status,error,created_at").eq("series_id", sr.cur.id).eq("episode", sr.ep).in("kind",["film","picture"]).in("status",["starting","unsure","working","made"]);
+  if(error) return; sr.jobs={}; (data||[]).forEach(j=>{ sr.jobs[j.kind+":"+j.scene]=j; });
+}
+const srJob = (kind, n) => (sr.jobs||{})[kind+":"+n];
+const srWatching = new Set(); // jobs this page is already following
+const srRest = new Map();     // a job that still wasn't ready after a full wait rests a few minutes before the next try
+const srJobKey = (x, epn, kind, n) => [x.id, epn, kind, n].join(":");
+// She closed the page, lost her internet or refreshed while something was being made: pick it up and save it. Never starts anything new.
+function srResume(x, epn){
+  if(!kieKeyGet()) return;
+  Object.values(sr.jobs||{}).forEach(async j=>{ const k=srJobKey(x, epn, j.kind, j.scene);
+    if(j.status==="unsure" || srWatching.has(k) || srRest.get(k)>Date.now()) return; srWatching.add(k); let r=null;
+    try{ r=await srFollow(j.kind, { series_id:x.id, episode:epn, scene:j.scene, job_id:j.id }, null, 2000); }catch(e){ r={ status:"working" }; } finally { srWatching.delete(k); }
+    if(r.status==="nokey") return;
+    const open=location.hash==="#story" && sr.view==="board" && sr.cur && sr.cur.id===x.id && sr.ep===epn;
+    if(r.status==="done"){ if(j.kind==="picture") Object.keys(sr.urls).forEach(q=>{ if(q.endsWith("/"+x.id+"/e"+epn+"-s"+j.scene)) delete sr.urls[q]; });
+      mkOk("Scene "+j.scene+"'s "+(j.kind==="film"?"clip":"picture")+" from earlier is saved ✓", "Back to my story →", ()=>{ location.hash="#story"; }); }
+    if(r.status==="failed") mkErr("Scene "+j.scene+": "+(r.error||"kie.ai couldn't make it."));
+    if(r.status==="working"){ srRest.set(k, Date.now()+300000); return; }
+    if(open && !srRun){ await srLoadScenes(); const y=window.scrollY; srDraw(); window.scrollTo(0,y); } });
+}
+// Follow one job until it is saved, kie.ai says it failed, or we run out of patience. The job itself is never lost.
+async function srFollow(kind, base, say, first){
+  const t0=Date.now(), film=kind==="film"; let last={ status:"working" };
+  for(let i=0;i<150;i++){ await mkSleep(i===0&&first ? first : film ? (i<3?8000:5000) : (i<2?7000:4000));
+    let c; try{ c=await ssCall({ action:film?"film_check":"check", ...base }); }catch(e){ if(e && e.message==="nokey") return { status:"nokey" }; last={ status:"working", offline:true }; continue; }
+    if(["done","failed","unsure","none"].includes(c.status)) return c;
+    if(c.error && !c.status){ if(c.error===MK_DOWN) continue; return { status:"failed", error:c.error }; }
+    last=c; if(c.made && c.step && i>=8) return c; // made, but saving keeps failing: stop here, it's kept for next time
+    if(say) say((c.made ? "It's made. Saving it… " : "Making it… ")+Math.round((Date.now()-t0)/1000)+"s"); }
+  return last;
+}
+// What a scene card says about something unfinished, in plain words, and never a promise about cost.
+const KIE_LOG="https://kie.ai/logs";
+function srJobNote(x, e, s){
+  const w=el("div"); ["film","picture"].forEach(kind=>{ const j=srJob(kind, s.n); if(!j) return; const thing=kind==="film"?"clip":"picture", old=Date.now()-Date.parse(j.created_at)>1800000;
+    const b=el("div","sr-card"); b.style.cssText="margin-top:8px;padding:10px 12px;background:#fffaf0;border-color:#e3b75a"; b.dataset.job=kind;
+    const t = j.status==="unsure" ? "⚠️ The connection dropped while this "+thing+" was starting, so we can't tell if kie.ai began it. Look at your kie.ai log before you make it again."
+      : j.status==="made" ? "📦 This "+thing+" is made, but it isn't saved here yet. Tap Try saving again. You don't need to make it again."
+      : "⏳ This "+thing+" is still being made. Don't start it again. It saves here by itself while this page is open, or next time you open this episode.";
+    b.append(el("p","sr-hint",t)); const r=el("div","sr-row"), say=el("span","sr-hint"); r.style.marginTop="8px";
+    if(j.status!=="unsure"){ const c=srBtn(j.status==="made"?"Try saving again":"Check now","sm"); c.onclick=async()=>{ c.disabled=true; say.textContent="Checking…"; let q; try{ q=await ssCall({ action:kind==="film"?"film_check":"check", series_id:x.id, episode:e.n, scene:s.n, job_id:j.id }); }catch(er){ if(er.message==="nokey") mkNoKey(); q={}; }
+        if(q.status==="done") toast("Saved ✓"); else if(q.status==="failed") mkErr(q.error||"kie.ai couldn't make it."); else { c.disabled=false; say.textContent=q.note||(q.made?"Not saved yet. We'll keep trying.":"Still being made."); if(q.status!=="unsure") return; }
+        await srLoadScenes(); const y=window.scrollY; srDraw(); window.scrollTo(0,y); }; r.append(c); }
+    if(j.status==="unsure" || old){ const a=el("a","sr-btn line sm","Open my kie.ai log"); a.href=KIE_LOG; a.target="_blank"; a.rel="noopener noreferrer"; r.append(a);
+      const g=srBtn(kind==="film"?"It's not there. Film it again":"It's not there. Make it again","line sm"); g.onclick=async()=>{ g.disabled=true;
+        if(kind==="film") await srFilmAll(x, e, [s], srFilmPrefs(x), g, m=>{ say.textContent=m; }, true);
+        else { await srMakeScene(x, e.n, s, m=>{ say.textContent=m; }, null, null, true); await srLoadScenes(); const y=window.scrollY; srDraw(); window.scrollTo(0,y); } }; r.append(g); }
+    r.append(say); b.append(r); w.append(b); });
+  return w.childNodes.length ? w : null;
 }
 // Called by the timer, by "Check now", and when she comes back to this tab.
 async function srCheck(quiet){
@@ -2281,7 +2336,7 @@ function swCard(kind, title, onDone){
     b.disabled=true; srStop(); const t0=Date.now(); const tick=setInterval(()=>{ say.textContent=(kind==="series"?"Writing your series… ":"Planning every scene… ")+Math.round((Date.now()-t0)/1000)+"s. Keep this page open."; }, 1000);
     const x=sr.cur, res=await swCall(kind==="series" ? { action:"write_series", series_id:x&&x.id } : { action:"storyboard", series_id:x&&x.id, episode:srEp().n });
     clearInterval(tick); swInfo=null;
-    if(res.ok){ say.textContent="Done ✓"; await onDone(); return; }
+    if(res.ok || res.have){ say.textContent="Done ✓"; await onDone(); return; } // have: it was already storyboarded, so show that one
     b.disabled=false; srWatch();
     if(res.why||res.error==="nokey") swOpenGpt(c);
     say.textContent = res.error==="nokey" ? SW_NOKEY : res.error==="off" ? "Writing here is paused. Use ChatGPT below." : (res.error||"That didn't work. Tap again.");
@@ -2390,7 +2445,9 @@ function srDrawSeries(box){
     c.append(el("div","sr-q","Plan every episode in one tap"), r, say); box.append(c); }
   (x.episodes||[]).forEach(e=>{ const c=el("div","sr-card sr-ep"); c.append(el("div","n","EP "+e.n)); const t=el("div","t"); t.append(el("div","sr-q",e.title)); t.append(el("p","sr-hint",e.hook||"")); const cl=el("p","sr-pink"); cl.style.fontSize="14px"; cl.textContent=(srKids(x.choices)?"How it ends: ":"Cliffhanger: ")+(e.cliffhanger||""); t.append(cl);
     const ob=srBtn("Open storyboard","line sm", async()=>{ ob.disabled=true; ob.textContent="Opening…"; sr.ep=e.n; sr.scenes=[]; await srLoadScenes(); srGo("board"); }); ob.dataset.ep=e.n; c.append(t, ob); box.append(c); });
-  sb.from("story_scenes").select("episode").eq("series_id", x.id).then(({data})=>{ const done=new Set((data||[]).map(r=>r.episode));
+  sb.from("story_scenes").select("episode").eq("series_id", x.id).then(({data,error})=>{
+    if(error || !data){ box.querySelectorAll("button[data-ep]").forEach(b=>{ b.title="Couldn't check if this one is storyboarded yet"; }); return; } // "Storyboard all" stays hidden when we can't tell what's done
+    const done=new Set((data||[]).map(r=>r.episode));
     const all=$("srAllBoards"); if(all) all.hidden = (x.episodes||[]).filter(e=>!done.has(e.n)).length<2; box.querySelectorAll("button[data-ep]").forEach(b=>{ if(done.has(+b.dataset.ep)){ const n=(data||[]).filter(r=>r.episode===+b.dataset.ep).length; b.textContent="✓ "+n+" scenes · Open"; } }); });
   const r3=el("div","sr-row"); r3.style.marginTop="14px"; const b2=el("button","sr-back","All my series"); b2.type="button"; b2.onclick=()=>srGo("list"); r3.append(b2); box.append(r3);
 }
@@ -2457,10 +2514,13 @@ async function srAllBoards(x, b, say){
   const run=srRunStart("Planning your episodes…"); if(!run) return;
   b.disabled=true; srStop(); let ok=0, todo=[];
   try{
-  const { data } = await sb.from("story_scenes").select("episode").eq("series_id", x.id); const done=new Set((data||[]).map(r=>r.episode));
+  let got={}; try{ got=await sb.from("story_scenes").select("episode").eq("series_id", x.id); }catch(e){}
+  if(got.error || !got.data){ say("Couldn't check which episodes are already storyboarded, so nothing was started. Check your internet and tap again."); b.disabled=false; todo=null; return; }
+  const done=new Set(got.data.map(r=>r.episode));
   todo=(x.episodes||[]).filter(e=>!done.has(e.n));
   for(const e of todo){ if(run.stop){ say("Stopped. Tap again any time to plan the rest."); break; } run.say("Planning episode "+e.n+" ("+(ok+1)+" of "+todo.length+")"); say("Planning episode "+e.n+" ("+(ok+1)+" of "+todo.length+")… keep this page open");
     const res=await swCall({ action:"storyboard", series_id:x.id, episode:e.n }); swInfo=null;
+    if(res.have) { ok++; continue; } // another page already planned this one: keep it
     if(!res.ok){ say(res.error==="nokey" ? "Add your kie.ai key first, then tap again." : (res.error||"That didn't work. Tap again.")); break; }
     ok++; }
   } finally { run.end(); }
@@ -2495,18 +2555,25 @@ async function ssCall(body){
   const j = await r.json().catch(()=>({ error:MK_DOWN })); if(j.error==="nokey") throw new Error("nokey"); return j;
 }
 // wait: a list for "make them all". The check runs while the next picture is being made, so checking adds no time per scene.
-async function srMakeScene(x, epn, s, say, eng, wait){
-  const base={ series_id:x.id, episode:epn, scene:s.n }; let st;
-  try{ st=await ssCall({ action:"start", engine:eng||srEngine(x), ...base }); }catch(e){ if(e && e.message==="nokey") mkNoKey(); else mkErr(MK_DOWN); return false; }
-  if(!st.ok){ mkErr(st.error||"Couldn't start. Tap again."); return false; }
-  const t0=Date.now();
-  for(let i=0;i<120;i++){ await mkSleep(i<2?7000:4000);
-    let c; try{ c=await ssCall({ action:"check", task_id:st.task_id, ...base }); }catch(e){ continue; }
+async function srMakeScene(x, epn, s, say, eng, wait, again){
+  const base={ series_id:x.id, episode:epn, scene:s.n }, k=srJobKey(x, epn, "picture", s.n); let st;
+  if(srWatching.has(k)){ toast("Scene "+s.n+"'s picture is already being made"); return false; } srWatching.add(k);
+  try{
+    try{ st=await ssCall({ action:"start", engine:eng||srEngine(x), ...(again?{ again:true }:{}), ...base }); }catch(e){ if(e && e.message==="nokey") mkNoKey(); else { const j=await srFind("check", base); if(!j) { mkErr(NET_LOST); return false; } st=j; } }
+    if(!st.ok && st.error===MK_DOWN){ const j=await srFind("check", base); if(j) st=j; }
+    if(!st || !st.ok){ if(st) mkErr(st.error||"Couldn't start. Tap again."); return false; }
+    const c=await srFollow("picture", { ...base, task_id:st.task_id, job_id:st.job_id }, say); if(say) say("");
     if(c.status==="done"){ delete pcSeen[pcKey(x, epn, s.n)]; delete sr.urls[s.picture_path]; /* same path, new picture: get a fresh link */ const ck=pcCheck(x, epn, s); if(wait) wait.push(ck); else { if(say) say("Checking the faces and the room…"); await ck; } if(say) say(""); return true; }
-    if(c.status==="failed" || (c.error && !c.status)){ if(say) say(""); mkErr(c.error||"That one didn't work. Tap again. It cost nothing."); return false; }
-    if(say) say("Making it… "+Math.round((Date.now()-t0)/1000)+"s"); }
-  if(say) say("Still cooking. Tap I'm back. Check now in a minute."); return false;
+    if(c.status==="nokey") mkNoKey(); else if(c.status==="failed"||c.status==="unsure") mkErr(c.error||"kie.ai couldn't make that one. Tap again.");
+    else mkErr(c.offline ? NET_WAIT : c.made ? "Scene "+s.n+"'s picture is made, but it isn't saved here yet. It's kept. You don't need to make it again." : "Scene "+s.n+" is still being made. It's kept, and it saves when it's ready. Don't make it again.");
+    return false;
+  } finally { srWatching.delete(k); }
 }
+// The answer to "start" got lost. Ask the studio what it has on file for this spot before saying anything.
+const NET_LOST="We lost the connection and can't tell yet if this started. Check your internet, then open this episode again. If it started, it will be there.";
+const NET_WAIT="We lost the connection. What you started is kept. Open this episode again to pick it up.";
+async function srFind(action, base){ for(let i=0;i<3;i++){ await mkSleep(i?5000:2500); try{ const c=await ssCall({ action, ...base }); if(c.status==="none") return i ? { error:"That one didn't start. Tap again." } : await srFind1(action, base); if(c.status==="unsure") return c; if(c.status) return { ok:true }; }catch(e){ if(e && e.message==="nokey") return null; } } return null; }
+async function srFind1(action, base){ await mkSleep(8000); try{ const c=await ssCall({ action, ...base }); if(c.status==="none") return { error:"That one didn't start. Tap again." }; if(c.status==="unsure") return c; if(c.status) return { ok:true }; }catch(e){} return null; }
 // ---- Sets: each place in the series gets a Set Card and an empty wide shot, so every scene there shows the same room ----
 const srPlaceKey = p => String(p||"").replace(/[\u2018\u2019\u02bc`]/g,"'").replace(/[\u201c\u201d]/g,'"').replace(/\s+/g," ").trim().slice(0,200).replace(/\([^)]*\)/g," ").replace(/\s+/g," ").trim().toLowerCase();
 async function srLoadSets(){
@@ -2520,20 +2587,22 @@ async function srLoadSets(){
 const srSetOf = place => { const k=srPlaceKey(place), hits=(sr.sets||[]).filter(t=>srPlaceKey(t.place_key)===k); return hits.find(t=>t.picture_path)||hits[0]; };
 const srSetUrl = q => q && sr.urls[q] && sr.urls[q].url;
 // view: "wide" (the set itself), "night", "reverse" (other side of the room) or "fix" (the wide shot with one change)
+const SET_LOST="We lost the connection. Check your internet, then tap again. If it already started, you'll get that same picture, not a second one.";
 async function srBuildSet(x, place, view, fix, say){
   let t=srSetOf(place);
   if(!t || !t.card_text){ say("Writing the Set Card…"); let r; try{ r=await ssCall({ action:"set_card", series_id:x.id, place }); }catch(e){ if(e && e.message==="nokey") mkNoKey(); else mkErr(MK_DOWN); return false; }
     if(!r.ok){ mkErr(r.error||"Couldn't write the Set Card. Tap again."); say(""); return false; } await srLoadSets(); t=srSetOf(place); }
   say(view==="wide"?"Making the set picture…":"Making it…"); let st;
-  try{ st=await ssCall({ action:"set_start", series_id:x.id, place, view, fix, engine:srEngine(x) }); }catch(e){ if(e && e.message==="nokey") mkNoKey(); else mkErr(MK_DOWN); say(""); return false; }
+  try{ st=await ssCall({ action:"set_start", series_id:x.id, place, view, fix, engine:srEngine(x) }); }catch(e){ if(e && e.message==="nokey") mkNoKey(); else mkErr(SET_LOST); say(""); return false; }
   if(!st.ok){ mkErr(st.error||"Couldn't start. Tap again."); say(""); return false; }
   const t0=Date.now();
   for(let i=0;i<120;i++){ await mkSleep(i<2?7000:4000);
-    let c; try{ c=await ssCall({ action:"set_check", task_id:st.task_id, series_id:x.id, place, view }); }catch(e){ continue; }
+    let c; try{ c=await ssCall({ action:"set_check", task_id:st.task_id, job_id:st.job_id, series_id:x.id, place, view }); }catch(e){ continue; }
+    if(c.error===MK_DOWN) continue;
     if(c.status==="done"){ say(""); await srLoadSets(); return true; }
-    if(c.status==="failed" || (c.error && !c.status)){ say(""); mkErr(c.error||"That one didn't work. Tap again. It cost nothing."); return false; }
+    if(c.status==="failed" || c.status==="unsure" || (c.error && !c.status)){ say(""); mkErr(c.error||"kie.ai couldn't make that one. Tap again."); return false; }
     say("Making it… "+Math.round((Date.now()-t0)/1000)+"s"); }
-  say("Still cooking. Come back in a minute."); return false;
+  say("Still being made. Tap again in a few minutes and you'll get this same picture, not a second one."); return false;
 }
 function srSetsCard(box, x){
   if(sr.setsOff) return;
@@ -2633,6 +2702,10 @@ function srDrawBoard(box){
   box.append(srHead("Episode "+e.n+" storyboard", e.title||""));
   const r=el("div","sr-row"); r.style.marginTop="12px"; const back=el("button","sr-back","Back to my series"); back.type="button"; back.onclick=()=>srGo("series"); const all=el("button","sr-back","All my series"); all.type="button"; all.onclick=()=>srGo("list"); r.append(back, all); box.append(r);
   if(epVid(x, e.n)){ const slot=el("div"); box.append(slot); const s1=sr.scenes.find(q=>q.picture_path && sr.urls[q.picture_path] && sr.urls[q.picture_path].url); epCard(x, e.n, s1?sr.urls[s1.picture_path].url:"").then(c=>{ if(c) slot.append(c); }); }
+  if(!sr.scenes.length && sr.scenesErr){
+    const c=el("div","sr-card hot"), b=srBtn("Try again","sm", async()=>{ b.disabled=true; await srLoadScenes(); srDraw(); }); c.style.marginTop="12px"; c.id="srLoadErr";
+    c.append(el("div","sr-q","Couldn't load this episode"), Object.assign(el("p","sr-hint","Your storyboard, pictures and clips are not changed. Check your internet, then tap Try again."),{style:"margin:4px 0 10px"}), b); box.append(c); return;
+  }
   if(!sr.scenes.length){
     const say=`Storyboard episode ${e.n} of ${x.title}`;
     box.append(swCard("board", "This episode needs its storyboard", async()=>{ await srLoadScenes(); toast("Episode "+e.n+" storyboard is ready 🎬"); srDraw(); window.scrollTo(0,0); }));
@@ -2640,9 +2713,9 @@ function srDrawBoard(box){
     const rr=el("div","sr-row"); rr.style.marginTop="14px"; rr.append(srGpt(), srCopyBtn("Copy what to say", say, "sm"), srBtn("I'm back. Check now","line sm",()=>srCheck(false))); c.append(rr);
     c.append(Object.assign(el("p","sr-hint","Type @Dream and pick Dream Cast first, or nothing saves here. You can do every episode in the same chat: storyboard episode 2, episode 3… If ChatGPT writes it but it doesn't show here, say in that chat: @Dream save that"),{style:"margin-top:10px;font-weight:700"})); box.append(c); srWatch(); return;
   }
-  const pnl = tool==="Story Panels", here = tool==="Film here";
+  const pnl = tool==="Story Panels", here = tool==="Film here"; srResume(x, e.n);
   box.append(Object.assign(el("p","sr-hint","Step A: make a picture for every scene. Step B (bottom of this page): pick how your video moves and make it."),{style:"margin-top:10px;font-weight:700"}));
-  const todo=sr.scenes.filter(s=>!(s.picture_path && sr.urls[s.picture_path] && sr.urls[s.picture_path].url));
+  const todo=sr.scenes.filter(s=>!(s.picture_path && sr.urls[s.picture_path] && sr.urls[s.picture_path].url) && !srJob("picture", s.n));
   { const ec=el("div","sr-card"); ec.append(el("div","sr-q","Pick your picture engine"), Object.assign(el("p","sr-hint","Use the one you built your characters with, so everyone keeps the same look. Every scene sends their face close-ups and sheets for you. Paid to kie.ai, never to us."),{style:"margin-top:4px"}), Object.assign(el("p","sr-hint","🔍 Each new picture is checked for you: do the faces match your sheets, is it the same room? It adds less than 1¢ a picture. It can miss things, so always look for yourself."),{style:"margin-top:4px"}));
     const n=todo.length||sr.scenes.length; ec.append(engPick(srEngine(x), n, n+(n>1?" scenes":" scene"), async k=>{ await srSetEngine(x,k); const y=window.scrollY; if(!srRun) srDraw(); window.scrollTo(0,y); })); box.append(ec); }
   srSetsCard(box, x);
@@ -2676,6 +2749,7 @@ function srDrawBoard(box){
     if(!pnl && !here) br.append(srCopyBtn("Copy film prompt", srFilmPrompt(s), "line sm"));
     const ck=el("label","sr-check"); if(pnl) ck.hidden=true; const inp=el("input"); inp.type="checkbox"; inp.checked=!!s.filmed; inp.onchange=async()=>{ s.filmed=inp.checked; await sb.from("story_scenes").update({ filmed:inp.checked }).eq("id", s.id); }; ck.append(inp,"Filmed"); br.append(ck);
     const pn=url && pcNote(x, e.n, s); if(pn) d.append(pn);
+    const jn=srJobNote(x, e, s); if(jn) d.append(jn);
     d.append(br); c.append(pic,d); box.append(c); });
   box.append(Object.assign(el("p","sr-hint","Attach the character sheets once at the start of the chat (type @ and the name). Clothes changed? Add: same outfit as her sheet. A picture showed in ChatGPT but not here? Say: @Dream Save that picture to scene 3 (use the right number), then tap I'm back. Check now."),{style:"margin-top:8px"}));
   srMoveChooser(box, x, tool);
@@ -2740,7 +2814,7 @@ async function mkCall(body){
   if(!key && !freeOk(body)) throw new Error("nokey");
   const { data } = await sb.auth.getSession(); const tok = data && data.session ? data.session.access_token : "";
   const r = await fetch(MK_URL, { method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer "+tok, apikey:SB_KEY }, body:JSON.stringify({ ...body, key }) });
-  const j = await r.json().catch(()=>({ error:"Couldn't reach the studio. Tap again." }));
+  const j = await r.json().catch(()=>({ error:"Couldn't reach the studio. Tap again.", lost:true }));
   if(j.error==="nokey"){ if(body.action==="start"){ freeP.left=0; if(j.free_off) freeP.on=false; keysState(); } throw new Error("nokey"); }
   if(j.trial){ freeP.left=j.free_left||0; keysState(); toast(freeP.left ? "🎁 This one is free. "+freeP.left+" free left after this." : "🎁 This is your last free picture. Next time you'll add your own picture key."); }
   return j;
@@ -2854,9 +2928,11 @@ async function mkWait(job_id, say, quiet){
     for(let i=0;i<150;i++){
       await mkSleep(i<2 ? 7000 : 4000);
       let c; try{ c = await mkCall({ action:"check", job_id }); }catch(e){ if(e.message==="nokey"){ mkNoKey(); return null; } continue; }
+      if(c.lost) continue; // no clear answer: ask again, never assume
       if(c.status==="done"){ if(say) say(""); return { ...c, job_id }; }
-      if(c.status==="failed" || c.error){ if(say) say(""); if(quiet) return { failed:true, error:c.error }; mkErr(c.error||"That one didn't work. Tap again. It cost nothing."); return null; }
-      if(say) say("Making it… "+Math.round((Date.now()-t0)/1000)+"s");
+      if(c.status==="failed" || c.error){ if(say) say(""); if(quiet) return { failed:true, error:c.error, unsure:c.unsure, missing:c.missing }; mkErr(c.error||"kie.ai couldn't make that one. Tap again."); return null; }
+      if(c.made && c.step && i>=8){ if(say) say(""); if(!quiet) return null; return { later:true, error:c.note }; }
+      if(say) say(c.made ? "It's made. Saving it…" : "Making it… "+Math.round((Date.now()-t0)/1000)+"s");
     }
     if(say) say("Still cooking. It will show up when it's ready."); return null;
   } finally { mkWatching.delete(job_id); }
@@ -2876,27 +2952,37 @@ function mkOk(msg, label, fn){
   b.firstChild.textContent=msg; const g=b.children[1]; g.textContent=label||"Take me to it →"; g.onclick=()=>{ b.remove(); (fn||goCreation)(); };
 }
 const mkBusy = m => /too many requests|busy|internal error|try again later|dns|error sending request|failed to fetch|network|timed? ?out|unavailable|couldn't reach|\b5\d\d\b/i.test(String(m||""));
-const MK_DOWN = "The picture service (kie.ai) isn't answering right now. Nothing was charged. Try again in a few minutes, or make her in ChatGPT instead (the steps are under the button).";
+const MK_DOWN = "The picture service (kie.ai) isn't answering right now. Try again in a few minutes, or make her in ChatGPT instead (the steps are under the button).";
 async function mkRun(body, say, retried){
   if(!kieKeyGet()){ await freeLoad(); if(!freeOk({ ...body, action:"start" })){ mkNoKey(); return null; } }
   if(say) say(retried ? "Trying again…" : "Starting…");
-  let s; try{ s = await mkCall({ action:"start", ...body }); }catch(e){ if(say) say(""); if(e && e.message==="nokey") mkNoKey(); else mkErr(MK_DOWN); return null; }
+  // This job's id is picked here first. If the answer gets lost we look for that same job. We never start (or pay for) a second one to find out.
+  const job_id = crypto.randomUUID ? crypto.randomUUID() : "10000000-1000-4000-8000-100000000000".replace(/[018]/g,c=>(+c^crypto.getRandomValues(new Uint8Array(1))[0]&15>>+c/4).toString(16));
+  let s; try{ s = await mkCall({ action:"start", job_id, ...body }); }catch(e){ if(e && e.message==="nokey"){ if(say) say(""); mkNoKey(); return null; } s={ lost:true }; }
+  if(s.lost){ if(say) say("We lost the connection. Checking whether it started…"); s=await mkFind(job_id); if(!s){ if(say) say(""); mkErr("We lost the connection and can't tell yet if this started. If it did, it will show up by itself. Wait a few minutes before you try again."); return null; } }
   const again = async () => { if(say) say("kie.ai is busy. Trying again in 20s…"); await mkSleep(20000); return mkRun(body, say, true); };
-  if(!s.ok){ const busy=mkBusy(s.error+" "+(s.detail||"")); if(!retried && busy) return again(); mkErr(busy ? MK_DOWN : (s.error||"Couldn't start. Tap again.")); if(say) say(""); return null; }
+  // Only tried again by itself when kie.ai clearly said it didn't start.
+  if(!s.ok){ if(say) say(""); if(s.unsure){ mkErr(s.error); return null; } const busy=mkBusy(s.error+" "+(s.detail||"")); if(!retried && busy) return again(); mkErr(busy ? MK_DOWN : (s.error||"Couldn't start. Tap again.")); return null; }
   if(say) say("Making it… about a minute");
   const r = await mkWait(s.job_id, say, true);
-  if(r && r.failed){ const busy=mkBusy(r.error); if(!retried && busy) return again(); mkErr(busy ? MK_DOWN : (r.error||"That one didn't work. Tap again. It cost nothing.")); return null; }
+  if(r && r.later){ mkErr(r.error||"It's made, but it isn't saved here yet. We'll keep trying. You don't need to make it again."); return null; }
+  if(r && r.failed){ const busy=mkBusy(r.error); if(!retried && busy && !r.unsure) return again(); mkErr(r.error||"kie.ai couldn't make that one. Tap again."); return null; }
   if(r && r.url && body.mode==="move" && !body.quiet && (curPane==="creations"||curPane==="cast")) zoomOpen(r.url,{video:true}); // pop the new clip open, so it can't be missed
   if(r && (body.mode==="scene" || body.mode==="move") && !body.quiet) mkOk(body.mode==="move" ? "Your clip is ready ✓" : "Your picture is ready ✓", "Take me to it →", ()=>goCreation(r.shoot_id));
   return r;
 }
+// Did it start? Asks for that exact job a few times. null = we still can't tell.
+async function mkFind(job_id){
+  let gone=0; for(let i=0;i<5;i++){ await mkSleep(i?6000:2500); let c; try{ c=await mkCall({ action:"check", job_id }); }catch(e){ continue; } if(c.lost) continue;
+    if(c.missing){ if(++gone>=3) return { error:"That one didn't start. Tap again." }; continue; } return { ok:true, job_id }; }
+  return null; }
 const mkRefresh = () => { if(curPane==="creations") loadCreations(); else if(curPane==="cast") castLoad(); };
 // Pictures still cooking from an earlier visit: keep watching them so they land in My creations.
 async function mkResume(){
   if(!kieKeyGet() && !freeP.on) return;
-  const { data } = await sb.from("make_jobs").select("id,mode,character_id,created_at").eq("status","working").in("mode",["scene","move","try_on","change","sheet"]).gt("created_at", new Date(Date.now()-86400000).toISOString());
+  const { data } = await sb.from("make_jobs").select("id,mode,character_id,created_at,made_at").eq("status","working").in("mode",["scene","move","try_on","change","sheet"]).or("made_at.not.is.null,created_at.gt."+new Date(Date.now()-86400000).toISOString());
   const hour=Date.now()-3600000, who=["try_on","change","sheet"];
-  (data||[]).filter(j=>!mkWatching.has(j.id) && (who.includes(j.mode) || Date.parse(j.created_at)>hour)).forEach(j=>mkWait(j.id, null, who.includes(j.mode)).then(async r=>{ if(r && r.failed){ await pendLoad(); return; } if(r && who.includes(j.mode)){
+  (data||[]).filter(j=>!mkWatching.has(j.id) && (j.made_at || who.includes(j.mode) || Date.parse(j.created_at)>hour)).forEach(j=>mkWait(j.id, null, who.includes(j.mode)).then(async r=>{ if(r && (r.failed||r.later)){ await pendLoad(); return; } if(r && who.includes(j.mode)){
       if(!cbChars.some(c=>c.id===j.character_id)) return;
       if(j.mode==="sheet"){ await cbFetch(); const c=cbChars.find(x=>x.id===j.character_id); mkOk(c.name+"'s sheet is saved ✓", "See "+(isMan(c.lock||"")?"him":"her")+" →", ()=>castGo(c.id)); } else { await pendLoad(); mkCbPop(j.character_id); }
       if(curPane==="cast") castDraw(); return; } if(r){ mkOk("Something you started earlier is ready ✓", "Take me to it →", ()=>goCreation(r.shoot_id)); mkRefresh(); } }));
@@ -3069,10 +3155,10 @@ function mkMoveBox(x, opt){
   const price=()=>{ const n=Number(len.value); bS.textContent=`Silent · ${n} sec · about ${cents(n)}¢`; bW.textContent=`With sound · ${n} sec · about ${cents(n)}¢`; d.firstChild.textContent=(x.video_path?"🎬 Make another clip":"🎬 Make it move")+" · from about 15¢"; };
   len.onchange=price; price();
   // Direct it step by step comes first; the quick lists sit behind "⚡ Quick clip". Product pictures keep the quick lists.
-  const note=el("div","tiny","Paid on your kie.ai account. Prices are what kie.ai charged in our tests and can change; the exact cost shows under the clip when it's done. A clip that fails costs nothing.");
+  const note=el("div","tiny","Paid on your kie.ai account. Prices are what kie.ai charged in our tests and can change; the exact cost shows under the clip when it's done. kie.ai normally refunds clips that fail; your kie.ai log shows every charge.");
   if(!prod && !isAsmr){ const q=el("details","mv-quick"); q.style.marginTop="6px"; q.append(el("summary","tiny","⚡ Quick clip instead (pick from lists)"), aw, lw, sw, nw, bS, bW, bV, flowBox(x, motion, asmr));
     d.append(mkDirect(x, opt, ()=>d.querySelectorAll("button")), q, note, say); return d; }
-  d.append(aw, lw, sw, nw, bS, bW, bV, flowBox(x, motion, asmr), el("div","tiny","Paid on your kie.ai account. Prices are what kie.ai charged in our tests and can change; the exact cost shows under the clip when it's done. A clip that fails costs nothing."), say);
+  d.append(aw, lw, sw, nw, bS, bW, bV, flowBox(x, motion, asmr), el("div","tiny","Paid on your kie.ai account. Prices are what kie.ai charged in our tests and can change; the exact cost shows under the clip when it's done. kie.ai normally refunds clips that fail; your kie.ai log shows every charge."), say);
   return d;
 }
 // Which move groups fit a picture: from how it was filmed (Scene Builder titles end in " · Mirror selfie") or its words.
@@ -3306,15 +3392,17 @@ function srFilmCard(box, x, e){
     cb.onchange=async()=>{ f.link=cb.checked; await srFilmSave(x,f); toast(cb.checked?"Smooth cuts on ✓":"Smooth cuts off"); };
     const tx=el("span"); tx.append(el("b",null,"🔗 Smooth cuts. "), "When two scenes in a row are in the same place, the first clip ends right where the next one starts, so the video flows with no jump."); lk.append(cb, tx); c.append(lk); }
   // 3. film them
-  const pics=sr.scenes.filter(s=>s.picture_path && sr.urls[s.picture_path]), todo=pics.filter(s=>!s.clip_path), filmed=sr.scenes.filter(s=>s.clip_path).length, all=sr.scenes.length;
+  const pics=sr.scenes.filter(s=>s.picture_path && sr.urls[s.picture_path]), going=sr.scenes.filter(s=>!s.clip_path && srJob("film", s.n)), todo=pics.filter(s=>!s.clip_path && !srJob("film", s.n)), filmed=sr.scenes.filter(s=>s.clip_path).length, all=sr.scenes.length;
   const each=srFilmCents(f.engine, f.engine==="veo"?8:f.secs), veo=f.engine==="veo", cost=(todo.length*each/100).toFixed(2)+(veo?", up to $"+(todo.length*.3).toFixed(2):"");
   const N=f.engine==="veo"?2:3; c.append(Object.assign(el("p","sr-hint",N+". Film your scenes"),{style:"margin-top:12px;font-weight:700"}));
   const say=el("p","sr-hint"); const r=el("div","sr-row"); r.style.marginTop="6px";
   if(pics.length<all) r.append(el("span","sr-hint","Make every scene picture first (above). Then you can film them."));
   else if(todo.length){ const go=srBtn("🎥 Film all "+todo.length+" scene"+(todo.length>1?"s":"")+" here · about $"+cost,"sm"); go.onclick=()=>srFilmAll(x, e, todo, f, go, t=>{ say.textContent=t; }); r.append(go); }
-  else r.append(el("span","sr-hint","✓ All "+all+" scenes are filmed."));
+  else if(!going.length) r.append(el("span","sr-hint","✓ All "+all+" scenes are filmed."));
+  if(going.length) r.append(el("span","sr-hint","Scene"+(going.length>1?"s ":" ")+going.map(s=>s.n).join(", ")+" "+(going.length>1?"are":"is")+" already started. See the note on "+(going.length>1?"each card":"that card")+"."));
+  if(sr.filmNote && sr.filmNote.k===x.id+":"+e.n) say.textContent=sr.filmNote.t;
   if(filmed && todo.length) r.append(el("span","sr-hint",filmed+" of "+all+" already filmed."));
-  c.append(r, say, Object.assign(el("p","sr-hint","About "+each+"¢ a scene"+(veo?", sometimes up to 30¢":"")+", paid to kie.ai on your own account, never to us. Prices are what kie.ai charged in our tests and can change. A clip that fails costs nothing. Not happy with one clip? Tap Film it again on that scene."),{style:"margin-top:6px"}));
+  c.append(r, say, Object.assign(el("p","sr-hint","About "+each+"¢ a scene"+(veo?", sometimes up to 30¢":"")+", paid to kie.ai on your own account, never to us. Prices are what kie.ai charged in our tests and can change. kie.ai normally refunds clips that fail; your kie.ai log shows every charge. Not happy with one clip? Tap Film it again on that scene."),{style:"margin-top:6px"}));
   // 4. join them
   c.append(Object.assign(el("p","sr-hint",(N+1)+". Put your episode together"),{style:"margin-top:14px;font-weight:700"}));
   const hasVoice=!!vcKeyGet(), needVoice=f.engine==="lite";
@@ -3336,26 +3424,36 @@ function srFilmCard(box, x, e){
   if(filmed<all) c.append(Object.assign(el("p","sr-hint","The button turns on when every scene is filmed. Keep this page open (and in front) while it joins."),{style:"font-weight:700"}));
   box.append(c);
 }
-// Film up to 3 scenes at a time; each clip lands on its scene card.
-async function srFilmAll(x, e, todo, f, btn, say){
+// Film up to 3 scenes at a time; each clip lands on its scene card. Every job is saved by the studio before it starts,
+// so a refresh, a lost connection or a second tab never pays for the same scene twice.
+async function srFilmAll(x, e, todo, f, btn, say, again){
   if(!kieKeyGet()){ mkNoKey(); return; }
   const run=srRunStart("Filming your scenes…"); if(!run) return;
-  btn.disabled=true; srStop(); let done=0, failed=0, stop=false; const q=todo.slice();
-  const one=async s=>{ const base={ series_id:x.id, episode:e.n, scene:s.n }; let st;
-    try{ st=await ssCall({ action:"film", engine:f.engine, seconds:f.secs, link:f.link!==false, ...base }); }catch(er){ if(er.message==="nokey"){ stop=true; mkNoKey(); } failed++; return; }
-    if(!st.ok){ failed++; if(/credits|key/i.test(st.error||"")){ stop=true; mkErr(st.error); } return; }
-    for(let i=0;i<150 && !stop;i++){ await mkSleep(i<3?8000:5000);
-      let c; try{ c=await ssCall({ action:"film_check", task_id:st.task_id, ...base }); }catch(er){ continue; }
-      if(c.status==="done"){ done++; return; }
-      if(c.status==="failed"){ failed++; return; } }
-    failed++; };
-  const tell=()=>{ run.say("Filming · "+done+" of "+todo.length+" done"); say("Filming your scenes… "+done+" of "+todo.length+" done"+(failed?" · "+failed+" didn't work":"")+". Keep this page open."); };
+  btn.disabled=true; srStop(); let stop=false; const q=todo.slice(), n={ done:[], failed:[], making:[], made:[], unsure:[], no:[] }, why={}; // no = didn't start
+  const one=async s=>{ const base={ series_id:x.id, episode:e.n, scene:s.n }, k=srJobKey(x, e.n, "film", s.n); let st;
+    if(srWatching.has(k)){ n.making.push(s.n); return; } srWatching.add(k);
+    try{
+      try{ st=await ssCall({ action:"film", engine:f.engine, seconds:f.secs, link:f.link!==false, ...(again?{ again:true }:{}), ...base }); }
+      catch(er){ if(er.message==="nokey"){ stop=true; mkNoKey(); n.no.push(s.n); return; } st=await srFind("film_check", base); if(!st){ n.unsure.push(s.n); return; } }
+      if(!st.ok && st.error===MK_DOWN) st=(await srFind("film_check", base))||{ unsure:true };
+      if(!st.ok){ if(st.unsure||st.status==="unsure") n.unsure.push(s.n); else if(st.busy) n.making.push(s.n); else { n.no.push(s.n); why[s.n]=st.error; } if(/credits|key/i.test(st.error||"") && !st.unsure && st.status!=="unsure"){ stop=true; mkErr(st.error); } return; }
+      // One scene's problem stops new ones from starting, but everything already paid for is followed to the end.
+      const c=await srFollow("film", { ...base, task_id:st.task_id, job_id:st.job_id });
+      if(c.status==="done") n.done.push(s.n); else if(c.status==="failed"){ n.failed.push(s.n); why[s.n]=c.error; } else if(c.status==="unsure"||c.status==="none") n.unsure.push(s.n); else if(c.made) n.made.push(s.n); else n.making.push(s.n);
+    } finally { srWatching.delete(k); } };
+  const tell=()=>{ run.say("Filming · "+n.done.length+" of "+todo.length+" done"); say("Filming your scenes… "+n.done.length+" of "+todo.length+" done. Keep this page open."); };
   tell(); const tick=setInterval(tell, 3000);
   await Promise.all([0,1,2].map(async()=>{ while(q.length && !stop && !run.stop){ await one(q.shift()); tell(); } })).finally(()=>{ clearInterval(tick); run.end(); });
   btn.disabled=false;
-  say(failed ? done+" filmed, "+failed+" didn't work (those cost nothing). Tap Film again for the rest." : "");
-  if(done) mkOk(done+" scene"+(done>1?"s":"")+" filmed 🎬", "Back to my story →", ()=>{ location.hash="#story"; });
-  await srLoadScenes(); const y=window.scrollY; srDraw(); window.scrollTo(0,y);
+  const L=a=>"Scene"+(a.length>1?"s ":" ")+a.sort((p,r)=>p-r).join(", "), is=a=>a.length>1?" are":" is", out=[];
+  if(n.failed.length) out.push(L(n.failed)+": "+(n.failed.length===1&&why[n.failed[0]] ? why[n.failed[0]] : "kie.ai says "+(n.failed.length>1?"these":"this one")+" failed. kie.ai normally refunds clips that fail. Your kie.ai log shows for sure."));
+  if(n.made.length) out.push(L(n.made)+is(n.made)+" made, but not saved here yet. We'll keep trying. You don't need to film "+(n.made.length>1?"them":"it")+" again.");
+  if(n.making.length) out.push(L(n.making)+is(n.making)+" still being made. Don't film "+(n.making.length>1?"them":"it")+" again. Open this episode later to pick "+(n.making.length>1?"them":"it")+" up.");
+  if(n.unsure.length) out.push(L(n.unsure)+": the connection dropped, so we can't tell yet if kie.ai started. Look at your kie.ai log before you film "+(n.unsure.length>1?"them":"it")+" again.");
+  if(n.no.length) out.push(L(n.no)+" didn't start."+(why[n.no[0]]?" "+why[n.no[0]]:""));
+  sr.filmNote = out.length ? { k:x.id+":"+e.n, t:(n.done.length?n.done.length+" filmed ✓ ":"")+out.join(" ") } : null; say(sr.filmNote ? sr.filmNote.t : ""); if(sr.filmNote) mkErr(sr.filmNote.t);
+  if(n.done.length && !sr.filmNote) mkOk(n.done.length+" scene"+(n.done.length>1?"s":"")+" filmed 🎬", "Back to my story →", ()=>{ location.hash="#story"; });
+  if(sr.cur && sr.cur.id===x.id && sr.ep===e.n){ await srLoadScenes(); const y=window.scrollY; srDraw(); window.scrollTo(0,y); }
 }
 
 // "This is an ad": business details for the end card (saved with the series).
@@ -3382,7 +3480,7 @@ function srVoiceKeyNext(sc,s){ const i=sc.indexOf(s); const nx=sc.slice(i+1).fin
 async function srRender(x, e, ui, opt){
   opt=opt||{};
   const W=720, H=1280, sleep=ms=>new Promise(r=>setTimeout(r,ms)), fail=t=>{ const er=new Error(t); er.user=t; return er; };
-  await srLoadScenes(); const sc=sr.scenes; if(!sc.length) throw fail("This episode has no scenes yet.");
+  await srLoadScenes(); const sc=sr.scenes; if(sr.scenesErr) throw fail("Couldn't load your scenes. Check your internet, then tap again."); if(!sc.length) throw fail("This episode has no scenes yet.");
   ui.status("Getting your pictures…"); ui.progress(0.02);
   const AC=window.AudioContext||window.webkitAudioContext, ac=new AC();
   const imgs=[], vids=[];
@@ -5699,12 +5797,12 @@ function packBox(c, man){
   const draw=pack=>{ w.innerHTML=""; const have=PACK_SLOTS.filter(([k])=>pack[k]), todo=PACK_SLOTS.filter(([k])=>!pack[k]);
     w.append(el("div","ca-k","📸 Expression pack · "+have.length+" of 25"), Object.assign(el("p","tiny","25 pictures of "+c.name+": 8 face angles, 9 expressions and 8 full-body angles. Your story scenes then use the one that fits ("+her+" laughing face in a laughing scene), so "+her+" face stays the same. Optional."),{style:"margin:4px 0 8px"}));
     if(todo.length){ const b=el("button","btn",(have.length?"Make the other "+todo.length:"Make "+her+" expression pack")+" · "+engMoney(cents*todo.length)); b.type="button"; const say=el("p","tiny"); say.style.marginTop="6px";
-      b.onclick=async()=>{ if(!kieKeyGet()){ mkNoKey(); return; } const run=srRunStart("Making "+c.name+"'s expression pack…"); if(!run) return; b.disabled=true; let done=0, failed=0, stop=false; const q=todo.slice();
-        const one=async([k])=>{ let st; try{ st=await ssCall({ action:"pack_start", character_id:c.id, slot:k, engine:eng }); }catch(e){ if(e.message==="nokey"){ stop=true; mkNoKey(); } failed++; return; }
-          if(!st.ok){ failed++; if(/credits|key|grown-up|sheet/i.test(st.error||"")){ stop=true; mkErr(st.error); } return; }
-          for(let i=0;i<90 && !stop;i++){ await mkSleep(i<2?7000:4000); let r; try{ r=await ssCall({ action:"pack_check", task_id:st.task_id, character_id:c.id, slot:k }); }catch(e){ continue; }
-            if(r.status==="done"){ pack[k]="new"; done++; return; } if(r.status==="failed"){ failed++; return; } } failed++; };
-        const tell=()=>{ run.say("Expression pack · "+done+" of "+todo.length+" done"); say.textContent=done+" of "+todo.length+" done"+(failed?" · "+failed+" didn't work (those cost nothing)":"")+". Keep this page open."; };
+      b.onclick=async()=>{ if(!kieKeyGet()){ mkNoKey(); return; } const run=srRunStart("Making "+c.name+"'s expression pack…"); if(!run) return; b.disabled=true; let done=0, failed=0, waiting=0, stop=false; const q=todo.slice();
+        const one=async([k])=>{ let st; try{ st=await ssCall({ action:"pack_start", character_id:c.id, slot:k, engine:eng }); }catch(e){ if(e.message==="nokey"){ stop=true; mkNoKey(); } waiting++; return; }
+          if(!st.ok){ if(st.unsure||st.busy||st.error===MK_DOWN) waiting++; else failed++; if(/credits|key|grown-up|sheet/i.test(st.error||"")){ stop=true; mkErr(st.error); } return; }
+          for(let i=0;i<90;i++){ await mkSleep(i<2?7000:4000); let r; try{ r=await ssCall({ action:"pack_check", task_id:st.task_id, job_id:st.job_id, character_id:c.id, slot:k }); }catch(e){ continue; }
+            if(r.status==="done"){ pack[k]="new"; done++; return; } if(r.status==="failed"){ failed++; return; } } waiting++; };
+        const tell=()=>{ run.say("Expression pack · "+done+" of "+todo.length+" done"); say.textContent=done+" of "+todo.length+" done"+(failed?" · "+failed+" didn't work (your kie.ai log shows what was charged)":"")+(waiting?" · "+waiting+" not finished yet. Tap again later to pick up the same ones":"")+". Keep this page open."; };
         tell(); const tick=setInterval(tell,3000);
         try{ await Promise.all([0,1,2].map(async()=>{ while(q.length && !stop && !run.stop){ await one(q.shift()); tell(); } })); } finally { clearInterval(tick); run.end(); }
         b.disabled=false; if(done) toast(done+" pack picture"+(done>1?"s":"")+" made ✓"); load(); };

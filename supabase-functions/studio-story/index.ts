@@ -9,7 +9,9 @@
 //        Never makes or changes a picture. {as: n} = test another scene's picture against this scene.
 //   film {key, series_id, episode, scene, engine, seconds} → films the scene picture into a moving clip ("Film it here")
 //        engine: "lite" = Seedance, silent (studio adds the voices) · "sound" = Seedance, characters speak · "veo" = Google Veo 3.1, with sound
-//   film_check {key, task_id, series_id, episode, scene} → when the clip is ready, saves it on the scene card (story_scenes.clip_path)
+//   film_check {key, task_id?, series_id, episode, scene} → when the clip is ready, saves it on the scene card (story_scenes.clip_path)
+//   Every paid job is remembered in story_jobs. Starting one that is already going gives back the same job. {again: true} lets a stuck one go.
+//   Checks answer status: working (made: true = finished, only saving is left) · done · failed (kie.ai says so) · unsure · none
 //        film also reads story_scenes.film_fix (Fix my clip) and, with link not false, ends the clip on the next scene's picture
 //        when the next scene is in the same place ("smooth cuts").
 // Sets (story_sets, see sets.sql): one per place in a series, so every scene there shows the same room.
@@ -97,24 +99,26 @@ async function avoidText(): Promise<string> {
   return text;
 }
 
-async function kie(key: string, path: string, body?: unknown): Promise<{ code: number; msg: string; data: any }> {
+// sure: kie.ai itself answered. Without it (dropped connection, timeout, an error page) a job may or may not have started.
+async function kie(key: string, path: string, body?: unknown): Promise<{ code: number; msg: string; data: any; sure: boolean }> {
   try {
     const r = await fetch(KIE + path, {
-      method: body ? "POST" : "GET",
+      method: body ? "POST" : "GET", signal: AbortSignal.timeout(60000),
       headers: { Authorization: `Bearer ${key}`, ...(body ? { "Content-Type": "application/json" } : {}) },
       body: body ? JSON.stringify(body) : undefined,
     });
-    const j = await r.json().catch(() => ({ code: r.status, msg: "no answer" }));
-    return { code: Number(j.code ?? r.status), msg: String(j.msg ?? ""), data: j.data };
+    const j = await r.json().catch(() => null);
+    if (!j || typeof j !== "object") return { code: r.ok ? 502 : r.status, msg: "no answer", data: null, sure: false };
+    return { code: Number(j.code ?? r.status), msg: String(j.msg ?? ""), data: j.data, sure: j.code != null };
   } catch (e) {
-    return { code: 503, msg: `unavailable: ${String(e).slice(0, 80)}`, data: null };
+    return { code: 503, msg: `unavailable: ${String(e).slice(0, 80)}`, data: null, sure: false };
   }
 }
 const kieWhy = (code: number, msg: string) =>
   code === 401 || /auth|key|token/i.test(msg) ? "Your kie.ai key didn't work. Copy the whole key from kie.ai again and save it under My keys."
   : code === 402 || /credit|balance|insufficient/i.test(msg) ? "Your kie.ai account is out of credits. Add credits on kie.ai, then tap again."
   : code === 429 ? "kie.ai is busy. Wait a minute, then tap again."
-  : code >= 500 ? "The picture service (kie.ai) isn't answering right now. Nothing was charged. Try again in a few minutes."
+  : code >= 500 ? "The picture service (kie.ai) isn't answering right now. Try again in a few minutes."
   : /sensitive|policy|nsfw|safety/i.test(msg) ? "kie.ai said no to this picture. Try different words for the scene."
   : "kie.ai couldn't make it this time. Tap again.";
 
@@ -125,8 +129,8 @@ async function signed(bucket: string, path: string, secs = 3600): Promise<string
 async function grab(url: string, video = false): Promise<{ buf: Uint8Array; type: string } | null> {
   let u: URL; try { u = new URL(url); } catch { return null; }
   if (u.protocol !== "https:") return null;
-  const r = await fetch(u, { redirect: "follow" }); if (!r.ok) return null;
-  const buf = new Uint8Array(await r.arrayBuffer());
+  let buf: Uint8Array;
+  try { const r = await fetch(u, { redirect: "follow", signal: AbortSignal.timeout(90000) }); if (!r.ok) return null; buf = new Uint8Array(await r.arrayBuffer()); } catch { return null; }
   if (buf.length < 1000 || buf.length > (video ? 80 : 25) * 1024 * 1024) return null;
   if (video) return buf[4] === 0x66 && buf[5] === 0x74 && buf[6] === 0x79 && buf[7] === 0x70 ? { buf, type: "video/mp4" } : null;
   const type = buf[0] === 0x89 && buf[1] === 0x50 ? "image/png" : buf[0] === 0xff && buf[1] === 0xd8 ? "image/jpeg" : buf[0] === 0x52 && buf[8] === 0x57 ? "image/webp" : "";
@@ -258,6 +262,102 @@ function problemsOf(seen: Seen, names: string[]): { kind: string; text: string }
   return list;
 }
 
+// ---------- Every paid job is remembered (story_jobs, see story_jobs.sql) ----------
+// The spot is saved BEFORE kie.ai is asked, so a closed page, a double tap or a second tab can't lose a job or pay for it twice.
+type Kind = "film" | "picture" | "set" | "pack";
+type Job = { id: string; kind: Kind; slot: string; task_id: string | null; status: string; saved_path: string | null; credits: number | null; error: string | null; created_at: string; updated_at: string };
+const JOB = "id,kind,slot,task_id,status,saved_path,credits,error,created_at,updated_at", OPEN = ["starting", "unsure", "working", "made"];
+const age = (t: string) => Date.now() - new Date(t).getTime();
+const now = () => new Date().toISOString();
+const UNSURE = "The connection dropped while this was starting, so we can't tell if kie.ai began it. Look at your kie.ai log before you make it again.";
+const NORECORD = "We couldn't reach your Studio's records, so we didn't start anything. Tap again.";
+const THING = (k: Kind) => k === "film" ? "clip" : "picture";
+const LATER = (k: Kind) => `Your ${THING(k)} is made, but it isn't saved here yet. We'll keep trying. You don't need to make it again.`;
+// What we can honestly say about cost when kie.ai itself reports a failure.
+const costOf = (d: any) => d?.creditsConsumed != null && Number(d.creditsConsumed) === 0 ? " kie.ai shows 0 credits used." : Number(d?.creditsConsumed) > 0 ? ` kie.ai shows ${Number(d.creditsConsumed)} credits used. Check your kie.ai log for a refund.` : " kie.ai normally refunds ones that fail. Your kie.ai log shows for sure.";
+
+// Is one already going for this spot? Then give that one back instead of paying for another.
+async function going(uid: string, kind: Kind, slot: string, again: boolean): Promise<Record<string, unknown> | null> {
+  const { data, error } = await db.from("story_jobs").select(JOB).eq("user_id", uid).eq("kind", kind).eq("slot", slot).in("status", OPEN).maybeSingle();
+  if (error) { console.log("story_jobs read", error.message); return { error: NORECORD }; }
+  const j = data as Job | null; if (!j) return null;
+  let st = j.status;
+  if (st === "starting" && age(j.created_at) > 150000) { await db.from("story_jobs").update({ status: "unsure", error: UNSURE, updated_at: now() }).eq("id", j.id).eq("status", "starting"); st = "unsure"; }
+  // again: she looked and chose to let the old one go. Never while it is simply still being made.
+  if (again && (st === "unsure" || ((st === "working" || st === "made") && age(j.created_at) > 1800000))) {
+    const { data: freed } = await db.from("story_jobs").update({ status: "failed", error: "She let this one go and started again.", updated_at: now() }).eq("id", j.id).eq("status", st).select("id");
+    if (freed?.length) return null;
+  }
+  if (j.task_id) return { ok: true, task_id: j.task_id, job_id: j.id, resumed: true, made: st === "made" };
+  return st === "unsure" ? { error: UNSURE, unsure: true, job_id: j.id } : { error: "This one is just starting. Give it a minute.", busy: true, job_id: j.id };
+}
+async function launch(key: string, uid: string, kind: Kind, slot: string, about: Record<string, unknown>, task: { model: string; input: unknown }): Promise<Record<string, unknown>> {
+  const { data: row, error } = await db.from("story_jobs").insert({ user_id: uid, kind, slot, ...about }).select("id").single();
+  if (error?.code === "23505") return (await going(uid, kind, slot, false)) || { error: "This one is just starting. Give it a minute.", busy: true };
+  if (error || !row) { console.log("story_jobs save", error?.message); return { error: NORECORD }; }
+  const put = (v: Record<string, unknown>) => db.from("story_jobs").update({ ...v, updated_at: now() }).eq("id", row.id);
+  const r = await kie(key, "/jobs/createTask", task);
+  if (r.code === 200 && r.data?.taskId) {
+    const task_id = String(r.data.taskId);
+    let e = (await put({ task_id, status: "working" })).error; if (e) e = (await put({ task_id, status: "working" })).error;
+    if (e) console.log("story_jobs task not saved", row.id, e.message); // the page still has it, and the first check saves it
+    return { ok: true, task_id, job_id: row.id };
+  }
+  console.log(kind, "createTask failed", r.code, r.msg, r.sure ? "" : "(no clear answer)");
+  if (!r.sure || r.code === 200) { await put({ status: "unsure", error: UNSURE }); return { error: UNSURE, unsure: true, job_id: row.id }; }
+  const why = kieWhy(r.code, r.msg); await put({ status: "failed", error: why });
+  return { error: why, detail: `kie.ai said: ${r.code} ${r.msg}`.slice(0, 200) };
+}
+// Is it ready? Each step (kie.ai → our storage → her card) is kept, so a problem only repeats the step that broke.
+async function settle(key: string, uid: string, kind: Kind, slot: string, a: Record<string, unknown>, about: Record<string, unknown>, to: { bucket: string; path: (job: string) => string; link: (path: string) => PromiseLike<{ error: { message: string } | null }>; url: () => Promise<string | null> }): Promise<Record<string, unknown>> {
+  const tid = clip(a.task_id, 120), jid = UUID.test(String(a.job_id || "")) ? String(a.job_id) : "";
+  const mine = () => db.from("story_jobs").select(JOB).eq("user_id", uid).eq("kind", kind).eq("slot", slot);
+  let q = jid ? await mine().eq("id", jid).maybeSingle() : tid ? await mine().eq("task_id", tid).order("created_at", { ascending: false }).limit(1).maybeSingle() : await mine().in("status", OPEN).maybeSingle();
+  if (q.error) return { status: "working", note: "We couldn't check just now. Trying again." };
+  let j = q.data as Job | null;
+  if (!j && tid) { // started by a page opened before this was built, or its number wasn't saved: keep it from here on
+    const { data: o } = await mine().in("status", OPEN).maybeSingle();
+    if (o && !(o as Job).task_id) { await db.from("story_jobs").update({ task_id: tid, status: "working", updated_at: now() }).eq("id", (o as Job).id); j = { ...(o as Job), task_id: tid, status: "working" }; }
+    else if (!o) { const { data: n } = await db.from("story_jobs").insert({ user_id: uid, kind, slot, ...about, task_id: tid, status: "working" }).select(JOB).maybeSingle(); j = n as Job | null; }
+  }
+  if (!j) return tid || jid ? { error: "Unknown " + THING(kind) + "." } : { status: "none" };
+  if (j.status === "done") return { status: "done", credits: j.credits, url: await to.url() };
+  if (j.status === "failed") return { status: "failed", error: j.error || "kie.ai couldn't make it this time." };
+  if (!j.task_id) return j.status === "unsure" || age(j.created_at) > 150000 ? { status: "unsure", error: UNSURE } : { status: "working", note: "Just starting." };
+  const put = (v: Record<string, unknown>) => db.from("story_jobs").update({ ...v, updated_at: now() }).eq("id", j!.id);
+
+  let used = j.credits, from = "";
+  if (!j.saved_path) {
+    const r = await kie(key, `/jobs/recordInfo?taskId=${encodeURIComponent(j.task_id)}`);
+    if (r.code !== 200) return { status: "working", made: j.status === "made", note: kieWhy(r.code, r.msg), old: age(j.created_at) > 1800000 };
+    const state = String(r.data?.state || "");
+    if (state === "fail") {
+      const why = kieWhy(0, String(r.data?.failMsg || "")).replace("picture", THING(kind)) + (r.data?.failMsg ? ` (kie.ai: ${String(r.data.failMsg).slice(0, 120)})` : "") + costOf(r.data);
+      await put({ status: "failed", error: why, credits: r.data?.creditsConsumed ?? null });
+      return { status: "failed", error: why };
+    }
+    if (state !== "success") return { status: "working", progress: r.data?.progress ?? null, old: age(j.created_at) > 1800000 };
+    used = Number(r.data?.creditsConsumed) || null;
+    try { from = (JSON.parse(r.data?.resultJson || "{}").resultUrls || [])[0] || ""; } catch { from = ""; }
+  }
+  // One save at a time (two tabs may both be checking).
+  const { data: got } = await db.from("story_jobs").update({ status: "made", credits: used, claimed_at: now(), updated_at: now() }).eq("id", j.id).in("status", OPEN)
+    .or(`claimed_at.is.null,claimed_at.lt.${new Date(Date.now() - 150000).toISOString()}`).select("id");
+  if (!got?.length) return { status: "working", made: true, note: "Saving it now." };
+  const later = async (step: string, why = "") => { console.log("made but not saved", kind, j!.id, step, why); await put({ error: `${LATER(kind)} (${step})`, claimed_at: null }); return { status: "working", made: true, step, note: LATER(kind), old: age(j!.created_at) > 1800000 }; };
+  let path = j.saved_path || "";
+  if (!path) {
+    const f = from ? await grab(from, kind === "film") : null; if (!f) return later("download");
+    path = to.path(j.id);
+    const up = await db.storage.from(to.bucket).upload(path, f.buf, { upsert: true, contentType: f.type });
+    if (up.error) return later("storage", up.error.message);
+    await put({ saved_path: path });
+  }
+  const { error } = await to.link(path); if (error) return later("card", error.message);
+  await put({ status: "done", error: null, claimed_at: null });
+  return { status: "done", credits: used, url: await to.url() };
+}
+
 Deno.serve(async (req) => {
   const CORS = cors(req);
   const out = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...CORS, "Content-Type": "application/json" } });
@@ -285,6 +385,7 @@ Deno.serve(async (req) => {
     if (!sr) return out({ error: "I couldn't find that series. Refresh and try again." }, 404);
     const { data: sc } = await db.from("story_scenes").select("id,n,place,who,line,action,picture_prompt").eq("series_id", sid).eq("user_id", uid).eq("episode", epn).eq("n", n).maybeSingle();
     if (!sc) return out({ error: "That scene isn't saved yet. Refresh and try again." }, 404);
+    const spot = `${sid}:e${epn}:s${n}`, open = await going(uid, "picture", spot, a.again === true); if (open) return out(open);
     let cq: any = await db.from("characters").select("id,name,lock,sheet_path,face_path,pack").eq("user_id", uid);
     if (cq.error) cq = await db.from("characters").select("id,name,lock,sheet_path,face_path").eq("user_id", uid); // before pack.sql
     const chars = cq.data as (Char & { pack?: Record<string, string> })[] | null;
@@ -348,34 +449,22 @@ Deno.serve(async (req) => {
     const input = engine === "gpt"
       ? { prompt, ...(images.length ? { input_urls: images } : {}), aspect_ratio: "9:16", resolution: "1K", quality: "high", output_format: "png" }
       : { prompt, ...(images.length ? { image_urls: images } : {}), output_format: "png", aspect_ratio: "9:16" };
-    const r = await kie(key, "/jobs/createTask", { model, input });
     console.log("scene", epn, n, engine, inScene.length, "people", images.length, "pictures", before ? `outfits from scene ${before}` : "");
-    if (r.code !== 200 || !r.data?.taskId) { console.log("createTask failed", r.code, r.msg); return out({ error: kieWhy(r.code, r.msg), detail: `kie.ai said: ${r.code} ${r.msg}`.slice(0, 200) }); }
-
-    return out({ ok: true, task_id: String(r.data.taskId) });
+    return out(await launch(key, uid, "picture", spot, { series_id: sid, episode: epn, scene: n, engine }, { model, input }));
   }
 
-  // ---- check: is it ready? No job table: she sends back the kie.ai task and which scene it is for. ----
+  // ---- check: is it ready? task_id is optional: without it, the job saved for this scene is used. ----
   if (a.action === "check") {
-    const tid = clip(a.task_id, 120), sid = String(a.series_id || ""), epn = parseInt(String(a.episode), 10) || 0, n = parseInt(String(a.scene), 10) || 0;
-    if (!tid || !UUID.test(sid) || !epn || !n) return out({ error: "Unknown picture." }, 400);
-    const { data: sc } = await db.from("story_scenes").select("id,picture_path").eq("series_id", sid).eq("user_id", uid).eq("episode", epn).eq("n", n).maybeSingle();
+    const sid = String(a.series_id || ""), epn = parseInt(String(a.episode), 10) || 0, n = parseInt(String(a.scene), 10) || 0;
+    if (!UUID.test(sid) || !epn || !n) return out({ error: "Unknown picture." }, 400);
+    const { data: sc, error: se } = await db.from("story_scenes").select("id,picture_path").eq("series_id", sid).eq("user_id", uid).eq("episode", epn).eq("n", n).maybeSingle();
+    if (se) return out({ status: "working", note: "We couldn't check just now. Trying again." });
     if (!sc) return out({ error: "That scene isn't saved anymore." }, 404);
     const path = `${uid}/${sid}/e${epn}-s${n}`;
-    const r = await kie(key, `/jobs/recordInfo?taskId=${encodeURIComponent(tid)}`);
-    if (r.code !== 200) return out({ status: "working", note: kieWhy(r.code, r.msg) });
-    const state = String(r.data?.state || "");
-    if (state === "fail") return out({ status: "failed", error: kieWhy(0, String(r.data?.failMsg || "")) + (r.data?.failMsg ? ` (kie.ai: ${String(r.data.failMsg).slice(0, 120)})` : "") });
-    if (state !== "success") return out({ status: "working", progress: r.data?.progress ?? null });
-    let urls: string[] = [];
-    try { urls = JSON.parse(r.data?.resultJson || "{}").resultUrls || []; } catch { urls = []; }
-    const pic = urls[0] ? await grab(urls[0]) : null;
-    if (!pic) return out({ status: "failed", error: "The picture was made but I couldn't bring it over. Tap Make it here again." });
-    const up = await db.storage.from("scene-pictures").upload(path, pic.buf, { upsert: true, contentType: pic.type });
-    if (up.error) return out({ status: "failed", error: "Couldn't save it to the scene card. Tap again." });
-    const { error } = await db.from("story_scenes").update({ picture_path: path, updated_at: new Date().toISOString() }).eq("id", sc.id).eq("user_id", uid);
-    if (error) return out({ status: "failed", error: "Couldn't save it to the scene card. Tap again." });
-    return out({ status: "done", credits: Number(r.data?.creditsConsumed) || null, url: await signed("scene-pictures", path) });
+    return out(await settle(key, uid, "picture", `${sid}:e${epn}:s${n}`, a, { series_id: sid, episode: epn, scene: n }, {
+      bucket: "scene-pictures", path: () => path, url: () => signed("scene-pictures", path),
+      link: (p) => db.from("story_scenes").update({ picture_path: p, updated_at: now() }).eq("id", sc.id).eq("user_id", uid),
+    }));
   }
 
   // ---- inspect: does the finished picture match the cast, the room and the scene? ----
@@ -451,6 +540,7 @@ Reply with ONLY this JSON: {"people":[{"name":"","picture":"","sheet":"","match"
     const sc: any = got.data;
     if (!sc) return out({ error: "That scene isn't saved yet. Refresh and try again." }, 404);
     if (!sc.picture_path) return out({ error: `Scene ${n} needs its picture first.` });
+    const spot = `${sid}:e${epn}:s${n}`, open = await going(uid, "film", spot, a.again === true); if (open) return out(open);
     const { data: sr } = await db.from("story_series").select("choices,cast_list").eq("id", sid).eq("user_id", uid).maybeSingle();
     let cv: any = await db.from("characters").select("name,lock,voice").eq("user_id", uid);
     if (cv.error) cv = await db.from("characters").select("name,lock").eq("user_id", uid); // before the voice column
@@ -484,32 +574,22 @@ Reply with ONLY this JSON: {"people":[{"name":"","picture":"","sheet":"","match"
       ? { prompt, image_urls: last ? [u, last] : [u], aspect_ratio: "9:16", generation_type: "FIRST_AND_LAST_FRAMES_2_VIDEO", enable_translation: false }
       : { prompt, first_frame_url: u, ...(last ? { last_frame_url: last } : {}), aspect_ratio: "9:16", resolution: "720p", duration: secs, generate_audio: sound };
     console.log("film", epn, n, engine, fixes ? "fixes" : "", last ? "smooth cut" : "");
-    const r = await kie(key, "/jobs/createTask", { model: engine === "veo" ? MOVE_VEO : MOVE_LITE, input });
-    if (r.code !== 200 || !r.data?.taskId) { console.log("film createTask failed", engine, r.code, r.msg); return out({ error: kieWhy(r.code, r.msg), detail: `kie.ai said: ${r.code} ${r.msg}`.slice(0, 200) }); }
-    return out({ ok: true, task_id: String(r.data.taskId) });
+    return out(await launch(key, uid, "film", spot, { series_id: sid, episode: epn, scene: n, engine }, { model: engine === "veo" ? MOVE_VEO : MOVE_LITE, input }));
   }
 
-  // ---- film_check: is the clip ready? When it is, save it on the scene card ----
+  // ---- film_check: is the clip ready? When it is, save it on the scene card. task_id is optional, as in check. ----
   if (a.action === "film_check") {
-    const tid = clip(a.task_id, 120), sid = String(a.series_id || ""), epn = parseInt(String(a.episode), 10) || 0, n = parseInt(String(a.scene), 10) || 0;
-    if (!tid || !UUID.test(sid) || !epn || !n) return out({ error: "Unknown clip." }, 400);
-    const { data: sc } = await db.from("story_scenes").select("id").eq("series_id", sid).eq("user_id", uid).eq("episode", epn).eq("n", n).maybeSingle();
+    const sid = String(a.series_id || ""), epn = parseInt(String(a.episode), 10) || 0, n = parseInt(String(a.scene), 10) || 0;
+    if (!UUID.test(sid) || !epn || !n) return out({ error: "Unknown clip." }, 400);
+    const { data: sc, error: se } = await db.from("story_scenes").select("id").eq("series_id", sid).eq("user_id", uid).eq("episode", epn).eq("n", n).maybeSingle();
+    if (se) return out({ status: "working", note: "We couldn't check just now. Trying again." });
     if (!sc) return out({ error: "That scene isn't saved anymore." }, 404);
-    const r = await kie(key, `/jobs/recordInfo?taskId=${encodeURIComponent(tid)}`);
-    if (r.code !== 200) return out({ status: "working", note: kieWhy(r.code, r.msg) });
-    const state = String(r.data?.state || "");
-    if (state === "fail") return out({ status: "failed", error: kieWhy(0, String(r.data?.failMsg || "")).replace("picture", "clip") + (r.data?.failMsg ? ` (kie.ai: ${String(r.data.failMsg).slice(0, 120)})` : "") });
-    if (state !== "success") return out({ status: "working", progress: r.data?.progress ?? null });
-    let urls: string[] = [];
-    try { urls = JSON.parse(r.data?.resultJson || "{}").resultUrls || []; } catch { urls = []; }
-    const vid = urls[0] ? await grab(urls[0], true) : null;
-    if (!vid) return out({ status: "failed", error: "The clip was made but I couldn't bring it over. Tap Film again." });
-    const path = `${uid}/story/${sid}/e${epn}-s${n}-${Date.now()}.mp4`;
-    const up = await db.storage.from("my-videos").upload(path, vid.buf, { upsert: true, contentType: "video/mp4" });
-    if (up.error) return out({ status: "failed", error: "Couldn't save the clip. Tap again." });
-    const { error } = await db.from("story_scenes").update({ clip_path: path, filmed: true, updated_at: new Date().toISOString() }).eq("id", sc.id).eq("user_id", uid);
-    if (error) return out({ status: "failed", error: "Couldn't save the clip to the scene card. Tap again." });
-    return out({ status: "done", credits: Number(r.data?.creditsConsumed) || null, url: await signed("my-videos", path) });
+    // Each clip has its own file, and the scene card only moves to it once it is fully saved, so her old clip stays until then.
+    return out(await settle(key, uid, "film", `${sid}:e${epn}:s${n}`, a, { series_id: sid, episode: epn, scene: n }, {
+      bucket: "my-videos", path: (job) => `${uid}/story/${sid}/e${epn}-s${n}-${job}.mp4`,
+      link: (p) => db.from("story_scenes").update({ clip_path: p, filmed: true, updated_at: now() }).eq("id", sc.id).eq("user_id", uid),
+      url: async () => { const { data } = await db.from("story_scenes").select("clip_path").eq("id", sc.id).maybeSingle(); return data?.clip_path ? await signed("my-videos", data.clip_path) : null; },
+    }));
   }
 
   // ---- Sets: one Set Card and wide shot per place, so every scene there shows the same room ----
@@ -533,7 +613,7 @@ Design ONE fixed set that works for all of these scenes. Reply with ONLY this JS
 {"layout":"where the door, windows, main furniture and open floor are (left, right, back wall, center), 1-2 sentences","landmarks":["3 to 5 things that never move and make this place easy to recognize"],"materials":"floors, walls, counters, fabrics and their colors, 1 sentence","lighting":"light sources, direction, color and time of day, 1 sentence","props":["things that can move between scenes: cups, bags, papers"]}
 Plain words. No people, no brand names, no writing on signs.`;
       const got = await lookAt(key, [{ text: ask }]);
-      if (!("said" in got)) return out({ error: [401, 402, 429].includes(got.code) ? kieWhy(got.code, got.msg) : "The set writer isn't answering right now. Nothing was charged. Try again in a minute.", detail: `kie.ai said: ${got.code} ${got.msg}`.slice(0, 200) });
+      if (!("said" in got)) return out({ error: [401, 402, 429].includes(got.code) ? kieWhy(got.code, got.msg) : "The set writer isn't answering right now. Try again in a minute. If you want to be sure about cost, your kie.ai log shows every charge.", detail: `kie.ai said: ${got.code} ${got.msg}`.slice(0, 200) });
       let card: any = null;
       try { const t = got.said, i = t.indexOf("{"), j = t.lastIndexOf("}"); card = JSON.parse(t.slice(i, j + 1)); } catch { card = null; }
       if (!card || !card.layout) return out({ error: "The set writer gave an answer I couldn't read. Tap again. It cost less than a cent." });
@@ -550,7 +630,9 @@ Plain words. No people, no brand names, no writing on signs.`;
     const view = ["night", "reverse", "fix"].includes(String(a.view)) ? String(a.view) : "wide";
 
     // set_start: the empty wide shot, or a view of it. Views start from the wide shot, so the room stays the same.
+    const spot = `${sid}:${pk}:${view}`;
     if (a.action === "set_start") {
+      const open = await going(uid, "set", spot, a.again === true); if (open) return out(open);
       const base = set.picture_path ? await signed("scene-pictures", set.picture_path) : null;
       if (view !== "wide" && !base) return out({ error: "Make the wide shot of this set first." });
       const fix = clip(a.fix, 300);
@@ -568,33 +650,21 @@ Plain words. No people, no brand names, no writing on signs.`;
       const input = engine === "gpt"
         ? { prompt, ...(imgs.length ? { input_urls: imgs } : {}), aspect_ratio: "9:16", resolution: "1K", quality: "high", output_format: "png" }
         : { prompt, ...(imgs.length ? { image_urls: imgs } : {}), output_format: "png", aspect_ratio: "9:16" };
-      const r = await kie(key, "/jobs/createTask", { model, input });
-      if (r.code !== 200 || !r.data?.taskId) { console.log("set createTask failed", r.code, r.msg); return out({ error: kieWhy(r.code, r.msg), detail: `kie.ai said: ${r.code} ${r.msg}`.slice(0, 200) }); }
-      return out({ ok: true, task_id: String(r.data.taskId) });
+      return out(await launch(key, uid, "set", spot, { series_id: sid, engine }, { model, input }));
     }
 
     // set_check: when it's ready, keep it on the set
-    const tid = clip(a.task_id, 120);
-    if (!tid) return out({ error: "Unknown picture." }, 400);
-    const r = await kie(key, `/jobs/recordInfo?taskId=${encodeURIComponent(tid)}`);
-    if (r.code !== 200) return out({ status: "working", note: kieWhy(r.code, r.msg) });
-    const state = String(r.data?.state || "");
-    if (state === "fail") return out({ status: "failed", error: kieWhy(0, String(r.data?.failMsg || "")) });
-    if (state !== "success") return out({ status: "working", progress: r.data?.progress ?? null });
-    let urls: string[] = [];
-    try { urls = JSON.parse(r.data?.resultJson || "{}").resultUrls || []; } catch { urls = []; }
-    const pic = urls[0] ? await grab(urls[0]) : null;
-    if (!pic) return out({ status: "failed", error: "The picture was made but I couldn't bring it over. Tap again." });
     const path = setPath(uid, sid, set.id, view);
-    const up = await db.storage.from("scene-pictures").upload(path, pic.buf, { upsert: true, contentType: pic.type });
-    if (up.error) return out({ status: "failed", error: "Couldn't save it to the set. Tap again." });
     const col = view === "night" ? "night_path" : view === "reverse" ? "reverse_path" : "picture_path";
-    // A new or fixed wide shot means the old night and other-side views no longer match it.
-    const patch: Record<string, unknown> = { [col]: path, updated_at: new Date().toISOString() };
-    if (col === "picture_path") { patch.night_path = null; patch.reverse_path = null; }
-    const { error } = await db.from("story_sets").update(patch).eq("id", set.id).eq("user_id", uid);
-    if (error) return out({ status: "failed", error: "Couldn't save it to the set. Tap again." });
-    return out({ status: "done", credits: Number(r.data?.creditsConsumed) || null, url: await signed("scene-pictures", path) });
+    return out(await settle(key, uid, "set", spot, a, { series_id: sid }, {
+      bucket: "scene-pictures", path: () => path, url: () => signed("scene-pictures", path),
+      link: (p) => {
+        // A new or fixed wide shot means the old night and other-side views no longer match it.
+        const patch: Record<string, unknown> = { [col]: p, updated_at: now() };
+        if (col === "picture_path") { patch.night_path = null; patch.reverse_path = null; }
+        return db.from("story_sets").update(patch).eq("id", set.id).eq("user_id", uid);
+      },
+    }));
   }
 
   // ---- Expression pack: one picture per tap, on her own key. The page runs the 25 slots, a few at a time. ----
@@ -603,7 +673,9 @@ Plain words. No people, no brand names, no writing on signs.`;
     if (!UUID.test(cid) || !PACK[slot]) return out({ error: "Pick a character first." }, 400);
     const { data: ch } = await db.from("characters").select("id,name,lock,sheet_path,face_path").eq("id", cid).eq("user_id", uid).maybeSingle();
     if (!ch) return out({ error: "I couldn't find that character. Refresh and try again." }, 404);
+    const spot = `${cid}:${slot}`;
     if (a.action === "pack_start") {
+      const open = await going(uid, "pack", spot, a.again === true); if (open) return out(open);
       if (isKid(ch.lock)) return out({ error: "Expression packs are for grown-up characters." });
       const face = ch.face_path ? await signed("scene-pictures", ch.face_path) : null, sheet = ch.sheet_path ? await signed("character-sheets", ch.sheet_path) : null;
       if (!face && !sheet) return out({ error: `${ch.name} needs a character sheet first.` });
@@ -617,27 +689,13 @@ Plain light-gray studio background, soft even light, sharp focus. Clothes: the s
 ${ch.name}: ${clip(ch.lock, 1500)}`;
       const engine = a.engine === "gpt" ? "gpt" : "budget";
       const input = engine === "gpt" ? { prompt, input_urls: imgs, aspect_ratio: "9:16", resolution: "1K", quality: "high", output_format: "png" } : { prompt, image_urls: imgs, output_format: "png", aspect_ratio: "9:16" };
-      const r = await kie(key, "/jobs/createTask", { model: engine === "gpt" ? GPT_EDIT : EDIT_MODEL, input });
-      if (r.code !== 200 || !r.data?.taskId) { console.log("pack createTask failed", r.code, r.msg); return out({ error: kieWhy(r.code, r.msg), detail: `kie.ai said: ${r.code} ${r.msg}`.slice(0, 200) }); }
-      return out({ ok: true, task_id: String(r.data.taskId) });
+      return out(await launch(key, uid, "pack", spot, { character_id: cid, engine }, { model: engine === "gpt" ? GPT_EDIT : EDIT_MODEL, input }));
     }
-    const tid = clip(a.task_id, 120);
-    if (!tid) return out({ error: "Unknown picture." }, 400);
-    const r = await kie(key, `/jobs/recordInfo?taskId=${encodeURIComponent(tid)}`);
-    if (r.code !== 200) return out({ status: "working", note: kieWhy(r.code, r.msg) });
-    const state = String(r.data?.state || "");
-    if (state === "fail") return out({ status: "failed", error: kieWhy(0, String(r.data?.failMsg || "")) });
-    if (state !== "success") return out({ status: "working" });
-    let urls: string[] = [];
-    try { urls = JSON.parse(r.data?.resultJson || "{}").resultUrls || []; } catch { urls = []; }
-    const pic = urls[0] ? await grab(urls[0]) : null;
-    if (!pic) return out({ status: "failed", error: "The picture was made but I couldn't bring it over. Tap again." });
     const path = `${uid}/pack/${cid}/${slot}`;
-    const up = await db.storage.from("scene-pictures").upload(path, pic.buf, { upsert: true, contentType: pic.type });
-    if (up.error) return out({ status: "failed", error: "Couldn't save it. Tap again." });
-    const { error } = await db.rpc("pack_put", { cid, uid, slot, path });
-    if (error) { console.log("pack_put", error.message); return out({ status: "failed", error: "Couldn't save it. Tap again." }); }
-    return out({ status: "done", credits: Number(r.data?.creditsConsumed) || null, url: await signed("scene-pictures", path) });
+    return out(await settle(key, uid, "pack", spot, a, { character_id: cid }, {
+      bucket: "scene-pictures", path: () => path, url: () => signed("scene-pictures", path),
+      link: (p) => db.rpc("pack_put", { cid, uid, slot, path: p }),
+    }));
   }
 
   return out({ error: "Unknown action." }, 400);

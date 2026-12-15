@@ -831,9 +831,11 @@
         if (!d.name || !/^\S+@\S+\.\S+$/.test(d.email) || !d.message) { msg.style.color = "#b42318"; msg.textContent = "Please add your name, a valid email and a short message."; return; }
         btn.disabled = true; msg.style.color = ""; msg.textContent = "Sending…";
         try {
-          const r = await fetch("https://npomhoaxigydsxgqziwd.supabase.co/rest/v1/consultation_requests", {
+          // Real address: live database. Any other address (the test site): test database, so nothing reaches the real inbox.
+          const live = /^(www\.)?(aihorizonsglobal|mydreamcaststudio)\.com$/.test(location.hostname);
+          const r = await fetch((live ? "https://npomhoaxigydsxgqziwd.supabase.co" : "https://bmxlqgnutzwjaphqxrak.supabase.co") + "/rest/v1/consultation_requests", {
             method: "POST",
-            headers: { "apikey": "sb_publishable_qoQhZYkspqzNy1ZdY3WDgQ_4KnWQbnk", "Content-Type": "application/json", "Prefer": "return=minimal" },
+            headers: { "apikey": live ? "sb_publishable_qoQhZYkspqzNy1ZdY3WDgQ_4KnWQbnk" : "sb_publishable_dcFnE6mDf0hv-jn7qk0IYA_aaBHUH72", "Content-Type": "application/json", "Prefer": "return=minimal" },
             body: JSON.stringify(d)
           });
           if (!r.ok) throw new Error(r.status);

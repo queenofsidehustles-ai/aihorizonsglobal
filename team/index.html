@@ -295,8 +295,12 @@ footer{padding:36px 0 48px;text-align:center;font-family:var(--mono);font-size:1
 // Paste the Stripe payment link here when it's ready.
 // Remember which page she came through, so her portal opens on the right side.
 try{ if(!localStorage.getItem("sos_door")) localStorage.setItem("sos_door","biz"); }catch(e){}
+// Real addresses use the live database and real checkout. Any other address is the test site: test database, checkout off.
+const IS_LIVE = /^(www\.)?(aihorizonsglobal|mydreamcaststudio)\.com$/.test(location.hostname);
+if(!IS_LIVE){ const t=document.createElement("div"); t.textContent="TEST SITE. Members can't see this. Checkout is off."; t.style.cssText="position:fixed;left:0;right:0;bottom:0;z-index:99999;background:#ff7a00;color:#000;font:700 13px/1.6 sans-serif;text-align:center;pointer-events:none"; document.body.append(t); document.title="TEST · "+document.title; }
 const STRIPE_LINK = "https://buy.stripe.com/5kQ14n36RdPg1yXcbabAs04";
 document.querySelectorAll(".buy").forEach(b => {
+  if (!IS_LIVE) { b.href = "#test-checkout-off"; b.removeAttribute("target"); return; }
   if (STRIPE_LINK) { b.href = STRIPE_LINK; return; }
   b.addEventListener("click", e => {
     if (b.closest("#join")) { e.preventDefault(); const n = document.getElementById("soon"); n.hidden = false; setTimeout(() => n.hidden = true, 2600); }
