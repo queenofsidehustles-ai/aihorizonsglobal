@@ -724,9 +724,9 @@ html.dk .sb-tile,html.dk .sb-wopt,html.dk .qp-wrap{background:#242424;color:#f5f
 
       <div id="homeDc" hidden>
         <div class="keys-start" id="keysStart">
-          <span class="ks-ic">🔑</span>
-          <div class="ks-txt"><span class="door-k">Step 0 · do this first · one time</span><b id="keysStartT">Add your 2 keys</b><span id="keysStartS">Keys let your studio make pictures and voices. It takes about 5 minutes. We show you every tap.</span>
-            <div class="ks-st"><span id="ksPic">✗ Picture key</span><span id="ksVoice">✗ Voice key</span></div></div>
+          <span class="ks-ic" id="keysStartI">🔑</span>
+          <div class="ks-txt"><span class="door-k" id="keysStartK">Step 0 · do this first · one time</span><b id="keysStartT">Add your 2 keys</b><span id="keysStartS">Keys let your studio make pictures and voices. It takes about 5 minutes. We show you every tap.</span>
+            <div class="ks-st" id="ksSt"><span id="ksPic">✗ Picture key</span><span id="ksVoice">✗ Voice key</span></div></div>
           <button class="btn" type="button" data-keys id="keysStartB">🔑 Add my keys</button>
         </div>
         <a class="cr-start" href="#classroom">
@@ -2034,7 +2034,7 @@ function route(){
   if(v==="drops" || v==="scenes"){ picsDraw(); loadScWho(); }
   liteApply();
   if(v==="home"){ viewApply(); crHome(); }
-  try{ keysState(); }catch(e){}
+  try{ keysState(); freeLoad(); }catch(e){}
   if(v==="classroom"){ crOpen=null; crDraw(); }
   if(v==="team"){ loadTeam(); }
   if((v==="kit"||v==="dckit") && !loaded.kit){ loaded.kit=1; loadKit(); }
@@ -2732,15 +2732,21 @@ function sampleBtn(x, kind){
     if(r && r.ok){ toast("⭐ Now the sample for \""+look.trim()+"\" for everyone"); const f=$("dropsFrame"); if(f && f.contentWindow) try{ f.contentWindow.location.reload(); }catch(e){} } else mkErr((r&&r.error)||"Couldn't save the sample."); };
   return b; }
 async function mkCall(body){
-  const key = kieKeyGet(); // every picture runs on her own key
-  if(!key) throw new Error("nokey");
+  const key = kieKeyGet(); // every picture runs on her own key, except a new member's few free ones
+  if(!key && !freeOk(body)) throw new Error("nokey");
   const { data } = await sb.auth.getSession(); const tok = data && data.session ? data.session.access_token : "";
   const r = await fetch(MK_URL, { method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer "+tok, apikey:SB_KEY }, body:JSON.stringify({ ...body, key }) });
   const j = await r.json().catch(()=>({ error:"Couldn't reach the studio. Tap again." }));
-  if(j.error==="nokey") throw new Error("nokey");
+  if(j.error==="nokey"){ if(body.action==="start"){ freeP.left=0; if(j.free_off) freeP.on=false; keysState(); } throw new Error("nokey"); }
+  if(j.trial){ freeP.left=j.free_left||0; keysState(); toast(freeP.left ? "🎁 This one is free. "+freeP.left+" free left after this." : "🎁 This is your last free picture. Next time you'll add your own picture key."); }
   return j;
 }
-function mkNoKey(){ toast("Add your kie.ai key first (one time)."); keysOpen(keysState,"kie"); }
+// Free first pictures: a new member sees her character before she sets up any keys. The server keeps the count.
+const freeP = { on:false, left:0, total:3, asked:false };
+function freeOk(body){ return body.action==="free_left" || (freeP.on && (body.action==="check" || (body.action==="start" && body.mode!=="move" && freeP.left>0))); }
+async function freeLoad(){ if(freeP.asked || kieKeyGet()) return; freeP.asked=true;
+  try{ const r=await mkCall({ action:"free_left" }); if(r && r.ok){ freeP.on=!!r.on; freeP.left=r.left||0; freeP.total=r.total||3; keysState(); if(freeP.on) mkResume(); } else freeP.asked=false; }catch(e){ freeP.asked=false; } }
+function mkNoKey(){ toast(freeP.on && !freeP.left ? "Your free pictures are all used 🎉 Add your picture key to keep going (one time)." : freeP.left ? "This one needs your own picture key (one time). Your free ones are for pictures." : "Add your kie.ai key first (one time)."); keysOpen(keysState,"kie"); }
 // My keys is easy to find: menu, phone bar, a Step 0 card on Home, and #keys links all open the same box.
 function keysState(){ let pic=false, voice=false; try{ pic=!!kieKeyGet(); voice=!!vcKeyGet(); }catch(e){}
   const set=(id,ok,txt)=>{ const e=$(id); if(e){ e.textContent=(ok?"✓ ":"✗ ")+txt+(ok?" saved":" missing"); e.classList.toggle("ok",ok); } };
@@ -2749,8 +2755,18 @@ function keysState(){ let pic=false, voice=false; try{ pic=!!kieKeyGet(); voice=
   if($("keysStartT")) $("keysStartT").textContent = all ? "Your keys are saved ✓" : (pic||voice ? "Add your last key" : "Add your 2 keys");
   if($("keysStartS")) $("keysStartS").textContent = all ? "You're all set on this device. New phone or browser? Paste them again here." : "Keys let your studio make pictures and voices. It takes about 5 minutes. We show you every tap.";
   if($("keysStartB")) $("keysStartB").textContent = all ? "🔑 See my keys" : "🔑 Add my keys";
+  // Free pictures left and no picture key yet: lead with the fun part, keys come after.
+  const free=!pic && freeP.left>0, kb=$("keysStartB");
+  if($("keysStartI")) $("keysStartI").textContent = free ? "🎁" : "🔑";
+  if($("keysStartK")) $("keysStartK").textContent = free ? "Start here · no setup" : "Step 0 · do this first · one time";
+  if($("ksSt")) $("ksSt").hidden = free;
+  if(free){ if($("keysStartT")) $("keysStartT").textContent = freeP.left===freeP.total ? "Your first "+freeP.total+" pictures are free" : "You have "+freeP.left+" free picture"+(freeP.left===1?"":"s")+" left";
+    if($("keysStartS")) $("keysStartS").textContent = "Make your character and see her face first. You'll add your keys after that."; }
+  if(kb){ if(free){ kb.removeAttribute("data-keys"); kb.textContent="✨ Make my character"; kb.onclick=()=>{ location.hash="#builder"; }; } else { kb.setAttribute("data-keys",""); kb.onclick=null; } }
   const n=$("keysNavSt"); if(n) n.textContent = all ? " ✓" : (pic||voice ? " · 1 of 2" : " · add");
-  const r=$("cbKeyRow"); if(r) r.hidden=pic; }
+  const r=$("cbKeyRow"); if(r) r.hidden=pic||free;
+  let f=$("cbFreeRow"); if(!f && r){ f=el("p","tiny"); f.id="cbFreeRow"; f.style.cssText="margin:0 0 8px;font-weight:700"; r.after(f); }
+  if(f){ f.hidden=!free; f.textContent="🎁 "+freeP.left+" free picture"+(freeP.left===1?"":"s")+" left. No key needed."; } }
 document.addEventListener("click",ev=>{ const t=ev.target.closest&&ev.target.closest("[data-keys]"); if(!t) return; ev.preventDefault(); const only=t.dataset.keys; keysOpen(keysState, only==="kie"||only==="voice"?only:null); });
 window.addEventListener("storage",()=>{ try{ keysState(); }catch(e){} });
 async function mkCheckKey(){ try{ const r = await mkCall({ action:"credit" }); toast(r.ok ? "Key works ✓ "+Math.floor(r.credits)+" kie.ai credits" : (r.error||"That key didn't work.")); }catch(e){} }
@@ -2858,7 +2874,7 @@ function mkOk(msg, label, fn){
 const mkBusy = m => /too many requests|busy|internal error|try again later|dns|error sending request|failed to fetch|network|timed? ?out|unavailable|couldn't reach|\b5\d\d\b/i.test(String(m||""));
 const MK_DOWN = "The picture service (kie.ai) isn't answering right now. Nothing was charged. Try again in a few minutes, or make her in ChatGPT instead (the steps are under the button).";
 async function mkRun(body, say, retried){
-  if(!kieKeyGet()){ mkNoKey(); return null; }
+  if(!kieKeyGet()){ await freeLoad(); if(!freeOk({ ...body, action:"start" })){ mkNoKey(); return null; } }
   if(say) say(retried ? "Trying again…" : "Starting…");
   let s; try{ s = await mkCall({ action:"start", ...body }); }catch(e){ if(say) say(""); if(e && e.message==="nokey") mkNoKey(); else mkErr(MK_DOWN); return null; }
   const again = async () => { if(say) say("kie.ai is busy. Trying again in 20s…"); await mkSleep(20000); return mkRun(body, say, true); };
@@ -2873,7 +2889,7 @@ async function mkRun(body, say, retried){
 const mkRefresh = () => { if(curPane==="creations") loadCreations(); else if(curPane==="cast") castLoad(); };
 // Pictures still cooking from an earlier visit: keep watching them so they land in My creations.
 async function mkResume(){
-  if(!kieKeyGet()) return;
+  if(!kieKeyGet() && !freeP.on) return;
   const { data } = await sb.from("make_jobs").select("id").eq("status","working").in("mode",["scene","move"]).gt("created_at", new Date(Date.now()-3600000).toISOString());
   (data||[]).filter(j=>!mkWatching.has(j.id)).forEach(j=>mkWait(j.id).then(r=>{ if(r){ mkOk("Something you started earlier is ready ✓", "Take me to it →", ()=>goCreation(r.shoot_id)); mkRefresh(); } }));
 }
@@ -6049,7 +6065,7 @@ body.dm-open #dmRing,body.dm-open #dmHint,body.dm-touring #dmRing,body.dm-tourin
       {find:()=>vis($("cbMakeSheet"))?$("cbMakeSheet"):null, done:()=>typeof mkCb!=="undefined" && window.__dcSheetDone===mkCb.cid, text:"Love her? Tap 💛 make her sheet. Her face is then saved for every picture. Not quite right? Tap ↻ Try again."}
     ]},
     home:{title:"Welcome", steps:()=>[
-      {find:()=>{ const e=$("keysStart"); return e && vis(e) && !e.classList.contains("all-set") ? e : null; }, done:()=>{ try{ return !!kieKeyGet() && !!vcKeyGet(); }catch(e){ return false; } }, text:"First, add your 2 keys. Tap 🔑 Add my keys. I'll show you every tap. You can always find them again under 🔑 My keys in the menu."},
+      {find:()=>{ const e=$("keysStart"); return e && vis(e) && !e.classList.contains("all-set") ? e : null; }, done:()=>{ try{ return !!kieKeyGet() && !!vcKeyGet(); }catch(e){ return false; } }, get text(){ return !kieKeyGet() && freeP.left>0 ? "Your first pictures are free. Tap ✨ Make my character and see her face. No setup needed." : "First, add your 2 keys. Tap 🔑 Add my keys. I'll show you every tap. You can always find them again under 🔑 My keys in the menu."; }},
       {find:()=>{ const e=document.querySelector('#homeDc .cr-start'); return e && vis(e) ? e : null; }, text:"New here? Start with your Classroom: short lessons that show you everything, step by step."},
       {find:()=>{ const e=document.querySelector('#homeDc a.door[href="#builder"]'); return e && vis(e) ? e : null; }, text:"Ready? Make your character. Tap Step 1."}
     ]},
