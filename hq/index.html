@@ -3001,7 +3001,8 @@ function mkDirect(x, opt, buttons){
       h("6. Her voice"); chips(MK_DIRECT.voices, st.voice, v=>{ st.voice=st.voice===v?"":v; }); }
     if(!st.plays){ w.append(el("p","tiny","Pick how it plays out to see your shot card.")); return; }
     // The director's shot card: the beats spread over the length.
-    const beats=st.plays.split(/,\s*(?:then\s+)?|\s+then\s+/i).map(b=>b.trim()).filter(Boolean).slice(0,4); const n=Math.max(beats.length,1), step=st.secs/n;
+    const mine=!MK_DIRECT.goals[st.goal].includes(st.plays);
+    const beats=(mine ? [st.plays] : st.plays.split(/,\s*(?:then\s+)?|\s+then\s+/i)).map(b=>b.trim().replace(/\s+(and|so|then|but)[.!?]*$/i,"").replace(/[.!?]+$/,"")).filter(Boolean).slice(0,4); const n=Math.max(beats.length,1), step=st.secs/n;
     const timing=beats.map((b,i)=>Math.round(i*step)+"–"+Math.round((i+1)*step)+"s: "+b.replace(/^./,c=>c.toUpperCase())+(i===0&&talks&&st.line?" while she says her line":""));
     const card=el("div","sb-card"); card.style.marginTop="10px"; const row=(k,v)=>{ const r=el("div","sb-line"); r.append(el("b",null,k)); r.append(el("span","tiny",v)); card.append(r); };
     row("GOAL",st.goal); row("ACTION",st.plays); row("CAMERA","Vertical 9:16, steady, following her"); row("AUDIO",st.audio+(st.voice?" · "+st.voice+" voice":"")); if(talks&&st.line) row("LINE","\u201C"+st.line+"\u201D"); row("LENGTH",st.secs+" seconds · about "+Math.round(st.secs*4.1)+"¢"); row("TIMING",timing.join(" · "));
@@ -3010,7 +3011,8 @@ function mkDirect(x, opt, buttons){
     ok.onclick=async()=>{ if(talks && !st.line){ toast("Pick or write her line (step 5)."); return; }
       const voice=st.voice?` Her voice: ${st.voice}.`:"", said=st.line.replace(/"/g,"'").replace(/[.!?…]+$/,"")+(/[?!]$/.test(st.line)?st.line.slice(-1):".");
       const speak=st.audio==="Talking to camera"&&st.line?` She looks at the camera and says "${said}"${voice}`:st.audio==="Voice-over"&&st.line?` A voice-over in her voice says "${said}" while her lips stay closed.${voice}`:"";
-      const beatsSay=beats.map((b,i)=>Math.round(i*step)+"–"+Math.round((i+1)*step)+"s: she "+b.charAt(0).toLowerCase()+b.slice(1)+(i===0&&talks&&st.line?" while she says her line":""));
+      const sheSays=b=>/^(she|he|they|the (person|woman|man|character))\b/i.test(b) ? b : "she "+b.charAt(0).toLowerCase()+b.slice(1);
+      const beatsSay=mine ? [`Over ${st.secs} seconds: ${sheSays(beats[0]||st.plays)}${talks&&st.line?", and she says her line":""}`] : beats.map((b,i)=>Math.round(i*step)+"–"+Math.round((i+1)*step)+"s: "+sheSays(b)+(i===0&&talks&&st.line?" while she says her line":""));
       const motion=(`${beatsSay.join(". ")}.${speak}`).slice(0,600), engine=st.audio==="No audio"?"lite":"seedance_sound";
       [...buttons()].forEach(b=>b.disabled=true); ok.disabled=true;
       const r=await mkRun({ mode:"move", shoot_id:x.id, engine, motion, asmr:"", seconds:st.secs }, t=>{ say.textContent=t||""; });
@@ -3437,7 +3439,7 @@ async function loadMine(){
     else ph.append(el("span","tiny","No photo yet"));
     const mk=el("button","btn","🎬 Make a video"); mk.type="button"; mk.onclick=()=>openMake(p);
     const ug=el("button","btn ghost","🛍️ Make a UGC video"); ug.type="button"; ug.title="Paste the brand's brief and get hooks and a shot list with this product";
-    ug.onclick=()=>{ if(!p.image_path){ toast("Add a photo of this product first (📷 Add photo)."); return; } ugc.pid=p.id; ugc.pname=p.title||""; ugc.plan=null; sbS.mode="ugc"; location.hash="#scenes"; setTimeout(()=>{ if(SBL) sbDraw(); const b=$("sbBox"); if(b) b.scrollIntoView({behavior:"smooth",block:"start"}); },400); };
+    ug.onclick=()=>{ if(!p.image_path){ toast("Add a photo of this product first (📷 Add photo)."); return; } ugc.pid=p.id; ugc.pname=p.title||""; ugc.plan=null; sbS.mode="ugc"; location.hash="#scenes"; setTimeout(()=>{ picsDraw(); if(SBL) sbDraw(); const b=$("sbBox"); if(b) b.scrollIntoView({behavior:"smooth",block:"start"}); },400); };
     const up=el("button","btn ghost",p.image_path?"📷 Change photo":"📷 Add photo"); up.type="button"; up.onclick=()=>fi.click();
     fi.onchange=async()=>{ const f=fi.files[0]; if(!f) return; up.disabled=true; up.textContent="Saving…"; const er=await mpPhoto(p.id, f); if(er){ up.disabled=false; up.textContent="📷 Add photo"; mkErr(er); return; } toast("Photo saved ✓"); loadMine(); };
     const rm=el("button","btn ghost","🗑 Remove"); rm.type="button"; rm.onclick=async()=>{ if(!rm.dataset.sure){ rm.dataset.sure="1"; rm.textContent="Tap again to remove"; setTimeout(()=>{ rm.dataset.sure=""; rm.textContent="🗑 Remove"; },4000); return; }
@@ -4006,9 +4008,9 @@ function sbFields(){ const p=sbS.place, cap=SBL.captures.find(c=>c[0]===sbS.cap)
     SCENE: p ? p[0]+": "+p[1]+"." : "",
     ACTION: sbS.moment ? "The character is "+sbS.moment+"." : "",
     MOOD: mood ? mood[1]+"." : "",
-    LOOK: look ? look+"." : "Her usual look, dressed to fit the scene.",
+    LOOK: sbS.sameOutfit && sbS.last ? "Exactly the same outfit, shoes and accessories as in the outfit picture." : look ? look+"." : "Her usual look, dressed to fit the scene.",
     CAMERA: cap ? cap[2]+"." : "" }; }
-function sbText(){ const f=sbFields(); return Object.keys(f).map(k=>{ const v=(sbS.edit[k]!==undefined?sbS.edit[k]:f[k]).trim(); return v?k+": "+v:""; }).filter(Boolean).join("\n")+"\nReal, unretouched photo look. No text, captions, logos or brand names anywhere."; }
+function sbText(){ const f=sbFields(); return Object.keys(f).map(k=>{ const v=(sbS.edit[k]!==undefined?sbS.edit[k]:f[k]).trim(); return v?k+": "+v:""; }).filter(Boolean).join("\n")+"\nReal, unretouched photo look. Natural anatomy: exactly two arms and two hands with five fingers each, no extra limbs; nobody else in the picture unless the scene asks for them. No text, captions, logos or brand names anywhere."; }
 function sbSurprise(){ const g=sbPick(SBL.groups); sbS.g=g.id; sbS.place=sbPick(g.places); sbS.cap=sbPick(SBL.captures)[0]; sbS.moment=sbPick(sbMoments()); sbS.mood=sbPick(SBL.moods)[0]; sbS.vibe=Math.random()<.6?sbPick(SBL.vibes)[0]:null; sbS.outfit=null; sbS.story=sbPick(SBL.stories); sbS.edit={}; }
 // The engine she made this character with (else her last pick, else Budget). One Make button uses it.
 function sbEng(){ let last=null; try{ last=localStorage.getItem("sos_engine"); }catch(e){} return (sbS.eng && ENG[sbS.eng] && sbS.eng) || (scWho && ENG[scWho.engine] && scWho.engine) || (ENG[last]?last:"budget"); }
@@ -4016,15 +4018,15 @@ const SB_STEPS=[["where","📍 Where",1],["cap","🎥 How it's filmed"],["moment
 function sbVal(k){ const cap=SBL.captures.find(c=>c[0]===sbS.cap);
   return k==="where" ? (sbS.place ? sbS.place[0] : (sbS.edit.SCENE||"").trim() ? "your own idea" : "")
    : k==="cap" ? (cap?cap[1]:"") : k==="moment" ? sbS.moment : k==="mood" ? (sbS.mood||"")
-   : k==="style" ? [sbS.vibe, sbS.outfit && sbS.outfit!=="Keep her usual look" ? sbS.outfit : "", sbS.outfitText].filter(Boolean).join(" · ") : sbS.story; }
+   : k==="style" ? (sbS.sameOutfit && sbS.last ? "same outfit as my last picture" : "") || [sbS.vibe, sbS.outfit && sbS.outfit!=="Keep her usual look" ? sbS.outfit : "", sbS.outfitText].filter(Boolean).join(" · ") : sbS.story; }
 function sbNext(k){ const i=SB_STEPS.findIndex(x=>x[0]===k); const nx=SB_STEPS.slice(i+1).find(x=>!sbVal(x[0])); sbS.open = nx ? nx[0] : null; }
 function sbDraw(){
   const box=$("sbBox"); box.innerHTML="";
-  const tabs=el("div","chips sb-chips"); [["scene","🎬 Build a scene"],["ugc","🛍️ UGC Brief"]].forEach(([k,t])=>{ const b=el("button","chip",t); b.type="button"; b.setAttribute("aria-pressed",String((sbS.mode||"scene")===k)); b.onclick=()=>{ sbS.mode=k; sbDraw(); }; tabs.append(b); });
-  const qp=el("button","chip","⚡ Quick picks: 300+ ready ideas ↓"); qp.type="button"; qp.onclick=()=>{ const h=$("quickPicks"); if(h) h.scrollIntoView({behavior:"smooth",block:"start"}); }; tabs.append(qp); box.append(tabs);
+  { const qp=$("quickPicks"); if(qp){ let n=qp; while(n){ if(n.id!=="sceneToday"||n.childElementCount) n.hidden=false; n=n.nextElementSibling; } } }
   if(sbS.mode==="ugc"){ ugcDraw(box); return; }
   if(sbS.open===undefined) sbS.open="where";
-  const top=el("div","sb-row"); const intro=el("p","tiny","Put "+(scWho?scWho.name:"your character")+" anywhere. Pick a place, then add as much or as little as you like."); intro.style.margin="0"; top.append(intro);
+  const top=el("div","sb-row"); const intro=el("p","tiny","Put "+(scWho?scWho.name:"your character")+" anywhere. Pick a place, then add as much or as little as you like. "); intro.style.margin="0";
+  const qp=el("a",null,"Or use a ready idea ↓"); qp.href="#quickPicks"; qp.style.fontWeight="700"; qp.onclick=e=>{ e.preventDefault(); const h=$("quickPicks"); if(h) h.scrollIntoView({behavior:"smooth",block:"start"}); }; intro.append(qp); top.append(intro);
   const sur=el("button","btn ghost","🎲 Surprise me"); sur.type="button"; sur.style.cssText="padding:6px 10px;font-size:13px"; sur.onclick=()=>{ sbSurprise(); sbS.open=null; sbDraw(); }; top.append(sur);
   if(sbVal("where")){ const clr=el("button","btn ghost","Start over"); clr.type="button"; clr.style.cssText="padding:6px 10px;font-size:13px"; clr.onclick=()=>{ Object.assign(sbS,{ place:null, cap:null, moment:"", mood:null, vibe:null, outfit:null, outfitText:"", story:"", edit:{}, open:"where", last:null }); sbDraw(); }; top.append(clr); }
   box.append(top);
@@ -4043,18 +4045,20 @@ function sbDraw(){
       const pl=el("div","chips sb-chips"); body.append(pl);
       const drawPlaces=()=>{ pl.innerHTML=""; const t=(q.value||"").trim().toLowerCase(); sbS.q=q.value;
         const list=t ? SBL.groups.flatMap(g=>g.places.map(p=>[p,g])).filter(([p])=>(p[0]+" "+p[1]).toLowerCase().includes(t)) : sbGroup().places.map(p=>[p,sbGroup()]);
-        list.forEach(([p,g])=>{ const b=el("button","chip",p[0]); b.type="button"; b.title=p[1]; b.setAttribute("aria-pressed",String(!!sbS.place&&sbS.place[0]===p[0])); b.onclick=()=>{ const off=sbS.place&&sbS.place[0]===p[0]; sbS.place=off?null:p; sbS.g=g.id; delete sbS.edit.SCENE; if(!off) sbNext("where"); sbDraw(); }; pl.append(b); });
+        list.forEach(([p,g])=>{ const b=el("button","chip",p[0]); b.type="button"; b.title=p[1]; b.setAttribute("aria-pressed",String(!!sbS.place&&sbS.place[0]===p[0])); b.onclick=()=>{ const off=sbS.place&&sbS.place[0]===p[0]; if(!off && (!sbS.place || sbS.place[0]!==p[0])){ sbS.moment=""; sbS.story=""; delete sbS.edit.ACTION; delete sbS.edit.STORY; } sbS.place=off?null:p; sbS.g=g.id; delete sbS.edit.SCENE; if(!off) sbNext("where"); sbDraw(); }; pl.append(b); });
         if(!list.length) pl.append(el("p","tiny","No place matches. Type your own idea below.")); };
       q.oninput=drawPlaces; drawPlaces();
       const own=el("details"); own.style.marginTop="8px"; own.append(el("summary","tiny","✏️ Or type your own idea instead"));
       const ot=el("textarea"); ot.rows=3; ot.maxLength=600; ot.placeholder="Like: she's sitting on a rooftop in Accra at sunset, laughing with a glass of sobolo"; ot.style.cssText="width:100%;box-sizing:border-box;border-radius:8px;padding:6px 8px;font:inherit;margin-top:6px"; ot.value=sbS.place?"":(sbS.edit.SCENE||"");
-      const ob=el("button","btn ghost","Use my idea"); ob.type="button"; ob.style.marginTop="6px"; ob.onclick=()=>{ const t=ot.value.trim(); if(!t){ ot.focus(); return; } sbS.place=null; sbS.edit.SCENE=t; sbNext("where"); sbDraw(); };
+      const ob=el("button","btn ghost","Use my idea"); ob.type="button"; ob.style.marginTop="6px"; ob.onclick=()=>{ const t=ot.value.trim(); if(!t){ ot.focus(); return; } Object.assign(sbS,{ place:null, moment:"", story:"", vibe:null, outfit:null, outfitText:"", sameOutfit:false }); sbS.edit={ SCENE:t }; sbNext("where"); sbDraw(); };
       own.append(ot, ob); if(!sbS.place && sbS.edit.SCENE) own.open=true; body.append(own);
     } else if(k==="cap"){ chips(body, SBL.captures.map(c=>c[1]), (SBL.captures.find(c=>c[0]===sbS.cap)||[])[1], pickAndGo(v2=>{ sbS.cap=v2?SBL.captures.find(c=>c[1]===v2)[0]:null; delete sbS.edit.CAMERA; }));
     } else if(k==="moment"){ const mo=el("input"); mo.type="text"; mo.placeholder="✏️ Or type it (like: unboxing a new handbag)"; mo.maxLength=160; mo.style.cssText="flex:1 1 220px;min-width:200px"; mo.onchange=()=>{ sbS.moment=mo.value.trim(); delete sbS.edit.ACTION; if(sbS.moment) sbNext(k); sbDraw(); };
       chips(body, sbMoments(), sbS.moment, pickAndGo(v2=>{ sbS.moment=v2||""; delete sbS.edit.ACTION; }), mo);
     } else if(k==="mood"){ chips(body, SBL.moods.map(m=>m[0]), sbS.mood, pickAndGo(v2=>{ sbS.mood=v2; delete sbS.edit.MOOD; }));
-    } else if(k==="style"){ body.append(el("p","tiny","A style vibe, an outfit, or both.")); chips(body, SBL.vibes.map(v2=>v2[0]), sbS.vibe, v2=>{ sbS.vibe=v2; delete sbS.edit.LOOK; sbDraw(); });
+    } else if(k==="style"){
+      if(sbS.last){ const so=el("label","cb-check"); const sc=el("input"); sc.type="checkbox"; sc.checked=!!sbS.sameOutfit; sc.onchange=()=>{ sbS.sameOutfit=sc.checked; delete sbS.edit.LOOK; sbDraw(); }; so.append(sc," 👗 Same outfit as my last picture (keeps her clothes the same from picture to picture)"); so.style.margin="0 0 8px"; body.append(so); if(sbS.sameOutfit){ const nx=el("button","btn ghost","Next ›"); nx.type="button"; nx.onclick=()=>{ sbNext(k); sbDraw(); }; body.append(nx); return; } }
+      body.append(el("p","tiny","A style vibe, an outfit, or both. Pick nothing and she gets a simple outfit that fits the place.")); chips(body, SBL.vibes.map(v2=>v2[0]), sbS.vibe, v2=>{ sbS.vibe=v2; delete sbS.edit.LOOK; sbDraw(); });
       const ot=el("input"); ot.type="text"; ot.placeholder="✏️ Or describe her outfit"; ot.maxLength=200; ot.value=sbS.outfitText||""; ot.style.cssText="flex:1 1 220px;min-width:200px"; ot.onchange=()=>{ sbS.outfitText=ot.value.trim(); delete sbS.edit.LOOK; sbDraw(); };
       chips(body, SBL.outfits.map(o=>o[0]), sbS.outfit, v2=>{ sbS.outfit=v2; delete sbS.edit.LOOK; sbDraw(); }, ot);
       const nx=el("button","btn ghost","Next ›"); nx.type="button"; nx.style.marginTop="6px"; nx.onclick=()=>{ sbNext(k); sbDraw(); }; body.append(nx);
@@ -4074,13 +4078,17 @@ function sbDraw(){
   bar.append(el("div","sb-bar-t", "🎬 "+sum));
   const mk=el("button","btn","✨ Make it · "+engMoney(ENG[k].cents)); mk.type="button";
   mk.onclick=async()=>{ if(!sbReady()) return; mk.disabled=true; const keep=mk.textContent, whoId=scWho.id, title=sbTitle();
-    const r=await mkRun({ mode:"scene", character_id:scWho.id, title, scene:sbText().slice(0,4000), category:"Scene Builder", quality:k==="budget"?"":k }, t=>{ mk.textContent=t||keep; });
+    let outfit_image;
+    if(sbS.sameOutfit && sbS.last && sbS.last.url){ mk.textContent="Getting her outfit…"; outfit_image=await sbShrink(sbS.last.url); if(!outfit_image){ mk.disabled=false; mk.textContent=keep; toast("Couldn't reach your last picture. Untick Same outfit, or tap again."); return; } }
+    const r=await mkRun({ mode:"scene", character_id:scWho.id, title, scene:sbText().slice(0,4000), category:"Scene Builder", quality:k==="budget"?"":k, ...(outfit_image?{ outfit_image }:{}) }, t=>{ mk.textContent=t||keep; });
     mk.disabled=false; mk.textContent=keep; if(!r||!r.url) return; picReady(r, scAll.find(c=>c.id===whoId));
     sbS.last={ url:r.url, shoot_id:r.shoot_id, title, credits:r.credits }; sbS.open=null; sbDraw(); $("sbOut").scrollIntoView({behavior:"smooth",block:"start"}); toast("Saved in My creations ✓"); };
   const eg=el("button","sb-eng",ENG[k].icon+" "+(k==="budget"?"Budget":"ChatGPT")+" ⇄"); eg.type="button"; eg.title="Change the picture engine";
   eg.onclick=()=>{ const nk=k==="budget"?"gpt":"budget"; sbS.eng=nk; try{ localStorage.setItem("sos_engine",nk); }catch(e){} toast(ENG[nk].icon+" "+ENG[nk].name+": "+ENG[nk].line); sbDraw(); };
   const br=el("div","sb-row"); br.style.cssText="margin-top:4px;flex-wrap:nowrap"; mk.style.flex="1"; br.append(mk, eg); bar.append(br); box.append(bar);
 }
+// The last picture, made small enough to send back as the outfit picture.
+async function sbShrink(url){ try{ const b=await (await fetch(url)).blob(); const im=await createImageBitmap(b); const k=Math.min(1,1400/Math.max(im.width,im.height)); const c=document.createElement("canvas"); c.width=Math.round(im.width*k); c.height=Math.round(im.height*k); c.getContext("2d").drawImage(im,0,0,c.width,c.height); return c.toDataURL("image/jpeg",0.88); }catch(e){ return null; } }
 function sbTitle(){ const c=SBL.captures.find(x=>x[0]===sbS.cap); return ((sbS.place?sbS.place[0]:"My scene")+(c?" · "+c[1]:"")).slice(0,200); }
 function sbReady(){ const f=sbFields(), sc=(sbS.edit.SCENE!==undefined?sbS.edit.SCENE:f.SCENE).trim(); if(!sc){ toast("Pick a place first (📍 Where)."); sbS.open="where"; sbDraw(); return false; } if(!scWho){ toast("Pick who's starring at the top of this page."); return false; } if(!scWho.sheet_path){ toast(scWho.name+" needs a character sheet first (Step 1)."); return false; } return true; }
 async function sbShowResult(out, L){ out.innerHTML="";
@@ -4100,6 +4108,7 @@ async function ugcCall(body){ const { data } = await sb.auth.getSession(); const
   const r=await fetch(SB_URL+"/functions/v1/ugc-brief",{ method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer "+tok, apikey:SB_KEY }, body:JSON.stringify(body) });
   return r.json().catch(()=>({ error:"Couldn't reach the brief writer. Tap again." })); }
 function ugcDraw(box){
+  const qp=$("quickPicks"); if(qp){ let n=qp; while(n){ n.hidden=true; n=n.nextElementSibling; } }
   box.append(el("h2",null,"🛍️ UGC Brief"), el("p","tiny","Paste what the brand asked for, pick the product, and get 3 hooks plus a shot list starring your character holding the real product. Then make the pictures, or the whole video."));
   const who=el("p","tiny"); who.style.fontWeight="700"; who.textContent=scWho?"Starring: "+scWho.name+" (change who at the top of this page)":"Pick who's starring at the top of this page."; box.append(who);
   const step=t=>box.append(el("h3","sb-step",t));
@@ -4483,8 +4492,8 @@ function drawTools(){
   castPick(dw, { list:others, cur:others.find(c=>c.id===duoId), onpick:c=>{ duoId=c.id; drawTools(); } });
 }
 function drawStudioTabs(v){
-  const T=[["cast","1","My cast","Everyone you made"],["drops","2","Make pictures","Pick a look, tap Make"],["creations","3","My creations","Pictures, clips, Make it move"],["story","4","Story Room","Plan a mini series"]];
-  if(v==="scenes") v="drops"; if(v==="series") v="creations"; if(v==="builder") v="cast";
+  const T=[["cast","1","My cast","Everyone you made"],["scenes","2","Make pictures","Build a scene, tap Make it"],["creations","3","My creations","Pictures, clips, Make it move"],["story","4","Story Room","Plan a mini series"]];
+  if(v==="drops") v="scenes"; if(v==="series") v="creations"; if(v==="builder") v="cast";
   document.querySelectorAll("[data-tabs]").forEach(box=>{ box.innerHTML=""; T.forEach(t=>{ const a=el("a"); a.href="#"+t[0]; if(t[0]===v){ a.className="on"; a.setAttribute("aria-current","page"); } const b=el("b",null,t[1]); const s=el("span"); s.append(document.createTextNode(t[2])); s.append(el("small",null,t[3])); a.append(b,s); box.append(a); }); });
 }
 
@@ -5578,12 +5587,15 @@ function picsDraw(){
   const toon=!!scWho && isToon(scWho.lock); if(toon && picsOwn==="outfit") picsOwn=false; const over=toon||!!picsOwn; pane.classList.toggle("pics-only",over);
   const p=el("div","panel pics"), top=el("div","pics-top"), w=el("div"); p.append(top); top.append(el("b",null,"Making for"), w);
   if(!scAll.length){ const a=el("a","btn","➕ Make my character first"); a.href="#builder"; w.append(a); }
-  else { castPick(w,{ list:scAll, cur:scWho, none:v==="scenes"?"No character":"", label:"Making for", onpick:c=>{ scWho=c; scNone=!c; drawTools(); picsFrame(); picsDraw(); if(SBL) sbDraw(); } });
+  else { castPick(w,{ list:scAll, cur:scWho, none:v==="scenes"?"No character":"", label:"Making for", onpick:c=>{ if(sbS.last && (!c || !scWho || c.id!==scWho.id)){ sbS.last=null; sbS.sameOutfit=false; } scWho=c; scNone=!c; drawTools(); picsFrame(); picsDraw(); if(SBL) sbDraw(); } });
     if(scWho){ const pg=el("a","pics-pg","See "+scWho.name+"'s page"); pg.href="#cast/"+scWho.id; top.append(pg); } }
   const sw=el("div","pics-sw"), tab=(t,s,on,fn)=>{ const b=el("button",null); b.type="button"; b.setAttribute("aria-pressed",String(on)); b.append(el("b",null,t),el("small",null,s)); b.onclick=fn; sw.append(b); };
   const go=h=>()=>{ picsOwn=false; if(location.hash==="#"+h) picsDraw(); else location.hash="#"+h; };
   if(toon){ tab("🧸 Kids ideas","Made for cartoon kids",!picsOwn,()=>{ picsOwn=false; picsDraw(); }); tab("✏️ My own idea","Type it yourself",picsOwn===true,()=>{ picsOwn=true; picsDraw(); }); }
-  else { tab("🎬 Build a scene","Put her anywhere",!picsOwn&&v==="scenes",go("scenes")); tab("🖼 Looks","Samples you can see",!picsOwn&&v==="drops",go("drops")); }
+  else { const mode=m=>()=>{ sbS.mode=m; picsOwn=false; if(location.hash==="#scenes"){ picsDraw(); if(SBL) sbDraw(); } else { location.hash="#scenes"; setTimeout(()=>{ if(SBL) sbDraw(); },60); } };
+    tab("🎬 Build a scene","Put her anywhere",!picsOwn&&v==="scenes"&&sbS.mode!=="ugc",mode("scene"));
+    tab("🛍️ UGC Brief","A brand's brief, your product",!picsOwn&&v==="scenes"&&sbS.mode==="ugc",mode("ugc"));
+    tab("🖼 Looks","Samples you can see",!picsOwn&&v==="drops",go("drops")); }
   if(!toon) tab("👗 Outfit swap","Wear an outfit you saw",picsOwn==="outfit",()=>{ picsOwn="outfit"; picsDraw(); });
   p.append(sw); box.append(p);
   if(picsOwn==="outfit"){ picsOutfit(box); return; }
