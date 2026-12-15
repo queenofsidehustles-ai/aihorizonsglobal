@@ -16,11 +16,16 @@
 //   read_photo {image, kind?}                       → reads the features from a photo (on her own kie.ai key). kind "start" = a starting picture, not a twin
 //   upload_ref {character_id, image}                → the starting picture for a character made "From a picture"
 //   product_photo {product_id, image}               → her photo of her own product
+//            mode outfit: {outfit, color?} or {outfit_image} → her, head to toe, in that outfit (for a ready-made video)
+//            mode ready:  {looks:[outfit job ids], faces?, place, shots, sounds, product_id?} → one finished 15-second video
+//   ready_faces {key, character_id, image}          → where the two face close-ups are on her sheet
+//   ready_cover {shoot_id, image}                   → a real frame of the video becomes its picture in My creations
 //   check   {key, job_id}                           → asks kie.ai if it's ready; when ready, saves it and returns its link
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { askKie, WHY } from "../_shared/kie_ai.ts";
 import { cast } from "./cast.ts";
 import { film } from "./film.ts";
+import { cleanShots, FACE_ASK, faceBox, outfitPrompt, READY_CAT, READY_MODEL, readyPrompt } from "./ready.ts";
 import { dayStart, LIMITS, mayGo, pocket, PRICE } from "./pocket.ts";
 import { isKid, kidChange, kidMove, kidProblem, KIDS_WHY, kidScene, kidSheet, kidsOpen, kidTryOn } from "../_shared/kids.ts";
 
@@ -282,6 +287,19 @@ Deno.serve(async (req) => {
     return out({ ok: true, id: row.id });
   }
 
+  // ---- ready_cover: a ready-made video's own frame becomes its picture in My creations ----
+  if (a.action === "ready_cover") {
+    const sid = String(a.shoot_id || ""); if (!UUID.test(sid)) return out({ error: "Unknown video." }, 400);
+    const { data: row } = await db.from("shoot_list").select("picture_path").eq("id", sid).eq("user_id", uid).eq("category", READY_CAT).maybeSingle();
+    if (!row) return out({ error: "Unknown video." }, 404);
+    const p = dataPic(a.image, 5000, "picture"); if ("error" in p) return out({ error: p.error }, 400);
+    const path = `${uid}/shoot/${sid}-cover`;
+    const up = await db.storage.from("scene-pictures").upload(path, p.buf, { upsert: true, contentType: p.type });
+    if (up.error) return out({ error: "Couldn't save it." });
+    const { error } = await db.from("shoot_list").update({ picture_path: path }).eq("id", sid).eq("user_id", uid);
+    return out(error ? { error: "Couldn't save it." } : { ok: true });
+  }
+
   // ---- cast: Dramatina's casting talk. Only the two host accounts for now; opening it to members means removing this check. ----
   if (a.action === "cast") {
     const { data: host } = await asMember.rpc("is_admin");
@@ -379,7 +397,7 @@ ${JSON.stringify(PICKS)}`;
   let key = clip(a.key, 300), trial = false;
   if (key.length < 16) {
     key = "";
-    if (a.action === "start" && !cronKey && a.auto !== true && String(a.mode || "") !== "move") {
+    if (a.action === "start" && !cronKey && a.auto !== true && !["move", "ready", "outfit"].includes(String(a.mode || ""))) {
       if (await freeLeft() < 1) return out({ error: "nokey", free_done: HOST_KEY.length >= 16 }, 400);
       key = HOST_KEY; trial = true;
     } else if (a.action !== "check") return out({ error: "nokey" }, 400);
@@ -392,10 +410,19 @@ ${JSON.stringify(PICKS)}`;
     return out({ ok: true, credits: Number(r.data) || 0 });
   }
 
+  // ---- ready_faces: where are the face close-ups on her sheet? Nothing is saved; the page cuts them out. ----
+  if (a.action === "ready_faces") {
+    const p = dataPic(a.image, 5000, "sheet"); if ("error" in p) return out({ error: p.error }, 400);
+    const r = await askKie(key, { prompt: FACE_ASK, image: String(a.image), ms: 75000 });
+    if (!r.ok) return out({ error: WHY[r.why], why: r.why });
+    let got: Record<string, unknown> = {}; try { got = JSON.parse(r.text.slice(r.text.indexOf("{"), r.text.lastIndexOf("}") + 1)); } catch { /* none found */ }
+    return out({ ok: true, front: faceBox(got?.front), side: faceBox(got?.side) });
+  }
+
   // ---- start: one picture ----
   if (a.action === "start") {
     const mode = String(a.mode || "");
-    if (!["try_on", "change", "sheet", "scene", "move"].includes(mode)) return out({ error: "Unknown picture type." }, 400);
+    if (!["try_on", "change", "sheet", "scene", "move", "outfit", "ready"].includes(mode)) return out({ error: "Unknown picture type." }, 400);
     // The page picks this job's id before it asks. Asking twice with the same id can never make (or pay for) two.
     const once = UUID.test(String(a.job_id || "")) ? String(a.job_id) : "";
     if (once) {
@@ -435,6 +462,7 @@ ${JSON.stringify(PICKS)}`;
       const bad = kidProblem(c.lock.replace(/ Updated look:/g, " "), a.changes, a.motion, a.fix, a.asmr, shoot?.scene, a.scene);
       if (bad) return out({ error: bad });
       if (a.product_image || a.product_id || a.product_url) return out({ error: KIDS_WHY.product });
+      if (mode === "outfit" || mode === "ready") return out({ error: "Ready-made videos are for grown-up characters. Pick one of those for this one." });
       if (a.outfit_image) return out({ error: "Outfit swap is for grown-up characters. Pick one of those for this one." });
     }
 
@@ -458,6 +486,42 @@ ${JSON.stringify(PICKS)}`;
         ? { prompt, image_urls: lock ? [u, u] : [u], aspect_ratio: "9:16", generation_type: "FIRST_AND_LAST_FRAMES_2_VIDEO", enable_translation: false }
         : { prompt, first_frame_url: u, ...(lock ? { last_frame_url: u } : {}), aspect_ratio: "9:16", resolution: "720p", duration: secs, generate_audio: talk };
       job.shoot_id = shoot.id; job.title = shoot.title; job.source_path = shoot.picture_path; job.changes = clip(a.motion, 600) || null; job.category = veo ? "veo" : talk ? "seedance_sound" : "lite";
+    } else if (mode === "outfit") {
+      if (!c.sheet_path) return out({ error: `${c.name} needs a character sheet first (1 · My cast).` });
+      const u = await signed("character-sheets", c.sheet_path); if (!u) return out({ error: "Couldn't reach the character sheet. Tap again." });
+      images = [u]; const outfit = clip(a.outfit, 400), color = clip(a.color, 40); let own = false;
+      if (a.outfit_image) {
+        const o = dataPic(a.outfit_image, 2000, "outfit picture"); if ("error" in o) return out({ error: o.error }, 400);
+        const op = `${uid}/outfits/${Date.now()}`;
+        const up = await db.storage.from("scene-pictures").upload(op, o.buf, { upsert: true, contentType: o.type });
+        if (up.error) return out({ error: "Couldn't save the outfit picture. Tap again." });
+        const ou = await signed("scene-pictures", op); if (!ou) return out({ error: "Couldn't reach the outfit picture. Tap again." });
+        images.push(ou); own = true;
+      } else if (!outfit) return out({ error: "Pick an outfit first." }, 400);
+      prompt = outfitPrompt(c.name, c.lock, pron(c).his, outfit, color, own);
+      job.scene = own ? "Own outfit" : outfit; job.changes = color || null;
+    } else if (mode === "ready") {
+      const ids = Array.isArray(a.looks) ? a.looks.map(String).slice(0, 3) : [], shots = cleanShots(a.shots), place = clip(a.place, 400);
+      if (!ids.length || ids.some((i) => !UUID.test(i)) || shots.length !== 5 || !place) return out({ error: "Pick a video and see the look first." }, 400);
+      const { data: lk } = await db.from("make_jobs").select("id,result_path").in("id", ids).eq("user_id", uid).eq("character_id", c.id).eq("mode", "outfit").eq("status", "done");
+      const paths = ids.map((i) => (lk || []).find((x) => x.id === i)?.result_path);
+      if (paths.some((p) => !p)) return out({ error: "Make the look first, then film it." });
+      // The face: two close-ups the page cut from this sheet. Without them, the character's saved face picture.
+      const h = String(a.faces || ""), faces: string[] = [];
+      if (/^[0-9a-f]{12}$/.test(h)) for (const k of [1, 2]) { const u = await signed("character-sheets", `${uid}/ready-${c.id}-${h}-${k}`); if (u) faces.push(u); }
+      if (!faces.length && c.face_path) { const u = await signed("scene-pictures", c.face_path); if (u) faces.push(u); }
+      const worn: string[] = []; for (const p of paths) { const u = await signed("scene-pictures", p!); if (!u) return out({ error: "Couldn't reach the look. Tap again." }); worn.push(u); }
+      let prod: string | null = null;
+      if (a.product_id) {
+        if (!UUID.test(String(a.product_id))) return out({ error: "Pick a product first." }, 400);
+        const { data: mine } = await db.from("my_products").select("image_path").eq("id", String(a.product_id)).eq("user_id", uid).maybeSingle();
+        prod = mine?.image_path ? await signed("scene-pictures", mine.image_path) : null;
+        if (!prod) return out({ error: "Add a photo of this product first." });
+      }
+      model = READY_MODEL; prompt = readyPrompt({ faces: faces.length, looks: worn.length, place, shots, sounds: clip(a.sounds, 200) || "natural room sound", product: !!prod });
+      input = { prompt, reference_image_urls: [...faces, ...worn, ...(prod ? [prod] : [])], aspect_ratio: "9:16", resolution: "720p", duration: 15, generate_audio: true };
+      job.title = clip(a.title, 120) || "Ready-made video"; job.category = READY_CAT; job.source_path = paths[paths.length - 1];
+      job.changes = clip(a.moment, 60) || null; job.scene = `${place}. ${shots.join(" ")}`.slice(0, 3900);
     } else if (mode === "try_on") {
       model = a.quality === "gpt" ? GPT_TEXT : TEXT_MODEL; prompt = kid ? kidTryOn(c) : tryOnPrompt(c);
       if (kid) job.category = "kid"; // made from words only, never from a photo
@@ -610,7 +674,7 @@ ${JSON.stringify(PICKS)}`;
     if (!j) return out({ error: "Unknown picture.", missing: true }, 404);
     let used: number | null = null;
     const done = async () => {
-      const bucket = j.mode === "sheet" ? "character-sheets" : j.mode === "move" ? "my-videos" : "scene-pictures";
+      const bucket = j.mode === "sheet" ? "character-sheets" : j.mode === "move" || j.mode === "ready" ? "my-videos" : "scene-pictures";
       const { data: k } = await db.from("make_jobs").select("status,result_path,shoot_id,error").eq("id", jid).single();
       return out({ status: k!.status, error: k!.error, ...(k!.status === "failed" && k!.error === UNSURE ? { unsure: true } : {}), shoot_id: k!.shoot_id, credits: used, url: k!.result_path ? await signed(bucket, k!.result_path) : null });
     };
@@ -638,7 +702,7 @@ ${JSON.stringify(PICKS)}`;
 
     // One save at a time, so two checks at once don't save it twice. The job stays "working" until everything is saved:
     // if a step breaks, the next check repeats only the saving. It is never made (or paid for) again.
-    const iso = new Date().toISOString(), what = j.mode === "move" ? "clip" : "picture";
+    const iso = new Date().toISOString(), what = j.mode === "move" ? "clip" : j.mode === "ready" ? "video" : "picture";
     const { data: claim } = await db.from("make_jobs").update({ made_at: j.made_at || iso, claimed_at: iso, credits: used, updated_at: iso }).eq("id", jid).eq("status", "working")
       .or(`claimed_at.is.null,claimed_at.lt.${new Date(Date.now() - 150000).toISOString()}`).select("id");
     if (!claim || !claim.length) { const { data: k } = await db.from("make_jobs").select("status").eq("id", jid).single(); return k && k.status !== "working" ? done() : out({ status: "working", made: true, note: "Saving it now." }); }
@@ -650,7 +714,7 @@ ${JSON.stringify(PICKS)}`;
     };
     let urls: string[] = [];
     try { urls = JSON.parse(r.data?.resultJson || "{}").resultUrls || []; } catch { urls = []; }
-    const pic = urls[0] ? await grab(urls[0], j.mode === "move") : null;
+    const pic = urls[0] ? await grab(urls[0], j.mode === "move" || j.mode === "ready") : null;
     if (!pic) return later("download");
 
     let path = "", shootId: string | null = null;
@@ -660,6 +724,21 @@ ${JSON.stringify(PICKS)}`;
       const up = await db.storage.from("my-videos").upload(path, pic.buf, { upsert: true, contentType: "video/mp4" });
       if (up.error) return later("storage", up.error.message);
       const { error: le } = await db.from("shoot_list").update({ video_path: path }).eq("id", j.shoot_id).eq("user_id", uid); if (le) return later("card", le.message);
+    } else if (j.mode === "ready") {
+      // One card in My creations: the video, with her in the outfit as its picture until the page sends a real frame.
+      path = `${uid}/clips/${jid}.mp4`;
+      const up = await db.storage.from("my-videos").upload(path, pic.buf, { upsert: true, contentType: "video/mp4" });
+      if (up.error) return later("storage", up.error.message);
+      const { data: had } = await db.from("shoot_list").select("picture_path").eq("id", jid).maybeSingle();
+      let cover = had?.picture_path || "";
+      if (!cover) {
+        cover = `${uid}/shoot/${jid}`;
+        const { data: f } = await db.storage.from("scene-pictures").download(j.source_path);
+        const cu = f ? await db.storage.from("scene-pictures").upload(cover, f, { upsert: true, contentType: f.type || "image/png" }) : { error: { message: "no look picture" } };
+        if (cu.error) cover = j.source_path; // the outfit picture itself still works as the cover
+      }
+      const { error: re } = await db.from("shoot_list").upsert({ id: jid, user_id: uid, title: j.title, scene: j.scene, category: READY_CAT, character_id: j.character_id, done: true, picture_path: cover, video_path: path }); if (re) return later("card", re.message);
+      shootId = jid;
     } else if (j.mode === "sheet") {
       path = `${uid}/${j.character_id}`;
       const up = await db.storage.from("character-sheets").upload(path, pic.buf, { upsert: true, contentType: pic.type });
