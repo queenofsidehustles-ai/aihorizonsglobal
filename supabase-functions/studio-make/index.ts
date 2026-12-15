@@ -151,10 +151,13 @@ async function signed(bucket: string, path: string, secs = 3600): Promise<string
 const productMove = (motion: string, sound: boolean, asmr: string) => `Vertical 9:16 video starting from this exact picture. ${motion || "Slow, smooth camera push-in on the product while soft light moves across it."}
 There is exactly ONE of the product the whole time: it never doubles, splits or appears a second time. The product stays exactly the same the whole time: same shape, size, colors, label and packaging. Never change or add words on it. Same place and light. If a hand shows, it has five fingers. Nothing appears, disappears or warps. No added text or captions.${sound ? (asmr ? ` ${asmrLine(asmr)}` : " Natural room sound, no music.") : ""}`;
 const asmrLine = (asmr: string) => `Sound is the star: crisp, quiet, close-up ASMR of ${asmr}, in time with what we see. Silent room, no music.`;
-const movePrompt = (who: string, motion: string, sound: boolean, asmr = "") => sound
+// Her face, in words, from her look (face, skin, eyes, nose, lips only). Her body is copied from the picture, never from words:
+// a written build can disagree with her real pictures and would reshape her.
+const faceWords = (lock: string) => String(lock || "").split(/(?<=\.)\s+/).filter(t => /\b(face|cheeks|skin|eyes|nose|lips|brows|jaw|chin)\b/i.test(t) && !/\b(build|body|figure|waist|hips|tall|height|beautiful|attractive)\b/i.test(t)).join(" ").slice(0, 360);
+const movePrompt = (who: string, motion: string, sound: boolean, asmr = "", face = "") => sound
   ? `Vertical 9:16 video starting from this exact picture. ${motion || `${who} moves naturally: a small smile, a slight turn of the head, relaxed hands, a slow gentle camera push-in.`}
-Keep the same person from start to finish: same face, skin tone, hair, body, outfit, makeup and jewelry. Keep the place and the light exactly the same. Anything in their hands stays ONE single item the whole time: it never doubles, multiplies or appears a second time, and no new objects float in. No extra people. Exactly two arms; each hand has five fingers. Nothing appears, disappears or warps. No text or captions on screen. ${asmr ? asmrLine(asmr) : "Natural room sound, no music."}`
-  : `${(motion || `${who} smiles softly, turns ${who === "The man" ? "his" : "her"} head slightly and moves ${who === "The man" ? "his" : "her"} hands naturally`).slice(0, 230).replace(/[.!?\s]+$/, "")}. Slow gentle camera push-in. Keep the exact same person the whole time: same face, skin tone, hair, makeup, jewelry and outfit. Anything in their hands stays one single item, never doubled. Same place and light. No extra people.`.slice(0, 480);
+Keep the same person from start to finish: same face, skin tone, hair, body, outfit, makeup and jewelry.${face ? ` Her face is always this face: ${face}` : ""} If she turns her head or looks away, the exact same face comes back; her face never changes into someone else's. Her body keeps exactly the size and shape it has in the first frame: never slimmer, thinner, taller or reshaped. Turns stay small, so her face stays in view. Keep the place and the light exactly the same. Anything in their hands stays ONE single item the whole time: it never doubles, multiplies or appears a second time, and no new objects float in. No extra people. Exactly two arms; each hand has five fingers. Nothing appears, disappears or warps. No text or captions on screen. ${asmr ? asmrLine(asmr) : "Natural room sound, no music."}`
+  : `${(motion || `${who} smiles softly, turns ${who === "The man" ? "his" : "her"} head slightly and moves ${who === "The man" ? "his" : "her"} hands naturally`).slice(0, 230).replace(/[.!?\s]+$/, "")}. Slow gentle camera push-in. Keep the exact same person the whole time: same face, skin tone, hair, makeup, jewelry and outfit, and the same body size and shape, never slimmer. Her face stays in view. Anything in their hands stays one item. Same place and light. No extra people.`.slice(0, 480);
 
 async function grab(url: string, video = false): Promise<{ buf: Uint8Array; type: string } | null> {
   let u: URL; try { u = new URL(url); } catch { return null; }
@@ -415,7 +418,7 @@ ${JSON.stringify(PICKS)}`;
       const veo = a.engine === "veo", talk = a.engine === "seedance_sound";
       const want = Number(a.seconds); const secs = Number.isFinite(want) && want > 0 ? Math.max(4, Math.min(15, Math.round(want))) : (talk ? 8 : 5); // Seedance 2 Mini takes 4 to 15 seconds
       const asmr = clip(a.asmr, 160);
-      prompt = noChar ? productMove(clip(a.motion, 600), veo || talk, asmr) : kid ? kidMove(clip(a.motion, 600), veo || talk) : movePrompt(isMan(c.lock) ? "The man" : "The woman", clip(a.motion, 600), veo || talk, asmr);
+      prompt = noChar ? productMove(clip(a.motion, 600), veo || talk, asmr) : kid ? kidMove(clip(a.motion, 600), veo || talk) : movePrompt(isMan(c.lock) ? "The man" : "The woman", clip(a.motion, 600), veo || talk, asmr, faceWords(c.lock));
       model = veo ? MOVE_VEO : MOVE_LITE;
       input = veo
         ? { prompt, image_urls: [u], aspect_ratio: "9:16", generation_type: "FIRST_AND_LAST_FRAMES_2_VIDEO", enable_translation: false }
