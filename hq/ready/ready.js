@@ -1,7 +1,7 @@
 // Tap & Go videos (the #ready page; "ready-made" in the code and database). Pick who's starring, tap a moment, see the look, film it. Moments live in data.js.
 // Uses the Studio's own helpers from hq/index.html: el, sb, me, castPick, mkCall, mkRun, mkWait, saveFile, zoomOpen, toast, mkErr.
 (function(){
-const R=window.READY, CAT="Ready-made videos", OUT_CR=4, FILM_CR=123, $r=()=>document.getElementById("rdBox");
+const R=window.READY, CAT="Ready-made videos", OUT_CR=4, OWN_CR=10, FILM_CR=123, $r=()=>document.getElementById("rdBox");
 // Monica's finished ones, shipped with the Studio. Anything a host adds to the showcase comes first.
 const SHOW=[["coffee-run-2","Coffee Run"],["smoothie-time","Smoothie Time"],["accra-day-out","Accra Day Out"],["three-outfits","Three Outfits, One Mirror"],["coffee-run","Coffee Run"]].map(([f,t])=>({ t, v:"media/ready/"+f+".mp4", i:"media/ready/"+f+".jpg" }));
 let stills={}, shown=SHOW, chars=[], who=null, cat="all", find="", seq=0, credits=null, prods=null, prod=null, openId=null;
@@ -89,7 +89,7 @@ async function one(m){
       if(l.own && l.file && !l.url){ pic.innerHTML=""; const im=el("img"); im.src=l.file; im.alt="Your outfit picture"; im.style.opacity=".75"; pic.append(im); pic.append(el("em",null,"Your picture")); }
       c.append(r); LG.append(c); }); foot(); };
   const todo=()=>x.looks.filter(l=>!l.url);
-  const foot=()=>{ if(!here()) return; F.innerHTML=""; const n=todo().length, need=n*OUT_CR, total=need+FILM_CR; const b=el("button","btn rd-go"); b.type="button";
+  const foot=()=>{ if(!here()) return; F.innerHTML=""; const n=todo().length, need=todo().reduce((a,l)=>a+(l.own?OWN_CR:OUT_CR),0), total=need+FILM_CR; const b=el("button","btn rd-go"); b.type="button";
     const st=busy[key];
     if(st){ b.disabled=true; b.textContent=st; F.append(b, el("p","tiny",/film/i.test(st)?"This takes about 3 to 6 minutes. You can leave this page. The video lands in My creations by itself.":"About a minute.")); return; }
     if(n){ b.textContent="👗 See the look first · about "+cents(need); b.onclick=()=>looks(); } else { b.textContent="🎬 Film it · about "+cents(FILM_CR); b.onclick=()=>film(); }
@@ -104,7 +104,7 @@ async function one(m){
   async function looks(){
     if(busy[key]) return; if(!kieKeyGet()){ mkNoKey(); return; } work("Making the look…"); drawLooks(); const h=await faces(star);
     await Promise.all(x.looks.map(async l=>{ if(l.url) return; const r=await mkRun({ mode:"outfit", character_id:star.id, faces:h, quiet:true, ...(l.own?{ outfit_image:l.file }:{ outfit:kinds(m)[x.looks.indexOf(l)][l.n] }), color:l.color||"", onjob:id=>{ l.job=id; save(m,keep(x)); } }, t=>{ l.say=t; });
-      if(r&&r.url){ l.url=r.url; l.job=r.job_id; if(credits!=null) credits-=OUT_CR; } else l.job=null; l.say=""; save(m,keep(x)); drawLooks(); }));
+      if(r&&r.url){ l.url=r.url; l.job=r.job_id; if(credits!=null) credits-=l.own?OWN_CR:OUT_CR; } else l.job=null; l.say=""; save(m,keep(x)); drawLooks(); }));
     work(""); drawLooks(); bal();
   }
   async function film(){
