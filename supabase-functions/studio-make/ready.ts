@@ -1,0 +1,47 @@
+// Ready-made videos: one finished 15-second video from a moment in hq/ready/data.js.
+// Two face close-ups (cut from her sheet on the page) + one picture of her in each outfit + a shot-by-shot prompt = one video, one job.
+const one = (v: unknown, n: number) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, n);
+export const READY_CAT = "Ready-made videos";
+export const READY_MODEL = "bytedance/seedance-2-mini"; // 15 seconds, 720p, with sound = 123 credits (about 62 cents), Dec 2026
+
+export const FACE_ASK = `This is a character reference sheet showing one made-up character several times. Find the two LARGEST face close-ups on it: the one facing most straight ahead, and the one turned to the side (three-quarter). Give a tight box for each HEAD only, from just above the hair to just below the chin, including the hair at the sides, with as little clothing as possible. Answer with JSON only: {"front":[ymin,xmin,ymax,xmax],"side":[ymin,xmin,ymax,xmax]} where each number is 0 to 1000, measured across the whole picture (0 = top or left edge, 1000 = bottom or right edge). Use null for one that is not there.`;
+// Only a box that could really be a head on a sheet.
+export function faceBox(v: unknown): number[] | null {
+  if (!Array.isArray(v) || v.length !== 4) return null;
+  const b = v.map((n) => Math.max(0, Math.min(1000, Number(n))));
+  if (b.some((n) => !Number.isFinite(n))) return null;
+  const h = b[2] - b[0], w = b[3] - b[1];
+  return h >= 40 && w >= 30 && h <= 950 && w <= 900 ? b : null;
+}
+
+export const outfitPrompt = (name: string, lock: string, his: string, outfit: string, color: string, own: boolean) =>
+`Make one realistic full-length photo of ${name}, the exact person on the attached character sheet: same face, skin tone, hair, age and body shape. Do not beautify, slim or change ${his} age. The sheet shows ${name} from several angles: it is ONE person, so show only one.
+
+${own
+  ? `THE OUTFIT: the LAST attached picture shows the clothes to wear. Dress ${name} in exactly this outfit: same pieces, style, colors, pattern, fabric and fit, and the same shoes and accessories if they show. Use that picture ONLY for the clothes. Never copy the face, hair, skin, body or identity of anyone in it, and never copy its background or pose.`
+  : `THE OUTFIT: ${outfit}. It fits well and looks current and stylish. Never the plain black clothes from the sheet.`}${color ? `\nCOLOR: make the main pieces of this outfit ${color}. This replaces the colors named above. Keep the same pieces, cut and fabric, with shoes and accessories that go with ${color}.` : ""}
+
+Standing relaxed, facing the camera, seen from head to toe with both feet showing, arms relaxed. Plain light gray studio background, soft even light. Real skin texture, real fabric. Nothing in the hands. No text, brand names, logos or emblems on anything. Vertical 9:16.
+
+Who ${name} is (leave out any clothes named here): ${one(lock, 900)}`;
+
+export type ReadyIn = { faces: number; looks: number; place: string; shots: string[]; sounds: string; product: boolean };
+export function readyPrompt(r: ReadyIn): string {
+  const L = ["A", "B", "C"], pics: string[] = []; let n = 0;
+  if (r.faces > 1) { pics.push(`Pictures 1 and 2 are close-ups of my character's face.`); n = 2; } else if (r.faces === 1) { pics.push(`Picture 1 is a close-up of my character's face.`); n = 1; }
+  for (let i = 0; i < r.looks; i++) pics.push(r.looks > 1 ? `Picture ${++n} is Outfit ${L[i]}.` : `Picture ${++n} is the outfit, worn in every shot.`);
+  if (r.product) pics.push(`Picture ${++n} is the real product. Copy its shape, size, colors and label exactly. There is only ONE of it and its label never changes.`);
+  return `${pics.join(" ")}
+The face pictures and the outfit pictures all show the SAME one person, my character. Copy the face, skin tone, eyes, hair and body exactly in every shot. Copy each outfit exactly from its picture: same colors, same fabric, same neckline, same sleeve length, from the first frame to the last. Never show the plain studio background.
+
+A realistic vertical video, 15 seconds, 5 shots of about 3 seconds with clean cuts, like a real creator filmed it on a phone. Natural light, real skin texture, small natural movements.
+
+Place: ${r.place}.
+
+${r.shots.map((s, i) => `Shot ${i + 1}: ${s}`).join("\n")}
+
+Sounds: ${r.sounds}. Natural sounds only, no music. Nobody speaks.
+
+Rules: only one of my character. Never show a mirror or a reflection. Anyone else stays far back and out of focus. Each room has only the furniture that belongs in it. Each hand has five fingers. Anything held stays one single item with the same size and shape. Nothing warps, doubles or appears from nowhere. Shots in the same place keep the same room and light. No text, captions, signs, brand names, logos or emblems anywhere: not on clothes, glasses, bags, cups, cars, doors or walls.${r.product ? " The only words allowed are the ones already printed on the real product." : ""}`;
+}
+export const cleanShots = (v: unknown) => Array.isArray(v) ? v.slice(0, 6).map((s) => one(s, 260)).filter(Boolean) : [];
