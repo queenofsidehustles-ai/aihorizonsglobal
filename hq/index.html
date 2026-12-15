@@ -599,7 +599,7 @@ html.dk .sb-tile,html.dk .sb-wopt,html.dk .qp-wrap{background:#242424;color:#f5f
 .rd-btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.rd-btns .btn{min-height:44px;padding:8px 14px;font-size:15px;display:inline-flex;align-items:center;cursor:pointer}
 .rd-show h2,.rd-one h2{margin-top:0}.rd-row{display:flex;gap:12px;overflow-x:auto;padding:4px 2px 10px;scroll-snap-type:x proximity}.rd-row figure{margin:0;flex:0 0 150px;scroll-snap-align:start}.rd-row figcaption{font-weight:700;font-size:14px;margin-top:6px}
 .rd-tile{position:relative;display:block;width:150px;aspect-ratio:9/16;border:0;border-radius:14px;overflow:hidden;background:#2a1c30;padding:0;cursor:pointer;flex:none}.rd-tile img{width:100%;height:100%;object-fit:cover;display:block}.rd-play{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:52px;height:52px;border-radius:50%;background:rgba(20,8,24,.72);color:#fff;display:grid;place-items:center;font-size:20px;padding-left:4px}
-.rd-who{margin:6px 0 16px;display:grid;gap:6px;max-width:420px}.rd-cats{margin-bottom:14px}.rd-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:14px;margin-bottom:12px}
+.rd-find{width:100%;max-width:420px;box-sizing:border-box;font:inherit;font-size:16px;padding:12px 14px;border-radius:12px;margin:0 0 12px}.rd-card[hidden]{display:none}.rd-best{font-weight:700;margin:14px 0 0}.rd-who{margin:6px 0 16px;display:grid;gap:6px;max-width:420px}.rd-cats{margin-bottom:14px}.rd-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:14px;margin-bottom:12px}
 .rd-card{display:flex;flex-direction:column;border-radius:16px;overflow:hidden;text-decoration:none;color:inherit;border:1px solid rgba(143,26,95,.22);background:rgba(255,255,255,.5)}html.dk .rd-card{background:rgba(255,255,255,.04);border-color:#3a3a3a}.rd-card:hover{border-color:#c2267f}.rd-top{aspect-ratio:4/5;overflow:hidden;background:#f1e4ec}.rd-top img{width:100%;height:100%;object-fit:cover;object-position:top;display:block}.rd-top.no{aspect-ratio:auto;height:92px;display:grid;place-items:center;font-size:42px}html.dk .rd-top{background:#35252f}.rd-txt{padding:10px 12px 14px;display:grid;gap:4px}.rd-txt b{font-size:16px}.rd-txt span{font-size:13.5px;line-height:1.4;opacity:.8}
 .rd-head{display:flex;gap:16px;align-items:center;margin-bottom:14px}.rd-head h1{margin:0}.rd-head .rd-tile{width:104px}.rd-step{border-top:1px solid rgba(143,26,95,.16);padding-top:16px;margin-top:18px}.rd-step ol{margin:0 0 10px;padding-left:22px;line-height:1.55}.rd-step li{margin:4px 0}
 .rd-looks{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}.rd-look{max-width:420px}.rd-pic{position:relative;width:170px;aspect-ratio:9/16;border-radius:14px;background:#f1e4ec;display:grid;place-items:center;font-size:15px;text-align:center;overflow:hidden;padding:0}html.dk .rd-pic{background:#35252f}.rd-pic span{padding:10px;font-weight:700}.rd-pic img{width:100%;height:100%;object-fit:cover;cursor:zoom-in}.rd-pic em{position:absolute;left:8px;bottom:8px;background:rgba(20,8,24,.75);color:#fff;border-radius:999px;padding:3px 10px;font:600 12px system-ui}.rd-lt p{margin:8px 0 0;line-height:1.45}.rd-lt b{display:block;margin-top:8px}.rd-cols{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
@@ -685,7 +685,7 @@ html.dk .sb-tile,html.dk .sb-wopt,html.dk .qp-wrap{background:#242424;color:#f5f
     <a href="#keys" data-keys class="dcnav"><span class="ic">🔑</span>My keys<small id="keysNavSt"></small></a>
     <a href="#cast" data-view="cast" data-views="cast builder" class="dcnav"><span class="ic">1</span>My cast</a>
     <a href="#scenes" data-view="scenes" data-views="drops scenes" class="dcnav"><span class="ic">2</span>Make pictures</a>
-    <a href="#ready" data-view="ready" class="dcnav"><span class="ic">🎬</span>Ready-made videos</a>
+    <a href="#ready" data-view="ready" class="dcnav"><span class="ic">✨</span>Tap &amp; Go videos</a>
     <a href="#creations" data-view="creations" data-views="creations series" class="dcnav"><span class="ic">3</span>My creations</a>
     <a href="#story" data-view="story" class="dcnav"><span class="ic">4</span>Story Room</a>
     <a href="#myproducts" data-view="myproducts" class="dcnav"><span class="ic">📦</span>My Products</a>
@@ -751,7 +751,7 @@ html.dk .sb-tile,html.dk .sb-wopt,html.dk .qp-wrap{background:#242424;color:#f5f
         <div class="doors">
           <a class="door dc" href="#builder"><span class="door-k">Step 1</span><b>Make your character</b><span>Design her by tapping, then make her picture right here. Her face is saved for every picture.</span><span class="door-go">Start here →</span></a>
           <a class="door dc" href="#scenes"><span class="door-k">Step 2</span><b>Make pictures</b><span>Build a scene: pick a place, tap Make it. She appears in it in about a minute.</span><span class="door-go">Open scenes →</span></a>
-          <a class="door dc" href="#ready"><span class="door-k">New · one tap</span><b>Ready-made videos</b><span>Pick a moment like Coffee Run or Date Night. The outfit, the place and what happens are already written. Your character stars in it.</span><span class="door-go">Pick a video →</span></a>
+          <a class="door dc" href="#ready"><span class="door-k">New · one tap</span><b>Tap &amp; Go videos</b><span>Pick a moment like Sunday Church, Leg Day or Coffee Run. The outfit, the place and what happens are already written. Your character stars in it.</span><span class="door-go">Pick a video →</span></a>
           <a class="door dc" href="#creations"><span class="door-k">Step 3</span><b>Make it move</b><span>Under any picture in My creations, tap Make it move. The clip lands right next to it.</span><span class="door-go">Open videos →</span></a>
           <a class="door dc" href="#story"><span class="door-k">Step 4</span><b>Plan a mini series</b><span>Tap your choices in the Story Room and get the story, the cast and every episode.</span><span class="door-go">Open Story Room →</span></a>
           <a class="door dc" href="#myproducts"><span class="door-k">Sell something?</span><b>Bring your own products</b><span>Upload a photo of what you sell. Your character shows it off, or the product stars by itself.</span><span class="door-go">Open My Products →</span></a>
@@ -1021,7 +1021,7 @@ html.dk .sb-tile,html.dk .sb-wopt,html.dk .qp-wrap{background:#242424;color:#f5f
     <!-- READY-MADE VIDEOS: everything on this page is drawn by ready/ready.js -->
     <section data-pane="ready" hidden>
       <div class="studio-tabs" data-tabs></div>
-      <div class="hero"><div class="eyebrow">● Dream Cast · one tap</div><h1>Ready-made videos</h1><p>Pick who's starring, tap a moment, and get a finished 15-second video. The outfit, the place and what happens are already written for you.</p></div>
+      <div class="hero"><div class="eyebrow">● Dream Cast · one tap</div><h1>Tap &amp; Go videos</h1><p>No prompts to write. Pick who's starring, tap a moment, and get a finished 15-second video. The outfit, the place and what happens are already written for you.</p></div>
       <div id="rdBox"><p class="tiny">Loading…</p></div>
     </section>
 
@@ -2082,7 +2082,7 @@ function route(){
 }
 // The Ready-made videos page loads its own two files the first time it's opened.
 let readyP=null;
-function readyGo(arg){ const add=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.src=f+"?v=20261215t"; t.onload=ok; t.onerror=no; document.head.append(t); });
+function readyGo(arg){ const add=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.src=f+"?v=20261215u"; t.onload=ok; t.onerror=no; document.head.append(t); });
   if(!readyP) readyP=add("ready/data.js").then(()=>add("ready/ready.js")); readyP.then(()=>{ if(curPane==="ready") window.readyOpen(arg); },()=>{ readyP=null; $("rdBox").textContent="Couldn't load this page. Refresh and try again."; }); }
 window.addEventListener("hashchange", () => { if(me) route(); });
 
@@ -2843,7 +2843,7 @@ function sampleBtn(x, kind){
     if(r && r.ok){ toast("⭐ Now the sample for \""+look.trim()+"\" for everyone"); const f=$("dropsFrame"); if(f && f.contentWindow) try{ f.contentWindow.location.reload(); }catch(e){} } else mkErr((r&&r.error)||"Couldn't save the sample."); };
   return b; }
 // Host only: one of her ready-made videos joins the showcase every member sees (the video and its picture).
-function showBtn(x){ const b=el("button","btn ghost","⭐ Put it in the showcase"); b.type="button"; b.title="Host only: every member sees this one on Ready-made videos"; b.style.cssText="padding:2px 8px;font-size:12px;margin:4px 4px 0 0";
+function showBtn(x){ const b=el("button","btn ghost","⭐ Put it in the showcase"); b.type="button"; b.title="Host only: every member sees this one on Tap & Go"; b.style.cssText="padding:2px 8px;font-size:12px;margin:4px 4px 0 0";
   b.onclick=async()=>{ b.disabled=true; b.textContent="Saving…"; const k="Ready-made · "+x.title, c="Ready-made videos"; let r=await setSample(x.id,"image",k+" · cover",c); if(r&&r.ok) r=await setSample(x.id,"video",k,c); b.disabled=false; b.textContent=r&&r.ok?"⭐ In the showcase ✓":"⭐ Put it in the showcase"; if(!(r&&r.ok)) mkErr((r&&r.error)||"Couldn't save it. Tap again."); }; return b; }
 async function mkCall(body){
   const key = kieKeyGet(); // every picture runs on her own key, except a new member's few free ones
@@ -4167,7 +4167,7 @@ async function loadKit(){
     } else { const pre = el("pre","prompt"); pre.textContent = r.body; c.append(pre); }
     box.append(c);
   });
-  const sc = el("div","card"); sc.append(el("div","tag","Next"), el("h4",null,"Build your character"), el("p",null,"Make her once in the studio, then get post ideas from 300+ scenes and turn pictures into videos."));
+  const sc = el("div","card"); sc.append(el("div","tag","Next"), el("h4",null,"Build your character"), el("p",null,"Make her once in the studio, then tap a ready-made look or a Tap & Go video and she stars in it."));
   const go = el("a","btn","Open the Dream Cast studio"); go.href="#builder"; go.style.textAlign="center"; go.style.textDecoration="none"; sc.append(go); dc.append(sc);
   const tm = el("div","card"); tm.append(el("div","tag","Before you paste"), el("h4",null,"Get your report link"), el("p",null,"The installer asks for it so your team can report to your Live Office."));
   const go2 = el("a","btn ghost","Open My AI Team"); go2.href="#team"; go2.style.textAlign="center"; go2.style.textDecoration="none"; tm.append(go2); biz.append(tm);
@@ -4294,7 +4294,7 @@ function sbDraw(){
   if(sbS.mode==="ugc"){ document.body.classList.remove("sb-on"); ugcDraw(box); return; }
   if(sbS.open===undefined) sbS.open="where";
   const top=el("div","sb-row"); const intro=el("p","sb-intro","Answer 3 quick questions, then tap Make. "); intro.style.margin="0";
-  const qp=el("a",null,"Or pick a ready idea 💡"); qp.href="#scenes"; qp.style.fontWeight="700"; qp.onclick=e=>{ e.preventDefault(); sbS.mode="ideas"; picsDraw(); sbDraw(); window.scrollTo({top:0,behavior:"smooth"}); }; intro.append(qp); top.append(intro);
+  const qp=el("a",null,"Or pick a look 🖼"); qp.href="#drops"; qp.style.fontWeight="700"; intro.append(qp); top.append(intro);
   const sur=el("button","btn ghost","🎲 Surprise me"); sur.type="button"; sur.style.cssText="padding:6px 10px;font-size:13px"; sur.onclick=()=>{ sbSurprise(); sbS.open=null; sbDraw(); }; top.append(sur);
   if(sbVal("where")){ const clr=el("button","btn ghost","Start over"); clr.type="button"; clr.style.cssText="padding:6px 10px;font-size:13px"; clr.onclick=()=>{ Object.assign(sbS,{ place:null, cap:null, moment:"", mood:null, vibe:null, outfit:null, outfitText:"", story:"", edit:{}, open:"where", last:null, wear:undefined, sameOutfit:false, gPick:false, q:"" }); sbDraw(); }; top.append(clr); }
   box.append(top);
@@ -4835,7 +4835,7 @@ function drawTools(){
   castPick(dw, { list:others, cur:others.find(c=>c.id===duoId), onpick:c=>{ duoId=c.id; drawTools(); } });
 }
 function drawStudioTabs(v){
-  const T=[["cast","1","My cast","Everyone you made"],["scenes","2","Make pictures","Build a scene, tap Make it"],["creations","3","My creations","Pictures, clips, Make it move"],["story","4","Story Room","Plan a mini series"],["ready","🎬","Ready-made videos","Tap one, star in it"]];
+  const T=[["cast","1","My cast","Everyone you made"],["scenes","2","Make pictures","Build a scene, tap Make it"],["creations","3","My creations","Pictures, clips, Make it move"],["story","4","Story Room","Plan a mini series"],["ready","✨","Tap & Go videos","Tap one, star in it"]];
   if(v==="drops") v="scenes"; if(v==="series") v="creations"; if(v==="builder") v="cast";
   document.querySelectorAll("[data-tabs]").forEach(box=>{ box.innerHTML=""; T.forEach(t=>{ const a=el("a"); a.href="#"+t[0]; if(t[0]===v){ a.className="on"; a.setAttribute("aria-current","page"); } const b=el("b",null,t[1]); const s=el("span"); s.append(document.createTextNode(t[2])); s.append(el("small",null,t[3])); a.append(b,s); box.append(a); }); });
 }
@@ -5947,6 +5947,7 @@ function castDone(id){ const c=cbChars.find(x=>x.id===id), nm=c?c.name:"Your cha
   else mkOk(nm+"'s sheet is saved ✓", "See "+nm+"'s page →", ()=>castGo(id)); }
 
 // ---------- Make pictures: who it's for, then Looks, More ideas or My own idea ----------
+const WRITTEN_IDEAS=false; // the 300 written ideas: hidden Dec 15, 2026. The best ones became Tap & Go videos. true = show them again
 let picsOwn=false, scAll=[], picsText="", picsFit="", picsFitWhere="";
 const KID_IDEAS=[
   ["School","First day of school","Standing at the front door of a cheerful school with a colorful backpack on, waving hello, morning sunshine, big excited smile"],
@@ -5975,11 +5976,11 @@ function picsDraw(){
   else { const mode=m=>()=>{ sbS.mode=m; picsOwn=false; if(location.hash==="#scenes"){ picsDraw(); if(SBL) sbDraw(); } else { location.hash="#scenes"; setTimeout(()=>{ if(SBL) sbDraw(); },60); } };
     const ideasOn=!picsOwn&&(v==="drops"||(v==="scenes"&&sbS.mode==="ideas"));
     tab("🎬 Build a scene","Put her anywhere",!picsOwn&&v==="scenes"&&sbS.mode!=="ideas"&&sbS.mode!=="ugc",mode("scene"));
-    tab("💡 Ideas","Ready ideas and samples",ideasOn,()=>{ if(v==="drops"){ picsOwn=false; picsDraw(); return; } mode("ideas")(); }); 
+    tab("🖼 Looks","See one you like, tap it",ideasOn,go("drops")); 
     tab("👗 Outfit swap","Wear an outfit you saw",picsOwn==="outfit",()=>{ picsOwn="outfit"; picsDraw(); });
     p.append(sw);
     // Inside Ideas: written ideas, or finished sample pictures.
-    if(ideasOn){ const sv=el("div","sb-eng ideas-sw"); sv.setAttribute("role","group"); sv.setAttribute("aria-label","Kind of ideas");
+    if(WRITTEN_IDEAS && ideasOn){ const sv=el("div","sb-eng ideas-sw"); sv.setAttribute("role","group"); sv.setAttribute("aria-label","Kind of ideas");
       [["📝 Prompt ideas","scenes",v==="scenes"],["🖼 Sample pictures","drops",v==="drops"]].forEach(([t,h,on])=>{ const b=el("button",null); b.type="button"; b.append(el("b",null,t)); b.setAttribute("aria-pressed",String(on)); b.onclick=()=>{ if(on) return; if(h==="drops") go("drops")(); else mode("ideas")(); }; sv.append(b); }); p.append(sv); }
     if(v==="scenes" && sbS.mode==="ugc" && !picsOwn){ const u=el("p","tiny"); u.style.margin="10px 0 0"; u.append("🛍️ You're in UGC Brief. "); const a=el("a",null,"← Back to My Products"); a.href="#products"; u.append(a); p.append(u); } }
   if(toon) p.append(sw);
@@ -6054,7 +6055,7 @@ boot();
   <a href="#keys" data-v="keys" data-keys><span class="bi">🔑</span>Keys</a>
   <a href="#cast" data-v="cast builder"><span class="bi">👩🏾</span>My cast</a>
   <a href="#scenes" data-v="drops scenes"><span class="bi">📸</span>Pictures</a>
-  <a href="#ready" data-v="ready"><span class="bi">✨</span>Videos</a>
+  <a href="#ready" data-v="ready"><span class="bi">✨</span>Tap&amp;Go</a>
   <a href="#creations" data-v="creations series"><span class="bi">🎬</span>Creations</a>
   <a href="#myproducts" data-v="myproducts products"><span class="bi">📦</span>Products</a>
   <button type="button" id="dcTop"><span class="bi">⬆️</span>Top</button>
@@ -6274,7 +6275,7 @@ body.dm-open #dmRing,body.dm-open #dmHint,body.dm-touring #dmRing,body.dm-tourin
     drops:{name:"Make pictures (Scene Drops)", lessons:[3], tours:["drops"]}, scenes:{name:"Post ideas", lessons:[3], tours:["scenes"]},
     creations:{name:"My creations", lessons:[4], tours:["creations"]}, series:{name:"Make it move", lessons:[4], tours:["series"]},
     products:{name:"Trends", lessons:[5], tours:["products"]}, myproducts:{name:"My Products", lessons:[5], tours:["myproducts"]},
-    ready:{name:"Ready-made videos", lessons:[], tours:[]},
+    ready:{name:"Tap & Go videos", lessons:[], tours:[]},
     viral:{name:"Viral Drops", lessons:[], tours:["viral"]},
     story:{name:"Story Room", lessons:[6,7,8,9], tours:["story"]},
     dckit:{name:"Dream Cast Installer", lessons:[11,12], tours:["dckit"]}
@@ -6352,7 +6353,7 @@ body.dm-open #dmRing,body.dm-open #dmHint,body.dm-touring #dmRing,body.dm-tourin
       {find:()=>q(".sb-step-h"), text:"Three questions: where she is, what she's doing, what she's wearing. Only the place is needed."},
       {find:()=>q("button","Surprise me"), text:"No idea yet? 🎲 Surprise me fills everything in."},
       {find:()=>q("button","Make my picture"), text:"Tap ✨ Make my picture. 💰 is cheaper, ✨ is best. Your picture shows right here, with 🎬 Make it move under it."},
-      {find:()=>q("button","Ideas"), text:"💡 Ideas has 300+ ready ideas and sample pictures. Got a brand deal? UGC Brief is on the My Products page."}
+      {find:()=>q("button","Looks"), text:"🖼 Looks has finished sample pictures. Tap one you like and make it with your character. Got a brand deal? UGC Brief is on the My Products page."}
     ]},
     creations:{title:"My creations", steps:()=>[
       {find:()=>q("button","Everything"), text:"All your pictures and clips live here. Tap Clips only to see just the videos."},
