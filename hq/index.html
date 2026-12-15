@@ -5584,7 +5584,7 @@ function picsDraw(){
   const sw=el("div","pics-sw"), tab=(t,s,on,fn)=>{ const b=el("button",null); b.type="button"; b.setAttribute("aria-pressed",String(on)); b.append(el("b",null,t),el("small",null,s)); b.onclick=fn; sw.append(b); };
   const go=h=>()=>{ picsOwn=false; if(location.hash==="#"+h) picsDraw(); else location.hash="#"+h; };
   if(toon){ tab("🧸 Kids ideas","Made for cartoon kids",!picsOwn,()=>{ picsOwn=false; picsDraw(); }); tab("✏️ My own idea","Type it yourself",picsOwn===true,()=>{ picsOwn=true; picsDraw(); }); }
-  else { const mode=m=>()=>{ sbS.mode=m; picsOwn=false; if(location.hash==="#scenes"){ picsDraw(); if(SBL) sbDraw(); } else location.hash="#scenes"; };
+  else { const mode=m=>()=>{ sbS.mode=m; picsOwn=false; if(location.hash==="#scenes"){ picsDraw(); if(SBL) sbDraw(); } else { location.hash="#scenes"; setTimeout(()=>{ if(SBL) sbDraw(); },60); } };
     tab("🎬 Build a scene","Put her anywhere",!picsOwn&&v==="scenes"&&sbS.mode!=="ugc",mode("scene"));
     tab("🛍️ UGC Brief","A brand's brief, your product",!picsOwn&&v==="scenes"&&sbS.mode==="ugc",mode("ugc"));
     tab("🖼 Looks","Samples you can see",!picsOwn&&v==="drops",go("drops")); }
