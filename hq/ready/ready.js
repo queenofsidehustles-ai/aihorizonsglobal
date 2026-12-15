@@ -3,7 +3,7 @@
 (function(){
 const R=window.READY, CAT="Ready-made videos", OUT_CR=4, FILM_CR=123, $r=()=>document.getElementById("rdBox");
 // Monica's finished ones, shipped with the Studio. Anything a host adds to the showcase comes first.
-const SHOW=[["coffee-run-2","Coffee Run"],["airport-look","Airport Look"],["smoothie-time","Smoothie Time"],["accra-day-out","Accra Day Out"],["three-outfits","Three Outfits, One Mirror"],["coffee-run","Coffee Run"]].map(([f,t])=>({ t, v:"media/ready/"+f+".mp4", i:"media/ready/"+f+".jpg" }));
+const SHOW=[["coffee-run-2","Coffee Run"],["smoothie-time","Smoothie Time"],["accra-day-out","Accra Day Out"],["three-outfits","Three Outfits, One Mirror"],["coffee-run","Coffee Run"]].map(([f,t])=>({ t, v:"media/ready/"+f+".mp4", i:"media/ready/"+f+".jpg" }));
 let shown=SHOW, chars=[], who=null, cat="all", find="", seq=0, credits=null, prods=null, prod=null, openId=null;
 let cur=""; const busy={}, ready={}; // ready: a video that finished while she was on another page
 const  cents=c=>{ const n=c/2; return n<100 ? Math.round(n)+"¢" : "$"+(n/100).toFixed(2); };
