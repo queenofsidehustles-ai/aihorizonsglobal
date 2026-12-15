@@ -1000,7 +1000,7 @@ html.dk .sb-tile,html.dk .sb-wopt,html.dk .qp-wrap{background:#242424;color:#f5f
     <section data-pane="drops" hidden>
       <div class="studio-tabs" data-tabs></div>
       <div data-pics></div>
-      <iframe class="drops-frame" id="dropsFrame" title="Scene Drops" data-src="drops/index.html?v=20261215c" allow="clipboard-write; fullscreen; web-share" loading="lazy"></iframe>
+      <iframe class="drops-frame" id="dropsFrame" title="Scene Drops" data-src="drops/index.html?v=20261215d" allow="clipboard-write; fullscreen; web-share" loading="lazy"></iframe>
       <details class="mk-alt" style="margin-top:12px"><summary>3 ways to make a picture, and what each one costs</summary><div class="ways" data-ways></div></details>
     </section>
 
@@ -2889,7 +2889,8 @@ function zoomOpen(src, o){
     [[-1,o.people.prev],[1,o.people.next]].forEach(([d,c])=>{ const b=el("button","zm-pp"); b.type="button"; b.setAttribute("aria-label",(d<0?"Previous character: ":"Next character: ")+c.name);
       if(d<0) b.append(el("span","zm-pp-i","«")); b.append(el("span","zm-pp-n",c.name)); if(d>0) b.append(el("span","zm-pp-i","»"));
       b.onclick=e=>{ e.stopPropagation(); o.people.go(d); }; r.append(b); }); ov.append(r); }
-  if(o.actions){ ov.classList.add("has-act"); const r=el("div","zm-act"); o.actions.forEach(([t,fn])=>{ const b=el("button",null,t); b.type="button"; b.onclick=e=>{ e.stopPropagation(); close(); if(fn) fn(); }; r.append(b); }); ov.append(r); }
+  if(o.actions){ ov.classList.add("has-act"); const r=el("div","zm-act"); o.actions.forEach(([t,fn])=>{ const b=el("button",null,t); b.type="button"; b.onclick=e=>{ e.stopPropagation(); close(); if(fn) fn(); }; r.append(b); });
+    if(o.save){ const b=el("button",null,"⬇ Save"); b.type="button"; b.onclick=e=>{ e.stopPropagation(); saveFile(o.save.key, async()=>src, o.save.title, false, b); }; r.append(b); } ov.append(r); }
   if(o.video){ document.querySelectorAll("video").forEach(v=>{ if(v!==m && !v.muted) v.pause(); }); const p=m.play(); if(p&&p.catch) p.catch(()=>{}); }
 }
 function zoomBtn(v){ const b=el("button","btn ghost zm-btn","🔍 See it big"); b.type="button"; b.onclick=()=>{ v.pause(); const f=v.closest("figure"), im=f&&f.querySelector(":scope > a > img");
@@ -4527,6 +4528,10 @@ const mcMoney = c => c ? " · "+c+" credits (about "+Math.max(1,Math.round(c*0.5
 function mcFig(x, o){ const { cost, who }=o, money=mcMoney, f = el("figure"); f.id=o.pre+x.id; const a = el("a"); a.target="_blank"; a.rel="noopener"; const im = el("img"); im.alt=x.title; im.loading="lazy"; a.append(im);
   f.append(a, el("figcaption","tiny", x.title + o.ver + money((cost[x.id]||{}).pic)));
   if(x.video_path){ const vd=el("video"); vd.controls=true; vd.playsInline=true; vd.preload="metadata"; vd.style.cssText="width:100%;border-radius:10px;margin-top:6px;background:#000"; sb.storage.from(EP_BUCKET).createSignedUrl(x.video_path,3600).then(({data})=>{ if(data) vd.src=data.signedUrl; }); f.append(vd, zoomBtn(vd)); if((cost[x.id]||{}).clip) f.append(el("div","tiny","🎬 clip"+money(cost[x.id].clip))); }
+  { const row=el("div"); row.style.cssText="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px"; const sv=(t,fn)=>{ const b=el("button","btn",t); b.type="button"; b.style.cssText="padding:6px 12px;font-size:13px;min-height:38px"; b.dataset.save="1"; b.onclick=()=>fn(b); row.append(b); };
+    sv("⬇ Save picture", b=>saveFile(x.picture_path, ()=>shootUrl(x.picture_path), x.title, false, b));
+    if(x.video_path) sv("⬇ Save clip", b=>saveFile(x.video_path, async()=>{ const { data }=await sb.storage.from(EP_BUCKET).createSignedUrl(x.video_path,3600); return data&&data.signedUrl; }, x.title, true, b));
+    f.append(row); }
   if(x.character_id || isProd(x)) f.append(mkMoveBox(x));
   if(canSample){ if(x.video_path) f.append(sampleBtn(x,"video")); f.append(sampleBtn(x,"image")); }
   if(x.character_id && x.category!=="ASMR Videos"){ const fc = el("button","btn ghost","🙂 Use as face"); fc.type="button"; fc.title="Use this picture as "+(who?who.name:"this character")+"'s face in every new picture"; fc.style.cssText="padding:2px 8px;font-size:12px;margin:4px 4px 0 0"; fc.onclick=async()=>{ fc.disabled=true; const { data:ss } = await sb.auth.getSession(); const r = await fetch(MK_URL,{ method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer "+(ss&&ss.session?ss.session.access_token:""), apikey:SB_KEY }, body:JSON.stringify({ action:"set_face", shoot_id:x.id }) }).then(r=>r.json()).catch(()=>({})); fc.disabled=false; toast(r.ok ? "Face saved ✓ New pictures of "+(who?who.name:"this character")+" will match it" : (r.error||"Couldn't save. Tap again.")); }; f.append(fc); }
@@ -4537,6 +4542,21 @@ function mcFig(x, o){ const { cost, who }=o, money=mcMoney, f = el("figure"); f.
       if(error){ del.disabled=false; mkErr("Couldn't delete it. Try again."); } else { toast("Deleted"); o.reload(); } };
     f.append(del); }
   shootUrl(x.picture_path).then(u=>{ if(u){ im.src=u; a.href=u; } }); return f;
+}
+// Save a picture or clip she made. On a phone it opens the phone's own menu (Save Image, Save Video, or straight to an app); on a computer it downloads.
+const onPhone = () => navigator.maxTouchPoints>0 && /iPhone|iPad|iPod|Android|Macintosh/.test(navigator.userAgent);
+const saveGot={}; // files already fetched, so a second tap opens the menu right away
+async function saveFile(key, getUrl, title, vid, btn){
+  const l=btn.dataset.sl||btn.textContent; btn.dataset.sl=l; btn.disabled=true; btn.textContent="Getting it ready…"; const back=()=>{ btn.disabled=false; btn.textContent=l; };
+  try{
+    if(!saveGot[key]){ const url=await getUrl(); if(!url) throw new Error("no link"); const r=await fetch(url); if(!r.ok) throw new Error(r.status); const b=await r.blob();
+      const ext=vid?"mp4":/png/.test(b.type)?"png":/webp/.test(b.type)?"webp":"jpg"; saveGot[key]=new File([b], (String(title||"").replace(/[^\w -]+/g,"").trim().replace(/\s+/g," ").slice(0,60)||"My picture")+"."+ext, { type:vid?"video/mp4":/^image\//.test(b.type)?b.type:"image/jpeg" }); }
+    const f=saveGot[key];
+    if(onPhone() && navigator.canShare && navigator.canShare({ files:[f] })){
+      try{ await navigator.share({ files:[f] }); back(); return; }
+      catch(e){ if(e.name==="AbortError"){ back(); return; } if(e.name==="NotAllowedError"){ btn.disabled=false; btn.textContent="✓ Ready. Tap to save"; return; } } }
+    const a=document.createElement("a"), u=URL.createObjectURL(f); a.href=u; a.download=f.name; document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),60000); back(); toast("Saved ✓ Look in your Downloads");
+  }catch(e){ back(); mkErr("Couldn't get that one. Check your internet and tap again."); }
 }
 let mcSeq=0, mcMode="all", mcQ="";
 const isProd = x => !x.character_id && /^(Product|ASMR) Videos$/.test(x.category||"");
@@ -5934,7 +5954,7 @@ function picsBtns(card, get){ const b=(t,s,q,gh)=>{ const z=el("button","btn"+(g
 // The new picture pops up big with what to do next. If she has left Make pictures, the green bar tells her instead.
 function picReady(r, c){
   if(!r || !r.url || !c || (curPane!=="drops" && curPane!=="scenes")) return; const bar=$("mkOkBar"); if(bar) bar.remove();
-  zoomOpen(r.url,{ alt:c.name, actions:[["🎬 Make it move",()=>castGo(c.id,{move:r.shoot_id})],["📸 Make another",null],["← "+c.name+"'s page",()=>castGo(c.id)]] });
+  zoomOpen(r.url,{ alt:c.name, save:{ key:"made:"+(r.shoot_id||r.url), title:c.name }, actions:[["🎬 Make it move",()=>castGo(c.id,{move:r.shoot_id})],["📸 Make another",null],["← "+c.name+"'s page",()=>castGo(c.id)]] });
 }
 
 boot();
