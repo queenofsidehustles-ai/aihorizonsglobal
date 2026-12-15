@@ -399,9 +399,11 @@ html:not(.dk) body.lite input[type=checkbox]{accent-color:#7a0f55}
 .sr-check input{width:20px;height:20px}
 .studio-tabs{grid-template-columns:repeat(4,minmax(0,1fr))}
 .drops-frame{width:100%;height:calc(100vh - 190px);min-height:620px;border:0;border-radius:18px;background:#19131a;display:block}
+.drops-frame.big,.drops-frame.grown.big{position:fixed;inset:0;width:100vw;height:100dvh;min-height:0;border-radius:0;z-index:10060}
 label.btn.ghost:has(#hpImgFile){display:inline-block;max-width:100%;white-space:normal;margin-top:4px}
 @media (max-width:700px){
   .drops-frame{height:calc(100dvh - 84px);min-height:0;border-radius:12px}
+  .drops-frame.grown{height:var(--dropsH)}
   .sr-say{display:inline;-webkit-box-decoration-break:clone;box-decoration-break:clone;line-height:1.9;padding:3px 8px}
   #hpCats{display:flex;flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:6px}
   #hpCats .chip{flex:0 0 auto}
@@ -998,7 +1000,7 @@ html.dk .sb-tile,html.dk .sb-wopt,html.dk .qp-wrap{background:#242424;color:#f5f
     <section data-pane="drops" hidden>
       <div class="studio-tabs" data-tabs></div>
       <div data-pics></div>
-      <iframe class="drops-frame" id="dropsFrame" title="Scene Drops" data-src="drops/index.html?v=20261213e" allow="clipboard-write; fullscreen" loading="lazy"></iframe>
+      <iframe class="drops-frame" id="dropsFrame" title="Scene Drops" data-src="drops/index.html?v=20261215a" allow="clipboard-write; fullscreen; web-share" loading="lazy"></iframe>
       <details class="mk-alt" style="margin-top:12px"><summary>3 ways to make a picture, and what each one costs</summary><div class="ways" data-ways></div></details>
     </section>
 
@@ -1808,7 +1810,7 @@ body.lite .cb .tiny{font-size:13px}
 const IS_LIVE = /^(www\.)?(aihorizonsglobal|mydreamcaststudio)\.com$/.test(location.hostname);
 const SB_URL = IS_LIVE ? "https://npomhoaxigydsxgqziwd.supabase.co" : "https://bmxlqgnutzwjaphqxrak.supabase.co";
 const SB_KEY = IS_LIVE ? "sb_publishable_qoQhZYkspqzNy1ZdY3WDgQ_4KnWQbnk" : "sb_publishable_dcFnE6mDf0hv-jn7qk0IYA_aaBHUH72";
-if(!IS_LIVE){ const t=document.createElement("div"); t.textContent="TEST SITE. Members can't see this."; t.style.cssText="position:fixed;left:0;right:0;bottom:0;z-index:99999;background:#ff7a00;color:#000;font:700 13px/1.6 sans-serif;text-align:center;pointer-events:none"; document.body.append(t); document.title="TEST · "+document.title; }
+if(!IS_LIVE){ const t=document.createElement("div"); t.textContent="TEST SITE · pictures and clips use real credits"; t.style.cssText="position:fixed;left:0;right:0;bottom:0;z-index:99999;background:#ff7a00;color:#000;font:700 13px/1.6 sans-serif;text-align:center;pointer-events:none"; document.body.append(t); document.title="TEST · "+document.title; }
 const sb = supabase.createClient(SB_URL, SB_KEY);
 const $ = id => document.getElementById(id);
 const SPACES = [["announcements","Announcements"],["my-team","My AI Team"],["questions","Questions"],["wins","Wins"],["introductions","Introductions"]];
@@ -4682,6 +4684,7 @@ async function loadScWho(){
   drawTools(); picsFrame(); picsDraw();
 }
 // Scene Drops (hq/drops/, same-origin iframe) uses this to add looks to the shoot list that Dream Cast's "Make my shoot list" reads.
+let dropsY=0;
 window.dropsBridge = {
   async chars(){ if(!scChars.length){ try{ await loadScWho(); }catch(e){} }
     let series=cbSeries; if(!series || !series.length){ try{ const { data } = await sb.from("story_series").select("title,cast_list").eq("status","written").order("updated_at",{ascending:false}).limit(30); series=data||[]; }catch(e){ series=[]; } }
@@ -4703,6 +4706,15 @@ window.dropsBridge = {
     return !error;
   },
   open(id){ goCreation(id); },
+  toast(t){ toast(t); },
+  // On a phone the looks page is as tall as what's in it, so the whole page scrolls as one (no small scrolling box inside the page).
+  size(h){ const f=$("dropsFrame"); if(!f) return; const phone=innerWidth<=700; if(phone && h>200) f.style.setProperty("--dropsH", Math.ceil(h)+"px"); f.classList.toggle("grown", phone && h>200); },
+  // The big viewer covers the whole screen, above the menu. The page behind stays where she left it.
+  big(on){ const f=$("dropsFrame"); if(!f || f.classList.contains("big")===!!on) return; const p=f.parentElement;
+    if(on){ dropsY=window.scrollY; p.style.minHeight=p.offsetHeight+"px"; f.classList.add("big"); document.documentElement.style.overflow="hidden"; try{ f.focus(); }catch(e){} }
+    else { f.classList.remove("big"); p.style.minHeight=""; document.documentElement.style.overflow=""; window.scrollTo(0,dropsY); } },
+  // Scroll the page to something inside the looks page.
+  scrollTo(y){ const f=$("dropsFrame"); if(f && f.classList.contains("grown")) window.scrollTo({ top:window.scrollY+f.getBoundingClientRect().top+y-70, behavior:"smooth" }); },
   // Make the picture right here (her own kie.ai key). Returns { url } or null.
   async make(title, scene, category, characterId, quality, say, quiet){
     if(!scChars.length){ try{ await loadScWho(); }catch(e){} }
