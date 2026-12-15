@@ -64,9 +64,11 @@ async function lookAt(key: string, parts: Part[]): Promise<{ said: string; credi
 }
 
 const ORIGINS = ["https://aihorizonsglobal.com", "https://www.aihorizonsglobal.com", "https://mydreamcaststudio.com", "https://www.mydreamcaststudio.com"];
+// On the test database only, the test site's addresses are allowed too.
+const TEST_OK = (o: string) => !URL_.includes("npomhoaxigydsxgqziwd") && /^https:\/\/([a-z0-9-]+\.)?aihorizonsglobal\.pages\.dev$/.test(o);
 const cors = (req: Request) => {
   const o = req.headers.get("origin") || "";
-  const ok = ORIGINS.includes(o) || /^https:\/\/deploy-preview-\d+--celebrated-pika-89ca04\.netlify\.app$/.test(o);
+  const ok = (ORIGINS.includes(o) || TEST_OK(o)) || /^https:\/\/deploy-preview-\d+--celebrated-pika-89ca04\.netlify\.app$/.test(o);
   return {
     "Access-Control-Allow-Origin": ok ? o : ORIGINS[0],
     "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
