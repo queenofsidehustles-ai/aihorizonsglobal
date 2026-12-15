@@ -2792,12 +2792,12 @@ const castHasPic = c => !!c.face_path || (castShoots||[]).some(x=>x.character_id
 function castPeople(c){ const R=castRing(c).filter(x=>x.id===c.id||castHasPic(x)), n=R.length, i=R.findIndex(x=>x.id===c.id); if(n<2||i<0) return null;
   return { prev:R[(i-1+n)%n], next:R[(i+1)%n], go:d=>castZoom(R[(i+d+n)%n]) }; }
 async function castZoom(o){
-  castNext=o.id; location.replace("#cast/"+o.id); // the page behind follows along
   const pics=(castShoots||[]).filter(x=>x.character_id===o.id && x.picture_path);
   const paths=[...new Set([o.face_path, ...pics.map(x=>x.picture_path)].filter(Boolean))];
   const urls=(await Promise.all(paths.map(p=>shootUrl(p).catch(()=>null)))).filter(Boolean);
   if(!urls.length){ toast("Couldn't load "+o.name+"'s pictures. Tap again."); return; }
   zoomOpen(urls[0],{ alt:o.name, list:urls.map(u=>({ src:u, alt:o.name })), people:castPeople(o), title:o.name });
+  try{ castNext=o.id; location.replace("#cast/"+o.id); }catch(e){} // the page behind follows along
 }
 const mkSleep = ms => new Promise(r=>setTimeout(r, ms));
 const mkWatching = new Set();
