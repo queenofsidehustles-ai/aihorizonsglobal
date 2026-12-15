@@ -11,7 +11,7 @@ const HOST_EMAIL = "queenofsidehustles@gmail.com";
 const DAILY_LIMIT = 30;
 
 const cors = {
-  "Access-Control-Allow-Origin": "https://aihorizonsglobal.com",
+  "Access-Control-Allow-Origin": Deno.env.get("SUPABASE_URL")!.includes("npomhoaxigydsxgqziwd") ? "https://aihorizonsglobal.com" : "*", // "*" on the test database only
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };

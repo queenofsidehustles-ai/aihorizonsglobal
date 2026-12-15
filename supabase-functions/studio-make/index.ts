@@ -39,10 +39,12 @@ const MOVE_VEO = "veo-3-1";
 const MAX_WORKING = 4;
 
 const ORIGINS = ["https://aihorizonsglobal.com", "https://www.aihorizonsglobal.com", "https://mydreamcaststudio.com", "https://www.mydreamcaststudio.com"];
+// On the test database only, the test site's addresses are allowed too.
+const TEST_OK = (o: string) => !URL_.includes("npomhoaxigydsxgqziwd") && /^https:\/\/([a-z0-9-]+\.)?aihorizonsglobal\.pages\.dev$/.test(o);
 const cors = (req: Request) => {
   const o = req.headers.get("origin") || "";
   return {
-    "Access-Control-Allow-Origin": ORIGINS.includes(o) ? o : ORIGINS[0],
+    "Access-Control-Allow-Origin": (ORIGINS.includes(o) || TEST_OK(o)) ? o : ORIGINS[0],
     "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
     "Access-Control-Allow-Methods": "POST, OPTIONS",
     "Vary": "Origin",

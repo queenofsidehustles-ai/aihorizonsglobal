@@ -1804,8 +1804,11 @@ body.lite .cb .tiny{font-size:13px}
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
-const SB_URL = "https://npomhoaxigydsxgqziwd.supabase.co";
-const SB_KEY = "sb_publishable_qoQhZYkspqzNy1ZdY3WDgQ_4KnWQbnk";
+// Members' addresses use the live database. Any other address is the test site and uses its own separate test database.
+const IS_LIVE = /^(www\.)?(aihorizonsglobal|mydreamcaststudio)\.com$/.test(location.hostname);
+const SB_URL = IS_LIVE ? "https://npomhoaxigydsxgqziwd.supabase.co" : "https://bmxlqgnutzwjaphqxrak.supabase.co";
+const SB_KEY = IS_LIVE ? "sb_publishable_qoQhZYkspqzNy1ZdY3WDgQ_4KnWQbnk" : "sb_publishable_dcFnE6mDf0hv-jn7qk0IYA_aaBHUH72";
+if(!IS_LIVE){ const t=document.createElement("div"); t.textContent="TEST SITE. Members can't see this."; t.style.cssText="position:fixed;left:0;right:0;bottom:0;z-index:99999;background:#ff7a00;color:#000;font:700 13px/1.6 sans-serif;text-align:center;pointer-events:none"; document.body.append(t); document.title="TEST · "+document.title; }
 const sb = supabase.createClient(SB_URL, SB_KEY);
 const $ = id => document.getElementById(id);
 const SPACES = [["announcements","Announcements"],["my-team","My AI Team"],["questions","Questions"],["wins","Wins"],["introductions","Introductions"]];
@@ -5443,7 +5446,7 @@ function initBuilder(){
   $("cbName").addEventListener("input", cbDrawHome);
   $("cbHerMore").addEventListener("input", e=>{ cb.herMore=e.target.value; const pre=$("cbPrompt"); pre.textContent=cbPrompt(); cbDrawScene(); });
   $("cbCustom").addEventListener("input", e=>{ cb.custom=e.target.value; const pre=$("cbPrompt"); pre.textContent=cbPrompt(); cbDrawScene(); });
-  const DC_URL="https://npomhoaxigydsxgqziwd.supabase.co/functions/v1/dreamcast/";
+  const DC_URL=SB_URL+"/functions/v1/dreamcast/";
   const dcLoad=async(fresh)=>{ const { data, error } = await sb.rpc("dreamcast_my_key",{ new_key: !!fresh }); if(error||!data){ toast("Couldn't load your link. Refresh and try again."); return; } $("dcLink").value=DC_URL+data; $("dcBox").hidden=false; $("dcShow").hidden=true; };
   $("dcShow").onclick=()=>dcLoad(false);
   const dcPaste=on=>{ try{ on ? localStorage.setItem("sos_paste","1") : localStorage.removeItem("sos_paste"); }catch(e){} $("cbTryPaste").hidden=!on; $("cbTryDc").hidden=on; };
