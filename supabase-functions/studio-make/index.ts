@@ -506,6 +506,7 @@ ${JSON.stringify(PICKS)}`;
         images.push(ou); own = true;
       } else if (!outfit) return out({ error: "Pick an outfit first." }, 400);
       prompt = outfitPrompt(c.name, c.lock, pron(c).his, outfit, color, own, faces.length, !!body);
+      model = GPT_MODEL; // the cheaper engine traced the body of whoever wears the clothes in the outfit photo (Efua, Dec 15)
       job.scene = own ? "Own outfit" : outfit; job.changes = color || null;
     } else if (mode === "ready") {
       const ids = Array.isArray(a.looks) ? a.looks.map(String).slice(0, 3) : [], shots = cleanShots(a.shots), place = clip(a.place, 400);
