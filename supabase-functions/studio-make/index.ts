@@ -422,7 +422,9 @@ ${JSON.stringify(PICKS)}`;
       model = veo ? MOVE_VEO : MOVE_LITE;
       // FACE LOCK: a character's clip starts AND ends on her real picture, so the engine has to bring back her
       // exact face and body. It can't drift into someone else, whatever the move. (a.free_end turns it off.)
-      const lock = !noChar && a.free_end !== true;
+      // Smart: a clip where she GOES somewhere (out the door, into the car, walks away) keeps a free ending, so she can leave.
+      const goes = /\b(walk(s|ing|ed)?\s+(out|away|off|to|into|toward|towards|down|up|across|past|through the door)|leav(e|es|ing)|exit(s|ing)?|get(s|ting)?\s+(in|into|out)|step(s|ping)?\s+(out|into|off|inside|outside)|driv(e|es|ing)|run(s|ning)?|head(s|ing)?\s+(out|to|off)|go(es|ing)?\s+(out|to|inside|outside)|enter(s|ing)?|arriv(e|es|ing)|board(s|ing)?|climb(s|ing)?|out the door|out of the (house|room|car)|into the (car|house|room)|away from|walks? off)\b/i.test(String(a.motion || "").replace(/["“][^"”]*["”]/g, " "));
+      const lock = !noChar && a.free_end !== true && !goes;
       if (lock) prompt += " The clip ends back on the starting picture: same face, body, pose and framing as the first frame.";
       input = veo
         ? { prompt, image_urls: lock ? [u, u] : [u], aspect_ratio: "9:16", generation_type: "FIRST_AND_LAST_FRAMES_2_VIDEO", enable_translation: false }
