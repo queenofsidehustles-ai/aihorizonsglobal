@@ -201,7 +201,7 @@ CAPTURES = [
 ]
 
 MOMENTS = {
- "ready": ["putting on earrings in the mirror", "applying lipstick", "fixing her hair", "choosing between two outfits", "spraying perfume", "zipping up her dress", "putting on heels", "final outfit check in the mirror"],
+ "ready": ["putting on earrings in the mirror", "applying lipstick", "fixing her hair", "holding up a dress on a hanger", "spraying perfume", "zipping up her dress", "putting on heels", "final outfit check in the mirror"],
  "leave": ["walking down the hallway", "grabbing her keys and bag", "stepping out the front door", "the door held open for her", "walking to the car", "checking her phone on the way out"],
  "car": ["opening the car door", "sliding into the back seat", "buckling up and smiling", "driving with one hand on the wheel", "looking out the window at the city", "stepping out of the car at the destination", "a selfie in the passenger seat"],
  "walk": ["strolling with an iced coffee", "crossing the street", "looking back over her shoulder", "window shopping", "carrying shopping bags", "walking toward the camera", "laughing mid-step"],
@@ -220,8 +220,8 @@ MOODS = [
  ["Night city lights", "night, city lights and bokeh, cool and warm glow"],
  ["Soft morning", "soft morning daylight, airy and fresh"],
  ["Flash at night", "direct camera flash at night, crisp, party energy"],
- ["Quiet luxury", "calm, understated, cream and camel tones, effortless"],
- ["Playful", "bright, fun, candid laughter"],
+ ["Bright midday sun", "bright midday sunlight, crisp and clear"],
+ ["Warm lamplight", "warm evening lamplight, cosy and soft"],
  ["Moody cinematic", "moody cinematic light, deep shadows, rich colour"],
  ["Clean studio", "clean, even studio light, sharp detail"],
 ]
