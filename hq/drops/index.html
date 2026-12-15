@@ -351,7 +351,7 @@ function render(){
 }
 function nextCat(){ return C[(C.indexOf(cur)+1)%C.length]; }
 function go(id){cur=C.find(c=>c.id===id)||C[0];render();}
-const toPart=sel=>{ const e=$(sel); if(!e) return; if(innerWidth<=700 && BR && BR.scrollTo) setTimeout(()=>BR.scrollTo(e.getBoundingClientRect().top),60); else if(innerWidth<=700) e.scrollIntoView({block:"start",behavior:"smooth"}); };
+const toPart=sel=>{ const e=$(sel); if(!e) return; if(innerWidth<=700 && BR && BR.scrollTo) setTimeout(()=>BR.scrollTo(e.getBoundingClientRect().top),60); else setTimeout(()=>e.scrollIntoView({block:"start",behavior:"smooth"}),60); }; // a tap on a collection always takes her to it, on a computer too
 // Anyone can save the picture she made. The studio's own samples star the host's characters, so only host accounts can save those.
 const canGet=it=>!!own(it) || !!(BR&&BR.isHost&&BR.isHost());
 const onPhone=()=>navigator.maxTouchPoints>0 && /iPhone|iPad|iPod|Android|Macintosh/.test(navigator.userAgent);
