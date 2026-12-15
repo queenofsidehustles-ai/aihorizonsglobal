@@ -102,8 +102,8 @@ async function one(m){
   // She may leave and come back while it works. Then this page was drawn again, so the new one is told.
   const work=t=>{ if(t) busy[key]=t; else delete busy[key]; if(here()){ lock(); foot(); } else if(cur===key && curPane==="ready"){ const g=$r().querySelector(".rd-go"); if(t){ if(g) g.textContent=t; } else one(m); } };
   async function looks(){
-    if(busy[key]) return; if(!kieKeyGet()){ mkNoKey(); return; } work("Making the look…"); drawLooks();
-    await Promise.all(x.looks.map(async l=>{ if(l.url) return; const r=await mkRun({ mode:"outfit", character_id:star.id, quiet:true, ...(l.own?{ outfit_image:l.file }:{ outfit:kinds(m)[x.looks.indexOf(l)][l.n] }), color:l.color||"", onjob:id=>{ l.job=id; save(m,keep(x)); } }, t=>{ l.say=t; });
+    if(busy[key]) return; if(!kieKeyGet()){ mkNoKey(); return; } work("Making the look…"); drawLooks(); const h=await faces(star);
+    await Promise.all(x.looks.map(async l=>{ if(l.url) return; const r=await mkRun({ mode:"outfit", character_id:star.id, faces:h, quiet:true, ...(l.own?{ outfit_image:l.file }:{ outfit:kinds(m)[x.looks.indexOf(l)][l.n] }), color:l.color||"", onjob:id=>{ l.job=id; save(m,keep(x)); } }, t=>{ l.say=t; });
       if(r&&r.url){ l.url=r.url; l.job=r.job_id; if(credits!=null) credits-=OUT_CR; } else l.job=null; l.say=""; save(m,keep(x)); drawLooks(); }));
     work(""); drawLooks(); bal();
   }

@@ -466,6 +466,12 @@ ${JSON.stringify(PICKS)}`;
       if (a.outfit_image) return out({ error: "Outfit swap is for grown-up characters. Pick one of those for this one." });
     }
 
+    const closeUps = async (v: unknown) => { // the two close-ups the page cut from this sheet, else the saved face picture
+      const h = String(v || ""), faces: string[] = [];
+      if (/^[0-9a-f]{12}$/.test(h)) for (const k of [1, 2]) { const u = await signed("character-sheets", `${uid}/ready-${c.id}-${h}-${k}`); if (u) faces.push(u); }
+      if (!faces.length && c.face_path) { const u = await signed("scene-pictures", c.face_path); if (u) faces.push(u); }
+      return faces;
+    };
     let model = EDIT_MODEL, prompt = "", images: string[] = [], ratio = "9:16";
     let input: Record<string, unknown> | null = null;
     if (mode === "move") {
@@ -489,7 +495,7 @@ ${JSON.stringify(PICKS)}`;
     } else if (mode === "outfit") {
       if (!c.sheet_path) return out({ error: `${c.name} needs a character sheet first (1 · My cast).` });
       const u = await signed("character-sheets", c.sheet_path); if (!u) return out({ error: "Couldn't reach the character sheet. Tap again." });
-      images = [u]; const outfit = clip(a.outfit, 400), color = clip(a.color, 40); let own = false;
+      const faces = await closeUps(a.faces); images = [...faces, u]; const outfit = clip(a.outfit, 400), color = clip(a.color, 40); let own = false;
       if (a.outfit_image) {
         const o = dataPic(a.outfit_image, 2000, "outfit picture"); if ("error" in o) return out({ error: o.error }, 400);
         const op = `${uid}/outfits/${Date.now()}`;
@@ -498,7 +504,7 @@ ${JSON.stringify(PICKS)}`;
         const ou = await signed("scene-pictures", op); if (!ou) return out({ error: "Couldn't reach the outfit picture. Tap again." });
         images.push(ou); own = true;
       } else if (!outfit) return out({ error: "Pick an outfit first." }, 400);
-      prompt = outfitPrompt(c.name, c.lock, pron(c).his, outfit, color, own);
+      prompt = outfitPrompt(c.name, c.lock, pron(c).his, outfit, color, own, faces.length);
       job.scene = own ? "Own outfit" : outfit; job.changes = color || null;
     } else if (mode === "ready") {
       const ids = Array.isArray(a.looks) ? a.looks.map(String).slice(0, 3) : [], shots = cleanShots(a.shots), place = clip(a.place, 400);
@@ -507,9 +513,7 @@ ${JSON.stringify(PICKS)}`;
       const paths = ids.map((i) => (lk || []).find((x) => x.id === i)?.result_path);
       if (paths.some((p) => !p)) return out({ error: "Make the look first, then film it." });
       // The face: two close-ups the page cut from this sheet. Without them, the character's saved face picture.
-      const h = String(a.faces || ""), faces: string[] = [];
-      if (/^[0-9a-f]{12}$/.test(h)) for (const k of [1, 2]) { const u = await signed("character-sheets", `${uid}/ready-${c.id}-${h}-${k}`); if (u) faces.push(u); }
-      if (!faces.length && c.face_path) { const u = await signed("scene-pictures", c.face_path); if (u) faces.push(u); }
+      const faces = await closeUps(a.faces);
       const worn: string[] = []; for (const p of paths) { const u = await signed("scene-pictures", p!); if (!u) return out({ error: "Couldn't reach the look. Tap again." }); worn.push(u); }
       let prod: string | null = null;
       if (a.product_id) {

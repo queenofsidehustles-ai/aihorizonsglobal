@@ -14,16 +14,20 @@ export function faceBox(v: unknown): number[] | null {
   return h >= 40 && w >= 30 && h <= 950 && w <= 900 ? b : null;
 }
 
-export const outfitPrompt = (name: string, lock: string, his: string, outfit: string, color: string, own: boolean) =>
-`Make one realistic full-length photo of ${name}, the exact person on the attached character sheet: same face, skin tone, hair, age and body shape. Do not beautify, slim or change ${his} age. The sheet shows ${name} from several angles: it is ONE person, so show only one.
+// With real close-ups attached, written words about her face only pull it toward someone else ("oval face, straight nose"). So they stay out.
+const bodyWords = (lock: string) => one(lock, 1500).split(/(?<=\.)\s+/).filter((s) => !/\b(face|nose|lips|eyes?|features|beautiful|attractive|cheeks?|cheekbones|jaw|jawline|chin)\b/i.test(s)).join(" ").slice(0, 700);
+export const outfitPrompt = (name: string, lock: string, his: string, outfit: string, color: string, own: boolean, faces = 0) =>
+`${faces ? `${faces > 1 ? `Pictures 1 and 2 are close-ups` : `Picture 1 is a close-up`} of ${name}'s face. Copy this exact face: the same face shape and width, cheeks, chin, nose width, lip fullness, eyes, brows, skin tone and hairline. Picture ${faces + 1} is ${name}'s character sheet: use its full-length photo for ${his} hair, body shape and size.
+
+` : ""}Make one realistic full-length photo of ${name}, the exact person on the attached ${faces ? "pictures" : "character sheet"}: same face, skin tone, hair, age and body shape. Do not beautify, slim or lighten ${name}, and do not change ${his} age. ${name}'s waist, hips, arms, bust and thighs stay exactly as full as in the full-length photo on the sheet. The sheet shows ${name} from several angles: it is ONE person, so show only one.
 
 ${own
-  ? `THE OUTFIT: the LAST attached picture shows the clothes to wear. Dress ${name} in exactly this outfit: same pieces, style, colors, pattern, fabric and fit, and the same shoes and accessories if they show. Use that picture ONLY for the clothes. Never copy the face, hair, skin, body or identity of anyone in it, and never copy its background or pose.`
-  : `THE OUTFIT: ${outfit}. It fits well and looks current and stylish. Never the plain black clothes from the sheet.`}${color ? `\nCOLOR: make the main pieces of this outfit ${color}. This replaces the colors named above. Keep the same pieces, cut and fabric, with shoes and accessories that go with ${color}.` : ""}
+  ? `THE OUTFIT: the LAST attached picture shows the clothes to wear. Dress ${name} in exactly this outfit: same pieces, style, colors, pattern, fabric and cut, and the same shoes and accessories if they show. Use that picture ONLY for the clothes. The person wearing them there is a stranger: never copy that person's face, hair, skin, body size, body shape, arms, pose or background. The clothes are made in ${name}'s own size and follow ${name}'s own body, so they fill out where ${name} is fuller.`
+  : `THE OUTFIT: ${outfit}. It fits ${name}'s own body well and looks current and stylish. Never the plain black clothes from the sheet.`}${color ? `\nCOLOR: make the main pieces of this outfit ${color}. This replaces the colors named above. Keep the same pieces, cut and fabric, with shoes and accessories that go with ${color}.` : ""}
 
-Standing relaxed, facing the camera, seen from head to toe with both feet showing, arms relaxed. Plain light gray studio background, soft even light. Real skin texture, real fabric. Nothing in the hands. No text, brand names, logos or emblems on anything. Vertical 9:16.
+Standing relaxed, facing the camera, seen from head to toe with both feet showing, arms relaxed. Plain light gray studio background, soft even light that keeps ${his} real skin tone. Real skin texture, real fabric. Nothing in the hands. No text, brand names, logos or emblems on anything. Vertical 9:16.
 
-Who ${name} is (leave out any clothes named here): ${one(lock, 900)}`;
+Who ${name} is (leave out any clothes named here): ${faces ? bodyWords(lock) : one(lock, 900)}`;
 
 export type ReadyIn = { faces: number; looks: number; place: string; shots: string[]; sounds: string; product: boolean };
 export function readyPrompt(r: ReadyIn): string {
