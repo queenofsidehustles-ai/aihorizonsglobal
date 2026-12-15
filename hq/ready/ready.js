@@ -18,7 +18,8 @@ function mixOf(m){ let x=ls.get(mixKey(m),null); const K=kinds(m);
   if(!x || x.man!==man() || !Array.isArray(x.looks) || x.looks.length!==K.length || x.looks.some((l,i)=>!(l.n>=0 && l.n<K[i].length))) x={ man:man(), place:pick(m.places.length), end:pick(m.ends.length+0), looks:K.map(k=>({ n:pick(k.length) })) };
   return x; }
 const save=(m,x)=>ls.set(mixKey(m),x);
-const lookText=(m,x,i)=>x.looks[i].own?"Your own outfit":kinds(m)[i][x.looks[i].n];
+const closetOf=id=>id&&(window.CLOSET||{list:[]}).list.find(q=>q.id===id)||null, closetPic=id=>stills["closet · "+id]||"";
+const lookText=(m,x,i)=>closetOf(x.looks[i].cl)?closetOf(x.looks[i].cl).t+", from the Closet":x.looks[i].own?"Your own outfit":kinds(m)[i][x.looks[i].n];
 const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
 const plain=s=>cap(s.replace(/^Outfit [ABC](, long sleeves)?: /,""));
 const shots=(m,x)=>[...m.shots, m.ends[x.end]];
@@ -76,18 +77,26 @@ async function one(m){
   const here=()=>p.isConnected;
   // The looks made earlier come back on a refresh.
   const back2=async()=>{ const ids=x.looks.filter(l=>l.job&&!l.url).map(l=>l.job); if(ids.length){ const { data }=await sb.from("make_jobs").select("id,status,result_path").in("id",ids);
-      if(data) await Promise.all(x.looks.map(async l=>{ if(!l.job||l.url) return; const j=data.find(q=>q.id===l.job); if(j&&j.status==="working") l.wait=1; else if(j&&j.status==="done"&&j.result_path) l.url=await shootUrl(j.result_path).catch(()=>"")||""; if(!l.url&&!l.wait){ l.job=null; l.own=0; } })); }
+      if(data) await Promise.all(x.looks.map(async l=>{ if(!l.job||l.url) return; const j=data.find(q=>q.id===l.job); if(j&&j.status==="working") l.wait=1; else if(j&&j.status==="done"&&j.result_path) l.url=await shootUrl(j.result_path).catch(()=>"")||""; if(!l.url&&!l.wait){ l.job=null; if(!l.cl) l.own=0; } })); }
     if(here()) save(m,keep(x)); };
   const drawLooks=()=>{ if(!here()) return; LG.innerHTML=""; x.looks.forEach((l,i)=>{ const c=el("div","rd-look"), pic=el("div","rd-pic"); c.append(pic);
       if(l.url){ const im=el("img"); im.src=l.url; im.alt=star.name+" in this outfit"; im.onclick=()=>zoomOpen(l.url,{alt:im.alt}); pic.append(im); } else pic.append(el("span",null,l.say||(l.own?"👗":"👗")));
       const t=el("div","rd-lt"); if(x.looks.length>1) t.append(el("b",null,"Look "+(i+1))); t.append(el("p",null,cap(lookText(m,x,i))+(l.color&&!l.own?" · in "+l.color:l.color?" · in "+l.color:"")+".")); c.append(t);
       const r=el("div","rd-btns"), bt=(n,fn)=>{ const b=el("button","btn ghost",n); b.type="button"; b.disabled=!!busy[key]; b.onclick=fn; r.append(b); return b; };
+      if(closetFor(m).length){ const kb=bt("✨ Shop the Closet",()=>shop(l)); kb.classList.remove("ghost"); }
       bt("🎲 Surprise me",()=>{ fresh(l); l.n=other(kinds(m)[i].length,l.n); save(m,keep(x)); drawLooks(); });
-      const cb=bt("🎨 Pick a color",()=>{ const o=c.querySelector(".rd-cols"); if(o){ o.remove(); return; } const w=el("div","rd-cols"); R.colors.forEach(([n,v])=>{ const b=el("button","chip",n); b.type="button"; b.setAttribute("aria-pressed",String(l.color===v)); b.onclick=()=>{ const own=l.own, f=l.file; fresh(l); if(own&&f){ l.own=1; l.file=f; } l.color=v; save(m,keep(x)); drawLooks(); }; w.append(b); }); c.append(w); }); cb.title="Keep this outfit, change its color"; if(l.own && !l.file) cb.hidden=true;
-      const up=el("label","btn ghost","👗 Use my own outfit"), fi=el("input"); fi.type="file"; fi.accept="image/*"; fi.hidden=true; fi.disabled=!!busy[key]; up.append(fi); r.append(up);
+      const cb=bt("🎨 Pick a color",()=>{ const o=c.querySelector(".rd-cols"); if(o){ o.remove(); return; } const w=el("div","rd-cols"); R.colors.forEach(([n,v])=>{ const b=el("button","chip",n); b.type="button"; b.setAttribute("aria-pressed",String(l.color===v)); b.onclick=()=>{ const own=l.own, f=l.file, cl=l.cl; fresh(l); if(own&&(f||cl)){ l.own=1; l.file=f; l.cl=cl; } l.color=v; save(m,keep(x)); drawLooks(); }; w.append(b); }); c.append(w); }); cb.title="Keep this outfit, change its color"; if(l.own && !l.file && !l.cl) cb.hidden=true;
+      const up=el("label","btn ghost","📷 Use my own outfit"), fi=el("input"); fi.type="file"; fi.accept="image/*"; fi.hidden=true; fi.disabled=!!busy[key]; up.append(fi); r.append(up);
       fi.onchange=async()=>{ const f=fi.files&&fi.files[0]; if(!f) return; try{ const d=await shrink(f); fresh(l); l.own=1; l.file=d; drawLooks(); }catch(e){ mkErr("Couldn't read that picture. Try another one."); } };
       if(l.own && l.file && !l.url){ pic.innerHTML=""; const im=el("img"); im.src=l.file; im.alt="Your outfit picture"; im.style.opacity=".75"; pic.append(im); pic.append(el("em",null,"Your picture")); }
+      if(l.cl && !l.url && !l.say){ pic.innerHTML=""; const im=el("img"); im.src=closetPic(l.cl); im.alt=""; im.style.opacity=".8"; pic.append(im); pic.append(el("em",null,"Picked")); }
       c.append(r); LG.append(c); }); foot(); };
+  // The Closet: real outfits with pictures. Tap one and she wears that one.
+  const C=el("div","rd-closet"); C.hidden=true; L.append(C); let style="";
+  const shop=l=>{ if(busy[key]) return; const all=closetFor(m); if(!style) style=(CLOSET_FIRST[m.c]||"lux"); if(!all.some(q=>q.s===style)) style="all";
+    C.hidden=false; C.innerHTML=""; const n=x.looks.indexOf(l); const h=el("div","rd-chead"); h.append(el("h3",null,"✨ The Closet"+(x.looks.length>1?" · Look "+(n+1):""))); const cx=el("button","btn ghost","✕ Close"); cx.type="button"; cx.onclick=()=>{ C.hidden=true; LG.scrollIntoView({behavior:"smooth",block:"nearest"}); }; h.append(cx); C.append(h, el("p","tiny","Tap the one you love. "+star.name+" wears it next."));
+    const ch=el("div","chips"); [...CLOSET.styles.filter(([k])=>all.some(q=>q.s===k)),["all","See all"]].forEach(([k,t])=>{ const b=el("button","chip",t); b.type="button"; b.setAttribute("aria-pressed",String(k===style)); b.onclick=()=>{ style=k; shop(l); }; ch.append(b); }); C.append(ch);
+    const g=el("div","rd-cgrid"); all.filter(q=>style==="all"||q.s===style).forEach(q=>{ const b=el("button","rd-cl"); b.type="button"; b.setAttribute("aria-pressed",String(l.cl===q.id)); const im=el("img"); im.src=closetPic(q.id); im.alt=""; im.loading="lazy"; b.append(im, el("b",null,q.t)); b.onclick=()=>{ fresh(l); l.own=1; l.cl=q.id; save(m,keep(x)); C.hidden=true; drawLooks(); L.scrollIntoView({behavior:"smooth",block:"start"}); }; g.append(b); }); C.append(g); C.scrollIntoView({behavior:"smooth",block:"start"}); };
   const todo=()=>x.looks.filter(l=>!l.url);
   const foot=()=>{ if(!here()) return; F.innerHTML=""; const n=todo().length, need=todo().reduce((a,l)=>a+(l.own?OWN_CR:OUT_CR),0), total=need+FILM_CR; const b=el("button","btn rd-go"); b.type="button";
     const st=busy[key];
@@ -103,7 +112,8 @@ async function one(m){
   const work=t=>{ if(t) busy[key]=t; else delete busy[key]; if(here()){ lock(); foot(); } else if(cur===key && curPane==="ready"){ const g=$r().querySelector(".rd-go"); if(t){ if(g) g.textContent=t; } else one(m); } };
   async function looks(){
     if(busy[key]) return; if(!kieKeyGet()){ mkNoKey(); return; } work("Making the look…"); drawLooks(); const h=await faces(star);
-    await Promise.all(x.looks.map(async l=>{ if(l.url) return; const r=await mkRun({ mode:"outfit", character_id:star.id, faces:h, quiet:true, ...(l.own?{ outfit_image:l.file }:{ outfit:kinds(m)[x.looks.indexOf(l)][l.n] }), color:l.color||"", onjob:id=>{ l.job=id; save(m,keep(x)); } }, t=>{ l.say=t; });
+    C.hidden=true; await Promise.all(x.looks.map(async l=>{ if(l.url) return; const q=closetOf(l.cl), pic=q?await closetClothes(q.id):l.file; if(q&&!pic){ mkErr("Couldn't get that outfit. Check your internet and tap again."); return; }
+      const r=await mkRun({ mode:"outfit", character_id:star.id, faces:h, quiet:true, ...(l.own?{ outfit_image:pic, ...(q?{ outfit:q.w }:{}) }:{ outfit:kinds(m)[x.looks.indexOf(l)][l.n] }), color:l.color||"", onjob:id=>{ l.job=id; save(m,keep(x)); } }, t=>{ l.say=t; });
       if(r&&r.url){ l.url=r.url; l.job=r.job_id; if(credits!=null) credits-=l.own?OWN_CR:OUT_CR; } else l.job=null; l.say=""; save(m,keep(x)); drawLooks(); }));
     work(""); drawLooks(); bal();
   }
@@ -130,8 +140,13 @@ async function one(m){
 // Someone else on this page may already be watching the job (the Studio picks up unfinished ones by itself). Then just wait for the answer.
 async function follow(id){ if(!mkWatching.has(id)) return mkWait(id,null,true);
   for(let i=0;i<150;i++){ await mkSleep(5000); let c; try{ c=await mkCall({ action:"check", job_id:id }); }catch(e){ return null; } if(c.status==="done") return { ...c, job_id:id }; if(c.status==="failed") return c; } return null; }
-const fresh=l=>{ l.url=""; l.job=null; l.own=0; l.file=null; l.color=""; l.say=""; };
-const keep=x=>({ ...x, looks:x.looks.map(l=>({ n:l.n, color:l.color||"", own:l.job&&l.own?1:0, job:l.job||null })) }); // links expire and uploads are big, so neither is kept on the device
+const CLOSET_FIRST={ faith:"sun", eve:"night", biz:"suit", home:"lux", out:"off", hol:"night", sell:"lux" };
+// Women's outfits with a picture ready. Not for workouts: nobody does squats in a gown.
+const closetFor=m=>man()||m.c==="move"||!window.CLOSET?[]:CLOSET.list.filter(q=>closetPic(q.id));
+// Only the clothes go to the engine: the head of whoever models them is cut off, so her face can't slip in.
+async function closetClothes(id){ try{ const i=new Image(), u=URL.createObjectURL(await (await fetch(closetPic(id))).blob()); i.src=u; await i.decode(); const cut=(closetOf(id).cut||.155)*i.naturalHeight, c=draw(i,0,cut,i.naturalWidth,i.naturalHeight-cut,1400); URL.revokeObjectURL(u); return c.toDataURL("image/jpeg",.9); }catch(e){ return ""; } }
+const fresh=l=>{ l.cl=""; l.url=""; l.job=null; l.own=0; l.file=null; l.color=""; l.say=""; };
+const keep=x=>({ ...x, looks:x.looks.map(l=>({ n:l.n, color:l.color||"", own:l.cl||(l.job&&l.own)?1:0, cl:l.cl||"", job:l.job||null })) }); // links expire and uploads are big, so neither is kept on the device
 async function drawProd(P,after){
   P.innerHTML=""; P.append(el("h2",null,"Your product")); if(!prods){ const { data }=await sb.from("my_products").select("id,title,image_path").order("created_at",{ascending:false}); prods=(data||[]).filter(q=>q.image_path); }
   if(prod && !prods.some(q=>q.id===prod.id)) prod=null; if(!prod && prods.length===1) prod=prods[0];
