@@ -362,9 +362,22 @@ ${JSON.stringify(PICKS)}`;
     return out({ ok: true, look, picks });
   }
 
-  // Everything below runs on her own key. The studio never pays for a member's pictures.
-  const key = clip(a.key, 300);
-  if (key.length < 16) return out({ error: "nokey" }, 400);
+  // ---- free first pictures: a new member sees her character before any setup. Her first few run on the studio's
+  // own kie.ai key (HOST_KIE_KEY). Pictures only, never clips. After that everything runs on her own key.
+  const HOST_KEY = (Deno.env.get("HOST_KIE_KEY") ?? "").trim();
+  const FREE_EACH = Number(Deno.env.get("FREE_PICTURES") ?? "3"), FREE_DAY = Number(Deno.env.get("FREE_PICTURES_DAY") ?? "90");
+  const freeLeft = async () => { if (HOST_KEY.length < 16) return 0; const { count, error } = await db.from("free_pictures").select("id", { count: "exact", head: true }).eq("user_id", uid); return error ? 0 : Math.max(0, FREE_EACH - (count || 0)); };
+  const freeBack = async (col: "id" | "job_id", v: string) => { await db.from("free_pictures").delete().eq(col, v).eq("user_id", uid); };
+  if (a.action === "free_left") return out({ ok: true, on: HOST_KEY.length >= 16, left: await freeLeft(), total: FREE_EACH });
+
+  let key = clip(a.key, 300), trial = false;
+  if (key.length < 16) {
+    key = "";
+    if (a.action === "start" && !cronKey && a.auto !== true && String(a.mode || "") !== "move") {
+      if (await freeLeft() < 1) return out({ error: "nokey", free_done: HOST_KEY.length >= 16 }, 400);
+      key = HOST_KEY; trial = true;
+    } else if (a.action !== "check") return out({ error: "nokey" }, 400);
+  }
 
   // ---- credit: is the key good? ----
   if (a.action === "credit") {
@@ -511,7 +524,7 @@ ${JSON.stringify(PICKS)}`;
         images.push(ou);
         fixOf = `\n\nTHE LAST attached picture is the version we have now. Make the same picture again: same place, framing, pose, light and clothes. Change ONLY this: ${fix}. If this change disagrees with the scene above, follow the change.`;
       }
-      if (a.quality === "pro") model = PRO_MODEL;
+      if (a.quality === "pro") model = trial ? GPT_MODEL : PRO_MODEL; // free pictures stay on the everyday engines
       if (a.quality === "gpt") model = GPT_MODEL;
       const scene = shoot ? shoot.scene : clip(a.scene, 4000);
       if (!scene) return out({ error: "Pick a scene first." }, 400);
@@ -546,13 +559,22 @@ ${JSON.stringify(PICKS)}`;
     if (!input) input = model === PRO_MODEL
       ? { prompt: prompt.slice(0, 5000), image_input: images, aspect_ratio: ratio, resolution: "1K", output_format: "png" }
       : { prompt: prompt.slice(0, 5000), ...(images.length ? { image_urls: images } : {}), output_format: "png", aspect_ratio: ratio };
+    let claim = "";
+    if (trial) {
+      const { data: got } = await db.rpc("claim_free_picture", { p_user: uid, p_each: FREE_EACH, p_day: FREE_DAY });
+      if (!got) return out({ error: "nokey", free_done: true }, 400);
+      claim = String(got); job.trial = true;
+    }
     const r = await kie(key, "/jobs/createTask", { model, input });
-    if (r.code !== 200 || !r.data?.taskId) { console.log("createTask failed", model, r.code, r.msg); return out({ error: kieWhy(r.code, r.msg), detail: `kie.ai said: ${r.code} ${r.msg}`.slice(0, 200) }); }
+    if (r.code !== 200 || !r.data?.taskId) { console.log("createTask failed", trial ? "FREE" : "", model, r.code, r.msg);
+      if (trial) { await freeBack("id", claim); if (r.code === 401 || r.code === 402) return out({ error: "nokey", free_off: true }, 400); }
+      return out({ error: kieWhy(r.code, r.msg), detail: `kie.ai said: ${r.code} ${r.msg}`.slice(0, 200) }); }
     job.task_id = String(r.data.taskId);
     const { data: row, error } = await db.from("make_jobs").insert(job).select("id").single();
     // Remember the engine she built this character with, so Story Room scenes start on the same one.
     if ((mode === "try_on" || mode === "sheet") && (a.quality === "gpt" || a.quality === "budget")) await db.from("characters").update({ engine: a.quality }).eq("id", c.id).eq("user_id", uid);
-    if (error || !row) { console.log("job insert failed", error?.message); return out({ error: "Couldn't start. Tap again." }); }
+    if (error || !row) { console.log("job insert failed", error?.message); if (trial) await freeBack("id", claim); return out({ error: "Couldn't start. Tap again." }); }
+    if (trial) { await db.from("free_pictures").update({ job_id: row.id }).eq("id", claim); return out({ ok: true, job_id: row.id, trial: true, free_left: await freeLeft() }); }
     return out({ ok: true, job_id: row.id });
   }
 
@@ -569,13 +591,16 @@ ${JSON.stringify(PICKS)}`;
     };
     if (j.status !== "working") return done();
 
-    const r = await kie(key, `/jobs/recordInfo?taskId=${encodeURIComponent(j.task_id)}`);
+    const jobKey = j.trial ? HOST_KEY : key; // a free picture is looked up with the key that made it
+    if (jobKey.length < 16) return out({ error: "nokey" }, 400);
+    const r = await kie(jobKey, `/jobs/recordInfo?taskId=${encodeURIComponent(j.task_id)}`);
     if (r.code !== 200) return out({ status: "working", note: kieWhy(r.code, r.msg) });
     const state = String(r.data?.state || "");
     if (state === "fail") {
       console.log("task failed", j.mode, j.category, r.data?.failCode, r.data?.failMsg);
       const why = kieWhy(0, String(r.data?.failMsg || "")) + (r.data?.failMsg ? ` (kie.ai: ${String(r.data.failMsg).slice(0, 120)})` : "");
       await db.from("make_jobs").update({ status: "failed", error: why, updated_at: new Date().toISOString() }).eq("id", jid).eq("status", "working");
+      if (j.trial) await freeBack("job_id", jid); // it didn't work, so she gets that free one back
       return done();
     }
     if (state !== "success") return out({ status: "working", progress: r.data?.progress ?? null });
@@ -584,7 +609,7 @@ ${JSON.stringify(PICKS)}`;
     // Claim the job so two checks at once don't save it twice.
     const { data: claim } = await db.from("make_jobs").update({ status: "done", updated_at: new Date().toISOString() }).eq("id", jid).eq("status", "working").select("id");
     if (!claim || !claim.length) return done();
-    const fail = async (why: string) => { await db.from("make_jobs").update({ status: "failed", error: why, credits: used }).eq("id", jid); return done(); };
+    const fail = async (why: string) => { await db.from("make_jobs").update({ status: "failed", error: why, credits: used }).eq("id", jid); if (j.trial) await freeBack("job_id", jid); return done(); };
     let urls: string[] = [];
     try { urls = JSON.parse(r.data?.resultJson || "{}").resultUrls || []; } catch { urls = []; }
     const pic = urls[0] ? await grab(urls[0], j.mode === "move") : null;
