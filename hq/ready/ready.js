@@ -69,7 +69,9 @@ async function one(m){
   const key=who.id+":"+m.id, star=who; cur=key;
   const here=()=>p.isConnected;
   // The looks made earlier come back on a refresh.
-  const back2=async()=>{ for(const l of x.looks) if(l.job && !l.url){ try{ const c=await mkCall({ action:"check", job_id:l.job }); if(c.status==="done") l.url=c.url; else if(c.status==="working" && !c.lost) l.wait=1; else if(!c.lost){ l.job=null; l.own=0; } }catch(e){} } if(here()) save(m,keep(x)); };
+  const back2=async()=>{ const ids=x.looks.filter(l=>l.job&&!l.url).map(l=>l.job); if(ids.length){ const { data }=await sb.from("make_jobs").select("id,status,result_path").in("id",ids);
+      if(data) await Promise.all(x.looks.map(async l=>{ if(!l.job||l.url) return; const j=data.find(q=>q.id===l.job); if(j&&j.status==="working") l.wait=1; else if(j&&j.status==="done"&&j.result_path) l.url=await shootUrl(j.result_path).catch(()=>"")||""; if(!l.url&&!l.wait){ l.job=null; l.own=0; } })); }
+    if(here()) save(m,keep(x)); };
   const drawLooks=()=>{ if(!here()) return; LG.innerHTML=""; x.looks.forEach((l,i)=>{ const c=el("div","rd-look"), pic=el("div","rd-pic"); c.append(pic);
       if(l.url){ const im=el("img"); im.src=l.url; im.alt=star.name+" in this outfit"; im.onclick=()=>zoomOpen(l.url,{alt:im.alt}); pic.append(im); } else pic.append(el("span",null,l.say||(l.own?"👗":"👗")));
       const t=el("div","rd-lt"); if(x.looks.length>1) t.append(el("b",null,"Look "+(i+1))); t.append(el("p",null,cap(lookText(m,x,i))+(l.color&&!l.own?" · in "+l.color:l.color?" · in "+l.color:"")+".")); c.append(t);
