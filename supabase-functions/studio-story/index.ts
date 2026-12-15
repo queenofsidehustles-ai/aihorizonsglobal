@@ -263,6 +263,7 @@ function problemsOf(seen: Seen, names: string[]): { kind: string; text: string }
 }
 
 // ---------- Every paid job is remembered (story_jobs, see story_jobs.sql) ----------
+// The page picks the job's id (job_id), so if our answer gets lost it can ask about that exact job.
 // The spot is saved BEFORE kie.ai is asked, so a closed page, a double tap or a second tab can't lose a job or pay for it twice.
 type Kind = "film" | "picture" | "set" | "pack";
 type Job = { id: string; kind: Kind; slot: string; task_id: string | null; status: string; saved_path: string | null; credits: number | null; error: string | null; created_at: string; updated_at: string };
@@ -291,8 +292,8 @@ async function going(uid: string, kind: Kind, slot: string, again: boolean): Pro
   if (j.task_id) return { ok: true, task_id: j.task_id, job_id: j.id, resumed: true, made: st === "made" };
   return st === "unsure" ? { error: UNSURE, unsure: true, job_id: j.id } : { error: "This one is just starting. Give it a minute.", busy: true, job_id: j.id };
 }
-async function launch(key: string, uid: string, kind: Kind, slot: string, about: Record<string, unknown>, task: { model: string; input: unknown }): Promise<Record<string, unknown>> {
-  const { data: row, error } = await db.from("story_jobs").insert({ user_id: uid, kind, slot, ...about }).select("id").single();
+async function launch(key: string, uid: string, kind: Kind, slot: string, about: Record<string, unknown>, task: { model: string; input: unknown }, want?: unknown): Promise<Record<string, unknown>> {
+  const { data: row, error } = await db.from("story_jobs").insert({ ...(UUID.test(String(want || "")) ? { id: String(want) } : {}), user_id: uid, kind, slot, ...about }).select("id").single();
   if (error?.code === "23505") return (await going(uid, kind, slot, false)) || { error: "This one is just starting. Give it a minute.", busy: true };
   if (error || !row) { console.log("story_jobs save", error?.message); return { error: NORECORD }; }
   const put = (v: Record<string, unknown>) => db.from("story_jobs").update({ ...v, updated_at: now() }).eq("id", row.id);
@@ -326,7 +327,8 @@ async function settle(key: string, uid: string, kind: Kind, slot: string, a: Rec
       if (!r || r.code !== 200 || !r.data?.state || (r.data?.taskId && String(r.data.taskId) !== tid)) return { error: "Unknown " + THING(kind) + "." };
       const { data: n } = await db.from("story_jobs").insert({ user_id: uid, kind, slot, ...about, task_id: tid, status: "working" }).select(JOB).maybeSingle(); j = n as Job | null; }
   }
-  if (!j) return tid || jid ? { error: "Unknown " + THING(kind) + "." } : { status: "none" };
+  if (!j && jid && !tid) { const { data: o, error: oe } = await mine().in("status", OPEN).maybeSingle(); if (oe) return { status: "working", note: "We couldn't check just now. Trying again." }; j = o as Job | null; } // her tap joined one that was already going
+  if (!j) return tid ? { error: "Unknown " + THING(kind) + "." } : { status: "none" };
   if (j.status === "done") return { status: "done", credits: j.credits, url: await to.url() };
   if (j.status === "failed") return { status: "failed", error: j.error || "kie.ai couldn't make it this time." };
   if (!j.task_id) return j.status === "unsure" || age(j.created_at) > 150000 ? { status: "unsure", error: UNSURE } : { status: "working", note: "Just starting." };
@@ -456,7 +458,7 @@ Deno.serve(async (req) => {
       ? { prompt, ...(images.length ? { input_urls: images } : {}), aspect_ratio: "9:16", resolution: "1K", quality: "high", output_format: "png" }
       : { prompt, ...(images.length ? { image_urls: images } : {}), output_format: "png", aspect_ratio: "9:16" };
     console.log("scene", epn, n, engine, inScene.length, "people", images.length, "pictures", before ? `outfits from scene ${before}` : "");
-    return out(await launch(key, uid, "picture", spot, { series_id: sid, episode: epn, scene: n, engine }, { model, input }));
+    return out(await launch(key, uid, "picture", spot, { series_id: sid, episode: epn, scene: n, engine }, { model, input }, a.job_id));
   }
 
   // ---- check: is it ready? task_id is optional: without it, the job saved for this scene is used. ----
@@ -580,7 +582,7 @@ Reply with ONLY this JSON: {"people":[{"name":"","picture":"","sheet":"","match"
       ? { prompt, image_urls: last ? [u, last] : [u], aspect_ratio: "9:16", generation_type: "FIRST_AND_LAST_FRAMES_2_VIDEO", enable_translation: false }
       : { prompt, first_frame_url: u, ...(last ? { last_frame_url: last } : {}), aspect_ratio: "9:16", resolution: "720p", duration: secs, generate_audio: sound };
     console.log("film", epn, n, engine, fixes ? "fixes" : "", last ? "smooth cut" : "");
-    return out(await launch(key, uid, "film", spot, { series_id: sid, episode: epn, scene: n, engine }, { model: engine === "veo" ? MOVE_VEO : MOVE_LITE, input }));
+    return out(await launch(key, uid, "film", spot, { series_id: sid, episode: epn, scene: n, engine }, { model: engine === "veo" ? MOVE_VEO : MOVE_LITE, input }, a.job_id));
   }
 
   // ---- film_check: is the clip ready? When it is, save it on the scene card. task_id is optional, as in check. ----
@@ -656,7 +658,7 @@ Plain words. No people, no brand names, no writing on signs.`;
       const input = engine === "gpt"
         ? { prompt, ...(imgs.length ? { input_urls: imgs } : {}), aspect_ratio: "9:16", resolution: "1K", quality: "high", output_format: "png" }
         : { prompt, ...(imgs.length ? { image_urls: imgs } : {}), output_format: "png", aspect_ratio: "9:16" };
-      return out(await launch(key, uid, "set", spot, { series_id: sid, engine }, { model, input }));
+      return out(await launch(key, uid, "set", spot, { series_id: sid, engine }, { model, input }, a.job_id));
     }
 
     // set_check: when it's ready, keep it on the set
@@ -695,7 +697,7 @@ Plain light-gray studio background, soft even light, sharp focus. Clothes: the s
 ${ch.name}: ${clip(ch.lock, 1500)}`;
       const engine = a.engine === "gpt" ? "gpt" : "budget";
       const input = engine === "gpt" ? { prompt, input_urls: imgs, aspect_ratio: "9:16", resolution: "1K", quality: "high", output_format: "png" } : { prompt, image_urls: imgs, output_format: "png", aspect_ratio: "9:16" };
-      return out(await launch(key, uid, "pack", spot, { character_id: cid, engine }, { model: engine === "gpt" ? GPT_EDIT : EDIT_MODEL, input }));
+      return out(await launch(key, uid, "pack", spot, { character_id: cid, engine }, { model: engine === "gpt" ? GPT_EDIT : EDIT_MODEL, input }, a.job_id));
     }
     const path = `${uid}/pack/${cid}/${slot}`;
     return out(await settle(key, uid, "pack", spot, a, { character_id: cid }, {

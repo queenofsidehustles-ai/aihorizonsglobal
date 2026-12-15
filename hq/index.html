@@ -2556,13 +2556,13 @@ async function ssCall(body){
 }
 // wait: a list for "make them all". The check runs while the next picture is being made, so checking adds no time per scene.
 async function srMakeScene(x, epn, s, say, eng, wait, again){
-  const base={ series_id:x.id, episode:epn, scene:s.n }, k=srJobKey(x, epn, "picture", s.n); let st;
+  const base={ series_id:x.id, episode:epn, scene:s.n, job_id:mkId() }, k=srJobKey(x, epn, "picture", s.n); let st;
   if(srWatching.has(k)){ toast("Scene "+s.n+"'s picture is already being made"); return false; } srWatching.add(k);
   try{
     try{ st=await ssCall({ action:"start", engine:eng||srEngine(x), ...(again?{ again:true }:{}), ...base }); }catch(e){ if(e && e.message==="nokey") mkNoKey(); else { const j=await srFind("check", base); if(!j) { mkErr(NET_LOST); return false; } st=j; } }
     if(!st.ok && st.error===MK_DOWN){ const j=await srFind("check", base); if(j) st=j; }
     if(!st || !st.ok){ if(st) mkErr(st.error||"Couldn't start. Tap again."); return false; }
-    const c=await srFollow("picture", { ...base, task_id:st.task_id, job_id:st.job_id }, say); if(say) say("");
+    const c=st.now&&st.now.status!=="working" ? st.now : await srFollow("picture", { ...base, ...(st.job_id?{ task_id:st.task_id, job_id:st.job_id }:{}) }, say); if(say) say("");
     if(c.status==="done"){ delete pcSeen[pcKey(x, epn, s.n)]; delete sr.urls[s.picture_path]; /* same path, new picture: get a fresh link */ const ck=pcCheck(x, epn, s); if(wait) wait.push(ck); else { if(say) say("Checking the faces and the room…"); await ck; } if(say) say(""); return true; }
     if(c.status==="nokey") mkNoKey(); else if(c.status==="failed"||c.status==="unsure") mkErr(c.error||"kie.ai couldn't make that one. Tap again.");
     else mkErr(c.offline ? NET_WAIT : c.made ? "Scene "+s.n+"'s picture is made, but it isn't saved here yet. It's kept. You don't need to make it again." : "Scene "+s.n+" is still being made. It's kept, and it saves when it's ready. Don't make it again.");
@@ -2572,8 +2572,11 @@ async function srMakeScene(x, epn, s, say, eng, wait, again){
 // The answer to "start" got lost. Ask the studio what it has on file for this spot before saying anything.
 const NET_LOST="We lost the connection and can't tell yet if this started. Check your internet, then open this episode again. If it started, it will be there.";
 const NET_WAIT="We lost the connection. What you started is kept. Open this episode again to pick it up.";
-async function srFind(action, base){ for(let i=0;i<3;i++){ await mkSleep(i?5000:2500); try{ const c=await ssCall({ action, ...base }); if(c.status==="none") return i ? { error:"That one didn't start. Tap again." } : await srFind1(action, base); if(c.status==="unsure") return c; if(c.status) return { ok:true }; }catch(e){ if(e && e.message==="nokey") return null; } } return null; }
-async function srFind1(action, base){ await mkSleep(8000); try{ const c=await ssCall({ action, ...base }); if(c.status==="none") return { error:"That one didn't start. Tap again." }; if(c.status==="unsure") return c; if(c.status) return { ok:true }; }catch(e){} return null; }
+async function srFind(action, base){
+  let none=0; for(let i=0;i<6;i++){ await mkSleep(i?5000:2500); let c; try{ c=await ssCall({ action, ...base }); }catch(e){ if(e && e.message==="nokey") return null; continue; }
+    if(c.status==="none"){ if(++none>=3) return { error:"That one didn't start. Tap again." }; continue; }
+    if(c.status==="unsure") return { ...c, unsure:true }; if(c.status) return { ok:true, now:c }; }
+  return null; }
 // ---- Sets: each place in the series gets a Set Card and an empty wide shot, so every scene there shows the same room ----
 const srPlaceKey = p => String(p||"").replace(/[\u2018\u2019\u02bc`]/g,"'").replace(/[\u201c\u201d]/g,'"').replace(/\s+/g," ").trim().slice(0,200).replace(/\([^)]*\)/g," ").replace(/\s+/g," ").trim().toLowerCase();
 async function srLoadSets(){
@@ -2920,6 +2923,7 @@ async function castZoom(o){
   zoomOpen(list[0].src,{ alt:o.name, list, people:castPeople(o), title:o.name });
   try{ castNext=o.id; location.replace("#cast/"+o.id); }catch(e){} // the page behind follows along
 }
+const mkId = () => crypto.randomUUID ? crypto.randomUUID() : "10000000-1000-4000-8000-100000000000".replace(/[018]/g,c=>(+c^crypto.getRandomValues(new Uint8Array(1))[0]&15>>+c/4).toString(16));
 const mkSleep = ms => new Promise(r=>setTimeout(r, ms));
 const mkWatching = new Set();
 async function mkWait(job_id, say, quiet){
@@ -2957,7 +2961,7 @@ async function mkRun(body, say, retried){
   if(!kieKeyGet()){ await freeLoad(); if(!freeOk({ ...body, action:"start" })){ mkNoKey(); return null; } }
   if(say) say(retried ? "Trying again…" : "Starting…");
   // This job's id is picked here first. If the answer gets lost we look for that same job. We never start (or pay for) a second one to find out.
-  const job_id = crypto.randomUUID ? crypto.randomUUID() : "10000000-1000-4000-8000-100000000000".replace(/[018]/g,c=>(+c^crypto.getRandomValues(new Uint8Array(1))[0]&15>>+c/4).toString(16));
+  const job_id = mkId();
   let s; try{ s = await mkCall({ action:"start", job_id, ...body }); }catch(e){ if(e && e.message==="nokey"){ if(say) say(""); mkNoKey(); return null; } s={ lost:true }; }
   if(s.lost){ if(say) say("We lost the connection. Checking whether it started…"); s=await mkFind(job_id); if(!s){ if(say) say(""); mkErr("We lost the connection and can't tell yet if this started. If it did, it will show up by itself. Wait a few minutes before you try again."); return null; } }
   const again = async () => { if(say) say("kie.ai is busy. Trying again in 20s…"); await mkSleep(20000); return mkRun(body, say, true); };
@@ -3430,7 +3434,7 @@ async function srFilmAll(x, e, todo, f, btn, say, again){
   if(!kieKeyGet()){ mkNoKey(); return; }
   const run=srRunStart("Filming your scenes…"); if(!run) return;
   btn.disabled=true; srStop(); let stop=false; const q=todo.slice(), n={ done:[], failed:[], making:[], made:[], unsure:[], no:[] }, why={}; // no = didn't start
-  const one=async s=>{ const base={ series_id:x.id, episode:e.n, scene:s.n }, k=srJobKey(x, e.n, "film", s.n); let st;
+  const one=async s=>{ const base={ series_id:x.id, episode:e.n, scene:s.n, job_id:mkId() }, k=srJobKey(x, e.n, "film", s.n); let st;
     if(srWatching.has(k)){ n.making.push(s.n); return; } srWatching.add(k);
     try{
       try{ st=await ssCall({ action:"film", engine:f.engine, seconds:f.secs, link:f.link!==false, ...(again?{ again:true }:{}), ...base }); }
@@ -3438,7 +3442,7 @@ async function srFilmAll(x, e, todo, f, btn, say, again){
       if(!st.ok && st.error===MK_DOWN) st=(await srFind("film_check", base))||{ unsure:true };
       if(!st.ok){ if(st.unsure||st.status==="unsure") n.unsure.push(s.n); else if(st.busy) n.making.push(s.n); else { n.no.push(s.n); why[s.n]=st.error; } if(/credits|key/i.test(st.error||"") && !st.unsure && st.status!=="unsure"){ stop=true; mkErr(st.error); } return; }
       // One scene's problem stops new ones from starting, but everything already paid for is followed to the end.
-      const c=await srFollow("film", { ...base, task_id:st.task_id, job_id:st.job_id });
+      const c=st.now&&st.now.status!=="working" ? st.now : await srFollow("film", { ...base, ...(st.job_id?{ task_id:st.task_id, job_id:st.job_id }:{}) });
       if(c.status==="done") n.done.push(s.n); else if(c.status==="failed"){ n.failed.push(s.n); why[s.n]=c.error; } else if(c.status==="unsure"||c.status==="none") n.unsure.push(s.n); else if(c.made) n.made.push(s.n); else n.making.push(s.n);
     } finally { srWatching.delete(k); } };
   const tell=()=>{ run.say("Filming · "+n.done.length+" of "+todo.length+" done"); say("Filming your scenes… "+n.done.length+" of "+todo.length+" done. Keep this page open."); };
