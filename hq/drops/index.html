@@ -338,8 +338,8 @@ function card(it,k){
 const isH=()=>!!(BR&&BR.isHost&&BR.isHost());
 const starHtml=(it,k)=>isH()&&own(it)&&own(it).id&&BR.setSample?`<button class="btn ghost" data-star="${k}">⭐ Make it the sample for everyone</button>`:"";
 async function star(btn){ const it=cur.items[+btn.dataset.star], o=own(it); if(!o) return; const l=btn.textContent; btn.disabled=true; btn.textContent="Saving…";
-  let p=null; try{ p=await BR.setSample(o.id, o.v?"video":"image", it[0]); }catch(e){} btn.disabled=false;
-  if(p&&p.ok){ SAMP[String(it[0]).trim().toLowerCase()]={ look:it[0], kind:o.v?"video":"image", url:p.url }; btn.textContent="⭐ Members see this one ✓"; toastMsg("Every member now sees this one for "+it[0]); } else { btn.textContent=l; toastMsg((p&&p.error)||"Couldn't save it. Tap again."); } }
+  let p=null; try{ p=await BR.setSample(o.id, o.v?"video":"image", it[0], String(cur.id).startsWith("own-")?cur.name:null); /* a look she added herself stays in its collection */ }catch(e){} btn.disabled=false;
+  if(p&&p.ok){ SAMP[String(it[0]).trim().toLowerCase()]={ ...SAMP[String(it[0]).trim().toLowerCase()], look:it[0], kind:o.v?"video":"image", url:p.url }; btn.textContent="⭐ Members see this one ✓"; toastMsg("Every member now sees this one for "+it[0]); } else { btn.textContent=l; toastMsg((p&&p.error)||"Couldn't save it. Tap again."); } }
 function render(){
   $("#rail").innerHTML=C.map(cover).join("");
   shown=cur.items.map((it,k)=>({it,k})).filter(o=>media(o.it));

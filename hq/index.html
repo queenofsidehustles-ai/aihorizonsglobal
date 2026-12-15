@@ -1000,7 +1000,7 @@ html.dk .sb-tile,html.dk .sb-wopt,html.dk .qp-wrap{background:#242424;color:#f5f
     <section data-pane="drops" hidden>
       <div class="studio-tabs" data-tabs></div>
       <div data-pics></div>
-      <iframe class="drops-frame" id="dropsFrame" title="Scene Drops" data-src="drops/index.html?v=20261215e" allow="clipboard-write; fullscreen; web-share" loading="lazy"></iframe>
+      <iframe class="drops-frame" id="dropsFrame" title="Scene Drops" data-src="drops/index.html?v=20261215f" allow="clipboard-write; fullscreen; web-share" loading="lazy"></iframe>
       <details class="mk-alt" style="margin-top:12px"><summary>3 ways to make a picture, and what each one costs</summary><div class="ways" data-ways></div></details>
     </section>
 
@@ -4724,7 +4724,7 @@ window.dropsBridge = {
       return Object.fromEntries(Object.entries(out).map(([k,r])=>[k,{ id:r.id, i:P[r.picture_path]||"", v:r.video_path&&V[r.video_path]||"" }]).filter(([,z])=>z.i||z.v));
     }catch(e){ return null; } },
   setLooks(names){ window.__dropLooks=names||[]; },
-  async setSample(shootId, kind, look){ return setSample(shootId, kind, look); },
+  async setSample(shootId, kind, look, collection){ return setSample(shootId, kind, look, collection); },
   async add(title, scene, category, characterId, kit){
     // Already waiting for this character? Don't add it twice (double taps).
     let q = sb.from("shoot_list").select("id").eq("done",false).eq("title",String(title).slice(0,200)).eq("scene",String(scene).slice(0,4000));
