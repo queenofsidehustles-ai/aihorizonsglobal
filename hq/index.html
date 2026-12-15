@@ -589,6 +589,9 @@ html.dk .sb-tile,html.dk .sb-wopt,html.dk .qp-wrap{background:#242424;color:#f5f
 
 .zm-tog{position:absolute;left:14px;top:16px;z-index:3;min-height:44px;padding:0 14px;border-radius:999px;border:2px solid #fff;background:#a81f6e;color:#fff;font:700 15px system-ui;cursor:pointer}
 .has-ppl .zm-n{left:auto;right:76px;transform:none}
+
+.zm-snd{position:absolute;left:14px;top:68px;z-index:3;min-height:44px;padding:0 14px;border-radius:999px;border:2px solid #fff;background:rgba(0,0,0,.65);color:#fff;font:700 15px system-ui;cursor:pointer}
+.zm-snd[aria-pressed=true]{background:#1f8a4c}
 </style></head><body>
 <script>(function(){ try{ var d=new URLSearchParams(location.search).get("door")||localStorage.getItem("sos_door"); var h=location.hash.slice(1), dcPane=["classroom","cast","builder","scenes","series","story","drops","creations","products","myproducts","viral","dckit"].indexOf(h.split("/")[0])>-1; if(d!=="biz"&&(d!=="both"||dcPane||!h)) document.body.classList.add("lite"); if(d==="dc") document.body.classList.add("only-dc"); }catch(e){ document.body.classList.add("lite"); } })();</script>
 
@@ -2761,11 +2764,14 @@ function zoomOpen(src, o){
   // Album: ← → arrows, arrow keys and swipe go through the other pictures in the same album.
   // A stop with a clip plays the clip right here; "See the picture" flips to the still.
   if(o.list && (o.list.length>1 || o.list.some(z=>z.vid)) && !o.video){ let i=Math.max(0,o.list.findIndex(z=>z.src===src)); const n=o.list.length; let pic=!o.clip;
-    const mv=el("video"); mv.controls=true; mv.playsInline=true; mv.loop=true; mv.hidden=true; ov.insertBefore(mv,x); ov.zmVid=mv;
+    const mv=el("video"); mv.controls=true; mv.playsInline=true; mv.loop=true; mv.hidden=true; mv.muted=true; ov.insertBefore(mv,x); ov.zmVid=mv;
+    // Clips start muted. One tap turns the sound on, and it stays on for the next clips until she closes.
+    const snd=el("button","zm-snd"); snd.type="button"; snd.hidden=true; const sndSay=()=>{ snd.textContent=mv.muted?"🔇 Sound off":"🔊 Sound on"; snd.setAttribute("aria-pressed",String(!mv.muted)); };
+    snd.onclick=e=>{ e.stopPropagation(); mv.muted=!mv.muted; sndSay(); }; mv.addEventListener("volumechange",sndSay); sndSay(); ov.append(snd);
     const tog=el("button","zm-tog"); tog.type="button"; tog.hidden=true; tog.onclick=e=>{ e.stopPropagation(); pic=!pic; draw(); }; ov.append(tog);
     const cnt=el("div","zm-n");
     const draw=()=>{ const z=o.list[i], clip=!!z.vid && !pic;
-      tog.hidden=!z.vid; tog.textContent=clip?"🖼 See the picture":"🎬 Play the clip";
+      tog.hidden=!z.vid; tog.textContent=clip?"🖼 See the picture":"🎬 Play the clip"; snd.hidden=!clip;
       if(clip){ m.hidden=true; mv.hidden=false; if(mv.getAttribute("src")!==z.vid) mv.src=z.vid; const pl=mv.play(); if(pl&&pl.catch) pl.catch(()=>{}); }
       else { mv.pause(); mv.hidden=true; m.hidden=false; m.src=z.src; m.alt=z.alt||"Your picture"; } };
     const show=k=>{ i=(k+n)%n; pic=false; draw(); cnt.textContent=(o.title?o.title+" · ":"")+(i+1)+" of "+n; };
