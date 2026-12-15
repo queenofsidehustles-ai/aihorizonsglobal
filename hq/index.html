@@ -1000,7 +1000,7 @@ html.dk .sb-tile,html.dk .sb-wopt,html.dk .qp-wrap{background:#242424;color:#f5f
     <section data-pane="drops" hidden>
       <div class="studio-tabs" data-tabs></div>
       <div data-pics></div>
-      <iframe class="drops-frame" id="dropsFrame" title="Scene Drops" data-src="drops/index.html?v=20261215d" allow="clipboard-write; fullscreen; web-share" loading="lazy"></iframe>
+      <iframe class="drops-frame" id="dropsFrame" title="Scene Drops" data-src="drops/index.html?v=20261215e" allow="clipboard-write; fullscreen; web-share" loading="lazy"></iframe>
       <details class="mk-alt" style="margin-top:12px"><summary>3 ways to make a picture, and what each one costs</summary><div class="ways" data-ways></div></details>
     </section>
 
@@ -2044,7 +2044,7 @@ function route(){
   if(v==="scenes" && !loaded.scenes){ loaded.scenes=1; loadScenes(); }
   if(v==="series"){ initMove(); (scChars.length ? Promise.resolve() : loadScWho()).then(()=>{ $("mvWho").innerHTML = scWho ? "Character: <b>"+scWho.name.replace(/[<>&]/g,"")+"</b> (change it in <a href='#scenes'>2 Make posts</a>)" : "No character picked. That's okay: the prompt works for any picture."; }); }
   if(v==="story"){ srInit(); loadPlans(); } else srStop();
-  if(v==="drops"){ const f=$("dropsFrame"); if(f && !f.src) f.src=f.dataset.src+"?v="+Date.now(); if(f && innerWidth<=700) setTimeout(()=>{ const b=document.querySelector('[data-pane="drops"] [data-pics]'); if(b && curPane==="drops") b.scrollIntoView({block:"start",behavior:"smooth"}); },350); }
+  if(v==="drops"){ const f=$("dropsFrame"); if(f && !f.src) f.src=f.dataset.src+"?v="+Date.now(); else try{ if(f.contentWindow && f.contentWindow.dropsMine) f.contentWindow.dropsMine(); }catch(e){} if(f && innerWidth<=700) setTimeout(()=>{ const b=document.querySelector('[data-pane="drops"] [data-pics]'); if(b && curPane==="drops") b.scrollIntoView({block:"start",behavior:"smooth"}); },350); }
 
   if((v==="builder" || v==="cast") && !loaded.builder){ loaded.builder=1; initBuilder(); }
   else if(v==="cast") cbFetch();
@@ -4714,6 +4714,15 @@ window.dropsBridge = {
   picker:true, // the studio page has the one character picker; the looks page follows it
   isHost(){ return !!(isHost||canSample); },
   async samples(){ const out={}; try{ const { data } = await sb.from("drop_samples").select("look,kind,path,collection,scene,updated_at").order("updated_at"); (data||[]).forEach(r=>{ out[String(r.look).trim().toLowerCase()]={ look:r.look, kind:r.kind, collection:r.collection, scene:r.scene, url:sb.storage.from("samples").getPublicUrl(r.path).data.publicUrl }; }); }catch(e){} return out; },
+  // Her own pictures of these looks, newest first. They take the sample's place, for her only. null = couldn't look.
+  async mine(names){
+    try{ const want=new Set((names||[]).map(n=>String(n).trim().toLowerCase())), out={};
+      const { data, error } = await sb.from("shoot_list").select("id,title,category,picture_path,video_path").not("picture_path","is",null).order("created_at",{ascending:false}).limit(1000); if(error) return null;
+      (data||[]).forEach(r=>{ const t=String(r.title||"").trim().toLowerCase(), k=t+"|"+String(r.category||"").trim().toLowerCase(); if(want.has(t) && !out[k]) out[k]=r; });
+      const L=Object.values(out), sign=async(b,p)=>{ if(!p.length) return {}; const { data }=await sb.storage.from(b).createSignedUrls(p,21600); return Object.fromEntries((data||[]).filter(z=>z.signedUrl).map(z=>[z.path,z.signedUrl])); };
+      const [P,V]=await Promise.all([sign("scene-pictures",L.map(r=>r.picture_path)), sign(EP_BUCKET,L.map(r=>r.video_path).filter(Boolean))]);
+      return Object.fromEntries(Object.entries(out).map(([k,r])=>[k,{ id:r.id, i:P[r.picture_path]||"", v:r.video_path&&V[r.video_path]||"" }]).filter(([,z])=>z.i||z.v));
+    }catch(e){ return null; } },
   setLooks(names){ window.__dropLooks=names||[]; },
   async setSample(shootId, kind, look){ return setSample(shootId, kind, look); },
   async add(title, scene, category, characterId, kit){
