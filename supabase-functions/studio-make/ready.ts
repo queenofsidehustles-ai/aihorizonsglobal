@@ -4,7 +4,7 @@ const one = (v: unknown, n: number) => String(v ?? "").replace(/\s+/g, " ").trim
 export const READY_CAT = "Ready-made videos";
 export const READY_MODEL = "bytedance/seedance-2-mini"; // 15 seconds, 720p, with sound = 123 credits (about 62 cents), Dec 2026
 
-export const FACE_ASK = `This is a character reference sheet showing one made-up character several times. Find the two LARGEST face close-ups on it: the one facing most straight ahead, and the one turned to the side (three-quarter). Give a tight box for each HEAD only, from just above the hair to just below the chin, including the hair at the sides, with as little clothing as possible. Answer with JSON only: {"front":[ymin,xmin,ymax,xmax],"side":[ymin,xmin,ymax,xmax]} where each number is 0 to 1000, measured across the whole picture (0 = top or left edge, 1000 = bottom or right edge). Use null for one that is not there.`;
+export const FACE_ASK = `This is a character reference sheet showing one made-up character several times. Find the two LARGEST face close-ups on it: the one facing most straight ahead, and the one turned to the side (three-quarter). Give a tight box for each HEAD only, from just above the hair to just below the chin, including the hair at the sides, with as little clothing as possible. Also find the largest FULL-LENGTH photo, where this person stands and shows from head to feet: give a box around the whole person in that one photo, from just above the hair to just below the shoes, with no other photo and no words in it. Answer with JSON only: {"front":[ymin,xmin,ymax,xmax],"side":[ymin,xmin,ymax,xmax],"full":[ymin,xmin,ymax,xmax]} where each number is 0 to 1000, measured across the whole picture (0 = top or left edge, 1000 = bottom or right edge). Use null for one that is not there.`;
 // Only a box that could really be a head on a sheet.
 export function faceBox(v: unknown): number[] | null {
   if (!Array.isArray(v) || v.length !== 4) return null;
@@ -14,16 +14,22 @@ export function faceBox(v: unknown): number[] | null {
   return h >= 40 && w >= 30 && h <= 950 && w <= 900 ? b : null;
 }
 
-export const outfitPrompt = (name: string, lock: string, his: string, outfit: string, color: string, own: boolean) =>
-`Make one realistic full-length photo of ${name}, the exact person on the attached character sheet: same face, skin tone, hair, age and body shape. Do not beautify, slim or change ${his} age. The sheet shows ${name} from several angles: it is ONE person, so show only one.
+// With real close-ups attached, written words about her face only pull it toward someone else ("oval face, straight nose"). So they stay out.
+const bodyWords = (lock: string) => one(lock, 1500).split(/(?<=\.)\s+/).filter((s) => !/\b(face|nose|lips|eyes?|features|beautiful|attractive|cheeks?|cheekbones|jaw|jawline|chin)\b/i.test(s)).join(" ").slice(0, 700);
+export const outfitPrompt = (name: string, lock: string, his: string, outfit: string, color: string, own: boolean, faces = 0, body = false) =>
+`${body ? `Picture 1 is a full-length photo of ${name}. EDIT THIS PHOTO: keep the same person with exactly the same body, and change only the clothes, the background and the light. Keep the width of ${his} arms, bust, waist, stomach, hips and thighs exactly as in picture 1. ${faces > 1 ? `Pictures 2 and 3 are close-ups` : `Picture 2 is a close-up`} of ${name}'s face: copy this exact face, with the same face shape and width, cheeks, chin, nose width, lip fullness, eyes, brows, skin tone and hairline.
+
+` : faces ? `${faces > 1 ? `Pictures 1 and 2 are close-ups` : `Picture 1 is a close-up`} of ${name}'s face. Copy this exact face: the same face shape and width, cheeks, chin, nose width, lip fullness, eyes, brows, skin tone and hairline. Picture ${faces + 1} is ${name}'s character sheet: use its full-length photo for ${his} hair, body shape and size.
+
+` : ""}Make one realistic full-length photo of ${name}, the exact person on ${body ? "pictures 1 to " + (faces + 1) : "the attached " + (faces ? "pictures" : "character sheet")}: same face, skin tone, hair, age and body shape. Do not beautify, slim or lighten ${name}, and do not change ${his} age. ${name}'s waist, hips, arms, bust and thighs stay exactly as full as in the full-length photo${body ? "" : " on the sheet"}. ${body ? `These pictures all show ONE person, so show only one.` : `The sheet shows ${name} from several angles: it is ONE person, so show only one.`}
 
 ${own
-  ? `THE OUTFIT: the LAST attached picture shows the clothes to wear. Dress ${name} in exactly this outfit: same pieces, style, colors, pattern, fabric and fit, and the same shoes and accessories if they show. Use that picture ONLY for the clothes. Never copy the face, hair, skin, body or identity of anyone in it, and never copy its background or pose.`
-  : `THE OUTFIT: ${outfit}. It fits well and looks current and stylish. Never the plain black clothes from the sheet.`}${color ? `\nCOLOR: make the main pieces of this outfit ${color}. This replaces the colors named above. Keep the same pieces, cut and fabric, with shoes and accessories that go with ${color}.` : ""}
+  ? `THE OUTFIT: the LAST attached picture shows the clothes to wear. Dress ${name} in exactly this outfit: same pieces, style, colors, pattern, fabric and cut, and the same shoes and accessories if they show. Use that picture ONLY for the clothes. The person wearing them there is a stranger: never copy that person's face, hair, skin, body size, body shape, arms, pose or background. The clothes are made in ${name}'s own size and follow ${name}'s own body, so they fill out where ${name} is fuller.`
+  : `THE OUTFIT: ${outfit}. It fits ${name}'s own body well and looks current and stylish. Never the plain black clothes from the sheet.`}${color ? `\nCOLOR: make the main pieces of this outfit ${color}. This replaces the colors named above. Keep the same pieces, cut and fabric, with shoes and accessories that go with ${color}.` : ""}
 
-Standing relaxed, facing the camera, seen from head to toe with both feet showing, arms relaxed. Plain light gray studio background, soft even light. Real skin texture, real fabric. Nothing in the hands. No text, brand names, logos or emblems on anything. Vertical 9:16.
+Standing relaxed, facing the camera, seen from head to toe with both feet showing, arms relaxed. Plain light gray studio background, soft even light that keeps ${his} real skin tone. Real skin texture, real fabric. Nothing in the hands. No text, brand names, logos or emblems on anything. Vertical 9:16.
 
-Who ${name} is (leave out any clothes named here): ${one(lock, 900)}`;
+Who ${name} is (leave out any clothes named here): ${faces ? bodyWords(lock) : one(lock, 900)}`;
 
 export type ReadyIn = { faces: number; looks: number; place: string; shots: string[]; sounds: string; product: boolean };
 export function readyPrompt(r: ReadyIn): string {

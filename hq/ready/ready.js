@@ -1,7 +1,7 @@
 // Tap & Go videos (the #ready page; "ready-made" in the code and database). Pick who's starring, tap a moment, see the look, film it. Moments live in data.js.
 // Uses the Studio's own helpers from hq/index.html: el, sb, me, castPick, mkCall, mkRun, mkWait, saveFile, zoomOpen, toast, mkErr.
 (function(){
-const R=window.READY, CAT="Ready-made videos", OUT_CR=4, FILM_CR=123, $r=()=>document.getElementById("rdBox");
+const R=window.READY, CAT="Ready-made videos", OUT_CR=4, OWN_CR=10, FILM_CR=123, $r=()=>document.getElementById("rdBox");
 // Monica's finished ones, shipped with the Studio. Anything a host adds to the showcase comes first.
 const SHOW=[["coffee-run-2","Coffee Run"],["smoothie-time","Smoothie Time"],["accra-day-out","Accra Day Out"],["three-outfits","Three Outfits, One Mirror"],["coffee-run","Coffee Run"]].map(([f,t])=>({ t, v:"media/ready/"+f+".mp4", i:"media/ready/"+f+".jpg" }));
 let stills={}, shown=SHOW, chars=[], who=null, cat="all", find="", seq=0, credits=null, prods=null, prod=null, openId=null;
@@ -89,7 +89,7 @@ async function one(m){
       if(l.own && l.file && !l.url){ pic.innerHTML=""; const im=el("img"); im.src=l.file; im.alt="Your outfit picture"; im.style.opacity=".75"; pic.append(im); pic.append(el("em",null,"Your picture")); }
       c.append(r); LG.append(c); }); foot(); };
   const todo=()=>x.looks.filter(l=>!l.url);
-  const foot=()=>{ if(!here()) return; F.innerHTML=""; const n=todo().length, need=n*OUT_CR, total=need+FILM_CR; const b=el("button","btn rd-go"); b.type="button";
+  const foot=()=>{ if(!here()) return; F.innerHTML=""; const n=todo().length, need=todo().reduce((a,l)=>a+(l.own?OWN_CR:OUT_CR),0), total=need+FILM_CR; const b=el("button","btn rd-go"); b.type="button";
     const st=busy[key];
     if(st){ b.disabled=true; b.textContent=st; F.append(b, el("p","tiny",/film/i.test(st)?"This takes about 3 to 6 minutes. You can leave this page. The video lands in My creations by itself.":"About a minute.")); return; }
     if(n){ b.textContent="👗 See the look first · about "+cents(need); b.onclick=()=>looks(); } else { b.textContent="🎬 Film it · about "+cents(FILM_CR); b.onclick=()=>film(); }
@@ -102,9 +102,9 @@ async function one(m){
   // She may leave and come back while it works. Then this page was drawn again, so the new one is told.
   const work=t=>{ if(t) busy[key]=t; else delete busy[key]; if(here()){ lock(); foot(); } else if(cur===key && curPane==="ready"){ const g=$r().querySelector(".rd-go"); if(t){ if(g) g.textContent=t; } else one(m); } };
   async function looks(){
-    if(busy[key]) return; if(!kieKeyGet()){ mkNoKey(); return; } work("Making the look…"); drawLooks();
-    await Promise.all(x.looks.map(async l=>{ if(l.url) return; const r=await mkRun({ mode:"outfit", character_id:star.id, quiet:true, ...(l.own?{ outfit_image:l.file }:{ outfit:kinds(m)[x.looks.indexOf(l)][l.n] }), color:l.color||"", onjob:id=>{ l.job=id; save(m,keep(x)); } }, t=>{ l.say=t; });
-      if(r&&r.url){ l.url=r.url; l.job=r.job_id; if(credits!=null) credits-=OUT_CR; } else l.job=null; l.say=""; save(m,keep(x)); drawLooks(); }));
+    if(busy[key]) return; if(!kieKeyGet()){ mkNoKey(); return; } work("Making the look…"); drawLooks(); const h=await faces(star);
+    await Promise.all(x.looks.map(async l=>{ if(l.url) return; const r=await mkRun({ mode:"outfit", character_id:star.id, faces:h, quiet:true, ...(l.own?{ outfit_image:l.file }:{ outfit:kinds(m)[x.looks.indexOf(l)][l.n] }), color:l.color||"", onjob:id=>{ l.job=id; save(m,keep(x)); } }, t=>{ l.say=t; });
+      if(r&&r.url){ l.url=r.url; l.job=r.job_id; if(credits!=null) credits-=l.own?OWN_CR:OUT_CR; } else l.job=null; l.say=""; save(m,keep(x)); drawLooks(); }));
     work(""); drawLooks(); bal();
   }
   async function film(){
@@ -144,11 +144,12 @@ let balAt=0; async function bal(){ if(Date.now()-balAt<4000) return; balAt=Date.
 async function faces(c){
   try{
     const { data:b }=await sb.storage.from("character-sheets").download(c.sheet_path); if(!b) return "";
-    const dig=await crypto.subtle.digest("SHA-256",await b.arrayBuffer()), h=[...new Uint8Array(dig)].slice(0,6).map(n=>n.toString(16).padStart(2,"0")).join(""), base=me.id+"/ready-"+c.id+"-"+h+"-";
-    const { data:had }=await sb.storage.from("character-sheets").list(me.id,{ search:"ready-"+c.id+"-"+h }); if(had&&had.length) return h;
+    const dig=await crypto.subtle.digest("SHA-256",await b.arrayBuffer()), h=[...new Uint8Array(dig)].slice(0,6).map(n=>n.toString(16).padStart(2,"0")).join(""), base=me.id+"/ready2-"+c.id+"-"+h+"-";
+    const { data:had }=await sb.storage.from("character-sheets").list(me.id,{ search:"ready2-"+c.id+"-"+h }); if(had&&had.length) return h;
     const im=await new Promise((ok,no)=>{ const i=new Image(); i.onload=()=>ok(i); i.onerror=no; i.src=URL.createObjectURL(b); });
     const r=await mkCall({ action:"ready_faces", character_id:c.id, image:draw(im,0,0,im.naturalWidth,im.naturalHeight,1280).toDataURL("image/jpeg",.85) }); if(!r||!r.ok) return "";
     let n=0; for(const q of [r.front,r.side]){ if(!q) continue; const W=im.naturalWidth/1000,H=im.naturalHeight/1000, cv=draw(im,q[1]*W,q[0]*H,(q[3]-q[1])*W,(q[2]-q[0])*H,768,512); const bl=await new Promise(k=>cv.toBlob(k,"image/jpeg",.92)); const up=await sb.storage.from("character-sheets").upload(base+(++n),bl,{ contentType:"image/jpeg", upsert:true }); if(up.error) return ""; }
+    if(n && r.full){ const q=r.full, W=im.naturalWidth/1000, H=im.naturalHeight/1000, cv=draw(im,q[1]*W,q[0]*H,(q[3]-q[1])*W,(q[2]-q[0])*H,1400,1200), bl=await new Promise(k=>cv.toBlob(k,"image/jpeg",.92)); await sb.storage.from("character-sheets").upload(base+"full",bl,{ contentType:"image/jpeg", upsert:true }); } // her whole body, so an outfit never changes her shape
     return n?h:"";
   }catch(e){ return ""; } } // no close-ups? The server uses her saved face picture instead.
 function draw(im,x,y,w,h,max,min){ const l=Math.max(w,h); let s=Math.min(1,max/l); if(min&&l*s<min) s=min/l; const c=document.createElement("canvas"); c.width=Math.round(w*s); c.height=Math.round(h*s); const g=c.getContext("2d"); g.fillStyle="#fff"; g.fillRect(0,0,c.width,c.height); g.drawImage(im,x,y,w,h,0,0,c.width,c.height); return c; }
