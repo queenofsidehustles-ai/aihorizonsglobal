@@ -144,11 +144,12 @@ let balAt=0; async function bal(){ if(Date.now()-balAt<4000) return; balAt=Date.
 async function faces(c){
   try{
     const { data:b }=await sb.storage.from("character-sheets").download(c.sheet_path); if(!b) return "";
-    const dig=await crypto.subtle.digest("SHA-256",await b.arrayBuffer()), h=[...new Uint8Array(dig)].slice(0,6).map(n=>n.toString(16).padStart(2,"0")).join(""), base=me.id+"/ready-"+c.id+"-"+h+"-";
-    const { data:had }=await sb.storage.from("character-sheets").list(me.id,{ search:"ready-"+c.id+"-"+h }); if(had&&had.length) return h;
+    const dig=await crypto.subtle.digest("SHA-256",await b.arrayBuffer()), h=[...new Uint8Array(dig)].slice(0,6).map(n=>n.toString(16).padStart(2,"0")).join(""), base=me.id+"/ready2-"+c.id+"-"+h+"-";
+    const { data:had }=await sb.storage.from("character-sheets").list(me.id,{ search:"ready2-"+c.id+"-"+h }); if(had&&had.length) return h;
     const im=await new Promise((ok,no)=>{ const i=new Image(); i.onload=()=>ok(i); i.onerror=no; i.src=URL.createObjectURL(b); });
     const r=await mkCall({ action:"ready_faces", character_id:c.id, image:draw(im,0,0,im.naturalWidth,im.naturalHeight,1280).toDataURL("image/jpeg",.85) }); if(!r||!r.ok) return "";
     let n=0; for(const q of [r.front,r.side]){ if(!q) continue; const W=im.naturalWidth/1000,H=im.naturalHeight/1000, cv=draw(im,q[1]*W,q[0]*H,(q[3]-q[1])*W,(q[2]-q[0])*H,768,512); const bl=await new Promise(k=>cv.toBlob(k,"image/jpeg",.92)); const up=await sb.storage.from("character-sheets").upload(base+(++n),bl,{ contentType:"image/jpeg", upsert:true }); if(up.error) return ""; }
+    if(n && r.full){ const q=r.full, W=im.naturalWidth/1000, H=im.naturalHeight/1000, cv=draw(im,q[1]*W,q[0]*H,(q[3]-q[1])*W,(q[2]-q[0])*H,1400,1200), bl=await new Promise(k=>cv.toBlob(k,"image/jpeg",.92)); await sb.storage.from("character-sheets").upload(base+"full",bl,{ contentType:"image/jpeg", upsert:true }); } // her whole body, so an outfit never changes her shape
     return n?h:"";
   }catch(e){ return ""; } } // no close-ups? The server uses her saved face picture instead.
 function draw(im,x,y,w,h,max,min){ const l=Math.max(w,h); let s=Math.min(1,max/l); if(min&&l*s<min) s=min/l; const c=document.createElement("canvas"); c.width=Math.round(w*s); c.height=Math.round(h*s); const g=c.getContext("2d"); g.fillStyle="#fff"; g.fillRect(0,0,c.width,c.height); g.drawImage(im,x,y,w,h,0,0,c.width,c.height); return c; }
