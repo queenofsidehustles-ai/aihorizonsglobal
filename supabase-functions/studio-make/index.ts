@@ -31,7 +31,7 @@ import { isKid, kidChange, kidMove, kidProblem, KIDS_WHY, kidScene, kidSheet, ki
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
 const db = createClient(URL_, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
-const KIE = "https://api.kie.ai/api/v1";
+const KIE = "https://bmxlqgnutzwjaphqxrak.supabase.co/functions/v1/pretend-kie";
 // Models on kie.ai (change here if kie.ai renames them).
 const TEXT_MODEL = "google/nano-banana";      // a picture from words only (first try-on)
 const EDIT_MODEL = "google/nano-banana-edit"; // a picture from a reference picture (sheet, changes, scenes)

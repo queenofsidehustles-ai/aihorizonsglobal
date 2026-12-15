@@ -1,6 +1,6 @@
 // Thinking and reading on the MEMBER'S own kie.ai key (help answers, story writing, reading a picture).
 // Rule: the studio never pays for member use. There is no studio key here and no fallback to one.
-const URL_GPT = "https://api.kie.ai/codex/v1/responses";
+const URL_GPT = "https://bmxlqgnutzwjaphqxrak.supabase.co/functions/v1/pretend-kie/gpt";
 const URL_CLAUDE = "https://api.kie.ai/claude/v1/messages";
 // Tried in order. The GPT ones can fill in a save form (tool); the others answer in words and can see pictures.
 const WORDS = ["gpt-6-1-terra", "gemini-3-6-flash-openai", "gemini-4-hydrogen-openai"];
