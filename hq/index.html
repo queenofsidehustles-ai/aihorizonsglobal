@@ -3437,7 +3437,7 @@ async function loadMine(){
     else ph.append(el("span","tiny","No photo yet"));
     const mk=el("button","btn","🎬 Make a video"); mk.type="button"; mk.onclick=()=>openMake(p);
     const ug=el("button","btn ghost","🛍️ Make a UGC video"); ug.type="button"; ug.title="Paste the brand's brief and get hooks and a shot list with this product";
-    ug.onclick=()=>{ if(!p.image_path){ toast("Add a photo of this product first (📷 Add photo)."); return; } ugc.pid=p.id; ugc.pname=p.title||""; ugc.plan=null; sbS.mode="ugc"; location.hash="#scenes"; setTimeout(()=>{ if(SBL) sbDraw(); const b=$("sbBox"); if(b) b.scrollIntoView({behavior:"smooth",block:"start"}); },400); };
+    ug.onclick=()=>{ if(!p.image_path){ toast("Add a photo of this product first (📷 Add photo)."); return; } ugc.pid=p.id; ugc.pname=p.title||""; ugc.plan=null; sbS.mode="ugc"; location.hash="#scenes"; setTimeout(()=>{ picsDraw(); if(SBL) sbDraw(); const b=$("sbBox"); if(b) b.scrollIntoView({behavior:"smooth",block:"start"}); },400); };
     const up=el("button","btn ghost",p.image_path?"📷 Change photo":"📷 Add photo"); up.type="button"; up.onclick=()=>fi.click();
     fi.onchange=async()=>{ const f=fi.files[0]; if(!f) return; up.disabled=true; up.textContent="Saving…"; const er=await mpPhoto(p.id, f); if(er){ up.disabled=false; up.textContent="📷 Add photo"; mkErr(er); return; } toast("Photo saved ✓"); loadMine(); };
     const rm=el("button","btn ghost","🗑 Remove"); rm.type="button"; rm.onclick=async()=>{ if(!rm.dataset.sure){ rm.dataset.sure="1"; rm.textContent="Tap again to remove"; setTimeout(()=>{ rm.dataset.sure=""; rm.textContent="🗑 Remove"; },4000); return; }
@@ -4020,11 +4020,11 @@ function sbVal(k){ const cap=SBL.captures.find(c=>c[0]===sbS.cap);
 function sbNext(k){ const i=SB_STEPS.findIndex(x=>x[0]===k); const nx=SB_STEPS.slice(i+1).find(x=>!sbVal(x[0])); sbS.open = nx ? nx[0] : null; }
 function sbDraw(){
   const box=$("sbBox"); box.innerHTML="";
-  const tabs=el("div","chips sb-chips"); [["scene","🎬 Build a scene"],["ugc","🛍️ UGC Brief"]].forEach(([k,t])=>{ const b=el("button","chip",t); b.type="button"; b.setAttribute("aria-pressed",String((sbS.mode||"scene")===k)); b.onclick=()=>{ sbS.mode=k; sbDraw(); }; tabs.append(b); });
-  const qp=el("button","chip","⚡ Quick picks: 300+ ready ideas ↓"); qp.type="button"; qp.onclick=()=>{ const h=$("quickPicks"); if(h) h.scrollIntoView({behavior:"smooth",block:"start"}); }; tabs.append(qp); box.append(tabs);
+  { const qp=$("quickPicks"); if(qp){ let n=qp; while(n){ if(n.id!=="sceneToday"||n.childElementCount) n.hidden=false; n=n.nextElementSibling; } } }
   if(sbS.mode==="ugc"){ ugcDraw(box); return; }
   if(sbS.open===undefined) sbS.open="where";
-  const top=el("div","sb-row"); const intro=el("p","tiny","Put "+(scWho?scWho.name:"your character")+" anywhere. Pick a place, then add as much or as little as you like."); intro.style.margin="0"; top.append(intro);
+  const top=el("div","sb-row"); const intro=el("p","tiny","Put "+(scWho?scWho.name:"your character")+" anywhere. Pick a place, then add as much or as little as you like. "); intro.style.margin="0";
+  const qp=el("a",null,"Or use a ready idea ↓"); qp.href="#quickPicks"; qp.style.fontWeight="700"; qp.onclick=e=>{ e.preventDefault(); const h=$("quickPicks"); if(h) h.scrollIntoView({behavior:"smooth",block:"start"}); }; intro.append(qp); top.append(intro);
   const sur=el("button","btn ghost","🎲 Surprise me"); sur.type="button"; sur.style.cssText="padding:6px 10px;font-size:13px"; sur.onclick=()=>{ sbSurprise(); sbS.open=null; sbDraw(); }; top.append(sur);
   if(sbVal("where")){ const clr=el("button","btn ghost","Start over"); clr.type="button"; clr.style.cssText="padding:6px 10px;font-size:13px"; clr.onclick=()=>{ Object.assign(sbS,{ place:null, cap:null, moment:"", mood:null, vibe:null, outfit:null, outfitText:"", story:"", edit:{}, open:"where", last:null }); sbDraw(); }; top.append(clr); }
   box.append(top);
@@ -4100,6 +4100,7 @@ async function ugcCall(body){ const { data } = await sb.auth.getSession(); const
   const r=await fetch(SB_URL+"/functions/v1/ugc-brief",{ method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer "+tok, apikey:SB_KEY }, body:JSON.stringify(body) });
   return r.json().catch(()=>({ error:"Couldn't reach the brief writer. Tap again." })); }
 function ugcDraw(box){
+  const qp=$("quickPicks"); if(qp){ let n=qp; while(n){ n.hidden=true; n=n.nextElementSibling; } }
   box.append(el("h2",null,"🛍️ UGC Brief"), el("p","tiny","Paste what the brand asked for, pick the product, and get 3 hooks plus a shot list starring your character holding the real product. Then make the pictures, or the whole video."));
   const who=el("p","tiny"); who.style.fontWeight="700"; who.textContent=scWho?"Starring: "+scWho.name+" (change who at the top of this page)":"Pick who's starring at the top of this page."; box.append(who);
   const step=t=>box.append(el("h3","sb-step",t));
@@ -5583,7 +5584,10 @@ function picsDraw(){
   const sw=el("div","pics-sw"), tab=(t,s,on,fn)=>{ const b=el("button",null); b.type="button"; b.setAttribute("aria-pressed",String(on)); b.append(el("b",null,t),el("small",null,s)); b.onclick=fn; sw.append(b); };
   const go=h=>()=>{ picsOwn=false; if(location.hash==="#"+h) picsDraw(); else location.hash="#"+h; };
   if(toon){ tab("🧸 Kids ideas","Made for cartoon kids",!picsOwn,()=>{ picsOwn=false; picsDraw(); }); tab("✏️ My own idea","Type it yourself",picsOwn===true,()=>{ picsOwn=true; picsDraw(); }); }
-  else { tab("🎬 Build a scene","Put her anywhere",!picsOwn&&v==="scenes",go("scenes")); tab("🖼 Looks","Samples you can see",!picsOwn&&v==="drops",go("drops")); }
+  else { const mode=m=>()=>{ sbS.mode=m; picsOwn=false; if(location.hash==="#scenes"){ picsDraw(); if(SBL) sbDraw(); } else location.hash="#scenes"; };
+    tab("🎬 Build a scene","Put her anywhere",!picsOwn&&v==="scenes"&&sbS.mode!=="ugc",mode("scene"));
+    tab("🛍️ UGC Brief","A brand's brief, your product",!picsOwn&&v==="scenes"&&sbS.mode==="ugc",mode("ugc"));
+    tab("🖼 Looks","Samples you can see",!picsOwn&&v==="drops",go("drops")); }
   if(!toon) tab("👗 Outfit swap","Wear an outfit you saw",picsOwn==="outfit",()=>{ picsOwn="outfit"; picsDraw(); });
   p.append(sw); box.append(p);
   if(picsOwn==="outfit"){ picsOutfit(box); return; }
