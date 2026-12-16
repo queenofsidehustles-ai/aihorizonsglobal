@@ -369,11 +369,11 @@ Answer with JSON only: {"problem": null, "look": "..."${bring ? "" : `, "picks":
 
 "problem": null when the photo is usable. Otherwise one of: "no_face" (no clear human face), "many" (more than one person is prominent), "covered" (sunglasses, mask or hand hides the face), "blurry" (too dark or blurry), "child" (the person looks under 18). With a problem, leave look empty${bring ? "" : " and picks {}"}.
 
-"look": one paragraph, 90 to 150 plain words. Start with "A woman in her" or "A man in his" and the age range. Cover: face shape, skin tone and undertone, eyes and eye color, brows, nose, lips, hair (texture, color, length, how it is worn), facial hair, makeup, freckles or marks, glasses, piercings and jewelry (which side of the picture), and build if it shows. No clothes, background, camera or personality words.
+"look": one paragraph, 90 to 150 plain words. Start with "A woman in her" or "A man in his" and the age range. Cover: face shape, skin tone and undertone, eyes and eye color, brows, nose, lips, hair (texture, color, length, how it is worn), facial hair, makeup, freckles or marks, glasses, piercings${bring ? "" : " and jewelry"} (which side of the picture), and build if it shows. No clothes,${bring ? " necklaces, earrings, bracelets, hats," : ""} background, camera or personality words.
 
 ${bring ? "" : `"picks": the closest label for each key, copied exactly from these lists. Leave out a key you can't see.
 ${JSON.stringify(PICKS)}`}`;
-    const r = await askKie(a.key, { prompt: ask, image: `data:image/${m[1]};base64,${m[2]}`, ...(bring ? { models: ["gemini-3-6-flash-openai", "gpt-6-1-terra", "gemini-4-hydrogen-openai"], each: 30000, ms: 100000 } : {}) });
+    const r = await askKie(a.key, { prompt: ask, image: `data:image/${m[1]};base64,${m[2]}`, ...(bring ? { effort: "none" as const, each: 80000, ms: 120000 } : {}) });
     if (!r.ok) return out({ error: WHY[r.why], why: r.why });
     const text = r.text;
     let got: { problem?: string | null; look?: string; picks?: Record<string, unknown> } | null = null;
@@ -554,6 +554,7 @@ ${JSON.stringify(PICKS)}`}`;
       if (changes) job.changes = changes;
       if (mode === "change") { if (!changes) return out({ error: "Tell me what to change." }, 400); prompt = kid ? kidChange(c, changes) : changePrompt(c, changes); }
       else { prompt = (kid ? kidSheet(c) : sheetPrompt(c)) + (changes ? `\n${isMan(c.lock) ? "His" : "Her"} look includes these changes: ${changes}.` : ""); ratio = "16:9"; }
+      if (brought) prompt += `\nThe attached picture may show ${c.name} dressed up. Leave out any hat, necklace, bracelet, watch and big earrings from it, so every later outfit can bring its own. Small plain stud earrings are fine.`;
       if (kid) job.category = "kid";
       else if (isTwin(c)) { const f = await signed("scene-pictures", c.face_path!); if (f) { images.push(f); prompt = prompt.replaceAll("attached picture", "first attached picture") + twinRef(c) + (changes ? ` The only differences from the photo are the changes asked for: ${changes}.` : ""); } }
     } else {

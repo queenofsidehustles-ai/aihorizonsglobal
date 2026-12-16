@@ -1065,7 +1065,7 @@ details.rd-step>summary,details.rd-more>summary{cursor:pointer;min-height:44px;d
         <p class="tiny" style="margin:0 0 12px">Best: facing the camera, good light, no sunglasses, nobody else in it.</p>
         <label style="display:flex;gap:8px;align-items:flex-start;font-size:14px;margin:8px 0 14px"><input type="checkbox" id="cbBrOk" style="margin-top:3px"> <span>This is a picture AI made, or my own photo, of an adult. It isn't a celebrity or someone else's photo.</span></label>
         <button class="btn" type="button" id="cbBrGo">📥 Bring them in</button>
-        <p class="tiny" id="cbBrSay" aria-live="polite" style="margin:8px 0 0">About 5¢ of your kie.ai credits, and about 2 minutes.</p>
+        <p class="tiny" id="cbBrSay" aria-live="polite" style="margin:8px 0 0">About 5¢ of your kie.ai credits. It takes 2 to 4 minutes.</p>
         <details class="mk-alt" style="margin-top:10px"><summary>I have a character sheet too (optional)</summary>
           <p class="tiny" style="margin:6px 0">Add it here and we'll use yours. Nothing new is made, so there's no picture cost.</p>
           <input id="cbBrSheet" type="file" accept="image/jpeg,image/png,image/webp" aria-label="Character sheet" style="display:block;margin:4px 0 8px">
@@ -3111,7 +3111,7 @@ async function cbBring(btn){
     if(sheet){ const blob=await (await fetch(await cbShrink(sheet,2048))).blob(), path=me.id+"/"+crypto.randomUUID(), up=await sb.storage.from("character-sheets").upload(path, blob, { contentType:"image/jpeg", upsert:true });
       const q=up.error||(await sb.from("characters").update({ sheet_path:path }).eq("id", cid)).error; if(q) await sb.from("characters").update({ status:"draft" }).eq("id", cid); }
     await cbFetch(); const c=cbChars.find(x=>x.id===cid)||{ id:cid, name };
-    const ok=c.sheet_path || await sheetFromFace(c, t=>say("Step 3 of 3: making the character sheet. "+(t||"")));
+    const ok=c.sheet_path || await sheetFromFace(c, t=>say("Step 3 of 3: making the character sheet. You can use the rest of the studio while you wait. "+(t||"")));
     $("cbBrName").value=""; $("cbBrFace").value=""; $("cbBrSheet").value=""; $("cbBrOk").checked=false; $("cbBrPic").hidden=true;
     if(ok){ say("Done ✓ "+name+" is ready."); castDone(cid); }
     else { say(name+" is saved. The sheet isn't made yet."); if(curPane==="builder") castGo(cid); else mkOk(name+" is saved. One more step: the sheet.","Finish "+name+" →",()=>castGo(cid)); }
