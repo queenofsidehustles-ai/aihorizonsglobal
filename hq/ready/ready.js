@@ -111,7 +111,7 @@ async function one(m){
       const r=el("div","rd-btns"), bt=(n,fn)=>{ const b=el("button","btn ghost",n); b.type="button"; b.disabled=!!busy[key]; b.onclick=fn; r.append(b); return b; };
       if(l.st&&l.st.w&&!l.url) t.append(el("p","tiny",cap(l.st.w)+"."));
       const kb=bt("✨ Shop the Closet",()=>shop(l)); kb.classList.remove("ghost");
-      bt("🎲 Surprise me",async e=>{ const b=e&&e.currentTarget; if(b) b.disabled=true; const q=await STY.surprise(star,m,i,man(star)).catch(()=>null); if(!here()||busy[key]) return; fresh(l); if(q) l.st=q; else l.n=other(kinds(m,star)[i].length,l.n); save(); C.hidden=true; drawLooks(); });
+      bt("🎲 Surprise me",async e=>{ const b=e&&e.currentTarget; if(b) b.disabled=true; const q=await STY.surprise(star,m,i,man(star),shelfOf(m,star)).catch(()=>null); if(!here()||busy[key]) return; fresh(l); if(q&&q.ph){ l.own=1; l.cl=q.ph; } else if(q) l.st=q; else l.n=other(kinds(m,star)[i].length,l.n); save(); C.hidden=true; drawLooks(); });
       const X=el("details","rd-more"), xs=el("summary",null,"🎨 More choices"), xr=el("div","rd-btns"); X.open=more.has(i); X.ontoggle=()=>{ X.open?more.add(i):more.delete(i); }; X.append(xs,xr);
       const cb=bt("🎨 Pick a color",()=>{ const o=c.querySelector(".rd-cols"); if(o){ o.remove(); return; } const w=el("div","rd-cols"); R.colors.forEach(([n,v])=>{ const b=el("button","chip",n); b.type="button"; b.setAttribute("aria-pressed",String(l.color===v)); b.onclick=()=>{ const own=l.own, f=l.file, cl=l.cl, st=l.st&&l.st.w?l.st:null; fresh(l); if(own&&(f||cl)){ l.own=1; l.file=f; l.cl=cl; } l.st=st; l.color=v; save(); drawLooks(); }; w.append(b); }); X.append(w); }); cb.title="Keep this outfit, change its color"; xr.append(cb); if(l.own && !l.file && !l.cl) cb.hidden=true;
       const up=el("label","btn ghost","📷 Use my own outfit"), fi=el("input"); fi.type="file"; fi.accept="image/*"; fi.hidden=true; fi.disabled=!!busy[key]; up.append(fi); xr.append(up);
@@ -125,7 +125,7 @@ async function one(m){
   const shop=l=>{ if(busy[key]) return; const n=x.looks.indexOf(l), tg=STY.tagsFor(m,n), done=()=>{ save(); C.hidden=true; C.innerHTML=""; drawLooks(); L.scrollIntoView({behavior:"smooth",block:"start"}); };
     C.hidden=false; C.innerHTML=""; const h=el("div","rd-chead"), H=el("div"); h.append(el("h3",null,"✨ The Closet"+(x.looks.length>1?" · Look "+(n+1):""))); const cx=el("button","btn ghost","✕ Close"); cx.type="button"; cx.onclick=()=>{ C.hidden=true; C.innerHTML=""; LG.scrollIntoView({behavior:"smooth",block:"nearest"}); }; h.append(cx); C.append(h, el("p","tiny","Tap the one you love. "+star.name+" wears it next. Looking is always free."), H);
     STY.panel(H,{ c:star, man:man(star), tags:tg.length?tg:[m.men&&m.men[n]==="polo"?"casual":"lounge"], moment:m.t+", "+m.places[x.place].slice(0,70), calm:m.c==="faith"||m.c==="biz", now:l.st&&l.st.t, photos:closetFor(m,star).length?b=>photos(b,m,star,l.cl,q=>{ fresh(l); l.own=1; l.cl=q.id; done(); }):null,
-      onPick:q=>{ fresh(l); l.st=q; done(); }, onJob:j=>{ fresh(l); l.st={ t:"A look you already made", w:"" }; l.job=j.id; l.url=j.url; done(); } });
+      shelf:shelfOf(m,star), onPhoto:id=>{ fresh(l); l.own=1; l.cl=id; done(); }, onPick:q=>{ fresh(l); l.st=q; done(); }, onJob:j=>{ fresh(l); l.st={ t:"A look you already made", w:"" }; l.job=j.id; l.url=j.url; done(); } });
     C.scrollIntoView({behavior:"smooth",block:"start"}); };
   const todo=()=>x.looks.filter(l=>!l.url);
   const foot=()=>{ if(!here()) return; F.innerHTML=""; const n=todo().length, need=todo().reduce((a,l)=>a+(l.own?OWN_CR:OUT_CR),0), total=need+FILM_CR; const b=el("button","btn rd-go"); b.type="button";
@@ -194,7 +194,7 @@ async function stage(){
     T.append(pic,d); if(fb.isConnected) FIN.panel(fb,{ c:star, key:"stage:"+star.id, kind:"worn", outfit:()=>q?q.w:S.l.w||"", moment:()=>(S.l&&S.l.o||[]).join(", ") }); if(S.url) T.append(videos()); }
   const choose=()=>{ S.url=""; S.hold=0; S.job=null; save(); draw(); T.scrollIntoView({behavior:"smooth",block:"start"}); }, wait=()=>{ if(!busy[key]) return false; toast("One moment. "+star.name+"'s look is still being made."); return true; };
   stageAgain={ k:key }; draw();
-  STY.panel(H,{ c:star, man:mn, stage:1, photos:!closetFor(null,star).length?null:b=>photos(b,null,star,S.cl,q=>{ if(wait()) return; S.l=null; S.cl=q.id; choose(); }), onPick:l=>{ if(wait()) return; S.cl=""; S.l=l; choose(); }, onJob:j=>{ if(wait()) return; S.cl=""; S.l={ t:"A look you already made", w:"", o:[] }; choose(); S.job=j.id; S.url=j.url; save(); draw(); } });
+  STY.panel(H,{ c:star, man:mn, stage:1, photos:!closetFor(null,star).length?null:b=>photos(b,null,star,S.cl,q=>{ if(wait()) return; S.l=null; S.cl=q.id; choose(); }), shelf:shelfOf(null,star), onPhoto:id=>{ if(wait()) return; S.l=null; S.cl=id; choose(); }, onPick:l=>{ if(wait()) return; S.cl=""; S.l=l; choose(); }, onJob:j=>{ if(wait()) return; S.cl=""; S.l={ t:"A look you already made", w:"", o:[] }; choose(); S.job=j.id; S.url=j.url; save(); draw(); } });
   if(S.job&&!busy[key]){ await settle(); tell(); }
 }
 // Someone else on this page may already be watching the job (the Studio picks up unfinished ones by itself). Then just wait for the answer.
@@ -203,6 +203,8 @@ async function follow(id){ if(!mkWatching.has(id)) return mkWait(id,null,true);
 // The outfits with a picture ready, hers or his. Not for workouts: nobody does squats in a gown.
 const closetFor=(m,c)=>(m&&m.c==="move")||!window.CLOSET?[]:CLOSET.list.filter(q=>(q.g==="m")===!!man(c)&&closetPic(q.id));
 // The outfits with real pictures, by style.
+// The same outfits, in the shape the stylist looks through.
+const shelfOf=(m,c)=>closetFor(m,c).filter(q=>q.m).map(q=>{ const [s,o,cc,v]=q.m.split("|"); return { id:"ph:"+q.id, ph:q.id, src:closetPic(q.id), g:q.g||"w", t:q.t, w:q.w, s, o:o.split(","), c:cc.split(","), v:+v, a:"a", k:"photo" }; });
 const inStyle=(q,k)=>k==="all"||(k==="hot"?!!q.n:q.s===k);
 let photoStyle=""; function photos(box,m,c,now,pick){ const all=closetFor(m,c); if(!all.length) return false; if(!photoStyle) photoStyle=m&&m.c==="faith"?"sun":"hot"; if(!all.some(q=>inStyle(q,photoStyle))) photoStyle="all";
   const draw=()=>{ box.innerHTML=""; const ch=el("div","chips"); [...CLOSET.styles.filter(([k])=>all.some(q=>inStyle(q,k))),["all","See all"]].forEach(([k,t])=>{ const b=el("button","chip",t); b.type="button"; b.setAttribute("aria-pressed",String(k===photoStyle)); b.onclick=()=>{ photoStyle=k; draw(); }; ch.append(b); }); box.append(ch);
