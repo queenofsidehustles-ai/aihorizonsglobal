@@ -2124,12 +2124,12 @@ function route(){
 }
 // The Ready-made videos page loads its own two files the first time it's opened.
 let readyP=null, finP=null;
-const addJs=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.src=f+"?v=20261216t"; t.onload=ok; t.onerror=no; document.head.append(t); });
+const addJs=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.src=f+"?v=20261216z2"; t.onload=ok; t.onerror=no; document.head.append(t); });
 const finLoad=()=>finP||(finP=addJs("ready/finish.js").catch(()=>{ finP=null; throw 0; })); // Complete My Look, loaded once, where it's first needed
 // Its box on Make pictures. If it can't load, the page works as before.
 function finBox(host,o){ finLoad().then(()=>{ if(host.isConnected) FIN.panel(host,o); },()=>{}); }
 const finSend=async(c,key)=>window.FIN?FIN.send(c,key,"photo"):{};
-function readyGo(arg){ const add=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.src=f+"?v=20261216t"; t.onload=ok; t.onerror=no; document.head.append(t); });
+function readyGo(arg){ const add=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.src=f+"?v=20261216z2"; t.onload=ok; t.onerror=no; document.head.append(t); });
   if(!readyP) readyP=add("ready/data.js").then(()=>add("ready/closet.js")).then(()=>add("ready/looks.js")).then(()=>add("ready/sketch.js")).then(()=>add("ready/stylist.js")).then(finLoad).then(()=>add("ready/ready.js")); readyP.then(()=>{ if(curPane==="ready") window.readyOpen(arg); },()=>{ readyP=null; $("rdBox").textContent="Couldn't load this page. Refresh and try again."; }); }
 window.addEventListener("hashchange", () => { if(me) route(); });
 
