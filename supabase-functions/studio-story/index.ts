@@ -309,22 +309,33 @@ async function launch(key: string, uid: string, kind: Kind, slot: string, about:
   const why = kieWhy(r.code, r.msg); await put({ status: "failed", error: why });
   return { error: why, detail: `kie.ai said: ${r.code} ${r.msg}`.slice(0, 200) };
 }
+// The page has kie.ai's number for a job but our record doesn't. It's only trusted when no other job here uses it and kie.ai knows it on this key.
+async function taskOk(key: string, uid: string, tid: string): Promise<"yes" | "no" | "later"> {
+  const { count, error } = await db.from("story_jobs").select("id", { count: "exact", head: true }).eq("user_id", uid).eq("task_id", tid);
+  if (error || count == null) return "later";
+  if (count) return "no";
+  const r = await kie(key, `/jobs/recordInfo?taskId=${encodeURIComponent(tid)}`);
+  if (!r.sure || [401, 402, 429].includes(r.code) || r.code >= 500) return "later"; // no clear answer about this job
+  return r.code === 200 && r.data?.state && (!r.data.taskId || String(r.data.taskId) === tid) ? "yes" : "no";
+}
 // Is it ready? Each step (kie.ai → our storage → her card) is kept, so a problem only repeats the step that broke.
 async function settle(key: string, uid: string, kind: Kind, slot: string, a: Record<string, unknown>, about: Record<string, unknown>, to: { bucket: string; path: (job: string) => string; link: (path: string) => PromiseLike<{ error: { message: string } | null }>; url: () => Promise<string | null> }): Promise<Record<string, unknown>> {
   const tid = clip(a.task_id, 120), jid = UUID.test(String(a.job_id || "")) ? String(a.job_id) : "";
   const mine = () => db.from("story_jobs").select(JOB).eq("user_id", uid).eq("kind", kind).eq("slot", slot);
   let q = jid ? await mine().eq("id", jid).maybeSingle() : tid ? await mine().eq("task_id", tid).order("created_at", { ascending: false }).limit(1).maybeSingle() : await mine().in("status", OPEN).maybeSingle();
-  if (q.error) return { status: "working", note: "We couldn't check just now. Trying again." };
+  const wait = { status: "working", note: "We couldn't check just now. Trying again." };
+  if (q.error) return wait;
   let j = q.data as Job | null;
-  if (!j && tid) { // started by a page opened before this was built, or its number wasn't saved: keep it from here on
-    const { data: o } = await mine().in("status", OPEN).maybeSingle();
-    if (o && !(o as Job).task_id) { await db.from("story_jobs").update({ task_id: tid, status: "working", updated_at: now() }).eq("id", (o as Job).id); j = { ...(o as Job), task_id: tid, status: "working" }; }
-    else if (!o) {
-      // Only a job kie.ai really has on this key, and that isn't already filed under another scene.
-      const { count } = await db.from("story_jobs").select("id", { count: "exact", head: true }).eq("user_id", uid).eq("task_id", tid);
-      const r = count ? null : await kie(key, `/jobs/recordInfo?taskId=${encodeURIComponent(tid)}`);
-      if (r && !r.sure) return { status: "working", note: "We couldn't check just now. Trying again." };
-      if (!r || r.code !== 200 || !r.data?.state || (r.data?.taskId && String(r.data.taskId) !== tid)) return { error: "Unknown " + THING(kind) + "." };
+  if (tid && (!j || (!j.task_id && OPEN.includes(j.status)))) { // started by a page opened before this was built, or its number wasn't saved: keep it from here on
+    let o = j;
+    if (!o) { const { data, error } = await mine().in("status", OPEN).maybeSingle(); if (error) return wait; o = data as Job | null; }
+    const sure = o?.task_id ? "no" : await taskOk(key, uid, tid); if (sure === "later") return wait;
+    if (o && sure === "yes") {
+      const { error } = await db.from("story_jobs").update({ task_id: tid, status: "working", error: null, updated_at: now() }).eq("id", o.id).is("task_id", null).in("status", OPEN);
+      if (error) { console.log("story_jobs number not saved", o.id, error.message); return wait; } // the page still has it, so the next check tries again
+      const { data: k, error: ke } = await mine().eq("id", o.id).maybeSingle(); if (ke || !k) return wait; j = k as Job; // read back: another tab may have got here first
+    } else if (!o) {
+      if (sure === "no") return { error: "Unknown " + THING(kind) + "." };
       const { data: n } = await db.from("story_jobs").insert({ user_id: uid, kind, slot, ...about, task_id: tid, status: "working" }).select(JOB).maybeSingle(); j = n as Job | null; }
   }
   if (!j && jid && !tid) { const { data: o, error: oe } = await mine().in("status", OPEN).maybeSingle(); if (oe) return { status: "working", note: "We couldn't check just now. Trying again." }; j = o as Job | null; } // her tap joined one that was already going
