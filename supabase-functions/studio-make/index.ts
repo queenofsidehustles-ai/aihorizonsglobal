@@ -503,7 +503,8 @@ ${JSON.stringify(PICKS)}`}`;
       const faces = await closeUps(a.faces), body = faces.length && /^[0-9a-f]{12}$/.test(String(a.faces || "")) ? await signed("character-sheets", `${uid}/ready2-${c.id}-${a.faces}-full`) : null;
       images = body ? [body, ...faces] : [...faces, u]; const outfit = clip(a.outfit, 400), color = clip(a.color, 40); let own = false, orig = "";
       // "Keep original": her makeup and earrings come from the picture she started from, because her sheet is made plain.
-      const keeps = wantsOriginal(look.fin, isMan(c.lock)), wants = [keeps.face ? (isMan(c.lock) ? "grooming" : "makeup") : "", keeps.ears ? "earrings" : ""].filter(Boolean).join(" and ");
+      const keeps = wantsOriginal(look.fin, isMan(c.lock)); if (!look.fin.ears && /\b(earrings?|hoops|studs)\b/i.test(outfit)) keeps.ears = false; // the outfit brings its own
+      const wants = [keeps.face ? (isMan(c.lock) ? "grooming" : "makeup") : "", keeps.ears ? "earrings" : ""].filter(Boolean).join(" and ");
       if (wants && c.face_path && !isTwin(c)) { const first = await signed("scene-pictures", c.face_path); if (first && !images.includes(first)) { images.push(first); orig = `\nPicture ${images.length} is ${c.name}'s original picture. Use it ONLY to copy ${pron(c).his} ${wants}${keeps.ears ? " (the earrings only if the outfit doesn't name its own)" : ""}. Never copy its clothes, necklace, background, light or pose.`; } }
       if (a.outfit_image) {
         const o = dataPic(a.outfit_image, 2000, "outfit picture"); if ("error" in o) return out({ error: o.error }, 400);
