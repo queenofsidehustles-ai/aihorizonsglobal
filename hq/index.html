@@ -3099,7 +3099,8 @@ async function cbBring(btn){
   try{
     // Looked at first, so a picture we can't use never leaves a half-made character behind.
     btn.textContent="Working…"; say("Step 1 of "+steps+": looking at the picture and writing the profile");
-    const image=await cbShrink(face,1600), look=await cbMake({ action:"read_photo", kind:"start", image });
+    const image=await cbShrink(face,1600), t0=Date.now(), tick=setInterval(()=>say("Step 1 of "+steps+": looking at the picture and writing the profile… "+Math.round((Date.now()-t0)/1000)+"s"),1000);
+    let look; try{ look=await cbMake({ action:"read_photo", kind:"bring", image:await cbShrink(face,1024) }); } finally { clearInterval(tick); }
     if(!look.ok) throw new Error(look.error||"We couldn't look at that picture. Check your internet and tap again.");
     say("Step 2 of "+steps+": saving "+name);
     const { data:row, error }=await sb.from("characters").insert({ name, lock:look.look, start_prompt:"Vertical full-body portrait. Head to feet fully in frame. Looking at the camera with a natural, confident expression.\n\n"+look.look, status:sheet?"kept":"draft" }).select("id").single();

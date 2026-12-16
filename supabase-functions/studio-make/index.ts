@@ -362,18 +362,18 @@ Deno.serve(async (req) => {
     const m = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(String(a.image || ""));
     if (!m) return out({ error: "Pick a photo." }, 400);
     if (m[2].length < 7000 || m[2].length > 7 * 1024 * 1024) return out({ error: "That photo is too small or too big. Try another." }, 400);
-    const start = a.kind === "start";
+    const bring = a.kind === "bring", start = a.kind === "start" || bring; // bring: an influencer she already has. Only the words are needed, so the question is short and quick.
     const ask = `${start ? "A member uploaded this picture (their own photo, or one AI made) as the starting point for a new, made-up character." : "A member uploaded this photo of themselves to make their own digital twin."} Write down only what is visible, so an image generator can match it. Do not name or identify the person and do not guess ethnicity. Be accurate, not flattering.
 
-Answer with JSON only: {"problem": null, "look": "...", "picks": {...}}
+Answer with JSON only: {"problem": null, "look": "..."${bring ? "" : `, "picks": {...}`}}
 
-"problem": null when the photo is usable. Otherwise one of: "no_face" (no clear human face), "many" (more than one person is prominent), "covered" (sunglasses, mask or hand hides the face), "blurry" (too dark or blurry), "child" (the person looks under 18). With a problem, leave look empty and picks {}.
+"problem": null when the photo is usable. Otherwise one of: "no_face" (no clear human face), "many" (more than one person is prominent), "covered" (sunglasses, mask or hand hides the face), "blurry" (too dark or blurry), "child" (the person looks under 18). With a problem, leave look empty${bring ? "" : " and picks {}"}.
 
 "look": one paragraph, 90 to 150 plain words. Start with "A woman in her" or "A man in his" and the age range. Cover: face shape, skin tone and undertone, eyes and eye color, brows, nose, lips, hair (texture, color, length, how it is worn), facial hair, makeup, freckles or marks, glasses, piercings and jewelry (which side of the picture), and build if it shows. No clothes, background, camera or personality words.
 
-"picks": the closest label for each key, copied exactly from these lists. Leave out a key you can't see.
-${JSON.stringify(PICKS)}`;
-    const r = await askKie(a.key, { prompt: ask, image: `data:image/${m[1]};base64,${m[2]}` });
+${bring ? "" : `"picks": the closest label for each key, copied exactly from these lists. Leave out a key you can't see.
+${JSON.stringify(PICKS)}`}`;
+    const r = await askKie(a.key, { prompt: ask, image: `data:image/${m[1]};base64,${m[2]}`, ...(bring ? { models: ["gemini-3-6-flash-openai", "gpt-6-1-terra", "gemini-4-hydrogen-openai"], each: 30000, ms: 100000 } : {}) });
     if (!r.ok) return out({ error: WHY[r.why], why: r.why });
     const text = r.text;
     let got: { problem?: string | null; look?: string; picks?: Record<string, unknown> } | null = null;
