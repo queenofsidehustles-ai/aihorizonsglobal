@@ -13,7 +13,7 @@ const clip = (v: unknown, n: number) => String(v ?? "").replace(/\s+/g, " ").tri
 const VERSION = "s3", MAX_OUT = 2600, WAIT = 25000, KEEP_DAYS = 14;
 // Dollars per million tokens, in and out. Checked December 16, 2026.
 const PRICE: Record<string, [number, number]> = { "claude-haiku-5-5": [0.1, 0.5], "claude-sonnet-5-5": [2, 10] };
-const MAIN = "claude-haiku-5-5";
+const MAIN = "claude-sonnet-5-5"; // Monica picked Sonnet after the side-by-side, Dec 16, 2026
 export const costOf = (m: string, i: number, o: number) => { const p = PRICE[m] || PRICE["claude-sonnet-5-5"]; return (i * p[0] + o * p[1]) / 1e6; };
 
 const STYLES = "Snatched, Y2K, Matching Sets, Club Ready, Gen Z Cool, Festival, Baecation, Trendsetter, Street Luxe, Baddie, Quiet Luxury, Rich Auntie, Clean Girl, Soft Girl, Boss Chic, African Luxury, Fashion Week, Resort Luxury, Airport Chic, Date Night, Sunday Best, Athleisure, Denim and Casual, Western Glam, Red Carpet".split(", ");
