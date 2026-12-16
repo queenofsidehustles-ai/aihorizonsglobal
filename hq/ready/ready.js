@@ -16,8 +16,9 @@ const fits=m=>!(man() && m.w);
 const mixKey=(m,c)=>"dc_ready_"+(me&&me.id||"")+"_"+c.id+"_"+m.id;
 function mixOf(m,c){ let x=ls.get(mixKey(m,c),null); const K=kinds(m,c);
   if(!x || x.man!==man(c) || !Array.isArray(x.looks) || x.looks.length!==K.length || x.looks.some((l,i)=>!(l.n>=0 && l.n<K[i].length))) x={ man:man(c), place:pick(m.places.length), end:pick(m.ends.length+0), looks:K.map(k=>({ n:pick(k.length) })) };
+  x.looks.forEach(l=>{ if(l.cl && !closetOf(l.cl)){ l.cl=""; if(!l.job) l.own=0; else if(!l.st) l.st={ t:"A look you already made", w:"" }; } }); // an outfit taken out of the Closet: a fresh one takes its place, and a picture already paid for stays
   return x; }
-const closetOf=id=>id&&(window.CLOSET||{list:[]}).list.find(q=>q.id===id)||null, closetPic=id=>stills["closet · "+id]||(closetOf(id)||{}).p||"", placeOf=q=>q&&q.pl?{ place:q.pl }:{};
+const closetOf=id=>id&&(window.CLOSET||{list:[]}).list.find(q=>q.id===id)||null, closetPic=id=>stills["closet · "+id]||(closetOf(id)||{}).p||"", closetThumb=id=>closetPic(id).replace(/^media\/closet\/(?!t\/)/,"media/closet/t/"), placeOf=q=>q&&q.pl?{ place:q.pl }:{};
 // A look the stylist designed has words but no photo: the better engine, in a place that suits it.
 const SPOT={ evening:"an upscale rooftop lounge at night with warm lights", smart:"a stylish restaurant terrace in soft daylight", casual:"a beautiful city street in golden light", beach:"a luxury beach resort at sunset", church:"a bright elegant church foyer", winter:"a snowy city street with warm shop lights", sport:"a bright modern gym", lounge:"a beautiful sunlit living room", festive:"a glamorous holiday party", print:"an elegant Accra hotel courtyard at dusk" };
 const designed=l=>!!(l&&l.w&&l.k), best=l=>designed(l)?{ quality:"gpt", place:SPOT[(l.o||[])[0]]||SPOT.smart }:{}, costOf=l=>l.own||designed(l.st)?OWN_CR:OUT_CR;
@@ -178,7 +179,7 @@ let stageAgain=null;
 async function stage(){
   const box=$r(); box.innerHTML=""; stageAgain=null; const back=el("a","ca-back","← All Tap & Go videos"); back.href="#ready"; const p=el("div","panel rd-one st-page"); p.append(el("h1",null,"🎤 Ask the Stylist"), starring(stage)); box.append(back,p);
   if(!who){ p.append(el("p","tiny",chars.length?"Pick who's starring to begin.":"Make a character first, then come back here.")); return; }
-  const star=who, mn=man(star), key="stage:"+star.id, kept="dc_stage_"+me.id+"_"+star.id, S=Object.assign({ l:null, cl:"", job:null, url:"", hold:0 }, ls.get(kept,{})||{}), save=()=>ls.set(kept,{ l:S.l, cl:S.cl, job:S.job });
+  const star=who, mn=man(star), key="stage:"+star.id, kept="dc_stage_"+me.id+"_"+star.id, S=Object.assign({ l:null, cl:"", job:null, url:"", hold:0 }, ls.get(kept,{})||{}), save=()=>ls.set(kept,{ l:S.l, cl:S.cl, job:S.job }); if(S.cl && !closetOf(S.cl)){ S.cl=""; if(S.job) S.l={ t:"A look you already made", w:"", o:[] }; }
   const T=el("div","st-stage"), H=el("div"); p.append(T,H); const here=()=>p.isConnected; S.url=""; S.hold=0;
   const settle=async()=>{ if(!S.job||S.url) return; const rows=await recs([S.job]), j=rows&&rows[0]; S.hold=0; if(!rows) S.hold=1; else if(!j||j.status==="failed"||j.character_id!==star.id){ S.job=null; if(S.l&&!S.l.w) S.l=null; } else if(j.status==="done"&&j.result_path){ S.url=await shootUrl(j.result_path).catch(()=>"")||""; if(!S.url) S.hold=1; } else if(!busy[key]){ busy[key]="Still making it…"; draw(); const r=await follow(S.job); delete busy[key]; if(r&&r.url) S.url=r.url; else if(r&&r.status==="failed") S.job=null; else S.hold=1; } save(); };
   const tell=()=>{ if(here()) draw(); else if(stageAgain&&stageAgain.k===key) stage(); };
@@ -209,11 +210,11 @@ async function follow(id){ if(!mkWatching.has(id)) return mkWait(id,null,true);
 const closetFor=(m,c)=>(m&&m.c==="move")||!window.CLOSET?[]:CLOSET.list.filter(q=>(q.g==="m")===!!man(c)&&closetPic(q.id));
 // The outfits with real pictures, by style.
 // The same outfits, in the shape the stylist looks through.
-const shelfOf=(m,c)=>closetFor(m,c).filter(q=>q.m).map(q=>{ const [s,o,cc,v]=q.m.split("|"); return { id:"ph:"+q.id, ph:q.id, src:closetPic(q.id), g:q.g||"w", t:q.t, w:q.w, s, o:o.split(","), c:cc.split(","), v:+v, a:"a", k:"photo" }; });
+const shelfOf=(m,c)=>closetFor(m,c).filter(q=>q.m).map(q=>{ const [s,o,cc,v]=q.m.split("|"); return { id:"ph:"+q.id, ph:q.id, src:closetThumb(q.id), g:q.g||"w", t:q.t, w:q.w, s, o:o.split(","), c:cc.split(","), v:+v, a:"a", k:"photo" }; });
 const inStyle=(q,k)=>k==="all"||(k==="hot"?!!q.n:q.s===k);
-let photoStyle=""; function photos(box,m,c,now,pick){ const all=closetFor(m,c); if(!all.length) return false; if(!photoStyle) photoStyle=m&&m.c==="faith"?"sun":"hot"; if(!all.some(q=>inStyle(q,photoStyle))) photoStyle="all";
-  const draw=()=>{ box.innerHTML=""; const ch=el("div","chips"); [...CLOSET.styles.filter(([k])=>all.some(q=>inStyle(q,k))),["all","See all"]].forEach(([k,t])=>{ const b=el("button","chip",t); b.type="button"; b.setAttribute("aria-pressed",String(k===photoStyle)); b.onclick=()=>{ photoStyle=k; draw(); }; ch.append(b); }); box.append(ch);
-    const g=el("div","rd-cgrid"); all.filter(q=>inStyle(q,photoStyle)).forEach(q=>{ const b=el("button","rd-cl"); b.type="button"; b.setAttribute("aria-pressed",String(now===q.id)); const im=el("img"); im.src=closetPic(q.id); im.alt=""; im.loading="lazy"; b.append(im, el("b",null,q.t)); b.onclick=()=>pick(q); g.append(b); }); box.append(g); }; draw(); return true; }
+let photoStyle=""; function photos(box,m,c,now,pick){ const all=closetFor(m,c); if(!all.length) return false; if(!photoStyle) photoStyle=m&&m.c==="faith"?"sun":"all"; if(!all.some(q=>inStyle(q,photoStyle))) photoStyle="all";
+  const draw=()=>{ box.innerHTML=""; const ch=el("div","chips"); [["all","👗 All "+all.length],...CLOSET.styles.filter(([k])=>all.some(q=>inStyle(q,k)))].forEach(([k,t])=>{ const b=el("button","chip",t); b.type="button"; b.setAttribute("aria-pressed",String(k===photoStyle)); b.onclick=()=>{ photoStyle=k; draw(); }; ch.append(b); }); box.append(ch);
+    const g=el("div","rd-cgrid"); all.filter(q=>inStyle(q,photoStyle)).forEach(q=>{ const b=el("button","rd-cl"); b.type="button"; b.setAttribute("aria-pressed",String(now===q.id)); const im=el("img"); im.src=closetThumb(q.id); im.alt=""; im.loading="lazy"; b.append(im, el("b",null,q.t)); b.onclick=()=>pick(q); g.append(b); }); box.append(g); }; draw(); return true; }
 // Only the clothes go to the engine: the head of whoever models them is cut off, so her face can't slip in.
 async function closetClothes(id){ try{ const i=new Image(), u=URL.createObjectURL(await (await fetch(closetPic(id))).blob()); i.src=u; await i.decode(); const cut=(closetOf(id).cut||.155)*i.naturalHeight, c=draw(i,0,cut,i.naturalWidth,i.naturalHeight-cut,1400); URL.revokeObjectURL(u); return c.toDataURL("image/jpeg",.9); }catch(e){ return ""; } }
 const fresh=l=>{ l.st=null; l.cl=""; l.url=""; l.job=null; l.hold=0; l.wait=0; l.own=0; l.file=null; l.color=""; l.say=""; };
