@@ -81,7 +81,7 @@ function panel(host,o){
       if(my!==busy) return; busy=0; if(!live()||tab!=="you"||!g.isConnected) return; sb2.disabled=mb.disabled=more.disabled=false; sb2.textContent="✨ Style "+him; g.querySelectorAll(".st-wait").forEach(x=>x.remove());
       if(res.ok){ list=fresh; sawIt(c,fresh); custom=true; more.hidden=false; } else { custom=false; list=again===1?list:[]; lib(t,1); say(res.error||WHYNOT[res.fallback]||""); if(isHost&&res.fallback==="nokey") say("Only you see this: the Claude key isn't connected yet, so these are the best matches from the Closet."); } };
     more.onclick=()=>{ if(custom) go(1); else { lib(text.trim()); hd.scrollIntoView({behavior:"smooth",block:"start"}); } };
-    const st=styleCard(()=>{ if(busy||custom) return; const out=new Set(list.map(idOf)); k.seen=k.seen.filter(x=>!out.has(x)); list=[]; lib(text.trim()); }); // changing her style deals again; the looks it replaces don't count as seen body.append(st);
+    const st=styleCard(()=>{ if(busy||custom) return; const out=new Set(list.map(idOf)); k.seen=k.seen.filter(x=>!out.has(x)); list=[]; lib(text.trim()); }); /* changing her style deals again: the looks it replaces don't count as seen */ body.append(st);
     title(o.tags&&o.tags.length?"Picked for "+c.name+" and this video":"Picked for "+c.name); if(list.length&&!custom) show(list); else { custom=false; lib(text.trim()); }
   }
   // ---- her style card
