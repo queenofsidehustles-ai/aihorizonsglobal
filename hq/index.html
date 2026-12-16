@@ -621,7 +621,8 @@ html.dk .sb-tile,html.dk .sb-wopt,html.dk .qp-wrap{background:#242424;color:#f5f
 .ia-bar{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;background:#ffd84d;color:#241a00;font:700 15px/1.4 system-ui;padding:10px 14px}.ia-bar button{border:0;border-radius:999px;background:#241a00;color:#fff;font:700 15px system-ui;padding:9px 18px;min-height:40px;cursor:pointer}
 .ia-ov{position:fixed;inset:0;z-index:10060;background:rgba(10,6,14,.8);display:grid;place-items:center;padding:18px}.ia-box{background:#fff;color:#241a2b;border-radius:18px;padding:20px;max-width:440px;font:500 17px/1.5 system-ui}.ia-box h2{margin:0 0 8px;color:#241a2b;font-size:22px}.ia-box li{margin:6px 0}.ia-box .tiny{color:#5f5563}.ia-box .btn.ghost{color:#8f1a5f}
 .rd-btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.rd-btns .btn{min-height:44px;padding:8px 14px;font-size:15px;display:inline-flex;align-items:center;cursor:pointer}
-.rd-show h2,.rd-one h2{margin-top:0}.rd-row{display:flex;gap:12px;overflow-x:auto;padding:4px 2px 10px;scroll-snap-type:x proximity}.rd-row figure{margin:0;flex:0 0 150px;scroll-snap-align:start}.rd-row figcaption{font-weight:700;font-size:14px;margin-top:6px}
+.nm-say{background:#fff1d6;color:#4a2c00;border:1.5px solid #d99a2b;border-radius:12px;padding:10px 12px;margin:4px 0 10px;font-size:14px;line-height:1.45}.nm-say .chips{margin-top:8px}.nm-say[hidden]{display:none}
+.rd-show h2,.rd-one h2{margin-top:0}.rd-row{display:flex;gap:12px;overflow-x:auto;padding:4px 2px 10px;scroll-snap-type:x proximity}.rd-row figure{margin:0;flex:0 0 150px;scroll-snap-align:start}.rd-row figcaption{font-weight:700;font-size:14px;margin-top:6px}.rd-row figcaption small{display:block;font-weight:500;font-size:13px}.rd-own{border:0;background:none;padding:8px 0;min-height:36px;font:inherit;font-size:13px;font-weight:700;color:inherit;text-decoration:underline;cursor:pointer}
 .rd-tile{position:relative;display:block;width:150px;aspect-ratio:9/16;border:0;border-radius:14px;overflow:hidden;background:#2a1c30;padding:0;cursor:pointer;flex:none}.rd-tile img{width:100%;height:100%;object-fit:cover;display:block}.rd-play{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:52px;height:52px;border-radius:50%;background:rgba(20,8,24,.72);color:#fff;display:grid;place-items:center;font-size:20px;padding-left:4px}
 .rd-top{position:relative}.rd-has{position:absolute;left:8px;bottom:8px;background:rgba(20,8,24,.78);color:#fff;border:0;cursor:pointer;border-radius:999px;padding:8px 14px;min-height:36px;font:700 13px system-ui}.rd-has:hover{background:#b3126e}.rd-find{width:100%;max-width:420px;box-sizing:border-box;font:inherit;font-size:16px;padding:12px 14px;border-radius:12px;margin:0 0 12px}.rd-card[hidden]{display:none}.rd-best{font-weight:700;margin:14px 0 0}.rd-who{margin:6px 0 16px;display:grid;gap:6px;max-width:420px}.rd-cats{margin-bottom:14px}.rd-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:14px;margin-bottom:12px}
 .rd-card{display:flex;flex-direction:column;border-radius:16px;overflow:hidden;text-decoration:none;color:inherit;border:1px solid rgba(143,26,95,.22);background:rgba(255,255,255,.5)}html.dk .rd-card{background:rgba(255,255,255,.04);border-color:#3a3a3a}.rd-card:hover{border-color:#c2267f}.rd-top{aspect-ratio:4/5;overflow:hidden;background:#f1e4ec}.rd-top img{width:100%;height:100%;object-fit:cover;object-position:top;display:block}.rd-top.no{aspect-ratio:auto;height:92px;display:grid;place-items:center;font-size:42px}html.dk .rd-top{background:#35252f}.rd-txt{padding:10px 12px 14px;display:grid;gap:4px}.rd-txt b{font-size:16px}.rd-txt span{font-size:13.5px;line-height:1.4;opacity:.8}
@@ -1046,7 +1047,7 @@ details.rd-step>summary,details.rd-more>summary{cursor:pointer;min-height:44px;d
     <section data-pane="drops" hidden>
       <div class="studio-tabs" data-tabs></div>
       <div data-pics></div>
-      <iframe class="drops-frame" id="dropsFrame" title="Scene Drops" data-src="drops/index.html?v=20261215g" allow="clipboard-write; fullscreen; web-share" loading="lazy"></iframe>
+      <iframe class="drops-frame" id="dropsFrame" title="Scene Drops" data-src="drops/index.html?v=20261216z3" allow="clipboard-write; fullscreen; web-share" loading="lazy"></iframe>
       <details class="mk-alt" style="margin-top:12px"><summary>3 ways to make a picture, and what each one costs</summary><div class="ways" data-ways></div></details>
     </section>
 
@@ -1454,6 +1455,7 @@ body.lite .cb .tiny{font-size:13px}
         <div class="cb-step"><span class="cb-n">A</span><h2>Who are we making?</h2></div>
         <label class="tiny cb-l" for="cbName">Her name (you can change it later)</label>
         <input type="text" id="cbName" maxlength="40" placeholder="Like: Adjoa, Megan or Grace" style="width:100%;margin-bottom:6px">
+        <div id="cbNameSay" class="nm-say" role="status" hidden></div>
         <p class="tiny cb-l">Who is she?</p><div class="chips" data-cb="mode" data-single></div>
         <div id="cbGuide" class="cb-guide" hidden>
           <div class="tag">📸 Your twin photo checklist (30 seconds)</div>
@@ -1542,8 +1544,9 @@ body.lite .cb .tiny{font-size:13px}
         <p class="tiny cb-l">Body type (used for half and full body shots)</p><div class="chips" data-cb="body" data-single></div>
         <div class="cb-w"><p class="tiny cb-l">Makeup</p><div class="chips" data-cb="makeup" data-single></div></div>
         <p class="tiny cb-l">Extras (tap any)</p><div class="chips" data-cb="extras"></div>
+        <p class="tiny cb-l">Tattoos (tap up to three)</p><div class="chips" data-cb="tattoo"></div>
         <label class="tiny cb-l" for="cbCustom">Anything else? Type it in (say which side)</label>
-        <input type="text" id="cbCustom" maxlength="160" placeholder="Like: small lip piercing in the center, rose tattoo on her left wrist" style="width:100%">
+        <input type="text" id="cbCustom" maxlength="160" placeholder="Like: small lip piercing in the center, star tattoo behind her right ear" style="width:100%">
       </div>
 
       <div class="panel" style="margin-bottom:12px">
@@ -2124,12 +2127,12 @@ function route(){
 }
 // The Ready-made videos page loads its own two files the first time it's opened.
 let readyP=null, finP=null;
-const addJs=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.src=f+"?v=20261216z2"; t.onload=ok; t.onerror=no; document.head.append(t); });
+const addJs=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.src=f+"?v=20261216z3"; t.onload=ok; t.onerror=no; document.head.append(t); });
 const finLoad=()=>finP||(finP=addJs("ready/finish.js").catch(()=>{ finP=null; throw 0; })); // Complete My Look, loaded once, where it's first needed
 // Its box on Make pictures. If it can't load, the page works as before.
 function finBox(host,o){ finLoad().then(()=>{ if(host.isConnected) FIN.panel(host,o); },()=>{}); }
 const finSend=async(c,key)=>window.FIN?FIN.send(c,key,"photo"):{};
-function readyGo(arg){ const add=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.src=f+"?v=20261216z2"; t.onload=ok; t.onerror=no; document.head.append(t); });
+function readyGo(arg){ const add=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.src=f+"?v=20261216z3"; t.onload=ok; t.onerror=no; document.head.append(t); });
   if(!readyP) readyP=add("ready/data.js").then(()=>add("ready/closet.js")).then(()=>add("ready/looks.js")).then(()=>add("ready/sketch.js")).then(()=>add("ready/stylist.js")).then(finLoad).then(()=>add("ready/ready.js")); readyP.then(()=>{ if(curPane==="ready") window.readyOpen(arg); },()=>{ readyP=null; $("rdBox").textContent="Couldn't load this page. Refresh and try again."; }); }
 window.addEventListener("hashchange", () => { if(me) route(); });
 
@@ -2458,21 +2461,33 @@ async function swStatus(){ if(swInfo && swInfo.at>Date.now()-60000) return swInf
 const SW_NOKEY="Writing here uses your kie.ai key. Add it, then tap again. Or use ChatGPT below.";
 // Big button that writes right here. kind: "series" or "board".
 function swOpenGpt(c){ setTimeout(()=>{ const d=c.parentElement&&c.parentElement.querySelector("details.sr-card"); if(d) d.open=true; }, 50); }
+// What the writer is busy with right now, by series and episode. Leave the page and come back: the card picks up where it was.
+const swRuns={};
 function swCard(kind, title, onDone){
+  const k=kind+":"+(sr.cur&&sr.cur.id)+":"+(kind==="board"?srEp().n:0);
   const c=el("div","sr-card hot"), q=el("div","sr-q",title), say=el("p","sr-hint",""); say.style.marginTop="6px";
   const b=srBtn(kind==="series"?"✨ Write it here":"✨ Storyboard it here", null); const r=el("div","sr-row"); r.style.marginTop="10px"; r.append(b);
   c.append(q, Object.assign(el("p","sr-hint",kind==="series"?"Takes about 30 seconds. No ChatGPT needed. Under 1¢ on your kie.ai key.":"Takes about a minute. Every scene comes back as a card. About 1¢ on your kie.ai key."),{style:"margin-top:4px"}), r, say);
-  b.disabled=true; swStatus().then(i=>{ if(!i.on){ c.hidden=true; return; } b.disabled=false; if(kind==="series" && sr.autoWrite){ sr.autoWrite=false; b.click(); } });
+  b.disabled=true; swStatus().then(i=>{ if(!i.on){ c.hidden=true; return; } if(swRuns[k]) return; b.disabled=false; if(kind==="series" && sr.autoWrite){ sr.autoWrite=false; b.click(); } });
   b.onclick=async()=>{
     if(!kieKeyGet()){ say.textContent=SW_NOKEY; swOpenGpt(c); mkNoKey(); return; }
-    b.disabled=true; srStop(); const t0=Date.now(); const tick=setInterval(()=>{ say.textContent=(kind==="series"?"Writing your series… ":"Planning every scene… ")+Math.round((Date.now()-t0)/1000)+"s. Keep this page open."; }, 1000);
-    const x=sr.cur, res=await swCall(kind==="series" ? { action:"write_series", series_id:x&&x.id } : { action:"storyboard", series_id:x&&x.id, episode:srEp().n });
-    clearInterval(tick); swInfo=null;
+    if(swRuns[k]) return; const x=sr.cur, e=srEp();
+    swRuns[k]={ t0:Date.now(), x, ep:e.n, p:swCall(kind==="series" ? { action:"write_series", series_id:x&&x.id } : { action:"storyboard", series_id:x&&x.id, episode:e.n }) };
+    follow(swRuns[k]);
+  };
+  const follow=async run=>{
+    b.disabled=true; srStop(); const line=()=>{ say.textContent=(kind==="series"?"Writing your series… ":"Planning every scene… ")+Math.round((Date.now()-run.t0)/1000)+"s. You can look around the Studio. Just don't close this tab."; }; line(); const tick=setInterval(line, 1000);
+    const res=await run.p; clearInterval(tick); delete swRuns[k]; swInfo=null;
+    if(!c.isConnected){ await mkSleep(300); if(run.told) return; run.told=1; // she's somewhere else in the Studio
+      if(res.ok||res.have) mkOk(kind==="series"?"Your series is written ✓":"Episode "+run.ep+"'s storyboard is ready ✓","Open it →",async()=>{ await srLoad(); const hit=sr.list.find(q=>run.x&&q.id===run.x.id); if(hit){ sr.cur=hit; sr.ep=run.ep; if(kind==="board") await srLoadScenes(); sr.view=kind==="board"?"board":"series"; } if(location.hash==="#story") srGo(sr.view); else location.hash="#story"; });
+      else mkErr(res.error||"The writer didn't finish. Open your story and tap again."); return; }
+    run.told=1;
     if(res.ok || res.have){ say.textContent="Done ✓"; await onDone(); return; } // have: it was already storyboarded, so show that one
     b.disabled=false; srWatch();
     if(res.why||res.error==="nokey") swOpenGpt(c);
     say.textContent = res.error==="nokey" ? SW_NOKEY : res.error==="off" ? "Writing here is paused. Use ChatGPT below." : (res.error||"That didn't work. Tap again.");
   };
+  if(swRuns[k]) follow(swRuns[k]);
   return c;
 }
 function srWatch(){ srStop(); sr.timer=setInterval(()=>{ if(location.hash!=="#story"){ srStop(); return; } if(!document.hidden) srCheck(true); }, 8000); }
@@ -3249,6 +3264,18 @@ async function cbMake(body){
   const { data:ss } = await sb.auth.getSession();
   return fetch(MK_URL, { method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer "+(ss&&ss.session?ss.session.access_token:""), apikey:SB_KEY }, body:JSON.stringify(body) }).then(r=>r.json()).catch(()=>({}));
 }
+// Two characters can't share a name. Says so while she types, with names that are free to tap.
+const NM_LAST=["Brooks","Carter","Mensah","Hayes","Laurent","Owusu","Rivers","Monroe"];
+const nmTaken=n=>{ n=String(n||"").trim().toLowerCase(); return n&&(cbChars||[]).find(c=>(c.name||"").trim().toLowerCase()===n)||null; };
+const nmFree=n=>NM_LAST.map(l=>String(n).trim().slice(0,30)+" "+l).filter(x=>!nmTaken(x)).slice(0,3);
+function nmSay(inp, box, mine){
+  const c=nmTaken(inp.value), clash=!!c && !(mine&&mine(c)); box.hidden=!clash; inp.setAttribute("aria-invalid",String(clash)); if(!clash){ box.innerHTML=""; box.dataset.n=""; return false; }
+  const n=inp.value.trim(); if(box.dataset.n===n) return true; box.dataset.n=n; box.innerHTML=""; box.append(el("b",null,"You already have a character named "+c.name+"."), el("span",null," Add a last name, or tap one:")); const w=el("div","chips");
+  nmFree(n).forEach(x=>{ const b=el("button","chip",x); b.type="button"; b.onclick=()=>{ inp.value=x; inp.dispatchEvent(new Event("input",{bubbles:true})); inp.focus(); }; w.append(b); }); box.append(w); return true;
+}
+// Hers to update: the one she's working on now, one that isn't finished yet, or the story's own cast member.
+const cbNameMine=c=>c.status==="draft"||!!(cbWho&&cbWho.id===c.id)||!!(srCast&&srCast.name.toLowerCase()===c.name.toLowerCase());
+const cbNameCheck=()=>{ const i=$("cbName"), b=$("cbNameSay"); return !!(i&&b)&&nmSay(i,b,cbNameMine); };
 // An influencer she already made: one picture in, then the profile and the character sheet are made for her.
 async function cbBring(btn){
   const say=t=>{ $("cbBrSay").textContent=t; }, name=($("cbBrName").value||"").trim(), face=$("cbBrFace").files[0], sheet=$("cbBrSheet").files[0];
@@ -5340,6 +5367,7 @@ const CB = {
   body:[["Slim","a slim build"],["Athletic","an athletic, toned build"],["Average","an average build"],["Curvy","a curvy, hourglass build"],["Plus-size","a plus-size, full-figured build"],["Muscular","a muscular build"]],
   makeup:[["Bare","no makeup, bare natural skin"],["Natural","light natural makeup: a touch of mascara and tinted lip balm"],["Soft glam","soft glam makeup: visible blush, soft contour, mascara, filled brows and lip liner with gloss"],["Full glam","full glam makeup: defined contour, highlight, false lashes and a bold lip"]],
   extras:[["Hoop earrings","small gold hoop earrings"],["Stud earrings","small stud earrings"],["Glasses","glasses"],["Nose stud","a small nose stud"],["Nose ring","a small nose ring"],["Lip piercing","a small stud piercing under the center of the lower lip"],["Headband","a simple headband"]],
+  tattoo:[["Rose forearm","a fine-line rose tattoo on the inside of the left forearm"],["Butterfly shoulder","a small butterfly tattoo on the front of the right shoulder"],["Heart wrist","a tiny heart tattoo on the inside of the left wrist"],["Collarbone flowers","a delicate floral tattoo along the left collarbone"],["Gye Nyame wrist","a small black Adinkra Gye Nyame symbol tattoo on the inside of the right wrist"],["Moon and stars","a small crescent moon and stars tattoo on the right forearm"],["Hand design","a fine-line ornamental tattoo on the back of the left hand"],["Neck rose","a small rose tattoo on the right side of the neck"],["Flower half sleeve","a black and gray floral half-sleeve tattoo on the left upper arm"],["Full sleeve","a full black and gray sleeve tattoo covering the left arm from shoulder to wrist"]],
   real:[["Visible pores","fine, natural skin texture with visible pores"],["Uneven tone","slight natural variation in skin tone"],["Flyaway hairs","a few natural flyaway hairs"],["Lip lines","natural lines in the lips"],["Light freckles","light freckles"],["Small blemish","a small blemish"],["Under-eye lines","faint lines under the eyes"],["Beauty mark","a small beauty mark"]],
   outfit:[["White tee","a plain white t-shirt"],["Cozy knit","a cozy knit sweater"],["Blazer","a tailored blazer over a simple top"],["Athleisure","a matching athleisure set"],["Casual chic","a casual chic outfit: fitted top and high-waisted jeans"],["Sundress","a simple sundress"],["Scrubs","medical scrubs"]],
   bg:[["Plain white wall","a plain off-white wall"],["Soft gray studio","a soft gray studio backdrop"],["Cozy home","a cozy, lived-in living room, softly blurred"],["Kitchen","a bright home kitchen, softly blurred"],["Café","a busy café, softly blurred"],["Outdoors","a city sidewalk, softly blurred"],["Office","a modern home office, softly blurred"]],
@@ -5369,7 +5397,7 @@ function kidLockTxt(){
 }
 function cbHerStart(){ if(cb.heritage.length!==1 || (cb.mode!=="avatar" && cb.mode!=="kid")) return; const v=CB_HER_START[cb.heritage[0]]; if(v) ["depth","under","hair","hcolor"].forEach((k,i)=>{ if(!cbTouched.has(k)) cb[k]=v[i]; }); }
 function cbHerTxt(){ const more=(cb.herMore||"").trim().replace(/[.;]+/g," ").replace(/\s+/g," ").trim(), h=cbList("heritage"); return h.length>1 ? "mixed "+cbJoin(h)+(more?" ("+more+")":"") : h.length ? h[0]+(more?" ("+more+")":"") : more; }
-const CB_DEF = {mode:"avatar",heritage:[],herMore:"",shot:"Headshot",gender:"Woman",look:"Very attractive",mcut:"Low fade",fhair:"Short beard",age:"Mid 20s",face:"Oval",depth:"Brown",under:"Warm (golden)",eyes:"Almond",eyecolor:"Dark brown",nose:"Straight",lips:"Full",brows:"Natural full",hair:"Curly",hlen:"Shoulder",hstyle:"Worn down",hcolor:"Dark brown",body:"Average",makeup:"Soft glam",extras:[],real:["Visible pores"],outfit:"White tee",bg:"Plain white wall",light:"Window daylight",cam:"Pro camera",scene:"Skincare routine",keep:["Face shape","Skin tone"],custom:"",kidwho:"Girl",kidage:"7",kidhair:"Two puffs",kidoutfit:"Cardigan and skirt",kidcolor:"Yellow",kidextras:[],kidvibe:"Kind",kidMore:""};
+const CB_DEF = {mode:"avatar",heritage:[],herMore:"",shot:"Headshot",gender:"Woman",look:"Very attractive",mcut:"Low fade",fhair:"Short beard",age:"Mid 20s",face:"Oval",depth:"Brown",under:"Warm (golden)",eyes:"Almond",eyecolor:"Dark brown",nose:"Straight",lips:"Full",brows:"Natural full",hair:"Curly",hlen:"Shoulder",hstyle:"Worn down",hcolor:"Dark brown",body:"Average",makeup:"Soft glam",extras:[],tattoo:[],real:["Visible pores"],outfit:"White tee",bg:"Plain white wall",light:"Window daylight",cam:"Pro camera",scene:"Skincare routine",keep:["Face shape","Skin tone"],custom:"",kidwho:"Girl",kidage:"7",kidhair:"Two puffs",kidoutfit:"Cardigan and skirt",kidcolor:"Yellow",kidextras:[],kidvibe:"Kind",kidMore:""};
 let cb = JSON.parse(JSON.stringify(CB_DEF));
 let cbWho = null; // saved character for scenes
 let cbChars = [];
@@ -5470,7 +5498,7 @@ function cbLock(){
   const man = cb.gender==="Man";
   const hairLine = man ? (cb.mcut==="Bald" ? `He has ${cbv("mcut")} and ${cbv("fhair")}.` : `He has ${cbv("hcolor")} hair cut in ${cbv("mcut")}, and ${cbv("fhair")}.`)
     : cb.hair==="Bald" ? `${she} is bald.` : `${she} has ${cbv("hcolor")} ${cbv("hair")}, ${cbv("hlen")}, ${cbv("hstyle")}.`;
-  const ex = cbList("extras");
+  const ex = cbList("extras"), tat = cbList("tattoo");
   const brows = man ? cbv("brows").replace("softly groomed","neatly groomed").replace("thin, arched","naturally shaped") : cbv("brows");
   return [
     `A ${cbv("gender")} in ${her} ${cbv("age")}.`,
@@ -5483,6 +5511,7 @@ function cbLock(){
     (man || cb.shot!=="Headshot" ? `${she} has ${man && cb.body==="Plus-size" ? "a big, broad build" : cbv("body")}.` : ""), // men always get a build, so nothing guesses it
     (man ? (cb.makeup!=="Bare" ? `Grooming: ${cbv("makeup").replace(/makeup/,"grooming")}.` : "") : `Makeup: ${cbv("makeup")}.`),
     ex.length ? `${she} wears ${cbJoin(ex)}.` : "",
+    tat.length ? `${she} has ${cbJoin(tat)}. Each tattoo is always the same design, size and place.` : "",
     (cb.custom||"").trim() ? `Also: ${(cb.custom||"").trim().replace(/[.\s]+$/,"")}.` : ""
   ].filter(Boolean).join(" ");
 }
@@ -5553,7 +5582,7 @@ function cbChips(){
       const b = el("button","chip"); b.type="button"; const sw = cbSwatch(k, r[0]), pic = cbPic(k, r[0]); if(sw) b.append(sw); if(pic){ b.classList.add("pic"); b.insertAdjacentHTML("afterbegin", pic); } b.append(document.createTextNode(r[0]));
       const on = single ? cb[k]===r[0] : cb[k].includes(r[0]);
       b.setAttribute("aria-pressed", on);
-      b.onclick = () => { if(k==="gender" && cb.gender!==r[0]){ cb.makeup = r[0]==="Man" ? "Bare" : "Soft glam"; if(r[0]==="Man"){ cb.lips="Medium"; cb.brows="Straight"; cb.light="Side light"; cb.body="Athletic"; } else { cb.body="Average"; cb.lips="Full"; cb.brows="Natural full"; cb.light="Window daylight"; } } cbTouched.add(k); if(k==="heritage" && !cb[k].includes(r[0]) && cb[k].length>1){ toast("Pick up to two. Tap one to take it off first."); return; } if(single) cb[k]=r[0]; else { cb[k] = cb[k].includes(r[0]) ? cb[k].filter(x=>x!==r[0]) : [...cb[k], r[0]]; } if(k==="heritage") cbHerStart(); if(cb.mode==="photo" && CB_KEEP_OF[k]) cb.keep=cb.keep.filter(x=>x!==CB_KEEP_OF[k]); cbDraw(); };
+      b.onclick = () => { if(k==="gender" && cb.gender!==r[0]){ cb.makeup = r[0]==="Man" ? "Bare" : "Soft glam"; if(r[0]==="Man"){ cb.lips="Medium"; cb.brows="Straight"; cb.light="Side light"; cb.body="Athletic"; } else { cb.body="Average"; cb.lips="Full"; cb.brows="Natural full"; cb.light="Window daylight"; } } cbTouched.add(k); if(k==="heritage" && !cb[k].includes(r[0]) && cb[k].length>1){ toast("Pick up to two. Tap one to take it off first."); return; } if(k==="tattoo" && !cb[k].includes(r[0]) && cb[k].length>2){ toast("Up to three tattoos, so they stay the same in every picture. Tap one to take it off first."); return; } if(single) cb[k]=r[0]; else { cb[k] = cb[k].includes(r[0]) ? cb[k].filter(x=>x!==r[0]) : [...cb[k], r[0]]; } if(k==="heritage") cbHerStart(); if(cb.mode==="photo" && CB_KEEP_OF[k]) cb.keep=cb.keep.filter(x=>x!==CB_KEEP_OF[k]); cbDraw(); };
       box.append(b);
     });
   });
@@ -5866,7 +5895,7 @@ function cbIdDraw(){
   row("Skin",cb.depth,cbSwatch("depth",cb.depth)); row("Undertone",cb.under,cbSwatch("under",cb.under));
   row("Eyes",cb.eyecolor+", "+cb.eyes.toLowerCase(),cbSwatch("eyecolor",cb.eyecolor));
   row("Hair",cb.gender==="Man"?(cb.mcut==="Bald"?"Bald":cb.hcolor+" "+cb.mcut.toLowerCase())+", "+cb.fhair.toLowerCase():cb.hair==="Bald"?"Bald":cb.hcolor+" "+cb.hair.toLowerCase()+", "+cb.hlen.toLowerCase(),cb.hair==="Bald"?null:cbSwatch("hcolor",cb.hcolor));
-  row("Makeup",cb.makeup);
+  row("Makeup",cb.makeup); if(cb.tattoo.length) row("Tattoos",cb.tattoo.join(", "));
   }
   $("cbIdReal").closest(".cb-id-meter").style.display = kid || isToon(cbIdShow&&cbIdShow.lock) || (!cbIdShow && isToon(cbWho&&cbWho.lock)) ? "none" : "";
   if(cbIdShow){ $("cbIdName").textContent=cbIdShow.name.toUpperCase(); $("cbIdMode").textContent="SAVED"; dl.innerHTML=""; const look=(cbIdShow.lock||"").trim(); row("Look", look.length>230 ? look.slice(0,230).replace(/\s+\S*$/,"")+"…" : look); }
@@ -5951,6 +5980,7 @@ function initBuilder(){
   $("cbSurprise").onclick = () => { if(cb.mode==="kid"){ ["kidwho","kidage","depth","under","eyecolor","kidhair","kidoutfit","kidcolor","kidvibe"].forEach(k=>cb[k]=cbRand(CB[k])); cb.hcolor=cbRand(CB.hcolor.slice(0,3)); cbDraw(); toast("New cartoon kid rolled 🎲"); return; } ["shot","age","face","depth","under","eyes","eyecolor","nose","lips","brows","hair","hlen","hstyle","hcolor","body","makeup","outfit","bg","light","mcut","fhair"].forEach(k=>cb[k]=cbRand(CB[k])); if(cb.gender==="Man"){ cb.makeup="Bare"; cb.body="Athletic"; } if(cb.hair==="Bald") cb.hair="Wavy"; cb.mode="avatar"; cbDraw(); toast("New character rolled 🎲"); };
   $("cbSave").onclick = async () => {
     const name = ($("cbName").value||"").trim(); if(!name){ toast("Give her a name first (part A)"); $("cbName").focus(); return; }
+    if(cbNameCheck()){ toast("You already have a character named "+name+". Pick another name."); $("cbName").scrollIntoView({behavior:"smooth",block:"center"}); $("cbName").focus({preventScroll:true}); return; }
     const twin = cb.mode==="twin";
     if(cbUp() && !(cbTw.img && cbTw.look.trim())){ toast(twin ? "Upload your photo first (part A)" : "Upload your starting picture first (part A)"); $("cbTwin").scrollIntoView({behavior:"smooth",block:"center"}); return; }
     const btn = $("cbSave"); btn.disabled = true;
@@ -5983,7 +6013,8 @@ function initBuilder(){
   $("cbStarterCopy").onclick = e => copyText(cbStarter(), e.currentTarget);
   $("cbProjCopy").onclick = e => copyText(cbProject(), e.currentTarget);
   $("cbAskLook").onclick = e => copyText(CB_ASK, e.currentTarget);
-  $("cbName").addEventListener("input", cbDrawHome);
+  $("cbName").addEventListener("input", cbDrawHome); $("cbName").addEventListener("input", cbNameCheck); $("cbName").addEventListener("focus", cbNameCheck);
+  { const i=$("cbBrName"), b=el("div","nm-say"); b.hidden=true; b.setAttribute("role","status"); i.after(b); i.addEventListener("input",()=>nmSay(i,b)); }
   $("cbHerMore").addEventListener("input", e=>{ cb.herMore=e.target.value; const pre=$("cbPrompt"); pre.textContent=cbPrompt(); cbDrawScene(); });
   $("cbCustom").addEventListener("input", e=>{ cb.custom=e.target.value; const pre=$("cbPrompt"); pre.textContent=cbPrompt(); cbDrawScene(); });
   const DC_URL=SB_URL+"/functions/v1/dreamcast/";
@@ -6863,9 +6894,11 @@ body.dm-open #dmRing,body.dm-open #dmHint,body.dm-touring #dmRing,body.dm-tourin
     if(gen!==castGen) return; s.busy="";
     if(!r||!r.ok){ s.turns.pop(); s.draft=t; s.note=(r&&r.error)||"I lost my train of thought. Tap Send again."; castSave(); castDraw(); return; }
     s.note=""; s.turns.push({ who:"dramatina", text:r.say, ai:true });
-    if(r.ready){ const keep=s.look&&s.look.named&&!t.toLowerCase().includes(r.name.toLowerCase())?s.look.name:r.name; s.look={ name:keep, named:!!(s.look&&s.look.named), gender:r.gender, lock:r.lock, outfit:r.outfit, background:r.background, start_prompt:r.start_prompt }; s.step="ready"; if(!pkOn()) castSay("ready"); }
+    if(r.ready){ s.clash=false; const keep=s.look&&s.look.named&&!t.toLowerCase().includes(r.name.toLowerCase())?s.look.name:r.name; s.look={ name:keep, named:!!(s.look&&s.look.named), gender:r.gender, lock:r.lock, outfit:r.outfit, background:r.background, start_prompt:r.start_prompt }; s.step="ready"; if(!pkOn()) castSay("ready"); }
     else if(s.step!=="ready") castSay("more");
-    castSave(); castDraw(); if(r.ready) castGo();
+    // The name is taken: say so before anything is made, with a free one ready.
+    if(r.ready && !s.cid && nmTaken(s.look.name)){ const was=s.look.name, free=nmFree(was)[0]||was+" 2"; s.look.name=free; s.look.named=true; castAdd("dramatina","You already have a character named "+was+", so I'm calling this one "+free+". You can change the name in the box."); s.clash=true; }
+    castSave(); castDraw(); if(r.ready && !s.clash) castGo();
   }
   function castNo(){ const s=cs(); if(s.step==="ready"){ s.step="talk"; castAdd("dramatina","No problem. What should I change about "+him()+"?"); castSay("fix"); } else if(s.step==="again"){ s.pend=null; s.step="look"; castAdd("dramatina","No problem. Nothing was made and nothing was spent."); } else if(s.step==="sheet"){ s.step="done"; castAdd("dramatina","No problem. "+s.look.name+" is saved. Come back here when you want the sheet."); } castSave(); castDraw(); }
   function castFix(){ const s=cs(); s.step="fix"; castAdd("dramatina","No problem. Tell me what to fix."); castSay("fix"); castDraw(); const b=$("dcQ"); if(b) b.focus(); }

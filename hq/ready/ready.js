@@ -34,7 +34,7 @@ async function open(arg){
   const [{data},sm]=await Promise.all([sb.from("characters").select("id,name,lock,status,sheet_path,face_path,updated_at").eq("user_id",me.id).order("created_at"), sb.from("drop_samples").select("look,kind,path").eq("collection",CAT).order("updated_at",{ascending:false}).then(r=>r.data||[],()=>[])]);
   if(my!==seq) return;
   chars=noToons(data).filter(c=>!/^test\b/i.test(c.name||""));
-  { const g={}, url=p=>sb.storage.from("samples").getPublicUrl(p).data.publicUrl; sm.forEach(s=>{ const pic=/ · cover$/.test(s.look), k=s.look.replace(/ · cover$/,""); (g[k]=g[k]||{ t:k.replace(/^Ready-made · /,"") })[pic?"i":"v"]=url(s.path); }); const V=Object.values(g), low=t=>t.toLowerCase(), mine=V.filter(x=>x.v); not=x=>!mine.some(z=>low(z.t)===low(x.t)); shown=[...SHOW.slice(0,3).filter(not), ...mine, ...SHOW.slice(3).filter(not)]; // the newest three open the row
+  { const g={}, url=p=>sb.storage.from("samples").getPublicUrl(p).data.publicUrl; sm.forEach(s=>{ const pic=/ · cover$/.test(s.look), k=s.look.replace(/ · cover$/,""); (g[k]=g[k]||{ t:k.replace(/^Ready-made · /,"") })[pic?"i":"v"]=url(s.path); }); const V=Object.values(g), low=t=>t.toLowerCase(), mine=V.filter(x=>x.v), not=x=>!mine.some(z=>low(z.t)===low(x.t)); shown=[...SHOW.slice(0,3).filter(not), ...mine, ...SHOW.slice(3).filter(not)]; // the newest three open the row
     stills={}; V.forEach(x=>{ if(x.i) stills[low(x.t)]=x.i; }); } // a still only, until someone films it: adding the real video to the showcase takes its place by itself
   let want=""; try{ want=localStorage.getItem("dc_ready_want")||""; localStorage.removeItem("dc_ready_want"); }catch(e){} // another page picked who's starring
   const last=ls.get("dc_ready_who_"+me.id,""); const star=starPick.get(); who=chars.find(c=>c.id===want&&c.sheet_path)||chars.find(c=>c.id===star&&c.sheet_path)||chars.find(c=>who&&c.id===who.id)||chars.find(c=>c.id===last&&c.sheet_path)||chars.find(c=>c.sheet_path)||null;
@@ -55,11 +55,18 @@ function needSheet(box,c,after){ box.hidden=false; box.innerHTML=""; const him=i
 const sampleOf=m=>shown.find(s=>s.t.toLowerCase()===m.t.toLowerCase());
 const watch=s=>zoomOpen(s.v,{ video:true, alt:s.t, vids:shown.map(z=>({ src:z.v, alt:z.t })) }); // arrows go from one showcase video to the next
 const playTile=(s,cls)=>{ const b=el("button",cls); b.type="button"; b.setAttribute("aria-label","Play "+s.t); if(s.i){ const im=el("img"); im.src=s.i; im.alt=""; im.loading="lazy"; b.append(im); } b.append(el("span","rd-play","▶")); b.onclick=()=>watch(s); return b; };
+// Every video she has finished here, newest first. Only she sees these. They're still in My creations too.
+let ownAt=0; async function ownVideos(host){ const my=++ownAt; let rows=null; try{ const { data, error }=await sb.from("shoot_list").select("id,title,character_id,picture_path,video_path").eq("user_id",me.id).eq("category",CAT).not("video_path","is",null).order("created_at",{ascending:false}).limit(24); if(!error) rows=data; }catch(e){}
+  if(my!==ownAt || !host.isConnected || !rows || !rows.length) return;
+  const nm=id=>(chars.find(c=>c.id===id)||{}).name||"", L=(await Promise.all(rows.map(async r=>{ const [v,i]=await Promise.all([sb.storage.from("my-videos").createSignedUrl(r.video_path,3600).then(q=>q.data&&q.data.signedUrl||"",()=>""), r.picture_path?shootUrl(r.picture_path).catch(()=>""):""]); return { id:r.id, t:r.title, n:nm(r.character_id), v, i:i||"" }; }))).filter(z=>z.v);
+  if(my!==ownAt || !host.isConnected || !L.length) return;
+  host.hidden=false; host.innerHTML=""; host.append(el("h2",null,"🎬 My Tap & Go videos"), el("p","tiny","The ones you made, newest first. Only you see these."));
+  const row=el("div","rd-row"), vids=L.map(z=>({ src:z.v, alt:z.n?z.n+": "+z.t:z.t })); L.forEach((z,k)=>{ const f=el("figure"), b=playTile({ t:vids[k].alt, v:z.v, i:z.i },"rd-tile"), cap2=el("figcaption",null,z.t); b.onclick=()=>zoomOpen(z.v,{ video:true, alt:vids[k].alt, vids }); if(z.n) cap2.append(el("small",null,z.n)); const a=el("button","rd-own","Save or share"); a.type="button"; a.onclick=()=>goCreation(z.id); f.append(b,cap2,a); row.append(f); }); host.append(row); }
 function all(){
   const box=$r(); box.innerHTML="";
   const sc=el("div","panel rd-show"); sc.append(el("h2",null,"⭐ Watch these first"), el("p","tiny","Real videos made with this page. Tap one to play it with sound, then use the arrows for the next one."));
   const row=el("div","rd-row"); shown.forEach(s=>{ const f=el("figure"); f.append(playTile(s,"rd-tile"), el("figcaption",null,s.t)); row.append(f); }); sc.append(row);
-  const sb2=el("a","st-door"); sb2.href="#ready/style"; const st=el("span"); st.append(el("b",null,"🎤 Ask the Stylist"), el("small",null,"Say any occasion, color or vibe. Get six looks in seconds, then put one in a video.")); sb2.append(st, el("span","btn","Style my character →")); box.append(sb2); box.append(sc);
+  const sb2=el("a","st-door"); sb2.href="#ready/style"; const st=el("span"); st.append(el("b",null,"🎤 Ask the Stylist"), el("small",null,"Say any occasion, color or vibe. Get six looks in seconds, then put one in a video.")); sb2.append(st, el("span","btn","Style my character →")); const mineBox=el("div","panel rd-show"); mineBox.hidden=true; box.append(sb2); box.append(mineBox); box.append(sc); ownVideos(mineBox);
   const p=el("div","panel"); p.append(el("h2",null,"Pick your video"), starring(all));
   const q=el("input"); q.type="search"; q.className="rd-find"; q.placeholder="🔍 Try gym, church, gift, kitchen"; q.setAttribute("aria-label","Find a video"); q.value=find; p.append(q);
   const ch=el("div","chips rd-cats"); [["all","All "+R.list.filter(fits).length],...R.cats].forEach(([k,t])=>{ const b=el("button","chip",t); b.type="button"; b.setAttribute("aria-pressed",String(cat===k)); b.onclick=()=>{ cat=k; find=""; all(); document.querySelector(".rd-cats").scrollIntoView({block:"nearest"}); }; ch.append(b); }); p.append(ch);
@@ -136,7 +143,7 @@ async function one(m){
   const foot=()=>{ if(!here()) return; F.innerHTML=""; const n=todo().length, need=todo().reduce((a,l)=>a+costOf(l),0), total=need+FILM_CR; const b=el("button","btn rd-go"); b.type="button";
     const st=busy[key]; if(!st && m.product && !prod){ b.textContent="📦 Add my product"; b.onclick=()=>{ backTo.set(location.hash,m.t); location.hash="#myproducts"; }; if(prods&&prods.length){ b.textContent="Pick your product above"; b.disabled=true; } F.append(b); return; }
     if(!st && !kieKeyGet()){ b.textContent="🔑 Connect my picture key"; b.onclick=()=>keysOpen(()=>{ keysState(); balAt=0; bal().then(foot); foot(); },"kie"); F.append(b, el("p","tiny","One time only. Then you're back here to make your video.")); return; }
-    if(st){ b.disabled=true; b.textContent=st; F.append(b, el("p","tiny",/film/i.test(st)?"This takes about 3 to 6 minutes. You can leave this page. The video lands in My creations by itself.":"About a minute.")); return; }
+    if(st){ b.disabled=true; b.textContent=st; F.append(b, el("p","tiny",/film/i.test(st)?"This takes about 3 to 6 minutes. You can leave this page. It will be waiting in My Tap & Go videos and My creations.":"About a minute.")); return; }
     if(x.looks.some(l=>l.hold)){ b.textContent="↻ Get my look back"; b.onclick=regain; F.append(b, el("p","tiny","We couldn't load your look just now. It's kept, and getting it back doesn't cost anything.")); return; }
     if(made && !n){ const q=el("div","rd-row2"), g=el("button","btn ghost","🎬 Film it again · about "+cents(FILM_CR)), r=made; g.type="button"; g.onclick=()=>film(); b.textContent="⬇ Save my video"; b.dataset.save="1"; b.onclick=()=>saveFile("ready:"+r.shoot_id, async()=>r.url, m.t, true, b); q.append(g); F.append(b,q); return; }
     if(n){ b.textContent="👗 See the look first · about "+cents(need); b.onclick=()=>looks(); } else { b.textContent="🎬 Film it · about "+cents(FILM_CR); b.onclick=()=>film(); }
@@ -163,7 +170,7 @@ async function one(m){
     const r=await mkRun({ held:true, mode:"ready", character_id:star.id, quiet:true, looks:x.looks.map(l=>l.job), faces:h, place:m.places[x.place], shots:st, sounds:m.s, title:m.t, moment:m.id, ...(m.product&&own?{ product_id:own.id }:{}) }, t=>{ if(t) work("🎬 Filming… "+(/(\d+)s/.exec(t)||["",""])[1].replace(/(\d+)/,(q,n)=>Math.floor(n/60)+":"+String(n%60).padStart(2,"0"))); });
     if(r&&r.url) finished(r); work(""); drawLooks(); bal();
   }
-  async function finished(r){ cover(r); if(here() && curPane==="ready"){ show(r); return; } ready[key]=r; if(curPane==="ready" && cur===key) one(m); else mkOk(m.t+" is ready ✓","Watch it →",()=>goCreation(r.shoot_id)); }
+  async function finished(r){ cover(r); if(here() && curPane==="ready"){ show(r); return; } ready[key]=r; if(curPane==="ready" && cur===key) one(m); else { if(curPane==="ready" && !openId) all(); mkOk(m.t+" is ready ✓","Watch it →",()=>goCreation(r.shoot_id)); } }
   function show(r){ made=r; try{ const g=ls.get(mine,null); if(g&&g.m===m.id&&g.c===star.id) localStorage.removeItem(mine); }catch(e){} doneBox.innerHTML=""; const d=el("div","rd-done"); d.append(el("h2",null,"Your video is ready ✓")); const v=el("video"); v.controls=true; v.playsInline=true; v.src=r.url; v.preload="metadata"; d.append(v);
     const q=el("div","rd-btns"); const go=el("button","btn ghost","See it in My creations →"); go.type="button"; go.onclick=()=>goCreation(r.shoot_id);
     const ag=el("button","btn ghost","🎲 Make a different one"); ag.type="button"; ag.onclick=()=>{ x.looks.forEach((l,i)=>{ fresh(l); l.n=other(kinds(m,star)[i].length,l.n); }); x.place=other(m.places.length,x.place); x.end=other(m.ends.length,x.end); made=null; save(); doneBox.innerHTML=""; drawStory(); drawLooks(); p.scrollIntoView({behavior:"smooth"}); }; q.append(go,ag); d.append(q, el("p","tiny","Before you post: turn on the AI label, and add a sound from the app."+(m.product?" This is an ad with an AI character, so don't call it a customer review.":""))); doneBox.append(d); foot(); d.scrollIntoView({behavior:"smooth",block:"center"}); }
@@ -206,8 +213,9 @@ async function stage(){
 // Someone else on this page may already be watching the job (the Studio picks up unfinished ones by itself). Then just wait for the answer.
 async function follow(id){ if(!mkWatching.has(id)) return mkWait(id,null,true);
   for(let i=0;i<150;i++){ await mkSleep(5000); let c; try{ c=await mkCall({ action:"check", job_id:id }); }catch(e){ if(e&&e.message==="nokey") return null; continue; } if(c.status==="done") return { ...c, job_id:id }; if(c.status==="failed") return c; } return null; }
-// The outfits with a picture ready, hers or his. Not for workouts: nobody does squats in a gown.
-const closetFor=(m,c)=>(m&&m.c==="move")||!window.CLOSET?[]:CLOSET.list.filter(q=>(q.g==="m")===!!man(c)&&closetPic(q.id));
+// The outfits with a picture ready, hers or his. Workouts only get the gym ones: nobody does squats in a gown.
+const isGym=q=>((q.m||"").split("|")[1]||"").split(",").includes("sport");
+const closetFor=(m,c)=>!window.CLOSET?[]:CLOSET.list.filter(q=>(q.g==="m")===!!man(c)&&closetPic(q.id)&&(!(m&&m.c==="move")||isGym(q)));
 // The outfits with real pictures, by style.
 // The same outfits, in the shape the stylist looks through.
 const shelfOf=(m,c)=>closetFor(m,c).filter(q=>q.m).map(q=>{ const [s,o,cc,v]=q.m.split("|"); return { id:"ph:"+q.id, ph:q.id, src:closetThumb(q.id), g:q.g||"w", t:q.t, w:q.w, s, o:o.split(","), c:cc.split(","), v:+v, a:"a", k:"photo" }; });
