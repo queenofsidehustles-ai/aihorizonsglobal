@@ -57,3 +57,8 @@ begin
 end $$;
 revoke all on function public.stylist_hold(uuid,numeric,boolean) from public, anon, authenticated;
 grant execute on function public.stylist_hold(uuid,numeric,boolean) to service_role;
+
+-- New tables give nobody access by themselves. The row rules above still decide which rows a member can touch.
+grant select, insert, update on public.stylist_cards to authenticated;
+grant select, insert, update, delete on public.stylist_hidden to authenticated;
+grant select, insert, update, delete on public.stylist_cards, public.stylist_hidden, public.stylist_settings, public.stylist_log, public.stylist_cache to service_role;
