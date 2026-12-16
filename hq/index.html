@@ -2077,7 +2077,7 @@ function route(){
   if(v==="classroom"){ crOpen=null; crDraw(); }
   if(v==="team"){ loadTeam(); }
   if((v==="kit"||v==="dckit") && !loaded.kit){ loaded.kit=1; loadKit(); }
-  if(v==="scenes" && !loaded.scenes){ loaded.scenes=1; loadScenes(); }
+  if(v==="scenes") scenesOpen();
   if(v==="series"){ initMove(); (scChars.length ? Promise.resolve() : loadScWho()).then(()=>{ $("mvWho").innerHTML = scWho ? "Character: <b>"+scWho.name.replace(/[<>&]/g,"")+"</b> (change it in <a href='#scenes'>2 Make posts</a>)" : "No character picked. That's okay: the prompt works for any picture."; }); }
   if(v==="story"){ srInit(); loadPlans(); } else srStop();
   if(v==="drops"){ const f=$("dropsFrame"); if(f && !f.src) f.src=f.dataset.src+"?v="+Date.now(); else try{ if(f.contentWindow && f.contentWindow.dropsMine) f.contentWindow.dropsMine(); }catch(e){} if(f && innerWidth<=700) setTimeout(()=>{ const b=document.querySelector('[data-pane="drops"] [data-pics]'); if(b && curPane==="drops") b.scrollIntoView({block:"start",behavior:"smooth"}); },350); }
@@ -3728,7 +3728,7 @@ async function loadMine(){
     else ph.append(el("span","tiny","No photo yet"));
     const mk=el("button","btn","🎬 Make a video"); mk.type="button"; mk.onclick=()=>openMake(p);
     const ug=el("button","btn ghost","🛍️ Make a UGC video"); ug.type="button"; ug.title="Paste the brand's brief and get hooks and a shot list with this product";
-    ug.onclick=()=>{ if(!p.image_path){ toast("Add a photo of this product first (📷 Add photo)."); return; } ugc.pid=p.id; ugc.pname=p.title||""; ugc.plan=null; sbS.mode="ugc"; location.hash="#scenes"; setTimeout(()=>{ picsDraw(); if(SBL) sbDraw(); const b=$("sbBox"); if(b) b.scrollIntoView({behavior:"smooth",block:"start"}); },400); };
+    ug.onclick=()=>{ if(!p.image_path){ toast("Add a photo of this product first (📷 Add photo)."); return; } ugc.pid=p.id; ugc.pname=p.title||""; ugc.plan=null; sbS.mode="ugc"; location.hash="#scenes"; setTimeout(()=>{ picsDraw(); sbDraw(); const b=$("sbBox"); if(b) b.scrollIntoView({behavior:"smooth",block:"start"}); },400); };
     const up=el("button","btn ghost",p.image_path?"📷 Change photo":"📷 Add photo"); up.type="button"; up.onclick=()=>fi.click();
     fi.onchange=async()=>{ const f=fi.files[0]; if(!f) return; up.disabled=true; up.textContent="Saving…"; const er=await mpPhoto(p.id, f); if(er){ up.disabled=false; up.textContent="📷 Add photo"; mkErr(er); return; } toast("Photo saved ✓"); loadMine(); };
     const rm=el("button","btn ghost","🗑 Remove"); rm.type="button"; rm.onclick=async()=>{ if(!rm.dataset.sure){ rm.dataset.sure="1"; rm.textContent="Tap again to remove"; setTimeout(()=>{ rm.dataset.sure=""; rm.textContent="🗑 Remove"; },4000); return; }
@@ -4271,22 +4271,50 @@ $("loTest").onclick = async () => {
 
 // ---------- scenes ----------
 let SC = null, scat = "All";
-async function loadScenes(){
-  const { data, error } = await sb.from("kit_resources").select("body").eq("slug","scenes").maybeSingle();
-  if(error || !data){ $("sceneGrid").append(el("p","err","The library didn't load. Refresh to try again.")); return; }
-  SC = JSON.parse(data.body);
+// One library entry from the database. Gives up after KIT_WAIT, and says why it failed: slow, net, missing or bad.
+const KIT_WAIT=12000;
+async function kitBody(slug, good){
+  const ac=new AbortController(); let t; const late=new Promise((_,no)=>{ t=setTimeout(()=>{ no(new Error("slow")); ac.abort(); }, KIT_WAIT); });
+  try{
+    const { data, error } = await Promise.race([sb.from("kit_resources").select("body").eq("slug",slug).abortSignal(ac.signal).maybeSingle(), late]);
+    if(error) throw new Error("net"); if(!data || !data.body) throw new Error("missing");
+    let v=null; try{ v=JSON.parse(data.body); }catch(e){} let ok=false; try{ ok=!!v && good(v); }catch(e){} if(!ok) throw new Error("bad"); return v;
+  }catch(e){ const why=["slow","missing","bad"].includes(e&&e.message)?e.message:"net"; console.warn("Library \""+slug+"\" didn't load: "+why); throw new Error(why); }
+  finally{ clearTimeout(t); }
+}
+const kitWhy=(what,why)=> why==="slow" ? what+" is taking too long to load. Tap Try again." : why==="net" ? "Couldn't reach the studio to load "+what+". Check your internet, then tap Try again." : what+" isn't available right now. That's on our side, not yours. Tap Try again, and if it keeps happening, tell us in Help.";
+function kitRetry(msg, fn){ const d=el("div","kit-err"); d.setAttribute("role","alert"); d.style.gridColumn="1/-1"; const b=el("button","btn","↻ Try again"); b.type="button"; b.onclick=fn; d.append(el("p","err",msg), b, el("p","tiny","Your characters, pictures and choices are safe.")); return d; }
+// Opening the page loads whatever isn't here yet. The builder and the written ideas load on their own, so one can't stop the other.
+let scWired=false, scBusy=false;
+function scenesOpen(){ if(!scWired){ scWired=true; scenesWire(); } sbLoad(); loadScenes(); }
+window.addEventListener("online", ()=>{ if(me && curPane==="scenes") scenesOpen(); });
+function scenesWire(){
   $("sceneSearch").addEventListener("input", ()=>drawScenes());
   const sh=$("scShort"); try{ sh.checked = localStorage.getItem("sos_sc_short")==="1"; }catch(e){} sh.onchange=()=>{ try{ localStorage.setItem("sos_sc_short", sh.checked?"1":"0"); }catch(e){} };
   const fx=$("scFixes"); fx.innerHTML=""; CB_FIX.forEach(f=>{ const c=el("div","card"); c.append(el("h4",null,f[0])); const btn=el("button","btn ghost","Copy the fix"); btn.type="button"; btn.dataset.label="Copy the fix"; btn.onclick=e=>copyText(f[1],e.currentTarget); c.append(btn); fx.append(c); });
   $("shootCopy").onclick = e => copyText("Make my shoot list", e.currentTarget);
-  drawToday(); drawScenes(); loadShoot(); sbLoad();
+  loadShoot();
+}
+async function loadScenes(){
+  if(SC || scBusy) return; scBusy=true; const g=$("sceneGrid"); g.innerHTML=""; g.append(el("p","tiny","Loading the ideas…"));
+  try{ SC = await kitBody("scenes", v=>v.scenes.length>0 && v.scenes.every(x=>Array.isArray(x) && typeof x[0]==="string" && typeof x[1]==="string" && typeof x[2]==="string") && typeof v.avoid==="string" && typeof v.lock==="string"); }
+  catch(e){ scBusy=false; g.innerHTML=""; g.append(kitRetry(kitWhy("The ideas library",e.message), loadScenes)); return; }
+  scBusy=false; drawToday(); drawScenes();
 }
 // 🎬 Scene Builder: where, how it's filmed, the moment, mood, style, outfit, then a preview card she can edit.
 // The library (156 places with full set descriptions) is members-only, in kit_resources "builder".
 let SBL=null; const sbS={ g:null, place:null, cap:null, moment:"", mood:null, vibe:null, outfit:null, story:"", edit:{} };
-async function sbLoad(){ const box=$("sbBox"); if(!box) return;
-  try{ const { data } = await sb.from("kit_resources").select("body").eq("slug","builder").maybeSingle(); if(data) SBL=JSON.parse(data.body); }catch(e){}
-  if(!SBL){ box.hidden=true; return; } sbS.g=SBL.groups[0].id; sbDraw(); }
+let sbWhy="", sbBusy=false;
+const sbGood=v=>v.groups.length>0 && v.groups.every(g=>g.id && g.name && g.places.length>0 && g.places.every(p=>p[0]&&p[1]) && g.moments.every(k=>Array.isArray(v.moments[k]))) && ["captures","moods","vibes","outfits","stories"].every(k=>Array.isArray(v[k]) && v[k].length>0);
+async function sbLoad(){
+  if(SBL || sbBusy) return; sbBusy=true; sbWhy=""; if(!sbS.mode || sbS.mode==="scene") sbDraw();
+  try{ SBL = await kitBody("builder", sbGood); }catch(e){ sbWhy=e.message; } sbBusy=false;
+  if(SBL && !SBL.groups.some(g=>g.id===sbS.g)) sbS.g=SBL.groups[0].id;
+  if(sbS.mode==="ideas") return;
+  if(sbS.mode==="ugc" && (!SBL || ugc.busy || $("sbBox").contains(document.activeElement))) return; // never redraw a brief she's typing in
+  sbDraw(); }
+// Until the library is here, the builder's own box says what's going on.
+function sbWait(box){ document.body.classList.remove("sb-on"); box.append(sbWhy ? kitRetry(kitWhy("The Scene Builder",sbWhy), sbLoad) : el("p","tiny","Loading the Scene Builder…")); }
 const sbPick=a=>a[Math.floor(Math.random()*a.length)];
 function sbGroup(){ return SBL.groups.find(g=>g.id===sbS.g)||SBL.groups[0]; }
 function sbMoments(){ const g=sbGroup(), cap=SBL.captures.find(c=>c[0]===sbS.cap), keys=[...g.moments]; if(cap&&cap[3]==="ready") keys.unshift("ready"); if(cap&&cap[3]==="walk") keys.unshift("walk");
@@ -4315,6 +4343,7 @@ function sbDraw(){
   { const w=$("qpWrap"); if(w){ const on=sbS.mode==="ideas"; w.hidden=!on; w.classList.toggle("qp-full",on); if(on) w.open=true; } box.hidden=sbS.mode==="ideas"; }
   if(sbS.mode==="ideas"){ document.body.classList.remove("sb-on"); return; }
   if(sbS.mode==="ugc"){ document.body.classList.remove("sb-on"); ugcDraw(box); return; }
+  if(!SBL){ sbWait(box); return; }
   if(sbS.open===undefined) sbS.open="where";
   const top=el("div","sb-row"); const intro=el("p","sb-intro","Answer 3 quick questions, then tap Make. "); intro.style.margin="0";
   const qp=el("a",null,"Or pick a look 🖼"); qp.href="#drops"; qp.style.fontWeight="700"; intro.append(qp); top.append(intro);
@@ -4415,7 +4444,7 @@ const ugc={ brief:"", format:"", pid:null, place:"", words:false, plan:null, hoo
 async function ugcCall(body){ const { data } = await sb.auth.getSession(); const tok=data&&data.session?data.session.access_token:"";
   const r=await fetch(SB_URL+"/functions/v1/ugc-brief",{ method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer "+tok, apikey:SB_KEY }, body:JSON.stringify(body) });
   return r.json().catch(()=>({ error:"Couldn't reach the brief writer. Tap again." })); }
-document.addEventListener("click",e=>{ const b=e.target.closest&&e.target.closest("#ugcDoor"); if(!b) return; ugc.plan=null; sbS.mode="ugc"; picsOwn=false; location.hash="#scenes"; setTimeout(()=>{ picsDraw(); if(SBL) sbDraw(); window.scrollTo(0,0); },300); });
+document.addEventListener("click",e=>{ const b=e.target.closest&&e.target.closest("#ugcDoor"); if(!b) return; ugc.plan=null; sbS.mode="ugc"; picsOwn=false; location.hash="#scenes"; setTimeout(()=>{ picsDraw(); sbDraw(); window.scrollTo(0,0); },300); });
 function ugcDraw(box){
   { const w=$("qpWrap"); if(w) w.hidden=true; }
   box.append(el("h2",null,"🛍️ UGC Brief"), el("p","tiny","Paste what the brand asked for, pick the product, and get 3 hooks plus a shot list starring your character holding the real product. Then make the pictures, or the whole video."));
@@ -4727,6 +4756,7 @@ function sceneCard(s){
   return c;
 }
 function drawToday(){
+  if(!SC) return;
   const pool = SC.scenes.filter(s=>s[0]!=="Start here"); if(!pool.length) return;
   const day = Math.floor((Date.now() - new Date().getTimezoneOffset()*60000)/86400000);
   const s = pool[day % pool.length]; const box = $("sceneToday"); box.innerHTML="";
@@ -4743,6 +4773,7 @@ const SC_GOALS=[
   ["all","Everything","Every idea, including Start here",null,null]];
 let sgoal="all";
 function drawScenes(){
+  if(!SC) return;
   const goal=SC_GOALS.find(g=>g[0]===sgoal)||SC_GOALS[SC_GOALS.length-1], inGoal=s=>!goal[3]||goal[3].includes(s[0]);
   const gb=$("sceneGoals"); gb.innerHTML="";
   SC_GOALS.forEach(g=>{ const n=SC.scenes.filter(s=>!g[3]||g[3].includes(s[0])).length;
@@ -6029,12 +6060,12 @@ function picsDraw(){
   const toon=!!scWho && isToon(scWho.lock); if(toon && picsOwn==="outfit") picsOwn=false; const over=toon||!!picsOwn; pane.classList.toggle("pics-only",over);
   const p=el("div","panel pics"), top=el("div","pics-top"), w=el("div"); p.append(top); top.append(el("b",null,"Making for"), w);
   if(!scAll.length){ const a=el("a","btn","➕ Make my character first"); a.href="#builder"; w.append(a); }
-  else { castPick(w,{ list:scAll, cur:scWho, none:v==="scenes"?"No character":"", label:"Making for", onpick:c=>{ if(sbS.last && (!c || !scWho || c.id!==scWho.id)){ sbS.last=null; sbS.sameOutfit=false; } scWho=c; scNone=!c; drawTools(); picsFrame(); picsDraw(); if(SBL) sbDraw(); } });
+  else { castPick(w,{ list:scAll, cur:scWho, none:v==="scenes"?"No character":"", label:"Making for", onpick:c=>{ if(sbS.last && (!c || !scWho || c.id!==scWho.id)){ sbS.last=null; sbS.sameOutfit=false; } scWho=c; scNone=!c; drawTools(); picsFrame(); picsDraw(); sbDraw(); } });
     if(scWho){ const pg=el("a","pics-pg","See "+scWho.name+"'s page"); pg.href="#cast/"+scWho.id; top.append(pg); } }
   const sw=el("div","pics-sw"), tab=(t,s,on,fn)=>{ const b=el("button",null); b.type="button"; b.setAttribute("aria-pressed",String(on)); b.append(el("b",null,t),el("small",null,s)); b.onclick=fn; sw.append(b); };
   const go=h=>()=>{ picsOwn=false; if(location.hash==="#"+h) picsDraw(); else location.hash="#"+h; };
   if(toon){ tab("🧸 Kids ideas","Made for cartoon kids",!picsOwn,()=>{ picsOwn=false; picsDraw(); }); tab("✏️ My own idea","Type it yourself",picsOwn===true,()=>{ picsOwn=true; picsDraw(); }); }
-  else { const mode=m=>()=>{ sbS.mode=m; picsOwn=false; if(location.hash==="#scenes"){ picsDraw(); if(SBL) sbDraw(); } else { location.hash="#scenes"; setTimeout(()=>{ if(SBL) sbDraw(); },60); } };
+  else { const mode=m=>()=>{ sbS.mode=m; picsOwn=false; if(location.hash==="#scenes"){ picsDraw(); sbDraw(); } else { location.hash="#scenes"; setTimeout(()=>{ sbDraw(); },60); } };
     const ideasOn=!picsOwn&&(v==="drops"||(v==="scenes"&&sbS.mode==="ideas"));
     tab("🎬 Build a scene","Put her anywhere",!picsOwn&&v==="scenes"&&sbS.mode!=="ideas"&&sbS.mode!=="ugc",mode("scene"));
     tab("🖼 Looks","See one you like, tap it",ideasOn,go("drops")); 
