@@ -515,8 +515,9 @@ ${JSON.stringify(PICKS)}`}`;
         images.push(ou); own = true;
       } else if (!outfit) return out({ error: "Pick an outfit first." }, 400);
       const touches = finishWords(look.fin, c.name, pron(c).his, isMan(c.lock), true) + orig;
-      prompt = own ? shootPrompt(c.name, c.lock, pron(c).his, outfit, color, faces.length, !!body, clip(a.place, 160), touches) : outfitPrompt(c.name, c.lock, pron(c).his, outfit, color, own, faces.length, !!body, touches);
-      if (own || a.quality === "gpt") model = GPT_MODEL; // the cheaper engine traced the body of whoever wears the clothes in the outfit photo (Efua, Dec 15)
+      const shoot2 = own || a.quality === "gpt"; // a photo outfit, or a brand-new design from the stylist
+      prompt = shoot2 ? shootPrompt(c.name, c.lock, pron(c).his, outfit, color, faces.length, !!body, clip(a.place, 160), touches, own) : outfitPrompt(c.name, c.lock, pron(c).his, outfit, color, own, faces.length, !!body, touches);
+      if (shoot2) model = GPT_MODEL; // the cheaper engine traced the body of whoever wears the clothes in the outfit photo (Efua, Dec 15)
       job.scene = outfit || "Own outfit"; job.changes = color || null; // a Closet look sends its picture and its words
     } else if (mode === "ready") {
       const ids = Array.isArray(a.looks) ? a.looks.map(String).slice(0, 3) : [], shots = cleanShots(a.shots), place = clip(a.place, 400);
