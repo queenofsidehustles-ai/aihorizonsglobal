@@ -10,7 +10,7 @@ const db = createClient(URL_, SERVICE, { auth: { persistSession: false } });
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, content-type, apikey, x-client-info", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const out = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...CORS, "Content-Type": "application/json" } });
 const clip = (v: unknown, n: number) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, n);
-const VERSION = "s3", MAX_OUT = 2600, WAIT = 25000, KEEP_DAYS = 14;
+const VERSION = "s4", MAX_OUT = 2600, WAIT = 25000, KEEP_DAYS = 14;
 // Dollars per million tokens, in and out. Checked December 16, 2026.
 const PRICE: Record<string, [number, number]> = { "claude-haiku-5-5": [0.1, 0.5], "claude-sonnet-5-5": [2, 10] };
 const MAIN = "claude-sonnet-5-5"; // Monica picked Sonnet after the side-by-side, Dec 16, 2026
@@ -82,7 +82,10 @@ const TOUCH = `You are the Personal Stylist inside Dream Cast Studio, where memb
 
 Rules:
 - Each field is one phrase of 2 to 12 words, specific about color, finish and shape. No sentences.
-- One statement only. If the earrings are big, the necklace is small or none. One metal throughout, matched to the outfit.
+- Follow the outfit's own colors and mood, and make each suggestion different. Do not fall back on bronze makeup, brown liner and gold chrome nails every time. Use the whole kit: rose, berry, plum, coral, red and nude lips; champagne, smoky, jewel-tone, pastel and matte eyes; French, milky, red, wine, chrome and glossy nails in different shapes.
+- Evening, birthday and party looks get earrings people notice. Everyday looks get small ones.
+- Each field holds only its own thing: no necklace words in earrings, and never the word worn in bag.
+- If the earrings are big, the necklace is small or none. One metal throughout, matched to the outfit.
 - When the outfit already names jewelry or shoes, write those same pieces back in that field. Only change them if the request asks.
 - Makeup suits the moment: soft and fresh for gym, home, errands and work, polished for church and brunch, glam for birthdays, dates, clubs and red carpets. Lean current: lip liner with gloss, glowing finish, wispy or full lashes, chrome or almond nails.
 - Choose shades that flatter the complexion given, but never write a skin tone, face shape, age, weight, hair or body word.

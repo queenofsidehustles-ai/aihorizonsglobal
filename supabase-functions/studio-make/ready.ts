@@ -17,7 +17,7 @@ export function faceBox(v: unknown): number[] | null {
 // With real close-ups attached, written words about her face only pull it toward someone else ("oval face, straight nose"). So they stay out.
 const bodyWords = (lock: string) => one(lock, 1500).split(/(?<=\.)\s+/).filter((s) => !/\b(face|nose|lips|eyes?|features|beautiful|attractive|cheeks?|cheekbones|jaw|jawline|chin)\b/i.test(s)).join(" ").slice(0, 700);
 export const outfitPrompt = (name: string, lock: string, his: string, outfit: string, color: string, own: boolean, faces = 0, body = false, touches = "") =>
-`${body ? `Picture 1 is a full-length photo of ${name}. EDIT THIS PHOTO: keep the same person with exactly the same body, and change only the clothes, the finishing touches listed below, the background and the light. Keep the width of ${his} arms, bust, waist, stomach, hips and thighs exactly as in picture 1. ${faces > 1 ? `Pictures 2 and 3 are close-ups` : `Picture 2 is a close-up`} of ${name}'s face: copy this exact face, with the same face shape and width, cheeks, chin, nose width, lip fullness, eyes, brows, skin tone and hairline.
+`${body ? `Picture 1 is a full-length photo of ${name}. EDIT THIS PHOTO: keep the same person with exactly the same body, and change only the clothes, the finishing touches listed below, the background and the light. The plain black top, pants and sneakers in it are only placeholders: take them off completely first, then dress ${name} in the outfit. No black sleeve, round neckline or black fabric from them may show under or around the new clothes. Where the outfit is strapless, sleeveless or low cut, the shoulders, arms and neckline are bare. Keep the width of ${his} arms, bust, waist, stomach, hips and thighs exactly as in picture 1. ${faces > 1 ? `Pictures 2 and 3 are close-ups` : `Picture 2 is a close-up`} of ${name}'s face: copy this exact face, with the same face shape and width, cheeks, chin, nose width, lip fullness, eyes, brows, skin tone and hairline.
 
 ` : faces ? `${faces > 1 ? `Pictures 1 and 2 are close-ups` : `Picture 1 is a close-up`} of ${name}'s face. Copy this exact face: the same face shape and width, cheeks, chin, nose width, lip fullness, eyes, brows, skin tone and hairline. Picture ${faces + 1} is ${name}'s character sheet: use its full-length photo for ${his} hair, body shape and size.
 
@@ -29,7 +29,7 @@ ${own
 
 Standing relaxed, facing the camera, seen from head to toe with both feet showing, arms relaxed. Plain light gray studio background, soft even light that keeps ${his} real skin tone. Real skin texture, real fabric. Nothing in the hands. No text, brand names, logos or emblems on anything. Vertical 9:16.
 
-Who ${name} is (leave out any clothes named here): ${faces ? bodyWords(lock) : one(lock, 900)}`;
+Who ${name} is (leave out any clothes named here): ${faces ? bodyWords(lock).slice(0, body ? 350 : 700) : one(lock, 900)}`; // with her full-length photo attached, a few words are enough
 
 export type ReadyIn = { faces: number; looks: number; place: string; shots: string[]; sounds: string; product: boolean };
 export function readyPrompt(r: ReadyIn): string {

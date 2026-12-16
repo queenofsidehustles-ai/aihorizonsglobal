@@ -16,6 +16,8 @@ export function readFinish(v: unknown, man: boolean): { fin: Finish; bad: string
     fin[p] = t; }
   return { fin, bad: "" };
 }
+// Does this picture still need her original look? Her sheet is made plain, so her own makeup and earrings are only on the picture she started from.
+export const wantsOriginal = (fin: Finish, man: boolean) => ({ ears: !fin.ears || fin.ears === "keep", face: !(man ? ["skin", "beard"] : ["makeup", "eyes", "lashes", "lips"]).some((p) => fin[p] && fin[p] !== "keep") });
 // worn: a picture that will be filmed, so both hands stay free and a bag hangs from the shoulder.
 export function finishWords(fin: Finish, name: string, his: string, man: boolean, worn: boolean): string {
   const L: string[] = [], kept = `exactly as it shows in ${name}'s own pictures`;
@@ -27,5 +29,6 @@ export function finishWords(fin: Finish, name: string, his: string, man: boolean
   const face = man ? ["skin", "beard"] : ["makeup", "eyes", "lashes", "lips"], set = face.some((p) => fin[p]), stay: string[] = [];
   if (!set) stay.push(man ? `Keep ${his} grooming and facial hair exactly as they show in ${name}'s own pictures.` : `Keep ${his} makeup exactly as it shows in ${name}'s own face pictures: the same lip color, eye makeup, lashes and brows. Never tone it down.`);
   if (!fin.ears) stay.push(`Keep any earrings and piercings ${name} wears in ${his} own pictures, unless the outfit names or shows other earrings.`);
+  if (face.some((p) => fin[p] && !/^(keep|none)$/.test(fin[p]))) L.push(`- ${man ? "The grooming is neat and easy to see" : "Professionally applied and easy to see in this picture, even from head to toe: the eye color, the lashes and the lip color and shine all show"}.`);
   return `FINISHING TOUCHES: ${stay.join(" ")}${L.length ? `\n${L.join("\n")}\nThese replace any makeup, jewelry, bag or shoes written or shown anywhere else.` : ""} They sit on top of ${name}'s real face: ${his} face shape, features, skin tone, age, body and hairstyle stay exactly the same.`;
 }
