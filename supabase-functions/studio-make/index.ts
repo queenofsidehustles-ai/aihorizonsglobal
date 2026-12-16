@@ -539,9 +539,11 @@ ${JSON.stringify(PICKS)}`;
         images = [u]; model = a.quality === "gpt" ? GPT_MODEL : EDIT_MODEL;
       }
     } else if (mode === "change" || mode === "sheet") {
-      const src = String(a.source_job || "");
-      if (!UUID.test(src)) return out({ error: "Make her first picture first." }, 400);
-      const { data: s } = await db.from("make_jobs").select("result_path,category").eq("id", src).eq("user_id", uid).eq("status", "done").maybeSingle();
+      // from_face: an influencer she brought in. The sheet is made from the one picture she uploaded, never for a cartoon kid.
+      const brought = mode === "sheet" && a.from_face === true, src = String(a.source_job || "");
+      if (brought && kid) return out({ error: KIDS_WHY.photo }, 400);
+      if (brought ? !c.face_path : !UUID.test(src)) return out({ error: brought ? `Add ${c.name}'s picture first.` : "Make her first picture first." }, 400);
+      const { data: s } = brought ? { data: { result_path: c.face_path, category: null } } : await db.from("make_jobs").select("result_path,category").eq("id", src).eq("user_id", uid).eq("status", "done").maybeSingle();
       if (kid && s?.category !== "kid") return out({ error: `Make ${c.name}'s first picture first.` }, 400);
       if (!s?.result_path) return out({ error: "Make her first picture first." }, 400);
       const u = await signed("scene-pictures", s.result_path); if (!u) return out({ error: "Couldn't reach her picture. Tap again." });
@@ -667,7 +669,7 @@ ${JSON.stringify(PICKS)}`;
     let kept = await keep(); if (kept.error) kept = await keep();
     if (kept.error) { console.log("task not saved", row.id, r.data.taskId, kept.error.message); return out({ error: UNSURE, unsure: true, job_id: row.id }); }
     // Remember the engine she built this character with, so Story Room scenes start on the same one.
-    if ((mode === "try_on" || mode === "sheet") && (a.quality === "gpt" || a.quality === "budget")) await db.from("characters").update({ engine: a.quality }).eq("id", c.id).eq("user_id", uid);
+    if ((mode === "try_on" || mode === "sheet") && a.from_face !== true && (a.quality === "gpt" || a.quality === "budget")) await db.from("characters").update({ engine: a.quality }).eq("id", c.id).eq("user_id", uid);
     if (trial) return out({ ok: true, job_id: row.id, trial: true, free_left: await freeLeft() });
     return out({ ok: true, job_id: row.id });
   }

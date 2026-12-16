@@ -603,7 +603,12 @@ html.dk .sb-tile,html.dk .sb-wopt,html.dk .qp-wrap{background:#242424;color:#f5f
 .rd-card{display:flex;flex-direction:column;border-radius:16px;overflow:hidden;text-decoration:none;color:inherit;border:1px solid rgba(143,26,95,.22);background:rgba(255,255,255,.5)}html.dk .rd-card{background:rgba(255,255,255,.04);border-color:#3a3a3a}.rd-card:hover{border-color:#c2267f}.rd-top{aspect-ratio:4/5;overflow:hidden;background:#f1e4ec}.rd-top img{width:100%;height:100%;object-fit:cover;object-position:top;display:block}.rd-top.no{aspect-ratio:auto;height:92px;display:grid;place-items:center;font-size:42px}html.dk .rd-top{background:#35252f}.rd-txt{padding:10px 12px 14px;display:grid;gap:4px}.rd-txt b{font-size:16px}.rd-txt span{font-size:13.5px;line-height:1.4;opacity:.8}
 .rd-head{display:flex;gap:16px;align-items:center;margin-bottom:14px}.rd-head h1{margin:0}.rd-head .rd-tile{width:104px}.rd-step{border-top:1px solid rgba(143,26,95,.16);padding-top:16px;margin-top:18px}.rd-step ol{margin:0 0 10px;padding-left:22px;line-height:1.55}.rd-step li{margin:4px 0}
 .rd-looks{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}.rd-look{max-width:420px}.rd-pic{position:relative;width:170px;aspect-ratio:9/16;border-radius:14px;background:#f1e4ec;display:grid;place-items:center;font-size:15px;text-align:center;overflow:hidden;padding:0}html.dk .rd-pic{background:#35252f}.rd-pic span{padding:10px;font-weight:700}.rd-pic img{width:100%;height:100%;object-fit:cover;cursor:zoom-in}.rd-pic em{position:absolute;left:8px;bottom:8px;background:rgba(20,8,24,.75);color:#fff;border-radius:999px;padding:3px 10px;font:600 12px system-ui}.rd-lt p{margin:8px 0 0;line-height:1.45}.rd-lt b{display:block;margin-top:8px}.rd-cols{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
-.rd-foot{margin-top:20px;border-top:1px solid rgba(143,26,95,.16);padding-top:16px}.rd-go{font-size:18px;padding:14px 22px;min-height:54px;width:100%;max-width:420px;justify-content:center}.rd-low{font-weight:700;background:#fff1c9;color:#4a3600;border-radius:12px;padding:10px 14px;max-width:560px}.rd-low a{color:#8f1a5f}
+.rd-foot{position:sticky;bottom:calc(var(--barH,0px) - 26px);z-index:6;margin:20px -8px 0;padding:12px 8px 14px;background:var(--panel,#fff);border-top:2px solid rgba(143,26,95,.22);box-shadow:0 -10px 18px -12px rgba(36,26,43,.35)}.rd-foot p{margin:6px 0 0}@media(max-width:700px){.rd-foot>p.tiny{padding-right:140px;min-height:64px}}.rd-foot .rd-row2{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+details.rd-step>summary,details.rd-more>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:8px;font-weight:700;list-style:none}details.rd-step>summary::-webkit-details-marker,details.rd-more>summary::-webkit-details-marker{display:none}details.rd-step>summary::after,details.rd-more>summary::after{content:"▾";color:#8f1a5f}details.rd-step[open]>summary::after,details.rd-more[open]>summary::after{content:"▴"}details.rd-step>summary h2{margin:0}
+.rd-need{margin:10px 0 0;padding:14px 16px;border-radius:14px;background:#fff1c9;color:#4a3600}.rd-need b{display:block;margin-bottom:8px}
+#backPill{position:fixed;left:50%;top:max(10px,env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:9000;border:2px solid #fff;border-radius:999px;background:#8f1a5f;color:#fff;font:700 15px system-ui;padding:12px 20px;min-height:44px;max-width:92vw;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+.cb-bring{margin:0 0 16px;border:2px solid #c2267f}.cb-bring>summary{cursor:pointer;display:flex;flex-direction:column;gap:4px;font-size:15px}.cb-bring>summary b{font-size:18px}.cb-bring[open]>summary{margin-bottom:14px}
+.home-next{display:flex;flex-direction:column;gap:10px;margin:0 0 14px;padding:20px;border-radius:20px;border:2px solid #c2267f;background:var(--panel,#fff);box-shadow:0 10px 24px rgba(36,26,43,.1)}.home-next[hidden]{display:none}.home-next b.hn-t{font-size:22px}.home-next ol{list-style:none;margin:0;padding:0;display:grid;gap:8px;font-size:16px}.home-next .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.rd-go{font-size:18px;padding:14px 22px;min-height:54px;width:100%;max-width:420px;justify-content:center}.rd-low{font-weight:700;background:#fff1c9;color:#4a3600;border-radius:12px;padding:10px 14px;max-width:560px}.rd-low a{color:#8f1a5f}
 .rd-closet{margin-top:18px;padding:16px;border-radius:18px;background:rgba(143,26,95,.06)}.rd-closet[hidden]{display:none}.rd-chead{display:flex;justify-content:space-between;align-items:center;gap:10px}.rd-chead h3{margin:0}.rd-cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px;margin-top:14px}.rd-cl{border:3px solid transparent;border-radius:16px;background:none;color:inherit;padding:0;cursor:pointer;text-align:center;font:inherit}.rd-cl img{width:100%;aspect-ratio:9/16;object-fit:cover;border-radius:13px;display:block;background:#e6dde2}.rd-cl b{display:block;padding:8px 4px;font-size:15px}.rd-cl:hover,.rd-cl:focus-visible,.rd-cl[aria-pressed=true]{border-color:#a8206f}
 .rd-done video{width:min(300px,100%);aspect-ratio:9/16;border-radius:16px;background:#000;display:block}.rd-done{margin-top:18px}.rd-prods{display:flex;flex-wrap:wrap;gap:10px}.rd-prod{width:110px;border:2px solid transparent;border-radius:12px;background:rgba(143,26,95,.07);color:inherit;padding:6px;font:600 12.5px/1.3 inherit;cursor:pointer}.rd-prod img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;display:block;margin-bottom:4px}.rd-prod[aria-pressed=true]{border-color:#c2267f}
 @media(max-width:700px){.rd-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.dcbar a,.dcbar button{font-size:10px;padding:6px 0;white-space:nowrap}.rd-txt span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.rd-top.no{height:auto;aspect-ratio:4/5}.dcbar{gap:1px;padding-left:4px;padding-right:4px}.rd-btns .btn{flex:1 1 auto;justify-content:center}}
@@ -739,6 +744,7 @@ html.dk .sb-tile,html.dk .sb-wopt,html.dk .qp-wrap{background:#242424;color:#f5f
       <p class="tiny" id="homeDoorsNote" style="margin-top:12px">Not sure? Pick one now. Both are included and you can switch any time.</p>
 
       <div id="homeDc" hidden>
+        <div class="home-next" id="homeNext" hidden></div>
         <div class="keys-start" id="keysStart">
           <span class="ks-ic" id="keysStartI">🔑</span>
           <div class="ks-txt"><span class="door-k" id="keysStartK">Step 0 · do this first · one time</span><b id="keysStartT">Add your 2 keys</b><span id="keysStartS">Keys let your studio make pictures and voices. It takes about 5 minutes. We show you every tap.</span>
@@ -1049,6 +1055,22 @@ html.dk .sb-tile,html.dk .sb-wopt,html.dk .qp-wrap{background:#242424;color:#f5f
       <div class="studio-tabs" data-tabs></div>
       <a class="ca-back" href="#cast">← My cast</a>
       <div class="hero"><div class="eyebrow">● Dream Cast · Step 1</div><h1>Make your character</h1><p>Make her once, and she looks the same in every picture and video. Name her, tap her look, tap <b>Try her on</b>, then <b>✨ Make her picture here</b>. Love her? Make her sheet. Then her own page opens in <b>My cast</b>, with everything you can make for her.</p></div>
+
+      <details class="panel cb-bring" id="cbBring"><summary><b>📥 I already have an influencer</b><span>Made in another app? Bring in one picture. We write the profile and make the character sheet for you.</span></summary>
+        <label class="cb-l" for="cbBrName">1. Their name</label>
+        <input type="text" id="cbBrName" maxlength="60" placeholder="Like: Mika Shimizu" style="width:100%;margin:4px 0 14px">
+        <span class="cb-l">2. One clear picture of them</span>
+        <label class="btn ghost" style="display:inline-flex;cursor:pointer;margin:6px 0">📷 Choose the picture<input id="cbBrFace" type="file" accept="image/jpeg,image/png,image/webp" hidden></label>
+        <img id="cbBrPic" alt="The picture you picked" hidden style="display:block;max-width:150px;max-height:220px;border-radius:12px;margin:6px 0">
+        <p class="tiny" style="margin:0 0 12px">Best: facing the camera, good light, no sunglasses, nobody else in it.</p>
+        <label style="display:flex;gap:8px;align-items:flex-start;font-size:14px;margin:8px 0 14px"><input type="checkbox" id="cbBrOk" style="margin-top:3px"> <span>This is a picture AI made, or my own photo, of an adult. It isn't a celebrity or someone else's photo.</span></label>
+        <button class="btn" type="button" id="cbBrGo">📥 Bring them in</button>
+        <p class="tiny" id="cbBrSay" aria-live="polite" style="margin:8px 0 0">About 5¢ of your kie.ai credits, and about 2 minutes.</p>
+        <details class="mk-alt" style="margin-top:10px"><summary>I have a character sheet too (optional)</summary>
+          <p class="tiny" style="margin:6px 0">Add it here and we'll use yours. Nothing new is made, so there's no picture cost.</p>
+          <input id="cbBrSheet" type="file" accept="image/jpeg,image/png,image/webp" aria-label="Character sheet" style="display:block;margin:4px 0 8px">
+        </details>
+      </details>
 
       <details id="dcChatGPT" class="mk-alt"><summary>Prefer ChatGPT? Connect Dream Cast there (optional, no per-picture cost)</summary>
       <div class="panel dc-setup" id="dcSetup" style="margin-bottom:16px">
@@ -1556,17 +1578,6 @@ body.lite .cb .tiny{font-size:13px}
           </div>
           </details>
         </div>
-        <details class="mk-alt" id="cbBring" style="margin-top:12px"><summary>📥 Bring my character (I already have her picture)</summary>
-          <p class="tiny" style="margin:6px 0 10px">Made her somewhere else, like ChatGPT, HeyGen or Midjourney? Bring her in here. We save her picture, write her look for you, and she's ready for pictures, Story Room and videos.</p>
-          <label class="tiny cb-l" for="cbBrName">1. Her name</label>
-          <input id="cbBrName" maxlength="60" placeholder="Like: Mika Shimizu" style="width:100%;margin:4px 0 10px">
-          <label class="tiny cb-l" for="cbBrFace">2. Her picture (a clear one where you can see her face)</label>
-          <input id="cbBrFace" type="file" accept="image/jpeg,image/png,image/webp" style="display:block;margin:4px 0 10px">
-          <label class="tiny cb-l" for="cbBrSheet">3. Her character sheet (only if you have one)</label>
-          <input id="cbBrSheet" type="file" accept="image/jpeg,image/png,image/webp" style="display:block;margin:4px 0 12px">
-          <button class="btn" type="button" id="cbBrGo">📥 Bring her in</button> <span class="tiny" id="cbBrSay"></span>
-          <p class="tiny" style="margin-top:8px">Only bring characters you made or have the right to use. No real people without their OK.</p>
-        </details>
       </div>
 
       <div class="panel" style="margin-bottom:12px">
@@ -2060,7 +2071,7 @@ function route(){
   if(v==="cast"){ castOpenId=arg||null; castDraw(); castLoad(); } else castJump=null;
   if(v==="drops" || v==="scenes"){ picsDraw(); loadScWho(); }
   liteApply();
-  if(v==="home"){ viewApply(); crHome(); }
+  if(v==="home"){ viewApply(); crHome(); homeMade===false && (homeMade=null); homeNext(); }
   try{ keysState(); freeLoad(); }catch(e){}
   if(me && !mkResumed && !cbReady && v!=="builder" && v!=="cast") cbFetch(); // any page: pictures that were cooking before a refresh are picked up
   if(v==="classroom"){ crOpen=null; crDraw(); }
@@ -2073,7 +2084,8 @@ function route(){
 
   if((v==="builder" || v==="cast") && !loaded.builder){ loaded.builder=1; initBuilder(); }
   else if(v==="cast") cbFetch();
-  if(v==="builder") srCastApply();
+  if(v==="builder"){ if(arg==="bring"){ history.replaceState(null,"",location.pathname+location.search+"#builder"); setTimeout(()=>{ const d=$("cbBring"); d.hidden=false; d.open=true; d.scrollIntoView({behavior:"smooth",block:"start"}); },300); } srCastApply(); }
+  backTo.draw();
   if(v==="products"){ hpChars=null; loadHot(); }
   if(v==="myproducts"){ hpChars=null; loadMine(); }
   if(v==="products" || v==="myproducts") $("hpMake").hidden=true; // the make box belongs to the page she taps it from
@@ -2083,7 +2095,7 @@ function route(){
 }
 // The Ready-made videos page loads its own two files the first time it's opened.
 let readyP=null;
-function readyGo(arg){ const add=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.src=f+"?v=20261215z2"; t.onload=ok; t.onerror=no; document.head.append(t); });
+function readyGo(arg){ const add=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.src=f+"?v=20261216a"; t.onload=ok; t.onerror=no; document.head.append(t); });
   if(!readyP) readyP=add("ready/data.js").then(()=>add("ready/closet.js")).then(()=>add("ready/ready.js")); readyP.then(()=>{ if(curPane==="ready") window.readyOpen(arg); },()=>{ readyP=null; $("rdBox").textContent="Couldn't load this page. Refresh and try again."; }); }
 window.addEventListener("hashchange", () => { if(me) route(); });
 
@@ -3075,38 +3087,47 @@ async function cbMake(body){
   const { data:ss } = await sb.auth.getSession();
   return fetch(MK_URL, { method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer "+(ss&&ss.session?ss.session.access_token:""), apikey:SB_KEY }, body:JSON.stringify(body) }).then(r=>r.json()).catch(()=>({}));
 }
+// An influencer she already made: one picture in, then the profile and the character sheet are made for her.
 async function cbBring(btn){
-  const say = $("cbBrSay"), name = ($("cbBrName").value||"").trim(), face = $("cbBrFace").files[0], sheet = $("cbBrSheet").files[0];
-  if(!name){ toast("Type her name first."); $("cbBrName").focus(); return; }
-  if(!face){ toast("Pick her picture."); return; }
+  const say=t=>{ $("cbBrSay").textContent=t; }, name=($("cbBrName").value||"").trim(), face=$("cbBrFace").files[0], sheet=$("cbBrSheet").files[0];
+  if(!name){ toast("Type their name first."); $("cbBrName").focus(); return; }
+  if(!face){ toast("Pick their picture."); return; }
+  if(!$("cbBrOk").checked){ toast("Tick the box first: it's yours to use."); $("cbBrOk").focus(); return; }
   if((cbChars||[]).some(c=>(c.name||"").toLowerCase()===name.toLowerCase())){ toast("You already have a character named "+name+". Pick another name."); return; }
-  btn.disabled = true; const label = btn.textContent;
-  let cid = null;
+  if(!kieKeyGet()){ mkNoKey(); return; }
+  btn.disabled=true; const label=btn.textContent, steps=sheet?2:3; let cid=null, kept=false;
   try{
-    btn.textContent = "Saving her…"; say.textContent = "Step 1 of 3: saving her";
-    const { data:row, error } = await sb.from("characters").insert({ name, lock:"A character brought in from her own picture.", status:"kept" }).select("id").single();
-    if(error || !row) throw new Error("Couldn't save her. Try again.");
-    cid = row.id;
-    if(sheet){
-      const blob = await (await fetch(await cbShrink(sheet, 2048))).blob(), path = me.id+"/"+crypto.randomUUID();
-      const up = await sb.storage.from("character-sheets").upload(path, blob, { contentType:"image/jpeg", upsert:true });
-      if(!up.error) await sb.from("characters").update({ sheet_path:path }).eq("id", cid);
-    }
-    say.textContent = "Step 2 of 3: adding her picture to My creations";
-    const r = await cbMake({ action:"import_picture", character_id:cid, image: await cbShrink(face, 1600), title: name+" · my picture", as_face:true });
-    if(!r.ok) throw new Error(r.error||"Couldn't save her picture. Try again.");
-    btn.textContent = "Writing her look…"; say.textContent = "Step 3 of 3: writing her look (up to a minute)";
-    const d = await cbMake({ action:"describe", character_id:cid });
-    await cbFetch();
-    $("cbBrName").value=""; $("cbBrFace").value=""; $("cbBrSheet").value="";
-    say.textContent = d.ok ? "Done ✓ "+name+" is in My cast." : "Saved ✓ "+(d.why?d.error+" Or type her look in":"I couldn't write her look this time. Type it in")+" on her page in My cast.";
-    mkOk(name+" is in your studio ✓"+(sheet?"":" Tip: make her sheet too, so every picture matches."), "Take me there →", ()=>castGo(cid));
-  }catch(e){
-    if(cid){ await sb.from("characters").delete().eq("id", cid); }
-    say.textContent = ""; toast(e.message||"Something went wrong. Try again.");
-  }
-  btn.disabled = false; btn.textContent = label;
+    // Looked at first, so a picture we can't use never leaves a half-made character behind.
+    btn.textContent="Working…"; say("Step 1 of "+steps+": looking at the picture and writing the profile");
+    const image=await cbShrink(face,1600), look=await cbMake({ action:"read_photo", kind:"start", image });
+    if(!look.ok) throw new Error(look.error||"We couldn't look at that picture. Check your internet and tap again.");
+    say("Step 2 of "+steps+": saving "+name);
+    const { data:row, error }=await sb.from("characters").insert({ name, lock:look.look, start_prompt:"Vertical full-body portrait. Head to feet fully in frame. Looking at the camera with a natural, confident expression.\n\n"+look.look, status:sheet?"kept":"draft" }).select("id").single();
+    if(error||!row) throw new Error("Couldn't save "+name+". Tap again."); cid=row.id;
+    const r=await cbMake({ action:"import_picture", character_id:cid, image, title:name+" · my picture", as_face:true });
+    if(!r.ok) throw new Error(r.error||"Couldn't save the picture. Tap again.");
+    kept=true;
+    if(sheet){ const blob=await (await fetch(await cbShrink(sheet,2048))).blob(), path=me.id+"/"+crypto.randomUUID(), up=await sb.storage.from("character-sheets").upload(path, blob, { contentType:"image/jpeg", upsert:true });
+      const q=up.error||(await sb.from("characters").update({ sheet_path:path }).eq("id", cid)).error; if(q) await sb.from("characters").update({ status:"draft" }).eq("id", cid); }
+    await cbFetch(); const c=cbChars.find(x=>x.id===cid)||{ id:cid, name };
+    const ok=c.sheet_path || await sheetFromFace(c, t=>say("Step 3 of 3: making the character sheet. "+(t||"")));
+    $("cbBrName").value=""; $("cbBrFace").value=""; $("cbBrSheet").value=""; $("cbBrOk").checked=false; $("cbBrPic").hidden=true;
+    if(ok){ say("Done ✓ "+name+" is ready."); castDone(cid); }
+    else { say(name+" is saved. The sheet isn't made yet."); if(curPane==="builder") castGo(cid); else mkOk(name+" is saved. One more step: the sheet.","Finish "+name+" →",()=>castGo(cid)); }
+  }catch(e){ if(cid && !kept) await sb.from("characters").delete().eq("id", cid); say(e.message||"Something went wrong. Tap again."); }
+  btn.disabled=false; btn.textContent=label;
 }
+// The character sheet made straight from her saved picture. Used for influencers brought in, and anywhere a sheet is the only thing missing.
+const SHEET_CENTS=5, sheetBusy={};
+async function sheetFromFace(c, say){
+  if(sheetBusy[c.id]) return false; sheetBusy[c.id]=1;
+  try{ const r=await mkRun({ mode:"sheet", from_face:true, character_id:c.id, quality:"gpt", quiet:true }, say); if(!(r&&r.status==="done")) return false; window.__dcSheetDone=c.id; await cbFetch(); return true; }
+  finally{ delete sheetBusy[c.id]; }
+}
+// Sent somewhere to finish one missing thing? This brings her right back to where she was.
+const backTo={ get(){ try{ return JSON.parse(sessionStorage.getItem("dc_back")||"null"); }catch(e){ return null; } }, set(hash,label){ try{ sessionStorage.setItem("dc_back",JSON.stringify({hash,label})); }catch(e){} }, clear(){ try{ sessionStorage.removeItem("dc_back"); }catch(e){} const b=$("backPill"); if(b) b.remove(); },
+  draw(){ const g=this.get(), old=$("backPill"); if(old) old.remove(); if(!g) return; if(location.hash===g.hash){ this.clear(); return; } const b=el("button",null,"← Back to "+g.label); b.type="button"; b.id="backPill"; b.onclick=()=>{ location.hash=g.hash; }; document.body.append(b); } };
+document.addEventListener("change",async e=>{ if(e.target && e.target.id==="cbBrFace"){ const f=e.target.files[0], im=$("cbBrPic"); im.hidden=!f; if(f) im.src=URL.createObjectURL(f); } });
 document.addEventListener("click",e=>{ if(e.target && e.target.id==="cbBrGo") cbBring(e.target); });
 // Ready-made choices for Make it move, so nobody has to think of words.
 const MK_MOVE_GROUPS={
@@ -5655,7 +5676,26 @@ function cbSheetPrompt(){ const w=cbHomeWho(), [he,his]=cbHer(w); return `Create
 function cbStarter(){ const w=cbHomeWho(), [he,his]=cbHer(w); return `For this whole chat, my attached picture is my character, ${w.name}. ${sheetRule(w.name)}\nIn every picture you make in this chat: keep ${his} face, skin tone, undertone, hair and body exactly the same as the attached picture. Do not beautify, slim or change ${his} age. Natural photo look: real skin texture, healthy glow and flattering light. No plastic skin or heavy beauty filters. Vertical 9:16. No text, logos or watermarks.\nWho ${w.name} is: ${w.lock}\nIf something I ask would change ${his} look and it's unclear (like hair color, or which side a mark is on), ask me one short question first.\nSay "Ready" and wait. Then I'll tell you scenes in a few words, and you make each picture.`; }
 function cbProject(){ const w=cbHomeWho(), [he,his]=cbHer(w); return `You are my picture studio for my character, ${w.name}.\n\nWho ${w.name} is: ${w.lock}\n\nRules for every picture:\n1. Always use the picture or character sheet I attach (or the one in this project's files) as ${w.name}'s exact reference. Keep ${his} face, skin tone, undertone, hair and body shape exactly the same. Do not beautify, slim or change ${his} age.\n2. A character sheet shows the SAME person from several angles. Show only ONE ${w.name} in each picture.\n3. If I attach another picture (an outfit or a place), use it only for that: the outfit, or the setting. Never copy anyone else's face or body.\n4. Natural photo look: real skin texture, healthy glow, flattering light. Keep ${w.name} as attractive as in the reference. No plastic skin or heavy beauty filters.\n5. Vertical 9:16 unless I ask for something else. No text, logos or watermarks.\n6. When I describe a scene in a few words, fill in the details yourself and make the picture right away, keeping ${w.name}'s look the same.\n7. If something I ask would change ${w.name}'s look and it's unclear (like hair color, or which side a piercing or mark is on), ask me one short question first. Otherwise don't ask, just make it.`; }
 const CB_ASK = "Describe the person in this picture so another AI could recreate them exactly. One paragraph, facts only: age range, face shape, skin tone and undertone, eye shape and color, nose, lips, brows, hair (color, texture, length and how it's worn), body type, makeup, and any jewelry they always wear. Don't describe the outfit or the background.";
-function cbDrawHome(){ const w=cbHomeWho(); document.querySelectorAll(".cbHomeName").forEach(e=>e.textContent=w.name); cbDrawUpd(); }
+// Home: what to do next. A brand-new member gets 3 steps. Someone in the middle of something gets one button back to it.
+let homeMade=null; // has she ever finished a video? null = not looked yet
+async function homeNext(){
+  const box=$("homeNext"); if(!box || !me) return; if(hqView!=="dc" || !cbReady){ return; }
+  if(homeMade===null){ const { data, error }=await sb.from("shoot_list").select("id").not("video_path","is",null).limit(1); if(!error) homeMade=!!(data&&data.length); }
+  const uid=me.id, off="dc_guide_off_"+uid; let last=null, hide=false; try{ last=JSON.parse(localStorage.getItem("dc_last_"+uid)||"null"); hide=!!localStorage.getItem(off); }catch(e){}
+  const grown=cbChars.filter(c=>!isToon(c.lock)), star=grown.find(c=>c.sheet_path), lc=last&&grown.find(c=>c.id===last.c&&c.sheet_path); if(!lc) last=null;
+  const half=!last && cbChars.filter(c=>!c.sheet_path && (pendOf(c)||c.face_path)).sort((a,b)=>String(b.updated_at).localeCompare(String(a.updated_at)))[0];
+  if(cbChars.length){ const n=myFirst(); $("homeHi").textContent=(n?n+", what":"What")+" would you like to make today?"; $("homeSub").textContent="Pick up where you left off, or start something new."; }
+  box.innerHTML=""; box.hidden=true; const btn=(t,fn,gh)=>{ const b=el("button","btn"+(gh?" ghost":""),t); b.type="button"; b.onclick=fn; return b; }, row=el("div","row"), him=c=>isMan(c.lock||"")?"him":"her";
+  const goLast=()=>readyWith(last.c,last.m), finish=c=>castGo(c.id);
+  if(homeMade===false && !hide){
+    box.append(el("span","door-k","Start here · 3 steps"), el("b","hn-t","Let's make your first video! 🎬")); const ol=el("ol"), one=!!star, two=!!last; [[one,"Create your character"],[two,"Choose your video"],[false,"Watch it and save it"]].forEach(([ok,t],i)=>ol.append(el("li",null,(ok?"✅ ":"⬜ ")+(i+1)+". "+t))); box.append(ol);
+    if(last) row.append(btn("Finish "+last.t+" →",goLast)); else if(star) row.append(btn("Choose my video →",()=>{ location.hash="#ready"; })); else if(half) row.append(btn("Finish "+half.name+" →",()=>finish(half))); else row.append(btn("Make my character →",()=>{ location.hash="#builder"; }),btn("📥 I already have an influencer",()=>{ location.hash="#builder/bring"; },1));
+    const x=btn("I've got it, hide this",()=>{ try{ localStorage.setItem(off,"1"); }catch(e){} homeNext(); },1); row.append(x); box.append(row); box.hidden=false; return; }
+  if(last){ box.append(el("span","door-k","Continue where you left off"), el("b","hn-t",last.n+" · "+last.t), el("span",null,last.ready?him(lc)==="him"?"His outfit is ready. Let's film the video.":"Her outfit is ready. Let's film the video.":"You started this one. Let's finish the outfits.")); row.append(btn("Continue my video →",goLast)); }
+  else if(half){ box.append(el("span","door-k","Continue where you left off"), el("b","hn-t",half.name), el("span",null,"One more step and "+(him(half)==="him"?"he":"she")+" is ready for pictures and videos.")); row.append(btn("Finish "+half.name+" →",()=>finish(half))); }
+  else return; box.append(row); box.hidden=false;
+}
+function cbDrawHome(){ if(curPane==="home") homeNext(); const w=cbHomeWho(); document.querySelectorAll(".cbHomeName").forEach(e=>e.textContent=w.name); cbDrawUpd(); }
 let cbUpdId = null;
 function cbDrawUpd(){ const box=$("cbUpdWho"); if(!box) return; box.innerHTML=""; if(!cbChars.length){ box.append(el("span","tiny","Tap Try her on in part F first.")); return; } if(!cbChars.some(c=>c.id===cbUpdId)) cbUpdId = (cbWho&&cbWho.id) || cbChars[cbChars.length-1].id; castPick(box, { list:cbChars, cur:cbChars.find(c=>c.id===cbUpdId), onpick:c=>{ cbUpdId=c.id; cbDrawUpd(); } }); }
 function initBuilder(){
@@ -5803,13 +5843,13 @@ function castDraw(fresh){
 }
 function castAll(box){
   const list=cbChars;
-  if(!list.length){ box.innerHTML=""; box.dataset.mode=""; const e=el("div","panel ca-empty"); e.append(el("h2",null,"Your cast starts here"), el("p","muted","Everyone you make lives on this page, with their pictures and clips.")); const a=el("a","btn","＋ Make my first character"); a.href="#builder"; e.append(a); box.append(e); return; }
+  if(!list.length){ box.innerHTML=""; box.dataset.mode=""; const e=el("div","panel ca-empty"); e.append(el("h2",null,"Your cast starts here"), el("p","muted","Everyone you make lives on this page, with their pictures and clips.")); const a=el("a","btn","＋ Make my first character"); a.href="#builder"; const b=el("a","btn ghost","📥 I already have an influencer"); b.href="#builder/bring"; b.style.marginLeft="8px"; e.append(a,b); box.append(e); return; }
   if(box.dataset.mode!=="all"){ box.dataset.mode="all"; box.innerHTML="";
     const p=el("div","panel ca"), top=el("div","ca-top"), nw=el("a","btn","＋ New character"); nw.id="castNew"; nw.href="#builder"; nw.onclick=()=>{ srCast=null; if(cbWho && cbWho.status!=="draft"){ $("cbReset").click(); $("cbName").value=""; $("cbMake").hidden=true; $("cbTryBox").hidden=true; } }; top.append(el("h1",null,"My cast"), nw);
     const bar=el("div","ca-bar"), q=el("input"), se=el("select"), so=el("select"); q.type="search"; q.id="castFind"; q.placeholder="🔍 Type a name"; q.autocomplete="off"; q.setAttribute("aria-label","Find a character by name"); q.value=castQ; q.oninput=()=>{ castQ=q.value; castGrid(); };
     se.id="castSer"; se.setAttribute("aria-label","Show one series"); se.onchange=()=>{ castSer=se.value; castGrid(); };
     so.setAttribute("aria-label","Sort"); [["az","A to Z"],["new","Used lately"]].forEach(([v,t])=>{ const z=el("option",null,t); z.value=v; so.append(z); }); so.value=castSort; so.onchange=()=>{ castSort=so.value; castGrid(); };
-    bar.append(q,se,so); const ch=el("div","chips"); ch.id="castKinds"; const lately=el("div"); lately.id="castLately"; const g=el("div","ca-grid"); g.id="castGrid"; p.append(top,bar,ch,lately,g); box.append(p); }
+    bar.append(q,se,so); const ch=el("div","chips"); ch.id="castKinds"; const lately=el("div"); lately.id="castLately"; const g=el("div","ca-grid"); g.id="castGrid"; { const b=el("a","btn ghost","📥 I already have an influencer"); b.href="#builder/bring"; top.append(b); } p.append(top,bar,ch,lately,g); box.append(p); }
   castGrid();
 }
 function castGrid(){
@@ -5854,13 +5894,14 @@ function castOne(box, c, fresh){
   const inS=(cbSeries||[]).filter(x=>castIn(x,c)).map(x=>x.title);
   R.append(el("h1",null,c.name), el("p","muted",[toon?"🧸 Cartoon":man?"Man":"Woman", inS.length?"In "+inS.join(", "):""].filter(Boolean).join(" · ")));
   const draft=c.status==="draft"||!has;
-  if(draft){ const d=el("div","ca-draft"); d.append(el("b",null,"Almost ready. "), el("span",null,pn ? "You already made "+her+" picture. Tap to keep "+him+", change "+him+" or try again. " : c.name+" needs a character sheet, so "+(man?"he":"she")+" looks the same in every picture. ")); const f=el("button","btn","Finish "+him+" →"); f.type="button"; f.onclick=()=>castEdit(c); d.append(f); R.append(d); }
+  if(draft){ const d=el("div","ca-draft"); d.append(el("b",null,"Almost ready. "), el("span",null,pn ? "You already made "+her+" picture. Tap to keep "+him+", change "+him+" or try again. " : c.name+" needs a character sheet, so "+(man?"he":"she")+" looks the same in every picture. ")); const f=el("button","btn","Finish "+him+" →"); f.type="button"; f.onclick=()=>castEdit(c); if(!pn && c.face_path && !c.sheet_path && !toon){ f.textContent="✨ Make "+her+" sheet · about "+SHEET_CENTS+"¢"; f.onclick=async()=>{ f.disabled=true; if(await sheetFromFace(c,t=>{ f.textContent=t||"Making it…"; })) castDone(c.id); else { f.disabled=false; f.textContent="✨ Make "+her+" sheet · about "+SHEET_CENTS+"¢"; } }; if(sheetBusy[c.id]){ f.disabled=true; f.textContent="Making "+her+" sheet…"; } } d.append(f); R.append(d); }
   const act=el("div","ca-act"), B=(t,fn,gh)=>{ const b=el("button","btn"+(gh?" ghost":""),t); b.type="button"; b.onclick=fn; act.append(b); return b; };
   if(!draft){
     B("📸 Make a picture",()=>{ scWho=scAll.find(x=>x.id===c.id)||c; picsOwn=false; location.hash="#scenes"; }).id="castPicBtn";
     B("🎬 Make a clip",()=>castClip(c,pics,him));
     B("📖 Put "+him+" in a story",()=>{ sr.cur=null; sr.ch=SR_DEF(); if(toon) sr.ch.genre=[SR_KIDS]; sr.idea="Starring "+c.name+". "; sr.view="s1"; sr.keep=true; location.hash="#story"; toast(c.name+" is in your story idea. Finish the idea or just tap your choices."); });
   }
+  if(!draft && !toon && castShoots && !pics.some(x=>x.video_path)){ const d=el("div","ca-draft"); d.append(el("b",null,c.name+" is ready! "), el("span",null,"What would you like to do with "+him+"? ")); const r=el("div","row"); const a=el("button","btn","🎬 Make "+(pics.length?"a":"my first")+" video"); a.type="button"; a.onclick=()=>readyWith(c.id); r.append(a); d.append(r); R.append(d); }
   const edit=B("✏️ Change the look",()=>castEdit(c),1); if(draft) edit.hidden=true; R.append(act);
   R.append(vcRow(c));
   const more=el("details","ca-more"); more.append(el("summary",null,"⋯ More")); const mr=el("div","row"); more.append(mr);
@@ -5911,6 +5952,8 @@ function packBox(c, man){
 async function castSheetGet(c){ const fn=(c.name||"character").replace(/[^\w ]+/g,"").trim()+" sheet.jpg";
   if(c.sheet_path){ const { data } = await sb.storage.from(SH_BUCKET).createSignedUrl(c.sheet_path, 600, { download: fn }); if(data&&data.signedUrl){ location.href=data.signedUrl; return; } toast("Couldn't download. Try again."); }
   else { const a=document.createElement("a"); a.href=shGet(c.id); a.download=fn; a.click(); } }
+// Open Tap & Go with this character already picked.
+function readyWith(id, video){ try{ localStorage.setItem("dc_ready_want",id); }catch(e){} location.hash="#ready"+(video?"/"+video:""); }
 // A clip always starts from one of her pictures: pick which one.
 function castClip(c, pics, him){
   if(!pics.length){ toast("A clip starts from a picture. Make "+him+" a picture first."); scWho=scAll.find(x=>x.id===c.id)||c; picsOwn=false; location.hash="#scenes"; return; }
@@ -5943,9 +5986,9 @@ async function castBack(c, her){
 }
 // The sheet is done: her page opens by itself. If she has moved on to something else, a button takes her there.
 function castDone(id){ const c=cbChars.find(x=>x.id===id), nm=c?c.name:"Your character";
-  if(location.hash==="#builder" && !srCast){ castGo(id); toast(nm+" is in your cast ✓ This is "+nm+"'s page."); }
+  if(location.hash==="#builder" && !srCast && !backTo.get()){ castGo(id); toast(nm+" is in your cast ✓ This is "+nm+"'s page."); }
   else if(srCast) mkOk(nm+"'s sheet is saved ✓", "Back to my story →", ()=>{ srCast=null; sr.keep=true; location.hash="#story"; });
-  else mkOk(nm+"'s sheet is saved ✓", "See "+nm+"'s page →", ()=>castGo(id)); }
+  else { const g=backTo.get(); if(g && /^#ready/.test(g.hash)) mkOk(nm+" is ready ✓","Back to "+g.label+" →",()=>{ readyWith(id, g.hash.split("/")[1]); }); else mkOk(nm+"'s sheet is saved ✓", "See "+nm+"'s page →", ()=>castGo(id)); } }
 
 // ---------- Make pictures: who it's for, then Looks, More ideas or My own idea ----------
 const WRITTEN_IDEAS=false; // the 300 written ideas: hidden Dec 15, 2026. The best ones became Tap & Go videos. true = show them again
