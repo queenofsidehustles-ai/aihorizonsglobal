@@ -31,6 +31,19 @@ Standing relaxed, facing the camera, seen from head to toe with both feet showin
 
 Who ${name} is (leave out any clothes named here): ${faces ? bodyWords(lock).slice(0, body ? 350 : 700) : one(lock, 900)}`; // with her full-length photo attached, a few words are enough
 
+// A photo outfit (the Closet, or one she uploaded): a real fashion photo of her in exactly that outfit, not an edit of her plain sheet photo.
+export const shootPrompt = (name: string, lock: string, his: string, outfit: string, color: string, faces: number, body: boolean, place: string, touches = "") => {
+  const f = body ? 1 : 0, face = faces ? `${faces > 1 ? `Pictures ${f + 1} and ${f + 2} are close-ups` : `Picture ${f + 1} is a close-up`} of ${name}'s face: copy this exact face, with the same face shape and width, cheeks, chin, nose, lips, eyes, brows, skin tone and hairline. ` : "";
+  return `Take one real, high-end fashion photo of ${name} wearing the outfit in the LAST attached picture. It should look like a campaign shot people stop scrolling for.
+
+WHO: ${body ? `Picture 1 is a full-length photo of ${name}. Use it ONLY for ${his} true body shape, size, hair and skin tone, never for the pose, the light or the plain black clothes. ` : ""}${face}${body ? "" : `Picture ${faces + 1} is ${name}'s character sheet: one person seen from several angles. Use it for ${his} body shape, size, hair and skin tone, never for the clothes. `}Keep ${name}'s own face, skin tone, hair, age and full body shape exactly. Do not beautify, slim, lighten or change ${his} age. Show only one person.
+
+THE OUTFIT: copy it exactly from the LAST picture: every piece, the same color, fabric, shine, pattern, neckline, sleeves, length, draping, trims, gloves, belt, jewelry and shoes. Add nothing and leave nothing out. The person wearing it there is a stranger: never copy that person's face, hair, skin, body or pose. It is made in ${name}'s own size and fits ${his} curves and proportions beautifully.${outfit ? ` In words: ${outfit}.` : ""}${color ? ` COLOR: make the main pieces ${color} instead.` : ""}
+
+THE PHOTO: ${place || "a beautiful real place that suits this outfit"}, softly out of focus behind ${name}, with flattering light and true shadows. A natural, confident pose with weight on one leg and relaxed arms, facing the camera. Head to toe in frame with both shoes showing. Believable anatomy: hips, knees and ankles line up, two arms, two legs, five fingers on each hand. Nothing held in the hands. Crisp fabric, real skin texture. Nobody else in focus. No text, brand names or logos. Vertical 9:16.${touches ? `\n\n${touches}` : ""}
+
+${faces ? `About ${name}: ${bodyWords(lock).slice(0, 350)}` : `Who ${name} is (leave out any clothes named here): ${one(lock, 900)}`}`; };
+
 export type ReadyIn = { faces: number; looks: number; place: string; shots: string[]; sounds: string; product: boolean };
 export function readyPrompt(r: ReadyIn): string {
   const L = ["A", "B", "C"], pics: string[] = []; let n = 0;
@@ -38,7 +51,7 @@ export function readyPrompt(r: ReadyIn): string {
   for (let i = 0; i < r.looks; i++) pics.push(r.looks > 1 ? `Picture ${++n} is Outfit ${L[i]}.` : `Picture ${++n} is the outfit, worn in every shot.`);
   if (r.product) pics.push(`Picture ${++n} is the real product. Copy its shape, size, colors and label exactly. There is only ONE of it and its label never changes.`);
   return `${pics.join(" ")}
-The face pictures and the outfit pictures all show the SAME one person, my character. Copy the face, skin tone, eyes, hair and body exactly in every shot. Copy each outfit exactly from its picture: same colors, same fabric, same neckline, same sleeve length, from the first frame to the last. Her or his makeup, grooming, nails, earrings, jewelry and shoes come from the outfit picture and stay the same in every shot of that outfit. Never show the plain studio background.
+The face pictures and the outfit pictures all show the SAME one person, my character. Copy the face, skin tone, eyes, hair and body exactly in every shot. Copy each outfit exactly from its picture: same colors, same fabric, same neckline, same sleeve length, from the first frame to the last. Her or his makeup, grooming, nails, earrings, jewelry and shoes come from the outfit picture and stay the same in every shot of that outfit. Never copy the place or background of the outfit pictures: the place is the one named below.
 
 A realistic vertical video, 15 seconds, 5 shots of about 3 seconds with clean cuts, like a real creator filmed it on a phone. Natural light, real skin texture, small natural movements.
 

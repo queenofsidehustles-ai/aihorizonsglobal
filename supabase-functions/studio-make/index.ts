@@ -26,7 +26,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { askKie, WHY } from "../_shared/kie_ai.ts";
 import { cast } from "./cast.ts";
 import { film } from "./film.ts";
-import { cleanShots, FACE_ASK, faceBox, outfitPrompt, READY_CAT, READY_MODEL, readyPrompt } from "./ready.ts";
+import { cleanShots, FACE_ASK, faceBox, outfitPrompt, READY_CAT, READY_MODEL, readyPrompt, shootPrompt } from "./ready.ts";
 import { dayStart, LIMITS, mayGo, pocket, PRICE } from "./pocket.ts";
 import { finishWords, readFinish, wantsOriginal } from "../_shared/styling.ts";
 import { isKid, kidChange, kidMove, kidProblem, KIDS_WHY, kidScene, kidSheet, kidsOpen, kidTryOn } from "../_shared/kids.ts";
@@ -513,7 +513,8 @@ ${JSON.stringify(PICKS)}`}`;
         const ou = await signed("scene-pictures", op); if (!ou) return out({ error: "Couldn't reach the outfit picture. Tap again." });
         images.push(ou); own = true;
       } else if (!outfit) return out({ error: "Pick an outfit first." }, 400);
-      prompt = outfitPrompt(c.name, c.lock, pron(c).his, outfit, color, own, faces.length, !!body, finishWords(look.fin, c.name, pron(c).his, isMan(c.lock), true) + orig);
+      const touches = finishWords(look.fin, c.name, pron(c).his, isMan(c.lock), true) + orig;
+      prompt = own ? shootPrompt(c.name, c.lock, pron(c).his, outfit, color, faces.length, !!body, clip(a.place, 160), touches) : outfitPrompt(c.name, c.lock, pron(c).his, outfit, color, own, faces.length, !!body, touches);
       if (own || a.quality === "gpt") model = GPT_MODEL; // the cheaper engine traced the body of whoever wears the clothes in the outfit photo (Efua, Dec 15)
       job.scene = outfit || "Own outfit"; job.changes = color || null; // a Closet look sends its picture and its words
     } else if (mode === "ready") {
