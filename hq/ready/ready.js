@@ -86,6 +86,10 @@ async function one(m){
   if(m.product){ p.append(el("p","rd-best","🛍️ Best for "+m.best+". Your real product stars in it."));
     const P=el("div","rd-step"); p.append(P); await drawProd(P,()=>foot()); if(!p.isConnected) return; }
   const L=el("div","rd-step"); p.append(L); p.append(A); L.append(el("h2",null,x.looks.length>1?"The outfits":"The outfit")); const LG=el("div","rd-looks"); L.append(LG);
+  // Complete My Look for this video. A new styling needs a new picture; the one already paid for stays in My Looks.
+  const FB=el("div"), fk="ready:"+star.id+":"+m.id, kind=x.looks.length>1?"face":"worn"; L.append(FB);
+  const drawFin=()=>{ if(busy[key]) return; FIN.panel(FB,{ c:star, key:fk, kind, outfit:()=>x.looks.map((l,i)=>{ const q=closetOf(l.cl); return q?q.w:l.own?"":l.st?l.st.w||"":kinds(m,star)[i][l.n]; }).filter(Boolean).join(" / ").slice(0,420), color:()=>x.looks[0].color||"", moment:()=>m.t+", "+m.places[x.place].slice(0,110),
+    onChange:()=>{ if(busy[key]) return; let n=0; x.looks.forEach(l=>{ if((l.url||l.job)&&!l.hold&&(l.own?l.cl||l.file:l.st?l.st.w:true)){ l.url=""; l.job=null; n++; } }); if(n){ made=null; save(); drawLooks(); toast("New styling. Your last picture is safe in My Looks."); } } }); };
   const doneBox=el("div"); p.append(doneBox); const F=el("div","rd-foot"); p.append(F); let made=null; const more=new Set(); // made: the finished video; more: which outfits have their extra choices open
   cur=key;
   const here=()=>p.isConnected;
@@ -139,9 +143,9 @@ async function one(m){
   // She may leave and come back while it works. Then this page was drawn again, so the new one is told.
   const work=t=>{ if(t) busy[key]=t; else delete busy[key]; if(here()){ lock(); foot(); } else if(cur===key && curPane==="ready"){ const g=$r().querySelector(".rd-go"); if(t){ if(g) g.textContent=t; } else one(m); } };
   async function looks(){
-    if(busy[key]) return; if(!kieKeyGet()){ mkNoKey(); return; } made=null; doneBox.innerHTML=""; work("Making the look…"); drawLooks(); const h=await faces(star);
+    if(busy[key]) return; if(!kieKeyGet()){ mkNoKey(); return; } made=null; doneBox.innerHTML=""; work("Making the look…"); drawLooks(); const h=await faces(star), fin=await FIN.send(star,fk,kind);
     C.hidden=true; await Promise.all(x.looks.map(async l=>{ if(l.url||l.hold) return; const q=closetOf(l.cl), pic=q?await closetClothes(q.id):l.file; if(q&&!pic){ mkErr("Couldn't get that outfit. Check your internet and tap again."); return; }
-      const r=await mkRun({ mode:"outfit", character_id:star.id, faces:h, quiet:true, ...(l.own?{ outfit_image:pic, ...(q?{ outfit:q.w }:{}) }:{ outfit:l.st?l.st.w:kinds(m,star)[x.looks.indexOf(l)][l.n] }), color:l.color||"", onjob:id=>{ l.job=id; save(); } }, t=>{ l.say=t; });
+      const r=await mkRun({ mode:"outfit", character_id:star.id, faces:h, quiet:true, ...(l.own?{ outfit_image:pic, ...(q?{ outfit:q.w }:{}) }:{ outfit:l.st?l.st.w:kinds(m,star)[x.looks.indexOf(l)][l.n] }), color:l.color||"", ...fin, onjob:id=>{ l.job=id; save(); } }, t=>{ l.say=t; });
       if(r&&r.url){ l.url=r.url; l.job=r.job_id; if(credits!=null) credits-=l.own?OWN_CR:OUT_CR; } else if(l.job) await settle(l,await recs([l.job])); l.say=""; save(); drawLooks(); }));
     work(""); drawLooks(); bal();
   }
@@ -158,7 +162,7 @@ async function one(m){
     const q=el("div","rd-btns"); const go=el("button","btn ghost","See it in My creations →"); go.type="button"; go.onclick=()=>goCreation(r.shoot_id);
     const ag=el("button","btn ghost","🎲 Make a different one"); ag.type="button"; ag.onclick=()=>{ x.looks.forEach((l,i)=>{ fresh(l); l.n=other(kinds(m,star)[i].length,l.n); }); x.place=other(m.places.length,x.place); x.end=other(m.ends.length,x.end); made=null; save(); doneBox.innerHTML=""; drawStory(); drawLooks(); p.scrollIntoView({behavior:"smooth"}); }; q.append(go,ag); d.append(q, el("p","tiny","Before you post: turn on the AI label, and add a sound from the app."+(m.product?" This is an ad with an AI character, so don't call it a customer review.":""))); doneBox.append(d); foot(); d.scrollIntoView({behavior:"smooth",block:"center"}); }
   if(x.looks.some(l=>l.job)) LG.append(el("p","tiny","Getting your look…")); await back2(); if(!here()) return;
-  drawLooks(); lock(); bal().then(foot); if(ready[key]){ const q=ready[key]; delete ready[key]; show(q); }
+  drawLooks(); drawFin(); lock(); bal().then(foot); if(ready[key]){ const q=ready[key]; delete ready[key]; show(q); }
   // Looks or a film still going from before a refresh: follow them, never start them again.
   if(!busy[key]) await chase();
   if(!busy[key] && here()){ const { data:w }=await sb.from("make_jobs").select("id,created_at").eq("status","working").eq("mode","ready").eq("character_id",star.id).eq("changes",m.id).gt("created_at",new Date(Date.now()-3600000).toISOString()).limit(1);
@@ -178,16 +182,16 @@ async function stage(){
       b.onclick=()=>{ const x=mixOf(m,star); x.looks[0]={ n:x.looks[0].n, st:S.l, cl:S.cl, own:S.cl?1:0, job:S.job }; ls.set(mixKey(m,star),keep(x)); if(S.job) ls.set("dc_last_"+me.id,{ c:star.id, n:star.name, m:m.id, t:m.t, at:Date.now() }); location.hash="#ready/"+m.id; }; g.append(b); }); w.append(g); return w; };
   async function make(){ if(busy[key]||!(S.l||S.cl)||S.job) return; if(!kieKeyGet()){ keysOpen(()=>{ keysState(); tell(); },"kie"); return; } busy[key]="Making the look…"; draw(); const h=await faces(star), q=closetOf(S.cl), pic=q?await closetClothes(q.id):"";
     if(q&&!pic){ delete busy[key]; mkErr("Couldn't get that outfit. Check your internet and tap again."); tell(); return; }
-    const r=await mkRun({ mode:"outfit", character_id:star.id, faces:h, quiet:true, ...(q?{ outfit_image:pic, outfit:q.w }:{ outfit:S.l.w }), color:"", onjob:id=>{ S.job=id; save(); } }, t=>{ if(t){ busy[key]=t; const e=T.querySelector(".st-busy"); if(e) e.textContent=t; } });
+    const r=await mkRun({ mode:"outfit", character_id:star.id, faces:h, quiet:true, ...(q?{ outfit_image:pic, outfit:q.w }:{ outfit:S.l.w }), color:"", ...await FIN.send(star,"stage:"+star.id,"worn"), onjob:id=>{ S.job=id; save(); } }, t=>{ if(t){ busy[key]=t; const e=T.querySelector(".st-busy"); if(e) e.textContent=t; } });
     delete busy[key]; if(r&&r.url){ S.url=r.url; S.job=r.job_id; save(); } else if(S.job) await settle(); tell(); }
   function draw(){ if(!here()) return; T.innerHTML=""; const q=closetOf(S.cl); if(!S.l&&!q){ T.hidden=true; return; } T.hidden=false; const st=busy[key], pic=el("div","st-big"+(S.url?" shot":"")), d=el("div","st-info");
     if(S.url){ const im=el("img"); im.src=S.url; im.alt=star.name+" in this look"; im.onclick=()=>zoomOpen(S.url,{ alt:im.alt }); pic.append(im); } else if(q){ const im=el("img"); im.src=closetPic(q.id); im.alt=""; pic.append(im); } else if(S.l.k){ pic.classList.add("st-sk"); pic.innerHTML=STY.pic(S.l); } else pic.append(el("span",null,"👗")); if(st) pic.classList.add("st-making");
     d.append(el("span","door-k",S.url?star.name+" is wearing":"You picked"), el("h2",null,q?q.t:S.l.t)); if(S.l&&S.l.w) d.append(el("p",null,cap(S.l.w)+"."));
-    const b=el("button","btn rd-go"); b.type="button"; if(st){ b.disabled=true; b.textContent=st; b.classList.add("st-busy"); d.append(b, el("p","tiny","About a minute. You can keep looking while you wait.")); }
+    const b=el("button","btn rd-go"), fb=el("div"), again=!!(q||S.l&&S.l.w); b.type="button"; if(!st&&!S.hold&&!S.url) d.append(fb); if(st){ b.disabled=true; b.textContent=st; b.classList.add("st-busy"); d.append(b, el("p","tiny","About a minute. You can keep looking while you wait.")); }
     else if(S.hold){ b.textContent="↻ Get my look back"; b.onclick=async()=>{ b.disabled=true; await settle(); tell(); }; d.append(b, el("p","tiny","We couldn't load your look just now. It's kept, and getting it back doesn't cost anything.")); }
-    else if(S.url) d.append(el("p","tiny","Saved in My Looks. Pick a video below and "+(mn?"he":"she")+" wears this."));
+    else if(S.url){ d.append(el("p","tiny","Saved in My Looks. Pick a video below and "+(mn?"he":"she")+" wears this.")); if(again){ const z=el("button","btn ghost","💄 Change the styling"); z.type="button"; z.onclick=()=>{ S.url=""; S.job=null; save(); draw(); }; d.append(z, el("p","tiny","A new picture is about "+cents(q?OWN_CR:OUT_CR)+". This one stays in My Looks.")); } }
     else { b.textContent="👗 See it on "+star.name+" · about "+cents(q?OWN_CR:OUT_CR); b.onclick=make; d.append(b, el("p","tiny","Uses your own kie.ai credits. Nothing is charged until you tap.")); }
-    T.append(pic,d); if(S.url) T.append(videos()); }
+    T.append(pic,d); if(fb.isConnected) FIN.panel(fb,{ c:star, key:"stage:"+star.id, kind:"worn", outfit:()=>q?q.w:S.l.w||"", moment:()=>(S.l&&S.l.o||[]).join(", ") }); if(S.url) T.append(videos()); }
   const choose=()=>{ S.url=""; S.hold=0; S.job=null; save(); draw(); T.scrollIntoView({behavior:"smooth",block:"start"}); }, wait=()=>{ if(!busy[key]) return false; toast("One moment. "+star.name+"'s look is still being made."); return true; };
   stageAgain={ k:key }; draw();
   STY.panel(H,{ c:star, man:mn, stage:1, photos:mn?null:b=>photos(b,null,star,S.cl,q=>{ if(wait()) return; S.l=null; S.cl=q.id; choose(); }), onPick:l=>{ if(wait()) return; S.cl=""; S.l=l; choose(); }, onJob:j=>{ if(wait()) return; S.cl=""; S.l={ t:"A look you already made", w:"", o:[] }; choose(); S.job=j.id; S.url=j.url; save(); draw(); } });

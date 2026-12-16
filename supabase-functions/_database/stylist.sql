@@ -62,3 +62,8 @@ grant execute on function public.stylist_hold(uuid,numeric,boolean) to service_r
 grant select, insert, update on public.stylist_cards to authenticated;
 grant select, insert, update, delete on public.stylist_hidden to authenticated;
 grant select, insert, update, delete on public.stylist_cards, public.stylist_hidden, public.stylist_settings, public.stylist_log, public.stylist_cache to service_role;
+
+-- Complete My Look: a character's usual styling and the finishing touches saved for her.
+alter table public.stylist_cards add column if not exists finish jsonb not null default '{}';
+alter table public.stylist_cards drop constraint if exists stylist_cards_finish;
+alter table public.stylist_cards add constraint stylist_cards_finish check (length(finish::text)<=30000);

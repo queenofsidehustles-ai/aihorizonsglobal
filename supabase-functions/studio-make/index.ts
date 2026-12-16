@@ -17,6 +17,7 @@
 //   upload_ref {character_id, image}                → the starting picture for a character made "From a picture"
 //   product_photo {product_id, image}               → her photo of her own product
 //            mode outfit: {outfit, color?} or {outfit_image} → her, head to toe, in that outfit (for a ready-made video)
+//            (outfit and scene also take finish: {makeup, lips, ears, ...} from Complete My Look, see _shared/styling.ts)
 //            mode ready:  {looks:[outfit job ids], faces?, place, shots, sounds, product_id?} → one finished 15-second video
 //   ready_faces {key, character_id, image}          → where the two face close-ups are on her sheet
 //   ready_cover {shoot_id, image}                   → a real frame of the video becomes its picture in My creations
@@ -27,6 +28,7 @@ import { cast } from "./cast.ts";
 import { film } from "./film.ts";
 import { cleanShots, FACE_ASK, faceBox, outfitPrompt, READY_CAT, READY_MODEL, readyPrompt } from "./ready.ts";
 import { dayStart, LIMITS, mayGo, pocket, PRICE } from "./pocket.ts";
+import { finishWords, readFinish } from "../_shared/styling.ts";
 import { isKid, kidChange, kidMove, kidProblem, KIDS_WHY, kidScene, kidSheet, kidsOpen, kidTryOn } from "../_shared/kids.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
@@ -472,6 +474,9 @@ ${JSON.stringify(PICKS)}`}`;
       if (!faces.length && c.face_path) { const u = await signed("scene-pictures", c.face_path); if (u) faces.push(u); }
       return faces;
     };
+    // Complete My Look: checked before anything is paid for. Never for cartoon kids or product-only pictures.
+    const look = !kid && !noChar && (mode === "outfit" || mode === "scene") ? readFinish(a.finish, isMan(c.lock)) : { fin: {}, bad: "" };
+    if (look.bad) return out({ error: look.bad }, 400);
     let model = EDIT_MODEL, prompt = "", images: string[] = [], ratio = "9:16";
     let input: Record<string, unknown> | null = null;
     if (mode === "move") {
@@ -505,7 +510,7 @@ ${JSON.stringify(PICKS)}`}`;
         const ou = await signed("scene-pictures", op); if (!ou) return out({ error: "Couldn't reach the outfit picture. Tap again." });
         images.push(ou); own = true;
       } else if (!outfit) return out({ error: "Pick an outfit first." }, 400);
-      prompt = outfitPrompt(c.name, c.lock, pron(c).his, outfit, color, own, faces.length, !!body);
+      prompt = outfitPrompt(c.name, c.lock, pron(c).his, outfit, color, own, faces.length, !!body, finishWords(look.fin, c.name, pron(c).his, isMan(c.lock), true));
       if (own || a.quality === "gpt") model = GPT_MODEL; // the cheaper engine traced the body of whoever wears the clothes in the outfit photo (Efua, Dec 15)
       job.scene = outfit || "Own outfit"; job.changes = color || null; // a Closet look sends its picture and its words
     } else if (mode === "ready") {
@@ -617,9 +622,10 @@ ${JSON.stringify(PICKS)}`}`;
       job.scene = scene; job.title = shoot ? shoot.title : (clip(a.title, 200) || "My picture");
       job.shoot_id = null; // a new My creations card is made when it's ready (a redo keeps the old one too)
       job.category = shoot ? shoot.category : clip(a.category, 60);
+      const fixWords = !!fixOf; // a fix changes one thing and keeps the rest of the picture as it is
       prompt = noChar ? `Make a realistic photo starring this product.\n\nSCENE: ${scene}. Fill in natural, believable details (surface, setting, light) that fit this product. Show the product at its true size.\n\nTHE PRODUCT: the attached picture is the real product. Show this exact product: same shape, colors, label, logo and packaging. Do not change, redesign or invent the product or the words on it. Use the picture only for the product, not for its background.\n\nReal, unretouched look with natural light. If hands show, they have five natural fingers. Never show a face. Vertical 9:16. No added text, captions or watermarks.`
         : kid ? kidScene(c, scene, !!f)
-        : `${refLock(c, !!f)}\n\nSCENE: ${scene}. Fill in natural, believable details (setting, light, pose, expression) that fit this scene.${model === GPT_MODEL ? `\n\nThe attached pictures of ${c.name} are the truth. If the written description disagrees with them (face shape, skin tone, age, hair), follow the pictures.` : ""}${prod ? "\n\nTHE PRODUCT: the last attached picture is the real product. Show this exact product: same shape, colors, label, logo and packaging. Do not change, redesign or invent the product or the words on it. Show exactly ONE of it, in her hand or hands: never a second copy anywhere in the picture. The only words in the picture are the ones printed on the real product: no captions, titles, stickers, TikTok-style text boxes or overlays, even if the scene mentions TikTok or a review." : ""}\n\n${await avoidText()}`;
+        : `${refLock(c, !!f)}\n\nSCENE: ${scene}. Fill in natural, believable details (setting, light, pose, expression) that fit this scene.${model === GPT_MODEL ? `\n\nThe attached pictures of ${c.name} are the truth. If the written description disagrees with them (face shape, skin tone, age, hair), follow the pictures.` : ""}${fixWords ? "" : `\n\n${finishWords(look.fin, c.name, pron(c).his, isMan(c.lock), false)}`}${prod ? "\n\nTHE PRODUCT: the last attached picture is the real product. Show this exact product: same shape, colors, label, logo and packaging. Do not change, redesign or invent the product or the words on it. Show exactly ONE of it, in her hand or hands: never a second copy anywhere in the picture. The only words in the picture are the ones printed on the real product: no captions, titles, stickers, TikTok-style text boxes or overlays, even if the scene mentions TikTok or a review." : ""}\n\n${await avoidText()}`;
       if (outfit) prompt += `\n\nTHE OUTFIT: the LAST attached picture shows clothes ${c.name} should wear. Dress ${c.name} in exactly this outfit: same pieces, style, colors, pattern, fabric and fit, and the same shoes and accessories if they show. Use that picture ONLY for the clothes. Never copy the face, hair, skin, body or identity of anyone in it, and never copy its background or pose. ${c.name}'s face and body come only from ${c.name}'s own pictures. Leave out any logos, brand names, text or watermarks from it.`;
       prompt += fixOf;
       // Two of her characters in one picture (Viral Drops "Who else is in it?"): both faces and sheets go along, in order.
