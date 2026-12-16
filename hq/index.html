@@ -4283,7 +4283,7 @@ async function kitBody(slug, good){
   }catch(e){ const why=["slow","missing","bad"].includes(e&&e.message)?e.message:"net"; console.warn("Library \""+slug+"\" didn't load: "+why); throw new Error(why); }
   finally{ clearTimeout(t); }
 }
-const kitWhy=(what,why)=> why==="slow" ? what+" is taking too long to load. Tap Try again." : why==="net" ? "Couldn't reach the studio to load "+what+". Check your internet, then tap Try again." : what+" isn't available right now. That's on our side, not yours. Tap Try again, and if it keeps happening, tell us in Help.";
+const kitWhy=(what,why)=> why==="slow" ? what+" is taking too long to load. Tap Try again." : why==="net" ? "Couldn't reach the studio to load "+what.replace(/^The/,"the")+". Check your internet, then tap Try again." : what+" isn't available right now. That's on our side, not yours. Tap Try again, and if it keeps happening, tell us in Help.";
 function kitRetry(msg, fn){ const d=el("div","kit-err"); d.setAttribute("role","alert"); d.style.gridColumn="1/-1"; const b=el("button","btn","↻ Try again"); b.type="button"; b.onclick=fn; d.append(el("p","err",msg), b, el("p","tiny","Your characters, pictures and choices are safe.")); return d; }
 // Opening the page loads whatever isn't here yet. The builder and the written ideas load on their own, so one can't stop the other.
 let scWired=false, scBusy=false;
