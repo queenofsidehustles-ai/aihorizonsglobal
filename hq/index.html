@@ -617,6 +617,7 @@ html.dk .sb-tile,html.dk .sb-wopt,html.dk .qp-wrap{background:#242424;color:#f5f
 
 .zm-snd{position:absolute;left:14px;top:68px;z-index:3;min-height:44px;padding:0 14px;border-radius:999px;border:2px solid #fff;background:rgba(0,0,0,.65);color:#fff;font:700 15px system-ui;cursor:pointer}
 .zm-snd[aria-pressed=true]{background:#1f8a4c}
+.has-vids .zm-n{left:14px;top:22px;bottom:auto;transform:none;max-width:calc(100% - 94px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;z-index:2}
 .ia-bar{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;background:#ffd84d;color:#241a00;font:700 15px/1.4 system-ui;padding:10px 14px}.ia-bar button{border:0;border-radius:999px;background:#241a00;color:#fff;font:700 15px system-ui;padding:9px 18px;min-height:40px;cursor:pointer}
 .ia-ov{position:fixed;inset:0;z-index:10060;background:rgba(10,6,14,.8);display:grid;place-items:center;padding:18px}.ia-box{background:#fff;color:#241a2b;border-radius:18px;padding:20px;max-width:440px;font:500 17px/1.5 system-ui}.ia-box h2{margin:0 0 8px;color:#241a2b;font-size:22px}.ia-box li{margin:6px 0}.ia-box .tiny{color:#5f5563}.ia-box .btn.ghost{color:#8f1a5f}
 .rd-btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.rd-btns .btn{min-height:44px;padding:8px 14px;font-size:15px;display:inline-flex;align-items:center;cursor:pointer}
@@ -2123,12 +2124,12 @@ function route(){
 }
 // The Ready-made videos page loads its own two files the first time it's opened.
 let readyP=null, finP=null;
-const addJs=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.src=f+"?v=20261216r"; t.onload=ok; t.onerror=no; document.head.append(t); });
+const addJs=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.src=f+"?v=20261216s"; t.onload=ok; t.onerror=no; document.head.append(t); });
 const finLoad=()=>finP||(finP=addJs("ready/finish.js").catch(()=>{ finP=null; throw 0; })); // Complete My Look, loaded once, where it's first needed
 // Its box on Make pictures. If it can't load, the page works as before.
 function finBox(host,o){ finLoad().then(()=>{ if(host.isConnected) FIN.panel(host,o); },()=>{}); }
 const finSend=async(c,key)=>window.FIN?FIN.send(c,key,"photo"):{};
-function readyGo(arg){ const add=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.src=f+"?v=20261216r"; t.onload=ok; t.onerror=no; document.head.append(t); });
+function readyGo(arg){ const add=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.src=f+"?v=20261216s"; t.onload=ok; t.onerror=no; document.head.append(t); });
   if(!readyP) readyP=add("ready/data.js").then(()=>add("ready/closet.js")).then(()=>add("ready/looks.js")).then(()=>add("ready/sketch.js")).then(()=>add("ready/stylist.js")).then(finLoad).then(()=>add("ready/ready.js")); readyP.then(()=>{ if(curPane==="ready") window.readyOpen(arg); },()=>{ readyP=null; $("rdBox").textContent="Couldn't load this page. Refresh and try again."; }); }
 window.addEventListener("hashchange", () => { if(me) route(); });
 
@@ -3073,6 +3074,15 @@ function zoomOpen(src, o){
     ov.zmStep=d=>show(i+d);
     let sx=null; ov.addEventListener("touchstart",e=>{ sx=e.touches[0].clientX; },{passive:true});
     ov.addEventListener("touchend",e=>{ if(sx===null) return; const dx=e.changedTouches[0].clientX-sx; sx=null; if(Math.abs(dx)>50){ show(i+(dx<0?1:-1)); ov.zmSwiped=Date.now(); } },{passive:true}); }
+  // Videos in a row: ← → arrows, arrow keys and swipe play the next one right here, sound and all, without closing.
+  else if(o.video && o.vids && o.vids.length>1){ const n=o.vids.length; let i=Math.max(0,o.vids.findIndex(z=>z.src===src)); ov.classList.add("has-vids"); const cnt=el("div","zm-n"); cnt.setAttribute("aria-live","polite");
+    const say=()=>{ const t=o.vids[i].alt||"Your clip"; cnt.textContent=t+" · "+(i+1)+" of "+n; ov.setAttribute("aria-label",t); };
+    const pre=el("video"); pre.preload="auto"; pre.muted=true; const ahead=()=>{ pre.src=o.vids[(i+1)%n].src; }; // the next one loads while this one plays
+    const go=d=>{ i=(i+d+n)%n; m.src=o.vids[i].src; say(); const p=m.play(); if(p&&p.catch) p.catch(()=>{}); ahead(); }; ahead();
+    [["‹",-1,"Previous video"],["›",1,"Next video"]].forEach(([t,d,lab])=>{ const b=el("button","zm-arr zm-"+(d<0?"prev":"next"),t); b.type="button"; b.setAttribute("aria-label",lab); b.onclick=e=>{ e.stopPropagation(); go(d); }; ov.append(b); });
+    ov.append(cnt); say(); ov.zmStep=go;
+    let sx=null; ov.addEventListener("touchstart",e=>{ const t=e.touches[0]; sx=e.touches.length>1||t.clientY>m.getBoundingClientRect().bottom-90?null:t.clientX; },{passive:true}); // the bottom strip is the video's own slider
+    ov.addEventListener("touchend",e=>{ if(sx===null) return; const dx=e.changedTouches[0].clientX-sx; sx=null; if(Math.abs(dx)>50){ go(dx<0?1:-1); ov.zmSwiped=Date.now(); } },{passive:true}); }
   else if(o.title){ ov.append(el("div","zm-n",o.title)); }
   // My cast: big name buttons jump to the previous or next character, still big.
   if(o.people){ ov.classList.add("has-ppl"); const r=el("div","zm-ppl");
