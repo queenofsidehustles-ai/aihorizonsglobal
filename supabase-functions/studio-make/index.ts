@@ -17,6 +17,7 @@
 //   upload_ref {character_id, image}                → the starting picture for a character made "From a picture"
 //   product_photo {product_id, image}               → her photo of her own product
 //            mode outfit: {outfit, color?} or {outfit_image} → her, head to toe, in that outfit (for a ready-made video)
+//            (outfit and scene also take finish: {makeup, lips, ears, ...} from Complete My Look, see _shared/styling.ts)
 //            mode ready:  {looks:[outfit job ids], faces?, place, shots, sounds, product_id?} → one finished 15-second video
 //   ready_faces {key, character_id, image}          → where the two face close-ups are on her sheet
 //   ready_cover {shoot_id, image}                   → a real frame of the video becomes its picture in My creations
@@ -25,8 +26,9 @@ import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { askKie, WHY } from "../_shared/kie_ai.ts";
 import { cast } from "./cast.ts";
 import { film } from "./film.ts";
-import { cleanShots, FACE_ASK, faceBox, outfitPrompt, READY_CAT, READY_MODEL, readyPrompt } from "./ready.ts";
+import { cleanShots, FACE_ASK, faceBox, outfitPrompt, READY_CAT, READY_MODEL, readyPrompt, shootPrompt } from "./ready.ts";
 import { dayStart, LIMITS, mayGo, pocket, PRICE } from "./pocket.ts";
+import { finishWords, readFinish, wantsOriginal } from "../_shared/styling.ts";
 import { isKid, kidChange, kidMove, kidProblem, KIDS_WHY, kidScene, kidSheet, kidsOpen, kidTryOn } from "../_shared/kids.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
@@ -362,18 +364,18 @@ Deno.serve(async (req) => {
     const m = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(String(a.image || ""));
     if (!m) return out({ error: "Pick a photo." }, 400);
     if (m[2].length < 7000 || m[2].length > 7 * 1024 * 1024) return out({ error: "That photo is too small or too big. Try another." }, 400);
-    const start = a.kind === "start";
+    const bring = a.kind === "bring", start = a.kind === "start" || bring; // bring: an influencer she already has. Only the words are needed, so the question is short and quick.
     const ask = `${start ? "A member uploaded this picture (their own photo, or one AI made) as the starting point for a new, made-up character." : "A member uploaded this photo of themselves to make their own digital twin."} Write down only what is visible, so an image generator can match it. Do not name or identify the person and do not guess ethnicity. Be accurate, not flattering.
 
-Answer with JSON only: {"problem": null, "look": "...", "picks": {...}}
+Answer with JSON only: {"problem": null, "look": "..."${bring ? "" : `, "picks": {...}`}}
 
-"problem": null when the photo is usable. Otherwise one of: "no_face" (no clear human face), "many" (more than one person is prominent), "covered" (sunglasses, mask or hand hides the face), "blurry" (too dark or blurry), "child" (the person looks under 18). With a problem, leave look empty and picks {}.
+"problem": null when the photo is usable. Otherwise one of: "no_face" (no clear human face), "many" (more than one person is prominent), "covered" (sunglasses, mask or hand hides the face), "blurry" (too dark or blurry), "child" (the person looks under 18). With a problem, leave look empty${bring ? "" : " and picks {}"}.
 
-"look": one paragraph, 90 to 150 plain words. Start with "A woman in her" or "A man in his" and the age range. Cover: face shape, skin tone and undertone, eyes and eye color, brows, nose, lips, hair (texture, color, length, how it is worn), facial hair, makeup, freckles or marks, glasses, piercings and jewelry (which side of the picture), and build if it shows. No clothes, background, camera or personality words.
+"look": one paragraph, 90 to 150 plain words. Start with "A woman in her" or "A man in his" and the age range. Cover: face shape, skin tone and undertone, eyes and eye color, brows, nose, lips, hair (texture, color, length, how it is worn), facial hair, makeup, freckles or marks, glasses, piercings${bring ? "" : " and jewelry"} (which side of the picture), and build if it shows. No clothes,${bring ? " necklaces, earrings, bracelets, hats," : ""} background, camera or personality words.
 
-"picks": the closest label for each key, copied exactly from these lists. Leave out a key you can't see.
-${JSON.stringify(PICKS)}`;
-    const r = await askKie(a.key, { prompt: ask, image: `data:image/${m[1]};base64,${m[2]}` });
+${bring ? "" : `"picks": the closest label for each key, copied exactly from these lists. Leave out a key you can't see.
+${JSON.stringify(PICKS)}`}`;
+    const r = await askKie(a.key, { prompt: ask, image: `data:image/${m[1]};base64,${m[2]}`, ...(bring ? { effort: "none" as const, each: 80000, ms: 120000 } : {}) });
     if (!r.ok) return out({ error: WHY[r.why], why: r.why });
     const text = r.text;
     let got: { problem?: string | null; look?: string; picks?: Record<string, unknown> } | null = null;
@@ -472,6 +474,9 @@ ${JSON.stringify(PICKS)}`;
       if (!faces.length && c.face_path) { const u = await signed("scene-pictures", c.face_path); if (u) faces.push(u); }
       return faces;
     };
+    // Complete My Look: checked before anything is paid for. Never for cartoon kids or product-only pictures.
+    const look = !kid && !noChar && (mode === "outfit" || mode === "scene") ? readFinish(a.finish, isMan(c.lock)) : { fin: {}, bad: "" };
+    if (look.bad) return out({ error: look.bad }, 400);
     let model = EDIT_MODEL, prompt = "", images: string[] = [], ratio = "9:16";
     let input: Record<string, unknown> | null = null;
     if (mode === "move") {
@@ -496,7 +501,11 @@ ${JSON.stringify(PICKS)}`;
       if (!c.sheet_path) return out({ error: `${c.name} needs a character sheet first (1 · My cast).` });
       const u = await signed("character-sheets", c.sheet_path); if (!u) return out({ error: "Couldn't reach the character sheet. Tap again." });
       const faces = await closeUps(a.faces), body = faces.length && /^[0-9a-f]{12}$/.test(String(a.faces || "")) ? await signed("character-sheets", `${uid}/ready2-${c.id}-${a.faces}-full`) : null;
-      images = body ? [body, ...faces] : [...faces, u]; const outfit = clip(a.outfit, 400), color = clip(a.color, 40); let own = false;
+      images = body ? [body, ...faces] : [...faces, u]; const outfit = clip(a.outfit, 400), color = clip(a.color, 40); let own = false, orig = "";
+      // "Keep original": her makeup and earrings come from the picture she started from, because her sheet is made plain.
+      const keeps = wantsOriginal(look.fin, isMan(c.lock)); if (!look.fin.ears && /\b(earrings?|hoops|studs)\b/i.test(outfit)) keeps.ears = false; // the outfit brings its own
+      const wants = [keeps.face ? (isMan(c.lock) ? "grooming" : "makeup") : "", keeps.ears ? "earrings" : ""].filter(Boolean).join(" and ");
+      if (wants && c.face_path && !isTwin(c)) { const first = await signed("scene-pictures", c.face_path); if (first && !images.includes(first)) { images.push(first); orig = `\nPicture ${images.length} is ${c.name}'s original picture. Use it ONLY to copy ${pron(c).his} ${wants}${keeps.ears ? " (the earrings only if the outfit doesn't name its own)" : ""}. Never copy its clothes, necklace, background, light or pose.`; } }
       if (a.outfit_image) {
         const o = dataPic(a.outfit_image, 2000, "outfit picture"); if ("error" in o) return out({ error: o.error }, 400);
         const op = `${uid}/outfits/${Date.now()}`;
@@ -505,8 +514,10 @@ ${JSON.stringify(PICKS)}`;
         const ou = await signed("scene-pictures", op); if (!ou) return out({ error: "Couldn't reach the outfit picture. Tap again." });
         images.push(ou); own = true;
       } else if (!outfit) return out({ error: "Pick an outfit first." }, 400);
-      prompt = outfitPrompt(c.name, c.lock, pron(c).his, outfit, color, own, faces.length, !!body);
-      if (own || a.quality === "gpt") model = GPT_MODEL; // the cheaper engine traced the body of whoever wears the clothes in the outfit photo (Efua, Dec 15)
+      const touches = finishWords(look.fin, c.name, pron(c).his, isMan(c.lock), true) + orig;
+      const shoot2 = own || a.quality === "gpt"; // a photo outfit, or a brand-new design from the stylist
+      prompt = shoot2 ? shootPrompt(c.name, c.lock, pron(c).his, outfit, color, faces.length, !!body, clip(a.place, 160), touches, own) : outfitPrompt(c.name, c.lock, pron(c).his, outfit, color, own, faces.length, !!body, touches);
+      if (shoot2) model = GPT_MODEL; // the cheaper engine traced the body of whoever wears the clothes in the outfit photo (Efua, Dec 15)
       job.scene = outfit || "Own outfit"; job.changes = color || null; // a Closet look sends its picture and its words
     } else if (mode === "ready") {
       const ids = Array.isArray(a.looks) ? a.looks.map(String).slice(0, 3) : [], shots = cleanShots(a.shots), place = clip(a.place, 400);
@@ -539,9 +550,11 @@ ${JSON.stringify(PICKS)}`;
         images = [u]; model = a.quality === "gpt" ? GPT_MODEL : EDIT_MODEL;
       }
     } else if (mode === "change" || mode === "sheet") {
-      const src = String(a.source_job || "");
-      if (!UUID.test(src)) return out({ error: "Make her first picture first." }, 400);
-      const { data: s } = await db.from("make_jobs").select("result_path,category").eq("id", src).eq("user_id", uid).eq("status", "done").maybeSingle();
+      // from_face: an influencer she brought in. The sheet is made from the one picture she uploaded, never for a cartoon kid.
+      const brought = mode === "sheet" && a.from_face === true, src = String(a.source_job || "");
+      if (brought && kid) return out({ error: KIDS_WHY.photo }, 400);
+      if (brought ? !c.face_path : !UUID.test(src)) return out({ error: brought ? `Add ${c.name}'s picture first.` : "Make her first picture first." }, 400);
+      const { data: s } = brought ? { data: { result_path: c.face_path, category: null } } : await db.from("make_jobs").select("result_path,category").eq("id", src).eq("user_id", uid).eq("status", "done").maybeSingle();
       if (kid && s?.category !== "kid") return out({ error: `Make ${c.name}'s first picture first.` }, 400);
       if (!s?.result_path) return out({ error: "Make her first picture first." }, 400);
       const u = await signed("scene-pictures", s.result_path); if (!u) return out({ error: "Couldn't reach her picture. Tap again." });
@@ -552,6 +565,7 @@ ${JSON.stringify(PICKS)}`;
       if (changes) job.changes = changes;
       if (mode === "change") { if (!changes) return out({ error: "Tell me what to change." }, 400); prompt = kid ? kidChange(c, changes) : changePrompt(c, changes); }
       else { prompt = (kid ? kidSheet(c) : sheetPrompt(c)) + (changes ? `\n${isMan(c.lock) ? "His" : "Her"} look includes these changes: ${changes}.` : ""); ratio = "16:9"; }
+      if (brought) prompt += `\nThe attached picture may show ${c.name} dressed up. Leave out any hat, necklace, bracelet, watch and big earrings from it, so every later outfit can bring its own. Small plain stud earrings are fine.`;
       if (kid) job.category = "kid";
       else if (isTwin(c)) { const f = await signed("scene-pictures", c.face_path!); if (f) { images.push(f); prompt = prompt.replaceAll("attached picture", "first attached picture") + twinRef(c) + (changes ? ` The only differences from the photo are the changes asked for: ${changes}.` : ""); } }
     } else {
@@ -614,9 +628,10 @@ ${JSON.stringify(PICKS)}`;
       job.scene = scene; job.title = shoot ? shoot.title : (clip(a.title, 200) || "My picture");
       job.shoot_id = null; // a new My creations card is made when it's ready (a redo keeps the old one too)
       job.category = shoot ? shoot.category : clip(a.category, 60);
+      const fixWords = !!fixOf; // a fix changes one thing and keeps the rest of the picture as it is
       prompt = noChar ? `Make a realistic photo starring this product.\n\nSCENE: ${scene}. Fill in natural, believable details (surface, setting, light) that fit this product. Show the product at its true size.\n\nTHE PRODUCT: the attached picture is the real product. Show this exact product: same shape, colors, label, logo and packaging. Do not change, redesign or invent the product or the words on it. Use the picture only for the product, not for its background.\n\nReal, unretouched look with natural light. If hands show, they have five natural fingers. Never show a face. Vertical 9:16. No added text, captions or watermarks.`
         : kid ? kidScene(c, scene, !!f)
-        : `${refLock(c, !!f)}\n\nSCENE: ${scene}. Fill in natural, believable details (setting, light, pose, expression) that fit this scene.${model === GPT_MODEL ? `\n\nThe attached pictures of ${c.name} are the truth. If the written description disagrees with them (face shape, skin tone, age, hair), follow the pictures.` : ""}${prod ? "\n\nTHE PRODUCT: the last attached picture is the real product. Show this exact product: same shape, colors, label, logo and packaging. Do not change, redesign or invent the product or the words on it. Show exactly ONE of it, in her hand or hands: never a second copy anywhere in the picture. The only words in the picture are the ones printed on the real product: no captions, titles, stickers, TikTok-style text boxes or overlays, even if the scene mentions TikTok or a review." : ""}\n\n${await avoidText()}`;
+        : `${refLock(c, !!f)}\n\nSCENE: ${scene}. Fill in natural, believable details (setting, light, pose, expression) that fit this scene.${model === GPT_MODEL ? `\n\nThe attached pictures of ${c.name} are the truth. If the written description disagrees with them (face shape, skin tone, age, hair), follow the pictures.` : ""}${fixWords ? "" : `\n\n${finishWords(look.fin, c.name, pron(c).his, isMan(c.lock), false)}`}${prod ? "\n\nTHE PRODUCT: the last attached picture is the real product. Show this exact product: same shape, colors, label, logo and packaging. Do not change, redesign or invent the product or the words on it. Show exactly ONE of it, in her hand or hands: never a second copy anywhere in the picture. The only words in the picture are the ones printed on the real product: no captions, titles, stickers, TikTok-style text boxes or overlays, even if the scene mentions TikTok or a review." : ""}\n\n${await avoidText()}`;
       if (outfit) prompt += `\n\nTHE OUTFIT: the LAST attached picture shows clothes ${c.name} should wear. Dress ${c.name} in exactly this outfit: same pieces, style, colors, pattern, fabric and fit, and the same shoes and accessories if they show. Use that picture ONLY for the clothes. Never copy the face, hair, skin, body or identity of anyone in it, and never copy its background or pose. ${c.name}'s face and body come only from ${c.name}'s own pictures. Leave out any logos, brand names, text or watermarks from it.`;
       prompt += fixOf;
       // Two of her characters in one picture (Viral Drops "Who else is in it?"): both faces and sheets go along, in order.
@@ -667,7 +682,7 @@ ${JSON.stringify(PICKS)}`;
     let kept = await keep(); if (kept.error) kept = await keep();
     if (kept.error) { console.log("task not saved", row.id, r.data.taskId, kept.error.message); return out({ error: UNSURE, unsure: true, job_id: row.id }); }
     // Remember the engine she built this character with, so Story Room scenes start on the same one.
-    if ((mode === "try_on" || mode === "sheet") && (a.quality === "gpt" || a.quality === "budget")) await db.from("characters").update({ engine: a.quality }).eq("id", c.id).eq("user_id", uid);
+    if ((mode === "try_on" || mode === "sheet") && a.from_face !== true && (a.quality === "gpt" || a.quality === "budget")) await db.from("characters").update({ engine: a.quality }).eq("id", c.id).eq("user_id", uid);
     if (trial) return out({ ok: true, job_id: row.id, trial: true, free_left: await freeLeft() });
     return out({ ok: true, job_id: row.id });
   }

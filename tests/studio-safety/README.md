@@ -1,0 +1,7 @@
+# Studio safety tests
+A pretend database (`stub.js`) and pretend picture and video service. Nothing reaches kie.ai or Supabase, so no credits are ever used.
+Needs Python, Playwright and Chrome at /usr/bin/google-chrome. Set SITE to test another copy of the code.
+
+    python3 money.py      # pause before paid work, unsure jobs, whole cast, totals (desktop and phone)
+    python3 journey.py    # drafts, way back, steps, episode states, lessons, Tap & Go (desktop and phone)
+    python3 failures.py   # lost connection, hidden tab, batches, no key

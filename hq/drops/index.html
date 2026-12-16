@@ -443,8 +443,9 @@ if(BR&&BR.size){ const tell=()=>{ if(!$("#show").classList.contains("on") && !$(
 async function makeSamples(btn){
   if(!WHO){ toastMsg("Pick who's in the shoot first"); return; }
   const todo=cur.items.map((it,k)=>({it,k})).filter(o=>!sampleOf(o.it)); if(!todo.length) return;
+  if(!BR||!BR.approve||!await BR.approve({ bulk:true, who:WHO.name, what:"Make "+todo.length+" sample pictures", cents:todo.length*2 })) return;
   btn.disabled=true; let done=0, ok=0; const label=()=>{ btn.textContent=`⭐ Making samples… ${done} of ${todo.length}`; }; label();
-  const one=async o=>{ let r=null; try{ r=await BR.make(o.it[0], picPrompt(o.it), cur.name, WHO.id, "", ()=>{}, true); }catch(e){}
+  const one=async o=>{ let r=null; try{ r=await BR.make(o.it[0], picPrompt(o.it), cur.name, WHO.id, "", ()=>{}, true, true); }catch(e){}
     if(r&&r.url&&r.shoot_id&&BR.setSample){ const p=await BR.setSample(r.shoot_id,"image",o.it[0]); if(p&&p.ok){ SAMP[String(o.it[0]).trim().toLowerCase()]={kind:"image",url:p.url}; ok++; } } done++; label(); };
   const q=todo.slice(); await Promise.all([0,1,2].map(async()=>{ while(q.length) await one(q.shift()); }));
   btn.textContent=`⭐ Done: ${ok} of ${todo.length} are now samples for everyone.`; btn.disabled=false; render();

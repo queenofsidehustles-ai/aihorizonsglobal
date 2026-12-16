@@ -1,0 +1,46 @@
+import json,sys,time,threading,http.server,functools,os
+from playwright.sync_api import sync_playwright
+ROOT=os.environ.get('SITE',os.path.abspath(os.path.join(os.path.dirname(__file__),'..','..')))
+class Hd(http.server.SimpleHTTPRequestHandler):
+    def log_message(s,*a): pass
+srv=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Hd,directory=ROOT)); threading.Thread(target=srv.serve_forever,daemon=True).start()
+U=f'http://127.0.0.1:{srv.server_port}/hq/'
+STUB=open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'stub.js')).read()
+def C(i,n,**k): return dict(dict(id=i,user_id='u1',name=n,lock='A woman. Warm brown skin.',status='kept',sheet_path='s/'+i,face_path='f/'+i,engine='budget',created_at='2026-12-01',updated_at='2026-12-01T00:00:00Z'),**k)
+def seed():
+    cast=[dict(name=n,role='Lead',about='x',look='A woman with braids',gender='woman') for n in ('Ama','Bea','Cee','Dee')]
+    sc=[dict(id=f'sc{i}',series_id='s1',episode=1,n=i,place='Kitchen',who='Ama',line='Hi',action='talks',picture_prompt='p',film_prompt='f',picture_path=f'p{i}',filmed=False,clip_path=None,picture_check=None,film_fix=[]) for i in (1,2,3)]
+    sc.append(dict(sc[0],id='e2',episode=2,picture_path=None))
+    return dict(characters=[C('c1','Ama'),C('c2','Bea',status='draft',sheet_path=None,face_path=None),C('c3','Cee',status='draft',sheet_path=None,face_path=None),C('c9','Nova')],
+      members=[dict(user_id='u1',first_name='Mo',track='dc')],
+      story_series=[dict(id='s1',status='written',choices={'genre':['Drama']},idea=None,title='Recovery test',logline='l',story='Once.',cast_list=cast,episodes=[dict(n=1,title='One',hook='h',cliffhanger='c'),dict(n=2,title='Two',hook='h',cliffhanger='c'),dict(n=3,title='Three',hook='h',cliffhanger='c')],film_tool='Film here',picture_engine='budget',updated_at='2026-12-10T00:00:00Z')],
+      story_scenes=sc, story_jobs=[], make_jobs=[dict(id='jb',user_id='u1',character_id='c2',mode='try_on',status='done',changes=None,source_path=None,result_path='r/jb',created_at='2026-12-12T00:00:00Z')],
+      shoot_list=[dict(id='sh1',user_id='u1',title='Coffee shop',category='x',character_id='c9',picture_path='pp',video_path=None,scene='s',created_at='2026-12-12T00:00:00Z')], story_sets=[])
+res=[]
+def ok(n,c,x=''): res.append(bool(c)); print(('PASS ' if c else 'FAIL ')+n,x if not c else '',flush=True)
+class P:
+    def __init__(s,b,phone=False,db=None,fail=(),key=True,hash='#home',ls=None,live=False):
+        s.ctx=b.new_context(viewport=dict(width=390,height=844) if phone else dict(width=1280,height=900)); s.p=s.ctx.new_page(); s.calls=[]; s.errs=[]; s.job='done'; s.lose=False
+        s.p.on('pageerror',lambda e:s.errs.append(str(e)))
+        s.p.add_init_script("window.T_SEED="+json.dumps(db or seed())+";if(!sessionStorage.T_INIT){sessionStorage.T_INIT=1;sessionStorage.T_FAIL="+json.dumps(json.dumps(list(fail)))+";"+("localStorage.dc_kie_key='k';" if key else "")+"localStorage.dc_cast_mute='1';"+"".join(f"localStorage.setItem({json.dumps(k)},{json.dumps(v)});" for k,v in (ls or {}).items())+"}")
+        s.ctx.route('**/*',s.rt); s.p.goto(U+hash); s.p.wait_for_selector('#app:not([hidden])',timeout=15000); s.p.evaluate("()=>{ const z=window.setTimeout; window.FAST=1; }"); s.p.wait_for_timeout(.6*1000)
+    def rt(s,r):
+        u=r.request.url
+        if 'supabase-js' in u: return r.fulfill(content_type='text/javascript',body=STUB)
+        if u.startswith(U.rsplit('/hq',1)[0]) or u.startswith('data:') or u.startswith('blob:'): return r.continue_()
+        if '/functions/v1/' in u:
+            b=json.loads(r.request.post_data or '{}'); f=u.split('/v1/')[1]; s.calls.append((f,b)); a=b.get('action')
+            if s.lose and a in('start','film'): return r.abort()
+            o={'ok':True}
+            if a=='start' or a=='film': o={'ok':True,'job_id':b.get('job_id','j'),'task_id':'t','now':{'status':'done'}} if 'story' in f else {'ok':True,'job_id':b['job_id']}
+            if a in('check','film_check'): o={'status':'done','url':'data:image/png;base64,iVBORw0KGgo=','shoot_id':'sh1','job_id':b.get('job_id')}
+            if a=='credit': o={'ok':True,'credits':5000}
+            if a=='status': o={'ok':True,'on':True,'left':{'series':9,'board':9}}
+            if a=='inspect': o={'ok':True,'good':True,'checked':{'people':[],'room':False},'problems':[]}
+            return r.fulfill(status=200,content_type='application/json',body=json.dumps(o))
+        return r.abort()
+    def starts(s): return [b for f,b in s.calls if b.get('action') in('start','film','set_start','pack_start','storyboard') and not(f=='x')]
+    def ev(s,j): return s.p.evaluate(j)
+    def open_series(s,v='series'):
+        s.p.evaluate("location.hash='#story'"); s.p.wait_for_function("sr.list.length>0&&document.querySelector('#sr .sr-band')"); s.p.wait_for_timeout(.2*1000)
+        s.ev("async v=>{sr.cur=sr.list[0];sr.ep=1;if(v==='board')await srLoadScenes();srGo(v)}" if 0 else f"(async()=>{{sr.cur=sr.list.find(x=>x.status==='written');sr.ep=1;if('{v}'==='board')await srLoadScenes();srGo('{v}')}})()"); s.p.wait_for_timeout(.5*1000)
