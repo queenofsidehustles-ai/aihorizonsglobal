@@ -2095,7 +2095,7 @@ function route(){
 }
 // The Ready-made videos page loads its own two files the first time it's opened.
 let readyP=null;
-function readyGo(arg){ const add=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.src=f+"?v=20261216a"; t.onload=ok; t.onerror=no; document.head.append(t); });
+function readyGo(arg){ const add=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.src=f+"?v=20261216b"; t.onload=ok; t.onerror=no; document.head.append(t); });
   if(!readyP) readyP=add("ready/data.js").then(()=>add("ready/closet.js")).then(()=>add("ready/ready.js")); readyP.then(()=>{ if(curPane==="ready") window.readyOpen(arg); },()=>{ readyP=null; $("rdBox").textContent="Couldn't load this page. Refresh and try again."; }); }
 window.addEventListener("hashchange", () => { if(me) route(); });
 
@@ -5678,21 +5678,37 @@ function cbStarter(){ const w=cbHomeWho(), [he,his]=cbHer(w); return `For this w
 function cbProject(){ const w=cbHomeWho(), [he,his]=cbHer(w); return `You are my picture studio for my character, ${w.name}.\n\nWho ${w.name} is: ${w.lock}\n\nRules for every picture:\n1. Always use the picture or character sheet I attach (or the one in this project's files) as ${w.name}'s exact reference. Keep ${his} face, skin tone, undertone, hair and body shape exactly the same. Do not beautify, slim or change ${his} age.\n2. A character sheet shows the SAME person from several angles. Show only ONE ${w.name} in each picture.\n3. If I attach another picture (an outfit or a place), use it only for that: the outfit, or the setting. Never copy anyone else's face or body.\n4. Natural photo look: real skin texture, healthy glow, flattering light. Keep ${w.name} as attractive as in the reference. No plastic skin or heavy beauty filters.\n5. Vertical 9:16 unless I ask for something else. No text, logos or watermarks.\n6. When I describe a scene in a few words, fill in the details yourself and make the picture right away, keeping ${w.name}'s look the same.\n7. If something I ask would change ${w.name}'s look and it's unclear (like hair color, or which side a piercing or mark is on), ask me one short question first. Otherwise don't ask, just make it.`; }
 const CB_ASK = "Describe the person in this picture so another AI could recreate them exactly. One paragraph, facts only: age range, face shape, skin tone and undertone, eye shape and color, nose, lips, brows, hair (color, texture, length and how it's worn), body type, makeup, and any jewelry they always wear. Don't describe the outfit or the background.";
 // Home: what to do next. A brand-new member gets 3 steps. Someone in the middle of something gets one button back to it.
-let homeMade=null; // has she ever finished a video? null = not looked yet
+let homeMade=null, homeSeq=0, homePoll=0; // homeMade: has she ever finished a video? null = not looked yet
+// Where the outfits of her unfinished video really are. A saved job number only means it was started, so the records decide, never the number.
+// making = kie.ai is on it · hold = made or started, but we can't show it yet (kept, one tap gets it) · need = at least one still has to be made · ready = every picture is here
+async function homeLook(last, uid){
+  let looks=[]; try{ looks=(JSON.parse(localStorage.getItem("dc_ready_"+uid+"_"+last.c+"_"+last.m)||"null")||{}).looks||[]; }catch(e){}
+  const ids=looks.map(l=>l.job).filter(Boolean); if(!ids.length) return "need";
+  const read=async()=>{ try{ const { data, error }=await sb.from("make_jobs").select("id,status,result_path,character_id,made_at,created_at").in("id",ids); return error?null:data; }catch(e){ return null; } };
+  let rows=await read(); if(!rows) return "hold";
+  // Nobody else is watching it (she refreshed): ask once. Asking is free, and it saves the picture when it's done.
+  const going=rows.filter(j=>j.status==="working"&&!mkWatching.has(j.id)); if(going.length){ await Promise.all(going.map(j=>mkCall({ action:"check", job_id:j.id }).catch(()=>null))); rows=await read(); if(!rows) return "hold"; }
+  const st=await Promise.all(looks.map(async l=>{ if(!l.job) return "need"; const j=rows.find(q=>q.id===l.job); if(!j) return mkWatching.has(l.job)?"making":"hold"; if(j.character_id!==last.c || j.status==="failed") return "need";
+    if(j.status==="working") return j.made_at || Date.now()-Date.parse(j.created_at)>900000 ? "hold" : "making"; return j.result_path && await shootUrl(j.result_path) ? "ready" : "hold"; }));
+  return ["making","hold","need"].find(k=>st.includes(k))||"ready";
+}
 async function homeNext(){
-  const box=$("homeNext"); if(!box || !me) return; if(hqView!=="dc" || !cbReady){ return; }
+  const box=$("homeNext"), my=++homeSeq; clearTimeout(homePoll); if(!box || !me) return; if(hqView!=="dc" || !cbReady){ return; }
   if(homeMade===null){ const { data, error }=await sb.from("shoot_list").select("id").not("video_path","is",null).limit(1); if(!error) homeMade=!!(data&&data.length); }
   const uid=me.id, off="dc_guide_off_"+uid; let last=null, hide=false; try{ last=JSON.parse(localStorage.getItem("dc_last_"+uid)||"null"); hide=!!localStorage.getItem(off); }catch(e){}
   const grown=cbChars.filter(c=>!isToon(c.lock)), star=grown.find(c=>c.sheet_path), lc=last&&grown.find(c=>c.id===last.c&&c.sheet_path); if(!lc) last=null;
   const half=!last && cbChars.filter(c=>!c.sheet_path && (pendOf(c)||c.face_path)).sort((a,b)=>String(b.updated_at).localeCompare(String(a.updated_at)))[0];
+  const look=last?await homeLook(last, uid):""; if(my!==homeSeq || !me || me.id!==uid) return; // a newer draw has taken over
+  if(look==="making" && curPane==="home") homePoll=setTimeout(()=>{ if(curPane==="home") homeNext(); },6000);
+  const outfit=last && (isMan(lc.lock||"")?"His":"Her")+" outfit"; const lookSay={ making:outfit+" is still being made. You don't need to start it again.", hold:outfit+" is kept, but we can't show it just now. One tap gets it back, at no cost.", need:"You started this one. Next, make the outfit.", ready:outfit+" is ready. Let's film the video." }[look]||"", lookBtn={ making:"See how it's going →", hold:"Get my look back →", need:"Finish my video →", ready:"Continue my video →" }[look];
   if(cbChars.length){ const n=myFirst(); $("homeHi").textContent=(n?n+", what":"What")+" would you like to make today?"; $("homeSub").textContent="Pick up where you left off, or start something new."; }
   box.innerHTML=""; box.hidden=true; const btn=(t,fn,gh)=>{ const b=el("button","btn"+(gh?" ghost":""),t); b.type="button"; b.onclick=fn; return b; }, row=el("div","row"), him=c=>isMan(c.lock||"")?"him":"her";
   const goLast=()=>readyWith(last.c,last.m), finish=c=>castGo(c.id);
   if(homeMade===false && !hide){
     box.append(el("span","door-k","Start here · 3 steps"), el("b","hn-t","Let's make your first video! 🎬")); const ol=el("ol"), one=!!star, two=!!last; [[one,"Create your character"],[two,"Choose your video"],[false,"Watch it and save it"]].forEach(([ok,t],i)=>ol.append(el("li",null,(ok?"✅ ":"⬜ ")+(i+1)+". "+t))); box.append(ol);
-    if(last) row.append(btn("Finish "+last.t+" →",goLast)); else if(star) row.append(btn("Choose my video →",()=>{ location.hash="#ready"; })); else if(half) row.append(btn("Finish "+half.name+" →",()=>finish(half))); else row.append(btn("Make my character →",()=>{ location.hash="#builder"; }),btn("📥 I already have an influencer",()=>{ location.hash="#builder/bring"; },1));
+    if(last){ box.append(el("span",null,last.n+" · "+last.t+". "+lookSay)); row.append(btn(lookBtn,goLast)); } else if(star) row.append(btn("Choose my video →",()=>{ location.hash="#ready"; })); else if(half) row.append(btn("Finish "+half.name+" →",()=>finish(half))); else row.append(btn("Make my character →",()=>{ location.hash="#builder"; }),btn("📥 I already have an influencer",()=>{ location.hash="#builder/bring"; },1));
     const x=btn("I've got it, hide this",()=>{ try{ localStorage.setItem(off,"1"); }catch(e){} homeNext(); },1); row.append(x); box.append(row); box.hidden=false; return; }
-  if(last){ box.append(el("span","door-k","Continue where you left off"), el("b","hn-t",last.n+" · "+last.t), el("span",null,last.ready?him(lc)==="him"?"His outfit is ready. Let's film the video.":"Her outfit is ready. Let's film the video.":"You started this one. Let's finish the outfits.")); row.append(btn("Continue my video →",goLast)); }
+  if(last){ box.append(el("span","door-k","Continue where you left off"), el("b","hn-t",last.n+" · "+last.t), el("span",null,lookSay)); row.append(btn(lookBtn,goLast)); }
   else if(half){ box.append(el("span","door-k","Continue where you left off"), el("b","hn-t",half.name), el("span",null,"One more step and "+(him(half)==="him"?"he":"she")+" is ready for pictures and videos.")); row.append(btn("Finish "+half.name+" →",()=>finish(half))); }
   else return; box.append(row); box.hidden=false;
 }

@@ -74,7 +74,7 @@ async function one(m){
   if(!who) { p.append(el("p","tiny","Make a character and a sheet first, then come back here.")); return; }
   if(!fits(m)){ p.append(el("p",null,"This one is made for women. Pick another character, or another video.")); return; }
   // Everything below belongs to this character and this video, even if she picks someone else while it works.
-  const star=who, key=star.id+":"+m.id, slot=mixKey(m,star), x=mixOf(m,star), mine="dc_last_"+me.id, save=()=>{ ls.set(slot,keep(x)); if(x.looks.some(l=>l.job)) ls.set(mine,{ c:star.id, n:star.name, m:m.id, t:m.t, ready:x.looks.every(l=>l.job), at:Date.now() }); }; ls.set(slot,keep(x));
+  const star=who, key=star.id+":"+m.id, slot=mixKey(m,star), x=mixOf(m,star), mine="dc_last_"+me.id, save=()=>{ ls.set(slot,keep(x)); if(x.looks.some(l=>l.job)) ls.set(mine,{ c:star.id, n:star.name, m:m.id, t:m.t, at:Date.now() }); }; ls.set(slot,keep(x));
   const A=el("details","rd-step"); const drawStory=()=>{ A.innerHTML=""; const sm=el("summary"); sm.append(el("h2",null,"What happens, and where")); A.append(sm); const ol=el("ol"); shots(m,x).forEach(t=>ol.append(el("li",null,plain(t)))); A.append(ol, el("p","tiny","📍 "+cap(m.places[x.place].replace(/\. The camera is the mirror.*$/,""))+"."));
     const b=el("button","btn ghost","🎲 Change the place and ending"); b.type="button"; b.dataset.lock="1"; b.onclick=()=>{ x.place=other(m.places.length,x.place); x.end=other(m.ends.length,x.end); save(); drawStory(); foot(); }; A.append(b); }; drawStory();
   if(m.tip) p.append(el("p","rd-best","🛍️ "+m.tip));
