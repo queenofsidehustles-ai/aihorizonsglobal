@@ -982,8 +982,9 @@ const LEFT = { series: 99, board: 99 }; // no limits now that she pays for her o
 async function boardOf(uid: string, sid: string, epn: number): Promise<{ scenes: number; pics: number; clips: number; busy: boolean } | null> {
   const { data, error } = await db.from("story_scenes").select("picture_path,clip_path").eq("series_id", sid).eq("user_id", uid).eq("episode", epn);
   if (error || !data) { console.log("boardOf", error?.message); return null; }
-  const { count } = await db.from("story_jobs").select("id", { count: "exact", head: true }).eq("user_id", uid).eq("series_id", sid).eq("episode", epn).in("status", ["starting", "working", "made"]);
-  return { scenes: data.length, pics: data.filter((r) => r.picture_path).length, clips: data.filter((r) => r.clip_path).length, busy: (count || 0) > 0 };
+  const { count, error: je } = await db.from("story_jobs").select("id", { count: "exact", head: true }).eq("user_id", uid).eq("series_id", sid).eq("episode", epn).in("status", ["starting", "working", "made"]);
+  if (je || count == null) { console.log("boardOf jobs", je?.message); return null; } // couldn't look is never "nothing is being made"
+  return { scenes: data.length, pics: data.filter((r) => r.picture_path).length, clips: data.filter((r) => r.clip_path).length, busy: count > 0 };
 }
 const boardSaid = (epn: number, b: { scenes: number; pics: number; clips: number }) => `Episode ${epn} already has a storyboard: ${b.scenes} scenes, ${b.pics} with pictures, ${b.clips} filmed.`;
 
