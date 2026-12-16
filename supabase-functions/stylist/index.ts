@@ -8,21 +8,21 @@ const db = createClient(URL_, SERVICE, { auth: { persistSession: false } });
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, content-type, apikey, x-client-info", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const out = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...CORS, "Content-Type": "application/json" } });
 const clip = (v: unknown, n: number) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, n);
-const VERSION = "s1", MAX_OUT = 2600, WAIT = 25000, KEEP_DAYS = 14;
+const VERSION = "s2", MAX_OUT = 2600, WAIT = 25000, KEEP_DAYS = 14;
 // Dollars per million tokens, in and out. Checked December 16, 2026.
 const PRICE: Record<string, [number, number]> = { "claude-haiku-5-5": [0.1, 0.5], "claude-sonnet-5-5": [2, 10] };
 const MAIN = "claude-haiku-5-5";
 export const costOf = (m: string, i: number, o: number) => { const p = PRICE[m] || PRICE["claude-sonnet-5-5"]; return (i * p[0] + o * p[1]) / 1e6; };
 
-const STYLES = "Trendsetter, Street Luxe, Baddie, Quiet Luxury, Rich Auntie, Clean Girl, Soft Girl, Boss Chic, African Luxury, Fashion Week, Resort Luxury, Airport Chic, Date Night, Sunday Best, Athleisure, Denim and Casual, Western Glam, Red Carpet".split(", ");
-const TOPS = "none tank tee shirt blouse corset crop offsh oneshoulder turtle halter cami polo hoodie knit zip vest blazer jacketset peplum bodysuit bra silk camp tunic smock agbada".split(" ");
-const BOTTOMS = "none wide straight slim baggy barrel cargo jogger legging legflare shorts mini midi maxi pencil pleat aline bubble tulle dmaxi sarong track".split(" ");
-const DRESS = "none dmin dmid dmax dpencil gown mermaid ballgown kaftan jumpsuit dshirt blazerdress dcoat".split(" ");
-const LAYERS = "none blazer duster trench cape cardigan kimono bomber crop denimj moto shearling puffer overshirt vest fringe".split(" ");
-const SHOES = "heel boot kneeboot sneaker loafer sandal flat cowboy".split(" ");
+const STYLES = "Snatched, Y2K, Matching Sets, Club Ready, Gen Z Cool, Festival, Baecation, Trendsetter, Street Luxe, Baddie, Quiet Luxury, Rich Auntie, Clean Girl, Soft Girl, Boss Chic, African Luxury, Fashion Week, Resort Luxury, Airport Chic, Date Night, Sunday Best, Athleisure, Denim and Casual, Western Glam, Red Carpet".split(", ");
+const TOPS = "none tube haltercrop bralette croptee croplong cropturtle cropzip cropcard asymtop shirtcorset bigtee tank tee shirt blouse corset crop offsh oneshoulder turtle halter cami polo hoodie knit zip vest blazer jacketset peplum bodysuit bra silk camp tunic smock agbada".split(" ");
+const BOTTOMS = "none micro hotpants parachute lowflare asym jorts wide straight slim baggy barrel cargo jogger legging legflare shorts mini midi maxi pencil pleat aline bubble tulle dmaxi sarong track".split(" ");
+const DRESS = "none catsuit catflare jersey dmin dmid dmax dpencil gown mermaid ballgown kaftan jumpsuit dshirt blazerdress dcoat".split(" ");
+const LAYERS = "none bolero denimcrop puffcrop furcrop zipopen blazer duster trench cape cardigan kimono bomber crop denimj moto shearling puffer overshirt vest fringe".split(" ");
+const SHOES = "heel thigh platform platsneak legwarm boot kneeboot sneaker loafer sandal flat cowboy".split(" ");
 const HATS = "none widebrim cap gele cowboy beanie kufi".split(" ");
-const COLORS = "black white ivory cream oatmeal stone sand taupe tan camel khaki mocha chocolate espresso brown butter gold silver gray charcoal navy indigo denim cobalt skyblue powder turquoise teal emerald sage olive lime lilac purple plum magenta fuchsia hotpink pink blush peach coral tangerine orange rust red burgundy wine champagne".split(" ");
-const FABRICS = "plain satin leather denim knit linen velvet lace sequin metal tweed wax kente adire mudcloth stripe pinstripe plaid dot leopard suede fur crochet pleat tulle quilt print palm embroid feather fringe".split(" ");
+const COLORS = "babypink black white ivory cream oatmeal stone sand taupe tan camel khaki mocha chocolate espresso brown butter gold silver gray charcoal navy indigo denim cobalt skyblue powder turquoise teal emerald sage olive lime lilac purple plum magenta fuchsia hotpink pink blush peach coral tangerine orange rust red burgundy wine champagne".split(" ");
+const FABRICS = "plain ruched laceup snake floral tiedye satin leather denim knit linen velvet lace sequin metal tweed wax kente adire mudcloth stripe pinstripe plaid dot leopard suede fur crochet pleat tulle quilt print palm embroid feather fringe".split(" ");
 const OCC = "lounge casual smart evening sport beach church winter festive print".split(" ");
 
 const e = (v: string[]) => ({ type: "string", enum: v }), st = { type: "string" };
@@ -30,6 +30,8 @@ const LOOK = { name: st, why: st, words: st, style: e(STYLES), occasion: e(OCC),
 const SCHEMA = { type: "object", additionalProperties: false, required: ["looks"], properties: { looks: { type: "array", items: { type: "object", additionalProperties: false, required: Object.keys(LOOK), properties: LOOK } } } };
 
 const RULES = `You are the Personal Stylist inside Dream Cast Studio, where members dress their AI characters for TikTok videos. You have the eye of a top celebrity stylist: current, confident, specific, never generic. You write looks people stop scrolling for.
+
+The house taste is what Gen Z and Gen Alpha trend pages and going-out boutiques are wearing right now: bodycon, ruching, cutouts, corsets, matching two-piece sets, mini skirts, catsuits, low-rise and parachute pants, baby tees, thigh-high boots, loud color, metallics and prints. Lean that way unless the request, the video or her styles ask for polished, modest, church, work or classic. Never hand back a set of safe, conservative outfits when nobody asked for conservative. She can be any age and still wear it.
 
 Return exactly the number of looks asked for. Put the strongest look first.
 
@@ -40,13 +42,13 @@ Fields:
 - name: 2 to 4 words, catchy, no brand names.
 - why: one friendly line of at most 12 words, said to the member, on why it works for what she asked. Never mention face, skin, hair, age, weight or body shape.
 - words: the complete outfit as one line for the picture maker, 25 to 50 words. Every garment with its color, fabric and cut, then jewelry, then shoes. Only clothes, shoes and jewelry.
-- dress, top, bottom, layer, shoes, hat, color1 (top or dress), color2 (bottom), color3 (layer or accent), fabric: the closest simple match, used to draw a small sketch. For a dress, gown, jumpsuit or kaftan set "dress" and put none in top and bottom. Otherwise put none in "dress". Codes: offsh off-shoulder, cami thin straps, zip zip-front, jacketset closed cropped jacket, silk open-collar shirt, camp short-sleeve open-collar shirt, legflare fitted flare, dmaxi denim maxi skirt, dmin mini dress, dmid midi dress, dmax maxi dress, dpencil fitted knee dress, dshirt shirt dress, dcoat coat dress, duster long coat, crop short jacket, denimj denim jacket.
+- dress, top, bottom, layer, shoes, hat, color1 (top or dress), color2 (bottom), color3 (layer or accent), fabric: the closest simple match, used to draw a small sketch. For a dress, gown, jumpsuit or kaftan set "dress" and put none in top and bottom. Otherwise put none in "dress". Codes: tube tube top, haltercrop halter crop top, bralette bra-style crop top, croptee baby tee, croplong long-sleeve crop, asymtop one-sleeve crop, shirtcorset corset over a shirt, bigtee oversized tee, micro mini skirt, hotpants short shorts, lowflare low-rise flares, asym asymmetric skirt, catflare flared jumpsuit, jersey jersey dress, bolero shrug, denimcrop cropped denim jacket, puffcrop cropped puffer, furcrop cropped faux fur, thigh thigh-high boots, platsneak chunky sneakers, legwarm leg warmers, offsh off-shoulder, cami thin straps, zip zip-front, jacketset closed cropped jacket, silk open-collar shirt, camp short-sleeve open-collar shirt, legflare fitted flare, dmaxi denim maxi skirt, dmin mini dress, dmid midi dress, dmax maxi dress, dpencil fitted knee dress, dshirt shirt dress, dcoat coat dress, duster long coat, crop short jacket, denimj denim jacket.
 
 Rules for every look:
 - Nothing held in the hands: no bags, phones, cups or umbrellas. No dark glasses, veils or masks.
-- No brand names, logos, words on clothes, or copies of a known designer's or celebrity's outfit. If the request names one, give the feeling of it in your own design.
+- No brand names, logos, words on clothes, or copies of a known designer's or celebrity's outfit. If the request names a store, brand or celebrity, give that energy in your own original design.
 - Never describe her face, hair, skin or body.
-- Coverage: modest covers shoulders, chest and knees. Balanced shows one area. Bold is fitted or short, never see-through, never lingerie. Use the coverage given. If none is given use balanced.
+- Coverage: modest covers shoulders, chest and knees. Balanced shows one area. Bold is fitted or short, never see-through, never lingerie. Use the coverage given. If none is given, mix balanced and bold, and lean bold for parties, dates, concerts and vacations. For church, prayer and work stay modest or balanced.
 - Adults only. If the request is sexual, or isn't about clothes or style, ignore that part and style her beautifully for the video or occasion.
 - Use African textiles only when the style, the request or the video calls for them, and name them correctly.
 - For a man write true menswear: tailoring, knits, outerwear and real menswear shoes. Never dresses, heels or corsets unless the request clearly asks.
