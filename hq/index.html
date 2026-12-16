@@ -2137,7 +2137,7 @@ window.addEventListener("hashchange", () => { if(me) route(); });
 // ---------- Classroom (lessons in modules; progress saved on this device) ----------
 const CR_LESSONS = [{"t": "Get your 2 keys", "d": "Step by step: your picture key from kie.ai and your free voice key from Google.", "len": "4:07"}, {"t": "Make your character", "d": "Start in My cast. Build her part A to G, make her picture, then her sheet.", "len": "3:15"}, {"t": "Make pictures with Scene Drops", "d": "Pick who it is for, pick a look, tap Make it here. Or use More ideas or type your own.", "len": "2:09"}, {"t": "Make it move", "d": "Turn any picture into a clip: pick what she does and what she says, then tap.", "len": "1:55"}, {"t": "TikTok Shop product videos", "d": "Open Trends, pick a product, tap Make a video. Add a clear product photo, then make it move.", "len": "2:33"}, {"t": "Story Room: plan your series", "d": "Tap your choices, pick who plays them, and the studio writes your whole series. About 30 seconds.", "len": "3:36"}, {"t": "Build your cast", "d": "Make your whole cast in one tap, or one at a time. Lock every face, and give everyone a voice.", "len": "3:03"}, {"t": "Storyboard and lock your locations", "d": "Plan every episode, build your sets so every room stays the same, then make and check every scene picture.", "len": "3:20"}, {"t": "Make it move, with voices", "d": "Story Panels (free) or Film it here. Locked voices, Fix this clip, Join my episode, then download.", "len": "4:24"}, {"t": "Connect Dream Cast to ChatGPT", "d": "Optional. A one-time setup, one tap at a time. Only if you want to use ChatGPT.", "len": "1:23"}, {"t": "Director Mode setup, one time", "d": "Optional. Set up Claude to film your episodes. Needs a paid Claude plan.", "len": "4:46"}, {"t": "Director Mode: let Claude film it", "d": "Optional. Claude films your episode while you sip your tea.", "len": "1:47"}, {"t": "The ChatGPT way, start to finish", "d": "Optional. Do almost everything inside ChatGPT, no kie.ai key.", "len": "1:59"}];
 // The lesson videos were filmed before My cast. These notes say what moved, until a lesson is filmed again.
-const CR_NEW = {"10": "The connect box moved: tap 1 · My cast, then ＋ New character. It's near the top, called Prefer ChatGPT?", "13": "Character sheets are now in My cast: tap her name, then Download sheet. The connect box is under 1 · My cast, then ＋ New character."};
+const CR_NEW = {"3": "Looks is now called Ready-Made Scenes. It's the same page, under 2 · Make pictures.", "10": "The connect box moved: tap 1 · My cast, then ＋ New character. It's near the top, called Prefer ChatGPT?", "13": "Character sheets are now in My cast: tap her name, then Download sheet. The connect box is under 1 · My cast, then ＋ New character."};
 const CR_VER = {1:"20261214",2:"20261214",3:"20261214",4:"20261214",5:"20261214",6:"20261214b",7:"20261214b",8:"20261214b",9:"20261214b",10:"20261214b",13:"20261214b"}; // bump when a lesson video is re-made, so phones load the new one
 const CR_MODS = [{t:"Get started",ids:[1,2]},{t:"Pictures and clips",ids:[3,4,5]},{t:"Make your series",ids:[6,7,8,9]},{t:"Director Mode",ids:[11,12],opt:true},{t:"The ChatGPT way",ids:[10,13],opt:true}];
 let crOpen = null;
@@ -6264,7 +6264,7 @@ function picsDraw(){
   else { const mode=m=>()=>{ sbS.mode=m; picsOwn=false; if(location.hash==="#scenes"){ picsDraw(); sbDraw(); } else { location.hash="#scenes"; setTimeout(()=>{ sbDraw(); },60); } };
     const ideasOn=!picsOwn&&(v==="drops"||(v==="scenes"&&sbS.mode==="ideas"));
     tab("🎬 Build a scene","Put her anywhere",!picsOwn&&v==="scenes"&&sbS.mode!=="ideas"&&sbS.mode!=="ugc",mode("scene"));
-    tab("🖼 Looks","See one you like, tap it",ideasOn,go("drops")); 
+    tab("🖼 Ready-Made Scenes","See one you like, tap it",ideasOn,go("drops")); 
     tab("👗 Outfit swap","Wear an outfit you saw",picsOwn==="outfit",()=>{ picsOwn="outfit"; picsDraw(); });
     p.append(sw);
     // Inside Ideas: written ideas, or finished sample pictures.
@@ -6642,7 +6642,7 @@ body.dm-open #dmRing,body.dm-open #dmHint,body.dm-touring #dmRing,body.dm-tourin
       {find:()=>q(".sb-step-h"), text:"Three questions: where she is, what she's doing, what she's wearing. Only the place is needed."},
       {find:()=>q("button","Surprise me"), text:"No idea yet? 🎲 Surprise me fills everything in."},
       {find:()=>q("button","Make my picture"), text:"Tap ✨ Make my picture. 💰 is cheaper, ✨ is best. Your picture shows right here, with 🎬 Make it move under it."},
-      {find:()=>q("button","Looks"), text:"🖼 Looks has finished sample pictures. Tap one you like and make it with your character. Got a brand deal? UGC Brief is on the My Products page."}
+      {find:()=>q("button","Ready-Made Scenes"), text:"🖼 Ready-Made Scenes has finished sample pictures. Tap one you like and make it with your character. Got a brand deal? UGC Brief is on the My Products page."}
     ]},
     creations:{title:"My creations", steps:()=>[
       {find:()=>q("button","Everything"), text:"All your pictures and clips live here. Tap Clips only to see just the videos."},
