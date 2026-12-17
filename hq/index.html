@@ -2140,12 +2140,12 @@ function route(){
 }
 // The Ready-made videos page loads its own two files the first time it's opened.
 let readyP=null, finP=null;
-const addJs=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.src=f+"?v=20261217tg1"; t.onload=ok; t.onerror=no; document.head.append(t); });
+const addJs=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.src=f+"?v=20261217tg2"; t.onload=ok; t.onerror=no; document.head.append(t); });
 const finLoad=()=>finP||(finP=addJs("ready/finish.js").catch(()=>{ finP=null; throw 0; })); // Complete My Look, loaded once, where it's first needed
 // Its box on Make pictures. If it can't load, the page works as before.
 function finBox(host,o){ finLoad().then(()=>{ if(host.isConnected) FIN.panel(host,o); },()=>{}); }
 const finSend=async(c,key)=>window.FIN?FIN.send(c,key,"photo"):{};
-function readyGo(arg){ const add=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.src=f+"?v=20261217tg1"; t.onload=ok; t.onerror=no; document.head.append(t); });
+function readyGo(arg){ const add=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.src=f+"?v=20261217tg2"; t.onload=ok; t.onerror=no; document.head.append(t); });
   if(!readyP) readyP=add("ready/data.js").then(()=>add("ready/closet.js")).then(()=>add("ready/looks.js")).then(()=>add("ready/sketch.js")).then(()=>add("ready/stylist.js")).then(finLoad).then(()=>add("ready/ready.js")); readyP.then(()=>{ if(curPane==="ready") window.readyOpen(arg); },()=>{ readyP=null; $("rdBox").textContent="Couldn't load this page. Refresh and try again."; }); }
 window.addEventListener("hashchange", () => { if(me) route(); });
 
@@ -5057,7 +5057,7 @@ function drawToday(){
 }
 // Post ideas, sorted by what she wants to post. Each goal holds some of the library's topics.
 const SC_GOALS=[
-  ["sell","Sell a product","Product reviews, TikTok Shop, unboxings",["UGC & product","TikTok Shop by product","Product video in 4 shots"],{v:"drops/vid/projector.mp4"}],
+  ["sell","Sell a product","Product reviews, TikTok Shop, unboxings",["UGC & product","TikTok Shop by product","Product video in 4 shots"],{i:"drops/img/glow-pink.jpg"}],
   ["life","Grow a lifestyle page","Routines, outfits, beauty, fitness, travel, home",["Lifestyle","Fashion & outfits","Beauty & self-care","Fitness & wellness","Travel","Home & family life","Kitchen & cooking"],{i:"drops/img/soft-latte.jpg"}],
   ["story","Tell a story","Mini drama moments",["Mini Story"],{i:"drops/img/drama-toast.jpg"}],
   ["biz","Business & creator","Work, side hustle, creator setups",["Business & work","Creator setups"],{i:"drops/img/soft-laptop.jpg"}],
