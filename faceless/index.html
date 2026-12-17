@@ -140,6 +140,8 @@ h1,.brand span,.step::before,.price,.plus,.list li::before,.rules li::before{tex
 .offer{--fg:#ffffff;--muted:#eadbe4;--neon:#f2d9a6;--gold:#f2d9a6;color:#fff;border:none;background:radial-gradient(60% 90% at 88% 0%,rgba(214,140,190,.30),transparent 62%),linear-gradient(135deg,#2a1438,#7a0f55);box-shadow:0 22px 44px rgba(42,20,56,.30),inset 0 1px 0 rgba(255,255,255,.18)}
 .offer .list li{border-bottom:1px solid rgba(255,255,255,.16)}
 .offer .btn{background:#fff;color:#4a1650;box-shadow:0 5px 0 rgba(0,0,0,.28),0 14px 26px rgba(0,0,0,.22)}
+.btn.demo{color:#8f1a5f;background:#fff;border:2px solid #a81f6e;box-shadow:0 4px 0 #e6d3df}
+.btn.demo:hover{box-shadow:0 6px 0 #e6d3df,0 12px 22px rgba(74,22,80,.16)}
 .say span{border:1px solid #d9cfd6;color:#4a1650;background:#f4f0f3}
 .note{box-shadow:0 10px 24px rgba(36,26,43,.18)}
 footer{color:#8b8090}
@@ -308,6 +310,7 @@ footer{background:#fbf7f3}
       <p><strong>Big imagination. No complicated prompts.</strong></p>
       <div class="cta-row">
         <a class="btn buy" href="#join">Start creating for $97 <small>one time</small></a>
+        <a class="btn demo" href="/demo/">Test drive it free <small>no card needed</small></a>
         <span class="spots">Personal help from Monica until your first video is done.</span>
       </div>
       <p class="micro">No mandatory monthly studio subscription. AI generation credits are purchased separately.</p>
@@ -496,6 +499,7 @@ footer{background:#fbf7f3}
     <h2>Stop watching what AI can do. Start discovering what you can do with it.</h2>
     <p class="muted">You bring the imagination. We simplify the creation.</p>
     <a class="btn buy" href="#join">Start creating for $97</a>
+    <a class="btn demo" href="/demo/">Test drive it free</a>
     <p class="micro" style="margin-top:16px">One-time studio purchase. Generation credits separate.</p>
   </div>
 </section>
@@ -542,6 +546,9 @@ const PROMO = (() => { try {
   if (q && /^[A-Za-z0-9_-]{2,40}$/.test(q)) { sessionStorage.setItem("dc_promo", q.toUpperCase()); }
   return sessionStorage.getItem("dc_promo") || "";
 } catch(e){ return ""; } })();
+// "Test drive it free" opens the free demo and carries the partner's ref and promo along.
+(() => { const d = new URLSearchParams(); if (REF) d.set("ref", REF); if (PROMO) d.set("promo", PROMO);
+  document.querySelectorAll("a.btn.demo").forEach(a => a.href = "/demo/" + (d.toString() ? "?" + d : "")); })();
 const BUY_PARAMS = new URLSearchParams();
 if (REF) BUY_PARAMS.set("client_reference_id", REF);
 if (PROMO) BUY_PARAMS.set("prefilled_promo_code", PROMO);
