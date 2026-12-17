@@ -656,6 +656,22 @@ details.rd-step>summary,details.rd-more>summary{cursor:pointer;min-height:44px;d
 .rd-closet{margin-top:18px;padding:16px;border-radius:18px;background:rgba(143,26,95,.06)}.rd-closet[hidden]{display:none}.rd-chead{display:flex;justify-content:space-between;align-items:center;gap:10px}.rd-chead h3{margin:0}.rd-cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px;margin-top:14px}.rd-cl{border:3px solid transparent;border-radius:16px;background:none;color:inherit;padding:0;cursor:pointer;text-align:center;font:inherit}.rd-cl img{width:100%;aspect-ratio:9/16;object-fit:cover;border-radius:13px;display:block;background:#e6dde2}.rd-cl b{display:block;padding:8px 4px;font-size:15px}.rd-cl:hover,.rd-cl:focus-visible,.rd-cl[aria-pressed=true]{border-color:#a8206f}
 .rd-done video{width:min(300px,100%);aspect-ratio:9/16;border-radius:16px;background:#000;display:block}.rd-done{margin-top:18px}.rd-prods{display:flex;flex-wrap:wrap;gap:10px}.rd-prod{width:110px;border:2px solid transparent;border-radius:12px;background:rgba(143,26,95,.07);color:inherit;padding:6px;font:600 12.5px/1.3 inherit;cursor:pointer}.rd-prod img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;display:block;margin-bottom:4px}.rd-prod[aria-pressed=true]{border-color:#c2267f}
 @media(max-width:700px){.rd-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.dcbar a,.dcbar button{font-size:10px;padding:6px 0;white-space:nowrap}.rd-txt span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.rd-top.no{height:auto;aspect-ratio:4/5}.dcbar{gap:1px;padding-left:4px;padding-right:4px}.rd-btns .btn{flex:1 1 auto;justify-content:center}}
+
+/* Guided first experience. */
+#homeDc.first-active > :not(#firstExperience){display:none!important}
+#firstExperience{margin:14px 0;padding:clamp(16px,3vw,28px);border:1px solid var(--line);border-radius:18px;background:var(--panel);color:var(--fg)}
+#firstExperience h2{margin:4px 0 12px;font-size:clamp(20px,4vw,29px);line-height:1.18}
+#firstExperience .first-guide{display:grid;gap:12px;margin:16px 0}
+#firstExperience .first-step{display:grid;grid-template-columns:36px minmax(0,1fr);align-items:center;gap:12px;padding:12px;border-radius:12px;border:1px solid var(--line)}
+#firstExperience .first-step.now{border:2px solid var(--pink);padding:11px}
+#firstExperience .first-num{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--deck);border:1px solid var(--line);font-weight:800}
+#firstExperience .first-step.now .first-num{background:var(--pink);color:var(--ink)}
+#firstExperience .first-step small{display:block;color:var(--muted);margin-top:3px}
+#firstExperience .first-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:16px}
+#firstExperience .first-actions .btn{max-width:100%;white-space:normal;min-height:44px}
+#firstExperience .first-note{padding:12px;border:1px solid var(--line);border-radius:12px;line-height:1.55}
+#firstExperience progress{width:100%;height:9px;accent-color:var(--pink)}
+#firstResume{margin:8px 0 14px}
 </style></head><body>
 <script>(function(){ try{ var d=new URLSearchParams(location.search).get("door")||localStorage.getItem("sos_door"); var h=location.hash.slice(1), dcPane=["classroom","cast","builder","scenes","series","story","drops","ready","creations","products","myproducts","viral","dckit"].indexOf(h.split("/")[0])>-1; if(d!=="biz"&&(d!=="both"||dcPane||!h)) document.body.classList.add("lite"); if(d==="dc") document.body.classList.add("only-dc"); }catch(e){ document.body.classList.add("lite"); } })();</script>
 
@@ -730,7 +746,7 @@ details.rd-step>summary,details.rd-more>summary{cursor:pointer;min-height:44px;d
     <div class="navlbl biz">SOS HQ · run my business</div>
     <a href="#team" data-view="team" class="biznav"><span class="ic">◈</span>My AI Team</a>
     <a href="#kit" data-view="kit" class="biznav"><span class="ic">▣</span>Team Installer</a>
-    <div class="navlbl dc">Dream Cast · start here</div>
+    <div class="navlbl dc">Dream Cast · learn &amp; create</div>
     <a href="#classroom" data-view="classroom" class="dcnav"><span class="ic">🎓</span>Classroom</a>
     <a href="#keys" data-keys class="dcnav"><span class="ic">🔑</span>My keys<small id="keysNavSt"></small></a>
     <div class="navlbl dc">Create</div>
@@ -788,20 +804,22 @@ details.rd-step>summary,details.rd-more>summary{cursor:pointer;min-height:44px;d
       <p class="tiny" id="homeDoorsNote" style="margin-top:12px">Not sure? Pick one now. Both are included and you can switch any time.</p>
 
       <div id="homeDc" hidden>
+        <section id="firstExperience" aria-label="Your guided first experience" hidden></section>
+        <button class="btn ghost" id="firstResume" type="button" hidden>✨ Start or resume the guided experience</button>
         <div class="goal-ask" id="goalAsk" hidden></div>
         <div class="home-next" id="homeNext" hidden></div>
         <div class="keys-start" id="keysStart">
           <span class="ks-ic" id="keysStartI">🔑</span>
-          <div class="ks-txt"><span class="door-k" id="keysStartK">Step 0 · do this first · one time</span><b id="keysStartT">Add your 2 keys</b><span id="keysStartS">Keys let your studio make pictures and voices. It takes about 5 minutes. We show you every tap.</span>
+          <div class="ks-txt"><span class="door-k" id="keysStartK">When needed · one-time setup</span><b id="keysStartT">Add your 2 keys</b><span id="keysStartS">Keys let your studio make pictures and voices. It takes about 5 minutes. We show you every tap.</span>
             <div class="ks-st" id="ksSt"><span id="ksPic">✗ Picture key</span><span id="ksVoice">✗ Voice key</span></div></div>
           <button class="btn" type="button" data-keys id="keysStartB">🔑 Add my keys</button>
         </div>
         <a class="cr-start" href="#classroom">
           <img src="media/dream-cast-module-1.jpg" alt="" loading="lazy">
-          <div><span class="door-k">Start here · your Classroom</span><b>12 short lessons with Monica</b><span id="crHomeProg">Watch them in order, then make your series. Stuck later? Open the Help desk any time.</span><span class="door-go">Open my Classroom →</span></div>
+          <div><span class="door-k">Learn at your own pace</span><b>13 short lessons with Monica</b><span id="crHomeProg">Optional walkthroughs. Start with character creation; use key setup when the studio asks for it.</span><span class="door-go">Open my Classroom →</span></div>
         </a>
         <div class="doors">
-          <a class="door dc" href="#builder"><span class="door-k">Start here</span><b>Make your character</b><span>Tap the look you want, then tap Create. The face stays the same in every picture.</span><span class="door-go">Start here →</span></a>
+          <a class="door dc" href="#builder"><span class="door-k">Character creator</span><b>Make your character</b><span>Tap the look you want, then tap Create. The face stays the same in every picture.</span><span class="door-go">Start here →</span></a>
           <a class="door dc" href="#ready"><span class="door-k">Easiest · one tap</span><b>Tap &amp; Go videos</b><span>Pick a moment like Sunday Church, Leg Day or Coffee Run. The outfit, the place and what happens are already written. Your character stars in it.</span><span class="door-go">Pick a video →</span></a>
           <a class="door dc" href="#ready/style"><span class="door-k">Your wardrobe</span><b>👗 Shop the Closet</b><span>Browse outfits, pick a look, and put your character in it.</span><span class="door-go">Open the Closet →</span></a>
           <a class="door dc" href="#scenes"><span class="door-k">Your own idea</span><b>Make pictures</b><span>Build a scene: pick a place, tap Make it. Your character appears in it in about a minute.</span><span class="door-go">Open scenes →</span></a>
@@ -827,7 +845,7 @@ details.rd-step>summary,details.rd-more>summary{cursor:pointer;min-height:44px;d
 
     <!-- CLASSROOM: lessons in modules -->
     <section data-pane="classroom" hidden>
-      <div class="hero"><div class="eyebrow">● Dream Cast · Classroom</div><h1>Your Classroom</h1><p>9 short lessons in 3 modules, plus 2 optional modules. Watch them in order. Tap <b>Mark done</b> when you finish one, and your progress saves here.</p></div>
+      <div class="hero"><div class="eyebrow">● Dream Cast · Classroom</div><h1>Your Classroom</h1><p>9 short lessons in 3 modules, plus 4 lessons in 2 optional modules. New here? <a href="#home">Start with the guided experience</a>. In Module 1, watch the character lesson first and use the key lesson only when needed. Tap <b>Mark done</b> to save lesson progress.</p></div>
       <div class="cr-prog" id="crProg"></div>
       <div id="crMods" class="cr-grid"></div>
       <div id="crMod" hidden></div>
@@ -2083,7 +2101,7 @@ function viewApply(){
   $("homeViewNow").textContent = hqView==="dc" ? "content only" : hqView==="biz" ? "business only" : "both";
   const n=myFirst(), hi=$("homeHi"), sub=$("homeSub");
   { const ey=$("homeEye"); if(ey) ey.textContent = hqView==="dc" ? "● Welcome to your studio" : "● Welcome to your HQ"; }
-  if(hqView==="dc"){ hi.textContent=(n ? n+", let's" : "Let's")+" make your character."; sub.textContent="New here? Start in your Classroom, then make your character."; }
+  if(hqView==="dc"){ hi.textContent=(n ? n+", let's" : "Let's")+" make your character."; sub.textContent="New here? Follow your guided experience, or explore the studio."; }
   else if(hqView==="biz"){ hi.textContent=(n ? n+", let's" : "Let's")+" get your team hired."; sub.textContent="Two steps. Your team checks in here once it's set up."; }
   else if(hqView==="both"){ hi.textContent=(n ? n+", where" : "Where")+" do you want to go?"; sub.textContent="Both sides are in your menu."; }
   else { hi.textContent=(n ? n+", where" : "Where")+" do you want to start?"; sub.textContent="Pick the one you came for. You can add the other any time."; }
@@ -2161,7 +2179,7 @@ window.addEventListener("hashchange", () => { if(me) route(); });
 
 
 // ---------- Classroom (lessons in modules; progress saved on this device) ----------
-const CR_LESSONS = [{"t": "Get your 2 keys", "d": "Step by step: your picture key from kie.ai and your free voice key from Google.", "len": "4:07"}, {"t": "Make your character", "d": "Start in My cast. Build her part A to G, make her picture, then her sheet.", "len": "3:15"}, {"t": "Make pictures with Scene Drops", "d": "Pick who it is for, pick a look, tap Make it here. Or use More ideas or type your own.", "len": "2:09"}, {"t": "Make it move", "d": "Turn any picture into a clip: pick what she does and what she says, then tap.", "len": "1:55"}, {"t": "TikTok Shop product videos", "d": "Open Trends, pick a product, tap Make a video. Add a clear product photo, then make it move.", "len": "2:33"}, {"t": "Story Room: plan your series", "d": "Tap your choices, pick who plays them, and the studio writes your whole series. About 30 seconds.", "len": "3:36"}, {"t": "Build your cast", "d": "Make your whole cast in one tap, or one at a time. Lock every face, and give everyone a voice.", "len": "3:03"}, {"t": "Storyboard and lock your locations", "d": "Plan every episode, build your sets so every room stays the same, then make and check every scene picture.", "len": "3:20"}, {"t": "Make it move, with voices", "d": "Story Panels (free) or Film it here. Locked voices, Fix this clip, Join my episode, then download.", "len": "4:24"}, {"t": "Connect Dream Cast to ChatGPT", "d": "Optional. A one-time setup, one tap at a time. Only if you want to use ChatGPT.", "len": "1:23"}, {"t": "Director Mode setup, one time", "d": "Optional. Set up Claude to film your episodes. Needs a paid Claude plan.", "len": "4:46"}, {"t": "Director Mode: let Claude film it", "d": "Optional. Claude films your episode while you sip your tea.", "len": "1:47"}, {"t": "The ChatGPT way, start to finish", "d": "Optional. Do almost everything inside ChatGPT, no kie.ai key.", "len": "1:59"}];
+const CR_LESSONS = [{"t": "Get your 2 keys", "d": "Watch when the studio asks for your picture key from kie.ai. The Google voice key is only needed for character voices. You can try eligible free pictures first.", "len": "4:07"}, {"t": "Make your character", "d": "Start in My cast. Build her part A to G, make her picture, then her sheet.", "len": "3:15"}, {"t": "Make pictures with Scene Drops", "d": "Pick who it is for, pick a look, tap Make it here. Or use More ideas or type your own.", "len": "2:09"}, {"t": "Make it move", "d": "Turn any picture into a clip: pick what she does and what she says, then tap.", "len": "1:55"}, {"t": "TikTok Shop product videos", "d": "Open Trends, pick a product, tap Make a video. Add a clear product photo, then make it move.", "len": "2:33"}, {"t": "Story Room: plan your series", "d": "Tap your choices, pick who plays them, and the studio writes your whole series. About 30 seconds.", "len": "3:36"}, {"t": "Build your cast", "d": "Make your whole cast in one tap, or one at a time. Lock every face, and give everyone a voice.", "len": "3:03"}, {"t": "Storyboard and lock your locations", "d": "Plan every episode, build your sets so every room stays the same, then make and check every scene picture.", "len": "3:20"}, {"t": "Make it move, with voices", "d": "Story Panels (free) or Film it here. Locked voices, Fix this clip, Join my episode, then download.", "len": "4:24"}, {"t": "Connect Dream Cast to ChatGPT", "d": "Optional. A one-time setup, one tap at a time. Only if you want to use ChatGPT.", "len": "1:23"}, {"t": "Director Mode setup, one time", "d": "Optional. Set up Claude to film your episodes. Needs a paid Claude plan.", "len": "4:46"}, {"t": "Director Mode: let Claude film it", "d": "Optional. Claude films your episode while you sip your tea.", "len": "1:47"}, {"t": "The ChatGPT way, start to finish", "d": "Optional. Do almost everything inside ChatGPT, no kie.ai key.", "len": "1:59"}];
 // The lesson videos were filmed before My cast. These notes say what moved, until a lesson is filmed again.
 const CR_NEW = {"2": "Try her on is now ✨ Create, right under the character card. Pick Woman or Man at the top, next to the name. One tap shows the price, then makes the picture.", "3": "Looks and Ready-Made Scenes are now part of ✨ Tap & Go videos. Every scene is there, ready to star in. Build a scene is still under 📸 Make pictures.", "10": "The connect box moved: tap 🔌 Connect ChatGPT & Claude in the menu, then tap ChatGPT.", "13": "Character sheets are now in My cast: tap her name, then Download sheet. The connect box is now under 🔌 Connect ChatGPT & Claude in the menu."};
 const CR_VER = {1:"20261214",2:"20261214",3:"20261214",4:"20261214",5:"20261214",6:"20261214b",7:"20261214b",8:"20261214b",9:"20261214b",10:"20261214b",13:"20261214b"}; // bump when a lesson video is re-made, so phones load the new one
@@ -2172,7 +2190,7 @@ const crKey=()=>"dc_lessons_done_"+(me&&me.id||"");
 function crDone(){ try{ if(!me) return new Set(); const old=localStorage.getItem("dc_lessons_done"); if(old!==null){ if(localStorage.getItem(crKey())===null) localStorage.setItem(crKey(), old); localStorage.removeItem("dc_lessons_done"); } return new Set(JSON.parse(localStorage.getItem(crKey())||"[]")); }catch(e){ return new Set(); } }
 function crSave(set){ try{ localStorage.setItem(crKey(), JSON.stringify([...set])); }catch(e){} }
 function crBar(n, of){ const b=el("div","cr-bar"); const i=document.createElement("i"); i.style.width=Math.round(100*n/of)+"%"; b.append(i); return b; }
-function crHome(){ const h=$("crHomeProg"); if(!h) return; const n=crDone().size; if(n>0) h.textContent = n>=12 ? "You finished all 12 lessons. Rewatch any time." : n+" of 12 lessons done. Pick up where you left off."; }
+function crHome(){ const h=$("crHomeProg"); if(!h) return; const n=crDone().size; if(n>0) h.textContent = n>=13 ? "You finished all 13 lessons. Rewatch any time." : n+" of 13 lessons done. Pick up where you left off."; }
 function crDraw(){
   const done=crDone(), pr=$("crProg"); pr.innerHTML="";
   const all=CR_LESSONS.length, n=[...done].filter(i=>i>=1&&i<=all).length;
@@ -3057,7 +3075,7 @@ function keysState(){ let pic=false, voice=false; try{ pic=!!kieKeyGet(); voice=
   // Free pictures left and no picture key yet: lead with the fun part, keys come after.
   const free=!pic && freeP.left>0, kb=$("keysStartB");
   if($("keysStartI")) $("keysStartI").textContent = free ? "🎁" : "🔑";
-  if($("keysStartK")) $("keysStartK").textContent = free ? "Start here · no setup" : "Step 0 · do this first · one time";
+  if($("keysStartK")) $("keysStartK").textContent = free ? "Try your free pictures" : "When needed · one-time setup";
   if($("ksSt")) $("ksSt").hidden = free;
   if(free){ if($("keysStartT")) $("keysStartT").textContent = freeP.left===freeP.total ? "Your first "+freeP.total+" pictures are free" : "You have "+freeP.left+" free picture"+(freeP.left===1?"":"s")+" left";
     if($("keysStartS")) $("keysStartS").textContent = "Make your character and see the face first. You'll add your keys after that."; }
@@ -6070,8 +6088,84 @@ function goalMore(t){
   send.onclick=async()=>{ const words=ta.value.trim(); if(!words){ close(); return; } send.disabled=true; const { error }=await sb.from("member_goals").update({ words, updated_at:new Date().toISOString() }).eq("user_id", me.id); send.disabled=false; if(error){ toast("Couldn't send that. Tap again."); return; } close(); toast("Thank you! Monica will read this 💛"); };
   row.append(send,no); box.append(el("span","door-k","Saved ✓ "+t), el("b","hn-t","What would help you most right now?"), el("span",null,"Optional. A few words is plenty."), ta, row);
 }
+
+// Guided first experience uses real saved character/scene/video milestones.
+// The opt-out and final download acknowledgement are per member, on this device.
+// No change to payment, generation, permissions, or the server's free-picture limit.
+const firstMemory = Object.create(null);
+function firstRead(uid, field){ const k="dc_first_v1_"+uid+"_"+field; try{ return localStorage.getItem(k)||firstMemory[k]||""; }catch(e){return firstMemory[k]||"";} }
+function firstWrite(uid, field, value){ const k="dc_first_v1_"+uid+"_"+field; firstMemory[k]=value; try{localStorage.setItem(k,value);}catch(e){} }
+function firstProgress(chars, rows, preferred, saved){
+  const ready=c=>c.status!=="draft" && !!c.sheet_path;
+  const c=chars.find(c=>c.id===preferred) || chars.find(ready) || chars[0] || null;
+  const mine=c?rows.filter(x=>x.character_id===c.id && x.picture_path):[];
+  const video=mine.find(x=>x.video_path), picture=video||mine[0];
+  const characterReady=!!(c&&ready(c)), picReady=characterReady&&!!picture, videoReady=picReady&&!!video;
+  const downloaded=videoReady&&saved===video.id;
+  return {c,picture,video,step:!characterReady?0:!picReady?1:!videoReady?2:!downloaded?3:4};
+}
+async function firstGuide(seq){
+  const wrap=$("homeDc"), out=$("firstExperience"), resume=$("firstResume");
+  if(!wrap||!out||!resume||!me||hqView!=="dc"||curPane!=="home") return false;
+  const uid=me.id, valid=()=>me&&me.id===uid&&seq===homeSeq&&curPane==="home"&&hqView==="dc";
+  let mode=firstRead(uid,"mode");
+  const btn=(label,fn,secondary=false)=>{ const b=el("button","btn"+(secondary?" ghost":""),label); b.type="button";b.onclick=fn;return b; };
+  const show=on=>{wrap.classList.toggle("first-active",on);out.hidden=!on;resume.hidden=on;};
+  resume.onclick=()=>{firstWrite(uid,"mode","active");homeNext();};
+  const leave=()=>{firstWrite(uid,"mode","studio");show(false);viewApply();homeNext();};
+  if(mode==="studio"||mode==="done"){show(false);return false;}
+  // Existing experienced accounts keep their normal dashboard automatically.
+  if(!mode&&cbChars.length>1){show(false);return false;}
+  show(true);out.replaceChildren(el("h2",null,"Let's make your first creation"),el("p","muted","Checking your saved progress…"),btn("Explore the studio instead",leave,true));
+  let rows=[], error=null;
+  try{const r=await sb.from("shoot_list").select("id,title,character_id,picture_path,video_path,category,created_at").eq("user_id",uid).not("picture_path","is",null).order("created_at",{ascending:false});rows=r.data||[];error=r.error;}catch(e){error=e;}
+  if(!valid())return true;
+  if(error){out.replaceChildren(el("h2",null,"Your creative journey"),el("p",null,"We couldn't check your saved progress. Nothing was made or charged."),btn("Try again",()=>homeNext()),btn("Explore the studio instead",leave,true));return true;}
+  if(!mode&&rows.some(x=>x.video_path)){show(false);return false;}
+  if(!mode){firstWrite(uid,"mode","active");mode="active";}
+  const state=firstProgress(cbChars,rows,firstRead(uid,"character"),firstRead(uid,"saved"));
+  const {c,picture,video,step}=state;
+  if(c)firstWrite(uid,"character",c.id);
+  const n=myFirst();
+  $("homeHi").textContent=n?"Welcome, "+n+"!":"Welcome to Dream Cast!";
+  $("homeSub").textContent="Let's make your first creation together, one step at a time.";
+  out.replaceChildren(el("span","door-k","Your guided first experience"),el("h2",null,step===4?"🎉 Your first video is complete!":"Meet your next creative step"));
+  const label=el("p","tiny",step+" of 4 steps complete"), prog=el("progress");prog.max=4;prog.value=step;prog.setAttribute("aria-label","Guided journey progress");
+  out.append(label,prog);
+  const list=el("div","first-guide");
+  const steps=[["Create your character","Make a picture and keep the character sheet."],["Create your first scene","Put your character in a place you love."],["Make your first video","Give that picture movement."],["Save your creation","Download the video to your device."]];
+  steps.forEach(([title,desc],i)=>{const item=el("div","first-step"+(i===step?" now":""));if(i===step)item.setAttribute("aria-current","step"); const text=el("div");text.append(el("b",null,title),el("small",null,(i<step?"Complete · ":"")+desc));item.append(el("span","first-num",i<step?"✓":String(i+1)),text);list.append(item);});
+  out.append(list);
+  const note=el("div","first-note"), actions=el("div","first-actions");
+  const say=t=>{note.append(el("b",null,"🎬 Dramatina"),el("div",null,t));out.append(note);};
+  if(step===0){
+    say(c?"Your character is saved. Finish the character sheet to keep the face consistent.":"Pick a name and a look. Eligible starter pictures are free. If setup is required, I'll show you when you need it.");
+    actions.append(btn(c?"Finish "+c.name+" →":"Create my first character →",()=>{if(c)castGo(c.id);else location.hash="#builder";}));
+    if(!c)actions.append(btn("I already have a character",()=>{location.hash="#builder/bring";},true));
+  }else if(step===1){
+    say(c.name+" is ready! Pick a place for your first picture. The outfit and action can be optional.");
+    actions.append(btn("Create my first scene →",()=>{scWho=scAll.find(x=>x.id===c.id)||c;scNone=false;starPick.set(c);picsOwn=false;location.hash="#scenes";}));
+  }else if(step===2){
+    say("Your picture is saved. Let's make it move. Video generation needs your own picture key and credits; you will see the price before creation. A voice key is only needed for supported voice features.");
+    actions.append(btn("Make my picture move →",()=>castGo(c.id,{move:picture.id})));
+  }else if(step===3){
+    say("Your video is ready! Save it to your device, then confirm when you have it.");
+    const save=btn("⬇ Save my video",()=>{}); actions.append(save);
+    save.onclick=()=>saveFile(video.video_path,async()=>{const {data}=await sb.storage.from(EP_BUCKET).createSignedUrl(video.video_path,3600);return data&&data.signedUrl;},video.title,true,save);
+    actions.append(btn("I've saved my video ✓",()=>{firstWrite(uid,"saved",video.id);homeNext();},true));
+  }else{
+    say("You did it! Now you can explore the studio and decide what kind of content you want to create next.");
+    actions.append(btn("Open my creative studio →",()=>{firstWrite(uid,"mode","done");show(false);viewApply();homeNext();}));
+  }
+  if(step<4)actions.append(btn("Skip to the full studio",leave,true));
+  out.append(actions);
+  if(step>0&&step<4)out.append(el("p","tiny","Your saved work is remembered. Come back to Home to continue."));
+  return true;
+}
+
 async function homeNext(){
   const box=$("homeNext"), my=++homeSeq; clearTimeout(homePoll); if(!box || !me) return; if(hqView!=="dc" || !cbReady){ return; }
+  if(await firstGuide(my) || my!==homeSeq || curPane!=="home") return;
   if(homeMade===null){ const { data, error }=await sb.from("shoot_list").select("id").not("video_path","is",null).limit(1); if(!error) homeMade=!!(data&&data.length); }
   const uid=me.id, off="dc_guide_off_"+uid; let last=null, hide=false; try{ last=JSON.parse(localStorage.getItem("dc_last_"+uid)||"null"); hide=!!localStorage.getItem(off); }catch(e){}
   const grown=cbChars.filter(c=>!isToon(c.lock)), star=grown.find(c=>c.sheet_path), lc=last&&grown.find(c=>c.id===last.c&&c.sheet_path); if(!lc) last=null;
@@ -6079,13 +6173,9 @@ async function homeNext(){
   const look=last?await homeLook(last, uid):""; if(my!==homeSeq || !me || me.id!==uid) return; // a newer draw has taken over
   if(look==="making" && curPane==="home") homePoll=setTimeout(()=>{ if(curPane==="home") homeNext(); },6000);
   const outfit=last && (isMan(lc.lock||"")?"His":"Her")+" outfit"; const lookSay={ making:outfit+" is still being made. You don't need to start it again.", hold:outfit+" is kept, but we can't show it just now. One tap gets it back, at no cost.", need:"You started this one. Next, make the outfit.", ready:outfit+" is ready. Let's film the video." }[look]||"", lookBtn={ making:"See how it's going →", hold:"Get my look back →", need:"Finish my video →", ready:"Continue my video →" }[look];
-  if(cbChars.length){ const n=myFirst(); $("homeHi").textContent=(n?n+", what":"What")+" would you like to make today?"; $("homeSub").textContent="Pick up where you left off, or start something new."; }
+  { const n=myFirst(); $("homeHi").textContent=(n?n+", what":"What")+" would you like to make today?"; $("homeSub").textContent="Pick up where you left off, or start something new."; }
   box.innerHTML=""; box.hidden=true; const btn=(t,fn,gh)=>{ const b=el("button","btn"+(gh?" ghost":""),t); b.type="button"; b.onclick=fn; return b; }, row=el("div","row"), him=c=>isMan(c.lock||"")?"him":"her";
   const goLast=()=>readyWith(last.c,last.m), finish=c=>castGo(c.id);
-  if(homeMade===false && !hide){
-    box.append(el("span","door-k","Start here · 3 steps"), el("b","hn-t","Let's make your first video! 🎬")); const ol=el("ol"), one=!!star, two=!!last; [[one,"Create your character"],[two,"Choose your video"],[false,"Watch it and save it"]].forEach(([ok,t],i)=>ol.append(el("li",null,(ok?"✅ ":"⬜ ")+(i+1)+". "+t))); box.append(ol);
-    if(last){ box.append(el("span",null,last.n+" · "+last.t+". "+lookSay)); row.append(btn(lookBtn,goLast)); } else if(star) row.append(btn("Choose my video →",()=>{ location.hash="#ready"; })); else if(half) row.append(btn("Finish "+half.name+" →",()=>finish(half))); else row.append(btn("Make my character →",()=>{ location.hash="#builder"; }),btn("📥 I already have an influencer",()=>{ location.hash="#builder/bring"; },1));
-    const x=btn("I've got it, hide this",()=>{ try{ localStorage.setItem(off,"1"); }catch(e){} homeNext(); },1); row.append(x); box.append(row); box.hidden=false; return; }
   if(last){ box.append(el("span","door-k","Continue where you left off"), el("b","hn-t",last.n+" · "+last.t), el("span",null,lookSay)); row.append(btn(lookBtn,goLast)); }
   else if(half){ box.append(el("span","door-k","Continue where you left off"), el("b","hn-t",half.name), el("span",null,"One more step and "+(him(half)==="him"?"he":"she")+" is ready for pictures and videos.")); row.append(btn("Finish "+half.name+" →",()=>finish(half))); }
   else return; box.append(row); box.hidden=false;
