@@ -177,7 +177,7 @@ footer{color:#8b8090}
       <p class="lead">Design her once. Tap a look and she appears in it. Tap again and she moves. Reels, product videos and mini dramas, without filming, editing or writing a single prompt.</p>
       <div class="cta-row">
         <a class="btn buy" href="#join">Start for $97 <small>one time</small></a>
-        <span class="spots">◆ 10 more founding spots just opened · Personal help from me until your first video is done</span>
+        <span class="spots">◆ Personal help from me until your first video is done</span>
       </div>
     </div>
     <div class="screen" aria-label="A reel made with Dream Cast">
@@ -338,7 +338,7 @@ footer{color:#8b8090}
     <div class="offer">
       <span class="eyebrow"><span class="pulse"></span>Founding Members</span>
       <div class="price">$97</div>
-      <div class="muted">one time · 10 more founding spots just opened</div>
+      <div class="muted">one time</div>
       <ul class="list">
         <li>Dream Cast Studio: your character, face lock, pictures and clips in 3 taps</li>
         <li>Ready-made looks, prompts already written</li>
@@ -393,7 +393,7 @@ try{ if(localStorage.getItem("sos_door")!=="both") localStorage.setItem("sos_doo
 // Real addresses use the live database and real checkout. Any other address is the test site: test database, checkout off.
 const IS_LIVE = /^(www\.)?(aihorizonsglobal|mydreamcaststudio)\.com$/.test(location.hostname);
 if(!IS_LIVE){ const t=document.createElement("div"); t.textContent="TEST SITE. Members can't see this. Checkout is off."; t.style.cssText="position:fixed;left:0;right:0;bottom:0;z-index:99999;background:#ff7a00;color:#000;font:700 13px/1.6 sans-serif;text-align:center;pointer-events:none"; document.body.append(t); document.title="TEST · "+document.title; }
-const STRIPE_LINK = "https://buy.stripe.com/5kQ4gzbMW0WR5cwdXZ4gg00";
+const STRIPE_LINK = "https://buy.stripe.com/bJe28rcR0axr0Wg1bd4gg01";
 // Partner links: ?ref=code. Last click wins: the most recent partner link she tapped gets the sale,
 // for 180 days from that tap. Tapping any partner link (even the same one again) restarts the 180 days.
 // A visit with no ?ref (ads, search, typing the address) leaves the saved partner as it is.
