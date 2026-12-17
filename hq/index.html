@@ -800,7 +800,7 @@ details.rd-step>summary,details.rd-more>summary{cursor:pointer;min-height:44px;d
         <div class="doors">
           <a class="door dc" href="#builder"><span class="door-k">Step 1</span><b>Make your character</b><span>Design her by tapping, then make her picture right here. Her face is saved for every picture.</span><span class="door-go">Start here →</span></a>
           <a class="door dc" href="#scenes"><span class="door-k">Step 2</span><b>Make pictures</b><span>Build a scene: pick a place, tap Make it. She appears in it in about a minute.</span><span class="door-go">Open scenes →</span></a>
-          <a class="door dc" href="#ready/style"><span class="door-k">New · just say it</span><b>🎤 Ask the Stylist</b><span>Say an occasion, a color or a vibe. Get six looks in seconds, pick one, and put your character in it.</span><span class="door-go">Style my character →</span></a>
+          <a class="door dc" href="#ready/style"><span class="door-k">Your wardrobe</span><b>👗 Shop the Closet</b><span>Browse outfits, pick a look, and put your character in it.</span><span class="door-go">Open the Closet →</span></a>
           <a class="door dc" href="#ready"><span class="door-k">New · one tap</span><b>Tap &amp; Go videos</b><span>Pick a moment like Sunday Church, Leg Day or Coffee Run. The outfit, the place and what happens are already written. Your character stars in it.</span><span class="door-go">Pick a video →</span></a>
           <a class="door dc" href="#creations"><span class="door-k">Step 3</span><b>Make it move</b><span>Under any picture in My creations, tap Make it move. The clip lands right next to it.</span><span class="door-go">Open videos →</span></a>
           <a class="door dc" href="#story"><span class="door-k">Step 4</span><b>Plan a mini series</b><span>Tap your choices in the Story Room and get the story, the cast and every episode.</span><span class="door-go">Open Story Room →</span></a>
@@ -1855,7 +1855,7 @@ body.lite .cb .tiny{font-size:13px}
     <!-- HOST -->
     <section data-pane="host" hidden>
       <div class="hero"><div class="eyebrow">● Host panel</div><h1>Mission control</h1><p>Buyers are added automatically when they pay. Answer help requests and watch the waitlists here.</p></div>
-      <div class="panel"><h2>🎤 Personal Stylist</h2><div id="styOwn"></div></div>
+      <div class="panel"><h2>✨ Caption writer</h2><div id="capOwn"></div></div><details class="panel"><summary>Personal Stylist settings</summary><div id="styOwn"></div></details>
       <div class="panel" style="margin-bottom:12px"><h2>Help requests for you <span class="badge" id="helpCount">0 open</span></h2><div id="hostHelp" class="posts" style="margin-top:8px"><p class="tiny">Loading…</p></div></div>
       <div class="panel" style="margin-bottom:12px"><h2>Website messages <span class="badge" id="consultCount">0</span></h2><p class="tiny" style="margin:0 0 8px">From the consultation form on aihorizonsglobal.com.</p><div id="hostConsult" class="posts"><p class="tiny">Loading…</p></div></div>
       <div class="panel" style="margin-bottom:12px"><h2>Add-on waitlists</h2><div id="hostWait" class="tiny">Loading…</div></div>
@@ -2138,7 +2138,7 @@ function route(){
   if(v==="products" || v==="myproducts") $("hpMake").hidden=true; // the make box belongs to the page she taps it from
   if(v==="viral"){ loadViral(); }
   if(v==="help"){ loadHelp(); }
-  if(v==="host"){ loadStylist(); loadAllow(); loadHostHelp(); loadHostWait(); loadConsults(); }
+  if(v==="host"){ loadCaptionOwner(); loadStylist(); loadAllow(); loadHostHelp(); loadHostWait(); loadConsults(); }
 }
 // The Ready-made videos page loads its own two files the first time it's opened.
 let readyP=null, finP=null;
@@ -4844,7 +4844,7 @@ function captionOpen(meta, draft={}){
     r.onend=()=>{rec=null;talking=false;gen.disabled=busy||!writerReady;mic.textContent="🎤 Speak my idea";if(hint.textContent==="Listening…")hint.textContent="Edit your words above before writing.";};
     try{r.start();mic.textContent="Stop listening";hint.textContent="Listening…";}catch(e){rec=null;talking=false;gen.disabled=busy||!writerReady;hint.textContent="The mic couldn't start. Type instead.";}
   };
-  const note=el("p","cap-sub","Dramatina uses the saved title and description, not a reading of your finished video. Each generation uses your kie.ai writing credits. Nothing will be posted.");
+  const note=el("p","cap-sub","Dramatina uses the saved title and description, not a reading of your finished video. AI captions are included within the studio’s writing limits. Nothing will be posted.");
   const gen=b("✨ Generate my caption","cap-btn"); gen.disabled=true; const quick=b("Quick caption · no credits","cap-alt"); const prompt=b("Copy AI caption request","cap-alt"); prompt.dataset.label=prompt.textContent; const actions=el("div","cap-row");actions.style.marginTop="8px";actions.append(quick,prompt); const status=el("p","cap-sub","Checking the AI writer…"); status.setAttribute("role","status"); status.setAttribute("aria-live","polite");
   d.append(note,gen,actions,status);
   const out=el("div","cap-out"); out.hidden=true;
@@ -4861,7 +4861,6 @@ function captionOpen(meta, draft={}){
   gen.onclick=async()=>{
     if(busy||talking||!writerReady)return;
     const input={format:fmt.value,goal:goal.value,platform:platform.value,intent:idea.value.trim()};
-    if(!kieKeyGet()){ d.close(); keysOpen(()=>captionOpen(meta,{...input,...(!out.hidden?{result:{hook:hook.value,caption:cap.value}}:{})}),"kie"); return; }
     busy=true;gen.disabled=true;mic.disabled=true;close.disabled=true;quick.disabled=true;prompt.disabled=true;fmt.disabled=goal.disabled=platform.disabled=idea.disabled=true;status.textContent="Dramatina is writing…";
     try {
       let ctx=String(meta.context||"");
@@ -4869,11 +4868,11 @@ function captionOpen(meta, draft={}){
       if(!d.open)return;
       const {data}=await sb.auth.getSession();const token=data?.session?.access_token;
       if(!token){status.textContent="Please sign in again.";return;}
-      const result=await fetch(CAP_URL,{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token,apikey:SB_KEY},body:JSON.stringify({...input,key:kieKeyGet(),title:meta.title||"My creation",context:ctx.slice(0,2400)}),signal:AbortSignal.timeout(30000)}).then(r=>r.json());
+      const result=await fetch(CAP_URL,{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token,apikey:SB_KEY},body:JSON.stringify({...input,title:meta.title||"My creation",context:ctx.slice(0,2400)}),signal:AbortSignal.timeout(30000)}).then(r=>r.json());
       if(!d.open)return;
-      if(!result.ok){status.textContent=result.error||"The writer didn't finish. Check your credits before trying again.";return;}
+      if(!result.ok){status.textContent=result.error||"The writer didn't finish. Try a quick caption instead.";return;}
       hook.value=result.hook;cap.value=[result.caption,result.cta,(result.hashtags||[]).join(" ")].filter(Boolean).join("\n\n");out.hidden=false;status.textContent="Your caption is ready ✓ Edit anything before you copy.";gen.textContent="↻ Write another version";
-    }catch(e){if(d.open)status.textContent="Couldn't reach the writer. Check your kie.ai usage before trying again.";}
+    }catch(e){if(d.open)status.textContent="Couldn't reach the writer. Try a quick caption instead.";}
     finally{busy=false;gen.disabled=talking||!writerReady;mic.disabled=false;close.disabled=false;quick.disabled=false;prompt.disabled=false;fmt.disabled=goal.disabled=platform.disabled=idea.disabled=false;}
   };
   d.oncancel=e=>{if(busy)e.preventDefault();};d.onclose=()=>{if(rec)try{rec.stop()}catch(e){} d.remove();};document.body.append(d);d.showModal();close.focus();
@@ -5375,6 +5374,24 @@ async function loadHostWait(){
 }
 
 // ---------- host ----------
+// Studio-owned caption writer budget. Only the host sees this.
+async function loadCaptionOwner(set){
+  const box=$("capOwn"); if(!box||!isHost)return;
+  if(!box.children.length)box.append(el("p","tiny","Loading…"));
+  let d; try{const {data}=await sb.auth.getSession(); const tok=data?.session?.access_token;
+    d=await fetch(CAP_URL,{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+tok,apikey:SB_KEY},body:JSON.stringify({action:"owner",...(set?{set}:{})})}).then(r=>r.json());
+  }catch(e){d={error:"Couldn't reach the caption writer."};}
+  box.innerHTML="";
+  if(!d||!d.ok){const b=el("button","btn ghost","↻ Try again");b.type="button";b.onclick=()=>loadCaptionOwner();box.append(el("p",null,d?.error||"Couldn't load this."),b);return;}
+  if(set)toast("Saved ✓");
+  const s=d.settings,usd=n=>"$"+Number(n).toFixed(Number(n)<1?3:2);
+  box.append(el("p",null,(s.enabled?"🟢 On":"🔴 Off")+(d.key?" · Studio Claude key":" · Claude key not connected")),el("p",null,"Today: "+usd(d.today.cost)+" of "+usd(s.day_cap)+" · "+d.today.n+" requests"),el("p",null,"This month: "+usd(d.month.cost)+" of "+usd(s.month_cap)+" · "+d.month.n+" requests"));
+  const g=el("div","row");g.style.cssText="flex-wrap:wrap;gap:10px;margin:10px 0";
+  [["day_cap","Most in a day ($)",50],["month_cap","Most in a month ($)",500],["member_day","Captions per member, per day",500]].forEach(([k,t,max])=>{const l=el("label",null,t),i=el("input");i.type="number";i.min="0";i.max=max;i.step=k.endsWith("cap")?"0.01":"1";i.value=s[k];i.dataset.k=k;i.style.cssText="display:block;width:120px;margin-top:4px";l.append(i);g.append(l);});
+  const sv=el("button","btn","Save limits"),b=el("button","btn ghost",s.enabled?"Pause AI captions":"Turn on AI captions");sv.type=b.type="button";
+  sv.onclick=()=>{const inputs=[...g.querySelectorAll("input")];if(inputs.some(i=>!i.value||!i.checkValidity())){toast("Check your limits.");return;}sv.disabled=b.disabled=true;loadCaptionOwner(Object.fromEntries(inputs.map(i=>[i.dataset.k,Number(i.value)])));};
+  b.onclick=()=>{sv.disabled=b.disabled=true;loadCaptionOwner({enabled:!s.enabled});};b.style.marginLeft="8px";box.append(g,sv,b,el("p","tiny","Caption usage is estimated from Claude tokens and reserved before each request. At the limit, quick captions and the copyable AI request still work. Daily limits reset at midnight Eastern."));
+}
 // What the Personal Stylist has cost the studio, its limits and its off switch. Only the host sees this.
 async function stylistOwner(set){ const { data }=await sb.auth.getSession(), tok=data&&data.session?data.session.access_token:""; try{ const r=await fetch(SB_URL+"/functions/v1/stylist",{ method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer "+tok, apikey:SB_KEY }, body:JSON.stringify({ action:"owner", ...(set?{ set }:{}) }) }); return await r.json(); }catch(e){ return { error:"Couldn't reach the stylist." }; } }
 async function loadStylist(set){ const box=$("styOwn"); if(!box||!isHost) return; if(!box.children.length) box.append(el("p","tiny","Loading…")); const d=await stylistOwner(set); box.innerHTML=""; if(!d||!d.ok){ const b=el("button","btn ghost","↻ Try again"); b.type="button"; b.onclick=()=>loadStylist(); box.append(el("p",null,(d&&d.error)||"Couldn't load this."),b); return; } if(set) toast("Saved ✓");
