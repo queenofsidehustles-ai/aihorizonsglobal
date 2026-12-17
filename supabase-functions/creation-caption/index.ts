@@ -14,13 +14,13 @@ const SYSTEM=["You are Dramatina, the warm creative director of Dream Cast Studi
 const SCHEMA={type:"object",additionalProperties:false,required:["hook","caption","cta","hashtags"],properties:{hook:{type:"string"},caption:{type:"string"},cta:{type:"string"},hashtags:{type:"array",items:{type:"string"}}}};
 Deno.serve(async (req: Request) => {
  if(req.method==="OPTIONS") return new Response(null,{status:204,headers:CORS});
- const url=Deno.env.get("SUPABASE_URL")||"", anon=Deno.env.get("SUPABASE_ANON_KEY")||"", service=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")||"", key=Deno.env.get("DREAMCAST_STYLIST_KEY")||"";
+ const url=Deno.env.get("SUPABASE_URL")||"", anon=Deno.env.get("SUPABASE_ANON_KEY")||"", service=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")||"", key=Deno.env.get("DREAMCAST_STYLIST_KEY")||Deno.env.get("ANTHROPIC_API_KEY")||Deno.env.get("CLAUDE_API_KEY")||"";
  const rest=async(path:string,body?:unknown,method="POST",caller?:string)=>{
    const r=await fetch(url+path,{method,headers:{apikey:caller?anon:service,Authorization:caller||"Bearer "+service,"Content-Type":"application/json",Prefer:"return=representation"},...(body===undefined?{}:{body:JSON.stringify(body)}),signal:AbortSignal.timeout(6000)});
    if(!r.ok) throw new Error("request failed"); return await r.json();
  };
  const settings=async()=> (await rest("/rest/v1/caption_settings?id=eq.1&select=*",undefined,"GET"))[0];
- if(req.method==="GET"){try{return reply(200,{ready:!!(url&&anon&&service&&key&&(await settings())?.enabled)});}catch{return reply(200,{ready:false});}}
+ if(req.method==="GET"){if(!url||!anon||!service||!key)return reply(200,{ready:false,status:"configuration"});try{const s=await settings();return reply(200,{ready:!!s?.enabled,status:s?.enabled?"available":"paused"});}catch{return reply(200,{ready:false,status:"database"});}}
  if(req.method!=="POST")return reply(405,{error:"Use POST."});
  if(!url||!anon||!service)return reply(503,{error:"The writer is being set up."});
  const auth=req.headers.get("authorization")||"";
