@@ -9,13 +9,13 @@
   if (q.has("partners") || q.has("by")) { q.delete("partners"); var s = q.toString(); location.replace("/partners/" + (s ? "?" + s : "")); }
 } catch(e){} })();
 </script><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Dream Cast · Your own AI star, posting finished reels for you</title>
-<meta name="description" content="Tap a look and get a finished reel, a mini drama or a product video starring your own AI character. Same face in every shot. No camera, no tech skills. Founding Members $97.">
-<meta property="og:title" content="Your own AI star, posting finished reels for you · Founding Members $97">
-<meta property="og:description" content="Reels, mini dramas and product videos starring your own AI character. Same face every time. No camera needed.">
+<title>Dream Cast Studio | Big imagination. No complicated prompts.</title>
+<meta name="description" content="Your guided AI creative space for characters, videos, animated stories and business content. Create with confidence, with Dramatina by your side. $97 one-time studio access; generation credits separate.">
+<meta property="og:title" content="Dream Cast Studio | You don't have to master AI to create amazing content">
+<meta property="og:description" content="Create characters, videos, animated stories and content for your business without the technical overwhelm.">
 <meta property="og:image" content="https://aihorizonsglobal.com/images/creator-mimi.jpg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Michroma&family=Sora:wght@400;600;700;800&family=JetBrains+Mono:wght@500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Michroma&family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=Sora:wght@400;600;700;800&family=JetBrains+Mono:wght@500&display=swap">
 <style>
 :root{--void:#04060c;--deck:#0a1120;--panel:#0c1424;--line:#1b2a44;--fg:#e8f0fb;--muted:#8ea1bd;
 --neon:#ff6ec7;--neon2:#ffc2e8;--gold:#e3b75a;--pink:#ff4fb8;--ink:#04060c;
@@ -161,232 +161,345 @@ footer{color:#8b8090}
 .promise b{display:block;font-family:var(--disp);font-size:clamp(20px,3vw,26px);margin:8px 0 8px}
 .hero .screen video{display:block;width:100%;aspect-ratio:9/16;object-fit:cover;object-position:50% 12%;max-height:620px}
 @media (max-width:860px){.proof,.outs{grid-template-columns:1fr}.proof .clip video{aspect-ratio:4/5}}
+
+/* Sales page review: warmer, more approachable creative-studio presentation. */
+:root{--void:#faf7f4;--fg:#281b2e;--muted:#625465;--line:#e6dce5;--neon:#8f1a5f;--disp:"Sora",system-ui,sans-serif}
+body{background-image:radial-gradient(48rem 32rem at 80% 0%,#eedbe8 0%,transparent 75%);color:var(--fg)}
+.wrap{max-width:1120px;padding:0 max(22px,env(safe-area-inset-left,0px))}
+.top{padding:22px 0}
+.brand span{font-size:15px;letter-spacing:.08em}
+.top a.login{font-family:var(--body);font-weight:600}
+h1,h2,h3{letter-spacing:-.048em;line-height:1.13}
+h1{font-weight:800;font-size:clamp(38px,5.5vw,65px);margin:15px 0 20px}
+h2{font-weight:700;font-size:clamp(28px,4vw,44px);max-width:24ch}
+h3{font-size:19px}
+.eyebrow{font-family:var(--body);letter-spacing:.1em;font-size:11px;font-weight:700}
+section{padding:72px 0}
+.lead{line-height:1.65;max-width:52ch;color:var(--muted)}
+.hero{gap:56px;padding:36px 0 70px}
+.hero .screen video{max-height:530px;object-position:center 12%}
+.hero .screen{max-width:440px;justify-self:center;width:100%}
+.btn{font-size:16px;line-height:1.3;min-height:54px}
+.cta-row{align-items:flex-start;flex-direction:column}
+.spots{font-family:var(--body);font-weight:600;font-size:13px;color:#674a24}
+.micro{font-size:13px;color:var(--muted);margin-top:12px}
+.band{background:#f2e9ef;border-top:1px solid #e8dce4;border-bottom:1px solid #e8dce4}
+.section-intro{max-width:68ch;font-size:17px;color:var(--muted);margin:12px 0 22px}
+.pains{grid-template-columns:repeat(2,minmax(0,1fr))}
+.pain{padding:24px;box-shadow:none}
+.pain b{color:#391d3d}
+.reassure{font-size:clamp(19px,2.6vw,25px);font-weight:700;letter-spacing:-.035em;max-width:34ch;margin:26px 0 0}
+.proof{grid-template-columns:repeat(4,minmax(0,1fr))}
+.clip video{aspect-ratio:9/16;object-fit:cover}
+.clip .cap{padding:16px}.clip .cap b{line-height:1.3;margin-bottom:6px}
+.steps{gap:24px}
+.step{padding:6px 0 6px 20px}
+.step::before{font-size:25px}
+.assistant{background:linear-gradient(130deg,#321438,#6c2356);color:#fff;padding:clamp(24px,5vw,58px);border-radius:24px;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr);gap:28px;align-items:center}
+.assistant h2{color:#fff;max-width:18ch}
+.assistant .eyebrow{color:#f0d4a4}
+.assistant p{color:#f3e5ef}
+.assistant .guide{border-radius:18px;background:#fff9fc;color:#391d3d;padding:24px}
+.guide .prompt{padding:12px 15px;background:#f1e6ef;border-radius:12px;margin:12px 0 0;font-weight:600;font-size:14px}
+.guide p{color:#6e5a6b;font-size:13px;margin:0}
+.outs{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.out{box-shadow:none;padding:25px}
+.out b{line-height:1.35}
+.out .n{font-family:var(--body);font-size:12px;letter-spacing:.05em;text-transform:uppercase;font-weight:700}
+.promise{max-width:none;text-align:left;display:grid;grid-template-columns:1fr 1fr;gap:22px;align-items:center;padding:30px}
+.promise b{font-size:clamp(22px,3vw,30px)}
+.offer{max-width:720px;padding:40px clamp(20px,5vw,56px)}
+.offer h2{max-width:none;margin:12px auto}
+.offer .price{font-weight:800}
+.offer .list{max-width:510px}
+.offer .micro{color:#eadbe4}
+.offer .list li::before{content:"✓"}
+.final-cta{text-align:center;padding-top:44px;padding-bottom:56px;background:#f2e9ef}
+.final-cta h2{margin:0 auto 14px}
+.final-cta p{max-width:52ch;margin:0 auto 21px}
+footer{line-height:1.8}
+@media(max-width:1000px){.hero{gap:30px}.proof{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:860px){section{padding:52px 0}.hero{padding:26px 0 46px}.assistant,.promise{grid-template-columns:1fr}.hero .screen{max-width:420px;justify-self:start}.proof .clip video{aspect-ratio:9/16}}
+@media(max-width:560px){.wrap{padding:0 18px}.top{gap:8px}.brand span{font-size:12px}.top a.login{font-size:11px;padding:7px 10px}.pains,.proof,.outs{grid-template-columns:1fr}.hero .screen{max-width:330px;justify-self:center}.btn{width:100%}.final-cta .btn{width:auto}.proof .clip video{aspect-ratio:4/5}.assistant{padding:24px}.offer .price{font-size:66px}.pains .pain,.out{padding:20px}}
+
+/* Premium studio depth: warm ivory, rose, plum and restrained champagne accents. */
+:root{--ivory:#fcf8f3;--plum:#361b40;--deep-plum:#26122d;--rose:#9a2369;--champagne:#d7b581;--line:#e4d6df;--void:#fbf7f3}
+body{background:radial-gradient(ellipse 46rem 40rem at 90% 5%,rgba(184,87,142,.17),transparent 75%),radial-gradient(ellipse 35rem 25rem at 15% 0%,rgba(215,181,129,.20),transparent 72%),#fbf7f3}
+.top{margin-top:14px;padding:13px 15px;border:1px solid rgba(255,255,255,.96);border-radius:18px;background:linear-gradient(135deg,rgba(255,255,255,.88),rgba(254,244,250,.68));box-shadow:0 6px 28px rgba(54,27,64,.055),inset 0 1px 0 #fff}
+.brand{gap:11px}
+.brand img{width:42px;height:42px;object-fit:contain;border-radius:10px}
+.brand span{color:#321839;letter-spacing:.04em;font-size:15px;font-weight:800}
+.top a.login{border-color:#cfbdce;background:rgba(255,255,255,.8);color:#553350;box-shadow:0 2px 5px rgba(52,24,62,.04);padding:9px 15px}
+.hero{position:relative;isolation:isolate;align-items:center;padding-top:58px;padding-bottom:82px;gap:56px}
+.hero::before{content:"";position:absolute;z-index:-1;pointer-events:none;right:-6%;top:1%;width:63%;height:95%;background:radial-gradient(ellipse at 52% 45%,rgba(138,39,102,.26),rgba(233,188,213,.22) 42%,transparent 69%);filter:blur(12px)}
+.hero h1 em{color:#8f1a5f;background:linear-gradient(125deg,#5d235e 3%,#ae306f 65%,#92326e);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.hero .screen{position:relative;overflow:hidden;background:linear-gradient(135deg,#fffdfb,#f9eff6);border:1px solid rgba(253,244,239,.94);border-radius:20px;box-shadow:0 34px 75px -21px rgba(64,24,62,.45),0 8px 24px rgba(65,25,56,.11),inset 0 1px 0 #fff}
+.hero-media{position:relative;isolation:isolate;display:grid;place-items:center;width:100%;max-width:484px;margin:auto;padding:12px;border:1px solid rgba(169,108,147,.34);border-radius:34px;background:linear-gradient(145deg,rgba(255,255,255,.76),rgba(231,202,222,.42) 48%,rgba(255,250,242,.64));box-shadow:0 18px 65px -25px rgba(84,34,69,.35),inset 0 1px 0 #fff}
+.hero-media::before{content:"";position:absolute;z-index:-1;inset:-16px -20px -18px 32px;transform:rotate(3deg);border:1px solid rgba(190,142,109,.30);border-radius:40px;background:linear-gradient(155deg,rgba(255,245,225,.16),rgba(211,155,191,.12))}
+.hero-media::after{content:"";position:absolute;pointer-events:none;z-index:-1;right:-33px;top:-28px;width:130px;height:130px;border:1px solid rgba(180,132,79,.40);border-radius:50%;box-shadow:0 0 0 10px rgba(201,155,100,.06),0 0 0 20px rgba(201,155,100,.04)}
+.hero .screen .sheet{background:linear-gradient(145deg,#fffdfa,#f5eaf3)}
+.hero .say span{background:linear-gradient(140deg,#fff,#f2e6ef);box-shadow:0 2px 4px rgba(65,25,56,.06)}
+.btn{background:linear-gradient(132deg,#4e1b53,#8f1a5f 55%,#b83e82);border:1px solid rgba(255,255,255,.28);box-shadow:0 5px 0 #341039,0 14px 28px rgba(109,34,83,.28),inset 0 1px 0 rgba(255,255,255,.23)}
+.btn:hover{box-shadow:0 7px 0 #341039,0 18px 36px rgba(109,34,83,.34),inset 0 1px 0 rgba(255,255,255,.23)}
+.band{position:relative;background:radial-gradient(ellipse at 95% 0%,rgba(196,136,178,.22),transparent 47%),linear-gradient(145deg,#f8eef4 0%,#f4e9f0 56%,#ebdae8 100%);border-color:#e7d5e3;box-shadow:inset 0 1px 0 rgba(255,255,255,.8),inset 0 -1px 0 rgba(255,255,255,.7)}
+.pains{gap:18px}
+.pain,.out,.panel{position:relative;overflow:hidden;background:linear-gradient(155deg,#fffdfa 0%,#fff 47%,#f8eff5 100%);border:1px solid rgba(165,112,151,.23);box-shadow:0 14px 30px -18px rgba(73,30,62,.29),0 3px 9px rgba(75,35,71,.05),inset 0 1px 0 #fff}
+.pain{padding:26px 25px 26px 29px}
+.pain::before{content:"";position:absolute;left:0;top:18px;bottom:18px;width:3px;border-radius:0 4px 4px 0;background:linear-gradient(#e1bd91,#9c3978)}
+.reassure{color:#55264e}
+.showcase{position:relative;isolation:isolate;overflow:hidden;color:#fff7fb;background:radial-gradient(ellipse at 87% 3%,rgba(182,72,132,.53),transparent 44%),radial-gradient(ellipse at 2% 98%,rgba(118,68,124,.52),transparent 42%),linear-gradient(137deg,#28142f 0%,#3e1c49 54%,#501a47 100%);border-top:1px solid #8c597d;border-bottom:1px solid #a5788a;padding:78px 0}
+.showcase::before{content:"";position:absolute;z-index:-1;pointer-events:none;right:-130px;top:-145px;width:480px;height:480px;border:1px solid rgba(237,200,160,.16);border-radius:50%;box-shadow:0 0 0 30px rgba(235,195,161,.039),0 0 0 61px rgba(235,195,161,.023)}
+.showcase .eyebrow{color:#f1d3a7}
+.showcase .section-intro{color:#eddae8}
+.showcase .proof{gap:18px;margin-top:30px}
+.showcase .clip{background:linear-gradient(145deg,#fffdfa,#f8eef6);color:#281b2e;border:1px solid rgba(237,206,225,.75);box-shadow:0 15px 35px rgba(12,3,15,.30),0 1px 0 rgba(255,255,255,.65);border-radius:18px}
+.showcase .clip video{border-bottom:1px solid rgba(109,47,96,.20)}
+.showcase .clip .cap{min-height:136px}
+.showcase .clip .cap span{color:#6d5b6b}
+#how .steps{gap:18px;margin-top:30px}
+#how .step{position:relative;border:1px solid rgba(149,75,123,.19);border-radius:18px;padding:24px 24px 25px;background:linear-gradient(145deg,#fff,#f9eff5);box-shadow:0 15px 30px -22px rgba(67,26,65,.40),inset 0 1px 0 #fff}
+#how .step::before{display:inline-flex;align-items:center;justify-content:center;min-width:48px;height:48px;border-radius:14px;padding:0 10px;background:linear-gradient(145deg,#57265b,#9f447d);color:#fff;font-size:19px;box-shadow:0 5px 12px rgba(92,36,84,.23),inset 0 1px 0 rgba(255,255,255,.22);margin-bottom:16px}
+#how .step b{margin-bottom:8px}
+.assistant{position:relative;isolation:isolate;overflow:hidden;border:1px solid #a77499;background:radial-gradient(ellipse 70% 100% at 96% 0,#a34580 0%,transparent 68%),radial-gradient(ellipse at 0% 100%,#653764,transparent 55%),linear-gradient(145deg,#2d1638,#56204e);box-shadow:0 28px 55px -22px rgba(46,14,50,.5),inset 0 1px 0 rgba(255,255,255,.18)}
+.assistant::before{content:"";position:absolute;z-index:-1;inset:12px;border:1px solid rgba(245,212,181,.18);border-radius:16px;pointer-events:none}
+.assistant .guide{border:1px solid rgba(255,255,255,.8);background:linear-gradient(140deg,#fffdfb,#f3e5f0);box-shadow:0 18px 35px rgba(32,8,34,.25),inset 0 1px 0 #fff}
+.guide .prompt{border:1px solid rgba(163,103,148,.13);background:linear-gradient(140deg,#fff,#eee1ed);box-shadow:0 3px 7px rgba(62,24,57,.06)}
+#possibilities .out{border-radius:19px;padding:27px}
+#possibilities .out::before{content:"";position:absolute;top:0;left:26px;width:46px;height:3px;border-radius:0 0 4px 4px;background:linear-gradient(90deg,#bc8c56,#8f1a5f)}
+#possibilities .out:nth-child(3),#possibilities .out:nth-child(4){background:linear-gradient(145deg,#fffdfb,#f3e4ef)}
+#series{color:#fff;background:radial-gradient(ellipse at 94% 0,rgba(173,75,135,.62),transparent 55%),linear-gradient(135deg,#371940,#672451);border-color:#9b698b;box-shadow:inset 0 1px 0 rgba(255,255,255,.18),inset 0 -1px 0 rgba(255,255,255,.13)}
+#series .eyebrow{color:#f1d4a9}
+#series .section-intro{color:#f3e1ec}
+#series .taps span{color:#fff4fa;background:rgba(255,255,255,.10);border-color:rgba(246,221,237,.29);box-shadow:0 3px 0 rgba(26,7,26,.24)}
+#series .taps span.on{background:linear-gradient(145deg,#ffefdb,#f0c9de);color:#552348;box-shadow:0 3px 0 rgba(26,7,26,.24)}
+.two>.panel:nth-child(2){background:linear-gradient(145deg,#fffdfb,#f0dfec);border-color:rgba(143,26,95,.28);box-shadow:0 18px 30px -22px rgba(83,29,72,.35),inset 0 1px 0 #fff}
+.promise{border:1px solid #d8bd99;background:radial-gradient(ellipse at 5% 0%,rgba(237,211,174,.35),transparent 66%),linear-gradient(145deg,#fffdf8,#f8edf4);box-shadow:0 15px 30px -20px rgba(80,38,70,.31),inset 0 1px 0 #fff}
+.promise .eyebrow{color:#94632d}
+.offer{position:relative;isolation:isolate;border:1px solid rgba(218,171,193,.5);background:radial-gradient(ellipse at 96% 0%,rgba(168,67,130,.68),transparent 53%),radial-gradient(ellipse at 2% 100%,rgba(130,68,139,.50),transparent 55%),linear-gradient(145deg,#31163b,#5f1c53);box-shadow:0 35px 65px -24px rgba(64,21,61,.58),0 3px 0 #321234,inset 0 1px 0 rgba(255,255,255,.24)}
+.offer::before{content:"";position:absolute;z-index:-1;inset:11px;border:1px solid rgba(239,206,161,.22);border-radius:16px;pointer-events:none}
+.offer .price{color:#f5d7a9;text-shadow:0 4px 15px rgba(27,7,25,.25)}
+.offer .btn{background:linear-gradient(135deg,#fffdf8,#f5dfeb);border:1px solid #fff;box-shadow:0 5px 0 #381437,0 15px 26px rgba(20,5,25,.30),inset 0 1px 0 #fff}
+#faq details{background:rgba(255,253,252,.53);border:1px solid rgba(159,103,143,.19);border-radius:13px;padding:17px 19px;margin-top:10px;box-shadow:0 4px 10px rgba(66,24,60,.035)}
+#faq details[open]{background:#fffafc;box-shadow:0 7px 20px rgba(66,24,60,.07)}
+.final-cta{background:radial-gradient(ellipse at 50% 0%,#f8e6f0,transparent 67%),linear-gradient(145deg,#f8e8ed,#e9d1e3);border-top:1px solid #e2c9dc}
+footer{background:#fbf7f3}
+@media(max-width:860px){.hero{gap:34px;padding-top:38px;padding-bottom:58px}.hero-media{margin:0 auto;max-width:440px}.hero::before{width:100%;height:64%;top:auto;bottom:-1%;right:0}.showcase{padding:54px 0}.showcase .clip .cap{min-height:0}.brand img{width:37px;height:37px}}
+@media(max-width:560px){.top{border-radius:14px;padding:9px 11px;margin-top:10px}.brand span{font-size:12px}.brand img{width:31px;height:31px;border-radius:8px}.brand{gap:7px}.top a.login{padding:7px 9px;font-size:10px;white-space:nowrap}.hero-media{max-width:349px;padding:9px;border-radius:27px}.hero-media::before{inset:-9px -10px -11px 19px;border-radius:31px}.hero-media::after{right:-10px;top:-12px;width:65px;height:65px}.hero .screen{max-width:none}.pain{padding:22px}.showcase::before{right:-250px}.showcase .proof{gap:16px}.assistant::before,.offer::before{inset:7px}.assistant{padding:26px 22px}.assistant .guide{padding:18px}.offer{padding:32px 19px}.offer::before{border-radius:18px}.offer .list{font-size:14px}#faq details{padding:15px}}
+
+
+/* Refined hero headline: luxury editorial serif, with an elegant italic emphasis. */
+.hero h1{font-family:"Playfair Display",Georgia,serif;font-size:clamp(37px,4.9vw,59px);font-weight:600;letter-spacing:-.038em;line-height:1.13;margin:15px 0 22px}
+.hero h1 em{font-family:inherit;font-weight:600;font-style:italic;letter-spacing:-.04em}
+@media(max-width:560px){.hero h1{font-size:clamp(34px,8.8vw,43px);line-height:1.15;letter-spacing:-.025em}}
 </style></head>
 <body>
 <div class="wrap">
   <header class="top">
-    <a class="brand" href="/faceless/"><span>Dream Cast Studio</span></a>
+    <a class="brand" href="/faceless/"><img src="/images/dream-cast-icon.png" alt="" width="42" height="42"><span>Dream Cast Studio</span></a>
     <a class="login" href="/hq/">Member login</a>
   </header>
-
-  <!-- HERO -->
   <div class="hero">
     <div>
-      <span class="eyebrow"><span class="pulse"></span>For anyone who wants to post on TikTok and Instagram, but not on camera</span>
-      <h1>Your own AI character. <em>The same face in every post.</em> Made in 3 taps.</h1>
-      <p class="lead">Design her once. Tap a look and she appears in it. Tap again and she moves. Reels, product videos and mini dramas, without filming, editing or writing a single prompt.</p>
+      <span class="eyebrow">Your guided AI creative space</span>
+      <h1>You don't have to master AI to <em>create amazing content.</em></h1>
+      <p class="lead">Dream Cast Studio is your personal creative space. Create characters, videos, animated stories and content for your business without getting lost in complicated prompts or a pile of apps.</p>
+      <p><strong>Big imagination. No complicated prompts.</strong></p>
       <div class="cta-row">
-        <a class="btn buy" href="#join">Start for $97 <small>one time</small></a>
-        <span class="spots">◆ Personal help from me until your first video is done</span>
+        <a class="btn buy" href="#join">Start creating for $97 <small>one time</small></a>
+        <span class="spots">Personal help from Monica until your first video is done.</span>
       </div>
+      <p class="micro">No mandatory monthly studio subscription. AI generation credits are purchased separately.</p>
     </div>
-    <div class="screen" aria-label="A reel made with Dream Cast">
-      <video src="/faceless/vid/hero.mp4" poster="/faceless/vid/hero.jpg" autoplay muted loop playsinline aria-label="Simone, an AI character, walks down a gold ballroom staircase in a champagne gown"></video>
+    <div class="hero-media"><div class="screen" aria-label="A reel made with Dream Cast">
+      <video src="/faceless/vid/hero.mp4" poster="/faceless/vid/hero.jpg" autoplay muted loop playsinline controls aria-label="Simone, an AI character, walks down a gold ballroom staircase in a champagne gown"></video>
       <div class="sheet" style="padding-top:14px">
-        <div class="hi" style="margin-top:0">Six shots. One face.</div>
-        <div class="muted" style="font-size:14px">Simone isn't a real person. She's an AI character, and she kept the same face in every shot.</div>
-        <div class="say"><span>Design her once</span><span>Tap a look</span><span>Tap Make it move</span></div>
-        <div class="tag">AI CHARACTER · MADE WITH DREAM CAST · NOT A REAL PERSON</div>
+        <div class="hi" style="margin-top:0">Six shots. One recognizable character.</div>
+        <div class="muted" style="font-size:14px">Simone is an original AI character, created with Dream Cast Studio.</div>
+        <div class="say"><span>Design once</span><span>Choose a look</span><span>Make it move</span></div>
       </div>
-    </div>
+    </div></div>
   </div>
 </div>
 
-<!-- PROOF -->
-<section style="padding-top:10px">
+<section class="band">
   <div class="wrap">
-    <span class="eyebrow">Made with Dream Cast</span>
-    <h2>This is what you'll be posting</h2>
-    <div class="proof">
-      <div class="clip"><video src="/faceless/vid/reel.mp4" poster="/faceless/vid/reel.jpg" muted loop playsinline preload="none" aria-label="Amara, an AI character, at a rooftop pool in Dubai"></video><div class="cap"><b>A reel from one idea</b><span>Amara at a Dubai rooftop pool. Same face in every shot.</span></div></div>
-      <div class="clip"><video src="/faceless/vid/product.mp4" poster="/faceless/vid/product.jpg" muted loop playsinline preload="none" aria-label="An AI character showing pink skincare in a car"></video><div class="cap"><b>A product video for TikTok Shop</b><span>Her skincare routine, in the car and at home. Same face in both.</span></div></div>
-      <div class="clip"><video src="/faceless/vid/series.mp4" poster="/faceless/vid/series.jpg" muted loop playsinline preload="none" aria-label="Amara reacts in horror to a photo on a phone"></video><div class="cap"><b>A mini drama, written for you</b><span>The Price of Forever: one photo changes everything.</span></div></div>
-      <div class="clip"><video src="/faceless/vid/ad.mp4" poster="/faceless/vid/ad.jpg" muted loop playsinline preload="none" aria-label="A 3D animated story ad for a cleaning company"></video><div class="cap"><b>A story ad for a local business</b><span>3D animated, with voices, ending on the business's phone number.</span></div></div>
-    </div>
-  </div>
-</section>
-
-<!-- PAIN -->
-<section>
-  <div class="wrap">
-    <span class="eyebrow">Sound familiar?</span>
-    <h2>You want to post. You just don't want to be on camera.</h2>
+    <span class="eyebrow">Let's be honest</span>
+    <h2>Does it feel like everyone understands AI except you?</h2>
+    <p class="section-intro">You see people creating beautiful videos and entire stories. You know you have ideas, too. But every time you try, the process seems to get more complicated.</p>
     <div class="pains">
-      <div class="pain"><b>Camera shy</b><span class="muted">You have things to share, but filming yourself feels like too much.</span></div>
-      <div class="pain"><b>A different face every time</b><span class="muted">You tried AI pictures. She looked like a new person in every one, so nobody could follow her.</span></div>
-      <div class="pain"><b>Five apps and no video</b><span class="muted">Copy here, paste there, download, upload. An hour later you still have nothing to post.</span></div>
+      <div class="pain"><b>"I don't know what to type."</b><span class="muted">You stare at a blank prompt, watch another tutorial and still don't know where to start.</span></div>
+      <div class="pain"><b>"Why do I need so many apps?"</b><span class="muted">You switch from app to app, copying and pasting, and spend more time figuring things out than creating.</span></div>
+      <div class="pain"><b>"That's not the character I made."</b><span class="muted">You finally create a character you love, only to see her face change in the next scene.</span></div>
+      <div class="pain"><b>"I have ideas, but I can't bring them to life."</b><span class="muted">You want to create stories, promote your business or post without being on camera. The technology keeps getting in the way.</span></div>
+    </div>
+    <p class="reassure">The problem isn't your creativity. It's the complicated process standing in your way.</p>
+  </div>
+</section>
+
+<section class="showcase">
+  <div class="wrap">
+    <span class="eyebrow">Real creations from Dream Cast Studio</span>
+    <h2>Imagine what you could create.</h2>
+    <p class="section-intro">From everyday lifestyle content to mini dramas and animated business stories, these are examples made with the studio.</p>
+    <div class="proof">
+      <div class="clip"><video src="/faceless/vid/reel.mp4" poster="/faceless/vid/reel.jpg" muted loop playsinline controls preload="none" aria-label="Amara, an AI character, at a rooftop pool in Dubai"></video><div class="cap"><b>A reel from one idea</b><span>Amara at a Dubai rooftop pool. Same face in every shot.</span></div></div>
+      <div class="clip"><video src="/faceless/vid/product.mp4" poster="/faceless/vid/product.jpg" muted loop playsinline controls preload="none" aria-label="An AI character showing pink skincare in a car"></video><div class="cap"><b>A product video for TikTok Shop</b><span>Her skincare routine, in the car and at home. Same face in both.</span></div></div>
+      <div class="clip"><video src="/faceless/vid/series.mp4" poster="/faceless/vid/series.jpg" muted loop playsinline controls preload="none" aria-label="Amara reacts in horror to a photo on a phone"></video><div class="cap"><b>A mini drama, written for you</b><span>The Price of Forever: one photo changes everything.</span></div></div>
+      <div class="clip"><video src="/faceless/vid/ad.mp4" poster="/faceless/vid/ad.jpg" muted loop playsinline controls preload="none" aria-label="A 3D animated story ad for a cleaning company"></video><div class="cap"><b>A story ad for a local business</b><span>3D animated, with voices, ending on the business's phone number.</span></div></div>
     </div>
   </div>
 </section>
 
-<!-- HOW -->
-<section id="how">
+<section id="how" class="band">
   <div class="wrap">
-    <span class="eyebrow">How it works</span>
-    <h2>Three taps. One studio. Nothing to copy and paste.</h2>
+    <span class="eyebrow">A simpler way to create</span>
+    <h2>Bring your idea to life, one step at a time.</h2>
+    <p class="section-intro">No complicated setup for every new project. Start with your character, choose what you want to make and follow the guided creative process.</p>
     <div class="steps">
-      <div class="step"><b>Design her once</b><span class="muted">Tap her skin tone, hair, face and style, or use your own photo for an AI twin. Your studio saves her face, so every picture keeps it.</span></div>
-      <div class="step"><b>Tap a look</b><span class="muted">Pick from ready-made looks: a rooftop pool, a café, a get-ready-with-me, a product in her hand. Tap <b>Make it here</b> and she's in it in about a minute.</span></div>
-      <div class="step"><b>Tap Make it move</b><span class="muted">Under any picture, tap <b>Make it move</b>. A short clip lands right next to it. Download it and post.</span></div>
+      <div class="step"><b>Create your character</b><span class="muted">Design an original character using guided choices, or use your own photo for an AI twin. Face lock helps keep the same identity across scenes.</span></div>
+      <div class="step"><b>Choose what to create</b><span class="muted">Pick a ready-made outfit, setting, scene or story idea. Built-in prompts take the guesswork out of getting started.</span></div>
+      <div class="step"><b>Bring your vision to life</b><span class="muted">Make a picture, turn it into a moving clip, or build a storyboard. Download your creations and share them when you're ready.</span></div>
     </div>
   </div>
 </section>
 
-<!-- BEFORE / AFTER -->
+<section id="dramatina">
+  <div class="wrap">
+    <div class="assistant">
+      <div>
+        <span class="eyebrow">Meet Dramatina</span>
+        <h2>Never feel stuck again.</h2>
+        <p>Meet your built-in smart creative assistant. Dramatina is there to guide you through the creative process when you aren't sure where to start or what to do next.</p>
+        <p><strong>You bring the imagination. Dramatina brings the guidance.</strong></p>
+      </div>
+      <div class="guide">
+        <h3>Not sure where to begin?</h3>
+        <p>Here are a few ideas to bring to your creative assistant.</p>
+        <div class="prompt">I have an idea for a story. Where do I start?</div>
+        <div class="prompt">What should my character create next?</div>
+        <div class="prompt">Help me think through my first video.</div>
+        <p style="margin-top:14px">Illustrative questions, not a live chat.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="possibilities" style="padding-top:0">
+  <div class="wrap">
+    <span class="eyebrow">One creative space, many possibilities</span>
+    <h2>Make the content you actually want to create.</h2>
+    <div class="outs">
+      <div class="out"><span class="n">Lifestyle &amp; social media</span><b>Create an AI influencer</b><span class="muted">Give your original character a world of her own, from coffee runs to travel and everyday lifestyle content. Build a recognizable presence without putting yourself on camera.</span></div>
+      <div class="out"><span class="n">Storytelling</span><b>Produce your own mini-series</b><span class="muted">Bring your cast, scenes and episodes together in Story Room. From romance to comedy, make the kind of stories you would love to watch.</span></div>
+      <div class="out"><span class="n">Children's storytelling</span><b>Create animated stories for kids</b><span class="muted">Imagine magical adventures, educational stories, original cartoon characters and colorful worlds. Use stylized animation to make stories that children can enjoy.</span></div>
+      <div class="out"><span class="n">Business &amp; promotion</span><b>Make your own brand content</b><span class="muted">Bring products to life with creative scenes, TikTok Shop videos or animated story ads for your business. Discover top TikTok Shop products refreshed weekly.</span></div>
+      <div class="out"><span class="n">Personal brand</span><b>Create your own AI twin</b><span class="muted">Use your own photo to create content that feels like you, without having to film yourself every time.</span></div>
+      <div class="out"><span class="n">Creative expression</span><b>Tell stories with voices and animation</b><span class="muted">Choose realistic, 3D animated or comic styles, add character voices, including Nigerian, Ghanaian, African-American or British accents, and use built-in captions.</span></div>
+    </div>
+  </div>
+</section>
+
+<section id="series" class="band">
+  <div class="wrap">
+    <span class="eyebrow">Story Room</span>
+    <h2>From a little idea to a whole story.</h2>
+    <p class="section-intro">Plan a mini-series or animated story by choosing a genre, location, look and direction. Build your cast and storyboard with guidance instead of starting from an empty page.</p>
+    <div class="taps" aria-hidden="true"><span class="on">Family drama</span><span>Comedy</span><span>Romance</span><span>Adventure</span><span>Accra</span><span>London</span><span>Atlanta</span><span>Dubai</span><span class="on">3D animated</span><span>Realistic</span><span>Comic</span></div>
+  </div>
+</section>
+
 <section>
   <div class="wrap two">
     <div class="panel">
-      <span class="eyebrow" style="color:var(--gold)">The old way</span>
-      <h2>An evening for one video</h2>
+      <h2>The old way</h2>
       <ul class="list rules">
-        <li>Write long prompts and hope they work</li>
-        <li>Make pictures in one app, videos in another</li>
-        <li>Download, upload, copy, paste, repeat</li>
-        <li>Her face changes, so you start over</li>
+        <li>Search for the right prompts and hope they work.</li><li>Switch between multiple tools to make one video.</li><li>Start over when your character changes.</li><li>Get stuck with no idea what to do next.</li>
       </ul>
     </div>
     <div class="panel">
-      <span class="eyebrow">The Dream Cast way</span>
-      <h2>A few minutes, in one place</h2>
-      <ul class="list">
-        <li>The prompts are written for you, built in</li>
-        <li>Pictures and clips are made right in your studio</li>
-        <li>Everything saves itself, in one album per character</li>
-        <li>Her face is locked, so she stays herself</li>
-      </ul>
+      <h2>The Dream Cast way</h2>
+      <ul class="list"><li>Follow guided choices and ready-made prompts.</li><li>Make pictures and clips in your studio.</li><li>Use face lock and saved character albums to stay consistent.</li><li>Get guidance from Dramatina as you create.</li></ul>
     </div>
   </div>
 </section>
 
-<!-- OUTCOMES -->
+<section class="band">
+  <div class="wrap" style="max-width:870px">
+    <span class="eyebrow">Simple, transparent pricing</span>
+    <h2>Pay for the studio once. Pay for generation as you go.</h2>
+    <p class="section-intro">Your $97 purchase is a one-time studio payment. For pictures and video clips, you fund your own kie.ai account and pay the provider directly. No mandatory monthly studio subscription.</p>
+    <div class="outs" style="margin-top:16px">
+      <div class="out"><span class="n">About 2¢</span><b>Standard picture</b><span class="muted">A new scene starring your character.</span></div>
+      <div class="out"><span class="n">About 9¢</span><b>Real-photo look</b><span class="muted">A more realistic image option for ads or hero shots.</span></div>
+      <div class="out"><span class="n">About 20¢</span><b>5-second clip</b><span class="muted">Make a picture move. Sound and other options may cost more.</span></div>
+      <div class="out"><span class="n">Illustrative example</span><b>About $6.60 for 30 pictures and 30 standard clips</b><span class="muted">Based on the example prices above; retries, extra clips and premium options cost more.</span></div>
+    </div>
+    <p class="micro">Generation prices are set by kie.ai and can change. Your studio shows costs for your selected options. The studio guides you through setting up your key once.</p>
+  </div>
+</section>
+
 <section>
   <div class="wrap">
-    <span class="eyebrow">What you can make with it</span>
-    <h2>Content you'd actually post, without the camera</h2>
-    <div class="outs">
-      <div class="out"><span class="n">01</span><b>A faceless page people recognize</b><span class="muted">She's the same face in every post, so followers start to know her. Ready-made looks mean you never wonder what to post.</span></div>
-      <div class="out"><span class="n">02</span><b>TikTok Shop product videos</b><span class="muted">Your character shows off the product in real-life scenes. Plus a list of top-selling TikTok Shop products, refreshed every week.</span></div>
-      <div class="out"><span class="n">03</span><b>Your own mini drama series</b><span class="muted">Tap the kind of story you love. The story, the cast and every episode are written for you, with the same faces in every episode.</span></div>
-      <div class="out"><span class="n">04</span><b>An AI twin of you</b><span class="muted">Rather the face be yours? Add your own photo, and star in your videos without filming.</span></div>
-      <div class="out"><span class="n">05</span><b>Story videos with voices</b><span class="muted">Give each character a voice by ear, with accents like Nigerian, Ghanaian, African-American or British. Captions added for you.</span></div>
-      <div class="out"><span class="n">06</span><b>Story ads for local businesses</b><span class="muted">A funny little story that ends on a cleaner's, plumber's or salon's name, phone and website. For your business, or for businesses near you.</span></div>
+    <div class="promise">
+      <div><span class="eyebrow">From Monica, your founder</span><b>You're not doing this alone.</b></div>
+      <p class="muted" style="margin:0">If you get stuck before your first video is done, message me. I'll walk you through it until it's finished. You also have four short guided lessons and a members community to help you build confidence.</p>
     </div>
   </div>
 </section>
 
-<!-- COST -->
-<section>
-  <div class="wrap" style="max-width:820px">
-    <span class="eyebrow">What it costs to run</span>
-    <h2>Pennies per post. You only pay for what you make.</h2>
-    <p class="lead" style="max-width:62ch">Your pictures and clips are made with your own kie.ai account. You add a few dollars there and pay them directly, never us. No monthly app subscriptions needed.</p>
-    <div class="outs">
-      <div class="out"><span class="n">2¢</span><b>One picture</b><span class="muted">Your character in any look, in about a minute.</span></div>
-      <div class="out"><span class="n">9¢</span><b>Real-photo look</b><span class="muted">An extra-real picture for ads and hero shots, when you want it.</span></div>
-      <div class="out"><span class="n">20¢</span><b>One 5-second clip</b><span class="muted">Your picture, moving. Sound options cost a little more.</span></div>
-    </div>
-    <p class="need" style="margin-top:14px">A month of daily posts (30 pictures and 30 clips) runs about $6.60. One video from a hired UGC creator can cost more than this whole studio. Prices are kie.ai's and can change; your studio shows the cost under every picture and clip.</p>
-  </div>
-</section>
-
-<!-- MINI SERIES -->
-<section id="series">
-  <div class="wrap">
-    <span class="eyebrow"><span class="pulse"></span>Story Room</span>
-    <h2>Plan a whole mini series by tapping</h2>
-    <p class="lead" style="max-width:60ch">Those short drama series you keep scrolling? Plan your own. Tap your choices, pick a look (realistic, 3D animated or comic), and you never stare at a blank page.</p>
-    <div class="taps" aria-hidden="true"><span class="on">Romance</span><span>Family drama</span><span>Betrayal</span><span>Comedy</span><span class="on">Atlanta</span><span>London</span><span>Accra</span><span>Dubai</span><span class="on">Slow burn</span><span>Big twist</span><span class="on">3D animated</span><span>Realistic</span><span>Comic</span></div>
-  </div>
-</section>
-
-<!-- INSIDE + HONEST -->
-<section>
-  <div class="wrap two">
-    <div class="panel">
-      <span class="eyebrow">What's inside</span>
-      <h2>Everything to get you posting</h2>
-      <ul class="list">
-        <li>Your own character, designed by tapping, never a blank prompt</li>
-        <li>Face lock: her face stays the same in every picture and clip</li>
-        <li>Ready-made looks plus 300+ scene ideas</li>
-        <li>Pictures and moving clips made right in your studio</li>
-        <li>Your mini drama series, written and planned episode by episode</li>
-        <li>TikTok Shop product videos and a weekly top-products list</li>
-        <li>Story videos with voices and captions</li>
-        <li>Story ads for local businesses</li>
-        <li>Everything saved in one album per character</li>
-        <li>Short guided lessons with Monica, plus a members community</li>
-      </ul>
-    </div>
-    <div class="panel">
-      <span class="eyebrow" style="color:var(--gold)">Good to know first</span>
-      <h2>What this is not</h2>
-      <ul class="list rules">
-        <li>A promise of income. It helps you make content. What you earn depends on what you do with it.</li>
-        <li>Free to run. Pictures and clips cost pennies on your own kie.ai account. That cost is yours, and you see it before and after.</li>
-        <li>Perfect. AI sometimes misses a hand or a hair detail. One tap on Redo makes a new version.</li>
-        <li>A way to copy real people. No real faces except your own, no celebrities, no realistic AI children.</li>
-        <li>A way to hide that it's AI. Turn on the AI label when you post.</li>
-      </ul>
-    </div>
-  </div>
-</section>
-
-<!-- OFFER -->
-<section id="join">
+<section id="join" style="padding-top:0">
   <div class="wrap">
     <div class="offer">
-      <span class="eyebrow"><span class="pulse"></span>Founding Members</span>
+      <span class="eyebrow">Founding member access</span>
+      <h2>Make room for your creativity.</h2>
       <div class="price">$97</div>
       <div class="muted">one time</div>
       <ul class="list">
-        <li>Dream Cast Studio: your character, face lock, pictures and clips in 3 taps</li>
-        <li>Ready-made looks, prompts already written</li>
-        <li>Story Room: mini drama series, written for you</li>
-        <li>TikTok Shop product videos, plus top products refreshed weekly</li>
-        <li>Story videos with voices, and story ads for local businesses</li>
-        <li>4 short guided lessons with Monica</li>
-        <li>Dream Cast Studio members community</li>
-        <li>Personal help from me, Monica, until your first video is done</li>
-        <li>Bonus: Build Your AI Team, 5 AI employees for a business, when you're ready</li>
+        <li>Dream Cast Studio: guided character creation, face lock, pictures and moving clips</li>
+        <li>Dramatina, your built-in smart creative assistant</li>
+        <li>300+ scene ideas, ready-made looks and built-in prompts</li>
+        <li>Story Room: mini-series and animated storytelling, including stories for children</li>
+        <li>TikTok Shop product videos and weekly top-product ideas</li>
+        <li>Story videos with voices, captions and animated business ads</li>
+        <li>Saved albums for your characters and creations</li>
+        <li>4 short guided lessons with Monica and the members community</li>
+        <li>Personal help from Monica until your first video is done</li>
+        <li><strong>Bonus:</strong> Build Your AI Team, 5 AI employees for your business</li>
       </ul>
-      <a class="btn buy" href="#join">Start for $97</a>
-      <p class="need"><b>Digital product. All sales are final, no refunds.</b></p>
-      <p class="need">You'll also need a kie.ai account with a few dollars on it for your pictures and clips. Setup takes a couple of minutes, and the studio walks you through it.</p>
+      <a class="btn buy" href="#join">Get my creative studio for $97</a>
+      <p class="need">No mandatory monthly studio subscription. You'll need a kie.ai account with generation credits, purchased separately.</p>
+      <p class="micro">Digital product. All sales are final, subject to applicable law.</p>
     </div>
   </div>
 </section>
 
-<!-- PROMISE -->
-<section style="padding-top:0">
+<section id="faq" class="band">
+  <div class="wrap" style="max-width:780px">
+    <span class="eyebrow">Your questions, answered</span>
+    <h2>Let's make things clear.</h2>
+    <details><summary>Do I need to know how to write AI prompts?</summary><p>No. The studio has guided choices and built-in prompts to help you get started. Dramatina, the short lessons and Monica's first-video help are there for extra guidance.</p></details>
+    <details><summary>Do I have to show my face?</summary><p>No. Create an original AI character that isn't a real person, or use your own photo for an AI twin if you prefer.</p></details>
+    <details><summary>Can I create animated children's stories?</summary><p>Yes. Choose stylized animated or comic storytelling to create colorful original characters and stories for children. Realistic AI children aren't supported.</p></details>
+    <details><summary>Do I need ChatGPT Plus or a Claude plan?</summary><p>No. Pictures and clips are made in your studio. If you already use ChatGPT and prefer it, that is still an option.</p></details>
+    <details><summary>What is the extra setup for generation credits?</summary><p>You'll set up your own kie.ai account, add credits and paste your API key once. The studio guides you through it. Generation costs are paid to kie.ai directly and depend on the options you choose.</p></details>
+    <details><summary>Will my character always look exactly the same?</summary><p>Face lock uses your saved character identity to help maintain consistency. AI isn't perfect, so sometimes the result may need a redo. New generations use credits.</p></details>
+    <details><summary>Can I earn money with what I create?</summary><p>You can make content for your business, products or social media. We don't promise income or business results; those depend on how you use your creations and many other factors.</p></details>
+    <details><summary>Are there any rules about the content I create?</summary><p>Use original characters or your own face, not someone else's face or a celebrity's. Realistic AI children aren't supported. Label AI-generated content appropriately when you post and follow platform rules.</p></details>
+    <details><summary>What if I get stuck?</summary><p>Start with Dramatina and the short guided lessons. If you're still stuck, message Monica directly. Founding members receive personal help until their first video is done.</p></details>
+    <details><summary>Is there a refund policy?</summary><p>This is a digital product. All sales are final, subject to applicable law. Please read the terms before purchasing.</p></details>
+  </div>
+</section>
+<section class="final-cta">
   <div class="wrap">
-    <div class="promise">
-      <span class="eyebrow">My promise to you</span>
-      <b>Your first video, or I'll help you finish it</b>
-      <p class="muted" style="margin:0">If you get stuck before your first video is done, message me and I'll walk you through it until it's finished. You won't be left on your own.</p>
-    </div>
+    <h2>Stop watching what AI can do. Start discovering what you can do with it.</h2>
+    <p class="muted">You bring the imagination. We simplify the creation.</p>
+    <a class="btn buy" href="#join">Start creating for $97</a>
+    <p class="micro" style="margin-top:16px">One-time studio purchase. Generation credits separate.</p>
   </div>
 </section>
-
-<!-- FAQ -->
-<section>
-  <div class="wrap" style="max-width:760px">
-    <span class="eyebrow">Questions</span>
-    <h2>Good to know</h2>
-    <details><summary>Do I have to show my face?</summary><p>No. Create an original AI character that isn't a real person. If you'd like, you can also make an AI twin from your own photo.</p></details>
-    <details><summary>Do I need to be good with tech?</summary><p>No. If you can tap, you can do this. The one setup step is pasting your kie.ai key once, and the studio shows you where to find it.</p></details>
-    <details><summary>Do I need ChatGPT Plus or a Claude plan?</summary><p>No. Pictures and clips are made right in your studio. If you already use ChatGPT and prefer it, that way is still there as an option.</p></details>
-    <details><summary>Will she look the same every time?</summary><p>That's what face lock is for. Your studio saves her face and uses it for every picture and clip. AI isn't perfect, so if something drifts, one tap on Redo makes a new version.</p></details>
-    <details><summary>How much will I spend on pictures and clips?</summary><p>About 2¢ a picture and about 20¢ for a 5-second clip, paid to kie.ai directly. You add credits when you want, and your studio shows what each one cost.</p></details>
-    <details><summary>Will this make me money?</summary><p>We can't promise that, and we'd rather be honest. This helps you make reels, mini dramas and product videos with your own character. Growing a page and earning from it takes consistent posting and time.</p></details>
-    <details><summary>What if I get stuck?</summary><p>Start with the short lessons. If you're still stuck, message me directly. As a founding member, you get personal help from me until your first video is done.</p></details>
-  </div>
-</section>
-
 <footer>
-  <div class="wrap">Dream Cast Studio · AI Horizons Global · AI characters are AI. Label them when you post.<br><a href="/dreamcast/privacy.html" style="color:inherit">Privacy Policy</a> · <a href="/dreamcast/terms.html" style="color:inherit">Terms of Service</a> · <a href="/partners/" style="color:inherit">Become a partner</a></div>
+  <div class="wrap">Dream Cast Studio · AI Horizons Global · Label AI-generated content when you post.<br><a href="/dreamcast/privacy.html" style="color:inherit">Privacy Policy</a> · <a href="/dreamcast/terms.html" style="color:inherit">Terms of Service</a> · <a href="/partners/" style="color:inherit">Become a partner</a></div>
 </footer>
-
 <script>
 // Remember which page she came through, so her portal opens on the right side.
 try{ if(localStorage.getItem("sos_door")!=="both") localStorage.setItem("sos_door","dc"); }catch(e){}
