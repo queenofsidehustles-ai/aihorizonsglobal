@@ -12,7 +12,9 @@ with sync_playwright() as p:
     for ph in (False,True):
         g=P(b,phone=ph,db=json.loads(json.dumps(db)),hash='#drops',ls={'dc_ready_want':'c9'}); q=g.p; tag='phone ' if ph else 'desk '
         q.wait_for_selector('.rd-card',timeout=15000); ok(tag+'old link lands on Tap & Go',q.evaluate('location.hash')=='#ready',q.evaluate('location.hash'))
-        n=q.evaluate('READY.list.length'); cards=q.locator('.rd-card').count(); ok(tag+f'all {n} cards show',cards==n,cards)
+        n=q.evaluate('READY.list.filter(m=>!m.demo).length'); cards=q.locator('.rd-card').count(); ok(tag+f'all {n} member cards show, no demo set',cards==n and not q.evaluate("[...document.querySelectorAll('.rd-cats .chip')].some(b=>/demo/i.test(b.textContent))"),cards)
+        q.evaluate("location.hash='#ready/yacht-day'"); q.wait_for_timeout(400); ok(tag+'a demo template does not open for a member',q.locator('.rd-card').count()==n and not q.locator('.rd-go').count())
+        q.evaluate("location.hash='#ready'"); q.wait_for_selector('.rd-card')
         if not ph:
             bad=q.evaluate('''NAMES=>{ const R=READY,bad=[],ids=new Set(),ts=new Set(),re=new RegExp("\\\\b("+NAMES+")\\\\b"); R.list.forEach(m=>{ const no=x=>bad.push(m.id+": "+x);
               if(ids.has(m.id)||ts.has(m.t.toLowerCase())) no("twice"); ids.add(m.id); ts.add(m.t.toLowerCase()); if(!R.cats.some(c=>c[0]===m.c)) no("category");
@@ -28,24 +30,24 @@ with sync_playwright() as p:
             same=q.evaluate('''()=>{ const c={id:"t9",lock:"A woman."}; let same=0,seen=new Set(); for(const m of READY.list){ let was=""; for(let i=0;i<200;i++){ const s=readyMix.scene(m,readyMix.tapMix(m,c))+readyMix.mixOf(m,c).end; if(s===was) same++; was=s; if(m.id==="coffee-run") seen.add(s); } } return [same,seen.size]; }''')
             ok('never the same twice in a row (200 taps on each)',same[0]==0 and same[1]>100,same)
         # categories
-        for k in q.evaluate('READY.cats.map(c=>c[1])'):
+        for k in q.evaluate('READY.cats.filter(c=>READY.list.some(m=>m.c===c[0]&&!m.demo)).map(c=>c[1])'):
             q.evaluate("t=>[...document.querySelectorAll('.rd-cats .chip')].find(b=>b.textContent===t).click()",k); q.wait_for_timeout(60)
             if not q.locator('.rd-card').count(): ok(tag+'category '+k,False)
         q.evaluate("document.querySelector('.rd-cats .chip').click()"); q.wait_for_timeout(700); ok(tag+'My Tap & Go videos row',q.evaluate("[...document.querySelectorAll('.rd-show')].some(x=>/My Tap/.test(x.textContent)&&!x.hidden)"))
         ok(tag+'no sideways scroll',q.evaluate('document.documentElement.scrollWidth<=innerWidth+1'))
         # tap templates: what is sent to the video maker is her character, her outfit, a filled-in scene
         q.evaluate('''()=>{ window.SENT=[]; payHold=async()=>true; const real=mkCall; mkRun=async(a,say)=>{ SENT.push(JSON.parse(JSON.stringify(a))); const id="j"+SENT.length; if(a.onjob) a.onjob(id); return { url:"data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg'/>", job_id:id, shoot_id:"v1" }; }; mkCall=async a=>a.action==="credit"?{ok:true,credits:999}:a.action==="ready_faces"?{ok:false}:{ok:true}; }''')
-        for who,ids in (('c9',['walk-in-closet','holiday-glam','black-tie-gala','paris-morning','signature-scent','brunch-is-over']),('m1',['black-tie-gala','gym-day'])):
+        for who,ids in (('c9',['shopping-day','new-years-eve','birthday-dinner','airport-look','beauty-find','girls-night']),('m1',['birthday-dinner','gym-day'])):
             q.evaluate("w=>{ localStorage.setItem('dc_ready_want',w); location.hash='#home'; }",who); q.wait_for_timeout(150); q.evaluate("location.hash='#ready'"); q.wait_for_selector('.rd-card')
             for i in ids:
                 q.evaluate("location.hash='#ready'"); q.wait_for_selector('.rd-grid .rd-card'); q.wait_for_timeout(250); q.evaluate("SENT=[]")
                 q.evaluate("i=>document.querySelector(`.rd-card[href='#ready/${i}']`).click()",i); q.wait_for_selector('.rd-go'); q.wait_for_timeout(350)
-                if i=='walk-in-closet': # she picks an outfit from the Closet
-                    q.evaluate("[...document.querySelectorAll('.rd-look button')].find(b=>/Shop the Closet/.test(b.textContent)).click()"); q.wait_for_selector('.rd-cl'); q.evaluate("document.querySelector('.rd-cl').click()"); q.wait_for_timeout(300); cl=q.evaluate("Object.keys(localStorage).filter(k=>/dc_ready_.*c9_walk-in-closet/.test(k)).map(k=>JSON.parse(localStorage[k]).looks[0].cl)[0]")
+                if i=='shopping-day': # she picks an outfit from the Closet
+                    q.evaluate("[...document.querySelectorAll('.rd-look button')].find(b=>/Shop the Closet/.test(b.textContent)).click()"); q.wait_for_selector('.rd-cl'); q.evaluate("document.querySelector('.rd-cl').click()"); q.wait_for_timeout(300); cl=q.evaluate("Object.keys(localStorage).filter(k=>/dc_ready_.*c9_shopping-day/.test(k)).map(k=>JSON.parse(localStorage[k]).looks[0].cl)[0]")
                 q.evaluate("document.querySelector('.rd-go').click()"); q.wait_for_function("SENT.length>=1"); q.wait_for_function("/Film it/.test((document.querySelector('.rd-go')||{}).textContent||'')")
                 q.evaluate("document.querySelector('.rd-go').click()"); q.wait_for_function("SENT.some(a=>a.mode==='ready')",timeout=8000); s=q.evaluate('SENT'); f=[a for a in s if a['mode']=='ready'][0]; o=[a for a in s if a['mode']=='outfit']
                 good=f['character_id']==who and all(a['character_id']==who for a in o) and f['looks']==['j%d'%(k+1) for k in range(len(o))] and '{' not in f['place'] and 'Filmed' in f['place'] and len(f['shots'])==5 and not re.search(r'\b(%s)\b'%NAMES,f['place']+' '.join(f['shots']))
-                if i=='walk-in-closet': good=good and bool(cl) and o[0].get('outfit_image','').startswith('data:image')
+                if i=='shopping-day': good=good and bool(cl) and o[0].get('outfit_image','').startswith('data:image')
                 ok(tag+f'{i} stars {who} in the chosen outfit',good,f); q.wait_for_timeout(250)
                 ok(tag+f'{i} finished video shows',q.locator('.rd-done video').count()==1)
         # the same card three times
@@ -55,8 +57,17 @@ with sync_playwright() as p:
             L.append(q.evaluate("[...document.querySelectorAll('.rd-step p')].map(x=>x.textContent).join(' ')"))
         ok(tag+'three taps, three different videos',len(set(L))==3,L)
         # examples
+        q.evaluate("location.hash='#ready/coffee-run'"); q.wait_for_selector('.rd-head .rd-tile'); q.evaluate("[...document.querySelectorAll('summary')].find(x=>/examples/.test(x.textContent)).click()"); q.wait_for_timeout(300)
+        ok(tag+'members see only the ready-made examples',q.locator('.rd-more .rd-row .rd-tile').count()==2,q.locator('.rd-more .rd-row .rd-tile').count())
+        q.evaluate("location.hash='#ready/podcast-day'"); q.wait_for_timeout(500); ok(tag+'her own pictures are not on member cards',not q.locator('.rd-head .rd-tile').count())
+        # the host sees her demo set
+        q.evaluate("isHost=true; localStorage.setItem('dc_ready_want','c9'); location.hash='#home'"); q.wait_for_timeout(150); q.evaluate("location.hash='#ready'"); q.wait_for_selector('.rd-card'); q.wait_for_timeout(200)
+        q.evaluate("[...document.querySelectorAll('.rd-cats .chip')].find(b=>/demo/i.test(b.textContent)).click()"); q.wait_for_timeout(150)
+        ok(tag+'host sees all 37 in her demo set',q.locator('.rd-card').count()==37,q.locator('.rd-card').count())
         q.evaluate("location.hash='#ready/podcast-day'"); q.wait_for_selector('.rd-head .rd-tile'); q.evaluate("[...document.querySelectorAll('summary')].find(x=>/examples/.test(x.textContent)).click()"); q.wait_for_timeout(300)
-        ok(tag+'more examples open',q.locator('.rd-more .rd-row .rd-tile').count()==5,q.locator('.rd-more .rd-row .rd-tile').count())
+        ok(tag+'host still sees her own examples',q.locator('.rd-more .rd-row .rd-tile').count()==5,q.locator('.rd-more .rd-row .rd-tile').count())
+        q.evaluate("location.hash='#ready/yacht-day'"); q.wait_for_timeout(400); q.wait_for_selector('.rd-one'); ok(tag+'host can open a demo template','only you see this' in q.inner_text('.rd-one'))
+        q.evaluate("isHost=false")
         q.evaluate("location.hash='#creations'"); q.wait_for_timeout(900); ok(tag+'My creations opens',q.is_visible('[data-pane=creations]') and 'Coffee Run' in q.inner_text('[data-pane=creations]'))
         q.evaluate("location.hash='#scenes'"); q.wait_for_timeout(700); ok(tag+'Make pictures has no Ready-Made Scenes',q.is_visible('[data-pane=scenes]') and 'Ready-Made' not in q.inner_text('body'))
         ok(tag+'no page errors',not g.errs,g.errs[:3])
