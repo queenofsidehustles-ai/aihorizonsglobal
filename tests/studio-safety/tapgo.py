@@ -54,10 +54,11 @@ with sync_playwright() as p:
         q.evaluate("()=>{ window.CP=[]; const c=copyText; copyText=async(t,b)=>{ CP.push(t); }; localStorage.setItem('dc_ready_want','c9'); location.hash='#home'; }"); q.wait_for_timeout(150)
         for i in NEW:
             q.evaluate("location.hash='#ready'"); q.wait_for_selector('.rd-grid .rd-card',state='attached'); q.wait_for_timeout(250); q.evaluate("SENT=[],CP=[]"); q.evaluate("i=>document.querySelector(`.rd-card[href='#ready/${i}']`).click()",i); q.wait_for_selector('.rd-go'); q.wait_for_timeout(350)
-            m=q.evaluate("i=>{ const m=READY.list.find(z=>z.id===i); return { say:m.say, post:m.post }; }",i); ok(tag+i+' words wait before filming',q.locator('.rd-words').count()==2)
+            m=q.evaluate("i=>{ const m=READY.list.find(z=>z.id===i); return { say:m.say, post:m.post, tags:m.tags }; }",i); ok(tag+i+' words wait before filming',q.locator('.rd-words').count()==2)
             q.evaluate("document.querySelector('.rd-go').click()"); q.wait_for_function("SENT.length>=1"); q.wait_for_function("/Film it/.test((document.querySelector('.rd-go')||{}).textContent||'')"); q.evaluate("document.querySelector('.rd-go').click()"); q.wait_for_selector('.rd-done .rd-words')
             f=[a for a in q.evaluate('SENT') if a['mode']=='ready'][0]; ok(tag+i+' films her, five shots',f['character_id']=='c9' and len(f['shots'])==5 and all(len(z)<=260 for z in f['shots']) and len(f['place'])<=400 and len(f['sounds'])<=200)
-            q.click('.rd-done button:has-text("Different words")'); q.click('.rd-done button:has-text("Copy title")'); q.click('.rd-done button:has-text("Copy caption")'); ok(tag+i+' copies the title and caption',q.evaluate('CP')==[m['say'][1],m['post']] and len(m['say'])==3 and '#AIGenerated' in m['post'],q.evaluate('CP'))
+            W=q.locator('.rd-done .rd-words'); T=[W.nth(k).locator('p').inner_text() for k in (0,1)]; [W.nth(k).locator('button:has-text("Different words")').click() for k in (0,1)]; U=[W.nth(k).locator('p').inner_text() for k in (0,1)]; [W.nth(k).locator('button:has-text("Copy")').click() for k in (0,1)]
+            full=[x+'\n\n'+m['tags'] for x in m['post']]; CP=q.evaluate('CP'); ok(tag+i+' words change and copy as they read',CP[0] in m['say'] and CP[1] in full and T[0]!=U[0] and T[1]!=U[1] and len(m['say'])==3 and len(set(m['post']))==5 and '#AIGenerated' in m['tags'],[T,U,CP])
         ok(tag+'no sideways scroll with the words open',q.evaluate('document.documentElement.scrollWidth<=innerWidth+1'))
         # the same card three times
         L=[]

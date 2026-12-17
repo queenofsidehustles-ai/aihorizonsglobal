@@ -38,10 +38,13 @@ const plain=s=>cap(s.replace(/^Outfit [ABC](, long sleeves)?: /,"").replace(/Out
 const shots=(m,x)=>[...m.shots, m.ends[x.end]];
 
 // The words that come with a template: a title to put on the video and a caption to post with it. No typing and no fonts here; she taps Copy.
-function words(m){ const w=el("div","rd-step rd-say"); let k=0; w.append(el("h2",null,"✍️ Your words are ready"), el("p","tiny","Post with these, or don't. Both are free."));
+function words(m){ const w=el("div","rd-step rd-say"); const any=l=>Math.floor(Math.random()*l.length); w.append(el("h2",null,"✍️ Your words are ready"), el("p","tiny","Post with these, or don't. Both are free."));
   const part=(name,text,label)=>{ const d=el("div","rd-words"), t=el("p",null,text), r=el("div","rd-btns"), b=el("button","btn",label); b.type="button"; b.dataset.label=label; b.onclick=()=>copyText(t.textContent,b); r.append(b); d.append(el("b",null,name),t,r); w.append(d); return { t, r }; };
-  const a=part("Title for the video",m.say[0],"Copy title"); a.t.className="big"; const n=el("button","btn ghost","🔁 Different words"); n.type="button"; n.onclick=()=>{ k=(k+1)%m.say.length; a.t.textContent=m.say[k]; }; a.r.append(n);
-  part("Caption for the post",m.post,"Copy caption"); w.append(el("p","tiny","In TikTok, tap Text to add the title. The caption goes in the description box.")); return w; }
+  // Everyone starts on a random one, so members who film the same scene don't all post the same words.
+  const turn=(p,list,show)=>{ let k=any(list); const set=()=>{ p.t.textContent=show(list[k]); }, n=el("button","btn ghost","🔁 Different words"); n.type="button"; n.onclick=()=>{ k=(k+1)%list.length; set(); }; p.r.append(n); set(); };
+  const a=part("Title for the video","","Copy title"); a.t.className="big"; turn(a,m.say,x=>x);
+  turn(part("Caption for the post","","Copy caption"),m.post,x=>x+"\n\n"+m.tags);
+  w.append(el("p","tiny","In TikTok, tap Text to add the title. The caption goes in the description box."+(m.product?" If you earn money from this product, turn on TikTok's paid content setting too.":""))); return w; }
 // ---- page
 async function open(arg){
   const my=++seq, box=$r(); if(!box||!me) return; openId=arg||null;
