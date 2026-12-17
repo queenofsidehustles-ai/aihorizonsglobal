@@ -5,3 +5,4 @@ Needs Python, Playwright and Chrome at /usr/bin/google-chrome. Set SITE to test 
     python3 money.py      # pause before paid work, unsure jobs, whole cast, totals (desktop and phone)
     python3 journey.py    # drafts, way back, steps, episode states, lessons, Tap & Go (desktop and phone)
     python3 failures.py   # lost connection, hidden tab, batches, no key
+    python3 tapgo.py      # every Tap & Go template: prompt fills in, her character and outfit, changes every tap, examples, old link

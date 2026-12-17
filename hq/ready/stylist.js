@@ -8,7 +8,7 @@ const mic=()=>window.SpeechRecognition||window.webkitSpeechRecognition;
 // What each video's clothes are for. "sleep" and "polo" keep the outfits written for them.
 const KIND={ lounge:["lounge"],casual:["casual"],smart:["smart"],evening:["evening"],sport:["sport"],beach:["beach"],church:["church"],winter:["winter"],festive:["festive"],print:["print"] };
 const ONLY={ "shopping-day":"casual","nail-day":"casual","date-night":"evening","heels-off":"evening","girls-night":"evening" };
-const tagsFor=(m,i)=>KIND[(m.men&&m.men[i])||ONLY[m.id]]||[];
+const tagsFor=(m,i)=>KIND[(m.men&&m.men[i])||(m.wear&&m.wear[i])||ONLY[m.id]]||[];
 // ---- each character's style card: kept in the database, and on this device in case it can't be reached
 const blank=()=>({ styles:[],coverage:0,colors:"",avoid:"",seen:[],liked:[] }), cards={}, timers={}; let hidden=null, review=false; // review: the host is checking looks, so each one has a Take out button
 const slot=c=>"dc_style_"+(me&&me.id||"")+"_"+c.id;
