@@ -66,7 +66,7 @@ function all(){
   const box=$r(); box.innerHTML="";
   const sc=el("div","panel rd-show"); sc.append(el("h2",null,"⭐ Watch these first"), el("p","tiny","Real videos made with this page. Tap one to play it with sound, then use the arrows for the next one."));
   const row=el("div","rd-row"); shown.forEach(s=>{ const f=el("figure"); f.append(playTile(s,"rd-tile"), el("figcaption",null,s.t)); row.append(f); }); sc.append(row);
-  const sb2=el("a","st-door"); sb2.href="#ready/style"; const st=el("span"); st.append(el("b",null,"🎤 Ask the Stylist"), el("small",null,"Say any occasion, color or vibe. Get six looks in seconds, then put one in a video.")); sb2.append(st, el("span","btn","Style my character →")); const mineBox=el("div","panel rd-show"); mineBox.hidden=true; box.append(sb2); box.append(mineBox); box.append(sc); ownVideos(mineBox);
+  const sb2=el("a","st-door"); sb2.href="#ready/style"; const st=el("span"); st.append(el("b",null,"👗 Shop the Closet"), el("small",null,"Browse outfits and put your character in a video.")); sb2.append(st, el("span","btn","Open the Closet →")); const mineBox=el("div","panel rd-show"); mineBox.hidden=true; box.append(sb2); box.append(mineBox); box.append(sc); ownVideos(mineBox);
   const p=el("div","panel"); p.append(el("h2",null,"Pick your video"), starring(all));
   const q=el("input"); q.type="search"; q.className="rd-find"; q.placeholder="🔍 Try gym, church, gift, kitchen"; q.setAttribute("aria-label","Find a video"); q.value=find; p.append(q);
   const ch=el("div","chips rd-cats"); [["all","All "+R.list.filter(fits).length],...R.cats].forEach(([k,t])=>{ const b=el("button","chip",t); b.type="button"; b.setAttribute("aria-pressed",String(cat===k)); b.onclick=()=>{ cat=k; find=""; all(); document.querySelector(".rd-cats").scrollIntoView({block:"nearest"}); }; ch.append(b); }); p.append(ch);
@@ -184,7 +184,7 @@ async function one(m){
 // ---- Ask the Stylist: say it, see six looks, pick one, see it on her, put it in a video. Only "See it on her" uses credits, and the price is on the button.
 let stageAgain=null;
 async function stage(){
-  const box=$r(); box.innerHTML=""; stageAgain=null; const back=el("a","ca-back","← All Tap & Go videos"); back.href="#ready"; const p=el("div","panel rd-one st-page"); p.append(el("h1",null,"🎤 Ask the Stylist"), starring(stage)); box.append(back,p);
+  const box=$r(); box.innerHTML=""; stageAgain=null; const back=el("a","ca-back","← All Tap & Go videos"); back.href="#ready"; const p=el("div","panel rd-one st-page"); p.append(el("h1",null,"👗 The Closet"), starring(stage)); box.append(back,p);
   if(!who){ p.append(el("p","tiny",chars.length?"Pick who's starring to begin.":"Make a character first, then come back here.")); return; }
   const star=who, mn=man(star), key="stage:"+star.id, kept="dc_stage_"+me.id+"_"+star.id, S=Object.assign({ l:null, cl:"", job:null, url:"", hold:0 }, ls.get(kept,{})||{}), save=()=>ls.set(kept,{ l:S.l, cl:S.cl, job:S.job }); if(S.cl && !closetOf(S.cl)){ S.cl=""; if(S.job) S.l={ t:"A look you already made", w:"", o:[] }; }
   const T=el("div","st-stage"), H=el("div"); p.append(T,H); const here=()=>p.isConnected; S.url=""; S.hold=0;
