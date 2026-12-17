@@ -11,8 +11,9 @@ with sync_playwright() as p:
     b=p.chromium.launch(executable_path='/usr/bin/google-chrome') if os.path.exists('/usr/bin/google-chrome') else p.chromium.launch()
     for ph in (False,True):
         g=P(b,phone=ph,db=json.loads(json.dumps(db)),hash='#drops',ls={'dc_ready_want':'c9'}); q=g.p; tag='phone ' if ph else 'desk '
-        q.wait_for_selector('.rd-card',timeout=15000); ok(tag+'old link lands on Tap & Go',q.evaluate('location.hash')=='#ready',q.evaluate('location.hash'))
-        n=q.evaluate('READY.list.length'); cards=q.locator('.rd-card').count(); ok(tag+f'all {n} cards show',cards==n,cards)
+        q.wait_for_selector('.rd-card:visible',timeout=15000); ok(tag+'old link lands on Tap & Go',q.evaluate('location.hash')=='#ready',q.evaluate('location.hash'))
+        n=q.evaluate('READY.list.length'); vis=lambda: q.locator('.rd-card:visible').count(); life=q.evaluate("READY.list.filter(m=>m.c==='life').length"); ok(tag+'opens on Daily life',vis()==life,vis())
+        q.fill('.rd-find','church'); ok(tag+'search looks in every category',vis()>=1,vis()); q.fill('.rd-find',''); q.evaluate("document.querySelector('.rd-cats .chip').click()"); cards=vis(); ok(tag+f'all {n} cards show',cards==n,cards)
         if not ph:
             bad=q.evaluate('''NAMES=>{ const R=READY,bad=[],ids=new Set(),ts=new Set(),re=new RegExp("\\\\b("+NAMES+")\\\\b"); R.list.forEach(m=>{ const no=x=>bad.push(m.id+": "+x);
               if(ids.has(m.id)||ts.has(m.t.toLowerCase())) no("twice"); ids.add(m.id); ts.add(m.t.toLowerCase()); if(!R.cats.some(c=>c[0]===m.c)) no("category");
@@ -30,15 +31,15 @@ with sync_playwright() as p:
         # categories
         for k in q.evaluate('READY.cats.map(c=>c[1])'):
             q.evaluate("t=>[...document.querySelectorAll('.rd-cats .chip')].find(b=>b.textContent===t).click()",k); q.wait_for_timeout(60)
-            if not q.locator('.rd-card').count(): ok(tag+'category '+k,False)
+            if not vis(): ok(tag+'category '+k,False)
         q.evaluate("document.querySelector('.rd-cats .chip').click()"); q.wait_for_timeout(700); ok(tag+'My Tap & Go videos row',q.evaluate("[...document.querySelectorAll('.rd-show')].some(x=>/My Tap/.test(x.textContent)&&!x.hidden)"))
         ok(tag+'no sideways scroll',q.evaluate('document.documentElement.scrollWidth<=innerWidth+1'))
         # tap templates: what is sent to the video maker is her character, her outfit, a filled-in scene
         q.evaluate('''()=>{ window.SENT=[]; payHold=async()=>true; const real=mkCall; mkRun=async(a,say)=>{ SENT.push(JSON.parse(JSON.stringify(a))); const id="j"+SENT.length; if(a.onjob) a.onjob(id); return { url:"data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg'/>", job_id:id, shoot_id:"v1" }; }; mkCall=async a=>a.action==="credit"?{ok:true,credits:999}:a.action==="ready_faces"?{ok:false}:{ok:true}; }''')
         for who,ids in (('c9',['walk-in-closet','holiday-glam','black-tie-gala','paris-morning','signature-scent','brunch-is-over']),('m1',['black-tie-gala','gym-day'])):
-            q.evaluate("w=>{ localStorage.setItem('dc_ready_want',w); location.hash='#home'; }",who); q.wait_for_timeout(150); q.evaluate("location.hash='#ready'"); q.wait_for_selector('.rd-card')
+            q.evaluate("w=>{ localStorage.setItem('dc_ready_want',w); location.hash='#home'; }",who); q.wait_for_timeout(150); q.evaluate("location.hash='#ready'"); q.wait_for_selector('.rd-card:visible')
             for i in ids:
-                q.evaluate("location.hash='#ready'"); q.wait_for_selector('.rd-grid .rd-card'); q.wait_for_timeout(250); q.evaluate("SENT=[]")
+                q.evaluate("location.hash='#ready'"); q.wait_for_selector('.rd-grid .rd-card:visible'); q.wait_for_timeout(250); q.evaluate("SENT=[]")
                 q.evaluate("i=>document.querySelector(`.rd-card[href='#ready/${i}']`).click()",i); q.wait_for_selector('.rd-go'); q.wait_for_timeout(350)
                 if i=='walk-in-closet': # she picks an outfit from the Closet
                     q.evaluate("[...document.querySelectorAll('.rd-look button')].find(b=>/Shop the Closet/.test(b.textContent)).click()"); q.wait_for_selector('.rd-cl'); q.evaluate("document.querySelector('.rd-cl').click()"); q.wait_for_timeout(300); cl=q.evaluate("Object.keys(localStorage).filter(k=>/dc_ready_.*c9_walk-in-closet/.test(k)).map(k=>JSON.parse(localStorage[k]).looks[0].cl)[0]")
@@ -51,7 +52,7 @@ with sync_playwright() as p:
         # the same card three times
         L=[]
         for _ in range(3):
-            q.evaluate("location.hash='#ready'"); q.wait_for_selector('.rd-grid .rd-card'); q.wait_for_timeout(200); q.evaluate("document.querySelector(`.rd-card[href='#ready/coffee-run']`).click()"); q.wait_for_selector('.rd-mix',state='attached'); q.wait_for_timeout(200)
+            q.evaluate("location.hash='#ready'"); q.wait_for_selector('.rd-grid .rd-card:visible'); q.wait_for_timeout(200); q.evaluate("document.querySelector(`.rd-card[href='#ready/coffee-run']`).click()"); q.wait_for_selector('.rd-mix',state='attached'); q.wait_for_timeout(200)
             L.append(q.evaluate("[...document.querySelectorAll('.rd-step p')].map(x=>x.textContent).join(' ')"))
         ok(tag+'three taps, three different videos',len(set(L))==3,L)
         # examples
@@ -60,6 +61,6 @@ with sync_playwright() as p:
         q.evaluate("location.hash='#creations'"); q.wait_for_timeout(900); ok(tag+'My creations opens',q.is_visible('[data-pane=creations]') and 'Coffee Run' in q.inner_text('[data-pane=creations]'))
         q.evaluate("location.hash='#scenes'"); q.wait_for_timeout(700); ok(tag+'Make pictures has no Ready-Made Scenes',q.is_visible('[data-pane=scenes]') and 'Ready-Made' not in q.inner_text('body'))
         ok(tag+'no page errors',not g.errs,g.errs[:3])
-        if os.environ.get('SHOT'): q.evaluate("location.hash='#ready'"); q.wait_for_selector('.rd-card'); q.wait_for_timeout(1500); q.screenshot(path=os.environ['SHOT']+('-phone' if ph else '-desk')+'.png',full_page=True)
+        if os.environ.get('SHOT'): q.evaluate("location.hash='#ready'"); q.wait_for_selector('.rd-card:visible'); q.wait_for_timeout(1500); q.screenshot(path=os.environ['SHOT']+('-phone' if ph else '-desk')+'.png',full_page=True)
     b.close()
 print(sum(res),'/',len(res))

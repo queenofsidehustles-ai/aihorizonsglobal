@@ -19,7 +19,8 @@
 // Keep a place under 200 characters and a shot under 240. tests/studio-safety/tapgo.py checks all of this.
 window.READY = {
 base: "{setting}. It is {time_of_day}, {lighting}. Filmed {camera_angle}. Mood: {mood}",
-cats: [["ugc","🤳 Product reviews"],["shop","🛍️ TikTok Shop"],["style","👗 Outfits & fashion"],["move","💪 Gym & fitness"],["beauty","💄 Beauty & self-care"],["life","🏠 Daily life"],["travel","✈️ Travel"],["food","🍳 Food"],["biz","💼 My business"],["talk","🎙️ Podcast & talking"],["lux","🌃 Luxury & nights out"],["hol","🎄 Holidays & birthdays"],["family","🧸 Family & kids"],["faith","🙏 Faith"],["story","🎭 Story moments"]],
+open: "life", // the category the page opens on ("all" shows everything)
+cats: [["life","🏠 Daily life"],["ugc","🤳 Product reviews"],["shop","🛍️ TikTok Shop"],["style","👗 Outfits & fashion"],["move","💪 Gym & fitness"],["beauty","💄 Beauty & self-care"],["travel","✈️ Travel"],["food","🍳 Food"],["biz","💼 My business"],["talk","🎙️ Podcast & talking"],["lux","🌃 Luxury & nights out"],["hol","🎄 Holidays & birthdays"],["family","🧸 Family & kids"],["faith","🙏 Faith"],["story","🎭 Story moments"]],
 sets: {
  time:{
   morning:["just after sunrise","early in the morning","in the middle of the morning","late in the morning"],
