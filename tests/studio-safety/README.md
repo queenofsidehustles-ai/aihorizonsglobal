@@ -6,3 +6,4 @@ Needs Python, Playwright and Chrome at /usr/bin/google-chrome. Set SITE to test 
     python3 journey.py    # drafts, way back, steps, episode states, lessons, Tap & Go (desktop and phone)
     python3 failures.py   # lost connection, hidden tab, batches, no key
     python3 tapgo.py      # every Tap & Go template: prompt fills in, her character and outfit, changes every tap, examples, old link
+    python3 goal.py       # the one question on Home, free first pictures, answers in the Host panel (desktop and phone)

@@ -650,6 +650,7 @@ details.rd-step>summary,details.rd-more>summary{cursor:pointer;min-height:44px;d
 .rd-need{margin:10px 0 0;padding:14px 16px;border-radius:14px;background:#fff1c9;color:#4a3600}.rd-need b{display:block;margin-bottom:8px}
 #backPill{position:fixed;left:50%;top:max(10px,env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:9000;border:2px solid #fff;border-radius:999px;background:#8f1a5f;color:#fff;font:700 15px system-ui;padding:12px 20px;min-height:44px;max-width:92vw;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.35)}
 .cb-bring{margin:0 0 16px;border:2px solid #c2267f}.cb-bring>summary{cursor:pointer;display:flex;flex-direction:column;gap:4px;font-size:15px}.cb-bring>summary b{font-size:18px}.cb-bring[open]>summary{margin-bottom:14px}
+.goal-ask{display:flex;flex-direction:column;gap:10px;margin:0 0 14px;padding:18px 20px;border-radius:20px;border:2px solid #8c5aff;background:var(--panel,#fff)}.goal-ask[hidden]{display:none}.goal-ask b.hn-t{font-size:20px}.goal-opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}.goal-opts button{display:flex;gap:12px;align-items:center;text-align:left;min-height:56px;padding:10px 14px;border-radius:14px;border:1.5px solid var(--line);background:none;color:var(--fg);font:inherit;cursor:pointer}.goal-opts button:hover{border-color:#8c5aff}@media(max-width:600px){.goal-ask{padding:14px 16px}.goal-opts{gap:8px}.goal-opts button{min-height:52px;padding:7px 12px}}.goal-opts i{font-style:normal;font-size:24px}.goal-opts b{display:block;font-size:16px}.goal-opts span span{font-size:14px;color:var(--muted)}.goal-ask .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .home-next{display:flex;flex-direction:column;gap:10px;margin:0 0 14px;padding:20px;border-radius:20px;border:2px solid #c2267f;background:var(--panel,#fff);box-shadow:0 10px 24px rgba(36,26,43,.1)}.home-next[hidden]{display:none}.home-next b.hn-t{font-size:22px}.home-next ol{list-style:none;margin:0;padding:0;display:grid;gap:8px;font-size:16px}.home-next .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.rd-go{font-size:18px;padding:14px 22px;min-height:54px;width:100%;max-width:420px;justify-content:center}.rd-low{font-weight:700;background:#fff1c9;color:#4a3600;border-radius:12px;padding:10px 14px;max-width:560px}.rd-low a{color:#8f1a5f}
 .rd-closet{margin-top:18px;padding:16px;border-radius:18px;background:rgba(143,26,95,.06)}.rd-closet[hidden]{display:none}.rd-chead{display:flex;justify-content:space-between;align-items:center;gap:10px}.rd-chead h3{margin:0}.rd-cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px;margin-top:14px}.rd-cl{border:3px solid transparent;border-radius:16px;background:none;color:inherit;padding:0;cursor:pointer;text-align:center;font:inherit}.rd-cl img{width:100%;aspect-ratio:9/16;object-fit:cover;border-radius:13px;display:block;background:#e6dde2}.rd-cl b{display:block;padding:8px 4px;font-size:15px}.rd-cl:hover,.rd-cl:focus-visible,.rd-cl[aria-pressed=true]{border-color:#a8206f}
 .rd-done video{width:min(300px,100%);aspect-ratio:9/16;border-radius:16px;background:#000;display:block}.rd-done{margin-top:18px}.rd-prods{display:flex;flex-wrap:wrap;gap:10px}.rd-prod{width:110px;border:2px solid transparent;border-radius:12px;background:rgba(143,26,95,.07);color:inherit;padding:6px;font:600 12.5px/1.3 inherit;cursor:pointer}.rd-prod img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;display:block;margin-bottom:4px}.rd-prod[aria-pressed=true]{border-color:#c2267f}
@@ -786,6 +787,7 @@ details.rd-step>summary,details.rd-more>summary{cursor:pointer;min-height:44px;d
       <p class="tiny" id="homeDoorsNote" style="margin-top:12px">Not sure? Pick one now. Both are included and you can switch any time.</p>
 
       <div id="homeDc" hidden>
+        <div class="goal-ask" id="goalAsk" hidden></div>
         <div class="home-next" id="homeNext" hidden></div>
         <div class="keys-start" id="keysStart">
           <span class="ks-ic" id="keysStartI">🔑</span>
@@ -1851,6 +1853,7 @@ body.lite .cb .tiny{font-size:13px}
     <section data-pane="host" hidden>
       <div class="hero"><div class="eyebrow">● Host panel</div><h1>Mission control</h1><p>Buyers are added automatically when they pay. Answer help requests and watch the waitlists here.</p></div>
       <div class="panel"><h2>✨ Caption writer</h2><div id="capOwn"></div></div><details class="panel"><summary>Personal Stylist settings</summary><div id="styOwn"></div></details>
+      <div class="panel" style="margin-bottom:12px"><h2>What members want to make <span class="badge" id="goalCount">0 answers</span></h2><div id="hostGoals"><p class="tiny">Loading…</p></div></div>
       <div class="panel" style="margin-bottom:12px"><h2>Help requests for you <span class="badge" id="helpCount">0 open</span></h2><div id="hostHelp" class="posts" style="margin-top:8px"><p class="tiny">Loading…</p></div></div>
       <div class="panel" style="margin-bottom:12px"><h2>Website messages <span class="badge" id="consultCount">0</span></h2><p class="tiny" style="margin:0 0 8px">From the consultation form on aihorizonsglobal.com.</p><div id="hostConsult" class="posts"><p class="tiny">Loading…</p></div></div>
       <div class="panel" style="margin-bottom:12px"><h2>Add-on waitlists</h2><div id="hostWait" class="tiny">Loading…</div></div>
@@ -2114,7 +2117,7 @@ function route(){
   if(v==="drops" || v==="scenes"){ picsDraw(); loadScWho(); }
   if(v==="creations" || (v==="cast" && arg)){ const ok=$("mkOkBar"); if(ok) ok.remove(); } // she is looking at what it was about
   liteApply();
-  if(v==="home"){ viewApply(); crHome(); homeMade===false && (homeMade=null); homeNext(); }
+  if(v==="home"){ viewApply(); crHome(); homeMade===false && (homeMade=null); homeNext(); goalAsk(); }
   try{ keysState(); freeLoad(); }catch(e){}
   if(me && !mkResumed && !cbReady && v!=="builder" && v!=="cast") cbFetch(); // any page: pictures that were cooking before a refresh are picked up
   if(v==="classroom"){ crOpen=null; crDraw(); }
@@ -2134,7 +2137,7 @@ function route(){
   if(v==="products" || v==="myproducts") $("hpMake").hidden=true; // the make box belongs to the page she taps it from
   if(v==="viral"){ loadViral(); }
   if(v==="help"){ loadHelp(); }
-  if(v==="host"){ loadCaptionOwner(); loadStylist(); loadAllow(); loadHostHelp(); loadHostWait(); loadConsults(); }
+  if(v==="host"){ loadCaptionOwner(); loadStylist(); loadAllow(); loadHostHelp(); loadHostGoals(); loadHostWait(); loadConsults(); }
 }
 // The Ready-made videos page loads its own two files the first time it's opened.
 let readyP=null, finP=null;
@@ -5361,6 +5364,16 @@ async function loadHostHelp(){
     f.append(ta, b); c.append(f); box.append(c);
   });
 }
+// Answers to the one question on Home. Monica's own accounts are left out of the counts.
+async function loadHostGoals(){
+  const box=$("hostGoals"), [g,m]=await Promise.all([sb.from("member_goals").select("user_id,goal,words,updated_at").eq("host",false).order("updated_at",{ascending:false}), sb.from("members").select("user_id,first_name")]);
+  box.innerHTML=""; if(g.error){ box.append(el("p","tiny","Couldn't load the answers.")); return; }
+  const rows=g.data||[], names=new Map((m.data||[]).map(x=>[x.user_id,x.first_name])), css="display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px dashed var(--line)";
+  $("goalCount").textContent=rows.length+" answer"+(rows.length===1?"":"s");
+  GOALS.forEach(([k,e,t])=>{ const n=rows.filter(r=>r.goal===k).length, r=el("div"); r.style.cssText=css; r.append(el("span",null,e+" "+t), el("b",null,n+(rows.length?" · "+Math.round(100*n/rows.length)+"%":""))); box.append(r); });
+  const said=rows.filter(r=>r.words); if(said.length) box.append(el("h3",null,"In their words"));
+  said.forEach(r=>{ const p=el("p",null,"“"+r.words+"”"); p.style.margin="8px 0 0"; box.append(p, el("span","tiny",(names.get(r.user_id)||"A member")+" · "+GOALS.find(x=>x[0]===r.goal)[2]+" · "+ago(r.updated_at))); });
+}
 async function loadHostWait(){
   const { data } = await sb.rpc("host_waitlist");
   const names = { voice:"Voice Genesis", specialist:"Second Dream Cast helper", twin_studio:"Twin Studio", done_for_you:"Done for you" };
@@ -6023,6 +6036,24 @@ async function homeLook(last, uid){
   const st=await Promise.all(looks.map(async l=>{ if(!l.job) return "need"; const j=rows.find(q=>q.id===l.job); if(!j) return mkWatching.has(l.job)?"making":"hold"; if(j.character_id!==last.c || j.status==="failed") return "need";
     if(j.status==="working") return j.made_at || Date.now()-Date.parse(j.created_at)>900000 ? "hold" : "making"; return j.result_path && await shootUrl(j.result_path) ? "ready" : "hold"; }));
   return ["making","hold","need"].find(k=>st.includes(k))||"ready";
+}
+// One question, one tap: what she wants to make content for. Asked until she answers; the host sees the answers in the Host panel.
+const GOALS=[["business","🏪","A business","Mine, or one I know"],["brands","🤝","Brands","Product videos (UGC)"],["page","📱","My own page","A character, a series or affiliate"],["unsure","🤔","I'm not sure yet","That's okay. Tell us!"]];
+let goalState=null; // null = not looked yet · "ask" · "done"
+async function goalAsk(){
+  const box=$("goalAsk"); if(!box || !me || hqView!=="dc") return;
+  if(goalState===null){ const { data, error }=await sb.from("member_goals").select("goal").eq("user_id", me.id).maybeSingle(); if(error || goalState!==null) return; goalState=data ? "done" : "ask"; }
+  if(goalState!=="ask"){ if(!box.dataset.open) box.hidden=true; return; } if(box.children.length) return;
+  const opts=el("div","goal-opts");
+  GOALS.forEach(([k,e,t,d])=>{ const b=el("button"), w=el("span"); b.type="button"; b.dataset.goal=k; w.append(el("b",null,t), el("span",null,d)); b.append(el("i",null,e), w);
+    b.onclick=async()=>{ opts.querySelectorAll("button").forEach(x=>x.disabled=true); const { error }=await sb.from("member_goals").insert({ goal:k }); if(error && error.code!=="23505"){ opts.querySelectorAll("button").forEach(x=>x.disabled=false); toast("Couldn't save that. Tap again."); return; } goalState="done"; goalMore(t); }; opts.append(b); });
+  box.append(el("span","door-k","Quick question · 1 tap"), el("b","hn-t","What do you want to make content for?"), opts); box.hidden=false;
+}
+function goalMore(t){
+  const box=$("goalAsk"), ta=el("textarea"), row=el("div","row"), send=el("button","btn","Send"), no=el("button","btn ghost","No thanks"), close=()=>{ delete box.dataset.open; box.hidden=true; };
+  box.dataset.open="1"; box.innerHTML=""; ta.maxLength=300; ta.rows=2; ta.placeholder="Like: I want more clients for my salon"; ta.setAttribute("aria-label","What would help you most right now?"); send.type=no.type="button"; no.onclick=close;
+  send.onclick=async()=>{ const words=ta.value.trim(); if(!words){ close(); return; } send.disabled=true; const { error }=await sb.from("member_goals").update({ words, updated_at:new Date().toISOString() }).eq("user_id", me.id); send.disabled=false; if(error){ toast("Couldn't send that. Tap again."); return; } close(); toast("Thank you! Monica will read this 💛"); };
+  row.append(send,no); box.append(el("span","door-k","Saved ✓ "+t), el("b","hn-t","What would help you most right now?"), el("span",null,"Optional. A few words is plenty."), ta, row);
 }
 async function homeNext(){
   const box=$("homeNext"), my=++homeSeq; clearTimeout(homePoll); if(!box || !me) return; if(hqView!=="dc" || !cbReady){ return; }
@@ -7242,7 +7273,7 @@ body.dm-open #dmRing,body.dm-open #dmHint,body.dm-touring #dmRing,body.dm-tourin
   function gRefresh(){
     const k=gKey();
     const onStudio = document.body.classList.contains("dc") || (page()==="home" && document.body.classList.contains("only-dc"));
-    if(guideOff || !AUTO_TOUR[page()] || !onStudio || document.body.classList.contains("dm-open") || document.body.classList.contains("dm-touring") || document.hidden || document.querySelector(".vc-ov")){ gHide(); return; }
+    if(guideOff || !AUTO_TOUR[page()] || !onStudio || document.body.classList.contains("dm-open") || document.body.classList.contains("dm-touring") || document.hidden || document.querySelector(".vc-ov") || (page()==="home" && $("goalAsk") && !$("goalAsk").hidden)){ gHide(); return; } // the one question on Home goes first
     if(k!==gLastKey){ if(k.startsWith("story:")) gState[k]={i:0}; gLastKey=k; }
     const steps=gSteps(); const st=gState[k]||(gState[k]={i:0});
     let i=st.i, el=null; while(i<steps.length){ const sp=steps[i]; let d=false; try{ d=!!(sp.done && sp.done()); }catch(e){} if(!d){ el=sp.find(); if(el) break; } i++; }
