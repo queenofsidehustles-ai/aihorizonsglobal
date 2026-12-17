@@ -8,3 +8,4 @@ Needs Python, Playwright and Chrome at /usr/bin/google-chrome. Set SITE to test 
     python3 tapgo.py      # every Tap & Go template: prompt fills in, her character and outfit, changes every tap, examples, old link
     python3 goal.py       # the one question on Home, free first pictures, answers in the Host panel (desktop and phone)
     python3 menu.py       # menu order everywhere, Connect ChatGPT & Claude page (desktop and phone)
+    python3 create.py     # Create under the character card, words for everyone, Dramatina in Tap & Go (desktop and phone)

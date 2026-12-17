@@ -270,7 +270,7 @@ async function scenes() {
 }
 
 function pick(chars: Char[], name: string | undefined): Char | string {
-  if (!chars.length) return "This member hasn't saved a character yet. Ask her to design one in Dream Cast Studio → Step 1 and tap Try her on.";
+  if (!chars.length) return "This member hasn't saved a character yet. Ask her to design one in Dream Cast Studio → My cast and tap Create.";
   const n = (name || "").trim().toLowerCase();
   const hit = chars.find((c) => c.name.toLowerCase() === n) || chars.find((c) => n && c.name.toLowerCase().includes(n));
   if (hit) return hit;
@@ -378,7 +378,7 @@ async function callTool(name: string, a: Record<string, unknown>, chars: Char[],
       const waiting = wait && wait.length ? `\n\nWAITING FROM DREAM CAST STUDIO: ${wait.map((w) => w.title).join("; ")}. If she asks to make anything (photo shoot, video, "make it"), call studio_request first and follow it. Do not plan your own shoot.` : "";
       return (chars.length
         ? `Saved characters:\n${chars.map((c) => `- ${c.name}${c.status === "draft" ? " (draft: not kept yet, start with try_on)" : ""}: ${c.lock.slice(0, 160)}${c.lock.length > 160 ? "…" : ""}`).join("\n")}`
-        : "No saved characters yet. She can design one in Dream Cast Studio → Step 1 and tap Try her on.") + waiting;
+        : "No saved characters yet. She can design one in Dream Cast Studio → My cast and tap Create.") + waiting;
     }
     case "character_details": {
       const c = pick(chars, a.character as string); if (typeof c === "string") return c;

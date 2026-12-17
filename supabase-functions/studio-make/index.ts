@@ -546,7 +546,7 @@ ${JSON.stringify(PICKS)}`}`;
         const u = await signed("scene-pictures", c.face_path!); if (!u) return out({ error: "Couldn't reach your photo. Tap again." });
         images = [u]; model = a.quality === "gpt" ? GPT_MODEL : EDIT_MODEL;
       } else if (String(c.start_prompt || "").startsWith(START_MARK)) { // made from the picture she started with
-        const u = await signed("scene-pictures", refPath(uid, c.id)); if (!u) return out({ error: "Upload your starting picture again in part A, then tap Try her on." });
+        const u = await signed("scene-pictures", refPath(uid, c.id)); if (!u) return out({ error: "Upload your starting picture again in part A, then tap Create." });
         images = [u]; model = a.quality === "gpt" ? GPT_MODEL : EDIT_MODEL;
       }
     } else if (mode === "change" || mode === "sheet") {
