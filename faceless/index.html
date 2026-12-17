@@ -221,11 +221,76 @@ footer{line-height:1.8}
 @media(max-width:1000px){.hero{gap:30px}.proof{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:860px){section{padding:52px 0}.hero{padding:26px 0 46px}.assistant,.promise{grid-template-columns:1fr}.hero .screen{max-width:420px;justify-self:start}.proof .clip video{aspect-ratio:9/16}}
 @media(max-width:560px){.wrap{padding:0 18px}.top{gap:8px}.brand span{font-size:12px}.top a.login{font-size:11px;padding:7px 10px}.pains,.proof,.outs{grid-template-columns:1fr}.hero .screen{max-width:330px;justify-self:center}.btn{width:100%}.final-cta .btn{width:auto}.proof .clip video{aspect-ratio:4/5}.assistant{padding:24px}.offer .price{font-size:66px}.pains .pain,.out{padding:20px}}
+
+/* Premium studio depth: warm ivory, rose, plum and restrained champagne accents. */
+:root{--ivory:#fcf8f3;--plum:#361b40;--deep-plum:#26122d;--rose:#9a2369;--champagne:#d7b581;--line:#e4d6df;--void:#fbf7f3}
+body{background:radial-gradient(ellipse 46rem 40rem at 90% 5%,rgba(184,87,142,.17),transparent 75%),radial-gradient(ellipse 35rem 25rem at 15% 0%,rgba(215,181,129,.20),transparent 72%),#fbf7f3}
+.top{margin-top:14px;padding:13px 15px;border:1px solid rgba(255,255,255,.96);border-radius:18px;background:linear-gradient(135deg,rgba(255,255,255,.88),rgba(254,244,250,.68));box-shadow:0 6px 28px rgba(54,27,64,.055),inset 0 1px 0 #fff}
+.brand{gap:11px}
+.brand img{width:42px;height:42px;object-fit:contain;border-radius:10px}
+.brand span{color:#321839;letter-spacing:.04em;font-size:15px;font-weight:800}
+.top a.login{border-color:#cfbdce;background:rgba(255,255,255,.8);color:#553350;box-shadow:0 2px 5px rgba(52,24,62,.04);padding:9px 15px}
+.hero{position:relative;isolation:isolate;align-items:center;padding-top:58px;padding-bottom:82px;gap:56px}
+.hero::before{content:"";position:absolute;z-index:-1;pointer-events:none;right:-6%;top:1%;width:63%;height:95%;background:radial-gradient(ellipse at 52% 45%,rgba(138,39,102,.26),rgba(233,188,213,.22) 42%,transparent 69%);filter:blur(12px)}
+.hero h1 em{color:#8f1a5f;background:linear-gradient(125deg,#5d235e 3%,#ae306f 65%,#92326e);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.hero .screen{position:relative;overflow:hidden;background:linear-gradient(135deg,#fffdfb,#f9eff6);border:1px solid rgba(253,244,239,.94);border-radius:20px;box-shadow:0 34px 75px -21px rgba(64,24,62,.45),0 8px 24px rgba(65,25,56,.11),inset 0 1px 0 #fff}
+.hero-media{position:relative;isolation:isolate;display:grid;place-items:center;width:100%;max-width:484px;margin:auto;padding:12px;border:1px solid rgba(169,108,147,.34);border-radius:34px;background:linear-gradient(145deg,rgba(255,255,255,.76),rgba(231,202,222,.42) 48%,rgba(255,250,242,.64));box-shadow:0 18px 65px -25px rgba(84,34,69,.35),inset 0 1px 0 #fff}
+.hero-media::before{content:"";position:absolute;z-index:-1;inset:-16px -20px -18px 32px;transform:rotate(3deg);border:1px solid rgba(190,142,109,.30);border-radius:40px;background:linear-gradient(155deg,rgba(255,245,225,.16),rgba(211,155,191,.12))}
+.hero-media::after{content:"";position:absolute;pointer-events:none;z-index:-1;right:-33px;top:-28px;width:130px;height:130px;border:1px solid rgba(180,132,79,.40);border-radius:50%;box-shadow:0 0 0 10px rgba(201,155,100,.06),0 0 0 20px rgba(201,155,100,.04)}
+.hero .screen .sheet{background:linear-gradient(145deg,#fffdfa,#f5eaf3)}
+.hero .say span{background:linear-gradient(140deg,#fff,#f2e6ef);box-shadow:0 2px 4px rgba(65,25,56,.06)}
+.btn{background:linear-gradient(132deg,#4e1b53,#8f1a5f 55%,#b83e82);border:1px solid rgba(255,255,255,.28);box-shadow:0 5px 0 #341039,0 14px 28px rgba(109,34,83,.28),inset 0 1px 0 rgba(255,255,255,.23)}
+.btn:hover{box-shadow:0 7px 0 #341039,0 18px 36px rgba(109,34,83,.34),inset 0 1px 0 rgba(255,255,255,.23)}
+.band{position:relative;background:radial-gradient(ellipse at 95% 0%,rgba(196,136,178,.22),transparent 47%),linear-gradient(145deg,#f8eef4 0%,#f4e9f0 56%,#ebdae8 100%);border-color:#e7d5e3;box-shadow:inset 0 1px 0 rgba(255,255,255,.8),inset 0 -1px 0 rgba(255,255,255,.7)}
+.pains{gap:18px}
+.pain,.out,.panel{position:relative;overflow:hidden;background:linear-gradient(155deg,#fffdfa 0%,#fff 47%,#f8eff5 100%);border:1px solid rgba(165,112,151,.23);box-shadow:0 14px 30px -18px rgba(73,30,62,.29),0 3px 9px rgba(75,35,71,.05),inset 0 1px 0 #fff}
+.pain{padding:26px 25px 26px 29px}
+.pain::before{content:"";position:absolute;left:0;top:18px;bottom:18px;width:3px;border-radius:0 4px 4px 0;background:linear-gradient(#e1bd91,#9c3978)}
+.reassure{color:#55264e}
+.showcase{position:relative;isolation:isolate;overflow:hidden;color:#fff7fb;background:radial-gradient(ellipse at 87% 3%,rgba(182,72,132,.53),transparent 44%),radial-gradient(ellipse at 2% 98%,rgba(118,68,124,.52),transparent 42%),linear-gradient(137deg,#28142f 0%,#3e1c49 54%,#501a47 100%);border-top:1px solid #8c597d;border-bottom:1px solid #a5788a;padding:78px 0}
+.showcase::before{content:"";position:absolute;z-index:-1;pointer-events:none;right:-130px;top:-145px;width:480px;height:480px;border:1px solid rgba(237,200,160,.16);border-radius:50%;box-shadow:0 0 0 30px rgba(235,195,161,.039),0 0 0 61px rgba(235,195,161,.023)}
+.showcase .eyebrow{color:#f1d3a7}
+.showcase .section-intro{color:#eddae8}
+.showcase .proof{gap:18px;margin-top:30px}
+.showcase .clip{background:linear-gradient(145deg,#fffdfa,#f8eef6);color:#281b2e;border:1px solid rgba(237,206,225,.75);box-shadow:0 15px 35px rgba(12,3,15,.30),0 1px 0 rgba(255,255,255,.65);border-radius:18px}
+.showcase .clip video{border-bottom:1px solid rgba(109,47,96,.20)}
+.showcase .clip .cap{min-height:136px}
+.showcase .clip .cap span{color:#6d5b6b}
+#how .steps{gap:18px;margin-top:30px}
+#how .step{position:relative;border:1px solid rgba(149,75,123,.19);border-radius:18px;padding:24px 24px 25px;background:linear-gradient(145deg,#fff,#f9eff5);box-shadow:0 15px 30px -22px rgba(67,26,65,.40),inset 0 1px 0 #fff}
+#how .step::before{display:inline-flex;align-items:center;justify-content:center;min-width:48px;height:48px;border-radius:14px;padding:0 10px;background:linear-gradient(145deg,#57265b,#9f447d);color:#fff;font-size:19px;box-shadow:0 5px 12px rgba(92,36,84,.23),inset 0 1px 0 rgba(255,255,255,.22);margin-bottom:16px}
+#how .step b{margin-bottom:8px}
+.assistant{position:relative;isolation:isolate;overflow:hidden;border:1px solid #a77499;background:radial-gradient(ellipse 70% 100% at 96% 0,#a34580 0%,transparent 68%),radial-gradient(ellipse at 0% 100%,#653764,transparent 55%),linear-gradient(145deg,#2d1638,#56204e);box-shadow:0 28px 55px -22px rgba(46,14,50,.5),inset 0 1px 0 rgba(255,255,255,.18)}
+.assistant::before{content:"";position:absolute;z-index:-1;inset:12px;border:1px solid rgba(245,212,181,.18);border-radius:16px;pointer-events:none}
+.assistant .guide{border:1px solid rgba(255,255,255,.8);background:linear-gradient(140deg,#fffdfb,#f3e5f0);box-shadow:0 18px 35px rgba(32,8,34,.25),inset 0 1px 0 #fff}
+.guide .prompt{border:1px solid rgba(163,103,148,.13);background:linear-gradient(140deg,#fff,#eee1ed);box-shadow:0 3px 7px rgba(62,24,57,.06)}
+#possibilities .out{border-radius:19px;padding:27px}
+#possibilities .out::before{content:"";position:absolute;top:0;left:26px;width:46px;height:3px;border-radius:0 0 4px 4px;background:linear-gradient(90deg,#bc8c56,#8f1a5f)}
+#possibilities .out:nth-child(3),#possibilities .out:nth-child(4){background:linear-gradient(145deg,#fffdfb,#f3e4ef)}
+#series{color:#fff;background:radial-gradient(ellipse at 94% 0,rgba(173,75,135,.62),transparent 55%),linear-gradient(135deg,#371940,#672451);border-color:#9b698b;box-shadow:inset 0 1px 0 rgba(255,255,255,.18),inset 0 -1px 0 rgba(255,255,255,.13)}
+#series .eyebrow{color:#f1d4a9}
+#series .section-intro{color:#f3e1ec}
+#series .taps span{color:#fff4fa;background:rgba(255,255,255,.10);border-color:rgba(246,221,237,.29);box-shadow:0 3px 0 rgba(26,7,26,.24)}
+#series .taps span.on{background:linear-gradient(145deg,#ffefdb,#f0c9de);color:#552348;box-shadow:0 3px 0 rgba(26,7,26,.24)}
+.two>.panel:nth-child(2){background:linear-gradient(145deg,#fffdfb,#f0dfec);border-color:rgba(143,26,95,.28);box-shadow:0 18px 30px -22px rgba(83,29,72,.35),inset 0 1px 0 #fff}
+.promise{border:1px solid #d8bd99;background:radial-gradient(ellipse at 5% 0%,rgba(237,211,174,.35),transparent 66%),linear-gradient(145deg,#fffdf8,#f8edf4);box-shadow:0 15px 30px -20px rgba(80,38,70,.31),inset 0 1px 0 #fff}
+.promise .eyebrow{color:#94632d}
+.offer{position:relative;isolation:isolate;border:1px solid rgba(218,171,193,.5);background:radial-gradient(ellipse at 96% 0%,rgba(168,67,130,.68),transparent 53%),radial-gradient(ellipse at 2% 100%,rgba(130,68,139,.50),transparent 55%),linear-gradient(145deg,#31163b,#5f1c53);box-shadow:0 35px 65px -24px rgba(64,21,61,.58),0 3px 0 #321234,inset 0 1px 0 rgba(255,255,255,.24)}
+.offer::before{content:"";position:absolute;z-index:-1;inset:11px;border:1px solid rgba(239,206,161,.22);border-radius:16px;pointer-events:none}
+.offer .price{color:#f5d7a9;text-shadow:0 4px 15px rgba(27,7,25,.25)}
+.offer .btn{background:linear-gradient(135deg,#fffdf8,#f5dfeb);border:1px solid #fff;box-shadow:0 5px 0 #381437,0 15px 26px rgba(20,5,25,.30),inset 0 1px 0 #fff}
+#faq details{background:rgba(255,253,252,.53);border:1px solid rgba(159,103,143,.19);border-radius:13px;padding:17px 19px;margin-top:10px;box-shadow:0 4px 10px rgba(66,24,60,.035)}
+#faq details[open]{background:#fffafc;box-shadow:0 7px 20px rgba(66,24,60,.07)}
+.final-cta{background:radial-gradient(ellipse at 50% 0%,#f8e6f0,transparent 67%),linear-gradient(145deg,#f8e8ed,#e9d1e3);border-top:1px solid #e2c9dc}
+footer{background:#fbf7f3}
+@media(max-width:860px){.hero{gap:34px;padding-top:38px;padding-bottom:58px}.hero-media{margin:0 auto;max-width:440px}.hero::before{width:100%;height:64%;top:auto;bottom:-1%;right:0}.showcase{padding:54px 0}.showcase .clip .cap{min-height:0}.brand img{width:37px;height:37px}}
+@media(max-width:560px){.top{border-radius:14px;padding:9px 11px;margin-top:10px}.brand span{font-size:12px}.brand img{width:31px;height:31px;border-radius:8px}.brand{gap:7px}.top a.login{padding:7px 9px;font-size:10px;white-space:nowrap}.hero-media{max-width:349px;padding:9px;border-radius:27px}.hero-media::before{inset:-9px -10px -11px 19px;border-radius:31px}.hero-media::after{right:-10px;top:-12px;width:65px;height:65px}.hero .screen{max-width:none}.pain{padding:22px}.showcase::before{right:-250px}.showcase .proof{gap:16px}.assistant::before,.offer::before{inset:7px}.assistant{padding:26px 22px}.assistant .guide{padding:18px}.offer{padding:32px 19px}.offer::before{border-radius:18px}.offer .list{font-size:14px}#faq details{padding:15px}}
+
 </style></head>
 <body>
 <div class="wrap">
   <header class="top">
-    <a class="brand" href="/faceless/"><span>Dream Cast Studio</span></a>
+    <a class="brand" href="/faceless/"><img src="/images/dream-cast-icon.png" alt="" width="42" height="42"><span>Dream Cast Studio</span></a>
     <a class="login" href="/hq/">Member login</a>
   </header>
   <div class="hero">
@@ -240,14 +305,14 @@ footer{line-height:1.8}
       </div>
       <p class="micro">No mandatory monthly studio subscription. AI generation credits are purchased separately.</p>
     </div>
-    <div class="screen" aria-label="A reel made with Dream Cast">
+    <div class="hero-media"><div class="screen" aria-label="A reel made with Dream Cast">
       <video src="/faceless/vid/hero.mp4" poster="/faceless/vid/hero.jpg" autoplay muted loop playsinline controls aria-label="Simone, an AI character, walks down a gold ballroom staircase in a champagne gown"></video>
       <div class="sheet" style="padding-top:14px">
         <div class="hi" style="margin-top:0">Six shots. One recognizable character.</div>
         <div class="muted" style="font-size:14px">Simone is an original AI character, created with Dream Cast Studio.</div>
         <div class="say"><span>Design once</span><span>Choose a look</span><span>Make it move</span></div>
       </div>
-    </div>
+    </div></div>
   </div>
 </div>
 
@@ -266,7 +331,7 @@ footer{line-height:1.8}
   </div>
 </section>
 
-<section>
+<section class="showcase">
   <div class="wrap">
     <span class="eyebrow">Real creations from Dream Cast Studio</span>
     <h2>Imagine what you could create.</h2>
