@@ -498,7 +498,7 @@ ${JSON.stringify(PICKS)}`}`;
         : { prompt, first_frame_url: u, ...(lock ? { last_frame_url: u } : {}), aspect_ratio: "9:16", resolution: "720p", duration: secs, generate_audio: talk };
       job.shoot_id = shoot.id; job.title = shoot.title; job.source_path = shoot.picture_path; job.changes = clip(a.motion, 600) || null; job.category = veo ? "veo" : talk ? "seedance_sound" : "lite";
     } else if (mode === "outfit") {
-      if (!c.sheet_path) return out({ error: `${c.name} needs a character sheet first (1 · My cast).` });
+      if (!c.sheet_path) return out({ error: `${c.name} needs a character sheet first (tap My cast).` });
       const u = await signed("character-sheets", c.sheet_path); if (!u) return out({ error: "Couldn't reach the character sheet. Tap again." });
       const faces = await closeUps(a.faces), body = faces.length && /^[0-9a-f]{12}$/.test(String(a.faces || "")) ? await signed("character-sheets", `${uid}/ready2-${c.id}-${a.faces}-full`) : null;
       images = body ? [body, ...faces] : [...faces, u]; const outfit = clip(a.outfit, 400), color = clip(a.color, 40); let own = false, orig = "";
@@ -546,7 +546,7 @@ ${JSON.stringify(PICKS)}`}`;
         const u = await signed("scene-pictures", c.face_path!); if (!u) return out({ error: "Couldn't reach your photo. Tap again." });
         images = [u]; model = a.quality === "gpt" ? GPT_MODEL : EDIT_MODEL;
       } else if (String(c.start_prompt || "").startsWith(START_MARK)) { // made from the picture she started with
-        const u = await signed("scene-pictures", refPath(uid, c.id)); if (!u) return out({ error: "Upload your starting picture again in part A, then tap Try her on." });
+        const u = await signed("scene-pictures", refPath(uid, c.id)); if (!u) return out({ error: "Upload your starting picture again in part A, then tap Create." });
         images = [u]; model = a.quality === "gpt" ? GPT_MODEL : EDIT_MODEL;
       }
     } else if (mode === "change" || mode === "sheet") {
