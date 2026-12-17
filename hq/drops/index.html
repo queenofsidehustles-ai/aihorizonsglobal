@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dream Cast Scene Drops</title>
+<script>location.replace("../#ready")/* this page joined Tap & Go on Dec 17, 2026. Its pictures, videos and words stay here. */</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,600;6..96,800&family=Manrope:wght@400;600;700&display=swap">
 <script>if(/\.pages\.dev$/.test(location.hostname)) document.write('<script src="../test-video.js?v=1"><\/script>')</script>
@@ -175,7 +176,7 @@ const C=[
  ["Berry Holiday Lip","deep berry liner with cherry-red gloss, festive gold earrings, close-up portrait, warm holiday bokeh."],
  ["Swatch Flat Lay","overhead flat lay of four lip liners and four glosses on a marble tray, matching swatches on her inner forearm."],
  ["Before & After Lips","two-panel close-up of the same lips: left bare and natural, right finished with a glossy liner combo."]]},
-{id:"luxury-era",name:"Luxury Era",cls:"lux",badge:"Starring Simone",sub:"Penthouses, yachts, private jets. The life people want to step into, and the content brands pay for.",
+{id:"luxury-era",name:"Luxury Era",cls:"lux",badge:"For any character",sub:"Penthouses, yachts, private jets. The life people want to step into, and the content brands pay for.",
  icon:'<svg viewBox="0 0 100 100" fill="none" stroke="#fff" stroke-width="3"><path d="M20 40l12-16h36l12 16-30 40z" fill="rgba(232,194,122,.25)"/><path d="M20 40h60M38 24l-6 16 18 40 18-40-6-16"/></svg>',
  items:[
  ["Evening Glam in Luxury Kitchen","elegant evening dress and gold jewelry, leaning on the marble island of a luxury modern kitchen at night, warm pendant lights, a glass of wine, confident smile.",0,0,"She turns to the camera with a confident smile and lifts her glass."],
@@ -347,7 +348,7 @@ function render(){
   $("#view").innerHTML=`<div class="bar" id="catTop"><div><h2>${esc(cur.name)}</h2><p class="sub">${esc(cur.sub)}</p></div>${shown.length?'<button class="btn" id="showBtn">Show mode</button>':''}${BR&&BR.isHost&&BR.isHost()&&BR.make&&cur.items.some(it=>!sampleOf(it))?`<button class="btn ghost" id="sampleBtn">⭐ Host: make sample pictures (${cur.items.filter(it=>!sampleOf(it)).length})</button>`:''}${isH()?`<button class="btn ghost" data-peek="1" type="button">${peek?"← Back to my pictures":"👁 See what members start with"}</button>`:''}</div>
   <div class="grid">${cur.items.map(card).join("")}</div>
   <p class="row upcat" style="margin:18px 0 0"><button class="btn ghost" data-up="1" type="button">↑ All collections</button><button class="btn" data-nextcat="1" type="button">Next: ${esc(nextCat().name)} →</button></p>
-  ${shown.length<cur.items.length?'<div class="note">These tiles are waiting for Simone. Copy scene into Dream Cast for the picture, then Copy motion into Flow with that picture to bring her to life.</div>':''}`;
+  ${shown.length<cur.items.length?'<div class="note">Every scene here works with any character in your cast. Pick who is in the shoot at the top, then tap <b>Make it here</b>.</div>':''}`;
 }
 function nextCat(){ return C[(C.indexOf(cur)+1)%C.length]; }
 function go(id){cur=C.find(c=>c.id===id)||C[0];render();}

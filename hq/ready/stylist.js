@@ -8,7 +8,7 @@ const mic=()=>window.SpeechRecognition||window.webkitSpeechRecognition;
 // What each video's clothes are for. "sleep" and "polo" keep the outfits written for them.
 const KIND={ lounge:["lounge"],casual:["casual"],smart:["smart"],evening:["evening"],sport:["sport"],beach:["beach"],church:["church"],winter:["winter"],festive:["festive"],print:["print"] };
 const ONLY={ "shopping-day":"casual","nail-day":"casual","date-night":"evening","heels-off":"evening","girls-night":"evening" };
-const tagsFor=(m,i)=>KIND[(m.men&&m.men[i])||ONLY[m.id]]||[];
+const tagsFor=(m,i)=>KIND[(m.men&&m.men[i])||(m.wear&&m.wear[i])||ONLY[m.id]]||[];
 // ---- each character's style card: kept in the database, and on this device in case it can't be reached
 const blank=()=>({ styles:[],coverage:0,colors:"",avoid:"",seen:[],liked:[] }), cards={}, timers={}; let hidden=null, review=false; // review: the host is checking looks, so each one has a Take out button
 const slot=c=>"dc_style_"+(me&&me.id||"")+"_"+c.id;
@@ -35,7 +35,7 @@ function match(text,o){ const t=(text||"").toLowerCase().replace(/\b(?:gym )?wor
   const got=[], sty={}, main={}, form={}; while(got.length<(o.n||6) && S.length){ let b=0, bn=-1e9; S.forEach((x,i)=>{ const v=x.n-(o.style?0:(sty[x.l.s]||0)*(want[x.l.s]||k.styles.includes(x.l.s)?1.2:3.5))-(cols.size?0:(main[x.l.c[0]]||0)*3)-(form[x.l.k.split(" ")[0]]||0)*1.6; if(v>bn){ bn=v; b=i; } }); const x=S.splice(b,1)[0].l; sty[x.s]=(sty[x.s]||0)+1; main[x.c[0]]=(main[x.c[0]]||0)+1; form[x.k.split(" ")[0]]=(form[x.k.split(" ")[0]]||0)+1; got.push(x); }
   return got; }
 // Surprise me: a library look that suits this video and that this character hasn't had. When she's had them all, the oldest come round again.
-async function surprise(c,m,i,man,sh){ const tags=tagsFor(m,i); if(!tags.length) return null; const [k]=await Promise.all([card(c),hid()]); const P=shelf("",{ shelf:sh, card:k, tags, calm:m.c==="faith"||m.c==="biz" }).list.filter(l=>!k.seen.includes(l.id)), l=P[0]||match("",{ man, card:k, tags, calm:m.c==="faith"||m.c==="biz", n:1 })[0]; if(l) sawIt(c,[l]); return l?slim(l):null; }
+async function surprise(c,m,i,man,sh){ const tags=tagsFor(m,i); if(!tags.length) return null; const [k]=await Promise.all([card(c),hid()]); const P=shelf("",{ shelf:sh, card:k, tags, calm:m.c==="faith"||m.c==="biz" }).list, fresh=P.filter(l=>!k.seen.includes(l.id)), old=P.length>3?P.slice().sort((a,b)=>k.seen.indexOf(a.id)-k.seen.indexOf(b.id)):[], l=fresh[0]||old[0]||match("",{ man, card:k, tags, calm:m.c==="faith"||m.c==="biz", n:1 })[0]; if(l) sawIt(c,[l]); return l?slim(l):null; }
 // ---- the Closet's real photos come first. Reads the request the same way the library does, and says which ones fit it exactly and which are close.
 function shelf(text,o){ const t=(text||"").toLowerCase().replace(/\b(?:gym )?work(?:ing)?[ -]?outs?\b/g,"gym"), k=o.card||blank(), want={}, occ={}; WORDS.forEach(([r,v])=>{ if(r.test(t)){ if(v.s) want[v.s]=7; if(v.s2) want[v.s2]=want[v.s2]||4; if(v.o) occ[v.o]=1; } });
   const cols=colorsIn(t), fav=colorsIn((k.colors||"").toLowerCase()), noCols=colorsIn((k.avoid||"").toLowerCase()), no=(k.avoid||"").toLowerCase().match(/[a-z]{3,}/g)||[], words=(t.match(/[a-z]{3,}/g)||[]).filter(w=>!SKIP.test(w)&&!cols.has(w)&&!SHADES[w]&&!/^hot|baby|sky$/.test(w)), cov=/modest|cover(ed)? up|conservative|church/.test(t)?1:k.coverage||0, topic=Object.keys(want).length||Object.keys(occ).length, must=!t&&o.tags&&o.tags.length?new Set(o.tags):null;
