@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Dream Cast Studio · Try the demo</title>
+<meta name="description" content="Click through Dream Cast Studio with a sample character. Nothing here costs anything: every button shows a ready-made sample result.">
+<meta property="og:title" content="Try the Dream Cast Studio demo">
+<meta property="og:description" content="Tap through the studio with a sample character: make her, put her in scenes, try on outfits, make videos and plan a mini series.">
+<meta property="og:image" content="https://aihorizonsglobal.com/hq/media/ready/coffee-run.jpg">
+<meta name="robots" content="noindex">
+<link rel="icon" href="/images/dream-cast-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@1,600&family=Sora:wght@400;600;700;800&display=swap">
+<style>
+:root{--cream:#fbf7f2;--ink:#2a1438;--muted:#6d5a72;--line:#e6e0e4;--plum:#4a1650;--berry:#a81f6e;--gold:#8a6410;--grad:linear-gradient(135deg,#4a1650,#a81f6e)}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--cream);color:var(--ink);font:15px/1.6 "Sora",system-ui,sans-serif;padding-bottom:90px}
+a{color:var(--berry)}
+img,video{display:block;max-width:100%}
+.demo-bar{position:sticky;top:0;z-index:20;background:#2a1438;color:#fff;font-size:13px;padding:8px 14px;display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;text-align:center}
+.demo-bar b{color:#f4d58d}
+.demo-bar a{color:#f4d58d;font-weight:700}
+header{max-width:1040px;margin:0 auto;padding:18px 16px 4px;display:flex;align-items:center;gap:12px}
+header img{width:44px;height:44px;border-radius:12px}
+header .nm{font-weight:800;font-size:17px}header .nm small{display:block;font-weight:400;color:var(--muted);font-size:12px}
+nav.tabs{max-width:1040px;margin:8px auto 0;padding:0 12px;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+nav.tabs::-webkit-scrollbar{display:none}
+nav.tabs a{flex:none;text-decoration:none;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:999px;padding:7px 13px;font-size:13px;font-weight:600;white-space:nowrap}
+nav.tabs a[aria-current="page"]{color:#fff;background:var(--grad);border-color:var(--berry)}
+main{max-width:1040px;margin:0 auto;padding:10px 16px}
+section[hidden]{display:none}
+.hero{padding:18px 0 6px}
+.eyebrow{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--gold)}
+h1{font:italic 600 clamp(28px,5vw,42px)/1.15 "Playfair Display",Georgia,serif;margin:6px 0 6px;color:var(--plum)}
+h2{font-size:18px;margin:22px 0 8px}
+.lead{color:var(--muted);margin:0 0 10px;max-width:680px}
+.panel{background:#fff;border:1px solid var(--line);border-radius:18px;padding:16px 18px;margin:14px 0;box-shadow:0 10px 24px rgba(36,26,43,.07)}
+.doors{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+.door{display:flex;flex-direction:column;gap:4px;text-decoration:none;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:18px;padding:16px;box-shadow:0 6px 16px rgba(36,26,43,.06);transition:transform .15s}
+.door:hover{transform:translateY(-2px);border-color:var(--berry)}
+.door .k{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--gold)}
+.door b{font-size:17px}.door span{color:var(--muted);font-size:13.5px}
+.door .go{color:var(--berry);font-weight:700;margin-top:auto;padding-top:6px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 4px}
+.chip{font:600 13.5px "Sora",sans-serif;color:var(--ink);background:#fff;border:1px solid #d9cfd6;box-shadow:0 2px 0 #d9cfd6;border-radius:999px;padding:8px 14px;cursor:pointer}
+.chip[aria-pressed="true"]{color:#fff;background:var(--grad);border-color:var(--berry);box-shadow:0 1px 0 #2f0d33,0 6px 14px rgba(74,22,80,.28)}
+.sw{width:30px;height:30px;padding:0;border-radius:50%}
+.sw[aria-pressed="true"]{outline:3px solid var(--berry);outline-offset:2px}
+.q{font-weight:700;margin:14px 0 2px}
+.btn{display:inline-flex;align-items:center;gap:6px;font:700 15px "Sora",sans-serif;color:#fff;background:var(--grad);border:0;border-radius:14px;padding:12px 20px;cursor:pointer;text-decoration:none;box-shadow:0 3px 0 #2f0d33,0 8px 18px rgba(74,22,80,.25)}
+.btn:active{transform:translateY(2px);box-shadow:0 1px 0 #2f0d33}
+.btn.ghost{color:#8f1a5f;background:#fff;border:1px solid #d9cfd6;box-shadow:0 2px 0 #d9cfd6}
+.btn.sm{font-size:13px;padding:8px 12px;border-radius:11px}
+.btn[disabled]{opacity:.55;cursor:wait}
+.tiny{font-size:12.5px;color:var(--muted)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.tile{background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden;box-shadow:0 6px 16px rgba(36,26,43,.06);display:flex;flex-direction:column}
+.tile img,.tile video{width:100%;aspect-ratio:2/3;object-fit:cover;background:#eee}
+.tile .cap{padding:9px 10px;font-size:13px;display:flex;flex-direction:column;gap:6px}
+.tile .cap b{font-size:13.5px}
+.tile.pick{cursor:pointer;border-width:2px}
+.tile.pick[aria-pressed="true"]{border-color:var(--berry);box-shadow:0 10px 24px rgba(74,22,80,.2)}
+.result{display:grid;grid-template-columns:minmax(0,320px) 1fr;gap:18px;align-items:start}
+@media(max-width:640px){.result{grid-template-columns:1fr}}
+.result img,.result video{width:100%;border-radius:16px;aspect-ratio:2/3;object-fit:cover}
+.making{display:flex;flex-direction:column;align-items:center;gap:10px;padding:26px 10px;text-align:center}
+.bar{width:min(320px,90%);height:10px;border-radius:999px;background:#efe6ec;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--grad);transition:width .2s linear}
+.tina{display:flex;gap:10px;align-items:flex-start;background:#fff6fb;border:1px solid #f1d3e4;border-radius:16px;padding:12px 14px;margin:12px 0}
+.tina .av{flex:none;width:36px;height:36px;border-radius:50%;background:var(--grad);color:#fff;display:grid;place-items:center;font-size:18px}
+.tina p{margin:0}
+.badge{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.06em;color:#fff;background:var(--berry);padding:3px 8px;border-radius:999px}
+.sheet{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}
+.sheet img{border-radius:12px;aspect-ratio:2/3;object-fit:cover;width:100%}
+.ep{display:grid;grid-template-columns:90px 1fr;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.ep img{width:90px;aspect-ratio:2/3;object-fit:cover;border-radius:10px}
+.caption{background:#fbf9fa;border:1px dashed #d9cfd6;border-radius:12px;padding:10px 12px;font-size:13.5px;white-space:pre-line}
+.modal{position:fixed;inset:0;z-index:50;background:rgba(20,8,24,.8);display:grid;place-items:center;padding:16px}
+.modal[hidden]{display:none}
+.modal .box{background:#fff;border-radius:20px;max-width:420px;width:100%;padding:12px;position:relative}
+.modal video{width:100%;max-height:72vh;border-radius:14px;background:#000}
+.modal .x{position:absolute;top:-12px;right:-12px;width:36px;height:36px;border-radius:50%;border:0;background:#fff;font-size:20px;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.3)}
+.modal .ttl{font-weight:700;margin:8px 4px 2px}
+.cta{position:fixed;left:0;right:0;bottom:0;z-index:30;background:#fff;border-top:1px solid var(--line);padding:10px 14px;display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap;box-shadow:0 -8px 24px rgba(36,26,43,.08)}
+.cta span{font-size:13.5px;color:var(--muted)}
+.toast{position:fixed;left:50%;bottom:86px;transform:translateX(-50%);background:#2a1438;color:#fff;padding:10px 16px;border-radius:12px;font-size:13.5px;z-index:60;max-width:90vw;text-align:center}
+.toast[hidden]{display:none}
+.lock{position:relative}
+.lock::after{content:"Members only";position:absolute;top:8px;left:8px;font-size:10.5px;font-weight:700;background:rgba(42,20,56,.82);color:#fff;padding:3px 7px;border-radius:999px}
+</style></head>
+<body>
+
+<div class="demo-bar"><span>✨ <b>Demo mode.</b> Tap anything. Nothing here costs a thing: every button shows a sample result made earlier.</span><a href="#" data-buy>Get the real studio →</a></div>
+
+<header><img src="/images/dream-cast-icon.png" alt=""><div class="nm">Dream Cast Studio<small>Sample member: “Nia”, a made-up AI character</small></div></header>
+
+<nav class="tabs" id="tabs">
+  <a href="#home">🏠 Home</a>
+  <a href="#builder">1 · Make your character</a>
+  <a href="#scenes">2 · Make pictures</a>
+  <a href="#closet">👗 Closet</a>
+  <a href="#ready">🎬 Tap &amp; Go videos</a>
+  <a href="#creations">3 · Make it move</a>
+  <a href="#story">4 · Story Room</a>
+</nav>
+
+<main>
+
+<!-- HOME -->
+<section data-pane="home">
+  <div class="hero"><div class="eyebrow">● Welcome to the demo</div><h1>Where do you want to start?</h1>
+  <p class="lead">This is what members see when they log in. Tap any step. In the real studio each one makes a brand new picture or clip of <i>your</i> character. Here, you'll see samples so you can feel how it works.</p></div>
+  <div class="tina"><div class="av">💁🏾‍♀️</div><p><b>Dramatina:</b> Hi! I'm the studio guide. Start with Step 1 and I'll walk you through it, one tap at a time.</p></div>
+  <div class="doors">
+    <a class="door" href="#builder"><span class="k">Step 1</span><b>Make your character</b><span>Design her by tapping. No prompts to write. Her face is saved for every picture.</span><span class="go">Start here →</span></a>
+    <a class="door" href="#scenes"><span class="k">Step 2</span><b>Make pictures</b><span>Pick a place, tap Make it. She appears in it, same face every time.</span><span class="go">Open scenes →</span></a>
+    <a class="door" href="#closet"><span class="k">Your wardrobe</span><b>👗 Shop the Closet</b><span>Browse outfits, pick a look, and put your character in it.</span><span class="go">Open the Closet →</span></a>
+    <a class="door" href="#ready"><span class="k">One tap</span><b>Tap &amp; Go videos</b><span>Pick a moment like Coffee Run or Birthday Dinner. The outfit, place and action are already written.</span><span class="go">Pick a video →</span></a>
+    <a class="door" href="#creations"><span class="k">Step 3</span><b>Make it move</b><span>Under any picture, tap Make it move. The clip lands right next to it.</span><span class="go">Open my creations →</span></a>
+    <a class="door" href="#story"><span class="k">Step 4</span><b>Plan a mini series</b><span>Tap your choices in the Story Room and get the story, the cast and every episode.</span><span class="go">Open Story Room →</span></a>
+  </div>
+</section>
+
+<!-- BUILDER -->
+<section data-pane="builder" hidden>
+  <div class="hero"><div class="eyebrow">● Step 1</div><h1>Make your character</h1><p class="lead">Tap your choices. Members can also start from their own photo to make a twin of themselves.</p></div>
+  <div class="panel" id="bForm">
+    <div class="q">Who are we making?</div>
+    <div class="chips" data-group="who"><button class="chip" aria-pressed="true">A made-up avatar</button><button class="chip">A twin of me (from my photo)</button></div>
+    <div class="q">Skin tone</div>
+    <div class="chips" data-group="skin">
+      <button class="chip sw" style="background:#f1d3b8" aria-label="Light"></button><button class="chip sw" style="background:#d9a77c" aria-label="Medium light"></button><button class="chip sw" style="background:#a86b42" aria-label="Medium"></button><button class="chip sw" style="background:#7a4a2c" aria-label="Medium deep" aria-pressed="true"></button><button class="chip sw" style="background:#4b2c1b" aria-label="Deep"></button>
+    </div>
+    <div class="q">Hair</div>
+    <div class="chips" data-group="hair"><button class="chip" aria-pressed="true">Sleek ponytail</button><button class="chip">Box braids</button><button class="chip">Big curls</button><button class="chip">Bob</button><button class="chip">Locs</button></div>
+    <div class="q">Body</div>
+    <div class="chips" data-group="body"><button class="chip">Slim</button><button class="chip" aria-pressed="true">Curvy</button><button class="chip">Plus size</button><button class="chip">Athletic</button></div>
+    <div class="q">Her vibe</div>
+    <div class="chips" data-group="vibe"><button class="chip" aria-pressed="true">Soft glam</button><button class="chip">Boss lady</button><button class="chip">Sporty</button><button class="chip">Cozy homebody</button></div>
+    <div class="q">Make it look real</div>
+    <div class="chips" data-group="real"><button class="chip" aria-pressed="true">Real skin texture</button><button class="chip">Phone camera look</button><button class="chip">Studio lighting</button></div>
+    <p style="margin-top:16px"><button class="btn" id="bGo">✨ Make her</button></p>
+  </div>
+  <div id="bOut"></div>
+</section>
+
+<!-- SCENES -->
+<section data-pane="scenes" hidden>
+  <div class="hero"><div class="eyebrow">● Step 2</div><h1>Put your character in a scene</h1><p class="lead">Pick a place and tap Make it. Same face, every picture.</p></div>
+  <div class="panel">
+    <div class="q">Where is she?</div>
+    <div class="chips" id="sPlaces"></div>
+    <p style="margin-top:14px"><button class="btn" id="sGo">📸 Make it</button></p>
+  </div>
+  <div id="sOut"></div>
+  <div class="panel"><b>Picture came out wrong? Tap the fix.</b><div class="chips" style="margin-top:8px"><button class="chip" data-fix>Her face changed</button><button class="chip" data-fix>Skin looks too smooth</button><button class="chip" data-fix>Hands look odd</button><button class="chip" data-fix>Make it brighter</button></div><p class="tiny">In the studio, one tap remakes the picture with the fix. In the demo it just shows you what happens.</p></div>
+</section>
+
+<!-- CLOSET -->
+<section data-pane="closet" hidden>
+  <div class="hero"><div class="eyebrow">● Your wardrobe</div><h1>Shop the Closet</h1><p class="lead">Members get 70+ outfits. Tap a look, then tap Put her in it. Two outfits are open in this demo.</p></div>
+  <div class="grid" id="cGrid"></div>
+  <p style="margin-top:14px"><button class="btn" id="cGo">👗 Put her in it</button></p>
+  <div id="cOut"></div>
+</section>
+
+<!-- TAP & GO -->
+<section data-pane="ready" hidden>
+  <div class="hero"><div class="eyebrow">● One tap</div><h1>Tap &amp; Go videos</h1><p class="lead">Pick a moment. The outfit, the place and what happens are already written. Members' characters star in it. Tap one to watch a real result.</p></div>
+  <div class="grid" id="rGrid"></div>
+</section>
+
+<!-- CREATIONS -->
+<section data-pane="creations" hidden>
+  <div class="hero"><div class="eyebrow">● Step 3</div><h1>My creations</h1><p class="lead">Everything you make lands here. Under any picture, tap <b>Make it move</b> for a short clip, or <b>Write caption</b> for a ready-to-post caption.</p></div>
+  <div class="grid" id="mGrid"></div>
+</section>
+
+<!-- STORY ROOM -->
+<section data-pane="story" hidden>
+  <div class="hero"><div class="eyebrow">● Step 4</div><h1>The Story Room</h1><p class="lead">Tap your choices and get a mini series: the story, the cast and every episode, ready to film.</p></div>
+  <div class="panel">
+    <div class="q">What kind of story?</div>
+    <div class="chips" data-group="genre"><button class="chip" aria-pressed="true">Friendship drama</button><button class="chip">Romance</button><button class="chip">Boss life</button></div>
+    <div class="q">Where does it happen?</div>
+    <div class="chips" data-group="where"><button class="chip" aria-pressed="true">Rooftop brunch</button><button class="chip">Beach villa</button><button class="chip">The city at night</button></div>
+    <div class="q">How many episodes?</div>
+    <div class="chips" data-group="eps"><button class="chip" aria-pressed="true">3 episodes</button><button class="chip">5 episodes</button></div>
+    <p style="margin-top:14px"><button class="btn" id="stGo">🎬 Write my series</button></p>
+  </div>
+  <div id="stOut"></div>
+</section>
+
+</main>
+
+<div class="cta"><span id="ctaTxt">Like it? Make your own character in the real studio.</span><a class="btn sm" href="#" data-buy>Get Dream Cast Studio</a></div>
+
+<div class="modal" id="vModal" hidden><div class="box"><button class="x" aria-label="Close" id="vClose">×</button><video id="vEl" controls playsinline preload="none"></video><div class="ttl" id="vTtl"></div><p class="tiny" style="margin:0 4px 4px">A real clip made in the studio by a member's character.</p></div></div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+// Demo only: this page makes no network calls of its own (no keys, no AI, no database).
+// Every result is a sample file that already sits on the site.
+(function(){
+const M = "/hq/media/ready/";
+const C = "/hq/media/closet/";
+const D = "/hq/drops/img/";
+const q = new URLSearchParams(location.search);
+const ref = (q.get("ref")||"").replace(/[^a-z0-9_-]/gi,"").slice(0,40);
+const promo = (q.get("promo")||"").replace(/[^a-z0-9_-]/gi,"").slice(0,40);
+
+// Buy buttons go to the sales page and keep the partner's ref (and promo) so the partner gets credit.
+const buyQ = new URLSearchParams(); if (ref) buyQ.set("ref", ref); if (promo) buyQ.set("promo", promo);
+const buyUrl = "/faceless/" + (buyQ.toString() ? "?" + buyQ : "") + "#join";
+document.querySelectorAll("[data-buy]").forEach(a => a.href = buyUrl);
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function toast(msg){ const t=$("#toast"); t.textContent=msg; t.hidden=false; clearTimeout(toast.t); toast.t=setTimeout(()=>t.hidden=true,3200); }
+
+// Tabs
+function show(){
+  const h = (location.hash||"#home").slice(1);
+  const pane = document.querySelector('section[data-pane="'+h+'"]') ? h : "home";
+  document.querySelectorAll("section[data-pane]").forEach(s => s.hidden = s.dataset.pane !== pane);
+  document.querySelectorAll("#tabs a").forEach(a => { if (a.getAttribute("href")==="#"+pane) a.setAttribute("aria-current","page"); else a.removeAttribute("aria-current"); });
+  const cur = document.querySelector('#tabs a[aria-current]'); if (cur) cur.scrollIntoView({block:"nearest",inline:"center"});
+  if (pane==="creations") drawCreations();
+  window.scrollTo(0,0);
+}
+addEventListener("hashchange", show);
+
+// Single-choice chip groups
+document.addEventListener("click", e => {
+  const c = e.target.closest(".chips[data-group] .chip"); if (!c) return;
+  c.parentElement.querySelectorAll(".chip").forEach(x => x.setAttribute("aria-pressed", x===c ? "true" : "false"));
+});
+const picked = g => { const b=document.querySelector('.chips[data-group="'+g+'"] [aria-pressed="true"]'); return b ? (b.textContent||b.getAttribute("aria-label")) : ""; };
+
+// Fake "making it" progress with Dramatina's status lines
+function making(out, lines, ms){
+  return new Promise(done => {
+    out.innerHTML = '<div class="panel making"><b id="mkMsg">'+esc(lines[0])+'</b><div class="bar"><i></i></div><span class="tiny">Demo: this is a sample, so it\'s quick. Real pictures take about a minute.</span></div>';
+    out.scrollIntoView({behavior:"smooth",block:"center"});
+    const bar = out.querySelector(".bar i"), msg = out.querySelector("#mkMsg"); const t0 = Date.now();
+    const iv = setInterval(() => {
+      const p = Math.min(1,(Date.now()-t0)/ms); bar.style.width = (p*100)+"%";
+      msg.textContent = lines[Math.min(lines.length-1, Math.floor(p*lines.length))];
+      if (p>=1){ clearInterval(iv); done(); }
+    }, 120);
+  });
+}
+function busy(btn, on){ btn.disabled = on; }
+
+// Creations (kept for this visit only)
+const creations = [
+  {img:M+"coffee-run.jpg", vid:M+"coffee-run.mp4", t:"Coffee run"},
+  {img:M+"smoothie-time.jpg", vid:M+"smoothie-time.mp4", t:"Smoothie time"}
+];
+function addCreation(c){ if (!creations.some(x=>x.img===c.img)) creations.unshift(c); }
+
+// STEP 1: builder
+$("#bGo").onclick = async () => {
+  const b = $("#bGo"); busy(b,true);
+  await making($("#bOut"), ["Reading your taps…","Shaping her face…","Matching her skin tone…","Styling her hair…","Adding real skin texture…"], 3200);
+  busy(b,false);
+  $("#bOut").innerHTML = '<div class="panel"><span class="badge">SAMPLE RESULT</span><h2 style="margin-top:8px">🎉 She\'s ready!</h2>'+
+    '<div class="result"><img src="'+M+'coffee-run.jpg" alt="Sample character Nia">'+
+    '<div><p>Meet <b>Nia</b>. You picked <b>'+esc(picked("hair").toLowerCase())+'</b>, <b>'+esc(picked("body").toLowerCase())+'</b>, <b>'+esc(picked("vibe").toLowerCase())+'</b>.</p>'+
+    '<p class="tiny">In the demo everyone gets Nia. In the studio she is made from your taps, or from your own photo.</p>'+
+    '<div class="tina"><div class="av">💁🏾‍♀️</div><p><b>Dramatina:</b> I saved her face. Every picture you make from now on keeps it the same. Here is her character sheet.</p></div>'+
+    '<b>Her character sheet</b><div class="sheet"><img src="'+M+'coffee-run.jpg" alt=""><img src="'+M+'coffee-run-2.jpg" alt=""><img src="'+M+'smoothie-time.jpg" alt=""><img src="'+M+'three-outfits.jpg" alt=""></div>'+
+    '<p style="margin-top:14px"><a class="btn" href="#scenes">Next: put her in a scene →</a></p></div></div></div>';
+};
+
+// STEP 2: scenes
+const PLACES = [
+  {t:"Cozy café", img:M+"coffee-run-2.jpg", vid:M+"coffee-run-2.mp4"},
+  {t:"Rooftop party", img:M+"new-years-eve.jpg", vid:M+"new-years-eve.mp4"},
+  {t:"Her kitchen", img:M+"smoothie-time.jpg", vid:M+"smoothie-time.mp4"},
+  {t:"Accra market day", img:M+"accra-day-out.jpg", vid:M+"accra-day-out.mp4"},
+  {t:"Walk-in closet", img:M+"three-outfits.jpg", vid:M+"three-outfits.mp4"},
+  {t:"Birthday dinner", img:M+"birthday-dinner.jpg", vid:M+"birthday-dinner.mp4"}
+];
+$("#sPlaces").innerHTML = PLACES.map((p,i)=>'<button class="chip" data-i="'+i+'" aria-pressed="'+(i===0)+'">'+esc(p.t)+'</button>').join("");
+$("#sPlaces").addEventListener("click", e => { const c=e.target.closest(".chip"); if(!c) return; $("#sPlaces").querySelectorAll(".chip").forEach(x=>x.setAttribute("aria-pressed", x===c?"true":"false")); });
+$("#sGo").onclick = async () => {
+  const i = +($("#sPlaces").querySelector('[aria-pressed="true"]')||{dataset:{i:0}}).dataset.i, p = PLACES[i];
+  const b=$("#sGo"); busy(b,true);
+  await making($("#sOut"), ["Opening her saved face…","Building the "+p.t.toLowerCase()+"…","Placing her in the scene…","Checking it still looks like her…"], 2800);
+  busy(b,false); addCreation(p);
+  $("#sOut").innerHTML = '<div class="panel"><span class="badge">SAMPLE RESULT</span><div class="result" style="margin-top:10px"><img src="'+p.img+'" alt="'+esc(p.t)+'"><div><h2 style="margin-top:0">'+esc(p.t)+'</h2><p>Same face, new place. It\'s saved in <b>My creations</b>.</p><p><a class="btn" href="#creations">🎞 Make it move →</a></p><p><button class="btn ghost" id="sAgain">Try another place</button></p></div></div></div>';
+  $("#sAgain").onclick = () => $("#sPlaces").scrollIntoView({behavior:"smooth",block:"center"});
+};
+document.querySelectorAll("[data-fix]").forEach(b => b.onclick = () => toast("In the studio this remakes the picture with “"+b.textContent+"” fixed. Free to tap here: it's the demo."));
+
+// Closet
+const OUTFITS = [
+  {f:"birthday-crystal", t:"Champagne Feathers", res:{img:M+"new-years-eve.jpg", vid:M+"new-years-eve.mp4", t:"Champagne Feathers on the rooftop"}},
+  {f:"hot-pink-corset", t:"Hot Pink Corset", res:{img:M+"birthday-dinner.jpg", vid:M+"birthday-dinner.mp4", t:"Hot Pink Corset birthday dinner"}},
+  {f:"accra-kente", t:"Accra Kente Gown"},
+  {f:"emerald-crepe", t:"Emerald Crepe"},
+  {f:"ivory-ceo", t:"Ivory CEO Suit"},
+  {f:"cobalt-set", t:"Cobalt Flare Set"},
+  {f:"santorini-sun", t:"Santorini Sun"},
+  {f:"red-blazer-dress", t:"Red Blazer Dress"}
+];
+let outfit = 0;
+function drawCloset(){
+  $("#cGrid").innerHTML = OUTFITS.map((o,i)=>'<div class="tile pick'+(o.res?"":" lock")+'" role="button" tabindex="0" data-i="'+i+'" aria-pressed="'+(i===outfit)+'"><img src="'+C+o.f+'.jpg" alt="'+esc(o.t)+'" loading="lazy"><div class="cap"><b>'+esc(o.t)+'</b>'+(o.res?'<span class="tiny">Open in the demo</span>':'<span class="tiny">Try-on in full studio</span>')+'</div></div>').join("");
+}
+drawCloset();
+$("#cGrid").addEventListener("click", e => { const t=e.target.closest(".tile"); if(!t) return; outfit=+t.dataset.i; drawCloset();
+  if (!OUTFITS[outfit].res) toast("Members can try on every outfit. In this demo, try Champagne Feathers or Hot Pink Corset."); });
+$("#cGo").onclick = async () => {
+  const o = OUTFITS[outfit];
+  if (!o.res){ toast("Pick Champagne Feathers or Hot Pink Corset to see a try-on in the demo."); return; }
+  const b=$("#cGo"); busy(b,true);
+  await making($("#cOut"), ["Taking "+o.t+" off the rack…","Fitting it to her body…","Keeping her face the same…","Final touches…"], 2800);
+  busy(b,false); addCreation(o.res);
+  $("#cOut").innerHTML = '<div class="panel"><span class="badge">SAMPLE RESULT</span><div class="result" style="margin-top:10px"><img src="'+o.res.img+'" alt=""><div><h2 style="margin-top:0">She\'s wearing '+esc(o.t)+'</h2><div class="sheet" style="grid-template-columns:1fr 1fr;max-width:260px"><img src="'+C+o.f+'.jpg" alt="The outfit"><img src="'+o.res.img+'" alt="On her"></div><p class="tiny">Outfit → on your character, same face and body.</p><p><a class="btn" href="#creations">🎞 Make it move →</a></p></div></div></div>';
+};
+
+// Tap & Go
+const READY = [
+  {t:"Coffee Run", img:M+"coffee-run.jpg", vid:M+"coffee-run.mp4"},
+  {t:"Birthday Dinner", img:M+"birthday-dinner.jpg", vid:M+"birthday-dinner.mp4"},
+  {t:"New Year's Eve", img:M+"new-years-eve.jpg", vid:M+"new-years-eve.mp4"},
+  {t:"Smoothie Time", img:M+"smoothie-time.jpg", vid:M+"smoothie-time.mp4"},
+  {t:"Accra Day Out", img:M+"accra-day-out.jpg", vid:M+"accra-day-out.mp4"},
+  {t:"Three Outfits", img:M+"three-outfits.jpg", vid:M+"three-outfits.mp4"},
+  {t:"Coffee Run 2", img:M+"coffee-run-2.jpg", vid:M+"coffee-run-2.mp4"}
+];
+$("#rGrid").innerHTML = READY.map((r,i)=>'<div class="tile"><img src="'+r.img+'" alt="" loading="lazy"><div class="cap"><b>'+esc(r.t)+'</b><button class="btn sm" data-play="'+i+'">▶ Watch</button></div></div>').join("");
+$("#rGrid").addEventListener("click", e => { const b=e.target.closest("[data-play]"); if(b){ const r=READY[+b.dataset.play]; play(r.vid, r.t); } });
+
+// Video modal (videos only load when someone presses play)
+function play(src, title){ const v=$("#vEl"); v.src=src; $("#vTtl").textContent=title; $("#vModal").hidden=false; v.play().catch(()=>{}); }
+function closeV(){ const v=$("#vEl"); v.pause(); v.removeAttribute("src"); v.load(); $("#vModal").hidden=true; }
+$("#vClose").onclick = closeV; $("#vModal").addEventListener("click", e => { if (e.target.id==="vModal") closeV(); });
+addEventListener("keydown", e => { if (e.key==="Escape" && !$("#vModal").hidden) closeV(); });
+
+// Creations
+const CAPS = {
+  "Coffee run":"Monday mode: iced latte, big plans, zero stress ☕✨\nWhat's in your cup this morning?\n#AIcreator #coffeerun #MondayMotivation",
+  "Smoothie time":"Pink smoothie, soft life 💗 Fuel first, then we chase the dream.\n#smoothie #selfcare #AIcharacter"
+};
+function capFor(t){ return CAPS[t] || ("POV: you finally said yes to yourself ✨ "+t+" energy only.\nDrop a 💗 if you'd wear this.\n#AIcreator #DreamCast #softlife"); }
+function drawCreations(){
+  $("#mGrid").innerHTML = creations.map((c,i)=>'<div class="tile" data-i="'+i+'"><img src="'+c.img+'" alt="" loading="lazy"><div class="cap"><b>'+esc(c.t)+'</b><button class="btn sm" data-move>🎞 Make it move</button><button class="btn ghost sm" data-cap>✍️ Write caption</button><div data-slot></div></div></div>').join("");
+}
+$("#mGrid").addEventListener("click", async e => {
+  const tile = e.target.closest(".tile"); if (!tile) return; const c = creations[+tile.dataset.i]; const slot = tile.querySelector("[data-slot]");
+  if (e.target.closest("[data-move]")){
+    const b=e.target.closest("[data-move]"); busy(b,true); b.textContent="Making the clip…";
+    await new Promise(r=>setTimeout(r,2200));
+    b.textContent="▶ Watch the clip"; busy(b,false); b.removeAttribute("data-move"); b.dataset.watch="1";
+    toast("Clip ready! (Real clips take a few minutes.)");
+  } else if (e.target.closest("[data-watch]")){ play(c.vid, c.t); }
+  else if (e.target.closest("[data-cap]")){ slot.innerHTML = '<div class="caption">'+esc(capFor(c.t))+'</div><button class="btn ghost sm" style="margin-top:6px" data-copy>Copy</button>'; }
+  else if (e.target.closest("[data-copy]")){ try{ await navigator.clipboard.writeText(capFor(c.t)); toast("Caption copied"); }catch(_){ toast("Select the caption to copy it"); } }
+});
+
+// Story Room
+const SERIES = {
+  "Friendship drama":{name:"Brunch Receipts", line:"Four friends, one rooftop brunch, and a screenshot that changes everything.",
+    eps:[["The Toast",D+"drama-toast.jpg","Nia raises a glass to her best friend's new business. Someone at the table isn't smiling."],["The Glance",D+"drama-glance.jpg","A text lights up Nia's phone. She reads it twice, then looks across the terrace."],["The Receipts",D+"drama-brunch2.jpg","Kendra lays it all out over mimosas. The table goes quiet."],["The Walk-Out",D+"drama-brunch1.jpg","Chairs scrape. One friend leaves. Who follows her?"],["The Men Arrive",D+"drama-men.jpg","Just when it calms down, the guys show up, and they know something too."]]},
+  "Romance":{name:"Golden Hour",line:"She came for the view. He came with a secret.",
+    eps:[["First Look",D+"drama-glance.jpg","Across a terrace at sunset, Nia locks eyes with a stranger."],["The Toast",D+"drama-toast.jpg","He raises a glass to her. She doesn't know his name yet."],["Meet the Friends",D+"drama-men.jpg","His best friend has a warning for her."],["The Brunch",D+"drama-brunch1.jpg","Her girls want every detail."],["The Truth",D+"drama-brunch2.jpg","What he was hiding comes out over brunch."]]},
+  "Boss life":{name:"CEO Season",line:"Nia quits her 9 to 5 and launches her brand in 30 days.",
+    eps:[["Day One",M+"three-outfits.jpg","Three outfits, one big decision: what to wear to the bank meeting."],["Coffee and Plans",M+"coffee-run.jpg","The plan goes on a napkin over an iced latte."],["Launch Night",M+"new-years-eve.jpg","Rooftop launch party. Will anyone show up?"],["The Doubters",D+"drama-brunch2.jpg","Not every friend is happy for her."],["Day Thirty",M+"birthday-dinner.jpg","A dinner to celebrate the first 100 orders."]]}
+};
+$("#stGo").onclick = async () => {
+  const s = SERIES[picked("genre")] || SERIES["Friendship drama"]; const n = picked("eps").startsWith("5") ? 5 : 3;
+  const b=$("#stGo"); busy(b,true);
+  await making($("#stOut"), ["Picking the cast…","Writing the story…","Breaking it into episodes…","Writing each scene's video prompt…"], 3000);
+  busy(b,false);
+  $("#stOut").innerHTML = '<div class="panel"><span class="badge">SAMPLE SERIES</span><h2 style="margin:8px 0 2px">'+esc(s.name)+'</h2><p style="margin:0 0 6px">'+esc(s.line)+'</p><p class="tiny">Set at: '+esc(picked("where").toLowerCase())+' · Starring Nia and friends</p>'+
+    s.eps.slice(0,n).map((e,i)=>'<div class="ep"><img src="'+e[1]+'" alt="" loading="lazy"><div><b>Episode '+(i+1)+': '+esc(e[0])+'</b><p style="margin:2px 0 6px">'+esc(e[2])+'</p><button class="btn ghost sm" data-prompt="'+esc(e[0])+'">Copy video prompt</button></div></div>').join("")+
+    '<div class="tina"><div class="av">💁🏾‍♀️</div><p><b>Dramatina:</b> Every episode comes with ready-to-paste video prompts, scene by scene. Members film them right in the studio.</p></div></div>';
+};
+$("#stOut").addEventListener("click", e => { if (e.target.closest("[data-prompt]")) toast("Members get the full scene-by-scene prompt here, ready to paste."); });
+
+show();
+})();
+</script>
+</body></html>
