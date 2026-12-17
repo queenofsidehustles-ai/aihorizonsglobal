@@ -557,15 +557,16 @@ document.querySelectorAll(".buy").forEach(b => { if (IS_LIVE) { b.href = BUY_URL
 // Partner deal prices: when a known code arrives through a partner link, show the
 // discounted price on the page too, so buyers see it before checkout.
 // Add a line here for each new partner code (price must match the Stripe coupon).
-const PROMO_PRICES = { ENDI30: { price: 67, who: "Endi" }, DREAM27: { price: 67 } };
+const PROMO_PRICES = { ENDI30: { price: 67, who: "Endi" }, DREAM27: { price: 67 }, DEMO10: { price: 87.30, note: "your demo code" } };
 const DEAL = PROMO_PRICES[PROMO];
 if (DEAL) { try {
-  const note = DEAL.who ? DEAL.who + "'s code" : "your code";
+  const note = DEAL.note || (DEAL.who ? DEAL.who + "'s code" : "your code");
+  const shown = DEAL.price.toFixed(DEAL.price % 1 ? 2 : 0);
   document.querySelectorAll(".buy").forEach(b => {
-    b.innerHTML = "Start for $" + DEAL.price + " <small>with " + note + "</small>";
+    b.innerHTML = "Start for $" + shown + " <small>with " + note + "</small>";
   });
   const pr = document.querySelector("#join .price");
-  if (pr) pr.innerHTML = '<s style="opacity:.45;font-size:.55em">$97</s> $' + DEAL.price;
+  if (pr) pr.innerHTML = '<s style="opacity:.45;font-size:.55em">$97</s> $' + shown;
   const sub = document.querySelector("#join .price + .muted");
   if (sub) sub.textContent = "one time · with " + note + " " + PROMO + ", applied at checkout";
 } catch(e){} }
