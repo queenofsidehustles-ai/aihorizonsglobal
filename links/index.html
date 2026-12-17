@@ -32,18 +32,29 @@ footer{margin-top:28px;font-family:"JetBrains Mono",monospace;font-size:11px;col
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head>
 <body><main>
-  <img class="logo" src="/images/sos-logo.png" alt="Systems Over Stress">
+  <img class="logo" src="/images/dream-cast-studio-logo.png" alt="Dream Cast Studio">
   <p class="tag">Make your own AI mini series.<br>No camera. No cast. No tech skills.</p>
   <span class="pill"><span class="dot"></span>Dream Cast</span>
 
   <nav class="links" aria-label="Links">
-    <a class="btn hero" href="/faceless/"><em class="free" style="font-style:normal">$97 · FIRST 10</em><b>Start your mini series</b><span>Tap your story, build your cast, film from a storyboard.</span></a>
-    <a class="btn" href="/hq/"><b>Member login</b><span>Already a member? Open your studio.</span></a>
+    <a class="btn hero" href="/demo/"><em class="free" style="font-style:normal">FREE · NO CARD</em><b>Test drive Dream Cast free</b><span>Tap through the studio with a sample character. Takes 2 minutes.</span></a>
+    <a class="btn" href="/faceless/"><b>Get Dream Cast Studio · $97</b><span>Make your character, her pictures, videos and mini series.</span></a>
     <a class="btn" href="https://www.tiktok.com/@molew.ai" target="_blank" rel="noopener noreferrer"><b>Watch my AI series on TikTok</b><span>@molew.ai</span></a>
+    <a class="btn" href="/partners/"><b>Become a partner</b><span>Share Dream Cast and earn on every sale.</span></a>
+    <a class="btn" href="/hq/"><b>Member login</b><span>Already a member? Open your studio.</span></a>
     <p class="sep">Own a small business?</p>
     <a class="btn" href="/team/"><b>Build Your AI Team</b><span>Five AI employees for your business.</span></a>
     <a class="btn" href="/audit/"><b>Free AI Stress Audit</b><span>2 minutes. Find out which AI employee to hire first.</span></a>
   </nav>
 
   <footer>Systems Over Stress · AI Horizons Global<br>AI content is labeled as AI.</footer>
-</main></body></html>
+</main>
+<script>
+// A partner's ?ref= (and ?promo=) rides along to the demo and the sales page so they still get credit.
+(function(){ try { var q=new URLSearchParams(location.search), d=new URLSearchParams();
+  ["ref","promo"].forEach(function(k){ var v=(q.get(k)||"").replace(/[^a-z0-9_-]/gi,"").slice(0,40); if(v) d.set(k,v); });
+  if(!d.toString()) return;
+  document.querySelectorAll('a[href="/demo/"],a[href="/faceless/"]').forEach(function(a){ a.href=a.getAttribute("href")+"?"+d; });
+} catch(e){} })();
+</script>
+</body></html>

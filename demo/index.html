@@ -85,6 +85,16 @@ h2{font-size:18px;margin:22px 0 8px}
 .toast{position:fixed;left:50%;bottom:86px;transform:translateX(-50%);background:#2a1438;color:#fff;padding:10px 16px;border-radius:12px;font-size:13.5px;z-index:60;max-width:90vw;text-align:center}
 .toast[hidden]{display:none}
 .lock{position:relative}
+/* Guide: a pulsing ring shows where to tap next */
+@keyframes ring{0%{box-shadow:0 0 0 0 rgba(168,31,110,.55)}70%{box-shadow:0 0 0 14px rgba(168,31,110,0)}100%{box-shadow:0 0 0 0 rgba(168,31,110,0)}}
+.pulse{animation:ring 1.6s ease-out infinite}
+.door.start{border:2px solid var(--berry);background:linear-gradient(160deg,#fff,#fff3f9);position:relative;animation:ring 1.6s ease-out infinite}
+.door.start .here{position:absolute;top:-12px;right:14px;background:var(--grad);color:#fff;font-size:12px;font-weight:800;padding:4px 10px;border-radius:999px}
+.startbox{display:flex;gap:14px;align-items:center;flex-wrap:wrap;background:#fff;border:2px solid var(--berry);border-radius:18px;padding:14px 16px;margin:12px 0 16px;box-shadow:0 10px 24px rgba(74,22,80,.12)}
+.startbox .n{flex:none;width:42px;height:42px;border-radius:50%;background:var(--grad);color:#fff;display:grid;place-items:center;font-weight:800;font-size:20px}
+.startbox div{flex:1;min-width:180px}.startbox b{display:block;font-size:16px}
+.tip{display:inline-block;margin:0 0 8px;font-size:13px;font-weight:700;color:var(--berry)}
+@media (prefers-reduced-motion:reduce){.pulse,.door.start{animation:none}}
 .lock::after{content:"Members only";position:absolute;top:8px;left:8px;font-size:10.5px;font-weight:700;background:rgba(42,20,56,.82);color:#fff;padding:3px 7px;border-radius:999px}
 </style></head>
 <body>
@@ -109,9 +119,9 @@ h2{font-size:18px;margin:22px 0 8px}
 <section data-pane="home">
   <div class="hero"><div class="eyebrow">● Welcome to the demo</div><h1>Where do you want to start?</h1>
   <p class="lead">This is what members see when they log in. Tap any step. In the real studio each one makes a brand new picture or clip of <i>your</i> character. Here, you'll see samples so you can feel how it works.</p></div>
-  <div class="tina"><div class="av">💁🏾‍♀️</div><p><b>Dramatina:</b> Hi! I'm the studio guide. Start with Step 1 and I'll walk you through it, one tap at a time.</p></div>
+  <div class="startbox"><span class="n">1</span><div><b>New here? Start with Step 1.</b><span class="tiny">Takes about 2 minutes. Tap the pink buttons and Dramatina walks you through the rest.</span></div><a class="btn pulse" href="#builder">👉 Start here</a></div>
   <div class="doors">
-    <a class="door" href="#builder"><span class="k">Step 1</span><b>Make your character</b><span>Design her by tapping. No prompts to write. Her face is saved for every picture.</span><span class="go">Start here →</span></a>
+    <a class="door start" href="#builder"><span class="here">👉 Start here</span><span class="k">Step 1</span><b>Make your character</b><span>Design her by tapping. No prompts to write. Her face is saved for every picture.</span><span class="go">Start here →</span></a>
     <a class="door" href="#scenes"><span class="k">Step 2</span><b>Make pictures</b><span>Pick a place, tap Make it. She appears in it, same face every time.</span><span class="go">Open scenes →</span></a>
     <a class="door" href="#closet"><span class="k">Your wardrobe</span><b>👗 Shop the Closet</b><span>Browse outfits, pick a look, and put your character in it.</span><span class="go">Open the Closet →</span></a>
     <a class="door" href="#ready"><span class="k">One tap</span><b>Tap &amp; Go videos</b><span>Pick a moment like Coffee Run or Birthday Dinner. The outfit, place and action are already written.</span><span class="go">Pick a video →</span></a>
@@ -123,7 +133,7 @@ h2{font-size:18px;margin:22px 0 8px}
 <!-- BUILDER -->
 <section data-pane="builder" hidden>
   <div class="hero"><div class="eyebrow">● Step 1</div><h1>Make your character</h1><p class="lead">Tap your choices. Members can also start from their own photo to make a twin of themselves.</p></div>
-  <div class="panel" id="bForm">
+  <div class="panel" id="bForm"><span class="tip">👇 Tap what you like (or keep the picks), then hit Make her at the bottom</span>
     <div class="q">Who are we making?</div>
     <div class="chips" data-group="who"><button class="chip" aria-pressed="true">A made-up avatar</button><button class="chip">A twin of me (from my photo)</button></div>
     <div class="q">Skin tone</div>
@@ -138,7 +148,7 @@ h2{font-size:18px;margin:22px 0 8px}
     <div class="chips" data-group="vibe"><button class="chip" aria-pressed="true">Soft glam</button><button class="chip">Boss lady</button><button class="chip">Sporty</button><button class="chip">Cozy homebody</button></div>
     <div class="q">Make it look real</div>
     <div class="chips" data-group="real"><button class="chip" aria-pressed="true">Real skin texture</button><button class="chip">Phone camera look</button><button class="chip">Studio lighting</button></div>
-    <p style="margin-top:16px"><button class="btn" id="bGo">✨ Make her</button></p>
+    <p style="margin-top:16px"><button class="btn pulse" id="bGo">✨ Make her</button></p>
   </div>
   <div id="bOut"></div>
 </section>
@@ -147,9 +157,10 @@ h2{font-size:18px;margin:22px 0 8px}
 <section data-pane="scenes" hidden>
   <div class="hero"><div class="eyebrow">● Step 2</div><h1>Put your character in a scene</h1><p class="lead">Pick a place and tap Make it. Same face, every picture.</p></div>
   <div class="panel">
+    <span class="tip">👇 Pick a place, then tap Make it</span>
     <div class="q">Where is she?</div>
     <div class="chips" id="sPlaces"></div>
-    <p style="margin-top:14px"><button class="btn" id="sGo">📸 Make it</button></p>
+    <p style="margin-top:14px"><button class="btn pulse" id="sGo">📸 Make it</button></p>
   </div>
   <div id="sOut"></div>
   <div class="panel"><b>Picture came out wrong? Tap the fix.</b><div class="chips" style="margin-top:8px"><button class="chip" data-fix>Her face changed</button><button class="chip" data-fix>Skin looks too smooth</button><button class="chip" data-fix>Hands look odd</button><button class="chip" data-fix>Make it brighter</button></div><p class="tiny">In the studio, one tap remakes the picture with the fix. In the demo it just shows you what happens.</p></div>
@@ -157,9 +168,9 @@ h2{font-size:18px;margin:22px 0 8px}
 
 <!-- CLOSET -->
 <section data-pane="closet" hidden>
-  <div class="hero"><div class="eyebrow">● Your wardrobe</div><h1>Shop the Closet</h1><p class="lead">Members get 70+ outfits. Tap a look, then tap Put her in it. Two outfits are open in this demo.</p></div>
+  <div class="hero"><div class="eyebrow">● Your wardrobe</div><h1>Shop the Closet</h1><p class="lead">Members get 70+ outfits. Tap a look, then tap Put her in it. Two outfits are open in this demo.</p><span class="tip">👇 Start with Champagne Feathers or Hot Pink Corset</span></div>
   <div class="grid" id="cGrid"></div>
-  <p style="margin-top:14px"><button class="btn" id="cGo">👗 Put her in it</button></p>
+  <p style="margin-top:14px"><button class="btn pulse" id="cGo">👗 Put her in it</button></p>
   <div id="cOut"></div>
 </section>
 
@@ -172,7 +183,9 @@ h2{font-size:18px;margin:22px 0 8px}
 <!-- CREATIONS -->
 <section data-pane="creations" hidden>
   <div class="hero"><div class="eyebrow">● Step 3</div><h1>My creations</h1><p class="lead">Everything you make lands here. Under any picture, tap <b>Make it move</b> for a short clip, or <b>Write caption</b> for a ready-to-post caption.</p></div>
+  <span class="tip">👇 Tap Make it move under the first picture</span>
   <div class="grid" id="mGrid"></div>
+  <p style="margin-top:16px"><a class="btn ghost" href="#story">Next: Step 4, plan a mini series →</a></p>
 </section>
 
 <!-- STORY ROOM -->
@@ -185,7 +198,7 @@ h2{font-size:18px;margin:22px 0 8px}
     <div class="chips" data-group="where"><button class="chip" aria-pressed="true">Rooftop brunch</button><button class="chip">Beach villa</button><button class="chip">The city at night</button></div>
     <div class="q">How many episodes?</div>
     <div class="chips" data-group="eps"><button class="chip" aria-pressed="true">3 episodes</button><button class="chip">5 episodes</button></div>
-    <p style="margin-top:14px"><button class="btn" id="stGo">🎬 Write my series</button></p>
+    <p style="margin-top:14px"><button class="btn pulse" id="stGo">🎬 Write my series</button></p>
   </div>
   <div id="stOut"></div>
 </section>
@@ -249,7 +262,7 @@ function making(out, lines, ms){
     }, 120);
   });
 }
-function busy(btn, on){ btn.disabled = on; }
+function busy(btn, on){ btn.disabled = on; btn.classList.remove("pulse"); }
 
 // Creations (kept for this visit only)
 const creations = [
@@ -330,7 +343,7 @@ const READY = [
   {t:"Three Outfits", img:M+"three-outfits.jpg", vid:M+"three-outfits.mp4"},
   {t:"Coffee Run 2", img:M+"coffee-run-2.jpg", vid:M+"coffee-run-2.mp4"}
 ];
-$("#rGrid").innerHTML = READY.map((r,i)=>'<div class="tile"><img src="'+r.img+'" alt="" loading="lazy"><div class="cap"><b>'+esc(r.t)+'</b><button class="btn sm" data-play="'+i+'">▶ Watch</button></div></div>').join("");
+$("#rGrid").innerHTML = READY.map((r,i)=>'<div class="tile"><img src="'+r.img+'" alt="" loading="lazy"><div class="cap"><b>'+esc(r.t)+'</b><button class="btn sm'+(i===0?' pulse':'')+'" data-play="'+i+'">▶ Watch</button></div></div>').join("");
 $("#rGrid").addEventListener("click", e => { const b=e.target.closest("[data-play]"); if(b){ const r=READY[+b.dataset.play]; play(r.vid, r.t); } });
 
 // Video modal (videos only load when someone presses play)
@@ -346,7 +359,7 @@ const CAPS = {
 };
 function capFor(t){ return CAPS[t] || ("POV: you finally said yes to yourself ✨ "+t+" energy only.\nDrop a 💗 if you'd wear this.\n#AIcreator #DreamCast #softlife"); }
 function drawCreations(){
-  $("#mGrid").innerHTML = creations.map((c,i)=>'<div class="tile" data-i="'+i+'"><img src="'+c.img+'" alt="" loading="lazy"><div class="cap"><b>'+esc(c.t)+'</b><button class="btn sm" data-move>🎞 Make it move</button><button class="btn ghost sm" data-cap>✍️ Write caption</button><div data-slot></div></div></div>').join("");
+  $("#mGrid").innerHTML = creations.map((c,i)=>'<div class="tile" data-i="'+i+'"><img src="'+c.img+'" alt="" loading="lazy"><div class="cap"><b>'+esc(c.t)+'</b><button class="btn sm'+(i===0?' pulse':'')+'" data-move>🎞 Make it move</button><button class="btn ghost sm" data-cap>✍️ Write caption</button><div data-slot></div></div></div>').join("");
 }
 $("#mGrid").addEventListener("click", async e => {
   const tile = e.target.closest(".tile"); if (!tile) return; const c = creations[+tile.dataset.i]; const slot = tile.querySelector("[data-slot]");
@@ -354,7 +367,7 @@ $("#mGrid").addEventListener("click", async e => {
     const b=e.target.closest("[data-move]"); busy(b,true); b.textContent="Making the clip…";
     await new Promise(r=>setTimeout(r,2200));
     b.textContent="▶ Watch the clip"; busy(b,false); b.removeAttribute("data-move"); b.dataset.watch="1";
-    toast("Clip ready! (Real clips take a few minutes.)");
+    b.classList.add("pulse"); toast("Clip ready! Tap Watch the clip. Then try Step 4, the Story Room.");
   } else if (e.target.closest("[data-watch]")){ play(c.vid, c.t); }
   else if (e.target.closest("[data-cap]")){ slot.innerHTML = '<div class="caption">'+esc(capFor(c.t))+'</div><button class="btn ghost sm" style="margin-top:6px" data-copy>Copy</button>'; }
   else if (e.target.closest("[data-copy]")){ try{ await navigator.clipboard.writeText(capFor(c.t)); toast("Caption copied"); }catch(_){ toast("Select the caption to copy it"); } }
@@ -376,7 +389,7 @@ $("#stGo").onclick = async () => {
   busy(b,false);
   $("#stOut").innerHTML = '<div class="panel"><span class="badge">SAMPLE SERIES</span><h2 style="margin:8px 0 2px">'+esc(s.name)+'</h2><p style="margin:0 0 6px">'+esc(s.line)+'</p><p class="tiny">Set at: '+esc(picked("where").toLowerCase())+' · Starring Nia and friends</p>'+
     s.eps.slice(0,n).map((e,i)=>'<div class="ep"><img src="'+e[1]+'" alt="" loading="lazy"><div><b>Episode '+(i+1)+': '+esc(e[0])+'</b><p style="margin:2px 0 6px">'+esc(e[2])+'</p><button class="btn ghost sm" data-prompt="'+esc(e[0])+'">Copy video prompt</button></div></div>').join("")+
-    '<div class="tina"><div class="av">💁🏾‍♀️</div><p><b>Dramatina:</b> Every episode comes with ready-to-paste video prompts, scene by scene. Members film them right in the studio.</p></div></div>';
+    '<div class="tina"><div class="av">💁🏾‍♀️</div><p><b>Dramatina:</b> Every episode comes with ready-to-paste video prompts, scene by scene. Members film them right in the studio.</p></div><p style="margin:6px 0 0"><a class="btn pulse" href="'+buyUrl+'">That\'s the tour! Get the real studio →</a></p></div>';
 };
 $("#stOut").addEventListener("click", e => { if (e.target.closest("[data-prompt]")) toast("Members get the full scene-by-scene prompt here, ready to paste."); });
 
