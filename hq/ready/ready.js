@@ -34,9 +34,14 @@ const SPOT={ evening:"an upscale rooftop lounge at night with warm lights", smar
 const designed=l=>!!(l&&l.w&&l.k), best=l=>designed(l)?{ quality:"gpt", place:SPOT[(l.o||[])[0]]||SPOT.smart }:{}, costOf=l=>l.own||designed(l.st)?OWN_CR:OUT_CR;
 const lookText=(m,x,i,c)=>x.looks[i].st?x.looks[i].st.t:closetOf(x.looks[i].cl)?closetOf(x.looks[i].cl).t+", from the Closet":x.looks[i].own?"Your own outfit":kinds(m,c)[i][x.looks[i].n];
 const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
-const plain=s=>cap(s.replace(/^Outfit [ABC](, long sleeves)?: /,""));
+const plain=s=>cap(s.replace(/^Outfit [ABC](, long sleeves)?: /,"").replace(/Outfit B/g,"the next look"));
 const shots=(m,x)=>[...m.shots, m.ends[x.end]];
 
+// The words that come with a template: a title to put on the video and a caption to post with it. No typing and no fonts here; she taps Copy.
+function words(m){ const w=el("div","rd-step rd-say"); let k=0; w.append(el("h2",null,"✍️ Your words are ready"), el("p","tiny","Post with these, or don't. Both are free."));
+  const part=(name,text,label)=>{ const d=el("div","rd-words"), t=el("p",null,text), r=el("div","rd-btns"), b=el("button","btn",label); b.type="button"; b.dataset.label=label; b.onclick=()=>copyText(t.textContent,b); r.append(b); d.append(el("b",null,name),t,r); w.append(d); return { t, r }; };
+  const a=part("Title for the video",m.say[0],"Copy title"); a.t.className="big"; const n=el("button","btn ghost","🔁 Different words"); n.type="button"; n.onclick=()=>{ k=(k+1)%m.say.length; a.t.textContent=m.say[k]; }; a.r.append(n);
+  part("Caption for the post",m.post,"Copy caption"); w.append(el("p","tiny","In TikTok, tap Text to add the title. The caption goes in the description box.")); return w; }
 // ---- page
 async function open(arg){
   const my=++seq, box=$r(); if(!box||!me) return; openId=arg||null;
@@ -122,7 +127,7 @@ async function one(m){
   const FB=el("div"), fk="ready:"+star.id+":"+m.id, kind=x.looks.length>1?"face":"worn"; L.append(FB);
   const drawFin=()=>{ if(busy[key]) return; FIN.panel(FB,{ c:star, key:fk, kind, outfit:()=>x.looks.map((l,i)=>{ const q=closetOf(l.cl); return q?q.w:l.own?"":l.st?l.st.w||"":kinds(m,star)[i][l.n]; }).filter(Boolean).join(" / ").slice(0,420), color:()=>x.looks[0].color||"", moment:()=>m.t+", "+whereOf(m,x).slice(0,110),
     onChange:()=>{ if(busy[key]) return; let n=0; x.looks.forEach(l=>{ if((l.url||l.job)&&!l.hold&&(l.own?l.cl||l.file:l.st?l.st.w:true)){ l.url=""; l.job=null; n++; } }); if(n){ made=null; save(); drawLooks(); toast("New styling. Your last picture is safe in My Looks."); } } }); };
-  const doneBox=el("div"); p.append(doneBox); const F=el("div","rd-foot"); p.append(F); let made=null; const more=new Set(); // made: the finished video; more: which outfits have their extra choices open
+  const doneBox=el("div"); p.append(doneBox); let W=null; if(m.say){ W=el("details","rd-more"); W.append(el("summary",null,"✍️ See the title and caption"), words(m)); p.append(W); } const F=el("div","rd-foot"); p.append(F); let made=null; const more=new Set(); // made: the finished video; more: which outfits have their extra choices open
   cur=key;
   const here=()=>p.isConnected;
   const drop=l=>{ l.job=null; if(!l.cl&&!l.file) l.own=0; if(l.st&&!l.st.w) l.st=null; };
@@ -193,7 +198,7 @@ async function one(m){
   async function finished(r){ cover(r); if(here() && curPane==="ready"){ show(r); return; } ready[key]=r; if(curPane==="ready" && cur===key) one(m); else { if(curPane==="ready" && !openId) all(); mkOk(m.t+" is ready ✓","Watch it →",()=>goCreation(r.shoot_id)); } }
   function show(r){ made=r; try{ const g=ls.get(mine,null); if(g&&g.m===m.id&&g.c===star.id) localStorage.removeItem(mine); }catch(e){} doneBox.innerHTML=""; const d=el("div","rd-done"); d.append(el("h2",null,"Your video is ready ✓")); const v=el("video"); v.controls=true; v.playsInline=true; v.src=r.url; v.preload="metadata"; d.append(v);
     const q=el("div","rd-btns"); const go=el("button","btn ghost","See it in My creations →"); go.type="button"; go.onclick=()=>goCreation(r.shoot_id);
-    const ag=el("button","btn ghost","🎲 Make a different one"); ag.type="button"; ag.onclick=()=>{ x.looks.forEach((l,i)=>{ fresh(l); l.n=other(kinds(m,star)[i].length,l.n); }); roll(m,x); seenMix(m,x); made=null; save(); doneBox.innerHTML=""; drawStory(); drawLooks(); p.scrollIntoView({behavior:"smooth"}); }; q.append(go,ag); d.append(q, el("p","tiny","Before you post: turn on the AI label, and add a sound from the app."+(m.product?" This is an ad with an AI character, so don't call it a customer review.":""))); doneBox.append(d); foot(); d.scrollIntoView({behavior:"smooth",block:"center"}); }
+    const ag=el("button","btn ghost","🎲 Make a different one"); ag.type="button"; ag.onclick=()=>{ x.looks.forEach((l,i)=>{ fresh(l); l.n=other(kinds(m,star)[i].length,l.n); }); roll(m,x); seenMix(m,x); made=null; save(); doneBox.innerHTML=""; if(W) W.hidden=false; drawStory(); drawLooks(); p.scrollIntoView({behavior:"smooth"}); }; q.append(go,ag); d.append(q, el("p","tiny","Before you post: turn on the AI label, and add a sound from the app."+(m.product?" This is an ad with an AI character, so don't call it a customer review.":""))); if(m.say){ d.append(words(m)); if(W) W.hidden=true; } doneBox.append(d); foot(); d.scrollIntoView({behavior:"smooth",block:"center"}); }
   if(x.looks.some(l=>l.job)) LG.append(el("p","tiny","Getting your look…")); await back2(); if(!here()) return;
   drawLooks(); drawFin(); lock(); bal().then(foot); if(ready[key]){ const q=ready[key]; delete ready[key]; show(q); }
   // Looks or a film still going from before a refresh: follow them, never start them again.

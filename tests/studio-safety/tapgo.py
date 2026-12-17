@@ -2,6 +2,7 @@
 import sys,os,re,glob
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from t import *
+NEW=['rollers-to-ready','glam-team','desk-to-paradise','passenger-princess','tokyo-after-dark','elevator-moment']
 NAMES='Simone|Amara|Ann|Efua|Princess|Carmen|Kelli|Mikayla|Nova|Nikki|Mimi|Zola|Alex|Shiloh|Darnell|Malik|Khalid|Nana|Kojo|Bri|Jaia|Monica|Leila|Zayd|Sloane|Adrian|Daniel|Marcus|Freda'
 db=seed(); db['characters']+=[C('m1','Kofi',lock='A man in his 30s. Brown skin.')]; db['stylist_hidden']=[]; db['stylist_cards']=[]; db['my_products']=[dict(id='pr1',title='Serum',image_path='x',created_at='2026-12-01')]
 db['shoot_list'].append(dict(id='v1',user_id='u1',title='Coffee Run',category='Ready-made videos',character_id='c9',picture_path='p',video_path='v/1.mp4',scene='s',created_at='2026-12-16T00:00:00Z'))
@@ -49,6 +50,15 @@ with sync_playwright() as p:
                 if i=='walk-in-closet': good=good and bool(cl) and o[0].get('outfit_image','').startswith('data:image')
                 ok(tag+f'{i} stars {who} in the chosen outfit',good,f); q.wait_for_timeout(250)
                 ok(tag+f'{i} finished video shows',q.locator('.rd-done video').count()==1)
+        # ready titles and captions: shown before and after filming, changed with a tap, copied as they read
+        q.evaluate("()=>{ window.CP=[]; const c=copyText; copyText=async(t,b)=>{ CP.push(t); }; localStorage.setItem('dc_ready_want','c9'); location.hash='#home'; }"); q.wait_for_timeout(150)
+        for i in NEW:
+            q.evaluate("location.hash='#ready'"); q.wait_for_selector('.rd-grid .rd-card',state='attached'); q.wait_for_timeout(250); q.evaluate("SENT=[],CP=[]"); q.evaluate("i=>document.querySelector(`.rd-card[href='#ready/${i}']`).click()",i); q.wait_for_selector('.rd-go'); q.wait_for_timeout(350)
+            m=q.evaluate("i=>{ const m=READY.list.find(z=>z.id===i); return { say:m.say, post:m.post }; }",i); ok(tag+i+' words wait before filming',q.locator('.rd-words').count()==2)
+            q.evaluate("document.querySelector('.rd-go').click()"); q.wait_for_function("SENT.length>=1"); q.wait_for_function("/Film it/.test((document.querySelector('.rd-go')||{}).textContent||'')"); q.evaluate("document.querySelector('.rd-go').click()"); q.wait_for_selector('.rd-done .rd-words')
+            f=[a for a in q.evaluate('SENT') if a['mode']=='ready'][0]; ok(tag+i+' films her, five shots',f['character_id']=='c9' and len(f['shots'])==5 and all(len(z)<=260 for z in f['shots']) and len(f['place'])<=400 and len(f['sounds'])<=200)
+            q.click('.rd-done button:has-text("Different words")'); q.click('.rd-done button:has-text("Copy title")'); q.click('.rd-done button:has-text("Copy caption")'); ok(tag+i+' copies the title and caption',q.evaluate('CP')==[m['say'][1],m['post']] and len(m['say'])==3 and '#AIGenerated' in m['post'],q.evaluate('CP'))
+        ok(tag+'no sideways scroll with the words open',q.evaluate('document.documentElement.scrollWidth<=innerWidth+1'))
         # the same card three times
         L=[]
         for _ in range(3):
@@ -56,7 +66,7 @@ with sync_playwright() as p:
             L.append(q.evaluate("[...document.querySelectorAll('.rd-step p')].map(x=>x.textContent).join(' ')"))
         ok(tag+'three taps, three different videos',len(set(L))==3,L)
         # examples
-        q.evaluate("location.hash='#ready/podcast-day'"); q.wait_for_selector('.rd-head .rd-tile'); q.evaluate("[...document.querySelectorAll('summary')].find(x=>/examples/.test(x.textContent)).click()"); q.wait_for_timeout(300)
+        q.evaluate("location.hash='#ready/podcast-day'"); q.wait_for_function("/Podcast Day/.test((document.querySelector('.rd-head h1')||{}).textContent||'')"); q.wait_for_selector('.rd-head .rd-tile'); q.wait_for_function("[...document.querySelectorAll('summary')].some(x=>/examples/.test(x.textContent))"); q.evaluate("[...document.querySelectorAll('summary')].find(x=>/examples/.test(x.textContent)).click()"); q.wait_for_timeout(300)
         ok(tag+'more examples open',q.locator('.rd-more .rd-row .rd-tile').count()==5,q.locator('.rd-more .rd-row .rd-tile').count())
         q.evaluate("location.hash='#creations'"); q.wait_for_timeout(900); ok(tag+'My creations opens',q.is_visible('[data-pane=creations]') and 'Coffee Run' in q.inner_text('[data-pane=creations]'))
         q.evaluate("location.hash='#scenes'"); q.wait_for_timeout(700); ok(tag+'Make pictures has no Ready-Made Scenes',q.is_visible('[data-pane=scenes]') and 'Ready-Made' not in q.inner_text('body'))
