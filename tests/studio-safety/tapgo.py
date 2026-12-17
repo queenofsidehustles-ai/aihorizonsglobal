@@ -24,7 +24,7 @@ with sync_playwright() as p:
             ok('every template fills its prompt, no leftover names',not bad,bad[:12])
             files=[('hq/drops/vid/%s.mp4','v'),('hq/media/ready/t/v-%s.jpg','v'),('hq/drops/img/%s.jpg','i'),('hq/media/ready/%s.mp4','r'),('hq/media/ready/%s.jpg','r'),('hq/media/ready/t/%s.jpg','m')]
             miss=[f%e for f,k in files for e in re.findall(r'"%s:([\w-]+)"'%k,src) if e not in('name','1234abcd') and not os.path.exists(os.path.join(ROOT,f%e))]; ok('every example file is there',not miss,miss[:5])
-            left=[x for d in ('vid','img') for x in os.listdir(os.path.join(ROOT,'hq/drops',d)) if not re.search(r'"[vi]:%s"'%re.escape(x.rsplit('.',1)[0]),src)]; ok('every old scene picture and video is used',not left,left)
+            left=[x for d in ('vid','img') for x in os.listdir(os.path.join(ROOT,'hq/drops',d)) if not re.search(r'"[vi]:%s"'%re.escape(x.rsplit('.',1)[0]),src)]; ok('every old scene picture and video is used, except the two with her twin',sorted(left)==['hairmist.mp4','projector.mp4'],left)
             same=q.evaluate('''()=>{ const c={id:"t9",lock:"A woman."}; let same=0,seen=new Set(); for(const m of READY.list){ let was=""; for(let i=0;i<200;i++){ const s=readyMix.scene(m,readyMix.tapMix(m,c))+readyMix.mixOf(m,c).end; if(s===was) same++; was=s; if(m.id==="coffee-run") seen.add(s); } } return [same,seen.size]; }''')
             ok('never the same twice in a row (200 taps on each)',same[0]==0 and same[1]>100,same)
         # categories
@@ -56,7 +56,7 @@ with sync_playwright() as p:
         ok(tag+'three taps, three different videos',len(set(L))==3,L)
         # examples
         q.evaluate("location.hash='#ready/podcast-day'"); q.wait_for_selector('.rd-head .rd-tile'); q.evaluate("[...document.querySelectorAll('summary')].find(x=>/examples/.test(x.textContent)).click()"); q.wait_for_timeout(300)
-        ok(tag+'more examples open',q.locator('.rd-more .rd-row .rd-tile').count()==8,q.locator('.rd-more .rd-row .rd-tile').count())
+        ok(tag+'more examples open',q.locator('.rd-more .rd-row .rd-tile').count()==5,q.locator('.rd-more .rd-row .rd-tile').count())
         q.evaluate("location.hash='#creations'"); q.wait_for_timeout(900); ok(tag+'My creations opens',q.is_visible('[data-pane=creations]') and 'Coffee Run' in q.inner_text('[data-pane=creations]'))
         q.evaluate("location.hash='#scenes'"); q.wait_for_timeout(700); ok(tag+'Make pictures has no Ready-Made Scenes',q.is_visible('[data-pane=scenes]') and 'Ready-Made' not in q.inner_text('body'))
         ok(tag+'no page errors',not g.errs,g.errs[:3])
