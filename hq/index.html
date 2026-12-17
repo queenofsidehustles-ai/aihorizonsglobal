@@ -2099,7 +2099,7 @@ async function viewInit(){
 }
 function route(){
   let [v, arg] = (location.hash || "#home").slice(1).split("/");
-  if(v==="drops"){ history.replaceState(null,"",location.pathname+location.search+"#ready"); v="ready"; arg=undefined; } // Ready-Made Scenes joined Tap & Go (Dec 17, 2026); old links land there
+  if(v==="drops"){ history.replaceState(null,"",location.pathname+location.search+"#ready"); v="ready"; arg=undefined; if(window.dcBarOn) dcBarOn(); } // Ready-Made Scenes joined Tap & Go (Dec 17, 2026); old links land there
   if(v==="keys"){ const back=(curPane&&curPane!=="keys")?curPane:"home"; history.replaceState(null,"",location.pathname+location.search+"#"+back); v=back; setTimeout(()=>keysOpen(keysState),60); }
   if(!document.querySelector(`[data-pane="${v}"]`) || (v==="host" && !isHost)) v = "home";
   document.querySelectorAll("[data-pane]").forEach(p => p.hidden = p.dataset.pane !== v);
