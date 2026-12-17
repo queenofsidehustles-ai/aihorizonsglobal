@@ -55,8 +55,11 @@ with sync_playwright() as p:
             L.append(q.evaluate("[...document.querySelectorAll('.rd-step p')].map(x=>x.textContent).join(' ')"))
         ok(tag+'three taps, three different videos',len(set(L))==3,L)
         # examples
-        q.evaluate("location.hash='#ready/podcast-day'"); q.wait_for_selector('.rd-head .rd-tile'); q.evaluate("[...document.querySelectorAll('summary')].find(x=>/examples/.test(x.textContent)).click()"); q.wait_for_timeout(300)
+        q.evaluate("location.hash='#ready/podcast-day'"); q.wait_for_function("/Podcast Day/.test((document.querySelector('.rd-head h1')||{}).textContent||'')"); q.wait_for_selector('.rd-head .rd-tile'); q.wait_for_function("[...document.querySelectorAll('summary')].some(x=>/examples/.test(x.textContent))"); q.evaluate("[...document.querySelectorAll('summary')].find(x=>/examples/.test(x.textContent)).click()"); q.wait_for_timeout(300)
         ok(tag+'more examples open',q.locator('.rd-more .rd-row .rd-tile').count()==5,q.locator('.rd-more .rd-row .rd-tile').count())
+        # saving a video gives her the video, from both places
+        q.evaluate("()=>{ window.SV=[]; saveFile=async(k,u,t,vid)=>{ SV.push([t,vid]); }; location.hash='#ready'; }"); q.wait_for_selector('.rd-show .rd-own'); q.evaluate("document.querySelector('.rd-show .rd-own').click()"); ok(tag+'Tap & Go row saves the video',q.evaluate('SV.length===1&&SV[0][1]===true'),q.evaluate('SV'))
+        q.evaluate("()=>{ SV=[]; const h=document.createElement('div'); h.append(mcFig({id:'zz1',title:'T',category:'Ready-made videos',picture_path:'a',video_path:'b'},{cost:{},who:null,pre:'q',ver:'',reload(){}})); window.FB=[...h.querySelectorAll('button[data-save]')]; FB[0].click(); FB[1].click(); }"); ok(tag+'My creations offers the video first',q.evaluate("FB[0].textContent.includes('Save video')&&SV[0][1]===true&&FB[1].textContent==='Picture only'&&SV[1][1]===false"),q.evaluate('SV'))
         q.evaluate("location.hash='#creations'"); q.wait_for_timeout(900); ok(tag+'My creations opens',q.is_visible('[data-pane=creations]') and 'Coffee Run' in q.inner_text('[data-pane=creations]'))
         q.evaluate("location.hash='#scenes'"); q.wait_for_timeout(700); ok(tag+'Make pictures has no Ready-Made Scenes',q.is_visible('[data-pane=scenes]') and 'Ready-Made' not in q.inner_text('body'))
         ok(tag+'no page errors',not g.errs,g.errs[:3])
