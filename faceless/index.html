@@ -3,10 +3,12 @@
 <script>
 // mydreamcaststudio.com forwards every path here and keeps only the query string,
 // so partner sign-in links ride on the query: ?partners opens the partner portal,
-// ?by=CODE opens it as an invite from that partner.
+// ?by=CODE opens it as an invite from that partner, and ?demo opens the free demo.
 (function(){ try {
   var q = new URLSearchParams(location.search);
   if (q.has("partners") || q.has("by")) { q.delete("partners"); var s = q.toString(); location.replace("/partners/" + (s ? "?" + s : "")); }
+  // ?demo opens the free click-through demo (keeps ?ref= so the partner still gets credit at checkout).
+  else if (q.has("demo")) { q.delete("demo"); var d = q.toString(); location.replace("/demo/" + (d ? "?" + d : "")); }
 } catch(e){} })();
 </script><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Dream Cast Studio | Big imagination. No complicated prompts.</title>
