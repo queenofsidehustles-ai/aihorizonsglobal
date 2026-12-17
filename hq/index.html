@@ -4807,6 +4807,12 @@ async function loadEpisodes(){
 /* Dramatina: social captions for the creation you're about to share. Nothing is posted or saved automatically. */
 const CAP_GOALS=["Entertain","Inspire","Promote or sell","Start a conversation","Tell a story"];
 const CAP_PLATFORMS=["TikTok","Instagram","Facebook","YouTube","Any platform"];
+const CAP_URL=SB_URL+"/functions/v1/creation-caption";
+function captionQuick(meta,goal,intent){
+  const title=String(meta.title||"My creation").trim();
+  const lines={ "Entertain":["A little moment worth sharing","What did you think?"], "Inspire":["Make room for a little inspiration","What inspires you today?"], "Promote or sell":["Something worth a closer look","Want to learn more? Ask me below."], "Start a conversation":["Let’s talk about this","Tell me your thoughts in the comments."], "Tell a story":["Every story starts somewhere","Follow along for more."]};
+  const [hook,cta]=lines[goal]||lines.Entertain;return{hook,caption:[title+( /[.!?]$/.test(title)?"":"."),intent,cta,"#AIGenerated"].filter(Boolean).join("\n\n")};
+}
 function captionButton(meta, cls="btn ghost"){
   const b=el("button",cls,"✨ Write my caption"); b.type="button"; b.onclick=()=>captionOpen(meta); return b;
 }
@@ -4828,19 +4834,19 @@ function captionOpen(meta, draft={}){
   const platform=pick(CAP_PLATFORMS,draft.platform); if(!draft.platform) platform.value="Any platform"; field("Where will you post it?",platform);
   const idea=el("textarea"); idea.rows=3; idea.maxLength=1000; idea.placeholder="Example: I want to show how easy it is to create a drama series, and invite people to try it."; idea.value=draft.intent||""; field("Anything you want to say? (optional)",idea);
   const mr=el("div","cap-row"), mic=b("🎤 Speak my idea","cap-alt"), hint=el("span","cap-sub","You can also use the mic on your phone keyboard."); mr.append(mic,hint); d.append(mr);
-  let rec=null, talking=false, busy=false;
+  let rec=null, talking=false, busy=false, writerReady=false;
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
   if(!SR) mic.hidden=true;
   mic.onclick=()=>{ if(rec){try{rec.stop()}catch(e){} return;}
     const r=new SR(); rec=r; talking=true; gen.disabled=true; const before=idea.value.trim(); r.lang=navigator.language||"en-US"; r.interimResults=true; r.continuous=false;
     r.onresult=e=>{let words="";for(const part of e.results) words+=part[0].transcript;idea.value=(before+(before?" ":"")+words.trim()).slice(0,1000);};
     r.onerror=e=>{hint.textContent=e.error==="not-allowed"?"Allow the microphone or type your idea instead.":"Didn't catch that. Try again or type.";};
-    r.onend=()=>{rec=null;talking=false;gen.disabled=busy;mic.textContent="🎤 Speak my idea";if(hint.textContent==="Listening…")hint.textContent="Edit your words above before writing.";};
-    try{r.start();mic.textContent="Stop listening";hint.textContent="Listening…";}catch(e){rec=null;talking=false;gen.disabled=busy;hint.textContent="The mic couldn't start. Type instead.";}
+    r.onend=()=>{rec=null;talking=false;gen.disabled=busy||!writerReady;mic.textContent="🎤 Speak my idea";if(hint.textContent==="Listening…")hint.textContent="Edit your words above before writing.";};
+    try{r.start();mic.textContent="Stop listening";hint.textContent="Listening…";}catch(e){rec=null;talking=false;gen.disabled=busy||!writerReady;hint.textContent="The mic couldn't start. Type instead.";}
   };
   const note=el("p","cap-sub","Dramatina uses the saved title and description, not a reading of your finished video. Each generation uses your kie.ai writing credits. Nothing will be posted.");
-  const gen=b("✨ Generate my caption","cap-btn"); const status=el("p","cap-sub"); status.setAttribute("role","status"); status.setAttribute("aria-live","polite");
-  d.append(note,gen,status);
+  const gen=b("✨ Generate my caption","cap-btn"); gen.disabled=true; const quick=b("Quick caption · no credits","cap-alt"); const prompt=b("Copy AI caption request","cap-alt"); prompt.dataset.label=prompt.textContent; const actions=el("div","cap-row");actions.style.marginTop="8px";actions.append(quick,prompt); const status=el("p","cap-sub","Checking the AI writer…"); status.setAttribute("role","status"); status.setAttribute("aria-live","polite");
+  d.append(note,gen,actions,status);
   const out=el("div","cap-out"); out.hidden=true;
   const hook=el("textarea"); hook.rows=2; const cap=el("textarea"); cap.rows=7;
   const resultField=(label,ta)=>{const l=el("label","cap-label");l.append(el("span",null,label),ta);out.append(l);};
@@ -4849,23 +4855,26 @@ function captionOpen(meta, draft={}){
   resultField("Post caption, call to action & hashtags",cap);out.append(copy("Copy caption",cap),el("p","cap-sub","Review the text and switch on the platform’s AI content label where required."));
   d.append(out);
   if(draft.result){hook.value=draft.result.hook;cap.value=draft.result.caption;out.hidden=false;}
+  quick.onclick=()=>{const r=captionQuick(meta,goal.value,idea.value.trim());hook.value=r.hook;cap.value=r.caption;out.hidden=false;status.textContent="Quick caption ready. This is a template, not AI writing. Edit it before posting.";};
+  prompt.onclick=()=>copyText("Write a short social media caption for my AI creation. Give me an on-screen hook, honest caption, CTA and 3 to 5 hashtags including #AIGenerated. No invented facts or spoilers.\n"+JSON.stringify({title:meta.title,context:meta.context,format:fmt.value,goal:goal.value,platform:platform.value,message:idea.value.trim()}),prompt);
+  (async()=>{try{const {data}=await sb.auth.getSession();const tok=data?.session?.access_token;if(!tok)return;const r=await fetch(CAP_URL,{headers:{Authorization:"Bearer "+tok,apikey:SB_KEY},signal:AbortSignal.timeout(7000)});writerReady=r.ok&&(await r.json()).ready===true;}catch(e){}if(!d.open)return;gen.disabled=busy||talking||!writerReady;if(!busy&&out.hidden)status.textContent=writerReady?"":"The AI writer is being set up. You can use a quick caption or copy the AI request now.";})();
   gen.onclick=async()=>{
-    if(busy||talking)return;
+    if(busy||talking||!writerReady)return;
     const input={format:fmt.value,goal:goal.value,platform:platform.value,intent:idea.value.trim()};
     if(!kieKeyGet()){ d.close(); keysOpen(()=>captionOpen(meta,{...input,...(!out.hidden?{result:{hook:hook.value,caption:cap.value}}:{})}),"kie"); return; }
-    busy=true;gen.disabled=true;mic.disabled=true;close.disabled=true;fmt.disabled=goal.disabled=platform.disabled=idea.disabled=true;status.textContent="Dramatina is writing…";
+    busy=true;gen.disabled=true;mic.disabled=true;close.disabled=true;quick.disabled=true;prompt.disabled=true;fmt.disabled=goal.disabled=platform.disabled=idea.disabled=true;status.textContent="Dramatina is writing…";
     try {
       let ctx=String(meta.context||"");
       if(meta.shootId){try{const {data}=await sb.from("shoot_list").select("scene").eq("id",meta.shootId).maybeSingle();if(data?.scene)ctx+="\nScene description: "+String(data.scene).slice(0,1800);}catch(e){}}
       if(!d.open)return;
       const {data}=await sb.auth.getSession();const token=data?.session?.access_token;
       if(!token){status.textContent="Please sign in again.";return;}
-      const result=await fetch("/.netlify/functions/creation-caption",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify({...input,env:IS_LIVE?"live":"test",key:kieKeyGet(),title:meta.title||"My creation",context:ctx.slice(0,2400)}),signal:AbortSignal.timeout(30000)}).then(r=>r.json());
+      const result=await fetch(CAP_URL,{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token,apikey:SB_KEY},body:JSON.stringify({...input,key:kieKeyGet(),title:meta.title||"My creation",context:ctx.slice(0,2400)}),signal:AbortSignal.timeout(30000)}).then(r=>r.json());
       if(!d.open)return;
       if(!result.ok){status.textContent=result.error||"The writer didn't finish. Check your credits before trying again.";return;}
       hook.value=result.hook;cap.value=[result.caption,result.cta,(result.hashtags||[]).join(" ")].filter(Boolean).join("\n\n");out.hidden=false;status.textContent="Your caption is ready ✓ Edit anything before you copy.";gen.textContent="↻ Write another version";
     }catch(e){if(d.open)status.textContent="Couldn't reach the writer. Check your kie.ai usage before trying again.";}
-    finally{busy=false;gen.disabled=talking;mic.disabled=false;close.disabled=false;fmt.disabled=goal.disabled=platform.disabled=idea.disabled=false;}
+    finally{busy=false;gen.disabled=talking||!writerReady;mic.disabled=false;close.disabled=false;quick.disabled=false;prompt.disabled=false;fmt.disabled=goal.disabled=platform.disabled=idea.disabled=false;}
   };
   d.oncancel=e=>{if(busy)e.preventDefault();};d.onclose=()=>{if(rec)try{rec.stop()}catch(e){} d.remove();};document.body.append(d);d.showModal();close.focus();
 }
