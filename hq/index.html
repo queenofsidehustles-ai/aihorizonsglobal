@@ -395,6 +395,22 @@ html:not(.dk) body.lite input[type=checkbox]{accent-color:#7a0f55}
 .sr-back{min-height:44px;padding:0 16px;border-radius:999px;background:#fff;border:1px solid var(--ln);color:var(--plum);font-weight:700;cursor:pointer}
 .sr-board-nav{position:sticky;top:max(8px,env(safe-area-inset-top,0px));z-index:10;gap:8px;margin:12px 0;padding:10px;background:#f6f4f1;border:1px solid #d9cfd6;border-radius:14px;box-shadow:0 4px 14px rgba(42,20,56,.14)}
 .sr-board-nav .sr-btn{min-height:44px;box-shadow:none}
+/* Caption writer: readable on phones and desktops, independent of the creation card layout. */
+.dc-cap{box-sizing:border-box;width:min(540px,calc(100% - 24px));max-height:calc(100dvh - 24px);overflow:auto;border:1px solid #e4cedf;border-radius:20px;padding:22px;background:#fff;color:#2a1438;box-shadow:0 24px 80px rgba(36,10,32,.45);font:15px/1.45 system-ui;color-scheme:light}
+.dc-cap::backdrop{background:rgba(30,10,28,.72)}
+.dc-cap h2{margin:0;font-size:22px;color:#2a1438;text-shadow:none}
+.cap-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.cap-sub{font-size:13px;color:#625267;margin:8px 0;max-width:none}
+.cap-label{display:block;margin:12px 0;font-weight:650}
+.cap-label span{display:block;margin-bottom:5px}
+.dc-cap select,.dc-cap textarea{display:block;width:100%;box-sizing:border-box;border:1px solid #dac9d8;border-radius:10px;background:#fbf7fa;color:#2a1438;font:16px/1.4 system-ui;padding:10px;resize:vertical}
+.cap-btn,.cap-alt,.cap-close{border:1px solid #8f1a5f;border-radius:11px;min-height:44px;padding:9px 14px;font:700 14px system-ui;cursor:pointer;color:#8f1a5f;background:#fff}
+.cap-btn{background:#8f1a5f;color:#fff;width:100%;font-size:15px}
+.cap-close{border-color:#dac9d8;color:#2a1438}
+.dc-cap button:disabled{opacity:.6;cursor:wait}
+.cap-out{border-top:1px solid #dac9d8;margin-top:16px;padding-top:4px}
+.dc-cap [hidden]{display:none!important}
+
 .sr textarea{width:100%;min-height:64px;padding:12px 14px;border-radius:12px;background:#f3eef2;border:1px solid var(--ln);color:var(--plum);font:inherit;font-size:16px}
 .sr-cols{display:flex;flex-wrap:wrap;gap:12px}
 .sr-cols>*{flex:1 1 260px;margin-top:0}
@@ -2941,6 +2957,7 @@ function srDrawBoard(box){
     if(here && url && !srJob("film", s.n)){ const fb=srBtn(s.clip_path?"🎥 Film it again":"🎥 Film just this one","line sm"); fb.onclick=()=>srFilmAll(x, e, [s], srFilmPrefs(x), fb, t=>{ fb.title=t; toast(t||"Done"); }); br.append(fb); }
     if(url){ const a=el("a","sr-btn line sm","Download picture"); a.href=url; a.download=`ep${e.n}-scene${s.n}`; a.target="_blank"; a.rel="noopener noreferrer"; br.append(a); }
     else br.append(srCopyBtn("Or in ChatGPT: copy", say, "line sm"));
+    if(url||cu) br.append(captionButton({title:(x.title||"My series")+" · Episode "+e.n+" · Scene "+s.n, formats:cu&&url?["Scene clip","Scene picture"]:cu?["Scene clip"]:["Scene picture"], context:[s.place,s.action].filter(Boolean).join("\n")},"sr-btn line sm"));
     if(!pnl && !here) br.append(srCopyBtn("Copy film prompt", srFilmPrompt(s), "line sm"));
     const ck=el("label","sr-check"); if(pnl) ck.hidden=true; const inp=el("input"); inp.type="checkbox"; inp.checked=!!s.filmed; inp.onchange=async()=>{ s.filmed=inp.checked; await sb.from("story_scenes").update({ filmed:inp.checked }).eq("id", s.id); }; ck.append(inp,"Filmed"); br.append(ck);
     const pn=url && pcNote(x, e.n, s); if(pn) d.append(pn);
@@ -3568,7 +3585,7 @@ async function epCard(x, n, poster){
   c.append(el("div","sr-q","🎬 Your finished episode"));
   const vid=el("video"); vid.controls=true; vid.playsInline=true; vid.preload="metadata"; vid.src=w.data.signedUrl; vid.addEventListener("error", async()=>{ if(vid.dataset.retry) return; vid.dataset.retry="1"; const r=await sb.storage.from(EP_BUCKET).createSignedUrl(v.path, 3600); if(r.data) vid.src=r.data.signedUrl; }); if(poster) vid.poster=poster; vid.style.cssText="width:100%;max-width:300px;border-radius:14px;display:block;margin:10px 0;background:#000";
   const a=el("button","sr-btn","⬇ Download my video"); a.type="button"; a.onclick=()=>epGet(v.path, epName(x, n, v.ext)); a.style.cssText="font-size:17px;padding:14px 22px;display:inline-block";
-  c.append(vid, a, Object.assign(el("p","sr-hint","Saved in your studio: it's here (and in My creations) on any device. Made it again? The newest one replaces this one."),{style:"margin-top:8px"}));
+  c.append(vid, a, captionButton(captionEpisode(x,n),"sr-btn line sm"), Object.assign(el("p","sr-hint","Saved in your studio: it's here (and in My creations) on any device. Made it again? The newest one replaces this one."),{style:"margin-top:8px"}));
   return c;
 }
 function srMakeCard(box, x, e){
@@ -4771,21 +4788,88 @@ async function loadFinished(){
     clipSrc(vw, p.video_path);
     const b=el("div"); b.style.flex="1"; b.append(el("div","tag","Finished video"), el("h4",null,p.title));
     const a=el("button","btn","⬇ Download"); a.type="button"; const nm=String(p.title||"My video").replace(/[^\w &'-]+/g,"").trim()+"."+(p.video_path.split(".").pop()||"mp4"); a.onclick=()=>epGet(p.video_path, nm);
-    b.append(a); row.append(vw,b); list.append(row);
+    b.append(a, captionButton({title:p.title||"My video",formats:["Finished video"]})); row.append(vw,b); list.append(row);
   }
 }
 async function loadEpisodes(){
   const wrap=$("myEpisodes"), list=$("epList"); if(!wrap||!list) return;
-  const { data } = await sb.from("story_series").select("id,title,choices").order("updated_at",{ascending:false}).limit(50);
+  const { data } = await sb.from("story_series").select("id,title,choices,logline,episodes").order("updated_at",{ascending:false}).limit(50);
   const items=[]; (data||[]).forEach(x=>{ const vs=(x.choices||{}).videos||{}; Object.keys(vs).sort((a,b)=>a-b).forEach(n=>{ if(vs[n]&&vs[n].path) items.push({ x, n, v:vs[n] }); }); });
   list.innerHTML=""; if(!items.length){ wrap.hidden=true; return; } wrap.hidden=false;
   for(const it of items){
     const row=el("div","sr-row"); row.style.cssText="align-items:center;gap:10px;margin:8px 0;flex-wrap:wrap";
     row.append(el("b",null,`${it.x.title||"My series"} · Episode ${it.n}`));
-    { const a=el("button","btn","⬇ Download"); a.type="button"; a.onclick=()=>epGet(it.v.path, epName(it.x, it.n, it.v.ext)); row.append(a); }
+    { const a=el("button","btn","⬇ Download"); a.type="button"; a.onclick=()=>epGet(it.v.path, epName(it.x, it.n, it.v.ext)); row.append(a,captionButton(captionEpisode(it.x,it.n))); }
     list.append(row);
   }
 }
+
+/* Dramatina: social captions for the creation you're about to share. Nothing is posted or saved automatically. */
+const CAP_GOALS=["Entertain","Inspire","Promote or sell","Start a conversation","Tell a story"];
+const CAP_PLATFORMS=["TikTok","Instagram","Facebook","YouTube","Any platform"];
+function captionButton(meta, cls="btn ghost"){
+  const b=el("button",cls,"✨ Write my caption"); b.type="button"; b.onclick=()=>captionOpen(meta); return b;
+}
+function captionEpisode(x,n){
+  const e=(x.episodes||[]).find(q=>Number(q.n)===Number(n))||{};
+  return {title:(x.title||"My series")+" · Episode "+n+(e.title?" · "+e.title:""), formats:["Series episode"], context:[x.logline,e.hook,x.choices?.place?"Setting: "+x.choices.place:""].filter(Boolean).join("\n")};
+}
+function captionOpen(meta, draft={}){
+  if($("dcCaption")) return;
+  const d=el("dialog","dc-cap"); d.id="dcCaption"; d.setAttribute("aria-labelledby","dcCaptionTitle");
+  const b=(t,c,fn)=>{ const x=el("button",c||"cap-btn",t); x.type="button"; if(fn)x.onclick=fn; return x; };
+  const hd=el("div","cap-row"); hd.style.justifyContent="space-between";
+  const h=el("h2",null,"✨ Write my caption"); h.id="dcCaptionTitle";
+  const close=b("Close","cap-close",()=>d.close()); hd.append(h,close); d.append(hd,el("p","cap-sub",meta.title||"My creation"));
+  const field=(label,node)=>{ const l=el("label","cap-label"); l.append(el("span",null,label),node); d.append(l); };
+  const pick=(arr,val)=>{ const s=el("select"); for(const v of arr){const o=el("option",null,v); o.value=v; s.append(o);} s.value=arr.includes(val)?val:arr[0]; return s; };
+  const fmt=pick(meta.formats||["Picture"],draft.format); if((meta.formats||[]).length>1) field("What are you posting?",fmt);
+  const goal=pick(CAP_GOALS,draft.goal); field("What should this post do?",goal);
+  const platform=pick(CAP_PLATFORMS,draft.platform); if(!draft.platform) platform.value="Any platform"; field("Where will you post it?",platform);
+  const idea=el("textarea"); idea.rows=3; idea.maxLength=1000; idea.placeholder="Example: I want to show how easy it is to create a drama series, and invite people to try it."; idea.value=draft.intent||""; field("Anything you want to say? (optional)",idea);
+  const mr=el("div","cap-row"), mic=b("🎤 Speak my idea","cap-alt"), hint=el("span","cap-sub","You can also use the mic on your phone keyboard."); mr.append(mic,hint); d.append(mr);
+  let rec=null, talking=false, busy=false;
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR) mic.hidden=true;
+  mic.onclick=()=>{ if(rec){try{rec.stop()}catch(e){} return;}
+    const r=new SR(); rec=r; talking=true; gen.disabled=true; const before=idea.value.trim(); r.lang=navigator.language||"en-US"; r.interimResults=true; r.continuous=false;
+    r.onresult=e=>{let words="";for(const part of e.results) words+=part[0].transcript;idea.value=(before+(before?" ":"")+words.trim()).slice(0,1000);};
+    r.onerror=e=>{hint.textContent=e.error==="not-allowed"?"Allow the microphone or type your idea instead.":"Didn't catch that. Try again or type.";};
+    r.onend=()=>{rec=null;talking=false;gen.disabled=busy;mic.textContent="🎤 Speak my idea";if(hint.textContent==="Listening…")hint.textContent="Edit your words above before writing.";};
+    try{r.start();mic.textContent="Stop listening";hint.textContent="Listening…";}catch(e){rec=null;talking=false;gen.disabled=busy;hint.textContent="The mic couldn't start. Type instead.";}
+  };
+  const note=el("p","cap-sub","Dramatina uses the saved title and description, not a reading of your finished video. Each generation uses your kie.ai writing credits. Nothing will be posted.");
+  const gen=b("✨ Generate my caption","cap-btn"); const status=el("p","cap-sub"); status.setAttribute("role","status"); status.setAttribute("aria-live","polite");
+  d.append(note,gen,status);
+  const out=el("div","cap-out"); out.hidden=true;
+  const hook=el("textarea"); hook.rows=2; const cap=el("textarea"); cap.rows=7;
+  const resultField=(label,ta)=>{const l=el("label","cap-label");l.append(el("span",null,label),ta);out.append(l);};
+  const copy=(label,ta)=>{const k=b(label,"cap-alt");k.dataset.label=label;k.onclick=()=>copyText(ta.value,k);return k;};
+  resultField("On-screen hook",hook);out.append(copy("Copy hook",hook));
+  resultField("Post caption, call to action & hashtags",cap);out.append(copy("Copy caption",cap),el("p","cap-sub","Review the text and switch on the platform’s AI content label where required."));
+  d.append(out);
+  if(draft.result){hook.value=draft.result.hook;cap.value=draft.result.caption;out.hidden=false;}
+  gen.onclick=async()=>{
+    if(busy||talking)return;
+    const input={format:fmt.value,goal:goal.value,platform:platform.value,intent:idea.value.trim()};
+    if(!kieKeyGet()){ d.close(); keysOpen(()=>captionOpen(meta,{...input,...(!out.hidden?{result:{hook:hook.value,caption:cap.value}}:{})}),"kie"); return; }
+    busy=true;gen.disabled=true;mic.disabled=true;close.disabled=true;fmt.disabled=goal.disabled=platform.disabled=idea.disabled=true;status.textContent="Dramatina is writing…";
+    try {
+      let ctx=String(meta.context||"");
+      if(meta.shootId){try{const {data}=await sb.from("shoot_list").select("scene").eq("id",meta.shootId).maybeSingle();if(data?.scene)ctx+="\nScene description: "+String(data.scene).slice(0,1800);}catch(e){}}
+      if(!d.open)return;
+      const {data}=await sb.auth.getSession();const token=data?.session?.access_token;
+      if(!token){status.textContent="Please sign in again.";return;}
+      const result=await fetch("/.netlify/functions/creation-caption",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify({...input,env:IS_LIVE?"live":"test",key:kieKeyGet(),title:meta.title||"My creation",context:ctx.slice(0,2400)}),signal:AbortSignal.timeout(30000)}).then(r=>r.json());
+      if(!d.open)return;
+      if(!result.ok){status.textContent=result.error||"The writer didn't finish. Check your credits before trying again.";return;}
+      hook.value=result.hook;cap.value=[result.caption,result.cta,(result.hashtags||[]).join(" ")].filter(Boolean).join("\n\n");out.hidden=false;status.textContent="Your caption is ready ✓ Edit anything before you copy.";gen.textContent="↻ Write another version";
+    }catch(e){if(d.open)status.textContent="Couldn't reach the writer. Check your kie.ai usage before trying again.";}
+    finally{busy=false;gen.disabled=talking;mic.disabled=false;close.disabled=false;fmt.disabled=goal.disabled=platform.disabled=idea.disabled=false;}
+  };
+  d.oncancel=e=>{if(busy)e.preventDefault();};d.onclose=()=>{if(rec)try{rec.stop()}catch(e){} d.remove();};document.body.append(d);d.showModal();close.focus();
+}
+
 const mcMoney = c => c ? " · "+c+" credits (about "+Math.max(1,Math.round(c*0.5))+"¢)" : "";
 // One picture with its clip and buttons. My creations and the character pages both use it.
 function mcFig(x, o){ const { cost, who }=o, money=mcMoney, f = el("figure"); f.id=o.pre+x.id; const a = el("a"); a.target="_blank"; a.rel="noopener"; const im = el("img"); im.alt=x.title; im.loading="lazy"; a.append(im);
@@ -4794,6 +4878,7 @@ function mcFig(x, o){ const { cost, who }=o, money=mcMoney, f = el("figure"); f.
   { const row=el("div"); row.style.cssText="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px"; const sv=(t,fn)=>{ const b=el("button","btn",t); b.type="button"; b.style.cssText="padding:6px 12px;font-size:13px;min-height:38px"; b.dataset.save="1"; b.onclick=()=>fn(b); row.append(b); };
     sv("⬇ Save picture", b=>saveFile(x.picture_path, ()=>shootUrl(x.picture_path), x.title, false, b));
     if(x.video_path) sv("⬇ Save clip", b=>saveFile(x.video_path, async()=>{ const { data }=await sb.storage.from(EP_BUCKET).createSignedUrl(x.video_path,3600); return data&&data.signedUrl; }, x.title, true, b));
+    row.append(captionButton({title:x.title||"My creation", formats:x.video_path?["Video clip","Picture"]:["Picture"], shootId:x.id, context:[x.category,who?.name?"Character: "+who.name:""].filter(Boolean).join("\n")}));
     f.append(row); }
   const rdy=x.category==="Ready-made videos"; // already a finished video: nothing to move, redo or copy a face from
   if(rdy && x.video_path) a.style.display="none"; // the video already shows this picture
