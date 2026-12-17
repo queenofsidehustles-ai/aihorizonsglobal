@@ -393,6 +393,8 @@ html:not(.dk) body.lite input[type=checkbox]{accent-color:#7a0f55}
 .sr-btn.sm{min-height:44px;padding:0 16px;font-size:14px;border-radius:11px}
 .sr-btn:disabled{opacity:.55;cursor:not-allowed}
 .sr-back{min-height:44px;padding:0 16px;border-radius:999px;background:#fff;border:1px solid var(--ln);color:var(--plum);font-weight:700;cursor:pointer}
+.sr-board-nav{position:sticky;top:max(8px,env(safe-area-inset-top,0px));z-index:10;gap:8px;margin:12px 0;padding:10px;background:#f6f4f1;border:1px solid #d9cfd6;border-radius:14px;box-shadow:0 4px 14px rgba(42,20,56,.14)}
+.sr-board-nav .sr-btn{min-height:44px;box-shadow:none}
 .sr textarea{width:100%;min-height:64px;padding:12px 14px;border-radius:12px;background:#f3eef2;border:1px solid var(--ln);color:var(--plum);font:inherit;font-size:16px}
 .sr-cols{display:flex;flex-wrap:wrap;gap:12px}
 .sr-cols>*{flex:1 1 260px;margin-top:0}
@@ -2235,7 +2237,7 @@ const SR_Q = [
   ["feel", true, "How should it feel?", ["Emotional","Funny","Dramatic","Suspenseful","Romantic","Inspiring","Dark","Lighthearted","Real and relatable"]],
   ["kind", false, "What kind of story?", ["Drama: people talk to each other","Narrated: one person tells the story"]],
   ["look", false, "What should it look like?", ["Realistic","3D animated","Comic"]],
-  ["place", false, "Where does it happen?", ["Atlanta","New York","California","Florida","Houston","Toronto","London","Paris","Jamaica","Accra","Lagos","Nairobi","Johannesburg","Dubai","China","Somewhere else"]],
+  ["place", false, "Where does it happen?", ["Atlanta","Chicago","New York","California","Florida","Houston","Toronto","London","Paris","Jamaica","Accra","Lagos","Nairobi","Johannesburg","Dubai","China","Somewhere else"]],
   ["who", false, "Who is it for?", ["Women","Men","Teens","Families","General audience"]],
   ["watch", false, "Where will people watch it?", ["TikTok","Instagram","Facebook","YouTube","All of them"]],
   ["len", false, "How long is each episode?", ["Under 1 minute","1 to 3 minutes","3 to 10 minutes"]],
@@ -2893,7 +2895,7 @@ function srMakeHereBtn(x, epn, s, url){
 function srDrawBoard(box){
   const x=sr.cur; if(!x){ srGo("list"); return; } const e=srEp(), tool=srTool();
   box.append(srHead("Episode "+e.n+" storyboard", e.title||""));
-  const r=el("div","sr-row"); r.style.marginTop="12px"; const back=el("button","sr-back","Back to my series"); back.type="button"; back.onclick=()=>srGo("series"); const all=el("button","sr-back","All my series"); all.type="button"; all.onclick=()=>srGo("list"); r.append(back, all); box.append(r);
+  const r=el("nav","sr-row sr-board-nav"); r.setAttribute("aria-label","Storyboard navigation"); r.append(srBtn("← Back to my series","sm",()=>srGo("series")), srBtn("Story Room home","line sm",()=>srGo("list"))); box.append(r);
   if(epVid(x, e.n)){ const slot=el("div"); box.append(slot); const s1=sr.scenes.find(q=>q.picture_path && sr.urls[q.picture_path] && sr.urls[q.picture_path].url); epCard(x, e.n, s1?sr.urls[s1.picture_path].url:"").then(c=>{ if(c) slot.append(c); }); }
   if(!sr.scenes.length && sr.scenesErr){
     const c=el("div","sr-card hot"), b=srBtn("Try again","sm", async()=>{ b.disabled=true; await srLoadScenes(); srDraw(); }); c.style.marginTop="12px"; c.id="srLoadErr";
