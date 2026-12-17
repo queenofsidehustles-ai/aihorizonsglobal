@@ -1,0 +1,6 @@
+# Netlify rules for the Dream Cast brand domain. They only take effect once
+# mydreamcaststudio.com is added to this Netlify site as a domain alias
+# (and the registrar's old forwarding is replaced by Netlify DNS records).
+# Then every path stays on mydreamcaststudio.com: /demo, /partners, /faceless …
+https://www.mydreamcaststudio.com/*  https://mydreamcaststudio.com/:splat  301!
+https://mydreamcaststudio.com/       /faceless/                            200!
