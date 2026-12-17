@@ -1,0 +1,28 @@
+# Menu order (side menu, top buttons, phone bar), and the Connect ChatGPT & Claude page.
+from t import *
+SH=os.environ.get('SHOTS','/tmp/')
+MENU=['Home','Classroom','My keys','My cast','Tap & Go videos','Make pictures','My creations','Story Room','Trends','My Products','Community','Help desk','Connect ChatGPT & Claude','Add-on store']
+import re
+clean=lambda a:[re.sub(r'\s+',' ',x).strip() for x in a]
+with sync_playwright() as pw:
+    b=pw.chromium.launch(executable_path=os.environ.get('CHROME','/usr/bin/google-chrome'))
+    for phone in (False,True):
+        tag='phone ' if phone else 'desktop '; W=lambda s:p.wait_for_timeout(s*1000)
+        db=dict(seed(),member_goals=[dict(user_id='u1',goal='page')],dreamcast_keys=[],kit_resources=[dict(slug='dreamcast_installer',title='Dream Cast Installer',kind='prompt',body='PASTE ME',sort=1),dict(slug='installer',title='Team',kind='prompt',body='x',sort=2)])
+        x=P(b,phone,db); p=x.p; W(.5)
+        names=x.ev("[...document.querySelectorAll('#nav a')].filter(a=>a.offsetParent).map(a=>{const c=a.cloneNode(true);c.querySelectorAll('.ic,small').forEach(e=>e.remove());return c.textContent.trim()})"); ok(tag+'side menu order',names==MENU,names)
+        p.screenshot(path=SH+tag.strip()+'-menu.png')
+        x.ev("location.hash='#cast'"); W(.6); t=x.ev("[...document.querySelectorAll('[data-pane=cast] [data-tabs] a')].map(a=>a.querySelector('span').firstChild.textContent)"); ok(tag+'top buttons: same order, Story Room last',t==['My cast','Tap & Go videos','Make pictures','My creations','Story Room'],t); p.screenshot(path=SH+tag.strip()+'-tabs.png')
+        t=x.ev("[...document.querySelectorAll('#dcBar a')].map(a=>a.dataset.v.split(' ').pop())"); ok(tag+'bottom bar order',t==['classroom','keys','builder','ready','scenes','series','viral'],t)
+        x.ev("location.hash='#connect'"); W(.8); ok(tag+'connect page: two closed boxes',p.locator('.cn-box:visible').count()==2 and p.locator('.cn-box[open]').count()==0); p.screenshot(path=SH+tag.strip()+'-connect.png')
+        p.locator('#dcChatGPT summary').first.click(); W(.3); ok(tag+'ChatGPT setup is here and wired',p.locator('#dcShow').is_visible() and x.ev("typeof $('dcShow').onclick==='function'"))
+        p.locator('#dcSkip').click(); W(.6); ok(tag+'Start without it goes to the character page',x.ev("location.hash")=='#builder')
+        x.ev("$('cbTryConnect').onclick(new Event('click'))"); W(.9); ok(tag+'Need your link goes to the connect page',x.ev("location.hash")=='#dckit' and p.locator('#dcSetup').is_visible())
+        p.locator('#dcClaude summary').first.click(); W(.3); ok(tag+'Claude installer is here',p.locator('button',has_text='Copy the Dream Cast Installer').is_visible())
+        x.ev("location.hash='#home'"); W(.4); t=x.ev("[...document.querySelectorAll('#homeDc .doors a')].map(a=>a.getAttribute('href'))"); ok(tag+'Home cards order',t==['#builder','#ready','#ready/style','#scenes','#creations','#story','#myproducts','#dckit'],t)
+        x.ev("viewSet('biz',true)"); W(.3); t=x.ev("[...document.querySelectorAll('#nav a')].filter(a=>a.offsetParent).map(a=>a.getAttribute('href'))"); ok(tag+'business side: no studio items',t==['#home','#team','#kit','#community','#help','#store'],t)
+        x.ev("viewSet('both',true)"); W(.3); t=clean(x.ev("[...document.querySelectorAll('#nav .navlbl')].map(e=>e.textContent)")); ok(tag+'both sides: headings stay with their items',t==['Dream Cast · start here','Create','Ideas & products','SOS HQ · run my business','Help & extras'],t)
+        x.ev("viewSet('dc',true)"); txt=p.content(); ok(tag+'no step numbers left',not re.search(r'[1-4] · (My cast|Make pictures|My creations|Story Room)',txt))
+        ok(tag+'no page errors',not x.errs,x.errs); x.ctx.close()
+    b.close()
+print(sum(res),'of',len(res))

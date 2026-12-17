@@ -313,7 +313,7 @@ body.cb-on .side,body.wide .side{display:none}
 @media (max-width:860px){.doors.three{grid-template-columns:1fr}}
 .home-bonus{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-top:14px}
 .home-view{margin-top:16px}
-body.only-dc .navlbl.biz,body.only-dc #nav a.biznav,body.only-biz .navlbl.dc,body.only-biz #nav a.dcnav,body.only-biz #nav details.dcnav{display:none}
+body.only-dc .navlbl.biz,body.only-dc #nav a.biznav,body.only-biz .navlbl.dc,body.only-biz #nav a.dcnav,body.only-biz #nav a.dcextra{display:none}
 @media (max-width:720px){.doors{grid-template-columns:1fr}}
 .door{display:flex;flex-direction:column;gap:10px;padding:22px;border-radius:20px;text-decoration:none;color:var(--fg);min-height:240px;transition:transform .15s,box-shadow .2s}
 .door:hover{transform:translateY(-2px)}
@@ -650,6 +650,7 @@ details.rd-step>summary,details.rd-more>summary{cursor:pointer;min-height:44px;d
 .rd-need{margin:10px 0 0;padding:14px 16px;border-radius:14px;background:#fff1c9;color:#4a3600}.rd-need b{display:block;margin-bottom:8px}
 #backPill{position:fixed;left:50%;top:max(10px,env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:9000;border:2px solid #fff;border-radius:999px;background:#8f1a5f;color:#fff;font:700 15px system-ui;padding:12px 20px;min-height:44px;max-width:92vw;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.35)}
 .cb-bring{margin:0 0 16px;border:2px solid #c2267f}.cb-bring>summary{cursor:pointer;display:flex;flex-direction:column;gap:4px;font-size:15px}.cb-bring>summary b{font-size:18px}.cb-bring[open]>summary{margin-bottom:14px}
+.cn-box{margin:0 0 14px}.cn-box>summary{font-size:18px;font-weight:700;position:relative;padding-right:40px;cursor:pointer}.cn-box>summary::after{content:"▾";position:absolute;right:16px;top:50%;transform:translateY(-50%);font-size:20px}.cn-box[open]>summary::after{content:"▴"}.cn-box>summary small{display:block;font-size:14px;font-weight:500;margin-top:2px}.cn-box[open]>summary{margin-bottom:14px}
 .goal-ask{display:flex;flex-direction:column;gap:10px;margin:0 0 14px;padding:18px 20px;border-radius:20px;border:2px solid #8c5aff;background:var(--panel,#fff)}.goal-ask[hidden]{display:none}.goal-ask b.hn-t{font-size:20px}.goal-opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}.goal-opts button{display:flex;gap:12px;align-items:center;text-align:left;min-height:56px;padding:10px 14px;border-radius:14px;border:1.5px solid var(--line);background:none;color:var(--fg);font:inherit;cursor:pointer}.goal-opts button:hover{border-color:#8c5aff}@media(max-width:600px){.goal-ask{padding:14px 16px}.goal-opts{gap:8px}.goal-opts button{min-height:52px;padding:7px 12px}}.goal-opts i{font-style:normal;font-size:24px}.goal-opts b{display:block;font-size:16px}.goal-opts span span{font-size:14px;color:var(--muted)}.goal-ask .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .home-next{display:flex;flex-direction:column;gap:10px;margin:0 0 14px;padding:20px;border-radius:20px;border:2px solid #c2267f;background:var(--panel,#fff);box-shadow:0 10px 24px rgba(36,26,43,.1)}.home-next[hidden]{display:none}.home-next b.hn-t{font-size:22px}.home-next ol{list-style:none;margin:0;padding:0;display:grid;gap:8px;font-size:16px}.home-next .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.rd-go{font-size:18px;padding:14px 22px;min-height:54px;width:100%;max-width:420px;justify-content:center}.rd-low{font-weight:700;background:#fff1c9;color:#4a3600;border-radius:12px;padding:10px 14px;max-width:560px}.rd-low a{color:#8f1a5f}
 .rd-closet{margin-top:18px;padding:16px;border-radius:18px;background:rgba(143,26,95,.06)}.rd-closet[hidden]{display:none}.rd-chead{display:flex;justify-content:space-between;align-items:center;gap:10px}.rd-chead h3{margin:0}.rd-cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px;margin-top:14px}.rd-cl{border:3px solid transparent;border-radius:16px;background:none;color:inherit;padding:0;cursor:pointer;text-align:center;font:inherit}.rd-cl img{width:100%;aspect-ratio:9/16;object-fit:cover;border-radius:13px;display:block;background:#e6dde2}.rd-cl b{display:block;padding:8px 4px;font-size:15px}.rd-cl:hover,.rd-cl:focus-visible,.rd-cl[aria-pressed=true]{border-color:#a8206f}
@@ -729,22 +730,22 @@ details.rd-step>summary,details.rd-more>summary{cursor:pointer;min-height:44px;d
     <div class="navlbl biz">SOS HQ · run my business</div>
     <a href="#team" data-view="team" class="biznav"><span class="ic">◈</span>My AI Team</a>
     <a href="#kit" data-view="kit" class="biznav"><span class="ic">▣</span>Team Installer</a>
-    <div class="navlbl dc">Dream Cast · make my content</div>
-    <a href="#classroom" data-view="classroom" class="dcnav"><span class="ic">▶</span>Classroom</a>
+    <div class="navlbl dc">Dream Cast · start here</div>
+    <a href="#classroom" data-view="classroom" class="dcnav"><span class="ic">🎓</span>Classroom</a>
     <a href="#keys" data-keys class="dcnav"><span class="ic">🔑</span>My keys<small id="keysNavSt"></small></a>
-    <a href="#cast" data-view="cast" data-views="cast builder" class="dcnav"><span class="ic">1</span>My cast</a>
-    <a href="#scenes" data-view="scenes" data-views="drops scenes" class="dcnav"><span class="ic">2</span>Make pictures</a>
+    <div class="navlbl dc">Create</div>
+    <a href="#cast" data-view="cast" data-views="cast builder" class="dcnav"><span class="ic">👩🏾</span>My cast</a>
     <a href="#ready" data-view="ready" class="dcnav"><span class="ic">✨</span>Tap &amp; Go videos</a>
-    <a href="#creations" data-view="creations" data-views="creations series" class="dcnav"><span class="ic">3</span>My creations</a>
-    <a href="#story" data-view="story" class="dcnav"><span class="ic">4</span>Story Room</a>
-    <a href="#myproducts" data-view="myproducts" class="dcnav"><span class="ic">📦</span>My Products</a>
+    <a href="#scenes" data-view="scenes" data-views="drops scenes" class="dcnav"><span class="ic">📸</span>Make pictures</a>
+    <a href="#creations" data-view="creations" data-views="creations series" class="dcnav"><span class="ic">🎬</span>My creations</a>
+    <a href="#story" data-view="story" class="dcnav"><span class="ic">📖</span>Story Room</a>
+    <div class="navlbl dc">Ideas &amp; products</div>
     <a href="#products" data-view="products" data-views="products viral" class="dcnav"><span class="ic">🔥</span>Trends</a>
-    <details class="navgrp dcnav" id="setupNav"><summary><span class="ic">⚙️</span>Setup</summary><div class="navsub">
-      <a href="#dckit" data-view="dckit"><span class="ic">✧</span>Dream Cast Installer</a>
-    </div></details>
-    <div class="navlbl">Together</div>
-    <a href="#community" data-view="community"><span class="ic">◉</span>Community</a>
+    <a href="#myproducts" data-view="myproducts" class="dcnav"><span class="ic">📦</span>My Products</a>
+    <div class="navlbl" id="navHelp">Help &amp; extras</div>
+    <a href="#community" data-view="community"><span class="ic">💬</span>Community</a>
     <a href="#help" data-view="help"><span class="ic">?</span>Help desk</a>
+    <a href="#dckit" data-view="dckit" class="dcextra"><span class="ic">🔌</span>Connect ChatGPT &amp; Claude</a>
     <a href="#store" data-view="store"><span class="ic">⬡</span>Add-on store</a>
     <details class="navgrp" id="adminNav" hidden><summary><span class="ic">🔒</span><span id="adminNavT">Admin</span></summary><div class="navsub">
       <a href="#host" data-view="host" id="hostNav" hidden><span class="ic">★</span>Host panel</a>
@@ -800,14 +801,14 @@ details.rd-step>summary,details.rd-more>summary{cursor:pointer;min-height:44px;d
           <div><span class="door-k">Start here · your Classroom</span><b>12 short lessons with Monica</b><span id="crHomeProg">Watch them in order, then make your series. Stuck later? Open the Help desk any time.</span><span class="door-go">Open my Classroom →</span></div>
         </a>
         <div class="doors">
-          <a class="door dc" href="#builder"><span class="door-k">Step 1</span><b>Make your character</b><span>Design her by tapping, then make her picture right here. Her face is saved for every picture.</span><span class="door-go">Start here →</span></a>
-          <a class="door dc" href="#scenes"><span class="door-k">Step 2</span><b>Make pictures</b><span>Build a scene: pick a place, tap Make it. She appears in it in about a minute.</span><span class="door-go">Open scenes →</span></a>
+          <a class="door dc" href="#builder"><span class="door-k">Start here</span><b>Make your character</b><span>Design her by tapping, then make her picture right here. Her face is saved for every picture.</span><span class="door-go">Start here →</span></a>
+          <a class="door dc" href="#ready"><span class="door-k">Easiest · one tap</span><b>Tap &amp; Go videos</b><span>Pick a moment like Sunday Church, Leg Day or Coffee Run. The outfit, the place and what happens are already written. Your character stars in it.</span><span class="door-go">Pick a video →</span></a>
           <a class="door dc" href="#ready/style"><span class="door-k">Your wardrobe</span><b>👗 Shop the Closet</b><span>Browse outfits, pick a look, and put your character in it.</span><span class="door-go">Open the Closet →</span></a>
-          <a class="door dc" href="#ready"><span class="door-k">New · one tap</span><b>Tap &amp; Go videos</b><span>Pick a moment like Sunday Church, Leg Day or Coffee Run. The outfit, the place and what happens are already written. Your character stars in it.</span><span class="door-go">Pick a video →</span></a>
-          <a class="door dc" href="#creations"><span class="door-k">Step 3</span><b>Make it move</b><span>Under any picture in My creations, tap Make it move. The clip lands right next to it.</span><span class="door-go">Open videos →</span></a>
-          <a class="door dc" href="#story"><span class="door-k">Step 4</span><b>Plan a mini series</b><span>Tap your choices in the Story Room and get the story, the cast and every episode.</span><span class="door-go">Open Story Room →</span></a>
+          <a class="door dc" href="#scenes"><span class="door-k">Your own idea</span><b>Make pictures</b><span>Build a scene: pick a place, tap Make it. She appears in it in about a minute.</span><span class="door-go">Open scenes →</span></a>
+          <a class="door dc" href="#creations"><span class="door-k">From any picture</span><b>Make it move</b><span>Under any picture in My creations, tap Make it move. The clip lands right next to it.</span><span class="door-go">Open videos →</span></a>
+          <a class="door dc" href="#story"><span class="door-k">When you're ready for more</span><b>Plan a mini series</b><span>Tap your choices in the Story Room and get the story, the cast and every episode.</span><span class="door-go">Open Story Room →</span></a>
           <a class="door dc" href="#myproducts"><span class="door-k">Sell something?</span><b>Bring your own products</b><span>Upload a photo of what you sell. Your character shows it off, or the product stars by itself.</span><span class="door-go">Open My Products →</span></a>
-          <a class="door dc" href="#dckit"><span class="door-k">Optional · Claude</span><b>Set up your studio in Claude</b><span>Want Claude to film your episodes (Director Mode)? One paste sets it up. Needs a paid Claude plan.</span><span class="door-go">Set it up →</span></a>
+          <a class="door dc" href="#dckit"><span class="door-k">Optional</span><b>Connect ChatGPT &amp; Claude</b><span>Make pictures in your own ChatGPT, or let Claude film your episodes. You don't need either one to start.</span><span class="door-go">See how →</span></a>
         </div>
         <div class="panel home-bonus"><div><b>Also in your membership: Build Your AI Team</b><p class="tiny" style="margin:4px 0 0">Five AI employees that help run a small business. It's tucked away so your studio stays simple.</p></div><button class="btn ghost" type="button" data-setview="both">Show it in my menu</button></div>
       </div>
@@ -863,256 +864,8 @@ details.rd-step>summary,details.rd-more>summary{cursor:pointer;min-height:44px;d
 
     <!-- DREAM CAST KIT -->
     <section data-pane="dckit" hidden>
-      <div class="hero"><div class="eyebrow">● Dream Cast · your content studio</div><h1>Set up your studio</h1><p>One paste sets up your studio helper and Story Studio in Claude. Then build your character in the studio.</p></div>
-      <div id="dcKitList" class="grid"><p class="muted">Loading…</p></div>
-    </section>
-
-    <!-- KIT -->
-    <section data-pane="kit" hidden>
-      <div class="hero"><div class="eyebrow">● SOS HQ · Team Installer</div><h1>Hire your team</h1><p>One paste in Claude hires Genesis, Aria, Envoy, Nova and Sterling for your business.</p></div>
-      <div class="panel" style="margin-bottom:14px">
-        <div class="tag">▶ Watch first: setup in under 4 minutes</div>
-        <div style="position:relative;padding-top:56.25%;margin-top:10px;border-radius:14px;overflow:hidden;background:#000">
-          <iframe src="https://www.youtube-nocookie.com/embed/QE2GDltgu4U?rel=0" title="Team Installer setup tutorial" loading="lazy" allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen style="position:absolute;inset:0;width:100%;height:100%;border:0"></iframe>
-        </div>
-        <p class="tiny" style="margin-top:8px">Watch it once, then tap <b>Copy the SOS HQ Team Installer</b> below and follow along. (The video shows the earlier team names; the steps are the same.) Can't see the video? <a href="https://youtu.be/QE2GDltgu4U" target="_blank" rel="noopener noreferrer">Open it on YouTube</a>.</p>
-      </div>
-      <div id="kitList" class="grid"><p class="muted">Loading your kit…</p></div>
-    </section>
-
-    <!-- SCENES -->
-    <section data-pane="scenes" hidden>
-      <div class="studio-tabs" data-tabs></div>
-      <div data-pics></div>
-      <div class="panel sb" id="sbBox" style="margin-bottom:16px"><p class="tiny">Loading the Scene Builder…</p></div>
-      <details class="qp-wrap" id="qpWrap" hidden><summary><b>⚡ Or pick a ready idea</b><small>300+ ideas made for you. Tap to open.</small></summary>
-      <h2 id="quickPicks" style="margin:10px 0 4px">💡 Ready ideas</h2>
-      <p class="tiny" style="margin:0 0 10px">Tap a showcase to see its ideas, or search. Every idea has ✨ Make it here.</p>
-      <div class="sc-goals" id="sceneGoals"></div>
-      <input type="search" id="sceneSearch" placeholder="🔍 Search 300+ ideas (try gym, kitchen, Accra, unboxing)" aria-label="Search scene ideas" style="width:100%;margin:12px 0 10px">
-      <div class="chips" id="sceneChips"></div>
-      <p class="tiny" id="sceneCount" style="margin:6px 0 10px"></p>
-      <div class="grid" id="sceneGrid"></div>
-      <div class="panel" id="sceneToday" style="margin:16px 0 12px" hidden></div>
-      <details class="mk-alt"><summary>3 ways to make a picture, and what each one costs</summary><div class="ways" data-ways></div></details>
-      </details>
-      <details class="mk-alt" id="gptWay" style="margin:18px 0 0"><summary>Prefer ChatGPT? Your shoot list, copy-paste prompts and extra tools</summary>
-      <div class="panel cb-out" style="margin-bottom:12px">
-        <h2>🎬 Your shoot list</h2>
-        <div id="shootList" style="margin-top:12px"><span class="tiny">Loading…</span></div>
-        <div class="cb-guide" style="margin-top:12px">
-          <div class="tag">When your list is ready</div>
-          <ol class="steps easy">
-            <li>In ChatGPT, start a new chat. Type <b>@Dream</b>, pick <b>Dream Cast</b> and say <b>Hi</b>.</li>
-            <li>Attach her <b>face close-up</b> and her <b>character sheet</b> (tap <b>+</b> → <b>Add from library</b>, type her name). Not in your library? Download them from the studio first. Once per chat is enough.</li>
-            <li>Then say: <b>Make my shoot list</b> <button class="btn ghost" type="button" id="shootCopy" data-label="Copy" style="padding:4px 10px;font-size:13px">Copy</button></li>
-          </ol>
-          <p class="tiny" style="margin:0 0 10px">Don't skip the pictures: without them ChatGPT guesses her face from words. Her face may still need a fix or two: tell ChatGPT what to change. Want no attaching at all? Tap <b>✨ Make it here</b> on a scene instead (about 5¢).</p>
-          <a class="btn" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer" style="text-decoration:none;text-align:center;display:inline-block">Open ChatGPT</a>
-        </div>
-      </div>
-      <div class="panel" style="margin-bottom:12px">
-        <h2>How it works</h2>
-        <ol class="steps easy">
-          <li><b>Pick your character</b> below. Her look is added to every scene for you, so she always looks the same. (No character yet? Do <a href="#builder">Step 1</a> first.)</li>
-          <li><b>Find a scene</b> you like. Search, or tap a topic like Kitchen or Skincare. Tap <b>Copy prompt</b>.</li>
-          <li><b>Open ChatGPT</b> (or her Project). Attach her picture or character sheet (tap the <b>+</b>), paste, and send.</li>
-          <li><b>Not quite right?</b> Type: <i>"Try again. Keep her face exactly the same."</i></li>
-        </ol>
-        <label class="cb-check" style="margin-top:8px"><input type="checkbox" id="scShort"> She has a ChatGPT Project (copy short prompts, her look is already saved there)</label>
-        <details style="margin-top:8px"><summary class="tiny"><b>Using a Pinterest idea? How to save the picture</b></summary>
-          <p class="tiny" style="margin-top:6px">Pinterest's red <b>Save</b> button does NOT put the picture on your device. Take a screenshot instead:</p>
-          <ol class="steps easy">
-            <li>Tap <b>1. Find ideas on Pinterest</b> on a scene. Tap a picture you like so it opens big.</li>
-            <li><b>Computer (Mac):</b> press <b>Command + Shift + 4</b>, then drag a box around the picture. It lands on your Desktop.<br><b>iPhone:</b> press the <b>side button + volume up</b> together. It goes to your Photos.</li>
-            <li>Come back here and tap <b>2. Saved one? Copy the Pinterest version</b> on the same scene.</li>
-            <li>In ChatGPT, tap <b>+</b> and add <b>her picture or character sheet first</b>, then the <b>screenshot second</b>. Paste and send.</li>
-          </ol>
-          <p class="tiny">We only use the Pinterest picture for ideas (outfit, pose, place, light). Her face always comes from her picture.</p>
-          <p class="tiny"><b>Two pictures at most.</b> Want a certain outfit AND a certain place? Do two steps: first the outfit (save that picture), then use that new picture with the place. Three pictures at once makes her face drift.</p>
-        </details>
-        <details style="margin-top:8px"><summary class="tiny"><b>Picture came out wrong? Quick fixes</b></summary><p class="tiny" style="margin-top:6px">Paste the fix in the same chat, right under the picture. Attach her picture again if the face changed. Want her look changed for good? In ChatGPT, tell Dream Cast "Change her look and keep it."</p><div class="grid" id="scFixes"></div></details>
-        <details style="margin-top:8px"><summary class="tiny">Tip: give her a home in ChatGPT</summary><p class="tiny" style="margin-top:6px">Set up her starter message or ChatGPT Project once in <a href="#builder">Step 1 → copy-paste way, step 3</a>. Then making a new picture is just: new chat, attach her sheet, say the scene.</p></details>
-      </div>
-      <div class="panel" style="margin-bottom:12px">
-        <h2>Quick tools</h2>
-        <div class="grid">
-          <div class="card"><div class="tag">Outfit swap</div><h4>Change her outfit</h4>
-            <p class="tiny" style="margin:0">Love an outfit you saw? Screenshot it. Your character wears it, same face, same body.</p>
-            <p class="tiny cb-l" style="margin-bottom:4px">What do you want back?</p><div class="chips" id="osMode"></div>
-            <button class="btn" type="button" id="osSend" data-label="Send to Dream Cast ✨" style="margin-top:8px">Send to Dream Cast ✨</button> <button class="btn ghost" type="button" id="osCopy" data-label="Copy prompt instead" style="margin-top:8px">Copy prompt instead</button>
-            <ol class="steps easy"><li>Tap <b>Send to Dream Cast</b>.</li><li>In ChatGPT, attach the outfit picture and say <b>Make my outfit swap</b>.</li></ol></div>
-          <div class="card"><div class="tag">Cast</div><h4>Two characters in one picture</h4>
-            <p class="tiny" style="margin:0">For mini-dramas and stories. Your character (picked above) plus one more.</p>
-            <p class="tiny cb-l" style="margin-bottom:4px">Second character</p><div class="chips" id="duoWho"></div>
-            <label class="tiny cb-l" for="duoWhat">What are they doing?</label>
-            <input type="text" id="duoWhat" maxlength="200" placeholder="Like: arguing in the bakery kitchen" style="width:100%">
-            <button class="btn" type="button" id="duoSend" data-label="Send to Dream Cast ✨" style="margin-top:8px">Send to Dream Cast ✨</button> <button class="btn ghost" type="button" id="duoCopy" data-label="Copy prompt instead" style="margin-top:8px">Copy prompt instead</button>
-            <ol class="steps easy"><li>Tap <b>Send to Dream Cast</b>.</li><li>In ChatGPT, attach both character sheets and say <b>Make my duo</b>.</li></ol></div>
-        </div>
-      </div>
-      </details>
-    </section>
-
-    <!-- SERIES -->
-    <section data-pane="series" hidden>
-      <div class="studio-tabs" data-tabs></div>
-      <div class="hero"><div class="eyebrow">● Dream Cast · Step 3</div><h1>Make it move</h1><p>Turn any picture into a short clip right here in your studio. No other app needed.</p></div>
-      <div class="panel cb-out" id="mvHere" style="margin-bottom:12px;border:2px solid #e3b75a">
-        <h2>✨ The easiest way: right here</h2>
-        <ol class="steps easy">
-          <li>Open <b>My creations</b>.</li>
-          <li>Under the picture you like, tap <b>🎬 Make it move</b>.</li>
-          <li>Pick silent or with sound (the price is on each button). Your clip lands right next to the picture.</li>
-        </ol>
-        <a class="btn" href="#creations" id="mvGoCreations" style="text-decoration:none;display:inline-block">Open My creations →</a>
-        <p class="tiny" style="margin-top:8px">Clips use your own picture key (kie.ai). You pay kie.ai directly, never us.</p>
-      </div>
-      <details class="panel cb-out" style="margin-bottom:12px"><summary style="cursor:pointer;font-weight:700">Prefer another video app (like Google Flow)? Steps here</summary>
-        <h2 style="margin-top:12px">Using ChatGPT and Flow</h2>
-        <ol class="steps easy">
-          <li>In your Dream Cast chat, under the picture you like, say: <b>Make it move</b> <button class="btn ghost" type="button" id="mvEasy" data-label="Copy" style="padding:4px 10px;font-size:13px">Copy</button>. Add what she does or says if you want, like <i>"she sips her latte and says Saturday mornings are mine."</i></li>
-          <li>Download that picture (tap it, then the download arrow). Copy the video prompt Dream Cast gives you.</li>
-          <li>Open your video app (we recommend Google Flow). Start a new clip <b>from your picture</b>, paste the prompt, and make it.</li>
-          <li>Download the video. Post it with the AI label turned on.</li>
-        </ol>
-        <a class="btn ghost" href="https://labs.google/fx/tools/flow" target="_blank" rel="noopener noreferrer" style="text-decoration:none;display:inline-block">Open Google Flow</a>
-      </details>
-      <div class="grid">
-        <div class="card"><div class="tag">Easy · 5 minutes</div><h4>Turn one picture into a video</h4>
-          <p class="tiny" style="margin:0"><b>Start with ONE finished picture</b> of her already in the scene. Make it in <a href="#scenes">2 Make posts</a> (Pinterest idea? Use <b>"Copy the Pinterest version"</b> there first). One finished picture keeps her face from changing.</p>
-          <p class="tiny" style="margin:6px 0 0">Any video app works. We recommend <b>Google Flow</b> (free daily credits, and she can talk).</p>
-          <p class="tiny" id="mvWho" style="margin:8px 0 0"></p>
-          <p class="tiny cb-l" style="margin-bottom:4px">Quick ideas (tap one, or say your own):</p>
-          <div class="chips" id="mvIdeas"></div>
-          <label class="tiny cb-l" for="mvWhat">What should happen in the video? <span style="font-weight:400">Use only what's in the picture: no glass in her hand, no sipping.</span></label>
-          <div class="mv-in"><input type="text" id="mvWhat" maxlength="240" placeholder="Like: she pours a green smoothie and takes a sip"><button class="mv-mic" type="button" data-for="mvWhat" aria-label="Speak instead of typing">🎤</button></div>
-          <label class="tiny cb-l" for="mvSay">What does she say? (optional, one or two short sentences)</label>
-          <div class="mv-in"><input type="text" id="mvSay" maxlength="200" placeholder="Like: This is my secret morning boost!"><button class="mv-mic" type="button" data-for="mvSay" aria-label="Speak instead of typing">🎤</button></div>
-          <p class="tiny" id="mvMicMsg" style="margin:4px 0 0" aria-live="polite"></p>
-          <button class="btn" type="button" id="mvCopy" data-label="Copy my video prompt" style="margin-top:12px;font-size:17px;padding:14px 22px">Copy my video prompt</button>
-          <p class="tiny" style="margin:8px 0 0"><b>Next: paste it in Google Flow</b>, with your picture (steps below). Not in ChatGPT, not in Claude: Flow is what makes her move. <a href="https://labs.google/fx/tools/flow" target="_blank" rel="noopener noreferrer">Open Google Flow</a></p>
-          <details class="tiny" style="margin-top:10px"><summary>Other ways to get the prompt</summary>
-          <button class="btn ghost" type="button" id="mvSend" data-label="Send to Dream Cast ✨" style="margin-top:8px">Send to Dream Cast ✨</button> <span class="tiny">then in ChatGPT, under the picture, say <b>Make it move</b>, and paste what it gives you in Flow</span><br>
-          <button class="btn ghost" type="button" id="mvAsk" data-label="Creative: have my AI write it" style="margin-top:8px">Creative: have my AI write it</button>
-          </details>
-          <p class="tiny" id="mvNext" aria-live="polite" style="margin:8px 0 0"></p>
-          <div class="mv-dm" style="margin-top:16px;padding:12px 14px;border:2px dashed #c9a2c0;border-radius:14px;background:#fff8fd">
-            <p class="tiny cb-l" style="margin:0 0 4px"><b>🎬 Done for you: Director Mode</b> <span style="font-weight:400">· needs Claude on a computer</span></p>
-            <p class="tiny" style="margin:0 0 8px">Tap the picture you want to move, fill in what happens above, then tap Send. Claude puts the picture in Flow, makes the clip and downloads it for you.</p>
-            <div id="mvPics" style="display:flex;gap:8px;overflow-x:auto;padding-bottom:6px"><p class="tiny">Loading your pictures…</p></div>
-            <button class="btn" type="button" id="mvDirector" style="margin-top:8px">🎬 Send to Director Mode</button>
-            <p class="tiny" id="mvDmMsg" aria-live="polite" style="margin:8px 0 0"></p>
-          </div>
-          <details class="tiny" style="margin-top:8px"><summary>What's the difference?</summary><p><b>Quick</b> turns your words into a ready prompt right away. <b>Creative</b> copies a message for your own Claude or ChatGPT. Paste it, add your picture, and your AI writes a fresh, more detailed prompt for you.</p></details>
-          <ol class="steps easy">
-            <li>Open your video app. <a href="https://labs.google/fx/tools/flow" target="_blank" rel="noopener noreferrer">Open Google Flow</a> (recommended).</li>
-            <li>Choose <b>video</b>, <b>vertical (9:16)</b>, and <b>start from a picture</b>. In Flow: tap the settings next to the arrow and pick <b>Video → Frames → 9:16</b>, model <b>Veo 3.1 - Lite</b> and <b>x1</b> (about 10 credits; Flow's default uses more). Then tap <b>Start</b> and upload your picture.</li>
-            <li>Add your ONE picture. Paste your prompt. Tap Generate.</li>
-            <li>Play it with sound. Like it? Download it. Something odd (like a cup disappearing)? Generate again. Flow says "prominent people"? It's a false alarm and you're not charged: remove any names from the prompt and generate again.</li>
-          </ol>
-        </div>
-        <div class="card"><div class="tag">Mini-drama series</div><h4>Let your AI team make a series</h4>
-          <p class="tiny" style="margin:0">Plan your series by tapping in the <a href="#story">Story Room</a>. It gives you the story, the cast, every episode and a storyboard to film from.</p>
-          <ol class="steps easy">
-            <li>Open <a href="#story">Story Room</a>, tap your choices, and let Dream Cast in ChatGPT write the series.</li>
-            <li>Build your cast, then open an episode's storyboard and make the scene pictures.</li>
-            <li>First time only: copy the <a href="#dckit">Dream Cast Installer</a>, paste it in Claude on your computer, and say yes to the update.</li>
-            <li>On your computer, in Claude, say: <i>"Director Mode: Episode 1 of [your series]."</i> It tells you the cost first and waits for your yes.</li>
-            <li>It films every clip, shows them to you, then puts the episode together in the same chat.</li>
-          </ol>
-          <p class="tiny">Director Mode needs the free "Claude in Chrome" add-on on a computer. One-time setup: <a href="#dckit">Set up your studio</a> (one paste in Claude).</p></div>
-      </div>
-      <div class="panel" style="margin-top:12px">
-        <div class="tag">Plan it first · storyboard</div><h2 style="margin-top:6px">Plan a short video, scene by scene</h2>
-        <p class="tiny" style="margin:0">Your AI plans every scene for you: what we see, the camera, whose eyes we see it through, and what happens. Then it makes one storyboard picture and a picture prompt and video prompt for each scene.</p>
-        <label class="tiny cb-l" for="sbIdea">What's the video about?</label>
-        <div class="mv-in"><input type="text" id="sbIdea" maxlength="240" placeholder="Like: she shows how she sets up her morning smoothie"><button class="mv-mic" type="button" data-for="sbIdea" aria-label="Speak instead of typing">🎤</button></div>
-        <p class="tiny cb-l" style="margin-bottom:4px">Kind of video</p><div class="chips" id="sbStyle"></div>
-        <p class="tiny cb-l" style="margin-bottom:4px">How long?</p><div class="chips" id="sbLen"></div>
-        <button class="btn" type="button" id="sbSend" data-label="Send to Dream Cast ✨" style="margin-top:10px">Send to Dream Cast ✨</button> <button class="btn ghost" type="button" id="sbCopy" data-label="Copy message instead" style="margin-top:10px">Copy message instead</button>
-        <p class="tiny" id="sbNext" aria-live="polite" style="margin:8px 0 0"></p>
-        <ol class="steps easy">
-          <li>Open ChatGPT. Attach her character sheet (tap <b>+</b> → <b>Add from library</b>, type her name). Paste and send.</li>
-          <li>It writes the plan and makes one storyboard picture. Like it? Type <i>"Make the scene 1 picture."</i></li>
-          <li>Take that picture and scene 1's video prompt to your video app (see <b>Turn one picture into a video</b> above). Repeat for each scene.</li>
-          <li>Most apps make 8-second clips. Trim each one to its best few seconds and put them together in CapCut.</li>
-        </ol>
-      </div>
-      <div class="panel" style="margin-top:12px"><h2>Before you post</h2><ol class="steps easy"><li>Turn on the <b>AI label</b> in the app.</li><li>Add a sound from the app's own music, kept low.</li><li>Use your own made-up characters. Never a real person's face (except yours) or a celebrity.</li></ol></div>
-    </section>
-
-    <!-- SCENE DROPS -->
-    <section data-pane="creations" hidden>
-      <div class="studio-tabs" data-tabs></div>
-      <div class="hero"><div class="eyebrow">● Dream Cast · Step 3</div><h1>My creations</h1><p>Everything you made, in one album per character. Under any picture, tap <b>🎬 Make it move</b> and the clip lands right next to it.</p></div>
-      <div class="panel mc">
-        <h2 style="margin-top:0">📸 Pictures and clips</h2>
-        <p class="tiny">One album per character, A to Z. Want to make something new for someone? Go to <a href="#cast">My cast</a> and tap their name. Tap a picture to open or save it.</p>
-        <div id="mcAlbum"><p class="tiny">Loading…</p></div>
-      </div>
-      <div class="panel mc" id="myFinished" hidden>
-        <h2 style="margin-top:0">🎞 Finished videos</h2>
-        <p class="tiny">Reels and videos you finished from Ready to film. Tap Download to save one to your phone or computer.</p>
-        <div id="finList"></div>
-      </div>
-      <div class="panel mc" id="myEpisodes" hidden>
-        <h2 style="margin-top:0">🎬 My episodes</h2>
-        <p class="tiny">Every episode video you made in Story Room. Tap Download to save it to your phone or computer.</p>
-        <div id="epList"></div>
-      </div>
-    </section>
-
-    <!-- Ready-Made Scenes joined Tap & Go on Dec 17, 2026. Its pictures and videos are still in hq/drops and show on the Tap & Go cards. -->
-
-    <!-- READY-MADE VIDEOS: everything on this page is drawn by ready/ready.js -->
-    <section data-pane="ready" hidden>
-      <div class="studio-tabs" data-tabs></div>
-      <div class="hero"><div class="eyebrow">● Dream Cast · one tap</div><h1>Tap &amp; Go videos</h1><p>No prompts to write. Pick who's starring, tap a moment, and get a finished 15-second video. The outfit, the place, the light and what happens change every time you tap.</p></div>
-      <div id="rdBox"><p class="tiny">Loading…</p></div>
-    </section>
-
-    <!-- STORY ROOM -->
-    <section data-pane="story" hidden>
-      <div class="studio-tabs" data-tabs></div>
-      <div class="sr" id="sr"></div>
-      <div class="panel mc" id="readyToFilm" style="margin-top:16px" hidden>
-        <h2 style="margin-top:0">🎬 Director Mode: ready to film</h2>
-        <p class="tiny">The backup way, for longer movies. These are plans waiting to be filmed by Claude in Google Flow. On your computer, open Claude (with Claude in Chrome) and say the line on the card. When the video is done, tap <b>Add finished video</b> and it moves to My creations. <a href="#series">How the Flow way works →</a></p>
-        <div id="rtfList"></div>
-      </div>
-    </section>
-
-    <!-- CHARACTER BUILDER -->
-    <!-- MY CAST: every character, and one page for each -->
-    <section data-pane="cast" hidden>
-      <div class="studio-tabs" data-tabs></div>
-      <div id="castBox"><p class="tiny">Getting your cast…</p></div>
-      <div id="castTools"><div style="margin-top:14px"><button class="btn ghost" type="button" id="cbCatchUp">✨ Fix all my characters: missing sheets and face close-ups</button> <span class="tiny" id="cbCatchSay"></span></div></div>
-    </section>
-
-    <section data-pane="builder" class="cb" hidden>
-      <div class="studio-tabs" data-tabs></div>
-      <a class="ca-back" href="#cast">← My cast</a>
-      <div class="hero"><div class="eyebrow">● Dream Cast · Step 1</div><h1>Make your character</h1><p>Make her once, and she looks the same in every picture and video. Name her, tap her look, tap <b>Try her on</b>, then <b>✨ Make her picture here</b>. Love her? Make her sheet. Then her own page opens in <b>My cast</b>, with everything you can make for her.</p></div>
-
-      <details class="panel cb-bring" id="cbBring"><summary><b>📥 I already have an influencer</b><span>Made in another app? Bring in one picture. We write the profile and make the character sheet for you.</span></summary>
-        <label class="cb-l" for="cbBrName">1. Their name</label>
-        <input type="text" id="cbBrName" maxlength="60" placeholder="Like: Mika Shimizu" style="width:100%;margin:4px 0 14px">
-        <span class="cb-l">2. One clear picture of them</span>
-        <label class="btn ghost" style="display:inline-flex;cursor:pointer;margin:6px 0">📷 Choose the picture<input id="cbBrFace" type="file" accept="image/jpeg,image/png,image/webp" hidden></label>
-        <img id="cbBrPic" alt="The picture you picked" hidden style="display:block;max-width:150px;max-height:220px;border-radius:12px;margin:6px 0">
-        <p class="tiny" style="margin:0 0 12px">Best: facing the camera, good light, no sunglasses, nobody else in it.</p>
-        <label style="display:flex;gap:8px;align-items:flex-start;font-size:14px;margin:8px 0 14px"><input type="checkbox" id="cbBrOk" style="margin-top:3px"> <span>This is a picture AI made, or my own photo, of an adult. It isn't a celebrity or someone else's photo.</span></label>
-        <button class="btn" type="button" id="cbBrGo">📥 Bring them in</button>
-        <p class="tiny" id="cbBrSay" aria-live="polite" style="margin:8px 0 0">About 5¢ of your kie.ai credits. It takes 2 to 4 minutes.</p>
-        <details class="mk-alt" style="margin-top:10px"><summary>I have a character sheet too (optional)</summary>
-          <p class="tiny" style="margin:6px 0">Add it here and we'll use yours. Nothing new is made, so there's no picture cost.</p>
-          <input id="cbBrSheet" type="file" accept="image/jpeg,image/png,image/webp" aria-label="Character sheet" style="display:block;margin:4px 0 8px">
-        </details>
-      </details>
-
-      <details id="dcChatGPT" class="mk-alt"><summary>Prefer ChatGPT? Connect Dream Cast there (optional, no per-picture cost)</summary>
+      <div class="hero"><div class="eyebrow">● Dream Cast · Optional</div><h1>Connect ChatGPT &amp; Claude</h1><p>You don't need either one. Everything works right here in your studio with your keys. Connect one only if you want to use it.</p></div>
+      <details id="dcChatGPT" class="mk-alt cn-box"><summary>💬 ChatGPT <small>Make pictures in your own ChatGPT, with no per-picture cost</small></summary>
       <div class="panel dc-setup" id="dcSetup" style="margin-bottom:16px">
         <div class="dc-pre">Before you start</div>
         <div class="cb-step"><span class="cb-n">✦</span><h2>Connect Dream Cast (one time, about 2 minutes)</h2></div>
@@ -1288,6 +1041,259 @@ details.rd-step>summary,details.rd-more>summary{cursor:pointer;min-height:44px;d
 
       <p class="tiny" id="dcSkipRow" style="margin:-6px 0 14px">Stuck on this step? <a href="#" id="dcSkip">Start without it</a> and connect later. You'll copy and paste instead.</p>
       <div class="panel dc-done" id="dcDone" hidden style="margin-bottom:16px"><b>✓ Dream Cast is connected.</b> <span class="tiny">In ChatGPT: @Dream, pick Dream Cast, say Hi.</span> <a href="#" id="dcReopen" class="tiny">Need your link again?</a></div>
+      </details>
+      <details id="dcClaude" class="mk-alt cn-box"><summary>🎬 Claude <small>Director Mode: Claude films your episodes. Needs a paid Claude plan</small></summary>
+      <div id="dcKitList" class="grid"><p class="muted">Loading…</p></div>
+      </details>
+    </section>
+
+    <!-- KIT -->
+    <section data-pane="kit" hidden>
+      <div class="hero"><div class="eyebrow">● SOS HQ · Team Installer</div><h1>Hire your team</h1><p>One paste in Claude hires Genesis, Aria, Envoy, Nova and Sterling for your business.</p></div>
+      <div class="panel" style="margin-bottom:14px">
+        <div class="tag">▶ Watch first: setup in under 4 minutes</div>
+        <div style="position:relative;padding-top:56.25%;margin-top:10px;border-radius:14px;overflow:hidden;background:#000">
+          <iframe src="https://www.youtube-nocookie.com/embed/QE2GDltgu4U?rel=0" title="Team Installer setup tutorial" loading="lazy" allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen style="position:absolute;inset:0;width:100%;height:100%;border:0"></iframe>
+        </div>
+        <p class="tiny" style="margin-top:8px">Watch it once, then tap <b>Copy the SOS HQ Team Installer</b> below and follow along. (The video shows the earlier team names; the steps are the same.) Can't see the video? <a href="https://youtu.be/QE2GDltgu4U" target="_blank" rel="noopener noreferrer">Open it on YouTube</a>.</p>
+      </div>
+      <div id="kitList" class="grid"><p class="muted">Loading your kit…</p></div>
+    </section>
+
+    <!-- SCENES -->
+    <section data-pane="scenes" hidden>
+      <div class="studio-tabs" data-tabs></div>
+      <div data-pics></div>
+      <div class="panel sb" id="sbBox" style="margin-bottom:16px"><p class="tiny">Loading the Scene Builder…</p></div>
+      <details class="qp-wrap" id="qpWrap" hidden><summary><b>⚡ Or pick a ready idea</b><small>300+ ideas made for you. Tap to open.</small></summary>
+      <h2 id="quickPicks" style="margin:10px 0 4px">💡 Ready ideas</h2>
+      <p class="tiny" style="margin:0 0 10px">Tap a showcase to see its ideas, or search. Every idea has ✨ Make it here.</p>
+      <div class="sc-goals" id="sceneGoals"></div>
+      <input type="search" id="sceneSearch" placeholder="🔍 Search 300+ ideas (try gym, kitchen, Accra, unboxing)" aria-label="Search scene ideas" style="width:100%;margin:12px 0 10px">
+      <div class="chips" id="sceneChips"></div>
+      <p class="tiny" id="sceneCount" style="margin:6px 0 10px"></p>
+      <div class="grid" id="sceneGrid"></div>
+      <div class="panel" id="sceneToday" style="margin:16px 0 12px" hidden></div>
+      <details class="mk-alt"><summary>3 ways to make a picture, and what each one costs</summary><div class="ways" data-ways></div></details>
+      </details>
+      <details class="mk-alt" id="gptWay" style="margin:18px 0 0"><summary>Prefer ChatGPT? Your shoot list, copy-paste prompts and extra tools</summary>
+      <div class="panel cb-out" style="margin-bottom:12px">
+        <h2>🎬 Your shoot list</h2>
+        <div id="shootList" style="margin-top:12px"><span class="tiny">Loading…</span></div>
+        <div class="cb-guide" style="margin-top:12px">
+          <div class="tag">When your list is ready</div>
+          <ol class="steps easy">
+            <li>In ChatGPT, start a new chat. Type <b>@Dream</b>, pick <b>Dream Cast</b> and say <b>Hi</b>.</li>
+            <li>Attach her <b>face close-up</b> and her <b>character sheet</b> (tap <b>+</b> → <b>Add from library</b>, type her name). Not in your library? Download them from the studio first. Once per chat is enough.</li>
+            <li>Then say: <b>Make my shoot list</b> <button class="btn ghost" type="button" id="shootCopy" data-label="Copy" style="padding:4px 10px;font-size:13px">Copy</button></li>
+          </ol>
+          <p class="tiny" style="margin:0 0 10px">Don't skip the pictures: without them ChatGPT guesses her face from words. Her face may still need a fix or two: tell ChatGPT what to change. Want no attaching at all? Tap <b>✨ Make it here</b> on a scene instead (about 5¢).</p>
+          <a class="btn" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer" style="text-decoration:none;text-align:center;display:inline-block">Open ChatGPT</a>
+        </div>
+      </div>
+      <div class="panel" style="margin-bottom:12px">
+        <h2>How it works</h2>
+        <ol class="steps easy">
+          <li><b>Pick your character</b> below. Her look is added to every scene for you, so she always looks the same. (No character yet? <a href="#builder">Make your character</a> first.)</li>
+          <li><b>Find a scene</b> you like. Search, or tap a topic like Kitchen or Skincare. Tap <b>Copy prompt</b>.</li>
+          <li><b>Open ChatGPT</b> (or her Project). Attach her picture or character sheet (tap the <b>+</b>), paste, and send.</li>
+          <li><b>Not quite right?</b> Type: <i>"Try again. Keep her face exactly the same."</i></li>
+        </ol>
+        <label class="cb-check" style="margin-top:8px"><input type="checkbox" id="scShort"> She has a ChatGPT Project (copy short prompts, her look is already saved there)</label>
+        <details style="margin-top:8px"><summary class="tiny"><b>Using a Pinterest idea? How to save the picture</b></summary>
+          <p class="tiny" style="margin-top:6px">Pinterest's red <b>Save</b> button does NOT put the picture on your device. Take a screenshot instead:</p>
+          <ol class="steps easy">
+            <li>Tap <b>1. Find ideas on Pinterest</b> on a scene. Tap a picture you like so it opens big.</li>
+            <li><b>Computer (Mac):</b> press <b>Command + Shift + 4</b>, then drag a box around the picture. It lands on your Desktop.<br><b>iPhone:</b> press the <b>side button + volume up</b> together. It goes to your Photos.</li>
+            <li>Come back here and tap <b>2. Saved one? Copy the Pinterest version</b> on the same scene.</li>
+            <li>In ChatGPT, tap <b>+</b> and add <b>her picture or character sheet first</b>, then the <b>screenshot second</b>. Paste and send.</li>
+          </ol>
+          <p class="tiny">We only use the Pinterest picture for ideas (outfit, pose, place, light). Her face always comes from her picture.</p>
+          <p class="tiny"><b>Two pictures at most.</b> Want a certain outfit AND a certain place? Do two steps: first the outfit (save that picture), then use that new picture with the place. Three pictures at once makes her face drift.</p>
+        </details>
+        <details style="margin-top:8px"><summary class="tiny"><b>Picture came out wrong? Quick fixes</b></summary><p class="tiny" style="margin-top:6px">Paste the fix in the same chat, right under the picture. Attach her picture again if the face changed. Want her look changed for good? In ChatGPT, tell Dream Cast "Change her look and keep it."</p><div class="grid" id="scFixes"></div></details>
+        <details style="margin-top:8px"><summary class="tiny">Tip: give her a home in ChatGPT</summary><p class="tiny" style="margin-top:6px">Set up her starter message or ChatGPT Project once in <a href="#builder">Make your character → copy-paste way, step 3</a>. Then making a new picture is just: new chat, attach her sheet, say the scene.</p></details>
+      </div>
+      <div class="panel" style="margin-bottom:12px">
+        <h2>Quick tools</h2>
+        <div class="grid">
+          <div class="card"><div class="tag">Outfit swap</div><h4>Change her outfit</h4>
+            <p class="tiny" style="margin:0">Love an outfit you saw? Screenshot it. Your character wears it, same face, same body.</p>
+            <p class="tiny cb-l" style="margin-bottom:4px">What do you want back?</p><div class="chips" id="osMode"></div>
+            <button class="btn" type="button" id="osSend" data-label="Send to Dream Cast ✨" style="margin-top:8px">Send to Dream Cast ✨</button> <button class="btn ghost" type="button" id="osCopy" data-label="Copy prompt instead" style="margin-top:8px">Copy prompt instead</button>
+            <ol class="steps easy"><li>Tap <b>Send to Dream Cast</b>.</li><li>In ChatGPT, attach the outfit picture and say <b>Make my outfit swap</b>.</li></ol></div>
+          <div class="card"><div class="tag">Cast</div><h4>Two characters in one picture</h4>
+            <p class="tiny" style="margin:0">For mini-dramas and stories. Your character (picked above) plus one more.</p>
+            <p class="tiny cb-l" style="margin-bottom:4px">Second character</p><div class="chips" id="duoWho"></div>
+            <label class="tiny cb-l" for="duoWhat">What are they doing?</label>
+            <input type="text" id="duoWhat" maxlength="200" placeholder="Like: arguing in the bakery kitchen" style="width:100%">
+            <button class="btn" type="button" id="duoSend" data-label="Send to Dream Cast ✨" style="margin-top:8px">Send to Dream Cast ✨</button> <button class="btn ghost" type="button" id="duoCopy" data-label="Copy prompt instead" style="margin-top:8px">Copy prompt instead</button>
+            <ol class="steps easy"><li>Tap <b>Send to Dream Cast</b>.</li><li>In ChatGPT, attach both character sheets and say <b>Make my duo</b>.</li></ol></div>
+        </div>
+      </div>
+      </details>
+    </section>
+
+    <!-- SERIES -->
+    <section data-pane="series" hidden>
+      <div class="studio-tabs" data-tabs></div>
+      <div class="hero"><div class="eyebrow">● Dream Cast · My creations</div><h1>Make it move</h1><p>Turn any picture into a short clip right here in your studio. No other app needed.</p></div>
+      <div class="panel cb-out" id="mvHere" style="margin-bottom:12px;border:2px solid #e3b75a">
+        <h2>✨ The easiest way: right here</h2>
+        <ol class="steps easy">
+          <li>Open <b>My creations</b>.</li>
+          <li>Under the picture you like, tap <b>🎬 Make it move</b>.</li>
+          <li>Pick silent or with sound (the price is on each button). Your clip lands right next to the picture.</li>
+        </ol>
+        <a class="btn" href="#creations" id="mvGoCreations" style="text-decoration:none;display:inline-block">Open My creations →</a>
+        <p class="tiny" style="margin-top:8px">Clips use your own picture key (kie.ai). You pay kie.ai directly, never us.</p>
+      </div>
+      <details class="panel cb-out" style="margin-bottom:12px"><summary style="cursor:pointer;font-weight:700">Prefer another video app (like Google Flow)? Steps here</summary>
+        <h2 style="margin-top:12px">Using ChatGPT and Flow</h2>
+        <ol class="steps easy">
+          <li>In your Dream Cast chat, under the picture you like, say: <b>Make it move</b> <button class="btn ghost" type="button" id="mvEasy" data-label="Copy" style="padding:4px 10px;font-size:13px">Copy</button>. Add what she does or says if you want, like <i>"she sips her latte and says Saturday mornings are mine."</i></li>
+          <li>Download that picture (tap it, then the download arrow). Copy the video prompt Dream Cast gives you.</li>
+          <li>Open your video app (we recommend Google Flow). Start a new clip <b>from your picture</b>, paste the prompt, and make it.</li>
+          <li>Download the video. Post it with the AI label turned on.</li>
+        </ol>
+        <a class="btn ghost" href="https://labs.google/fx/tools/flow" target="_blank" rel="noopener noreferrer" style="text-decoration:none;display:inline-block">Open Google Flow</a>
+      </details>
+      <div class="grid">
+        <div class="card"><div class="tag">Easy · 5 minutes</div><h4>Turn one picture into a video</h4>
+          <p class="tiny" style="margin:0"><b>Start with ONE finished picture</b> of her already in the scene. Make it in <a href="#scenes">2 Make posts</a> (Pinterest idea? Use <b>"Copy the Pinterest version"</b> there first). One finished picture keeps her face from changing.</p>
+          <p class="tiny" style="margin:6px 0 0">Any video app works. We recommend <b>Google Flow</b> (free daily credits, and she can talk).</p>
+          <p class="tiny" id="mvWho" style="margin:8px 0 0"></p>
+          <p class="tiny cb-l" style="margin-bottom:4px">Quick ideas (tap one, or say your own):</p>
+          <div class="chips" id="mvIdeas"></div>
+          <label class="tiny cb-l" for="mvWhat">What should happen in the video? <span style="font-weight:400">Use only what's in the picture: no glass in her hand, no sipping.</span></label>
+          <div class="mv-in"><input type="text" id="mvWhat" maxlength="240" placeholder="Like: she pours a green smoothie and takes a sip"><button class="mv-mic" type="button" data-for="mvWhat" aria-label="Speak instead of typing">🎤</button></div>
+          <label class="tiny cb-l" for="mvSay">What does she say? (optional, one or two short sentences)</label>
+          <div class="mv-in"><input type="text" id="mvSay" maxlength="200" placeholder="Like: This is my secret morning boost!"><button class="mv-mic" type="button" data-for="mvSay" aria-label="Speak instead of typing">🎤</button></div>
+          <p class="tiny" id="mvMicMsg" style="margin:4px 0 0" aria-live="polite"></p>
+          <button class="btn" type="button" id="mvCopy" data-label="Copy my video prompt" style="margin-top:12px;font-size:17px;padding:14px 22px">Copy my video prompt</button>
+          <p class="tiny" style="margin:8px 0 0"><b>Next: paste it in Google Flow</b>, with your picture (steps below). Not in ChatGPT, not in Claude: Flow is what makes her move. <a href="https://labs.google/fx/tools/flow" target="_blank" rel="noopener noreferrer">Open Google Flow</a></p>
+          <details class="tiny" style="margin-top:10px"><summary>Other ways to get the prompt</summary>
+          <button class="btn ghost" type="button" id="mvSend" data-label="Send to Dream Cast ✨" style="margin-top:8px">Send to Dream Cast ✨</button> <span class="tiny">then in ChatGPT, under the picture, say <b>Make it move</b>, and paste what it gives you in Flow</span><br>
+          <button class="btn ghost" type="button" id="mvAsk" data-label="Creative: have my AI write it" style="margin-top:8px">Creative: have my AI write it</button>
+          </details>
+          <p class="tiny" id="mvNext" aria-live="polite" style="margin:8px 0 0"></p>
+          <div class="mv-dm" style="margin-top:16px;padding:12px 14px;border:2px dashed #c9a2c0;border-radius:14px;background:#fff8fd">
+            <p class="tiny cb-l" style="margin:0 0 4px"><b>🎬 Done for you: Director Mode</b> <span style="font-weight:400">· needs Claude on a computer</span></p>
+            <p class="tiny" style="margin:0 0 8px">Tap the picture you want to move, fill in what happens above, then tap Send. Claude puts the picture in Flow, makes the clip and downloads it for you.</p>
+            <div id="mvPics" style="display:flex;gap:8px;overflow-x:auto;padding-bottom:6px"><p class="tiny">Loading your pictures…</p></div>
+            <button class="btn" type="button" id="mvDirector" style="margin-top:8px">🎬 Send to Director Mode</button>
+            <p class="tiny" id="mvDmMsg" aria-live="polite" style="margin:8px 0 0"></p>
+          </div>
+          <details class="tiny" style="margin-top:8px"><summary>What's the difference?</summary><p><b>Quick</b> turns your words into a ready prompt right away. <b>Creative</b> copies a message for your own Claude or ChatGPT. Paste it, add your picture, and your AI writes a fresh, more detailed prompt for you.</p></details>
+          <ol class="steps easy">
+            <li>Open your video app. <a href="https://labs.google/fx/tools/flow" target="_blank" rel="noopener noreferrer">Open Google Flow</a> (recommended).</li>
+            <li>Choose <b>video</b>, <b>vertical (9:16)</b>, and <b>start from a picture</b>. In Flow: tap the settings next to the arrow and pick <b>Video → Frames → 9:16</b>, model <b>Veo 3.1 - Lite</b> and <b>x1</b> (about 10 credits; Flow's default uses more). Then tap <b>Start</b> and upload your picture.</li>
+            <li>Add your ONE picture. Paste your prompt. Tap Generate.</li>
+            <li>Play it with sound. Like it? Download it. Something odd (like a cup disappearing)? Generate again. Flow says "prominent people"? It's a false alarm and you're not charged: remove any names from the prompt and generate again.</li>
+          </ol>
+        </div>
+        <div class="card"><div class="tag">Mini-drama series</div><h4>Let your AI team make a series</h4>
+          <p class="tiny" style="margin:0">Plan your series by tapping in the <a href="#story">Story Room</a>. It gives you the story, the cast, every episode and a storyboard to film from.</p>
+          <ol class="steps easy">
+            <li>Open <a href="#story">Story Room</a>, tap your choices, and let Dream Cast in ChatGPT write the series.</li>
+            <li>Build your cast, then open an episode's storyboard and make the scene pictures.</li>
+            <li>First time only: copy the <a href="#dckit">Dream Cast Installer</a>, paste it in Claude on your computer, and say yes to the update.</li>
+            <li>On your computer, in Claude, say: <i>"Director Mode: Episode 1 of [your series]."</i> It tells you the cost first and waits for your yes.</li>
+            <li>It films every clip, shows them to you, then puts the episode together in the same chat.</li>
+          </ol>
+          <p class="tiny">Director Mode needs the free "Claude in Chrome" add-on on a computer. One-time setup: <a href="#dckit">Set up your studio</a> (one paste in Claude).</p></div>
+      </div>
+      <div class="panel" style="margin-top:12px">
+        <div class="tag">Plan it first · storyboard</div><h2 style="margin-top:6px">Plan a short video, scene by scene</h2>
+        <p class="tiny" style="margin:0">Your AI plans every scene for you: what we see, the camera, whose eyes we see it through, and what happens. Then it makes one storyboard picture and a picture prompt and video prompt for each scene.</p>
+        <label class="tiny cb-l" for="sbIdea">What's the video about?</label>
+        <div class="mv-in"><input type="text" id="sbIdea" maxlength="240" placeholder="Like: she shows how she sets up her morning smoothie"><button class="mv-mic" type="button" data-for="sbIdea" aria-label="Speak instead of typing">🎤</button></div>
+        <p class="tiny cb-l" style="margin-bottom:4px">Kind of video</p><div class="chips" id="sbStyle"></div>
+        <p class="tiny cb-l" style="margin-bottom:4px">How long?</p><div class="chips" id="sbLen"></div>
+        <button class="btn" type="button" id="sbSend" data-label="Send to Dream Cast ✨" style="margin-top:10px">Send to Dream Cast ✨</button> <button class="btn ghost" type="button" id="sbCopy" data-label="Copy message instead" style="margin-top:10px">Copy message instead</button>
+        <p class="tiny" id="sbNext" aria-live="polite" style="margin:8px 0 0"></p>
+        <ol class="steps easy">
+          <li>Open ChatGPT. Attach her character sheet (tap <b>+</b> → <b>Add from library</b>, type her name). Paste and send.</li>
+          <li>It writes the plan and makes one storyboard picture. Like it? Type <i>"Make the scene 1 picture."</i></li>
+          <li>Take that picture and scene 1's video prompt to your video app (see <b>Turn one picture into a video</b> above). Repeat for each scene.</li>
+          <li>Most apps make 8-second clips. Trim each one to its best few seconds and put them together in CapCut.</li>
+        </ol>
+      </div>
+      <div class="panel" style="margin-top:12px"><h2>Before you post</h2><ol class="steps easy"><li>Turn on the <b>AI label</b> in the app.</li><li>Add a sound from the app's own music, kept low.</li><li>Use your own made-up characters. Never a real person's face (except yours) or a celebrity.</li></ol></div>
+    </section>
+
+    <!-- SCENE DROPS -->
+    <section data-pane="creations" hidden>
+      <div class="studio-tabs" data-tabs></div>
+      <div class="hero"><div class="eyebrow">● Dream Cast · Create</div><h1>My creations</h1><p>Everything you made, in one album per character. Under any picture, tap <b>🎬 Make it move</b> and the clip lands right next to it.</p></div>
+      <div class="panel mc">
+        <h2 style="margin-top:0">📸 Pictures and clips</h2>
+        <p class="tiny">One album per character, A to Z. Want to make something new for someone? Go to <a href="#cast">My cast</a> and tap their name. Tap a picture to open or save it.</p>
+        <div id="mcAlbum"><p class="tiny">Loading…</p></div>
+      </div>
+      <div class="panel mc" id="myFinished" hidden>
+        <h2 style="margin-top:0">🎞 Finished videos</h2>
+        <p class="tiny">Reels and videos you finished from Ready to film. Tap Download to save one to your phone or computer.</p>
+        <div id="finList"></div>
+      </div>
+      <div class="panel mc" id="myEpisodes" hidden>
+        <h2 style="margin-top:0">🎬 My episodes</h2>
+        <p class="tiny">Every episode video you made in Story Room. Tap Download to save it to your phone or computer.</p>
+        <div id="epList"></div>
+      </div>
+    </section>
+
+    <!-- Ready-Made Scenes joined Tap & Go on Dec 17, 2026. Its pictures and videos are still in hq/drops and show on the Tap & Go cards. -->
+
+    <!-- READY-MADE VIDEOS: everything on this page is drawn by ready/ready.js -->
+    <section data-pane="ready" hidden>
+      <div class="studio-tabs" data-tabs></div>
+      <div class="hero"><div class="eyebrow">● Dream Cast · one tap</div><h1>Tap &amp; Go videos</h1><p>No prompts to write. Pick who's starring, tap a moment, and get a finished 15-second video. The outfit, the place, the light and what happens change every time you tap.</p></div>
+      <div id="rdBox"><p class="tiny">Loading…</p></div>
+    </section>
+
+    <!-- STORY ROOM -->
+    <section data-pane="story" hidden>
+      <div class="studio-tabs" data-tabs></div>
+      <div class="sr" id="sr"></div>
+      <div class="panel mc" id="readyToFilm" style="margin-top:16px" hidden>
+        <h2 style="margin-top:0">🎬 Director Mode: ready to film</h2>
+        <p class="tiny">The backup way, for longer movies. These are plans waiting to be filmed by Claude in Google Flow. On your computer, open Claude (with Claude in Chrome) and say the line on the card. When the video is done, tap <b>Add finished video</b> and it moves to My creations. <a href="#series">How the Flow way works →</a></p>
+        <div id="rtfList"></div>
+      </div>
+    </section>
+
+    <!-- CHARACTER BUILDER -->
+    <!-- MY CAST: every character, and one page for each -->
+    <section data-pane="cast" hidden>
+      <div class="studio-tabs" data-tabs></div>
+      <div id="castBox"><p class="tiny">Getting your cast…</p></div>
+      <div id="castTools"><div style="margin-top:14px"><button class="btn ghost" type="button" id="cbCatchUp">✨ Fix all my characters: missing sheets and face close-ups</button> <span class="tiny" id="cbCatchSay"></span></div></div>
+    </section>
+
+    <section data-pane="builder" class="cb" hidden>
+      <div class="studio-tabs" data-tabs></div>
+      <a class="ca-back" href="#cast">← My cast</a>
+      <div class="hero"><div class="eyebrow">● Dream Cast · My cast</div><h1>Make your character</h1><p>Make her once, and she looks the same in every picture and video. Name her, tap her look, tap <b>Try her on</b>, then <b>✨ Make her picture here</b>. Love her? Make her sheet. Then her own page opens in <b>My cast</b>, with everything you can make for her.</p></div>
+
+      <details class="panel cb-bring" id="cbBring"><summary><b>📥 I already have an influencer</b><span>Made in another app? Bring in one picture. We write the profile and make the character sheet for you.</span></summary>
+        <label class="cb-l" for="cbBrName">1. Their name</label>
+        <input type="text" id="cbBrName" maxlength="60" placeholder="Like: Mika Shimizu" style="width:100%;margin:4px 0 14px">
+        <span class="cb-l">2. One clear picture of them</span>
+        <label class="btn ghost" style="display:inline-flex;cursor:pointer;margin:6px 0">📷 Choose the picture<input id="cbBrFace" type="file" accept="image/jpeg,image/png,image/webp" hidden></label>
+        <img id="cbBrPic" alt="The picture you picked" hidden style="display:block;max-width:150px;max-height:220px;border-radius:12px;margin:6px 0">
+        <p class="tiny" style="margin:0 0 12px">Best: facing the camera, good light, no sunglasses, nobody else in it.</p>
+        <label style="display:flex;gap:8px;align-items:flex-start;font-size:14px;margin:8px 0 14px"><input type="checkbox" id="cbBrOk" style="margin-top:3px"> <span>This is a picture AI made, or my own photo, of an adult. It isn't a celebrity or someone else's photo.</span></label>
+        <button class="btn" type="button" id="cbBrGo">📥 Bring them in</button>
+        <p class="tiny" id="cbBrSay" aria-live="polite" style="margin:8px 0 0">About 5¢ of your kie.ai credits. It takes 2 to 4 minutes.</p>
+        <details class="mk-alt" style="margin-top:10px"><summary>I have a character sheet too (optional)</summary>
+          <p class="tiny" style="margin:6px 0">Add it here and we'll use yours. Nothing new is made, so there's no picture cost.</p>
+          <input id="cbBrSheet" type="file" accept="image/jpeg,image/png,image/webp" aria-label="Character sheet" style="display:block;margin:4px 0 8px">
+        </details>
+      </details>
+
+      <details class="mk-alt"><summary>Prefer ChatGPT? See how it works there (optional, no per-picture cost)</summary>
+      <p style="margin:8px 0 14px"><a class="btn ghost" href="#dckit" style="text-decoration:none;display:inline-block">🔌 Connect ChatGPT first (one time)</a></p>
       <div class="cb-step" style="margin-top:6px"><span class="cb-n">♥</span><h2>Now let's make her</h2></div>
       <p class="tiny cb-l" style="margin:4px 0 6px">Watch how it works first (1 minute). This is just a video. You'll type her real name in <a href="#" class="goName">part A</a> below.</p>
 <div class="dcj" id="dcJourney" aria-label="Animated walkthrough: making your character with Dream Cast">
@@ -2067,8 +2073,8 @@ function viewApply(){
   document.body.classList.toggle("only-dc", hqView==="dc"); document.body.classList.toggle("only-biz", hqView==="biz"); liteApply();
   const bt=document.querySelector(".brand .t"); if(bt) bt.textContent = hqView==="dc" ? "DREAM CAST" : "SOS HQ"; document.title = hqView==="dc" ? "Dream Cast Studio" : "SOS HQ";
   const stx=$("statusText"); if(stx && !$("app").hidden) stx.textContent = hqView==="dc" ? "STUDIO OPEN" : "COMMAND DECK ONLINE";
-  const nav=$("nav"), biz=nav.querySelector(".navlbl.biz"), dcl=nav.querySelector(".navlbl.dc"), anchor=nav.querySelector('a[data-view="community"]').previousElementSibling;
-  const dcNodes=[dcl, ...nav.querySelectorAll("a.dcnav, details.dcnav")], bizNodes=[biz, ...nav.querySelectorAll("a.biznav")];
+  const nav=$("nav"), biz=nav.querySelector(".navlbl.biz"), anchor=$("navHelp");
+  const dcNodes=[...nav.querySelectorAll(".navlbl.dc, a.dcnav")], bizNodes=[biz, ...nav.querySelectorAll("a.biznav")];
   [...(hqView==="biz" ? bizNodes : dcNodes), ...(hqView==="biz" ? dcNodes : bizNodes)].forEach(n=>{ if(n) nav.insertBefore(n, anchor); });
   $("homeDoors").hidden = $("homeDoorsNote").hidden = hqView==="dc" || hqView==="biz";
   $("homeDc").hidden = hqView!=="dc"; $("homeBiz").hidden = hqView!=="biz"; $("homeView").hidden = !hqView;
@@ -2101,6 +2107,7 @@ async function viewInit(){
 function route(){
   let [v, arg] = (location.hash || "#home").slice(1).split("/");
   if(v==="drops"){ history.replaceState(null,"",location.pathname+location.search+"#ready"); v="ready"; arg=undefined; if(window.dcBarOn) dcBarOn(); } // Ready-Made Scenes joined Tap & Go (Dec 17, 2026); old links land there
+  if(v==="connect"){ history.replaceState(null,"",location.pathname+location.search+"#dckit"); v="dckit"; }
   if(v==="keys"){ const back=(curPane&&curPane!=="keys")?curPane:"home"; history.replaceState(null,"",location.pathname+location.search+"#"+back); v=back; setTimeout(()=>keysOpen(keysState),60); }
   if(!document.querySelector(`[data-pane="${v}"]`) || (v==="host" && !isHost)) v = "home";
   document.querySelectorAll("[data-pane]").forEach(p => p.hidden = p.dataset.pane !== v);
@@ -2128,7 +2135,7 @@ function route(){
   if(v==="story"){ srInit(); loadPlans(); } else srStop();
   if(v==="drops"){ const f=$("dropsFrame"); if(f && !f.src) f.src=f.dataset.src+"?v="+Date.now(); else try{ if(f.contentWindow && f.contentWindow.dropsMine) f.contentWindow.dropsMine(); }catch(e){} if(f && innerWidth<=700) setTimeout(()=>{ const b=document.querySelector('[data-pane="drops"] [data-pics]'); if(b && curPane==="drops") b.scrollIntoView({block:"start",behavior:"smooth"}); },350); }
 
-  if((v==="builder" || v==="cast") && !loaded.builder){ loaded.builder=1; initBuilder(); }
+  if((v==="builder" || v==="cast" || v==="dckit") && !loaded.builder){ loaded.builder=1; initBuilder(); }
   else if(v==="cast") cbFetch();
   if(v==="builder"){ if(arg==="bring"){ history.replaceState(null,"",location.pathname+location.search+"#builder"); setTimeout(()=>{ const d=$("cbBring"); d.hidden=false; d.open=true; d.scrollIntoView({behavior:"smooth",block:"start"}); },300); } srCastApply(); }
   backAuto(v); backTo.draw();
@@ -2154,7 +2161,7 @@ window.addEventListener("hashchange", () => { if(me) route(); });
 // ---------- Classroom (lessons in modules; progress saved on this device) ----------
 const CR_LESSONS = [{"t": "Get your 2 keys", "d": "Step by step: your picture key from kie.ai and your free voice key from Google.", "len": "4:07"}, {"t": "Make your character", "d": "Start in My cast. Build her part A to G, make her picture, then her sheet.", "len": "3:15"}, {"t": "Make pictures with Scene Drops", "d": "Pick who it is for, pick a look, tap Make it here. Or use More ideas or type your own.", "len": "2:09"}, {"t": "Make it move", "d": "Turn any picture into a clip: pick what she does and what she says, then tap.", "len": "1:55"}, {"t": "TikTok Shop product videos", "d": "Open Trends, pick a product, tap Make a video. Add a clear product photo, then make it move.", "len": "2:33"}, {"t": "Story Room: plan your series", "d": "Tap your choices, pick who plays them, and the studio writes your whole series. About 30 seconds.", "len": "3:36"}, {"t": "Build your cast", "d": "Make your whole cast in one tap, or one at a time. Lock every face, and give everyone a voice.", "len": "3:03"}, {"t": "Storyboard and lock your locations", "d": "Plan every episode, build your sets so every room stays the same, then make and check every scene picture.", "len": "3:20"}, {"t": "Make it move, with voices", "d": "Story Panels (free) or Film it here. Locked voices, Fix this clip, Join my episode, then download.", "len": "4:24"}, {"t": "Connect Dream Cast to ChatGPT", "d": "Optional. A one-time setup, one tap at a time. Only if you want to use ChatGPT.", "len": "1:23"}, {"t": "Director Mode setup, one time", "d": "Optional. Set up Claude to film your episodes. Needs a paid Claude plan.", "len": "4:46"}, {"t": "Director Mode: let Claude film it", "d": "Optional. Claude films your episode while you sip your tea.", "len": "1:47"}, {"t": "The ChatGPT way, start to finish", "d": "Optional. Do almost everything inside ChatGPT, no kie.ai key.", "len": "1:59"}];
 // The lesson videos were filmed before My cast. These notes say what moved, until a lesson is filmed again.
-const CR_NEW = {"3": "Looks and Ready-Made Scenes are now part of ✨ Tap & Go videos. Every scene is there, ready to star in. Build a scene is still under 2 · Make pictures.", "10": "The connect box moved: tap 1 · My cast, then ＋ New character. It's near the top, called Prefer ChatGPT?", "13": "Character sheets are now in My cast: tap her name, then Download sheet. The connect box is under 1 · My cast, then ＋ New character."};
+const CR_NEW = {"3": "Looks and Ready-Made Scenes are now part of ✨ Tap & Go videos. Every scene is there, ready to star in. Build a scene is still under 📸 Make pictures.", "10": "The connect box moved: tap 🔌 Connect ChatGPT & Claude in the menu, then tap ChatGPT.", "13": "Character sheets are now in My cast: tap her name, then Download sheet. The connect box is now under 🔌 Connect ChatGPT & Claude in the menu."};
 const CR_VER = {1:"20261214",2:"20261214",3:"20261214",4:"20261214",5:"20261214",6:"20261214b",7:"20261214b",8:"20261214b",9:"20261214b",10:"20261214b",13:"20261214b"}; // bump when a lesson video is re-made, so phones load the new one
 const CR_MODS = [{t:"Get started",ids:[1,2]},{t:"Pictures and clips",ids:[3,4,5]},{t:"Make your series",ids:[6,7,8,9]},{t:"Director Mode",ids:[11,12],opt:true},{t:"The ChatGPT way",ids:[10,13],opt:true}];
 let crOpen = null;
@@ -3478,7 +3485,7 @@ function mkFillBlanks(text){
 }
 async function mkScene(s, card, btn, quality){
   if(!scWho){ toast("Pick who it's for first (top of this page)."); return; }
-  if(!scWho.sheet_path){ toast(scWho.name+" needs a character sheet first (Step 1)."); return; }
+  if(!scWho.sheet_path){ toast(scWho.name+" needs a character sheet first (tap My cast)."); return; }
   btn.disabled = true; const label = btn.innerHTML, whoId = scWho.id;
   const scene = mkFillBlanks(s[2]); if(scene===null){ btn.disabled=false; return; }
   const { finKey, ...more } = s[3]||{}, fin = finKey ? await finSend(scWho,finKey) : {};
@@ -3949,7 +3956,7 @@ async function hpLoadWho(){
 }
 function hpDrawWho(){
   const wrap=$("hpWhoWrap"), box=$("hpWho"); wrap.hidden = hpNeeds()==="none"; box.innerHTML="";
-  if(!hpChars || !hpChars.length){ const a=el("a","chip","➕ Make my character first (Step 1)"); a.href="#builder"; a.style.textDecoration="none"; box.append(a); }
+  if(!hpChars || !hpChars.length){ const a=el("a","chip","➕ Make my character first"); a.href="#builder"; a.style.textDecoration="none"; box.append(a); }
   else castPick(box, { list:hpChars, cur:hpWho, onpick:c=>{ hpWho=c; starPick.set(c); hpDrawWho(); } });
   if(hpPick) $("hpLine").textContent=hpLineTxt();
 }
@@ -4103,7 +4110,7 @@ function vdWholeBox(r, shots, getWho, getCo){
   const st=el("div"); st.style.marginTop="8px";
   let busy=false, cur=null;
   btn.onclick=async()=>{ if(busy) return; const who=getWho();
-    if(!who){ toast("Pick who's starring first."); return; } if(!who.sheet_path){ toast(who.name+" needs a character sheet first (Step 1)."); return; }
+    if(!who){ toast("Pick who's starring first."); return; } if(!who.sheet_path){ toast(who.name+" needs a character sheet first (tap My cast)."); return; }
     if(!kieKeyGet()){ mkNoKey(); return; }
     const fin=cur&&cur.status==="failed"; busy=true; const yes=await payHold({ bulk:true, who:who.name, what:(fin?"Finish the whole video":"Make the whole video")+": "+n+" pictures and "+n+" clips", cents:cost, price:fin?"up to "+payMoney(cost).replace("about ",""):undefined, note:fin?"Scenes that are already made aren't made again.":"" }); busy=false; if(!yes) return;
     busy=true; btn.disabled=true; btn.textContent="Starting…";
@@ -4198,7 +4205,7 @@ function vdMakePanel(r){
   const step=t=>{ const p=el("p",null); p.style.cssText="margin:10px 0 0;font-weight:700"; p.textContent=t; return p; };
   const who=el("div","chips"); who.style.margin="6px 0 0"; box.append(step("1. Who's starring?"), who);
   const drawWho=()=>{ who.innerHTML="";
-    if(!vdChars || !vdChars.length){ const a=el("a","chip","➕ Make my character first (Step 1)"); a.href="#builder"; a.style.textDecoration="none"; who.append(a); return; }
+    if(!vdChars || !vdChars.length){ const a=el("a","chip","➕ Make my character first"); a.href="#builder"; a.style.textDecoration="none"; who.append(a); return; }
     castPick(who, { list:vdChars, cur:vdWho, onpick:c=>{ vdWho=c; starPick.set(c); drawWho(); drawCo(); } }); };
   (async()=>{ await 0; if(vdChars===null){ try{ const { data } = await sb.from("characters").select("id,name,lock,sheet_path,face_path,updated_at").order("created_at"); vdChars=noToons(data); }catch(e){ vdChars=[]; } }
     vdWho=starPick.of(vdChars)||vdWho; if(!vdWho && vdChars.length){ const ready=vdChars.filter(c=>c.sheet_path).sort((a,b)=>String(b.updated_at||"").localeCompare(String(a.updated_at||""))); vdWho=ready[0]||vdChars[vdChars.length-1]; } drawWho(); drawCo(); })();
@@ -4212,7 +4219,7 @@ function vdMakePanel(r){
     list.forEach(c=>{ const o=el("option",null,c.name); o.value=c.id; sl.append(o); }); sl.value=vdCo?vdCo.id:"";
     sl.onchange=()=>{ vdCo=list.find(c=>c.id===sl.value)||null; };
     lab.append(sl); coBox.append(lab);
-    if(!list.length && many) coBox.append(el("p","tiny","Make a second character in Step 1 (with her sheet) to play the other person. Without one, the AI makes up the other person and their face can change from scene to scene."));
+    if(!list.length && many) coBox.append(el("p","tiny","Make a second character in My cast (with her sheet) to play the other person. Without one, the AI makes up the other person and their face can change from scene to scene."));
     else coBox.append(el("p","tiny", many?"Both faces stay the same in every scene. Pick Nobody and the AI makes up the other person (their face can change).":"Pick one of your characters if the scene has a second person.")); };
   box.append(coBox);
   const ta=el("textarea"); ta.rows=4; ta.maxLength=400; ta.value=vdShot(r); ta.style.cssText="width:100%;box-sizing:border-box;border-radius:10px;padding:8px;font:inherit;margin-top:6px";
@@ -4225,7 +4232,7 @@ function vdMakePanel(r){
   const go=el("button","btn","✨ Make my version · about 2¢"); go.type="button"; go.style.marginTop="10px";
   const say=el("span","tiny"); say.style.marginLeft="8px";
   const out=el("div"); out.style.marginTop="8px";
-  go.onclick=async()=>{ if(!vdWho){ toast("Pick who's starring first."); return; } if(!vdWho.sheet_path){ toast(vdWho.name+" needs a character sheet first (Step 1)."); return; }
+  go.onclick=async()=>{ if(!vdWho){ toast("Pick who's starring first."); return; } if(!vdWho.sheet_path){ toast(vdWho.name+" needs a character sheet first (tap My cast)."); return; }
     const scene=ta.value.trim(); if(!scene){ ta.focus(); return; } go.disabled=true; const label="✨ Make my version · about 2¢";
     const co=vdCo && !(shots[curShot] && shots[curShot].people===1) ? { co_id:vdCo.id } : {};
     const res=await mkRun({ mode:"scene", character_id:vdWho.id, ...co, title:("Viral: "+((r.breakdown||{}).format||"my version")).slice(0,200), scene:scene.slice(0,4000), category:"Viral Drops", quiet:true }, t=>{ go.textContent=t||label; });
@@ -4621,7 +4628,7 @@ function sbDraw(){
 // The last picture, made small enough to send back as the outfit picture.
 async function sbShrink(url){ try{ const b=await (await fetch(url)).blob(); const im=await createImageBitmap(b); const k=Math.min(1,1400/Math.max(im.width,im.height)); const c=document.createElement("canvas"); c.width=Math.round(im.width*k); c.height=Math.round(im.height*k); c.getContext("2d").drawImage(im,0,0,c.width,c.height); return c.toDataURL("image/jpeg",0.88); }catch(e){ return null; } }
 function sbTitle(){ const c=SBL.captures.find(x=>x[0]===sbS.cap); return ((sbS.place?sbS.place[0]:"My scene")+(c?" · "+c[1]:"")).slice(0,200); }
-function sbReady(){ const f=sbFields(), sc=(sbS.edit.SCENE!==undefined?sbS.edit.SCENE:f.SCENE).trim(); if(!sc){ toast("Pick a place first (📍 Where)."); sbS.open="where"; sbDraw(); return false; } if(!scWho){ toast("Pick who's starring at the top of this page."); return false; } if(!scWho.sheet_path){ toast(scWho.name+" needs a character sheet first (Step 1)."); return false; } return true; }
+function sbReady(){ const f=sbFields(), sc=(sbS.edit.SCENE!==undefined?sbS.edit.SCENE:f.SCENE).trim(); if(!sc){ toast("Pick a place first (📍 Where)."); sbS.open="where"; sbDraw(); return false; } if(!scWho){ toast("Pick who's starring at the top of this page."); return false; } if(!scWho.sheet_path){ toast(scWho.name+" needs a character sheet first (tap My cast)."); return false; } return true; }
 async function sbShowResult(out, L){ out.innerHTML="";
   const a=el("a"); a.href=L.url; a.target="_blank"; a.rel="noopener"; const im=el("img","mk-img"); im.src=L.url; im.alt=L.title; im.style.cssText="max-width:min(100%,340px);border-radius:14px;display:block"; a.append(im);
   const p=el("p","tiny","✓ Saved in "); p.append(goLink("My creations →", ()=>goCreation(L.shoot_id))); if(mkCost(L)) p.append(" · This one used "+mkCost(L));
@@ -4954,7 +4961,7 @@ async function loadCreations(){
     bar.append(q, sw); box.append(bar);
   }
   if(!rows.length && allRows.length){ box.append(el("p","tiny","No clips yet. Under any picture, tap 🎬 Make it move.")); return; }
-  if(!rows.length){ box.append(el("p","tiny","Nothing here yet. Go to ✨ Tap & Go videos and pick one, or go to 2 · Make pictures. What you make lands here.")); return; }
+  if(!rows.length){ box.append(el("p","tiny","Nothing here yet. Go to ✨ Tap & Go videos and pick one, or go to 📸 Make pictures. What you make lands here.")); return; }
   // What each picture and clip cost on her kie.ai account (Studio-made only).
   const cost = {}; try{ const { data:jb } = await sb.from("make_jobs").select("shoot_id,mode,credits").eq("status","done").not("shoot_id","is",null); (jb||[]).forEach(j=>{ const k=cost[j.shoot_id]||(cost[j.shoot_id]={}); if(j.credits) k[j.mode==="move"||j.mode==="ready"?"clip":"pic"]=j.credits; }); }catch(e){}
   const groups = new Map();
@@ -5125,7 +5132,7 @@ window.dropsBridge = {
     if(!scChars.length){ try{ await loadScWho(); }catch(e){} }
     const c = scChars.find(x=>x.id===characterId);
     if(!c){ toast("Pick who's in the shoot first."); return null; }
-    if(!c.sheet_path){ toast(c.name+" needs a character sheet first (Step 1)."); return null; }
+    if(!c.sheet_path){ toast(c.name+" needs a character sheet first (tap My cast)."); return null; }
     const filled = mkFillBlanks(scene); if(filled===null) return null;
     const r = await mkRun({ mode:"scene", character_id:c.id, title:String(title).slice(0,200), scene:String(filled).slice(0,4000), category:String(category||"").slice(0,60), quality:quality||"", ...(held===true?{ held:true }:{}) }, say);
     if(r && r.url && !quiet) picReady(r, c);
@@ -5151,19 +5158,19 @@ function drawTools(){
   if(!drawTools.done){ drawTools.done=1;
     $("osCopy").onclick=e=>copyText(outfitPrompt(),e.currentTarget);
     $("osSend").onclick=e=>{ if(!scWho){ toast("Pick your character above first"); return; } sendToDC("outfit", "Outfit swap for "+scWho.name, { character_id:scWho.id, mode:osMode }, e.currentTarget, "Make my outfit swap"); };
-    $("duoSend").onclick=e=>{ const b=scChars.find(c=>c.id===duoId); if(!scWho||!b){ toast(scChars.length<2?"Save 2 characters in Step 1 first":"Pick your character above and a second one here"); return; }
+    $("duoSend").onclick=e=>{ const b=scChars.find(c=>c.id===duoId); if(!scWho||!b){ toast(scChars.length<2?"Save 2 characters in My cast first":"Pick your character above and a second one here"); return; }
       sendToDC("duo", scWho.name+" and "+b.name, { character_id:scWho.id, second_id:b.id, scene:($("duoWhat").value||"").trim() }, e.currentTarget, "Make my duo"); };
-    $("duoCopy").onclick=e=>{ const t=duoPrompt(); if(!t){ toast(scChars.length<2?"Save 2 characters in Step 1 first":"Pick your character above and a second one here"); return; } copyText(t,e.currentTarget); };
+    $("duoCopy").onclick=e=>{ const t=duoPrompt(); if(!t){ toast(scChars.length<2?"Save 2 characters in My cast first":"Pick your character above and a second one here"); return; } copyText(t,e.currentTarget); };
   }
   om.innerHTML=""; [["One picture, white background","one"],["A new character sheet","sheet"]].forEach(([l,v])=>{ const c=el("button","chip",l); c.type="button"; c.setAttribute("aria-pressed",osMode===v); c.onclick=()=>{ osMode=v; drawTools(); }; om.append(c); });
   const dw=$("duoWho"); dw.innerHTML="";
   const others = scChars.filter(c=>!scWho || c.id!==scWho.id);
-  if(scChars.length<2){ const a=el("a","chip","➕ Save a second character in Step 1"); a.href="#builder"; a.style.textDecoration="none"; dw.append(a); return; }
+  if(scChars.length<2){ const a=el("a","chip","➕ Save a second character in My cast"); a.href="#builder"; a.style.textDecoration="none"; dw.append(a); return; }
   if(!others.some(c=>c.id===duoId)) duoId = others.length ? [...others].sort(byName)[0].id : null;
   castPick(dw, { list:others, cur:others.find(c=>c.id===duoId), onpick:c=>{ duoId=c.id; drawTools(); } });
 }
 function drawStudioTabs(v){
-  const T=[["cast","1","My cast","Everyone you made"],["scenes","2","Make pictures","Build a scene, tap Make it"],["creations","3","My creations","Pictures, clips, Make it move"],["story","4","Story Room","Plan a mini series"],["ready","✨","Tap & Go videos","Tap one, star in it"]];
+  const T=[["cast","👩🏾","My cast","Everyone you made"],["ready","✨","Tap & Go videos","Tap one, star in it"],["scenes","📸","Make pictures","Build a scene, tap Make it"],["creations","🎬","My creations","Pictures, clips, Make it move"],["story","📖","Story Room","Plan a mini series"]];
   if(v==="drops") v="scenes"; if(v==="series") v="creations"; if(v==="builder") v="cast";
   document.querySelectorAll("[data-tabs]").forEach(box=>{ box.innerHTML=""; T.forEach(t=>{ const a=el("a"); a.href="#"+t[0]; if(t[0]===v){ a.className="on"; a.setAttribute("aria-current","page"); } const b=el("b",null,t[1]); const s=el("span"); s.append(document.createTextNode(t[2])); s.append(el("small",null,t[3])); a.append(b,s); box.append(a); }); });
 }
@@ -6130,10 +6137,10 @@ function initBuilder(){
   $("dcShow").onclick=()=>dcLoad(false);
   const dcPaste=on=>{ try{ on ? localStorage.setItem("sos_paste","1") : localStorage.removeItem("sos_paste"); }catch(e){} $("cbTryPaste").hidden=!on; $("cbTryDc").hidden=on; };
   let dcPasteOn=false; try{ dcPasteOn = localStorage.getItem("sos_paste")==="1"; }catch(e){} dcPaste(dcPasteOn);
-  $("dcSkip").onclick=e=>{ e.preventDefault(); dcPaste(true); toast("No problem. You can connect later."); $("cbProg").scrollIntoView({behavior:"smooth",block:"start"}); };
+  $("dcSkip").onclick=e=>{ e.preventDefault(); dcPaste(true); toast("No problem. You can connect later."); location.hash="#builder"; };
   const dcSetDone=on=>{ $("dcSetup").hidden=on; $("dcDone").hidden=!on; $("dcSkipRow").hidden=on; };
   $("cbTryConnect").onclick=e=>{ e.preventDefault(); $("dcReopen").click(); };
-  $("dcReopen").onclick=e=>{ e.preventDefault(); $("dcChatGPT").open=true; dcSetDone(false); dcLoad(false); $("dcSetup").scrollIntoView({behavior:"smooth",block:"start"}); };
+  $("dcReopen").onclick=e=>{ e.preventDefault(); if(curPane!=="dckit") location.hash="#dckit"; $("dcChatGPT").open=true; dcSetDone(false); dcLoad(false); setTimeout(()=>$("dcSetup").scrollIntoView({behavior:"smooth",block:"start"}),250); };
   sb.from("dreamcast_keys").select("last_used_at").maybeSingle().then(({data})=>{ if(data&&data.last_used_at){ dcSetDone(true); dcPaste(false); } });
   $("dcCopy").onclick=e=>copyText($("dcLink").value,e.currentTarget);
   $("dcNew").onclick=async e=>{ e.preventDefault(); if(confirm("Make a new link? Your old link will stop working in ChatGPT, and you'll paste the new one there.")){ await dcLoad(true); toast("New link ready. Paste it in ChatGPT."); } };
@@ -6481,10 +6488,10 @@ boot();
   <a href="#classroom" data-v="classroom"><span class="bi">🎓</span>Lessons</a>
   <a href="#keys" data-v="keys" data-keys><span class="bi">🔑</span>Keys</a>
   <a href="#cast" data-v="cast builder"><span class="bi">👩🏾</span>My cast</a>
-  <a href="#scenes" data-v="drops scenes"><span class="bi">📸</span>Pictures</a>
   <a href="#ready" data-v="ready"><span class="bi">✨</span>Tap&amp;Go</a>
+  <a href="#scenes" data-v="drops scenes"><span class="bi">📸</span>Pictures</a>
   <a href="#creations" data-v="creations series"><span class="bi">🎬</span>Creations</a>
-  <a href="#myproducts" data-v="myproducts products"><span class="bi">📦</span>Products</a>
+  <a href="#myproducts" data-v="myproducts products viral"><span class="bi">📦</span>Products</a>
   <button type="button" id="dcTop"><span class="bi">⬆️</span>Top</button>
 </nav>
 <script>
@@ -6698,21 +6705,21 @@ body.dm-open #dmRing,body.dm-open #dmHint,body.dm-touring #dmRing,body.dm-tourin
   const PAGES={
     classroom:{name:"Classroom", lessons:[1], tours:["classroom"]},
     cast:{name:"My cast", lessons:[2], tours:["cast"]},
-    builder:{name:"Make your character", lessons:[2,10], tours:["character","connect"]},
+    builder:{name:"Make your character", lessons:[2], tours:["character"]},
     scenes:{name:"Post ideas", lessons:[3], tours:["scenes"]},
     creations:{name:"My creations", lessons:[4], tours:["creations"]}, series:{name:"Make it move", lessons:[4], tours:["series"]},
     products:{name:"Trends", lessons:[5], tours:["products"]}, myproducts:{name:"My Products", lessons:[5], tours:["myproducts"]},
     ready:{name:"Tap & Go videos", lessons:[], tours:[]},
     viral:{name:"Viral Drops", lessons:[], tours:["viral"]},
     story:{name:"Story Room", lessons:[6,7,8,9], tours:["story"]},
-    dckit:{name:"Dream Cast Installer", lessons:[11,12], tours:["dckit"]}
+    dckit:{name:"Connect ChatGPT & Claude", lessons:[10,11,12], tours:["connect","dckit"]}
   };
   const STARTERS={
     cast:["How do I find a character?","How do I make a clip of my character?"],
-    builder:["How do I make my first character?","How do I connect Dream Cast to ChatGPT?"],
+    builder:["How do I make my first character?"],
     story:["What do I do on this screen?","My scene pictures aren't showing"],
     drops:["How do I make a picture here?"], creations:["How do I make a picture move?"],
-    products:["How do I make a product video?"], myproducts:["How do I make a video of my own product?"], viral:["How do I make my own version?","What does the 🔥 number mean?"], dckit:["What do I need for Director Mode?"], classroom:["Where should I start?"]
+    products:["How do I make a product video?"], myproducts:["How do I make a video of my own product?"], viral:["How do I make my own version?","What does the 🔥 number mean?"], dckit:["How do I connect Dream Cast to ChatGPT?","What do I need for Director Mode?"], classroom:["Where should I start?"]
   };
   const page=()=> (location.hash||"#home").slice(1).split("/")[0];
   const vis=e=> { if(!e || e.offsetParent===null || !e.getClientRects().length) return false; const fe=e.ownerDocument.defaultView.frameElement; return !fe || vis(fe); };
@@ -6747,7 +6754,7 @@ body.dm-open #dmRing,body.dm-open #dmHint,body.dm-touring #dmRing,body.dm-tourin
     home:{title:"Welcome", steps:()=>[
       {find:()=>{ const e=$("keysStart"); return e && vis(e) && !e.classList.contains("all-set") ? e : null; }, done:()=>{ try{ return !!kieKeyGet() && !!vcKeyGet(); }catch(e){ return false; } }, get text(){ return !kieKeyGet() && freeP.left>0 ? "Your first pictures are free. Tap ✨ Make my character and see her face. No setup needed." : "First, add your 2 keys. Tap 🔑 Add my keys. I'll show you every tap. You can always find them again under 🔑 My keys in the menu."; }},
       {find:()=>{ const e=document.querySelector('#homeDc .cr-start'); return e && vis(e) ? e : null; }, text:"New here? Start with your Classroom: short lessons that show you everything, step by step."},
-      {find:()=>{ const e=document.querySelector('#homeDc a.door[href="#builder"]'); return e && vis(e) ? e : null; }, text:"Ready? Make your character. Tap Step 1."}
+      {find:()=>{ const e=document.querySelector('#homeDc a.door[href="#builder"]'); return e && vis(e) ? e : null; }, text:"Ready? Make your character. Tap here."}
     ]},
     connect:{title:"Connect Dream Cast to ChatGPT", steps:()=>{
       const d=$("dcChatGPT"); if(d) d.open=true;
@@ -6813,11 +6820,11 @@ body.dm-open #dmRing,body.dm-open #dmHint,body.dm-touring #dmRing,body.dm-tourin
       {find:()=>q("button","Make my version"), text:"Tap ✨ Make my version. Your own idea is already written for you, starring your character."},
       {find:()=>q("button","Make my version · about")||q("button","Make it here"), text:"Pick who's starring, change any words you like, then tap here. Your picture shows right here, with Make it move under it."}
     ]},
-    dckit:{title:"Set up Director Mode", steps:()=>[
+    dckit:{title:"Set up Director Mode", steps:()=>{ const d=$("dcClaude"); if(d) d.open=true; return [
       {find:()=>q("button","Copy the Dream Cast Installer"), text:"Tap Copy the Dream Cast Installer. That's the only thing to copy."},
       {find:()=>q("summary","Peek inside"), text:"Curious what it says? Peek inside. You don't need to read it."},
       {tip:true, find:()=>null, text:"Now open Claude, start a new chat, paste it and tap send. Claude walks you through the rest. Lesson 11 shows every step."}
-    ]},
+    ]; }},
     story:{title:"Story Room", steps:()=>{
       const r=$("sr"), v=(typeof sr!=="undefined"&&sr&&sr.view)||"list", T=t=>()=>byText(r,t);
       if(v==="s1") return [
@@ -7259,7 +7266,7 @@ body.dm-open #dmRing,body.dm-open #dmHint,body.dm-touring #dmRing,body.dm-tourin
   }
 
   // ---- auto guide: lights up the next thing to tap on every studio page, without waiting to be asked
-  const AUTO_TOUR={home:"home",classroom:"classroom",cast:"cast",builder:"character",scenes:"scenes",creations:"creations",series:"series",products:"products",myproducts:"myproducts",story:"story",dckit:"dckit"};
+  const AUTO_TOUR={home:"home",classroom:"classroom",cast:"cast",builder:"character",scenes:"scenes",creations:"creations",series:"series",products:"products",myproducts:"myproducts",story:"story"};
   const G_OFF="dc_guide_off", G_DONE="dc_guide_done";
   let guideOff=false, gDone={}, gState={}, gCur=null, gLastKey=null;
   try{ guideOff=localStorage.getItem(G_OFF)==="1"; gDone=JSON.parse(localStorage.getItem(G_DONE)||"{}")||{}; }catch(e){}
@@ -7282,16 +7289,15 @@ body.dm-open #dmRing,body.dm-open #dmHint,body.dm-touring #dmRing,body.dm-tourin
     gDraw(el, typeof step.text==="function"?step.text():step.text, i, steps.length);
   }
   // When a page is finished, Dramatina points to the next one (until she hides tips).
-  const G_NEXT={ classroom:["cast","Next: make your character. Tap 1 · My cast."],
-    builder:["scenes","Her sheet is saved ✓ Next: tap 2 · Make pictures and put her in a scene."],
-    drops:["creations","Your pictures land in My creations. Tap 3 · My creations to see them and make them move."],
-    scenes:["creations","Your pictures land in My creations. Tap 3 · My creations to see them."],
-    creations:["story","Next: plan a mini series. Tap 4 · Story Room."],
-    series:["creations","Make clips right here: tap 3 · My creations, then 🎬 Make it move."],
-    myproducts:["creations","Your product pictures land in My creations. Tap 3 · My creations to make them move."],
-    products:["creations","Your product videos land in My creations. Tap 3 · My creations."],
-    dckit:["story","Next: tap 4 · Story Room and plan your series."] };
-  function gNext(){ const n = page()==="builder" && cb.mode==="kid" ? ["story","The sheet is saved ✓ Next: tap 4 · Story Room and pick Kids show."] : G_NEXT[page()]; if(!n) return null; const sel='a[href="#'+n[0]+'"]', pane=paneEl();
+  const G_NEXT={ classroom:["cast","Next: make your character. Tap My cast."],
+    builder:["ready","Her sheet is saved ✓ Next: tap ✨ Tap & Go videos, pick one, and she stars in it."],
+    drops:["creations","Your pictures land in My creations. Tap My creations to see them and make them move."],
+    scenes:["creations","Your pictures land in My creations. Tap My creations to see them."],
+    creations:["story","Next: plan a mini series. Tap Story Room."],
+    series:["creations","Make clips right here: tap My creations, then 🎬 Make it move."],
+    myproducts:["creations","Your product pictures land in My creations. Tap My creations to make them move."],
+    products:["creations","Your product videos land in My creations. Tap My creations."] };
+  function gNext(){ const n = page()==="builder" && cb.mode==="kid" ? ["story","The sheet is saved ✓ Next: tap Story Room and pick Kids show."] : G_NEXT[page()]; if(!n) return null; const sel='a[href="#'+n[0]+'"]', pane=paneEl();
     const el=(pane && [...pane.querySelectorAll("[data-tabs] "+sel)].find(vis)) || [...document.querySelectorAll("#nav "+sel)].find(vis) || [...document.querySelectorAll(sel)].find(vis);
     return el ? { el, text:n[1] } : null; }
   function gDraw(target, text, i, n){
