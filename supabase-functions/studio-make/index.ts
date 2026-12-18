@@ -227,7 +227,9 @@ Deno.serve(async (req) => {
   const CS = await creditSettings(db);
   const credOn = !!CS?.enabled && HOST_KIE.length >= 16;
   const ownKey = clip(a.key, 300);
-  const payCredits = credOn && a.pay === "credits" && !cronKey;
+  // Members who joined after credits opened always pay with credits; earlier members may still use their own key.
+  const ownKeyOk = !credOn || cronKey ? true : (await db.rpc("credits_own_key_ok", { p_user: uid })).data !== false;
+  const payCredits = credOn && !cronKey && (a.pay === "credits" || !ownKeyOk);
   if (payCredits) a.key = HOST_KIE;
 
   // ---- wallet: her credit balance, the packs and the price of everything. Costs nothing. Gives the welcome credits once. ----
@@ -236,7 +238,7 @@ Deno.serve(async (req) => {
     const { data: w, error } = await db.rpc("credits_wallet", { p_user: uid });
     if (error) return out({ ok: true, on: false, note: "Couldn't open your credits just now." });
     const { data: led } = await db.from("credit_ledger").select("kind,credits,what,created_at,note").eq("user_id", uid).neq("kind", "hold").order("created_at", { ascending: false }).limit(15);
-    return out({ ok: true, on: true, balance: Number(w?.balance) || 0, gift: Number(w?.gift) || 0, packs: CS.packs, prices: creditPrices(CS), history: led || [], test: !URL_.includes("npomhoaxigydsxgqziwd") });
+    return out({ ok: true, on: true, balance: Number(w?.balance) || 0, gift: Number(w?.gift) || 0, packs: CS.packs, prices: creditPrices(CS), history: led || [], own_key_ok: ownKeyOk, test: !URL_.includes("npomhoaxigydsxgqziwd") });
   }
 
   // ---- buy: the checkout link for a pack. The Stripe webhook adds the credits when it's paid. ----

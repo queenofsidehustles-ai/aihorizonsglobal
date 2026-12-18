@@ -424,7 +424,8 @@ Deno.serve(async (req) => {
   const a = await req.json().catch(() => ({})) as Record<string, unknown>;
   // Paying with Dream Cast credits: everything runs on the studio's kie.ai key and her credits pay for it (_shared/wallet.ts).
   const HOST_KIE = (Deno.env.get("HOST_KIE_KEY") ?? "").trim(), CS = await creditSettings(db);
-  const PAY = a.pay === "credits" && !!CS?.enabled && HOST_KIE.length >= 16;
+  const credOn = !!CS?.enabled && HOST_KIE.length >= 16;
+  const PAY = credOn && (a.pay === "credits" || (await db.rpc("credits_own_key_ok", { p_user: uid })).data === false);
   const key = PAY ? HOST_KIE : clip(a.key, 300);
   if (key.length < 16) return out({ error: "nokey" }, 400);
 

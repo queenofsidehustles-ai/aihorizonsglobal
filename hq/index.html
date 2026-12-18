@@ -3018,7 +3018,7 @@ function keySet(base,v){ try{ const n=keyName(base); if(!n) return; v?localStora
 // ---------- Dream Cast credits: buy a pack once, then create without any key (studio-make "wallet" / "buy") ----------
 // Paying with credits, every picture and clip runs on the studio's own kie.ai key and comes out of her credits.
 // The page then treats her as having a key (WAL_KEY is only a stand-in: the server never uses it).
-const wal={ on:false, balance:0, pay:"credits", packs:[], prices:null, history:[], test:false, asked:false };
+const wal={ on:false, balance:0, pay:"credits", packs:[], prices:null, history:[], test:false, asked:false, ownOk:true };
 const WAL_KEY="dream-cast-credits";
 const walPays=()=>wal.on && wal.pay==="credits";
 const kieKeyGet=()=>keyGet(KIE_KEY) || (walPays() ? WAL_KEY : "");
@@ -3037,7 +3037,8 @@ async function walLoad(force){ if(!me || (wal.asked && !force)) return; wal.aske
   let j; try{ j=await walCall({ action:"wallet" }); }catch(e){ wal.asked=false; return; }
   if(!j || !j.ok){ wal.asked=false; return; }
   const was=wal.on; wal.on=!!j.on; if(!wal.on){ walShow(); return; }
-  Object.assign(wal,{ balance:j.balance||0, packs:j.packs||[], prices:j.prices||null, history:j.history||[], test:!!j.test });
+  Object.assign(wal,{ balance:j.balance||0, packs:j.packs||[], prices:j.prices||null, history:j.history||[], test:!!j.test, ownOk:j.own_key_ok!==false });
+  if(!wal.ownOk) wal.pay="credits"; // members who joined after credits opened always pay with credits
   walShow(); if(walPays()) walPrices();
   if(j.gift) toast("🎁 Welcome! You have "+walFmt(j.gift)+" free credits to start creating. No keys needed.");
   if(!was){ try{ keysState(); }catch(e){} }
@@ -3060,8 +3061,8 @@ function walOpen(note){
     const own=!!kieOwnKey(); const pay=el("div","wal-pay");
     const pc=el("button",wal.pay==="credits"?"btn":"btn ghost","💎 Pay with credits"); pc.type="button"; pc.onclick=()=>{ if(wal.pay!=="credits"){ walPaySet("credits"); location.reload(); } };
     const pk=el("button",wal.pay==="key"?"btn":"btn ghost","🔑 Use my own kie.ai key"); pk.type="button"; pk.onclick=()=>{ if(!own){ close(); walPaySet("key"); keysOpen(()=>location.reload(),"kie"); return; } if(wal.pay!=="key"){ walPaySet("key"); location.reload(); } };
-    box.append(el("b",null,"How you pay for what you make"), pay); pay.append(pc,pk);
-    box.append(el("p","tiny", wal.pay==="credits" ? "Right now: your credits pay for everything you make. No keys needed." : "Right now: your own kie.ai key pays, straight to kie.ai. Your credits wait for you."));
+    if(wal.ownOk){ box.append(el("b",null,"How you pay for what you make"), pay); pay.append(pc,pk);
+      box.append(el("p","tiny", wal.pay==="credits" ? "Right now: your credits pay for everything you make. No keys needed." : "Right now: your own kie.ai key pays, straight to kie.ai. Your credits wait for you.")); }
     if(wal.history && wal.history.length){ box.append(el("b",null,"Recent")); const ul=el("ul","wal-hist");
       const name={ purchase:"Pack bought", welcome:"Welcome gift", settle:"", release:"Given back", refund:"Pack refunded", adjust:"From Monica" };
       wal.history.slice(0,12).forEach(h=>{ const li=el("li"); const d=new Date(h.created_at).toLocaleDateString("en-US",{ month:"short", day:"numeric" });

@@ -255,3 +255,15 @@ create policy "credits: host reads reports" on public.credit_reports for select 
 
 -- Every morning at 7:03 New York time (12:03 UTC in winter, 11:03 in summer: both run, the second one only updates the same day).
 -- select cron.schedule('credits-daily-a', '3 12 * * *', $$ select net.http_post(url := '<FUNCTIONS URL>/credits', headers := jsonb_build_object('content-type','application/json','x-cron-key',(select cron_key from public.hot_private where id=1)), body := '{"action":"daily"}'::jsonb) $$);
+
+-- Members who bought before credits opened keep the choice of their own kie.ai key. Everyone after pays with credits.
+-- own_key_until is set on the day credits open (null = everyone may still use their own key).
+alter table public.credit_settings add column if not exists own_key_until timestamptz;
+create or replace function public.credits_own_key_ok(p_user uuid)
+returns boolean language sql security definer set search_path = public as $$
+  select coalesce(
+    (select own_key_until is null from credit_settings where id = 1), true)
+    or exists (select 1 from member_allowlist a join auth.users u on lower(u.email) = lower(a.email)
+               where u.id = p_user and a.added_at < (select own_key_until from credit_settings where id = 1))
+$$;
+revoke all on function public.credits_own_key_ok(uuid) from public, anon, authenticated;
