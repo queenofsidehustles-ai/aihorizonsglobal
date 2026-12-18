@@ -1088,7 +1088,7 @@ details.rd-step>summary,details.rd-more>summary{cursor:pointer;min-height:44px;d
       <div class="panel" id="sceneToday" style="margin:16px 0 12px" hidden></div>
       <details class="mk-alt"><summary>3 ways to make a picture, and what each one costs</summary><div class="ways" data-ways></div></details>
       </details>
-      <details class="mk-alt" id="gptWay" style="margin:18px 0 0"><summary>Prefer ChatGPT? Your shoot list, copy-paste prompts and extra tools</summary>
+      <details class="mk-alt" id="gptWay" style="margin:18px 0 0"><summary>💬 Free way: the Dream Cast plugin in ChatGPT (your shoot list and extra tools)</summary>
       <div class="panel cb-out" style="margin-bottom:12px">
         <h2>🎬 Your shoot list</h2>
         <div id="shootList" style="margin-top:12px"><span class="tiny">Loading…</span></div>
@@ -1304,7 +1304,7 @@ details.rd-step>summary,details.rd-more>summary{cursor:pointer;min-height:44px;d
         </details>
       </details>
 
-      <details class="mk-alt"><summary>Prefer ChatGPT? See how it works there (optional, no per-picture cost)</summary>
+      <details class="mk-alt"><summary>💬 Free way: the Dream Cast plugin in ChatGPT (no per-picture cost)</summary>
       <p style="margin:8px 0 14px"><a class="btn ghost" href="#dckit" style="text-decoration:none;display:inline-block">🔌 Connect ChatGPT first (one time)</a></p>
       <div class="cb-step" style="margin-top:6px"><span class="cb-n">♥</span><h2>Now let's make your character</h2></div>
       <p class="tiny cb-l" style="margin:4px 0 6px">Watch how it works first (1 minute). This is just a video. You'll type the real name in <a href="#" class="goName">part A</a> below.</p>
@@ -1611,7 +1611,7 @@ body.lite .cb .tiny{font-size:13px}
             </div>
             <p class="tiny" id="cbGptNote" style="margin:10px 0 0">Rather use ChatGPT? The steps below still work.</p>
           </div>
-          <details class="mk-alt" id="cbTryGpt"><summary>Prefer ChatGPT? Steps to do it there</summary>
+          <details class="mk-alt" id="cbTryGpt"><summary>💬 Free way: make it with the Dream Cast plugin in ChatGPT</summary>
           <div id="cbTryPaste" hidden>
           <div class="tag">Now see your character in ChatGPT</div>
           <ol class="steps easy">
@@ -1647,7 +1647,8 @@ body.lite .cb .tiny{font-size:13px}
         <p class="tiny" style="margin-top:10px">Want a new look later (new haircut)? Change the taps, tap ✨ Create again, then 💛 Make the character sheet.</p>
       </div>
 
-      <details class="cb-alt" id="cbMore" style="margin:4px 0 12px"><summary class="btn ghost" style="display:inline-block;cursor:pointer">More tools: the full prompt, a ChatGPT home, new looks and fixes</summary>
+      <label class="tiny" id="cbOldWayRow" hidden style="display:block;margin:4px 0 6px;cursor:pointer"><input type="checkbox" id="cbOldWay" style="width:auto;margin-right:6px">Show the old copy-and-paste way (for lives · only you see this switch)</label>
+      <details class="cb-alt" id="cbMore" hidden style="margin:4px 0 12px"><summary class="btn ghost" style="display:inline-block;cursor:pointer">More tools: the full prompt, a ChatGPT home, new looks and fixes</summary>
       <p class="tiny" style="margin:10px 0">Extra tools for when you need them. Everything here is copy and paste, on any ChatGPT.</p>
       <div class="panel cb-out" style="margin-bottom:12px">
         <div class="cb-step"><span class="cb-n">1</span><h2>Your prompt</h2></div>
@@ -1733,7 +1734,7 @@ body.lite .cb .tiny{font-size:13px}
             <dl class="cb-id-dl" id="cbIdDl"></dl>
             <div class="cb-id-meter"><span>REALISM</span><div><i id="cbIdReal"></i></div><b id="cbIdRealN">Just right</b></div>
           </div>
-          <div class="cb-create"><button class="btn" type="button" id="cbCreate">✨ Create</button><p class="tiny" id="cbCreateSay" aria-live="polite"></p><button class="btn ghost" type="button" id="cbCreateGpt" style="margin-top:6px">💬 Make it free in ChatGPT</button><p class="tiny" style="margin:2px 0 0">Uses your own ChatGPT. We give you the prompt. 0 credits.</p></div>
+          <div class="cb-create"><button class="btn" type="button" id="cbCreate">✨ Create</button><p class="tiny" id="cbCreateSay" aria-live="polite"></p><button class="btn ghost" type="button" id="cbCreateGpt" style="margin-top:6px">💬 Make it free in ChatGPT</button><p class="tiny" style="margin:2px 0 0">Uses the Dream Cast plugin in your own ChatGPT. Nothing to copy. 0 credits.</p></div>
         </aside>
       </div>
       <p class="tiny" style="margin-top:10px">Always turn on the AI label when you post. Make up your own characters: never a real person's face (except your own), never a celebrity, and no realistic AI children.</p>
@@ -2027,7 +2028,7 @@ async function boot(session){
   const acc = (data && data[0]) || {};
   if(error || !acc.member){ $("pendingEmail").textContent = me.email; $("gatePending").hidden=false; $("statusText").textContent="ACCESS PENDING"; return; }
   setTimeout(vdWholeCheck, 4000); setInterval(vdWholeCheck, 60000); // a whole video's clips finished while she was away: join it now
-  isHost = !!acc.host; $("hostNav").hidden = !isHost; $("affNav").hidden = !isHost; $("adminNav").hidden = !isHost;
+  isHost = !!acc.host; cbOldApply(); $("hostNav").hidden = !isHost; $("affNav").hidden = !isHost; $("adminNav").hidden = !isHost;
   try{ const { data:cs } = await sb.rpc("can_set_samples"); canSample = cs===true; }catch(e){ canSample = isHost; }
   if(isHost){ sb.from("help_requests").select("id",{count:"exact",head:true}).eq("status","open").then(({count})=>{ if(count){ $("hostNav").lastChild.textContent = "Host panel ("+count+")"; $("adminNavT").textContent = "Admin ("+count+")"; toast(count+" help request"+(count>1?"s":"")+" waiting for you"); } }); }
   $("app").hidden=false; $("statusText").textContent= hqView==="dc" ? "STUDIO OPEN" : "COMMAND DECK ONLINE";
@@ -3103,6 +3104,10 @@ async function walCharDraw(){ if(!walPays() || !cbWho) return; const cid=cbWho.i
   const sb_=$("cbMakeSheet"); if(sb_) sb_.textContent=sb_.textContent.replace(/ · .*$/,"")+" · "+sheet.short;
   cbCreateDraw();
   const n=$("cbMakeCostNote"); if(n) n.textContent = again.n ? "Your free redo is used. Each new try or change is "+again.short+"." : "Not quite right? Your first Try again or Change it is free. After that, each one is "+(wal.prices&&wal.prices[e]||4)+" credits."; }
+// The old copy-and-paste character tools (Dec 18 2026): hidden from members. Only the host gets a switch to show them, for a before-and-after on lives.
+var cbOldToon=false;
+function cbOldApply(toon){ if(toon!==undefined) cbOldToon=toon; let on=false; try{ on=localStorage.getItem("dc_old_way")==="1"; }catch(e){} const r=$("cbOldWayRow"), m=$("cbMore"); if(!r||!m) return; r.hidden=!isHost||cbOldToon; $("cbOldWay").checked=on; m.hidden=!(isHost&&on)||cbOldToon; }
+document.addEventListener("change", e=>{ if(e.target.id!=="cbOldWay") return; try{ e.target.checked ? localStorage.setItem("dc_old_way","1") : localStorage.removeItem("dc_old_way"); }catch(x){} cbOldApply(); });
 // Where she can do the same thing free in ChatGPT, on the page she's on.
 function freeGptWay(){ if(curPane==="builder") return !$("cbTryGpt").hidden; const p=document.querySelector("section.pane:not([hidden]) details.mk-alt, #"+curPane+" details.mk-alt"); return !!p; }
 function freeGptGo(){
@@ -6015,7 +6020,7 @@ function cbDraw(){
   document.querySelectorAll(".cb-w").forEach(e=>e.hidden=man); document.querySelectorAll(".cb-m").forEach(e=>e.hidden=!man);
   cbChips();
   { const tw = cb.mode==="twin" || kid; $("cbGuide").hidden = cb.mode!=="twin"; $("cbTwin").hidden = !cbUp(); $("cbKid").hidden = !kid; $("cbGenderRow").hidden = tw;
-    const toon = kid || isToon(cbWho&&cbWho.lock); ["cbMore","cbTryGpt","cbGptNote","cbBring"].forEach(i=>{ $(i).hidden=toon; }); const done=cbWho&&cbWho.status==="kept"; $("cbReadyGo").href = done ? "#cast/"+cbWho.id : "#cast"; $("cbReadyGo").textContent = done ? "Open "+cbWho.name+"'s page →" : "Open My cast →";
+    const toon = kid || isToon(cbWho&&cbWho.lock); ["cbTryGpt","cbGptNote","cbBring"].forEach(i=>{ $(i).hidden=toon; }); cbOldApply(toon); const done=cbWho&&cbWho.status==="kept"; $("cbReadyGo").href = done ? "#cast/"+cbWho.id : "#cast"; $("cbReadyGo").textContent = done ? "Open "+cbWho.name+"'s page →" : "Open My cast →";
     document.querySelectorAll(".cb-steps > .panel").forEach((p,i)=>{ const b=$("cbProgDots").children[i]; if(i>=1 && i<=4){ const off = i===4 ? kid : tw; p.hidden=off; p.style.display=off?"none":""; if(b) b.hidden=off; } if(i===0){ const nx=p.querySelector(".acc-next"); if(nx) nx.style.display=tw?"none":""; } }); }
   $("cbPhotoGuide").hidden = !(cb.mode==="photo" && cbTw.img && cbTw.look);
   const p = cbPrompt(), pre = $("cbPrompt");
