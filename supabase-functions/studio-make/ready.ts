@@ -2,7 +2,35 @@
 // Two face close-ups (cut from her sheet on the page) + one picture of her in each outfit + a shot-by-shot prompt = one video, one job.
 const one = (v: unknown, n: number) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, n);
 export const READY_CAT = "Ready-made videos";
-export const READY_MODEL = "bytedance/seedance-2-mini"; // 15 seconds, 720p, with sound = 123 credits (about 62 cents), Dec 2026
+export const READY_MODEL = "bytedance/seedance-2-mini"; // the old one-job version (15 sec Seedance, 123 kie credits). Replaced Dec 18 2026 by the Veo version below: Seedance drifted faces and outfits.
+// Tap & Go on Veo (Dec 18 2026): 1) one photo of her in the look, in the place (Nano Banana edit, about 4 kie credits)
+// 2) Veo 3.1 Lite films shots 1 to 3 from that photo (8 sec, 30 kie credits) 3) Veo extends it with shots 4 and 5 (30 kie credits).
+// kie.ai's extend returns the whole 16-second video as one file, so nothing has to be joined.
+export const READY_VEO = "veo-3-1";
+export const READY_EXTEND_KIE = 30; // the extend step's cost: kie.ai's record for it has no cost field
+export const readyStartPrompt = (r: ReadyIn) => {
+  const pics: string[] = []; let n = 0;
+  if (r.faces > 1) { pics.push(`Pictures 1 and 2 are close-ups of my character's face.`); n = 2; } else if (r.faces === 1) { pics.push(`Picture 1 is a close-up of my character's face.`); n = 1; }
+  pics.push(`Picture ${++n} shows my character in the outfit.`);
+  if (r.product) pics.push(`Picture ${++n} is the real product. Copy its shape, size, colors and label exactly.`);
+  return `${pics.join(" ")}
+All of these show the SAME one person, my character. Make ONE realistic vertical photo that is the first frame of a phone video: my character in exactly this outfit (same colors, fabric, neckline, sleeves, shoes, jewelry and makeup), with exactly this face, skin tone, hair and body. Do not beautify, slim, lighten or change the age.
+
+Place: ${r.place}. Never copy the background of the outfit picture.
+The moment: ${r.shots[0] || "a natural opening moment"}${r.product ? " The product is clearly in the picture, true to its real look." : ""}
+
+Natural light, real skin texture, like a creator filmed it on a phone. Only one of my character. No mirror or reflection. Anyone else far back and out of focus. Five fingers on each hand. No text, captions, signs, brand names or logos${r.product ? " except the words already on the real product" : ""}. Vertical 9:16.`;
+};
+const veoRules = (product: boolean) => `Keep my character exactly as in the picture in every shot: same face, skin tone, hair, body and outfit, from the first frame to the last. Only one of my character. Never show a mirror or a reflection. Anyone else stays far back and out of focus. Each hand has five fingers. Anything held stays one single item with the same size and shape. Nothing warps, doubles or appears from nowhere. No text, captions, signs, brand names or logos${product ? " except the words already on the real product" : ""}.`;
+export const readyClipPrompt = (r: ReadyIn) => `Vertical 9:16 video starting from this exact picture. Realistic, like a real creator filmed it on a phone, with clean cuts. Natural light, small natural movements.
+Place: ${r.place}.
+${r.shots.slice(0, 3).map((s, i) => `Shot ${i + 1}: ${s}`).join("\n")}
+Sounds: ${r.sounds}. Natural sounds only, no music. Nobody speaks.
+${veoRules(r.product)}`;
+export const readyExtendPrompt = (r: ReadyIn) => `Continue the same video: the same person in the same outfit, in the same place and light, with clean cuts.
+${r.shots.slice(3).map((s, i) => `Shot ${i + 4}: ${s}`).join("\n") || "Shot 4: a natural closing moment that ends on a strong final pose."}
+Sounds: ${r.sounds}. Natural sounds only, no music. Nobody speaks.
+${veoRules(r.product)}`;
 
 export const FACE_ASK = `This is a character reference sheet showing one made-up character several times. Find the two LARGEST face close-ups on it: the one facing most straight ahead, and the one turned to the side (three-quarter). Give a tight box for each HEAD only, from just above the hair to just below the chin, including the hair at the sides, with as little clothing as possible. Also find the largest FULL-LENGTH photo, where this person stands and shows from head to feet: give a box around the whole person in that one photo, from just above the hair to just below the shoes, with no other photo and no words in it. Answer with JSON only: {"front":[ymin,xmin,ymax,xmax],"side":[ymin,xmin,ymax,xmax],"full":[ymin,xmin,ymax,xmax]} where each number is 0 to 1000, measured across the whole picture (0 = top or left edge, 1000 = bottom or right edge). Use null for one that is not there.`;
 // Only a box that could really be a head on a sheet.

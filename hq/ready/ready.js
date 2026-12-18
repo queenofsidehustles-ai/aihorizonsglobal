@@ -7,6 +7,11 @@ const SHOW=[["new-years-eve","New Year's Eve"],["rainy-day-in","Rainy Day In"],[
 let stills={}, links={}, shown=SHOW, chars=[], who=null, cat="all", find="", seq=0, credits=null, prods=null, prod=null, openId=null;
 let tapped=""; let cur=""; const busy={}, ready={}; // ready: a video that finished while she was on another page
 const  cents=c=>{ const n=c/2; return n<100 ? Math.round(n)+"¢" : "$"+(n/100).toFixed(2); };
+// Paying with Dream Cast credits: Tap & Go has its own price (its own markup), pictures follow the picture markup.
+const crOn=()=>typeof walPays==="function" && walPays() && wal.prices && wal.prices.ready;
+const picCr=k=>Math.ceil(k*0.5*(Number(wal.prices.picture_markup)||2));
+const filmCost=()=>crOn() ? walFmt(wal.prices.ready)+" credits" : cents(FILM_CR);
+const needIn=k=>crOn() ? picCr(k) : k, filmIn=()=>crOn() ? wal.prices.ready : FILM_CR, costTxt=k=>crOn() ? walFmt(k)+" credits" : cents(k);
 const ls={ get(k,d){ try{ return JSON.parse(localStorage.getItem(k))||d; }catch(e){ return d; } }, set(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} } };
 const pick=n=>Math.floor(Math.random()*n), other=(n,now)=>n<2?0:(now+1+pick(n-1))%n;
 const man=(c=who)=>!!c && isMan(c.lock||"");
@@ -160,16 +165,16 @@ async function one(m){
       shelf:shelfOf(m,star), onPhoto:id=>{ fresh(l); l.own=1; l.cl=id; done(); }, onPick:q=>{ fresh(l); l.st=q; done(); }, onJob:j=>{ fresh(l); l.st={ t:"A look you already made", w:"" }; l.job=j.id; l.url=j.url; done(); } });
     C.scrollIntoView({behavior:"smooth",block:"start"}); };
   const todo=()=>x.looks.filter(l=>!l.url);
-  const foot=()=>{ if(!here()) return; F.innerHTML=""; const n=todo().length, need=todo().reduce((a,l)=>a+costOf(l),0), total=need+FILM_CR; const b=el("button","btn rd-go"); b.type="button";
+  const foot=()=>{ if(!here()) return; F.innerHTML=""; const n=todo().length, need=todo().reduce((a,l)=>a+costOf(l),0), total=needIn(need)+filmIn(); const b=el("button","btn rd-go"); b.type="button";
     const st=busy[key]; if(!st && m.product && !prod){ b.textContent="📦 Add my product"; b.onclick=()=>{ backTo.set(location.hash,m.t); location.hash="#myproducts"; }; if(prods&&prods.length){ b.textContent="Pick your product above"; b.disabled=true; } F.append(b); return; }
     if(!st && !kieKeyGet()){ b.textContent="🔑 Connect my picture key"; b.onclick=()=>keysOpen(()=>{ keysState(); balAt=0; bal().then(foot); foot(); },"kie"); F.append(b, el("p","tiny","One time only. Then you're back here to make your video.")); return; }
     if(st){ b.disabled=true; b.textContent=st; F.append(b, el("p","tiny",/film/i.test(st)?"This takes about 3 to 6 minutes. You can leave this page. It will be waiting in My Tap & Go videos and My creations.":"About a minute.")); return; }
     if(x.looks.some(l=>l.hold)){ b.textContent="↻ Get my look back"; b.onclick=regain; F.append(b, el("p","tiny","We couldn't load your look just now. It's kept, and getting it back doesn't cost anything.")); return; }
-    if(made && !n){ const q=el("div","rd-row2"), g=el("button","btn ghost","🎬 Film a new version · about "+cents(FILM_CR)), r=made; g.type="button"; g.onclick=()=>{ roll(m,x); save(); drawStory(); film(); }; b.textContent="⬇ Save my video"; b.dataset.save="1"; b.onclick=()=>saveFile("ready:"+r.shoot_id, async()=>r.url, m.t, true, b); q.append(g); F.append(b,q); return; }
-    if(n){ b.textContent="👗 See the look first · about "+cents(need); b.onclick=()=>looks(); } else { b.textContent="🎬 Film it · about "+cents(FILM_CR); b.onclick=()=>film(); }
+    if(made && !n){ const q=el("div","rd-row2"), g=el("button","btn ghost","🎬 Film a new version · about "+filmCost()), r=made; g.type="button"; g.onclick=()=>{ roll(m,x); save(); drawStory(); film(); }; b.textContent="⬇ Save my video"; b.dataset.save="1"; b.onclick=()=>saveFile("ready:"+r.shoot_id, async()=>r.url, m.t, true, b); q.append(g); F.append(b,q); return; }
+    if(n){ b.textContent="👗 See the look first · about "+cents(need); b.onclick=()=>looks(); } else { b.textContent="🎬 Film it · about "+filmCost(); b.onclick=()=>film(); }
     F.append(b);
-    const low=credits!=null && credits<(n?total:FILM_CR), msg=el("p","tiny"); msg.textContent=n?"The whole video is about "+cents(total)+".":"Love the look? Film it."; if(credits!=null) msg.textContent+=" You have "+Math.floor(credits).toLocaleString()+" credits."; F.append(msg);
-    if(low){ const w=el("p","rd-low"); w.append("You need about "+Math.ceil((n?total:FILM_CR)-credits)+" more credits to finish this video. "); const r=el("span","rd-row2"), a=el("a","btn","Add credits →"), ck=el("button","btn ghost","I added them"); a.href="https://kie.ai"; a.target="_blank"; a.rel="noopener noreferrer"; ck.type="button"; ck.onclick=()=>{ balAt=0; ck.textContent="Checking…"; bal().then(foot); }; r.append(a,ck); w.append(r); F.append(w); if(!n) b.disabled=true; }
+    const low=credits!=null && credits<(n?total:filmIn()), msg=el("p","tiny"); msg.textContent=n?"The whole video is about "+costTxt(total)+".":"Love the look? Film it."; if(credits!=null) msg.textContent+=" You have "+Math.floor(credits).toLocaleString()+" credits."; F.append(msg);
+    if(low){ const w=el("p","rd-low"); w.append("You need about "+Math.ceil((n?total:filmIn())-credits)+" more credits to finish this video. "); const r=el("span","rd-row2"), a=el("a","btn","Add credits →"), ck=el("button","btn ghost","I added them"); a.href="https://kie.ai"; a.target="_blank"; a.rel="noopener noreferrer"; if(crOn()){ a.removeAttribute("target"); a.href="#"; a.onclick=ev=>{ ev.preventDefault(); walOpen(); }; } ck.type="button"; ck.onclick=()=>{ balAt=0; ck.textContent="Checking…"; bal().then(foot); }; r.append(a,ck); w.append(r); F.append(w); if(!n) b.disabled=true; }
   };
   const lock=()=>p.querySelectorAll("button[data-lock],.cp-btn").forEach(b=>b.disabled=!!busy[key]);
   // She may leave and come back while it works. Then this page was drawn again, so the new one is told.
@@ -183,8 +188,8 @@ async function one(m){
     work(""); drawLooks(); bal();
   }
   async function film(){
-    if(busy[key]) return; if(!kieKeyGet()){ mkNoKey(); return; } const own=prod; if(!await payHold({ who:star.name, what:"Film the video: "+m.t+" (15 seconds)", cents:FILM_CR/2 }) || busy[key]) return; work("Getting ready to film…"); drawLooks();
-    const c=await balNow(); if(c!=null && c<FILM_CR){ work(""); drawLooks(); return; }
+    if(busy[key]) return; if(!kieKeyGet()){ mkNoKey(); return; } const own=prod; if(!await payHold({ who:star.name, what:"Film the video: "+m.t+" (15 seconds)", cents:FILM_CR/2, ...(crOn()?{ price:filmCost() }:{}) }) || busy[key]) return; work("Getting ready to film…"); drawLooks();
+    const c=await balNow(); if(c!=null && c<filmIn()){ work(""); drawLooks(); return; }
     const h=await faces(star), st=shots(m,x);
     work("🎬 Filming…"); seenMix(m,x);
     const r=await mkRun({ held:true, mode:"ready", character_id:star.id, quiet:true, looks:x.looks.map(l=>l.job), faces:h, place:scene(m,x), shots:st, sounds:m.s, title:m.t, moment:m.id, ...(m.product&&own?{ product_id:own.id }:{}) }, t=>{ if(t) work("🎬 Filming… "+(/(\d+)s/.exec(t)||["",""])[1].replace(/(\d+)/,(q,n)=>Math.floor(n/60)+":"+String(n%60).padStart(2,"0"))); });

@@ -216,6 +216,16 @@ ol.steps.easy{font-size:15.5px;gap:10px}
 .zm-x{position:absolute;right:16px;top:16px;width:48px;height:48px;border-radius:50%;border:2px solid #fff;background:#a81f6e;color:#fff;font-size:22px;line-height:1;cursor:pointer}
 .zm-btn{padding:4px 10px;font-size:12px;margin:6px 4px 4px 0}
 .mk-img,.cb-sheet img,.mc-grid figure a img,.sr-pic img,#cbIdPhoto{cursor:zoom-in}
+.walchip{border:1px solid #d9b8ff;background:linear-gradient(135deg,#fff4fd,#f1e8ff);color:#5b2a86;border-radius:999px;padding:4px 12px;font:700 13px/1.4 inherit;cursor:pointer;margin-right:8px;white-space:nowrap}
+.walchip.low{border-color:#ff9a3c;background:#fff3e6;color:#8a4300}
+.wal-packs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
+.wal-pack{border:2px solid #eadcf5;border-radius:14px;padding:12px;text-align:center;background:#fff;cursor:pointer;position:relative;font:inherit;color:inherit}
+.wal-pack:hover{border-color:#c06bd9}.wal-pack.pop{border-color:#c06bd9;box-shadow:0 6px 18px rgba(192,107,217,.25)}
+.wal-pack .tag{position:absolute;top:-10px;left:50%;transform:translateX(-50%);background:#c06bd9;color:#fff;font-size:11px;font-weight:700;border-radius:999px;padding:2px 8px;white-space:nowrap}
+.wal-pack .amt{font-size:24px;font-weight:800;margin:4px 0}.wal-pack .cr{font-weight:700}.wal-pack small{display:block;color:#6b5a75;margin-top:4px}
+.wal-pay{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.wal-pay button{flex:1;min-width:140px}
+.wal-hist{font-size:13px;margin:6px 0 0;padding:0;list-style:none;max-height:180px;overflow:auto}.wal-hist li{display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px solid #f0e8f4}
+.wal-big{font-size:34px;font-weight:800;color:#5b2a86}
 .vc-ov{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:9999;display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:24px 12px}
 .vc-box{max-width:560px;width:100%;background:#fff;color:#2a1438;border:1px solid #e6e0e4;border-radius:18px;padding:18px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
 .vc-box h2{margin:0 0 4px;font-size:20px}
@@ -661,7 +671,7 @@ details.rd-step>summary,details.rd-more>summary{cursor:pointer;min-height:44px;d
 
 <header class="top">
   <div class="brand"><img src="/images/sos-logo.png" alt="SOS: Systems Over Stress"><span class="t">SOS HQ</span></div>
-  <div class="status"><span class="hi" id="hiName" hidden></span><span class="pulse"></span><span id="statusText"></span><button class="dktog" id="dkTog" type="button" aria-pressed="false">🌙 Dark</button><button class="linkbtn" id="signOut" type="button" hidden>Sign out</button></div>
+  <div class="status"><button class="walchip" id="walChip" type="button" hidden title="Your Dream Cast credits">💎 <b id="walBal">0</b> credits</button><span class="hi" id="hiName" hidden></span><span class="pulse"></span><span id="statusText"></span><button class="dktog" id="dkTog" type="button" aria-pressed="false">🌙 Dark</button><button class="linkbtn" id="signOut" type="button" hidden>Sign out</button></div>
 </header>
 
 <!-- Sign-in -->
@@ -730,9 +740,7 @@ details.rd-step>summary,details.rd-more>summary{cursor:pointer;min-height:44px;d
     <div class="navlbl biz">SOS HQ · run my business</div>
     <a href="#team" data-view="team" class="biznav"><span class="ic">◈</span>My AI Team</a>
     <a href="#kit" data-view="kit" class="biznav"><span class="ic">▣</span>Team Installer</a>
-    <div class="navlbl dc">Dream Cast · start here</div>
-    <a href="#classroom" data-view="classroom" class="dcnav"><span class="ic">🎓</span>Classroom</a>
-    <a href="#keys" data-keys class="dcnav"><span class="ic">🔑</span>My keys<small id="keysNavSt"></small></a>
+    <a href="#keys" data-keys class="dcnav" id="navKeys" hidden><span class="ic">🔑</span>My keys<small id="keysNavSt"></small></a>
     <div class="navlbl dc">Create</div>
     <a href="#cast" data-view="cast" data-views="cast builder" class="dcnav"><span class="ic">🎭</span>My cast</a>
     <a href="#ready" data-view="ready" class="dcnav"><span class="ic">✨</span>Tap &amp; Go videos</a>
@@ -743,7 +751,7 @@ details.rd-step>summary,details.rd-more>summary{cursor:pointer;min-height:44px;d
     <a href="#products" data-view="products" data-views="products viral" class="dcnav"><span class="ic">🔥</span>Trends</a>
     <a href="#myproducts" data-view="myproducts" class="dcnav"><span class="ic">📦</span>My Products</a>
     <div class="navlbl" id="navHelp">Help &amp; extras</div>
-    <a href="#community" data-view="community"><span class="ic">💬</span>Community</a>
+    <a href="#community" data-view="community" data-views="community classroom"><span class="ic">💬</span>Community &amp; Classroom</a>
     <a href="#help" data-view="help"><span class="ic">?</span>Help desk</a>
     <a href="#dckit" data-view="dckit" class="dcextra"><span class="ic">🔌</span>Connect ChatGPT &amp; Claude</a>
     <a href="#store" data-view="store"><span class="ic">⬡</span>Add-on store</a>
@@ -757,6 +765,10 @@ details.rd-step>summary,details.rd-more>summary{cursor:pointer;min-height:44px;d
     <!-- COMMUNITY -->
     <section data-pane="community" hidden>
       <div class="hero"><div class="eyebrow">● Founding Members · Transmission</div><h1 id="commHero">Welcome to the command deck.</h1><p><span id="commSub">Show off your team, ask questions, celebrate wins.</span></p></div>
+      <a class="cr-start" href="#classroom" style="margin-bottom:14px">
+        <img src="media/dream-cast-module-1.jpg" alt="" loading="lazy">
+        <div><span class="door-k">Your Classroom</span><b>12 short lessons with Monica</b><span>Watch them in order, at your own pace. Stuck later? Open the Help desk any time.</span></div>
+      </a>
       <div class="chips" id="spaceChips"></div>
       <div class="panel compose">
         <label for="newPost" class="tiny">SHARE WITH THE COMMUNITY</label>
@@ -796,7 +808,7 @@ details.rd-step>summary,details.rd-more>summary{cursor:pointer;min-height:44px;d
             <div class="ks-st" id="ksSt"><span id="ksPic">✗ Picture key</span><span id="ksVoice">✗ Voice key</span></div></div>
           <button class="btn" type="button" data-keys id="keysStartB">🔑 Add my keys</button>
         </div>
-        <a class="cr-start" href="#classroom">
+        <a class="cr-start" href="#classroom" hidden>
           <img src="media/dream-cast-module-1.jpg" alt="" loading="lazy">
           <div><span class="door-k">Start here · your Classroom</span><b>12 short lessons with Monica</b><span id="crHomeProg">Watch them in order, then make your series. Stuck later? Open the Help desk any time.</span><span class="door-go">Open my Classroom →</span></div>
         </a>
@@ -1580,7 +1592,7 @@ body.lite .cb .tiny{font-size:13px}
       <div class="panel cb-out" style="margin-bottom:12px">
         <div class="cb-step"><span class="cb-n">F</span><h2>Create your character</h2></div>
         <p class="muted" style="font-size:14px">Happy with your taps? Tap <b>✨ Create</b>. You see the price first, and you can cancel. In about a minute the picture shows here, and you can change anything you want.</p>
-        <div class="row cb-row"><button class="btn" type="button" id="cbSave">✨ Create</button><button class="btn ghost" type="button" id="cbSurprise">🎲 Surprise me</button><button class="btn ghost" type="button" id="cbReset">Start over</button></div>
+        <div class="row cb-row"><button class="btn" type="button" id="cbSave">✨ Create</button><button class="btn ghost" type="button" id="cbSaveGpt">💬 Free in ChatGPT</button><button class="btn ghost" type="button" id="cbSurprise">🎲 Surprise me</button><button class="btn ghost" type="button" id="cbReset">Start over</button></div>
         <div id="cbTryBox" class="cb-guide" hidden>
           <div id="cbMake" class="mk-box">
             <div class="tag">✨ Made right here (no ChatGPT)</div>
@@ -1593,6 +1605,7 @@ body.lite .cb .tiny{font-size:13px}
             <div id="cbMakeOut" hidden>
               <img id="cbMakeImg" class="mk-img" alt="Your character"><p class="tiny" style="margin:4px 0 8px">🔍 Tap the picture to see it big.</p>
               <div class="row cb-row"><button class="btn" type="button" id="cbMakeSheet">💛 Love it: make the character sheet</button><button class="btn ghost" type="button" id="cbMakeAgain">↻ Try again</button></div>
+              <p class="tiny" id="cbMakeCostNote" style="margin:6px 0 0"></p>
               <p class="tiny cb-l" style="margin-top:10px">Want a change? Say it in your own words.</p>
               <div class="row cb-row"><input type="text" id="cbMakeChange" placeholder="like shorter hair or warmer skin" style="flex:1;min-width:180px"><button class="btn ghost" type="button" id="cbMakeApply">Change it</button></div>
             </div>
@@ -1720,7 +1733,7 @@ body.lite .cb .tiny{font-size:13px}
             <dl class="cb-id-dl" id="cbIdDl"></dl>
             <div class="cb-id-meter"><span>REALISM</span><div><i id="cbIdReal"></i></div><b id="cbIdRealN">Just right</b></div>
           </div>
-          <div class="cb-create"><button class="btn" type="button" id="cbCreate">✨ Create</button><p class="tiny" id="cbCreateSay" aria-live="polite"></p></div>
+          <div class="cb-create"><button class="btn" type="button" id="cbCreate">✨ Create</button><p class="tiny" id="cbCreateSay" aria-live="polite"></p><button class="btn ghost" type="button" id="cbCreateGpt" style="margin-top:6px">💬 Make it free in ChatGPT</button><p class="tiny" style="margin:2px 0 0">Uses your own ChatGPT. We give you the prompt. 0 credits.</p></div>
         </aside>
       </div>
       <p class="tiny" style="margin-top:10px">Always turn on the AI label when you post. Make up your own characters: never a real person's face (except your own), never a celebrity, and no realistic AI children.</p>
@@ -1881,6 +1894,7 @@ body.lite .cb .tiny{font-size:13px}
     <div class="panel online"><h3>Online now <span class="badge" id="onCount">0</span></h3><div id="onList" class="on-list"><span class="tiny">Connecting…</span></div></div>
     <div class="panel"><h3>Need help?</h3><p class="tiny" style="margin:0 0 10px">Your AI help assistant answers right away, any time.</p><a class="btn" href="#help" style="display:block;text-align:center;text-decoration:none">Open the Help desk</a></div>
     <div class="panel"><h3>Your profile</h3>
+      <p class="tiny" style="margin:0 0 8px"><button class="btn ghost" type="button" data-keys id="profKeys" style="padding:6px 12px;font-size:14px">🔑 My keys (optional)</button> <span id="profKeysSt"></span></p>
       <div class="compose"><input id="myName" type="text" maxlength="40" placeholder="First name"><input id="myBiz" type="text" maxlength="80" placeholder="Business (optional)"><button class="btn ghost" id="saveMe" type="button">Save</button></div></div>
     <div class="panel"><h3>The rules</h3><p class="tiny" style="margin:0">Your team never sends, posts or pays without your yes. Blur private details before posting a brief. Be kind; we're all building.</p></div>
   </aside>
@@ -2127,7 +2141,7 @@ function route(){
   if(v==="creations" || (v==="cast" && arg)){ const ok=$("mkOkBar"); if(ok) ok.remove(); } // she is looking at what it was about
   liteApply();
   if(v==="home"){ viewApply(); crHome(); homeMade===false && (homeMade=null); homeNext(); goalAsk(); }
-  try{ keysState(); freeLoad(); }catch(e){}
+  try{ keysState(); walLoad(); freeLoad(); }catch(e){}
   if(me && !mkResumed && !cbReady && v!=="builder" && v!=="cast") cbFetch(); // any page: pictures that were cooking before a refresh are picked up
   if(v==="classroom"){ crOpen=null; crDraw(); }
   if(v==="team"){ loadTeam(); }
@@ -2226,14 +2240,15 @@ function payHold(o){
     const ov=el("div","pay-ov"), box=el("div","pay-box"); box.setAttribute("role","dialog"); box.setAttribute("aria-modal","true"); box.setAttribute("aria-labelledby","payT"); ov.append(box);
     const t=el("h2",null,o.title||(ask?"Check the total first":"Starting in "+PAY_SECS+"…")); t.id="payT"; box.append(t);
     const row=(k,v,id)=>{ const r=el("div","pay-row"), b=el("span",null,v); if(id) b.id=id; r.append(el("b",null,k),b); box.append(r); };
-    if(o.who) row("Who",o.who,"payWho"); row("What",o.what,"payWhat"); row(o.bulk?"Total":"Cost",price+(o.free?"":" · your kie.ai account"),"payCost");
+    if(o.who) row("Who",o.who,"payWho"); row("What",o.what,"payWhat"); row(o.bulk?"Total":"Cost",price+(o.free||walPays()?"":" · your kie.ai account"),"payCost");
     if(o.note) box.append(el("p","pay-note",o.note));
     let ok=null; if(o.ack){ const l=el("label","pay-ack"); ok=el("input"); ok.type="checkbox"; ok.id="payAck"; l.append(ok,el("span",null,o.ack)); box.append(l); }
     const bar=el("div","pay-bar"), fill=el("i"); bar.append(fill); if(!ask) box.append(bar);
     const btns=el("div","pay-btns"), no=el("button","pay-no","Cancel"), go=el("button","pay-go",ask?(o.yes||"Yes, start · "+price):"Start now"); no.type=go.type="button"; no.id="payNo"; go.id="payGo"; btns.append(no,go); box.append(btns);
     const tiny=el("p","pay-tiny","Cancel now and nothing is spent. Once it starts, kie.ai has it and we can't promise the money back."); box.append(tiny);
+    if(walPays() && !o.free && freeGptWay()){ const a=el("a","pay-free","💬 Rather not spend credits? Do it free in ChatGPT →"); a.href="#"; a.style.cssText="display:block;margin-top:8px;font-weight:700;font-size:14px"; a.onclick=ev=>{ ev.preventDefault(); end(false, true); freeGptGo(); }; box.append(a); }
     let timer=null, over=false;
-    const end=v=>{ if(over) return; over=true; clearInterval(timer); document.removeEventListener("keydown",key,true); ov.remove(); payOpen=false; if(back&&back.isConnected&&back.focus) back.focus({preventScroll:true}); if(!v) toast("Canceled ✓ Nothing was spent."); done(v); };
+    const end=(v,quiet)=>{ if(over) return; over=true; clearInterval(timer); document.removeEventListener("keydown",key,true); ov.remove(); payOpen=false; if(back&&back.isConnected&&back.focus) back.focus({preventScroll:true}); if(!v&&!quiet) toast("Canceled ✓ Nothing was spent."); done(v); };
     const key=e=>{ if(e.key==="Escape"){ e.preventDefault(); e.stopPropagation(); end(false); } else if(e.key==="Tab"){ const F=[ok,no,go].filter(b=>b&&!b.disabled); e.preventDefault(); e.stopPropagation(); F[(F.indexOf(document.activeElement)+(e.shiftKey?-1:1)+F.length)%F.length].focus(); } };
     document.addEventListener("keydown",key,true);
     no.onclick=()=>end(false); go.onclick=()=>{ if(Date.now()-born<600) return; end(true); }; // the second half of a double tap doesn't count as yes
@@ -2252,7 +2267,8 @@ async function payFor(b){
   const q=s=>String(s||"").replace(/\s+/g," ").trim().slice(0,90), gpt=b.quality==="gpt", secs=Number(b.seconds)||5;
   const what={ try_on:"Make a first picture", change:"Change the picture: "+q(b.changes), sheet:"Make the character sheet", scene:(b.fix?"Fix the picture: "+q(b.fix):"Make a picture"+(title?": "+q(title):"")), move:"Make a "+secs+"-second clip"+(title?" from: "+q(title):""), outfit:"Try on an outfit", ready:"Film the video"+(title?": "+q(title):"") }[b.mode]||"Make a picture";
   const cents=b.cents||(b.mode==="move"?(b.engine==="veo"?15:Math.round(secs*4.1)):b.mode==="ready"?62:b.mode==="outfit"?2:gpt?ENG.gpt.cents:ENG.budget.cents);
-  return { who:who||(b.product_only?"No character, just the product":"Your character"), what, cents, ...(b.mode==="move"&&b.engine==="veo"?{ price:"about 15¢, sometimes up to 30¢" }:{}), free:!kieKeyGet() };
+  const cc = walPays() && b.character_id && ["try_on","change","sheet"].includes(b.mode) ? await walCharFor(b) : null;
+  return { who:who||(b.product_only?"No character, just the product":"Your character"), what, cents, ...(b.mode==="move"&&b.engine==="veo"?{ price:"about 15¢, sometimes up to 30¢" }:{}), ...(cc?{ price:cc.text }:{}), free:!kieKeyGet() };
 }
 
 // ---------- Story Room (mini series: tap choices → ChatGPT writes it → cards here → storyboard → film → put together) ----------
@@ -2689,7 +2705,7 @@ async function srWholeCast(x, b, say){
   if(!plan){ b.disabled=false; say(SR_CANTLOOK); mkErr(SR_CANTLOOK); return; }
   const todo=plan.todo; if(!todo.length){ b.disabled=false; toast("Your whole cast is kept ✓"); srDraw(); return; }
   const quality=srEngine(x); say("");
-  if(plan.pics && !await payHold({ bulk:true, who:todo.map(t=>t.m.name).join(", "), what:"Make "+plan.pics+" picture"+(plan.pics>1?"s":"")+" to finish your cast", cents:plan.cents, note:srCastSay(plan) })){ b.disabled=false; return; }
+  if(plan.pics && !await payHold({ bulk:true, who:todo.map(t=>t.m.name).join(", "), what:"Make "+plan.pics+" picture"+(plan.pics>1?"s":"")+" to finish your cast", cents:plan.cents, ...(walPays()?{ price:"up to "+walFmt(todo.filter(t=>t.need).length*walCharCost(null,"picture",quality).n)+" credits" }:{}), note:srCastSay(plan)+(walPays()?" One price per character covers the picture, a free redo and the sheet.":"") })){ b.disabled=false; return; }
   const run=srRunStart("Making your cast…"); if(!run){ b.disabled=false; return; } let ok=0, why="";
   try{
   for(const [i,t] of todo.entries()){ if(run.stop) break;
@@ -2766,8 +2782,10 @@ const SS_URL = SB_URL + "/functions/v1/studio-story";
 async function ssCall(body){
   const key=kieKeyGet(); if(!key) throw new Error("nokey");
   const { data } = await sb.auth.getSession(); const tok = data && data.session ? data.session.access_token : "";
-  const r = await fetch(SS_URL, { method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer "+tok, apikey:SB_KEY }, body:JSON.stringify({ ...body, key }) });
-  const j = await r.json().catch(()=>({ error:MK_DOWN })); if(j.error==="nokey") throw new Error("nokey"); return j;
+  const r = await fetch(SS_URL, { method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer "+tok, apikey:SB_KEY }, body:JSON.stringify({ ...body, key, ...(walPays()?{ pay:"credits" }:{}) }) });
+  const j = await r.json().catch(()=>({ error:MK_DOWN })); if(j.error==="nokey") throw new Error("nokey");
+  if(j.error==="nocredits"){ j.nocredits=true; walSeen(j); walNeed(j); j.error="Not enough credits for this one. Pick a pack, then tap again."; }
+  walSeen(j); return j;
 }
 // wait: a list for "make them all". The check runs while the next picture is being made, so checking adds no time per scene.
 async function srMakeScene(x, epn, s, say, eng, wait, again){
@@ -3003,7 +3021,111 @@ function keyName(base){ return me && me.id ? base+"_"+me.id : ""; }
 function keyGet(base){ try{ const n=keyName(base); if(!n) return ""; let v=localStorage.getItem(n);
   if(v===null){ const old=localStorage.getItem(base); if(old){ localStorage.setItem(n,old); localStorage.removeItem(base); v=old; } } return v||""; }catch(e){ return ""; } }
 function keySet(base,v){ try{ const n=keyName(base); if(!n) return; v?localStorage.setItem(n,v):localStorage.removeItem(n); localStorage.removeItem(base); }catch(e){} }
-const kieKeyGet=()=>keyGet(KIE_KEY);
+// ---------- Dream Cast credits: buy a pack once, then create without any key (studio-make "wallet" / "buy") ----------
+// Paying with credits, every picture and clip runs on the studio's own kie.ai key and comes out of her credits.
+// The page then treats her as having a key (WAL_KEY is only a stand-in: the server never uses it).
+const wal={ on:false, balance:0, pay:"credits", packs:[], prices:null, history:[], test:false, asked:false, ownOk:true };
+const WAL_KEY="dream-cast-credits";
+const walPays=()=>wal.on && wal.pay==="credits";
+const kieKeyGet=()=>keyGet(KIE_KEY) || (walPays() ? WAL_KEY : "");
+const kieOwnKey=()=>keyGet(KIE_KEY);
+function walPayLoad(){ try{ const v=localStorage.getItem("dc_pay_"+(me&&me.id||"")); if(v==="key"||v==="credits") wal.pay=v; else wal.pay="credits"; }catch(e){} }
+function walPaySet(v){ wal.pay=v; try{ localStorage.setItem("dc_pay_"+(me&&me.id||""), v); }catch(e){} }
+const walFmt=n=>Number(n||0).toLocaleString("en-US");
+function walShow(){ const c=$("walChip"); if(!c) return; c.hidden=!wal.on; c.onclick=()=>walOpen(); $("walBal").textContent=walFmt(wal.balance); c.classList.toggle("low", wal.on && wal.pay==="credits" && wal.balance<100);
+  c.title = wal.pay==="credits" ? "Your Dream Cast credits. Tap to get more." : "You're using your own kie.ai key. Tap to switch to credits."; }
+// Any answer from the studio may carry her new balance.
+function walSeen(j){ if(j && typeof j.balance==="number" && (j.paid_credits || j.credits_held!=null || j.pretend || j.nocredits || j.pool)){ wal.balance=j.balance; walShow(); } }
+async function walCall(body){ const { data } = await sb.auth.getSession(); const tok = data && data.session ? data.session.access_token : "";
+  const r = await fetch(MK_URL, { method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer "+tok, apikey:SB_KEY }, body:JSON.stringify(body) });
+  return r.json().catch(()=>({ error:"Couldn't reach the studio. Tap again." })); }
+async function walLoad(force){ if(!me || (wal.asked && !force)) return; wal.asked=true; walPayLoad();
+  let j; try{ j=await walCall({ action:"wallet" }); }catch(e){ wal.asked=false; return; }
+  if(!j || !j.ok){ wal.asked=false; return; }
+  const was=wal.on; wal.on=!!j.on; if(!wal.on){ walShow(); return; }
+  Object.assign(wal,{ balance:j.balance||0, packs:j.packs||[], prices:j.prices||null, history:j.history||[], test:!!j.test, ownOk:j.own_key_ok!==false });
+  if(!wal.ownOk) wal.pay="credits"; // members who joined after credits opened always pay with credits
+  walShow(); if(walPays()) walPrices();
+  if(j.gift) toast("🎁 Welcome! You have "+walFmt(j.gift)+" free credits to start creating. No keys needed.");
+  if(!was){ try{ keysState(); }catch(e){} }
+  if(/[?&]credits=done/.test(location.search)){ history.replaceState(null,"",location.pathname+location.hash); toast("💎 Thank you! Your credits are in. You have "+walFmt(wal.balance)+" credits."); setTimeout(()=>walLoad(true),4000); } }
+function walNeed(j){ const n=j&&j.price; walOpen(n ? "This one needs about "+walFmt(n)+" credits. You have "+walFmt(wal.balance)+". Pick a pack to keep going." : ""); }
+function walOpen(note){
+  const ov=el("div","vc-ov"), box=el("div","vc-box"); box.setAttribute("data-nocredit",""); ov.append(box); document.body.append(ov); const close=()=>ov.remove(); ov.onclick=ev=>{ if(ev.target===ov) close(); };
+  const draw=()=>{ box.innerHTML="";
+    box.append(el("h2",null,"💎 Your Dream Cast credits"));
+    if(note){ const n=el("p",null,note); n.style.cssText="background:#fff3e6;border-radius:10px;padding:8px 10px;font-weight:700;margin:8px 0"; box.append(n); }
+    const big=el("div","wal-big",walFmt(wal.balance)+" credits"); box.append(big);
+    const pr=wal.prices; if(pr){ const sec5=pr.per_second&&pr.per_second[5]; box.append(el("p","tiny","A picture is about "+pr.budget+" to "+pr.gpt+" credits. A video scene (8 seconds, with sound) is about "+(pr.veo||sec5||"")+" credits. A Tap & Go video (15 seconds, with sound) is about "+(pr.ready||"")+" credits. The exact cost shows before you tap, and you only pay for what's made. Credits never expire.")); }
+    const grid=el("div","wal-packs"); (wal.packs||[]).forEach(pk=>{ const b=el("button","wal-pack"+(/popular/i.test(pk.tag||"")?" pop":"")); b.type="button";
+      if(pk.tag) b.append(el("span","tag",pk.tag));
+      const clips=pr&&pr.veo ? Math.floor(pk.credits/pr.veo) : 0;
+      b.append(el("div","cr",pk.name), el("div","amt","$"+(pk.price_cents/100).toFixed(0)), el("div","cr",walFmt(pk.credits)+" credits"), el("small",null,clips?"about "+clips+" video scenes (8 seconds each)"+(pr.ready?" or "+Math.floor(pk.credits/pr.ready)+" Tap & Go videos (15 seconds each)":""):""));
+      b.onclick=()=>walBuy(pk,b,close); grid.append(b); }); box.append(grid);
+    box.append(el("p","tiny","One-time packs. No subscription. Secure checkout by Stripe."+(wal.test?" TEST SITE: the host gets a pretend pack, no card.":"")));
+    // How she pays: credits, or her own kie.ai key if she has one
+    const own=!!kieOwnKey(); const pay=el("div","wal-pay");
+    const pc=el("button",wal.pay==="credits"?"btn":"btn ghost","💎 Pay with credits"); pc.type="button"; pc.onclick=()=>{ if(wal.pay!=="credits"){ walPaySet("credits"); location.reload(); } };
+    const pk=el("button",wal.pay==="key"?"btn":"btn ghost","🔑 Use my own kie.ai key"); pk.type="button"; pk.onclick=()=>{ if(!own){ close(); walPaySet("key"); keysOpen(()=>location.reload(),"kie"); return; } if(wal.pay!=="key"){ walPaySet("key"); location.reload(); } };
+    if(wal.ownOk){ box.append(el("b",null,"How you pay for what you make"), pay); pay.append(pc,pk);
+      box.append(el("p","tiny", wal.pay==="credits" ? "Right now: your credits pay for everything you make. No keys needed." : "Right now: your own kie.ai key pays, straight to kie.ai. Your credits wait for you.")); }
+    if(wal.history && wal.history.length){ box.append(el("b",null,"Recent")); const ul=el("ul","wal-hist");
+      const name={ purchase:"Pack bought", welcome:"Welcome gift", settle:"", release:"Given back", refund:"Pack refunded", adjust:"From Monica" };
+      wal.history.slice(0,12).forEach(h=>{ const li=el("li"); const d=new Date(h.created_at).toLocaleDateString("en-US",{ month:"short", day:"numeric" });
+        const t = h.kind==="settle" ? (h.what||"Made")+" · used "+((h.note||"").match(/Charged (\d+)/)||[0,"?"])[1] : (name[h.kind]||h.kind)+(h.what?" · "+h.what:"");
+        li.append(el("span",null,d+" · "+t), el("b",null, h.kind==="settle" ? "" : (h.credits>0?"+":"")+walFmt(h.credits))); ul.append(li); }); box.append(ul); }
+    if(isHost){ const m=el("a","btn ghost","📊 Money page"); m.href="money.html"+(location.search.includes("v=")?location.search:""); m.style.marginTop="12px"; box.append(m); }
+    const x=el("button","btn ghost","Close"); x.type="button"; x.style.cssText="margin:12px 0 0 8px"; x.onclick=close; box.append(x); };
+  draw(); walCall({ action:"wallet" }).then(j=>{ if(j&&j.ok&&j.on){ Object.assign(wal,{ balance:j.balance||0, packs:j.packs||[], prices:j.prices||null, history:j.history||[], test:!!j.test }); walShow(); if(document.body.contains(box)) draw(); } }).catch(()=>{}); }
+async function walBuy(pk, b, close){ b.disabled=true; const j=await walCall({ action:"buy", pack:pk.id }); b.disabled=false;
+  if(j && j.url){ location.href=j.url; return; }
+  if(j && j.pretend){ wal.balance=j.balance; walShow(); close(); toast("💎 Pretend pack added (test site). You have "+walFmt(wal.balance)+" credits."); return; }
+  toast((j&&j.error)||"Couldn't open the checkout. Tap again."); }
+// One price per character: the first picture, the free redo and the sheet. walPk[cid] is her pack once she's paid for that character.
+const walPk={}, ENG_RANK={ budget:1, gpt:2, pro:3 };
+async function walPackLoad(cid){ if(!cid || !wal.on) return null; try{ const { data }=await sb.from("credit_character_packs").select("engine,redos_left,sheet_left,price").eq("character_id",cid).maybeSingle(); walPk[cid]=data||null; }catch(e){} return walPk[cid]||null; }
+const walKidChar=cid=>{ const c=(cbChars||[]).find(x=>x.id===cid); return !!(c && typeof isKidToon==="function" && isKidToon(c.lock||"")); };
+function walCharCost(cid, part, eng){
+  eng=ENG_RANK[eng]?eng:"budget"; const pr=wal.prices||{}, each=pr[eng]||(eng==="gpt"?10:4);
+  if(walKidChar(cid)) return { n:each, short:each+" credits", text:"about "+walFmt(each)+" credits" };
+  const cp=(pr.character||{})[eng]||({ budget:10, gpt:25, pro:45 })[eng], redos=Number(pr.char_redos!=null?pr.char_redos:1), pk=walPk[cid];
+  if(!pk) return { n:cp, short:cp+" credits", pack:true, text:walFmt(cp)+" credits · includes "+(redos?(redos===1?"1 free redo":redos+" free redos")+" and ":"")+"the character sheet" };
+  const ok=ENG_RANK[eng]<=(ENG_RANK[pk.engine]||1);
+  if(part==="sheet" && pk.sheet_left>0 && ok) return { n:0, short:"included", text:"Included with your character (0 credits)" };
+  if(part!=="sheet" && pk.redos_left>0 && ok) return { n:0, short:"free ("+pk.redos_left+" left)", text:"Free redo ("+pk.redos_left+" left, 0 credits)" };
+  return { n:each, short:each+" credits", text:"about "+walFmt(each)+" credits" };
+}
+async function walCharFor(b){ await walPackLoad(b.character_id); return walCharCost(b.character_id, b.mode==="sheet"?"sheet":"picture", b.from_face?"gpt":(b.quality||"budget")); }
+// The builder's buttons say what each tap costs, before she taps.
+async function walCharDraw(){ if(!walPays() || !cbWho) return; const cid=cbWho.id; await walPackLoad(cid); if(!cbWho || cbWho.id!==cid) return;
+  const e=cbEngNow(), again=walCharCost(cid,"picture",e), sheet=walCharCost(cid,"sheet",e), set=(id,base,c)=>{ const b=$(id); if(b) b.textContent=base+" · "+c.short; };
+  set("cbMakeAgain","↻ Try again",again); set("cbMakeApply","Change it",again); if(mkCb.job) set("cbMakeGo","✨ Start over",again);
+  const sb_=$("cbMakeSheet"); if(sb_) sb_.textContent=sb_.textContent.replace(/ · .*$/,"")+" · "+sheet.short;
+  cbCreateDraw();
+  const n=$("cbMakeCostNote"); if(n) n.textContent = again.n ? "Your free redo is used. Each new try or change is "+again.short+"." : "Not quite right? Your first Try again or Change it is free. After that, each one is "+(wal.prices&&wal.prices[e]||4)+" credits."; }
+// Where she can do the same thing free in ChatGPT, on the page she's on.
+function freeGptWay(){ if(curPane==="builder") return !$("cbTryGpt").hidden; const p=document.querySelector("section.pane:not([hidden]) details.mk-alt, #"+curPane+" details.mk-alt"); return !!p; }
+function freeGptGo(){
+  if(curPane==="builder"){ const d=$("cbTryGpt"); d.open=true; const p=$("cbTryPaste"), c=$("cbTryDc"); if(p&&c&&p.hidden&&c.hidden) p.hidden=false; d.scrollIntoView({behavior:"smooth",block:"start"}); toast("Free in ChatGPT: follow these steps. No credits used."); return; }
+  const d=document.querySelector("section.pane:not([hidden]) details.mk-alt, #"+curPane+" details.mk-alt"); if(d){ d.open=true; d.scrollIntoView({behavior:"smooth",block:"start"}); toast("Free in ChatGPT: follow these steps. No credits used."); } }
+// Paying with credits, cost labels across the studio read in credits instead of cents (pictures x picture markup, video x video markup).
+let walObs=null;
+function walPrices(){ if(walObs || !wal.prices) return; const pm=Number(wal.prices.picture_markup)||2, vm=Number(wal.prices.video_markup)||1.5;
+  const cr=c=>Math.max(1,Math.ceil(c*(c<=10?pm:vm)-1e-9)), word=n=>walFmt(n)+" credit"+(n===1?"":"s");
+  const fix=t=>{ let u=t;
+    u=u.replace(/(less than|under) 1¢/gi,(m,w)=>w+" 1 credit").replace(/\babout \$(\d+(?:\.\d+)?)/g,(m,d)=>"about "+word(Math.ceil(Number(d)*100*vm)));
+    u=u.replace(/(\d+(?:\.\d+)?)¢/g,(m,d)=>word(cr(Number(d))));
+    u=u.replace(/It uses your own kie\.ai key.*?never to us\.(?: No key yet\?.*?one time\)\.)?/g,"Paid with your Dream Cast credits.").replace(/ ?Once it starts, kie\.ai has it and we can't promise the money back\./g," If it doesn't work, your credits come back.")
+    .replace(/ ?kie\.ai normally refunds clips that fail; your kie\.ai log shows every charge\./g," If a clip fails, your credits come back.").replace(/ ?Prices are what kie\.ai charged in our tests and can change[^.]*\./g," The exact cost shows when it's done.")
+    .replace(/Paid (?:to kie\.ai, never to us|on your kie\.ai account)/g,"Paid with your credits").replace(/[Ff]rom your kie\.ai account/g,m=>m[0]==="F"?"From your credits":"from your credits").replace(/ · your kie\.ai account/g," · from your credits").replace(/your (?:own )?kie\.ai account/g,"your credits").replace(/ on your own kie\.ai key/g," with your credits")
+    .replace(/paid to kie\.ai with your own key, never to us/g,"paid with your credits").replace(/ of your kie\.ai credits/g,"").replace(/,? (?:paid )?(?:to|on|from) your (?:own )?kie\.ai (?:key|account|credits)/g," from your credits").replace(/paid to kie\.ai(?: on your own account, never to us)?/g,"from your credits").replace(/ on your kie\.ai key/g," from your credits");
+    return u; };
+  const walk=root=>{ if(!root) return; if(root.nodeType===3){ if(/¢|kie\.ai|about \$/.test(root.nodeValue)){ const p=root.parentNode; if(p && !p.closest("[data-nocredit],script,style,textarea,input")){ const v=fix(root.nodeValue); if(v!==root.nodeValue) root.nodeValue=v; } } return; }
+    if(root.nodeType!==1 || root.matches("script,style,textarea,[data-nocredit]")) return; const tw=document.createTreeWalker(root, NodeFilter.SHOW_TEXT); const list=[]; while(tw.nextNode()) list.push(tw.currentNode); list.forEach(walk);
+    if(root.querySelectorAll) root.querySelectorAll("[title]").forEach(e=>{ if(/¢/.test(e.title)) e.title=fix(e.title); }); };
+  walk(document.body);
+  walObs=new MutationObserver(ms=>{ for(const m of ms){ if(m.type==="characterData") walk(m.target); else m.addedNodes.forEach(walk); } });
+  walObs.observe(document.body,{ childList:true, subtree:true, characterData:true }); }
 function keysOpen(onDone, only){
   const ov=el("div","vc-ov"), box=el("div","vc-box"); ov.append(box); document.body.append(ov); const close=()=>{ ov.remove(); if(onDone) onDone(); }; ov.onclick=ev=>{ if(ev.target===ov) close(); };
   const draw=()=>{ box.innerHTML=""; box.append(el("h2",null,"🔑 My keys"), el("p","tiny","Keys are like a library card for an AI tool. They stay only on this device. You pay the tool directly, never us."), el("p","tiny","📍 Find this box any time: tap 🔑 My keys in the menu (on a phone, tap 🔑 Keys at the bottom)."));
@@ -3014,7 +3136,7 @@ function keysOpen(onDone, only){
         const inp=el("input"); inp.type="password"; inp.placeholder="Paste your key here"; inp.autocomplete="off"; const sv=el("button","btn","Save"); sv.type="button"; sv.style.marginTop="6px";
         sv.onclick=()=>{ const v=inp.value.trim(); if(v.length<20){ toast("That looks too short. Copy the whole key."); return; } set(v); toast("Key saved ✓"); draw(); }; k.append(inp, sv); }
       box.append(k); };
-    if(only!=="voice") card("🎨 Picture and video key (kie.ai)", "Runs everything the studio makes for you: pictures and character sheets (about 2¢ to 5¢ each), clips, and story writing, reading your photos and full help answers (about 1¢ or less). You add credits on kie.ai and pay kie.ai directly, never us.", ["", "On the left side, tap Billing. Add $5. That makes a lot of pictures.", "Tap the button below: Open my kie.ai key page. Tap the blue Create New Key button.", "Name it Dream Cast. Under Expiration, tap Never.", "Under IP Access, tap Allow any IP. (The studio needs this, or your key won't work.)", "Tick the pink box: I understand the risk. Then tap Create.", "Tap Copy next to your new key. kie.ai only shows it once, so paste it in your Notes app too.", "Come back here. Paste it in the box below and tap Save. Wait for: Key works ✓"], ["kie.ai","https://kie.ai"], kieKeyGet, v=>{ keySet(KIE_KEY,v); if(v) mkCheckKey(); keysState(); }, ["🔑 Open my kie.ai key page","https://kie.ai/api-key"]);
+    if(only!=="voice") card("🎨 Picture and video key (kie.ai)", "Runs everything the studio makes for you: pictures and character sheets (about 2¢ to 5¢ each), clips, and story writing, reading your photos and full help answers (about 1¢ or less). You add credits on kie.ai and pay kie.ai directly, never us.", ["", "On the left side, tap Billing. Add $5. That makes a lot of pictures.", "Tap the button below: Open my kie.ai key page. Tap the blue Create New Key button.", "Name it Dream Cast. Under Expiration, tap Never.", "Under IP Access, tap Allow any IP. (The studio needs this, or your key won't work.)", "Tick the pink box: I understand the risk. Then tap Create.", "Tap Copy next to your new key. kie.ai only shows it once, so paste it in your Notes app too.", "Come back here. Paste it in the box below and tap Save. Wait for: Key works ✓"], ["kie.ai","https://kie.ai"], kieOwnKey, v=>{ keySet(KIE_KEY,v); if(v) mkCheckKey(); keysState(); }, ["🔑 Open my kie.ai key page","https://kie.ai/api-key"]);
     if(only!=="kie") card("🎙 Voice key (Google, free)", "Gives your characters their voices.", ["", "Tap Create API key (top right). Name it Dream Cast voice. Leave the project as it is and tap Create key.", "Tap the copy button next to your new key.", "Paste it below and tap Save. It's saved on this device only: on a new phone or browser, paste it again."], ["Google AI Studio","https://aistudio.google.com/apikey"], vcKeyGet, v=>{ vcKeySet(v); keysState(); });
     const done=el("button","btn","Done"); done.type="button"; done.style.marginTop="10px"; done.onclick=close; box.append(done); };
   draw();
@@ -3041,8 +3163,10 @@ async function mkCall(body){
   const key = kieKeyGet(); // every picture runs on her own key, except a new member's few free ones
   if(!key && !freeOk(body)) throw new Error("nokey");
   const { data } = await sb.auth.getSession(); const tok = data && data.session ? data.session.access_token : "";
-  const r = await fetch(MK_URL, { method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer "+tok, apikey:SB_KEY }, body:JSON.stringify({ ...body, key }) });
+  const r = await fetch(MK_URL, { method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer "+tok, apikey:SB_KEY }, body:JSON.stringify({ ...body, key, ...(walPays()?{ pay:"credits" }:{}) }) });
   const j = await r.json().catch(()=>({ error:"Couldn't reach the studio. Tap again.", lost:true }));
+  if(j.error==="nocredits"){ j.nocredits=true; walSeen(j); walNeed(j); j.error="Not enough credits for this one. Pick a pack, then tap again."; }
+  walSeen(j);
   if(j.error==="nokey"){ if(body.action==="start"){ freeP.left=0; if(j.free_off) freeP.on=false; keysState(); } throw new Error("nokey"); }
   if(j.trial){ freeP.left=j.free_left||0; keysState(); toast(freeP.left ? "🎁 This one is free. "+freeP.left+" free left after this." : "🎁 This is your last free picture. Next time you'll add your own picture key."); }
   return j;
@@ -3057,7 +3181,13 @@ function mkNoKey(){ toast(freeP.on && !freeP.left ? "Your free pictures are all 
 function keysState(){ let pic=false, voice=false; try{ pic=!!kieKeyGet(); voice=!!vcKeyGet(); }catch(e){}
   const set=(id,ok,txt)=>{ const e=$(id); if(e){ e.textContent=(ok?"✓ ":"✗ ")+txt+(ok?" saved":" missing"); e.classList.toggle("ok",ok); } };
   set("ksPic",pic,"Picture key"); set("ksVoice",voice,"Voice key");
+  if(walPays() && !kieOwnKey() && $("ksPic")) $("ksPic").textContent="✓ Pictures and video: paid with your credits";
   const all=pic&&voice, box=$("keysStart"); if(box) box.classList.toggle("all-set",all);
+  // Paying with credits: no keys to set up. The keys box leaves the home page; keys stay reachable under Your profile.
+  const cr=walPays(); if(box) box.hidden=cr; const nk=$("navKeys"); if(nk) nk.hidden=cr;
+  const bk=$("barKeys"); if(bk){ if(cr){ bk.innerHTML='<span class="bi">💎</span>Credits'; bk.removeAttribute("data-keys"); bk.href="#"; bk.onclick=ev=>{ ev.preventDefault(); walOpen(); }; } }
+  const ckr=$("cbKeyRow"); if(ckr && cr) ckr.hidden=true;
+  const ps=$("profKeysSt"); if(ps) ps.textContent = cr ? (voice?"Voice key saved ✓":"Only for free voices with your own Google key.") : (all?"Saved ✓":"Needed to make pictures and voices.");
   if($("keysStartT")) $("keysStartT").textContent = all ? "Your keys are saved ✓" : (pic||voice ? "Add your last key" : "Add your 2 keys");
   if($("keysStartS")) $("keysStartS").textContent = all ? "You're all set on this device. New phone or browser? Paste them again here." : "Keys let your studio make pictures and voices. It takes about 5 minutes. We show you every tap.";
   if($("keysStartB")) $("keysStartB").textContent = all ? "🔑 See my keys" : "🔑 Add my keys";
@@ -3259,7 +3389,7 @@ async function cbCatchUp(btn){ // grown-up characters only: cartoon kids get the
   if(!await pendLoad(noSheet.map(c=>c.id))){ stop(SR_CANTLOOK); return; }
   const cooking=noSheet.filter(c=>pendWork[c.id]||pendSheet[c.id]); if(cooking.length){ stop(cooking.map(c=>c.name).join(", ")+": still being made. Wait for "+(cooking.length>1?"them":"that one")+" to finish, then tap again, so you don't pay twice."); return; }
   const pics=noSheet.reduce((n,c)=>n+(pendOf(c)?1:2),0)+noFace.length; stop("");
-  if(!await payHold({ bulk:true, who:[...noSheet,...noFace].map(c=>c.name).join(", ").slice(0,300), what:[noSheet.length?noSheet.length+" character sheet"+(noSheet.length>1?"s":""):"", noFace.length?noFace.length+" face close-up"+(noFace.length>1?"s":""):""].filter(Boolean).join(" and ")+" ("+pics+" pictures)", cents:pics*ENG.budget.cents })) return;
+  if(!await payHold({ bulk:true, who:[...noSheet,...noFace].map(c=>c.name).join(", ").slice(0,300), what:[noSheet.length?noSheet.length+" character sheet"+(noSheet.length>1?"s":""):"", noFace.length?noFace.length+" face close-up"+(noFace.length>1?"s":""):""].filter(Boolean).join(" and ")+" ("+pics+" pictures)", cents:pics*ENG.budget.cents, ...(walPays()?{ price:"up to "+walFmt(noSheet.length*walCharCost(null,"picture","budget").n+noFace.length*((wal.prices&&wal.prices.budget)||4))+" credits", note:"One price per character covers the picture, a free redo and the sheet." }:{}) })) return;
   btn.disabled=true; let done=0, ok=0; const total=noSheet.length+noFace.length; const tick=()=>say(`Working… ${done} of ${total} done`); tick();
   const one=async c=>{ try{
       if(!c.sheet_path){ const pn=pendOf(c), t=pn?{ job_id:pn.job }:await mkRun({ mode:"try_on", character_id:c.id, held:true }); if(t&&t.job_id){ const sh=await mkRun({ mode:"sheet", character_id:c.id, source_job:t.job_id, ...(pn&&pn.changes.length?{ changes:pn.changes.join("; ") }:{}), held:true }); if(sh) ok++; } }
@@ -3277,7 +3407,7 @@ async function cbShrink(file, max){
   return cv.toDataURL("image/jpeg", 0.9);
 }
 async function cbMake(body){
-  if(body.action==="describe"||body.action==="read_photo") body={ ...body, key:kieKeyGet() }; // the AI that reads pictures runs on her own key
+  if(body.action==="describe"||body.action==="read_photo") body={ ...body, key:kieKeyGet(), ...(walPays()?{ pay:"credits" }:{}) }; // the AI that reads pictures runs on her own key (or the studio's, when credits pay)
   const { data:ss } = await sb.auth.getSession();
   return fetch(MK_URL, { method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer "+(ss&&ss.session?ss.session.access_token:""), apikey:SB_KEY }, body:JSON.stringify(body) }).then(r=>r.json()).catch(()=>({}));
 }
@@ -3415,6 +3545,7 @@ function mkMoveBox(x, opt){
       if(r){ mkRefresh(); if(opt&&opt.onclip) opt.onclip(r); } };
     return b; };
   const bS=go("lite",""), bW=go("seedance_sound",""), bV=go("veo","With sound (Veo) · 8 sec · about 15¢, sometimes up to 30¢");
+  if(walPays()){ bS.hidden=bW.hidden=true; }
   const price=()=>{ const n=Number(len.value); bS.textContent=`Silent · ${n} sec · about ${cents(n)}¢`; bW.textContent=`With sound · ${n} sec · about ${cents(n)}¢`; d.firstChild.textContent=(x.video_path?"🎬 Make another clip":"🎬 Make it move")+" · from about 15¢"; };
   len.onchange=price; price();
   // Direct it step by step comes first; the quick lists sit behind "⚡ Quick clip". Product pictures keep the quick lists.
@@ -3517,11 +3648,12 @@ function mkCbBusy(on){ ["cbMakeGo","cbMakeSheet","cbMakeAgain","cbMakeApply"].fo
 // Her pick for this character, else what this character was built with, else her last pick, else Budget.
 let cbEng = { id:null, k:null };
 function cbEngNow(){ const id=cbWho&&cbWho.id; let last=null; try{ last=localStorage.getItem("sos_engine"); }catch(e){} return (cbEng.id===id && cbEng.k) || (cbWho&&cbWho.engine) || (ENG[last]?last:"budget"); }
-function cbEngDraw(){ const b=$("cbEngBox"); if(!b) return; b.innerHTML=""; b.append(engPick(cbEngNow(), 2, "Picture + sheet", k=>{ cbEng={ id:cbWho&&cbWho.id, k }; try{ localStorage.setItem("sos_engine",k); }catch(e){} cbCreateDraw(); })); }
+function cbEngDraw(){ const b=$("cbEngBox"); if(!b) return; b.innerHTML=""; b.append(engPick(cbEngNow(), 2, "Picture + sheet", k=>{ cbEng={ id:cbWho&&cbWho.id, k }; try{ localStorage.setItem("sos_engine",k); }catch(e){} cbCreateDraw(); walCharDraw(); }));
+  if(walPays() && !walKidChar(cbWho&&cbWho.id)) b.querySelectorAll("button[data-eng]").forEach(x=>{ const t=x.querySelector(".mv-tag"), c=walCharCost(null,"picture",x.dataset.eng); if(t) t.textContent="New character: "+c.short+" (picture, 1 free redo, sheet)"; }); }
 async function mkCbFirst(){
   if(!cbWho){ toast("Tap ✨ Create first."); return; }
   const cid = mkCb.cid = cbWho.id; mkCbBusy(true);
-  const r = await mkRun({ mode:"try_on", character_id:cid, quality:cbEngNow() }, mkCbSay); mkCbBusy(false);
+  const r = await mkRun({ mode:"try_on", character_id:cid, quality:cbEngNow() }, mkCbSay); mkCbBusy(false); walCharDraw();
   if(r && r.url) mkCbReady(cid, r, []);
 }
 // Her picture is done. Put it on the making page only if that page is still about her, and if she's looking somewhere else, pop up and take her to it.
@@ -3540,13 +3672,13 @@ async function mkCbChange(){
   const t = ($("cbMakeChange").value||"").trim(); if(!t){ toast("Type what to change first."); return; }
   if(!mkCb.job){ toast("Make the picture first."); return; }
   const cid = mkCb.cid, was = mkCb.changes.slice();
-  mkCbBusy(true); const r = await mkRun({ mode:"change", character_id:cid, source_job:mkCb.job, changes:t, quality:cbEngNow() }, mkCbSay2); mkCbBusy(false);
+  mkCbBusy(true); const r = await mkRun({ mode:"change", character_id:cid, source_job:mkCb.job, changes:t, quality:cbEngNow() }, mkCbSay2); mkCbBusy(false); walCharDraw();
   if(r && r.url){ if($("cbMakeChange").value.trim()===t) $("cbMakeChange").value = ""; mkCbReady(cid, r, [...was, t]); }
 }
 async function mkCbSheet(){
   if(!mkCb.job){ toast("Make the picture first."); return; }
   const cid = mkCb.cid; // she may move on to someone else while this one is made
-  mkCbBusy(true); const r = await mkRun({ mode:"sheet", character_id:cid, source_job:mkCb.job, changes:mkCb.changes.join("; "), quality:cbEngNow() }, mkCbSay2); mkCbBusy(false);
+  mkCbBusy(true); const r = await mkRun({ mode:"sheet", character_id:cid, source_job:mkCb.job, changes:mkCb.changes.join("; "), quality:cbEngNow() }, mkCbSay2); mkCbBusy(false); walCharDraw();
   if(r){ window.__dcSheetDone = cid; await cbFetch(); castDone(cid); }
 }
 function srMoveChooser(box, x, tool){
@@ -3639,7 +3771,7 @@ const SR_ENGINES=[
   ["sound","🗣 Seedance · with sound","Your characters say their lines inside the clip."],
   ["veo","🎬 Google Veo · with sound","Top quality. Always 8 seconds a clip."]];
 const srFilmCents=(engine,secs)=> engine==="veo" ? 15 : Math.round(secs*4.1); // what kie.ai charged in our tests (Veo: 15¢ five times, 30¢ once, so the page also says "up to 30¢"); the exact cost shows on kie.ai
-function srFilmPrefs(x){ return Object.assign({ engine:"lite", secs:5 }, (x.choices||{}).film||{}); }
+function srFilmPrefs(x){ const f=Object.assign({ engine:"lite", secs:5 }, (x.choices||{}).film||{}); if(walPays()) f.engine="veo"; return f; } // credits: Veo only (Seedance drifted in the Dec 18 test)
 async function srFilmSave(x, f){ const ch=Object.assign({}, x.choices||{}, { film:f }); x.choices=ch; try{ await sb.from("story_series").update({ choices:ch }).eq("id", x.id); }catch(e){} }
 function srFilmCard(box, x, e){
   const f=srFilmPrefs(x), c=el("div","sr-card hot"); c.style.marginTop="12px"; c.id="srFilm";
@@ -3647,7 +3779,7 @@ function srFilmCard(box, x, e){
   // 1. the video maker
   c.append(Object.assign(el("p","sr-hint","1. Pick your video maker"),{style:"margin-top:12px;font-weight:700"}));
   const eg=el("div","mv-choice");
-  SR_ENGINES.forEach(([k,t,line])=>{ const b=el("button","mv-opt"); b.type="button"; b.setAttribute("aria-pressed", f.engine===k); b.append(el("b",null,t), el("span",null,line)); b.onclick=async()=>{ f.engine=k; await srFilmSave(x,f); const y=window.scrollY; srDraw(); window.scrollTo(0,y); }; eg.append(b); });
+  SR_ENGINES.filter(([k])=>!walPays()||k==="veo").forEach(([k,t,line])=>{ const b=el("button","mv-opt"); b.type="button"; b.setAttribute("aria-pressed", f.engine===k); b.append(el("b",null,t), el("span",null,line)); b.onclick=async()=>{ f.engine=k; await srFilmSave(x,f); const y=window.scrollY; srDraw(); window.scrollTo(0,y); }; eg.append(b); });
   c.append(eg);
   // 2. how long
   if(f.engine!=="veo"){ c.append(Object.assign(el("p","sr-hint","2. How long is each clip?"),{style:"margin-top:12px;font-weight:700"}));
@@ -4103,7 +4235,8 @@ function vdBreakdown(r){
 // for this video only and deletes it when the clips are done. The joining happens here, in her browser, by itself.
 const VD_PIC_C=2, VD_CLIP_S=5, VD_CLIP_C=Math.round(VD_CLIP_S*4.1); // same kie.ai numbers as Make it move
 const WHOLE_URL=SB_URL+"/functions/v1/whole-video";
-async function wholeCall(body){ const { data } = await sb.auth.getSession(); const tok=data&&data.session?data.session.access_token:"";
+async function wholeCall(body){ if((body.action==="start"||body.action==="resume") && walPays() && !kieOwnKey()) return { error:"Make the whole video still runs on your own kie.ai key. With credits, make each scene's picture and clip one by one for now." };
+  const { data } = await sb.auth.getSession(); const tok=data&&data.session?data.session.access_token:"";
   const r=await fetch(WHOLE_URL,{ method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer "+tok, apikey:SB_KEY }, body:JSON.stringify({ ...body, key:kieKeyGet() }) });
   return r.json().catch(()=>({ error:"Couldn't reach the studio. Tap again." })); }
 const vdMotion=x=>String(x.what||"").replace(/^\s*(she|he|they|the (creator|woman|man|girl|guy|host))\b/i,"The person");
@@ -5964,10 +6097,10 @@ function cbPic(k, label){
 }
 function cbMix(a, b, t){ const p=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)), x=p(a), y=p(b); return "#"+x.map((v,i)=>Math.round(v+(y[i]-v)*t).toString(16).padStart(2,"0")).join(""); }
 // The Create button under the card and the one in part F are the same tap: save the look, show the price, make the picture.
-let cbBusySay="";
+let cbBusySay="", cbGptOnly=false;
 function cbCreateDraw(){ const b=$("cbCreate"), t=$("cbCreateSay"); if(!b) return; const n=($("cbName").value||"").trim().slice(0,24);
   b.textContent="✨ Create"+(n?" "+n:""); b.disabled=$("cbSave").disabled||$("cbMakeGo").disabled;
-  t.textContent = cbBusySay || (!kieKeyGet() ? (freeP.left>0 ? "🎁 Free. You have "+freeP.left+" free picture"+(freeP.left===1?"":"s")+"." : "You'll need your picture key first. We'll show you how.") : payMoney(ENG[cbEngNow()].cents).replace(/^a/,"A")+". You see the price before it starts."); }
+  t.textContent = cbBusySay || (walPays() && !walKidChar(cbWho&&cbWho.id) ? (cbWho && walPk[cbWho.id] ? "Already paid for "+cbWho.name+". Your redo and sheet prices show on the buttons." : walCharCost(null,"picture",cbEngNow()).text+". You see it again before it starts.") : !kieKeyGet() ? (freeP.left>0 ? "🎁 Free. You have "+freeP.left+" free picture"+(freeP.left===1?"":"s")+"." : "You'll need your picture key first. We'll show you how.") : payMoney(ENG[cbEngNow()].cents).replace(/^a/,"A")+". You see the price before it starts."); }
 function cbIdDraw(){
   cbCreateDraw();
   const svg = $("cbIdSvg"); if(!svg) return;
@@ -6133,9 +6266,12 @@ function initBuilder(){
     cbEngDraw();
     if(mkCb.cid!==(cbWho&&cbWho.id)){ $("cbMakeOut").hidden = true; mkCb.job = null; }
     $("cbMakeGo").textContent = mkCb.job ? "✨ Start over" : "✨ Make the picture"; $("cbTryBox").hidden = false; accOpen($("cbTryBox").closest(".panel")); srCastSaved(name); if(!cbWho) return;
+    walCharDraw();
+    if(cbGptOnly){ cbGptOnly=false; freeGptGo(); return; } // free in ChatGPT: the look is saved, nothing is made here
     if(!kieKeyGet() && !(freeP.on && freeP.left>0)){ $("cbTryBox").scrollIntoView({behavior:"smooth",block:"nearest"}); mkNoKey(); return; } // the look is saved; the key box is next
     mkCbFirst();
   };
+  $("cbSaveGpt").onclick = $("cbCreateGpt").onclick = () => { cbGptOnly=true; $("cbSave").click(); setTimeout(()=>{ cbGptOnly=false; }, 15000); };
   $("cbTryCopy").onclick = e => copyText($("cbTryLine").textContent, e.currentTarget);
   $("cbMakeGo").onclick = mkCbFirst; $("cbMakeAgain").onclick = mkCbFirst; $("cbMakeApply").onclick = mkCbChange; $("cbMakeSheet").onclick = mkCbSheet;
   $("cbMakeChange").addEventListener("keydown", e=>{ if(e.key==="Enter"){ e.preventDefault(); mkCbChange(); } });
@@ -6381,7 +6517,7 @@ async function castDel(c){
 function castEdit(c){
   srCast=null; location.hash="#builder"; setTimeout(()=>{ cbWho=cbChars.find(x=>x.id===c.id)||c; cbIdShow=null; $("cbName").value=c.name; const t=isToon(c.lock), man=isMan(c.lock||"");
     cb.mode=isKidToon(c.lock)?"kid":"avatar"; if(cb.mode==="kid") cb.kidwho=/\bcartoon boy\b/i.test(c.lock)?"Boy":"Girl"; else cb.gender=man||/\bcartoon man\b/i.test(c.lock)?"Man":"Woman"; cbDraw(); cbEngDraw();
-    const he=cbHe(), her=he?"him":"her"; $("cbMake").hidden=false; $("cbTryBox").hidden=false; $("cbMake").querySelector(".tag").textContent="✨ "+c.name+": new picture, then change anything"; $("cbMakeGo").textContent="✨ Make "+her+" picture here"; $("cbMakeSheet").textContent="💛 Love "+her+": make "+(he?"his":"her")+" sheet"; if(mkCb.cid!==c.id){ $("cbMakeOut").hidden=true; mkCb.job=null; mkCb.changes=[]; mkCb.cid=c.id; }
+    const he=cbHe(), her=he?"him":"her"; $("cbMake").hidden=false; $("cbTryBox").hidden=false; $("cbMake").querySelector(".tag").textContent="✨ "+c.name+": new picture, then change anything"; setTimeout(walCharDraw,0); $("cbMakeGo").textContent="✨ Make "+her+" picture here"; $("cbMakeSheet").textContent="💛 Love "+her+": make "+(he?"his":"her")+" sheet"; if(mkCb.cid!==c.id){ $("cbMakeOut").hidden=true; mkCb.job=null; mkCb.changes=[]; mkCb.cid=c.id; }
     castBack(c, her); }, 350);
 }
 // Bring back the picture she already paid for, with Love / Change / Try again. Only a character with no picture yet is asked to make one.
@@ -6503,8 +6639,8 @@ boot();
 })();
 </script>
 <nav class="dcbar" id="dcBar" aria-label="Quick links">
-  <a href="#classroom" data-v="classroom"><span class="bi">🎓</span>Lessons</a>
-  <a href="#keys" data-v="keys" data-keys><span class="bi">🔑</span>Keys</a>
+  <a href="#community" data-v="community classroom"><span class="bi">💬</span>Community</a>
+  <a href="#keys" data-v="keys" data-keys id="barKeys"><span class="bi">🔑</span>Keys</a>
   <a href="#cast" data-v="cast builder"><span class="bi">🎭</span>My cast</a>
   <a href="#ready" data-v="ready"><span class="bi">✨</span>Tap&amp;Go</a>
   <a href="#scenes" data-v="drops scenes"><span class="bi">📸</span>Pictures</a>
@@ -6779,7 +6915,6 @@ body.dm-open #dmRing,body.dm-open #dmHint,body.dm-touring #dmRing,body.dm-tourin
     }},
     home:{title:"Welcome", steps:()=>[
       {find:()=>{ const e=$("keysStart"); return e && vis(e) && !e.classList.contains("all-set") ? e : null; }, done:()=>{ try{ return !!kieKeyGet() && !!vcKeyGet(); }catch(e){ return false; } }, get text(){ return !kieKeyGet() && freeP.left>0 ? "Your first pictures are free. Tap ✨ Make my character and see the face. No setup needed." : "First, add your 2 keys. Tap 🔑 Add my keys. I'll show you every tap. You can always find them again under 🔑 My keys in the menu."; }},
-      {find:()=>{ const e=document.querySelector('#homeDc .cr-start'); return e && vis(e) ? e : null; }, text:"New here? Start with your Classroom: short lessons that show you everything, step by step."},
       {find:()=>{ const e=document.querySelector('#homeDc a.door[href="#builder"]'); return e && vis(e) ? e : null; }, text:"Ready? Make your character. Tap here."}
     ]},
     connect:{title:"Connect Dream Cast to ChatGPT", steps:()=>{

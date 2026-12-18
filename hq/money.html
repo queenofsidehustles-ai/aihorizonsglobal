@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Money · Dream Cast Studio</title>
+<style>
+:root{--ink:#2a1438;--soft:#6b5a75;--line:#eadcf5;--pink:#c06bd9;--good:#16794a;--bad:#b42318}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.5 Inter,system-ui,-apple-system,Segoe UI,sans-serif;color:var(--ink);background:#faf6fc}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:2}
+header h1{font-size:18px;margin:0}
+a.back{color:var(--pink);font-weight:700;text-decoration:none}
+main{max-width:1000px;margin:0 auto;padding:16px}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;margin:0 0 14px}
+.card h2{font-size:16px;margin:0 0 10px}
+.cover{display:flex;gap:14px;align-items:center;flex-wrap:wrap;font-size:16px}
+.cover .big{font-size:22px;font-weight:800}
+.ok{color:var(--good)}.no{color:var(--bad)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
+.per{border:1px solid var(--line);border-radius:14px;padding:12px}
+.per h3{margin:0 0 6px;font-size:14px;color:var(--soft);text-transform:uppercase;letter-spacing:.04em}
+.row{display:flex;justify-content:space-between;gap:8px;padding:3px 0;border-bottom:1px dashed #f0e6f6}
+.row:last-child{border:0}
+.row.you{font-weight:800;color:var(--good);font-size:16px}
+.row .k{color:var(--soft)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid #f0e6f6}
+th{color:var(--soft);font-weight:600}
+td.n{text-align:right;font-variant-numeric:tabular-nums}
+.tiny{font-size:13px;color:var(--soft)}
+input,button,select{font:inherit}
+input{border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-width:0}
+button{border:0;border-radius:10px;padding:8px 14px;background:linear-gradient(135deg,#c06bd9,#8f4bd6);color:#fff;font-weight:700;cursor:pointer}
+button.ghost{background:#fff;color:var(--ink);border:1px solid var(--line)}
+form{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.msg{margin:8px 0 0;font-weight:700}
+.test{background:#ff7a00;color:#000;text-align:center;font-weight:700;padding:4px}
+.rep{white-space:pre-wrap;font-size:14px;border-bottom:1px solid #f0e6f6;padding:6px 0}
+.scroll{overflow:auto}
+</style>
+</head>
+<body>
+<div id="testbar" class="test" hidden>TEST SITE · test database</div>
+<header><h1>📊 Dream Cast money</h1><a class="back" href="./">← Back to the Studio</a></header>
+<main>
+  <p id="state" class="tiny">Loading…</p>
+  <div id="app" hidden>
+    <section class="card">
+      <h2>Is kie.ai covered?</h2>
+      <div class="cover" id="cover"></div>
+      <p class="tiny" style="margin:8px 0 0">"Owed" is what every member's unused credits would cost you at kie.ai if they spent them all on video (the most expensive case). Keep kie.ai above it. You get a text when it gets close.</p>
+    </section>
+
+    <section class="card">
+      <h2>Money in and where it goes</h2>
+      <div class="grid" id="periods"></div>
+      <p class="tiny" style="margin:10px 0 0"><b>Set aside for kie.ai</b> is decided the moment a pack is sold: enough for every credit, as if all were used on video. Move that amount to your kie.ai savings bucket when Stripe pays you. <b>Yours</b> is safe to use. If members make pictures (cheaper for you), part of the set-aside becomes yours too: compare "Kie.ai really spent" with what you set aside.</p>
+    </section>
+
+    <section class="card">
+      <h2>Members</h2>
+      <div class="scroll"><table><thead><tr><th>Member</th><th class="n">Paid you</th><th class="n">Credits got</th><th class="n">Used</th><th class="n">Left</th></tr></thead><tbody id="members"></tbody></table></div>
+    </section>
+
+    <section class="card">
+      <h2>Daily reports</h2>
+      <p class="tiny" style="margin:0 0 6px">Sent to your phone every morning at 7.</p>
+      <div id="reports"></div>
+    </section>
+
+    <section class="card">
+      <h2>Recent activity</h2>
+      <div class="scroll"><table><thead><tr><th>When</th><th>What</th><th class="n">Credits</th></tr></thead><tbody id="recent"></tbody></table></div>
+    </section>
+
+    <section class="card">
+      <h2>Give or take back credits</h2>
+      <form id="adj"><input id="adjEmail" type="email" placeholder="Member's email" required style="flex:2 1 220px"><input id="adjN" type="number" placeholder="Credits (minus to take back)" required style="flex:1 1 160px"><input id="adjNote" placeholder="Why (optional)" style="flex:2 1 200px"><button type="submit">Save</button></form>
+      <p class="msg" id="adjMsg"></p>
+    </section>
+
+    <section class="card">
+      <h2>Prices and settings</h2>
+      <form id="set">
+        <label class="tiny">Pictures markup <input id="sPic" type="number" step="0.1" min="1" max="5" style="width:80px"></label>
+        <label class="tiny">Video markup <input id="sVid" type="number" step="0.1" min="1" max="5" style="width:80px"></label>
+        <label class="tiny">Welcome credits <input id="sWel" type="number" min="0" max="5000" style="width:90px"></label>
+        <label class="tiny"><input id="sWelOn" type="checkbox"> Give welcome credits</label>
+        <label class="tiny">Text me when kie.ai has less than $<input id="sLow" type="number" min="0" style="width:80px"> spare</label>
+        <label class="tiny"><input id="sOn" type="checkbox"> Credits switched on</label>
+        <button type="submit">Save</button>
+      </form>
+      <p class="tiny" style="margin:8px 0 0">2 means members pay double what kie.ai charges you. Changes apply to the next thing anyone makes.</p>
+      <p class="msg" id="setMsg"></p>
+    </section>
+  </div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+const IS_LIVE = /^(www\.)?(aihorizonsglobal|mydreamcaststudio)\.com$/.test(location.hostname);
+const SB_URL = IS_LIVE ? "https://npomhoaxigydsxgqziwd.supabase.co" : "https://bmxlqgnutzwjaphqxrak.supabase.co";
+const SB_KEY = IS_LIVE ? "sb_publishable_qoQhZYkspqzNy1ZdY3WDgQ_4KnWQbnk" : "sb_publishable_dcFnE6mDf0hv-jn7qk0IYA_aaBHUH72";
+if(!IS_LIVE){ document.getElementById("testbar").hidden=false; document.title="TEST · "+document.title; }
+const sb = supabase.createClient(SB_URL, SB_KEY);
+const $ = id => document.getElementById(id);
+const usd = c => (c<0?"-":"")+"$"+(Math.abs(Number(c)||0)/100).toFixed(2);
+const num = n => Number(n||0).toLocaleString("en-US");
+const esc = t => String(t??"").replace(/[&<>"]/g, c=>({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c]));
+async function call(body){ const { data } = await sb.auth.getSession(); const tok = data && data.session ? data.session.access_token : "";
+  if(!tok) return { error:"Sign in to the Studio first, then come back to this page." };
+  const r = await fetch(SB_URL+"/functions/v1/credits", { method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer "+tok, apikey:SB_KEY }, body:JSON.stringify(body) });
+  return r.json().catch(()=>({ error:"Couldn't reach the studio." })); }
+const yours = p => Number(p.gross_cents)-Number(p.fee_cents)-Number(p.set_aside_cents);
+function per(title, p){
+  const d=document.createElement("div"); d.className="per";
+  const rows=[["Packs sold", num(p.packs_sold)],["Paid by members", usd(p.gross_cents)],["Stripe's fee", usd(-p.fee_cents)],["Set aside for kie.ai", usd(-p.set_aside_cents)],["Yours", usd(yours(p)), "you"],["Kie.ai really spent", usd(p.kie_spent_cents)],["Things made", num(p.jobs)+(Number(p.failed_jobs)?" ("+num(p.failed_jobs)+" failed, refunded)":"")],["Credits used", num(p.credits_used)]];
+  if(Number(p.welcome_given)) rows.push(["Welcome credits given", num(p.welcome_given)]);
+  if(Number(p.refunds)) rows.push(["Refunds", num(p.refunds)]);
+  d.innerHTML="<h3>"+esc(title)+"</h3>"+rows.map(r=>'<div class="row'+(r[2]?" "+r[2]:"")+'"><span class="k">'+esc(r[0])+'</span><span>'+esc(r[1])+'</span></div>').join("");
+  return d; }
+async function load(){
+  const j = await call({ action:"money" });
+  if(!j || !j.ok){ $("state").textContent = (j && j.error) || "Couldn't load."; return; }
+  $("state").hidden=true; $("app").hidden=false;
+  const owed=Number(j.all.owed_kie_cents), kie=j.kie_cents;
+  $("cover").innerHTML = kie==null
+    ? '<span>Couldn\'t check your kie.ai balance right now.</span><span>Members are owed about <b>'+usd(owed)+'</b> of kie.ai.</span>'
+    : (kie>=owed ? '<span class="big ok">✅ Covered</span>' : '<span class="big no">⚠️ Top up kie.ai</span>')
+      + '<span>kie.ai balance <b>'+usd(kie)+'</b></span><span>Members are owed <b>'+usd(owed)+'</b> ('+num(j.all.credits_owed)+' credits)</span>'
+      + (kie>=owed ? '<span class="ok">Spare <b>'+usd(kie-owed)+'</b></span>' : '<span class="no">Add at least <b>'+usd(Math.ceil((owed-kie)/100)*100+1000)+'</b></span>');
+  const g=$("periods"); g.innerHTML=""; g.append(per("Today", j.today), per("Yesterday", j.yesterday), per("This month", j.month), per("All time", j.all));
+  const m=j.all.members||[]; $("members").innerHTML = m.length ? m.map(x=>'<tr><td>'+esc(x.email)+'</td><td class="n">'+usd(x.bought_cents)+'</td><td class="n">'+num(x.got)+'</td><td class="n">'+num(x.used)+'</td><td class="n"><b>'+num(x.balance)+'</b></td></tr>').join("") : '<tr><td colspan="5" class="tiny">No member has opened their credits yet.</td></tr>';
+  const em={}; m.forEach(x=>em[x.user_id]=x.email);
+  $("reports").innerHTML = (j.reports||[]).length ? j.reports.map(r=>'<div class="rep"><b>'+esc(r.day)+'</b> · '+esc(r.text)+'</div>').join("") : '<p class="tiny">The first one arrives tomorrow at 7 a.m.</p>';
+  const name={ purchase:"💎 Bought a pack", welcome:"🎁 Welcome gift", settle:"✨ Made", release:"↩ Given back", refund:"↩ Pack refunded", adjust:"✋ Changed by you" };
+  $("recent").innerHTML = (j.recent||[]).map(r=>'<tr><td class="tiny">'+esc(new Date(r.created_at).toLocaleString("en-US",{ month:"short", day:"numeric", hour:"numeric", minute:"2-digit" }))+'</td><td>'+esc((name[r.kind]||r.kind)+(r.what?" · "+r.what:"")+(r.gross_cents?" · "+usd(r.gross_cents):"")+" · "+(em[r.user_id]||""))+(r.kind==="settle"&&r.note?'<div class="tiny">'+esc(r.note)+' (unused part went back)</div>':"")+'</td><td class="n">'+(r.credits>0?"+":"")+num(r.credits)+'</td></tr>').join("");
+  const s=j.all.settings||{}; $("sPic").value=s.picture_markup; $("sVid").value=s.video_markup; $("sWel").value=s.welcome_credits; $("sWelOn").checked=!!s.welcome_on; $("sLow").value=(Number(s.low_alert_cents)||0)/100; $("sOn").checked=!!s.enabled;
+}
+$("adj").onsubmit=async ev=>{ ev.preventDefault(); $("adjMsg").textContent="Saving…";
+  const j=await call({ action:"adjust", email:$("adjEmail").value, credits:Number($("adjN").value), note:$("adjNote").value });
+  $("adjMsg").textContent = j.ok ? "Saved. They now have "+num(j.balance)+" credits." : (j.error||"Couldn't save."); if(j.ok){ $("adjN").value=""; $("adjNote").value=""; load(); } };
+$("set").onsubmit=async ev=>{ ev.preventDefault(); $("setMsg").textContent="Saving…";
+  const j=await call({ action:"settings", picture_markup:Number($("sPic").value), video_markup:Number($("sVid").value), welcome_credits:Number($("sWel").value), welcome_on:$("sWelOn").checked, low_alert_cents:Math.round(Number($("sLow").value)*100), enabled:$("sOn").checked });
+  $("setMsg").textContent = j.ok ? "Saved." : (j.error||"Couldn't save."); if(j.ok) load(); };
+load();
+</script>
+</body>
+</html>
