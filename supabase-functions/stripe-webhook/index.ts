@@ -64,8 +64,33 @@ function trackFor(s: any, account: "sos" | "dc"): "dc" | "biz" | null {
   return KIT_PRICES.includes(listPrice) && (s.currency ?? "").toLowerCase() === "usd" ? "biz" : null;
 }
 
+// A Dream Cast credit pack (payment link with metadata.kind = "credits"): add the credits to her wallet.
+// The sale is split right away: Stripe's fee, the kie.ai set-aside (enough for every credit even if all go on video) and Monica's share.
+async function credits(s: any) {
+  const UUIDRE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+  const { data: st } = await admin.from("credit_settings").select("packs,video_markup").eq("id", 1).maybeSingle();
+  const pack = (st?.packs || []).find((p: any) => p.id === s.metadata?.pack);
+  if (!pack) return json({ error: "unknown credit pack " + s.metadata?.pack }, 500);
+  let uid = UUIDRE.test(String(s.client_reference_id || "")) ? String(s.client_reference_id) : "";
+  if (!uid) { // bought from the link without opening it in the Studio: find her by email
+    const email = (s.customer_details?.email ?? s.customer_email ?? "").trim().toLowerCase();
+    const { data } = await admin.rpc("credits_user_by_email", { p_email: email });
+    uid = data ? String(data) : "";
+  }
+  if (!uid) {
+    await admin.from("owner_texts").insert({ agent: "Dream Cast credits", body: `A ${pack.name} pack was paid but I couldn't match it to a member (${s.customer_details?.email || "no email"}). Add the credits by hand on the Money page.`, urgent: true });
+    return json({ ok: true, note: "no member found, Monica was told" });
+  }
+  const gross = s.amount_total ?? pack.price_cents, net = await netAfterFee(s);
+  const pi = typeof s.payment_intent === "string" ? s.payment_intent : s.payment_intent?.id ?? null;
+  const { data: bal, error } = await admin.rpc("credits_buy", { p_user: uid, p_session: s.id, p_pi: pi, p_pack: pack.id, p_credits: pack.credits, p_gross: gross, p_fee: gross - net, p_set_aside: Math.ceil(pack.credits / Number(st?.video_markup || 1.5)) });
+  if (error) return json({ error: error.message }, 500); // Stripe retries
+  return json({ ok: true, credits: pack.credits, balance: bal });
+}
+
 async function grant(s: any, account: "sos" | "dc") {
   if (!["paid", "no_payment_required"].includes(s.payment_status)) return json({ ignored: "not paid yet" });
+  if (account === "dc" && s.metadata?.kind === "credits") return credits(s);
   const track = trackFor(s, account);
   if (!track) return json({ ignored: "other product" });
 
@@ -139,6 +164,12 @@ async function recordPartnerSale(s: any) {
 // Full refund or a dispute: take access away, unless she has another paid purchase.
 async function revoke(paymentIntent: string | null, reason: string) {
   if (!paymentIntent) return json({ ignored: "no payment intent" });
+  // A credit pack: take back what's left of those credits. Her Studio access stays.
+  const { data: took } = await admin.rpc("credits_refund", { p_pi: paymentIntent, p_reason: reason });
+  if (took != null && Number(took) >= 0) {
+    await admin.from("owner_texts").insert({ agent: "Dream Cast credits", body: `A credit pack was ${reason}. I took back ${took} unused credits from that member.`, urgent: false });
+    return json({ ok: true, credits_taken_back: took });
+  }
   const { data: rows, error } = await admin.from("purchases").update({ revoked_at: new Date().toISOString(), revoked_reason: reason })
     .eq("payment_intent", paymentIntent).is("revoked_at", null).select("email,stripe_session_id");
   if (error) return json({ error: error.message }, 500);

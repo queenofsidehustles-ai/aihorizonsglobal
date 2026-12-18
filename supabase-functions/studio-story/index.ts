@@ -25,6 +25,7 @@
 //   Scene pictures then add the pack picture that fits the scene (her laughing face for a laughing scene).
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { isKid, isKidsShow, KID_FILM, KID_STYLE, KIDS_WHY, kidsOpen, kidUnsafe } from "../_shared/kids.ts";
+import { balance as walletBalance, clipKie, hold, holdFor, NOCREDITS, picKie, POOL_LOW, price as creditPrice, release, settings as creditSettings, settle as creditSettle, watchPool } from "../_shared/wallet.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
 const db = createClient(URL_, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
@@ -266,8 +267,8 @@ function problemsOf(seen: Seen, names: string[]): { kind: string; text: string }
 // The page picks the job's id (job_id), so if our answer gets lost it can ask about that exact job.
 // The spot is saved BEFORE kie.ai is asked, so a closed page, a double tap or a second tab can't lose a job or pay for it twice.
 type Kind = "film" | "picture" | "set" | "pack";
-type Job = { id: string; kind: Kind; slot: string; task_id: string | null; status: string; saved_path: string | null; credits: number | null; error: string | null; created_at: string; updated_at: string };
-const JOB = "id,kind,slot,task_id,status,saved_path,credits,error,created_at,updated_at", OPEN = ["starting", "unsure", "working", "made"];
+type Job = { id: string; kind: Kind; slot: string; task_id: string | null; status: string; saved_path: string | null; credits: number | null; error: string | null; created_at: string; updated_at: string; paid_with?: string | null };
+const JOB = "id,kind,slot,task_id,status,saved_path,credits,error,created_at,updated_at,paid_with", OPEN = ["starting", "unsure", "working", "made"];
 const age = (t: string) => Date.now() - new Date(t).getTime();
 const now = () => new Date().toISOString();
 const UNSURE = "The connection dropped while this was starting, so we can't tell if kie.ai began it. Look at your kie.ai log before you make it again.";
@@ -287,25 +288,45 @@ async function going(uid: string, kind: Kind, slot: string, again: boolean): Pro
   // again: she looked and chose to let the old one go. Never while it is simply still being made.
   if (again && (st === "unsure" || ((st === "working" || st === "made") && age(j.created_at) > 1800000))) {
     const { data: freed } = await db.from("story_jobs").update({ status: "failed", error: "She let this one go and started again.", updated_at: now() }).eq("id", j.id).eq("status", st).select("id");
-    if (freed?.length) return null;
+    if (freed?.length) { if (j.paid_with === "credits") await release(db, j.id, "She let it go, so every credit came back"); return null; }
   }
   if (j.task_id) return { ok: true, task_id: j.task_id, job_id: j.id, resumed: true, made: st === "made" };
   return st === "unsure" ? { error: UNSURE, unsure: true, job_id: j.id } : { error: "This one is just starting. Give it a minute.", busy: true, job_id: j.id };
 }
-async function launch(key: string, uid: string, kind: Kind, slot: string, about: Record<string, unknown>, task: { model: string; input: unknown }, want?: unknown): Promise<Record<string, unknown>> {
-  const { data: row, error } = await db.from("story_jobs").insert({ ...(UUID.test(String(want || "")) ? { id: String(want) } : {}), user_id: uid, kind, slot, ...about }).select("id").single();
+async function launch(key: string, uid: string, kind: Kind, slot: string, about: Record<string, unknown>, task: { model: string; input: unknown }, want?: unknown, pay = false): Promise<Record<string, unknown>> {
+  const CS = pay ? await creditSettings(db) : null;
+  if (pay && !CS) return { error: "Credits aren't open yet." };
+  const { data: row, error } = await db.from("story_jobs").insert({ ...(UUID.test(String(want || "")) ? { id: String(want) } : {}), user_id: uid, kind, slot, ...about, ...(pay ? { paid_with: "credits" } : {}) }).select("id").single();
   if (error?.code === "23505") return (await going(uid, kind, slot, false)) || { error: "This one is just starting. Give it a minute.", busy: true };
   if (error || !row) { console.log("story_jobs save", error?.message); return { error: NORECORD }; }
   const put = (v: Record<string, unknown>) => db.from("story_jobs").update({ ...v, updated_at: now() }).eq("id", row.id);
+  // Paying with credits: hold enough for it first. Not enough: nothing is started and nothing is kept.
+  if (CS) {
+    const vid = kind === "film", dur = Number((task.input as { duration?: number })?.duration) || 5;
+    const est = vid ? clipKie(task.model === MOVE_VEO ? "veo" : "lite", dur) : picKie(task.model === GPT_EDIT || task.model === GPT_TEXT ? "gpt" : "budget");
+    const need = holdFor(CS, vid ? "video" : "picture", est);
+    const what = kind === "film" ? `Scene clip · ${task.model === MOVE_VEO ? "Veo, with sound" : dur + " sec"}` : kind === "set" ? "Set picture" : kind === "pack" ? "Expression picture" : "Scene picture";
+    const left = await hold(db, uid, row.id, need, what);
+    if (left < 0) {
+      await db.from("story_jobs").delete().eq("id", row.id).is("task_id", null);
+      if (left === -2) return { error: NORECORD };
+      return { error: NOCREDITS, need, price: creditPrice(CS, vid ? "video" : "picture", est), balance: await walletBalance(db, uid) };
+    }
+  }
   const r = await kie(key, "/jobs/createTask", task);
   if (r.code === 200 && r.data?.taskId) {
     const task_id = String(r.data.taskId);
     let e = (await put({ task_id, status: "working" })).error; if (e) e = (await put({ task_id, status: "working" })).error;
     if (e) console.log("story_jobs task not saved", row.id, e.message); // the page still has it, and the first check saves it
-    return { ok: true, task_id, job_id: row.id };
+    return { ok: true, task_id, job_id: row.id, ...(CS ? { balance: await walletBalance(db, uid) } : {}) };
   }
   console.log(kind, "createTask failed", r.code, r.msg, r.sure ? "" : "(no clear answer)");
   if (!r.sure || r.code === 200) { await put({ status: "unsure", error: UNSURE }); return { error: UNSURE, unsure: true, job_id: row.id }; }
+  if (CS) {
+    await put({ status: "failed", error: "It didn't start." }); await release(db, row.id, "It didn't start, so every credit came back");
+    if (r.code === 401 || r.code === 402 || /credit|balance|insufficient/i.test(r.msg)) { await watchPool(db, CS, 0); return { error: POOL_LOW, pool: true, balance: await walletBalance(db, uid) }; }
+    return { error: kieWhy(r.code, r.msg).replace(/ Add credits on kie\.ai, then tap again\./, ""), balance: await walletBalance(db, uid) };
+  }
   const why = kieWhy(r.code, r.msg); await put({ status: "failed", error: why });
   return { error: why, detail: `kie.ai said: ${r.code} ${r.msg}`.slice(0, 200) };
 }
@@ -340,8 +361,11 @@ async function settle(key: string, uid: string, kind: Kind, slot: string, a: Rec
   }
   if (!j && jid && !tid) { const { data: o, error: oe } = await mine().in("status", OPEN).maybeSingle(); if (oe) return { status: "working", note: "We couldn't check just now. Trying again." }; j = o as Job | null; } // her tap joined one that was already going
   if (!j) return tid ? { error: "Unknown " + THING(kind) + "." } : { status: "none" };
-  if (j.status === "done") return { status: "done", credits: j.credits, url: await to.url() };
-  if (j.status === "failed") return { status: "failed", error: j.error || "kie.ai couldn't make it this time." };
+  const paid = j.paid_with === "credits", HOST = (Deno.env.get("HOST_KIE_KEY") ?? "").trim();
+  if (paid) key = HOST; // a job paid with credits was made on the studio's key
+  const wallet = async () => paid ? { paid_credits: true, balance: await walletBalance(db, uid) } : {};
+  if (j.status === "done") return { status: "done", credits: j.credits, url: await to.url(), ...(await wallet()) };
+  if (j.status === "failed") { if (paid) await release(db, j.id); return { status: "failed", error: j.error || "kie.ai couldn't make it this time.", ...(await wallet()) }; }
   if (!j.task_id) return j.status === "unsure" || age(j.created_at) > 150000 ? { status: "unsure", error: UNSURE } : { status: "working", note: "Just starting." };
   const put = (v: Record<string, unknown>) => db.from("story_jobs").update({ ...v, updated_at: now() }).eq("id", j!.id);
 
@@ -351,9 +375,10 @@ async function settle(key: string, uid: string, kind: Kind, slot: string, a: Rec
     if (r.code !== 200) return { status: "working", made: j.status === "made", note: kieWhy(r.code, r.msg), old: age(j.created_at) > 1800000 };
     const state = String(r.data?.state || "");
     if (state === "fail") {
-      const why = kieWhy(0, String(r.data?.failMsg || "")).replace("picture", THING(kind)) + (r.data?.failMsg ? ` (kie.ai: ${String(r.data.failMsg).slice(0, 120)})` : "") + costOf(r.data);
+      const why = kieWhy(0, String(r.data?.failMsg || "")).replace("picture", THING(kind)) + (r.data?.failMsg ? ` (kie.ai: ${String(r.data.failMsg).slice(0, 120)})` : "") + (paid ? " Your credits for it came back." : costOf(r.data));
       await put({ status: "failed", error: why, credits: r.data?.creditsConsumed ?? null });
-      return { status: "failed", error: why };
+      if (paid) await release(db, j.id);
+      return { status: "failed", error: why, ...(await wallet()) };
     }
     if (state !== "success") return { status: "working", progress: r.data?.progress ?? null, old: age(j.created_at) > 1800000 };
     used = Number(r.data?.creditsConsumed) || null;
@@ -374,7 +399,12 @@ async function settle(key: string, uid: string, kind: Kind, slot: string, a: Rec
   }
   const { error } = await to.link(path); if (error) return later("card", error.message);
   await put({ status: "done", error: null, claimed_at: null });
-  return { status: "done", credits: used, url: await to.url() };
+  if (paid) {
+    const CS = await creditSettings(db);
+    await creditSettle(db, CS, j.id, kind === "film" ? "video" : "picture", used);
+    const bal = await kie(HOST, "/chat/credit"); if (bal.code === 200) await watchPool(db, CS, Number(bal.data));
+  }
+  return { status: "done", credits: used, url: await to.url(), ...(await wallet()) };
 }
 
 Deno.serve(async (req) => {
@@ -392,7 +422,10 @@ Deno.serve(async (req) => {
   const uid = user.id;
 
   const a = await req.json().catch(() => ({})) as Record<string, unknown>;
-  const key = clip(a.key, 300);
+  // Paying with Dream Cast credits: everything runs on the studio's kie.ai key and her credits pay for it (_shared/wallet.ts).
+  const HOST_KIE = (Deno.env.get("HOST_KIE_KEY") ?? "").trim(), CS = await creditSettings(db);
+  const PAY = a.pay === "credits" && !!CS?.enabled && HOST_KIE.length >= 16;
+  const key = PAY ? HOST_KIE : clip(a.key, 300);
   if (key.length < 16) return out({ error: "nokey" }, 400);
 
   // ---- start: one scene picture ----
@@ -469,7 +502,7 @@ Deno.serve(async (req) => {
       ? { prompt, ...(images.length ? { input_urls: images } : {}), aspect_ratio: "9:16", resolution: "1K", quality: "high", output_format: "png" }
       : { prompt, ...(images.length ? { image_urls: images } : {}), output_format: "png", aspect_ratio: "9:16" };
     console.log("scene", epn, n, engine, inScene.length, "people", images.length, "pictures", before ? `outfits from scene ${before}` : "");
-    return out(await launch(key, uid, "picture", spot, { series_id: sid, episode: epn, scene: n, engine }, { model, input }, a.job_id));
+    return out(await launch(key, uid, "picture", spot, { series_id: sid, episode: epn, scene: n, engine }, { model, input }, a.job_id, PAY));
   }
 
   // ---- check: is it ready? task_id is optional: without it, the job saved for this scene is used. ----
@@ -593,7 +626,7 @@ Reply with ONLY this JSON: {"people":[{"name":"","picture":"","sheet":"","match"
       ? { prompt, image_urls: last ? [u, last] : [u], aspect_ratio: "9:16", generation_type: "FIRST_AND_LAST_FRAMES_2_VIDEO", enable_translation: false }
       : { prompt, first_frame_url: u, ...(last ? { last_frame_url: last } : {}), aspect_ratio: "9:16", resolution: "720p", duration: secs, generate_audio: sound };
     console.log("film", epn, n, engine, fixes ? "fixes" : "", last ? "smooth cut" : "");
-    return out(await launch(key, uid, "film", spot, { series_id: sid, episode: epn, scene: n, engine }, { model: engine === "veo" ? MOVE_VEO : MOVE_LITE, input }, a.job_id));
+    return out(await launch(key, uid, "film", spot, { series_id: sid, episode: epn, scene: n, engine }, { model: engine === "veo" ? MOVE_VEO : MOVE_LITE, input }, a.job_id, PAY));
   }
 
   // ---- film_check: is the clip ready? When it is, save it on the scene card. task_id is optional, as in check. ----
@@ -669,7 +702,7 @@ Plain words. No people, no brand names, no writing on signs.`;
       const input = engine === "gpt"
         ? { prompt, ...(imgs.length ? { input_urls: imgs } : {}), aspect_ratio: "9:16", resolution: "1K", quality: "high", output_format: "png" }
         : { prompt, ...(imgs.length ? { image_urls: imgs } : {}), output_format: "png", aspect_ratio: "9:16" };
-      return out(await launch(key, uid, "set", spot, { series_id: sid, engine }, { model, input }, a.job_id));
+      return out(await launch(key, uid, "set", spot, { series_id: sid, engine }, { model, input }, a.job_id, PAY));
     }
 
     // set_check: when it's ready, keep it on the set
@@ -708,7 +741,7 @@ Plain light-gray studio background, soft even light, sharp focus. Clothes: the s
 ${ch.name}: ${clip(ch.lock, 1500)}`;
       const engine = a.engine === "gpt" ? "gpt" : "budget";
       const input = engine === "gpt" ? { prompt, input_urls: imgs, aspect_ratio: "9:16", resolution: "1K", quality: "high", output_format: "png" } : { prompt, image_urls: imgs, output_format: "png", aspect_ratio: "9:16" };
-      return out(await launch(key, uid, "pack", spot, { character_id: cid, engine }, { model: engine === "gpt" ? GPT_EDIT : EDIT_MODEL, input }, a.job_id));
+      return out(await launch(key, uid, "pack", spot, { character_id: cid, engine }, { model: engine === "gpt" ? GPT_EDIT : EDIT_MODEL, input }, a.job_id, PAY));
     }
     const path = `${uid}/pack/${cid}/${slot}`;
     return out(await settle(key, uid, "pack", spot, a, { character_id: cid }, {

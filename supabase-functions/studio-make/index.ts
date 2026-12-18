@@ -29,6 +29,7 @@ import { film } from "./film.ts";
 import { cleanShots, FACE_ASK, faceBox, outfitPrompt, READY_CAT, READY_MODEL, readyPrompt, shootPrompt } from "./ready.ts";
 import { dayStart, LIMITS, mayGo, pocket, PRICE } from "./pocket.ts";
 import { finishWords, readFinish, wantsOriginal } from "../_shared/styling.ts";
+import { balance as walletBalance, clipKie, hold, holdFor, KIE_EST, NOCREDITS, picKie, POOL_LOW, price as creditPrice, prices as creditPrices, release, settings as creditSettings, settle, watchPool } from "../_shared/wallet.ts";
 import { isKid, kidChange, kidMove, kidProblem, KIDS_WHY, kidScene, kidSheet, kidsOpen, kidTryOn } from "../_shared/kids.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
@@ -142,6 +143,13 @@ async function kie(key: string, path: string, body?: unknown): Promise<{ code: n
   } catch (e) { return { code: 503, msg: `unavailable: ${String(e).slice(0, 80)}`, data: null, sure: false }; }
 }
 const UNSURE = "The connection dropped while this was starting, so we can't tell if kie.ai began it. Look at your kie.ai log before you make it again.";
+const UNSURE_CREDITS = "The connection dropped while this was starting. Your credits for it came back, so you can make it again.";
+async function charged(job: string): Promise<number | null> {
+  const { data } = await db.from("credit_ledger").select("kind,credits").eq("job_id", job);
+  if (!data?.length) return null;
+  const h = data.find((r: { kind: string }) => r.kind === "hold"), b = data.find((r: { kind: string }) => r.kind === "settle" || r.kind === "release");
+  return h && b ? -Number(h.credits) - Number(b.credits) : null;
+}
 const costOf = (d: any) => d?.creditsConsumed != null && Number(d.creditsConsumed) === 0 ? " kie.ai shows 0 credits used." : Number(d?.creditsConsumed) > 0 ? ` kie.ai shows ${Number(d.creditsConsumed)} credits used. Check your kie.ai log for a refund.` : " kie.ai normally refunds ones that fail. Your kie.ai log shows for sure.";
 const kieWhy = (code: number, msg: string) =>
   code === 401 || /auth|key|token/i.test(msg) ? "Your kie.ai key didn't work. Copy the whole key from kie.ai again and save it under My keys."
@@ -211,6 +219,47 @@ Deno.serve(async (req) => {
     const { data: member } = await asMember.rpc("is_member");
     if (member !== true) return out({ error: "This is for Dream Cast Studio members." }, 403);
     uid = user.id;
+  }
+
+  // ---- Dream Cast credits (see _shared/wallet.ts). A member who pays with credits needs no kie.ai key of her own:
+  // her jobs run on the studio's key and her credits pay for them. Her own key (if she has one) is kept for her older jobs.
+  const HOST_KIE = (Deno.env.get("HOST_KIE_KEY") ?? "").trim();
+  const CS = await creditSettings(db);
+  const credOn = !!CS?.enabled && HOST_KIE.length >= 16;
+  const ownKey = clip(a.key, 300);
+  const payCredits = credOn && a.pay === "credits" && !cronKey;
+  if (payCredits) a.key = HOST_KIE;
+
+  // ---- wallet: her credit balance, the packs and the price of everything. Costs nothing. Gives the welcome credits once. ----
+  if (a.action === "wallet") {
+    if (!CS || !credOn) return out({ ok: true, on: false });
+    const { data: w, error } = await db.rpc("credits_wallet", { p_user: uid });
+    if (error) return out({ ok: true, on: false, note: "Couldn't open your credits just now." });
+    const { data: led } = await db.from("credit_ledger").select("kind,credits,what,created_at,note").eq("user_id", uid).neq("kind", "hold").order("created_at", { ascending: false }).limit(15);
+    return out({ ok: true, on: true, balance: Number(w?.balance) || 0, gift: Number(w?.gift) || 0, packs: CS.packs, prices: creditPrices(CS), history: led || [], test: !URL_.includes("npomhoaxigydsxgqziwd") });
+  }
+
+  // ---- buy: the checkout link for a pack. The Stripe webhook adds the credits when it's paid. ----
+  // On the test database only, the host can add a pretend pack (no card) to try everything end to end.
+  if (a.action === "buy") {
+    if (!CS || !credOn) return out({ error: "Credits aren't open yet." });
+    const pack = CS.packs.find((p) => p.id === a.pack);
+    if (!pack) return out({ error: "Pick a pack." }, 400);
+    if (!URL_.includes("npomhoaxigydsxgqziwd")) {
+      const { data: host } = await asMember.rpc("is_admin");
+      if (host !== true) return out({ error: "Buying works on the real studio. On the test site only the host can add a pretend pack." });
+      const fee = Math.round(pack.price_cents * 0.029) + 30, aside = Math.ceil(pack.credits / CS.video_markup);
+      const { data: b, error } = await db.rpc("credits_buy", { p_user: uid, p_session: "test_" + crypto.randomUUID(), p_pi: null, p_pack: pack.id, p_credits: pack.credits, p_gross: pack.price_cents, p_fee: fee, p_set_aside: aside });
+      if (error) return out({ error: "Couldn't add the pretend pack: " + error.message });
+      return out({ ok: true, pretend: true, balance: Number(b) || 0 });
+    }
+    const { data: link } = await db.from("app_secrets").select("value").eq("name", "CREDIT_LINK_" + pack.id.toUpperCase()).maybeSingle();
+    if (!link?.value) return out({ error: "This pack isn't for sale yet." });
+    const { data: { user: u } } = await db.auth.admin.getUserById(uid);
+    const url = new URL(link.value);
+    url.searchParams.set("client_reference_id", uid);
+    if (u?.email) url.searchParams.set("prefilled_email", u.email);
+    return out({ ok: true, url: url.toString() });
   }
 
   // ---- set_face: pick one of her pictures as this character's face close-up (no kie.ai key needed) ----
@@ -407,6 +456,7 @@ ${JSON.stringify(PICKS)}`}`;
 
   // ---- credit: is the key good? ----
   if (a.action === "credit") {
+    if (payCredits) return out({ ok: true, dream: true, credits: await walletBalance(db, uid) });
     const r = await kie(key, "/chat/credit");
     if (r.code !== 200) { console.log("credit failed", r.code, r.msg, "keylen", key.length); return out({ ok: false, error: kieWhy(r.code, r.msg), detail: `kie.ai said: ${r.code} ${r.msg}`.slice(0, 200) }); }
     return out({ ok: true, credits: Number(r.data) || 0 });
@@ -657,6 +707,21 @@ ${JSON.stringify(PICKS)}`}`;
     if (!input) input = model === PRO_MODEL
       ? { prompt: prompt.slice(0, 5000), image_input: images, aspect_ratio: ratio, resolution: "1K", output_format: "png" }
       : { prompt: prompt.slice(0, 5000), ...(images.length ? { image_urls: images } : {}), output_format: "png", aspect_ratio: ratio };
+    // Paying with credits: hold enough for this job before anything is asked of kie.ai.
+    let held = 0;
+    const kindOf = mode === "move" || mode === "ready" ? "video" as const : "picture" as const;
+    if (payCredits && CS) {
+      const est = mode === "ready" ? KIE_EST.ready : model === MOVE_VEO ? KIE_EST.veo : model === MOVE_LITE ? clipKie("lite", Number((input as { duration?: number })?.duration) || 5)
+        : model === PRO_MODEL ? picKie("pro") : model === GPT_MODEL || model === GPT_TEXT ? picKie("gpt") : picKie("budget");
+      const need = holdFor(CS, kindOf, est);
+      job.id = once || crypto.randomUUID(); job.paid_with = "credits";
+      const what = mode === "move" ? `Clip · ${model === MOVE_VEO ? "Veo, with sound" : `${Number((input as { duration?: number })?.duration) || 5} sec`}` : mode === "ready" ? "Tap & Go video" : mode === "sheet" ? "Character sheet" : "Picture";
+      const left = await hold(db, uid, String(job.id), need, what);
+      if (left === -2) return out({ error: "We couldn't reach your credits, so we didn't start anything. Tap again." });
+      if (left < 0) return out({ error: NOCREDITS, need, price: creditPrice(CS, kindOf, est), balance: await walletBalance(db, uid) }, 402);
+      held = need;
+    }
+    const giveBack = async (why?: string) => { if (held) await release(db, String(job.id), why); };
     let claim = "";
     if (trial) {
       const { data: got } = await db.rpc("claim_free_picture", { p_user: uid, p_each: FREE_EACH, p_day: FREE_DAY });
@@ -668,14 +733,24 @@ ${JSON.stringify(PICKS)}`}`;
     const { data: row, error } = await db.from("make_jobs").insert(job).select("id").single();
     if (error || !row) {
       if (trial) await freeBack("id", claim);
+      if (once && error?.code === "23505" && held) return out({ ok: true, job_id: once, resumed: true });
+      await giveBack("It didn't start, so every credit came back");
       if (once && error?.code === "23505") { const { data: had } = await db.from("make_jobs").select("id").eq("id", once).eq("user_id", uid).maybeSingle(); if (had) return out({ ok: true, job_id: had.id, resumed: true }); }
       console.log("job insert failed", error?.message); return out({ error: "We couldn't reach your Studio's records, so we didn't start anything. Tap again." });
     }
     if (trial) await db.from("free_pictures").update({ job_id: row.id }).eq("id", claim);
     const r = await kie(key, "/jobs/createTask", { model, input });
     if (r.code !== 200 || !r.data?.taskId) { console.log("createTask failed", trial ? "FREE" : "", model, r.code, r.msg, r.sure ? "" : "(no clear answer)");
-      if (!r.sure || r.code === 200) return out({ error: UNSURE, unsure: true, job_id: row.id }); // the job stays on file; check says what is known
+      if (!r.sure || r.code === 200) return out({ error: held ? UNSURE_CREDITS : UNSURE, unsure: true, job_id: row.id }); // the job stays on file; check says what is known
       await db.from("make_jobs").delete().eq("id", row.id).is("task_id", null); // kie.ai said no, so there is nothing to follow
+      if (held) {
+        await giveBack("It didn't start, so every credit came back");
+        if (r.code === 401 || r.code === 402 || /credit|balance|insufficient/i.test(r.msg)) {
+          await watchPool(db, CS, 0);
+          return out({ error: POOL_LOW, pool: true, balance: await walletBalance(db, uid) });
+        }
+        return out({ error: kieWhy(r.code, r.msg).replace(/ Add credits on kie\.ai, then tap again\./, ""), balance: await walletBalance(db, uid) });
+      }
       if (trial) { await freeBack("id", claim); if (r.code === 401 || r.code === 402) return out({ error: "nokey", free_off: true }, 400); }
       return out({ error: kieWhy(r.code, r.msg), detail: `kie.ai said: ${r.code} ${r.msg}`.slice(0, 200) }); }
     const keep = () => db.from("make_jobs").update({ task_id: String(r.data.taskId), updated_at: new Date().toISOString() }).eq("id", row.id);
@@ -684,6 +759,7 @@ ${JSON.stringify(PICKS)}`}`;
     // Remember the engine she built this character with, so Story Room scenes start on the same one.
     if ((mode === "try_on" || mode === "sheet") && a.from_face !== true && (a.quality === "gpt" || a.quality === "budget")) await db.from("characters").update({ engine: a.quality }).eq("id", c.id).eq("user_id", uid);
     if (trial) return out({ ok: true, job_id: row.id, trial: true, free_left: await freeLeft() });
+    if (held) return out({ ok: true, job_id: row.id, credits_held: held, balance: await walletBalance(db, uid) });
     return out({ ok: true, job_id: row.id });
   }
 
@@ -697,23 +773,28 @@ ${JSON.stringify(PICKS)}`}`;
     const done = async () => {
       const bucket = j.mode === "sheet" ? "character-sheets" : j.mode === "move" || j.mode === "ready" ? "my-videos" : "scene-pictures";
       const { data: k } = await db.from("make_jobs").select("status,result_path,shoot_id,error").eq("id", jid).single();
-      return out({ status: k!.status, error: k!.error, ...(k!.status === "failed" && k!.error === UNSURE ? { unsure: true } : {}), shoot_id: k!.shoot_id, credits: used, url: k!.result_path ? await signed(bucket, k!.result_path) : null });
+      const paid = j.paid_with === "credits";
+      if (paid && k!.status === "failed") await release(db, jid);
+      return out({ status: k!.status, error: k!.error, ...(k!.status === "failed" && (k!.error === UNSURE || k!.error === UNSURE_CREDITS) ? { unsure: true } : {}), shoot_id: k!.shoot_id, credits: used,
+        ...(paid ? { paid_credits: true, balance: await walletBalance(db, uid), charged: await charged(jid) } : {}), url: k!.result_path ? await signed(bucket, k!.result_path) : null });
     };
     if (j.status !== "working") return done();
     if (!j.task_id) { // its spot was saved, but kie.ai's answer never came back
       if (Date.now() - new Date(j.created_at).getTime() < 180000) return out({ status: "working", note: "Just starting." });
-      await db.from("make_jobs").update({ status: "failed", error: UNSURE, updated_at: new Date().toISOString() }).eq("id", jid).eq("status", "working").is("task_id", null);
-      return out({ status: "failed", error: UNSURE, unsure: true });
+      const why = j.paid_with === "credits" ? UNSURE_CREDITS : UNSURE;
+      await db.from("make_jobs").update({ status: "failed", error: why, updated_at: new Date().toISOString() }).eq("id", jid).eq("status", "working").is("task_id", null);
+      if (j.paid_with === "credits") await release(db, jid, "The connection dropped while it started, so every credit came back");
+      return out({ status: "failed", error: why, unsure: true });
     }
 
-    const jobKey = j.trial ? HOST_KEY : key; // a free picture is looked up with the key that made it
+    const jobKey = j.trial || j.paid_with === "credits" ? HOST_KEY : (ownKey || key); // looked up with the key that made it
     if (jobKey.length < 16) return out({ error: "nokey" }, 400);
     const r = await kie(jobKey, `/jobs/recordInfo?taskId=${encodeURIComponent(j.task_id)}`);
     if (r.code !== 200) return out({ status: "working", note: kieWhy(r.code, r.msg) });
     const state = String(r.data?.state || "");
     if (state === "fail") {
       console.log("task failed", j.mode, j.category, r.data?.failCode, r.data?.failMsg);
-      const why = kieWhy(0, String(r.data?.failMsg || "")) + (r.data?.failMsg ? ` (kie.ai: ${String(r.data.failMsg).slice(0, 120)})` : "") + costOf(r.data);
+      const why = kieWhy(0, String(r.data?.failMsg || "")) + (r.data?.failMsg ? ` (kie.ai: ${String(r.data.failMsg).slice(0, 120)})` : "") + (j.paid_with === "credits" ? " Your credits for it came back." : costOf(r.data));
       await db.from("make_jobs").update({ status: "failed", error: why, credits: Number(r.data?.creditsConsumed) || null, updated_at: new Date().toISOString() }).eq("id", jid).eq("status", "working");
       if (j.trial) await freeBack("job_id", jid); // it didn't work, so she gets that free one back
       return done();
@@ -785,6 +866,10 @@ ${JSON.stringify(PICKS)}`}`;
     }
     const { error: fe } = await db.from("make_jobs").update({ status: "done", error: null, claimed_at: null, result_path: path, shoot_id: shootId, credits: used, updated_at: new Date().toISOString() }).eq("id", jid);
     if (fe) return later("record", fe.message);
+    if (j.paid_with === "credits") {
+      await settle(db, CS, jid, j.mode === "move" || j.mode === "ready" ? "video" : "picture", used);
+      const bal = await kie(HOST_KEY, "/chat/credit"); if (bal.code === 200) await watchPool(db, CS, Number(bal.data));
+    }
     return done();
   }
 

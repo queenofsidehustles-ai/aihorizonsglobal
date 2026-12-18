@@ -216,6 +216,16 @@ ol.steps.easy{font-size:15.5px;gap:10px}
 .zm-x{position:absolute;right:16px;top:16px;width:48px;height:48px;border-radius:50%;border:2px solid #fff;background:#a81f6e;color:#fff;font-size:22px;line-height:1;cursor:pointer}
 .zm-btn{padding:4px 10px;font-size:12px;margin:6px 4px 4px 0}
 .mk-img,.cb-sheet img,.mc-grid figure a img,.sr-pic img,#cbIdPhoto{cursor:zoom-in}
+.walchip{border:1px solid #d9b8ff;background:linear-gradient(135deg,#fff4fd,#f1e8ff);color:#5b2a86;border-radius:999px;padding:4px 12px;font:700 13px/1.4 inherit;cursor:pointer;margin-right:8px;white-space:nowrap}
+.walchip.low{border-color:#ff9a3c;background:#fff3e6;color:#8a4300}
+.wal-packs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
+.wal-pack{border:2px solid #eadcf5;border-radius:14px;padding:12px;text-align:center;background:#fff;cursor:pointer;position:relative;font:inherit;color:inherit}
+.wal-pack:hover{border-color:#c06bd9}.wal-pack.pop{border-color:#c06bd9;box-shadow:0 6px 18px rgba(192,107,217,.25)}
+.wal-pack .tag{position:absolute;top:-10px;left:50%;transform:translateX(-50%);background:#c06bd9;color:#fff;font-size:11px;font-weight:700;border-radius:999px;padding:2px 8px;white-space:nowrap}
+.wal-pack .amt{font-size:24px;font-weight:800;margin:4px 0}.wal-pack .cr{font-weight:700}.wal-pack small{display:block;color:#6b5a75;margin-top:4px}
+.wal-pay{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.wal-pay button{flex:1;min-width:140px}
+.wal-hist{font-size:13px;margin:6px 0 0;padding:0;list-style:none;max-height:180px;overflow:auto}.wal-hist li{display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px solid #f0e8f4}
+.wal-big{font-size:34px;font-weight:800;color:#5b2a86}
 .vc-ov{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:9999;display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:24px 12px}
 .vc-box{max-width:560px;width:100%;background:#fff;color:#2a1438;border:1px solid #e6e0e4;border-radius:18px;padding:18px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
 .vc-box h2{margin:0 0 4px;font-size:20px}
@@ -661,7 +671,7 @@ details.rd-step>summary,details.rd-more>summary{cursor:pointer;min-height:44px;d
 
 <header class="top">
   <div class="brand"><img src="/images/sos-logo.png" alt="SOS: Systems Over Stress"><span class="t">SOS HQ</span></div>
-  <div class="status"><span class="hi" id="hiName" hidden></span><span class="pulse"></span><span id="statusText"></span><button class="dktog" id="dkTog" type="button" aria-pressed="false">🌙 Dark</button><button class="linkbtn" id="signOut" type="button" hidden>Sign out</button></div>
+  <div class="status"><button class="walchip" id="walChip" type="button" hidden title="Your Dream Cast credits">💎 <b id="walBal">0</b> credits</button><span class="hi" id="hiName" hidden></span><span class="pulse"></span><span id="statusText"></span><button class="dktog" id="dkTog" type="button" aria-pressed="false">🌙 Dark</button><button class="linkbtn" id="signOut" type="button" hidden>Sign out</button></div>
 </header>
 
 <!-- Sign-in -->
@@ -2127,7 +2137,7 @@ function route(){
   if(v==="creations" || (v==="cast" && arg)){ const ok=$("mkOkBar"); if(ok) ok.remove(); } // she is looking at what it was about
   liteApply();
   if(v==="home"){ viewApply(); crHome(); homeMade===false && (homeMade=null); homeNext(); goalAsk(); }
-  try{ keysState(); freeLoad(); }catch(e){}
+  try{ keysState(); walLoad(); freeLoad(); }catch(e){}
   if(me && !mkResumed && !cbReady && v!=="builder" && v!=="cast") cbFetch(); // any page: pictures that were cooking before a refresh are picked up
   if(v==="classroom"){ crOpen=null; crDraw(); }
   if(v==="team"){ loadTeam(); }
@@ -2766,8 +2776,10 @@ const SS_URL = SB_URL + "/functions/v1/studio-story";
 async function ssCall(body){
   const key=kieKeyGet(); if(!key) throw new Error("nokey");
   const { data } = await sb.auth.getSession(); const tok = data && data.session ? data.session.access_token : "";
-  const r = await fetch(SS_URL, { method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer "+tok, apikey:SB_KEY }, body:JSON.stringify({ ...body, key }) });
-  const j = await r.json().catch(()=>({ error:MK_DOWN })); if(j.error==="nokey") throw new Error("nokey"); return j;
+  const r = await fetch(SS_URL, { method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer "+tok, apikey:SB_KEY }, body:JSON.stringify({ ...body, key, ...(walPays()?{ pay:"credits" }:{}) }) });
+  const j = await r.json().catch(()=>({ error:MK_DOWN })); if(j.error==="nokey") throw new Error("nokey");
+  if(j.error==="nocredits"){ j.nocredits=true; walSeen(j); walNeed(j); j.error="Not enough credits for this one. Pick a pack, then tap again."; }
+  walSeen(j); return j;
 }
 // wait: a list for "make them all". The check runs while the next picture is being made, so checking adds no time per scene.
 async function srMakeScene(x, epn, s, say, eng, wait, again){
@@ -3003,7 +3015,80 @@ function keyName(base){ return me && me.id ? base+"_"+me.id : ""; }
 function keyGet(base){ try{ const n=keyName(base); if(!n) return ""; let v=localStorage.getItem(n);
   if(v===null){ const old=localStorage.getItem(base); if(old){ localStorage.setItem(n,old); localStorage.removeItem(base); v=old; } } return v||""; }catch(e){ return ""; } }
 function keySet(base,v){ try{ const n=keyName(base); if(!n) return; v?localStorage.setItem(n,v):localStorage.removeItem(n); localStorage.removeItem(base); }catch(e){} }
-const kieKeyGet=()=>keyGet(KIE_KEY);
+// ---------- Dream Cast credits: buy a pack once, then create without any key (studio-make "wallet" / "buy") ----------
+// Paying with credits, every picture and clip runs on the studio's own kie.ai key and comes out of her credits.
+// The page then treats her as having a key (WAL_KEY is only a stand-in: the server never uses it).
+const wal={ on:false, balance:0, pay:"credits", packs:[], prices:null, history:[], test:false, asked:false };
+const WAL_KEY="dream-cast-credits";
+const walPays=()=>wal.on && wal.pay==="credits";
+const kieKeyGet=()=>keyGet(KIE_KEY) || (walPays() ? WAL_KEY : "");
+const kieOwnKey=()=>keyGet(KIE_KEY);
+function walPayLoad(){ try{ const v=localStorage.getItem("dc_pay_"+(me&&me.id||"")); if(v==="key"||v==="credits") wal.pay=v; else wal.pay="credits"; }catch(e){} }
+function walPaySet(v){ wal.pay=v; try{ localStorage.setItem("dc_pay_"+(me&&me.id||""), v); }catch(e){} }
+const walFmt=n=>Number(n||0).toLocaleString("en-US");
+function walShow(){ const c=$("walChip"); if(!c) return; c.hidden=!wal.on; c.onclick=()=>walOpen(); $("walBal").textContent=walFmt(wal.balance); c.classList.toggle("low", wal.on && wal.pay==="credits" && wal.balance<100);
+  c.title = wal.pay==="credits" ? "Your Dream Cast credits. Tap to get more." : "You're using your own kie.ai key. Tap to switch to credits."; }
+// Any answer from the studio may carry her new balance.
+function walSeen(j){ if(j && typeof j.balance==="number" && (j.paid_credits || j.credits_held!=null || j.pretend || j.nocredits || j.pool)){ wal.balance=j.balance; walShow(); } }
+async function walCall(body){ const { data } = await sb.auth.getSession(); const tok = data && data.session ? data.session.access_token : "";
+  const r = await fetch(MK_URL, { method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer "+tok, apikey:SB_KEY }, body:JSON.stringify(body) });
+  return r.json().catch(()=>({ error:"Couldn't reach the studio. Tap again." })); }
+async function walLoad(force){ if(!me || (wal.asked && !force)) return; wal.asked=true; walPayLoad();
+  let j; try{ j=await walCall({ action:"wallet" }); }catch(e){ wal.asked=false; return; }
+  if(!j || !j.ok){ wal.asked=false; return; }
+  const was=wal.on; wal.on=!!j.on; if(!wal.on){ walShow(); return; }
+  Object.assign(wal,{ balance:j.balance||0, packs:j.packs||[], prices:j.prices||null, history:j.history||[], test:!!j.test });
+  walShow(); if(walPays()) walPrices();
+  if(j.gift) toast("🎁 Welcome! You have "+walFmt(j.gift)+" free credits to start creating. No keys needed.");
+  if(!was){ try{ keysState(); }catch(e){} }
+  if(/[?&]credits=done/.test(location.search)){ history.replaceState(null,"",location.pathname+location.hash); toast("💎 Thank you! Your credits are in. You have "+walFmt(wal.balance)+" credits."); setTimeout(()=>walLoad(true),4000); } }
+function walNeed(j){ const n=j&&j.price; walOpen(n ? "This one needs about "+walFmt(n)+" credits. You have "+walFmt(wal.balance)+". Pick a pack to keep going." : ""); }
+function walOpen(note){
+  const ov=el("div","vc-ov"), box=el("div","vc-box"); box.setAttribute("data-nocredit",""); ov.append(box); document.body.append(ov); const close=()=>ov.remove(); ov.onclick=ev=>{ if(ev.target===ov) close(); };
+  const draw=()=>{ box.innerHTML="";
+    box.append(el("h2",null,"💎 Your Dream Cast credits"));
+    if(note){ const n=el("p",null,note); n.style.cssText="background:#fff3e6;border-radius:10px;padding:8px 10px;font-weight:700;margin:8px 0"; box.append(n); }
+    const big=el("div","wal-big",walFmt(wal.balance)+" credits"); box.append(big);
+    const pr=wal.prices; if(pr){ const sec5=pr.per_second&&pr.per_second[5]; box.append(el("p","tiny","A picture is about "+pr.budget+" to "+pr.gpt+" credits. A 5-second clip is about "+(sec5||"")+" credits. The exact cost shows before you tap, and you only pay for what's made. Credits never expire.")); }
+    const grid=el("div","wal-packs"); (wal.packs||[]).forEach(pk=>{ const b=el("button","wal-pack"+(/popular/i.test(pk.tag||"")?" pop":"")); b.type="button";
+      if(pk.tag) b.append(el("span","tag",pk.tag));
+      const clips=pr&&pr.per_second&&pr.per_second[5] ? Math.floor(pk.credits/pr.per_second[5]) : 0;
+      b.append(el("div","cr",pk.name), el("div","amt","$"+(pk.price_cents/100).toFixed(0)), el("div","cr",walFmt(pk.credits)+" credits"), el("small",null,clips?"about "+clips+" clips or "+walFmt(Math.floor(pk.credits/(pr.gpt||10)))+" pictures":""));
+      b.onclick=()=>walBuy(pk,b,close); grid.append(b); }); box.append(grid);
+    box.append(el("p","tiny","One-time packs. No subscription. Secure checkout by Stripe."+(wal.test?" TEST SITE: the host gets a pretend pack, no card.":"")));
+    // How she pays: credits, or her own kie.ai key if she has one
+    const own=!!kieOwnKey(); const pay=el("div","wal-pay");
+    const pc=el("button",wal.pay==="credits"?"btn":"btn ghost","💎 Pay with credits"); pc.type="button"; pc.onclick=()=>{ if(wal.pay!=="credits"){ walPaySet("credits"); location.reload(); } };
+    const pk=el("button",wal.pay==="key"?"btn":"btn ghost","🔑 Use my own kie.ai key"); pk.type="button"; pk.onclick=()=>{ if(!own){ close(); walPaySet("key"); keysOpen(()=>location.reload(),"kie"); return; } if(wal.pay!=="key"){ walPaySet("key"); location.reload(); } };
+    box.append(el("b",null,"How you pay for what you make"), pay); pay.append(pc,pk);
+    box.append(el("p","tiny", wal.pay==="credits" ? "Right now: your credits pay for everything you make. No keys needed." : "Right now: your own kie.ai key pays, straight to kie.ai. Your credits wait for you."));
+    if(wal.history && wal.history.length){ box.append(el("b",null,"Recent")); const ul=el("ul","wal-hist");
+      const name={ purchase:"Pack bought", welcome:"Welcome gift", settle:"", release:"Given back", refund:"Pack refunded", adjust:"From Monica" };
+      wal.history.slice(0,12).forEach(h=>{ const li=el("li"); const d=new Date(h.created_at).toLocaleDateString("en-US",{ month:"short", day:"numeric" });
+        const t = h.kind==="settle" ? (h.what||"Made")+" · used "+((h.note||"").match(/Charged (\d+)/)||[0,"?"])[1] : (name[h.kind]||h.kind)+(h.what?" · "+h.what:"");
+        li.append(el("span",null,d+" · "+t), el("b",null, h.kind==="settle" ? "" : (h.credits>0?"+":"")+walFmt(h.credits))); ul.append(li); }); box.append(ul); }
+    if(isHost){ const m=el("a","btn ghost","📊 Money page"); m.href="money.html"+(location.search.includes("v=")?location.search:""); m.style.marginTop="12px"; box.append(m); }
+    const x=el("button","btn ghost","Close"); x.type="button"; x.style.cssText="margin:12px 0 0 8px"; x.onclick=close; box.append(x); };
+  draw(); walCall({ action:"wallet" }).then(j=>{ if(j&&j.ok&&j.on){ Object.assign(wal,{ balance:j.balance||0, packs:j.packs||[], prices:j.prices||null, history:j.history||[], test:!!j.test }); walShow(); if(document.body.contains(box)) draw(); } }).catch(()=>{}); }
+async function walBuy(pk, b, close){ b.disabled=true; const j=await walCall({ action:"buy", pack:pk.id }); b.disabled=false;
+  if(j && j.url){ location.href=j.url; return; }
+  if(j && j.pretend){ wal.balance=j.balance; walShow(); close(); toast("💎 Pretend pack added (test site). You have "+walFmt(wal.balance)+" credits."); return; }
+  toast((j&&j.error)||"Couldn't open the checkout. Tap again."); }
+// Paying with credits, cost labels across the studio read in credits instead of cents (pictures x picture markup, video x video markup).
+let walObs=null;
+function walPrices(){ if(walObs || !wal.prices) return; const pm=Number(wal.prices.picture_markup)||2, vm=Number(wal.prices.video_markup)||1.5;
+  const cr=c=>Math.max(1,Math.ceil(c*(c<=10?pm:vm)-1e-9)), word=n=>walFmt(n)+" credit"+(n===1?"":"s");
+  const fix=t=>{ let u=t;
+    u=u.replace(/(less than|under) 1¢/gi,(m,w)=>w+" 1 credit").replace(/\babout \$(\d+(?:\.\d+)?)/g,(m,d)=>"about "+word(Math.ceil(Number(d)*100*vm)));
+    u=u.replace(/(\d+(?:\.\d+)?)¢/g,(m,d)=>word(cr(Number(d))));
+    u=u.replace(/ of your kie\.ai credits/g,"").replace(/,? (?:paid )?(?:to|on|from) your (?:own )?kie\.ai (?:key|account|credits)/g," from your credits").replace(/paid to kie\.ai(?: on your own account, never to us)?/g,"from your credits").replace(/ on your kie\.ai key/g," from your credits");
+    return u; };
+  const walk=root=>{ if(!root) return; if(root.nodeType===3){ if(/¢|kie\.ai (?:key|account|credits)|paid to kie|about \$/.test(root.nodeValue)){ const p=root.parentNode; if(p && !p.closest("[data-nocredit],script,style,textarea,input")){ const v=fix(root.nodeValue); if(v!==root.nodeValue) root.nodeValue=v; } } return; }
+    if(root.nodeType!==1 || root.matches("script,style,textarea,[data-nocredit]")) return; const tw=document.createTreeWalker(root, NodeFilter.SHOW_TEXT); const list=[]; while(tw.nextNode()) list.push(tw.currentNode); list.forEach(walk);
+    if(root.querySelectorAll) root.querySelectorAll("[title]").forEach(e=>{ if(/¢/.test(e.title)) e.title=fix(e.title); }); };
+  walk(document.body);
+  walObs=new MutationObserver(ms=>{ for(const m of ms){ if(m.type==="characterData") walk(m.target); else m.addedNodes.forEach(walk); } });
+  walObs.observe(document.body,{ childList:true, subtree:true, characterData:true }); }
 function keysOpen(onDone, only){
   const ov=el("div","vc-ov"), box=el("div","vc-box"); ov.append(box); document.body.append(ov); const close=()=>{ ov.remove(); if(onDone) onDone(); }; ov.onclick=ev=>{ if(ev.target===ov) close(); };
   const draw=()=>{ box.innerHTML=""; box.append(el("h2",null,"🔑 My keys"), el("p","tiny","Keys are like a library card for an AI tool. They stay only on this device. You pay the tool directly, never us."), el("p","tiny","📍 Find this box any time: tap 🔑 My keys in the menu (on a phone, tap 🔑 Keys at the bottom)."));
@@ -3014,7 +3099,7 @@ function keysOpen(onDone, only){
         const inp=el("input"); inp.type="password"; inp.placeholder="Paste your key here"; inp.autocomplete="off"; const sv=el("button","btn","Save"); sv.type="button"; sv.style.marginTop="6px";
         sv.onclick=()=>{ const v=inp.value.trim(); if(v.length<20){ toast("That looks too short. Copy the whole key."); return; } set(v); toast("Key saved ✓"); draw(); }; k.append(inp, sv); }
       box.append(k); };
-    if(only!=="voice") card("🎨 Picture and video key (kie.ai)", "Runs everything the studio makes for you: pictures and character sheets (about 2¢ to 5¢ each), clips, and story writing, reading your photos and full help answers (about 1¢ or less). You add credits on kie.ai and pay kie.ai directly, never us.", ["", "On the left side, tap Billing. Add $5. That makes a lot of pictures.", "Tap the button below: Open my kie.ai key page. Tap the blue Create New Key button.", "Name it Dream Cast. Under Expiration, tap Never.", "Under IP Access, tap Allow any IP. (The studio needs this, or your key won't work.)", "Tick the pink box: I understand the risk. Then tap Create.", "Tap Copy next to your new key. kie.ai only shows it once, so paste it in your Notes app too.", "Come back here. Paste it in the box below and tap Save. Wait for: Key works ✓"], ["kie.ai","https://kie.ai"], kieKeyGet, v=>{ keySet(KIE_KEY,v); if(v) mkCheckKey(); keysState(); }, ["🔑 Open my kie.ai key page","https://kie.ai/api-key"]);
+    if(only!=="voice") card("🎨 Picture and video key (kie.ai)", "Runs everything the studio makes for you: pictures and character sheets (about 2¢ to 5¢ each), clips, and story writing, reading your photos and full help answers (about 1¢ or less). You add credits on kie.ai and pay kie.ai directly, never us.", ["", "On the left side, tap Billing. Add $5. That makes a lot of pictures.", "Tap the button below: Open my kie.ai key page. Tap the blue Create New Key button.", "Name it Dream Cast. Under Expiration, tap Never.", "Under IP Access, tap Allow any IP. (The studio needs this, or your key won't work.)", "Tick the pink box: I understand the risk. Then tap Create.", "Tap Copy next to your new key. kie.ai only shows it once, so paste it in your Notes app too.", "Come back here. Paste it in the box below and tap Save. Wait for: Key works ✓"], ["kie.ai","https://kie.ai"], kieOwnKey, v=>{ keySet(KIE_KEY,v); if(v) mkCheckKey(); keysState(); }, ["🔑 Open my kie.ai key page","https://kie.ai/api-key"]);
     if(only!=="kie") card("🎙 Voice key (Google, free)", "Gives your characters their voices.", ["", "Tap Create API key (top right). Name it Dream Cast voice. Leave the project as it is and tap Create key.", "Tap the copy button next to your new key.", "Paste it below and tap Save. It's saved on this device only: on a new phone or browser, paste it again."], ["Google AI Studio","https://aistudio.google.com/apikey"], vcKeyGet, v=>{ vcKeySet(v); keysState(); });
     const done=el("button","btn","Done"); done.type="button"; done.style.marginTop="10px"; done.onclick=close; box.append(done); };
   draw();
@@ -3041,8 +3126,10 @@ async function mkCall(body){
   const key = kieKeyGet(); // every picture runs on her own key, except a new member's few free ones
   if(!key && !freeOk(body)) throw new Error("nokey");
   const { data } = await sb.auth.getSession(); const tok = data && data.session ? data.session.access_token : "";
-  const r = await fetch(MK_URL, { method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer "+tok, apikey:SB_KEY }, body:JSON.stringify({ ...body, key }) });
+  const r = await fetch(MK_URL, { method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer "+tok, apikey:SB_KEY }, body:JSON.stringify({ ...body, key, ...(walPays()?{ pay:"credits" }:{}) }) });
   const j = await r.json().catch(()=>({ error:"Couldn't reach the studio. Tap again.", lost:true }));
+  if(j.error==="nocredits"){ j.nocredits=true; walSeen(j); walNeed(j); j.error="Not enough credits for this one. Pick a pack, then tap again."; }
+  walSeen(j);
   if(j.error==="nokey"){ if(body.action==="start"){ freeP.left=0; if(j.free_off) freeP.on=false; keysState(); } throw new Error("nokey"); }
   if(j.trial){ freeP.left=j.free_left||0; keysState(); toast(freeP.left ? "🎁 This one is free. "+freeP.left+" free left after this." : "🎁 This is your last free picture. Next time you'll add your own picture key."); }
   return j;
@@ -3057,6 +3144,7 @@ function mkNoKey(){ toast(freeP.on && !freeP.left ? "Your free pictures are all 
 function keysState(){ let pic=false, voice=false; try{ pic=!!kieKeyGet(); voice=!!vcKeyGet(); }catch(e){}
   const set=(id,ok,txt)=>{ const e=$(id); if(e){ e.textContent=(ok?"✓ ":"✗ ")+txt+(ok?" saved":" missing"); e.classList.toggle("ok",ok); } };
   set("ksPic",pic,"Picture key"); set("ksVoice",voice,"Voice key");
+  if(walPays() && !kieOwnKey() && $("ksPic")) $("ksPic").textContent="✓ Pictures and video: paid with your credits";
   const all=pic&&voice, box=$("keysStart"); if(box) box.classList.toggle("all-set",all);
   if($("keysStartT")) $("keysStartT").textContent = all ? "Your keys are saved ✓" : (pic||voice ? "Add your last key" : "Add your 2 keys");
   if($("keysStartS")) $("keysStartS").textContent = all ? "You're all set on this device. New phone or browser? Paste them again here." : "Keys let your studio make pictures and voices. It takes about 5 minutes. We show you every tap.";
