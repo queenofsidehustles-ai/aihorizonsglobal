@@ -10,8 +10,8 @@ const  cents=c=>{ const n=c/2; return n<100 ? Math.round(n)+"¢" : "$"+(n/100).t
 // Paying with Dream Cast credits: Tap & Go has its own price (its own markup), pictures follow the picture markup.
 const crOn=()=>typeof walPays==="function" && walPays() && wal.prices && wal.prices.ready;
 const picCr=k=>Math.ceil(k*0.5*(Number(wal.prices.picture_markup)||2));
-const filmCost=()=>crOn() ? walFmt(wal.prices.ready)+" credits" : cents(FILM_CR);
-const needIn=k=>crOn() ? picCr(k) : k, filmIn=()=>crOn() ? wal.prices.ready : FILM_CR, costTxt=k=>crOn() ? walFmt(k)+" credits" : cents(k);
+const filmCost=()=>crOn() ? walCr(wal.prices.ready) : cents(FILM_CR);
+const needIn=k=>crOn() ? picCr(k) : k, filmIn=()=>crOn() ? wal.prices.ready : FILM_CR, costTxt=k=>crOn() ? walCr(k) : cents(k);
 const ls={ get(k,d){ try{ return JSON.parse(localStorage.getItem(k))||d; }catch(e){ return d; } }, set(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} } };
 const pick=n=>Math.floor(Math.random()*n), other=(n,now)=>n<2?0:(now+1+pick(n-1))%n;
 const man=(c=who)=>!!c && isMan(c.lock||"");
@@ -98,6 +98,7 @@ function all(){
   const none=el("p",null,"Nothing matches that. Try one word, like gym or church."); none.hidden=true;
   // Matches the start of words: "gym" finds Gym & fitness, "pray" finds prayer.
   const look=()=>{ find=q.value; const w=find.trim().toLowerCase().split(/\s+/).filter(Boolean); let n=0; g.querySelectorAll(".rd-card").forEach(c=>{ const on=w.every(x=>(" "+c.dataset.f.replace(/[^a-z0-9&]+/g," ")).includes(" "+x)); c.hidden=!on; if(on) n++; }); none.hidden=!!n; }; q.oninput=look; look();
+  if(crOn()) p.insertBefore(el("p","rd-best","🎬 A Tap & Go video is 15 seconds: 5 moments that tell a full mini story, with natural sound. About "+walCr(wal.prices.ready)+" each."+(wal.prices.veo?" Just want one picture to move? Make it move gives you an 8-second clip for about "+walCr(wal.prices.veo)+".":"")), q);
   p.append(g, none, el("p","tiny","Every video is 15 seconds with natural sounds. The outfit, place, light, camera and ending change every time you tap, so no two videos look the same.")); box.append(p);
 }
 

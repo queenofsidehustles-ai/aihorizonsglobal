@@ -2164,12 +2164,12 @@ function route(){
 }
 // The Ready-made videos page loads its own two files the first time it's opened.
 let readyP=null, finP=null;
-const addJs=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.src=f+"?v=20261218cr3"; t.onload=ok; t.onerror=no; document.head.append(t); });
+const addJs=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.src=f+"?v=20261218cr4"; t.onload=ok; t.onerror=no; document.head.append(t); });
 const finLoad=()=>finP||(finP=addJs("ready/finish.js").catch(()=>{ finP=null; throw 0; })); // Complete My Look, loaded once, where it's first needed
 // Its box on Make pictures. If it can't load, the page works as before.
 function finBox(host,o){ finLoad().then(()=>{ if(host.isConnected) FIN.panel(host,o); },()=>{}); }
 const finSend=async(c,key)=>window.FIN?FIN.send(c,key,"photo"):{};
-function readyGo(arg){ const add=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.src=f+"?v=20261218cr3"; t.onload=ok; t.onerror=no; document.head.append(t); });
+function readyGo(arg){ const add=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.src=f+"?v=20261218cr4"; t.onload=ok; t.onerror=no; document.head.append(t); });
   if(!readyP) readyP=add("ready/data.js").then(()=>add("ready/closet.js")).then(()=>add("ready/looks.js")).then(()=>add("ready/sketch.js")).then(()=>add("ready/stylist.js")).then(finLoad).then(()=>add("ready/ready.js")); readyP.then(()=>{ if(curPane==="ready") window.readyOpen(arg); },()=>{ readyP=null; $("rdBox").textContent="Couldn't load this page. Refresh and try again."; }); }
 window.addEventListener("hashchange", () => { if(me) route(); });
 
@@ -3032,6 +3032,8 @@ const kieOwnKey=()=>keyGet(KIE_KEY);
 function walPayLoad(){ try{ const v=localStorage.getItem("dc_pay_"+(me&&me.id||"")); if(v==="key"||v==="credits") wal.pay=v; else wal.pay="credits"; }catch(e){} }
 function walPaySet(v){ wal.pay=v; try{ localStorage.setItem("dc_pay_"+(me&&me.id||""), v); }catch(e){} }
 const walFmt=n=>Number(n||0).toLocaleString("en-US");
+// What credits are in money, so "93 credits" reads as under a dollar. Written as "cents", never the ¢ sign, so the price rewriter below never touches it twice.
+const walMoney=n=>{ n=Math.round(Number(n)||0); return n<100 ? n+" cent"+(n===1?"":"s") : "$"+(n/100).toFixed(2); }, walCr=n=>walFmt(n)+" credit"+(n==1?"":"s")+" ("+walMoney(n)+")";
 function walShow(){ const c=$("walChip"); if(!c) return; c.hidden=!wal.on; c.onclick=()=>walOpen(); $("walBal").textContent=walFmt(wal.balance); c.classList.toggle("low", wal.on && wal.pay==="credits" && wal.balance<100);
   c.title = wal.pay==="credits" ? "Your Dream Cast credits. Tap to get more." : "You're using your own kie.ai key. Tap to switch to credits."; }
 // Any answer from the studio may carry her new balance.
@@ -3056,11 +3058,11 @@ function walOpen(note){
     box.append(el("h2",null,"💎 Your Dream Cast credits"));
     if(note){ const n=el("p",null,note); n.style.cssText="background:#fff3e6;border-radius:10px;padding:8px 10px;font-weight:700;margin:8px 0"; box.append(n); }
     const big=el("div","wal-big",walFmt(wal.balance)+" credits"); box.append(big);
-    const pr=wal.prices; if(pr){ const sec5=pr.per_second&&pr.per_second[5]; box.append(el("p","tiny","A picture is about "+pr.budget+" to "+pr.gpt+" credits. A video scene (8 seconds, with sound) is about "+(pr.veo||sec5||"")+" credits. A Tap & Go video (15 seconds, with sound) is about "+(pr.ready||"")+" credits. The exact cost shows before you tap, and you only pay for what's made. Credits never expire.")); }
+    const pr=wal.prices; if(pr){ const sec5=pr.per_second&&pr.per_second[5]; box.append(el("p","tiny","1 credit = 1 cent. A picture is about "+pr.budget+" to "+pr.gpt+" credits. An 8-second clip (one picture brought to life, with sound) is about "+walCr(pr.veo||sec5||0)+". A Tap & Go video (15 seconds, 5 moments, a full mini story) is about "+walCr(pr.ready||0)+". The exact cost shows before you tap, and you only pay for what's made. Credits never expire.")); }
     const grid=el("div","wal-packs"); (wal.packs||[]).forEach(pk=>{ const b=el("button","wal-pack"+(/popular/i.test(pk.tag||"")?" pop":"")); b.type="button";
       if(pk.tag) b.append(el("span","tag",pk.tag));
       const clips=pr&&pr.veo ? Math.floor(pk.credits/pr.veo) : 0;
-      b.append(el("div","cr",pk.name), el("div","amt","$"+(pk.price_cents/100).toFixed(0)), el("div","cr",walFmt(pk.credits)+" credits"), el("small",null,clips?"about "+clips+" video scenes (8 seconds each)"+(pr.ready?" or "+Math.floor(pk.credits/pr.ready)+" Tap & Go videos (15 seconds each)":""):""));
+      b.append(el("div","cr",pk.name), el("div","amt","$"+(pk.price_cents/100).toFixed(0)), el("div","cr",walFmt(pk.credits)+" credits"), el("small",null,clips?(pr.ready?"about "+Math.floor(pk.credits/pr.ready)+" Tap & Go videos (15 seconds) or "+clips+" 8-second clips":"about "+clips+" 8-second clips"):""));
       b.onclick=()=>walBuy(pk,b,close); grid.append(b); }); box.append(grid);
     box.append(el("p","tiny","One-time packs. No subscription. Secure checkout by Stripe. All credit purchases are final: credits can't be refunded or exchanged for cash."+(wal.test?" TEST SITE: the host gets a pretend pack, no card.":"")));
     // How she pays: credits, or her own kie.ai key if she has one
@@ -3111,7 +3113,7 @@ function freeGptGo(){
 // Paying with credits, cost labels across the studio read in credits instead of cents (pictures x picture markup, video x video markup).
 let walObs=null;
 function walPrices(){ if(walObs || !wal.prices) return; const pm=Number(wal.prices.picture_markup)||2, vm=Number(wal.prices.video_markup)||1.5;
-  const cr=c=>Math.max(1,Math.ceil(c*(c<=10?pm:vm)-1e-9)), word=n=>walFmt(n)+" credit"+(n===1?"":"s");
+  const cr=c=>Math.max(1,Math.ceil(c*(c<=10?pm:vm)-1e-9)), word=n=>walCr(n);
   const fix=t=>{ let u=t;
     u=u.replace(/(less than|under) 1¢/gi,(m,w)=>w+" 1 credit").replace(/\babout \$(\d+(?:\.\d+)?)/g,(m,d)=>"about "+word(Math.ceil(Number(d)*100*vm)));
     u=u.replace(/(\d+(?:\.\d+)?)¢/g,(m,d)=>word(cr(Number(d))));
