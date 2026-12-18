@@ -26,7 +26,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { askKie, WHY } from "../_shared/kie_ai.ts";
 import { cast } from "./cast.ts";
 import { film } from "./film.ts";
-import { cleanShots, FACE_ASK, faceBox, outfitPrompt, READY_CAT, READY_MODEL, readyPrompt, shootPrompt } from "./ready.ts";
+import { cleanShots, FACE_ASK, faceBox, outfitPrompt, READY_CAT, READY_EXTEND_KIE, READY_VEO, readyClipPrompt, readyExtendPrompt, readyStartPrompt, shootPrompt } from "./ready.ts";
 import { dayStart, LIMITS, mayGo, pocket, PRICE } from "./pocket.ts";
 import { finishWords, readFinish, wantsOriginal } from "../_shared/styling.ts";
 import { balance as walletBalance, charEngine, charPrices, clipKie, packBack, packUse, hold, holdFor, KIE_EST, NOCREDITS, picKie, POOL_LOW, price as creditPrice, prices as creditPrices, release, settings as creditSettings, settle, watchPool } from "../_shared/wallet.ts";
@@ -587,8 +587,11 @@ ${JSON.stringify(PICKS)}`}`;
         prod = mine?.image_path ? await signed("scene-pictures", mine.image_path) : null;
         if (!prod) return out({ error: "Add a photo of this product first." });
       }
-      model = READY_MODEL; prompt = readyPrompt({ faces: faces.length, looks: worn.length, place, shots, sounds: clip(a.sounds, 200) || "natural room sound", product: !!prod });
-      input = { prompt, reference_image_urls: [...faces, ...worn, ...(prod ? [prod] : [])], aspect_ratio: "9:16", resolution: "720p", duration: 15, generate_audio: true };
+      // Veo, in three steps (see ready.ts): the start photo first. The check action films and extends it.
+      const plan = { faces: faces.length, looks: 1, place, shots, sounds: clip(a.sounds, 200) || "natural room sound", product: !!prod };
+      model = EDIT_MODEL; prompt = readyStartPrompt(plan);
+      input = { prompt, image_urls: [...faces, worn[0], ...(prod ? [prod] : [])], output_format: "png", aspect_ratio: "9:16" };
+      job.stage = "pic"; job.stage_data = plan; job.stage_credits = 0;
       job.title = clip(a.title, 120) || "Ready-made video"; job.category = READY_CAT; job.source_path = paths[paths.length - 1];
       job.changes = clip(a.moment, 60) || null; job.scene = `${place}. ${shots.join(" ")}`.slice(0, 3900);
     } else if (mode === "try_on") {
@@ -802,7 +805,51 @@ ${JSON.stringify(PICKS)}`}`;
 
     const jobKey = j.trial || j.paid_with === "credits" ? HOST_KEY : (ownKey || key); // looked up with the key that made it
     if (jobKey.length < 16) return out({ error: "nokey" }, 400);
-    const r = await kie(jobKey, `/jobs/recordInfo?taskId=${encodeURIComponent(j.task_id)}`);
+    let r = await kie(jobKey, `/jobs/recordInfo?taskId=${encodeURIComponent(j.task_id)}`);
+    // Tap & Go on Veo: start photo, then an 8-second clip, then kie.ai extends it to 16 seconds (one file).
+    if (j.mode === "ready" && j.stage) {
+      const step = String(j.stage), plan = (j.stage_data || {}) as Parameters<typeof readyClipPrompt>[0];
+      const fail = async (why: string) => {
+        await db.from("make_jobs").update({ status: "failed", error: why + (j.paid_with === "credits" ? " Your credits for it came back." : ""), updated_at: new Date().toISOString() }).eq("id", jid).eq("status", "working");
+        return done();
+      };
+      // A step being started by another check: wait. If it never got going (a crash), let the next check redo it.
+      if (step.endsWith("_go")) {
+        if (Date.now() - new Date(j.updated_at).getTime() > 180000) await db.from("make_jobs").update({ stage: step === "clip_go" ? "pic" : "clip", updated_at: new Date().toISOString() }).eq("id", jid).eq("stage", step);
+        return out({ status: "working", note: "Filming…" });
+      }
+      if (step === "pic" || step === "clip") {
+        if (r.code !== 200) return out({ status: "working", note: kieWhy(r.code, r.msg) });
+        const st = String(r.data?.state || "");
+        if (st === "fail") return fail(kieWhy(0, String(r.data?.failMsg || "")) + (r.data?.failMsg ? ` (kie.ai: ${String(r.data.failMsg).slice(0, 120)})` : ""));
+        if (st !== "success") return out({ status: "working", progress: r.data?.progress ?? null, note: step === "pic" ? "Step 1 of 3: the start picture…" : "Step 2 of 3: filming the first 8 seconds…" });
+        let got: string[] = []; try { got = JSON.parse(r.data?.resultJson || "{}").resultUrls || []; } catch { got = []; }
+        if (step === "pic" && !got[0]) return fail("The start picture didn't come back. Tap Film it again.");
+        const spent = Number(j.stage_credits || 0) + (Number(r.data?.creditsConsumed) || 0);
+        // Only one check may start the next step, so it is never paid for twice.
+        const { data: mine } = await db.from("make_jobs").update({ stage: step + "_go", stage_credits: spent, updated_at: new Date().toISOString() }).eq("id", jid).eq("stage", step).select("id");
+        if (!mine || !mine.length) return out({ status: "working", note: "Filming…" });
+        const nx = step === "pic"
+          ? await kie(jobKey, "/jobs/createTask", { model: READY_VEO, input: { prompt: readyClipPrompt(plan), image_urls: [got[0]], aspect_ratio: "9:16", generation_type: "FIRST_AND_LAST_FRAMES_2_VIDEO", enable_translation: false } })
+          : await kie(jobKey, "/veo/extend", { taskId: j.task_id, prompt: readyExtendPrompt(plan) });
+        if (nx.code !== 200 || !nx.data?.taskId) {
+          if (!nx.sure) { await db.from("make_jobs").update({ stage: step, updated_at: new Date().toISOString() }).eq("id", jid); return out({ status: "working", note: "Trying again…" }); }
+          return fail(kieWhy(nx.code, nx.msg));
+        }
+        await db.from("make_jobs").update({ task_id: String(nx.data.taskId), stage: step === "pic" ? "clip" : "ext", updated_at: new Date().toISOString() }).eq("id", jid);
+        return out({ status: "working", note: step === "pic" ? "Step 2 of 3: filming the first 8 seconds…" : "Step 3 of 3: filming the last 8 seconds…" });
+      }
+      if (step === "ext") {
+        const e = await kie(jobKey, `/veo/record-info?taskId=${encodeURIComponent(j.task_id)}`);
+        if (e.code !== 200) return out({ status: "working", note: kieWhy(e.code, e.msg) });
+        const flag = Number(e.data?.successFlag);
+        if (flag === 2 || flag === 3) return fail(kieWhy(0, String(e.data?.errorMessage || "")) + (e.data?.errorMessage ? ` (kie.ai: ${String(e.data.errorMessage).slice(0, 120)})` : ""));
+        if (flag !== 1) return out({ status: "working", note: "Step 3 of 3: filming the last 8 seconds…" });
+        const res = e.data?.response || {}, list: string[] = res.resultUrls || res.fullResultUrls || res.full_result_urls || [];
+        // From here it is saved like any finished job: the whole 16-second video is one file.
+        r = { code: 200, msg: "success", sure: true, data: { state: "success", creditsConsumed: Number(j.stage_credits || 0) + READY_EXTEND_KIE, resultJson: JSON.stringify({ resultUrls: list }) } };
+      }
+    }
     if (r.code !== 200) return out({ status: "working", note: kieWhy(r.code, r.msg) });
     const state = String(r.data?.state || "");
     if (state === "fail") {

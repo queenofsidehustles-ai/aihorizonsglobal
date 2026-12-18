@@ -341,3 +341,8 @@ grant execute on function public.credits_pack_use(uuid, uuid, text, text, uuid, 
 
 -- Dec 18: video at 2x after the Veo test (Kie Veo 15c a clip, members 30 credits).
 update public.credit_settings set video_markup = 2.0 where id = 1;
+
+-- Dec 18: Tap & Go on Veo runs in three steps on one job (start photo, 8-sec clip, extend to 16 sec).
+alter table public.make_jobs add column if not exists stage text;
+alter table public.make_jobs add column if not exists stage_data jsonb;
+alter table public.make_jobs add column if not exists stage_credits numeric not null default 0;

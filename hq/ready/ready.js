@@ -1,7 +1,7 @@
 // Tap & Go videos (the #ready page; "ready-made" in the code and database). Pick who's starring, tap a moment, see the look, film it. Moments live in data.js.
 // Uses the Studio's own helpers from hq/index.html: el, sb, me, castPick, mkCall, mkRun, mkWait, saveFile, zoomOpen, toast, mkErr.
 (function(){
-const R=window.READY, CAT="Ready-made videos", OUT_CR=4, OWN_CR=12, FILM_CR=123, $r=()=>document.getElementById("rdBox");
+const R=window.READY, CAT="Ready-made videos", OUT_CR=4, OWN_CR=12, FILM_CR=64, $r=()=>document.getElementById("rdBox");
 // Monica's finished ones, shipped with the Studio. Anything a host adds to the showcase comes first.
 const SHOW=[["new-years-eve","New Year's Eve"],["rainy-day-in","Rainy Day In"],["birthday-dinner","Birthday Dinner"],["coffee-run-2","Coffee Run"],["smoothie-time","Smoothie Time"],["accra-day-out","Accra Day Out"],["three-outfits","Three Outfits, One Mirror"],["coffee-run","Coffee Run"]].map(([f,t])=>({ t, v:"media/ready/"+f+".mp4", i:"media/ready/"+f+".jpg" }));
 let stills={}, links={}, shown=SHOW, chars=[], who=null, cat="all", find="", seq=0, credits=null, prods=null, prod=null, openId=null;
@@ -93,7 +93,7 @@ function all(){
   const none=el("p",null,"Nothing matches that. Try one word, like gym or church."); none.hidden=true;
   // Matches the start of words: "gym" finds Gym & fitness, "pray" finds prayer.
   const look=()=>{ find=q.value; const w=find.trim().toLowerCase().split(/\s+/).filter(Boolean); let n=0; g.querySelectorAll(".rd-card").forEach(c=>{ const on=w.every(x=>(" "+c.dataset.f.replace(/[^a-z0-9&]+/g," ")).includes(" "+x)); c.hidden=!on; if(on) n++; }); none.hidden=!!n; }; q.oninput=look; look();
-  p.append(g, none, el("p","tiny","Every video is 15 seconds with natural sounds. The outfit, place, light, camera and ending change every time you tap, so no two videos look the same.")); box.append(p);
+  p.append(g, none, el("p","tiny","Every video is 16 seconds with natural sounds. The outfit, place, light, camera and ending change every time you tap, so no two videos look the same.")); box.append(p);
 }
 
 // What the records say about these looks. null = couldn't look, which never counts as "gone".
@@ -183,7 +183,7 @@ async function one(m){
     work(""); drawLooks(); bal();
   }
   async function film(){
-    if(busy[key]) return; if(!kieKeyGet()){ mkNoKey(); return; } const own=prod; if(!await payHold({ who:star.name, what:"Film the video: "+m.t+" (15 seconds)", cents:FILM_CR/2 }) || busy[key]) return; work("Getting ready to film…"); drawLooks();
+    if(busy[key]) return; if(!kieKeyGet()){ mkNoKey(); return; } const own=prod; if(!await payHold({ who:star.name, what:"Film the video: "+m.t+" (16 seconds)", cents:FILM_CR/2 }) || busy[key]) return; work("Getting ready to film…"); drawLooks();
     const c=await balNow(); if(c!=null && c<FILM_CR){ work(""); drawLooks(); return; }
     const h=await faces(star), st=shots(m,x);
     work("🎬 Filming…"); seenMix(m,x);

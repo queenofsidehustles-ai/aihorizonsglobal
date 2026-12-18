@@ -15,7 +15,7 @@ export const KIE_EST = {
   pro: 18,            // Nano Banana Pro, about 9 cents
   perSecond: 8.2,     // Seedance 2 Mini clip, silent or with sound, per second
   veo: 30,            // Google Veo 3.1 clip, about 15 cents (sometimes up to 30)
-  ready: 123,         // Tap & Go: 15 seconds with sound
+  ready: 64,          // Tap & Go on Veo: start photo (4) + 8-sec clip (30) + 8-sec extend (30) = 16 seconds with sound
 };
 
 // deno-lint-ignore no-explicit-any
