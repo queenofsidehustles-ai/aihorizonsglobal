@@ -10,3 +10,4 @@ Needs Python, Playwright and Chrome at /usr/bin/google-chrome. Set SITE to test 
     python3 menu.py       # menu order everywhere, Connect ChatGPT & Claude page (desktop and phone)
     python3 create.py     # Create under the character card, words for everyone, Dramatina in Tap & Go (desktop and phone)
     python3 keys.py       # keys saved per member: old key moves to the first member, others can't use it (desktop and phone)
+    python3 docu.py       # Story Room Documentary: facts box, locked choices, no supporting characters, facts saved in full (desktop and phone)

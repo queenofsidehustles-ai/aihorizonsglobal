@@ -2273,7 +2273,7 @@ async function payFor(b){
 
 // ---------- Story Room (mini series: tap choices → ChatGPT writes it → cards here → storyboard → film → put together) ----------
 const SR_Q = [
-  ["genre", true, "What kind of series?", ["Kids show","Romance","Comedy","Family soap","Drama","Thriller","Mystery","Revenge","Faith and inspiration","Nollywood-style","Workplace","Teen and coming of age","Supernatural","True crime","Reality-style","Something else"]],
+  ["genre", true, "What kind of series?", ["Kids show","Documentary","Romance","Comedy","Family soap","Drama","Thriller","Mystery","Revenge","Faith and inspiration","Nollywood-style","Workplace","Teen and coming of age","Supernatural","True crime","Reality-style","Something else"]],
   ["feel", true, "How should it feel?", ["Emotional","Funny","Dramatic","Suspenseful","Romantic","Inspiring","Dark","Lighthearted","Real and relatable"]],
   ["kind", false, "What kind of story?", ["Drama: people talk to each other","Narrated: one person tells the story"]],
   ["look", false, "What should it look like?", ["Realistic","3D animated","Comic"]],
@@ -2290,12 +2290,22 @@ const SR_DEF = () => ({ genre:["Family soap"], feel:["Emotional"], kind:"Drama: 
 // Kids show: a gentle cartoon for young children. It stands alone (never mixed with Romance or Thriller) and is always 3D animated.
 const SR_KIDS="Kids show", srKids = ch => ((ch&&ch.genre)||[]).includes(SR_KIDS);
 const SR_KID_OPTS = { feel:["Funny","Lighthearted","Inspiring","Emotional"], look:["3D animated"], who:["Families"] };
-function srOpts(k, opts){ return srKids(sr.ch) && SR_KID_OPTS[k] ? SR_KID_OPTS[k] : k==="genre" && !kidsOn() ? opts.filter(o=>o!==SR_KIDS) : opts; }
+// Documentary: dramatized history from the member's own facts. It stands alone too. The server locks the rules:
+// only the real people in her facts (no made-up supporting characters), only words on record, a Narrator for the rest.
+const SR_DOCU="Documentary", srDocu = ch => ((ch&&ch.genre)||[]).includes(SR_DOCU), SR_ALONE=[SR_KIDS,SR_DOCU];
+const SR_DOCU_KIND=["Docudrama: real people speak on record","Narrated: mostly the narrator's voice"], SR_DOCU_CAST="The real people in my facts", SR_DOCU_PLACE="From my facts";
+const SR_DOCU_OPTS = { feel:["Real and relatable","Inspiring","Dramatic","Emotional"], kind:SR_DOCU_KIND, look:["Realistic","Comic","3D animated"], who:["General audience","Teens","Families","Women","Men"], support:["No"], cast:[SR_DOCU_CAST] };
+const SR_FACTS_MAX=8000, srIdeaMax = () => srDocu(sr.ch) ? SR_FACTS_MAX : 600;
+const srMode = ch => srKids(ch) ? "kids" : srDocu(ch) ? "docu" : "";
+function srOpts(k, opts){ if(srKids(sr.ch) && SR_KID_OPTS[k]) return SR_KID_OPTS[k]; if(srDocu(sr.ch)){ if(SR_DOCU_OPTS[k]) return SR_DOCU_OPTS[k]; if(k==="place") return [SR_DOCU_PLACE].concat(opts); } return k==="genre" && !kidsOn() ? opts.filter(o=>o!==SR_KIDS) : opts; }
 function srPickGenre(o, on){ // returns true when the other questions need redrawing
-  const was=srKids(sr.ch);
-  if(o===SR_KIDS) sr.ch.genre = on ? [] : [SR_KIDS]; else sr.ch.genre = on ? sr.ch.genre.filter(x=>x!==o) : sr.ch.genre.filter(x=>x!==SR_KIDS).concat([o]);
-  const now=srKids(sr.ch); if(now===was) return false;
-  if(now) Object.assign(sr.ch, { feel:["Lighthearted"], look:"3D animated", who:"Families", len:"Under 1 minute" }); else { const d=SR_DEF(); Object.assign(sr.ch, { feel:d.feel, look:d.look, who:d.who, len:d.len }); }
+  const was=srMode(sr.ch);
+  if(SR_ALONE.includes(o)) sr.ch.genre = on ? [] : [o]; else sr.ch.genre = on ? sr.ch.genre.filter(x=>x!==o) : sr.ch.genre.filter(x=>!SR_ALONE.includes(x)).concat([o]);
+  const now=srMode(sr.ch); if(now===was) return false;
+  const d=SR_DEF(); if(was==="docu") Object.assign(sr.ch, { kind:d.kind, place:d.place, support:d.support, cast:d.cast });
+  if(now==="kids") Object.assign(sr.ch, { feel:["Lighthearted"], look:"3D animated", who:"Families", len:"Under 1 minute" });
+  else if(now==="docu") Object.assign(sr.ch, { feel:["Real and relatable"], look:"Realistic", who:"General audience", len:d.len, kind:SR_DOCU_KIND[0], place:SR_DOCU_PLACE, support:"No", cast:SR_DOCU_CAST });
+  else Object.assign(sr.ch, { feel:d.feel, look:d.look, who:d.who, len:d.len });
   return true;
 }
 const SR_TOOLS = ["Flow","Higgsfield","Another tool"]; // Director Mode tools. "Story Panels" is the free, made-here option.
@@ -2328,7 +2338,7 @@ function srMic(card, ta){
     const r=new SR(); srRec=r; r.lang="en-US"; r.interimResults=true; r.continuous=true;
     const start=ta.value.trim(); let said="";
     r.onresult=(e)=>{ let fin="", tmp=""; for(let i=0;i<e.results.length;i++){ const t=e.results[i][0].transcript; if(e.results[i].isFinal) fin+=t; else tmp+=t; } said=fin;
-      ta.value=((start?start+" ":"")+fin+tmp).slice(0,600); sr.idea=ta.value; srDraftSave(); };
+      ta.value=((start?start+" ":"")+fin+tmp).slice(0,ta.maxLength>0?ta.maxLength:600); sr.idea=ta.value; srDraftSave(); };
     r.onerror=(e)=>{ if(e.error==="not-allowed"||e.error==="service-not-allowed") toast("Allow the microphone for this page, then try again."); else if(e.error!=="no-speech"&&e.error!=="aborted") toast("The mic stopped. Tap it to try again."); };
     r.onend=()=>{ srRec=null; idle(); hint.textContent = said ? "Got it. Fix any words above, or tap the mic to add more. Then scroll down." : "Tap and say your idea. Tap again when you're done."; };
     try{ r.start(); b.textContent="⏹ Stop"; b.classList.add("on"); hint.textContent="Listening… say your idea."; }catch(e){ srRec=null; idle(); toast("The mic didn't start. Tap it again."); }
@@ -2549,30 +2559,35 @@ function srDrawList(box){
 
 function srDrawForm(box){
   const first = sr.view==="s1";
+  const redraw=[];
   box.append(srHead("Story Room", first ? "Tap your choices. Takes about 2 minutes." : "Last screen: how many characters and episodes."));
   if(first){ const c=el("div","sr-card"); c.style.borderColor="#e3b75a"; const l=el("label","sr-q","Already have an idea? "); l.htmlFor="srIdea"; l.append(el("span","sr-hint","Optional. Skip this and just tap below."));
     const ta=el("textarea"); ta.id="srIdea"; ta.maxLength=600; ta.rows=2; ta.placeholder="Example: Two sisters fight over their late mother's shop."; ta.value=sr.idea; ta.style.marginTop="8px";
     const inIt=el("p","sr-hint"); inIt.id="srIdeaWho"; inIt.style.cssText="margin-top:6px;font-weight:700;color:#1d7a46"; inIt.setAttribute("aria-live","polite");
     const whoSay=()=>{ const L=namedIn(sr.idea, sr.chars||[]); inIt.hidden=!L.length; inIt.textContent=L.length?"✓ Starring your "+L.map(c=>c.name).join(", ")+" from My cast":""; }; ta.oninput=()=>{ sr.idea=ta.value; whoSay(); srDraftSave(); }; setTimeout(()=>{ if(ta.parentElement){ ta.after(inIt); whoSay(); } },0);
     ta.onkeydown=(ev)=>{ if(ev.key==="Enter" && !ev.shiftKey){ ev.preventDefault(); sr.idea=ta.value; ta.blur(); const q=box.querySelectorAll(".sr-card")[1]; if(q) q.scrollIntoView({behavior:"smooth",block:"start"}); } };
+    let docuWas=null; const docuIdea=()=>{ const d=srDocu(sr.ch); if(d===docuWas) return; docuWas=d; l.firstChild.textContent = d ? "📜 Paste your facts " : "Already have an idea? "; l.lastChild.textContent = d ? "Your sources, timeline or notes (up to 8,000 characters). The writer uses ONLY these facts." : "Optional. Skip this and just tap below.";
+      ta.maxLength=srIdeaMax(); ta.rows=d?7:2; ta.placeholder = d ? "Example: Frederick Douglass escaped slavery in Baltimore on September 3, 1838, disguised as a sailor... (paste dates, events, who was there, and any real quotes from letters, speeches or diaries)" : "Example: Two sisters fight over their late mother's shop."; c.style.borderColor = d ? "#7559d4" : "#e3b75a"; };
+    redraw.push(docuIdea); docuIdea();
     c.append(l, ta); srMic(c, ta); { const k=el("p","sr-hint","Now tap your choices below, then tap Next at the bottom."); k.id="srKept"; k.style.cssText="margin-top:8px;font-weight:700"; k.setAttribute("aria-live","polite"); c.append(k); } box.append(c); }
   else { const r=el("div","sr-row"); r.style.marginTop="12px"; const b=el("button","sr-back","Back"); b.type="button"; b.onclick=()=>{ srGo("s1"); srDraftSave(); }; r.append(b, el("span","sr-hint","Your story so far: "+srSummary(sr.ch))); box.append(r); }
   if(sr.list.length){ const r=el("div","sr-row"), a=el("button","sr-back","← All my series"); r.style.marginTop="12px"; a.type="button"; a.onclick=()=>srGo("list"); r.append(a); if(first) box.append(r); else box.lastChild.append(a); }
-  const redraw=[];
   SR_Q.slice(first?0:7, first?7:12).forEach(([k,multi,title,all])=>{ let opts=srOpts(k, all);
     const c=el("div","sr-card"); const top=el("div","sr-row sr-between"); const tt=el("div"); tt.append(el("span","sr-q",title+" ")); tt.append(el("span","sr-hint",multi?"Pick one or more":"Pick one"));
-    const help=el("button","sr-help","🎲 Surprise me"); help.type="button"; help.title="Free. Picks one at random."; help.onclick=()=>{ const was=JSON.parse(JSON.stringify(sr.ch)), undo=["Put mine back",()=>{ sr.ch=was; redraw.forEach(f=>f()); srDraftSave(); }]; setTimeout(()=>{ srDraftSave(); toast("Picked: "+[].concat(sr.ch[k]).join(", "), undo); },0); const pool=opts.filter(o=>!/else$/i.test(o) && !(k==="genre" && o===SR_KIDS)); const r=pool[Math.floor(Math.random()*pool.length)]; if(k==="genre" && srKids(sr.ch)){ srPickGenre(r,false); redraw.forEach(f=>f()); return; } sr.ch[k]=multi?[r]:r; draw(); };
+    const help=el("button","sr-help","🎲 Surprise me"); help.type="button"; help.title="Free. Picks one at random."; help.onclick=()=>{ const was=JSON.parse(JSON.stringify(sr.ch)), undo=["Put mine back",()=>{ sr.ch=was; redraw.forEach(f=>f()); srDraftSave(); }]; setTimeout(()=>{ srDraftSave(); toast("Picked: "+[].concat(sr.ch[k]).join(", "), undo); },0); const pool=opts.filter(o=>!/else$/i.test(o) && !(k==="genre" && SR_ALONE.includes(o))); const r=pool[Math.floor(Math.random()*pool.length)]; if(k==="genre" && srMode(sr.ch)){ srPickGenre(r,false); redraw.forEach(f=>f()); return; } sr.ch[k]=multi?[r]:r; draw(); };
     top.append(tt, help); const row=el("div","sr-opts"); c.append(top,row);
     const draw=()=>{ opts=srOpts(k, all); row.innerHTML=""; opts.forEach(o=>{ const on=multi?sr.ch[k].includes(o):sr.ch[k]===o; const b=el("button","sr-o",o); b.type="button"; b.setAttribute("aria-pressed", on);
       b.onclick=()=>{ if(k==="genre"){ if(srPickGenre(o,on)) redraw.forEach(f=>f()); else draw(); srDraftSave(); return; } if(multi){ sr.ch[k]=on?sr.ch[k].filter(x=>x!==o):sr.ch[k].concat([o]); } else sr.ch[k]=o; draw(); srDraftSave(); }; row.append(b); });
       if(k==="genre" && srKids(sr.ch)){ const h=el("p","sr-hint","🧸 A gentle cartoon for young children. Every episode teaches one kind lesson and ends happy."); h.style.marginTop="8px"; row.append(Object.assign(el("div"),{style:"flex-basis:100%"}), h); }
+      if(k==="genre" && srDocu(sr.ch)){ const h=el("p","sr-hint","📜 Real history, no made-up parts. Paste your facts in the box at the top. The cast is only the real people in your facts (no made-up supporting characters), they only say words that are on record, and a Narrator explains the rest. For historical figures who died long ago, never living people."); h.style.marginTop="8px"; row.append(Object.assign(el("div"),{style:"flex-basis:100%"}), h); }
       if(k==="look"){ const h=el("p","sr-hint",SR_LOOK_HINT[sr.ch.look]||""); h.style.marginTop="8px"; row.append(Object.assign(el("div"),{style:"flex-basis:100%"}), h); }
-      if(k==="kind"){ const h=el("p","sr-hint",/narrat/i.test(sr.ch.kind||"")?"🎙 One voice tells the story, like a voice note or a diary. Quick and cheap to make.":"🎭 Characters talk to each other in scenes, like a TV drama."); h.style.marginTop="8px"; row.append(Object.assign(el("div"),{style:"flex-basis:100%"}), h); } };
+      if(k==="kind"){ const h=el("p","sr-hint",srDocu(sr.ch)?(/narrat/i.test(sr.ch.kind||"")?"🎙 The Narrator tells most of it. The real people speak only their famous recorded words.":"🎭 The real people speak their recorded words in scenes. A Narrator voice-over explains the rest."):/narrat/i.test(sr.ch.kind||"")?"🎙 One voice tells the story, like a voice note or a diary. Quick and cheap to make.":"🎭 Characters talk to each other in scenes, like a TV drama."); h.style.marginTop="8px"; row.append(Object.assign(el("div"),{style:"flex-basis:100%"}), h); } };
     redraw.push(draw); draw(); box.append(c); });
   const cta=el("div","sr-band sr-row sr-between"); cta.style.marginTop="14px"; const t=el("div"); t.style.flex="1 1 320px";
   if(first){ t.append(el("div","sr-q","Next: how many characters and episodes.")); cta.append(t, srBtn("Next", null, ()=>{ srGo("s2"); srDraftSave(); })); }
   else { t.append(el("div","sr-q","Ready? Tap to save your choices to your studio.")); t.append(el("div","sub","We write it for you right here. Prefer ChatGPT? That works too."));
-    const go=srBtn("Write my series", null, async()=>{ go.disabled=true; no.hidden=true; const row={ status:"brief", choices:sr.ch, idea:(sr.idea||"").trim().slice(0,600)||null, updated_at:new Date().toISOString() };
+    if(srDocu(sr.ch) && (sr.idea||"").trim().length<80){ const w=el("div","sub","📜 Tip: you haven't pasted many facts. Tap Back and paste your sources or timeline for the most accurate documentary. Without them, the writer sticks to well-known, well-documented history."); w.style.cssText="margin-top:8px;font-weight:700"; t.append(w); }
+    const go=srBtn("Write my series", null, async()=>{ go.disabled=true; no.hidden=true; const row={ status:"brief", choices:sr.ch, idea:(sr.idea||"").trim().slice(0,srIdeaMax())||null, updated_at:new Date().toISOString() };
       const q = sr.cur ? sb.from("story_series").update(row).eq("id", sr.cur.id).select(SR_COLS).maybeSingle() : sb.from("story_series").insert(Object.assign({ film_tool:"Story Panels" }, row)).select(SR_COLS).maybeSingle();
       const { data, error } = await q; go.disabled=false; if(error||!data){ const kept=srDraftSave(); no.hidden=false; no.textContent=("We couldn't save your series to your studio."+(kept?" Your idea is still kept on this device.":" Stay on this page so you don't lose it.")+" Check your internet, then tap Write my series again."); return; } srDraftClear(); sr.cur=data; sr.autoWrite=true; await srLoad(); srGo("wait"); });
     const no=el("div","sub"); no.id="srSaveErr"; no.hidden=true; no.setAttribute("role","alert"); no.style.cssText="margin-top:8px;font-weight:700;color:#ffd9d9"; t.append(no); cta.append(t, go); }
@@ -2627,7 +2642,7 @@ function srDrawSeries(box){
   { const c=el("div","sr-card hot"); c.id="srAllBoards"; c.hidden=true; const say=el("p","sr-hint",""); const r=el("div","sr-row"); r.style.marginTop="8px";
     const b=srBtn("✨ Storyboard all episodes","sm"); b.onclick=()=>srAllBoards(x,b,t=>{ say.textContent=t; }); r.append(b, el("span","sr-hint","About a minute and 1¢ each, on your kie.ai key. Keep this page open."));
     c.append(el("div","sr-q","Plan every episode in one tap"), r, say); box.append(c); }
-  (x.episodes||[]).forEach(e=>{ const c=el("div","sr-card sr-ep"); c.append(el("div","n","EP "+e.n)); const t=el("div","t"); t.append(el("div","sr-q",e.title)); t.append(el("p","sr-hint",e.hook||"")); const cl=el("p","sr-pink"); cl.style.fontSize="14px"; cl.textContent=(srKids(x.choices)?"How it ends: ":"Cliffhanger: ")+(e.cliffhanger||""); t.append(cl, el("span","sr-st","Checking…"));
+  (x.episodes||[]).forEach(e=>{ const c=el("div","sr-card sr-ep"); c.append(el("div","n","EP "+e.n)); const t=el("div","t"); t.append(el("div","sr-q",e.title)); t.append(el("p","sr-hint",e.hook||"")); const cl=el("p","sr-pink"); cl.style.fontSize="14px"; cl.textContent=(srKids(x.choices)?"How it ends: ":srDocu(x.choices)?"How it really ends: ":"Cliffhanger: ")+(e.cliffhanger||""); t.append(cl, el("span","sr-st","Checking…"));
     const ob=srBtn("Open storyboard","line sm", async()=>{ ob.disabled=true; ob.textContent="Opening…"; sr.ep=e.n; sr.scenes=[]; await srLoadScenes(); srGo("board"); }); ob.dataset.ep=e.n; c.append(t, ob); box.append(c); });
   Promise.all([sb.from("story_scenes").select("episode,n,picture_path,clip_path").eq("series_id", x.id).order("n"), sb.from("story_jobs").select("kind,episode,scene,status").eq("series_id", x.id).in("kind",["film","picture"]).in("status",["starting","unsure","working","made"])]).then(([{data,error},jb])=>{
     if(error || !data){ box.querySelectorAll("button[data-ep]").forEach(b=>{ b.title="Couldn't check if this one is storyboarded yet"; const s=b.parentElement.querySelector(".sr-st"); if(s) s.textContent="Couldn't check just now"; }); return; } // "Storyboard all" stays hidden when we can't tell what's done
