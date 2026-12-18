@@ -270,3 +270,8 @@ revoke all on function public.credits_own_key_ok(uuid) from public, anon, authen
 
 -- The server (service role) runs all of these.
 grant execute on function public.credits_hold(uuid, uuid, int, text), public.credits_settle(uuid, int, numeric), public.credits_release(uuid, text), public.credits_buy(uuid, text, text, text, int, int, int, int), public.credits_refund(text, text), public.credits_wallet(uuid), public.credits_user_by_email(text), public.credits_own_key_ok(uuid), public.credits_money(timestamptz, timestamptz), public.credits_adjust(text, int, text) to service_role;
+-- This database doesn't grant new tables automatically: the server gets full use, members read (row rules still apply).
+grant select, insert, update, delete on public.credit_settings, public.credit_wallets, public.credit_ledger, public.credit_reports to service_role;
+grant usage, select on all sequences in schema public to service_role;
+grant select on public.credit_settings, public.credit_wallets, public.credit_ledger, public.credit_reports to authenticated;
+grant update on public.credit_settings to authenticated;
