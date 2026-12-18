@@ -3098,6 +3098,7 @@ async function walCharDraw(){ if(!walPays() || !cbWho) return; const cid=cbWho.i
   const e=cbEngNow(), again=walCharCost(cid,"picture",e), sheet=walCharCost(cid,"sheet",e), set=(id,base,c)=>{ const b=$(id); if(b) b.textContent=base+" · "+c.short; };
   set("cbMakeAgain","↻ Try again",again); set("cbMakeApply","Change it",again); if(mkCb.job) set("cbMakeGo","✨ Start over",again);
   const sb_=$("cbMakeSheet"); if(sb_) sb_.textContent=sb_.textContent.replace(/ · .*$/,"")+" · "+sheet.short;
+  cbCreateDraw();
   const n=$("cbMakeCostNote"); if(n) n.textContent = again.n ? "Your free redo is used. Each new try or change is "+again.short+"." : "Not quite right? Your first Try again or Change it is free. After that, each one is "+(wal.prices&&wal.prices[e]||4)+" credits."; }
 // Where she can do the same thing free in ChatGPT, on the page she's on.
 function freeGptWay(){ if(curPane==="builder") return !$("cbTryGpt").hidden; const p=document.querySelector("section.pane:not([hidden]) details.mk-alt, #"+curPane+" details.mk-alt"); return !!p; }
@@ -3111,10 +3112,10 @@ function walPrices(){ if(walObs || !wal.prices) return; const pm=Number(wal.pric
   const fix=t=>{ let u=t;
     u=u.replace(/(less than|under) 1¢/gi,(m,w)=>w+" 1 credit").replace(/\babout \$(\d+(?:\.\d+)?)/g,(m,d)=>"about "+word(Math.ceil(Number(d)*100*vm)));
     u=u.replace(/(\d+(?:\.\d+)?)¢/g,(m,d)=>word(cr(Number(d))));
-    u=u.replace(/It uses your own kie\.ai key[^.]*\.(?: No key yet\?[^)]*\)\.?)?/g,"Paid with your Dream Cast credits.").replace(/ ?Once it starts, kie\.ai has it and we can't promise the money back\./g," If it doesn't work, your credits come back.")
+    u=u.replace(/It uses your own kie\.ai key.*?never to us\.(?: No key yet\?.*?one time\)\.)?/g,"Paid with your Dream Cast credits.").replace(/ ?Once it starts, kie\.ai has it and we can't promise the money back\./g," If it doesn't work, your credits come back.")
     .replace(/ ?kie\.ai normally refunds clips that fail; your kie\.ai log shows every charge\./g," If a clip fails, your credits come back.").replace(/ ?Prices are what kie\.ai charged in our tests and can change[^.]*\./g," The exact cost shows when it's done.")
     .replace(/Paid (?:to kie\.ai, never to us|on your kie\.ai account)/g,"Paid with your credits").replace(/[Ff]rom your kie\.ai account/g,m=>m[0]==="F"?"From your credits":"from your credits").replace(/ · your kie\.ai account/g," · from your credits").replace(/your (?:own )?kie\.ai account/g,"your credits").replace(/ on your own kie\.ai key/g," with your credits")
-    .replace(/ of your kie\.ai credits/g,"").replace(/,? (?:paid )?(?:to|on|from) your (?:own )?kie\.ai (?:key|account|credits)/g," from your credits").replace(/paid to kie\.ai(?: on your own account, never to us)?/g,"from your credits").replace(/ on your kie\.ai key/g," from your credits");
+    .replace(/paid to kie\.ai with your own key, never to us/g,"paid with your credits").replace(/ of your kie\.ai credits/g,"").replace(/,? (?:paid )?(?:to|on|from) your (?:own )?kie\.ai (?:key|account|credits)/g," from your credits").replace(/paid to kie\.ai(?: on your own account, never to us)?/g,"from your credits").replace(/ on your kie\.ai key/g," from your credits");
     return u; };
   const walk=root=>{ if(!root) return; if(root.nodeType===3){ if(/¢|kie\.ai|about \$/.test(root.nodeValue)){ const p=root.parentNode; if(p && !p.closest("[data-nocredit],script,style,textarea,input")){ const v=fix(root.nodeValue); if(v!==root.nodeValue) root.nodeValue=v; } } return; }
     if(root.nodeType!==1 || root.matches("script,style,textarea,[data-nocredit]")) return; const tw=document.createTreeWalker(root, NodeFilter.SHOW_TEXT); const list=[]; while(tw.nextNode()) list.push(tw.currentNode); list.forEach(walk);
