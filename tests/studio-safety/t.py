@@ -17,6 +17,10 @@ def seed():
       story_scenes=sc, story_jobs=[], make_jobs=[dict(id='jb',user_id='u1',character_id='c2',mode='try_on',status='done',changes=None,source_path=None,result_path='r/jb',created_at='2026-12-12T00:00:00Z')],
       shoot_list=[dict(id='sh1',user_id='u1',title='Coffee shop',category='x',character_id='c9',picture_path='pp',video_path=None,scene='s',created_at='2026-12-12T00:00:00Z')], story_sets=[])
 res=[]
+import atexit
+@atexit.register
+def _exit_code():
+    if not all(res): os._exit(1) # a FAIL anywhere fails the run, so a test runner can't report success
 def ok(n,c,x=''): res.append(bool(c)); print(('PASS ' if c else 'FAIL ')+n,x if not c else '',flush=True)
 class P:
     def __init__(s,b,phone=False,db=None,fail=(),key=True,hash='#home',ls=None,live=False):

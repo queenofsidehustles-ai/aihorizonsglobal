@@ -9,4 +9,4 @@ Needs Python, Playwright and Chrome at /usr/bin/google-chrome. Set SITE to test 
     python3 goal.py       # the one question on Home, free first pictures, answers in the Host panel (desktop and phone)
     python3 menu.py       # menu order everywhere, Connect ChatGPT & Claude page (desktop and phone)
     python3 create.py     # Create under the character card, words for everyone, Dramatina in Tap & Go (desktop and phone)
-    python3 guide.py      # guided first experience: who sees it, 4 steps, bar on other pages, keys, failures (desktop and phone)
+    python3 guide.py      # guided first experience: who sees it, 4 steps to the finish, free pictures and keys, bar, failures, two members (desktop and phone)

@@ -31,8 +31,8 @@ with sync_playwright() as pw:
         p.reload(); p.wait_for_selector('#app:not([hidden])'); W(.9)
         ok(tag+'after reload: still on step 2','Step 2 of 4' in p.inner_text(G))
         x.ev("DB.shoot_list.push({id:'q1',user_id:'u1',title:'Beach',category:'x',character_id:'n1',picture_path:'pp',video_path:null,created_at:'2026-12-17T01:00:00Z'});keepDB()"); x.ev("location.hash='#cast'"); W(.3); x.ev("location.hash='#home'"); W(.9)
-        ok(tag+'step 3 without a key: key button comes first',p.locator(G+' .first-actions .btn').first.inner_text().startswith('🔑') and p.locator(G+' button',has_text='Make my picture move').is_visible())
-        ok(tag+'step 3 says videos need her own key','own picture key' in p.inner_text(G))
+        ok(tag+'step 3 without a key: key button comes first',p.locator(G+' .first-actions .btn').first.inner_text().startswith('🔑') and p.locator(G+' button',has_text='Turn my picture into a video').is_visible())
+        ok(tag+'step 3 says videos need her own key','own kie.ai key' in p.inner_text(G) and 'pay kie.ai directly' in p.inner_text(G))
         ok(tag+'no page errors',not x.errs,x.errs); x.ctx.close()
         # 2. bought but never started: two unfinished drafts still get the guide
         d=lambda i,n:C(i,n,status='draft',sheet_path=None,face_path=None)
@@ -55,6 +55,48 @@ with sync_playwright() as pw:
         x=P(b,phone,base(characters=[C('c1','Ama')]),fail=['shoot_list']); p=x.p; W(.8)
         ok(tag+'lookup fails: normal Home, no error card',not p.locator(G).is_visible() and p.locator('#homeDc .doors').is_visible() and "couldn't check" not in p.inner_text('#homeDc').lower())
         x.ctx.close()
+        # finishing the whole journey: save the video, then open the studio
+        v=dict(id='v1',user_id='u1',title='My first',category='x',character_id='c1',picture_path='pp',video_path='vv',created_at='2026-12-12T00:00:00Z')
+        x=P(b,phone,base(characters=[C('c1','Ama')],shoot_list=[v]),ls={'dc_first_v1_u1_mode':'active'}); p=x.p; W(.9)
+        ok(tag+'step 4: save my video',('Step 4 of 4' in p.inner_text(G)) and p.locator(G+' button',has_text='Save my video').is_visible())
+        p.locator(G+' button',has_text="I've saved my video").click(); W(.8)
+        ok(tag+'all 4 done: celebration and one button','first video is complete' in p.inner_text(G) and '4 of 4' in p.inner_text(G) and p.locator(G+' button',has_text='Open my creative studio').is_visible())
+        p.locator(G+' button',has_text='Open my creative studio').click(); W(.6)
+        ok(tag+'finished: normal Home',not p.locator(G).is_visible() and p.locator('#homeDc .doors').is_visible())
+        p.reload(); p.wait_for_selector('#app:not([hidden])'); W(.8); ok(tag+'finished: stays finished after reload',not p.locator(G).is_visible()); x.ctx.close()
+        # free-picture check still running, then it finishes: no promise until we know, then the guide redraws
+        x=P(b,phone,base(),key=False); p=x.p; W(.9); x.ev("freeP.got=false;homeNext()"); W(.7)
+        ok(tag+'free check pending: no free promise','free' not in p.inner_text(G).lower())
+        x.ev("freeP.got=true;freeP.on=true;freeP.left=3;keysState()"); W(.8)
+        ok(tag+'free check done: Dramatina and the line both say free','first pictures are free' in p.inner_text(G+' .first-note') and '3 free pictures left' in p.inner_text(G))
+        x.ev("freeP.on=false;freeP.left=0;keysState()"); W(.8)
+        ok(tag+'no free pictures: key message and key button, no free promise','first pictures are free' not in p.inner_text(G) and p.locator(G+' button',has_text='Set up my picture key').is_visible())
+        x.ctx.close()
+        # a member who already has a paid key is never told it's free
+        x=P(b,phone,base(),key=True); p=x.p; W(.9)
+        ok(tag+'paid key: no free promise, price first','free' not in p.inner_text(G).lower() and 'see the price' in p.inner_text(G) and not p.locator(G+' button',has_text='Set up my picture key').is_visible()); x.ctx.close()
+        # remembered an unfinished character, finished another one: the guide follows the finished one
+        x=P(b,phone,base(characters=[d('a','Ama'),C('bb','Bea')]),ls={'dc_first_v1_u1_mode':'active','dc_first_v1_u1_character':'a'}); p=x.p; W(.9)
+        ok(tag+'unfinished Ama, finished Bea: guide moves on with Bea','Bea is ready' in p.inner_text(G) and 'Step 2 of 4' in p.inner_text(G),p.inner_text(G)[:200]); x.ctx.close()
+        # three pictures that belong to no character don't make her "experienced"
+        pics=[dict(id=f'z{i}',user_id='u1',title='t',category='x',character_id=None,picture_path='pp',video_path=None,created_at='2026-12-12T00:00:00Z') for i in range(3)]
+        x=P(b,phone,base(characters=[C('c1','Ama')],shoot_list=pics)); p=x.p; W(.9)
+        ok(tag+'unrelated pictures: still offered the guide',p.locator(G+' button',has_text='Yes, guide me').is_visible()); x.ctx.close()
+        mine=[dict(p_,character_id='c1') for p_ in pics]
+        x=P(b,phone,base(characters=[C('c1','Ama')],shoot_list=mine)); p=x.p; W(.9)
+        ok(tag+'3 pictures of her finished character: normal Home',not p.locator(G).is_visible()); x.ctx.close()
+        # character lookup fails: normal Home, not a wrong step
+        x=P(b,phone,base(characters=[C('c1','Ama')]),fail=['characters'],ls={'dc_first_v1_u1_mode':'active'}); p=x.p; W(.9)
+        ok(tag+'character lookup fails: normal Home',not p.locator(G).is_visible() and p.locator('#homeDc .doors').is_visible()); x.ctx.close()
+        # the bar keeps trying after a blip
+        x=P(b,phone,base(),ls={'dc_first_v1_u1_mode':'active'}); p=x.p; W(.6); x.ev("FAIL.add('shoot_list');location.hash='#builder'"); W(.8)
+        x.ev("FAIL.clear();DB.characters.push({id:'n1',user_id:'u1',name:'Zara',lock:'A woman.',status:'kept',sheet_path:'s',face_path:'f',created_at:'2026-12-17',updated_at:'2026-12-17T00:00:00Z'})"); W(16.5)
+        ok(tag+'bar recovers after a failed check','Step done' in p.inner_text('#firstBar')); x.ctx.close()
+        # another member on the same browser: her guide doesn't follow his choices or show his characters
+        x=P(b,phone,base(characters=[C('c1','Ama')]),ls={'dc_first_v1_u1_mode':'studio'}); p=x.p; W(.8)
+        ok(tag+'member 1 skipped: normal Home',not p.locator(G).is_visible())
+        x.ev("sessionStorage.T_UID='u2'"); p.reload(); p.wait_for_selector('#app:not([hidden])'); W(1)
+        ok(tag+"member 2 on the same browser: her own guide, not member 1's characters",p.locator(G).is_visible() and 'Ama' not in p.inner_text(G) and 'Create my first character' in p.inner_text(G),p.inner_text(G)[:200] if p.locator(G).is_visible() else 'hidden'); x.ctx.close()
         # Classroom tells her which Module 1 lesson comes first
         x=P(b,phone,base(),hash='#classroom'); p=x.p; W(.5); x.ev("crOpen=0;crDraw()"); W(.3); t=p.inner_text('#crMod')
         ok(tag+'Classroom: character lesson marked start here','start here · lesson 2' in t.lower() and 'when the studio asks · lesson 1' in t.lower(),t[:200]); x.ctx.close()
