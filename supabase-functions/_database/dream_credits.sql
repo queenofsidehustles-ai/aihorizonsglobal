@@ -267,3 +267,6 @@ returns boolean language sql security definer set search_path = public as $$
                where u.id = p_user and a.added_at < (select own_key_until from credit_settings where id = 1))
 $$;
 revoke all on function public.credits_own_key_ok(uuid) from public, anon, authenticated;
+
+-- The server (service role) runs all of these.
+grant execute on function public.credits_hold(uuid, uuid, int, text), public.credits_settle(uuid, int, numeric), public.credits_release(uuid, text), public.credits_buy(uuid, text, text, text, int, int, int, int), public.credits_refund(text, text), public.credits_wallet(uuid), public.credits_user_by_email(text), public.credits_own_key_ok(uuid), public.credits_money(timestamptz, timestamptz), public.credits_adjust(text, int, text) to service_role;
