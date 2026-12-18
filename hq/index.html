@@ -3054,7 +3054,7 @@ function walOpen(note){
     const grid=el("div","wal-packs"); (wal.packs||[]).forEach(pk=>{ const b=el("button","wal-pack"+(/popular/i.test(pk.tag||"")?" pop":"")); b.type="button";
       if(pk.tag) b.append(el("span","tag",pk.tag));
       const clips=pr&&pr.per_second&&pr.per_second[5] ? Math.floor(pk.credits/pr.per_second[5]) : 0;
-      b.append(el("div","cr",pk.name), el("div","amt","$"+(pk.price_cents/100).toFixed(0)), el("div","cr",walFmt(pk.credits)+" credits"), el("small",null,clips?"about "+clips+" clips or "+walFmt(Math.floor(pk.credits/(pr.gpt||10)))+" pictures":""));
+      b.append(el("div","cr",pk.name), el("div","amt","$"+(pk.price_cents/100).toFixed(0)), el("div","cr",walFmt(pk.credits)+" credits"), el("small",null,clips?"about "+clips+" five-second clips or "+walFmt(Math.floor(pk.credits/(pr.gpt||10)))+" best pictures":""));
       b.onclick=()=>walBuy(pk,b,close); grid.append(b); }); box.append(grid);
     box.append(el("p","tiny","One-time packs. No subscription. Secure checkout by Stripe."+(wal.test?" TEST SITE: the host gets a pretend pack, no card.":"")));
     // How she pays: credits, or her own kie.ai key if she has one
@@ -3082,9 +3082,12 @@ function walPrices(){ if(walObs || !wal.prices) return; const pm=Number(wal.pric
   const fix=t=>{ let u=t;
     u=u.replace(/(less than|under) 1¢/gi,(m,w)=>w+" 1 credit").replace(/\babout \$(\d+(?:\.\d+)?)/g,(m,d)=>"about "+word(Math.ceil(Number(d)*100*vm)));
     u=u.replace(/(\d+(?:\.\d+)?)¢/g,(m,d)=>word(cr(Number(d))));
-    u=u.replace(/ of your kie\.ai credits/g,"").replace(/,? (?:paid )?(?:to|on|from) your (?:own )?kie\.ai (?:key|account|credits)/g," from your credits").replace(/paid to kie\.ai(?: on your own account, never to us)?/g,"from your credits").replace(/ on your kie\.ai key/g," from your credits");
+    u=u.replace(/It uses your own kie\.ai key[^.]*\.(?: No key yet\?[^)]*\)\.?)?/g,"Paid with your Dream Cast credits.").replace(/ ?Once it starts, kie\.ai has it and we can't promise the money back\./g," If it doesn't work, your credits come back.")
+    .replace(/ ?kie\.ai normally refunds clips that fail; your kie\.ai log shows every charge\./g," If a clip fails, your credits come back.").replace(/ ?Prices are what kie\.ai charged in our tests and can change[^.]*\./g," The exact cost shows when it's done.")
+    .replace(/Paid (?:to kie\.ai, never to us|on your kie\.ai account)/g,"Paid with your credits").replace(/[Ff]rom your kie\.ai account/g,m=>m[0]==="F"?"From your credits":"from your credits").replace(/ · your kie\.ai account/g," · from your credits").replace(/your (?:own )?kie\.ai account/g,"your credits").replace(/ on your own kie\.ai key/g," with your credits")
+    .replace(/ of your kie\.ai credits/g,"").replace(/,? (?:paid )?(?:to|on|from) your (?:own )?kie\.ai (?:key|account|credits)/g," from your credits").replace(/paid to kie\.ai(?: on your own account, never to us)?/g,"from your credits").replace(/ on your kie\.ai key/g," from your credits");
     return u; };
-  const walk=root=>{ if(!root) return; if(root.nodeType===3){ if(/¢|kie\.ai (?:key|account|credits)|paid to kie|about \$/.test(root.nodeValue)){ const p=root.parentNode; if(p && !p.closest("[data-nocredit],script,style,textarea,input")){ const v=fix(root.nodeValue); if(v!==root.nodeValue) root.nodeValue=v; } } return; }
+  const walk=root=>{ if(!root) return; if(root.nodeType===3){ if(/¢|kie\.ai|about \$/.test(root.nodeValue)){ const p=root.parentNode; if(p && !p.closest("[data-nocredit],script,style,textarea,input")){ const v=fix(root.nodeValue); if(v!==root.nodeValue) root.nodeValue=v; } } return; }
     if(root.nodeType!==1 || root.matches("script,style,textarea,[data-nocredit]")) return; const tw=document.createTreeWalker(root, NodeFilter.SHOW_TEXT); const list=[]; while(tw.nextNode()) list.push(tw.currentNode); list.forEach(walk);
     if(root.querySelectorAll) root.querySelectorAll("[title]").forEach(e=>{ if(/¢/.test(e.title)) e.title=fix(e.title); }); };
   walk(document.body);
