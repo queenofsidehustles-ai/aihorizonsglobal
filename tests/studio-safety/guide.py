@@ -97,6 +97,17 @@ with sync_playwright() as pw:
         ok(tag+'member 1 skipped: normal Home',not p.locator(G).is_visible())
         x.ev("sessionStorage.T_UID='u2'"); p.reload(); p.wait_for_selector('#app:not([hidden])'); W(1)
         ok(tag+"member 2 on the same browser: her own guide, not member 1's characters",p.locator(G).is_visible() and 'Ama' not in p.inner_text(G) and 'Create my first character' in p.inner_text(G),p.inner_text(G)[:200] if p.locator(G).is_visible() else 'hidden'); x.ctx.close()
+        # step 3 lands on the video box (open, the simple clip in view) and stays open when the page redraws
+        pic=dict(id='p9',user_id='u1',title='Rooftop',category='Lifestyle',character_id='c1',picture_path='pp',video_path=None,created_at='2026-12-12T00:00:00Z')
+        x=P(b,phone,base(characters=[C('c1','Ama')],shoot_list=[pic]),ls={'dc_first_v1_u1_mode':'active'}); p=x.p; W(.9)
+        top=x.ev("document.querySelector('#firstExperience .first-actions .btn:not(.ghost)').getBoundingClientRect().bottom")
+        ok(tag+'the main button is on the first screen',top < x.ev("innerHeight"),top)
+        p.locator(G+' button',has_text='Turn my picture into a video').click(); W(1.6)
+        ok(tag+'step 3: video box open on her picture',x.ev("!!document.querySelector('#cf-p9 details.mv[open]') && !!document.querySelector('#cf-p9 details.mv-quick[open]')"))
+        x.ev("castDraw(true)"); W(.4)
+        ok(tag+'step 3: box stays open after the page redraws',x.ev("!!document.querySelector('#cf-p9 details.mv[open]')"))
+        ok(tag+'step 3: no pull to Tap & Go or wrong tip on her page',p.locator('.ca-draft').count()==0 and not p.locator('#dmHint').is_visible())
+        x.ctx.close()
         # Classroom tells her which Module 1 lesson comes first
         x=P(b,phone,base(),hash='#classroom'); p=x.p; W(.5); x.ev("crOpen=0;crDraw()"); W(.3); t=p.inner_text('#crMod')
         ok(tag+'Classroom: character lesson marked start here','start here · lesson 2' in t.lower() and 'when the studio asks · lesson 1' in t.lower(),t[:200]); x.ctx.close()

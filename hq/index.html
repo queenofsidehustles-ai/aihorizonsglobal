@@ -673,7 +673,7 @@ details.rd-step>summary,details.rd-more>summary{cursor:pointer;min-height:44px;d
 #firstExperience .first-actions .btn{max-width:100%;white-space:normal;min-height:44px}
 #firstExperience .first-note{display:grid;grid-template-columns:40px minmax(0,1fr);gap:10px;align-items:start;padding:12px;border:1px solid var(--line);border-radius:12px;line-height:1.55;background:rgba(143,26,95,.04)}
 #firstExperience .first-av{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-size:20px;background:linear-gradient(135deg,#7a0f55,#a81f6e)}
-#firstExperience .first-free{margin:10px 0 0}#firstExperience .first-actions+p{margin-top:14px}#firstExperience .first-free[hidden]{display:none}
+#firstExperience .first-free{margin:10px 0 0}#firstExperience .first-actions+p{margin-top:14px}#firstExperience .first-top{margin:10px 0 16px}#firstExperience .first-top .first-actions{margin-top:12px}#firstExperience .first-free[hidden]{display:none}
 #firstExperience progress{width:100%;height:10px;accent-color:var(--neon)}
 .first-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:0 0 14px;padding:10px 14px;border:1px solid var(--line);border-left:4px solid var(--neon);border-radius:12px;background:var(--panel);color:var(--fg);font-size:15px;line-height:1.4}
 .first-bar[hidden]{display:none}.first-bar span{flex:1 1 220px}.first-bar .btn{min-height:44px;white-space:normal}
@@ -6172,13 +6172,11 @@ async function firstGuide(seq){
   $("homeSub").textContent="Let's make your first creation together, one step at a time.";
   out.replaceChildren(el("span","door-k","Your guided path"),el("h2",null,step===4?"🎉 Your first video is complete!":"Step "+(step+1)+" of 4: "+FIRST_STEPS[step][0]));
   const label=el("p","tiny",step+" of 4 steps complete"), prog=el("progress");prog.max=4;prog.value=step;prog.setAttribute("aria-label","Guided path: "+step+" of 4 steps complete");
-  out.append(label,prog);
   const list=el("div","first-guide");
-  FIRST_STEPS.forEach(([title,desc],i)=>{const item=el("div","first-step"+(i===step?" now":i<step?" done":""));if(i===step)item.setAttribute("aria-current","step"); const text=el("div");text.append(el("b",null,title),el("small",null,(i<step?"Done · ":"")+desc));item.append(el("span","first-num",i<step?"✓":String(i+1)),text);list.append(item);});
-  out.append(list);
-  const note=el("div","first-note"), actions=el("div","first-actions");
-  const say=t=>{ const av=el("span","first-av","🎬"); av.setAttribute("aria-hidden","true"); const body=el("div"); body.append(el("b",null,"Dramatina"),el("div",null,t)); note.append(av,body); out.append(note); };
-  const free=()=>{ const f=el("p","tiny first-free"); f.id="firstFree"; out.append(f); firstFreeDraw(); };
+  FIRST_STEPS.forEach(([title,desc],i)=>{const item=el("div","first-step"+(i===step?" now":i<step?" done":""));if(i===step)item.setAttribute("aria-current","step"); const text=el("div");text.append(el("b",null,title)); if(i===step) text.append(el("small",null,desc));item.append(el("span","first-num",i<step?"✓":String(i+1)),text);list.append(item);});
+  const note=el("div","first-note"), actions=el("div","first-actions"), top=el("div","first-top");
+  const say=t=>{ const av=el("span","first-av","🎬"); av.setAttribute("aria-hidden","true"); const body=el("div"); body.append(el("b",null,"Dramatina"),el("div",null,t)); note.append(av,body); top.append(note); };
+  const free=()=>{ const f=el("p","tiny first-free"); f.id="firstFree"; top.append(f); };
   if(step===0){
     const k=firstKeyState();
     say(c?"Your character is saved. Finish the character sheet so her face stays the same in every picture."
@@ -6199,7 +6197,7 @@ async function firstGuide(seq){
     const needKey=(()=>{ try{ return !kieKeyGet(); }catch(e){ return true; } })();
     say(needKey?"Your picture is saved. Now let's turn it into a video! Videos aren't free: they use your own kie.ai key, and you pay kie.ai directly. Set it up once (it stays on this device). You'll see the price before anything is made.":"Your picture is saved. Now let's turn it into a video! You'll see the price before anything is made, paid to kie.ai.");
     if(needKey) actions.append(keyBtn(false));
-    actions.append(btn("Turn my picture into a video →",()=>castGo(c.id,{move:picture.id}),needKey));
+    actions.append(btn("Turn my picture into a video →",()=>castGo(c.id,{move:picture.id,quick:true}),needKey));
   }else if(step===3){
     say("Your video is ready! Save it to your device, then tap I've saved my video.");
     const save=btn("⬇ Save my video",()=>{}); actions.append(save);
@@ -6210,7 +6208,7 @@ async function firstGuide(seq){
     actions.append(btn("Open my creative studio →",()=>{firstWrite(uid,"mode","done");show(false);viewApply();homeNext();}));
   }
   if(step<4)actions.append(btn("I already know my way around",leave,true));
-  out.append(actions);
+  top.append(actions); out.append(top,label,prog,list); firstFreeDraw(); // what to do now comes first; the four steps sit underneath
   if(step<4)out.append(el("p","tiny","Each step saves as you go. Come back to Home any time, or tap Back to my guide at the top of any page."));
   return true;
 }
@@ -6334,7 +6332,7 @@ function initBuilder(){
 
 // ---------- My cast: one home for every character, and one page for each ----------
 // Small round faces are cut once, kept on this device and reused everywhere, so lists open fast.
-let castOpenId=null, castJump=null, castQ="", castKind="all", castSer="", castSort="az", castShoots=null, castCost={}, castSeq=0;
+let castKeep=null, castOpenId=null, castJump=null, castQ="", castKind="all", castSer="", castSort="az", castShoots=null, castCost={}, castSeq=0;
 const castKindOf = c => isToon(c.lock) ? "k" : isMan(c.lock||"") ? "m" : "w";
 const byName = (a,b) => String(a.name).localeCompare(String(b.name), undefined, {sensitivity:"base", numeric:true});
 const thBusy = {}, thLine = []; let thOn = 0;
@@ -6463,7 +6461,7 @@ function castOne(box, c, fresh){
     B("🎬 Make a clip",()=>castClip(c,pics,him));
     B("📖 Put "+him+" in a story",()=>{ sr.cur=null; sr.ch=SR_DEF(); if(toon) sr.ch.genre=[SR_KIDS]; sr.idea="Starring "+c.name+". "; sr.view="s1"; sr.keep=true; location.hash="#story"; toast(c.name+" is in your story idea. Finish the idea or just tap your choices."); });
   }
-  if(!draft && !toon && castShoots && !pics.some(x=>x.video_path)){ const d=el("div","ca-draft"); d.append(el("b",null,c.name+" is ready! "), el("span",null,"What would you like to do with "+him+"? ")); const r=el("div","row"); const a=el("button","btn","🎬 Make "+(pics.length?"a":"my first")+" video"); a.type="button"; a.onclick=()=>readyWith(c.id); r.append(a); d.append(r); R.append(d); }
+  if(!draft && !toon && castShoots && !pics.some(x=>x.video_path) && !(window.firstGuideOn && window.firstGuideOn())){ const d=el("div","ca-draft"); d.append(el("b",null,c.name+" is ready! "), el("span",null,"What would you like to do with "+him+"? ")); const r=el("div","row"); const a=el("button","btn","🎬 Make "+(pics.length?"a":"my first")+" video"); a.type="button"; a.onclick=()=>readyWith(c.id); r.append(a); d.append(r); R.append(d); }
   const edit=B("✏️ Change the look",()=>castEdit(c),1); if(draft) edit.hidden=true; R.append(act);
   R.append(vcRow(c));
   const more=el("details","ca-more"); more.append(el("summary",null,"⋯ More")); const mr=el("div","row"); more.append(mr);
@@ -6481,7 +6479,10 @@ function castOne(box, c, fresh){
   else { const g=el("div","mc-grid ca-mc"), per={}, seen={}; pics.forEach(x=>{ per[x.title]=(per[x.title]||0)+1; }); [...pics].reverse().forEach(x=>{ seen[x.id]=(seen["#"+x.title]=(seen["#"+x.title]||0)+1); }); pics.forEach(x=>g.append(mcFig(x,{ pre:"cf-", cost:castCost, who:c, ver:per[x.title]>1?" · version "+seen[x.id]+" of "+per[x.title]:"", reload:castLoad }))); p.append(g); }
   box.append(p);
   if(!again) scrollTo({top:0}); else scrollTo({top:y});
-  if(castJump && fresh){ const j=castJump; castJump=null; const f=$("cf-"+j.move); if(f){ const m=f.querySelector("details.mv"); if(m) m.open=true; setTimeout(()=>{ f.scrollIntoView({behavior:"smooth",block:"start"}); flash(f); },200); } }
+  if(castJump && fresh && $("cf-"+castJump.move)){ castKeep={...castJump, until:Date.now()+15000, done:false}; castJump=null; }
+  // The page can redraw a moment after it opens; keep the box she was sent to open, and scroll to it once.
+  if(castKeep && Date.now()<castKeep.until){ const j=castKeep, f=$("cf-"+j.move); if(f){ const m=f.querySelector("details.mv"); if(m) m.open=true; const q=j.quick && f.querySelector("details.mv-quick"); if(q) q.open=true;
+    if(!j.done){ j.done=true; setTimeout(()=>{ const to=(q&&[...q.querySelectorAll("button")].find(b=>/^Silent/.test(b.textContent)))||q||f; to.scrollIntoView({behavior:"smooth",block:"center"}); flash(to); },300); } } } else castKeep=null;
 }
 // ---- Expression pack: 25 pictures of one character (8 face angles, 9 expressions, 8 full-body), on her own kie.ai key.
 // Scene pictures in the Story Room then add the one that fits the scene, so the face stays the same.
@@ -6961,7 +6962,7 @@ body.dm-open #dmRing,body.dm-open #dmHint,body.dm-touring #dmRing,body.dm-tourin
       {find:()=>q(".sb-step-h"), text:"Three questions: where she is, what she's doing, what she's wearing. Only the place is needed."},
       {find:()=>q("button","Surprise me"), text:"No idea yet? 🎲 Surprise me fills everything in."},
       {find:()=>q("button","Make my picture"), text:"Tap ✨ Make my picture. 💰 is cheaper, ✨ is best. Your picture shows right here, with 🎬 Make it move under it."},
-      {find:()=>q(".pics-sw button","Outfit swap"), text:"Saw an outfit you love? 👗 Outfit swap puts it on your character. Want it all done for you? Go to ✨ Tap & Go videos. Got a brand deal? UGC Brief is on the My Products page."}
+      {find:()=>q(".pics-sw button","Outfit swap"), get text(){ return "Saw an outfit you love? 👗 Outfit swap puts it on your character."+(window.firstGuideOn && window.firstGuideOn() ? "" : " Want it all done for you? Go to ✨ Tap & Go videos. Got a brand deal? UGC Brief is on the My Products page."); }}
     ]},
     creations:{title:"My creations", steps:()=>[
       {find:()=>q("button","Everything"), text:"All your pictures and clips live here. Tap Clips only to see just the videos."},
@@ -7460,7 +7461,7 @@ body.dm-open #dmRing,body.dm-open #dmHint,body.dm-touring #dmRing,body.dm-tourin
   function gRefresh(){
     const k=gKey();
     const onStudio = document.body.classList.contains("dc") || (page()==="home" && document.body.classList.contains("only-dc"));
-    if(guideOff || !AUTO_TOUR[page()] || !onStudio || document.body.classList.contains("dm-open") || document.body.classList.contains("dm-touring") || document.hidden || document.querySelector(".vc-ov") || (page()==="home" && $("goalAsk") && !$("goalAsk").hidden)){ gHide(); return; } // the one question on Home goes first
+    if(guideOff || !AUTO_TOUR[page()] || !onStudio || document.body.classList.contains("dm-open") || document.body.classList.contains("dm-touring") || document.hidden || document.querySelector(".vc-ov") || (page()==="home" && $("goalAsk") && !$("goalAsk").hidden) || (page()==="cast" && window.firstGuideOn && window.firstGuideOn())){ gHide(); return; } // the one question on Home goes first
     if(k!==gLastKey){ if(/^(story|ready):/.test(k)) gState[k]={i:0}; gLastKey=k; }
     const steps=gSteps(); const st=gState[k]||(gState[k]={i:0});
     let i=st.i, el=null; while(i<steps.length){ const sp=steps[i]; let d=false; try{ d=!!(sp.done && sp.done()); }catch(e){} if(!d){ el=sp.find(); if(el) break; } i++; }
