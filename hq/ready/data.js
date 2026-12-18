@@ -594,7 +594,7 @@ list: [
   ends:["Rests the chin on one hand, sun on the face, and smiles at the camera.","Raises the juice glass to the empty chair, then to the camera, and laughs.","Leans back, sun on the face, and lets out a slow happy sigh at the camera."],
   s:"cutlery, glass, birds, soft chatter",
   ex:["m:e6dc5df9"] },
-{ id:"meal-prep", t:"Meal Prep Sunday", e:"🥗", c:"food", d:"A whole week of colorful lunches in 16 seconds. So satisfying.",
+{ id:"meal-prep", t:"Meal Prep Sunday", e:"🥗", c:"food", d:"A whole week of colorful lunches in 15 seconds. So satisfying.",
   wear:["casual"], men:["casual"],
   settings:["a white kitchen with a long marble island and a row of clear glass containers","a warm wood kitchen with green plants and a row of clear glass containers","a small modern kitchen with gray cabinets and a row of clear glass containers"],
   time:"day", light:"day", cam:"table", mood:"happy",

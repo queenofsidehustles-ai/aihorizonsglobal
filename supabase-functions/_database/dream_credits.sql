@@ -346,3 +346,6 @@ update public.credit_settings set video_markup = 2.0 where id = 1;
 alter table public.make_jobs add column if not exists stage text;
 alter table public.make_jobs add column if not exists stage_data jsonb;
 alter table public.make_jobs add column if not exists stage_credits numeric not null default 0;
+
+-- Dec 18: Tap & Go back on Seedance (Veo looked softer); it has its own markup so it stays at 93 credits.
+alter table public.credit_settings add column if not exists ready_markup numeric not null default 1.5;

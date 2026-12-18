@@ -26,10 +26,10 @@ import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { askKie, WHY } from "../_shared/kie_ai.ts";
 import { cast } from "./cast.ts";
 import { film } from "./film.ts";
-import { cleanShots, FACE_ASK, faceBox, outfitPrompt, READY_CAT, READY_EXTEND_KIE, READY_VEO, readyClipPrompt, readyExtendPrompt, readyStartPrompt, shootPrompt } from "./ready.ts";
+import { cleanShots, FACE_ASK, faceBox, outfitPrompt, READY_CAT, READY_EXTEND_KIE, READY_MODEL, READY_VEO, readyClipPrompt, readyExtendPrompt, readyPrompt, shootPrompt } from "./ready.ts";
 import { dayStart, LIMITS, mayGo, pocket, PRICE } from "./pocket.ts";
 import { finishWords, readFinish, wantsOriginal } from "../_shared/styling.ts";
-import { balance as walletBalance, charEngine, charPrices, clipKie, packBack, packUse, hold, holdFor, KIE_EST, NOCREDITS, picKie, POOL_LOW, price as creditPrice, prices as creditPrices, release, settings as creditSettings, settle, watchPool } from "../_shared/wallet.ts";
+import { balance as walletBalance, readyPrice, charEngine, charPrices, clipKie, packBack, packUse, hold, holdFor, KIE_EST, NOCREDITS, picKie, POOL_LOW, price as creditPrice, prices as creditPrices, release, settings as creditSettings, settle, watchPool } from "../_shared/wallet.ts";
 import { isKid, kidChange, kidMove, kidProblem, KIDS_WHY, kidScene, kidSheet, kidsOpen, kidTryOn } from "../_shared/kids.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
@@ -587,11 +587,9 @@ ${JSON.stringify(PICKS)}`}`;
         prod = mine?.image_path ? await signed("scene-pictures", mine.image_path) : null;
         if (!prod) return out({ error: "Add a photo of this product first." });
       }
-      // Veo, in three steps (see ready.ts): the start photo first. The check action films and extends it.
-      const plan = { faces: faces.length, looks: 1, place, shots, sounds: clip(a.sounds, 200) || "natural room sound", product: !!prod };
-      model = EDIT_MODEL; prompt = readyStartPrompt(plan);
-      input = { prompt, image_urls: [...faces, worn[0], ...(prod ? [prod] : [])], output_format: "png", aspect_ratio: "9:16" };
-      job.stage = "pic"; job.stage_data = plan; job.stage_credits = 0;
+      // Seedance with her face close-ups and outfit as references, one 15-second pass. (A Veo version was tried Dec 18 and looked softer: see ready.ts.)
+      model = READY_MODEL; prompt = readyPrompt({ faces: faces.length, looks: worn.length, place, shots, sounds: clip(a.sounds, 200) || "natural room sound", product: !!prod });
+      input = { prompt, reference_image_urls: [...faces, ...worn, ...(prod ? [prod] : [])], aspect_ratio: "9:16", resolution: "720p", duration: 15, generate_audio: true };
       job.title = clip(a.title, 120) || "Ready-made video"; job.category = READY_CAT; job.source_path = paths[paths.length - 1];
       job.changes = clip(a.moment, 60) || null; job.scene = `${place}. ${shots.join(" ")}`.slice(0, 3900);
     } else if (mode === "try_on") {
@@ -729,6 +727,7 @@ ${JSON.stringify(PICKS)}`}`;
         if (part === "pack") { need = cp; job.credit_flat = cp; what = `New character: ${c.name}`; }
         else if (part === "redo" || part === "sheet") need = 0; // included in her character's price
       }
+      if (mode === "ready") { job.credit_flat = readyPrice(CS, est); need = Math.ceil(job.credit_flat as number * 1.5); } // Tap & Go: its own markup, fixed price
       if (need > 0) {
         const left = await hold(db, uid, String(job.id), need, what);
         if (left < 0) await packBack(db, uid, (job.character_id as string) ?? null, (job.credit_part as string) ?? null, String(job.id));
@@ -927,7 +926,7 @@ ${JSON.stringify(PICKS)}`}`;
     const { error: fe } = await db.from("make_jobs").update({ status: "done", error: null, claimed_at: null, result_path: path, shoot_id: shootId, credits: used, updated_at: new Date().toISOString() }).eq("id", jid);
     if (fe) return later("record", fe.message);
     if (j.paid_with === "credits") {
-      await settle(db, CS, jid, j.mode === "move" || j.mode === "ready" ? "video" : "picture", used, j.credit_flat);
+      await settle(db, CS, jid, j.mode === "move" || j.mode === "ready" ? "video" : "picture", used, j.mode === "ready" && CS && used ? readyPrice(CS, used) : j.credit_flat);
       const bal = await kie(HOST_KEY, "/chat/credit"); if (bal.code === 200) await watchPool(db, CS, Number(bal.data));
     }
     return done();
