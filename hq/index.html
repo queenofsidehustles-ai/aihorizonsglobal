@@ -754,7 +754,6 @@ details.rd-step>summary,details.rd-more>summary{cursor:pointer;min-height:44px;d
     <a href="#team" data-view="team" class="biznav"><span class="ic">◈</span>My AI Team</a>
     <a href="#kit" data-view="kit" class="biznav"><span class="ic">▣</span>Team Installer</a>
     <div class="navlbl dc">Dream Cast · learn &amp; create</div>
-    <a href="#classroom" data-view="classroom" class="dcnav"><span class="ic">🎓</span>Classroom</a>
     <a href="#keys" data-keys class="dcnav"><span class="ic">🔑</span>My keys<small id="keysNavSt"></small></a>
     <div class="navlbl dc">Create</div>
     <a href="#cast" data-view="cast" data-views="cast builder" class="dcnav"><span class="ic">🎭</span>My cast</a>
@@ -768,6 +767,7 @@ details.rd-step>summary,details.rd-more>summary{cursor:pointer;min-height:44px;d
     <div class="navlbl" id="navHelp">Help &amp; extras</div>
     <a href="#community" data-view="community"><span class="ic">💬</span>Community</a>
     <a href="#help" data-view="help"><span class="ic">?</span>Help desk</a>
+    <a href="#classroom" data-view="classroom" class="dcextra"><span class="ic">🎓</span>Classroom</a>
     <a href="#dckit" data-view="dckit" class="dcextra"><span class="ic">🔌</span>Connect ChatGPT &amp; Claude</a>
     <a href="#store" data-view="store"><span class="ic">⬡</span>Add-on store</a>
     <details class="navgrp" id="adminNav" hidden><summary><span class="ic">🔒</span><span id="adminNavT">Admin</span></summary><div class="navsub">
@@ -6117,6 +6117,21 @@ function firstProgress(chars, rows, preferred, saved){
   return {c,picture,video,step:!characterReady?0:!picReady?1:!videoReady?2:!downloaded?3:4};
 }
 async function firstRows(uid){ const r=await sb.from("shoot_list").select("id,title,character_id,picture_path,video_path,created_at").eq("user_id",uid).not("picture_path","is",null).order("created_at",{ascending:false}).limit(200); if(r.error) throw r.error; return r.data||[]; }
+// The 2-minute "make your first video" walkthrough. It opens by itself once, the first time her guide shows.
+function firstVideo(){
+  if($("firstVid")) return; const back=document.activeElement;
+  const wrap=el("div","fv-wrap"); wrap.id="firstVid"; wrap.setAttribute("role","dialog"); wrap.setAttribute("aria-modal","true"); wrap.setAttribute("aria-label","Watch: make your first video");
+  const box=el("div","fv-box"), h=el("div","fv-head"); h.append(el("b",null,"🎬 Watch: make your first video (2 min)"));
+  const x=el("button","fv-x","✕"); x.type="button"; x.setAttribute("aria-label","Close the video"); h.append(x);
+  const v=document.createElement("video"); v.controls=true; v.playsInline=true; v.preload="metadata"; v.src="media/first-video.mp4"; v.poster="media/first-video.jpg";
+  const go=el("button","btn","Got it, let's start →"); go.type="button";
+  const foot=el("div","fv-foot"); foot.append(el("span","tiny","Watch again any time: tap Dramatina, or ▶ Watch how on Home."),go);
+  box.append(h,v,foot); wrap.append(box); document.body.append(wrap);
+  const close=()=>{ try{v.pause();}catch(e){} wrap.remove(); document.removeEventListener("keydown",esc); try{ back&&back.focus&&back.focus(); }catch(e){} };
+  const esc=e=>{ if(e.key==="Escape") close(); }; document.addEventListener("keydown",esc);
+  x.onclick=close; go.onclick=close; wrap.onclick=e=>{ if(e.target===wrap) close(); }; go.focus();
+}
+window.firstVideo=firstVideo;
 function firstOn(){ return !!(me && hqView==="dc" && firstRead(me.id,"mode")==="active"); }
 window.firstGuideOn=firstOn;
 // What she can make right now: "key" (her own kie.ai key, she sees the price first), "checking" (we don't know yet: promise
@@ -6208,7 +6223,10 @@ async function firstGuide(seq){
     actions.append(btn("Open my creative studio →",()=>{firstWrite(uid,"mode","done");show(false);viewApply();homeNext();}));
   }
   if(step<4)actions.append(btn("I already know my way around",leave,true));
-  top.append(actions); out.append(top,label,prog,list); firstFreeDraw(); // what to do now comes first; the four steps sit underneath
+  if(step<4 && firstRead(uid,"intro")!=="seen"){ firstWrite(uid,"intro","seen"); setTimeout(()=>{ if(firstOn() && curPane==="home") firstVideo(); },400); }
+  top.append(actions);
+  if(step<4){ const w=el("button","first-watch","▶ Watch how it works (2 min)"); w.type="button"; w.onclick=firstVideo; top.append(w); }
+  out.append(top,label,prog,list); firstFreeDraw(); // what to do now comes first; the four steps sit underneath
   if(step<4)out.append(el("p","tiny","Each step saves as you go. Come back to Home any time, or tap Back to my guide at the top of any page."));
   return true;
 }
@@ -6658,12 +6676,12 @@ boot();
 })();
 </script>
 <nav class="dcbar" id="dcBar" aria-label="Quick links">
-  <a href="#classroom" data-v="classroom"><span class="bi">🎓</span>Lessons</a>
   <a href="#keys" data-v="keys" data-keys><span class="bi">🔑</span>Keys</a>
   <a href="#cast" data-v="cast builder"><span class="bi">🎭</span>My cast</a>
   <a href="#ready" data-v="ready"><span class="bi">✨</span>Tap&amp;Go</a>
   <a href="#scenes" data-v="drops scenes"><span class="bi">📸</span>Pictures</a>
   <a href="#creations" data-v="creations series"><span class="bi">🎬</span>Creations</a>
+  <a href="#classroom" data-v="classroom"><span class="bi">🎓</span>Lessons</a>
   <a href="#myproducts" data-v="myproducts products viral"><span class="bi">📦</span>Products</a>
   <button type="button" id="dcTop"><span class="bi">⬆️</span>Top</button>
 </nav>
@@ -6821,6 +6839,8 @@ body.dm-open #dmFab,body.dm-touring #dmFab{display:none}
 .dm-head b{font-size:17px;display:block}.dm-head small{opacity:.85;font-size:12.5px}
 .dm-x{margin-left:auto;background:rgba(255,255,255,.15);border:0;color:#fff;width:34px;height:34px;border-radius:50%;font-size:18px;cursor:pointer}
 .dm-sec{padding:14px 16px;border-bottom:1px solid #f0e8ed}
+#firstExperience .first-watch{border:0;background:none;color:#8f1a5f;font:600 14px system-ui;text-decoration:underline;cursor:pointer;padding:10px 0 0;min-height:44px}
+.fv-wrap{position:fixed;inset:0;z-index:9000;background:rgba(30,8,26,.72);display:flex;align-items:center;justify-content:center;padding:16px}.fv-box{background:#fff;border-radius:18px;max-width:980px;width:100%;max-height:calc(100vh - 32px);overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.35)}.fv-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px;color:#4a1240}.fv-x{border:0;background:#8f1a5f;color:#fff;width:40px;height:40px;border-radius:50%;font-size:18px;cursor:pointer}.fv-box video{display:block;width:100%;aspect-ratio:16/9;background:#000}.fv-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px}
 .dm-k{font-family:var(--mono);font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:#8f1a5f;margin-bottom:8px}
 .dm-btn{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:11px 12px;margin:0 0 8px;border-radius:12px;border:1.5px solid #e6dbe2;background:#fff;color:#241a2b;font:600 15px/1.3 system-ui;cursor:pointer}
 .dm-btn:hover{border-color:#a81f6e}
@@ -7123,7 +7143,10 @@ body.dm-open #dmRing,body.dm-open #dmHint,body.dm-touring #dmRing,body.dm-tourin
     if(P.tours && P.tours.length){ const s=mk("div","dm-sec"); s.append(mk("div","dm-k","Show me step by step"));
       P.tours.forEach(k=>{ const b=mk("button","dm-btn go"); b.type="button"; const sp=mk("span"); sp.append(mk("span",null,"👆 "+TOURS[k].title), mk("small",null,"I'll light up each thing to tap")); b.append(sp); b.onclick=()=>startTour(k); s.append(b); });
       box.append(s); }
-    if(P.lessons.length){ const s=mk("div","dm-sec"); s.append(mk("div","dm-k","Watch how")); P.lessons.forEach(id=>{ const b=lessonBtn(id); if(b) s.append(b); });
+    { const s=mk("div","dm-sec"); s.append(mk("div","dm-k","Watch how"));
+      const fv=mk("button","dm-btn"); fv.type="button"; fv.id="dmFirstVid"; fv.innerHTML="<span aria-hidden='true'>▶</span>"; const fs=mk("span"); fs.append(mk("span",null,"Make your first video"), mk("small",null,"2 min · start here")); fv.append(fs);
+      fv.onclick=()=>{ closePanel(); if(typeof window.firstVideo==="function") window.firstVideo(); }; s.append(fv);
+      P.lessons.forEach(id=>{ const b=lessonBtn(id); if(b) s.append(b); });
       const all=mk("a","dm-tiny","All 13 lessons in your Classroom →"); all.href="#classroom"; all.onclick=closePanel; s.append(all); box.append(s); }
     const s=mk("div","dm-sec"); s.style.borderBottom="0"; s.append(mk("div","dm-k","Ask me"));
     const chips=mk("div","dm-chips"); (STARTERS[page()]||["What do I do on this screen?"]).forEach(q=>{ const c=mk("button",null,q); c.type="button"; c.onclick=()=>{ $("dmQ").value=q; ask(); }; chips.append(c); }); s.append(chips);

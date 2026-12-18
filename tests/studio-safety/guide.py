@@ -12,8 +12,16 @@ with sync_playwright() as pw:
         base=lambda **k:dict(seed(),**dict(dict(characters=[],shoot_list=[],make_jobs=[],member_goals=[dict(user_id='u1',goal='page')]),**k))
         G='#firstExperience'
         # 1. brand-new member
-        x=P(b,phone,base(),key=False); p=x.p; W(.8)
+        x=P(b,phone,base(),key=False,ls={'dc_first_v1_u1_intro':''}); p=x.p; W(.8)
         ok(tag+'new member: guide shows step 1',p.locator(G).is_visible() and 'Step 1 of 4' in p.inner_text(G))
+        p.wait_for_selector('#firstVid video',timeout=5000); vs=x.ev("[document.querySelectorAll('#firstVid video').length,(document.querySelector('#firstVid video')||{}).getAttribute?document.querySelector('#firstVid video').getAttribute('src'):'']"); ok(tag+'new member: how-to video pops up once',vs[0]==1 and bool(vs[1]),vs)
+        p.locator('#firstVid button',has_text="Got it").click(); W(.3); ok(tag+'video closes',p.locator('#firstVid').count()==0)
+        x.ev("location.hash='#cast'"); W(.3); x.ev("location.hash='#home'"); W(.8); ok(tag+'video does not pop up again',p.locator('#firstVid').count()==0)
+        p.locator(G+' .first-watch').click(); W(.3); ok(tag+'Watch how plays it again',p.locator('#firstVid video').count()==1)
+        p.keyboard.press('Escape'); W(.2); ok(tag+'Escape closes it',p.locator('#firstVid').count()==0)
+        x.ev("location.hash='#builder'"); W(.8); p.locator('#dmFab').click(); W(.4); ok(tag+'Dramatina offers the video',p.locator('#dmFirstVid').is_visible())
+        p.locator('#dmFirstVid').click(); W(.3); ok(tag+'Dramatina plays it',p.locator('#firstVid video').count()==1 and p.locator('#dmPanel').is_hidden())
+        p.keyboard.press('Escape'); W(.2); x.ev("location.hash='#home'"); W(.8)
         ok(tag+'new member: one clear first button',p.locator(G+' .first-actions .btn:not(.ghost)').count()==1 and 'Create my first character' in p.locator(G+' .first-actions .btn:not(.ghost)').inner_text())
         ok(tag+'new member: rest of Home tucked away',not p.locator('#keysStart').is_visible() and not p.locator('#homeDc .doors').is_visible())
         ov=x.ev("document.documentElement.scrollWidth-innerWidth"); ok(tag+'no sideways scroll',ov<=1,ov)

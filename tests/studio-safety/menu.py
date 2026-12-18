@@ -1,7 +1,7 @@
 # Menu order (side menu, top buttons, phone bar), and the Connect ChatGPT & Claude page.
 from t import *
 SH=os.environ.get('SHOTS','/tmp/')
-MENU=['Home','Classroom','My keys','My cast','Tap & Go videos','Make pictures','My creations','Story Room','Trends','My Products','Community','Help desk','Connect ChatGPT & Claude','Add-on store']
+MENU=['Home','My keys','My cast','Tap & Go videos','Make pictures','My creations','Story Room','Trends','My Products','Community','Help desk','Classroom','Connect ChatGPT & Claude','Add-on store']
 import re
 clean=lambda a:[re.sub(r'\s+',' ',x).strip() for x in a]
 with sync_playwright() as pw:
@@ -13,7 +13,7 @@ with sync_playwright() as pw:
         names=x.ev("[...document.querySelectorAll('#nav a')].filter(a=>a.offsetParent).map(a=>{const c=a.cloneNode(true);c.querySelectorAll('.ic,small').forEach(e=>e.remove());return c.textContent.trim()})"); ok(tag+'side menu order',names==MENU,names)
         p.screenshot(path=SH+tag.strip()+'-menu.png')
         x.ev("location.hash='#cast'"); W(.6); t=x.ev("[...document.querySelectorAll('[data-pane=cast] [data-tabs] a')].map(a=>a.querySelector('span').firstChild.textContent)"); ok(tag+'top buttons: same order, Story Room last',t==['My cast','Tap & Go videos','Make pictures','My creations','Story Room'],t); p.screenshot(path=SH+tag.strip()+'-tabs.png')
-        t=x.ev("[...document.querySelectorAll('#dcBar a')].map(a=>a.dataset.v.split(' ').pop())"); ok(tag+'bottom bar order',t==['classroom','keys','builder','ready','scenes','series','viral'],t)
+        t=x.ev("[...document.querySelectorAll('#dcBar a')].map(a=>a.dataset.v.split(' ').pop())"); ok(tag+'bottom bar order',t==['keys','builder','ready','scenes','series','classroom','viral'],t)
         x.ev("location.hash='#connect'"); W(.8); ok(tag+'connect page: two closed boxes',p.locator('.cn-box:visible').count()==2 and p.locator('.cn-box[open]').count()==0); p.screenshot(path=SH+tag.strip()+'-connect.png')
         p.locator('#dcChatGPT summary').first.click(); W(.3); ok(tag+'ChatGPT setup is here and wired',p.locator('#dcShow').is_visible() and x.ev("typeof $('dcShow').onclick==='function'"))
         p.locator('#dcSkip').click(); W(.6); ok(tag+'Start without it goes to the character page',x.ev("location.hash")=='#builder')
