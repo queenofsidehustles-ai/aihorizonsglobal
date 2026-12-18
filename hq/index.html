@@ -3056,11 +3056,11 @@ function walOpen(note){
     box.append(el("h2",null,"💎 Your Dream Cast credits"));
     if(note){ const n=el("p",null,note); n.style.cssText="background:#fff3e6;border-radius:10px;padding:8px 10px;font-weight:700;margin:8px 0"; box.append(n); }
     const big=el("div","wal-big",walFmt(wal.balance)+" credits"); box.append(big);
-    const pr=wal.prices; if(pr){ const sec5=pr.per_second&&pr.per_second[5]; box.append(el("p","tiny","A picture is about "+pr.budget+" to "+pr.gpt+" credits. A video scene (8 seconds, with sound) is about "+(pr.veo||sec5||"")+" credits. The exact cost shows before you tap, and you only pay for what's made. Credits never expire.")); }
+    const pr=wal.prices; if(pr){ const sec5=pr.per_second&&pr.per_second[5]; box.append(el("p","tiny","A picture is about "+pr.budget+" to "+pr.gpt+" credits. A video scene (8 seconds, with sound) is about "+(pr.veo||sec5||"")+" credits. A Tap & Go video (15 seconds, with sound) is about "+(pr.ready||"")+" credits. The exact cost shows before you tap, and you only pay for what's made. Credits never expire.")); }
     const grid=el("div","wal-packs"); (wal.packs||[]).forEach(pk=>{ const b=el("button","wal-pack"+(/popular/i.test(pk.tag||"")?" pop":"")); b.type="button";
       if(pk.tag) b.append(el("span","tag",pk.tag));
       const clips=pr&&pr.veo ? Math.floor(pk.credits/pr.veo) : 0;
-      b.append(el("div","cr",pk.name), el("div","amt","$"+(pk.price_cents/100).toFixed(0)), el("div","cr",walFmt(pk.credits)+" credits"), el("small",null,clips?"about "+clips+" video scenes or "+walFmt(Math.floor(pk.credits/(pr.gpt||10)))+" best pictures":""));
+      b.append(el("div","cr",pk.name), el("div","amt","$"+(pk.price_cents/100).toFixed(0)), el("div","cr",walFmt(pk.credits)+" credits"), el("small",null,clips?"about "+clips+" video scenes (8 seconds each)"+(pr.ready?" or "+Math.floor(pk.credits/pr.ready)+" Tap & Go videos (15 seconds each)":""):""));
       b.onclick=()=>walBuy(pk,b,close); grid.append(b); }); box.append(grid);
     box.append(el("p","tiny","One-time packs. No subscription. Secure checkout by Stripe."+(wal.test?" TEST SITE: the host gets a pretend pack, no card.":"")));
     // How she pays: credits, or her own kie.ai key if she has one
