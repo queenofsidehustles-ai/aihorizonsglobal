@@ -740,9 +740,7 @@ details.rd-step>summary,details.rd-more>summary{cursor:pointer;min-height:44px;d
     <div class="navlbl biz">SOS HQ · run my business</div>
     <a href="#team" data-view="team" class="biznav"><span class="ic">◈</span>My AI Team</a>
     <a href="#kit" data-view="kit" class="biznav"><span class="ic">▣</span>Team Installer</a>
-    <div class="navlbl dc">Dream Cast · start here</div>
-    <a href="#classroom" data-view="classroom" class="dcnav"><span class="ic">🎓</span>Classroom</a>
-    <a href="#keys" data-keys class="dcnav"><span class="ic">🔑</span>My keys<small id="keysNavSt"></small></a>
+    <a href="#keys" data-keys class="dcnav" id="navKeys" hidden><span class="ic">🔑</span>My keys<small id="keysNavSt"></small></a>
     <div class="navlbl dc">Create</div>
     <a href="#cast" data-view="cast" data-views="cast builder" class="dcnav"><span class="ic">🎭</span>My cast</a>
     <a href="#ready" data-view="ready" class="dcnav"><span class="ic">✨</span>Tap &amp; Go videos</a>
@@ -753,7 +751,7 @@ details.rd-step>summary,details.rd-more>summary{cursor:pointer;min-height:44px;d
     <a href="#products" data-view="products" data-views="products viral" class="dcnav"><span class="ic">🔥</span>Trends</a>
     <a href="#myproducts" data-view="myproducts" class="dcnav"><span class="ic">📦</span>My Products</a>
     <div class="navlbl" id="navHelp">Help &amp; extras</div>
-    <a href="#community" data-view="community"><span class="ic">💬</span>Community</a>
+    <a href="#community" data-view="community" data-views="community classroom"><span class="ic">💬</span>Community &amp; Classroom</a>
     <a href="#help" data-view="help"><span class="ic">?</span>Help desk</a>
     <a href="#dckit" data-view="dckit" class="dcextra"><span class="ic">🔌</span>Connect ChatGPT &amp; Claude</a>
     <a href="#store" data-view="store"><span class="ic">⬡</span>Add-on store</a>
@@ -767,6 +765,10 @@ details.rd-step>summary,details.rd-more>summary{cursor:pointer;min-height:44px;d
     <!-- COMMUNITY -->
     <section data-pane="community" hidden>
       <div class="hero"><div class="eyebrow">● Founding Members · Transmission</div><h1 id="commHero">Welcome to the command deck.</h1><p><span id="commSub">Show off your team, ask questions, celebrate wins.</span></p></div>
+      <a class="cr-start" href="#classroom" style="margin-bottom:14px">
+        <img src="media/dream-cast-module-1.jpg" alt="" loading="lazy">
+        <div><span class="door-k">Your Classroom</span><b>12 short lessons with Monica</b><span>Watch them in order, at your own pace. Stuck later? Open the Help desk any time.</span></div>
+      </a>
       <div class="chips" id="spaceChips"></div>
       <div class="panel compose">
         <label for="newPost" class="tiny">SHARE WITH THE COMMUNITY</label>
@@ -806,7 +808,7 @@ details.rd-step>summary,details.rd-more>summary{cursor:pointer;min-height:44px;d
             <div class="ks-st" id="ksSt"><span id="ksPic">✗ Picture key</span><span id="ksVoice">✗ Voice key</span></div></div>
           <button class="btn" type="button" data-keys id="keysStartB">🔑 Add my keys</button>
         </div>
-        <a class="cr-start" href="#classroom">
+        <a class="cr-start" href="#classroom" hidden>
           <img src="media/dream-cast-module-1.jpg" alt="" loading="lazy">
           <div><span class="door-k">Start here · your Classroom</span><b>12 short lessons with Monica</b><span id="crHomeProg">Watch them in order, then make your series. Stuck later? Open the Help desk any time.</span><span class="door-go">Open my Classroom →</span></div>
         </a>
@@ -1892,6 +1894,7 @@ body.lite .cb .tiny{font-size:13px}
     <div class="panel online"><h3>Online now <span class="badge" id="onCount">0</span></h3><div id="onList" class="on-list"><span class="tiny">Connecting…</span></div></div>
     <div class="panel"><h3>Need help?</h3><p class="tiny" style="margin:0 0 10px">Your AI help assistant answers right away, any time.</p><a class="btn" href="#help" style="display:block;text-align:center;text-decoration:none">Open the Help desk</a></div>
     <div class="panel"><h3>Your profile</h3>
+      <p class="tiny" style="margin:0 0 8px"><button class="btn ghost" type="button" data-keys id="profKeys" style="padding:6px 12px;font-size:14px">🔑 My keys (optional)</button> <span id="profKeysSt"></span></p>
       <div class="compose"><input id="myName" type="text" maxlength="40" placeholder="First name"><input id="myBiz" type="text" maxlength="80" placeholder="Business (optional)"><button class="btn ghost" id="saveMe" type="button">Save</button></div></div>
     <div class="panel"><h3>The rules</h3><p class="tiny" style="margin:0">Your team never sends, posts or pays without your yes. Blur private details before posting a brief. Be kind; we're all building.</p></div>
   </aside>
@@ -3180,6 +3183,11 @@ function keysState(){ let pic=false, voice=false; try{ pic=!!kieKeyGet(); voice=
   set("ksPic",pic,"Picture key"); set("ksVoice",voice,"Voice key");
   if(walPays() && !kieOwnKey() && $("ksPic")) $("ksPic").textContent="✓ Pictures and video: paid with your credits";
   const all=pic&&voice, box=$("keysStart"); if(box) box.classList.toggle("all-set",all);
+  // Paying with credits: no keys to set up. The keys box leaves the home page; keys stay reachable under Your profile.
+  const cr=walPays(); if(box) box.hidden=cr; const nk=$("navKeys"); if(nk) nk.hidden=cr;
+  const bk=$("barKeys"); if(bk){ if(cr){ bk.innerHTML='<span class="bi">💎</span>Credits'; bk.removeAttribute("data-keys"); bk.href="#"; bk.onclick=ev=>{ ev.preventDefault(); walOpen(); }; } }
+  const ckr=$("cbKeyRow"); if(ckr && cr) ckr.hidden=true;
+  const ps=$("profKeysSt"); if(ps) ps.textContent = cr ? (voice?"Voice key saved ✓":"Only for free voices with your own Google key.") : (all?"Saved ✓":"Needed to make pictures and voices.");
   if($("keysStartT")) $("keysStartT").textContent = all ? "Your keys are saved ✓" : (pic||voice ? "Add your last key" : "Add your 2 keys");
   if($("keysStartS")) $("keysStartS").textContent = all ? "You're all set on this device. New phone or browser? Paste them again here." : "Keys let your studio make pictures and voices. It takes about 5 minutes. We show you every tap.";
   if($("keysStartB")) $("keysStartB").textContent = all ? "🔑 See my keys" : "🔑 Add my keys";
@@ -6631,8 +6639,8 @@ boot();
 })();
 </script>
 <nav class="dcbar" id="dcBar" aria-label="Quick links">
-  <a href="#classroom" data-v="classroom"><span class="bi">🎓</span>Lessons</a>
-  <a href="#keys" data-v="keys" data-keys><span class="bi">🔑</span>Keys</a>
+  <a href="#community" data-v="community classroom"><span class="bi">💬</span>Community</a>
+  <a href="#keys" data-v="keys" data-keys id="barKeys"><span class="bi">🔑</span>Keys</a>
   <a href="#cast" data-v="cast builder"><span class="bi">🎭</span>My cast</a>
   <a href="#ready" data-v="ready"><span class="bi">✨</span>Tap&amp;Go</a>
   <a href="#scenes" data-v="drops scenes"><span class="bi">📸</span>Pictures</a>
@@ -6907,7 +6915,6 @@ body.dm-open #dmRing,body.dm-open #dmHint,body.dm-touring #dmRing,body.dm-tourin
     }},
     home:{title:"Welcome", steps:()=>[
       {find:()=>{ const e=$("keysStart"); return e && vis(e) && !e.classList.contains("all-set") ? e : null; }, done:()=>{ try{ return !!kieKeyGet() && !!vcKeyGet(); }catch(e){ return false; } }, get text(){ return !kieKeyGet() && freeP.left>0 ? "Your first pictures are free. Tap ✨ Make my character and see the face. No setup needed." : "First, add your 2 keys. Tap 🔑 Add my keys. I'll show you every tap. You can always find them again under 🔑 My keys in the menu."; }},
-      {find:()=>{ const e=document.querySelector('#homeDc .cr-start'); return e && vis(e) ? e : null; }, text:"New here? Start with your Classroom: short lessons that show you everything, step by step."},
       {find:()=>{ const e=document.querySelector('#homeDc a.door[href="#builder"]'); return e && vis(e) ? e : null; }, text:"Ready? Make your character. Tap here."}
     ]},
     connect:{title:"Connect Dream Cast to ChatGPT", steps:()=>{
