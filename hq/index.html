@@ -2996,7 +2996,14 @@ function srDrawBoard(box){
 // ---------- Step 6: how the episode moves (Story Panels made here, a video key, or Director Mode) ----------
 const KIE_KEY="dc_kie_key";
 async function srCharsLoad(){ try{ let r = await sb.from("characters").select("id,name,status,lock,voice,engine").order("created_at"); if(r.error) r = await sb.from("characters").select("id,name,status").order("created_at"); if(!r.error) sr.chars = r.data || []; }catch(e){} }
-const kieKeyGet=()=>{ try{ return localStorage.getItem(KIE_KEY)||""; }catch(e){ return ""; } };
+// Keys are saved per member on this device, so on a shared computer one member can never use another's credits.
+// A key saved before this change (one for the whole browser) moves to the first member who signs in here afterwards,
+// so nobody loses a saved key. Signing out keeps her key for when she's back.
+function keyName(base){ return me && me.id ? base+"_"+me.id : ""; }
+function keyGet(base){ try{ const n=keyName(base); if(!n) return ""; let v=localStorage.getItem(n);
+  if(v===null){ const old=localStorage.getItem(base); if(old){ localStorage.setItem(n,old); localStorage.removeItem(base); v=old; } } return v||""; }catch(e){ return ""; } }
+function keySet(base,v){ try{ const n=keyName(base); if(!n) return; v?localStorage.setItem(n,v):localStorage.removeItem(n); localStorage.removeItem(base); }catch(e){} }
+const kieKeyGet=()=>keyGet(KIE_KEY);
 function keysOpen(onDone, only){
   const ov=el("div","vc-ov"), box=el("div","vc-box"); ov.append(box); document.body.append(ov); const close=()=>{ ov.remove(); if(onDone) onDone(); }; ov.onclick=ev=>{ if(ev.target===ov) close(); };
   const draw=()=>{ box.innerHTML=""; box.append(el("h2",null,"🔑 My keys"), el("p","tiny","Keys are like a library card for an AI tool. They stay only on this device. You pay the tool directly, never us."), el("p","tiny","📍 Find this box any time: tap 🔑 My keys in the menu (on a phone, tap 🔑 Keys at the bottom)."));
@@ -3007,7 +3014,7 @@ function keysOpen(onDone, only){
         const inp=el("input"); inp.type="password"; inp.placeholder="Paste your key here"; inp.autocomplete="off"; const sv=el("button","btn","Save"); sv.type="button"; sv.style.marginTop="6px";
         sv.onclick=()=>{ const v=inp.value.trim(); if(v.length<20){ toast("That looks too short. Copy the whole key."); return; } set(v); toast("Key saved ✓"); draw(); }; k.append(inp, sv); }
       box.append(k); };
-    if(only!=="voice") card("🎨 Picture and video key (kie.ai)", "Runs everything the studio makes for you: pictures and character sheets (about 2¢ to 5¢ each), clips, and story writing, reading your photos and full help answers (about 1¢ or less). You add credits on kie.ai and pay kie.ai directly, never us.", ["", "On the left side, tap Billing. Add $5. That makes a lot of pictures.", "Tap the button below: Open my kie.ai key page. Tap the blue Create New Key button.", "Name it Dream Cast. Under Expiration, tap Never.", "Under IP Access, tap Allow any IP. (The studio needs this, or your key won't work.)", "Tick the pink box: I understand the risk. Then tap Create.", "Tap Copy next to your new key. kie.ai only shows it once, so paste it in your Notes app too.", "Come back here. Paste it in the box below and tap Save. Wait for: Key works ✓"], ["kie.ai","https://kie.ai"], kieKeyGet, v=>{ try{ v?localStorage.setItem(KIE_KEY,v):localStorage.removeItem(KIE_KEY); }catch(e){} if(v) mkCheckKey(); keysState(); }, ["🔑 Open my kie.ai key page","https://kie.ai/api-key"]);
+    if(only!=="voice") card("🎨 Picture and video key (kie.ai)", "Runs everything the studio makes for you: pictures and character sheets (about 2¢ to 5¢ each), clips, and story writing, reading your photos and full help answers (about 1¢ or less). You add credits on kie.ai and pay kie.ai directly, never us.", ["", "On the left side, tap Billing. Add $5. That makes a lot of pictures.", "Tap the button below: Open my kie.ai key page. Tap the blue Create New Key button.", "Name it Dream Cast. Under Expiration, tap Never.", "Under IP Access, tap Allow any IP. (The studio needs this, or your key won't work.)", "Tick the pink box: I understand the risk. Then tap Create.", "Tap Copy next to your new key. kie.ai only shows it once, so paste it in your Notes app too.", "Come back here. Paste it in the box below and tap Save. Wait for: Key works ✓"], ["kie.ai","https://kie.ai"], kieKeyGet, v=>{ keySet(KIE_KEY,v); if(v) mkCheckKey(); keysState(); }, ["🔑 Open my kie.ai key page","https://kie.ai/api-key"]);
     if(only!=="kie") card("🎙 Voice key (Google, free)", "Gives your characters their voices.", ["", "Tap Create API key (top right). Name it Dream Cast voice. Leave the project as it is and tap Create key.", "Tap the copy button next to your new key.", "Paste it below and tap Save. It's saved on this device only: on a new phone or browser, paste it again."], ["Google AI Studio","https://aistudio.google.com/apikey"], vcKeyGet, v=>{ vcKeySet(v); keysState(); });
     const done=el("button","btn","Done"); done.type="button"; done.style.marginTop="10px"; done.onclick=close; box.append(done); };
   draw();
@@ -5729,8 +5736,8 @@ const VC_POOL={
   Man:{ Young:["Puck","Achird","Zubenelgenubi","Umbriel"], Adult:["Orus","Iapetus","Algieba","Schedar"], Elder:["Charon","Algenib","Rasalgethi","Sadaltager"], Kid:["Puck","Leda","Achird","Zephyr"] } };
 const VC_ACC={ "American":"an American accent", "African-American":"an African-American accent, like someone from Atlanta", "Nigerian":"a Nigerian accent", "Ghanaian":"a Ghanaian accent", "British":"a British accent", "Caribbean":"a Jamaican Caribbean accent", "Kenyan":"a Kenyan accent", "South African":"a South African accent", "Spanish":"a Latin American Spanish accent, like a native Spanish speaker from Mexico or Puerto Rico speaking English", "Spanish (Spain)":"a Spanish accent from Spain, like a native speaker from Madrid speaking English" };
 const VC_TONES=["Warm","Calm","Confident","Playful","Stern","Soft","Dramatic"];
-const vcKeyGet=()=>{ try{ return localStorage.getItem(VC_KEY)||""; }catch(e){ return ""; } };
-const vcKeySet=v=>{ try{ v?localStorage.setItem(VC_KEY,v):localStorage.removeItem(VC_KEY); }catch(e){} };
+const vcKeyGet=()=>keyGet(VC_KEY);
+const vcKeySet=v=>keySet(VC_KEY,v);
 function vcDirection(v){
   const acc=VC_ACC[v.accent]||"a natural accent", strong=v.accent==="American"?"":(v.strength==="Light"?"just a light hint of ":"a clear, natural ");
   if(v.age==="Kid") return `Say this as a grown-up voice actor playing a cheerful cartoon ${v.gender==="Man"?"boy":"girl"} in a children's animated show: light, bright and playful, with ${strong}${strong?acc.replace(/^an? /,""):acc}. Tone: ${String(v.tone||"Playful").toLowerCase()}.${v.say_names?` Pronounce names like this: ${v.say_names}.`:""}`;
