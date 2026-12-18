@@ -69,7 +69,7 @@ function needSheet(box,c,after){ box.hidden=false; box.innerHTML=""; const him=i
   b.onclick=async()=>{ if(!quick){ backTo.set(location.hash,backName()); castEdit(c); return; } b.disabled=true; const ok=await sheetFromFace(c,t=>{ b.textContent=t||"Making the sheet…"; }); if(!ok){ if(box.isConnected) needSheet(box,c,after); return; }
     const now=cbChars.find(x=>x.id===c.id); if(now) Object.assign(c,now); if(!box.isConnected) return; who=c; starPick.set(c); ls.set("dc_ready_who_"+me.id,c.id); after(); toast(c.name+" is ready ✓"); }; box.scrollIntoView({behavior:"smooth",block:"center"}); }
 // Finished examples, listed in data.js as "v:", "i:", "r:" or "m:". Every file stays where it was made; cards use a small preview so the page opens fast on a phone.
-const exOf=(m,ref)=>{ const [k,n]=ref.split(":"), T="media/ready/t/"; if(k==="v") return { t:m.t, i:T+"v-"+n+".jpg" }; // the old scene videos stay in her account; members see the picture only if(k==="i") return { t:m.t, i:"drops/img/"+n+".jpg" }; if(k==="r") return { t:m.t, v:"media/ready/"+n+".mp4", i:"media/ready/"+n+".jpg" };
+const exOf=(m,ref)=>{ const [k,n]=ref.split(":"), T="media/ready/t/"; if(k==="v") return { t:m.t, i:T+"v-"+n+".jpg" }; /* the old scene videos stay in her account; members see the picture only */ if(k==="i") return { t:m.t, i:"drops/img/"+n+".jpg" }; if(k==="r") return { t:m.t, v:"media/ready/"+n+".mp4", i:"media/ready/"+n+".jpg" };
   const L=links[n]; return L?{ t:m.t, i:T+n+".jpg", big:L.image||"" }:null; }; // picture only: her early videos aren't shown as examples
 const exAll=m=>(m.ex||[]).map(q=>exOf(m,q)).filter(Boolean);
 const starred=m=>shown.find(s=>s.v&&s.t.toLowerCase()===m.t.toLowerCase()&&/^https?:/.test(s.v)); // one the host put in the showcase herself
