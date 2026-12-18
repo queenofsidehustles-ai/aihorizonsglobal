@@ -1590,7 +1590,7 @@ body.lite .cb .tiny{font-size:13px}
       <div class="panel cb-out" style="margin-bottom:12px">
         <div class="cb-step"><span class="cb-n">F</span><h2>Create your character</h2></div>
         <p class="muted" style="font-size:14px">Happy with your taps? Tap <b>✨ Create</b>. You see the price first, and you can cancel. In about a minute the picture shows here, and you can change anything you want.</p>
-        <div class="row cb-row"><button class="btn" type="button" id="cbSave">✨ Create</button><button class="btn ghost" type="button" id="cbSurprise">🎲 Surprise me</button><button class="btn ghost" type="button" id="cbReset">Start over</button></div>
+        <div class="row cb-row"><button class="btn" type="button" id="cbSave">✨ Create</button><button class="btn ghost" type="button" id="cbSaveGpt">💬 Free in ChatGPT</button><button class="btn ghost" type="button" id="cbSurprise">🎲 Surprise me</button><button class="btn ghost" type="button" id="cbReset">Start over</button></div>
         <div id="cbTryBox" class="cb-guide" hidden>
           <div id="cbMake" class="mk-box">
             <div class="tag">✨ Made right here (no ChatGPT)</div>
@@ -1603,6 +1603,7 @@ body.lite .cb .tiny{font-size:13px}
             <div id="cbMakeOut" hidden>
               <img id="cbMakeImg" class="mk-img" alt="Your character"><p class="tiny" style="margin:4px 0 8px">🔍 Tap the picture to see it big.</p>
               <div class="row cb-row"><button class="btn" type="button" id="cbMakeSheet">💛 Love it: make the character sheet</button><button class="btn ghost" type="button" id="cbMakeAgain">↻ Try again</button></div>
+              <p class="tiny" id="cbMakeCostNote" style="margin:6px 0 0"></p>
               <p class="tiny cb-l" style="margin-top:10px">Want a change? Say it in your own words.</p>
               <div class="row cb-row"><input type="text" id="cbMakeChange" placeholder="like shorter hair or warmer skin" style="flex:1;min-width:180px"><button class="btn ghost" type="button" id="cbMakeApply">Change it</button></div>
             </div>
@@ -1730,7 +1731,7 @@ body.lite .cb .tiny{font-size:13px}
             <dl class="cb-id-dl" id="cbIdDl"></dl>
             <div class="cb-id-meter"><span>REALISM</span><div><i id="cbIdReal"></i></div><b id="cbIdRealN">Just right</b></div>
           </div>
-          <div class="cb-create"><button class="btn" type="button" id="cbCreate">✨ Create</button><p class="tiny" id="cbCreateSay" aria-live="polite"></p></div>
+          <div class="cb-create"><button class="btn" type="button" id="cbCreate">✨ Create</button><p class="tiny" id="cbCreateSay" aria-live="polite"></p><button class="btn ghost" type="button" id="cbCreateGpt" style="margin-top:6px">💬 Make it free in ChatGPT</button><p class="tiny" style="margin:2px 0 0">Uses your own ChatGPT. We give you the prompt. 0 credits.</p></div>
         </aside>
       </div>
       <p class="tiny" style="margin-top:10px">Always turn on the AI label when you post. Make up your own characters: never a real person's face (except your own), never a celebrity, and no realistic AI children.</p>
@@ -2236,14 +2237,15 @@ function payHold(o){
     const ov=el("div","pay-ov"), box=el("div","pay-box"); box.setAttribute("role","dialog"); box.setAttribute("aria-modal","true"); box.setAttribute("aria-labelledby","payT"); ov.append(box);
     const t=el("h2",null,o.title||(ask?"Check the total first":"Starting in "+PAY_SECS+"…")); t.id="payT"; box.append(t);
     const row=(k,v,id)=>{ const r=el("div","pay-row"), b=el("span",null,v); if(id) b.id=id; r.append(el("b",null,k),b); box.append(r); };
-    if(o.who) row("Who",o.who,"payWho"); row("What",o.what,"payWhat"); row(o.bulk?"Total":"Cost",price+(o.free?"":" · your kie.ai account"),"payCost");
+    if(o.who) row("Who",o.who,"payWho"); row("What",o.what,"payWhat"); row(o.bulk?"Total":"Cost",price+(o.free||walPays()?"":" · your kie.ai account"),"payCost");
     if(o.note) box.append(el("p","pay-note",o.note));
     let ok=null; if(o.ack){ const l=el("label","pay-ack"); ok=el("input"); ok.type="checkbox"; ok.id="payAck"; l.append(ok,el("span",null,o.ack)); box.append(l); }
     const bar=el("div","pay-bar"), fill=el("i"); bar.append(fill); if(!ask) box.append(bar);
     const btns=el("div","pay-btns"), no=el("button","pay-no","Cancel"), go=el("button","pay-go",ask?(o.yes||"Yes, start · "+price):"Start now"); no.type=go.type="button"; no.id="payNo"; go.id="payGo"; btns.append(no,go); box.append(btns);
     const tiny=el("p","pay-tiny","Cancel now and nothing is spent. Once it starts, kie.ai has it and we can't promise the money back."); box.append(tiny);
+    if(walPays() && !o.free && freeGptWay()){ const a=el("a","pay-free","💬 Rather not spend credits? Do it free in ChatGPT →"); a.href="#"; a.style.cssText="display:block;margin-top:8px;font-weight:700;font-size:14px"; a.onclick=ev=>{ ev.preventDefault(); end(false, true); freeGptGo(); }; box.append(a); }
     let timer=null, over=false;
-    const end=v=>{ if(over) return; over=true; clearInterval(timer); document.removeEventListener("keydown",key,true); ov.remove(); payOpen=false; if(back&&back.isConnected&&back.focus) back.focus({preventScroll:true}); if(!v) toast("Canceled ✓ Nothing was spent."); done(v); };
+    const end=(v,quiet)=>{ if(over) return; over=true; clearInterval(timer); document.removeEventListener("keydown",key,true); ov.remove(); payOpen=false; if(back&&back.isConnected&&back.focus) back.focus({preventScroll:true}); if(!v&&!quiet) toast("Canceled ✓ Nothing was spent."); done(v); };
     const key=e=>{ if(e.key==="Escape"){ e.preventDefault(); e.stopPropagation(); end(false); } else if(e.key==="Tab"){ const F=[ok,no,go].filter(b=>b&&!b.disabled); e.preventDefault(); e.stopPropagation(); F[(F.indexOf(document.activeElement)+(e.shiftKey?-1:1)+F.length)%F.length].focus(); } };
     document.addEventListener("keydown",key,true);
     no.onclick=()=>end(false); go.onclick=()=>{ if(Date.now()-born<600) return; end(true); }; // the second half of a double tap doesn't count as yes
@@ -2262,7 +2264,8 @@ async function payFor(b){
   const q=s=>String(s||"").replace(/\s+/g," ").trim().slice(0,90), gpt=b.quality==="gpt", secs=Number(b.seconds)||5;
   const what={ try_on:"Make a first picture", change:"Change the picture: "+q(b.changes), sheet:"Make the character sheet", scene:(b.fix?"Fix the picture: "+q(b.fix):"Make a picture"+(title?": "+q(title):"")), move:"Make a "+secs+"-second clip"+(title?" from: "+q(title):""), outfit:"Try on an outfit", ready:"Film the video"+(title?": "+q(title):"") }[b.mode]||"Make a picture";
   const cents=b.cents||(b.mode==="move"?(b.engine==="veo"?15:Math.round(secs*4.1)):b.mode==="ready"?62:b.mode==="outfit"?2:gpt?ENG.gpt.cents:ENG.budget.cents);
-  return { who:who||(b.product_only?"No character, just the product":"Your character"), what, cents, ...(b.mode==="move"&&b.engine==="veo"?{ price:"about 15¢, sometimes up to 30¢" }:{}), free:!kieKeyGet() };
+  const cc = walPays() && b.character_id && ["try_on","change","sheet"].includes(b.mode) ? await walCharFor(b) : null;
+  return { who:who||(b.product_only?"No character, just the product":"Your character"), what, cents, ...(b.mode==="move"&&b.engine==="veo"?{ price:"about 15¢, sometimes up to 30¢" }:{}), ...(cc?{ price:cc.text }:{}), free:!kieKeyGet() };
 }
 
 // ---------- Story Room (mini series: tap choices → ChatGPT writes it → cards here → storyboard → film → put together) ----------
@@ -2699,7 +2702,7 @@ async function srWholeCast(x, b, say){
   if(!plan){ b.disabled=false; say(SR_CANTLOOK); mkErr(SR_CANTLOOK); return; }
   const todo=plan.todo; if(!todo.length){ b.disabled=false; toast("Your whole cast is kept ✓"); srDraw(); return; }
   const quality=srEngine(x); say("");
-  if(plan.pics && !await payHold({ bulk:true, who:todo.map(t=>t.m.name).join(", "), what:"Make "+plan.pics+" picture"+(plan.pics>1?"s":"")+" to finish your cast", cents:plan.cents, note:srCastSay(plan) })){ b.disabled=false; return; }
+  if(plan.pics && !await payHold({ bulk:true, who:todo.map(t=>t.m.name).join(", "), what:"Make "+plan.pics+" picture"+(plan.pics>1?"s":"")+" to finish your cast", cents:plan.cents, ...(walPays()?{ price:"up to "+walFmt(todo.filter(t=>t.need).length*walCharCost(null,"picture",quality).n)+" credits" }:{}), note:srCastSay(plan)+(walPays()?" One price per character covers the picture, a free redo and the sheet.":"") })){ b.disabled=false; return; }
   const run=srRunStart("Making your cast…"); if(!run){ b.disabled=false; return; } let ok=0, why="";
   try{
   for(const [i,t] of todo.entries()){ if(run.stop) break;
@@ -3075,6 +3078,32 @@ async function walBuy(pk, b, close){ b.disabled=true; const j=await walCall({ ac
   if(j && j.url){ location.href=j.url; return; }
   if(j && j.pretend){ wal.balance=j.balance; walShow(); close(); toast("💎 Pretend pack added (test site). You have "+walFmt(wal.balance)+" credits."); return; }
   toast((j&&j.error)||"Couldn't open the checkout. Tap again."); }
+// One price per character: the first picture, the free redo and the sheet. walPk[cid] is her pack once she's paid for that character.
+const walPk={}, ENG_RANK={ budget:1, gpt:2, pro:3 };
+async function walPackLoad(cid){ if(!cid || !wal.on) return null; try{ const { data }=await sb.from("credit_character_packs").select("engine,redos_left,sheet_left,price").eq("character_id",cid).maybeSingle(); walPk[cid]=data||null; }catch(e){} return walPk[cid]||null; }
+const walKidChar=cid=>{ const c=(cbChars||[]).find(x=>x.id===cid); return !!(c && typeof isKidToon==="function" && isKidToon(c.lock||"")); };
+function walCharCost(cid, part, eng){
+  eng=ENG_RANK[eng]?eng:"budget"; const pr=wal.prices||{}, each=pr[eng]||(eng==="gpt"?10:4);
+  if(walKidChar(cid)) return { n:each, short:each+" credits", text:"about "+walFmt(each)+" credits" };
+  const cp=(pr.character||{})[eng]||({ budget:10, gpt:25, pro:45 })[eng], redos=Number(pr.char_redos!=null?pr.char_redos:1), pk=walPk[cid];
+  if(!pk) return { n:cp, short:cp+" credits", pack:true, text:walFmt(cp)+" credits · includes "+(redos?(redos===1?"1 free redo":redos+" free redos")+" and ":"")+"the character sheet" };
+  const ok=ENG_RANK[eng]<=(ENG_RANK[pk.engine]||1);
+  if(part==="sheet" && pk.sheet_left>0 && ok) return { n:0, short:"included", text:"Included with your character (0 credits)" };
+  if(part!=="sheet" && pk.redos_left>0 && ok) return { n:0, short:"free ("+pk.redos_left+" left)", text:"Free redo ("+pk.redos_left+" left, 0 credits)" };
+  return { n:each, short:each+" credits", text:"about "+walFmt(each)+" credits" };
+}
+async function walCharFor(b){ await walPackLoad(b.character_id); return walCharCost(b.character_id, b.mode==="sheet"?"sheet":"picture", b.from_face?"gpt":(b.quality||"budget")); }
+// The builder's buttons say what each tap costs, before she taps.
+async function walCharDraw(){ if(!walPays() || !cbWho) return; const cid=cbWho.id; await walPackLoad(cid); if(!cbWho || cbWho.id!==cid) return;
+  const e=cbEngNow(), again=walCharCost(cid,"picture",e), sheet=walCharCost(cid,"sheet",e), set=(id,base,c)=>{ const b=$(id); if(b) b.textContent=base+" · "+c.short; };
+  set("cbMakeAgain","↻ Try again",again); set("cbMakeApply","Change it",again); if(mkCb.job) set("cbMakeGo","✨ Start over",again);
+  const sb_=$("cbMakeSheet"); if(sb_) sb_.textContent=sb_.textContent.replace(/ · .*$/,"")+" · "+sheet.short;
+  const n=$("cbMakeCostNote"); if(n) n.textContent = again.n ? "Your free redo is used. Each new try or change is "+again.short+"." : "Not quite right? Your first Try again or Change it is free. After that, each one is "+(wal.prices&&wal.prices[e]||4)+" credits."; }
+// Where she can do the same thing free in ChatGPT, on the page she's on.
+function freeGptWay(){ if(curPane==="builder") return !$("cbTryGpt").hidden; const p=document.querySelector("section.pane:not([hidden]) details.mk-alt, #"+curPane+" details.mk-alt"); return !!p; }
+function freeGptGo(){
+  if(curPane==="builder"){ const d=$("cbTryGpt"); d.open=true; const p=$("cbTryPaste"), c=$("cbTryDc"); if(p&&c&&p.hidden&&c.hidden) p.hidden=false; d.scrollIntoView({behavior:"smooth",block:"start"}); toast("Free in ChatGPT: follow these steps. No credits used."); return; }
+  const d=document.querySelector("section.pane:not([hidden]) details.mk-alt, #"+curPane+" details.mk-alt"); if(d){ d.open=true; d.scrollIntoView({behavior:"smooth",block:"start"}); toast("Free in ChatGPT: follow these steps. No credits used."); } }
 // Paying with credits, cost labels across the studio read in credits instead of cents (pictures x picture markup, video x video markup).
 let walObs=null;
 function walPrices(){ if(walObs || !wal.prices) return; const pm=Number(wal.prices.picture_markup)||2, vm=Number(wal.prices.video_markup)||1.5;
@@ -3351,7 +3380,7 @@ async function cbCatchUp(btn){ // grown-up characters only: cartoon kids get the
   if(!await pendLoad(noSheet.map(c=>c.id))){ stop(SR_CANTLOOK); return; }
   const cooking=noSheet.filter(c=>pendWork[c.id]||pendSheet[c.id]); if(cooking.length){ stop(cooking.map(c=>c.name).join(", ")+": still being made. Wait for "+(cooking.length>1?"them":"that one")+" to finish, then tap again, so you don't pay twice."); return; }
   const pics=noSheet.reduce((n,c)=>n+(pendOf(c)?1:2),0)+noFace.length; stop("");
-  if(!await payHold({ bulk:true, who:[...noSheet,...noFace].map(c=>c.name).join(", ").slice(0,300), what:[noSheet.length?noSheet.length+" character sheet"+(noSheet.length>1?"s":""):"", noFace.length?noFace.length+" face close-up"+(noFace.length>1?"s":""):""].filter(Boolean).join(" and ")+" ("+pics+" pictures)", cents:pics*ENG.budget.cents })) return;
+  if(!await payHold({ bulk:true, who:[...noSheet,...noFace].map(c=>c.name).join(", ").slice(0,300), what:[noSheet.length?noSheet.length+" character sheet"+(noSheet.length>1?"s":""):"", noFace.length?noFace.length+" face close-up"+(noFace.length>1?"s":""):""].filter(Boolean).join(" and ")+" ("+pics+" pictures)", cents:pics*ENG.budget.cents, ...(walPays()?{ price:"up to "+walFmt(noSheet.length*walCharCost(null,"picture","budget").n+noFace.length*((wal.prices&&wal.prices.budget)||4))+" credits", note:"One price per character covers the picture, a free redo and the sheet." }:{}) })) return;
   btn.disabled=true; let done=0, ok=0; const total=noSheet.length+noFace.length; const tick=()=>say(`Working… ${done} of ${total} done`); tick();
   const one=async c=>{ try{
       if(!c.sheet_path){ const pn=pendOf(c), t=pn?{ job_id:pn.job }:await mkRun({ mode:"try_on", character_id:c.id, held:true }); if(t&&t.job_id){ const sh=await mkRun({ mode:"sheet", character_id:c.id, source_job:t.job_id, ...(pn&&pn.changes.length?{ changes:pn.changes.join("; ") }:{}), held:true }); if(sh) ok++; } }
@@ -3609,11 +3638,12 @@ function mkCbBusy(on){ ["cbMakeGo","cbMakeSheet","cbMakeAgain","cbMakeApply"].fo
 // Her pick for this character, else what this character was built with, else her last pick, else Budget.
 let cbEng = { id:null, k:null };
 function cbEngNow(){ const id=cbWho&&cbWho.id; let last=null; try{ last=localStorage.getItem("sos_engine"); }catch(e){} return (cbEng.id===id && cbEng.k) || (cbWho&&cbWho.engine) || (ENG[last]?last:"budget"); }
-function cbEngDraw(){ const b=$("cbEngBox"); if(!b) return; b.innerHTML=""; b.append(engPick(cbEngNow(), 2, "Picture + sheet", k=>{ cbEng={ id:cbWho&&cbWho.id, k }; try{ localStorage.setItem("sos_engine",k); }catch(e){} cbCreateDraw(); })); }
+function cbEngDraw(){ const b=$("cbEngBox"); if(!b) return; b.innerHTML=""; b.append(engPick(cbEngNow(), 2, "Picture + sheet", k=>{ cbEng={ id:cbWho&&cbWho.id, k }; try{ localStorage.setItem("sos_engine",k); }catch(e){} cbCreateDraw(); walCharDraw(); }));
+  if(walPays() && !walKidChar(cbWho&&cbWho.id)) b.querySelectorAll("button[data-eng]").forEach(x=>{ const t=x.querySelector(".mv-tag"), c=walCharCost(null,"picture",x.dataset.eng); if(t) t.textContent="New character: "+c.short+" (picture, 1 free redo, sheet)"; }); }
 async function mkCbFirst(){
   if(!cbWho){ toast("Tap ✨ Create first."); return; }
   const cid = mkCb.cid = cbWho.id; mkCbBusy(true);
-  const r = await mkRun({ mode:"try_on", character_id:cid, quality:cbEngNow() }, mkCbSay); mkCbBusy(false);
+  const r = await mkRun({ mode:"try_on", character_id:cid, quality:cbEngNow() }, mkCbSay); mkCbBusy(false); walCharDraw();
   if(r && r.url) mkCbReady(cid, r, []);
 }
 // Her picture is done. Put it on the making page only if that page is still about her, and if she's looking somewhere else, pop up and take her to it.
@@ -3632,13 +3662,13 @@ async function mkCbChange(){
   const t = ($("cbMakeChange").value||"").trim(); if(!t){ toast("Type what to change first."); return; }
   if(!mkCb.job){ toast("Make the picture first."); return; }
   const cid = mkCb.cid, was = mkCb.changes.slice();
-  mkCbBusy(true); const r = await mkRun({ mode:"change", character_id:cid, source_job:mkCb.job, changes:t, quality:cbEngNow() }, mkCbSay2); mkCbBusy(false);
+  mkCbBusy(true); const r = await mkRun({ mode:"change", character_id:cid, source_job:mkCb.job, changes:t, quality:cbEngNow() }, mkCbSay2); mkCbBusy(false); walCharDraw();
   if(r && r.url){ if($("cbMakeChange").value.trim()===t) $("cbMakeChange").value = ""; mkCbReady(cid, r, [...was, t]); }
 }
 async function mkCbSheet(){
   if(!mkCb.job){ toast("Make the picture first."); return; }
   const cid = mkCb.cid; // she may move on to someone else while this one is made
-  mkCbBusy(true); const r = await mkRun({ mode:"sheet", character_id:cid, source_job:mkCb.job, changes:mkCb.changes.join("; "), quality:cbEngNow() }, mkCbSay2); mkCbBusy(false);
+  mkCbBusy(true); const r = await mkRun({ mode:"sheet", character_id:cid, source_job:mkCb.job, changes:mkCb.changes.join("; "), quality:cbEngNow() }, mkCbSay2); mkCbBusy(false); walCharDraw();
   if(r){ window.__dcSheetDone = cid; await cbFetch(); castDone(cid); }
 }
 function srMoveChooser(box, x, tool){
@@ -6057,10 +6087,10 @@ function cbPic(k, label){
 }
 function cbMix(a, b, t){ const p=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)), x=p(a), y=p(b); return "#"+x.map((v,i)=>Math.round(v+(y[i]-v)*t).toString(16).padStart(2,"0")).join(""); }
 // The Create button under the card and the one in part F are the same tap: save the look, show the price, make the picture.
-let cbBusySay="";
+let cbBusySay="", cbGptOnly=false;
 function cbCreateDraw(){ const b=$("cbCreate"), t=$("cbCreateSay"); if(!b) return; const n=($("cbName").value||"").trim().slice(0,24);
   b.textContent="✨ Create"+(n?" "+n:""); b.disabled=$("cbSave").disabled||$("cbMakeGo").disabled;
-  t.textContent = cbBusySay || (!kieKeyGet() ? (freeP.left>0 ? "🎁 Free. You have "+freeP.left+" free picture"+(freeP.left===1?"":"s")+"." : "You'll need your picture key first. We'll show you how.") : payMoney(ENG[cbEngNow()].cents).replace(/^a/,"A")+". You see the price before it starts."); }
+  t.textContent = cbBusySay || (walPays() && !walKidChar(cbWho&&cbWho.id) ? (cbWho && walPk[cbWho.id] ? "Already paid for "+cbWho.name+". Your redo and sheet prices show on the buttons." : walCharCost(null,"picture",cbEngNow()).text+". You see it again before it starts.") : !kieKeyGet() ? (freeP.left>0 ? "🎁 Free. You have "+freeP.left+" free picture"+(freeP.left===1?"":"s")+"." : "You'll need your picture key first. We'll show you how.") : payMoney(ENG[cbEngNow()].cents).replace(/^a/,"A")+". You see the price before it starts."); }
 function cbIdDraw(){
   cbCreateDraw();
   const svg = $("cbIdSvg"); if(!svg) return;
@@ -6226,9 +6256,12 @@ function initBuilder(){
     cbEngDraw();
     if(mkCb.cid!==(cbWho&&cbWho.id)){ $("cbMakeOut").hidden = true; mkCb.job = null; }
     $("cbMakeGo").textContent = mkCb.job ? "✨ Start over" : "✨ Make the picture"; $("cbTryBox").hidden = false; accOpen($("cbTryBox").closest(".panel")); srCastSaved(name); if(!cbWho) return;
+    walCharDraw();
+    if(cbGptOnly){ cbGptOnly=false; freeGptGo(); return; } // free in ChatGPT: the look is saved, nothing is made here
     if(!kieKeyGet() && !(freeP.on && freeP.left>0)){ $("cbTryBox").scrollIntoView({behavior:"smooth",block:"nearest"}); mkNoKey(); return; } // the look is saved; the key box is next
     mkCbFirst();
   };
+  $("cbSaveGpt").onclick = $("cbCreateGpt").onclick = () => { cbGptOnly=true; $("cbSave").click(); setTimeout(()=>{ cbGptOnly=false; }, 15000); };
   $("cbTryCopy").onclick = e => copyText($("cbTryLine").textContent, e.currentTarget);
   $("cbMakeGo").onclick = mkCbFirst; $("cbMakeAgain").onclick = mkCbFirst; $("cbMakeApply").onclick = mkCbChange; $("cbMakeSheet").onclick = mkCbSheet;
   $("cbMakeChange").addEventListener("keydown", e=>{ if(e.key==="Enter"){ e.preventDefault(); mkCbChange(); } });
@@ -6474,7 +6507,7 @@ async function castDel(c){
 function castEdit(c){
   srCast=null; location.hash="#builder"; setTimeout(()=>{ cbWho=cbChars.find(x=>x.id===c.id)||c; cbIdShow=null; $("cbName").value=c.name; const t=isToon(c.lock), man=isMan(c.lock||"");
     cb.mode=isKidToon(c.lock)?"kid":"avatar"; if(cb.mode==="kid") cb.kidwho=/\bcartoon boy\b/i.test(c.lock)?"Boy":"Girl"; else cb.gender=man||/\bcartoon man\b/i.test(c.lock)?"Man":"Woman"; cbDraw(); cbEngDraw();
-    const he=cbHe(), her=he?"him":"her"; $("cbMake").hidden=false; $("cbTryBox").hidden=false; $("cbMake").querySelector(".tag").textContent="✨ "+c.name+": new picture, then change anything"; $("cbMakeGo").textContent="✨ Make "+her+" picture here"; $("cbMakeSheet").textContent="💛 Love "+her+": make "+(he?"his":"her")+" sheet"; if(mkCb.cid!==c.id){ $("cbMakeOut").hidden=true; mkCb.job=null; mkCb.changes=[]; mkCb.cid=c.id; }
+    const he=cbHe(), her=he?"him":"her"; $("cbMake").hidden=false; $("cbTryBox").hidden=false; $("cbMake").querySelector(".tag").textContent="✨ "+c.name+": new picture, then change anything"; setTimeout(walCharDraw,0); $("cbMakeGo").textContent="✨ Make "+her+" picture here"; $("cbMakeSheet").textContent="💛 Love "+her+": make "+(he?"his":"her")+" sheet"; if(mkCb.cid!==c.id){ $("cbMakeOut").hidden=true; mkCb.job=null; mkCb.changes=[]; mkCb.cid=c.id; }
     castBack(c, her); }, 350);
 }
 // Bring back the picture she already paid for, with Love / Change / Try again. Only a character with no picture yet is asked to make one.

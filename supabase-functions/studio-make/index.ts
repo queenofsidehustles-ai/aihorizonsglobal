@@ -29,7 +29,7 @@ import { film } from "./film.ts";
 import { cleanShots, FACE_ASK, faceBox, outfitPrompt, READY_CAT, READY_MODEL, readyPrompt, shootPrompt } from "./ready.ts";
 import { dayStart, LIMITS, mayGo, pocket, PRICE } from "./pocket.ts";
 import { finishWords, readFinish, wantsOriginal } from "../_shared/styling.ts";
-import { balance as walletBalance, clipKie, hold, holdFor, KIE_EST, NOCREDITS, picKie, POOL_LOW, price as creditPrice, prices as creditPrices, release, settings as creditSettings, settle, watchPool } from "../_shared/wallet.ts";
+import { balance as walletBalance, charEngine, charPrices, clipKie, packBack, packUse, hold, holdFor, KIE_EST, NOCREDITS, picKie, POOL_LOW, price as creditPrice, prices as creditPrices, release, settings as creditSettings, settle, watchPool } from "../_shared/wallet.ts";
 import { isKid, kidChange, kidMove, kidProblem, KIDS_WHY, kidScene, kidSheet, kidsOpen, kidTryOn } from "../_shared/kids.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
@@ -715,15 +715,26 @@ ${JSON.stringify(PICKS)}`}`;
     if (payCredits && CS) {
       const est = mode === "ready" ? KIE_EST.ready : model === MOVE_VEO ? KIE_EST.veo : model === MOVE_LITE ? clipKie("lite", Number((input as { duration?: number })?.duration) || 5)
         : model === PRO_MODEL ? picKie("pro") : model === GPT_MODEL || model === GPT_TEXT ? picKie("gpt") : picKie("budget");
-      const need = holdFor(CS, kindOf, est);
+      let need = holdFor(CS, kindOf, est);
       job.id = once || crypto.randomUUID(); job.paid_with = "credits";
-      const what = mode === "move" ? `Clip · ${model === MOVE_VEO ? "Veo, with sound" : `${Number((input as { duration?: number })?.duration) || 5} sec`}` : mode === "ready" ? "Tap & Go video" : mode === "sheet" ? "Character sheet" : "Picture";
-      const left = await hold(db, uid, String(job.id), need, what);
-      if (left === -2) return out({ error: "We couldn't reach your credits, so we didn't start anything. Tap again." });
-      if (left < 0) return out({ error: NOCREDITS, need, price: creditPrice(CS, kindOf, est), balance: await walletBalance(db, uid) }, 402);
-      held = need;
+      let what = mode === "move" ? `Clip · ${model === MOVE_VEO ? "Veo, with sound" : `${Number((input as { duration?: number })?.duration) || 5} sec`}` : mode === "ready" ? "Tap & Go video" : mode === "sheet" ? "Character sheet" : "Picture";
+      // Making a character: one price covers the first picture, the free redo(s) and the sheet.
+      if ((mode === "try_on" || mode === "change" || mode === "sheet") && job.character_id && !kid) {
+        const eng = charEngine(model === PRO_MODEL ? "pro" : model === GPT_MODEL || model === GPT_TEXT ? "gpt" : "budget"), cp = charPrices(CS)[eng];
+        const part = await packUse(db, uid, String(job.character_id), mode === "sheet" ? "sheet" : "picture", eng, String(job.id), cp, CS.char_redos);
+        if (part !== "normal") job.credit_part = part;
+        if (part === "pack") { need = cp; job.credit_flat = cp; what = `New character: ${c.name}`; }
+        else if (part === "redo" || part === "sheet") need = 0; // included in her character's price
+      }
+      if (need > 0) {
+        const left = await hold(db, uid, String(job.id), need, what);
+        if (left < 0) await packBack(db, uid, (job.character_id as string) ?? null, (job.credit_part as string) ?? null, String(job.id));
+        if (left === -2) return out({ error: "We couldn't reach your credits, so we didn't start anything. Tap again." });
+        if (left < 0) return out({ error: NOCREDITS, need, price: job.credit_flat || creditPrice(CS, kindOf, est), balance: await walletBalance(db, uid) }, 402);
+        held = need;
+      }
     }
-    const giveBack = async (why?: string) => { if (held) await release(db, String(job.id), why); };
+    const giveBack = async (why?: string) => { if (held) await release(db, String(job.id), why); if (job.credit_part) await packBack(db, uid, (job.character_id as string) ?? null, job.credit_part as string, String(job.id)); };
     let claim = "";
     if (trial) {
       const { data: got } = await db.rpc("claim_free_picture", { p_user: uid, p_each: FREE_EACH, p_day: FREE_DAY });
@@ -776,7 +787,7 @@ ${JSON.stringify(PICKS)}`}`;
       const bucket = j.mode === "sheet" ? "character-sheets" : j.mode === "move" || j.mode === "ready" ? "my-videos" : "scene-pictures";
       const { data: k } = await db.from("make_jobs").select("status,result_path,shoot_id,error").eq("id", jid).single();
       const paid = j.paid_with === "credits";
-      if (paid && k!.status === "failed") await release(db, jid);
+      if (paid && k!.status === "failed") { await release(db, jid); await packBack(db, uid, j.character_id, j.credit_part, jid); }
       return out({ status: k!.status, error: k!.error, ...(k!.status === "failed" && (k!.error === UNSURE || k!.error === UNSURE_CREDITS) ? { unsure: true } : {}), shoot_id: k!.shoot_id, credits: used,
         ...(paid ? { paid_credits: true, balance: await walletBalance(db, uid), charged: await charged(jid) } : {}), url: k!.result_path ? await signed(bucket, k!.result_path) : null });
     };
@@ -785,7 +796,7 @@ ${JSON.stringify(PICKS)}`}`;
       if (Date.now() - new Date(j.created_at).getTime() < 180000) return out({ status: "working", note: "Just starting." });
       const why = j.paid_with === "credits" ? UNSURE_CREDITS : UNSURE;
       await db.from("make_jobs").update({ status: "failed", error: why, updated_at: new Date().toISOString() }).eq("id", jid).eq("status", "working").is("task_id", null);
-      if (j.paid_with === "credits") await release(db, jid, "The connection dropped while it started, so every credit came back");
+      if (j.paid_with === "credits") { await release(db, jid, "The connection dropped while it started, so every credit came back"); await packBack(db, uid, j.character_id, j.credit_part, jid); }
       return out({ status: "failed", error: why, unsure: true });
     }
 
@@ -869,7 +880,7 @@ ${JSON.stringify(PICKS)}`}`;
     const { error: fe } = await db.from("make_jobs").update({ status: "done", error: null, claimed_at: null, result_path: path, shoot_id: shootId, credits: used, updated_at: new Date().toISOString() }).eq("id", jid);
     if (fe) return later("record", fe.message);
     if (j.paid_with === "credits") {
-      await settle(db, CS, jid, j.mode === "move" || j.mode === "ready" ? "video" : "picture", used);
+      await settle(db, CS, jid, j.mode === "move" || j.mode === "ready" ? "video" : "picture", used, j.credit_flat);
       const bal = await kie(HOST_KEY, "/chat/credit"); if (bal.code === 200) await watchPool(db, CS, Number(bal.data));
     }
     return done();

@@ -275,3 +275,65 @@ grant select, insert, update, delete on public.credit_settings, public.credit_wa
 grant usage, select on all sequences in schema public to service_role;
 grant select on public.credit_settings, public.credit_wallets, public.credit_ledger, public.credit_reports to authenticated;
 grant update on public.credit_settings to authenticated;
+
+-- ---------- One price per character (Dec 18) ----------
+-- Creating a character is one charge: the first picture, one free redo (Try again or Change it) and the character sheet.
+-- After that, more redos cost the normal picture price. The pack belongs to one character and one engine (or a cheaper one).
+alter table public.credit_settings add column if not exists char_prices jsonb not null default '{"budget":10,"gpt":25,"pro":45}'::jsonb;
+alter table public.credit_settings add column if not exists char_redos int not null default 1;
+alter table public.make_jobs add column if not exists credit_part text;   -- pack | redo | sheet (included) ; null = normal price
+alter table public.make_jobs add column if not exists credit_flat int;    -- a fixed price (the character pack), charged instead of the real cost
+
+create table if not exists public.credit_character_packs (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  character_id uuid not null,
+  engine text not null,
+  redos_left int not null default 1,
+  sheet_left int not null default 1,
+  paid_job uuid,
+  price int not null,
+  created_at timestamptz not null default now(),
+  primary key (user_id, character_id)
+);
+alter table public.credit_character_packs enable row level security;
+drop policy if exists "own packs" on public.credit_character_packs;
+create policy "own packs" on public.credit_character_packs for select using (auth.uid() = user_id);
+grant select on public.credit_character_packs to authenticated;
+grant select, insert, update, delete on public.credit_character_packs to service_role;
+
+-- What this job is, for a character-making job: 'pack' (first one, charge the pack), 'redo' or 'sheet' (included, free), or 'normal'.
+-- Uses up the included part right here, so two taps at once can't both be free.
+create or replace function public.credits_pack_use(p_user uuid, p_char uuid, p_part text, p_engine text, p_job uuid, p_price int, p_redos int)
+returns text language plpgsql security definer set search_path = public as $$
+declare p record; rk int; prk int; n int;
+begin
+  rk := case p_engine when 'pro' then 3 when 'gpt' then 2 else 1 end;
+  select * into p from credit_character_packs where user_id = p_user and character_id = p_char for update;
+  if p is null then
+    insert into credit_character_packs (user_id, character_id, engine, redos_left, sheet_left, paid_job, price)
+      values (p_user, p_char, coalesce(p_engine,'budget'), greatest(0, p_redos), case when p_part = 'sheet' then 0 else 1 end, p_job, p_price)
+      on conflict do nothing;
+    get diagnostics n = row_count;
+    return case when n = 1 then 'pack' else 'normal' end;
+  end if;
+  prk := case p.engine when 'pro' then 3 when 'gpt' then 2 else 1 end;
+  if rk > prk then return 'normal'; end if;
+  if p_part = 'sheet' then
+    update credit_character_packs set sheet_left = sheet_left - 1 where user_id = p_user and character_id = p_char and sheet_left > 0;
+    get diagnostics n = row_count; return case when n = 1 then 'sheet' else 'normal' end;
+  end if;
+  update credit_character_packs set redos_left = redos_left - 1 where user_id = p_user and character_id = p_char and redos_left > 0;
+  get diagnostics n = row_count; return case when n = 1 then 'redo' else 'normal' end;
+end $$;
+
+-- It didn't work: give the included part back (or, for the paid first one, drop the pack so the next tap starts fresh).
+create or replace function public.credits_pack_back(p_user uuid, p_char uuid, p_part text, p_job uuid)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if p_part = 'pack' then delete from credit_character_packs where user_id = p_user and character_id = p_char and paid_job = p_job;
+  elsif p_part = 'redo' then update credit_character_packs set redos_left = redos_left + 1 where user_id = p_user and character_id = p_char;
+  elsif p_part = 'sheet' then update credit_character_packs set sheet_left = sheet_left + 1 where user_id = p_user and character_id = p_char;
+  end if;
+end $$;
+revoke all on function public.credits_pack_use(uuid, uuid, text, text, uuid, int, int), public.credits_pack_back(uuid, uuid, text, uuid) from public, anon, authenticated;
+grant execute on function public.credits_pack_use(uuid, uuid, text, text, uuid, int, int), public.credits_pack_back(uuid, uuid, text, uuid) to service_role;

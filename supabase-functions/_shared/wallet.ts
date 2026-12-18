@@ -4,7 +4,7 @@
 // kie.ai bills in its own credits, 0.5 cent each.
 
 export type Kind = "picture" | "video";
-export type Settings = { enabled: boolean; picture_markup: number; video_markup: number; low_alert_cents: number; packs: Pack[]; welcome_credits: number; welcome_on: boolean };
+export type Settings = { enabled: boolean; picture_markup: number; video_markup: number; low_alert_cents: number; packs: Pack[]; welcome_credits: number; welcome_on: boolean; char_prices: Record<string, number>; char_redos: number };
 export type Pack = { id: string; name: string; price_cents: number; credits: number; tag?: string };
 
 // What kie.ai usually charges (kie.ai credits), from the studio's own records, Dec 2026.
@@ -24,9 +24,10 @@ type DB = any;
 let cache: { at: number; s: Settings } | null = null;
 export async function settings(db: DB): Promise<Settings | null> {
   if (cache && Date.now() - cache.at < 30000) return cache.s;
-  const { data, error } = await db.from("credit_settings").select("enabled,picture_markup,video_markup,low_alert_cents,packs,welcome_credits,welcome_on").eq("id", 1).maybeSingle();
+  const { data, error } = await db.from("credit_settings").select("enabled,picture_markup,video_markup,low_alert_cents,packs,welcome_credits,welcome_on,char_prices,char_redos").eq("id", 1).maybeSingle();
   if (error || !data) return null; // before dream_credits.sql: credits are simply off
-  const s: Settings = { ...data, picture_markup: Number(data.picture_markup), video_markup: Number(data.video_markup), packs: Array.isArray(data.packs) ? data.packs : [] };
+  const s: Settings = { ...data, picture_markup: Number(data.picture_markup), video_markup: Number(data.video_markup), packs: Array.isArray(data.packs) ? data.packs : [],
+    char_prices: data.char_prices && typeof data.char_prices === "object" ? data.char_prices : { budget: 10, gpt: 25, pro: 45 }, char_redos: Number(data.char_redos ?? 1) };
   cache = { at: Date.now(), s };
   return s;
 }
@@ -44,8 +45,12 @@ export const clipKie = (engine: unknown, secs: number) => engine === "veo" ? KIE
 export function prices(s: Settings) {
   const v = (k: number) => price(s, "video", k), p = (k: number) => price(s, "picture", k);
   const secs: Record<string, number> = {}; for (let n = 4; n <= 15; n++) secs[n] = v(n * KIE_EST.perSecond);
-  return { budget: p(KIE_EST.budget), gpt: p(KIE_EST.gpt), pro: p(KIE_EST.pro), veo: v(KIE_EST.veo), ready: v(KIE_EST.ready), per_second: secs, picture_markup: s.picture_markup, video_markup: s.video_markup };
+  return { budget: p(KIE_EST.budget), gpt: p(KIE_EST.gpt), pro: p(KIE_EST.pro), veo: v(KIE_EST.veo), ready: v(KIE_EST.ready), per_second: secs, character: charPrices(s), char_redos: s.char_redos, picture_markup: s.picture_markup, video_markup: s.video_markup };
 }
+
+// One price for a new character (first picture + free redos + the sheet), by engine.
+export const charPrices = (s: Settings) => ({ budget: Number(s.char_prices?.budget) || 10, gpt: Number(s.char_prices?.gpt) || 25, pro: Number(s.char_prices?.pro) || 45 });
+export const charEngine = (q: unknown) => q === "pro" ? "pro" : q === "gpt" ? "gpt" : "budget";
 
 export async function balance(db: DB, uid: string): Promise<number> {
   const { data } = await db.from("credit_wallets").select("balance").eq("user_id", uid).maybeSingle();
@@ -59,10 +64,21 @@ export async function hold(db: DB, uid: string, job: string, credits: number, wh
   return Number(data);
 }
 // The job is made: charge the real cost (never more than held), the rest goes back. kie is what kie.ai charged, or null.
-export async function settle(db: DB, s: Settings | null, job: string, kind: Kind, kie: number | null): Promise<void> {
-  const charge = s && kie != null && kie >= 0 ? price(s, kind, kie) : null;
+export async function settle(db: DB, s: Settings | null, job: string, kind: Kind, kie: number | null, flat?: number | null): Promise<void> {
+  const charge = flat != null && flat > 0 ? flat : s && kie != null && kie >= 0 ? price(s, kind, kie) : null;
   const { error } = await db.rpc("credits_settle", { p_job: job, p_charge: charge, p_kie: kie });
   if (error) console.log("credits_settle", job, error.message);
+}
+// Character packs (dream_credits.sql): which part of the pack this job is, and giving it back when a job fails.
+export async function packUse(db: DB, uid: string, cid: string, part: "picture" | "sheet", engine: string, job: string, price: number, redos: number): Promise<string> {
+  const { data, error } = await db.rpc("credits_pack_use", { p_user: uid, p_char: cid, p_part: part, p_engine: engine, p_job: job, p_price: price, p_redos: redos });
+  if (error) { console.log("credits_pack_use", error.message); return "normal"; }
+  return String(data || "normal");
+}
+export async function packBack(db: DB, uid: string, cid: string | null, part: string | null, job: string): Promise<void> {
+  if (!cid || !part || part === "normal") return;
+  const { error } = await db.rpc("credits_pack_back", { p_user: uid, p_char: cid, p_part: part, p_job: job });
+  if (error) console.log("credits_pack_back", error.message);
 }
 // It failed or never started: every held credit goes back.
 export async function release(db: DB, job: string, note?: string): Promise<void> {
