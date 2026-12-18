@@ -3365,7 +3365,7 @@ async function cbShrink(file, max){
   return cv.toDataURL("image/jpeg", 0.9);
 }
 async function cbMake(body){
-  if(body.action==="describe"||body.action==="read_photo") body={ ...body, key:kieKeyGet() }; // the AI that reads pictures runs on her own key
+  if(body.action==="describe"||body.action==="read_photo") body={ ...body, key:kieKeyGet(), ...(walPays()?{ pay:"credits" }:{}) }; // the AI that reads pictures runs on her own key (or the studio's, when credits pay)
   const { data:ss } = await sb.auth.getSession();
   return fetch(MK_URL, { method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer "+(ss&&ss.session?ss.session.access_token:""), apikey:SB_KEY }, body:JSON.stringify(body) }).then(r=>r.json()).catch(()=>({}));
 }
@@ -4191,7 +4191,8 @@ function vdBreakdown(r){
 // for this video only and deletes it when the clips are done. The joining happens here, in her browser, by itself.
 const VD_PIC_C=2, VD_CLIP_S=5, VD_CLIP_C=Math.round(VD_CLIP_S*4.1); // same kie.ai numbers as Make it move
 const WHOLE_URL=SB_URL+"/functions/v1/whole-video";
-async function wholeCall(body){ const { data } = await sb.auth.getSession(); const tok=data&&data.session?data.session.access_token:"";
+async function wholeCall(body){ if((body.action==="start"||body.action==="resume") && walPays() && !kieOwnKey()) return { error:"Make the whole video still runs on your own kie.ai key. With credits, make each scene's picture and clip one by one for now." };
+  const { data } = await sb.auth.getSession(); const tok=data&&data.session?data.session.access_token:"";
   const r=await fetch(WHOLE_URL,{ method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer "+tok, apikey:SB_KEY }, body:JSON.stringify({ ...body, key:kieKeyGet() }) });
   return r.json().catch(()=>({ error:"Couldn't reach the studio. Tap again." })); }
 const vdMotion=x=>String(x.what||"").replace(/^\s*(she|he|they|the (creator|woman|man|girl|guy|host))\b/i,"The person");
