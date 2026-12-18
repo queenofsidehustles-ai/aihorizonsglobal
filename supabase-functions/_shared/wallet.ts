@@ -35,7 +35,7 @@ export async function settings(db: DB): Promise<Settings | null> {
 // Member credits for a kie.ai cost.
 export const price = (s: Settings, kind: Kind, kie: number) => Math.max(1, Math.ceil(kie * 0.5 * (kind === "video" ? s.video_markup : s.picture_markup) - 1e-9));
 // How much to hold: room for kie.ai charging more than usual. She's never charged more than this.
-export const holdFor = (s: Settings, kind: Kind, kie: number) => { const p = price(s, kind, kie); return kind === "video" ? Math.ceil(p * 1.5) : Math.max(p * 2, p + 4); };
+export const holdFor = (s: Settings, kind: Kind, kie: number) => { const p = price(s, kind, kie); return kind === "video" ? p * 2 : Math.max(p * 2, p + 4); };
 
 // The estimated kie.ai cost of a picture engine or a clip.
 export const picKie = (q: unknown) => q === "pro" ? KIE_EST.pro : q === "gpt" ? KIE_EST.gpt : KIE_EST.budget;

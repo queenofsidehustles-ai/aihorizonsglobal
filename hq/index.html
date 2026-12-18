@@ -3053,11 +3053,11 @@ function walOpen(note){
     box.append(el("h2",null,"💎 Your Dream Cast credits"));
     if(note){ const n=el("p",null,note); n.style.cssText="background:#fff3e6;border-radius:10px;padding:8px 10px;font-weight:700;margin:8px 0"; box.append(n); }
     const big=el("div","wal-big",walFmt(wal.balance)+" credits"); box.append(big);
-    const pr=wal.prices; if(pr){ const sec5=pr.per_second&&pr.per_second[5]; box.append(el("p","tiny","A picture is about "+pr.budget+" to "+pr.gpt+" credits. A 5-second clip is about "+(sec5||"")+" credits. The exact cost shows before you tap, and you only pay for what's made. Credits never expire.")); }
+    const pr=wal.prices; if(pr){ const sec5=pr.per_second&&pr.per_second[5]; box.append(el("p","tiny","A picture is about "+pr.budget+" to "+pr.gpt+" credits. A video scene (8 seconds, with sound) is about "+(pr.veo||sec5||"")+" credits. The exact cost shows before you tap, and you only pay for what's made. Credits never expire.")); }
     const grid=el("div","wal-packs"); (wal.packs||[]).forEach(pk=>{ const b=el("button","wal-pack"+(/popular/i.test(pk.tag||"")?" pop":"")); b.type="button";
       if(pk.tag) b.append(el("span","tag",pk.tag));
-      const clips=pr&&pr.per_second&&pr.per_second[5] ? Math.floor(pk.credits/pr.per_second[5]) : 0;
-      b.append(el("div","cr",pk.name), el("div","amt","$"+(pk.price_cents/100).toFixed(0)), el("div","cr",walFmt(pk.credits)+" credits"), el("small",null,clips?"about "+clips+" five-second clips or "+walFmt(Math.floor(pk.credits/(pr.gpt||10)))+" best pictures":""));
+      const clips=pr&&pr.veo ? Math.floor(pk.credits/pr.veo) : 0;
+      b.append(el("div","cr",pk.name), el("div","amt","$"+(pk.price_cents/100).toFixed(0)), el("div","cr",walFmt(pk.credits)+" credits"), el("small",null,clips?"about "+clips+" video scenes or "+walFmt(Math.floor(pk.credits/(pr.gpt||10)))+" best pictures":""));
       b.onclick=()=>walBuy(pk,b,close); grid.append(b); }); box.append(grid);
     box.append(el("p","tiny","One-time packs. No subscription. Secure checkout by Stripe."+(wal.test?" TEST SITE: the host gets a pretend pack, no card.":"")));
     // How she pays: credits, or her own kie.ai key if she has one
@@ -3537,6 +3537,7 @@ function mkMoveBox(x, opt){
       if(r){ mkRefresh(); if(opt&&opt.onclip) opt.onclip(r); } };
     return b; };
   const bS=go("lite",""), bW=go("seedance_sound",""), bV=go("veo","With sound (Veo) · 8 sec · about 15¢, sometimes up to 30¢");
+  if(walPays()){ bS.hidden=bW.hidden=true; }
   const price=()=>{ const n=Number(len.value); bS.textContent=`Silent · ${n} sec · about ${cents(n)}¢`; bW.textContent=`With sound · ${n} sec · about ${cents(n)}¢`; d.firstChild.textContent=(x.video_path?"🎬 Make another clip":"🎬 Make it move")+" · from about 15¢"; };
   len.onchange=price; price();
   // Direct it step by step comes first; the quick lists sit behind "⚡ Quick clip". Product pictures keep the quick lists.
@@ -3762,7 +3763,7 @@ const SR_ENGINES=[
   ["sound","🗣 Seedance · with sound","Your characters say their lines inside the clip."],
   ["veo","🎬 Google Veo · with sound","Top quality. Always 8 seconds a clip."]];
 const srFilmCents=(engine,secs)=> engine==="veo" ? 15 : Math.round(secs*4.1); // what kie.ai charged in our tests (Veo: 15¢ five times, 30¢ once, so the page also says "up to 30¢"); the exact cost shows on kie.ai
-function srFilmPrefs(x){ return Object.assign({ engine:"lite", secs:5 }, (x.choices||{}).film||{}); }
+function srFilmPrefs(x){ const f=Object.assign({ engine:"lite", secs:5 }, (x.choices||{}).film||{}); if(walPays()) f.engine="veo"; return f; } // credits: Veo only (Seedance drifted in the Dec 18 test)
 async function srFilmSave(x, f){ const ch=Object.assign({}, x.choices||{}, { film:f }); x.choices=ch; try{ await sb.from("story_series").update({ choices:ch }).eq("id", x.id); }catch(e){} }
 function srFilmCard(box, x, e){
   const f=srFilmPrefs(x), c=el("div","sr-card hot"); c.style.marginTop="12px"; c.id="srFilm";
@@ -3770,7 +3771,7 @@ function srFilmCard(box, x, e){
   // 1. the video maker
   c.append(Object.assign(el("p","sr-hint","1. Pick your video maker"),{style:"margin-top:12px;font-weight:700"}));
   const eg=el("div","mv-choice");
-  SR_ENGINES.forEach(([k,t,line])=>{ const b=el("button","mv-opt"); b.type="button"; b.setAttribute("aria-pressed", f.engine===k); b.append(el("b",null,t), el("span",null,line)); b.onclick=async()=>{ f.engine=k; await srFilmSave(x,f); const y=window.scrollY; srDraw(); window.scrollTo(0,y); }; eg.append(b); });
+  SR_ENGINES.filter(([k])=>!walPays()||k==="veo").forEach(([k,t,line])=>{ const b=el("button","mv-opt"); b.type="button"; b.setAttribute("aria-pressed", f.engine===k); b.append(el("b",null,t), el("span",null,line)); b.onclick=async()=>{ f.engine=k; await srFilmSave(x,f); const y=window.scrollY; srDraw(); window.scrollTo(0,y); }; eg.append(b); });
   c.append(eg);
   // 2. how long
   if(f.engine!=="veo"){ c.append(Object.assign(el("p","sr-hint","2. How long is each clip?"),{style:"margin-top:12px;font-weight:700"}));

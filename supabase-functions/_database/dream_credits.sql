@@ -337,3 +337,7 @@ begin
 end $$;
 revoke all on function public.credits_pack_use(uuid, uuid, text, text, uuid, int, int), public.credits_pack_back(uuid, uuid, text, uuid) from public, anon, authenticated;
 grant execute on function public.credits_pack_use(uuid, uuid, text, text, uuid, int, int), public.credits_pack_back(uuid, uuid, text, uuid) to service_role;
+
+
+-- Dec 18: video at 2x after the Veo test (Kie Veo 15c a clip, members 30 credits).
+update public.credit_settings set video_markup = 2.0 where id = 1;

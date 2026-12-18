@@ -65,9 +65,22 @@ Deno.serve(async (req) => {
     if (kie != null) await watchPool(db, cs, kie * 2);
     const covered = kie == null ? "kie.ai balance: couldn't check" : kie >= owed ? `kie.ai ${usd(kie)} covers members (${usd(owed)}) ✅` : `kie.ai ${usd(kie)} is SHORT of ${usd(owed)}. Add ${usd(Math.ceil((owed - kie) / 100) * 100 + 1000)} ⚠️`;
     const text = `Yesterday: ${y.packs_sold} pack${y.packs_sold == 1 ? "" : "s"}, ${usd(Number(y.gross_cents))} in. Kie set-aside ${usd(Number(y.set_aside_cents))}, yours ${usd(yours(y))}. Kie spent ${usd(Number(y.kie_spent_cents))}. Month: ${usd(Number(m.gross_cents))} in, yours ${usd(yours(m))}. ${covered}`;
+    // Price watch: members always pay Kie's real cost x the markup, so a Kie price rise is passed on by itself.
+    // Two things still need Monica: a job that cost more than was held (charged only what was held), and prices shown before a tap that are now too low.
+    let watch = "";
+    try {
+      const { data: st } = await db.from("credit_ledger").select("what,note,kie_credits,credits").eq("kind", "settle").gte("created_at", new Date(Date.now() - 7 * 86400000).toISOString());
+      const rows = (st || []) as { what: string; note: string; kie_credits: number | null; credits: number }[];
+      const capped = rows.filter((r) => { const m = /Charged (\d+) of (\d+) held/.exec(r.note || ""); return m && m[1] === m[2] && Number(r.credits) === 0 && r.kie_credits != null && !/^New character/.test(r.what || ""); });
+      const veo = rows.filter((r) => /Veo/.test(r.what || "") && Number(r.kie_credits) > 0).map((r) => Number(r.kie_credits));
+      const avg = veo.length ? veo.reduce((t, n) => t + n, 0) / veo.length : 0;
+      if (capped.length) watch += ` ⚠️ Kie charged more than expected on ${capped.length} thing${capped.length == 1 ? "" : "s"} this week (${[...new Set(capped.map((r) => r.what))].slice(0, 3).join(", ")}). Kie may have raised prices: raise the markup on the Money page.`;
+      if (veo.length >= 3 && avg > 30 * 1.25) watch += ` ⚠️ Veo clips now average ${Math.round(avg)} Kie credits (was 30). Members pay the real cost, but the price shown before tapping is low.`;
+    } catch (e) { console.log("price watch", String(e)); }
     const day = new Intl.DateTimeFormat("en-US", { timeZone: TZ, weekday: "short", month: "short", day: "numeric" }).format(nyMidnight(-1));
-    await db.from("credit_reports").upsert({ day: nyMidnight(-1).toISOString().slice(0, 10), text, data: { yesterday: y, month: m, kie_cents: kie } }, { onConflict: "day" });
+    await db.from("credit_reports").upsert({ day: nyMidnight(-1).toISOString().slice(0, 10), text: text + watch, data: { yesterday: y, month: m, kie_cents: kie } }, { onConflict: "day" });
     await db.from("owner_texts").insert({ agent: "Dream Cast money " + day, body: text.slice(0, 300), urgent: false });
+    if (watch) await db.from("owner_texts").insert({ agent: "Dream Cast price watch", body: watch.trim().slice(0, 300), urgent: true });
     return out({ ok: true, text });
   }
 
