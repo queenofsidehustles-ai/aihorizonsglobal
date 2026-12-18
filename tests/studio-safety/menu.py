@@ -21,7 +21,7 @@ with sync_playwright() as pw:
         p.locator('#dcClaude summary').first.click(); W(.3); ok(tag+'Claude installer is here',p.locator('button',has_text='Copy the Dream Cast Installer').is_visible())
         x.ev("location.hash='#home'"); W(.4); t=x.ev("[...document.querySelectorAll('#homeDc .doors a')].map(a=>a.getAttribute('href'))"); ok(tag+'Home cards order',t==['#builder','#ready','#ready/style','#scenes','#creations','#story','#myproducts','#dckit'],t)
         x.ev("viewSet('biz',true)"); W(.3); t=x.ev("[...document.querySelectorAll('#nav a')].filter(a=>a.offsetParent).map(a=>a.getAttribute('href'))"); ok(tag+'business side: no studio items',t==['#home','#team','#kit','#community','#help','#store'],t)
-        x.ev("viewSet('both',true)"); W(.3); t=clean(x.ev("[...document.querySelectorAll('#nav .navlbl')].map(e=>e.textContent)")); ok(tag+'both sides: headings stay with their items',t==['Dream Cast · start here','Create','Ideas & products','SOS HQ · run my business','Help & extras'],t)
+        x.ev("viewSet('both',true)"); W(.3); t=clean(x.ev("[...document.querySelectorAll('#nav .navlbl')].map(e=>e.textContent)")); ok(tag+'both sides: headings stay with their items',t==['Dream Cast · learn & create','Create','Ideas & products','SOS HQ · run my business','Help & extras'],t)
         x.ev("viewSet('dc',true)"); txt=p.content(); ok(tag+'no step numbers left',not re.search(r'[1-4] · (My cast|Make pictures|My creations|Story Room)',txt))
         ok(tag+'no page errors',not x.errs,x.errs); x.ctx.close()
     b.close()
