@@ -3062,7 +3062,7 @@ function walOpen(note){
       const clips=pr&&pr.veo ? Math.floor(pk.credits/pr.veo) : 0;
       b.append(el("div","cr",pk.name), el("div","amt","$"+(pk.price_cents/100).toFixed(0)), el("div","cr",walFmt(pk.credits)+" credits"), el("small",null,clips?"about "+clips+" video scenes (8 seconds each)"+(pr.ready?" or "+Math.floor(pk.credits/pr.ready)+" Tap & Go videos (15 seconds each)":""):""));
       b.onclick=()=>walBuy(pk,b,close); grid.append(b); }); box.append(grid);
-    box.append(el("p","tiny","One-time packs. No subscription. Secure checkout by Stripe."+(wal.test?" TEST SITE: the host gets a pretend pack, no card.":"")));
+    box.append(el("p","tiny","One-time packs. No subscription. Secure checkout by Stripe. All credit purchases are final: credits can't be refunded or exchanged for cash."+(wal.test?" TEST SITE: the host gets a pretend pack, no card.":"")));
     // How she pays: credits, or her own kie.ai key if she has one
     const own=!!kieOwnKey(); const pay=el("div","wal-pay");
     const pc=el("button",wal.pay==="credits"?"btn":"btn ghost","💎 Pay with credits"); pc.type="button"; pc.onclick=()=>{ if(wal.pay!=="credits"){ walPaySet("credits"); location.reload(); } };
