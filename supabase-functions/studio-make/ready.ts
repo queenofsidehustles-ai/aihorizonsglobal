@@ -80,6 +80,8 @@ STRICT RULES for this product video:
 - FACE LOCK: the face is exactly the face in the face pictures in every single shot, from the first frame to the last. Same face shape, eyes, nose, lips, skin tone, hairline, hair color and hair length. Never a different person, never a different age.
 - OUTFIT LOCK: ${k === "worn" ? "the outfit is the product. It is worn in every shot, exactly as in its picture: same color, fabric, cut and fit. No other outfit, no jacket or robe over it, no outfit change." : "one outfit only, the same in every shot. No outfit change."}
 - PRODUCT LOCK: ${k === "worn" ? "the product is clearly visible in every shot." : "the real product is in her hands or right beside her in every shot, the same single item with the same label, size and colors."} No other products appear.
+- MOVEMENT LOCK: she never spins, turns around or shows her back. To show other angles, the camera moves, not her. Her arms and hands stay attached and natural, moving with her body.
+- No phone in her hands and no selfie pose, unless a shot says so. No mirrors or reflections.
 - Nothing extra: no other people, no pets, no extra props that pull attention from the product.`;
 export function readyPrompt(r: ReadyIn): string {
   const L = ["A", "B", "C"], pics: string[] = []; let n = 0;
