@@ -32,7 +32,7 @@ class P:
             b=json.loads(r.request.post_data or '{}'); f=u.split('/v1/')[1]; s.calls.append((f,b)); a=b.get('action')
             if s.lose and a in('start','film'): return r.abort()
             o={'ok':True}
-            if a=='start' or a=='film': o={'ok':True,'job_id':b.get('job_id','j'),'task_id':'t','now':{'status':'done'}} if 'story' in f else {'ok':True,'job_id':b['job_id']}
+            if a=='start' or a=='film': o={'ok':True,'job_id':b.get('job_id','j'),'task_id':'t','now':{'status':'done'}} if 'story' in f else {'ok':True,'job_id':b.get('job_id','j'),'id':'w1'}
             if a in('check','film_check'): o={'status':'done','url':'data:image/png;base64,iVBORw0KGgo=','shoot_id':'sh1','job_id':b.get('job_id')}
             if a=='credit': o={'ok':True,'credits':5000}
             if a=='status': o={'ok':True,'on':True,'left':{'series':9,'board':9}}
