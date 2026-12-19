@@ -13,3 +13,4 @@ Needs Python, Playwright and Chrome at /usr/bin/google-chrome. Set SITE to test 
     python3 wear.py       # My product in Make pictures and UGC Brief: outfits get worn, other products get held, UGC product carries over
     python3 ideas.py      # smart "Where is she?" ideas: Outfit swap, Build a scene with My product, UGC Brief, free ideas when off
     python3 fixes.py      # plus-size kept for a headshot start, curly hair for men, gym Closet for men
+    python3 sbbg.py       # storyboards keep going after she leaves the page (all episodes and one episode)

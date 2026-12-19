@@ -1005,34 +1005,73 @@ async function studioWrite(req: Request): Promise<Response> {
   if (!cleanKey(a.key)) return json({ error: "nokey", left });
   const { data: cdata } = await db.from("characters").select("id,name,lock,status,start_prompt,sheet_path,face_path,voice").eq("user_id", uid).order("created_at");
   const chars = (cdata || []) as Char[];
-  let brief = "", tool = "", sid = String(a.series_id || ""), epn = 0;
-  if (kind === "series") {
-    if (UUID.test(sid)) { const { data: own } = await db.from("story_series").select("id,status").eq("id", sid).eq("user_id", uid).maybeSingle(); if (!own) return json({ error: "I couldn't find those choices. Tap Write my series again." }); if (own.status !== "brief") return json({ error: "Tap Write my series again so your choices are saved first." }); await db.from("story_series").update({ updated_at: new Date().toISOString() }).eq("id", sid).eq("user_id", uid); }
-    brief = await callTool("my_story_brief", {}, chars, uid); tool = "save_series";
-    if (brief === KIDS_WHY.closed || brief === KIDS_WHY.words) return json({ error: brief });
-    const m = /series_id ([0-9a-f-]{36})/.exec(brief); if (!m) return json({ error: "Tap Write my series again so your choices are saved first." }); sid = m[1];
-  } else {
+  let sid = String(a.series_id || "");
+  if (kind === "board") {
     if (!UUID.test(sid)) return json({ error: "Pick your series first." }, 400);
-    epn = Math.min(Math.max(parseInt(String(a.episode), 10) || 1, 1), 60);
-    // Looked at before the writer is asked, so nothing is spent on an episode that is already planned.
-    const there = await boardOf(uid, sid, epn);
-    if (!there) return json({ error: "We couldn't check what's already saved for this episode, so we didn't start anything. Tap again in a minute.", left });
-    if (there.scenes) return json({ error: `${boardSaid(epn, there)} Nothing was changed.`, have: there.scenes, episode: epn, left });
-    brief = await callTool("plan_episode", { series: sid, episode: epn }, chars, uid); tool = "save_storyboard";
-    if (brief === KIDS_WHY.closed) return json({ error: brief });
-    if (!brief.startsWith("Storyboard for")) return json({ error: brief.split(".")[0] + "." });
+    const epn = Math.min(Math.max(parseInt(String(a.episode), 10) || 1, 1), 60);
+    // background: answer right away and keep planning on the server, so she can leave the page.
+    // One episode per run (each run has its own time limit); the next one starts a fresh run of this function.
+    if (a.background === true) {
+      const { data: own } = await db.from("story_series").select("id").eq("id", sid).eq("user_id", uid).maybeSingle();
+      if (!own) return json({ error: "I couldn't find that series." });
+      const rest = (Array.isArray(a.rest) ? a.rest : []).map((n) => parseInt(String(n), 10)).filter((n) => n >= 1 && n <= 60 && n !== epn).slice(0, 59);
+      const auth = req.headers.get("authorization") || "", key = a.key;
+      const work = (async () => {
+        let r: BoardResult;
+        try { r = await boardOne(uid, sid, epn, key, chars); } catch (e) { console.log("bg board", e); r = { error: "crashed" }; }
+        if (r.error) console.log("bg board ep", epn, r.error);
+        // Stop the chain when the key or the money is the problem: the next episode would fail the same way.
+        if (rest.length && !(r.why && ["nokey", "badkey", "nocredit"].includes(String(r.why)))) {
+          try { await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/dreamcast/studio-write`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: auth },
+            body: JSON.stringify({ action: "storyboard", series_id: sid, episode: rest[0], rest: rest.slice(1), background: true, key }) }); } catch (e) { console.log("bg chain", e); }
+        }
+      })();
+      // deno-lint-ignore no-explicit-any
+      const rt = (globalThis as any).EdgeRuntime;
+      if (rt && typeof rt.waitUntil === "function") { rt.waitUntil(work); return json({ ok: true, started: true, episode: epn, queued: rest.length, left }); }
+      await work; return json({ ok: true, started: true, episode: epn, queued: 0, left });
+    }
+    const r = await boardOne(uid, sid, epn, a.key, chars);
+    if (r.ok) return json({ ok: true, series_id: sid, episode: epn, left });
+    return json({ error: r.error, ...(r.why ? { why: r.why } : {}), ...(r.have ? { have: r.have, episode: epn } : {}), left });
   }
-  const spec = TOOLS.find((t) => t.name === tool)!;
+  // series
+  if (UUID.test(sid)) { const { data: own } = await db.from("story_series").select("id,status").eq("id", sid).eq("user_id", uid).maybeSingle(); if (!own) return json({ error: "I couldn't find those choices. Tap Write my series again." }); if (own.status !== "brief") return json({ error: "Tap Write my series again so your choices are saved first." }); await db.from("story_series").update({ updated_at: new Date().toISOString() }).eq("id", sid).eq("user_id", uid); }
+  const brief = await callTool("my_story_brief", {}, chars, uid);
+  if (brief === KIDS_WHY.closed || brief === KIDS_WHY.words) return json({ error: brief });
+  const m = /series_id ([0-9a-f-]{36})/.exec(brief); if (!m) return json({ error: "Tap Write my series again so your choices are saved first." }); sid = m[1];
+  const spec = TOOLS.find((t) => t.name === "save_series")!;
   const { data: show } = await db.from("story_series").select("choices").eq("id", sid).eq("user_id", uid).maybeSingle();
   const kids = isKidsShow(show?.choices);
-  const r = await askKie(a.key, { prompt: (kids ? KIDS_WRITER : WRITER) + "\n\n" + brief + (kind === "board" ? "\n\nWrite the scenes now and save them with the tool." : "\n\nWrite the series now and save it with the tool."),
-    tool: { name: spec.name, description: spec.description, parameters: kids && kind === "series" ? kidsForm(spec.inputSchema) : spec.inputSchema }, ms: 135000 });
+  const r = await askKie(a.key, { prompt: (kids ? KIDS_WRITER : WRITER) + "\n\n" + brief + "\n\nWrite the series now and save it with the tool.",
+    tool: { name: spec.name, description: spec.description, parameters: kids ? kidsForm(spec.inputSchema) : spec.inputSchema }, ms: 135000 });
   if (!r.ok) return json({ error: r.why === "down" ? "The writer didn't finish this time. Wait a minute, then tap again." : WHY[r.why], why: r.why, left });
-  const input = { ...r.args, series_id: sid, ...(kind === "board" ? { episode: epn } : {}) };
-  const saved = await callTool(tool, input, chars, uid);
-  if (!saved.startsWith("Saved")) return json({ error: /already has|just got/.test(saved) ? saved.split(" Ask her")[0] : "Couldn't save it just now. Tap again.", ...(/already has|just got/.test(saved) ? { have: 1, episode: epn } : {}) });
+  const saved = await callTool("save_series", { ...r.args, series_id: sid }, chars, uid);
+  if (!saved.startsWith("Saved")) return json({ error: "Couldn't save it just now. Tap again." });
   await db.from("studio_ai_usage").insert({ user_id: uid, kind, tokens_in: r.usage?.input_tokens ?? null, tokens_out: r.usage?.output_tokens ?? null });
-  return json({ ok: true, series_id: sid, episode: epn || undefined, left });
+  return json({ ok: true, series_id: sid, left });
+}
+
+type BoardResult = { ok?: boolean; error?: string; why?: string; have?: number };
+// One episode's storyboard: checks what's there, writes it on her kie.ai key, saves it. Same steps whether she waits on the page or not.
+async function boardOne(uid: string, sid: string, epn: number, key: unknown, chars: Char[]): Promise<BoardResult> {
+  // Looked at before the writer is asked, so nothing is spent on an episode that is already planned.
+  const there = await boardOf(uid, sid, epn);
+  if (!there) return { error: "We couldn't check what's already saved for this episode, so we didn't start anything. Tap again in a minute." };
+  if (there.scenes) return { error: `${boardSaid(epn, there)} Nothing was changed.`, have: there.scenes };
+  const brief = await callTool("plan_episode", { series: sid, episode: epn }, chars, uid);
+  if (brief === KIDS_WHY.closed) return { error: brief };
+  if (!brief.startsWith("Storyboard for")) return { error: brief.split(".")[0] + "." };
+  const spec = TOOLS.find((t) => t.name === "save_storyboard")!;
+  const { data: show } = await db.from("story_series").select("choices").eq("id", sid).eq("user_id", uid).maybeSingle();
+  const kids = isKidsShow(show?.choices);
+  const r = await askKie(key, { prompt: (kids ? KIDS_WRITER : WRITER) + "\n\n" + brief + "\n\nWrite the scenes now and save them with the tool.",
+    tool: { name: spec.name, description: spec.description, parameters: spec.inputSchema }, ms: 135000 });
+  if (!r.ok) return { error: r.why === "down" ? "The writer didn't finish this time. Wait a minute, then tap again." : WHY[r.why], why: r.why };
+  const saved = await callTool("save_storyboard", { ...r.args, series_id: sid, episode: epn }, chars, uid);
+  if (!saved.startsWith("Saved")) return /already has|just got/.test(saved) ? { error: saved.split(" Ask her")[0], have: 1 } : { error: "Couldn't save it just now. Tap again." };
+  await db.from("studio_ai_usage").insert({ user_id: uid, kind: "board", tokens_in: r.usage?.input_tokens ?? null, tokens_out: r.usage?.output_tokens ?? null });
+  return { ok: true };
 }
 
 Deno.serve(async (req) => {
