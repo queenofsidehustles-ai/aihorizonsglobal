@@ -1,0 +1,28 @@
+from t import *
+# Story Room Documentary: facts box, locked choices, the save carries her facts, and switching back undoes it (desktop and phone)
+FACTS = ('Frederick Douglass escaped slavery in Baltimore on September 3, 1838, disguised as a sailor. ' * 40)[:3000]
+with sync_playwright() as pw:
+    b=pw.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
+    for phone in (False,True):
+        tag='phone ' if phone else 'desktop '; W=lambda n:p.wait_for_timeout(n*1000)
+        x=P(b,phone,hash='#story',ls={'dc_lessons_done':'[1,2]'}); p=x.p; W(1)
+        p.locator('button',has_text='Start a new series').click(); W(.3)
+        p.locator('.sr-o',has_text='Documentary').click(); W(.3)
+        ok(tag+'documentary stands alone', x.ev("JSON.stringify(sr.ch.genre)")=='["Documentary"]')
+        ok(tag+'facts box opens up', 'Paste your facts' in p.inner_text('#sr') and x.ev("document.querySelector('#srIdea').maxLength")==8000)
+        ok(tag+'says the rules', 'no made-up supporting characters' in p.inner_text('#sr'))
+        ok(tag+'starts realistic, from my facts', x.ev("sr.ch.look")=='Realistic' and x.ev("sr.ch.place")=='From my facts')
+        p.fill('#srIdea', FACTS); W(.2)
+        p.locator('.sr-o',has_text='Romance').click(); W(.3)
+        ok(tag+'another genre undoes it', x.ev("JSON.stringify(sr.ch.genre)")=='["Romance"]' and x.ev("sr.ch.support")=='Yes' and x.ev("sr.ch.place")=='Atlanta' and x.ev("document.querySelector('#srIdea').maxLength")==600)
+        p.locator('.sr-o',has_text='Documentary').click(); W(.3)
+        p.fill('#srIdea', FACTS); W(.2)
+        p.locator('.sr-btn',has_text='Next').click(); W(.4)
+        ok(tag+'no supporting characters to pick', [t.strip() for t in p.locator('.sr-o').all_inner_texts() if t.strip() in ('Yes','No')]==['No'])
+        b_=p.locator('button',has_text='Write my series'); b_.dispatch_event('click'); W(.8)
+        row=x.ev("(DB.story_series||[]).slice(-1)[0]||null")
+        ok(tag+'save keeps all her facts', row and row['choices']['genre']==['Documentary'] and len(row['idea'] or '')==len(FACTS.strip()) and row['choices']['support']=='No', str(row and len(row.get('idea') or '')))
+        ok(tag+'no page errors', not x.errs, x.errs[:2])
+        x.ctx.close()
+    b.close()
+print('ALL PASS' if all(res) else f'{res.count(False)} FAILED')
