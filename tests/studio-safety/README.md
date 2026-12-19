@@ -14,3 +14,4 @@ Needs Python, Playwright and Chrome at /usr/bin/google-chrome. Set SITE to test 
     python3 ideas.py      # smart "Where is she?" ideas: Outfit swap, Build a scene with My product, UGC Brief, free ideas when off
     python3 fixes.py      # plus-size kept for a headshot start, curly hair for men, gym Closet for men
     python3 sbbg.py       # storyboards keep going after she leaves the page (all episodes and one episode)
+    python3 srdel.py      # delete a Story Room series (asks first; Cancel keeps it)

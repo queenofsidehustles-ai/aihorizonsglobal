@@ -3,6 +3,7 @@
 // The member key comes from HQ (dreamcast_my_key). It only unlocks that member's own characters.
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { askKie, cleanKey, WHY } from "../_shared/kie_ai.ts";
+import { balance as creditBalance, hold as creditHold, release as creditRelease, settings as creditSettings, settle as creditSettle } from "../_shared/wallet.ts";
 import { isKid, isKidsShow, kidLook, KIDS_WHY, KIDS_WRITER, kidsOpen, kidUnsafe } from "../_shared/kids.ts";
 import { decode as decodePng } from "npm:fast-png@6.2.0";
 import jpeg from "npm:jpeg-js@0.4.4";
@@ -1002,6 +1003,13 @@ async function studioWrite(req: Request): Promise<Response> {
 
   const kind = a.action === "storyboard" ? "board" : a.action === "write_series" ? "series" : "";
   if (!kind) return json({ error: "Unknown action." }, 400);
+  // Paying with Dream Cast credits (new members have no kie.ai key of their own): the writing runs on the studio's key
+  // and comes out of her credits, held first and settled at the real cost. Same rule as pictures and clips (_shared/wallet.ts).
+  const HOST = (Deno.env.get("HOST_KIE_KEY") ?? "").trim(), CS = await creditSettings(db);
+  const credOn = !!CS?.enabled && HOST.length >= 16;
+  const PAY = credOn && (a.key === "dream-cast-credits" || a.pay === "credits" || (await db.rpc("credits_own_key_ok", { p_user: uid })).data === false);
+  if (PAY) a.key = HOST; else if (a.key === "dream-cast-credits") return json({ error: "nokey", left });
+  const pay: Pay = PAY ? { uid, s: CS } : null;
   if (!cleanKey(a.key)) return json({ error: "nokey", left });
   const { data: cdata } = await db.from("characters").select("id,name,lock,status,start_prompt,sheet_path,face_path,voice").eq("user_id", uid).order("created_at");
   const chars = (cdata || []) as Char[];
@@ -1014,16 +1022,18 @@ async function studioWrite(req: Request): Promise<Response> {
     if (a.background === true) {
       const { data: own } = await db.from("story_series").select("id").eq("id", sid).eq("user_id", uid).maybeSingle();
       if (!own) return json({ error: "I couldn't find that series." });
+      // Out of credits: say so now, while she's still looking, instead of failing quietly in the background.
+      if (pay && await creditBalance(db, uid) < WRITE_HOLD) return json({ error: "nocredits", why: "nocredits", left });
       const rest = (Array.isArray(a.rest) ? a.rest : []).map((n) => parseInt(String(n), 10)).filter((n) => n >= 1 && n <= 60 && n !== epn).slice(0, 59);
       const auth = req.headers.get("authorization") || "", key = a.key;
       const work = (async () => {
         let r: BoardResult;
-        try { r = await boardOne(uid, sid, epn, key, chars); } catch (e) { console.log("bg board", e); r = { error: "crashed" }; }
+        try { r = await boardOne(uid, sid, epn, key, chars, pay); } catch (e) { console.log("bg board", e); r = { error: "crashed" }; }
         if (r.error) console.log("bg board ep", epn, r.error);
         // Stop the chain when the key or the money is the problem: the next episode would fail the same way.
-        if (rest.length && !(r.why && ["nokey", "badkey", "nocredit"].includes(String(r.why)))) {
+        if (rest.length && !(r.why && ["nokey", "badkey", "nocredit", "nocredits"].includes(String(r.why)))) {
           try { await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/dreamcast/studio-write`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: auth },
-            body: JSON.stringify({ action: "storyboard", series_id: sid, episode: rest[0], rest: rest.slice(1), background: true, key }) }); } catch (e) { console.log("bg chain", e); }
+            body: JSON.stringify({ action: "storyboard", series_id: sid, episode: rest[0], rest: rest.slice(1), background: true, key: PAY ? "dream-cast-credits" : key }) }); } catch (e) { console.log("bg chain", e); }
         }
       })();
       // deno-lint-ignore no-explicit-any
@@ -1031,7 +1041,7 @@ async function studioWrite(req: Request): Promise<Response> {
       if (rt && typeof rt.waitUntil === "function") { rt.waitUntil(work); return json({ ok: true, started: true, episode: epn, queued: rest.length, left }); }
       await work; return json({ ok: true, started: true, episode: epn, queued: 0, left });
     }
-    const r = await boardOne(uid, sid, epn, a.key, chars);
+    const r = await boardOne(uid, sid, epn, a.key, chars, pay);
     if (r.ok) return json({ ok: true, series_id: sid, episode: epn, left });
     return json({ error: r.error, ...(r.why ? { why: r.why } : {}), ...(r.have ? { have: r.have, episode: epn } : {}), left });
   }
@@ -1043,18 +1053,30 @@ async function studioWrite(req: Request): Promise<Response> {
   const spec = TOOLS.find((t) => t.name === "save_series")!;
   const { data: show } = await db.from("story_series").select("choices").eq("id", sid).eq("user_id", uid).maybeSingle();
   const kids = isKidsShow(show?.choices);
+  const job = pay ? await payHold(pay, "Write series") : null;
+  if (job && !job.ok) return json({ error: job.error, why: job.why, left });
   const r = await askKie(a.key, { prompt: (kids ? KIDS_WRITER : WRITER) + "\n\n" + brief + "\n\nWrite the series now and save it with the tool.",
     tool: { name: spec.name, description: spec.description, parameters: kids ? kidsForm(spec.inputSchema) : spec.inputSchema }, ms: 135000 });
-  if (!r.ok) return json({ error: r.why === "down" ? "The writer didn't finish this time. Wait a minute, then tap again." : WHY[r.why], why: r.why, left });
+  if (!r.ok) { if (job?.id) await creditRelease(db, job.id, "writer didn't finish"); return json({ error: r.why === "down" ? "The writer didn't finish this time. Wait a minute, then tap again." : WHY[r.why], why: r.why, left }); }
   const saved = await callTool("save_series", { ...r.args, series_id: sid }, chars, uid);
-  if (!saved.startsWith("Saved")) return json({ error: "Couldn't save it just now. Tap again." });
+  if (!saved.startsWith("Saved")) { if (job?.id) await creditRelease(db, job.id, "couldn't save"); return json({ error: "Couldn't save it just now. Tap again." }); }
+  if (job?.id) await creditSettle(db, pay!.s, job.id, "picture", r.credits ?? null, r.credits == null ? 2 : null);
   await db.from("studio_ai_usage").insert({ user_id: uid, kind, tokens_in: r.usage?.input_tokens ?? null, tokens_out: r.usage?.output_tokens ?? null });
   return json({ ok: true, series_id: sid, left });
 }
 
 type BoardResult = { ok?: boolean; error?: string; why?: string; have?: number };
+// deno-lint-ignore no-explicit-any
+type Pay = { uid: string; s: any } | null;
+const WRITE_HOLD = 10; // credits (cents) held for one write; she's charged the real cost (usually 1 to 3) and the rest goes back
+async function payHold(pay: NonNullable<Pay>, what: string): Promise<{ ok: true; id: string } | { ok: false; error: string; why: string }> {
+  const id = crypto.randomUUID(), b = await creditHold(db, pay.uid, id, WRITE_HOLD, what);
+  if (b === -1) return { ok: false, error: "nocredits", why: "nocredits" };
+  if (b < 0) return { ok: false, error: "Couldn't use your credits just now. Nothing was taken. Tap again in a minute.", why: "down" };
+  return { ok: true, id };
+}
 // One episode's storyboard: checks what's there, writes it on her kie.ai key, saves it. Same steps whether she waits on the page or not.
-async function boardOne(uid: string, sid: string, epn: number, key: unknown, chars: Char[]): Promise<BoardResult> {
+async function boardOne(uid: string, sid: string, epn: number, key: unknown, chars: Char[], pay: Pay = null): Promise<BoardResult> {
   // Looked at before the writer is asked, so nothing is spent on an episode that is already planned.
   const there = await boardOf(uid, sid, epn);
   if (!there) return { error: "We couldn't check what's already saved for this episode, so we didn't start anything. Tap again in a minute." };
@@ -1065,11 +1087,14 @@ async function boardOne(uid: string, sid: string, epn: number, key: unknown, cha
   const spec = TOOLS.find((t) => t.name === "save_storyboard")!;
   const { data: show } = await db.from("story_series").select("choices").eq("id", sid).eq("user_id", uid).maybeSingle();
   const kids = isKidsShow(show?.choices);
+  const job = pay ? await payHold(pay, `Storyboard episode ${epn}`) : null;
+  if (job && !job.ok) return { error: job.error, why: job.why };
   const r = await askKie(key, { prompt: (kids ? KIDS_WRITER : WRITER) + "\n\n" + brief + "\n\nWrite the scenes now and save them with the tool.",
     tool: { name: spec.name, description: spec.description, parameters: spec.inputSchema }, ms: 135000 });
-  if (!r.ok) return { error: r.why === "down" ? "The writer didn't finish this time. Wait a minute, then tap again." : WHY[r.why], why: r.why };
+  if (!r.ok) { if (job?.id) await creditRelease(db, job.id, "writer didn't finish"); return { error: r.why === "down" ? "The writer didn't finish this time. Wait a minute, then tap again." : WHY[r.why], why: r.why }; }
   const saved = await callTool("save_storyboard", { ...r.args, series_id: sid, episode: epn }, chars, uid);
-  if (!saved.startsWith("Saved")) return /already has|just got/.test(saved) ? { error: saved.split(" Ask her")[0], have: 1 } : { error: "Couldn't save it just now. Tap again." };
+  if (!saved.startsWith("Saved")) { if (job?.id) await creditRelease(db, job.id, "couldn't save"); return /already has|just got/.test(saved) ? { error: saved.split(" Ask her")[0], have: 1 } : { error: "Couldn't save it just now. Tap again." }; }
+  if (job?.id) await creditSettle(db, pay!.s, job.id, "picture", r.credits ?? null, r.credits == null ? 2 : null);
   await db.from("studio_ai_usage").insert({ user_id: uid, kind: "board", tokens_in: r.usage?.input_tokens ?? null, tokens_out: r.usage?.output_tokens ?? null });
   return { ok: true };
 }
