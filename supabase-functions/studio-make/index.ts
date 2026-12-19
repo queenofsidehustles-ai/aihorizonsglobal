@@ -69,7 +69,7 @@ type Char = { id: string; name: string; lock: string; status: string; start_prom
 const isMan = (lock?: string) => { const s = String(lock || "").split(/[.;]/)[0]; return /\b(man|male|gentleman|guy|boy|father|husband)\b/i.test(s) && !/\b(woman|female|lady|girl)\b/i.test(s); };
 const pron = (c: Char) => (isMan(c.lock) ? { his: "his", one: "him" } : { his: "her", one: "her" });
 const refLock = (c: Char, face = false) => { const p = pron(c); return `${face ? `Picture 1 is a close-up of ${c.name}'s face: copy ${p.his} face exactly from it (face shape, eyes, nose, lips, smile, skin tone, hairline, facial hair). Picture 2 is ${c.name}'s character sheet: use it for ${p.his} hair, skin tone and body. ` : ""}Use the attached ${face ? "pictures" : "character sheet"} of ${c.name} as the exact reference. Keep ${p.his} face, skin tone, undertone, hair and body shape exactly the same. Do not beautify, slim or change ${p.his} age. The sheet shows ${c.name} from several angles: it is the SAME person. Show only ONE ${c.name} in the picture. The sheet sets only ${p.his} face, skin, hair and body, never the clothes: dress ${p.one} for the scene (if no outfit is named, a stylish outfit that fits the scene, never the sheet's plain top or workout clothes).\n\nWho ${c.name} is: ${c.lock}`; };
-const sheetPrompt = (c: Char) => { const p = pron(c); return `Create a professional character reference sheet of this exact person, ${c.name}. One wide 16:9 image on a plain light gray background, laid out like this:\n- Top row: 4 full-body views of ${c.name} standing relaxed: front, left side, right side and back.\n- Bottom left: 2 face close-ups: straight on, and three-quarter.\n- Right side: a clean panel with the name "${c.name}" at the top and short labeled lines: age, face shape, skin tone and undertone, eyes, nose, lips, brows, hair, body type, makeup, and any jewelry or piercings (say which side).\n\nIt is the SAME person in every view. Keep the face, skin tone, hair, makeup, body shape and proportions exactly the same as the attached picture. Do not beautify or change ${p.his} age.\nSame plain fitted black top and pants and white sneakers in every view. Soft even studio light, calm expression with a slight smile. No props, no logos, no watermark. Spell every word clearly.\n\nWho ${c.name} is: ${c.lock}`; };
+const sheetPrompt = (c: Char) => { const p = pron(c); return `Create a professional character reference sheet of this exact person, ${c.name}. One wide 16:9 image on a plain light gray background, laid out like this:\n- Top row: 4 full-body views of ${c.name} standing relaxed: front, left side, right side and back.\n- Bottom left: 2 face close-ups: straight on, and three-quarter.\n- Right side: a clean panel with the name "${c.name}" at the top and short labeled lines: age, face shape, skin tone and undertone, eyes, nose, lips, brows, hair, body type, makeup, and any jewelry or piercings (say which side).\n\nIt is the SAME person in every view. Keep the face, skin tone, hair, makeup, body shape and proportions exactly the same as the attached picture. Do not beautify or change ${p.his} age.\nThe body: show the build written below exactly (plus-size stays plus-size and full-figured, curvy stays curvy, muscular stays muscular). If the attached picture only shows the face or upper body, take the body from that written build. Never slim, shrink or reshape the body.\nSame plain fitted black top and pants and white sneakers in every view. Soft even studio light, calm expression with a slight smile. No props, no logos, no watermark. Spell every word clearly.\n\nWho ${c.name} is: ${c.lock}`; };
 const tryOnPrompt = (c: Char) => c.start_prompt && c.start_prompt.length > 40 ? c.start_prompt
   : `Make a realistic photo of ${c.name}: ${c.lock}\n\nNatural photo look: real skin texture, healthy glow, flattering natural light, a warm, relaxed expression. Vertical 9:16. No text, logos or watermarks.`;
 const changePrompt = (c: Char, changes: string) => `Make a new picture of this same person, ${c.name}, with these changes: ${changes}.\nKeep everything else exactly the same as the attached picture: same face, same person, same setting and light. Show only one person.\nNatural photo look: real skin texture, flattering natural light. Vertical 9:16. No text, logos or watermarks.`;
@@ -93,7 +93,7 @@ const PICKS: Record<string, string[]> = {
   hair: ["Straight", "Wavy", "Curly", "Coily", "Locs", "Braids", "Twists", "Short cut", "Bald"], hlen: ["Very short", "Chin", "Shoulder", "Mid-back", "Long"],
   hstyle: ["Worn down", "Ponytail", "Bun", "Afro / picked out", "Half up", "Silk press"],
   hcolor: ["Black", "Dark brown", "Brown", "Honey blonde", "Blonde", "Auburn", "Burgundy", "Gray / silver"],
-  mcut: ["Low fade", "Taper fade", "Waves", "Buzz cut", "Textured crop", "Twists on top", "Locs", "Styled back", "Bald"],
+  mcut: ["Low fade", "Taper fade", "Waves", "Buzz cut", "Textured crop", "Twists on top", "Curly top", "Curly afro", "Long curls", "Locs", "Styled back", "Bald"],
   fhair: ["Clean-shaven", "Light stubble", "Short beard", "Full beard", "Goatee"],
   body: ["Slim", "Athletic", "Average", "Curvy", "Plus-size", "Muscular"], makeup: ["Bare", "Natural", "Soft glam", "Full glam"],
 };
@@ -165,6 +165,17 @@ async function kidChar(uid: string, c: { id: string; lock?: string | null }): Pr
   return (count || 0) > 0;
 }
 
+// Her face close-ups for a clip: the newest pair the page cut from her sheet for Tap & Go, else her saved face picture.
+async function moveFaces(uid: string, cid: string, facePath: string | null): Promise<string[]> {
+  const out: string[] = [];
+  try {
+    const { data } = await db.storage.from("character-sheets").list(uid, { search: `ready2-${cid}-`, sortBy: { column: "created_at", order: "desc" }, limit: 40 });
+    const hit = (data || []).map(f => f.name).find(nm => /-[0-9a-f]{12}-1$/.test(nm));
+    if (hit) for (const k of [1, 2]) { const u = await signed("character-sheets", `${uid}/${hit.replace(/-1$/, "-" + k)}`); if (u) out.push(u); }
+  } catch { /* fall through to her face picture */ }
+  if (!out.length && facePath) { const u = await signed("scene-pictures", facePath); if (u) out.push(u); }
+  return out;
+}
 async function signed(bucket: string, path: string, secs = 3600): Promise<string | null> {
   const { data } = await db.storage.from(bucket).createSignedUrl(path, secs);
   return data?.signedUrl ?? null;
@@ -542,12 +553,26 @@ ${JSON.stringify(PICKS)}`}`;
       // FACE LOCK: a character's clip starts AND ends on her real picture, so the engine has to bring back her
       // exact face and body. It can't drift into someone else, whatever the move. (a.free_end turns it off.)
       // Smart: a clip where she GOES somewhere (out the door, into the car, walks away) keeps a free ending, so she can leave.
-      const goes = /\b(walk(s|ing|ed)?\s+(out|away|off|to|into|toward|towards|down|up|across|past|through the door)|leav(e|es|ing)|exit(s|ing)?|get(s|ting)?\s+(in|into|out)|step(s|ping)?\s+(out|into|off|inside|outside)|driv(e|es|ing)|run(s|ning)?|head(s|ing)?\s+(out|to|off)|go(es|ing)?\s+(out|to|inside|outside)|enter(s|ing)?|arriv(e|es|ing)|board(s|ing)?|climb(s|ing)?|out the door|out of the (house|room|car)|into the (car|house|room)|away from|walks? off)\b/i.test(String(a.motion || "").replace(/["“][^"”]*["”]/g, " "));
+      const goes = /\b(walk(s|ing|ed)?\s+(out|away|off|to|into|toward|towards|down|up|across|past|through the door)|leav(e|es|ing)|exit(s|ing)?|get(s|ting)?\s+(in|into|out)|step(s|ping)?\s+(out|into|off|inside|outside)|driv(e|es|ing)|run(s|ning)?|head(s|ing)?\s+(out|to|off)|go(es|ing)?\s+(out|to|inside|outside)|enter(s|ing)?|arriv(e|es|ing)|board(s|ing)?|climb(s|ing)?|out the door|out of the (house|room|car)|into the (car|house|room)|away from|walks? off|(sit|sits|sitting|lie|lies|lying|flop|flops|flopping|sink|sinks|sinking|kneel|kneels|kneeling|stand|stands|standing)\s+(down|up|back|onto|into|on)|onto the (couch|sofa|bed|chair)|into the (couch|sofa|bed|chair)|curls? up)\b/i.test(String(a.motion || "").replace(/["“][^"”]*["”]/g, " "));
       const lock = !noChar && a.free_end !== true && !goes;
       if (lock) prompt += " The clip ends back on the starting picture: same face, body, pose and framing as the first frame.";
       input = veo
         ? { prompt, image_urls: lock ? [u, u] : [u], aspect_ratio: "9:16", generation_type: "FIRST_AND_LAST_FRAMES_2_VIDEO", enable_translation: false }
         : { prompt, first_frame_url: u, ...(lock ? { last_frame_url: u } : {}), aspect_ratio: "9:16", resolution: "720p", duration: secs, generate_audio: talk };
+      // FACE REFERENCES (Dec 19 2026): with only the start picture, Seedance invented a new face whenever she turned or the
+      // scene changed (her twin's gray-set clip). Tap & Go never drifts because it sends her face close-ups. So a grown-up
+      // character's Seedance clip now sends her picture AND her face close-ups. Seedance can't take a start frame and
+      // references together, so the picture becomes reference 1 and the prompt tells it to open on that picture.
+      if (!veo && !noChar && !kid && a.face_refs !== false) {
+        const faces = await moveFaces(uid, c.id, c.face_path);
+        if (faces.length) {
+          const who = isMan(c.lock) ? "his" : "her", n = faces.length;
+          const refs = `Image 1 is the opening shot: start the video looking exactly like image 1 (same place, outfit, pose, framing and light). ${n > 1 ? `Images 2 to ${n + 1} are` : "Image 2 is a"} close-up${n > 1 ? "s" : ""} of ${who} face: in every frame ${who} face matches ${n > 1 ? "them" : "it"} exactly, also after ${isMan(c.lock) ? "he" : "she"} turns or looks away. Never a different person.`;
+          const base = prompt.replace(" The clip ends back on the starting picture: same face, body, pose and framing as the first frame.", "");
+          prompt = `${refs} ${base}`;
+          input = { prompt, reference_image_urls: [u, ...faces], aspect_ratio: "9:16", resolution: "720p", duration: secs, generate_audio: talk };
+        }
+      }
       job.shoot_id = shoot.id; job.title = shoot.title; job.source_path = shoot.picture_path; job.changes = clip(a.motion, 600) || null; job.category = veo ? "veo" : talk ? "seedance_sound" : "lite";
     } else if (mode === "outfit") {
       if (!c.sheet_path) return out({ error: `${c.name} needs a character sheet first (tap My cast).` });
