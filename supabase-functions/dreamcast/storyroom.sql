@@ -65,3 +65,8 @@ create policy "scene pictures: read own" on storage.objects for select to authen
   using (bucket_id = 'scene-pictures' and (storage.foldername(name))[1] = (select auth.uid())::text);
 create policy "scene pictures: delete own" on storage.objects for delete to authenticated
   using (bucket_id = 'scene-pictures' and (storage.foldername(name))[1] = (select auth.uid())::text);
+
+-- Dec 2026: members can add a scene of their own to a storyboard (only in a series they own).
+drop policy if exists "story_scenes: add own" on public.story_scenes;
+create policy "story_scenes: add own" on public.story_scenes for insert to authenticated
+  with check (user_id = (select auth.uid()) and public.is_member() and exists (select 1 from public.story_series s where s.id = series_id and s.user_id = (select auth.uid())));

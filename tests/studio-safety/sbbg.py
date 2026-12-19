@@ -30,6 +30,7 @@ with sync_playwright() as pw:
         x.ev("(async()=>{sr.cur=sr.list.find(x=>x.status==='written');sr.ep=3;sr.scenes=[];srGo('board')})()"); W(1.5)
         x.calls.clear(); btn=p.locator('button',has_text='Storyboard it here')
         ok(tag+'single card shown',btn.count()>0)
+        x.ev("document.querySelectorAll('#swSample').forEach(i=>i.checked=false);0")
         if btn.count(): btn.first.click(); W(1.5)
         c=[bb for f,bb in x.calls if bb.get('action')=='storyboard']; ok(tag+'single episode in background',c and c[-1].get('background') is True and c[-1].get('episode')==3,c)
         ok(tag+'single says can leave','You can leave this page' in p.inner_text('#sr'))
@@ -38,7 +39,7 @@ with sync_playwright() as pw:
         # out of credits: said plainly, nothing left planning
         x.ev("DB.story_scenes=DB.story_scenes.filter(r=>r.episode<3);localStorage.removeItem('dc_sb_bg');0"); x.sw_nocredits=True
         x.ev("(async()=>{sr.cur=sr.list.find(x=>x.status==='written');sr.ep=3;sr.scenes=[];srGo('board')})()"); W(1.5)
-        p.locator('button',has_text='Storyboard it here').first.click(); W(1.5)
+        x.ev("document.querySelectorAll('#swSample').forEach(i=>i.checked=false);0"); p.locator('button',has_text='Storyboard it here').first.click(); W(1.5)
         ok(tag+'out of credits said plainly','out of Dream Cast credits' in p.inner_text('#sr'), p.inner_text('#sr')[:300])
         ok(tag+'nothing left planning',x.ev("!sbBgGet()['s1']"))
         ok(tag+'no page errors',not x.errs,x.errs); x.ctx.close()
