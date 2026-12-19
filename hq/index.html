@@ -420,6 +420,10 @@ html:not(.dk) body.lite input[type=checkbox]{accent-color:#7a0f55}
 .dc-cap button:disabled{opacity:.6;cursor:wait}
 .cap-out{border-top:1px solid #dac9d8;margin-top:16px;padding-top:4px}
 .dc-cap [hidden]{display:none!important}
+.cap-post{border-top:1px solid #dac9d8;margin-top:16px;padding-top:6px}
+.cap-post h3{margin:8px 0 4px;font-size:18px;color:#2a1438}
+.cap-post ol{margin:6px 0 12px;padding-left:22px}.cap-post li{margin:4px 0}
+.cap-post a.cap-alt{display:inline-flex;align-items:center;text-decoration:none}
 
 .sr textarea{width:100%;min-height:64px;padding:12px 14px;border-radius:12px;background:#f3eef2;border:1px solid var(--ln);color:var(--plum);font:inherit;font-size:16px}
 .sr-cols{display:flex;flex-wrap:wrap;gap:12px}
@@ -3735,7 +3739,7 @@ async function epCard(x, n, poster){
   c.append(el("div","sr-q","🎬 Your finished episode"));
   const vid=el("video"); vid.controls=true; vid.playsInline=true; vid.preload="metadata"; vid.src=w.data.signedUrl; vid.addEventListener("error", async()=>{ if(vid.dataset.retry) return; vid.dataset.retry="1"; const r=await sb.storage.from(EP_BUCKET).createSignedUrl(v.path, 3600); if(r.data) vid.src=r.data.signedUrl; }); if(poster) vid.poster=poster; vid.style.cssText="width:100%;max-width:300px;border-radius:14px;display:block;margin:10px 0;background:#000";
   const a=el("button","sr-btn","⬇ Download my video"); a.type="button"; a.onclick=()=>epGet(v.path, epName(x, n, v.ext)); a.style.cssText="font-size:17px;padding:14px 22px;display:inline-block";
-  c.append(vid, a, captionButton(captionEpisode(x,n),"sr-btn line sm"), Object.assign(el("p","sr-hint","Saved in your studio: it's here (and in My creations) on any device. Made it again? The newest one replaces this one."),{style:"margin-top:8px"}));
+  c.append(vid, a, captionButton({...captionEpisode(x,n),videoPath:v.path},"sr-btn line sm"), Object.assign(el("p","sr-hint","Saved in your studio: it's here (and in My creations) on any device. Made it again? The newest one replaces this one."),{style:"margin-top:8px"}));
   return c;
 }
 function srMakeCard(box, x, e){
@@ -4939,7 +4943,7 @@ async function loadFinished(){
     clipSrc(vw, p.video_path);
     const b=el("div"); b.style.flex="1"; b.append(el("div","tag","Finished video"), el("h4",null,p.title));
     const a=el("button","btn","⬇ Download"); a.type="button"; const nm=String(p.title||"My video").replace(/[^\w &'-]+/g,"").trim()+"."+(p.video_path.split(".").pop()||"mp4"); a.onclick=()=>epGet(p.video_path, nm);
-    b.append(a, captionButton({title:p.title||"My video",formats:["Finished video"]})); row.append(vw,b); list.append(row);
+    b.append(a, captionButton({title:p.title||"My video",formats:["Finished video"],videoPath:p.video_path})); row.append(vw,b); list.append(row);
   }
 }
 async function loadEpisodes(){
@@ -4950,7 +4954,7 @@ async function loadEpisodes(){
   for(const it of items){
     const row=el("div","sr-row"); row.style.cssText="align-items:center;gap:10px;margin:8px 0;flex-wrap:wrap";
     row.append(el("b",null,`${it.x.title||"My series"} · Episode ${it.n}`));
-    { const a=el("button","btn","⬇ Download"); a.type="button"; a.onclick=()=>epGet(it.v.path, epName(it.x, it.n, it.v.ext)); row.append(a,captionButton(captionEpisode(it.x,it.n))); }
+    { const a=el("button","btn","⬇ Download"); a.type="button"; a.onclick=()=>epGet(it.v.path, epName(it.x, it.n, it.v.ext)); row.append(a,captionButton({...captionEpisode(it.x,it.n),videoPath:it.v.path})); }
     list.append(row);
   }
 }
@@ -4965,7 +4969,7 @@ function captionQuick(meta,goal,intent){
   const [hook,cta]=lines[goal]||lines.Entertain;return{hook,caption:[title+( /[.!?]$/.test(title)?"":"."),intent,cta,"#AIGenerated"].filter(Boolean).join("\n\n")};
 }
 function captionButton(meta, cls="btn ghost"){
-  const b=el("button",cls,"✨ Write my caption"); b.type="button"; b.onclick=()=>captionOpen(meta); return b;
+  const b=el("button",cls,meta.videoPath?"📲 Caption & post":"✨ Write my caption"); b.type="button"; b.onclick=()=>captionOpen(meta); return b;
 }
 function captionEpisode(x,n){
   const e=(x.episodes||[]).find(q=>Number(q.n)===Number(n))||{};
@@ -4976,7 +4980,7 @@ function captionOpen(meta, draft={}){
   const d=el("dialog","dc-cap"); d.id="dcCaption"; d.setAttribute("aria-labelledby","dcCaptionTitle");
   const b=(t,c,fn)=>{ const x=el("button",c||"cap-btn",t); x.type="button"; if(fn)x.onclick=fn; return x; };
   const hd=el("div","cap-row"); hd.style.justifyContent="space-between";
-  const h=el("h2",null,"✨ Write my caption"); h.id="dcCaptionTitle";
+  const h=el("h2",null,meta.videoPath?"📲 Caption & post":"✨ Write my caption"); h.id="dcCaptionTitle";
   const close=b("Close","cap-close",()=>d.close()); hd.append(h,close); d.append(hd,el("p","cap-sub",meta.title||"My creation"));
   const field=(label,node)=>{ const l=el("label","cap-label"); l.append(el("span",null,label),node); d.append(l); };
   const pick=(arr,val)=>{ const s=el("select"); for(const v of arr){const o=el("option",null,v); o.value=v; s.append(o);} s.value=arr.includes(val)?val:arr[0]; return s; };
@@ -4995,7 +4999,7 @@ function captionOpen(meta, draft={}){
     r.onend=()=>{rec=null;talking=false;gen.disabled=busy||!writerReady;mic.textContent="🎤 Speak my idea";if(hint.textContent==="Listening…")hint.textContent="Edit your words above before writing.";};
     try{r.start();mic.textContent="Stop listening";hint.textContent="Listening…";}catch(e){rec=null;talking=false;gen.disabled=busy||!writerReady;hint.textContent="The mic couldn't start. Type instead.";}
   };
-  const note=el("p","cap-sub","Dramatina uses the saved title and description, not a reading of your finished video. AI captions are included within the studio’s writing limits. Nothing will be posted.");
+  const note=el("p","cap-sub","Dramatina uses the saved title and description, not a reading of your finished video. AI captions are included within the studio’s writing limits."+(meta.videoPath?" Nothing posts by itself.":" Nothing will be posted."));
   const gen=b("✨ Generate my caption","cap-btn"); gen.disabled=true; const quick=b("Quick caption · no credits","cap-alt"); const prompt=b("Copy AI caption request","cap-alt"); prompt.dataset.label=prompt.textContent; const actions=el("div","cap-row");actions.style.marginTop="8px";actions.append(quick,prompt); const status=el("p","cap-sub","Checking the AI writer…"); status.setAttribute("role","status"); status.setAttribute("aria-live","polite");
   d.append(note,gen,actions,status);
   const out=el("div","cap-out"); out.hidden=true;
@@ -5005,8 +5009,13 @@ function captionOpen(meta, draft={}){
   resultField("On-screen hook",hook);out.append(copy("Copy hook",hook));
   resultField("Post caption, call to action & hashtags",cap);out.append(copy("Copy caption",cap),el("p","cap-sub","Review the text and switch on the platform’s AI content label where required."));
   d.append(out);
+  // A video's caption is kept on this device, so it's still there when she comes back to post.
+  const capKey=meta.videoPath?"dc_cap_"+meta.videoPath:"", keepCap=()=>{ if(capKey) try{ localStorage.setItem(capKey,JSON.stringify({hook:hook.value,caption:cap.value})); }catch(e){} };
+  if(capKey&&!draft.result){ try{ const s=JSON.parse(localStorage.getItem(capKey)); if(s&&(s.caption||s.hook)) draft.result={hook:s.hook||"",caption:s.caption||""}; }catch(e){} }
+  hook.oninput=cap.oninput=keepCap;
+  if(meta.videoPath) postBox(d, meta, cap);
   if(draft.result){hook.value=draft.result.hook;cap.value=draft.result.caption;out.hidden=false;}
-  quick.onclick=()=>{const r=captionQuick(meta,goal.value,idea.value.trim());hook.value=r.hook;cap.value=r.caption;out.hidden=false;status.textContent="Quick caption ready. This is a template, not AI writing. Edit it before posting.";};
+  quick.onclick=()=>{const r=captionQuick(meta,goal.value,idea.value.trim());hook.value=r.hook;cap.value=r.caption;out.hidden=false;keepCap();status.textContent="Quick caption ready. This is a template, not AI writing. Edit it before posting.";};
   prompt.onclick=()=>copyText("Write a short social media caption for my AI creation. Give me an on-screen hook, honest caption, CTA and 3 to 5 hashtags including #AIGenerated. No invented facts or spoilers.\n"+JSON.stringify({title:meta.title,context:meta.context,format:fmt.value,goal:goal.value,platform:platform.value,message:idea.value.trim()}),prompt);
   (async()=>{try{const {data}=await sb.auth.getSession();const tok=data?.session?.access_token;if(!tok)return;const r=await fetch(CAP_URL,{headers:{Authorization:"Bearer "+tok,apikey:SB_KEY},signal:AbortSignal.timeout(7000)});writerReady=r.ok&&(await r.json()).ready===true;}catch(e){}if(!d.open)return;gen.disabled=busy||talking||!writerReady;if(!busy&&out.hidden)status.textContent=writerReady?"":"The AI writer is being set up. You can use a quick caption or copy the AI request now.";})();
   gen.onclick=async()=>{
@@ -5022,11 +5031,46 @@ function captionOpen(meta, draft={}){
       const result=await fetch(CAP_URL,{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token,apikey:SB_KEY},body:JSON.stringify({...input,title:meta.title||"My creation",context:ctx.slice(0,2400)}),signal:AbortSignal.timeout(30000)}).then(r=>r.json());
       if(!d.open)return;
       if(!result.ok){status.textContent=result.error||"The writer didn't finish. Try a quick caption instead.";return;}
-      hook.value=result.hook;cap.value=[result.caption,result.cta,(result.hashtags||[]).join(" ")].filter(Boolean).join("\n\n");out.hidden=false;status.textContent="Your caption is ready ✓ Edit anything before you copy.";gen.textContent="↻ Write another version";
+      hook.value=result.hook;cap.value=[result.caption,result.cta,(result.hashtags||[]).join(" ")].filter(Boolean).join("\n\n");out.hidden=false;keepCap();status.textContent="Your caption is ready ✓ Edit anything before you copy.";gen.textContent="↻ Write another version";
     }catch(e){if(d.open)status.textContent="Couldn't reach the writer. Try a quick caption instead.";}
     finally{busy=false;gen.disabled=talking||!writerReady;mic.disabled=false;close.disabled=false;quick.disabled=false;prompt.disabled=false;fmt.disabled=goal.disabled=platform.disabled=idea.disabled=false;}
   };
   d.oncancel=e=>{if(busy)e.preventDefault();};d.onclose=()=>{if(rec)try{rec.stop()}catch(e){} d.remove();};document.body.append(d);d.showModal();close.focus();
+}
+
+/* 📲 Post it: hands the finished video to TikTok or Instagram with the caption already copied.
+   On a phone it opens the share menu; on a computer it saves the video and copies the caption.
+   Nothing is posted for her: she adds a sound and posts or schedules in the app. */
+function postBox(d, meta, cap){
+  const phone=onPhone(), sec=el("div","cap-post"), st=el("p","cap-sub"); st.setAttribute("role","status"); st.setAttribute("aria-live","polite");
+  sec.append(el("h3",null,"📲 Post it"));
+  const ol=el("ol"); (phone?["Write your caption above (or skip it).","Tap 📲 Post it. Your caption gets copied.","Pick TikTok or Instagram.","Add a sound. Press and hold the caption box, then tap Paste.","Tap Post. Or Schedule, if the app shows it."]
+    :["Write your caption above (or skip it).","Tap ⬇ Save video & copy caption.","Open TikTok or Instagram below. Make a new post and pick the video from your Downloads.","Click the caption box and paste (Ctrl+V, or ⌘+V on a Mac).","Add a sound, then Post or Schedule."]).forEach(t=>ol.append(el("li",null,t)));
+  const label=phone?"📲 Post it":"⬇ Save video & copy caption", go=el("button","cap-btn",label); go.type="button";
+  sec.append(ol, go, st);
+  if(!phone){ const lk=el("div","cap-row"); [["Open TikTok","https://www.tiktok.com/upload"],["Open Instagram","https://www.instagram.com/"]].forEach(([t,u])=>{ const a=el("a","cap-alt",t+" ↗"); a.href=u; a.target="_blank"; a.rel="noopener noreferrer"; lk.append(a); }); sec.append(lk); }
+  sec.append(el("p","cap-sub","Nothing posts by itself. Turn on the app's AI-generated label when it asks."));
+  d.append(sec);
+  const name=String(meta.title||"My video").replace(/[^\w -]+/g,"").trim().replace(/\s+/g," ").slice(0,60)||"My video", key="post:"+meta.videoPath; let getting=null;
+  const fetchIt=()=>getting||(getting=(async()=>{ if(saveGot[key]) return saveGot[key];
+    const { data }=await sb.storage.from(EP_BUCKET).createSignedUrl(meta.videoPath,3600); if(!data||!data.signedUrl) throw new Error("no link");
+    const r=await fetch(data.signedUrl); if(!r.ok) throw new Error(r.status); const b=await r.blob(), ext=(meta.videoPath.split(".").pop()||"mp4").toLowerCase().replace(/[^a-z0-9]/g,"")||"mp4";
+    return saveGot[key]=new File([b], name+"."+ext, { type:ext==="mov"?"video/quicktime":"video/mp4" }); })().catch(e=>{ getting=null; throw e; }));
+  if(phone && !inApp) fetchIt().catch(()=>{}); // ready before she taps, so the phone lets the share menu open
+  go.onclick=async()=>{
+    if(inApp){ inAppHelp(); return; }
+    const words=cap.value.trim(), copied=words&&navigator.clipboard ? navigator.clipboard.writeText(words).then(()=>true,()=>false) : Promise.resolve(false); // copy first, while the tap still counts
+    const said=async done=>{ st.textContent=(await copied)?"Caption copied ✓ "+done:words?"Copy your caption above, then "+done.charAt(0).toLowerCase()+done.slice(1):"No caption copied. "+done; };
+    let f=saveGot[key];
+    if(!f){ go.disabled=true; go.textContent="Getting your video ready…"; try{ f=await fetchIt(); }catch(e){ go.disabled=false; go.textContent=label; st.textContent="Couldn't get the video. Check your internet and tap again."; return; } go.disabled=false; go.textContent=label;
+      if(phone){ go.textContent="✓ Ready. Tap 📲 Post it again"; return; } } // the phone needs a fresh tap to open the menu
+    if(phone && navigator.canShare && navigator.canShare({ files:[f] })){
+      try{ await navigator.share({ files:[f] }); go.textContent=label; said("Paste it in the app."); }
+      catch(e){ if(e.name==="NotAllowedError") go.textContent="✓ Ready. Tap 📲 Post it again"; else if(e.name!=="AbortError") st.textContent="The share menu didn't open. Close this and tap ⬇ Save video instead."; }
+      return; }
+    const a=document.createElement("a"), u=URL.createObjectURL(f); a.href=u; a.download=f.name; document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),60000);
+    said("The video is in your Downloads.");
+  };
 }
 
 const mcMoney = c => c ? " · "+c+" credits (about "+Math.max(1,Math.round(c*0.5))+"¢)" : "";
@@ -5038,7 +5082,7 @@ function mcFig(x, o){ const { cost, who }=o, money=mcMoney, f = el("figure"); f.
     // A video's card saves the video first. The still picture is second and says so, so nobody takes it home by mistake.
     if(x.video_path) sv("⬇ Save video", b=>saveFile(x.video_path, async()=>{ const { data }=await sb.storage.from(EP_BUCKET).createSignedUrl(x.video_path,3600); return data&&data.signedUrl; }, x.title, true, b));
     sv(x.video_path?"Picture only":"⬇ Save picture", b=>saveFile(x.picture_path, ()=>shootUrl(x.picture_path), x.title, false, b), !!x.video_path);
-    row.append(captionButton({title:x.title||"My creation", formats:x.video_path?["Video clip","Picture"]:["Picture"], shootId:x.id, context:[x.category,who?.name?"Character: "+who.name:""].filter(Boolean).join("\n")}));
+    row.append(captionButton({title:x.title||"My creation", formats:x.video_path?["Video clip","Picture"]:["Picture"], shootId:x.id, videoPath:x.video_path||"", context:[x.category,who?.name?"Character: "+who.name:""].filter(Boolean).join("\n")}));
     f.append(row); }
   const rdy=x.category==="Ready-made videos"; // already a finished video: nothing to move, redo or copy a face from
   if(rdy && x.video_path) a.style.display="none"; // the video already shows this picture
