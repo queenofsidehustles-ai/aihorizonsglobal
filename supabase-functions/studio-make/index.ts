@@ -421,19 +421,46 @@ Deno.serve(async (req) => {
       const catalog = { characters: chars, tap_and_go: Array.isArray(cat.templates) ? cat.templates.slice(0, 200) : [], closet: Array.isArray(cat.closet) ? cat.closet.slice(0, 200) : [],
         my_products: (prods || []).map((p) => ({ id: p.id, title: clip(p.title, 80) })), hot_products: (hot || []).map((h) => ({ id: String(h.id), category: h.category, rank: h.rank, title: clip(h.title, 90), growth_pct: h.growth_pct })) };
       if (!chars.length) return out({ ok: true, plan: { kind: "ask", say: "Let's make your first character together. Once they have a character sheet, I can make whole videos for you." }, no_chars: true });
-      const r = await agentPlan(AKEY, command, catalog); await usage("agent_plan", r.ok ? r.usage : undefined);
+      // A product she just added with the 📎 button: Dramatina sees its picture, and it's the one she means.
+      const fresh = UUID.test(String(a.new_product_id || "")) ? (prods || []).find((x) => x.id === String(a.new_product_id)) : null;
+      if (fresh) (catalog.my_products as Record<string, unknown>[]).forEach((x) => { if (x.id === fresh.id) x.just_added = true; });
+      const freshPic = fresh?.image_path ? await signed("scene-pictures", fresh.image_path, 900) : null;
+      const r = await agentPlan(AKEY, command, catalog, freshPic); await usage("agent_plan", r.ok ? r.usage : undefined);
       if (!r.ok) return out({ error: r.why });
       const p = r.plan;
       if (p.kind !== "ask" && !chars.some((c) => c.id === p.character_id)) p.character_id = chars[0].id;
       if (p.product_source === "mine" && !(prods || []).some((x) => x.id === p.product_id)) { p.product_source = "none"; p.product_id = ""; }
       if (p.product_source === "hot" && !(hot || []).some((x) => String(x.id) === p.product_id)) { p.product_source = "none"; p.product_id = ""; }
-      if (p.product_source === "none") p.wear = false;
+      if (fresh && p.kind === "reel" && p.product_source === "none") { p.product_source = "mine"; p.product_id = fresh.id; }
+      if (p.product_source === "none") p.wear = false; else p.mode = "product";
+      const star = chars.find((c) => c.id === p.character_id) || null;
+      if (p.kind === "reel" && p.mode === "product" && p.product_source === "none") { p.kind = "ask"; p.say = "Which product should I use? Tap 📎 to add its photo, or name one from My products."; }
+      // The rules for a product video are checked here, not only asked of Dramatina: a worn product gets a one-outfit video, a held one a product video.
+      if (p.kind === "reel") {
+        type T = { id: string; c?: string; men?: boolean; product?: boolean; looks?: number };
+        const T: T[] = Array.isArray(cat.templates) ? (cat.templates as T[]) : [];
+        const fits = (t?: T) => !!t && (!star?.man || !!t.men) && (p.mode !== "product" ? true : p.wear ? Number(t.looks) === 1 && !t.product : !!t.product);
+        const was = T.find((t) => t.id === p.template_id);
+        if (T.length && !fits(was)) { const t = T.find((x) => fits(x) && x.c === was?.c) || T.find((x) => fits(x)); if (t) p.template_id = t.id; else { p.kind = "ask"; p.say = "I don't have a video that fits that yet. Try a different idea?"; } }
+        if (p.wear) p.closet_id = "";
+      }
       const hp = p.product_source === "hot" ? (hot || []).find((x) => String(x.id) === p.product_id) : null;
       const mp = p.product_source === "mine" ? (prods || []).find((x) => x.id === p.product_id) : null;
-      const star = chars.find((c) => c.id === p.character_id) || null;
       const { data: run, error } = await db.from("dramatina_runs").insert({ user_id: uid, command, plan: p, status: p.kind === "reel" ? "planned" : p.kind }).select("id").single();
       if (error || !run) return out({ error: "Couldn't save Dramatina's plan. Tap again." });
       return out({ ok: true, run_id: run.id, plan: p, price, star, product: hp ? { title: hp.title, image: hp.image_url, hot: true } : mp ? { title: mp.title, image: await signed("scene-pictures", mp.image_path!, 1800) } : null });
+    }
+
+    // agent_add_product: the 📎 button. Her photo becomes one of her products, ready for Dramatina's plan. Costs nothing.
+    if (a.action === "agent_add_product") {
+      const pic = dataPic(a.image, 2000, "product photo"); if ("error" in pic) return out({ error: pic.error }, 400);
+      const { data: row, error } = await db.from("my_products").insert({ user_id: uid, title: clip(a.title, 200) || "My product" }).select("id").single();
+      if (error || !row) return out({ error: "Couldn't add that product. Tap again." });
+      const path = `${uid}/products/${row.id}-${Date.now()}`;
+      const up = await db.storage.from("scene-pictures").upload(path, pic.buf, { upsert: true, contentType: pic.type });
+      if (up.error) { await db.from("my_products").delete().eq("id", row.id); return out({ error: "Couldn't save that photo. Tap again." }); }
+      await db.from("my_products").update({ image_path: path }).eq("id", row.id);
+      return out({ ok: true, product_id: row.id, image: await signed("scene-pictures", path, 1800) });
     }
 
     if (a.action === "agent_go") {
@@ -471,13 +498,15 @@ Deno.serve(async (req) => {
 
     if (a.action === "agent_check") {
       const run = await runOf(a.run_id); if (!run) return out({ error: "I lost that video." }, 404);
-      if (!AKEY) return out({ ok: true, skipped: true });
+      const note = async (why: string) => { const checks = [...((run.checks as unknown[]) || []), { skipped: why, video: clip(a.video_job, 40), at: new Date().toISOString() }]; await db.from("dramatina_runs").update({ checks, updated_at: new Date().toISOString() }).eq("id", run.id); return out({ ok: true, skipped: true, why }); };
+      if (!AKEY) return await note("no Claude key");
+      if (a.failed) return await note("page couldn't read the video: " + clip(a.failed, 150));
       const { data: c } = await db.from("characters").select("face_path,sheet_path").eq("id", (run.plan as AgentPlan).character_id).eq("user_id", uid).maybeSingle();
       const ref = c?.face_path ? await signed("scene-pictures", c.face_path, 900) : c?.sheet_path ? await signed("character-sheets", c.sheet_path, 900) : null;
-      if (!ref) return out({ ok: true, skipped: true });
+      if (!ref) return await note("no face picture");
       const frames = Array.isArray(a.frames) ? a.frames.map(String) : [];
       const r = await agentCheck(AKEY, ref, frames); await usage("agent_check", r.ok ? r.usage : undefined);
-      if (!r.ok) return out({ ok: true, skipped: true });
+      if (!r.ok) return await note(r.why);
       const checks = [...((run.checks as unknown[]) || []), { same: r.same, sure: r.sure, note: r.note, video: clip(a.video_job, 40), at: new Date().toISOString() }];
       await db.from("dramatina_runs").update({ checks, updated_at: new Date().toISOString() }).eq("id", run.id);
       return out({ ok: true, same: r.same, sure: r.sure, note: r.note, redo_left: Number(run.videos || 0) < 2 });
@@ -611,13 +640,13 @@ ${JSON.stringify(PICKS)}`}`;
     const job: Record<string, unknown> = { user_id: uid, mode };
     if (a.by === "dramatina") job.by_dramatina = true;
     // Dramatina's one-sentence video: this job is covered by the price already held under her run (looks up to 3, the video and one redo).
-    let runId = "";
+    let runId = "", runPlan: AgentPlan | null = null;
     if (a.run_id) {
       if (!UUID.test(String(a.run_id)) || !["outfit", "ready"].includes(mode) || !payCredits) return out({ error: "That Dramatina plan can't make this. Ask her again." }, 400);
       const { data: run } = await db.from("dramatina_runs").select("id,status,plan").eq("id", String(a.run_id)).eq("user_id", uid).maybeSingle();
       if (!run || run.status !== "paid") return out({ error: "That Dramatina plan is finished. Ask her for a new one." });
       if (String(a.character_id || "") !== String((run.plan as AgentPlan)?.character_id || "")) return out({ error: "That's not the character in Dramatina's plan." }, 400);
-      runId = run.id; job.by_dramatina = true;
+      runId = run.id; runPlan = run.plan as AgentPlan; job.by_dramatina = true;
     }
     // "Just go": nobody tapped yes for this one, so it has to fit her daily limit. Pictures only, never video.
     if (a.auto === true) {
@@ -738,7 +767,7 @@ ${JSON.stringify(PICKS)}`}`;
         if (!prod) return out({ error: "Add a photo of this product first." });
       }
       // Seedance with her face close-ups and outfit as references, one 15-second pass. (A Veo version was tried Dec 18 and looked softer: see ready.ts.)
-      model = READY_MODEL; prompt = readyPrompt({ faces: faces.length, looks: worn.length, place, shots, sounds: clip(a.sounds, 200) || "natural room sound", product: !!prod });
+      model = READY_MODEL; prompt = readyPrompt({ faces: faces.length, looks: worn.length, place, shots, sounds: clip(a.sounds, 200) || "natural room sound", product: !!prod, strict: runPlan?.mode === "product" ? (runPlan.wear ? "worn" : "held") : "" });
       input = { prompt, reference_image_urls: [...faces, ...worn, ...(prod ? [prod] : [])], aspect_ratio: "9:16", resolution: "720p", duration: 15, generate_audio: true };
       job.title = clip(a.title, 120) || "Ready-made video"; job.category = READY_CAT; job.source_path = paths[paths.length - 1];
       job.changes = clip(a.moment, 60) || null; job.scene = `${place}. ${shots.join(" ")}`.slice(0, 3900);

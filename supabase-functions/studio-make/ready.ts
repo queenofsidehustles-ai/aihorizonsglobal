@@ -72,7 +72,15 @@ THE PHOTO: ${place || "a beautiful real place that suits this outfit"}, softly o
 
 ${faces ? `About ${name}: ${bodyWords(lock).slice(0, 350)}` : `Who ${name} is (leave out any clothes named here): ${one(lock, 900)}`}`; };
 
-export type ReadyIn = { faces: number; looks: number; place: string; shots: string[]; sounds: string; product: boolean };
+export type ReadyIn = { faces: number; looks: number; place: string; shots: string[]; sounds: string; product: boolean; strict?: "" | "worn" | "held" };
+// Dramatina's product reels (agent.ts): a stricter lock, so the product video stays about the product.
+const strictRules = (k?: string) => !k ? "" : `
+
+STRICT RULES for this product video:
+- FACE LOCK: the face is exactly the face in the face pictures in every single shot, from the first frame to the last. Same face shape, eyes, nose, lips, skin tone, hairline, hair color and hair length. Never a different person, never a different age.
+- OUTFIT LOCK: ${k === "worn" ? "the outfit is the product. It is worn in every shot, exactly as in its picture: same color, fabric, cut and fit. No other outfit, no jacket or robe over it, no outfit change." : "one outfit only, the same in every shot. No outfit change."}
+- PRODUCT LOCK: ${k === "worn" ? "the product is clearly visible in every shot." : "the real product is in her hands or right beside her in every shot, the same single item with the same label, size and colors."} No other products appear.
+- Nothing extra: no other people, no pets, no extra props that pull attention from the product.`;
 export function readyPrompt(r: ReadyIn): string {
   const L = ["A", "B", "C"], pics: string[] = []; let n = 0;
   if (r.faces > 1) { pics.push(`Pictures 1 and 2 are close-ups of my character's face.`); n = 2; } else if (r.faces === 1) { pics.push(`Picture 1 is a close-up of my character's face.`); n = 1; }
@@ -89,6 +97,6 @@ ${r.shots.map((s, i) => `Shot ${i + 1}: ${s}`).join("\n")}
 
 Sounds: ${r.sounds}. Natural sounds only, no music. Nobody speaks.
 
-Rules: only one of my character. Never show a mirror or a reflection. Anyone else stays far back and out of focus. Each room has only the furniture that belongs in it. Each hand has five fingers. Anything held stays one single item with the same size and shape. Nothing warps, doubles or appears from nowhere. Shots in the same place keep the same room and light. No text, captions, signs, brand names, logos or emblems anywhere: not on clothes, glasses, bags, cups, cars, doors or walls.${r.product ? " The only words allowed are the ones already printed on the real product." : ""}`;
+Rules: only one of my character. Never show a mirror or a reflection. Anyone else stays far back and out of focus. Each room has only the furniture that belongs in it. Each hand has five fingers. Anything held stays one single item with the same size and shape. Nothing warps, doubles or appears from nowhere. Shots in the same place keep the same room and light. No text, captions, signs, brand names, logos or emblems anywhere: not on clothes, glasses, bags, cups, cars, doors or walls.${r.product ? " The only words allowed are the ones already printed on the real product." : ""}${strictRules(r.strict)}`;
 }
 export const cleanShots = (v: unknown) => Array.isArray(v) ? v.slice(0, 6).map((s) => one(s, 260)).filter(Boolean) : [];
