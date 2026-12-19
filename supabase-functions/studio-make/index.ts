@@ -652,8 +652,11 @@ ${JSON.stringify(PICKS)}`}`;
       } else if (/^https:\/\/[^\s]+$/.test(String(a.product_url || ""))) prod = String(a.product_url).slice(0, 2000);
       if (noChar && !prod) return out({ error: "Add a photo of this product first." });
       if (prod) images.push(prod);
+      // wear: the product is clothing (an outfit from My Products). She wears it instead of holding it.
+      const wearIt = a.wear === true && !!prod && !noChar;
+      if (wearIt) { if (a.outfit_image) return out({ error: "One extra picture at a time: pick the outfit or the product, not both." }, 400); prod = null; }
       // Outfit swap: a screenshot of clothes she loves goes last. Only the clothes come from it, never the person wearing them.
-      let outfit = false;
+      let outfit = wearIt; // her worn product is already attached last, as the outfit picture
       if (a.outfit_image) {
         if (noChar) return out({ error: "Pick who's wearing it first." }, 400);
         if (prod) return out({ error: "One extra picture at a time: do the outfit first, then the product with that new picture." }, 400);
