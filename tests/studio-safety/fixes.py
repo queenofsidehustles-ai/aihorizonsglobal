@@ -16,5 +16,5 @@ import subprocess,re
 src=open(os.path.join(ROOT,'hq/ready/ready.js')).read(); cl=open(os.path.join(ROOT,'hq/ready/closet.js')).read()
 js="global.window={};"+cl+";global.CLOSET=window.CLOSET;const man=c=>c.m;const stills={};const closetOf=id=>window.CLOSET.list.find(q=>q.id===id);const closetPic=id=>(closetOf(id)||{}).p;"+src[src.index("const isGym="):src.index("// The outfits with real pictures, by style.")]+";console.log(JSON.stringify([closetFor({c:'move'},{m:1}).map(q=>q.id),closetFor({c:'move'},{m:0}).length,closetFor({c:'style'},{m:1}).length]))"
 _o=subprocess.run(["node","-e",js],capture_output=True,text=True); print(_o.stderr[:400]); r=json.loads(_o.stdout)
-ok('men gym shows more than the tracksuit',len(r[0])>=2,r[0]); ok('women gym has no pajamas',r[1]>=2); ok('men everyday closet has all 20',r[2]==20,r[2])
+ok('men gym shows 10+ real gym outfits',len(r[0])>=10,len(r[0])); ok('women gym has no pajamas',r[1]>=2); ok('men everyday closet has all his outfits',r[2]>=50,r[2])
 print('ALL PASS' if all(res) else f'{res.count(False)} FAILED')
