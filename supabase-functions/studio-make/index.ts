@@ -417,7 +417,7 @@ Deno.serve(async (req) => {
       const ready = (mine || []).filter((c) => c.sheet_path && !isKid(c.lock || ""));
       const chars = ready.map((c) => ({ id: c.id, name: c.name, man: isMan(c.lock || "") }));
       const { data: prods } = await db.from("my_products").select("id,title,image_path").eq("user_id", uid).not("image_path", "is", null).order("created_at", { ascending: false }).limit(20);
-      const { data: hot } = await db.from("hot_products").select("id,category,rank,title,growth_pct,image_url").not("image_url", "is", null).lte("rank", 3).order("category").order("rank").limit(60);
+      const { data: hot } = await db.from("hot_products").select("id,category,rank,title,growth_pct,image_url").not("image_url", "is", null).lte("rank", 10).order("category").order("rank").limit(130);
       const catalog = { characters: chars, tap_and_go: Array.isArray(cat.templates) ? cat.templates.slice(0, 200) : [], closet: Array.isArray(cat.closet) ? cat.closet.slice(0, 200) : [],
         my_products: (prods || []).map((p) => ({ id: p.id, title: clip(p.title, 80) })), hot_products: (hot || []).map((h) => ({ id: String(h.id), category: h.category, rank: h.rank, title: clip(h.title, 90), growth_pct: h.growth_pct })) };
       if (!chars.length) return out({ ok: true, plan: { kind: "ask", say: "Let's make your first character together. Once they have a character sheet, I can make whole videos for you." }, no_chars: true });

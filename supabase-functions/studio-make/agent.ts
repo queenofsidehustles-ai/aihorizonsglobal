@@ -50,6 +50,7 @@ Then:
   - A worn product (wear true) goes on a video with looks:1 and product:false, and closet_id stays empty, because the product is the outfit. Prefer videos that show off clothes: fit checks, mirror-free try-ons, walks, a cozy day in.
   - A held or used product (wear false) needs a video with product:true, and closet_id is a simple outfit that doesn't compete with the product.
   - If they just added a new product, that is the product they mean.
+  - If they name or describe a specific product of their own that is not clearly in my_products (and they didn't just add one), don't guess or pick a look-alike: use kind "ask" and ask them to tap 📎 and add its photo.
   - No product asked for: product_source "none", product_id empty, wear false.
 - closet_id: when no product is worn, pick a Closet outfit that suits the video, the mood and the character, or leave it empty.
 - Never say what anything costs. Talk about the plan as a plan: "I'll put Nova in...", never as done.
