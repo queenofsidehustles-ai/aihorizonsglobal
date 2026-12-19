@@ -1,0 +1,148 @@
+// Dramatina the agent, on Home. The member says one sentence. Dramatina plans a whole Tap & Go reel (who, which video,
+// which outfit, which product), shows the one price, and after one yes she makes the look, films the video with the
+// character's face pictures on every step, checks the face, redoes it once for free if it drifted, and hands back the
+// video with a caption. A mini series goes to Story Room with the idea filled in.
+// Server side: studio-make actions agent_plan, agent_go, agent_check, agent_done, agent_fail (agent.ts). Host accounts only for now.
+// Uses the Studio's own helpers from hq/index.html: el, sb, me, mkCall, mkRun, mkOk, mkErr, walOpen, walFmt, saveFile, goCreation, readyLoad, toast.
+(function(){
+const CSS=`.ag-box{margin:18px 0 6px}.ag-card{border-radius:20px;padding:20px;background:linear-gradient(145deg,#2a1036,#4a1a4a);border:1px solid rgba(218,171,193,.5);color:#fff;box-shadow:0 20px 40px -20px rgba(64,21,61,.6)}
+.ag-card h2{margin:0 0 4px;font-size:22px}.ag-card p{margin:6px 0}.ag-in{display:flex;gap:8px;margin-top:12px;align-items:stretch}.ag-in textarea{flex:1;min-height:58px;border-radius:14px;padding:12px;font:inherit;font-size:16px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.08);color:#fff;resize:vertical}
+.ag-in textarea::placeholder{color:rgba(255,255,255,.6)}.ag-btn{border:0;border-radius:14px;padding:12px 16px;font:inherit;font-weight:700;cursor:pointer;background:linear-gradient(135deg,#e255b4,#a843d6);color:#fff}.ag-btn.ghost{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.35)}.ag-btn:disabled{opacity:.55;cursor:default}
+.ag-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.ag-chip{border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.08);color:#fff;border-radius:999px;padding:7px 12px;font:inherit;font-size:14px;cursor:pointer}
+.ag-say{background:rgba(255,255,255,.1);border-radius:14px;padding:12px 14px;margin-top:12px;line-height:1.45}.ag-say b{color:#ffd1ee}.ag-plan{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin-top:10px;font-size:15px}.ag-plan dt{opacity:.75}.ag-plan dd{margin:0;font-weight:600}
+.ag-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.ag-steps{list-style:none;padding:0;margin:12px 0 0}.ag-steps li{padding:4px 0;opacity:.6}.ag-steps li.now{opacity:1;font-weight:700}.ag-steps li.ok{opacity:.9}.ag-steps li.ok::before{content:"✓ "}
+.ag-vid{width:100%;max-width:320px;border-radius:14px;margin-top:12px;background:#000}.ag-cap{white-space:pre-wrap;background:rgba(0,0,0,.25);border-radius:12px;padding:10px 12px;margin-top:8px;font-size:15px}.ag-tiny{font-size:13px;opacity:.8}.ag-prod{width:56px;height:56px;object-fit:cover;border-radius:10px;vertical-align:middle;margin-right:8px}`;
+const IDEAS=["Find this week's top fashion product and make a fit check reel","Put my character in a cozy kitchen with my product","Make a get-ready-with-me reel for a night out","Start a 3-episode romance drama set in Accra with my characters"];
+let box=null, S={ step:"ask", text:"", run:null, plan:null, star:null, product:null, price:199, say:"", stepAt:0, video:null, err:"" };
+const STEPS=["Getting the outfit ready","Making the look","Filming the video","Checking the face","Wrapping up"];
+const mk=(t,c,x)=>{ const e=document.createElement(t); if(c) e.className=c; if(x!=null) e.textContent=x; return e; };
+const btn=(t,fn,ghost)=>{ const b=mk("button","ag-btn"+(ghost?" ghost":""),t); b.type="button"; b.onclick=fn; return b; };
+const keep=()=>{ try{ localStorage.setItem("dc_agent_"+me.id, JSON.stringify({ run:S.run, at:Date.now() })); }catch(e){} };
+const forget=()=>{ try{ localStorage.removeItem("dc_agent_"+me.id); }catch(e){} };
+const busy=()=>S.step==="make";
+
+async function catalog(){
+  await readyLoad(); const R=window.READY, C=window.CLOSET||{ list:[] };
+  const templates=R.list.map(m=>({ id:m.id, t:m.t, c:m.c, d:String(m.d||"").slice(0,90), product:!!m.product, men:!!(m.men&&m.men.length), looks:(m.looks||m.wear||[]).length||1 }));
+  const closet=C.list.filter(q=>q.p).map(q=>({ id:q.id, t:q.t, g:q.g==="m"?"m":"w", tags:String(q.m||"").split("|")[1]||"" }));
+  return { templates, closet };
+}
+
+function draw(){
+  if(!box) return; box.innerHTML=""; const c=mk("div","ag-card"); box.append(c);
+  c.append(mk("h2",null,"✨ Tell Dramatina what to make"), mk("p","ag-tiny","One sentence. She picks the outfit, the video and the product, asks you once, then makes it with your character's face locked in."));
+  if(S.step==="ask"||S.step==="think"){
+    const w=mk("div","ag-in"), ta=mk("textarea"); ta.id="agText"; ta.maxLength=600; ta.placeholder="Example: Find this week's top fashion product and make Nova a fit check reel"; ta.value=S.text; ta.oninput=()=>{ S.text=ta.value; };
+    ta.onkeydown=ev=>{ if(ev.key==="Enter"&&!ev.shiftKey){ ev.preventDefault(); send(); } };
+    const go=btn(S.step==="think"?"Thinking…":"Send",send); go.disabled=S.step==="think"; w.append(ta);
+    const Rec=window.SpeechRecognition||window.webkitSpeechRecognition; if(Rec){ const mic=btn("🎤",()=>{ const r=new Rec(); r.lang="en-US"; r.interimResults=false; mic.textContent="●"; r.onresult=e=>{ S.text=(S.text?S.text+" ":"")+e.results[0][0].transcript; ta.value=S.text; }; r.onend=()=>{ mic.textContent="🎤"; }; r.onerror=()=>{ mic.textContent="🎤"; }; r.start(); },true); mic.title="Say it"; mic.setAttribute("aria-label","Say it"); w.append(mic); }
+    w.append(go); c.append(w);
+    if(!S.text){ const ch=mk("div","ag-chips"); IDEAS.forEach(t=>{ const b=mk("button","ag-chip",t); b.type="button"; b.onclick=()=>{ S.text=t; draw(); const q=document.getElementById("agText"); if(q) q.focus(); }; ch.append(b); }); c.append(ch); }
+    if(S.say) c.append(sayBox(S.say));
+    if(S.err) c.append(mk("p","ag-tiny","⚠️ "+S.err));
+    return;
+  }
+  if(S.step==="plan"){
+    const p=S.plan; c.append(sayBox(p.say));
+    if(p.kind==="series"){
+      const d=mk("dl","ag-plan"); d.append(mk("dt",null,"Series"), mk("dd",null,p.series_idea)); c.append(d, mk("p","ag-tiny","Story Room writes it with you. The writing is free; you see the price of each scene before it's made."));
+      c.append(row(btn("📖 Open it in Story Room",series), btn("Change something",again,true))); return;
+    }
+    const m=(window.READY.list||[]).find(x=>x.id===p.template_id), q=p.closet_id&&window.readyMix.closetOf(p.closet_id), d=mk("dl","ag-plan");
+    const add=(k,v)=>{ if(!v) return; d.append(mk("dt",null,k)); const dd=mk("dd"); if(v instanceof Node) dd.append(v); else dd.textContent=v; d.append(dd); };
+    add("Starring",S.star&&S.star.name); add("Video",m?m.e+" "+m.t+" · 15 seconds":p.template_id);
+    if(S.product){ const s=mk("span"); if(S.product.image){ const im=mk("img","ag-prod"); im.src=S.product.image; im.alt=""; s.append(im); } s.append((S.product.hot?"Trending now: ":"")+S.product.title+(p.wear?" (worn)":"")); add("Product",s); }
+    add("Outfit",p.wear?"The product":q?q.t+", from the Closet":"The video's own outfit"); add("Caption",p.caption); c.append(d);
+    c.append(row(btn("🎬 Yes, make it · "+walFmt(S.price)+" credits",go), btn("Change something",again,true)));
+    c.append(mk("p","ag-tiny","One price covers the look, the 15-second video and one free redo if the face drifts. Nothing is spent until you tap yes."));
+    return;
+  }
+  if(S.step==="make"){
+    const ol=mk("ol","ag-steps"); STEPS.forEach((t,i)=>{ const li=mk("li",i<S.stepAt?"ok":i===S.stepAt?"now":"",t+(i===S.stepAt?"…":"")); ol.append(li); }); c.append(sayBox(S.say||"I'm on it. You can leave this page; I'll tell you when it's ready."), ol);
+    c.append(mk("p","ag-tiny","The video takes about 3 to 6 minutes. It also saves to My creations.")); return;
+  }
+  if(S.step==="done"){
+    const r=S.video; c.append(sayBox(S.say)); const v=mk("video","ag-vid"); v.controls=true; v.playsInline=true; v.preload="metadata"; v.src=r.url; c.append(v);
+    if(S.plan&&S.plan.caption){ c.append(mk("p",null,"Your caption"), mk("div","ag-cap",S.plan.caption)); }
+    const sv=btn("⬇ Save my video",()=>saveFile("ready:"+r.shoot_id, async()=>r.url, (S.plan&&S.plan.title)||"Dramatina video", true, sv));
+    const cp=btn("📋 Copy caption",async()=>{ try{ await navigator.clipboard.writeText(S.plan.caption); toast("Caption copied"); }catch(e){ mkErr("Couldn't copy. Press and hold the caption to copy it."); } },true);
+    c.append(row(sv,cp,btn("See it in My creations →",()=>goCreation(r.shoot_id),true),btn("✨ Make another",reset,true)));
+    c.append(mk("p","ag-tiny","Before you post: turn on the AI label and add a sound in the app."+(S.product&&!S.plan.wear?" This is an ad with an AI character, so don't call it a customer review.":""))); return;
+  }
+}
+const row=(...b)=>{ const r=mk("div","ag-row"); r.append(...b); return r; };
+function sayBox(t){ const d=mk("div","ag-say"); d.append(mk("b",null,"Dramatina: "), t); return d; }
+function reset(){ S={ step:"ask", text:"", run:null, plan:null, star:null, product:null, price:S.price, say:"", stepAt:0, video:null, err:"" }; forget(); draw(); }
+function again(){ S.step="ask"; S.say="Tell me what to change."; S.err=""; draw(); const q=document.getElementById("agText"); if(q) q.focus(); }
+
+async function send(){
+  const t=(S.text||"").trim(); if(t.length<3||S.step==="think") return; S.step="think"; S.err=""; S.say=""; draw();
+  let r=null; try{ r=await mkCall({ action:"agent_plan", command:t, catalog:await catalog() }); }catch(e){ r={ error:"Couldn't reach the studio. Tap again." }; }
+  if(!r||!r.ok){ S.step="ask"; S.err=(r&&r.error)||"Something went wrong. Tap again."; draw(); return; }
+  S.plan=r.plan; S.run=r.run_id||null; S.star=r.star||null; S.product=r.product||null; S.price=r.price||S.price;
+  if(r.plan.kind==="ask"){ S.step="ask"; S.say=r.plan.say; S.text=""; if(r.no_chars){ draw(); const b=btn("🎭 Make a character",()=>{ location.hash="#builder"; }); box.querySelector(".ag-card").append(row(b)); return; } draw(); return; }
+  S.step="plan"; draw();
+}
+function series(){ const idea=S.plan.series_idea; try{ if(typeof sr!=="undefined"){ sr.cur=null; sr.idea=idea; if(typeof srDraftSave==="function") srDraftSave(); } }catch(e){} reset(); location.hash="#story"; setTimeout(()=>{ const ta=document.getElementById("srIdea"); if(ta&&!ta.value){ ta.value=idea; ta.dispatchEvent(new Event("input")); } },900); }
+
+const step=(i,say)=>{ S.stepAt=i; if(say) S.say=say; if(box&&box.isConnected&&curPane==="home") draw(); };
+async function go(){
+  if(busy()) return; const p=S.plan, run=S.run;
+  let g=null; try{ g=await mkCall({ action:"agent_go", run_id:run }); }catch(e){ g={ error:"Couldn't reach the studio. Tap again." }; }
+  if(g&&g.nocredits){ walOpen("Dramatina's video is "+walFmt(S.price)+" credits."); return; }
+  if(!g||!g.ok){ mkErr((g&&g.error)||"Something went wrong. Tap again."); return; }
+  S.step="make"; S.say="I'm on it. You can leave this page; I'll tell you when it's ready."; keep(); step(0);
+  try{
+    await readyLoad(); const R=window.READY, X=window.readyMix, m=R.list.find(x=>x.id===p.template_id);
+    if(!m) throw new Error("I couldn't find that video. Ask me again.");
+    const { data:star }=await sb.from("characters").select("id,name,lock,sheet_path,face_path").eq("id",p.character_id).maybeSingle();
+    if(!star||!star.sheet_path) throw new Error("That character needs a sheet first.");
+    const x=X.tapMix(m,star), K=X.kinds(m,star), q=p.closet_id&&X.closetOf(p.closet_id);
+    const h=await X.faces(star); // her face close-ups, sent with every step so the face stays hers
+    step(1,"Dressing "+star.name+" now.");
+    const looks=[];
+    for(let i=0;i<K.length;i++){
+      let outfit;
+      if(p.wear&&g.product_id&&i===0) outfit={ outfit_product_id:g.product_id, outfit:(S.product&&S.product.title)||"the product" };
+      else if(q&&i===0){ const pic=await X.closetClothes(q.id); outfit=pic?{ outfit_image:pic, outfit:q.w, ...X.placeOf(q) }:{ outfit:K[i][x.looks[i].n] }; }
+      else outfit={ outfit:K[i][x.looks[i].n] };
+      const r=await mkRun({ held:true, mode:"outfit", character_id:star.id, faces:h, quiet:true, run_id:run, by:"dramatina", color:"", ...outfit }, null);
+      if(!r||!r.url) throw new Error("The look didn't come out. Your credits are safe.");
+      looks.push(r.job_id);
+    }
+    const film=async()=>mkRun({ held:true, mode:"ready", character_id:star.id, quiet:true, looks, faces:h, place:X.scene(m,x), shots:X.shots(m,x), sounds:m.s, title:p.title||m.t, moment:m.id, run_id:run, by:"dramatina", ...(m.product&&g.product_id&&!p.wear?{ product_id:g.product_id }:{}) },
+      t=>{ const s=/(\d+)s/.exec(t||""); if(s){ S.say="Filming… "+Math.floor(s[1]/60)+":"+String(s[1]%60).padStart(2,"0"); if(box&&box.isConnected&&curPane==="home") draw(); } });
+    step(2,"Filming "+m.t+" with "+star.name+".");
+    let v=await film(); if(!v||!v.url) throw new Error("The video didn't come out. Your credits are safe.");
+    step(3,"Checking that it's really "+star.name+".");
+    let ck=await check(run,v); let note="";
+    if(ck&&ck.sure&&ck.same===false&&ck.redo_left){ step(2,star.name+"'s face drifted a little ("+(ck.note||"it changed")+"). I'm filming it again for free."); const v2=await film(); if(v2&&v2.url){ v=v2; step(3); ck=await check(run,v); } }
+    if(ck&&ck.sure&&ck.same===false) note=" Her face still looks a little different. Take a look before you post it.";
+    step(4); const d=await mkCall({ action:"agent_done", run_id:run }).catch(()=>null);
+    if(window.readyCover) window.readyCover(v);
+    S.video=v; S.step="done"; S.say="And cut! Here's "+star.name+"'s video."+note+(d&&d.ok?"":" (Your credits will settle by themselves.)"); forget();
+    if(box&&box.isConnected&&curPane==="home") draw(); else mkOk("Dramatina finished your video ✓","Watch it →",()=>{ location.hash="#home"; });
+  }catch(e){
+    const f=await mkCall({ action:"agent_fail", run_id:run }).catch(()=>null);
+    S.step="ask"; S.say=""; S.err=String(e&&e.message||e)+(f&&f.released?" Every credit came back.":""); forget(); draw();
+  }
+}
+// Three frames from the finished video go to the face check.
+async function check(run,v){
+  try{
+    const b=await (await fetch(v.url)).blob(), el2=document.createElement("video"); el2.muted=true; el2.playsInline=true; el2.preload="auto"; el2.src=URL.createObjectURL(b);
+    await new Promise((ok,no)=>{ el2.onloadeddata=ok; el2.onerror=no; setTimeout(no,20000); });
+    const frames=[]; for(const f of [.2,.5,.8]){ await new Promise((ok,no)=>{ el2.onseeked=ok; el2.currentTime=Math.max(0,el2.duration*f); setTimeout(no,8000); }); const s=Math.min(1,640/Math.max(el2.videoWidth,el2.videoHeight)), cv=document.createElement("canvas"); cv.width=Math.round(el2.videoWidth*s); cv.height=Math.round(el2.videoHeight*s); cv.getContext("2d").drawImage(el2,0,0,cv.width,cv.height); frames.push(cv.toDataURL("image/jpeg",.82)); }
+    return await mkCall({ action:"agent_check", run_id:run, frames, video_job:v.job_id });
+  }catch(e){ return null; }
+}
+// A video from a page that was closed: finish the charge if the video is done, give it back if nothing came of it.
+async function tidy(){
+  let k=null; try{ k=JSON.parse(localStorage.getItem("dc_agent_"+me.id)); }catch(e){} if(!k||!k.run||busy()) return;
+  const d=await mkCall({ action:"agent_done", run_id:k.run }).catch(()=>null);
+  if(d&&(d.ok||d.already)){ forget(); if(d.ok) toast("Your last Dramatina video is in My creations"); return; }
+  if(Date.now()-k.at>45*60000){ const f=await mkCall({ action:"agent_fail", run_id:k.run }).catch(()=>null); if(f&&(f.ok||f.already)) forget(); }
+}
+
+window.agentMount=b=>{ box=b; if(!document.getElementById("agCss")){ const st=document.createElement("style"); st.id="agCss"; st.textContent=CSS; document.head.append(st); } draw(); tidy(); };
+})();

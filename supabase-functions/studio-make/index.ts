@@ -26,6 +26,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { askKie, WHY } from "../_shared/kie_ai.ts";
 import { cast } from "./cast.ts";
 import { film } from "./film.ts";
+import { AGENT_PRICE_DEFAULT, check as agentCheck, plan as agentPlan, type Plan as AgentPlan } from "./agent.ts";
 import { cleanShots, FACE_ASK, faceBox, outfitPrompt, READY_CAT, READY_EXTEND_KIE, READY_MODEL, READY_VEO, readyClipPrompt, readyExtendPrompt, readyPrompt, shootPrompt } from "./ready.ts";
 import { dayStart, LIMITS, mayGo, pocket, PRICE } from "./pocket.ts";
 import { finishWords, readFinish, wantsOriginal } from "../_shared/styling.ts";
@@ -397,6 +398,115 @@ Deno.serve(async (req) => {
     return out(p ? { ok: true, ...p } : { error: "I couldn't check today's spending. I'll ask before each picture." });
   }
 
+  // ---- Dramatina the agent (agent.ts). One sentence in, one finished reel out. Host accounts only for now. ----
+  // agent_plan: thinking only, costs the member nothing. agent_go: holds the one Dramatina price under the run's id.
+  // Jobs started with that run_id are covered by it (the look, the video and one free redo). agent_done charges it, agent_fail gives it back.
+  if (typeof a.action === "string" && a.action.startsWith("agent_")) {
+    const { data: host } = await asMember.rpc("is_admin");
+    if (host !== true) return out({ error: "Dramatina's one-sentence videos aren't open yet." }, 403);
+    const AKEY = (Deno.env.get("DREAMCAST_STYLIST_KEY") || Deno.env.get("ANTHROPIC_API_KEY") || "").trim();
+    const price = Number((await db.from("credit_settings").select("agent_price").eq("id", 1).maybeSingle()).data?.agent_price) || AGENT_PRICE_DEFAULT;
+    const runOf = async (id: unknown) => UUID.test(String(id || "")) ? (await db.from("dramatina_runs").select("*").eq("id", String(id)).eq("user_id", uid).maybeSingle()).data : null;
+    const usage = async (kind: string, u: { input_tokens?: number; output_tokens?: number } | undefined) => { try { await db.from("studio_ai_usage").insert({ user_id: uid, kind, tokens_in: u?.input_tokens || 0, tokens_out: u?.output_tokens || 0 }); } catch { /* only a record */ } };
+
+    if (a.action === "agent_plan") {
+      if (!AKEY) return out({ error: "Dramatina is being set up. Try again soon." });
+      const command = clip(a.command, 600); if (command.length < 3) return out({ error: "Tell Dramatina what you'd like to make." }, 400);
+      const cat = (a.catalog && typeof a.catalog === "object" ? a.catalog : {}) as Record<string, unknown>;
+      const { data: mine } = await db.from("characters").select("id,name,lock,sheet_path,face_path").eq("user_id", uid).limit(60);
+      const ready = (mine || []).filter((c) => c.sheet_path && !isKid(c.lock || ""));
+      const chars = ready.map((c) => ({ id: c.id, name: c.name, man: isMan(c.lock || "") }));
+      const { data: prods } = await db.from("my_products").select("id,title,image_path").eq("user_id", uid).not("image_path", "is", null).order("created_at", { ascending: false }).limit(20);
+      const { data: hot } = await db.from("hot_products").select("id,category,rank,title,growth_pct,image_url").not("image_url", "is", null).lte("rank", 3).order("category").order("rank").limit(60);
+      const catalog = { characters: chars, tap_and_go: Array.isArray(cat.templates) ? cat.templates.slice(0, 200) : [], closet: Array.isArray(cat.closet) ? cat.closet.slice(0, 200) : [],
+        my_products: (prods || []).map((p) => ({ id: p.id, title: clip(p.title, 80) })), hot_products: (hot || []).map((h) => ({ id: String(h.id), category: h.category, rank: h.rank, title: clip(h.title, 90), growth_pct: h.growth_pct })) };
+      if (!chars.length) return out({ ok: true, plan: { kind: "ask", say: "Let's make your first character together. Once they have a character sheet, I can make whole videos for you." }, no_chars: true });
+      const r = await agentPlan(AKEY, command, catalog); await usage("agent_plan", r.ok ? r.usage : undefined);
+      if (!r.ok) return out({ error: r.why });
+      const p = r.plan;
+      if (p.kind !== "ask" && !chars.some((c) => c.id === p.character_id)) p.character_id = chars[0].id;
+      if (p.product_source === "mine" && !(prods || []).some((x) => x.id === p.product_id)) { p.product_source = "none"; p.product_id = ""; }
+      if (p.product_source === "hot" && !(hot || []).some((x) => String(x.id) === p.product_id)) { p.product_source = "none"; p.product_id = ""; }
+      if (p.product_source === "none") p.wear = false;
+      const hp = p.product_source === "hot" ? (hot || []).find((x) => String(x.id) === p.product_id) : null;
+      const mp = p.product_source === "mine" ? (prods || []).find((x) => x.id === p.product_id) : null;
+      const star = chars.find((c) => c.id === p.character_id) || null;
+      const { data: run, error } = await db.from("dramatina_runs").insert({ user_id: uid, command, plan: p, status: p.kind === "reel" ? "planned" : p.kind }).select("id").single();
+      if (error || !run) return out({ error: "Couldn't save Dramatina's plan. Tap again." });
+      return out({ ok: true, run_id: run.id, plan: p, price, star, product: hp ? { title: hp.title, image: hp.image_url, hot: true } : mp ? { title: mp.title, image: await signed("scene-pictures", mp.image_path!, 1800) } : null });
+    }
+
+    if (a.action === "agent_go") {
+      if (!CS || !credOn || !payCredits) return out({ error: "Dramatina's videos are paid with Dream Cast credits. Turn credits on first." });
+      const run = await runOf(a.run_id); if (!run) return out({ error: "I lost that plan. Ask Dramatina again." }, 404);
+      if (run.status === "paid") return out({ ok: true, run_id: run.id, resumed: true, product_id: run.product_id });
+      if (run.status !== "planned") return out({ error: "That plan is finished. Ask Dramatina for a new one." });
+      const p = run.plan as AgentPlan;
+      // A hot product becomes one of her products first (its photo copied into her Studio), so the video can use it.
+      let productId: string | null = p.product_source === "mine" ? p.product_id : null;
+      if (p.product_source === "hot") {
+        const { data: h } = await db.from("hot_products").select("product_id,title,url,image_url,category").eq("id", Number(p.product_id)).maybeSingle();
+        if (!h?.image_url) return out({ error: "That product's photo isn't available. Ask again and I'll pick another." });
+        let buf: Uint8Array | null = null, type = "image/jpeg";
+        try { const r = await fetch(h.image_url, { signal: AbortSignal.timeout(15000) }); if (r.ok) { type = (r.headers.get("content-type") || type).split(";")[0]; buf = new Uint8Array(await r.arrayBuffer()); } } catch { /* below */ }
+        if (!buf || buf.length < 2000 || buf.length > 8_000_000 || !/^image\/(jpeg|png|webp)$/.test(type)) return out({ error: "Couldn't get that product's photo. Ask again and I'll pick another." });
+        const { data: had } = await db.from("my_products").select("id").eq("user_id", uid).eq("source_product_id", String(h.product_id || p.product_id)).not("image_path", "is", null).limit(1).maybeSingle();
+        if (had) productId = had.id;
+        else {
+          const { data: row, error } = await db.from("my_products").insert({ user_id: uid, title: clip(h.title, 200) || "Trending product", url: h.url, category: h.category, source_product_id: String(h.product_id || p.product_id) }).select("id").single();
+          if (error || !row) return out({ error: "Couldn't add that product to your Studio. Tap again." });
+          const path = `${uid}/products/${row.id}-${Date.now()}`;
+          const up = await db.storage.from("scene-pictures").upload(path, buf, { upsert: true, contentType: type });
+          if (up.error) { await db.from("my_products").delete().eq("id", row.id); return out({ error: "Couldn't save that product's photo. Tap again." }); }
+          await db.from("my_products").update({ image_path: path }).eq("id", row.id);
+          productId = row.id;
+        }
+      }
+      const left = await hold(db, uid, run.id, price, `Dramatina video: ${clip(p.title, 60) || "reel"}`);
+      if (left === -2) return out({ error: "We couldn't reach your credits, so we didn't start anything. Tap again." });
+      if (left < 0) return out({ error: NOCREDITS, need: price, price, balance: await walletBalance(db, uid) }, 402);
+      await db.from("dramatina_runs").update({ status: "paid", price, product_id: productId, updated_at: new Date().toISOString() }).eq("id", run.id).eq("user_id", uid);
+      return out({ ok: true, run_id: run.id, product_id: productId, balance: left });
+    }
+
+    if (a.action === "agent_check") {
+      const run = await runOf(a.run_id); if (!run) return out({ error: "I lost that video." }, 404);
+      if (!AKEY) return out({ ok: true, skipped: true });
+      const { data: c } = await db.from("characters").select("face_path,sheet_path").eq("id", (run.plan as AgentPlan).character_id).eq("user_id", uid).maybeSingle();
+      const ref = c?.face_path ? await signed("scene-pictures", c.face_path, 900) : c?.sheet_path ? await signed("character-sheets", c.sheet_path, 900) : null;
+      if (!ref) return out({ ok: true, skipped: true });
+      const frames = Array.isArray(a.frames) ? a.frames.map(String) : [];
+      const r = await agentCheck(AKEY, ref, frames); await usage("agent_check", r.ok ? r.usage : undefined);
+      if (!r.ok) return out({ ok: true, skipped: true });
+      const checks = [...((run.checks as unknown[]) || []), { same: r.same, sure: r.sure, note: r.note, video: clip(a.video_job, 40), at: new Date().toISOString() }];
+      await db.from("dramatina_runs").update({ checks, updated_at: new Date().toISOString() }).eq("id", run.id);
+      return out({ ok: true, same: r.same, sure: r.sure, note: r.note, redo_left: Number(run.videos || 0) < 2 });
+    }
+
+    if (a.action === "agent_done" || a.action === "agent_fail") {
+      const run = await runOf(a.run_id); if (!run) return out({ error: "I lost that video." }, 404);
+      if (run.status !== "paid") return out({ ok: true, already: run.status });
+      const jobs = [...((run.look_jobs as string[]) || []), ...((run.video_jobs as string[]) || [])];
+      const { data: js } = jobs.length ? await db.from("make_jobs").select("id,mode,status,credits").in("id", jobs) : { data: [] };
+      const doneVid = (js || []).some((j) => j.mode === "ready" && j.status === "done");
+      const working = (js || []).some((j) => j.status === "working");
+      const kieUsed = (js || []).reduce((t, j) => t + (j.status === "done" ? Number(j.credits) || 0 : 0), 0);
+      if (a.action === "agent_done") {
+        if (!doneVid) return out({ error: "The video isn't finished yet." });
+        if (working) return out({ error: "One more part is still being made. Check again in a minute." });
+        await settle(db, CS, run.id, "video", kieUsed || null, Number(run.price) || price);
+        await db.from("dramatina_runs").update({ status: "done", updated_at: new Date().toISOString() }).eq("id", run.id);
+        return out({ ok: true, charged: Number(run.price) || price, balance: await walletBalance(db, uid) });
+      }
+      if (doneVid) return out({ error: "Your video was made, so this one is kept." });
+      if (working) return out({ error: "Something is still being made. Let it finish first." });
+      await release(db, run.id, "Dramatina couldn't finish it, so every credit came back");
+      await db.from("dramatina_runs").update({ status: "failed", updated_at: new Date().toISOString() }).eq("id", run.id);
+      return out({ ok: true, released: true, balance: await walletBalance(db, uid) });
+    }
+    return out({ error: "Unknown request." }, 400);
+  }
+
   // ---- describe: write her look (the "lock") from her sheet or face picture, so every prompt keeps her the same ----
   if (a.action === "describe") {
     const cid = String(a.character_id || "");
@@ -500,6 +610,15 @@ ${JSON.stringify(PICKS)}`}`;
 
     const job: Record<string, unknown> = { user_id: uid, mode };
     if (a.by === "dramatina") job.by_dramatina = true;
+    // Dramatina's one-sentence video: this job is covered by the price already held under her run (looks up to 3, the video and one redo).
+    let runId = "";
+    if (a.run_id) {
+      if (!UUID.test(String(a.run_id)) || !["outfit", "ready"].includes(mode) || !payCredits) return out({ error: "That Dramatina plan can't make this. Ask her again." }, 400);
+      const { data: run } = await db.from("dramatina_runs").select("id,status,plan").eq("id", String(a.run_id)).eq("user_id", uid).maybeSingle();
+      if (!run || run.status !== "paid") return out({ error: "That Dramatina plan is finished. Ask her for a new one." });
+      if (String(a.character_id || "") !== String((run.plan as AgentPlan)?.character_id || "")) return out({ error: "That's not the character in Dramatina's plan." }, 400);
+      runId = run.id; job.by_dramatina = true;
+    }
     // "Just go": nobody tapped yes for this one, so it has to fit her daily limit. Pictures only, never video.
     if (a.auto === true) {
       const cents = PRICE[String(a.quality)], { data: host } = await asMember.rpc("is_admin");
@@ -583,7 +702,13 @@ ${JSON.stringify(PICKS)}`}`;
       const keeps = wantsOriginal(look.fin, isMan(c.lock)); if (!look.fin.ears && /\b(earrings?|hoops|studs)\b/i.test(outfit)) keeps.ears = false; // the outfit brings its own
       const wants = [keeps.face ? (isMan(c.lock) ? "grooming" : "makeup") : "", keeps.ears ? "earrings" : ""].filter(Boolean).join(" and ");
       if (wants && c.face_path && !isTwin(c)) { const first = await signed("scene-pictures", c.face_path); if (first && !images.includes(first)) { images.push(first); orig = `\nPicture ${images.length} is ${c.name}'s original picture. Use it ONLY to copy ${pron(c).his} ${wants}${keeps.ears ? " (the earrings only if the outfit doesn't name its own)" : ""}. Never copy its clothes, necklace, background, light or pose.`; } }
-      if (a.outfit_image) {
+      if (a.outfit_product_id) {
+        if (!UUID.test(String(a.outfit_product_id))) return out({ error: "Pick a product first." }, 400);
+        const { data: wp } = await db.from("my_products").select("image_path").eq("id", String(a.outfit_product_id)).eq("user_id", uid).maybeSingle();
+        const wu = wp?.image_path ? await signed("scene-pictures", wp.image_path) : null;
+        if (!wu) return out({ error: "Add a photo of this product first." });
+        images.push(wu); own = true;
+      } else if (a.outfit_image) {
         const o = dataPic(a.outfit_image, 2000, "outfit picture"); if ("error" in o) return out({ error: o.error }, 400);
         const op = `${uid}/outfits/${Date.now()}`;
         const up = await db.storage.from("scene-pictures").upload(op, o.buf, { upsert: true, contentType: o.type });
@@ -741,7 +866,13 @@ ${JSON.stringify(PICKS)}`}`;
     // Paying with credits: hold enough for this job before anything is asked of kie.ai.
     let held = 0;
     const kindOf = mode === "move" || mode === "ready" ? "video" as const : "picture" as const;
-    if (payCredits && CS) {
+    if (runId) {
+      job.id = once || crypto.randomUUID(); job.paid_with = "credits"; // runs on the studio key like any credits job; the run holds the price, so its own hold, settle and release do nothing
+      const { data: took, error: te } = await db.rpc("dramatina_take", { p_run: runId, p_user: uid, p_kind: mode === "ready" ? "video" : "look", p_job: job.id });
+      if (te) return out({ error: "We couldn't reach your Studio's records, so we didn't start anything. Tap again." });
+      if (took !== true) return out({ error: mode === "ready" ? "This plan already made its video and its free redo." : "This plan already made its looks." });
+    }
+    if (payCredits && CS && !runId) {
       const est = mode === "ready" ? KIE_EST.ready : model === MOVE_VEO ? KIE_EST.veo : model === MOVE_LITE ? clipKie("lite", Number((input as { duration?: number })?.duration) || 5)
         : model === PRO_MODEL ? picKie("pro") : model === GPT_MODEL || model === GPT_TEXT ? picKie("gpt") : picKie("budget");
       let need = holdFor(CS, kindOf, est);
@@ -764,7 +895,7 @@ ${JSON.stringify(PICKS)}`}`;
         held = need;
       }
     }
-    const giveBack = async (why?: string) => { if (held) await release(db, String(job.id), why); if (job.credit_part) await packBack(db, uid, (job.character_id as string) ?? null, job.credit_part as string, String(job.id)); };
+    const giveBack = async (why?: string) => { if (runId) await db.rpc("dramatina_untake", { p_run: runId, p_job: String(job.id) }); if (held) await release(db, String(job.id), why); if (job.credit_part) await packBack(db, uid, (job.character_id as string) ?? null, job.credit_part as string, String(job.id)); };
     let claim = "";
     if (trial) {
       const { data: got } = await db.rpc("claim_free_picture", { p_user: uid, p_each: FREE_EACH, p_day: FREE_DAY });
