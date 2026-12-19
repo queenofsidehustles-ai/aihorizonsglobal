@@ -41,7 +41,7 @@ function draw(){
     const w=mk("div","ag-in"), ta=mk("textarea"); ta.id="agText"; ta.maxLength=600; ta.placeholder="Example: Find this week's top fashion product and make Nova a fit check reel"; ta.value=S.text; ta.oninput=()=>{ S.text=ta.value; };
     ta.onkeydown=ev=>{ if(ev.key==="Enter"&&!ev.shiftKey){ ev.preventDefault(); send(); } };
     const go=btn(S.step==="think"?"Thinking…":"Send",send); go.disabled=S.step==="think"; w.append(ta);
-    const Rec=window.SpeechRecognition||window.webkitSpeechRecognition; if(Rec){ const mic=btn("🎤",()=>{ const r=new Rec(); r.lang="en-US"; r.interimResults=false; mic.textContent="●"; r.onresult=e=>{ S.text=(S.text?S.text+" ":"")+e.results[0][0].transcript; ta.value=S.text; }; r.onend=()=>{ mic.textContent="🎤"; }; r.onerror=()=>{ mic.textContent="🎤"; }; r.start(); },true); mic.title="Say it"; mic.setAttribute("aria-label","Say it"); w.append(mic); }
+    // The studio already puts its own 🎤 inside every text box, so there is no second mic button here.
     const fi=mk("input"); fi.type="file"; fi.accept="image/*"; fi.hidden=true; fi.onchange=()=>{ const f=fi.files&&fi.files[0]; if(f) addPhoto(f); fi.value=""; };
     const clip=btn(S.added==="busy"?"…":"📎",()=>fi.click(),true); clip.title="Add a product photo"; clip.setAttribute("aria-label","Add a product photo"); clip.disabled=S.added==="busy"; w.append(clip,fi);
     w.append(go); c.append(w);
