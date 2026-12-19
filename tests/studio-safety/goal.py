@@ -13,7 +13,7 @@ with sync_playwright() as pw:
         x.ev("FAIL.add('member_goals:insert')"); q.locator('[data-goal=brands]').click(); W(.3); ok(tag+'failed save: can tap again',q.locator('[data-goal=brands]').is_enabled() and "Couldn't save" in p.inner_text('#toast')); x.ev("FAIL.clear()")
         q.locator('[data-goal=business]').click(); W(.4); ok(tag+'one tap saves',x.ev("DB.member_goals.length===1&&DB.member_goals[0].goal==='business'")); q.scroll_into_view_if_needed(); p.screenshot(path=SH+tag.strip()+'-goal2.png')
         q.locator('textarea').fill('More clients for my salon'); q.locator('button',has_text='Send').click(); W(.3); ok(tag+'words saved, card gone',x.ev("DB.member_goals[0].words")=='More clients for my salon' and not q.is_visible())
-        W(3); ok(tag+'then Dramatina carries on with the free pictures','first pictures are free' in p.inner_text('#dmHint'))
+        W(.5); ok(tag+'then the guided path shows the free pictures','3 free pictures left' in p.inner_text('#firstExperience') and p.locator('#firstExperience button',has_text='Create my first character').is_visible())
         x.ev("location.hash='#cast'"); W(.4); x.ev("location.hash='#home'"); W(.5); ok(tag+'not asked again',not q.is_visible()); p.reload(); p.wait_for_selector('#app:not([hidden])'); W(.8); ok(tag+'not asked after coming back',not q.is_visible())
         ov=x.ev("document.documentElement.scrollWidth-innerWidth"); ok(tag+'no sideways scroll',ov<=1,ov); ok(tag+'no page errors',not x.errs,x.errs); x.ctx.close()
         x=P(b,phone,new(),fail=['member_goals']); p=x.p; W(.6); ok(tag+'no table yet: Home is the same as before',not p.locator('#goalAsk').is_visible() and not x.errs,x.errs); x.ctx.close()

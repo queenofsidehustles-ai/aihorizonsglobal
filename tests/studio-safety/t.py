@@ -17,12 +17,16 @@ def seed():
       story_scenes=sc, story_jobs=[], make_jobs=[dict(id='jb',user_id='u1',character_id='c2',mode='try_on',status='done',changes=None,source_path=None,result_path='r/jb',created_at='2026-12-12T00:00:00Z')],
       shoot_list=[dict(id='sh1',user_id='u1',title='Coffee shop',category='x',character_id='c9',picture_path='pp',video_path=None,scene='s',created_at='2026-12-12T00:00:00Z')], story_sets=[])
 res=[]
+import atexit
+@atexit.register
+def _exit_code():
+    if not all(res): os._exit(1) # a FAIL anywhere fails the run, so a test runner can't report success
 def ok(n,c,x=''): res.append(bool(c)); print(('PASS ' if c else 'FAIL ')+n,x if not c else '',flush=True)
 class P:
     def __init__(s,b,phone=False,db=None,fail=(),key=True,hash='#home',ls=None,live=False):
         s.ctx=b.new_context(viewport=dict(width=390,height=844) if phone else dict(width=1280,height=900)); s.p=s.ctx.new_page(); s.calls=[]; s.errs=[]; s.job='done'; s.lose=False
         s.p.on('pageerror',lambda e:s.errs.append(str(e)))
-        s.p.add_init_script("window.T_SEED="+json.dumps(db or seed())+";if(!sessionStorage.T_INIT){sessionStorage.T_INIT=1;sessionStorage.T_FAIL="+json.dumps(json.dumps(list(fail)))+";"+("localStorage.dc_kie_key='k';" if key else "")+"localStorage.dc_cast_mute='1';"+"".join(f"localStorage.setItem({json.dumps(k)},{json.dumps(v)});" for k,v in (ls or {}).items())+"}")
+        s.p.add_init_script("window.T_SEED="+json.dumps(db or seed())+";if(!sessionStorage.T_INIT){sessionStorage.T_INIT=1;sessionStorage.T_FAIL="+json.dumps(json.dumps(list(fail)))+";"+("localStorage.dc_kie_key='k';" if key else "")+"localStorage.dc_cast_mute='1';"+"".join(f"localStorage.dc_first_v1_u{i}_intro='seen';" for i in range(1,6))+"".join(f"localStorage.setItem({json.dumps(k)},{json.dumps(v)});" for k,v in (ls or {}).items())+"}")
         s.ctx.route('**/*',s.rt); s.p.goto(U+hash); s.p.wait_for_selector('#app:not([hidden])',timeout=15000); s.p.evaluate("()=>{ const z=window.setTimeout; window.FAST=1; }"); s.p.wait_for_timeout(.6*1000)
     def rt(s,r):
         u=r.request.url
