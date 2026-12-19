@@ -3056,6 +3056,33 @@ async function walLoad(force){ if(!me || (wal.asked && !force)) return; wal.aske
   if(!was){ try{ keysState(); }catch(e){} }
   if(/[?&]credits=done/.test(location.search)){ history.replaceState(null,"",location.pathname+location.hash); toast("💎 Thank you! Your credits are in. You have "+walFmt(wal.balance)+" credits."); setTimeout(()=>walLoad(true),4000); } }
 function walNeed(j){ const n=j&&j.price; walOpen(n ? "This one needs about "+walFmt(n)+" credits. You have "+walFmt(wal.balance)+". Pick a pack to keep going." : ""); }
+// Credits set aside for something still being made: her balance already dropped, so she sees why (Dec 19, 2026).
+async function walPendFill(box){
+  if(!me) return; try{
+    const since=new Date(Date.now()-3*86400000).toISOString();
+    const { data:h }=await sb.from("credit_ledger").select("job_id,credits,what,created_at").eq("user_id",me.id).eq("kind","hold").gt("created_at",since).order("created_at",{ascending:false}).limit(30);
+    if(!h||!h.length) return; const ids=h.map(x=>x.job_id);
+    const { data:d }=await sb.from("credit_ledger").select("job_id").eq("user_id",me.id).in("kind",["settle","release"]).in("job_id",ids);
+    const shut=new Set((d||[]).map(x=>x.job_id)), open=h.filter(x=>!shut.has(x.job_id)); if(!open.length||!box.isConnected) return;
+    box.append(el("b",null,"⏳ Being made right now")); const ul=el("ul","wal-hist");
+    open.forEach(x=>{ const li=el("li"); li.append(el("span",null,(x.what||"Something you're making")+" · set aside"), el("b",null,walFmt(-x.credits))); ul.append(li); });
+    box.append(ul, el("p","tiny","These credits are on hold, not spent. When it's done you're charged the real cost and the rest comes back. If it fails, every credit comes back."));
+  }catch(e){}
+}
+// Every credit move she has ever made, 50 at a time. Holds are left out: a finished job shows once, with what it used.
+async function walAll(btn){
+  const list=el("ul","wal-hist"); let from=0; const name={ purchase:"Pack bought", welcome:"Welcome gift", release:"Given back", refund:"Pack refunded", adjust:"From Monica" };
+  const more=el("button","btn ghost","Show more"); more.type="button";
+  const load=async()=>{ more.disabled=true; const { data, error }=await sb.from("credit_ledger").select("kind,credits,what,note,created_at,balance_after").eq("user_id",me.id).neq("kind","hold").order("created_at",{ascending:false}).range(from,from+49);
+    if(error){ more.textContent="Couldn't load. Tap again."; more.disabled=false; return; }
+    (data||[]).forEach(h=>{ const li=el("li"), d=new Date(h.created_at).toLocaleDateString("en-US",{ month:"short", day:"numeric", year:"numeric" });
+      const used=h.kind==="settle"?Number(((h.note||"").match(/Charged (\d+)/)||[0,0])[1]):0;
+      const t=h.kind==="settle"?(h.what||"Made")+" · used "+walFmt(used):(name[h.kind]||h.kind)+(h.what?" · "+h.what:"");
+      li.append(el("span",null,d+" · "+t), el("b",null,(h.kind==="settle"?"":(h.credits>0?"+":"")+walFmt(h.credits))+(h.balance_after!=null?"  → "+walFmt(h.balance_after):""))); list.append(li); });
+    from+=(data||[]).length; more.hidden=!data||data.length<50; more.disabled=false; more.textContent="Show more"; };
+  more.onclick=load; const box=el("div"); box.append(el("b",null,"All my credit history"), el("p","tiny","Each line shows what happened and your balance after it."), list, more);
+  btn.replaceWith(box); await load();
+}
 function walOpen(note){
   const ov=el("div","vc-ov"), box=el("div","vc-box"); box.setAttribute("data-nocredit",""); ov.append(box); document.body.append(ov); const close=()=>ov.remove(); ov.onclick=ev=>{ if(ev.target===ov) close(); };
   const draw=()=>{ box.innerHTML="";
@@ -3075,11 +3102,13 @@ function walOpen(note){
     const pk=el("button",wal.pay==="key"?"btn":"btn ghost","🔑 Use my own kie.ai key"); pk.type="button"; pk.onclick=()=>{ if(!own){ close(); walPaySet("key"); keysOpen(()=>location.reload(),"kie"); return; } if(wal.pay!=="key"){ walPaySet("key"); location.reload(); } };
     if(wal.ownOk){ box.append(el("b",null,"How you pay for what you make"), pay); pay.append(pc,pk);
       box.append(el("p","tiny", wal.pay==="credits" ? "Right now: your credits pay for everything you make. No keys needed." : "Right now: your own kie.ai key pays, straight to kie.ai. Your credits wait for you.")); }
+    const pend=el("div"); box.append(pend); walPendFill(pend);
     if(wal.history && wal.history.length){ box.append(el("b",null,"Recent")); const ul=el("ul","wal-hist");
       const name={ purchase:"Pack bought", welcome:"Welcome gift", settle:"", release:"Given back", refund:"Pack refunded", adjust:"From Monica" };
       wal.history.slice(0,12).forEach(h=>{ const li=el("li"); const d=new Date(h.created_at).toLocaleDateString("en-US",{ month:"short", day:"numeric" });
         const t = h.kind==="settle" ? (h.what||"Made")+" · used "+((h.note||"").match(/Charged (\d+)/)||[0,"?"])[1] : (name[h.kind]||h.kind)+(h.what?" · "+h.what:"");
-        li.append(el("span",null,d+" · "+t), el("b",null, h.kind==="settle" ? "" : (h.credits>0?"+":"")+walFmt(h.credits))); ul.append(li); }); box.append(ul); }
+        li.append(el("span",null,d+" · "+t), el("b",null, h.kind==="settle" ? "" : (h.credits>0?"+":"")+walFmt(h.credits))); ul.append(li); }); box.append(ul);
+      const all=el("button","btn ghost","📜 See all my history"); all.type="button"; all.style.marginTop="8px"; all.onclick=()=>walAll(all); box.append(all); }
     if(isHost){ const m=el("a","btn ghost","📊 Money page"); m.href="money.html"+(location.search.includes("v=")?location.search:""); m.style.marginTop="12px"; box.append(m); }
     const x=el("button","btn ghost","Close"); x.type="button"; x.style.cssText="margin:12px 0 0 8px"; x.onclick=close; box.append(x); };
   draw(); walCall({ action:"wallet" }).then(j=>{ if(j&&j.ok&&j.on){ Object.assign(wal,{ balance:j.balance||0, packs:j.packs||[], prices:j.prices||null, history:j.history||[], test:!!j.test }); walShow(); if(document.body.contains(box)) draw(); } }).catch(()=>{}); }
