@@ -2172,7 +2172,7 @@ const finLoad=()=>finP||(finP=addJs("ready/finish.js").catch(()=>{ finP=null; th
 // Its box on Make pictures. If it can't load, the page works as before.
 function finBox(host,o){ finLoad().then(()=>{ if(host.isConnected) FIN.panel(host,o); },()=>{}); }
 const finSend=async(c,key)=>window.FIN?FIN.send(c,key,"photo"):{};
-const readyAdd=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.src=f+"?v=20261219ag3"; t.onload=ok; t.onerror=no; document.head.append(t); });
+const readyAdd=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.src=f+"?v=20261219ag4"; t.onload=ok; t.onerror=no; document.head.append(t); });
 function readyLoad(){ if(!readyP) readyP=readyAdd("ready/data.js").then(()=>readyAdd("ready/closet.js")).then(()=>readyAdd("ready/looks.js")).then(()=>readyAdd("ready/sketch.js")).then(()=>readyAdd("ready/stylist.js")).then(finLoad).then(()=>readyAdd("ready/ready.js")); return readyP; }
 // Dramatina the agent (agent.js): one sentence in, one finished reel out. Host accounts only for now, on Home.
 let agentP=null; function agentGo(){ const box=$("agentBox"); if(!box) return; if(!isHost){ box.hidden=true; return; } box.hidden=false; if(!agentP) agentP=readyAdd("agent.js"); agentP.then(()=>window.agentMount&&window.agentMount(box),()=>{ agentP=null; }); }
