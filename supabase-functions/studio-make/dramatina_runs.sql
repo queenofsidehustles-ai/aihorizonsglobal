@@ -50,3 +50,7 @@ begin
 end $$;
 revoke all on function public.dramatina_take(uuid, uuid, text, uuid) from public, anon, authenticated;
 revoke all on function public.dramatina_untake(uuid, uuid) from public, anon, authenticated;
+
+-- Dec 19, 2026: Dramatina's thinking is counted with the rest of the studio's Claude use.
+alter table public.studio_ai_usage drop constraint if exists studio_ai_usage_kind_check;
+alter table public.studio_ai_usage add constraint studio_ai_usage_kind_check check (kind = any (array['series','board','agent_plan','agent_check']));

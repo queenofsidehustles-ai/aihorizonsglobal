@@ -13,7 +13,10 @@ const CSS=`.ag-box{margin:18px 0 6px}.ag-card{border-radius:20px;padding:20px;ba
 .ag-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.ag-steps{list-style:none;padding:0;margin:12px 0 0}.ag-steps li{padding:4px 0;opacity:.6}.ag-steps li.now{opacity:1;font-weight:700}.ag-steps li.ok{opacity:.9}.ag-steps li.ok::before{content:"✓ "}
 .ag-vid{width:100%;max-width:320px;border-radius:14px;margin-top:12px;background:#000}.ag-cap{white-space:pre-wrap;background:rgba(0,0,0,.25);border-radius:12px;padding:10px 12px;margin-top:8px;font-size:15px}.ag-tiny{font-size:13px;opacity:.8}.ag-prod{width:56px;height:56px;object-fit:cover;border-radius:10px;vertical-align:middle;margin-right:8px}`;
 const IDEAS=["Find this week's top fashion product and make a fit check reel","Put my character in a cozy kitchen with my product","Make a get-ready-with-me reel for a night out","Start a 3-episode romance drama set in Accra with my characters"];
-let box=null, S={ step:"ask", text:"", run:null, plan:null, star:null, product:null, price:199, say:"", stepAt:0, video:null, err:"" };
+let box=null, S={ step:"ask", text:"", run:null, plan:null, star:null, product:null, price:199, say:"", stepAt:0, video:null, err:"", added:null };
+// Product reels: the product is the star, so the shots are about it, not the template's story (Dec 19, 2026: a two-outfit template changed her lounge set halfway).
+const SHOTS={ worn:["Full-length shot: she stands facing the camera in the outfit and does one slow turn so the whole outfit is seen.","Close-up: her hand runs slowly over the fabric, showing its texture, color and details.","She walks a few relaxed steps toward the camera, the outfit moving naturally as she walks.","She sits down comfortably and relaxes, showing how the outfit fits and moves when sitting.","Ending: she stands, faces the camera with the whole outfit in view, smiles and gives a small nod."],
+  held:["She holds the product up near her face, looks at it, then smiles at the camera.","Close-up: the product in her hands, label toward the camera, turning it slowly so every side is seen.","She uses the product the way it is meant to be used, clearly and naturally.","She enjoys the result, relaxed and happy, the product still in her hand or right beside her.","Ending: she holds the product next to her face, looks at the camera and smiles."] };
 const STEPS=["Getting the outfit ready","Making the look","Filming the video","Checking the face","Wrapping up"];
 const mk=(t,c,x)=>{ const e=document.createElement(t); if(c) e.className=c; if(x!=null) e.textContent=x; return e; };
 const btn=(t,fn,ghost)=>{ const b=mk("button","ag-btn"+(ghost?" ghost":""),t); b.type="button"; b.onclick=fn; return b; };
@@ -36,7 +39,10 @@ function draw(){
     ta.onkeydown=ev=>{ if(ev.key==="Enter"&&!ev.shiftKey){ ev.preventDefault(); send(); } };
     const go=btn(S.step==="think"?"Thinking…":"Send",send); go.disabled=S.step==="think"; w.append(ta);
     const Rec=window.SpeechRecognition||window.webkitSpeechRecognition; if(Rec){ const mic=btn("🎤",()=>{ const r=new Rec(); r.lang="en-US"; r.interimResults=false; mic.textContent="●"; r.onresult=e=>{ S.text=(S.text?S.text+" ":"")+e.results[0][0].transcript; ta.value=S.text; }; r.onend=()=>{ mic.textContent="🎤"; }; r.onerror=()=>{ mic.textContent="🎤"; }; r.start(); },true); mic.title="Say it"; mic.setAttribute("aria-label","Say it"); w.append(mic); }
+    const fi=mk("input"); fi.type="file"; fi.accept="image/*"; fi.hidden=true; fi.onchange=()=>{ const f=fi.files&&fi.files[0]; if(f) addPhoto(f); fi.value=""; };
+    const clip=btn(S.added==="busy"?"…":"📎",()=>fi.click(),true); clip.title="Add a product photo"; clip.setAttribute("aria-label","Add a product photo"); clip.disabled=S.added==="busy"; w.append(clip,fi);
     w.append(go); c.append(w);
+    if(S.added&&S.added.id){ const t=mk("div","ag-say"); if(S.added.image){ const im=mk("img","ag-prod"); im.src=S.added.image; im.alt=""; t.append(im); } t.append("Product added ✓ Tell me what to make with it."); c.append(t); }
     if(!S.text){ const ch=mk("div","ag-chips"); IDEAS.forEach(t=>{ const b=mk("button","ag-chip",t); b.type="button"; b.onclick=()=>{ S.text=t; draw(); const q=document.getElementById("agText"); if(q) q.focus(); }; ch.append(b); }); c.append(ch); }
     if(S.say) c.append(sayBox(S.say));
     if(S.err) c.append(mk("p","ag-tiny","⚠️ "+S.err));
@@ -50,6 +56,7 @@ function draw(){
     }
     const m=(window.READY.list||[]).find(x=>x.id===p.template_id), q=p.closet_id&&window.readyMix.closetOf(p.closet_id), d=mk("dl","ag-plan");
     const add=(k,v)=>{ if(!v) return; d.append(mk("dt",null,k)); const dd=mk("dd"); if(v instanceof Node) dd.append(v); else dd.textContent=v; d.append(dd); };
+    add("Type",p.mode==="product"?(p.wear?"Product reel · she wears it the whole time":"Product reel · it stays in her hands"):"Lifestyle reel");
     add("Starring",S.star&&S.star.name); add("Video",m?m.e+" "+m.t+" · 15 seconds":p.template_id);
     if(S.product){ const s=mk("span"); if(S.product.image){ const im=mk("img","ag-prod"); im.src=S.product.image; im.alt=""; s.append(im); } s.append((S.product.hot?"Trending now: ":"")+S.product.title+(p.wear?" (worn)":"")); add("Product",s); }
     add("Outfit",p.wear?"The product":q?q.t+", from the Closet":"The video's own outfit"); add("Caption",p.caption); c.append(d);
@@ -72,12 +79,12 @@ function draw(){
 }
 const row=(...b)=>{ const r=mk("div","ag-row"); r.append(...b); return r; };
 function sayBox(t){ const d=mk("div","ag-say"); d.append(mk("b",null,"Dramatina: "), t); return d; }
-function reset(){ S={ step:"ask", text:"", run:null, plan:null, star:null, product:null, price:S.price, say:"", stepAt:0, video:null, err:"" }; forget(); draw(); }
+function reset(){ S={ step:"ask", text:"", run:null, plan:null, star:null, product:null, price:S.price, say:"", stepAt:0, video:null, err:"", added:null }; forget(); draw(); }
 function again(){ S.step="ask"; S.say="Tell me what to change."; S.err=""; draw(); const q=document.getElementById("agText"); if(q) q.focus(); }
 
 async function send(){
   const t=(S.text||"").trim(); if(t.length<3||S.step==="think") return; S.step="think"; S.err=""; S.say=""; draw();
-  let r=null; try{ r=await mkCall({ action:"agent_plan", command:t, catalog:await catalog() }); }catch(e){ r={ error:"Couldn't reach the studio. Tap again." }; }
+  let r=null; try{ r=await mkCall({ action:"agent_plan", command:t, catalog:await catalog(), ...(S.added&&S.added.id?{ new_product_id:S.added.id }:{}) }); }catch(e){ r={ error:"Couldn't reach the studio. Tap again." }; }
   if(!r||!r.ok){ S.step="ask"; S.err=(r&&r.error)||"Something went wrong. Tap again."; draw(); return; }
   S.plan=r.plan; S.run=r.run_id||null; S.star=r.star||null; S.product=r.product||null; S.price=r.price||S.price;
   if(r.plan.kind==="ask"){ S.step="ask"; S.say=r.plan.say; S.text=""; if(r.no_chars){ draw(); const b=btn("🎭 Make a character",()=>{ location.hash="#builder"; }); box.querySelector(".ag-card").append(row(b)); return; } draw(); return; }
@@ -110,7 +117,7 @@ async function go(){
       if(!r||!r.url) throw new Error("The look didn't come out. Your credits are safe.");
       looks.push(r.job_id);
     }
-    const film=async()=>mkRun({ held:true, mode:"ready", character_id:star.id, quiet:true, looks, faces:h, place:X.scene(m,x), shots:X.shots(m,x), sounds:m.s, title:p.title||m.t, moment:m.id, run_id:run, by:"dramatina", ...(m.product&&g.product_id&&!p.wear?{ product_id:g.product_id }:{}) },
+    const film=async()=>mkRun({ held:true, mode:"ready", character_id:star.id, quiet:true, looks, faces:h, place:X.scene(m,x), shots:p.mode==="product"?SHOTS[p.wear?"worn":"held"]:X.shots(m,x), sounds:m.s, title:p.title||m.t, moment:m.id, run_id:run, by:"dramatina", ...(m.product&&g.product_id&&!p.wear?{ product_id:g.product_id }:{}) },
       t=>{ const s=/(\d+)s/.exec(t||""); if(s){ S.say="Filming… "+Math.floor(s[1]/60)+":"+String(s[1]%60).padStart(2,"0"); if(box&&box.isConnected&&curPane==="home") draw(); } });
     step(2,"Filming "+m.t+" with "+star.name+".");
     let v=await film(); if(!v||!v.url) throw new Error("The video didn't come out. Your credits are safe.");
@@ -129,12 +136,27 @@ async function go(){
 }
 // Three frames from the finished video go to the face check.
 async function check(run,v){
+  let why="";
   try{
-    const b=await (await fetch(v.url)).blob(), el2=document.createElement("video"); el2.muted=true; el2.playsInline=true; el2.preload="auto"; el2.src=URL.createObjectURL(b);
-    await new Promise((ok,no)=>{ el2.onloadeddata=ok; el2.onerror=no; setTimeout(no,20000); });
+    const el2=document.createElement("video"); el2.muted=true; el2.playsInline=true; el2.preload="auto";
+    try{ const b=await (await fetch(v.url)).blob(); el2.src=URL.createObjectURL(b); }catch(e){ why="download: "+(e&&e.message||e)+"; "; el2.crossOrigin="anonymous"; el2.src=v.url; }
+    await new Promise((ok,no)=>{ el2.onloadeddata=ok; el2.onerror=()=>no(new Error("video wouldn't open")); setTimeout(()=>no(new Error("video took too long to open")),25000); });
     const frames=[]; for(const f of [.2,.5,.8]){ await new Promise((ok,no)=>{ el2.onseeked=ok; el2.currentTime=Math.max(0,el2.duration*f); setTimeout(no,8000); }); const s=Math.min(1,640/Math.max(el2.videoWidth,el2.videoHeight)), cv=document.createElement("canvas"); cv.width=Math.round(el2.videoWidth*s); cv.height=Math.round(el2.videoHeight*s); cv.getContext("2d").drawImage(el2,0,0,cv.width,cv.height); frames.push(cv.toDataURL("image/jpeg",.82)); }
     return await mkCall({ action:"agent_check", run_id:run, frames, video_job:v.job_id });
-  }catch(e){ return null; }
+  }catch(e){ why+=String(e&&e.message||e||"unknown"); try{ await mkCall({ action:"agent_check", run_id:run, failed:why, video_job:v.job_id }); }catch(e2){} return null; }
+}
+// The 📎 button: her product photo goes into My products, and Dramatina plans with it.
+async function addPhoto(f){
+  S.added="busy"; S.err=""; draw();
+  try{
+    const im=await new Promise((ok,no)=>{ const i=new Image(); i.onload=()=>ok(i); i.onerror=no; i.src=URL.createObjectURL(f); });
+    const s=Math.min(1,1400/Math.max(im.naturalWidth,im.naturalHeight)), cv=document.createElement("canvas"); cv.width=Math.round(im.naturalWidth*s); cv.height=Math.round(im.naturalHeight*s);
+    const g=cv.getContext("2d"); g.fillStyle="#fff"; g.fillRect(0,0,cv.width,cv.height); g.drawImage(im,0,0,cv.width,cv.height);
+    const r=await mkCall({ action:"agent_add_product", image:cv.toDataURL("image/jpeg",.88), title:"" });
+    if(!r||!r.ok) throw new Error((r&&r.error)||"Couldn't add that photo.");
+    S.added={ id:r.product_id, image:r.image }; if(!S.text) S.text="Make a product video with this";
+  }catch(e){ S.added=null; S.err=String(e&&e.message||e); }
+  draw();
 }
 // A video from a page that was closed: finish the charge if the video is done, give it back if nothing came of it.
 async function tidy(){
