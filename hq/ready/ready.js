@@ -1,5 +1,5 @@
 // Tap & Go videos (the #ready page; "ready-made" in the code and database). Pick who's starring, tap a moment, see the look, film it. Moments live in data.js.
-// Uses the Studio's own helpers from hq/index.html: el, sb, me, castPick, mkCall, mkRun, mkWait, saveFile, zoomOpen, toast, mkErr.
+// Uses the Studio's own helpers from hq/index.html: el, sb, me, castPick, mkCall, mkRun, mkWait, saveFile, zoomOpen, toast, mkErr, captionButton.
 (function(){
 const R=window.READY, CAT="Ready-made videos", OUT_CR=4, OWN_CR=12, FILM_CR=123, $r=()=>document.getElementById("rdBox");
 // Monica's finished ones, shipped with the Studio. Anything a host adds to the showcase comes first.
@@ -81,10 +81,10 @@ const playTile=(s,cls,set)=>{ const b=el("button",cls); b.type="button"; b.setAt
 // Every video she has finished here, newest first. Only she sees these. They're still in My creations too.
 let ownAt=0; async function ownVideos(host){ const my=++ownAt; let rows=null; try{ const { data, error }=await sb.from("shoot_list").select("id,title,character_id,picture_path,video_path").eq("user_id",me.id).eq("category",CAT).not("video_path","is",null).order("created_at",{ascending:false}).limit(24); if(!error) rows=data; }catch(e){}
   if(my!==ownAt || !host.isConnected || !rows || !rows.length) return;
-  const nm=id=>(chars.find(c=>c.id===id)||{}).name||"", L=(await Promise.all(rows.map(async r=>{ const [v,i]=await Promise.all([sb.storage.from("my-videos").createSignedUrl(r.video_path,3600).then(q=>q.data&&q.data.signedUrl||"",()=>""), r.picture_path?shootUrl(r.picture_path).catch(()=>""):""]); return { id:r.id, t:r.title, n:nm(r.character_id), v, i:i||"" }; }))).filter(z=>z.v);
+  const nm=id=>(chars.find(c=>c.id===id)||{}).name||"", L=(await Promise.all(rows.map(async r=>{ const [v,i]=await Promise.all([sb.storage.from("my-videos").createSignedUrl(r.video_path,3600).then(q=>q.data&&q.data.signedUrl||"",()=>""), r.picture_path?shootUrl(r.picture_path).catch(()=>""):""]); return { id:r.id, t:r.title, n:nm(r.character_id), v, i:i||"", p:r.video_path }; }))).filter(z=>z.v);
   if(my!==ownAt || !host.isConnected || !L.length) return;
   host.hidden=false; host.innerHTML=""; host.append(el("h2",null,"🎬 My Tap & Go videos"), el("p","tiny","The ones you made, newest first. Only you see these."));
-  const row=el("div","rd-row"), vids=L.map(z=>({ src:z.v, alt:z.n?z.n+": "+z.t:z.t })); L.forEach((z,k)=>{ const f=el("figure"), b=playTile({ t:vids[k].alt, v:z.v, i:z.i },"rd-tile"), cap2=el("figcaption",null,z.t); b.onclick=()=>zoomOpen(z.v,{ video:true, alt:vids[k].alt, vids }); if(z.n) cap2.append(el("small",null,z.n)); const a=el("button","rd-own","⬇ Save video"); a.type="button"; a.onclick=()=>saveFile("own:"+z.id, async()=>z.v, z.t, true, a); f.append(b,cap2,a); row.append(f); }); host.append(row); }
+  const row=el("div","rd-row"), vids=L.map(z=>({ src:z.v, alt:z.n?z.n+": "+z.t:z.t })); L.forEach((z,k)=>{ const f=el("figure"), b=playTile({ t:vids[k].alt, v:z.v, i:z.i },"rd-tile"), cap2=el("figcaption",null,z.t); b.onclick=()=>zoomOpen(z.v,{ video:true, alt:vids[k].alt, vids }); if(z.n) cap2.append(el("small",null,z.n)); const a=el("button","rd-own","⬇ Save video"); a.type="button"; a.onclick=()=>saveFile("own:"+z.id, async()=>z.v, z.t, true, a); f.append(b,cap2,a,captionButton({ title:z.t, formats:["Video clip"], shootId:z.id, videoPath:z.p, context:z.n?"Character: "+z.n:"" },"rd-own")); row.append(f); }); host.append(row); }
 function all(){
   const box=$r(); box.innerHTML="";
   const sc=el("div","panel rd-show"); sc.append(el("h2",null,"⭐ Watch these first"), el("p","tiny","Real videos made with this page. Tap one to play it with sound, then use the arrows for the next one."));

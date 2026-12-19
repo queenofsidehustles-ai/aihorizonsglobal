@@ -16,3 +16,4 @@ Needs Python, Playwright and Chrome at /usr/bin/google-chrome. Set SITE to test 
     python3 sbbg.py       # storyboards keep going after she leaves the page (all episodes and one episode)
     python3 srdel.py      # delete a Story Room series (asks first; Cancel keeps it)
     python3 sbfix.py      # fix scene words, remove/add a scene, plan again, sample picture first, quick start
+    python3 postit.py     # 📲 Post it: video to the share menu or Downloads, caption copied and kept (desktop and phone)
