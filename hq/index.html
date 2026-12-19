@@ -782,6 +782,7 @@ details.rd-step>summary,details.rd-more>summary{cursor:pointer;min-height:44px;d
     <!-- HOME: two doors -->
     <section data-pane="home" hidden>
       <div class="hero"><div class="eyebrow" id="homeEye">● Welcome to your HQ</div><h1 id="homeHi">Where do you want to start?</h1><p id="homeSub">Pick the one you came for. You can add the other any time.</p></div>
+      <div id="agentBox" class="ag-box" hidden></div>
       <div class="doors" id="homeDoors">
         <a class="door dc" href="#builder">
           <span class="door-k">Dream Cast</span>
@@ -2029,7 +2030,7 @@ async function boot(session){
   const acc = (data && data[0]) || {};
   if(error || !acc.member){ $("pendingEmail").textContent = me.email; $("gatePending").hidden=false; $("statusText").textContent="ACCESS PENDING"; return; }
   setTimeout(vdWholeCheck, 4000); setInterval(vdWholeCheck, 60000); // a whole video's clips finished while she was away: join it now
-  isHost = !!acc.host; cbOldApply(); $("hostNav").hidden = !isHost; $("affNav").hidden = !isHost; $("adminNav").hidden = !isHost;
+  isHost = !!acc.host; cbOldApply(); if(curPane==="home") agentGo(); $("hostNav").hidden = !isHost; $("affNav").hidden = !isHost; $("adminNav").hidden = !isHost;
   try{ const { data:cs } = await sb.rpc("can_set_samples"); canSample = cs===true; }catch(e){ canSample = isHost; }
   if(isHost){ sb.from("help_requests").select("id",{count:"exact",head:true}).eq("status","open").then(({count})=>{ if(count){ $("hostNav").lastChild.textContent = "Host panel ("+count+")"; $("adminNavT").textContent = "Admin ("+count+")"; toast(count+" help request"+(count>1?"s":"")+" waiting for you"); } }); }
   $("app").hidden=false; $("statusText").textContent= hqView==="dc" ? "STUDIO OPEN" : "COMMAND DECK ONLINE";
@@ -2142,7 +2143,7 @@ function route(){
   if(v==="drops" || v==="scenes"){ picsDraw(); loadScWho(); }
   if(v==="creations" || (v==="cast" && arg)){ const ok=$("mkOkBar"); if(ok) ok.remove(); } // she is looking at what it was about
   liteApply();
-  if(v==="home"){ viewApply(); crHome(); homeMade===false && (homeMade=null); homeNext(); goalAsk(); }
+  if(v==="home"){ viewApply(); crHome(); homeMade===false && (homeMade=null); homeNext(); goalAsk(); agentGo(); }
   try{ keysState(); walLoad(); freeLoad(); }catch(e){}
   if(me && !mkResumed && !cbReady && v!=="builder" && v!=="cast") cbFetch(); // any page: pictures that were cooking before a refresh are picked up
   if(v==="classroom"){ crOpen=null; crDraw(); }
@@ -2171,8 +2172,11 @@ const finLoad=()=>finP||(finP=addJs("ready/finish.js").catch(()=>{ finP=null; th
 // Its box on Make pictures. If it can't load, the page works as before.
 function finBox(host,o){ finLoad().then(()=>{ if(host.isConnected) FIN.panel(host,o); },()=>{}); }
 const finSend=async(c,key)=>window.FIN?FIN.send(c,key,"photo"):{};
-function readyGo(arg){ const add=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.src=f+"?v=20261218cr3"; t.onload=ok; t.onerror=no; document.head.append(t); });
-  if(!readyP) readyP=add("ready/data.js").then(()=>add("ready/closet.js")).then(()=>add("ready/looks.js")).then(()=>add("ready/sketch.js")).then(()=>add("ready/stylist.js")).then(finLoad).then(()=>add("ready/ready.js")); readyP.then(()=>{ if(curPane==="ready") window.readyOpen(arg); },()=>{ readyP=null; $("rdBox").textContent="Couldn't load this page. Refresh and try again."; }); }
+const readyAdd=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.src=f+"?v=20261219ag1"; t.onload=ok; t.onerror=no; document.head.append(t); });
+function readyLoad(){ if(!readyP) readyP=readyAdd("ready/data.js").then(()=>readyAdd("ready/closet.js")).then(()=>readyAdd("ready/looks.js")).then(()=>readyAdd("ready/sketch.js")).then(()=>readyAdd("ready/stylist.js")).then(finLoad).then(()=>readyAdd("ready/ready.js")); return readyP; }
+// Dramatina the agent (agent.js): one sentence in, one finished reel out. Host accounts only for now, on Home.
+let agentP=null; function agentGo(){ const box=$("agentBox"); if(!box) return; if(!isHost){ box.hidden=true; return; } box.hidden=false; if(!agentP) agentP=readyAdd("agent.js"); agentP.then(()=>window.agentMount&&window.agentMount(box),()=>{ agentP=null; }); }
+function readyGo(arg){ readyLoad(); readyP.then(()=>{ if(curPane==="ready") window.readyOpen(arg); },()=>{ readyP=null; $("rdBox").textContent="Couldn't load this page. Refresh and try again."; }); }
 window.addEventListener("hashchange", () => { if(me) route(); });
 
 
