@@ -4663,6 +4663,9 @@ async function sbLoad(){
 // Until the library is here, the builder's own box says what's going on.
 function sbWait(box){ document.body.classList.remove("sb-on"); box.append(sbWhy ? kitRetry(kitWhy("The Scene Builder",sbWhy), sbLoad) : el("p","tiny","Loading the Scene Builder…")); }
 const sbPick=a=>a[Math.floor(Math.random()*a.length)];
+// Clothes, shoes and swimwear get worn. Everything else (serum, gadget, bag) gets held.
+const WEARS=/\b(dress|dresses|top|tops|shirt|tee|t-shirt|blouse|jeans|pants|trousers|leggings|skirt|set|sets|jumpsuit|romper|hoodie|sweatshirt|jacket|coat|bra|bodysuit|shorts|sweater|cardigan|outfit|swimsuit|swimwear|bikini|shoes|heels|sneakers|boots|sandals|blazer|gown|loungewear|pajamas?|matching|two[- ]piece|corset|tank|crop|activewear|joggers|suit|lingerie|robe)\b/i;
+const prodWears=p=>WEARS.test(String((p&&p.title)||""));
 function sbGroup(){ return SBL.groups.find(g=>g.id===sbS.g)||SBL.groups[0]; }
 function sbMoments(){ const g=sbGroup(), cap=SBL.captures.find(c=>c[0]===sbS.cap), keys=[...g.moments]; if(cap&&cap[3]==="ready") keys.unshift("ready"); if(cap&&cap[3]==="walk") keys.unshift("walk");
   return [...new Set(keys.flatMap(k=>SBL.moments[k]||[]))]; }
@@ -4672,7 +4675,7 @@ function sbFields(){ const p=sbS.place, cap=SBL.captures.find(c=>c[0]===sbS.cap)
     SCENE: p ? p[0]+": "+p[1]+"." : "",
     ACTION: sbS.moment ? "The character is "+sbS.moment+"." : "",
     MOOD: mood ? mood[1]+"." : "",
-    LOOK: sbS.sameOutfit && sbS.last ? "Exactly the same outfit, shoes and accessories as in the outfit picture." : look ? look+"." : "Her usual look, dressed to fit the scene.",
+    LOOK: sbS.prod && sbS.prod.wear ? "Exactly the outfit in the outfit picture (her product): same pieces, colors, fabric and fit." : sbS.sameOutfit && sbS.last ? "Exactly the same outfit, shoes and accessories as in the outfit picture." : look ? look+"." : "Her usual look, dressed to fit the scene.",
     CAMERA: cap ? cap[2]+"." : "" }; }
 function sbText(){ const f=sbFields(); return Object.keys(f).map(k=>{ const v=(sbS.edit[k]!==undefined?sbS.edit[k]:f[k]).trim(); return v?k+": "+v:""; }).filter(Boolean).join("\n")+"\nReal, unretouched photo look. Natural anatomy: exactly two arms and two hands with five fingers each, no extra limbs; nobody else in the picture unless the scene asks for them. No text, captions, logos or brand names anywhere."; }
 function sbSurprise(){ const g=sbPick(SBL.groups); sbS.g=g.id; sbS.place=sbPick(g.places); sbS.cap=sbPick(SBL.captures)[0]; sbS.moment=sbPick(sbMoments()); sbS.mood=sbPick(SBL.moods)[0]; sbS.vibe=Math.random()<.6?sbPick(SBL.vibes)[0]:null; sbS.outfit=null; sbS.story=sbPick(SBL.stories); sbS.edit={}; }
@@ -4683,7 +4686,7 @@ const SB_STEPS=[["where","Where is she?",1,1],["moment","What is she doing?",0,1
 function sbVal(k){ const cap=SBL.captures.find(c=>c[0]===sbS.cap);
   return k==="where" ? (sbS.place ? sbS.place[0] : (sbS.edit.SCENE||"").trim() ? "your own idea" : "")
    : k==="cap" ? (cap?cap[1]:"") : k==="moment" ? sbS.moment : k==="mood" ? (sbS.mood||"")
-   : k==="style" ? (sbS.sameOutfit && sbS.last ? "same as my last picture" : "") || (sbS.wear==="usual" ? "her usual look" : "") || [sbS.vibe, sbS.outfit && sbS.outfit!=="Keep her usual look" ? sbS.outfit : "", sbS.outfitText].filter(Boolean).join(" · ") : sbS.story; }
+   : k==="style" ? (sbS.prod ? (sbS.prod.wear?"wearing ":"holding ")+(sbS.prod.title||"my product") : "") || (sbS.sameOutfit && sbS.last ? "same as my last picture" : "") || (sbS.wear==="usual" ? "her usual look" : "") || [sbS.vibe, sbS.outfit && sbS.outfit!=="Keep her usual look" ? sbS.outfit : "", sbS.outfitText].filter(Boolean).join(" · ") : sbS.story; }
 function sbNext(k){ const i=SB_STEPS.findIndex(x=>x[0]===k); const nx=SB_STEPS.slice(i+1).find(x=>x[3] && !sbVal(x[0])); sbS.open = nx ? nx[0] : null; }
 function sbDraw(){
   const box=$("sbBox"); box.innerHTML="";
@@ -4691,11 +4694,14 @@ function sbDraw(){
   if(sbS.mode==="ideas"){ document.body.classList.remove("sb-on"); return; }
   if(sbS.mode==="ugc"){ document.body.classList.remove("sb-on"); ugcDraw(box); return; }
   if(!SBL){ sbWait(box); return; }
+  // Came here from the UGC Brief or My Products? Her product comes along into step 3.
+  if(ugc.pid && sbS.prodFrom!==ugc.pid){ const p=(myProds||[]).find(x=>x.id===ugc.pid && x.image_path);
+    if(p){ sbS.prodFrom=ugc.pid; sbS.prod={ id:p.id, title:p.title||"My product", image_path:p.image_path, wear: ugc.wear!==undefined ? !!ugc.wear : prodWears(p) }; sbS.wear="prod"; sbS.sameOutfit=false; sbS.vibe=null; sbS.outfit=null; sbS.outfitText=""; delete sbS.edit.LOOK; } }
   if(sbS.open===undefined) sbS.open="where";
   const top=el("div","sb-row"); const intro=el("p","sb-intro","Answer 3 quick questions, then tap Make. "); intro.style.margin="0";
   const qp=el("a",null,"Or let Tap & Go do it all ✨"); qp.href="#ready"; qp.style.fontWeight="700"; intro.append(qp); top.append(intro);
   const sur=el("button","btn ghost","🎲 Surprise me"); sur.type="button"; sur.style.cssText="padding:6px 10px;font-size:13px"; sur.onclick=()=>{ sbSurprise(); sbS.open=null; sbDraw(); }; top.append(sur);
-  if(sbVal("where")){ const clr=el("button","btn ghost","Start over"); clr.type="button"; clr.style.cssText="padding:6px 10px;font-size:13px"; clr.onclick=()=>{ Object.assign(sbS,{ place:null, cap:null, moment:"", mood:null, vibe:null, outfit:null, outfitText:"", story:"", edit:{}, open:"where", last:null, wear:undefined, sameOutfit:false, gPick:false, q:"" }); sbDraw(); }; top.append(clr); }
+  if(sbVal("where")){ const clr=el("button","btn ghost","Start over"); clr.type="button"; clr.style.cssText="padding:6px 10px;font-size:13px"; clr.onclick=()=>{ Object.assign(sbS,{ place:null, cap:null, moment:"", mood:null, vibe:null, outfit:null, outfitText:"", story:"", edit:{}, open:"where", last:null, wear:undefined, sameOutfit:false, gPick:false, q:"", prod:null }); sbDraw(); }; top.append(clr); }
   box.append(top);
   const chips=(host, list, cur, on, extra)=>{ const c=el("div","chips sb-chips"); list.forEach(x=>{ const b=el("button","chip",x); b.type="button"; b.setAttribute("aria-pressed",String(x===cur)); b.onclick=()=>on(x===cur?null:x); c.append(b); }); if(extra) c.append(extra); host.append(c); return c; };
   const ex=el("details","sb-extra"); ex.append(el("summary",null,"✨ Extra touches (optional): camera, light, story"));
@@ -4732,13 +4738,15 @@ function sbDraw(){
       chips(body, sbMoments(), sbS.moment, pickAndGo(v2=>{ sbS.moment=v2||""; delete sbS.edit.ACTION; }), mo);
     } else if(k==="mood"){ chips(body, SBL.moods.map(m=>m[0]), sbS.mood, pickAndGo(v2=>{ sbS.mood=v2; delete sbS.edit.MOOD; }));
     } else if(k==="style"){
-      const wear=sbS.sameOutfit&&sbS.last ? "same" : sbS.wear==="usual" ? "usual" : (sbS.vibe||sbS.outfit||sbS.outfitText||sbS.wear==="pick") ? "pick" : "";
+      const wear=sbS.wear==="prod" ? "prod" : sbS.sameOutfit&&sbS.last ? "same" : sbS.wear==="usual" ? "usual" : (sbS.vibe||sbS.outfit||sbS.outfitText||sbS.wear==="pick") ? "pick" : "";
       const opts=el("div","sb-wear"), opt=(id,t,sub)=>{ const b=el("button","sb-wopt"); b.type="button"; b.setAttribute("aria-pressed",String(wear===id)); b.append(el("b",null,t), el("small",null,sub));
-        b.onclick=()=>{ delete sbS.edit.LOOK; sbS.sameOutfit=id==="same"; sbS.wear=id; if(id!=="pick"){ sbS.vibe=null; sbS.outfit=null; sbS.outfitText=""; sbNext(k); } sbDraw(); }; opts.append(b); };
+        b.onclick=()=>{ delete sbS.edit.LOOK; sbS.sameOutfit=id==="same"; sbS.wear=id; if(id!=="prod") sbS.prod=null; if(id!=="pick"){ sbS.vibe=null; sbS.outfit=null; sbS.outfitText=""; if(id!=="prod") sbNext(k); } sbDraw(); }; opts.append(b); };
       if(sbS.last) opt("same","👗 Same as my last picture","Her clothes stay the same");
       opt("usual","🙂 Her usual look","Simple clothes that fit the place");
       opt("pick","✨ Choose a style","Pick a vibe or an outfit");
+      opt("prod","🛍️ My product","An outfit she wears, or a product she holds");
       body.append(opts);
+      if(wear==="prod"){ sbProdPick(body, ()=>{ sbNext(k); sbDraw(); }); return; }
       if(wear!=="pick") return;
       body.append(el("p","tiny","Style vibe:")); chips(body, SBL.vibes.map(v2=>v2[0]), sbS.vibe, v2=>{ sbS.vibe=v2; delete sbS.edit.LOOK; sbDraw(); });
       body.append(el("p","tiny","Or an outfit:"));
@@ -4763,14 +4771,31 @@ function sbDraw(){
   const mk=el("button","btn","✨ Make my picture"); mk.type="button";
   mk.onclick=async()=>{ if(!sbReady()) return; mk.disabled=true; const keep=mk.textContent, whoId=scWho.id, title=sbTitle();
     let outfit_image;
-    if(sbS.sameOutfit && sbS.last && sbS.last.url){ mk.textContent="Getting her outfit…"; outfit_image=await sbShrink(sbS.last.url); if(!outfit_image){ mk.disabled=false; mk.textContent=keep; toast("Couldn't reach your last picture. Untick Same outfit, or tap again."); return; } }
-    const r=await mkRun({ mode:"scene", character_id:scWho.id, title, scene:sbText().slice(0,4000), category:"Scene Builder", ...await finSend(scWho,"scene:"+scWho.id), quality:k==="budget"?"":k, ...(outfit_image?{ outfit_image }:{}) }, t=>{ mk.textContent=t||keep; });
+    let prodSend={};
+    if(sbS.wear==="prod" && !sbS.prod){ mk.disabled=false; toast("Pick your product in step 3, or choose another outfit option."); sbS.open="style"; sbDraw(); return; }
+    if(sbS.prod && sbS.prod.wear){ mk.textContent="Getting your outfit…"; const u=await shootUrl(sbS.prod.image_path); outfit_image=u?await sbShrink(u):null; if(!outfit_image){ mk.disabled=false; mk.textContent=keep; toast("Couldn't reach your product photo. Tap again."); return; } }
+    else if(sbS.prod){ prodSend={ product_id:sbS.prod.id }; }
+    else if(sbS.sameOutfit && sbS.last && sbS.last.url){ mk.textContent="Getting her outfit…"; outfit_image=await sbShrink(sbS.last.url); if(!outfit_image){ mk.disabled=false; mk.textContent=keep; toast("Couldn't reach your last picture. Untick Same outfit, or tap again."); return; } }
+    const r=await mkRun({ mode:"scene", character_id:scWho.id, title, scene:sbText().slice(0,4000), category:"Scene Builder", ...await finSend(scWho,"scene:"+scWho.id), quality:k==="budget"?"":k, ...(outfit_image?{ outfit_image }:{}), ...prodSend }, t=>{ mk.textContent=t||keep; });
     mk.disabled=false; mk.textContent=keep; if(!r||!r.url) return; picReady(r, scAll.find(c=>c.id===whoId));
-    sbS.last={ url:r.url, shoot_id:r.shoot_id, title, credits:r.credits }; sbS.open=null; sbDraw(); $("sbOut").scrollIntoView({behavior:"smooth",block:"start"}); toast("Saved in My creations ✓"); };
+    sbS.last={ url:r.url, shoot_id:r.shoot_id, title, credits:r.credits }; sbS.open=null; sbDraw(); { const so=$("sbOut"); if(so) so.scrollIntoView({behavior:"smooth",block:"start"}); } toast("Saved in My creations ✓"); };
   const eg=el("div","sb-eng"); eg.setAttribute("role","group"); eg.setAttribute("aria-label","Picture quality");
   [["budget","💰 "+ENG.budget.cents+"¢","Budget"],["gpt","✨ "+ENG.gpt.cents+"¢","Best"]].forEach(([id,t,nm])=>{ const b=el("button",null); b.type="button"; b.append(el("b",null,t), el("small",null,nm)); b.setAttribute("aria-pressed",String(k===id)); b.title=ENG[id].name+": "+ENG[id].line;
     b.onclick=()=>{ if(k===id) return; sbS.eng=id; try{ localStorage.setItem("sos_engine",id); }catch(e){} sbDraw(); }; eg.append(b); });
   const br=el("div","sb-row"); br.style.cssText="margin-top:4px;flex-wrap:nowrap"; mk.style.flex="1"; br.append(mk, eg); bar.append(br); box.append(bar);
+}
+// Step 3 "My product": pick one of her products, then say whether she wears it or holds it.
+function sbProdPick(body, done){
+  const list=el("div","chips sb-chips"); body.append(el("p","tiny","Which product?"), list);
+  const how=el("div","sb-wear"); body.append(how);
+  const drawHow=()=>{ how.innerHTML=""; if(!sbS.prod) return;
+    [[true,"👗 She wears it","Clothes, shoes, swimwear"],[false,"🤲 She holds it","Skincare, gadgets, bags, anything else"]].forEach(([w,t,sub])=>{ const b=el("button","sb-wopt"); b.type="button"; b.setAttribute("aria-pressed",String(sbS.prod.wear===w)); b.append(el("b",null,t), el("small",null,sub)); b.onclick=()=>{ sbS.prod.wear=w; delete sbS.edit.LOOK; done(); }; how.append(b); }); };
+  const fill=()=>{ list.innerHTML=""; const ps=(myProds||[]);
+    ps.forEach(p=>{ const b=el("button","chip",(p.image_path?"":"⚠️ ")+(p.title||"My product").slice(0,40)); b.type="button"; b.setAttribute("aria-pressed",String(!!sbS.prod&&sbS.prod.id===p.id));
+      b.onclick=()=>{ if(!p.image_path){ toast("Add a photo of this product in My Products first."); return; } sbS.prod={ id:p.id, title:p.title||"My product", image_path:p.image_path, wear:prodWears(p) }; delete sbS.edit.LOOK; sbDraw(); }; list.append(b); });
+    const add=el("a","chip","➕ Add a product (My Products)"); add.href="#myproducts"; add.style.textDecoration="none"; list.append(add); drawHow(); };
+  if(myProds && myProds.length) fill();
+  else { list.append(el("span","tiny","Loading your products…")); (async()=>{ try{ const {data}=await sb.from("my_products").select("*").order("created_at",{ascending:false}); myProds=data||[]; }catch(e){ myProds=[]; } fill(); })(); }
 }
 // The last picture, made small enough to send back as the outfit picture.
 async function sbShrink(url){ try{ const b=await (await fetch(url)).blob(); const im=await createImageBitmap(b); const k=Math.min(1,1400/Math.max(im.width,im.height)); const c=document.createElement("canvas"); c.width=Math.round(im.width*k); c.height=Math.round(im.height*k); c.getContext("2d").drawImage(im,0,0,c.width,c.height); return c.toDataURL("image/jpeg",0.88); }catch(e){ return null; } }
@@ -4788,7 +4813,7 @@ async function sbShowResult(out, L){ out.innerHTML="";
 }
 // 🛍️ UGC Brief: paste what the brand asked for, pick the product, get 3 hooks and a shot list starring her with the real product.
 const UGC_FORMATS=[["","Let it choose"],["testimonial","Testimonial"],["problem","Problem and solution"],["unboxing","Unboxing"],["demo","Product demo"],["before_after","Before and after"],["tutorial","Tutorial"],["comparison","Comparison"],["first_try","First try reaction"],["routine","Routine"],["grwm","Get ready with me"],["day","Day in my life"],["shop_with_me","Shop with me"],["try_on","Try-on haul"],["skit","Skit"],["recipe","Recipe"],["slideshow","Slideshow"]];
-const ugc={ brief:"", format:"", pid:null, place:"", words:false, plan:null, hook:0, busy:false, secs:8 };
+const ugc={ brief:"", format:"", pid:null, place:"", words:false, plan:null, hook:0, busy:false, secs:8, wear:undefined };
 async function ugcCall(body){ const { data } = await sb.auth.getSession(); const tok=data&&data.session?data.session.access_token:"";
   const r=await fetch(SB_URL+"/functions/v1/ugc-brief",{ method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer "+tok, apikey:SB_KEY }, body:JSON.stringify(body) });
   return r.json().catch(()=>({ error:"Couldn't reach the brief writer. Tap again." })); }
@@ -4806,8 +4831,12 @@ function ugcDraw(box){
   const pr=el("div","chips sb-chips"); box.append(pr);
   (async()=>{ if(!myProds || !myProds.length){ try{ const {data}=await sb.from("my_products").select("*").order("created_at",{ascending:false}); myProds=data||[]; }catch(e){ myProds=[]; } }
     pr.innerHTML=""; const list=(myProds||[]);
-    list.forEach(p=>{ const b=el("button","chip",(p.image_path?"":"⚠️ ")+(p.title||"My product").slice(0,40)); b.type="button"; b.title=p.image_path?"":"Add a photo of this product in My Products first"; b.setAttribute("aria-pressed",String(ugc.pid===p.id)); b.onclick=()=>{ if(!p.image_path){ toast("Add a photo of this product in My Products first."); return; } ugc.pid=ugc.pid===p.id?null:p.id; ugc.pname=p.title||""; [...pr.children].forEach(c=>c.setAttribute("aria-pressed",String(c===b && ugc.pid===p.id))); }; pr.append(b); });
-    const add=el("a","chip","➕ Add a product (My Products)"); add.href="#myproducts"; add.style.textDecoration="none"; pr.append(add); })();
+    list.forEach(p=>{ const b=el("button","chip",(p.image_path?"":"⚠️ ")+(p.title||"My product").slice(0,40)); b.type="button"; b.title=p.image_path?"":"Add a photo of this product in My Products first"; b.setAttribute("aria-pressed",String(ugc.pid===p.id)); b.onclick=()=>{ if(!p.image_path){ toast("Add a photo of this product in My Products first."); return; } ugc.pid=ugc.pid===p.id?null:p.id; ugc.pname=p.title||""; ugc.wear=ugc.pid?prodWears(p):undefined; ugc.plan=null; sbDraw(); }; pr.append(b); });
+    const add=el("a","chip","➕ Add a product (My Products)"); add.href="#myproducts"; add.style.textDecoration="none"; pr.append(add);
+    const cur=list.find(p=>p.id===ugc.pid); if(cur){ if(ugc.wear===undefined) ugc.wear=prodWears(cur);
+      const how=el("div","sb-wear"); how.style.marginTop="8px";
+      [[true,"👗 She wears it","Clothes, shoes, swimwear"],[false,"🤲 She holds it","Skincare, gadgets, bags, anything else"]].forEach(([w,t,sub])=>{ const b=el("button","sb-wopt"); b.type="button"; b.setAttribute("aria-pressed",String(!!ugc.wear===w)); b.append(el("b",null,t), el("small",null,sub)); b.onclick=()=>{ if(!!ugc.wear===w) return; ugc.wear=w; ugc.plan=null; sbDraw(); }; how.append(b); });
+      pr.after(how); } })();
   step("4. Where she films (optional)");
   const pl=el("input"); pl.type="text"; pl.maxLength=300; pl.value=ugc.place; pl.placeholder="Like: bright bathroom vanity, morning light. Or leave it and the writer picks."; pl.style.cssText="width:100%"; pl.oninput=()=>{ ugc.place=pl.value; }; box.append(pl);
   if(SBL){ const sug=el("div","chips sb-chips"); sug.style.marginTop="6px"; ["Spa bathroom","Vanity table","Marble kitchen island","Walk-in closet","Coffee shop window","Modern apartment","Passenger-seat selfie","Beach club daybed"].forEach(n=>{ const p=SBL.groups.flatMap(g=>g.places).find(x=>x[0]===n); if(!p) return; const b=el("button","chip",n); b.type="button"; b.onclick=()=>{ pl.value=p[0]+": "+p[1]; ugc.place=pl.value; }; sug.append(b); }); box.append(sug); }
@@ -4815,7 +4844,7 @@ function ugcDraw(box){
   const go=el("button","btn","✨ Build my shot list · free"); go.type="button"; go.style.marginTop="10px"; const say=el("span","tiny"); say.style.marginLeft="8px";
   go.onclick=async()=>{ if(ugc.busy) return; if(!ugc.brief.trim() && !ugc.format){ toast("Paste the brief or pick a format."); return; } if(!ugc.pid){ toast("Pick the product (step 3)."); return; }
     ugc.busy=true; go.disabled=true; say.textContent="Writing your hooks and shots… (about 20 seconds)";
-    const r=await ugcCall({ brief:ugc.brief, format:ugc.format, product:ugc.pname||"", place:ugc.place, star:scWho?scWho.name:"", words:ugc.words, shots:5 });
+    const r=await ugcCall({ brief:ugc.brief, format:ugc.format, product:(ugc.pname||"")+(ugc.wear?" (clothing she WEARS in every shot, not holds)":""), place:ugc.place, star:scWho?scWho.name:"", words:ugc.words, shots:5 });
     ugc.busy=false; go.disabled=false; say.textContent="";
     if(!r||!r.ok){ mkErr((r&&r.error)||"Couldn't write it. Tap again."); return; } ugc.plan=r.plan; ugc.hook=0; sbDraw(); setTimeout(()=>{ const pc=$("ugcPlan"); if(pc) pc.scrollIntoView({behavior:"smooth",block:"start"}); },50); };
   const row=el("div","sb-row"); row.append(go, say); box.append(row);
@@ -4835,7 +4864,10 @@ function ugcPlanDraw(box){
     c.append(el("p","tiny","🎬 "+s.action+(s.line?" · 🗣️ \u201C"+s.line+"\u201D":"")+(s.onscreen?" · 📝 "+s.onscreen:"")));
     const mk=el("button","btn ghost","✨ Make this picture · about 2¢"); mk.type="button"; const out=el("div");
     mk.onclick=async()=>{ if(!scWho||!scWho.sheet_path){ toast("Pick who's starring (with a character sheet) at the top."); return; } mk.disabled=true; const keep=mk.textContent;
-      const r=await mkRun({ mode:"scene", character_id:scWho.id, product_id:ugc.pid, title:("UGC: "+(P.format||"")+" · "+s.title).slice(0,200), scene:(P.place?"SCENE: "+P.place+"\n":"")+"ACTION: "+P.shots[i].picture, category:"UGC Brief" }, x=>{ mk.textContent=x||keep; });
+      let send={ product_id:ugc.pid };
+      if(ugc.wear){ const p=(myProds||[]).find(x=>x.id===ugc.pid); mk.textContent="Getting your outfit…"; const u=p&&p.image_path?await shootUrl(p.image_path):null; const oi=u?await sbShrink(u):null;
+        if(!oi){ mk.disabled=false; mk.textContent=keep; toast("Couldn't reach your product photo. Tap again."); return; } send={ outfit_image:oi }; }
+      const r=await mkRun({ mode:"scene", character_id:scWho.id, ...send, title:("UGC: "+(P.format||"")+" · "+s.title).slice(0,200), scene:(P.place?"SCENE: "+P.place+"\n":"")+"ACTION: "+P.shots[i].picture+(ugc.wear?"\nShe is WEARING the outfit from the outfit picture (that outfit is the product). Her hands are free; she is not holding the clothes.":""), category:"UGC Brief" }, x=>{ mk.textContent=x||keep; });
       mk.disabled=false; mk.textContent=keep; if(!r||!r.url) return; const a=el("a"); a.href=r.url; a.target="_blank"; a.rel="noopener"; const im=el("img","mk-img"); im.src=r.url; im.alt=s.title; im.style.maxWidth="180px"; a.append(im); out.innerHTML=""; out.append(a); toast("Saved in My creations ✓"); };
     c.append(mk, out); w.append(c); });
   if(P.caption || (P.hashtags&&P.hashtags.length)){ const cap=(P.caption||"")+"\n\n"+(P.hashtags||[]).join(" "); w.append(el("b",null,"Caption")); const ct=el("textarea"); ct.rows=4; ct.value=cap.trim(); ct.style.cssText="width:100%;box-sizing:border-box;border-radius:8px;padding:6px 8px;font:inherit;font-size:14px"; w.append(ct);
@@ -4851,7 +4883,8 @@ function ugcPlanDraw(box){
       scenes:shots.map((s,i)=>({ text:(P.place?"SCENE: "+P.place+"\n":"")+"ACTION: "+P.shots[i].picture, motion: s.line ? 'The person looks at the camera and says "'+s.line.replace(/"/g,"'")+'"'+(s.action?", then "+s.action.replace(/^The person /i,"").replace(/\.$/,""):"")+"." : s.action })) });
     wb.disabled=false; sure=false; if(!res||!res.ok){ if(res&&res.error==="nokey") mkNoKey(); else mkErr((res&&res.error)||"Couldn't start it. Tap again."); wb.textContent="🎬 Make the whole video · about "+cost(); return; }
     wb.hidden=true; ws.textContent="✓ Started. You can close this page: the studio makes every picture and clip, then joins them the next time Dream Cast Studio is open. It lands in My creations, under Finished videos."; toast("Started ✓"); };
-  const wr=el("div","sb-row"); wr.style.marginTop="14px"; wr.append(wb, pick); w.append(el("h3",null,"🎬 The whole video"), el("p","tiny","Every shot becomes a picture with your product, then a clip where she says her line, joined into one video with the AI-generated label. Brands and TikTok require AI disclosure, so say it's AI-made when you deliver or post."), wr, ws);
+  const wr=el("div","sb-row"); wr.style.marginTop="14px"; wr.append(wb, pick);
+  if(ugc.wear){ wb.hidden=true; pick.hidden=true; ws.textContent="👗 For an outfit she wears, make each picture above, then tap Make it move on it in My creations. The one-tap whole video is for products she holds."; } w.append(el("h3",null,"🎬 The whole video"), el("p","tiny","Every shot becomes a picture with your product, then a clip where she says her line, joined into one video with the AI-generated label. Brands and TikTok require AI disclosure, so say it's AI-made when you deliver or post."), wr, ws);
   box.append(w);
 }
 function sheetRule(n){ n = n || "this person"; return `If my attached picture is a character sheet showing ${n} from several angles, it is the SAME person. Show only ONE ${n} in each picture.`; }
