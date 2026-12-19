@@ -240,7 +240,10 @@ async function follow(id){ if(!mkWatching.has(id)) return mkWait(id,null,true);
   for(let i=0;i<150;i++){ await mkSleep(5000); let c; try{ c=await mkCall({ action:"check", job_id:id }); }catch(e){ if(e&&e.message==="nokey") return null; continue; } if(c.status==="done") return { ...c, job_id:id }; if(c.status==="failed") return c; } return null; }
 // The outfits with a picture ready, hers or his. Workouts only get the gym ones: nobody does squats in a gown.
 const isGym=q=>((q.m||"").split("|")[1]||"").split(",").includes("sport");
-const closetFor=(m,c)=>!window.CLOSET?[]:CLOSET.list.filter(q=>(q.g==="m")===!!man(c)&&closetPic(q.id)&&(!(m&&m.c==="move")||isGym(q)));
+const isLounge=q=>((q.m||"").split("|")[1]||"").split(",").includes("lounge")&&!/pajama|satin/i.test(q.t+" "+q.w);
+// Workouts: the gym outfits, plus tracksuits and lounge sets while there are only a few gym ones for this character.
+const closetFor=(m,c)=>{ if(!window.CLOSET) return []; const mine=CLOSET.list.filter(q=>(q.g==="m")===!!man(c)&&closetPic(q.id)); if(!(m&&m.c==="move")) return mine;
+  const gym=mine.filter(isGym); return gym.length>=6 ? gym : [...gym, ...mine.filter(q=>!isGym(q)&&isLounge(q))]; };
 // The outfits with real pictures, by style.
 // The same outfits, in the shape the stylist looks through.
 const shelfOf=(m,c)=>closetFor(m,c).filter(q=>q.m).map(q=>{ const [s,o,cc,v]=q.m.split("|"); return { id:"ph:"+q.id, ph:q.id, src:closetThumb(q.id), g:q.g||"w", t:q.t, w:q.w, s, o:o.split(","), c:cc.split(","), v:+v, a:"a", k:"photo" }; });
