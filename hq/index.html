@@ -632,6 +632,7 @@ html.dk .sb-tile,html.dk .sb-wopt,html.dk .qp-wrap{background:#242424;color:#f5f
 
 .ideas-sw{margin-top:10px;width:100%;display:flex}.ideas-sw button{flex:1;padding:8px 6px}.ideas-sw button b{font-size:14px}
 .qp-wrap.qp-full{border:0;padding:0;background:none;margin-top:0}.qp-wrap.qp-full>summary{display:none}
+.idea-row{margin:0 0 10px}.idea-row .tiny{margin:0 0 4px;font-weight:700}
 .ugc-door{display:flex;flex-direction:column;gap:6px;align-items:flex-start;border:2px solid #a81f6e}.ugc-door b{font-size:17px}
 .zm-ov.has-ppl{padding-bottom:92px;padding-top:60px}
 .has-ppl .zm-arr{width:40px;height:40px;font-size:26px}
@@ -4684,7 +4685,7 @@ function sbEng(){ let last=null; try{ last=localStorage.getItem("sos_engine"); }
 // Three main steps, numbered. Camera, light and story wait under "Extra touches" so the page stays calm.
 const SB_STEPS=[["where","Where is she?",1,1],["moment","What is she doing?",0,1],["style","What is she wearing?",0,1],["cap","🎥 Camera shot"],["mood","💡 Light"],["story","📖 Story"]];
 function sbVal(k){ const cap=SBL.captures.find(c=>c[0]===sbS.cap);
-  return k==="where" ? (sbS.place ? sbS.place[0] : (sbS.edit.SCENE||"").trim() ? "your own idea" : "")
+  return k==="where" ? (sbS.place ? sbS.place[0] : (sbS.edit.SCENE||"").trim() ? (sbS.ideaPick||"your own idea") : "")
    : k==="cap" ? (cap?cap[1]:"") : k==="moment" ? sbS.moment : k==="mood" ? (sbS.mood||"")
    : k==="style" ? (sbS.prod ? (sbS.prod.wear?"wearing ":"holding ")+(sbS.prod.title||"my product") : "") || (sbS.sameOutfit && sbS.last ? "same as my last picture" : "") || (sbS.wear==="usual" ? "her usual look" : "") || [sbS.vibe, sbS.outfit && sbS.outfit!=="Keep her usual look" ? sbS.outfit : "", sbS.outfitText].filter(Boolean).join(" · ") : sbS.story; }
 function sbNext(k){ const i=SB_STEPS.findIndex(x=>x[0]===k); const nx=SB_STEPS.slice(i+1).find(x=>x[3] && !sbVal(x[0])); sbS.open = nx ? nx[0] : null; }
@@ -4696,12 +4697,12 @@ function sbDraw(){
   if(!SBL){ sbWait(box); return; }
   // Came here from the UGC Brief or My Products? Her product comes along into step 3.
   if(ugc.pid && sbS.prodFrom!==ugc.pid){ const p=(myProds||[]).find(x=>x.id===ugc.pid && x.image_path);
-    if(p){ sbS.prodFrom=ugc.pid; sbS.prod={ id:p.id, title:p.title||"My product", image_path:p.image_path, wear: ugc.wear!==undefined ? !!ugc.wear : prodWears(p) }; sbS.wear="prod"; sbS.sameOutfit=false; sbS.vibe=null; sbS.outfit=null; sbS.outfitText=""; delete sbS.edit.LOOK; } }
+    if(p){ sbS.prodFrom=ugc.pid; sbS.prod={ id:p.id, title:p.title||"My product", image_path:p.image_path, wear: ugc.wear!==undefined ? !!ugc.wear : prodWears(p) }; sbS.wear="prod"; sbS.sameOutfit=false; sbS.vibe=null; sbS.outfit=null; sbS.outfitText=""; sbS.prodIdeas=null; delete sbS.edit.LOOK; if(ugc.wear!==undefined) sbS.prod.wearSet=true; sbAutoIdea(); } }
   if(sbS.open===undefined) sbS.open="where";
   const top=el("div","sb-row"); const intro=el("p","sb-intro","Answer 3 quick questions, then tap Make. "); intro.style.margin="0";
   const qp=el("a",null,"Or let Tap & Go do it all ✨"); qp.href="#ready"; qp.style.fontWeight="700"; intro.append(qp); top.append(intro);
   const sur=el("button","btn ghost","🎲 Surprise me"); sur.type="button"; sur.style.cssText="padding:6px 10px;font-size:13px"; sur.onclick=()=>{ sbSurprise(); sbS.open=null; sbDraw(); }; top.append(sur);
-  if(sbVal("where")){ const clr=el("button","btn ghost","Start over"); clr.type="button"; clr.style.cssText="padding:6px 10px;font-size:13px"; clr.onclick=()=>{ Object.assign(sbS,{ place:null, cap:null, moment:"", mood:null, vibe:null, outfit:null, outfitText:"", story:"", edit:{}, open:"where", last:null, wear:undefined, sameOutfit:false, gPick:false, q:"", prod:null }); sbDraw(); }; top.append(clr); }
+  if(sbVal("where")){ const clr=el("button","btn ghost","Start over"); clr.type="button"; clr.style.cssText="padding:6px 10px;font-size:13px"; clr.onclick=()=>{ Object.assign(sbS,{ place:null, cap:null, moment:"", mood:null, vibe:null, outfit:null, outfitText:"", story:"", edit:{}, open:"where", last:null, wear:undefined, sameOutfit:false, gPick:false, q:"", prod:null, ideaPick:"" }); sbDraw(); }; top.append(clr); }
   box.append(top);
   const chips=(host, list, cur, on, extra)=>{ const c=el("div","chips sb-chips"); list.forEach(x=>{ const b=el("button","chip",x); b.type="button"; b.setAttribute("aria-pressed",String(x===cur)); b.onclick=()=>on(x===cur?null:x); c.append(b); }); if(extra) c.append(extra); host.append(c); return c; };
   const ex=el("details","sb-extra"); ex.append(el("summary",null,"✨ Extra touches (optional): camera, light, story"));
@@ -4717,6 +4718,8 @@ function sbDraw(){
     const body=el("div","sb-step-b"); row.append(body);
     const pickAndGo=fn=>x=>{ fn(x); if(x) sbNext(k); sbDraw(); };
     if(k==="where"){
+      if(sbS.prod){ if(sbS.prodIdeas) ideaRow(body, "Ideas for your "+sbS.prod.title.slice(0,40)+" (tap one, it fills in the place and what she's doing)", sbS.prodIdeas, sbS.place?null:sbS.ideaPick, x=>{ sbUseIdea(x); sbNext("where"); sbNext("moment"); sbDraw(); });
+        else { body.append(el("p","tiny","✨ Finding ideas for your "+sbS.prod.title.slice(0,40)+"…")); sbAutoIdea(); } }
       const q=el("input"); q.type="search"; q.placeholder="🔍 Search "+SBL.groups.reduce((n,g)=>n+g.places.length,0)+" places (Paris, yacht, Accra)"; q.style.cssText="width:100%;margin:0 0 8px"; q.value=sbS.q||""; body.append(q);
       if(sbS.place) sbS.gPick=true;
       const gr=el("div","sb-tiles"); body.append(gr);
@@ -4726,12 +4729,12 @@ function sbDraw(){
         gr.hidden=true;
         if(!t){ const back=el("button","sb-back","‹ All places"); back.type="button"; back.onclick=()=>{ sbS.gPick=false; drawPlaces(); }; const g0=sbGroup(); const hd=el("div","sb-ghead"); hd.append(back, el("b",null,g0.emoji+" "+g0.name)); pl.append(hd); }
         const list=t ? SBL.groups.flatMap(g=>g.places.map(p=>[p,g])).filter(([p])=>(p[0]+" "+p[1]).toLowerCase().includes(t)) : sbGroup().places.map(p=>[p,sbGroup()]);
-        list.forEach(([p,g])=>{ const b=el("button","chip",p[0]); b.type="button"; b.title=p[1]; b.setAttribute("aria-pressed",String(!!sbS.place&&sbS.place[0]===p[0])); b.onclick=()=>{ const off=sbS.place&&sbS.place[0]===p[0]; if(!off && (!sbS.place || sbS.place[0]!==p[0])){ sbS.moment=""; sbS.story=""; delete sbS.edit.ACTION; delete sbS.edit.STORY; } sbS.place=off?null:p; sbS.g=g.id; delete sbS.edit.SCENE; if(!off) sbNext("where"); sbDraw(); }; pl.append(b); });
+        list.forEach(([p,g])=>{ const b=el("button","chip",p[0]); b.type="button"; b.title=p[1]; b.setAttribute("aria-pressed",String(!!sbS.place&&sbS.place[0]===p[0])); b.onclick=()=>{ const off=sbS.place&&sbS.place[0]===p[0]; if(!off && (!sbS.place || sbS.place[0]!==p[0])){ sbS.moment=""; sbS.story=""; delete sbS.edit.ACTION; delete sbS.edit.STORY; } sbS.place=off?null:p; sbS.g=g.id; sbS.ideaPick=""; delete sbS.edit.SCENE; if(!off) sbNext("where"); sbDraw(); }; pl.append(b); });
         if(!list.length) pl.append(el("p","tiny","No place matches. Type your own idea below.")); };
       q.oninput=drawPlaces; drawPlaces();
       const own=el("details"); own.style.marginTop="8px"; own.append(el("summary","tiny","✏️ Or type your own idea instead"));
       const ot=el("textarea"); ot.rows=3; ot.maxLength=600; ot.placeholder="Like: she's sitting on a rooftop in Accra at sunset, laughing with a glass of sobolo"; ot.style.cssText="width:100%;box-sizing:border-box;border-radius:8px;padding:6px 8px;font:inherit;margin-top:6px"; ot.value=sbS.place?"":(sbS.edit.SCENE||"");
-      const ob=el("button","btn ghost","Use my idea"); ob.type="button"; ob.style.marginTop="6px"; ob.onclick=()=>{ const t=ot.value.trim(); if(!t){ ot.focus(); return; } Object.assign(sbS,{ place:null, moment:"", story:"", vibe:null, outfit:null, outfitText:"", sameOutfit:false, wear:undefined }); sbS.edit={ SCENE:t }; sbNext("where"); sbDraw(); };
+      const ob=el("button","btn ghost","Use my idea"); ob.type="button"; ob.style.marginTop="6px"; ob.onclick=()=>{ const t=ot.value.trim(); if(!t){ ot.focus(); return; } Object.assign(sbS,{ place:null, moment:"", story:"", vibe:null, outfit:null, outfitText:"", sameOutfit:false, wear:undefined }); sbS.edit={ SCENE:t }; sbS.ideaPick=""; sbNext("where"); sbDraw(); };
       own.append(ot, ob); if(!sbS.place && sbS.edit.SCENE) own.open=true; body.append(own);
     } else if(k==="cap"){ chips(body, SBL.captures.map(c=>c[1]), (SBL.captures.find(c=>c[0]===sbS.cap)||[])[1], pickAndGo(v2=>{ sbS.cap=v2?SBL.captures.find(c=>c[1]===v2)[0]:null; delete sbS.edit.CAMERA; }));
     } else if(k==="moment"){ const mo=el("input"); mo.type="text"; mo.placeholder="✏️ Or type it (like: unboxing a new handbag)"; mo.maxLength=160; mo.style.cssText="flex:1 1 220px;min-width:200px"; mo.onchange=()=>{ sbS.moment=mo.value.trim(); delete sbS.edit.ACTION; if(sbS.moment) sbNext(k); sbDraw(); };
@@ -4784,19 +4787,61 @@ function sbDraw(){
     b.onclick=()=>{ if(k===id) return; sbS.eng=id; try{ localStorage.setItem("sos_engine",id); }catch(e){} sbDraw(); }; eg.append(b); });
   const br=el("div","sb-row"); br.style.cssText="margin-top:4px;flex-wrap:nowrap"; mk.style.flex="1"; br.append(mk, eg); bar.append(br); box.append(bar);
 }
+// A smart idea fills in Where is she? and What is she doing? in one tap.
+function sbUseIdea(x){ Object.assign(sbS,{ place:null, moment:x.action, story:"", ideaPick:x.label, gPick:false }); sbS.edit={ ...(sbS.edit.LOOK!==undefined?{ LOOK:sbS.edit.LOOK }:{}), SCENE:x.place }; }
+// With a product and no place yet, the top idea goes in, so a skipped step is still something usable. The picture's own read also settles wears or holds, unless she chose.
+function sbAutoIdea(){ const P=sbS.prod; if(!P) return; const id=P.id;
+  spotIdeas({ pid:P.id, img:P.image_path, title:P.title, wear:P.wear }).then(r=>{ if(!sbS.prod || sbS.prod.id!==id) return; sbS.prodIdeas=r;
+    if(!r.free && !sbS.prod.wearSet && typeof r.wear==="boolean") sbS.prod.wear=r.wear;
+    if(!sbVal("where") && r.ideas && r.ideas[0]) sbUseIdea(r.ideas[0]);
+    if(curPane==="scenes" && sbS.mode!=="ugc" && sbS.mode!=="ideas") sbDraw(); }); }
 // Step 3 "My product": pick one of her products, then say whether she wears it or holds it.
 function sbProdPick(body, done){
   const list=el("div","chips sb-chips"); body.append(el("p","tiny","Which product?"), list);
   const how=el("div","sb-wear"); body.append(how);
   const drawHow=()=>{ how.innerHTML=""; if(!sbS.prod) return;
-    [[true,"👗 She wears it","Clothes, shoes, swimwear"],[false,"🤲 She holds it","Skincare, gadgets, bags, anything else"]].forEach(([w,t,sub])=>{ const b=el("button","sb-wopt"); b.type="button"; b.setAttribute("aria-pressed",String(sbS.prod.wear===w)); b.append(el("b",null,t), el("small",null,sub)); b.onclick=()=>{ sbS.prod.wear=w; delete sbS.edit.LOOK; done(); }; how.append(b); }); };
+    [[true,"👗 She wears it","Clothes, shoes, swimwear"],[false,"🤲 She holds it","Skincare, gadgets, bags, anything else"]].forEach(([w,t,sub])=>{ const b=el("button","sb-wopt"); b.type="button"; b.setAttribute("aria-pressed",String(sbS.prod.wear===w)); b.append(el("b",null,t), el("small",null,sub)); b.onclick=()=>{ sbS.prod.wear=w; sbS.prod.wearSet=true; delete sbS.edit.LOOK; done(); }; how.append(b); }); };
   const fill=()=>{ list.innerHTML=""; const ps=(myProds||[]);
     ps.forEach(p=>{ const b=el("button","chip",(p.image_path?"":"⚠️ ")+(p.title||"My product").slice(0,40)); b.type="button"; b.setAttribute("aria-pressed",String(!!sbS.prod&&sbS.prod.id===p.id));
-      b.onclick=()=>{ if(!p.image_path){ toast("Add a photo of this product in My Products first."); return; } sbS.prod={ id:p.id, title:p.title||"My product", image_path:p.image_path, wear:prodWears(p) }; delete sbS.edit.LOOK; sbDraw(); }; list.append(b); });
+      b.onclick=()=>{ if(!p.image_path){ toast("Add a photo of this product in My Products first."); return; } sbS.prod={ id:p.id, title:p.title||"My product", image_path:p.image_path, wear:prodWears(p) }; sbS.prodIdeas=null; delete sbS.edit.LOOK; sbAutoIdea(); sbDraw(); }; list.append(b); });
     const add=el("a","chip","➕ Add a product (My Products)"); add.href="#myproducts"; add.style.textDecoration="none"; list.append(add); drawHow(); };
   if(myProds && myProds.length) fill();
   else { list.append(el("span","tiny","Loading your products…")); (async()=>{ try{ const {data}=await sb.from("my_products").select("*").order("created_at",{ascending:false}); myProds=data||[]; }catch(e){ myProds=[]; } fill(); })(); }
 }
+// ✨ Smart ideas for "Where is she?". The studio looks at the product or outfit picture (owner's Claude key, a fraction of a cent, saved per product).
+// If that's switched off, over budget or down, a free guess from the product's name fills in, so there's always something usable.
+const IDEA_FREE=[
+ [/\b(mug|cup|tumbler|coffee|tea|kettle|espresso)\b/i,[["Cozy morning coffee","a bright, cozy kitchen with a marble counter and soft morning window light","sipping from the [P] and smiling"],["Work-from-home desk","a tidy home office desk by a window with a laptop and a small plant","taking a sip from the [P] between emails"],["Café window seat","a sunny café window seat with a city street outside","holding the [P] with both hands"]]],
+ [/\b(car|seat|dash|steering|tire|vehicle|trunk|auto)\b/i,[["Next to her car","a clean driveway in front of a modern house, late afternoon sun, her car beside her","showing the [P] next to her car"],["Inside the car","the front seat of a clean car, soft daylight through the windshield","using the [P] in the car"],["Trunk open, organized","an open car trunk in a parking lot on a sunny day","organizing the trunk with the [P]"]]],
+ [/\b(serum|cream|lotion|skincare|cleanser|moistur|toner|spf|sunscreen|mask|oil|lip|gloss|makeup|mascara|foundation|perfume|fragrance)\b/i,[["Morning vanity routine","a bright bathroom vanity with a round mirror, white towels and soft morning light","applying the [P] in the mirror"],["Get ready with me","a cozy bedroom vanity table with warm lights around the mirror","holding up the [P] and smiling"],["Spa-day bathroom","a calm spa-style bathroom with a marble counter and candles","showing the [P] in her hand"]]],
+ [/\b(hair|wig|brush|comb|curl|straight|bonnet|edge)\b/i,[["Vanity mirror","a bright vanity with a big mirror and ring light","styling her hair with the [P]"],["Bathroom routine","a clean bathroom with soft morning light","using the [P] in the mirror"],["Ready to step out","a stylish entryway with a full-length mirror","doing a final hair check with the [P]"]]],
+ [/\b(leggings|sports bra|gym|yoga|workout|activewear|athletic|sneakers|running)\b/i,[["Morning workout","a bright modern gym with mirrors and morning light","stretching in the [P]"],["Park walk","a green park path on a sunny morning","walking confidently in the [P]"],["Home yoga corner","a calm living room corner with a yoga mat and plants","doing a yoga pose in the [P]"]]],
+ [/\b(lounge|loungewear|pajama|pyjama|sweatsuit|sweatpants|hoodie|joggers|robe|cozy)\b/i,[["Cozy morning at home","a bright, cozy living room with a beige sofa, plants and soft morning window light","relaxing on the sofa in the [P] with a coffee"],["Bedroom mirror check","a light, airy bedroom with a full-length mirror","doing a mirror check in the [P]"],["Coffee run","a sunny sidewalk outside a café","walking with an iced coffee in the [P]"]]],
+ [/\b(dress|gown|heels|skirt|blazer|suit|jumpsuit|romper|corset|bodysuit|set|outfit|top|jeans|pants|shirt|blouse|jacket|coat)\b/i,[["City street, golden hour","a stylish city sidewalk at golden hour","walking toward the camera in the [P]"],["Full-length mirror","a bright boutique-style bedroom with a full-length mirror","doing an outfit check in the [P]"],["Rooftop dinner","a rooftop restaurant at sunset with string lights","posing at the railing in the [P]"]]],
+ [/\b(swim|swimsuit|bikini|cover-?up|sarong)\b/i,[["Beach day","a sunny beach with soft sand and turquoise water","walking along the shore in the [P]"],["Pool lounger","a resort pool with white loungers and palm trees","relaxing on a lounger in the [P]"],["Beach club","a beach club daybed with a cold drink","posing on the daybed in the [P]"]]],
+ [/\b(phone|charger|headphones|earbuds|speaker|gadget|laptop|tablet|camera|ring light|tripod|watch)\b/i,[["Desk setup","a clean modern desk by a window with soft daylight","using the [P] at her desk"],["On the go","a bright city street on a sunny day","using the [P] while walking"],["Cozy couch","a cozy living room couch with soft lamp light","trying out the [P] on the couch"]]],
+ [/\b(baby|kids?|toy|bottle|stroller|diaper)\b/i,[["Nursery","a soft, bright nursery with neutral colors","showing the [P] in the nursery"],["Living room play","a cozy living room with a play mat","using the [P] with a smile"],["Park outing","a sunny park on a calm afternoon","holding the [P] outdoors"]]],
+ [/\b(bag|purse|tote|handbag|clutch|backpack)\b/i,[["City stroll","a stylish city sidewalk at golden hour","walking with the [P] on her arm"],["Café table","a chic café table with an iced latte","setting the [P] on the table and smiling"],["Closet shelf","a walk-in closet with soft lights","holding up the [P] by the shelves"]]],
+ [/\b(kitchen|pan|pot|knife|blender|air fryer|bowl|plate|cook|spice)\b/i,[["Cooking at home","a bright modern kitchen with a marble island","cooking with the [P]"],["Meal prep","a tidy kitchen counter with fresh vegetables","using the [P] for meal prep"],["Dinner party","a warm dining table set for friends","serving with the [P]"]]],
+ [/\b(candle|decor|pillow|blanket|lamp|vase|frame|rug|throw)\b/i,[["Cozy living room","a warm living room with soft evening lamp light","setting up the [P] and smiling"],["Bedroom refresh","a calm, light bedroom","placing the [P] on the bed or nightstand"],["Self-care night","a cozy room with candles and a blanket","relaxing with the [P]"]]]];
+const IDEA_WEAR_DEFAULT=[["City street, golden hour","a stylish city sidewalk at golden hour","walking toward the camera in the [P]"],["Full-length mirror","a bright bedroom with a full-length mirror and soft daylight","doing an outfit check in the [P]"],["Brunch with friends","a sunny café patio with plants","laughing at the table in the [P]"]];
+const IDEA_HOLD_DEFAULT=[["Bright kitchen counter","a bright modern kitchen with a marble counter and morning light","showing the [P] to the camera"],["Cozy couch","a cozy living room couch with soft lamp light","trying out the [P] on the couch"],["Out and about","a sunny city sidewalk","holding up the [P] and smiling"]];
+function freeIdeas(title, wear){ const t=String(title||""), name=t.trim()?t.trim().slice(0,40):(wear?"outfit":"product");
+  const hit=t.trim() && IDEA_FREE.find(([re])=>re.test(t)); const list=hit?hit[1]:(wear?IDEA_WEAR_DEFAULT:IDEA_HOLD_DEFAULT);
+  return { free:true, wear:!!wear, ideas:list.map(([label,place,action])=>({ label, place, action:action.replace("[P]",name) })) }; }
+const ideaMemo={};
+async function spotIdeas(o){ // o: { pid, image, title, wear }
+  const k=o.pid ? "p:"+o.pid+":"+(o.img||"") : o.image ? "i:"+o.image.length+":"+o.image.slice(-80) : null; if(!k) return freeIdeas(o.title,o.wear);
+  if(ideaMemo[k]) return ideaMemo[k];
+  ideaMemo[k]=(async()=>{ try{ const { data } = await sb.auth.getSession(); const tok=data&&data.session?data.session.access_token:"";
+      const r=await fetch(SB_URL+"/functions/v1/spot-ideas",{ method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer "+tok, apikey:SB_KEY }, body:JSON.stringify(o.pid?{ product_id:o.pid }:{ image:o.image, title:o.title||"", wear:o.wear }) });
+      const j=await r.json().catch(()=>null); if(j && j.ok && Array.isArray(j.ideas) && j.ideas.length) return j; }catch(e){}
+    return freeIdeas(o.title,o.wear); })();
+  const res=await ideaMemo[k]; if(res.free) setTimeout(()=>{ if(ideaMemo[k] && ideaMemo[k].then) delete ideaMemo[k]; },60000); return res; }
+// The tap buttons. cur: the label in use.
+function ideaRow(host, title, res, cur, onPick){ const w=el("div","idea-row"); w.append(el("p","tiny","✨ "+title));
+  const c=el("div","chips sb-chips"); (res.ideas||[]).forEach((x,i)=>{ const b=el("button","chip",(i===0?"⭐ ":"")+x.label); b.type="button"; b.title=x.place+" · "+x.action; b.setAttribute("aria-pressed",String(cur===x.label)); b.onclick=()=>onPick(x); c.append(b); });
+  w.append(c); host.append(w); return w; }
 // The last picture, made small enough to send back as the outfit picture.
 async function sbShrink(url){ try{ const b=await (await fetch(url)).blob(); const im=await createImageBitmap(b); const k=Math.min(1,1400/Math.max(im.width,im.height)); const c=document.createElement("canvas"); c.width=Math.round(im.width*k); c.height=Math.round(im.height*k); c.getContext("2d").drawImage(im,0,0,c.width,c.height); return c.toDataURL("image/jpeg",0.88); }catch(e){ return null; } }
 function sbTitle(){ const c=SBL.captures.find(x=>x[0]===sbS.cap); return ((sbS.place?sbS.place[0]:"My scene")+(c?" · "+c[1]:"")).slice(0,200); }
@@ -4840,6 +4885,8 @@ function ugcDraw(box){
   step("4. Where she films (optional)");
   const pl=el("input"); pl.type="text"; pl.maxLength=300; pl.value=ugc.place; pl.placeholder="Like: bright bathroom vanity, morning light. Or leave it and the writer picks."; pl.style.cssText="width:100%"; pl.oninput=()=>{ ugc.place=pl.value; }; box.append(pl);
   if(SBL){ const sug=el("div","chips sb-chips"); sug.style.marginTop="6px"; ["Spa bathroom","Vanity table","Marble kitchen island","Walk-in closet","Coffee shop window","Modern apartment","Passenger-seat selfie","Beach club daybed"].forEach(n=>{ const p=SBL.groups.flatMap(g=>g.places).find(x=>x[0]===n); if(!p) return; const b=el("button","chip",n); b.type="button"; b.onclick=()=>{ pl.value=p[0]+": "+p[1]; ugc.place=pl.value; }; sug.append(b); }); box.append(sug); }
+  if(ugc.pid){ const p0=(myProds||[]).find(x=>x.id===ugc.pid); const ih=el("div"); box.append(ih);
+    if(p0) spotIdeas({ pid:p0.id, img:p0.image_path, title:p0.title, wear:ugc.wear }).then(r=>{ if(ugc.pid!==p0.id || !ih.isConnected) return; ideaRow(ih, "Ideas for this product (or leave it and the writer picks)", r, null, x=>{ pl.value=x.place+" She is "+x.action+"."; ugc.place=pl.value; }); }); }
   const wl=el("label","cb-check"); const wc=el("input"); wc.type="checkbox"; wc.checked=ugc.words; wc.onchange=()=>{ ugc.words=wc.checked; }; wl.append(wc, " Also write the caption, hashtags and on-screen text"); wl.style.marginTop="10px"; box.append(wl);
   const go=el("button","btn","✨ Build my shot list · free"); go.type="button"; go.style.marginTop="10px"; const say=el("span","tiny"); say.style.marginLeft="8px";
   go.onclick=async()=>{ if(ugc.busy) return; if(!ugc.brief.trim() && !ugc.format){ toast("Paste the brief or pick a format."); return; } if(!ugc.pid){ toast("Pick the product (step 3)."); return; }
@@ -6574,7 +6621,7 @@ function castDone(id){ const c=cbChars.find(x=>x.id===id), nm=c?c.name:"Your cha
 
 // ---------- Make pictures: who it's for, then Looks, More ideas or My own idea ----------
 const WRITTEN_IDEAS=false; // the 300 written ideas: hidden Dec 15, 2026. The best ones became Tap & Go videos. true = show them again
-let picsOwn=false, scAll=[], picsText="", picsFit="", picsFitWhere="";
+let picsOwn=false, scAll=[], picsText="", picsFit="", picsFitWhere="", picsIdeas=null;
 const KID_IDEAS=[
   ["School","First day of school","Standing at the front door of a cheerful school with a colorful backpack on, waving hello, morning sunshine, big excited smile"],
   ["School","Story time on the rug","Sitting cross-legged on a bright classroom rug holding an open picture book, shelves of books behind, soft window light"],
@@ -6622,17 +6669,21 @@ function picsOutfit(box){
   const f=el("input"); f.type="file"; f.accept="image/*"; f.id="picsFitFile"; f.hidden=true;
   const add=el("button","btn ghost",picsFit?"🔄 Pick a different outfit":"📎 Add the outfit picture"); add.type="button"; add.onclick=()=>f.click();
   const prev=el("div"); if(picsFit){ const im=el("img"); im.src=picsFit; im.alt="The outfit"; im.style.cssText="max-width:160px;max-height:220px;border-radius:12px;display:block;margin:8px 0"; prev.append(im); }
-  f.onchange=async()=>{ const x=f.files&&f.files[0]; if(!x) return; try{ picsFit=await cbShrink(x,1400); }catch(e){ toast("I couldn't open that picture. Try a screenshot of it."); return; } picsDraw(); };
+  f.onchange=async()=>{ const x=f.files&&f.files[0]; if(!x) return; try{ picsFit=await cbShrink(x,1400); picsIdeas=null; picsFitWhere=""; }catch(e){ toast("I couldn't open that picture. Try a screenshot of it."); return; } picsDraw(); };
   const l2=el("label",null,"2. Where is "+who+"? (you can skip this)"), w=el("input"); w.type="text"; w.id="picsFitWhere"; l2.htmlFor=w.id; w.maxLength=300; w.value=picsFitWhere; w.style.cssText="width:100%;box-sizing:border-box;margin:6px 0 12px;font-size:16px;padding:10px;border-radius:12px";
   w.placeholder="Like: walking down a city street at sunset"; w.oninput=()=>{ picsFitWhere=w.value; };
-  const fh=el("div"); c.append(tip, add, f, prev, l2, w, fh, el("label",null,"3. Tap a button"));
+  const ib=el("div");
+  if(picsFit){ if(picsIdeas) ideaRow(ib, "Ideas for this outfit. Tap one, or skip and the ⭐ one is used.", picsIdeas, picsIdeas.ideas.map(x=>x.place+", "+x.action).includes(picsFitWhere.trim()) ? (picsIdeas.ideas.find(x=>x.place+", "+x.action===picsFitWhere.trim())||{}).label : null, x=>{ picsFitWhere=x.place+", "+x.action; w.value=picsFitWhere; picsDraw(); });
+    else { ib.append(el("p","tiny","✨ Finding ideas for this outfit…")); const mine=picsFit; spotIdeas({ image:picsFit, wear:true }).then(r=>{ if(picsFit!==mine) return; picsIdeas=r; if(picOwnOpen()) picsDraw(); }); } }
+  const fh=el("div"); c.append(tip, add, f, prev, l2, w, ib, fh, el("label",null,"3. Tap a button"));
   if(scWho && picsFit) setTimeout(()=>finBox(fh,{ c:scWho, key:"swap:"+scWho.id, kind:"photo", askOutfit:1, moment:()=>picsFitWhere.trim() }),0);
   c.append(el("p","tiny",who+" keeps "+(scWho&&isMan(scWho.lock)?"his":"her")+" own face, hair, makeup and body. Only the outfit comes from your picture."));
   picsBtns(c,()=>{ if(!picsFit){ toast("Add the outfit picture first (step 1)."); add.focus(); return null; }
-    const where=picsFitWhere.trim().replace(/\s+/g," ");
+    const top=picsIdeas&&picsIdeas.ideas&&picsIdeas.ideas[0], where=(picsFitWhere.trim()||(top?top.place+", "+top.action:"")).replace(/\s+/g," ");
     return ["Outfit swap", where?("Outfit swap · "+where).slice(0,48):"Outfit swap", where||"Full body, standing relaxed, showing the whole outfit head to toe, on a clean simple background with soft daylight", { outfit_image:picsFit, finKey:"swap:"+(scWho&&scWho.id) }]; });
   box.append(c);
 }
+function picOwnOpen(){ return picsOwn==="outfit" && (curPane==="scenes"||curPane==="drops") && !(document.activeElement && document.activeElement.id==="picsFitWhere"); }
 function picsBtns(card, get){ const b=(t,s,q,gh)=>{ const z=el("button","btn"+(gh?" ghost":""),t+" "); z.type="button"; z.append(el("small","cost",s)); z.onclick=()=>{ const x=get(); if(x) mkScene(x,card,z,q); }; card.append(z); };
   b("✨ Make it here","Same engine as ChatGPT · about 5¢","gpt"); b("💰 Budget version","Google Nano Banana · about 2¢","",1); }
 // The new picture pops up big with what to do next. If she has left Make pictures, the green bar tells her instead.
