@@ -165,6 +165,17 @@ async function kidChar(uid: string, c: { id: string; lock?: string | null }): Pr
   return (count || 0) > 0;
 }
 
+// Her face close-ups for a clip: the newest pair the page cut from her sheet for Tap & Go, else her saved face picture.
+async function moveFaces(uid: string, cid: string, facePath: string | null): Promise<string[]> {
+  const out: string[] = [];
+  try {
+    const { data } = await db.storage.from("character-sheets").list(uid, { search: `ready2-${cid}-`, sortBy: { column: "created_at", order: "desc" }, limit: 40 });
+    const hit = (data || []).map(f => f.name).find(nm => /-[0-9a-f]{12}-1$/.test(nm));
+    if (hit) for (const k of [1, 2]) { const u = await signed("character-sheets", `${uid}/${hit.replace(/-1$/, "-" + k)}`); if (u) out.push(u); }
+  } catch { /* fall through to her face picture */ }
+  if (!out.length && facePath) { const u = await signed("scene-pictures", facePath); if (u) out.push(u); }
+  return out;
+}
 async function signed(bucket: string, path: string, secs = 3600): Promise<string | null> {
   const { data } = await db.storage.from(bucket).createSignedUrl(path, secs);
   return data?.signedUrl ?? null;
@@ -542,12 +553,26 @@ ${JSON.stringify(PICKS)}`}`;
       // FACE LOCK: a character's clip starts AND ends on her real picture, so the engine has to bring back her
       // exact face and body. It can't drift into someone else, whatever the move. (a.free_end turns it off.)
       // Smart: a clip where she GOES somewhere (out the door, into the car, walks away) keeps a free ending, so she can leave.
-      const goes = /\b(walk(s|ing|ed)?\s+(out|away|off|to|into|toward|towards|down|up|across|past|through the door)|leav(e|es|ing)|exit(s|ing)?|get(s|ting)?\s+(in|into|out)|step(s|ping)?\s+(out|into|off|inside|outside)|driv(e|es|ing)|run(s|ning)?|head(s|ing)?\s+(out|to|off)|go(es|ing)?\s+(out|to|inside|outside)|enter(s|ing)?|arriv(e|es|ing)|board(s|ing)?|climb(s|ing)?|out the door|out of the (house|room|car)|into the (car|house|room)|away from|walks? off)\b/i.test(String(a.motion || "").replace(/["“][^"”]*["”]/g, " "));
+      const goes = /\b(walk(s|ing|ed)?\s+(out|away|off|to|into|toward|towards|down|up|across|past|through the door)|leav(e|es|ing)|exit(s|ing)?|get(s|ting)?\s+(in|into|out)|step(s|ping)?\s+(out|into|off|inside|outside)|driv(e|es|ing)|run(s|ning)?|head(s|ing)?\s+(out|to|off)|go(es|ing)?\s+(out|to|inside|outside)|enter(s|ing)?|arriv(e|es|ing)|board(s|ing)?|climb(s|ing)?|out the door|out of the (house|room|car)|into the (car|house|room)|away from|walks? off|(sit|sits|sitting|lie|lies|lying|flop|flops|flopping|sink|sinks|sinking|kneel|kneels|kneeling|stand|stands|standing)\s+(down|up|back|onto|into|on)|onto the (couch|sofa|bed|chair)|into the (couch|sofa|bed|chair)|curls? up)\b/i.test(String(a.motion || "").replace(/["“][^"”]*["”]/g, " "));
       const lock = !noChar && a.free_end !== true && !goes;
       if (lock) prompt += " The clip ends back on the starting picture: same face, body, pose and framing as the first frame.";
       input = veo
         ? { prompt, image_urls: lock ? [u, u] : [u], aspect_ratio: "9:16", generation_type: "FIRST_AND_LAST_FRAMES_2_VIDEO", enable_translation: false }
         : { prompt, first_frame_url: u, ...(lock ? { last_frame_url: u } : {}), aspect_ratio: "9:16", resolution: "720p", duration: secs, generate_audio: talk };
+      // FACE REFERENCES (Dec 19 2026): with only the start picture, Seedance invented a new face whenever she turned or the
+      // scene changed (her twin's gray-set clip). Tap & Go never drifts because it sends her face close-ups. So a grown-up
+      // character's Seedance clip now sends her picture AND her face close-ups. Seedance can't take a start frame and
+      // references together, so the picture becomes reference 1 and the prompt tells it to open on that picture.
+      if (!veo && !noChar && !kid && a.face_refs !== false) {
+        const faces = await moveFaces(uid, c.id, c.face_path);
+        if (faces.length) {
+          const who = isMan(c.lock) ? "his" : "her", n = faces.length;
+          const refs = `Image 1 is the opening shot: start the video looking exactly like image 1 (same place, outfit, pose, framing and light). ${n > 1 ? `Images 2 to ${n + 1} are` : "Image 2 is a"} close-up${n > 1 ? "s" : ""} of ${who} face: in every frame ${who} face matches ${n > 1 ? "them" : "it"} exactly, also after ${isMan(c.lock) ? "he" : "she"} turns or looks away. Never a different person.`;
+          const base = prompt.replace(" The clip ends back on the starting picture: same face, body, pose and framing as the first frame.", "");
+          prompt = `${refs} ${base}`;
+          input = { prompt, reference_image_urls: [u, ...faces], aspect_ratio: "9:16", resolution: "720p", duration: secs, generate_audio: talk };
+        }
+      }
       job.shoot_id = shoot.id; job.title = shoot.title; job.source_path = shoot.picture_path; job.changes = clip(a.motion, 600) || null; job.category = veo ? "veo" : talk ? "seedance_sound" : "lite";
     } else if (mode === "outfit") {
       if (!c.sheet_path) return out({ error: `${c.name} needs a character sheet first (tap My cast).` });

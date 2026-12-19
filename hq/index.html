@@ -3515,8 +3515,23 @@ function flowBox(x, motion, asmr){
       say.append(el("b",null,"Sent ✓ "), "On your computer, tell Claude: ", el("span","say",line), " "); const cp=el("button","btn ghost","Copy what to say"); cp.type="button"; cp.style.cssText="padding:3px 8px;font-size:12px"; cp.dataset.label=cp.textContent; cp.onclick=()=>copyText(line,cp); say.append(cp, " ", goLink("See it under Ready to film →", ()=>goTo("#story","#readyToFilm"))); }, true), say);
   return d;
 }
+// What a clip costs, start to finish: the cheapest (8-sec Veo quick clip) to the longest (15-sec directed clip). Shown as credits.
+const MK_MOVE_RANGE="about 15¢ to "+Math.round(15*4.1)+"¢";
+// Big moves that make the video maker lose her face: turning her back, walking to a new spot, sitting or lying down, lots of steps.
+function mkMotionRisk(t){ const s=String(t||"").toLowerCase(); if(!s) return "";
+  const why=[];
+  if(/\b(turns? (around|slowly|to show|her back|his back)|full turn|360|spins?|twirls?|back to the camera|from the back)\b/.test(s.replace(/\b(small|slight|little|half)[- ]turns?\b/g,""))) why.push("turning around");
+  if(/\b(walks? (to|over|into|across|toward|towards|away)|moves? to|goes? to|crosses|runs?)\b/.test(s)) why.push("moving to a new spot");
+  if(/\b(sits?|sitting|lies|lying|lays|flops?|sinks?|kneels?|curls? up|stands? up|gets? up|onto the (couch|sofa|bed))\b/.test(s)) why.push("sitting, lying down or getting up");
+  const steps=s.replace(/["“][^"”]*["”]/g," ").split(/,|;|\bthen\b|\band then\b|\.\s/).map(z=>z.trim()).filter(z=>z.length>3).length;
+  if(steps>4) why.push(steps+" different actions");
+  return why.length?why.join(", "):""; }
+function mkRiskNote(t){ const r=mkMotionRisk(t); if(!r) return null;
+  const n=el("div","tiny"); n.style.cssText="margin:8px 0 2px;padding:8px 10px;border-radius:10px;background:#fff4e0;border:1px solid #f0c27a;color:#6b4300";
+  n.append(el("b",null,"⚠️ Heads up: this may change her face. "), "It asks for "+r+". Big moves make the video maker redraw her. For the safest face, keep it to one or two small moves (a smile, a small half-turn, a sip, a hand on the outfit), or use Tap & Go.");
+  return n; }
 function mkMoveBox(x, opt){
-  const d=el("details","mv"); d.style.marginTop="4px"; d.append(el("summary","tiny",(x.video_path?"🎬 Make another clip":"🎬 Make it move")+" · from about 15¢"));
+  const d=el("details","mv"); d.style.marginTop="4px"; d.append(el("summary","tiny",(x.video_path?"🎬 Make another clip":"🎬 Make it move")+" · "+MK_MOVE_RANGE));
   d.addEventListener("toggle",()=>{ const f=d.closest("figure"); if(f){ f.style.gridColumn = d.open ? "1 / -1" : ""; f.style.maxWidth = d.open ? "420px" : ""; } });
   const pick=(label,opts)=>{ const w=el("label","tiny"); w.style.cssText="display:block;margin:6px 0 2px;font-weight:700"; w.append(label); const sl=el("select"); sl.style.cssText="width:100%;font-size:13px;margin-top:2px"; opts.forEach(t=>{ const o=el("option",null,t||"(none)"); o.value=t; sl.append(o); }); w.append(sl); return [w,sl]; };
   const prod=isProd(x), isAsmr=x.category==="ASMR Videos", moves=prod?MK_PMOVES:isAsmr?[MK_PMOVES[2],MK_PMOVES[3],MK_PMOVES[4],...MK_MOVES]:MK_MOVES;
@@ -3533,7 +3548,8 @@ function mkMoveBox(x, opt){
   const box=ph=>{ const i=el("input"); i.type="text"; i.placeholder=ph; i.hidden=true; i.style.cssText="width:100%;margin:4px 0 2px;font-size:13px"; return i; };
   const actIn=box("Type what happens, like: she twirls and laughs"), inp=box("Type the line they say, like: Good morning, you guys!");
   aw.append(actIn); lw.append(inp);
-  act.onchange=()=>{ actIn.hidden=!act.value.startsWith("✏️"); if(!actIn.hidden) actIn.focus(); };
+  let qRisk=null; const qWarn=()=>{ if(qRisk) qRisk.remove(); const t=act.value.startsWith("✏️")?actIn.value:act.value; qRisk=mkRiskNote(t); if(qRisk) aw.append(qRisk); };
+  act.onchange=()=>{ actIn.hidden=!act.value.startsWith("✏️"); if(!actIn.hidden) actIn.focus(); qWarn(); }; actIn.oninput=qWarn;
   line.onchange=()=>{ inp.hidden=!line.value.startsWith("✏️"); if(!inp.hidden) inp.focus(); };
   const motion=()=>{ const own=inp.value.trim(), ln=line.value.startsWith("✏️")?own:line.value, a=act.value.startsWith("✏️")?actIn.value.trim():act.value;
     if(ln) return `The person looks at the camera and says "${ln.replace(/"/g,"'")}" in the first seconds${a?", then "+a.charAt(0).toLowerCase()+a.slice(1):""}.`;
@@ -3551,7 +3567,7 @@ function mkMoveBox(x, opt){
     return b; };
   const bS=go("lite",""), bW=go("seedance_sound",""), bV=go("veo","With sound (Veo) · 8 sec · about 15¢, sometimes up to 30¢");
   if(walPays()){ bS.hidden=bW.hidden=true; }
-  const price=()=>{ const n=Number(len.value); bS.textContent=`Silent · ${n} sec · about ${cents(n)}¢`; bW.textContent=`With sound · ${n} sec · about ${cents(n)}¢`; d.firstChild.textContent=(x.video_path?"🎬 Make another clip":"🎬 Make it move")+" · from about 15¢"; };
+  const price=()=>{ const n=Number(len.value); bS.textContent=`Silent · ${n} sec · about ${cents(n)}¢`; bW.textContent=`With sound · ${n} sec · about ${cents(n)}¢`; d.firstChild.textContent=(x.video_path?"🎬 Make another clip":"🎬 Make it move")+" · "+MK_MOVE_RANGE; };
   len.onchange=price; price();
   // Direct it step by step comes first; the quick lists sit behind "⚡ Quick clip". Product pictures keep the quick lists.
   const note=el("div","tiny","Paid on your kie.ai account. Prices are what kie.ai charged in our tests and can change; the exact cost shows under the clip when it's done. kie.ai normally refunds clips that fail; your kie.ai log shows every charge.");
@@ -3594,7 +3610,7 @@ function mkDirect(x, opt, buttons){
     if(!st.goal){ return; }
     h("2. How does it play out?"); chips(MK_DIRECT.goals[st.goal], st.plays, v=>{ st.plays=v; });
     const own=el("input"); own.type="text"; own.placeholder="✏️ Or describe what she does"; own.maxLength=240; own.style.cssText="width:100%;font-size:13px;margin-top:4px"; own.value=MK_DIRECT.goals[st.goal].includes(st.plays)?"":st.plays; own.onchange=()=>{ st.plays=own.value.trim(); draw(); }; w.append(own);
-    h("3. How long?"); chips(["5 seconds","10 seconds","15 seconds"], st.secs+" seconds", v=>{ st.secs=parseInt(v); });
+    h("3. How long?"); const lenL=n=>n+" seconds · about "+Math.round(n*4.1)+"¢"; chips([5,10,15].map(lenL), lenL(st.secs), v=>{ st.secs=parseInt(v); });
     h("4. Audio"); chips(MK_DIRECT.audio.map(a=>a[0]), st.audio, v=>{ st.audio=v; });
     const talks=st.audio==="Talking to camera"||st.audio==="Voice-over";
     if(talks){ h("5. What does she say?"); chips(MK_DIRECT.lines[st.goal], st.line, v=>{ st.line=v; });
@@ -3607,7 +3623,7 @@ function mkDirect(x, opt, buttons){
     const timing=beats.map((b,i)=>Math.round(i*step)+"–"+Math.round((i+1)*step)+"s: "+b.replace(/^./,c=>c.toUpperCase())+(i===0&&talks&&st.line?" while she says her line":""));
     const card=el("div","sb-card"); card.style.marginTop="10px"; const row=(k,v)=>{ const r=el("div","sb-line"); r.append(el("b",null,k)); r.append(el("span","tiny",v)); card.append(r); };
     row("GOAL",st.goal); row("ACTION",st.plays); row("CAMERA","Vertical 9:16, steady, following her"); row("AUDIO",st.audio+(st.voice?" · "+st.voice+" voice":"")); if(talks&&st.line) row("LINE","\u201C"+st.line+"\u201D"); row("LENGTH",st.secs+" seconds · about "+Math.round(st.secs*4.1)+"¢"); row("TIMING",timing.join(" · "));
-    w.append(el("b",null,"Director's shot card"), card);
+    w.append(el("b",null,"Director's shot card"), card); const risk=mkRiskNote(st.plays); if(risk) w.append(risk);
     const say=el("span","tiny"); const ok=el("button","btn","✓ Approve and make it · about "+Math.round(st.secs*4.1)+"¢"); ok.type="button"; ok.style.marginTop="8px";
     ok.onclick=async()=>{ if(talks && !st.line){ toast("Pick or write her line (step 5)."); return; }
       const voice=st.voice?` Her voice: ${st.voice}.`:"", said=st.line.replace(/"/g,"'").replace(/[.!?…]+$/,"")+(/[?!]$/.test(st.line)?st.line.slice(-1):".");
