@@ -1,4 +1,4 @@
-# Borrowed from a Studio One live (Dec 19 2026): Home photo tiles, the product read-back, TikTok-safe, the concept card before Create.
+# Borrowed from a Studio One live (Dec 19 2026): the product read-back, TikTok-safe, the concept card before Create.
 from t import *
 def db():
     d=seed(); d['my_products']=[dict(id='11111111-1111-4111-8111-111111111111',user_id='u1',title='Collagen jelly cream',image_path='prod/jar',created_at='2026-12-18')]
@@ -9,16 +9,11 @@ with sync_playwright() as pw:
     b=pw.chromium.launch(executable_path='/usr/bin/google-chrome')
     for phone in (False,True):
         tag='phone ' if phone else 'desk '
-        # 1 Home: "What would you like to create?" photo tiles, same places as before
-        x=P(b,phone,db()); p=x.p; x.ev("location.hash='#home'"); W(1.5); x.ev("document.getElementById('firstExperience')&&(document.getElementById('homeDc').classList.remove('first-active'))")
-        hrefs=x.ev("[...document.querySelectorAll('#homeDc .doors.tiles a')].map(a=>a.getAttribute('href'))")
-        ok(tag+'tiles: same 8 places',hrefs==['#builder','#ready','#ready/style','#scenes','#creations','#story','#myproducts','#dckit'],hrefs)
-        x.ev("document.querySelector('.tiles-h').scrollIntoView({block:'start'})"); W(1.2)
-        loaded=x.ev("[...document.querySelectorAll('#homeDc .tile img')].filter(i=>i.complete&&i.naturalWidth>0).length")
-        ok(tag+'tiles: 7 photos load',loaded==7,loaded)
-        cols=x.ev("getComputedStyle(document.querySelector('.doors.tiles')).gridTemplateColumns.split(' ').length")
-        ok(tag+'tiles: '+('2' if phone else '4')+' across',cols==(2 if phone else 4),cols)
-        p.screenshot(path=SH+tag.strip()+'-home.png')
+        # 1 Home: the original text cards stay (the photo tiles were tried Dec 19 and taken back out)
+        x=P(b,phone,db()); p=x.p; x.ev("location.hash='#home'"); W(1.5); x.ev("document.getElementById('homeDc').classList.remove('first-active')")
+        hrefs=x.ev("[...document.querySelectorAll('#homeDc .doors a')].map(a=>a.getAttribute('href'))")
+        ok(tag+'Home: the original cards, same 8 places',hrefs==['#builder','#ready','#ready/style','#scenes','#creations','#story','#myproducts','#dckit'] and not p.locator('.tile').count(),hrefs)
+        ok(tag+'Home: cards still say what each one does','Browse outfits, pick a look' in p.inner_text('#homeDc'))
         # 2 TikTok-safe: on by default, nothing extra sent; off sends tiktok_safe:false and is remembered
         ok(tag+'safe: on by default and shown on Home','TikTok-safe is on' in p.inner_text('#homeDc'))
         x.calls.clear(); x.ev("mkCall({action:'check',job_id:'z1'})"); W(.6)

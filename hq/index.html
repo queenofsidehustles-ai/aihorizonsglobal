@@ -108,16 +108,6 @@ ol.steps{padding-left:22px;display:grid;gap:8px;margin:8px 0 0}
 .mc-new-k{font-weight:700;font-size:13px}
 .mc-flash{outline:3px solid #ff5fbe;outline-offset:4px;border-radius:12px;transition:outline-color .4s}
 .dcbar{display:none}
-.tiles-h{margin:18px 0 10px;font-size:clamp(20px,3vw,26px)}
-.doors.tiles{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
-@media (max-width:720px){.doors.tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}}
-.door.tile{position:relative;min-height:0;aspect-ratio:3/4;padding:12px;gap:2px;justify-content:flex-end;overflow:hidden;isolation:isolate}
-.door.tile img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 20%;z-index:-2}
-.door.tile::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(0,0,0,0) 40%,rgba(20,6,26,.88))}
-.door.tile b,body.lite .door.tile b{color:#fff;font-size:clamp(16px,2vw,20px);line-height:1.15}
-.door.tile .door-k,body.lite .door.dc.tile .door-k{color:#ffc2e6;font-size:10px;letter-spacing:.16em}
-.door.tile .tile-ic{position:absolute;top:28%;left:50%;transform:translate(-50%,-50%);font-size:46px;font-style:normal}
-body.lite .door.dc.tile:has(.tile-ic){background:linear-gradient(160deg,#3a1450,#7a0f55)}
 .safe-host{margin:12px 0 4px}
 .safe-row{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:12px;border:1px solid rgba(46,125,79,.4);background:rgba(46,125,79,.08);font-size:14px;cursor:pointer}
 .safe-row input{width:20px;height:20px;margin-top:2px;flex:none}
@@ -865,16 +855,15 @@ details.rd-step>summary,details.rd-more>summary{cursor:pointer;min-height:44px;d
           <img src="media/dream-cast-module-1.jpg" alt="" loading="lazy">
           <div><span class="door-k">Learn at your own pace</span><b>13 short lessons with Monica</b><span id="crHomeProg">Optional walkthroughs. Start with character creation; use key setup when the studio asks for it.</span><span class="door-go">Open my Classroom →</span></div>
         </a>
-        <h2 class="tiles-h">What would you like to create?</h2>
-        <div class="doors tiles">
-          <a class="door dc tile" href="#builder" title="Tap the look you want, then tap Create. The face stays the same in every picture."><img src="media/ready/accra-day-out.jpg" alt="" loading="lazy"><span class="door-k">Start here</span><b>Make my character</b></a>
-          <a class="door dc tile" href="#ready" title="Pick a moment like Sunday Church or Coffee Run. Your character stars in it."><img src="media/ready/coffee-run-2.jpg" alt="" loading="lazy"><span class="door-k">Easiest · one tap</span><b>Tap & Go videos</b></a>
-          <a class="door dc tile" href="#ready/style" title="Browse outfits, pick a look, and put your character in it."><img src="media/closet/airport-cream-puffer.jpg" alt="" loading="lazy"><span class="door-k">Your wardrobe</span><b>Shop the Closet</b></a>
-          <a class="door dc tile" href="#scenes" title="Pick a place, tap Make it. Your character appears in about a minute."><img src="media/ready/birthday-dinner.jpg" alt="" loading="lazy"><span class="door-k">Your own idea</span><b>Make pictures</b></a>
-          <a class="door dc tile" href="#creations" title="Under any picture in My creations, tap Make it move."><img src="media/ready/three-outfits.jpg" alt="" loading="lazy"><span class="door-k">From any picture</span><b>Make it move</b></a>
-          <a class="door dc tile" href="#story" title="Tap your choices in the Story Room and get the story, the cast and every episode."><img src="media/ready/new-years-eve.jpg" alt="" loading="lazy"><span class="door-k">When you're ready</span><b>Mini series</b></a>
-          <a class="door dc tile" href="#myproducts" title="Upload what you sell. Your character shows it off, with the product kept exact."><img src="media/ready/smoothie-time.jpg" alt="" loading="lazy"><span class="door-k">Sell something?</span><b>Product videos</b></a>
-          <a class="door dc tile" href="#dckit" title="Make pictures in your own ChatGPT, or let Claude film your episodes. You don't need either to start."><i class="tile-ic" aria-hidden="true">🔌</i><span class="door-k">Optional</span><b>ChatGPT & Claude</b></a>
+        <div class="doors">
+          <a class="door dc" href="#builder"><span class="door-k">Character creator</span><b>Make your character</b><span>Tap the look you want, then tap Create. The face stays the same in every picture.</span><span class="door-go">Start here →</span></a>
+          <a class="door dc" href="#ready"><span class="door-k">Easiest · one tap</span><b>Tap &amp; Go videos</b><span>Pick a moment like Sunday Church, Leg Day or Coffee Run. The outfit, the place and what happens are already written. Your character stars in it.</span><span class="door-go">Pick a video →</span></a>
+          <a class="door dc" href="#ready/style"><span class="door-k">Your wardrobe</span><b>👗 Shop the Closet</b><span>Browse outfits, pick a look, and put your character in it.</span><span class="door-go">Open the Closet →</span></a>
+          <a class="door dc" href="#scenes"><span class="door-k">Your own idea</span><b>Make pictures</b><span>Build a scene: pick a place, tap Make it. Your character appears in it in about a minute.</span><span class="door-go">Open scenes →</span></a>
+          <a class="door dc" href="#creations"><span class="door-k">From any picture</span><b>Make it move</b><span>Under any picture in My creations, tap Make it move. The clip lands right next to it.</span><span class="door-go">Open videos →</span></a>
+          <a class="door dc" href="#story"><span class="door-k">When you're ready for more</span><b>Plan a mini series</b><span>Tap your choices in the Story Room and get the story, the cast and every episode.</span><span class="door-go">Open Story Room →</span></a>
+          <a class="door dc" href="#myproducts"><span class="door-k">Sell something?</span><b>Bring your own products</b><span>Upload a photo of what you sell. Your character shows it off, or the product stars by itself.</span><span class="door-go">Open My Products →</span></a>
+          <a class="door dc" href="#dckit"><span class="door-k">Optional</span><b>Connect ChatGPT &amp; Claude</b><span>Make pictures in your own ChatGPT, or let Claude film your episodes. You don't need either one to start.</span><span class="door-go">See how →</span></a>
         </div>
         <div class="safe-host" data-safe></div>
         <div class="panel home-bonus"><div><b>Also in your membership: Build Your AI Team</b><p class="tiny" style="margin:4px 0 0">Five AI employees that help run a small business. It's tucked away so your studio stays simple.</p></div><button class="btn ghost" type="button" data-setview="both">Show it in my menu</button></div>
