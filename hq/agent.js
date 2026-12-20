@@ -9,11 +9,12 @@ const CSS=`.ag-box{margin:18px 0 6px}.ag-card{border-radius:20px;padding:20px;ba
 .ag-card h2{margin:0 0 4px;font-size:22px}.ag-card p{margin:6px 0}.ag-in{display:flex;gap:8px;margin-top:12px;align-items:stretch}.ag-in textarea{flex:1;min-height:58px;border-radius:14px;padding:12px;font:inherit;font-size:16px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.08);color:#fff;resize:vertical}
 .ag-in textarea::placeholder{color:rgba(255,255,255,.6)}.ag-btn{border:0;border-radius:14px;padding:12px 16px;font:inherit;font-weight:700;cursor:pointer;background:linear-gradient(135deg,#e255b4,#a843d6);color:#fff}.ag-btn.ghost{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.35)}.ag-btn:disabled{opacity:.55;cursor:default}
 .ag-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.ag-chip{border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.08);color:#fff;border-radius:999px;padding:7px 12px;font:inherit;font-size:14px;cursor:pointer}
+.ag-star{font:inherit;font-size:15px;padding:6px 10px;border-radius:10px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.12);color:inherit;max-width:100%}.ag-star option{color:#222}
 .ag-say{background:rgba(255,255,255,.1);border-radius:14px;padding:12px 14px;margin-top:12px;line-height:1.45}.ag-say b{color:#ffd1ee}.ag-plan{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin-top:10px;font-size:15px}.ag-plan dt{opacity:.75}.ag-plan dd{margin:0;font-weight:600}
 .ag-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.ag-steps{list-style:none;padding:0;margin:12px 0 0}.ag-steps li{padding:4px 0;opacity:.6}.ag-steps li.now{opacity:1;font-weight:700}.ag-steps li.ok{opacity:.9}.ag-steps li.ok::before{content:"✓ "}
 .ag-vid{width:100%;max-width:320px;border-radius:14px;margin-top:12px;background:#000}.ag-cap{white-space:pre-wrap;background:rgba(0,0,0,.25);border-radius:12px;padding:10px 12px;margin-top:8px;font-size:15px}.ag-tiny{font-size:13px;opacity:.8}.ag-fit{display:flex;gap:12px;align-items:center;margin-top:10px}.ag-fit img{width:84px;height:110px;object-fit:cover;border-radius:12px;background:#fff}.ag-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;max-height:360px;overflow:auto;margin-top:10px;padding:2px}.ag-cl{border:2px solid transparent;border-radius:12px;background:rgba(255,255,255,.08);color:#fff;padding:4px;cursor:pointer;font:inherit;font-size:12px;text-align:left}.ag-cl[aria-pressed="true"]{border-color:#ff9fd8}.ag-cl img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:9px;display:block;background:#fff}.ag-cl span{display:block;padding:4px 2px 0;line-height:1.2}.ag-prod{width:56px;height:56px;object-fit:cover;border-radius:10px;vertical-align:middle;margin-right:8px}`;
 const IDEAS=["Find this week's top fashion product and make a fit check reel","Put my character in a cozy kitchen with my product","Make a get-ready-with-me reel for a night out","Start a 3-episode romance drama set in Accra with my characters"];
-let box=null, hasChar=null, S={ step:"ask", text:"", run:null, plan:null, star:null, product:null, price:199, say:"", stepAt:0, video:null, err:"", added:null, shop:false };
+let box=null, hasChar=null, S={ step:"ask", text:"", run:null, plan:null, star:null, cast:[], product:null, price:199, say:"", stepAt:0, video:null, err:"", added:null, shop:false };
 // Product reels: the product is the star, so the shots are about it, not the template's story (Dec 19, 2026: a two-outfit template changed her lounge set halfway).
 const SHOTS={ worn:["Full-length shot: she stands still facing the camera, hands relaxed and empty, while the camera slowly tilts from her shoes up to her smiling face so the whole outfit is seen.","Close-up: her hand rests on the fabric at her waist, showing its texture, color and details. She stays facing the camera.","She walks a few relaxed steps straight toward the camera, arms swinging naturally, the outfit moving as she walks.","The camera moves slowly to her side while she stands still, showing the outfit from a three-quarter angle. She keeps her face toward the camera.","Ending: she stands facing the camera with the whole outfit in view, smiles and gives a small nod."],
   held:["She holds the product up near her face, looks at it, then smiles at the camera.","Close-up: the product in her hands, label toward the camera, turning it slowly so every side is seen.","She uses the product the way it is meant to be used, clearly and naturally.","She enjoys the result, relaxed and happy, the product still in her hand or right beside her.","Ending: she holds the product next to her face, looks at the camera and smiles."] };
@@ -62,7 +63,10 @@ function draw(){
     const m=(window.READY.list||[]).find(x=>x.id===p.template_id), q=p.closet_id&&window.readyMix.closetOf(p.closet_id), d=mk("dl","ag-plan");
     const add=(k,v)=>{ if(!v) return; d.append(mk("dt",null,k)); const dd=mk("dd"); if(v instanceof Node) dd.append(v); else dd.textContent=v; d.append(dd); };
     add("Type",p.mode==="product"?(p.wear?"Product reel · she wears it the whole time":"Product reel · it stays in her hands"):"Lifestyle reel");
-    add("Starring",S.star&&S.star.name); add("Video",m?m.e+" "+m.t+" · 15 seconds":p.template_id);
+    // Starring: a dropdown of her whole cast, so she can change her mind before anything is paid (Dec 20 2026).
+    if(S.cast&&S.cast.length>1){ const sel=mk("select","ag-star"); sel.setAttribute("aria-label","Who's starring"); [...S.cast].sort((a,b)=>a.name.localeCompare(b.name)).forEach(x=>{ const o=mk("option",null,x.name); o.value=x.id; if(S.star&&x.id===S.star.id) o.selected=true; sel.append(o); }); sel.onchange=()=>star(sel.value,sel); add("Starring",sel); }
+    else add("Starring",S.star&&S.star.name);
+    add("Video",m?m.e+" "+m.t+" · 15 seconds":p.template_id);
     if(S.product){ const s=mk("span"); if(S.product.image){ const im=mk("img","ag-prod"); im.src=S.product.image; im.alt=""; s.append(im); } s.append((S.product.hot?"Trending now: ":"")+S.product.title+(p.wear?" (worn)":"")); add("Product",s); }
     add("Caption",p.caption); c.append(d);
     // The outfit, with its picture, and the same Closet as the Tap & Go page. Picking another one changes the plan before anything is paid.
@@ -97,14 +101,24 @@ function draw(){
 }
 const row=(...b)=>{ const r=mk("div","ag-row"); r.append(...b); return r; };
 function sayBox(t){ const d=mk("div","ag-say"); d.append(mk("b",null,"Dramatina: "), t); return d; }
-function reset(){ S={ step:"ask", text:"", run:null, plan:null, star:null, product:null, price:S.price, say:"", stepAt:0, video:null, err:"", added:null }; forget(); draw(); }
+// She picked someone else: the server saves it on the plan. A man needs a video made for men, and the Closet outfit goes if it was for the other side.
+async function star(id,sel){
+  const x=S.cast.find(c=>c.id===id); if(!x||!S.plan||(S.star&&S.star.id===id)) return;
+  const p=S.plan, T=(window.READY&&window.READY.list)||[], m=T.find(t=>t.id===p.template_id), ok=t=>!!t&&(!x.man||!!(t.men&&t.men.length));
+  let tid=p.template_id; if(!ok(m)){ const t=T.find(t=>ok(t)&&m&&t.c===m.c&&!!t.product===!!m.product)||T.find(t=>ok(t)&&!!t.product===!!(m&&m.product)); if(!t){ mkErr("I don't have a video that fits "+x.name+" yet. Pick someone else."); draw(); return; } tid=t.id; }
+  const q=p.closet_id&&window.readyMix.closetOf(p.closet_id), cl=q&&((q.g==="m")!==!!x.man)?"":p.closet_id;
+  sel.disabled=true; let r=null; try{ r=await mkCall({ action:"agent_star", run_id:S.run, character_id:id, template_id:tid, closet_id:cl||"" }); }catch(e){ r={ error:"Couldn't reach the studio. Tap again." }; }
+  if(!r||r.error){ mkErr((r&&r.error)||"Couldn't change the star. Tap again."); draw(); return; }
+  S.plan=r.plan; S.star=r.star; S.plan.say=x.name+" is starring now. Everything else stays the same."; keep(); draw(); toast("⭐ "+x.name+" is starring");
+}
+function reset(){ S={ step:"ask", text:"", run:null, plan:null, star:null, cast:[], product:null, price:S.price, say:"", stepAt:0, video:null, err:"", added:null }; forget(); draw(); }
 function again(){ S.shop=false; S.step="ask"; S.say="Tell me what to change."; S.err=""; draw(); const q=document.getElementById("agText"); if(q) q.focus(); }
 
 async function send(){
   const t=(S.text||"").trim(); if(t.length<3||S.step==="think") return; S.step="think"; S.err=""; S.say=""; draw();
   let r=null; try{ r=await mkCall({ action:"agent_plan", command:t, catalog:await catalog(), ...(S.added&&S.added.id?{ new_product_id:S.added.id }:{}) }); }catch(e){ r={ error:"Couldn't reach the studio. Tap again." }; }
   if(!r||!r.ok){ S.step="ask"; S.err=(r&&r.error)||"Something went wrong. Tap again."; draw(); return; }
-  S.plan=r.plan; S.run=r.run_id||null; S.star=r.star||null; S.product=r.product||null; S.price=r.price||S.price;
+  S.plan=r.plan; S.run=r.run_id||null; S.star=r.star||null; S.cast=Array.isArray(r.cast)?r.cast:[]; S.product=r.product||null; S.price=r.price||S.price;
   if(r.plan.kind==="ask"){ S.step="ask"; S.say=r.plan.say; S.text=""; if(r.no_chars){ draw(); const b=btn("🎭 Make a character",()=>{ location.hash="#builder"; }); box.querySelector(".ag-card").append(row(b)); return; } draw(); return; }
   S.step="plan"; draw();
 }

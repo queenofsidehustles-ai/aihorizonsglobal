@@ -485,7 +485,7 @@ Deno.serve(async (req) => {
       const mp = p.product_source === "mine" ? (prods || []).find((x) => x.id === p.product_id) : null;
       const { data: run, error } = await db.from("dramatina_runs").insert({ user_id: uid, command, plan: p, status: p.kind === "reel" ? "planned" : p.kind }).select("id").single();
       if (error || !run) return out({ error: "Couldn't save Dramatina's plan. Tap again." });
-      return out({ ok: true, run_id: run.id, plan: p, price, star, product: hp ? { title: hp.title, image: hp.image_url, hot: true } : mp ? { title: mp.title, image: await signed("scene-pictures", mp.image_path!, 1800) } : null });
+      return out({ ok: true, run_id: run.id, plan: p, price, star, cast: p.kind === "reel" ? chars : undefined, product: hp ? { title: hp.title, image: hp.image_url, hot: true } : mp ? { title: mp.title, image: await signed("scene-pictures", mp.image_path!, 1800) } : null });
     }
 
     // agent_add_product: the 📎 button. Her photo becomes one of her products, ready for Dramatina's plan. Costs nothing.
@@ -498,6 +498,23 @@ Deno.serve(async (req) => {
       if (up.error) { await db.from("my_products").delete().eq("id", row.id); return out({ error: "Couldn't save that photo. Tap again." }); }
       await db.from("my_products").update({ image_path: path }).eq("id", row.id);
       return out({ ok: true, product_id: row.id, image: await signed("scene-pictures", path, 1800) });
+    }
+
+    // agent_star: she picked someone else from the Starring list on the plan card. Checked and saved here, so the video uses who she chose. Free.
+    if (a.action === "agent_star") {
+      const run = await runOf(a.run_id); if (!run) return out({ error: "I lost that plan. Ask Dramatina again." }, 404);
+      if (run.status !== "planned") return out({ error: "This video has already started, so the star can't change now." });
+      const cid = String(a.character_id || ""); if (!UUID.test(cid)) return out({ error: "Pick who's starring." }, 400);
+      const { data: c } = await db.from("characters").select("id,name,lock,sheet_path").eq("id", cid).eq("user_id", uid).maybeSingle();
+      if (!c) return out({ error: "I can't find that character." }, 404);
+      if (!c.sheet_path) return out({ error: `${c.name} doesn't have a character sheet yet. Finish ${c.name} in My cast first.` });
+      if (isKid(c.lock || "")) return out({ error: "Dramatina's reels are for grown-up characters." });
+      const p = { ...(run.plan as AgentPlan), character_id: c.id };
+      if (typeof a.template_id === "string" && a.template_id) p.template_id = clip(a.template_id, 60);
+      if (typeof a.closet_id === "string") p.closet_id = clip(a.closet_id, 60);
+      const { error } = await db.from("dramatina_runs").update({ plan: p, updated_at: new Date().toISOString() }).eq("id", run.id).eq("user_id", uid).eq("status", "planned");
+      if (error) return out({ error: "Couldn't change the star. Tap again." });
+      return out({ ok: true, plan: p, star: { id: c.id, name: c.name, man: isMan(c.lock || "") } });
     }
 
     if (a.action === "agent_go") {
