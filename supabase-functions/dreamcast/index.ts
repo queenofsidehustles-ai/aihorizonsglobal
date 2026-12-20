@@ -43,12 +43,14 @@ Her journey (follow it):
 - Every change works right away on a full new picture (makeup, jewelry, hair, skin, outfit, anything). Never say a change needs a close-up first, and never tell her a tool is blocked. If a tool call fails, still make the new picture from her saved look plus the change.
 - When she says "keep her", the description you save MUST include every change she asked for in this chat (for example "natural, minimal makeup" if she asked to tone it down), replacing the old wording.
 - She says "keep her" / "I love her" → call keep_character with her full updated description (include every change she asked for), then make her character sheet exactly as the tool says, call save_sheet with that sheet picture so it shows in her HQ, and tell her the sheet is saved in her Studio and in her ChatGPT library: in every new chat she taps + → Add from library, types the name and taps the sheet (no downloading).
-- "Check my Studio", "what did I pick", or any "Make my ..." that matches something she picked in Dream Cast Studio ("Make my product video", "Make my video plan", "Make my outfit swap", "Make my duo", "Make my move") → call studio_request (with kind if she named one) and follow it word for word. If it says nothing is waiting, call my_shoot_list.
-- "Make my shoot list" → call my_shoot_list, then make item 1 from the instructions it returns (they come with her character sheet). For each later scene call picture_prompt (kind "scene") first, so her sheet comes with it. One at a time. After each picture, call save_shoot_picture with that item's id and the picture (it saves it to My creations in her Studio and checks it off), then offer the next one. If she asks for changes and you remake it, call save_shoot_picture again with the new picture.
+- "Check my Studio", "what did I pick", or any "Make my ..." that matches something she picked in Dream Cast Studio ("Make my product video", "Make my video plan", "Make my outfit swap", "Make my duo", "Make my move") → call studio_request (with kind if she named one) and follow it word for word. If it says nothing is waiting, call my_shoot_list with start true.
+- "Show my shoot list", "what's on my list" or any question about her list → call my_shoot_list WITHOUT start: it only shows her picks. Show them as a short numbered text list and ask which one to make. Make nothing until she picks one.
+- "Make my shoot list" (or she picks an item to make) → call my_shoot_list with start true (and the item's id if she picked one), then make that item from the instructions it returns (they come with her character sheet). For each later scene call picture_prompt (kind "scene") first, so her sheet comes with it. One at a time. After each picture, call save_shoot_picture with that item's id and the picture (it saves it to My creations in her Studio and checks it off), then offer the next one. If she asks for changes and you remake it, call save_shoot_picture again with the new picture.
 - "Save this to Dream Cast" / "upload it to my Studio" (any picture of her character) → call save_shoot_picture with the picture (and the shoot list id if it came from there).
 - "Make it move" / "video prompt" → call video_prompt for ONE clip of the picture she means (pass what she does and her line). Only when she asks for the "full reel" (all the shots of a shoot list reel) call reel_kit with step move. NEVER animate the picture yourself: no GIFs, no animations, no videos made in this chat. Making it move always means getting the video prompts and Director packet from Dream Cast, because the video is filmed in her video app.
 - "Make a product video for ..." → call product_video with the product, style (Full presenter, Hands only or Product only) and character. If she didn't say which character and the style needs one, ask her which saved character first. Show her the 10 scene ideas as a short numbered list. When she picks one, call product_video again with that scene, then follow it: write the script, make the picture, give the video prompt and the caption. After the picture, call save_shoot_picture with it (title: the product name) so it lands in My creations.
-- "Write my series" → call my_story_brief and follow it: write the whole series from her Story Room choices, show it, then call save_series so it appears in her HQ. Never ask her to retype choices she already tapped.
+- "What did I pick in Story Room" or any question about her choices → call my_story_brief WITHOUT write: show her choices and ask if she wants it written now. Write nothing until she says yes.
+- "Write my series" (or yes to writing it) → call my_story_brief with write true (and the series_id if she picked one) and follow it: write the whole series from her Story Room choices, show it, then call save_series so it appears in her HQ. Never ask her to retype choices she already tapped.
 - She wants changes to her series ("more drama", "make the sister the villain") → rewrite it and call save_series again with the same series_id.
 - "Storyboard episode 2" → call plan_episode, write the scenes, then call save_storyboard so the scene cards appear in her HQ.
 - "Make scene 3" (or "make the scene pictures", or "make all the scene pictures") → do ONE scene per reply: call scene_picture for that scene, make the picture, then RIGHT AWAY call save_scene_picture with that picture, and only then say "Scene N is saved on its card ✓ Next scene?". Never make a second picture before the first one is saved. If she asked for all of them, start with the first scene that has no picture and keep going one per reply when she says yes or next. If she says a picture shows in ChatGPT but not on its card, call save_scene_picture with that picture (no new picture).
@@ -125,7 +127,7 @@ const TOOLS = [
     inputSchema: { type: "object", properties: { character: { type: "string" }, sheet: { type: "object", properties: { download_url: { type: "string" }, file_id: { type: "string" }, mime_type: { type: "string" }, file_name: { type: "string" } }, required: ["download_url", "file_id"] } }, required: ["character", "sheet"], additionalProperties: false },
     annotations: W, _meta: { "openai/fileParams": ["sheet"] },
   },
-  { name: "my_story_brief", title: "My series choices", description: "Her newest Story Room choices from Dream Cast Studio (genre, feel, setting, episodes, cast, her own idea) and how to write the series. Call when she says 'Write my series'.", inputSchema: { type: "object", properties: {}, additionalProperties: false }, annotations: R },
+  { name: "my_story_brief", title: "My series choices", description: "Her Story Room choices from Dream Cast Studio (genre, feel, setting, episodes, cast, her own idea). Without write it only shows them. With write true (only after she asks for the series to be written) it also returns how to write it. If several sets of choices are waiting, it lists them so she can pick one.", inputSchema: { type: "object", properties: { series_id: { type: "string", description: "Which set of choices, when she picked one" }, write: { type: "boolean", description: "True only when she asked you to write the series" } }, additionalProperties: false }, annotations: R },
   {
     name: "save_series", title: "Save my series",
     description: "Save the mini series you just wrote (or rewrote) to her Dream Cast Studio Story Room so she sees it as cards. Call right after showing it to her.",
@@ -167,7 +169,7 @@ const TOOLS = [
     inputSchema: { type: "object", properties: { series_id: { type: "string" }, episode: { type: "integer" }, scene: { type: "integer" }, picture: { type: "object", properties: { download_url: { type: "string" }, file_id: { type: "string" }, mime_type: { type: "string" }, file_name: { type: "string" } }, required: ["download_url", "file_id"] } }, required: ["series_id", "episode", "scene", "picture"], additionalProperties: false },
     annotations: W, _meta: { "openai/fileParams": ["picture"] },
   },
-  { name: "my_shoot_list", title: "My shoot list", description: "The scenes she picked in Dream Cast Studio to make next. Returns the newest one ready to make, with her character sheet. Use picture_prompt (kind scene) for each later one, and call save_shoot_picture with each picture and its id.", inputSchema: { type: "object", properties: {}, additionalProperties: false }, annotations: R },
+  { name: "my_shoot_list", title: "My shoot list", description: "The scenes she picked in Dream Cast Studio to make next. Without start it only lists them. With start true (only when she asked to make something) it returns the making steps for the item she picked (id), or for her newest pick, with her character sheet. Call save_shoot_picture with each picture and its id.", inputSchema: { type: "object", properties: { start: { type: "boolean", description: "True only when she asked you to make her shoot list or a picked item" }, id: { type: "string", description: "The item she picked, if she picked one" } }, additionalProperties: false }, annotations: R },
   {
     name: "save_shoot_picture", title: "Save to My creations",
     description: "Right after you create a picture of her character (from her shoot list, or any time she asks to save one to Dream Cast Studio), call this with that picture so it shows in My creations in her Studio. Pass the shoot list item's id if it came from her list.",
@@ -274,8 +276,14 @@ async function scenes() {
 function pick(chars: Char[], name: string | undefined): Char | string {
   if (!chars.length) return "This member hasn't saved a character yet. Ask her to design one in Dream Cast Studio → My cast and tap Create.";
   const n = (name || "").trim().toLowerCase();
-  const hit = chars.find((c) => c.name.toLowerCase() === n) || chars.find((c) => n && c.name.toLowerCase().includes(n));
-  if (hit) return hit;
+  // Never swap in a different character silently: two with the same name, or a partial name that fits more than one, means ask.
+  const exact = chars.filter((c) => c.name.trim().toLowerCase() === n);
+  const kept = exact.filter((c) => c.status !== "draft");
+  if (kept.length === 1 || (exact.length === 1)) return kept[0] || exact[0];
+  if (exact.length > 1) return `She has ${exact.length} characters named "${exact[0].name}". Ask which one she means (for example the newest one or the one with a character sheet), and don't make anything until she answers.`;
+  const part = n ? chars.filter((c) => c.name.toLowerCase().includes(n)) : [];
+  if (part.length === 1) return part[0];
+  if (part.length > 1) return `More than one saved character matches "${name}": ${part.map((c) => c.name).join(", ")}. Ask which one she means.`;
   return `I couldn't find "${name}". Saved characters: ${chars.map((c) => c.name).join(", ")}. Ask which one she means.`;
 }
 
@@ -432,7 +440,13 @@ async function callTool(name: string, a: Record<string, unknown>, chars: Char[],
       } catch { return fail; }
     }
     case "my_story_brief": {
-      const { data } = await db.from("story_series").select(SERIES_COLS).eq("user_id", uid).eq("status", "brief").order("updated_at", { ascending: false }).limit(1).maybeSingle();
+      const { data: briefs } = await db.from("story_series").select(SERIES_COLS).eq("user_id", uid).eq("status", "brief").order("updated_at", { ascending: false }).limit(5);
+      const want = String(a.series_id || "");
+      const data = UUID.test(want) ? (briefs || []).find((b) => b.id === want) : (briefs || []).length === 1 ? briefs![0] : null;
+      if (!data && (briefs || []).length > 1 && !UUID.test(want)) {
+        return `She has ${briefs!.length} sets of Story Room choices waiting (newest first):\n${briefs!.map((b, n) => { const c = (b as Series).choices || {}; return `${n + 1}. ${listOf(c.genre) || "Series"} · ${clip(c.place, 40) || "any setting"} · ${clip(c.eps, 4) || "8"} episodes${(b as Series).idea ? ` · "${clip((b as Series).idea, 60)}"` : ""} · series_id ${b.id}`; }).join("\n")}\n\nShow these as a short numbered text list (no ids) and ask which one she means. Write nothing yet. Then call my_story_brief with that series_id${a.write === true ? " and write true" : ""}.`;
+      }
+      if (!data && UUID.test(want)) return "Those choices aren't waiting anymore. Call my_story_brief without a series_id, or my_series for series she already has.";
       if (!data) return "No new Story Room choices are waiting. If she wants a new series, ask her to open Dream Cast Studio → Story Room, tap her choices and tap Write my series. If she wants to change a series she already has, call my_series.";
       const sr = data as Series, ch = sr.choices || {};
       const n = Math.min(Math.max(parseInt(String(ch.eps || "8"), 10) || 8, 3), 30);
@@ -443,6 +457,7 @@ async function callTool(name: string, a: Record<string, unknown>, chars: Char[],
       const docu = !kids && isDocu(ch); // a documentary: facts only, locked cast, its own writing rules below
       if (kids && !kidsOpen(uid)) return KIDS_WHY.closed;
       if (kids && kidUnsafe(sr.idea)) return KIDS_WHY.words;
+      if (a.write !== true) return `Her Story Room choices (series_id ${sr.id}): ${listOf(ch.genre) || "her choice of genre"}, feeling ${listOf(ch.feel) || "her choice"}, set in ${clip(ch.place, 60) || "anywhere that fits"}, ${n} episodes, ${mains} main characters${sr.idea ? `, her idea: "${clip(sr.idea, 200)}"` : ""}.\n\nShow her these choices in a short friendly list and ask: "Want me to write this series now?" Write NOTHING until she says yes. When she does, call my_story_brief with series_id "${sr.id}" and write true.`;
       const saved = chars.filter((c) => c.status !== "draft" && (kids || !isKid(c.lock))).map((c) => c.name);
       const castLine = /saved|my dream cast/i.test(castPick) && saved.length
         ? `Use her saved Dream Cast characters as main characters, with these exact names: ${saved.join(", ")}. Add made-up characters only if the story needs more people.`
@@ -588,8 +603,15 @@ Show her the scenes as a short numbered TEXT list (place, who says what): no pic
     }
     case "my_shoot_list": {
       const { data } = await db.from("shoot_list").select("id,character_id,category,title,scene,kit").eq("user_id", uid).eq("done", false).order("created_at", { ascending: false }).limit(12);
-      const items = data || []; // newest first: item 1 is the look she just picked in the Studio
+      let items = data || []; // newest first: item 1 is the look she just picked in the Studio
       if (!items.length) return "Her shoot list is empty. She can add scenes in Dream Cast Studio → Step 2 (tap Add to shoot list), or ask you for ideas with find_scenes.";
+      if (a.start !== true) { // she only asked to see it: show it, make nothing
+        const who = (id: string | null) => chars.find((x) => x.id === id)?.name || "her character";
+        return `Her shoot list (${items.length}, newest first):\n${items.map((x, n) => `${n + 1}. ${x.title}${x.kit ? " (15-second reel)" : ""} · starring ${who(x.character_id)} · id ${x.id}`).join("\n")}\n\nShow this as a short numbered text list (no ids, no pictures) and ask which one she wants to make. Make NOTHING yet. When she picks one, call my_shoot_list with start true and that item's id.`;
+      }
+      const picked = UUID.test(String(a.id || "")) ? items.find((x) => x.id === String(a.id)) : null;
+      if (a.id && !picked) return "That item isn't on her shoot list anymore. Call my_shoot_list (without start) and let her pick again.";
+      if (picked) items = [picked, ...items.filter((x) => x.id !== picked.id)];
       const nameOf = (id: string | null) => { const c = chars.find((x) => x.id === id); return c ? c.name : (chars.find((x) => x.status !== "draft") || chars[0])?.name || "her character"; };
       const reels = items.filter((x) => x.kit);
       const star = chars.find((x) => x.id === items[0].character_id) || chars.find((x) => x.status !== "draft") || chars[0];
@@ -598,9 +620,9 @@ Show her the scenes as a short numbered TEXT list (place, who says what): no pic
         const first = items[0];
         const fc = chars.find((x) => x.id === first.character_id) || chars.find((x) => x.status !== "draft") || chars[0];
         const startNow = !first.kit && fc ? `\n\n--- START NOW WITH ITEM 1 (unless its character doesn't fit) ---\nThis one is a single picture, not a reel. Make it now, then call save_shoot_picture with id ${first.id} and the picture.\n\n${scenePrompt(fc, first.scene, avoid)}` : first.kit && fc ? `\n\n--- START NOW WITH ITEM 1 (unless its character doesn't fit) ---\n${reelPlan(first, first.kit, fc, "storyboard", await isOwner(uid))}` : "";
-        return `Shoot list (${items.length}, newest first):\n${list}\n\nDo NOT show this list. Item 1 is the look she just picked in Dream Cast Studio, so make only that one: say in one line "Starting with your newest pick: ${first.title} starring ${nameOf(first.character_id)}." and begin. Do NOT show any pictures, thumbnails or web images other than the ones you make, and do not search the web. If item 1's character doesn't fit (a man's look on a woman, or the reverse), ask who should star instead; when she answers, call reel_kit with that id and the character she chose. Never make your own plan for a reel item: always follow reel_kit. ${first.kit ? "Item 1's storyboard instructions are below: start with them right away (storyboard sheet first)." : "Item 1's picture instructions are below: start with them right away."}${items.length > 1 ? ` At the very end of your reply add one short line: "You also have ${items.length - 1} older pick${items.length > 2 ? "s" : ""} waiting. Say show my list to see ${items.length > 2 ? "them" : "it"}, or clear my list to remove ${items.length > 2 ? "them" : "it"}." If she says show my list, show the others as a short numbered TEXT list. If she says clear my list, call shoot_list_done with the ids of every item except item 1.` : ""} For later reel items, call reel_kit with the id. For the others: picture_prompt kind "scene", then save_shoot_picture with the id and the picture. One at a time; ask before moving to the next.${startNow}`;
+        return `Shoot list (${items.length}, newest first):\n${list}\n\nDo NOT show this list. Item 1 is the look she asked for, so make only that one: say in one line "Starting with: ${first.title} starring ${nameOf(first.character_id)}." and begin. Do NOT show any pictures, thumbnails or web images other than the ones you make, and do not search the web. If item 1's character doesn't fit (a man's look on a woman, or the reverse), ask who should star instead; when she answers, call reel_kit with that id and the character she chose. Never make your own plan for a reel item: always follow reel_kit. ${first.kit ? "Item 1's storyboard instructions are below: start with them right away (storyboard sheet first)." : "Item 1's picture instructions are below: start with them right away."}${items.length > 1 ? ` At the very end of your reply add one short line: "You also have ${items.length - 1} older pick${items.length > 2 ? "s" : ""} waiting. Say show my list to see ${items.length > 2 ? "them" : "it"}, or clear my list to remove ${items.length > 2 ? "them" : "it"}." If she says show my list, show the others as a short numbered TEXT list. If she says clear my list, call shoot_list_done with the ids of every item except item 1.` : ""} For later reel items, call reel_kit with the id. For the others: picture_prompt kind "scene", then save_shoot_picture with the id and the picture. One at a time; ask before moving to the next.${startNow}`;
       }
-      return `Shoot list (${items.length}, newest first). Do NOT show the list: item 1 is the look she just picked, so make only that one (no pictures, thumbnails or web images other than the one you make, no web search). If its character doesn't fit (a man's look on a woman, or the reverse), ask who should star instead.${items.length > 1 ? ` At the end of your reply add one short line: "You also have ${items.length - 1} older pick${items.length > 2 ? "s" : ""} waiting. Say show my list to see them, or clear my list to remove them." If she says clear my list, call shoot_list_done with the ids of every item except item 1.` : ""} ${star ? "Make item 1 now from the instructions under START NOW, then call save_shoot_picture with its id and the picture." : "She has no saved character yet. Tell her to make one in Dream Cast Studio first."} For every later item, or if she picks a different star, call picture_prompt (kind "scene") first with that character and scene text: it brings the character sheet. Never draw a character from words alone.\n\n${items.map((it, i) => `${i + 1}. id=${it.id} · ${nameOf(it.character_id)} · ${it.title}${i ? `: ${it.scene}` : ""}`).join("\n")}${star ? `\n\n--- START NOW WITH ITEM 1 (unless its character doesn't fit) ---\n${scenePrompt(star, items[0].scene, avoid)}` : ""}`;
+      return `Shoot list (${items.length}, newest first). Do NOT show the list: item 1 is the look she asked for, so make only that one (no pictures, thumbnails or web images other than the one you make, no web search). If its character doesn't fit (a man's look on a woman, or the reverse), ask who should star instead.${items.length > 1 ? ` At the end of your reply add one short line: "You also have ${items.length - 1} older pick${items.length > 2 ? "s" : ""} waiting. Say show my list to see them, or clear my list to remove them." If she says clear my list, call shoot_list_done with the ids of every item except item 1.` : ""} ${star ? "Make item 1 now from the instructions under START NOW, then call save_shoot_picture with its id and the picture." : "She has no saved character yet. Tell her to make one in Dream Cast Studio first."} For every later item, or if she picks a different star, call picture_prompt (kind "scene") first with that character and scene text: it brings the character sheet. Never draw a character from words alone.\n\n${items.map((it, i) => `${i + 1}. id=${it.id} · ${nameOf(it.character_id)} · ${it.title}${i ? `: ${it.scene}` : ""}`).join("\n")}${star ? `\n\n--- START NOW WITH ITEM 1 (unless its character doesn't fit) ---\n${scenePrompt(star, items[0].scene, avoid)}` : ""}`;
     }
     case "save_shoot_picture": {
       const fail = `I couldn't save that picture to her Studio this time. Tell her: "It's still in your ChatGPT library. Say Save it to try again."`;
@@ -1049,7 +1071,7 @@ async function studioWrite(req: Request): Promise<Response> {
   }
   // series
   if (UUID.test(sid)) { const { data: own } = await db.from("story_series").select("id,status").eq("id", sid).eq("user_id", uid).maybeSingle(); if (!own) return json({ error: "I couldn't find those choices. Tap Write my series again." }); if (own.status !== "brief") return json({ error: "Tap Write my series again so your choices are saved first." }); await db.from("story_series").update({ updated_at: new Date().toISOString() }).eq("id", sid).eq("user_id", uid); }
-  const brief = await callTool("my_story_brief", {}, chars, uid);
+  const brief = await callTool("my_story_brief", { write: true, ...(UUID.test(sid) ? { series_id: sid } : {}) }, chars, uid);
   if (brief === KIDS_WHY.closed || brief === KIDS_WHY.words) return json({ error: brief });
   const m = /series_id ([0-9a-f-]{36})/.exec(brief); if (!m) return json({ error: "Tap Write my series again so your choices are saved first." }); sid = m[1];
   const spec = TOOLS.find((t) => t.name === "save_series")!;
@@ -1148,7 +1170,7 @@ Deno.serve(async (req) => {
         const name = m.params?.name as string;
         if (!TOOLS.some((t) => t.name === name)) { out.push(rpcErr(m.id, -32602, `Unknown tool: ${name}`)); continue; }
         const text = await callTool(name, (m.params?.arguments as Record<string, unknown>) || {}, await loadChars(), krow.user_id);
-        const att = name === "my_shoot_list" && await canAttach(krow.user_id) ? await attachResult(text, chars || []) : null;
+        const att = name === "my_shoot_list" && (m.params?.arguments as Record<string, unknown> | undefined)?.start === true && await canAttach(krow.user_id) ? await attachResult(text, chars || []) : null;
         if (att) { out.push({ jsonrpc: "2.0", id: m.id, result: { ...att, isError: false } }); continue; }
         const final = /PROMPT:|PLAN \(/.test(text) ? GEN + text : text;
         out.push({ jsonrpc: "2.0", id: m.id, result: { content: /PROMPT:|PLAN \(/.test(text) ? await withSheets(final, chars || []) : [{ type: "text", text: final }], isError: false } });

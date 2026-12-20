@@ -347,5 +347,5 @@ alter table public.make_jobs add column if not exists stage text;
 alter table public.make_jobs add column if not exists stage_data jsonb;
 alter table public.make_jobs add column if not exists stage_credits numeric not null default 0;
 
--- Dec 18: Tap & Go back on Seedance (Veo looked softer); it has its own markup so it stays at 93 credits.
+-- Dec 18: Tap & Go back on Seedance (Veo looked softer); it has its own markup (1.5x = 93 credits at first; raised to 2x = 123 credits on Dec 19).
 alter table public.credit_settings add column if not exists ready_markup numeric not null default 1.5;
