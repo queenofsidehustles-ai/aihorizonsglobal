@@ -76,6 +76,10 @@ h2{font-size:18px;margin:22px 0 8px}
 .caption{background:#fbf9fa;border:1px dashed #d9cfd6;border-radius:12px;padding:10px 12px;font-size:13.5px;white-space:pre-line}
 .modal{position:fixed;inset:0;z-index:50;background:rgba(20,8,24,.8);display:grid;place-items:center;padding:16px}
 .modal[hidden]{display:none}
+.demo-note{margin:10px 0 0;padding:10px 12px;border-radius:12px;background:#fff4fa;border:1px solid #f3c6dd;font-size:14px;line-height:1.45}
+.vmsg{margin:8px 4px 2px;padding:10px 12px;border-radius:12px;background:#fff4e5;font-size:14px}.vmsg[hidden]{display:none}.vmsg .btn{margin:8px 6px 0 0}
+.tile.lock[aria-disabled="true"]{opacity:.78}.tile.pick:focus-visible{outline:3px solid #b0186b;outline-offset:2px}
+.tile.pick[aria-pressed="true"]{box-shadow:0 0 0 3px #b0186b}
 .modal .box{background:#fff;border-radius:20px;max-width:420px;width:100%;padding:12px;position:relative}
 .modal video{width:100%;max-height:72vh;border-radius:14px;background:#000}
 .modal .x{position:absolute;top:-12px;right:-12px;width:36px;height:36px;border-radius:50%;border:0;background:#fff;font-size:20px;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.3)}
@@ -139,7 +143,7 @@ h2{font-size:18px;margin:22px 0 8px}
 
 <!-- BUILDER -->
 <section data-pane="builder" hidden>
-  <div class="hero"><div class="eyebrow">● Step 1</div><h1>Make your character</h1><p class="lead">Tap your choices. Members can also start from their own photo to make a twin of themselves.</p></div>
+  <div class="hero"><div class="eyebrow">● Step 1</div><h1>Make your character</h1><p class="lead">Tap your choices. Members can also start from their own photo to make a twin of themselves.</p><p class="demo-note" id="niaNote">👋 <b>Quick heads-up:</b> this free demo always shows our sample character, <b>Nia</b>, so you can see how it works. When you join, your character is made from your own taps (or your photo), with your face saved for every picture.</p></div>
   <div class="panel" id="bForm"><span class="tip">👇 Tap what you like (or keep the picks), then hit Make her at the bottom</span>
     <div class="q">Who are we making?</div>
     <div class="chips" data-group="who"><button class="chip" aria-pressed="true">A made-up avatar</button><button class="chip">A twin of me (from my photo)</button></div>
@@ -220,8 +224,8 @@ h2{font-size:18px;margin:22px 0 8px}
 
 <div class="cta"><span id="ctaTxt">Like it? Make your own character in the real studio.</span><a class="btn sm" href="#" data-buy>Get Dream Cast Studio</a></div>
 
-<div class="modal" id="vModal" hidden><div class="box"><button class="x" aria-label="Close" id="vClose">×</button><video id="vEl" controls playsinline preload="none"></video><div class="ttl" id="vTtl"></div><p class="tiny" style="margin:0 4px 4px">A real clip made in the studio by a member's character.</p></div></div>
-<div class="toast" id="toast" hidden></div>
+<div class="modal" id="vModal" hidden><div class="box"><button class="x" aria-label="Close" id="vClose">×</button><video id="vEl" controls playsinline preload="none"></video><div class="vmsg" id="vMsg" role="status" aria-live="polite" hidden></div><div class="ttl" id="vTtl"></div><p class="tiny" style="margin:0 4px 4px">A real clip made in the studio by a member's character.</p></div></div>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
 <script>
 // Demo only: no keys, no AI, no database. The one network call is the optional email box (MailerLite form).
@@ -332,11 +336,18 @@ const OUTFITS = [
 ];
 let outfit = 0;
 function drawCloset(){
-  $("#cGrid").innerHTML = OUTFITS.map((o,i)=>'<div class="tile pick'+(o.res?"":" lock")+'" role="button" tabindex="0" data-i="'+i+'" aria-pressed="'+(i===outfit)+'"><img src="'+C+o.f+'.jpg" alt="'+esc(o.t)+'" loading="lazy"><div class="cap"><b>'+esc(o.t)+'</b>'+(o.res?'<span class="tiny">Open in the demo</span>':'<span class="tiny">Try-on in full studio</span>')+'</div></div>').join("");
+  $("#cGrid").innerHTML = OUTFITS.map((o,i)=>'<div class="tile pick'+(o.res?"":" lock")+'" role="button" tabindex="0" data-i="'+i+'" aria-pressed="'+(i===outfit)+'"'+(o.res?'':' aria-disabled="true" aria-label="'+esc(o.t)+', members only"')+'><img src="'+C+o.f+'.jpg" alt="'+esc(o.t)+'" loading="lazy"><div class="cap"><b>'+esc(o.t)+'</b>'+(o.res?'<span class="tiny">Open in the demo</span>':'<span class="tiny">Try-on in full studio</span>')+'</div></div>').join("");
 }
 drawCloset();
-$("#cGrid").addEventListener("click", e => { const t=e.target.closest(".tile"); if(!t) return; outfit=+t.dataset.i; drawCloset();
-  if (!OUTFITS[outfit].res) toast("Members can try on every outfit. In this demo, try Champagne Feathers or Hot Pink Corset."); });
+// A locked outfit never becomes the pick: the last open one stays chosen. Enter and Space work like a tap.
+function pickOutfit(t){
+  const i=+t.dataset.i;
+  if (!OUTFITS[i].res){ toast(OUTFITS[i].t+" is for members. In this demo, try Champagne Feathers or Hot Pink Corset."); return; }
+  outfit=i; drawCloset(); const again=$('#cGrid .tile[data-i="'+i+'"]'); if (again) again.focus();
+  toast(OUTFITS[i].t+" picked. Tap the button below to try it on.");
+}
+$("#cGrid").addEventListener("click", e => { const t=e.target.closest(".tile"); if(t) pickOutfit(t); });
+$("#cGrid").addEventListener("keydown", e => { if (e.key!=="Enter" && e.key!==" ") return; const t=e.target.closest(".tile"); if(!t) return; e.preventDefault(); pickOutfit(t); });
 $("#cGo").onclick = async () => {
   const o = OUTFITS[outfit];
   if (!o.res){ toast("Pick Champagne Feathers or Hot Pink Corset to see a try-on in the demo."); return; }
@@ -360,8 +371,30 @@ $("#rGrid").innerHTML = READY.map((r,i)=>'<div class="tile"><img src="'+r.img+'"
 $("#rGrid").addEventListener("click", e => { const b=e.target.closest("[data-play]"); if(b){ const r=READY[+b.dataset.play]; play(r.vid, r.t); } });
 
 // Video modal (videos only load when someone presses play)
-function play(src, title){ const v=$("#vEl"); v.src=src; $("#vTtl").textContent=title; $("#vModal").hidden=false; v.play().catch(()=>{}); }
-function closeV(){ const v=$("#vEl"); v.pause(); v.removeAttribute("src"); v.load(); $("#vModal").hidden=true; }
+// Friendly messages instead of a silent black box when a clip can't play.
+let vSrc = "", vSlow = 0, vLast = null;
+function vSay(html){ const m=$("#vMsg"); if(!html){ m.hidden=true; m.innerHTML=""; return; } m.innerHTML=html; m.hidden=false; }
+function vProblem(){
+  clearTimeout(vSlow);
+  vSay(navigator.onLine===false
+    ? "It looks like your connection dropped. Check your internet, then tap Try again."
+    : "This clip didn't load this time. It isn't anything you did."
+  ); $("#vMsg").insertAdjacentHTML("beforeend",'<div><button class="btn sm" id="vRetry">↻ Try again</button><button class="btn ghost sm" id="vShut">Close</button></div>');
+  $("#vRetry").onclick = () => play(vSrc, $("#vTtl").textContent); $("#vShut").onclick = closeV;
+}
+function play(src, title){
+  const v=$("#vEl"); vSrc=src; vSay(""); clearTimeout(vSlow);
+  v.src=src; $("#vTtl").textContent=title; $("#vModal").hidden=false;
+  vLast = document.activeElement; $("#vClose").focus();
+  vSlow = setTimeout(() => { if (v.readyState < 3 && !$("#vModal").hidden && $("#vMsg").hidden) vSay("Still loading… slow connections can take a few extra seconds."); }, 6000);
+  v.play().then(() => {}).catch(err => {
+    if (err && err.name === "NotAllowedError") vSay("Tap ▶ on the video to start it."); // phones sometimes block playing on their own
+  });
+}
+function closeV(){ const v=$("#vEl"); clearTimeout(vSlow); vSay(""); v.pause(); v.removeAttribute("src"); v.load(); $("#vModal").hidden=true; if (vLast && vLast.focus) vLast.focus(); }
+$("#vEl").addEventListener("error", () => { if (!$("#vModal").hidden && vSrc) vProblem(); });
+$("#vEl").addEventListener("playing", () => { clearTimeout(vSlow); vSay(""); });
+$("#vEl").addEventListener("stalled", () => { if (!$("#vModal").hidden && $("#vMsg").hidden) vSay("Still loading… slow connections can take a few extra seconds."); });
 $("#vClose").onclick = closeV; $("#vModal").addEventListener("click", e => { if (e.target.id==="vModal") closeV(); });
 addEventListener("keydown", e => { if (e.key==="Escape" && !$("#vModal").hidden) closeV(); });
 
@@ -388,19 +421,21 @@ $("#mGrid").addEventListener("click", async e => {
 
 // Story Room
 const SERIES = {
-  "Friendship drama":{name:"Brunch Receipts", line:"Four friends, one rooftop brunch, and a screenshot that changes everything.",
+  "Friendship drama":{name:"Brunch Receipts", line:"Four friends, {place}, and a screenshot that changes everything.",
     eps:[["The Toast",D+"drama-toast.jpg","Nia raises a glass to her best friend's new business. Someone at the table isn't smiling."],["The Glance",D+"drama-glance.jpg","A text lights up Nia's phone. She reads it twice, then looks across the terrace."],["The Receipts",D+"drama-brunch2.jpg","Kendra lays it all out over mimosas. The table goes quiet."],["The Walk-Out",D+"drama-brunch1.jpg","Chairs scrape. One friend leaves. Who follows her?"],["The Men Arrive",D+"drama-men.jpg","Just when it calms down, the guys show up, and they know something too."]]},
   "Romance":{name:"Golden Hour",line:"She came for the view. He came with a secret.",
     eps:[["First Look",D+"drama-glance.jpg","Across a terrace at sunset, Nia locks eyes with a stranger."],["The Toast",D+"drama-toast.jpg","He raises a glass to her. She doesn't know his name yet."],["Meet the Friends",D+"drama-men.jpg","His best friend has a warning for her."],["The Brunch",D+"drama-brunch1.jpg","Her girls want every detail."],["The Truth",D+"drama-brunch2.jpg","What he was hiding comes out over brunch."]]},
   "Boss life":{name:"CEO Season",line:"Nia quits her 9 to 5 and launches her brand in 30 days.",
     eps:[["Day One",M+"three-outfits.jpg","Three outfits, one big decision: what to wear to the bank meeting."],["Coffee and Plans",M+"coffee-run.jpg","The plan goes on a napkin over an iced latte."],["Launch Night",M+"new-years-eve.jpg","Rooftop launch party. Will anyone show up?"],["The Doubters",D+"drama-brunch2.jpg","Not every friend is happy for her."],["Day Thirty",M+"birthday-dinner.jpg","A dinner to celebrate the first 100 orders."]]}
 };
+const PLACE_LINE = {"Rooftop brunch":"one rooftop brunch","Beach villa":"one beach villa weekend","The city at night":"one night out in the city"};
 $("#stGo").onclick = async () => {
   const s = SERIES[picked("genre")] || SERIES["Friendship drama"]; const n = picked("eps").startsWith("5") ? 5 : 3;
+  const where = picked("where"), line = s.line.replace("{place}", PLACE_LINE[where] || "one weekend");
   const b=$("#stGo"); busy(b,true);
   await making($("#stOut"), ["Picking the cast…","Writing the story…","Breaking it into episodes…","Writing each scene's video prompt…"], 3000);
   busy(b,false);
-  $("#stOut").innerHTML = '<div class="panel"><span class="badge">SAMPLE SERIES</span><h2 style="margin:8px 0 2px">'+esc(s.name)+'</h2><p style="margin:0 0 6px">'+esc(s.line)+'</p><p class="tiny">Set at: '+esc(picked("where").toLowerCase())+' · Starring Nia and friends</p>'+
+  $("#stOut").innerHTML = '<div class="panel"><span class="badge">SAMPLE SERIES</span><h2 style="margin:8px 0 2px">'+esc(s.name)+'</h2><p style="margin:0 0 6px">'+esc(line)+'</p><p class="tiny">Set at: '+esc(where.toLowerCase())+' · '+n+' episodes · Starring Nia and friends</p><p class="demo-note">This is a ready-made sample, so the pictures stay the same. In the studio, your series is written fresh for '+esc(picked("genre").toLowerCase())+' at '+esc(where.toLowerCase())+', with the number of episodes you pick.</p>'+
     s.eps.slice(0,n).map((e,i)=>'<div class="ep"><img src="'+e[1]+'" alt="" loading="lazy"><div><b>Episode '+(i+1)+': '+esc(e[0])+'</b><p style="margin:2px 0 6px">'+esc(e[2])+'</p><button class="btn ghost sm" data-prompt="'+esc(e[0])+'">Copy video prompt</button></div></div>').join("")+
     '<div class="tina"><div class="av">💁🏾‍♀️</div><p><b>Dramatina:</b> Every episode comes with ready-to-paste video prompts, scene by scene. Members film them right in the studio.</p></div><p style="margin:6px 0 0"><a class="btn pulse" href="'+buyUrl+'">That\'s the tour! Get the real studio →</a></p></div>';
 };
