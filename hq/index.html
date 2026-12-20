@@ -2230,38 +2230,42 @@ window.addEventListener("hashchange", () => { if(me) route(); });
 
 
 // ---------- Classroom (lessons in modules; progress saved on this device) ----------
-const CR_LESSONS = [{"t": "Get your 2 keys", "d": "Watch when the studio asks for your picture key from kie.ai. The Google voice key is only needed for character voices. You can try eligible free pictures first.", "len": "4:07"}, {"t": "Make your character", "d": "Start in My cast. Build her part A to G, make her picture, then her sheet.", "len": "3:15"}, {"t": "Make pictures with Scene Drops", "d": "Pick who it is for, pick a look, tap Make it here. Or use More ideas or type your own.", "len": "2:09"}, {"t": "Make it move", "d": "Turn any picture into a clip: pick what she does and what she says, then tap.", "len": "1:55"}, {"t": "TikTok Shop product videos", "d": "Open Trends, pick a product, tap Make a video. Add a clear product photo, then make it move.", "len": "2:33"}, {"t": "Story Room: plan your series", "d": "Tap your choices, pick who plays them, and the studio writes your whole series. About 30 seconds.", "len": "3:36"}, {"t": "Build your cast", "d": "Make your whole cast in one tap, or one at a time. Lock every face, and give everyone a voice.", "len": "3:03"}, {"t": "Storyboard and lock your locations", "d": "Plan every episode, build your sets so every room stays the same, then make and check every scene picture.", "len": "3:20"}, {"t": "Make it move, with voices", "d": "Story Panels (free) or Film it here. Locked voices, Fix this clip, Join my episode, then download.", "len": "4:24"}, {"t": "Connect Dream Cast to ChatGPT", "d": "Optional. A one-time setup, one tap at a time. Only if you want to use ChatGPT.", "len": "1:23"}, {"t": "Director Mode setup, one time", "d": "Optional. Set up Claude to film your episodes. Needs a paid Claude plan.", "len": "4:46"}, {"t": "Director Mode: let Claude film it", "d": "Optional. Claude films your episode while you sip your tea.", "len": "1:47"}, {"t": "The ChatGPT way, start to finish", "d": "Optional. Do almost everything inside ChatGPT, no kie.ai key.", "len": "1:59"}];
+const CR_LESSONS = [{"t": "Get your 2 keys", "d": "Watch when the studio asks for your picture key from kie.ai. The Google voice key is only needed for character voices. You can try eligible free pictures first.", "len": "4:07"}, {"t": "Make your character", "d": "Start in My cast. Build her part A to G, make her picture, then her sheet.", "len": "3:15"}, {"t": "Make pictures with Scene Drops", "d": "Pick who it is for, pick a look, tap Make it here. Or use More ideas or type your own.", "len": "2:09"}, {"t": "Make it move", "d": "Turn any picture into a clip: pick what she does and what she says, then tap.", "len": "1:55"}, {"t": "TikTok Shop product videos", "d": "Open Trends, pick a product, tap Make a video. Add a clear product photo, then make it move.", "len": "2:33"}, {"t": "Story Room: plan your series", "d": "Tap your choices, pick who plays them, and the studio writes your whole series. About 30 seconds.", "len": "3:36"}, {"t": "Build your cast", "d": "Make your whole cast in one tap, or one at a time. Lock every face, and give everyone a voice.", "len": "3:03"}, {"t": "Storyboard and lock your locations", "d": "Plan every episode, build your sets so every room stays the same, then make and check every scene picture.", "len": "3:20"}, {"t": "Make it move, with voices", "d": "Story Panels (free) or Film it here. Locked voices, Fix this clip, Join my episode, then download.", "len": "4:24"}, {"t": "Connect Dream Cast to ChatGPT", "d": "Optional. A one-time setup, one tap at a time. Only if you want to use ChatGPT.", "len": "1:23"}, {"t": "Director Mode setup, one time", "d": "Optional. Set up Claude to film your episodes. Needs a paid Claude plan.", "len": "4:46"}, {"t": "Director Mode: let Claude film it", "d": "Optional. Claude films your episode while you sip your tea.", "len": "1:47"}, {"t": "The ChatGPT way, start to finish", "d": "Optional. Do almost everything inside ChatGPT, no kie.ai key.", "len": "1:59"}, {"t": "Getting started in your Studio", "d": "Sign in, your guide, Dramatina, the menu, credits and prices, and where to get help.", "len": "2:12"}, {"t": "Make your first character", "d": "My cast, parts A to G, Create, Lock her in, her first picture and her character sheet. Plus the free ChatGPT way.", "len": "2:26"}, {"t": "Your first Tap & Go video", "d": "Pick who stars, pick a video, see the look first, then Film it. No writing.", "len": "1:42"}];
 // The lesson videos were filmed before My cast. These notes say what moved, until a lesson is filmed again.
 const CR_NEW = {"2": "Try her on is now ✨ Create, right under the character card. Pick Woman or Man at the top, next to the name. One tap shows the price, then makes the picture.", "3": "Looks and Ready-Made Scenes are now part of ✨ Tap & Go videos. Every scene is there, ready to star in. Build a scene is still under 📸 Make pictures.", "10": "The connect box moved: tap 🔌 Connect ChatGPT & Claude in the menu, then tap ChatGPT.", "13": "Character sheets are now in My cast: tap her name, then Download sheet. The connect box is now under 🔌 Connect ChatGPT & Claude in the menu."};
 const CR_VER = {1:"20261214",2:"20261214",3:"20261214",4:"20261214",5:"20261214",6:"20261214b",7:"20261214b",8:"20261214b",9:"20261214b",10:"20261214b",13:"20261214b"}; // bump when a lesson video is re-made, so phones load the new one
-const CR_MODS = [{t:"Get started",ids:[1,2]},{t:"Pictures and clips",ids:[3,4,5]},{t:"Make your series",ids:[6,7,8,9]},{t:"Director Mode",ids:[11,12],opt:true},{t:"The ChatGPT way",ids:[10,13],opt:true}];
+// Dec 20 2026: the new step-by-step videos come first. The older modules are locked until their videos are re-made.
+const CR_MODS = [{t:"Start here",ids:[14,15,16],img:"media/dream-cast-module-new.jpg"},{t:"Get started",ids:[1,2],img:"media/dream-cast-module-1.jpg",locked:true},{t:"Pictures and clips",ids:[3,4,5],img:"media/dream-cast-module-2.jpg",locked:true},{t:"Make your series",ids:[6,7,8,9],img:"media/dream-cast-module-3.jpg",locked:true},{t:"Director Mode",ids:[11,12],opt:true,img:"media/dream-cast-module-4.jpg",locked:true},{t:"The ChatGPT way",ids:[10,13],opt:true,img:"media/dream-cast-module-5.jpg",locked:true}];
+const crOpenIds=()=>CR_MODS.filter(m=>!m.locked).flatMap(m=>m.ids);
 let crOpen = null;
 // Kept per member. Progress saved before that goes to the first member who signs in on this device, once.
 const crKey=()=>"dc_lessons_done_"+(me&&me.id||"");
 function crDone(){ try{ if(!me) return new Set(); const old=localStorage.getItem("dc_lessons_done"); if(old!==null){ if(localStorage.getItem(crKey())===null) localStorage.setItem(crKey(), old); localStorage.removeItem("dc_lessons_done"); } return new Set(JSON.parse(localStorage.getItem(crKey())||"[]")); }catch(e){ return new Set(); } }
 function crSave(set){ try{ localStorage.setItem(crKey(), JSON.stringify([...set])); }catch(e){} }
 function crBar(n, of){ const b=el("div","cr-bar"); const i=document.createElement("i"); i.style.width=Math.round(100*n/of)+"%"; b.append(i); return b; }
-function crHome(){ const h=$("crHomeProg"); if(!h) return; const n=crDone().size; if(n>0) h.textContent = n>=13 ? "You finished all 13 lessons. Rewatch any time." : n+" of 13 lessons done. Pick up where you left off."; }
+function crHome(){ const h=$("crHomeProg"); if(!h) return; const ids=crOpenIds(), n=ids.filter(i=>crDone().has(i)).length; if(n>0) h.textContent = n>=ids.length ? "You finished all "+ids.length+" lessons. Rewatch any time." : n+" of "+ids.length+" lessons done. Pick up where you left off."; }
 function crDraw(){
   const done=crDone(), pr=$("crProg"); pr.innerHTML="";
-  const all=CR_LESSONS.length, n=[...done].filter(i=>i>=1&&i<=all).length;
-  pr.append(document.createTextNode(n ? n+" of "+all+" lessons done" : "Start with Module 1. Each lesson is 1 to 5 minutes."), crBar(n, all));
+  const ids=crOpenIds(), all=ids.length, n=ids.filter(i=>done.has(i)).length;
+  pr.append(document.createTextNode(n ? n+" of "+all+" lessons done" : "Start with Start here. Each lesson is about 2 minutes."), crBar(n, all));
   const mods=$("crMods"), one=$("crMod");
   if(crOpen===null){
     mods.hidden=false; one.hidden=true; mods.innerHTML="";
     CR_MODS.forEach((m,k)=>{
       const c=el("button","cr-card"); c.type="button"; const d=m.ids.filter(i=>done.has(i)).length;
-      if(d===m.ids.length) c.classList.add("done");
-      const im=document.createElement("img"); im.src="media/dream-cast-module-"+(k+1)+".jpg"; im.alt=""; im.loading="lazy";
-      const inn=el("div","cr-in"); inn.append(el("span","door-k","Module "+(k+1)+(m.opt?" · optional":"")), el("b",null,m.t), el("span","cr-sub",d+" of "+m.ids.length+" lessons done"), crBar(d, m.ids.length));
-      c.append(im, inn); c.onclick=()=>{ crOpen=k; crDraw(); window.scrollTo({top:0,behavior:"smooth"}); }; mods.append(c);
+      if(d===m.ids.length && !m.locked) c.classList.add("done");
+      const im=document.createElement("img"); im.src=m.img||("media/dream-cast-module-"+(k+1)+".jpg"); im.alt=""; im.loading="lazy";
+      const inn=el("div","cr-in"); inn.append(el("span","door-k",(m.locked?"🔒 ":"")+(k===0?"New · ":"Module "+k+" · ")+(m.opt?"optional":m.locked?"locked":m.ids.length+" lessons")), el("b",null,m.t), el("span","cr-sub",m.locked?"Updated video coming soon":d+" of "+m.ids.length+" lessons done"));
+      if(!m.locked) inn.append(crBar(d, m.ids.length));
+      if(m.locked){ c.disabled=true; c.setAttribute("aria-disabled","true"); c.style.opacity=".55"; c.style.cursor="default"; im.style.filter="grayscale(1)"; }
+      c.append(im, inn); if(!m.locked) c.onclick=()=>{ crOpen=k; crDraw(); window.scrollTo({top:0,behavior:"smooth"}); }; mods.append(c);
     });
     return;
   }
   mods.hidden=true; one.hidden=false; one.innerHTML="";
   const m=CR_MODS[crOpen];
   const back=el("button","btn ghost cr-back","← All modules"); back.type="button"; back.onclick=()=>{ crOpen=null; crDraw(); };
-  const head=el("div","cr-mhead"); head.append(el("span","door-k","Module "+(crOpen+1)+(m.opt?" · optional":"")), el("h2",null,m.t));
+  const head=el("div","cr-mhead"); head.append(el("span","door-k",crOpen===0?"New · step by step":"Module "+crOpen+(m.opt?" · optional":"")), el("h2",null,m.t));
   const g=el("div","cr-grid");
   m.ids.forEach(id=>{
     const L=CR_LESSONS[id-1], c=el("div","cr-card cr-lesson"); if(done.has(id)) c.classList.add("done");
@@ -2269,18 +2273,18 @@ function crDraw(){
     const im=document.createElement("img"); im.src="media/dream-cast-p2-lesson-"+id+".jpg"+(CR_VER[id]?"?v="+CR_VER[id]:""); im.alt=""; im.loading="lazy"; play.append(im);
     play.onclick=()=>{ const v=document.createElement("video"); v.controls=true; v.playsInline=true; v.autoplay=true; v.src="media/dream-cast-p2-lesson-"+id+".mp4"+(CR_VER[id]?"?v="+CR_VER[id]:""); v.poster=im.src;
       v.onended=()=>{ const s=crDone(); if(!s.has(id)){ s.add(id); crSave(s); tick(); } }; play.replaceWith(v); v.play().catch(()=>{}); };
-    const inn=el("div","cr-in"); inn.append(el("span","door-k",(id===2?"Start here · ":id===1?"When the studio asks · ":"")+"Lesson "+id+" · "+L.len), el("b",null,L.t), el("span","cr-sub",L.d)); if(CR_NEW[id]){ const nw=el("div","cr-new"); nw.append(el("strong",null,"🆕 Changed since this video: "), document.createTextNode(CR_NEW[id])); inn.append(nw); }
+    const inn=el("div","cr-in"); inn.append(el("span","door-k",(crOpen===0?"Lesson "+(m.ids.indexOf(id)+1):"Lesson "+id)+" · "+L.len), el("b",null,L.t), el("span","cr-sub",L.d)); if(CR_NEW[id]){ const nw=el("div","cr-new"); nw.append(el("strong",null,"🆕 Changed since this video: "), document.createTextNode(CR_NEW[id])); inn.append(nw); }
     const row=el("div","cr-row"), mk=el("button","btn cr-done"); mk.type="button";
     function tick(){ const on=crDone().has(id); mk.classList.toggle("on",on); mk.textContent = on ? "Done ✓" : "Mark done"; c.classList.toggle("done",on); crProgOnly(); }
     mk.onclick=()=>{ const s=crDone(); s.has(id)?s.delete(id):s.add(id); crSave(s); tick(); };
     row.append(mk); inn.append(row); c.append(play, inn); g.append(c); tick();
   });
   const foot=el("div","cr-row"); foot.style.marginTop="18px";
-  if(crOpen<CR_MODS.length-1){ const nx=el("button","btn","Next module: "+CR_MODS[crOpen+1].t+" →"); nx.type="button"; nx.onclick=()=>{ crOpen++; crDraw(); window.scrollTo({top:0,behavior:"smooth"}); }; foot.append(nx); }
+  if(crOpen<CR_MODS.length-1 && !CR_MODS[crOpen+1].locked){ const nx=el("button","btn","Next module: "+CR_MODS[crOpen+1].t+" →"); nx.type="button"; nx.onclick=()=>{ crOpen++; crDraw(); window.scrollTo({top:0,behavior:"smooth"}); }; foot.append(nx); }
   else { const go=el("a","btn","Make your character →"); go.href="#builder"; foot.append(go); }
   one.append(back, head, g, foot);
 }
-function crProgOnly(){ const done=crDone(), pr=$("crProg"), all=CR_LESSONS.length, n=[...done].filter(i=>i>=1&&i<=all).length; pr.innerHTML=""; pr.append(document.createTextNode(n ? n+" of "+all+" lessons done" : "Start with Module 1. Each lesson is 1 to 5 minutes."), crBar(n, all)); }
+function crProgOnly(){ const done=crDone(), pr=$("crProg"), ids=crOpenIds(), all=ids.length, n=ids.filter(i=>done.has(i)).length; pr.innerHTML=""; pr.append(document.createTextNode(n ? n+" of "+all+" lessons done" : "Start with Start here. Each lesson is about 2 minutes."), crBar(n, all)); }
 
 // ---------- Before anything is paid for ----------
 // One picture or clip: a five-second pause that says who, what and about how much. Cancel changes nothing on her page.
@@ -7435,16 +7439,16 @@ body.dm-open #dmRing,body.dm-open #dmHint,body.dm-touring #dmRing,body.dm-tourin
   const $=id=>document.getElementById(id);
   const mk=(t,c,x)=>{ const e=document.createElement(t); if(c) e.className=c; if(x!=null) e.textContent=x; return e; };
   const PAGES={
-    classroom:{name:"Classroom", lessons:[1], tours:["classroom"]},
-    cast:{name:"My cast", lessons:[2], tours:["cast"]},
-    builder:{name:"Make your character", lessons:[2], tours:["character"]},
-    scenes:{name:"Post ideas", lessons:[3], tours:["scenes"]},
-    creations:{name:"My creations", lessons:[4], tours:["creations"]}, series:{name:"Make it move", lessons:[4], tours:["series"]},
-    products:{name:"Trends", lessons:[5], tours:["products"]}, myproducts:{name:"My Products", lessons:[5], tours:["myproducts"]},
-    ready:{name:"Tap & Go videos", lessons:[], tours:["ready"]},
+    classroom:{name:"Classroom", lessons:[14], tours:["classroom"]},
+    cast:{name:"My cast", lessons:[15], tours:["cast"]},
+    builder:{name:"Make your character", lessons:[15], tours:["character"]},
+    scenes:{name:"Post ideas", lessons:[], tours:["scenes"]},
+    creations:{name:"My creations", lessons:[], tours:["creations"]}, series:{name:"Make it move", lessons:[], tours:["series"]},
+    products:{name:"Trends", lessons:[], tours:["products"]}, myproducts:{name:"My Products", lessons:[], tours:["myproducts"]},
+    ready:{name:"Tap & Go videos", lessons:[16], tours:["ready"]},
     viral:{name:"Viral Drops", lessons:[], tours:["viral"]},
-    story:{name:"Story Room", lessons:[6,7,8,9], tours:["story"]},
-    dckit:{name:"Connect ChatGPT & Claude", lessons:[10,11,12], tours:["connect","dckit"]}
+    story:{name:"Story Room", lessons:[], tours:["story"]},
+    dckit:{name:"Connect ChatGPT & Claude", lessons:[], tours:["connect","dckit"]}
   };
   const STARTERS={
     cast:["How do I find a character?","How do I make a clip of my character?"],
@@ -7512,7 +7516,7 @@ body.dm-open #dmRing,body.dm-open #dmHint,body.dm-touring #dmRing,body.dm-tourin
         {find:()=>q(".cr-done"), text:"When you finish, tap Mark done. A lesson that plays to the end checks itself."},
         {find:()=>q("button,a","Next module")||q("a","Make your character"), text:"Then move on to the next module."}];
       return [
-        {find:()=>q("#crMods .cr-card"), text:"Start with Module 1. Tap it to see its lessons."},
+        {find:()=>q("#crMods .cr-card"), text:"Start with Start here. Tap it to see the new step-by-step lessons."},
         {find:()=>$("crProg"), text:"Your progress shows here. It fills up as you finish lessons."}];
     }},
     scenes:{title:"Post ideas", steps:()=>[
@@ -7686,7 +7690,7 @@ body.dm-open #dmRing,body.dm-open #dmHint,body.dm-touring #dmRing,body.dm-tourin
       const fv=mk("button","dm-btn"); fv.type="button"; fv.id="dmFirstVid"; fv.innerHTML="<span aria-hidden='true'>▶</span>"; const fs=mk("span"); fs.append(mk("span",null,"Make your first video"), mk("small",null,"2 min · start here")); fv.append(fs);
       fv.onclick=()=>{ closePanel(); if(typeof window.firstVideo==="function") window.firstVideo(); }; s.append(fv);
       P.lessons.forEach(id=>{ const b=lessonBtn(id); if(b) s.append(b); });
-      const all=mk("a","dm-tiny","All 13 lessons in your Classroom →"); all.href="#classroom"; all.onclick=closePanel; s.append(all); box.append(s); }
+      const all=mk("a","dm-tiny","All lessons in your Classroom →"); all.href="#classroom"; all.onclick=closePanel; s.append(all); box.append(s); }
     const s=mk("div","dm-sec"); s.style.borderBottom="0"; s.append(mk("div","dm-k","Ask me"));
     const chips=mk("div","dm-chips"); (STARTERS[page()]||["What do I do on this screen?"]).forEach(q=>{ const c=mk("button",null,q); c.type="button"; c.onclick=()=>{ $("dmQ").value=q; ask(); }; chips.append(c); }); s.append(chips);
     const ta=mk("textarea"); ta.id="dmQ"; ta.maxLength=2000; ta.placeholder="Ask anything about this screen…"; ta.setAttribute("aria-label","Ask Dramatina");
