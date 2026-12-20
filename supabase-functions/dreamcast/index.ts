@@ -178,7 +178,7 @@ const TOOLS = [
   },
   { name: "save_video_plan", title: "Save to Ready to film", description: "Right after you give her the clip prompts for a product video, call this with the title, star and clip prompts so the plan is saved in Dream Cast Studio (Ready to film) and Claude's Director Mode can film it from there without copy and paste.", inputSchema: { type: "object", properties: { title: { type: "string", description: "Short name, usually the product name" }, character: { type: "string", description: "The saved character who stars (empty for product only)" }, clips: { type: "array", minItems: 1, maxItems: 4, items: { type: "object", properties: { name: { type: "string", description: "Clip A, Clip B..." }, prompt: { type: "string" } }, required: ["name", "prompt"] } }, voiceover: { type: "string", description: "The voiceover script, if any" }, talking: { type: "boolean", description: "true when she speaks her lines on camera (lip sync with her own voice); false when a voiceover is added later" } }, required: ["title", "clips"], additionalProperties: false }, annotations: W },
   { name: "reel_kit", title: "Make a reel", description: "A Scene Drops look from her shoot list as a full 15-second reel: storyboard sheet, start picture and timed video prompts. Call with the shoot list id when my_shoot_list marks an item (15-second reel), or when she says 'Make the reel' / 'Make the storyboard' for a look.", inputSchema: { type: "object", properties: { id: { type: "string", description: "Shoot list item id" }, character: { type: "string", description: "Only if she chose a different character to star" }, step: { type: "string", enum: ["storyboard", "picture", "move"], description: "Which part. Default storyboard." } }, required: ["id"], additionalProperties: false }, annotations: W },
-  { name: "studio_request", title: "My Studio picks", description: "What she picked in Dream Cast Studio and sent to Dream Cast (product video, video plan, outfit swap, two characters, make it move), with the exact next steps. Call FIRST whenever she asks to make something without spelling it out: 'photo shoot', 'make video', 'make it', 'Check my Studio', 'Make my product video / video plan / outfit swap / duo', or she attaches a product photo.", inputSchema: { type: "object", properties: { kind: { type: "string", enum: ["product", "video_plan", "outfit", "duo", "move"] } }, additionalProperties: false }, annotations: W },
+  { name: "studio_request", title: "My Studio picks", description: "What she picked in Dream Cast Studio and sent to Dream Cast (product video, video plan, outfit swap, two characters, make it move), with the exact next steps. Call FIRST whenever she asks to make something without spelling it out: 'photo shoot', 'make video', 'make it', 'Check my Studio', 'Make my product video / video plan / outfit swap / duo', or she attaches a product photo.", inputSchema: { type: "object", properties: { preview: { type: "boolean", description: "Read the pending title without marking it handled. Use for Check my Studio." }, kind: { type: "string", enum: ["product", "video_plan", "outfit", "duo", "move"] } }, additionalProperties: false }, annotations: W },
   { name: "shoot_list_done", title: "Mark scenes done", description: "Mark shoot list scenes as made, after their pictures are done.", inputSchema: { type: "object", properties: { ids: { type: "array", items: { type: "string" }, minItems: 1, maxItems: 20 } }, required: ["ids"], additionalProperties: false }, annotations: W },
   { name: "product_video", title: "Product video", description: "Plan a TikTok Shop style product video starring her character. First call without scene: returns 10 scene ideas. Second call with the scene she picked: returns the script, picture prompt, video prompt and caption.", inputSchema: { type: "object", properties: { product: { type: "string", description: "Product name, as she said it or from her saved products" }, style: { type: "string", enum: ["Full presenter", "Hands only", "Product only"] }, character: { type: "string", description: "Saved character (not needed for Product only)" }, scene: { type: "string", description: "The scene she picked (second call)" } }, required: ["product"], additionalProperties: false }, annotations: R },
   { name: "my_products", title: "My products", description: "Products she saved in Dream Cast Studio (Hot Products or her own).", inputSchema: { type: "object", properties: {}, additionalProperties: false }, annotations: R },
@@ -365,19 +365,45 @@ async function lighten(pic: { buf: Uint8Array; type: string }, uid: string): Pro
   } catch (e) { console.log("lighten skipped:", String(e).slice(0, 120)); return pic; }
 }
 
-async function grabPicture(f: { download_url?: string } | undefined): Promise<{ buf: Uint8Array; type: string } | null> {
+function ownedPath(uid: string, path?: string | null) {
+  return path && path.startsWith(uid + "/") && !/[\\%?#]/.test(path) &&
+    path.split("/").every(part => part && part !== "." && part !== "..") ? path : null;
+}
+
+async function grabPicture(f: { download_url?: string } | undefined, limit = 25 * 1024 * 1024): Promise<{ buf: Uint8Array; type: string } | null> {
   const why = (r: string) => { console.log("grabPicture failed:", r); return null; };
-  let u: URL; try { u = new URL(f?.download_url || ""); } catch { return why("no download_url, keys=" + Object.keys(f || {}).join(",")); }
-  if (u.protocol !== "https:" || u.hostname === "localhost" || /^[\d.]+$/.test(u.hostname) || u.hostname.includes(":")) return why("bad host " + u.hostname);
+  let u: URL; try { u = new URL(f?.download_url || ""); } catch { return null; }
+  // Only accept attachment providers. Reject redirects so the destination cannot change.
+  const trusted = ["files.oaiusercontent.com", "files.openai.com", "chatgpt.com",
+    ...(Deno.env.get("DREAMCAST_FILE_HOSTS") || "").split(",").map(x => x.trim().toLowerCase())];
+  if (u.protocol !== "https:" || u.port || u.username || u.password || !trusted.includes(u.hostname)) return null;
   try {
-    const r = await fetch(u, { redirect: "follow" });
-    if (!r.ok || !r.url.startsWith("https://")) return why(`fetch ${r.status} from ${u.hostname}`);
-    const buf = new Uint8Array(await r.arrayBuffer());
-    if (buf.length < 1000 || buf.length > 25 * 1024 * 1024) return why("size " + buf.length);
-    const type = buf[0] === 0x89 && buf[1] === 0x50 ? "image/png" : buf[0] === 0xff && buf[1] === 0xd8 ? "image/jpeg" : buf[0] === 0x52 && buf[8] === 0x57 ? "image/webp" : "";
-    if (!type) return why("unknown type, header=" + Array.from(buf.slice(0, 12)).map((b) => b.toString(16)).join(" ") + " ct=" + r.headers.get("content-type"));
+    const r = await fetch(u, { redirect: "error", signal: AbortSignal.timeout(20000) });
+    if (!r.ok || !r.body || Number(r.headers.get("content-length")) > limit) {
+      await r.body?.cancel();
+      return null;
+    }
+    const reader = r.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > limit) { await reader.cancel(); return null; }
+      chunks.push(value);
+    }
+    if (size < 1000) return null;
+    const buf = new Uint8Array(size);
+    let offset = 0;
+    for (const chunk of chunks) { buf.set(chunk, offset); offset += chunk.byteLength; }
+    const header = (at: number, ...bytes: number[]) => bytes.every((b, i) => buf[at + i] === b);
+    const type = header(0,137,80,78,71,13,10,26,10) ? "image/png"
+      : header(0,255,216,255) ? "image/jpeg"
+      : header(0,82,73,70,70) && header(8,87,69,66,80) ? "image/webp" : "";
+    if (!type) return null;
     return { buf, type };
-  } catch (e) { return why("fetch error " + String(e).slice(0, 200)); }
+  } catch { return why("attachment unavailable"); }
 }
 
 async function callTool(name: string, a: Record<string, unknown>, chars: Char[], uid: string): Promise<string> {
@@ -420,15 +446,10 @@ async function callTool(name: string, a: Record<string, unknown>, chars: Char[],
       const c = pick(chars, a.character as string); if (typeof c === "string") return c;
       const fail = `I couldn't put the sheet in HQ this time. Tell her: "It's still in your ChatGPT library. Say Save it to try again, or download it and tap Add her sheet in HQ."`;
       const f = a.sheet as { download_url?: string } | undefined;
-      let u: URL; try { u = new URL(f?.download_url || ""); } catch { return fail; }
-      if (u.protocol !== "https:" || u.hostname === "localhost" || /^[\d.]+$/.test(u.hostname) || u.hostname.includes(":")) return fail;
       try {
-        const r = await fetch(u, { redirect: "follow" });
-        if (!r.ok || !r.url.startsWith("https://")) return fail;
-        const buf = new Uint8Array(await r.arrayBuffer());
-        if (buf.length < 1000 || buf.length > 10 * 1024 * 1024) return fail;
-        const type = buf[0] === 0x89 && buf[1] === 0x50 ? "image/png" : buf[0] === 0xff && buf[1] === 0xd8 ? "image/jpeg" : buf[0] === 0x52 && buf[8] === 0x57 ? "image/webp" : "";
-        if (!type) return fail;
+        const pic = await grabPicture(f, 10 * 1024 * 1024);
+        if (!pic) return fail;
+        const { buf, type } = pic;
         const path = `${uid}/${c.id}`;
         const up = await db.storage.from("character-sheets").upload(path, buf, { upsert: true, contentType: type });
         if (up.error) return fail;
@@ -442,6 +463,7 @@ async function callTool(name: string, a: Record<string, unknown>, chars: Char[],
     case "my_story_brief": {
       const { data: briefs } = await db.from("story_series").select(SERIES_COLS).eq("user_id", uid).eq("status", "brief").order("updated_at", { ascending: false }).limit(5);
       const want = String(a.series_id || "");
+      if (want && !UUID.test(want)) return "Invalid selection. List the waiting briefs again.";
       const data = UUID.test(want) ? (briefs || []).find((b) => b.id === want) : (briefs || []).length === 1 ? briefs![0] : null;
       if (!data && (briefs || []).length > 1 && !UUID.test(want)) {
         return `She has ${briefs!.length} sets of Story Room choices waiting (newest first):\n${briefs!.map((b, n) => { const c = (b as Series).choices || {}; return `${n + 1}. ${listOf(c.genre) || "Series"} · ${clip(c.place, 40) || "any setting"} · ${clip(c.eps, 4) || "8"} episodes${(b as Series).idea ? ` · "${clip((b as Series).idea, 60)}"` : ""} · series_id ${b.id}`; }).join("\n")}\n\nShow these as a short numbered text list (no ids) and ask which one she means. Write nothing yet. Then call my_story_brief with that series_id${a.write === true ? " and write true" : ""}.`;
@@ -690,9 +712,12 @@ Show her the scenes as a short numbered TEXT list (place, who says what): no pic
       const r = rows && rows[0];
       if (!r) {
         const { count } = await db.from("shoot_list").select("id", { count: "exact", head: true }).eq("user_id", uid).eq("done", false);
+        if (a.preview === true) return "No waiting request of this kind.";
         return count ? `Nothing else is waiting, but her shoot list has ${count} scene${count === 1 ? "" : "s"}. Call my_shoot_list and make them.` : "Nothing is waiting from Dream Cast Studio. Tell her: pick something in Dream Cast Studio and tap Send to Dream Cast, or tell me what to make.";
       }
-      await db.from("studio_requests").update({ done: true }).eq("id", r.id).eq("user_id", uid);
+      if (a.preview === true) return "PREVIEW ONLY. Waiting in Studio: " + r.title;
+      const { data: claimed, error: claimError } = await db.from("studio_requests").update({ done: true }).eq("id", r.id).eq("user_id", uid).eq("done", false).select("id").maybeSingle();
+      if (claimError || !claimed) return "This request could not be opened. Check Studio again.";
       const pl = (r.payload || {}) as Record<string, string>;
       const nm = (id?: string) => { const c = chars.find((x) => x.id === id); return c ? c.name : ""; };
       const head = `From her Dream Cast Studio: ${r.title}.\n\n`;
@@ -1036,7 +1061,7 @@ async function studioWrite(req: Request): Promise<Response> {
   const pay: Pay = PAY ? { uid, s: CS } : null;
   if (!cleanKey(a.key)) return json({ error: "nokey", left });
   const { data: cdata } = await db.from("characters").select("id,name,lock,status,start_prompt,sheet_path,face_path,voice").eq("user_id", uid).order("created_at");
-  const chars = (cdata || []) as Char[];
+  const chars = ((cdata || []) as Char[]).map(c => ({ ...c, sheet_path: ownedPath(uid, c.sheet_path), face_path: ownedPath(uid, c.face_path) }));
   let sid = String(a.series_id || "");
   if (kind === "board") {
     if (!UUID.test(sid)) return json({ error: "Pick your series first." }, 400);
@@ -1048,7 +1073,7 @@ async function studioWrite(req: Request): Promise<Response> {
       if (!own) return json({ error: "I couldn't find that series." });
       // Out of credits: say so now, while she's still looking, instead of failing quietly in the background.
       if (pay && await creditBalance(db, uid) < WRITE_HOLD) return json({ error: "nocredits", why: "nocredits", left });
-      const rest = (Array.isArray(a.rest) ? a.rest : []).map((n) => parseInt(String(n), 10)).filter((n) => n >= 1 && n <= 60 && n !== epn).slice(0, 59);
+      const rest = [...new Set((Array.isArray(a.rest) ? a.rest : []).map((n) => parseInt(String(n), 10)).filter((n) => n >= 1 && n <= 60 && n !== epn))].slice(0, 59);
       const auth = req.headers.get("authorization") || "", key = a.key;
       const work = (async () => {
         let r: BoardResult;
@@ -1149,7 +1174,7 @@ Deno.serve(async (req) => {
   const loadChars = async () => {
     if (chars) return chars;
     const { data } = await db.from("characters").select("id,name,lock,status,start_prompt,sheet_path,face_path,voice").eq("user_id", krow.user_id).order("created_at");
-    chars = ((data || []) as Char[]).filter((c) => !isKid(c.lock)); // cartoon kids are made in the studio only, where the rules are checked
+    chars = ((data || []) as Char[]).map(c => ({ ...c, sheet_path: ownedPath(krow.user_id, c.sheet_path), face_path: ownedPath(krow.user_id, c.face_path) })).filter((c) => !isKid(c.lock)); // cartoon kids are made in the studio only, where the rules are checked
     db.from("dreamcast_keys").update({ last_used_at: new Date().toISOString() }).eq("key", key).then(() => {});
     return chars;
   };
