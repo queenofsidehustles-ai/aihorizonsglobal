@@ -19,3 +19,4 @@ Needs Python, Playwright and Chrome at /usr/bin/google-chrome. Set SITE to test 
     python3 postit.py     # 📲 Post it: video to the share menu or Downloads, caption copied and kept (desktop and phone)
     python3 docu.py       # Story Room Documentary: facts box, locked choices, no supporting characters, facts saved in full (desktop and phone)
     python3 guide.py      # guided first experience: how-to video once, who sees it, 4 steps to the finish, free pictures and keys, bar, failures, two members (desktop and phone)
+    python3 lockin.py     # Home photo tiles, product read-back (My Products and ideas), TikTok-safe switch sent and remembered, concept card before Create (desktop and phone)

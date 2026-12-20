@@ -160,6 +160,19 @@ const kieWhy = (code: number, msg: string) =>
   : "kie.ai couldn't make it this time. Tap again.";
 
 // A cartoon kid: their look says so, or they were made as one (so rewriting the words can't turn them into a realistic person).
+// The product read-back saved on a product by spot-ideas: the details she saw, at most 6 short lines.
+function keepOf(p: { ideas?: unknown } | null | undefined): string[] {
+  const k = (p?.ideas as { keep?: unknown } | null)?.keep;
+  return Array.isArray(k) ? k.map((x) => String(x ?? "").replace(/\s+/g, " ").trim().slice(0, 120)).filter(Boolean).slice(0, 6) : [];
+}
+// TikTok-safe: on unless the member switches it off. Keeps the picture or clip inside TikTok's rules (Dec 19 2026).
+// Bold looks stay allowed (fitted, short, cut out), as in the fashion standards; only what gets posts restricted is ruled out.
+const SAFE_PIC = "TIKTOK-SAFE: keep this safe to post on TikTok and Instagram. No nudity, nothing see-through, no lingerie, underwear, bra-only or towel-only looks, and no open robe. Swimwear only at a beach or pool, or when the outfit itself is swimwear. No poses or camera angles that focus on the chest, bottom or crotch. Fitted, short and cut-out clothes are fine.";
+const SAFE_VID = SAFE_PIC + " No suggestive dancing, body rolls or slow pans over the body.";
+function safeAdd(p: string, video: boolean, max: number): string {
+  const add = "\n\n" + (video ? SAFE_VID : SAFE_PIC);
+  return p.length + add.length <= max ? p + add : (video ? SAFE_VID : SAFE_PIC) + "\n\n" + p; // a long prompt gets it at the top, where it can't be cut off
+}
 async function kidChar(uid: string, c: { id: string; lock?: string | null }): Promise<boolean> {
   if (isKid(c.lock)) return true;
   const { count } = await db.from("make_jobs").select("id", { count: "exact", head: true }).eq("user_id", uid).eq("character_id", c.id).eq("category", "kid");
@@ -641,6 +654,7 @@ ${JSON.stringify(PICKS)}`}`;
     if (a.by === "dramatina") job.by_dramatina = true;
     // Dramatina's one-sentence video: this job is covered by the price already held under her run (looks up to 3, the video and one redo).
     let runId = "", runPlan: AgentPlan | null = null;
+    let keepNotes: string[] = []; // the product read-back she was shown (spot-ideas), added to the prompt
     if (a.run_id) {
       if (!UUID.test(String(a.run_id)) || !["outfit", "ready"].includes(mode) || !payCredits) return out({ error: "That Dramatina plan can't make this. Ask her again." }, 400);
       const { data: run } = await db.from("dramatina_runs").select("id,status,plan").eq("id", String(a.run_id)).eq("user_id", uid).maybeSingle();
@@ -733,7 +747,8 @@ ${JSON.stringify(PICKS)}`}`;
       if (wants && c.face_path && !isTwin(c)) { const first = await signed("scene-pictures", c.face_path); if (first && !images.includes(first)) { images.push(first); orig = `\nPicture ${images.length} is ${c.name}'s original picture. Use it ONLY to copy ${pron(c).his} ${wants}${keeps.ears ? " (the earrings only if the outfit doesn't name its own)" : ""}. Never copy its clothes, necklace, background, light or pose.`; } }
       if (a.outfit_product_id) {
         if (!UUID.test(String(a.outfit_product_id))) return out({ error: "Pick a product first." }, 400);
-        const { data: wp } = await db.from("my_products").select("image_path").eq("id", String(a.outfit_product_id)).eq("user_id", uid).maybeSingle();
+        const { data: wp } = await db.from("my_products").select("image_path,ideas").eq("id", String(a.outfit_product_id)).eq("user_id", uid).maybeSingle();
+        keepNotes = keepOf(wp);
         const wu = wp?.image_path ? await signed("scene-pictures", wp.image_path) : null;
         if (!wu) return out({ error: "Add a photo of this product first." });
         images.push(wu); own = true;
@@ -762,9 +777,10 @@ ${JSON.stringify(PICKS)}`}`;
       let prod: string | null = null;
       if (a.product_id) {
         if (!UUID.test(String(a.product_id))) return out({ error: "Pick a product first." }, 400);
-        const { data: mine } = await db.from("my_products").select("image_path").eq("id", String(a.product_id)).eq("user_id", uid).maybeSingle();
+        const { data: mine } = await db.from("my_products").select("image_path,ideas").eq("id", String(a.product_id)).eq("user_id", uid).maybeSingle();
         prod = mine?.image_path ? await signed("scene-pictures", mine.image_path) : null;
         if (!prod) return out({ error: "Add a photo of this product first." });
+        keepNotes = keepOf(mine);
       }
       // Seedance with her face close-ups and outfit as references, one 15-second pass. (A Veo version was tried Dec 18 and looked softer: see ready.ts.)
       model = READY_MODEL; prompt = readyPrompt({ faces: faces.length, looks: worn.length, place, shots, sounds: clip(a.sounds, 200) || "natural room sound", product: !!prod, strict: runPlan?.mode === "product" ? (runPlan.wear ? "worn" : "held") : "" });
@@ -824,8 +840,9 @@ ${JSON.stringify(PICKS)}`}`;
         prod = await signed("scene-pictures", pp);
       } else if (a.product_id) {
         if (!UUID.test(String(a.product_id))) return out({ error: "Pick a product first." }, 400);
-        const { data: mine } = await db.from("my_products").select("image_path").eq("id", String(a.product_id)).eq("user_id", uid).maybeSingle();
+        const { data: mine } = await db.from("my_products").select("image_path,ideas").eq("id", String(a.product_id)).eq("user_id", uid).maybeSingle();
         if (!mine?.image_path) return out({ error: "Add a photo of this product first." });
+        keepNotes = keepOf(mine);
         prod = await signed("scene-pictures", mine.image_path);
         if (!prod) return out({ error: "Couldn't reach the product photo. Tap again." });
       } else if (/^https:\/\/[^\s]+$/.test(String(a.product_url || ""))) prod = String(a.product_url).slice(0, 2000);
@@ -888,6 +905,14 @@ ${JSON.stringify(PICKS)}`}`;
       }
     }
 
+    // The product read-back (spot-ideas "keep"): the exact details she was shown, so the product can't drift.
+    if (keepNotes.length) { const kp = `\n\nPRODUCT DETAILS TO KEEP EXACTLY (read from the real product photo): ${keepNotes.join("; ")}.`; if (input && typeof (input as { prompt?: unknown }).prompt === "string") (input as { prompt: string }).prompt += kp; else prompt += kp; }
+    // TikTok-safe (on unless she switched it off): keeps outfits and moves inside TikTok's rules. Bold, fitted and cut-out clothes stay allowed.
+    if (!kid && a.tiktok_safe !== false && mode !== "sheet") {
+      const vid = mode === "move" || mode === "ready";
+      if (input && typeof (input as { prompt?: unknown }).prompt === "string") (input as { prompt: string }).prompt = safeAdd((input as { prompt: string }).prompt, vid, 4900);
+      else prompt = safeAdd(prompt, vid, model === GPT_MODEL || model === GPT_TEXT ? 19000 : 4900);
+    }
     if (!input && (model === GPT_MODEL || model === GPT_TEXT)) input = { prompt: prompt.slice(0, 20000), ...(images.length ? { input_urls: images } : {}), aspect_ratio: ratio, resolution: "1K", quality: "high", output_format: "png" };
     if (!input) input = model === PRO_MODEL
       ? { prompt: prompt.slice(0, 5000), image_input: images, aspect_ratio: ratio, resolution: "1K", output_format: "png" }
