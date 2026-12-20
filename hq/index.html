@@ -2296,12 +2296,12 @@ function payHold(o){
     const t=el("h2",null,o.title||(ask?"Check the total first":"Starting in "+PAY_SECS+"…")); t.id="payT"; box.append(t);
     const row=(k,v,id)=>{ const r=el("div","pay-row"), b=el("span",null,v); if(id) b.id=id; r.append(el("b",null,k),b); box.append(r); };
     if(o.who) row("Who",o.who,"payWho"); row("What",o.what,"payWhat"); row(o.bulk?"Total":"Cost",price+(o.free||walPays()?"":" · your kie.ai account"),"payCost");
-    if(o.note) box.append(el("p","pay-note",o.note));
     // Paying with credits (Dec 20): show her balance and what's left after this, so nothing feels like it was taken.
     if(walPays() && !o.free && typeof wal==="object" && typeof wal.balance==="number"){ const br=el("div","pay-row"), bv=el("span",null,walFmt(wal.balance)+" credits"); bv.id="payBal"; br.append(el("b",null,"You have"),bv); box.append(br);
       setTimeout(()=>{ try{ const c=$("payCost"); const m=c&&/([\d,]+)\s*credit/.exec(c.textContent); if(!m||!bv.isConnected) return; const need=Number(m[1].replace(/,/g,"")), left=wal.balance-need;
         bv.textContent=walFmt(wal.balance)+" credits · about "+walFmt(Math.max(0,left))+" left after"+(left<0?"":"");
         if(left<0){ const w=el("p","pay-note","That's more than you have right now. Pick a pack first, and your choices here stay as they are."); w.id="payShort"; bv.parentNode.after(w); } }catch(e){} },30); }
+    if(o.note) box.append(el("p","pay-note",o.note));
     let ok=null; if(o.ack){ const l=el("label","pay-ack"); ok=el("input"); ok.type="checkbox"; ok.id="payAck"; l.append(ok,el("span",null,o.ack)); box.append(l); }
     const bar=el("div","pay-bar"), fill=el("i"); bar.append(fill); if(!ask) box.append(bar);
     const btns=el("div","pay-btns"), no=el("button","pay-no","Cancel"), go=el("button","pay-go",ask?(o.yes||"Yes, start · "+price):"Start now"); no.type=go.type="button"; no.id="payNo"; go.id="payGo"; btns.append(no,go); box.append(btns);
@@ -2328,7 +2328,8 @@ async function payFor(b){
   const what={ try_on:"Make a first picture", change:"Change the picture: "+q(b.changes), sheet:"Make the character sheet", scene:(b.fix?"Fix the picture: "+q(b.fix):"Make a picture"+(title?": "+q(title):"")), move:"Make a "+secs+"-second clip"+(title?" from: "+q(title):""), outfit:"Try on an outfit", ready:"Film the video"+(title?": "+q(title):"") }[b.mode]||"Make a picture";
   const cents=b.cents||(b.mode==="move"?(b.engine==="veo"?15:Math.round(secs*4.1)):b.mode==="ready"?62:b.mode==="outfit"?2:gpt?ENG.gpt.cents:ENG.budget.cents);
   const cc = walPays() && b.character_id && ["try_on","change","sheet"].includes(b.mode) ? await walCharFor(b) : null;
-  return { who:who||(b.product_only?"No character, just the product":"Your character"), what, cents, ...(b.mode==="move"&&b.engine==="veo"?{ price:"about 15¢, sometimes up to 30¢" }:{}), ...(cc?{ price:cc.text }:{}), free:!kieKeyGet() };
+  const what2 = cc && cc.pack && b.mode==="try_on" ? "Set up your character (one time). The face is saved for every picture and video after this." : what;
+  return { who:who||(b.product_only?"No character, just the product":"Your character"), what:what2, cents, ...(b.mode==="move"&&b.engine==="veo"?{ price:"about 15¢, sometimes up to 30¢" }:{}), ...(cc?{ price:cc.text }:{}), ...(cc&&cc.incl?{ note:cc.incl }:{}), free:!kieKeyGet() };
 }
 
 // ---------- Story Room (mini series: tap choices → ChatGPT writes it → cards here → storyboard → film → put together) ----------
@@ -2767,7 +2768,7 @@ function srEpState(x, n, sc, jobs){
 const srCastState=t=>t.sheet?"⏳ Sheet being made":t.work?"⏳ Picture being made":t.have?"🖼 Picture ready. One step left: keep "+(srIsMan(t.m)?"him":"her"):t.ch?"✎ Started, no picture yet":"Not built yet";
 function srCastTodo(x){ return (x.cast_list||[]).filter(m=>{ const h=(sr.chars||[]).find(c=>c.name.toLowerCase()===String(m.name).toLowerCase()); return !h || h.status==="draft"; }); }
 // Picture engine: picked when she builds a character, then Story Room scenes start on the same one. She can switch any time.
-const ENG = { budget:{ icon:"💰", name:"Budget", cents:2, line:"Google Nano Banana engine. Cheapest. Faces can change a little from picture to picture." }, gpt:{ icon:"✨", name:"ChatGPT engine", cents:5, line:"Same picture engine as ChatGPT. Closest match to the same face." } };
+const ENG = { budget:{ icon:"💰", name:"Standard", cents:2, line:"Google Nano Banana engine. Cheapest. Faces can change a little from picture to picture." }, gpt:{ icon:"✨", name:"HD (ChatGPT engine)", cents:5, line:"Same picture engine as ChatGPT. Closest match to the same face." } };
 const engMoney = c => c<100 ? "about "+c+"¢" : "about $"+(c/100).toFixed(2);
 function engPick(cur, count, unit, onPick){
   const g=el("div","mv-choice"); g.setAttribute("role","group"); g.setAttribute("aria-label","Picture engine");
@@ -3312,7 +3313,8 @@ function walCharCost(cid, part, eng){
   eng=ENG_RANK[eng]?eng:"budget"; const pr=wal.prices||{}, each=pr[eng]||(eng==="gpt"?10:4);
   if(walKidChar(cid)) return { n:each, short:each+" credits", text:"about "+walFmt(each)+" credits" };
   const cp=(pr.character||{})[eng]||({ budget:10, gpt:25, pro:45 })[eng], redos=Number(pr.char_redos!=null?pr.char_redos:1), pk=walPk[cid];
-  if(!pk) return { n:cp, short:cp+" credits", pack:true, text:walFmt(cp)+" credits · includes "+(redos?(redos===1?"1 free redo":redos+" free redos")+" and ":"")+"the character sheet" };
+  // Dec 20 (Hormozi framing): a one-time setup that pays off in every picture after it, with the cents shown so 25 never reads as $25. Spelled "cents": walPrices rewrites any ¢ into credits.
+  if(!pk) return { n:cp, short:cp+" credits, one time", pack:true, text:walFmt(cp)+" credits (about "+cp+" cents), one time", incl:"✓ Includes the first picture, "+(redos?(redos===1?"1 free redo":redos+" free redos")+" and ":"and ")+"the character sheet. ✓ If it doesn't work, every credit comes back." };
   const ok=ENG_RANK[eng]<=(ENG_RANK[pk.engine]||1);
   if(part==="sheet" && pk.sheet_left>0 && ok) return { n:0, short:"included", text:"Included with your character (0 credits)" };
   if(part!=="sheet" && pk.redos_left>0 && ok) return { n:0, short:"free ("+pk.redos_left+" left)", text:"Free redo ("+pk.redos_left+" left, 0 credits)" };
@@ -3900,7 +3902,7 @@ function mkCbBusy(on){ ["cbMakeGo","cbMakeSheet","cbMakeAgain","cbMakeApply"].fo
 let cbEng = { id:null, k:null };
 function cbEngNow(){ const id=cbWho&&cbWho.id; let last=null; try{ last=localStorage.getItem("sos_engine"); }catch(e){} return (cbEng.id===id && cbEng.k) || (cbWho&&cbWho.engine) || (ENG[last]?last:"budget"); }
 function cbEngDraw(){ const b=$("cbEngBox"); if(!b) return; b.innerHTML=""; b.append(engPick(cbEngNow(), 2, "Picture + sheet", k=>{ cbEng={ id:cbWho&&cbWho.id, k }; try{ localStorage.setItem("sos_engine",k); }catch(e){} cbCreateDraw(); walCharDraw(); }));
-  if(walPays() && !walKidChar(cbWho&&cbWho.id)) b.querySelectorAll("button[data-eng]").forEach(x=>{ const t=x.querySelector(".mv-tag"), c=walCharCost(null,"picture",x.dataset.eng); if(t) t.textContent="New character: "+c.short+" (picture, 1 free redo, sheet)"; }); }
+  if(walPays() && !walKidChar(cbWho&&cbWho.id)) b.querySelectorAll("button[data-eng]").forEach(x=>{ const t=x.querySelector(".mv-tag"), c=walCharCost(null,"picture",x.dataset.eng); if(t) t.textContent=c.pack ? "One-time setup: "+c.n+" credits (about "+c.n+" cents) · first picture, 1 free redo and the sheet" : "This character: "+c.short; }); }
 async function mkCbFirst(){
   if(!cbWho){ toast("Tap ✨ Create first."); return; }
   const cid = mkCb.cid = cbWho.id; mkCbBusy(true);
