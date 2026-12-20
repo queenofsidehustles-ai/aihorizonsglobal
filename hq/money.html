@@ -17,6 +17,11 @@ main{max-width:1000px;margin:0 auto;padding:16px}
 .card h2{font-size:16px;margin:0 0 10px}
 .cover{display:flex;gap:14px;align-items:center;flex-wrap:wrap;font-size:16px}
 .cover .big{font-size:22px;font-weight:800}
+.bucket{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+.bucket .box{border:1px solid var(--line);border-radius:14px;padding:12px}
+.bucket .box .lab{font-size:13px;color:var(--soft);text-transform:uppercase;letter-spacing:.04em}
+.bucket .box .val{font-size:26px;font-weight:800;font-variant-numeric:tabular-nums}
+.bucket .box.main{border-color:#c06bd9;background:#fbf3fe}
 .ok{color:var(--good)}.no{color:var(--bad)}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
 .per{border:1px solid var(--line);border-radius:14px;padding:12px}
@@ -47,6 +52,13 @@ form{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 <main>
   <p id="state" class="tiny">Loading…</p>
   <div id="app" hidden>
+    <section class="card">
+      <h2>🪣 Credit bucket</h2>
+      <div class="bucket" id="bucket"></div>
+      <p class="tiny" style="margin:8px 0 0" id="bucketNote"></p>
+      <p class="tiny" style="margin:6px 0 0">The bucket is every credit your kie.ai balance can pay for, minus what members already hold. When someone buys a pack or gets welcome credits, those credits leave the bucket and become theirs. Moving a sale's set-aside into kie.ai puts the same credits back, so paid packs refill themselves. Welcome credits only come out.</p>
+    </section>
+
     <section class="card">
       <h2>Is kie.ai covered?</h2>
       <div class="cover" id="cover"></div>
@@ -130,6 +142,19 @@ async function load(){
     : (kie>=owed ? '<span class="big ok">✅ Covered</span>' : '<span class="big no">⚠️ Top up kie.ai</span>')
       + '<span>kie.ai balance <b>'+usd(kie)+'</b></span><span>Members are owed <b>'+usd(owed)+'</b> ('+num(j.all.credits_owed)+' credits)</span>'
       + (kie>=owed ? '<span class="ok">Spare <b>'+usd(kie-owed)+'</b></span>' : '<span class="no">Add at least <b>'+usd(Math.ceil((owed-kie)/100)*100+1000)+'</b></span>');
+  const st=j.all.settings||{}, mk=Number(st.video_markup)||1, wel=Number(st.welcome_credits)||0, held=Number(j.all.credits_owed)||0;
+  const box=(lab,val,cls)=>'<div class="box'+(cls?" "+cls:"")+'"><div class="lab">'+esc(lab)+'</div><div class="val">'+val+'</div></div>';
+  if(kie==null){
+    $("bucket").innerHTML = box("Credits members hold", num(held));
+    $("bucketNote").textContent = "Couldn't check your kie.ai balance right now, so the bucket can't be counted.";
+  } else {
+    const total=Math.floor(kie*mk), free=total-held;
+    $("bucket").innerHTML = box("In the bucket (not given to anyone)", free>=0 ? '<span class="ok">'+num(free)+'</span>' : '<span class="no">'+num(free)+'</span>', "main")
+      + box("Members hold", num(held)) + box("kie.ai can pay for", num(total));
+    $("bucketNote").innerHTML = free<0
+      ? '<b class="no">The bucket is empty: members hold '+num(-free)+' more credits than kie.ai can pay for. Top up kie.ai.</b>'
+      : (wel>0 && st.welcome_on ? 'Room for about <b>'+num(Math.floor(free/wel))+'</b> more welcome signups ('+num(wel)+' credits each) before you need to top up kie.ai.' : '');
+  }
   const g=$("periods"); g.innerHTML=""; g.append(per("Today", j.today), per("Yesterday", j.yesterday), per("This month", j.month), per("All time", j.all));
   const m=j.all.members||[]; $("members").innerHTML = m.length ? m.map(x=>'<tr><td>'+esc(x.email)+'</td><td class="n">'+usd(x.bought_cents)+'</td><td class="n">'+num(x.got)+'</td><td class="n">'+num(x.used)+'</td><td class="n"><b>'+num(x.balance)+'</b></td></tr>').join("") : '<tr><td colspan="5" class="tiny">No member has opened their credits yet.</td></tr>';
   const em={}; m.forEach(x=>em[x.user_id]=x.email);
