@@ -778,6 +778,7 @@ details.rd-step>summary,details.rd-more>summary{cursor:pointer;min-height:44px;d
     <div class="navlbl biz">SOS HQ · run my business</div>
     <a href="#team" data-view="team" class="biznav"><span class="ic">◈</span>My AI Team</a>
     <a href="#kit" data-view="kit" class="biznav"><span class="ic">▣</span>Team Installer</a>
+    <div class="navlbl dc" id="dcHeading">Dream Cast · learn &amp; create</div>
     <a href="#keys" data-keys class="dcnav" id="navKeys" hidden><span class="ic">🔑</span>My keys<small id="keysNavSt"></small></a>
     <div class="navlbl dc">Create</div>
     <a href="#cast" data-view="cast" data-views="cast builder" class="dcnav"><span class="ic">🎭</span>My cast</a>
@@ -789,7 +790,7 @@ details.rd-step>summary,details.rd-more>summary{cursor:pointer;min-height:44px;d
     <a href="#products" data-view="products" data-views="products viral" class="dcnav"><span class="ic">🔥</span>Trends</a>
     <a href="#myproducts" data-view="myproducts" class="dcnav"><span class="ic">📦</span>My Products</a>
     <div class="navlbl" id="navHelp">Help &amp; extras</div>
-    <a href="#community" data-view="community" data-views="community classroom"><span class="ic">💬</span>Community &amp; Classroom</a>
+    <a href="#community" data-view="community"><span class="ic">💬</span>Community</a>
     <a href="#help" data-view="help"><span class="ic">?</span>Help desk</a>
     <a href="#classroom" data-view="classroom" class="dcextra"><span class="ic">🎓</span>Classroom</a>
     <a href="#dckit" data-view="dckit" class="dcextra"><span class="ic">🔌</span>Connect ChatGPT &amp; Claude</a>
@@ -2137,6 +2138,7 @@ function viewApply(){
   const bt=document.querySelector(".brand .t"); if(bt) bt.textContent = hqView==="dc" ? "DREAM CAST" : "SOS HQ"; document.title = hqView==="dc" ? "Dream Cast Studio" : "SOS HQ";
   const stx=$("statusText"); if(stx && !$("app").hidden) stx.textContent = hqView==="dc" ? "STUDIO OPEN" : "COMMAND DECK ONLINE";
   const nav=$("nav"), biz=nav.querySelector(".navlbl.biz"), anchor=$("navHelp");
+  $("dcHeading").hidden = hqView!=="both";
   const dcNodes=[...nav.querySelectorAll(".navlbl.dc, a.dcnav")], bizNodes=[biz, ...nav.querySelectorAll("a.biznav")];
   [...(hqView==="biz" ? bizNodes : dcNodes), ...(hqView==="biz" ? dcNodes : bizNodes)].forEach(n=>{ if(n) nav.insertBefore(n, anchor); });
   $("homeDoors").hidden = $("homeDoorsNote").hidden = hqView==="dc" || hqView==="biz";
@@ -7214,7 +7216,7 @@ boot();
 })();
 </script>
 <nav class="dcbar" id="dcBar" aria-label="Quick links">
-  <a href="#community" data-v="community classroom"><span class="bi">💬</span>Community</a>
+  <a href="#community" data-v="community"><span class="bi">💬</span>Community</a>
   <a href="#keys" data-v="keys" data-keys id="barKeys"><span class="bi">🔑</span>Keys</a>
   <a href="#cast" data-v="cast builder"><span class="bi">🎭</span>My cast</a>
   <a href="#ready" data-v="ready"><span class="bi">✨</span>Tap&amp;Go</a>
