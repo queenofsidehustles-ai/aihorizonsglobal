@@ -5,7 +5,7 @@
 //   settings (host login)  {picture_markup?, video_markup?, welcome_credits?, welcome_on?, enabled?, low_alert_cents?} → change them
 //   daily    (x-cron-key)  → yesterday's report: texts Monica the short version and saves the full one in credit_reports
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
-import { settings as creditSettings, watchPool } from "../_shared/wallet.ts";
+import { settings as creditSettings, price, watchPool } from "../_shared/wallet.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
 const db = createClient(URL_, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
@@ -71,7 +71,17 @@ Deno.serve(async (req) => {
     try {
       const { data: st } = await db.from("credit_ledger").select("what,note,kie_credits,credits").eq("kind", "settle").gte("created_at", new Date(Date.now() - 7 * 86400000).toISOString());
       const rows = (st || []) as { what: string; note: string; kie_credits: number | null; credits: number }[];
-      const capped = rows.filter((r) => { const m = /Charged (\d+) of (\d+) held/.exec(r.note || ""); return m && m[1] === m[2] && Number(r.credits) === 0 && r.kie_credits != null && !/^New character/.test(r.what || ""); });
+      // Settlement credits are the unused hold returned, not the amount paid.
+      // Dramatina holds its fixed price, so consuming the hold alone is expected.
+      const capped = rows.filter((r) => {
+        const m = /Charged (\d+) of (\d+) held/.exec(r.note || "");
+        if (!m || Number(m[1]) <= 0 || m[1] !== m[2] || Number(r.credits) !== 0 ||
+            r.kie_credits == null || /^New character/.test(r.what || "")) return false;
+        if (/^Dramatina video:/.test(r.what || "")) {
+          return !cs || price(cs, "video", Number(r.kie_credits)) > Number(m[1]);
+        }
+        return true;
+      });
       const veo = rows.filter((r) => /Veo/.test(r.what || "") && Number(r.kie_credits) > 0).map((r) => Number(r.kie_credits));
       const avg = veo.length ? veo.reduce((t, n) => t + n, 0) / veo.length : 0;
       if (capped.length) watch += ` ⚠️ Kie charged more than expected on ${capped.length} thing${capped.length == 1 ? "" : "s"} this week (${[...new Set(capped.map((r) => r.what))].slice(0, 3).join(", ")}). Kie may have raised prices: raise the markup on the Money page.`;
