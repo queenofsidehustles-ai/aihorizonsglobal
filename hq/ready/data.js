@@ -798,7 +798,7 @@ list: [
   ends:["Opens both eyes, claps once and beams at the camera.","Steals a bit of frosting with one finger, tastes it and laughs at the camera.","Places one hand on the heart, touched, and smiles at the camera."],
   s:"quiet restaurant, plate on the table, one soft breath",
   ex:["r:birthday-dinner"] },
-{ id:"christmas-tree", t:"Trim the Tree", e:"🎄", c:"hol",
+{ id:"christmas-tree", season:"xmas", t:"Trim the Tree", e:"🎄", c:"hol",
   men:["festive"],
   looks:[["red off-shoulder cable-knit sweater, cream satin wide-leg trousers, gold statement earrings, gold heels","forest green velvet wrap top and matching wide-leg pants, gold belt, gold drop earrings","cream chunky knit sweater dress with balloon sleeves, red over-the-knee socks, gold hoops"]],
   settings:["a cozy living room with one tall green tree and a fireplace","a white living room with one tall green tree, gold ornaments and snow outside the window","a warm apartment with one full green tree, red and gold ornaments and city lights outside"],
@@ -806,7 +806,7 @@ list: [
   shots:["Opens a plain box of ornaments, face glowing.","Close-up: one hand hangs a gold ornament on a green branch.","Reaches up on tiptoe and places a star on top of the tree.","Steps back as the tree lights glow on, light dancing on the face."],
   ends:["Hugs both arms, looks at the tree, then smiles at the camera.","Holds a mug of cocoa, breathes in the steam and smiles at the camera.","Puts an ornament on one ear like an earring and laughs."],
   s:"fire crackling, ornaments clinking, a soft wow" },
-{ id:"gift-wrapping", t:"Wrapping Gifts", e:"🎀", c:"hol",
+{ id:"gift-wrapping", season:"xmas", t:"Wrapping Gifts", e:"🎀", c:"hol",
   men:["sleep"],
   looks:[["red and white striped satin button pajama shirt and matching long pants, gold hoops","forest green satin pajama shirt with gold piping and matching long pants, gold hoops","cream satin pajama shirt with red piping and feather-trim cuffs, matching long pants"]],
   settings:["a living room floor beside one lit green tree, rolls of plain paper, ribbon and plain boxes","a big cozy bed covered in rolls of plain paper, ribbon and plain boxes, string lights on the wall","a kitchen table with rolls of plain paper, ribbon, plain boxes and a plate of cookies"],
@@ -839,7 +839,7 @@ list: [
   shots:["Opens the front door, looks down and gasps.","Close-up: hands lift a big bouquet of red roses wrapped in plain paper.","Buries the face in the roses and breathes in, eyes closed.","Close-up: opens a plain red box of chocolates and picks one, so carefully."],
   ends:["Bites the chocolate, eyes closed, then smiles at the camera.","Hugs the roses and twirls once, laughing.","Holds one rose out to the camera with a shy smile."],
   s:"door opening, paper rustling, a happy sigh" },
-{ id:"holiday-glam", t:"Holiday Glam", e:"✨", c:"hol", d:"Dressed up beside the tree or at the Christmas party. Sparkle season.",
+{ id:"holiday-glam", season:"xmas", t:"Holiday Glam", e:"✨", c:"hol", d:"Dressed up beside the tree or at the Christmas party. Sparkle season.",
   wear:["evening"], men:["evening"],
   settings:["a gilded ballroom with one tall white-flocked Christmas tree and chandeliers","a cocktail lounge with gold garland and twinkle lights, friends far back and out of focus","a penthouse with one tall decorated Christmas tree and city lights in the windows"],
   time:"evening", light:"festive", cam:"film", mood:"party",
@@ -847,7 +847,7 @@ list: [
   ends:["Glances back over one shoulder and smiles.","Raises the glass to the camera and winks.","Looks up at the lights, then at the camera, glowing."],
   s:"soft party murmur, a gentle clink",
   ex:["v:christmas","v:party","m:be838719"] },
-{ id:"cozy-christmas", t:"Cozy Christmas", e:"🎁", c:"hol", d:"Gifts, cocoa and a crackling fire. Christmas morning or Christmas Eve.",
+{ id:"cozy-christmas", season:"xmas", t:"Cozy Christmas", e:"🎁", c:"hol", d:"Gifts, cocoa and a crackling fire. Christmas morning or Christmas Eve.",
   wear:["sleep"], men:["sleep"],
   settings:["a living room with one decorated tree, wrapped gifts on a cream rug and snow outside the window","a living room with a stone fire, red stockings and a green velvet sofa","a small cabin with a wood stove, one little tree and a plaid blanket"],
   time:"any", light:"festive", cam:"phone", mood:"cozy",
@@ -863,7 +863,7 @@ list: [
   ends:["Swings the bags and looks back over one shoulder.","Looks up at the falling snow and laughs.","Walks on, then turns and waves to the camera."],
   s:"soft city sounds, snow crunching, faint bells",
   ex:["v:snowy","m:5579c724","m:d11bda42","m:2cd3a464","m:1a5b7b54","m:2cb86955","m:0cf6379c","m:127f771e"] },
-{ id:"christmas-cookies", t:"Christmas Cookies", e:"🍪", c:"hol", d:"Flour, frosting and fresh cookies from the oven.",
+{ id:"christmas-cookies", season:"xmas", t:"Christmas Cookies", e:"🍪", c:"hol", d:"Flour, frosting and fresh cookies from the oven.",
   wear:["festive"], men:["festive"],
   settings:["a kitchen with green garland and candles, one wooden board and a tray of star cookies","a farmhouse kitchen with red berries on the table, one rolling pin and a tray of tree cookies","a white kitchen with twinkle lights on the shelf, one mixing bowl and a tray of round cookies"],
   time:"any", light:"festive", cam:"table", mood:"cozy",
@@ -1021,3 +1021,5 @@ list: [
   s:"quick footsteps, cushions thumping, a knock at the door",
   ex:["v:ad-dazzle"] }
 ]};
+// Seasonal templates (Dec 20 2026): Christmas ones show from Nov 1 to Dec 26 only, everywhere (Tap & Go, Dramatina, Home).
+(function(){ const d=new Date(), m=d.getMonth()+1, xmas=m===11||(m===12&&d.getDate()<=26); window.READY.list=window.READY.list.filter(t=>t.season!=="xmas"||xmas); })();

@@ -178,6 +178,41 @@ function namedIn(command: string, chars: { id: string; name: string }[], unfinis
   if (names.length === 1 && firsts.length > 1) { const l = firsts.slice(0, 5).map((c) => c.name); return { ask: `Which one do you mean: ${l.slice(0, -1).join(", ")} or ${l[l.length - 1]}?` }; }
   return {};
 }
+// TWIN EXTRA PHOTOS (Dec 20 2026): up to 2 more real photos (another angle, smiling) next to her main photo, so the
+// AI sees her face from more than one side and changes don't drift. Kept in twin-more/, sent with every twin picture.
+const twinMorePath = (uid: string, cid: string, n: number) => `${uid}/twin-more/${cid}-${n}`;
+async function twinMore(uid: string, cid: string): Promise<string[]> {
+  const out: string[] = [];
+  for (const n of [2, 3]) { const u = await signed("scene-pictures", twinMorePath(uid, cid, n)); if (u) out.push(u); }
+  return out;
+}
+const twinMoreWords = (name: string, n: number) => n ? `\nThe ${n === 1 ? "next attached picture is another real photo" : `next ${n} attached pictures are more real photos`} of ${name} from other angles. Use them with the first photo for ${name}'s likeness only (face, skin, hair), never for clothes, pose or background.` : "";
+
+// TALKING CLIP (Dec 20 2026, the UGC masterclass method): WHAT she says, HOW she says it, WHAT her face and body do,
+// on a timeline matched to the words, with a locked camera. Built here from the writer's fields so it is never thin.
+type Talk = { line: string; voice: { accent?: string; tone?: string; pace?: string; emotion?: string }; beats: { t: string; do: string }[]; hold?: string; cta?: boolean };
+function talkOf(v: unknown): Talk | null {
+  const t = v as Record<string, unknown> | null; if (!t || typeof t !== "object") return null;
+  const line = clip(t.line, 400).replace(/"/g, "'").trim(); if (line.split(/\s+/).length < 3) return null;
+  const vo = (t.voice || {}) as Record<string, unknown>;
+  const beats = (Array.isArray(t.beats) ? t.beats : []).slice(0, 6).map((b: Record<string, unknown>) => ({ t: clip(b?.t, 12), do: clip(b?.do, 200) })).filter((b) => b.t && b.do);
+  return { line, voice: { accent: clip(vo.accent, 40), tone: clip(vo.tone, 60), pace: clip(vo.pace, 40), emotion: clip(vo.emotion, 60) }, beats, hold: clip(t.hold, 200), cta: t.cta === true };
+}
+function talkPrompt(t: Talk, man: boolean, product: boolean, face: string): string {
+  const her = man ? "his" : "her", she = man ? "he" : "she", v = t.voice;
+  const voice = [`a ${man ? "man" : "woman"}'s natural voice`, v.accent ? `${v.accent} accent` : "", v.tone ? `${v.tone} tone` : "", v.pace ? `${v.pace} pace` : "", v.emotion ? `feeling ${v.emotion}` : ""].filter(Boolean).join(", ");
+  return [
+    "Vertical 9:16 talking-to-camera video, starting from this exact picture. One continuous take, filmed like a real person talking to their phone.",
+    `WHAT ${she.toUpperCase()} SAYS (these exact words, nothing added, nothing left out): "${t.line}"`,
+    `HOW ${she.toUpperCase()} SAYS IT: ${voice}. Real, relaxed speech with small natural pauses, not an announcer. Precise lip-sync: ${her} lips match every word.`,
+    t.beats.length ? `TIMELINE, matched to the words: ${t.beats.map((b) => `${b.t}: ${b.do}`).join(" ")}` : "",
+    `FACE AND BODY: eye contact with the camera most of the time, natural blinking, a real smile when it fits the words. Small natural hand gestures only.${product ? ` ${t.hold || "Hold the product naturally at chest height with the label toward the camera; don't swing, tilt or wave it."} There is exactly ONE of the product, and it never changes shape, color or label.` : ""}${t.cta ? ` This is the call to action: ${she} says it straight to the camera with warm confidence.` : ""}`,
+    "CAMERA: completely still, locked off on a tripod, the same framing as the first frame the whole time. No zoom, no push-in, no pan, no tilt, no cuts, no shake.",
+    `CONTINUITY: the same person, face, hair, outfit, makeup, place and light from the first frame to the last.${face ? ` ${man ? "His" : "Her"} face is always this face: ${face}` : ""}`,
+    "DON'T: no zooming or camera moves, no cuts, no exaggerated gestures, no stiff or robotic acting, no product morphing, no extra fingers (five on each hand), no extra people, no captions, subtitles or text on screen, no music.",
+  ].filter(Boolean).join("\n");
+}
+
 // The product read-back saved on a product by spot-ideas: the details she saw, at most 6 short lines.
 function keepOf(p: { ideas?: unknown } | null | undefined): string[] {
   const k = (p?.ideas as { keep?: unknown } | null)?.keep;
@@ -333,6 +368,18 @@ Deno.serve(async (req) => {
     if (up.error) return out({ error: "Couldn't save it. Tap again." });
     const { error } = await db.from("characters").update({ face_path: path, updated_at: new Date().toISOString() }).eq("id", cid).eq("user_id", uid);
     return out(error ? { error: "Couldn't save it. Tap again." } : { ok: true });
+  }
+
+  // ---- upload_twin_more {character_id, image, n: 2|3}: another real photo of her for a twin (another angle, smiling). Free. ----
+  if (a.action === "upload_twin_more") {
+    const cid = String(a.character_id || ""), n = Number(a.n);
+    if (!UUID.test(cid) || ![2, 3].includes(n)) return out({ error: "Pick a character first." }, 400);
+    const { data: c } = await db.from("characters").select("id,lock").eq("id", cid).eq("user_id", uid).maybeSingle();
+    if (!c) return out({ error: "I couldn't find that character." }, 404);
+    if (await kidChar(uid, c)) return out({ error: KIDS_WHY.photo }, 400);
+    const pic = dataPic(a.image, 5000, "photo"); if ("error" in pic) return out({ error: pic.error }, 400);
+    const up = await db.storage.from("scene-pictures").upload(twinMorePath(uid, cid, n), pic.buf, { upsert: true, contentType: pic.type });
+    return out(up.error ? { error: "Couldn't save it. Tap again." } : { ok: true });
   }
 
   // ---- upload_ref: the starting picture for a character made "From a picture" (one per character, replaced each time) ----
@@ -740,6 +787,7 @@ ${JSON.stringify(PICKS)}`}`;
     // Dramatina's one-sentence video: this job is covered by the price already held under her run (looks up to 3, the video and one redo).
     let runId = "", runPlan: AgentPlan | null = null;
     let keepNotes: string[] = []; // the product read-back she was shown (spot-ideas), added to the prompt
+    let twinNote = ""; // a twin's extra photos, explained in the scene prompt
     if (a.run_id) {
       if (!UUID.test(String(a.run_id)) || !["outfit", "ready"].includes(mode) || !payCredits) return out({ error: "That Dramatina plan can't make this. Ask her again." }, 400);
       const { data: run } = await db.from("dramatina_runs").select("id,status,plan").eq("id", String(a.run_id)).eq("user_id", uid).maybeSingle();
@@ -795,7 +843,11 @@ ${JSON.stringify(PICKS)}`}`;
       const veo = a.engine === "veo", talk = a.engine === "seedance_sound";
       const want = Number(a.seconds); const secs = Number.isFinite(want) && want > 0 ? Math.max(4, Math.min(15, Math.round(want))) : (talk ? 8 : 5); // Seedance 2 Mini takes 4 to 15 seconds
       const asmr = clip(a.asmr, 160);
-      prompt = noChar ? productMove(clip(a.motion, 600), veo || talk, asmr) : kid ? kidMove(clip(a.motion, 600), veo || talk) : movePrompt(isMan(c.lock) ? "The man" : "The woman", clip(a.motion, 600), veo || talk, asmr, faceWords(c.lock));
+      const said = !noChar && !kid && (veo || talk) ? talkOf(a.talk) : null; // a talking ad clip (UGC Brief)
+      prompt = said ? talkPrompt(said, isMan(c.lock), !!a.talk_product, faceWords(c.lock))
+        : noChar ? productMove(clip(a.motion, 600), veo || talk, asmr) : kid ? kidMove(clip(a.motion, 600), veo || talk) : movePrompt(isMan(c.lock) ? "The man" : "The woman", clip(a.motion, 600), veo || talk, asmr, faceWords(c.lock));
+      // Any clip where she speaks a line keeps a still camera too (the old UGC montage said "push-in").
+      if (!said && (veo || talk) && /\bsays\s+["“']/i.test(clip(a.motion, 600))) prompt += " CAMERA: completely still, the same framing as the first frame, no zoom, no push-in, no pan, no tilt, no cuts. Precise lip-sync on every word.";
       model = veo ? MOVE_VEO : MOVE_LITE;
       // FACE LOCK: a character's clip starts AND ends on her real picture, so the engine has to bring back her
       // exact face and body. It can't drift into someone else, whatever the move. (a.free_end turns it off.)
@@ -875,9 +927,11 @@ ${JSON.stringify(PICKS)}`}`;
     } else if (mode === "try_on") {
       model = a.quality === "gpt" ? GPT_TEXT : TEXT_MODEL; prompt = kid ? kidTryOn(c) : tryOnPrompt(c);
       if (kid) job.category = "kid"; // made from words only, never from a photo
-      else if (isTwin(c)) { // made from her own photo, not from words
+      else if (isTwin(c)) { // made from her own photos, not from words
         const u = await signed("scene-pictures", c.face_path!); if (!u) return out({ error: "Couldn't reach your photo. Tap again." });
-        images = [u]; model = a.quality === "gpt" ? GPT_MODEL : EDIT_MODEL;
+        const more = await twinMore(uid, c.id); images = [u, ...more]; model = a.quality === "gpt" ? GPT_MODEL : EDIT_MODEL;
+        // Not a photocopy (Dec 20 2026): a brand-new portrait of the same person. Only the face comes from the photos.
+        prompt = prompt.replaceAll("attached photo", "attached photos") + twinMoreWords(c.name, more.length) + `\n\nThis is a NEW photo, not a copy of the uploaded one: a new pose, the outfit, background and light written above, and a fresh camera framing. Do not copy the uploaded photo's pose, framing, clothes, background or lighting. Only ${pron(c).his} face, skin, hair and build come from the photos.`;
       } else if (String(c.start_prompt || "").startsWith(START_MARK)) { // made from the picture she started with
         const u = await signed("scene-pictures", refPath(uid, c.id)); if (!u) return out({ error: "Upload your starting picture again in part A, then tap Create." });
         images = [u]; model = a.quality === "gpt" ? GPT_MODEL : EDIT_MODEL;
@@ -900,7 +954,7 @@ ${JSON.stringify(PICKS)}`}`;
       else { prompt = (kid ? kidSheet(c) : sheetPrompt(c)) + (changes ? `\n${isMan(c.lock) ? "His" : "Her"} look includes these changes: ${changes}.` : ""); ratio = "16:9"; }
       if (brought) prompt += `\nThe attached picture may show ${c.name} dressed up. Leave out any hat, necklace, bracelet, watch and big earrings from it, so every later outfit can bring its own. Small plain stud earrings are fine.`;
       if (kid) job.category = "kid";
-      else if (isTwin(c)) { const f = await signed("scene-pictures", c.face_path!); if (f) { images.push(f); prompt = prompt.replaceAll("attached picture", "first attached picture") + twinRef(c) + (changes ? ` The only differences from the photo are the changes asked for: ${changes}.` : ""); } }
+      else if (isTwin(c)) { const f = await signed("scene-pictures", c.face_path!); if (f) { images.push(f); prompt = prompt.replaceAll("attached picture", "first attached picture") + twinRef(c) + (changes ? ` The only differences from the photo are the changes asked for: ${changes}.` : ""); const more = await twinMore(uid, c.id); if (more.length) { images.push(...more); prompt += twinMoreWords(c.name, more.length); } } }
     } else {
       let f: string | null = null;
       if (!noChar) {
@@ -912,6 +966,7 @@ ${JSON.stringify(PICKS)}`}`;
         }
         f = c.face_path && (!kid || c.face_path.includes("/tryon/")) ? await signed("scene-pictures", c.face_path) : null;
         images = f ? [f, u] : [u];
+        if (isTwin(c) && f) { const more = await twinMore(uid, c.id); if (more.length) { images.push(...more); twinNote = twinMoreWords(c.name, more.length); } }
       }
       // A product video: the real product picture goes last, so the product looks exactly right.
       let prod: string | null = null;
@@ -950,13 +1005,13 @@ ${JSON.stringify(PICKS)}`}`;
       }
       // Fixing a scene: the picture they already have goes last, and only what they asked for changes.
       const fix = clip(a.fix, 600); let fixOf = "";
-      if (fix && !noChar && !prod && !outfit) {
+      if (fix && !noChar) {
         if (!UUID.test(String(a.source_job))) return out({ error: "I couldn't find the picture to fix. Start a new one." }, 400);
         const { data: old } = await db.from("make_jobs").select("result_path").eq("id", String(a.source_job)).eq("user_id", uid).eq("character_id", c.id).eq("mode", "scene").eq("status", "done").maybeSingle();
         const ou = old?.result_path ? await signed("scene-pictures", old.result_path) : null;
         if (!ou) return out({ error: "I couldn't reach the picture to fix. Tap again." });
         images.push(ou);
-        fixOf = `\n\nTHE LAST attached picture is the version we have now. Make the same picture again: same place, framing, pose, light and clothes. Change ONLY this: ${fix}. If this change disagrees with the scene above, follow the change.`;
+        fixOf = `\n\nTHE LAST attached picture is the version we have now. Make the same picture again: same place, framing, pose, light and clothes${prod ? ", and the same product in the same hand" : ""}. Change ONLY this: ${fix}. If this change disagrees with the scene above, follow the change.`;
       }
       if (a.quality === "pro") model = trial ? GPT_MODEL : PRO_MODEL; // free pictures stay on the everyday engines
       if (a.quality === "gpt") model = GPT_MODEL;
@@ -970,7 +1025,11 @@ ${JSON.stringify(PICKS)}`}`;
         : kid ? kidScene(c, scene, !!f)
         : `${refLock(c, !!f)}\n\nSCENE: ${scene}. Fill in natural, believable details (setting, light, pose, expression) that fit this scene.${model === GPT_MODEL ? `\n\nThe attached pictures of ${c.name} are the truth. If the written description disagrees with them (face shape, skin tone, age, hair), follow the pictures.` : ""}${fixWords ? "" : `\n\n${finishWords(look.fin, c.name, pron(c).his, isMan(c.lock), false)}`}${prod ? "\n\nTHE PRODUCT: the last attached picture is the real product. Show this exact product: same shape, colors, label, logo and packaging. Do not change, redesign or invent the product or the words on it. Show exactly ONE of it, in her hand or hands: never a second copy anywhere in the picture. The only words in the picture are the ones printed on the real product: no captions, titles, stickers, TikTok-style text boxes or overlays, even if the scene mentions TikTok or a review." : ""}\n\n${await avoidText()}`;
       if (outfit) prompt += `\n\nTHE OUTFIT: the LAST attached picture shows clothes ${c.name} should wear. Dress ${c.name} in exactly this outfit: same pieces, style, colors, pattern, fabric and fit, and the same shoes and accessories if they show. Use that picture ONLY for the clothes. Never copy the face, hair, skin, body or identity of anyone in it, and never copy its background or pose. ${c.name}'s face and body come only from ${c.name}'s own pictures. Leave out any logos, brand names, text or watermarks from it.`;
-      prompt += fixOf;
+      // With a fix, the picture being fixed is last, so the product or outfit picture is the one before it.
+      if (fixOf && (prod || outfit)) prompt = prompt.replace("the last attached picture is the real product", "the second-to-last attached picture is the real product").replace("THE OUTFIT: the LAST attached picture", "THE OUTFIT: the second-to-last attached picture");
+      // Brand deal (Dec 20 2026): a paid brand deal may show the brand's own logo from their outfit photo. Off by default (TikTok Shop).
+      if (outfit && a.brand_deal === true) prompt = prompt.replace("Leave out any logos, brand names, text or watermarks from it.", "This is a paid brand deal: keep the brand's own logo exactly as it appears on these clothes. No other brands, text or watermarks.");
+      prompt += fixOf + twinNote;
       // Two of her characters in one picture (Viral Drops "Who else is in it?"): both faces and sheets go along, in order.
       const coId = String(a.co_id || "");
       if (UUID.test(coId) && coId !== c.id && !noChar && !kid && !prod && !fixOf) {
