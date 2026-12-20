@@ -42,7 +42,7 @@ For a reel, first decide the mode:
 - "product" when they want to show, promote, review or sell a product (theirs, a trending one, a TikTok Shop item, one they just added). The product is the star.
 - "lifestyle" when it's a moment of her life with nothing to sell.
 Then:
-- character_id: the character they named. If they named none, pick the one that fits best. Never invent ids.
+- character_id: the character they named (if the lists have named_in_request, it is that one). If they named none, pick the one that fits best. If they named someone who is not in the list, use kind "ask" and say you can't find that name in their cast. Never swap in a different character with a similar name. Never invent ids.
 - template_id: the Tap & Go video that best fits what they asked. Men can only use videos with men:true.
 - Products:
   - If they ask for a trending, hot or best-selling product, pick product_source "hot" and the best fitting hot product (fashion requests: a clothing, shoe, bag or jewelry product).

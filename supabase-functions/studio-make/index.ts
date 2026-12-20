@@ -160,6 +160,24 @@ const kieWhy = (code: number, msg: string) =>
   : "kie.ai couldn't make it this time. Tap again.";
 
 // A cartoon kid: their look says so, or they were made as one (so rewriting the words can't turn them into a realistic person).
+// Which of her characters she named in her request. Whole names first (longest wins, so "Nia Brooks" beats "Nia"),
+// then a first name that only one character has. Two with that first name: ask which one. A name with no sheet yet: say so.
+type Named = { star?: { id: string; name: string }; ask?: string };
+function namedIn(command: string, chars: { id: string; name: string }[], unfinished: { name: string }[]): Named {
+  const norm = (t: string) => " " + String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[’‘]/g, "'").replace(/[^a-z0-9' -]+/g, " ").replace(/-/g, " ").replace(/\s+/g, " ").trim() + " ";
+  const cmd = norm(command), at = (n: string) => cmd.indexOf(" " + norm(n).trim() + " ");
+  const whole = chars.filter((c) => norm(c.name).trim().length > 1 && at(c.name) >= 0);
+  const best = whole.filter((c) => !whole.some((o) => o !== c && norm(o.name).includes(norm(c.name)))).sort((a, b) => at(a.name) - at(b.name));
+  if (best.length) return { star: best[0] };
+  const half = unfinished.find((c) => norm(c.name).trim().length > 1 && at(c.name) >= 0);
+  if (half) return { ask: `${half.name} doesn't have a character sheet yet. Open My cast, finish ${half.name}, then ask me again.` };
+  const first = (n: string) => norm(n).trim().split(" ")[0];
+  const firsts = chars.filter((c) => first(c.name).length > 2 && cmd.includes(" " + first(c.name) + " "));
+  const names = [...new Set(firsts.map((c) => first(c.name)))];
+  if (names.length === 1 && firsts.length === 1) return { star: firsts[0] };
+  if (names.length === 1 && firsts.length > 1) { const l = firsts.slice(0, 5).map((c) => c.name); return { ask: `Which one do you mean: ${l.slice(0, -1).join(", ")} or ${l[l.length - 1]}?` }; }
+  return {};
+}
 // The product read-back saved on a product by spot-ideas: the details she saw, at most 6 short lines.
 function keepOf(p: { ideas?: unknown } | null | undefined): string[] {
   const k = (p?.ideas as { keep?: unknown } | null)?.keep;
@@ -426,7 +444,8 @@ Deno.serve(async (req) => {
       if (!AKEY) return out({ error: "Dramatina is being set up. Try again soon." });
       const command = clip(a.command, 600); if (command.length < 3) return out({ error: "Tell Dramatina what you'd like to make." }, 400);
       const cat = (a.catalog && typeof a.catalog === "object" ? a.catalog : {}) as Record<string, unknown>;
-      const { data: mine } = await db.from("characters").select("id,name,lock,sheet_path,face_path").eq("user_id", uid).limit(60);
+      // Her whole cast, newest first (was a 60-character limit in no order, so newer characters never reached Dramatina, Dec 20 2026).
+      const { data: mine } = await db.from("characters").select("id,name,lock,sheet_path,face_path").eq("user_id", uid).order("created_at", { ascending: false }).limit(500);
       const ready = (mine || []).filter((c) => c.sheet_path && !isKid(c.lock || ""));
       const chars = ready.map((c) => ({ id: c.id, name: c.name, man: isMan(c.lock || "") }));
       const { data: prods } = await db.from("my_products").select("id,title,image_path").eq("user_id", uid).not("image_path", "is", null).order("created_at", { ascending: false }).limit(20);
@@ -434,6 +453,10 @@ Deno.serve(async (req) => {
       const catalog = { characters: chars, tap_and_go: Array.isArray(cat.templates) ? cat.templates.slice(0, 200) : [], closet: Array.isArray(cat.closet) ? cat.closet.slice(0, 200) : [],
         my_products: (prods || []).map((p) => ({ id: p.id, title: clip(p.title, 80) })), hot_products: (hot || []).map((h) => ({ id: String(h.id), category: h.category, rank: h.rank, title: clip(h.title, 90), growth_pct: h.growth_pct })) };
       if (!chars.length) return out({ ok: true, plan: { kind: "ask", say: "Let's make your first character together. Once they have a character sheet, I can make whole videos for you." }, no_chars: true });
+      // The name she says is matched here, so Dramatina can't swap in a look-alike (Anthony became Kojo, Nia Brooks became Nia Boateng).
+      const named = namedIn(command, chars, (mine || []).filter((c) => !c.sheet_path && !isKid(c.lock || "")));
+      if (named.ask) return out({ ok: true, plan: { kind: "ask", say: named.ask } });
+      if (named.star) (catalog as Record<string, unknown>).named_in_request = named.star.name;
       // A product she just added with the 📎 button: Dramatina sees its picture, and it's the one she means.
       const fresh = UUID.test(String(a.new_product_id || "")) ? (prods || []).find((x) => x.id === String(a.new_product_id)) : null;
       if (fresh) (catalog.my_products as Record<string, unknown>[]).forEach((x) => { if (x.id === fresh.id) x.just_added = true; });
@@ -441,7 +464,8 @@ Deno.serve(async (req) => {
       const r = await agentPlan(AKEY, command, catalog, freshPic); await usage("agent_plan", r.ok ? r.usage : undefined);
       if (!r.ok) return out({ error: r.why });
       const p = r.plan;
-      if (p.kind !== "ask" && !chars.some((c) => c.id === p.character_id)) p.character_id = chars[0].id;
+      if (named.star && p.kind !== "ask") p.character_id = named.star.id; // the one she named, always
+      if (p.kind !== "ask" && !chars.some((c) => c.id === p.character_id)) { p.kind = "ask"; p.character_id = ""; p.say = "Which character should star? Say their name just as it's written in My cast."; }
       if (p.product_source === "mine" && !(prods || []).some((x) => x.id === p.product_id)) { p.product_source = "none"; p.product_id = ""; }
       if (p.product_source === "hot" && !(hot || []).some((x) => String(x.id) === p.product_id)) { p.product_source = "none"; p.product_id = ""; }
       if (fresh && p.kind === "reel" && p.product_source === "none") { p.product_source = "mine"; p.product_id = fresh.id; }
