@@ -429,13 +429,14 @@ const SERIES = {
     eps:[["Day One",M+"three-outfits.jpg","Three outfits, one big decision: what to wear to the bank meeting."],["Coffee and Plans",M+"coffee-run.jpg","The plan goes on a napkin over an iced latte."],["Launch Night",M+"new-years-eve.jpg","Rooftop launch party. Will anyone show up?"],["The Doubters",D+"drama-brunch2.jpg","Not every friend is happy for her."],["Day Thirty",M+"birthday-dinner.jpg","A dinner to celebrate the first 100 orders."]]}
 };
 const PLACE_LINE = {"Rooftop brunch":"one rooftop brunch","Beach villa":"one beach villa weekend","The city at night":"one night out in the city"};
+const PLACE_AT = {"Rooftop brunch":"a rooftop brunch","Beach villa":"a beach villa","The city at night":"the city at night"};
 $("#stGo").onclick = async () => {
   const s = SERIES[picked("genre")] || SERIES["Friendship drama"]; const n = picked("eps").startsWith("5") ? 5 : 3;
   const where = picked("where"), line = s.line.replace("{place}", PLACE_LINE[where] || "one weekend");
   const b=$("#stGo"); busy(b,true);
   await making($("#stOut"), ["Picking the cast…","Writing the story…","Breaking it into episodes…","Writing each scene's video prompt…"], 3000);
   busy(b,false);
-  $("#stOut").innerHTML = '<div class="panel"><span class="badge">SAMPLE SERIES</span><h2 style="margin:8px 0 2px">'+esc(s.name)+'</h2><p style="margin:0 0 6px">'+esc(line)+'</p><p class="tiny">Set at: '+esc(where.toLowerCase())+' · '+n+' episodes · Starring Nia and friends</p><p class="demo-note">This is a ready-made sample, so the pictures stay the same. In the studio, your series is written fresh for '+esc(picked("genre").toLowerCase())+' at '+esc(where.toLowerCase())+', with the number of episodes you pick.</p>'+
+  $("#stOut").innerHTML = '<div class="panel"><span class="badge">SAMPLE SERIES</span><h2 style="margin:8px 0 2px">'+esc(s.name)+'</h2><p style="margin:0 0 6px">'+esc(line)+'</p><p class="tiny">Set at: '+esc(where.toLowerCase())+' · '+n+' episodes · Starring Nia and friends</p><p class="demo-note">This is a ready-made sample, so the pictures stay the same. In the studio, your series is written fresh for '+esc(picked("genre").toLowerCase())+' set at '+esc(PLACE_AT[where]||where.toLowerCase())+', with the number of episodes you pick.</p>'+
     s.eps.slice(0,n).map((e,i)=>'<div class="ep"><img src="'+e[1]+'" alt="" loading="lazy"><div><b>Episode '+(i+1)+': '+esc(e[0])+'</b><p style="margin:2px 0 6px">'+esc(e[2])+'</p><button class="btn ghost sm" data-prompt="'+esc(e[0])+'">Copy video prompt</button></div></div>').join("")+
     '<div class="tina"><div class="av">💁🏾‍♀️</div><p><b>Dramatina:</b> Every episode comes with ready-to-paste video prompts, scene by scene. Members film them right in the studio.</p></div><p style="margin:6px 0 0"><a class="btn pulse" href="'+buyUrl+'">That\'s the tour! Get the real studio →</a></p></div>';
 };
