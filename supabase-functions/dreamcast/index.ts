@@ -1134,8 +1134,8 @@ async function canAttach(uid: string): Promise<boolean> {
   try { const { data } = await db.auth.admin.getUserById(uid); ok = ATTACH_TESTERS.includes(String(data?.user?.email || "").toLowerCase()); } catch { return false; }
   attachCache.set(uid, ok); return ok;
 }
-const PANEL_URI = "ui://dreamcast/attach-v3.html";
-const PANEL_URIS = [PANEL_URI, "ui://dreamcast/attach-v2.html", "ui://dreamcast/attach-v1.html"]; // chats that haven't refreshed the plug-in still ask for an older one
+const PANEL_URI = "ui://dreamcast/attach-v4.html"; // v4 (Dec 21): pictures go to her ChatGPT library. A new name so ChatGPT loads the new panel.
+const PANEL_URIS = [PANEL_URI, "ui://dreamcast/attach-v3.html", "ui://dreamcast/attach-v2.html", "ui://dreamcast/attach-v1.html"]; // chats that haven't refreshed the plug-in still ask for an older one
 const PANEL_MIME = "text/html;profile=mcp-app";
 const PANEL_META = { ui: { resourceUri: PANEL_URI }, "openai/outputTemplate": PANEL_URI };
 const PANEL_HTML = `<!doctype html><html><head><meta charset="utf-8"><style>
