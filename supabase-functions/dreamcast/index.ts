@@ -1147,7 +1147,8 @@ b{color:#f4c96b}#pics{display:flex;gap:8px;margin-top:10px}#pics img{height:84px
   function oa(){return window.openai||{};}
   function find(o,d){ if(!o||typeof o!=="object"||d>6) return null; if(o.dreamcastRefs) return o.dreamcastRefs; for(var k in o){ var r=find(o[k],d+1); if(r) return r; } return null; }
   function file(p){ var s=atob(p.data),u=new Uint8Array(s.length); for(var i=0;i<s.length;i++) u[i]=s.charCodeAt(i); return new File([u],p.name,{type:"image/jpeg"}); }
-  function ready(r){ say.innerHTML=""; var b=document.createElement("b"); b.textContent=r.name; var g=document.createElement("b"); g.textContent="go"; say.append(b,"'s pictures are ready ✓ Now type ",g," in the chat."); }
+  function ready(r){ say.innerHTML=""; var b=document.createElement("b"); b.textContent=r.name; var g=document.createElement("b"); g.textContent="go"; say.append(b,"'s pictures are in your ChatGPT library ✓ Tap ",el("+"),", then ",el("Add from library"),", pick the newest ones, and send ",g,"."); }
+  function el(t){ var x=document.createElement("b"); x.textContent=t; return x; }
   function manual(r,why){ say.textContent="Couldn't load the pictures by themselves"+(why?" ("+why+")":"")+". Please attach "+r.name+"'s close-up and character sheet (tap +, then Add from library), then say go."; }
   async function run(r){
     if(started) return; started=true;
@@ -1156,7 +1157,7 @@ b{color:#f4c96b}#pics{display:flex;gap:8px;margin-top:10px}#pics img{height:84px
     if(!oa().uploadFile||!oa().setWidgetState){ manual(r,"not supported here"); return; }
     try{
       say.textContent="Adding "+r.name+"'s pictures to this chat…";
-      var ids=[]; for(var n=0;n<r.pics.length;n++){ var u=await oa().uploadFile(file(r.pics[n])); if(!u||!u.fileId) throw new Error("no file id"); ids.push(u.fileId); }
+      var ids=[]; for(var n=0;n<r.pics.length;n++){ var u; try{ u=await oa().uploadFile(file(r.pics[n]),{library:true}); }catch(e1){ u=await oa().uploadFile(file(r.pics[n])); } if(!u||!u.fileId) throw new Error("no file id"); ids.push(u.fileId); }
       oa().setWidgetState({modelContent:"Reference pictures of "+r.name+" are attached, in this order: "+r.pics.map(function(p){return p.label;}).join(", ")+". When she says go, make what these Dream Cast instructions ask for (item 1 if they are a list).\\n\\n"+r.brief,privateContent:{done:r.key},imageIds:ids});
       ready(r);
     }catch(e){ manual(r,String(e&&e.message||e).slice(0,80)); return; }
