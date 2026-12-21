@@ -352,7 +352,7 @@ Deno.serve(async (req) => {
   // target "scene": goes on a Story Room scene card. The picture is her upload, or one already in My creations (shoot_id).
   if (a.action === "import_pic") {
     const target = String(a.target || "");
-    if (!["look", "scene"].includes(target)) return out({ error: "Unknown place for this picture." }, 400);
+    if (!["look", "scene", "ref"].includes(target)) return out({ error: "Unknown place for this picture." }, 400);
     let buf: Uint8Array, type: string;
     if (a.shoot_id) {
       if (!UUID.test(String(a.shoot_id))) return out({ error: "Pick a picture first." }, 400);
@@ -362,6 +362,12 @@ Deno.serve(async (req) => {
       if (dl.error || !dl.data) return out({ error: "Couldn't open that picture. Tap again." });
       buf = new Uint8Array(await dl.data.arrayBuffer()); type = dl.data.type || "image/jpeg";
     } else { const p = dataPic(a.image, 5000, "picture"); if ("error" in p) return out({ error: p.error }, 400); buf = p.buf; type = p.type; }
+    // "ref": an outfit picture the Studio sends along to ChatGPT with her look request (the plugin attaches it for her).
+    if (target === "ref") {
+      const path = `${uid}/gptref/${Date.now()}`;
+      const up = await db.storage.from("scene-pictures").upload(path, buf, { upsert: true, contentType: type });
+      return out(up.error ? { error: "Couldn't send the outfit picture. Tap again." } : { ok: true, path });
+    }
     if (target === "look") {
       const cid = String(a.character_id || ""); if (!UUID.test(cid)) return out({ error: "Pick who's starring first." }, 400);
       const { data: c } = await db.from("characters").select("id,lock").eq("id", cid).eq("user_id", uid).maybeSingle();

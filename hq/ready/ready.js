@@ -151,10 +151,11 @@ async function one(m){
       // 🆓 Free in ChatGPT: she makes the look there, brings it back, and pays only to film it.
       if(!l.url && typeof gptPic==="function") bt("🆓 Make this look free in ChatGPT",async()=>{ if(busy[key]) return;
         const words=lookText(m,x,i,star)+(l.color?", in "+l.color:"");
-        const got=await gptPic({ title:"Make "+star.name+"'s look free in ChatGPT", who:star.name, after:"Then you only pay to film the video.",
+        const cq=closetOf(l.cl), oimg=cq?await closetClothes(cq.id).catch(()=>null):(l.own&&l.file)||null;
+        const got=await gptPic({ title:"Make "+star.name+"'s look free in ChatGPT", who:star.name, after:"Then you only pay to film the video.", send:{ character_id:star.id, words, place:whereOf(m,x), outfitImage:oimg },
           prompt:"Using the attached character sheet of "+star.name+" as the exact face and body, make a realistic vertical 9:16 full-body photo of "+star.name+" wearing "+words+". Place: "+whereOf(m,x)+". Keep "+(man(star)?"his":"her")+" face exactly the same as the sheet. Natural light, real skin texture, a real photo look. No text, logos or watermarks." });
         if(!got || !here()) return; work("Bringing in your picture…"); drawLooks();
-        const r=await gptImport({ target:"look", character_id:star.id, outfit:words, ...got });
+        const r=got.job_id ? { ok:true, job_id:got.job_id, url:got.url } : await gptImport({ target:"look", character_id:star.id, outfit:words, ...got });
         work(""); if(r && r.ok){ fresh(l); l.job=r.job_id; l.url=r.url; save(); toast("Your ChatGPT look is in ✓ Now film it."); } else mkErr((r&&r.error)||"Couldn't bring in that picture. Tap again."); drawLooks(); });
       bt("🎲 Surprise me",async e=>{ const b=e&&e.currentTarget; if(b) b.disabled=true; const q=await STY.surprise(star,m,i,man(star),shelfOf(m,star)).catch(()=>null); if(!here()||busy[key]) return; fresh(l); if(q&&q.ph){ l.own=1; l.cl=q.ph; } else if(q) l.st=q; else l.n=other(kinds(m,star)[i].length,l.n); save(); C.hidden=true; drawLooks(); });
       const X=el("details","rd-more"), xs=el("summary",null,"🎨 More choices"), xr=el("div","rd-btns"); X.open=more.has(i); X.ontoggle=()=>{ X.open?more.add(i):more.delete(i); }; X.append(xs,xr);
@@ -243,10 +244,11 @@ async function stage(){
     else { b.textContent="👗 See it on "+star.name+" · about "+cents(costOf({ own:!!q, st:S.l })); b.onclick=make; d.append(b, el("p","tiny",(q&&star.face_path?"The picture on the left is a free preview. ":"")+"Uses your credits. Nothing is charged until you tap."));
       if(typeof gptPic==="function"){ const fg=el("button","btn ghost","🆓 Or make it free in ChatGPT"); fg.type="button"; fg.style.marginTop="6px";
         fg.onclick=async()=>{ if(busy[key]) return; const words=q?q.w:(S.l&&(S.l.w||S.l.t))||"this outfit";
-          const got=await gptPic({ title:"Put "+star.name+" in this look, free in ChatGPT", who:star.name, after:q?"Also attach the outfit picture (save it from this page first: press and hold it, or right-click it).":"",
+          const oimg=q?await closetClothes(q.id).catch(()=>null):null;
+          const got=await gptPic({ title:"Put "+star.name+" in this look, free in ChatGPT", who:star.name, after:q?"Also attach the outfit picture (save it from this page first: press and hold it, or right-click it).":"", send:{ character_id:star.id, words, place:"", outfitImage:oimg },
             prompt:"Using the attached character sheet of "+star.name+" as the exact face and body, make a realistic vertical 9:16 full-body photo of "+star.name+" wearing "+words+(q?" (copy the outfit in the attached outfit picture exactly; use only the clothes, never the face or body of whoever wears them)":"")+". Keep "+(mn?"his":"her")+" face exactly the same as the sheet. A nice real setting, natural light, real skin texture. No text, logos or watermarks." });
           if(!got || !here()) return; busy[key]="Bringing in your picture…"; draw();
-          const r=await gptImport({ target:"look", character_id:star.id, outfit:words, ...got }); delete busy[key];
+          const r=got.job_id ? { ok:true, job_id:got.job_id, url:got.url } : await gptImport({ target:"look", character_id:star.id, outfit:words, ...got }); delete busy[key];
           if(r&&r.ok){ S.job=r.job_id; S.url=r.url; save(); toast("Your ChatGPT look is in ✓"); } else mkErr((r&&r.error)||"Couldn't bring in that picture. Tap again."); draw(); };
         d.append(fg); } }
     T.append(pic,d); if(fb.isConnected) FIN.panel(fb,{ c:star, key:"stage:"+star.id, kind:"worn", outfit:()=>q?q.w:S.l.w||"", moment:()=>(S.l&&S.l.o||[]).join(", ") }); if(S.url) T.append(videos()); }

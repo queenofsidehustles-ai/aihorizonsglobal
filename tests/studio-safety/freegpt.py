@@ -16,6 +16,18 @@ with sync_playwright() as p:
         pr=q.locator('.vc-box textarea').input_value(); ok(tag+'Tap & Go: prompt names her and the place',('Nova' in pr) and 'Place:' in pr,pr[:120])
         ok(tag+'Tap & Go: open ChatGPT link',q.locator('.vc-box a[href="https://chatgpt.com/"]').count()==1)
         q.wait_for_timeout(500); ok(tag+'Tap & Go: My creations pictures to pick',q.locator('.vc-box img').count()>=1)
+        # the easy way: one tap sends the look to ChatGPT, and the finished picture comes back by itself
+        ok(tag+'Tap & Go: Send to ChatGPT button',q.locator('.vc-box button',has_text='Send to ChatGPT').count()==1)
+        g.ev("DB.studio_requests=DB.studio_requests||[];DB.make_jobs.push({id:'gj1',user_id:'u1',character_id:'c9',mode:'outfit',status:'done',result_path:'looks/gj1',created_at:'2026-12-20T00:00:00Z'})")
+        q.locator('.vc-box button',has_text='Send to ChatGPT').click(); q.wait_for_timeout(1500)
+        rq=g.ev("(DB.studio_requests||[]).filter(r=>r.kind==='look')")
+        ok(tag+'Tap & Go: look request saved for ChatGPT',len(rq)==1 and rq[0]['payload']['character_id']=='c9' and rq[0]['payload'].get('place'),str(rq)[:200])
+        ok(tag+'Tap & Go: tells her what to say in ChatGPT','Make my look' in q.locator('.vc-box').text_content())
+        g.ev("DB.studio_requests.filter(r=>r.kind==='look').forEach(r=>{r.payload=Object.assign({},r.payload,{result_job:'gj1'})})"); q.wait_for_timeout(7000)
+        ok(tag+'Tap & Go: picture came back by itself',q.locator('.vc-box').count()==0 and g.ev("JSON.stringify(Object.keys(localStorage).filter(k=>k.startsWith('dc_ready_')).map(k=>localStorage.getItem(k)))").count('gj1')>=1)
+        # the copy-and-paste way on another video: upload the picture from ChatGPT
+        q.evaluate("location.hash='#ready'"); q.wait_for_selector('.rd-card'); q.evaluate("document.querySelector(`.rd-card[href='#ready/walk-in-closet']`).click()"); q.wait_for_selector('.rd-go'); q.wait_for_timeout(400)
+        q.locator('.rd-look button',has_text='Make this look free in ChatGPT').first.click(); q.wait_for_selector('.vc-box textarea')
         q.locator('.vc-box input[type=file]').set_input_files(PNG); q.wait_for_timeout(1500)
         imp=[x for f,x in g.calls if x.get('action')=='import_pic']; ok(tag+'Tap & Go: picture sent as a look, no credits',imp and imp[-1].get('target')=='look' and imp[-1].get('character_id')=='c9' and str(imp[-1].get('image','')).startswith('data:image/jpeg') and 'pay' not in imp[-1],str(imp[-1] if imp else '')[:160])
         ok(tag+'Tap & Go: nothing paid was started',not g.starts())

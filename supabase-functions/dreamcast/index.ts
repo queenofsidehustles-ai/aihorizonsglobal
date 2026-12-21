@@ -46,6 +46,8 @@ Her journey (follow it):
 - "Check my Studio", "what did I pick", or any "Make my ..." that matches something she picked in Dream Cast Studio ("Make my product video", "Make my video plan", "Make my outfit swap", "Make my duo", "Make my move") → call studio_request (with kind if she named one) and follow it word for word. If it says nothing is waiting, call my_shoot_list with start true.
 - "Show my shoot list", "what's on my list" or any question about her list → call my_shoot_list WITHOUT start: it only shows her picks. Show them as a short numbered text list and ask which one to make. Make nothing until she picks one.
 - "Make my shoot list" (or she picks an item to make) → call my_shoot_list with start true (and the item's id if she picked one), then make that item from the instructions it returns (they come with her character sheet). For each later scene call picture_prompt (kind "scene") first, so her sheet comes with it. One at a time. After each picture, call save_shoot_picture with that item's id and the picture (it saves it to My creations in her Studio and checks it off), then offer the next one. If she asks for changes and you remake it, call save_shoot_picture again with the new picture.
+- "Make my look" (a Closet or Tap & Go look she sent from the Studio) → call studio_request with kind look. It sends her sheet and the outfit picture. Make the picture, then RIGHT AWAY call save_look with that picture and the request_id, so it shows on her look in the Studio.
+- After EVERY picture from try_on or change_look, RIGHT AWAY call save_character_picture with that picture and her name, so the Studio has it (her first picture becomes her face close-up while she's still a draft).
 - "Save this to Dream Cast" / "upload it to my Studio" (any picture of her character) → call save_shoot_picture with the picture (and the shoot list id if it came from there).
 - "Make it move" / "video prompt" → call video_prompt for ONE clip of the picture she means (pass what she does and her line). Only when she asks for the "full reel" (all the shots of a shoot list reel) call reel_kit with step move. NEVER animate the picture yourself: no GIFs, no animations, no videos made in this chat. Making it move always means getting the video prompts and Director packet from Dream Cast, because the video is filmed in her video app.
 - "Make a product video for ..." → call product_video with the product, style (Full presenter, Hands only or Product only) and character. If she didn't say which character and the style needs one, ask her which saved character first. Show her the 10 scene ideas as a short numbered list. When she picks one, call product_video again with that scene, then follow it: write the script, make the picture, give the video prompt and the caption. After the picture, call save_shoot_picture with it (title: the product name) so it lands in My creations.
@@ -174,6 +176,18 @@ const TOOLS = [
     name: "save_shoot_picture", title: "Save to My creations",
     description: "Right after you create a picture of her character (from her shoot list, or any time she asks to save one to Dream Cast Studio), call this with that picture so it shows in My creations in her Studio. Pass the shoot list item's id if it came from her list.",
     inputSchema: { type: "object", properties: { id: { type: "string", description: "Shoot list item id (optional)" }, title: { type: "string", description: "Short name for the picture if there's no id" }, character: { type: "string", description: "Which saved character is in it (if there's no id)" }, picture: { type: "object", properties: { download_url: { type: "string" }, file_id: { type: "string" }, mime_type: { type: "string" }, file_name: { type: "string" } }, required: ["download_url", "file_id"] } }, required: ["picture"], additionalProperties: false },
+    annotations: W, _meta: { "openai/fileParams": ["picture"] },
+  },
+  {
+    name: "save_look", title: "Save the look",
+    description: "Right after you make the picture for a look she sent from the Studio (studio_request kind look), call this with that picture and the request_id. It goes straight onto her look in the Studio's Closet or Tap & Go, ready to film.",
+    inputSchema: { type: "object", properties: { request_id: { type: "string" }, character: { type: "string", description: "Only if there's no request_id" }, picture: { type: "object", properties: { download_url: { type: "string" }, file_id: { type: "string" }, mime_type: { type: "string" }, file_name: { type: "string" } }, required: ["download_url", "file_id"] } }, required: ["picture"], additionalProperties: false },
+    annotations: W, _meta: { "openai/fileParams": ["picture"] },
+  },
+  {
+    name: "save_character_picture", title: "Save her picture",
+    description: "Right after you make a picture of a character with try_on or change_look, call this with that picture and her name, so it shows in her Studio. While she's a draft it becomes her face picture.",
+    inputSchema: { type: "object", properties: { character: { type: "string" }, picture: { type: "object", properties: { download_url: { type: "string" }, file_id: { type: "string" }, mime_type: { type: "string" }, file_name: { type: "string" } }, required: ["download_url", "file_id"] } }, required: ["character", "picture"], additionalProperties: false },
     annotations: W, _meta: { "openai/fileParams": ["picture"] },
   },
   { name: "save_video_plan", title: "Save to Ready to film", description: "Right after you give her the clip prompts for a product video, call this with the title, star and clip prompts so the plan is saved in Dream Cast Studio (Ready to film) and Claude's Director Mode can film it from there without copy and paste.", inputSchema: { type: "object", properties: { title: { type: "string", description: "Short name, usually the product name" }, character: { type: "string", description: "The saved character who stars (empty for product only)" }, clips: { type: "array", minItems: 1, maxItems: 4, items: { type: "object", properties: { name: { type: "string", description: "Clip A, Clip B..." }, prompt: { type: "string" } }, required: ["name", "prompt"] } }, voiceover: { type: "string", description: "The voiceover script, if any" }, talking: { type: "boolean", description: "true when she speaks her lines on camera (lip sync with her own voice); false when a voiceover is added later" } }, required: ["title", "clips"], additionalProperties: false }, annotations: W },
@@ -674,6 +688,40 @@ Show her the scenes as a short numbered TEXT list (place, who says what): no pic
       if (plan) return `Saved ✓ The start picture is in My creations, and the reel "${plan.title}" is ready to film (My creations → Ready to film). End your reply with the ✅ and ➡️ lines from the reel steps.`;
       return `Saved ✓ It's in My creations in her Dream Cast Studio. Tell her in one short line and offer the next one.`;
     }
+    case "save_look": {
+      const fail = `I couldn't put that look in her Studio this time. Tell her: "It's still in your ChatGPT library. Say Save it to try again, or download it and tap Use my ChatGPT picture in the Studio."`;
+      type Req = { id: string; payload: Record<string, unknown> };
+      const req: Req | null = UUID.test(String(a.request_id || "")) ? ((await db.from("studio_requests").select("id,payload").eq("id", String(a.request_id)).eq("user_id", uid).maybeSingle()).data as Req | null) : null;
+      const cid = String(req?.payload?.character_id || ""); const c = cid ? chars.find((x) => x.id === cid) : (() => { const p = pick(chars, a.character as string); return typeof p === "string" ? null : p; })();
+      if (!c) return req ? fail : pick(chars, a.character as string) as string;
+      if (isKid(c.lock)) return KIDS_WHY.chatgpt;
+      const raw = await grabPicture(a.picture as { download_url?: string }); if (!raw) return fail;
+      const pic = await lighten(raw, uid);
+      const path = `${uid}/looks/${c.id}-gpt-${Date.now()}`;
+      const up = await db.storage.from("scene-pictures").upload(path, pic.buf, { upsert: true, contentType: pic.type });
+      if (up.error) { console.log("save_look upload failed:", up.error.message); return fail; }
+      const { data: job, error } = await db.from("make_jobs").insert({ user_id: uid, character_id: c.id, mode: "outfit", status: "done", result_path: path, title: "My ChatGPT look", scene: clip(req?.payload?.words, 300) || "Made in ChatGPT" }).select("id").single();
+      if (error || !job) { console.log("save_look job failed:", error?.message); return fail; }
+      if (req) await db.from("studio_requests").update({ payload: { ...req.payload, result_job: job.id } }).eq("id", req.id).eq("user_id", uid);
+      return `Saved ✓ ${c.name}'s look is in her Studio${req ? ", on the look she picked, ready to film" : " (Closet → My Looks)"}. Tell her in one happy line, then END with: "➡️ Next step: go back to your Dream Cast Studio and tap Film it."`;
+    }
+    case "save_character_picture": {
+      const p0 = pick(chars, a.character as string); if (typeof p0 === "string") return p0; const c = p0;
+      if (isKid(c.lock)) return KIDS_WHY.chatgpt;
+      const fail = `I couldn't save ${c.name}'s picture to her Studio this time. Tell her: "It's still in your ChatGPT library. Say Save it to try again."`;
+      const raw = await grabPicture(a.picture as { download_url?: string }); if (!raw) return fail;
+      const pic = await lighten(raw, uid);
+      const { data: row, error } = await db.from("shoot_list").insert({ user_id: uid, title: `${c.name} (from ChatGPT)`, scene: `${c.name} (from ChatGPT)`, category: "Saved from ChatGPT", done: true, character_id: c.id }).select("id").single();
+      if (error || !row) { console.log("save_character_picture insert failed:", error?.message); return fail; }
+      const path = `${uid}/shoot/${row.id}-${Date.now()}`;
+      const up = await db.storage.from("scene-pictures").upload(path, pic.buf, { upsert: true, contentType: pic.type });
+      if (up.error) return fail;
+      await db.from("shoot_list").update({ picture_path: path }).eq("id", row.id).eq("user_id", uid);
+      // While she's a draft (still being designed), her newest picture is her face picture. A face photo she uploaded herself stays.
+      const ownFace = !!(c.face_path && c.face_path.includes("/face/"));
+      if (c.status === "draft" && !ownFace) await db.from("characters").update({ face_path: path, updated_at: new Date().toISOString() }).eq("id", c.id).eq("user_id", uid);
+      return `Saved ✓ ${c.name}'s picture is in her Studio (My creations${c.status === "draft" && !ownFace ? " and on her character card" : ""}). Don't make a big deal of it: one short line, then ask: "Love ${c.name}, or want to change something?"`;
+    }
     case "save_video_plan": {
       const title = clip(a.title, 120); if (!title) return "I need a short title for this video.";
       const clips = (Array.isArray(a.clips) ? a.clips : []).slice(0, 4).map((x) => { const o = x as Record<string, unknown>; return { name: clip(o.name, 30) || "Clip", prompt: clip(o.prompt, 1500) }; }).filter((x) => x.prompt);
@@ -712,7 +760,7 @@ Show her the scenes as a short numbered TEXT list (place, who says what): no pic
     case "studio_request": {
       let q = db.from("studio_requests").select("id,kind,title,payload,created_at").eq("user_id", uid).eq("done", false).order("created_at", { ascending: false }).limit(1);
       const kind = String(a.kind || "");
-      if (["product", "video_plan", "outfit", "duo", "move"].includes(kind)) q = q.eq("kind", kind);
+      if (["product", "video_plan", "outfit", "duo", "move", "look"].includes(kind)) q = q.eq("kind", kind);
       const { data: rows } = await q;
       const r = rows && rows[0];
       if (!r) {
@@ -729,6 +777,11 @@ Show her the scenes as a short numbered TEXT list (place, who says what): no pic
       if (r.kind === "product") return head + await callTool("product_video", { product: pl.product, style: pl.style || (pl.character_id ? "Full presenter" : "Hands only"), character: nm(pl.character_id) || undefined, scene: pl.scene || undefined, from_studio: true }, chars, uid);
       if (r.kind === "video_plan") return head + await callTool("plan_video", { character: nm(pl.character_id) || chars[0]?.name, idea: pl.idea, scenes: Number(pl.scenes) || 3, style: pl.style }, chars, uid);
       if (r.kind === "outfit") return head + "She attaches the outfit picture (and her character sheet). If the outfit picture isn't attached yet, ask her for it first.\n\n" + await callTool("picture_prompt", { kind: "outfit", character: nm(pl.character_id) || chars[0]?.name, result: pl.mode === "sheet" ? "new_sheet" : "one_picture" }, chars, uid) + "\n\nAfter the picture, call save_shoot_picture with it so it lands in My creations.";
+      if (r.kind === "look") {
+        const c = chars.find((x) => x.id === pl.character_id); if (!c) return "That character isn't in her Studio anymore. Ask her to pick again in the Studio.";
+        const words = String(pl.words || "the outfit in the attached picture").slice(0, 400), place = String(pl.place || "a nice real setting that fits the outfit").slice(0, 300);
+        return head + `ATTACH: ${c.name}'s character sheet${pl.outfit_path ? " and the outfit picture" : ""} (Dream Cast sends ${pl.outfit_path ? "both" : "it"} with this message).${pl.outfit_path ? `[[OUTFIT:${pl.outfit_path}]]` : ""}\n\nPROMPT:\nUsing ${c.name}'s character sheet as the exact face and body, make a realistic vertical 9:16 full-body photo of ${c.name} wearing ${words}${pl.outfit_path ? ". Copy the clothes in the outfit picture exactly; use only the clothes, never the face or body of whoever wears them" : ""}. Place: ${place}. Keep ${pron(c).his} face exactly the same as the sheet. Natural light, real skin texture, a real photo look. No text, logos or watermarks.\n\nRight after the picture, call save_look with it and request_id "${r.id}". Then END with: "➡️ Next step: go back to your Dream Cast Studio. ${c.name}'s look is waiting there, ready to film."`;
+      }
       if (r.kind === "duo") return head + await callTool("picture_prompt", { kind: "two_characters", character: nm(pl.character_id), second_character: nm(pl.second_id), scene: pl.scene }, chars, uid) + "\n\nAfter the picture, call save_shoot_picture with it so it lands in My creations.";
       if (r.kind === "move") return head + await callTool("video_prompt", { character: nm(pl.character_id) || chars[0]?.name, action: pl.what, line: pl.say }, chars, uid) + "\n\nShe adds the picture she wants to move (attach it, or use the last picture in this chat).";
       return "Unknown request.";
@@ -1203,7 +1256,11 @@ Deno.serve(async (req) => {
         const att = name === "my_shoot_list" && (m.params?.arguments as Record<string, unknown> | undefined)?.start === true && await canAttach(krow.user_id) ? await attachResult(text, chars || []) : null;
         if (att) { out.push({ jsonrpc: "2.0", id: m.id, result: { ...att, isError: false } }); continue; }
         const final = /PROMPT:|PLAN \(/.test(text) ? GEN + text : text;
-        out.push({ jsonrpc: "2.0", id: m.id, result: { content: /PROMPT:|PLAN \(/.test(text) ? await withSheets(final, chars || []) : [{ type: "text", text: final }], isError: false } });
+        // A look sent from the Studio carries its outfit picture: [[OUTFIT:path]] becomes the picture itself.
+        const om = /\[\[OUTFIT:([^\]]+)\]\]/.exec(final), fin2 = final.replace(/\[\[OUTFIT:[^\]]+\]\]/g, "");
+        const content = /PROMPT:|PLAN \(/.test(text) ? await withSheets(fin2, chars || []) : [{ type: "text", text: fin2 }];
+        if (om && om[1].startsWith(String(krow.user_id) + "/")) { const ob = await sheetImage(om[1], "scene-pictures"); if (ob) content.push({ type: "text", text: "The next picture is the OUTFIT picture: copy only its clothes." }, { type: "image", data: ob, mimeType: "image/jpeg" }); }
+        out.push({ jsonrpc: "2.0", id: m.id, result: { content, isError: false } });
       } else if (m.method === "resources/list") {
         out.push({ jsonrpc: "2.0", id: m.id, result: { resources: await canAttach(krow.user_id) ? [{ uri: PANEL_URI, name: "Dream Cast pictures", mimeType: PANEL_MIME }] : [] } });
       } else if (m.method === "resources/read") {

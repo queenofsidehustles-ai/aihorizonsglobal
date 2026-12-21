@@ -3433,8 +3433,28 @@ async function gptShrink(f){ const im=await new Promise((ok,no)=>{ const i=new I
   c.getContext("2d").drawImage(im,0,0,c.width,c.height); return c.toDataURL("image/jpeg",0.9); }
 function gptPic(o){ return new Promise(done=>{
   const ov=el("div","vc-ov"), box=el("div","vc-box"); ov.append(box); document.body.append(ov);
-  let fin=false; const end=v=>{ if(fin) return; fin=true; ov.remove(); done(v); }; ov.onclick=e=>{ if(e.target===ov) end(null); };
+  let fin=false; const end=v=>{ if(fin) return; fin=true; stopWait=true; ov.remove(); done(v); }; ov.onclick=e=>{ if(e.target===ov) end(null); };
   box.append(el("h2",null,"🆓 "+(o.title||"Make it free in ChatGPT")), el("p","tiny","No credits for the picture. Make it in your own ChatGPT, then bring it back here."+(o.after?" "+o.after:"")));
+  // The easy way (Dream Cast plugin connected): the Studio sends the look, ChatGPT gets her sheet and the outfit by itself,
+  // and the finished picture comes back here on its own. The copy-and-paste way stays below for anyone without the plugin.
+  let stopWait=false; const fin0=end; if(o.send){ const auto=el("div","sr-card"); auto.style.cssText="margin:8px 0 12px;border:2px solid #8f1a5f;border-radius:14px;padding:12px";
+    auto.append(el("b",null,"✨ Easiest: let Dream Cast send it"), el("p","tiny","Her sheet"+(o.send.outfitImage?" and the outfit picture go":" goes")+" to ChatGPT by itself, and the finished picture comes back here by itself."));
+    const say=el("p"); say.style.margin="8px 0"; const go=el("button","btn","✨ Send to ChatGPT"); go.type="button"; const st=el("p","tiny");
+    go.onclick=async()=>{ go.disabled=true; go.textContent="Sending…";
+      try{ let outfit_path=null; if(o.send.outfitImage){ const r=await gptImport({ target:"ref", image:o.send.outfitImage }); if(!r.ok) throw new Error(r.error); outfit_path=r.path; }
+        const { data:row, error } = await sb.from("studio_requests").insert({ kind:"look", title:(o.title||"A look").slice(0,200), payload:{ character_id:o.send.character_id, words:o.send.words||"", place:o.send.place||"", outfit_path } }).select("id").single();
+        if(error||!row) throw new Error("Couldn't send. Tap again.");
+        go.remove(); say.innerHTML=""; say.append("Sent ✓ Now in ChatGPT, type ", el("b",null,"@Dream"), ", pick Dream Cast and say ", el("b",null,"Make my look"), ".");
+        const cp=el("button","btn ghost","📋 Copy: Make my look"); cp.type="button"; cp.onclick=async()=>{ try{ await navigator.clipboard.writeText("Make my look"); toast("Copied ✓"); }catch(e){} };
+        const og2=el("a","btn","Open ChatGPT ↗"); og2.href="https://chatgpt.com/"; og2.target="_blank"; og2.rel="noopener noreferrer"; const rr=el("div","row cb-row"); rr.append(og2,cp); auto.append(rr);
+        st.textContent="⏳ Waiting for your picture from ChatGPT… Keep this page open, or come back to it.";
+        for(let i=0;i<360 && !stopWait;i++){ await new Promise(r=>setTimeout(r,i<3?1500:5000)); const { data:q } = await sb.from("studio_requests").select("payload").eq("id",row.id).maybeSingle();
+          const jid=q&&q.payload&&q.payload.result_job; if(jid){ const { data:j } = await sb.from("make_jobs").select("id,result_path").eq("id",jid).maybeSingle();
+            let url=""; if(j&&j.result_path){ const { data:u } = await sb.storage.from("scene-pictures").createSignedUrl(j.result_path,3600); url=(u&&u.signedUrl)||""; }
+            toast("Your picture from ChatGPT is here ✓"); fin0({ job_id:jid, url }); return; } }
+        if(!stopWait) st.textContent="Still waiting. If ChatGPT made it but it didn't come back, say \"Save it\" in that chat, or upload it below.";
+      }catch(e){ go.disabled=false; go.textContent="✨ Send to ChatGPT"; toast(e.message||"Couldn't send. Tap again."); } };
+    auto.append(say, go, st); box.append(auto, el("p","tiny cb-l","No Dream Cast plugin? Copy and paste instead:")); }
   box.append(el("p","tiny cb-l","Step 1 · Make it in ChatGPT"));
   const ol=el("ol","tiny"); ol.style.cssText="margin:4px 0 8px;padding-left:18px";
   ol.append(el("li",null,"Open ChatGPT and start a new chat."), el("li",null,o.who?"Attach "+o.who+"'s character sheet: tap +, then Add from library, and type "+o.who+".":"Attach your character's sheet (tap +)."), el("li",null,"Paste the prompt and send."));
