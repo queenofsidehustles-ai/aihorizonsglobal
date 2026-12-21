@@ -58,6 +58,8 @@ Her journey (follow it):
 - She wants changes to her series ("more drama", "make the sister the villain") → rewrite it and call save_series again with the same series_id.
 - "Storyboard episode 2" → call plan_episode, write the scenes, then call save_storyboard so the scene cards appear in her HQ.
 - "Make scene 3" (or "make the scene pictures", or "make all the scene pictures") → do ONE scene per reply: call scene_picture for that scene, make the picture, then RIGHT AWAY call save_scene_picture with that picture, and only then say "Scene N is saved on its card ✓ Next scene?". Never make a second picture before the first one is saved. If she asked for all of them, start with the first scene that has no picture and keep going one per reply when she says yes or next. If she says a picture shows in ChatGPT but not on its card, call save_scene_picture with that picture (no new picture).
+- A character who already has a sheet is NEVER replaced without asking. If keep_character or save_sheet says NOTHING IS SAVED YET, ask her its question word for word (save as a new character, or replace) and wait.
+- She made a brand new character here in ChatGPT, or says "save it as [new name]" → call new_character with that name and the look, then make the sheet and call save_sheet. She never has to start in the Studio.
 - Later she wants to change who her character is for good ("change her look and keep it") → change_look, then keep_character.
 
 How to work:
@@ -127,7 +129,7 @@ const TOOLS = [
   { name: "keep_character", title: "Keep her", description: "She loves how her character looks. Saves the final look to Dream Cast Studio (so every future picture uses it) and returns the character sheet prompt to make next.", inputSchema: { type: "object", properties: { character: { type: "string" }, description: { type: "string", description: "Her full updated look in one paragraph, facts only, same style as her saved description, including every change she asked for. Leave empty if nothing changed." } }, required: ["character"], additionalProperties: false }, annotations: W },
   {
     name: "save_sheet", title: "Save her sheet",
-    description: "Right after you create a character's sheet picture, call this with that picture as `sheet` so it shows up in her Dream Cast Studio. Only for the character sheet image you just made.",
+    description: "Right after you create a character's sheet picture, call this with that picture as `sheet` so it shows up in her Dream Cast Studio. Only for the character sheet image you just made. If this character already has a sheet, it saves nothing and gives you a question to ask her first: save as a new character, or replace.",
     inputSchema: { type: "object", properties: { character: { type: "string" }, sheet: { type: "object", properties: { download_url: { type: "string" }, file_id: { type: "string" }, mime_type: { type: "string" }, file_name: { type: "string" } }, required: ["download_url", "file_id"] } }, required: ["character", "sheet"], additionalProperties: false },
     annotations: W, _meta: { "openai/fileParams": ["sheet"] },
   },
@@ -410,6 +412,30 @@ function ownedPath(uid: string, path?: string | null) {
     path.split("/").every(part => part && part !== "." && part !== "..") ? path : null;
 }
 
+// Dec 21 2026: a sheet from ChatGPT never quietly replaces a character she already has. The answer travels inside the character's name
+// ("REPLACE: David" or "NEW: David 2 | FROM: David"), so ChatGPT apps that connected before this change can use it too.
+function whichCharacter(v: unknown): { how: "" | "new" | "replace"; name: string; from: string } {
+  const s = String(v ?? "").replace(/\s+/g, " ").trim(), m = /^(new|replace)\s*:\s*(.+)$/i.exec(s);
+  if (!m) return { how: "", name: s, from: "" };
+  const how = m[1].toLowerCase() as "new" | "replace", f = /^(.*?)\s*\|\s*from\s*:\s*(.+)$/i.exec(m[2]);
+  return { how, name: (f ? f[1] : m[2]).trim().slice(0, 40), from: f ? f[2].trim() : "" };
+}
+const freeName = (chars: Char[], n: string) => { const b = n.replace(/\s+\d+$/, "").slice(0, 36); let i = 2; while (chars.some((c) => c.name.trim().toLowerCase() === `${b} ${i}`.toLowerCase())) i++; return `${b} ${i}`; };
+const askWhich = (c: Char, chars: Char[], tool: string) => { const p = pron(c), n = freeName(chars, c.name);
+  return `NOTHING IS SAVED YET. ${c.name} already has a character sheet in Dream Cast Studio, and saving would replace it. Ask her this, word for word, then wait for her answer:\n\n"You already have a ${c.name} in Dream Cast. Do you want to **1) save this one as a new character called ${n}**, so you keep both, or **2) replace ${c.name}**?"\n\nIf she picks 1 (or gives another name), call ${tool} again the same way, but with character "NEW: ${n} | FROM: ${c.name}" (use her name for ${p.him} if she gave one). If she picks 2, call ${tool} again with character "REPLACE: ${c.name}". Never choose for her.`; };
+// Add a new character for a sheet made in ChatGPT, with the look she described or the look of the one it came from.
+async function addFrom(w: { name: string; from: string }, look: string, chars: Char[], uid: string): Promise<Char | string> {
+  if (!w.name) return "Ask her what to name the new character, then try again.";
+  if (chars.some((c) => c.name.trim().toLowerCase() === w.name.toLowerCase())) return `Nothing is saved yet. She already has a character named ${w.name}. Ask her for a different name (for example ${freeName(chars, w.name)}), then call this again with character "NEW: that name${w.from ? " | FROM: " + w.from : ""}".`;
+  const base = w.from ? chars.find((c) => c.name.trim().toLowerCase() === w.from.toLowerCase()) : null, lock = look.length >= 40 ? look.slice(0, 4000) : base?.lock || "";
+  if (lock.length < 40) return `Nothing is saved yet. ${w.name} is new to Dream Cast, so call new_character first with the name ${w.name} and a short description of how this person looks (you can read it from the sheet), then call save_sheet with character "${w.name}".`;
+  if (isKid(lock)) return KIDS_WHY.chatgpt;
+  const { data, error } = await db.from("characters").insert({ user_id: uid, name: w.name, lock, status: "draft" }).select("id").single();
+  if (error || !data) { console.log("addFrom failed:", error?.message); return "I couldn't add the new character just now. Nothing changed. Tell her to say Save it again in a minute."; }
+  const c: Char = { id: data.id, name: w.name, lock, status: "draft" }; chars.push(c); return c;
+}
+const notThere = (name: string) => ` Nothing is saved yet. If ${name || "this"} is a brand new character, don't pick an old one: call new_character with the name ${name || "she wants"} and how they look, then save_sheet with that name.`;
+
 async function grabPicture(f: { download_url?: string } | undefined, limit = 25 * 1024 * 1024): Promise<{ buf: Uint8Array; type: string } | null> {
   const why = (r: string) => { console.log("grabPicture failed:", r); return null; };
   let u: URL; try { u = new URL(f?.download_url || ""); } catch { return null; }
@@ -480,24 +506,32 @@ async function callTool(name: string, a: Record<string, unknown>, chars: Char[],
       return `PROMPT:\nMake a new picture of ${c.name} with these changes: ${ch}.\nKeep everything else exactly the same as the last picture of ${c.name} in this chat: same face, same person, same setting and light. ${sheetRule(c.name)}\nNatural photo look: real skin texture, flattering natural light. Vertical 9:16. No text, logos or watermarks.\n\nAfter the picture, ask: "Better? Want another change, or should I keep ${c.name} like this?" These changes are not saved until she says keep her (then call keep_character with her full updated description).`;
     }
     case "keep_character": {
-      const c = pick(chars, a.character as string); if (typeof c === "string") return c;
       const d = ((a.description as string) || "").trim().replace(/\s+/g, " ");
+      const w = whichCharacter(a.character); if (w.how === "new") { const n = await addFrom(w, d, chars, uid); if (typeof n === "string") return n; w.name = n.name; }
+      const c = pick(chars, w.name); if (typeof c === "string") return c + (/^I couldn't find/.test(c) ? notThere(w.name) : "");
+      if (!w.how && c.sheet_path && c.status !== "draft") return askWhich(c, chars, "keep_character");
       const upd: Record<string, unknown> = { status: "kept", updated_at: new Date().toISOString() };
       if (d.length >= 40) upd.lock = d.slice(0, 4000);
       const { error } = await db.from("characters").update(upd).eq("id", c.id).eq("user_id", uid);
       if (error) return "Couldn't save to HQ just now. Tell her to try 'keep her' again in a minute.";
       const kept = { ...c, lock: (upd.lock as string) || c.lock };
-      return `Saved ✓ ${c.name} is kept in Dream Cast Studio${upd.lock ? " with her new look" : ""}. Tell her that in one happy line.\n\nNow make her character sheet:\n${sheetPrompt(kept)}\n\nMake the sheet now if you can. If you cannot draw it in this reply, end with exactly: "➡️ Next step: say **Make her sheet** 🎬". When the sheet is made, end that reply with: "➡️ Next step: say **Save it** and her sheet goes into your studio." Then (in the next reply) call save_sheet with character "${c.name}" and that picture as sheet.`;
+      return `Saved ✓ ${c.name} is kept in Dream Cast Studio${upd.lock ? " with her new look" : ""}. Tell her that in one happy line.\n\nNow make her character sheet:\n${sheetPrompt(kept)}\n\nMake the sheet now if you can. If you cannot draw it in this reply, end with exactly: "➡️ Next step: say **Make her sheet** 🎬". When the sheet is made, end that reply with: "➡️ Next step: say **Save it** and her sheet goes into your studio." Then (in the next reply) call save_sheet with character "${w.how === "replace" ? "REPLACE: " : ""}${c.name}" and that picture as sheet.`;
     }
     case "save_sheet": {
-      const c = pick(chars, a.character as string); if (typeof c === "string") return c;
+      const w = whichCharacter(a.character); let c: Char | string;
+      if (w.how !== "new") { c = pick(chars, w.name); if (typeof c === "string") return c + (/^I couldn't find/.test(c) ? notThere(w.name) : ""); if (!w.how && c.sheet_path && c.status !== "draft") return askWhich(c, chars, "save_sheet"); }
       const fail = `I couldn't put the sheet in HQ this time. Tell her: "It's still in your ChatGPT library. Say Save it to try again, or download it and tap Add her sheet in HQ."`;
       const f = a.sheet as { download_url?: string } | undefined;
       try {
         const pic = await grabPicture(f, 10 * 1024 * 1024);
         if (!pic) return fail;
         const { buf, type } = pic;
-        const path = `${uid}/${c.id}`;
+        // The new character is only added once the picture is really here, so a failed save never leaves an empty one behind.
+        if (w.how === "new") { c = await addFrom(w, "", chars, uid); if (typeof c === "string") return c; }
+        c = c! as Char; const path = `${uid}/${c.id}`;
+        // The sheet being replaced is kept (the newest 3), so she can go back to it on the character's page. If it can't be kept, nothing is replaced.
+        if (c.sheet_path) { const old = await db.storage.from("character-sheets").copy(c.sheet_path, `${uid}/old-${c.id}-${Date.now()}`); if (old.error && !/not.?found/i.test(old.error.message || "")) { console.log("keep old sheet failed:", old.error.message); return fail; }
+          const { data: had } = await db.storage.from("character-sheets").list(uid, { search: `old-${c.id}-`, limit: 50 }); const drop = (had || []).map((q) => q.name).sort().slice(0, -3); if (drop.length) await db.storage.from("character-sheets").remove(drop.map((q) => `${uid}/${q}`)); }
         const up = await db.storage.from("character-sheets").upload(path, buf, { upsert: true, contentType: type });
         if (up.error) return fail;
         // A replaced sheet retires a face made from the old one. A face photo she uploaded herself stays.
@@ -736,7 +770,7 @@ Show her the scenes as a short numbered TEXT list (place, who says what): no pic
     case "new_character": {
       const name = clip(a.name, 40), look = String(a.look || "").replace(/\s+/g, " ").trim().slice(0, 4000);
       if (!name || look.length < 40) return "I need her name and a short description of how she looks (face, skin tone, hair, body, age) to add her.";
-      if (chars.some((c) => c.name.trim().toLowerCase() === name.toLowerCase())) return `She already has a character named ${name} in Dream Cast. Use that one (save_biography / save_sheet with the name ${name}), or ask her for a different name.`;
+      if (chars.some((c) => c.name.trim().toLowerCase() === name.toLowerCase())) return `Nothing is saved yet. She already has a character named ${name} in Dream Cast. Ask her: keep using that ${name}, or save this one as a new character called ${freeName(chars, name)}? For a new one, call new_character again with the new name. Only for the ${name} she already has, use save_biography or save_sheet with that name.`;
       const bio = String(a.biography || "").replace(/\r/g, "").trim().slice(0, 12000) || null;
       if (isKid(look)) return KIDS_WHY.chatgpt;
       let ins = await db.from("characters").insert({ user_id: uid, name, lock: look, status: "draft", ...(bio ? { bio } : {}) }).select("id").single();
@@ -1372,7 +1406,7 @@ Deno.serve(async (req) => {
     try {
       if (m.method === "initialize") {
         const want = (m.params?.protocolVersion as string) || VERSIONS[0];
-        out.push({ jsonrpc: "2.0", id: m.id, result: { protocolVersion: VERSIONS.includes(want) ? want : VERSIONS[1], capabilities: { tools: { listChanged: false }, resources: {} }, serverInfo: { name: "dream-cast", title: "Dream Cast", version: "1.7.2" }, instructions: INSTRUCTIONS } });
+        out.push({ jsonrpc: "2.0", id: m.id, result: { protocolVersion: VERSIONS.includes(want) ? want : VERSIONS[1], capabilities: { tools: { listChanged: false }, resources: {} }, serverInfo: { name: "dream-cast", title: "Dream Cast", version: "1.8.0" }, instructions: INSTRUCTIONS } });
       } else if (m.method === "ping") {
         out.push({ jsonrpc: "2.0", id: m.id, result: {} });
       } else if (m.method === "tools/list") {

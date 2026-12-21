@@ -501,7 +501,7 @@ body.lite input,body.lite textarea,body.lite select{background:#fff;color:#2a143
 .ca-k{font-size:13px;font-weight:700;color:#a81f6e;margin:20px 0 10px}
 .ca-face{display:inline-flex;flex:none;align-items:center;justify-content:center;border-radius:50%;background:linear-gradient(160deg,#a81f6e,#43104f) center/cover;color:#fff;font-weight:700}
 .ca-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-top:14px}.ca-late+.ca-k{margin-bottom:0}
-.ca-card{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:10px;text-align:center;text-decoration:none;color:var(--fg,inherit);border:1px solid var(--line);border-radius:16px;padding:16px 8px;min-height:176px;background:var(--panel)}
+.ca-del{position:sticky;bottom:calc(var(--barH,0px) + 8px);z-index:6;margin-top:14px;padding:12px 14px;border-radius:14px;background:var(--panel,#fff);border:2px solid #b3126e;box-shadow:0 8px 24px rgba(36,26,43,.25)}.ca-del[hidden]{display:none}.ca-del .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.ca-card.pick{position:relative}.ca-tick{position:absolute;top:4px;right:4px;width:28px;height:28px;border-radius:50%;border:2px solid #b3126e;background:#fff;color:#fff;display:grid;place-items:center;font:800 16px/1 system-ui;font-style:normal}.ca-card.pick[aria-checked=true] .ca-tick{background:#b3126e}.ca-card.pick[aria-checked=true]{outline:3px solid #b3126e;outline-offset:2px;border-radius:14px} .ca-card{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:10px;text-align:center;text-decoration:none;color:var(--fg,inherit);border:1px solid var(--line);border-radius:16px;padding:16px 8px;min-height:176px;background:var(--panel)}
 .ca-card b{font-size:15px;line-height:1.25;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.ca-card:hover,.ca-card:focus-visible{border-color:#a81f6e;box-shadow:0 0 0 2px #a81f6e}
 .ca-late{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}.ca-late .ca-card{min-height:0;border:0;padding:8px 2px;background:none}.ca-late .ca-card b{font-size:13px}
 .ca-none{grid-column:1/-1}.ca-back{display:inline-block;font-weight:700;color:#a81f6e;text-decoration:none;padding:6px 0 14px}
@@ -7274,9 +7274,22 @@ function castAll(box){
     const bar=el("div","ca-bar"), q=el("input"), se=el("select"), so=el("select"); q.type="search"; q.id="castFind"; q.placeholder="🔍 Type a name"; q.autocomplete="off"; q.setAttribute("aria-label","Find a character by name"); q.value=castQ; q.oninput=()=>{ castQ=q.value; castGrid(); };
     se.id="castSer"; se.setAttribute("aria-label","Show one series"); se.onchange=()=>{ castSer=se.value; castGrid(); };
     so.setAttribute("aria-label","Sort"); [["az","A to Z"],["new","Used lately"]].forEach(([v,t])=>{ const z=el("option",null,t); z.value=v; so.append(z); }); so.value=castSort; so.onchange=()=>{ castSort=so.value; castGrid(); };
-    bar.append(q,se,so); const ch=el("div","chips"); ch.id="castKinds"; const lately=el("div"); lately.id="castLately"; const g=el("div","ca-grid"); g.id="castGrid"; { const b=el("a","btn ghost","📥 I already have an influencer"); b.href="#builder/bring"; top.append(b); } p.append(top,bar,ch,lately,g); box.append(p); }
+    bar.append(q,se,so); const ch=el("div","chips"); ch.id="castKinds"; const lately=el("div"); lately.id="castLately"; const g=el("div","ca-grid"); g.id="castGrid"; { const b=el("a","btn ghost","📥 I already have an influencer"); b.href="#builder/bring"; top.append(b); } { const d=el("button","btn ghost","🗑 Delete characters"); d.type="button"; d.id="castPickBtn"; d.onclick=()=>{ castTicks=castTicks?null:new Set(); castGrid(); }; top.append(d); } const db=el("div","ca-del"); db.id="castDelBar"; p.append(top,bar,ch,lately,g,db); box.append(p); }
   castGrid();
 }
+let castTicks=null; // the characters she ticked to delete, or null when she isn't deleting
+function castPickBar(show){ const d=$("castDelBar"), b=$("castPickBtn"); if(!d||!b) return; b.textContent=castTicks?"✕ Stop deleting":"🗑 Delete characters"; d.innerHTML=""; d.hidden=!castTicks; if(!castTicks) return; [...castTicks].forEach(id=>{ if(!cbChars.some(c=>c.id===id)) castTicks.delete(id); }); const n=castTicks.size;
+  d.append(el("b",null,n?n+" picked":"Tap the characters you want to delete")); const r=el("div","row"), go=el("button","btn","🗑 Delete "+(n||"")), all=el("button","btn ghost","Pick all "+show.length+" shown"), no=el("button","btn ghost","Clear"); [go,all,no].forEach(x=>x.type="button"); go.disabled=no.disabled=!n; go.onclick=()=>castDelMany(go); all.onclick=()=>{ show.forEach(c=>castTicks.add(c.id)); castGrid(); }; no.onclick=()=>{ castTicks.clear(); castGrid(); }; r.append(go); if(castFiltered()&&show.length>1) r.append(all); r.append(no); d.append(r); }
+async function castDelMany(btn){
+  let L=cbChars.filter(c=>castTicks&&castTicks.has(c.id)).sort(byName); if(!L.length) return; btn.disabled=true;
+  // Someone still being made or filmed stays until it's done, so nothing paid for is lost.
+  const { data:w, error }=await sb.from("make_jobs").select("character_id").eq("status","working").in("character_id",L.map(c=>c.id)); if(error){ toast("Couldn't check them. Try again."); btn.disabled=false; return; } const busyIds=new Set((w||[]).map(x=>x.character_id)), late=L.filter(c=>busyIds.has(c.id)); L=L.filter(c=>!busyIds.has(c.id));
+  if(!L.length){ toast(late[0].name+" is still being made. Try again when it's done."); btn.disabled=false; return; }
+  const inS=L.filter(c=>(cbSeries||[]).some(x=>castIn(x,c))), names=L.slice(0,12).map(c=>c.name).join(", ")+(L.length>12?" and "+(L.length-12)+" more":"");
+  if(!confirm("Delete "+(L.length===1?"this character":"these "+L.length+" characters")+"? This can't be undone.\n\n"+names+"\n\nTheir character sheets and saved looks go too. Pictures and clips stay in My creations."+(inS.length?"\n\n⚠️ In a series: "+inS.slice(0,8).map(c=>c.name).join(", ")+(inS.length>8?" and "+(inS.length-8)+" more":""):""))){ btn.disabled=false; return; }
+  let done=0, bad=[]; for(const c of L){ btn.textContent="Deleting "+(done+1)+" of "+L.length+"…"; if(await castDrop(c)){ done++; if(castTicks) castTicks.delete(c.id); } else bad.push(c.name); }
+  if(!bad.length&&!late.length) castTicks=null; toast(done+" deleted"+(bad.length?". Couldn't delete "+bad.slice(0,3).join(", ")+(bad.length>3?" and more":"")+". Try again.":late.length?". "+late[0].name+(late.length>1?" and "+(late.length-1)+" more are":" is")+" still being made, so we kept "+(late.length>1?"them":"that one")+".":" ✓"));
+  await cbFetch(); if($("castGrid")) castGrid(); cbDrawScene(); loadScWho(); }
 function castGrid(){
   const list=cbChars, se=$("castSer"), ch=$("castKinds"), la=$("castLately"), g=$("castGrid"); if(!g) return;
   const S=(cbSeries||[]).filter(x=>list.some(c=>castIn(x,c))).sort((a,b)=>String(a.title).localeCompare(String(b.title)));
@@ -7285,10 +7298,10 @@ function castGrid(){
   const ser=S.find(x=>x.id===castSer), inS=!castSer?list:list.filter(c=>castSer==="none"?!S.some(x=>castIn(x,c)):ser&&castIn(ser,c)), n=k=>inS.filter(c=>castKindOf(c)===k).length; // the counts match the series she picked
   ch.innerHTML=""; [["all","Everyone "+inS.length],["w","Women "+n("w")],["m","Men "+n("m")],["k","🧸 Cartoons "+n("k")]].forEach(([k,t])=>{ if(k!=="all" && !n(k)) return; const b=el("button","chip",t); b.type="button"; b.setAttribute("aria-pressed",String(castKind===k)); b.onclick=()=>{ castKind=k; castGrid(); }; ch.append(b); });
   const t=castQ.trim().toLowerCase(), plain=!t && castKind==="all" && !castSer && castSort==="az";
-  const card=(c,px)=>{ const a=el("a","ca-card"); a.href="#cast/"+c.id; a.append(castFace(c,px), el("b",null,c.name)); if(c.status==="draft") a.append(el("span","tiny",pendOf(c)?"✎ picture ready":pendWork[c.id]?"⏳ being made":"✎ not finished")); return a; };
-  la.innerHTML=""; if(plain && list.length>8 && castShoots){ la.append(el("div","ca-k","Used lately")); const r=el("div","ca-late"); [...list].sort((a,b)=>castLast(b).localeCompare(castLast(a))).slice(0,6).forEach(c=>r.append(card(c,60))); la.append(r, el("div","ca-k","A to Z")); }
+  const card=(c,px)=>{ const a=el("a","ca-card"); a.href="#cast/"+c.id; a.append(castFace(c,px), el("b",null,c.name)); if(c.status==="draft") a.append(el("span","tiny",pendOf(c)?"✎ picture ready":pendWork[c.id]?"⏳ being made":"✎ not finished")); if(castTicks){ const on=castTicks.has(c.id); a.classList.add("pick"); a.setAttribute("role","checkbox"); a.setAttribute("aria-checked",String(on)); a.append(el("i","ca-tick",on?"✓":"")); a.onclick=e=>{ e.preventDefault(); on?castTicks.delete(c.id):castTicks.add(c.id); castGrid(); }; } return a; };
+  la.innerHTML=""; if(plain && !castTicks && list.length>8 && castShoots){ la.append(el("div","ca-k","Used lately")); const r=el("div","ca-late"); [...list].sort((a,b)=>castLast(b).localeCompare(castLast(a))).slice(0,6).forEach(c=>r.append(card(c,60))); la.append(r, el("div","ca-k","A to Z")); }
   const show=castShown(S);
-  g.innerHTML=""; show.forEach(c=>g.append(card(c,92)));
+  g.innerHTML=""; show.forEach(c=>g.append(card(c,92))); castPickBar(show);
   { const fx=$("cbCatchUp"); if(fx && !fx.disabled) fx.textContent=castFiltered()?"✨ Fix the "+show.length+" shown here: missing sheets and face close-ups":"✨ Fix all my characters: missing sheets and face close-ups"; }
   if(!show.length){ const p=el("p","muted ca-none",t?'No one called "'+castQ.trim()+'" here. ':"No one here yet. "); const b=el("button","btn ghost","Show everyone"); b.type="button"; b.onclick=()=>{ castQ=""; castKind="all"; castSer=""; $("castFind").value=""; castGrid(); }; p.append(b); g.append(p); }
 }
@@ -7338,7 +7351,7 @@ function castOne(box, c, fresh){
   if(has){ const rm=el("button","btn ghost","Remove the sheet"); rm.type="button"; rm.onclick=()=>{ if(confirm("Remove "+c.name+"'s sheet? You'd need to make it again.")) shRemove(c); }; mr.append(rm); }
   { const del=el("button","btn ghost","🗑 Delete "+c.name); del.type="button"; del.onclick=()=>castDel(c); mr.append(del); }
   const look=el("details","ca-more"); look.append(el("summary",null,"What "+her+" look says"), el("p","tiny",c.lock||"")); more.append(look);
-  if(has){ const h=el("div","ca-k",(man?"His":"Her")+" character sheet · tap to see it big"), im=el("img","ca-sheet"); im.alt=c.name+"'s character sheet"; shUrlFor(c).then(u=>{ if(u) im.src=u; }); const dl=el("button","btn ghost","⬇ Download sheet"); dl.type="button"; dl.onclick=()=>castSheetGet(c); R.append(h,im,dl); if(!c.sheet_path) R.append(el("p","tiny","This sheet is kept on this phone or computer only. Keep the original in your photos too.")); }
+  if(has){ const h=el("div","ca-k",(man?"His":"Her")+" character sheet · tap to see it big"), im=el("img","ca-sheet"); im.alt=c.name+"'s character sheet"; shUrlFor(c).then(u=>{ if(u) im.src=u; }); const dl=el("button","btn ghost","⬇ Download sheet"); dl.type="button"; dl.onclick=()=>castSheetGet(c); R.append(h,im,dl); if(c.sheet_path) oldSheets(c,R); if(!c.sheet_path) R.append(el("p","tiny","This sheet is kept on this phone or computer only. Keep the original in your photos too.")); }
   if(!draft && !toon && has) R.append(packBox(c, man));
   R.append(more);
   const ph=el("div","ca-k ca-mine",c.name+"'s pictures and clips"+(pics.length?" · "+pics.length:"")); ph.id="castMine"; p.append(ph);
@@ -7380,6 +7393,12 @@ function packBox(c, man){
   const load=async()=>{ const { data, error } = await sb.from("characters").select("pack").eq("id", c.id).maybeSingle(); if(error){ w.hidden=true; return; } draw((data&&data.pack)||{}); };
   load(); return w;
 }
+// Sheets that were replaced (the newest 3 are kept). One tap goes back to one, and the sheet she has now is kept in its place.
+const oldKeep=async c=>{ const r=await sb.storage.from(SH_BUCKET).copy(c.sheet_path, me.id+"/old-"+c.id+"-"+Date.now()); return !r.error || /not.?found/i.test(r.error.message||""); };
+async function oldSheets(c, host){ const d=el("details","ca-more"); d.hidden=true; host.append(d); let L=[]; try{ const { data }=await sb.storage.from(SH_BUCKET).list(me.id,{ search:"old-"+c.id+"-", limit:50 }); L=(data||[]).map(q=>q.name).sort().reverse().slice(0,3); }catch(e){} if(!L.length||!d.isConnected) return;
+  d.hidden=false; d.append(el("summary",null,"↩ Older sheets · "+L.length)); const g=el("div"); d.append(g); let on=false; d.addEventListener("toggle",()=>{ if(!d.open||on) return; on=true; L.forEach(async n=>{ const { data }=await sb.storage.from(SH_BUCKET).createSignedUrl(me.id+"/"+n,3600), u=data&&data.signedUrl; if(!u) return; const f=el("div"), im=el("img","ca-sheet"), b=el("button","btn ghost","Use this sheet again"); f.style.marginTop="10px"; im.src=u; im.alt="An older sheet of "+c.name; im.onclick=()=>zoomOpen(u,{ alt:im.alt }); b.type="button";
+    b.onclick=async()=>{ if(!confirm("Use this older sheet for "+c.name+"? The one you have now is kept here too.")) return; b.disabled=true; b.textContent="Changing it…"; let ok=false; try{ const got=await sb.storage.from(SH_BUCKET).download(me.id+"/"+n); if(got.data && await oldKeep(c)){ const up=await sb.storage.from(SH_BUCKET).upload(c.sheet_path, got.data, { upsert:true, contentType:got.data.type||"image/png" }); if(!up.error){ const r=await sb.from("characters").update({ ...(shOldFace(c)?{ face_path:null }:{}), updated_at:new Date().toISOString() }).eq("id",c.id); ok=!r.error; if(ok) await sb.storage.from(SH_BUCKET).remove([me.id+"/"+n]); } } }catch(e){}
+      if(!ok){ b.disabled=false; b.textContent="Use this sheet again"; toast("Couldn't change it. Try again."); return; } delete shUrls[c.id]; try{ localStorage.removeItem("dc_th_"+c.id); }catch(e){} toast(c.name+" is using that sheet again ✓"); await cbFetch(); castLoad(); }; f.append(im,b); g.append(f); }); }); }
 async function castSheetGet(c){ const fn=(c.name||"character").replace(/[^\w ]+/g,"").trim()+" sheet.jpg";
   if(c.sheet_path){ const { data } = await sb.storage.from(SH_BUCKET).createSignedUrl(c.sheet_path, 600, { download: fn }); if(data&&data.signedUrl){ location.href=data.signedUrl; return; } toast("Couldn't download. Try again."); }
   else { const a=document.createElement("a"); a.href=shGet(c.id); a.download=fn; a.click(); } }
@@ -7394,11 +7413,16 @@ function castClip(c, pics, him){
   pics.forEach(x=>{ const b=el("button"); b.type="button"; const im=el("img"); im.alt=""; im.loading="lazy"; shootUrl(x.picture_path).then(u=>{ if(u) im.src=u; }); b.append(im, el("span",null,x.title||"Picture")); b.onclick=()=>{ close(); castGo(c.id,{move:x.id}); }; g.append(b); });
   const x=el("button","btn ghost","Cancel"); x.type="button"; x.onclick=close; box.append(el("h2",null,"Which picture should move?"), el("p","tiny","Nothing is made yet. You pick what happens next."), g, x); ov.append(box); document.body.append(ov); g.querySelector("button").focus({preventScroll:true});
 }
+// Deletes one character and its files. True when it is really gone.
+async function castDrop(c){
+  const { data, error } = await sb.from("characters").delete().eq("id", c.id).select("id"); if(error||!data||!data.length) return false;
+  try{ localStorage.removeItem(shKey(c.id)); localStorage.removeItem("dc_th_"+c.id); if(c.sheet_path) sb.storage.from(SH_BUCKET).remove([c.sheet_path]); sb.storage.from(SH_BUCKET).list(me.id,{ search:"old-"+c.id+"-", limit:50 }).then(r=>{ const o=(r.data||[]).map(q=>me.id+"/"+q.name); if(o.length) sb.storage.from(SH_BUCKET).remove(o); },()=>{}); sb.storage.from("scene-pictures").remove([me.id+"/ref/"+c.id, ...(/\/face\//.test(c.face_path||"")?[c.face_path]:[])]); }catch(e){}
+  if(cbWho&&cbWho.id===c.id) cbWho=null; if(scWho&&scWho.id===c.id) scWho=null; return true;
+}
 async function castDel(c){
   if(!confirm("Delete "+c.name+"? This can't be undone. The pictures and clips stay in My creations.")) return;
-  const { error } = await sb.from("characters").delete().eq("id", c.id); if(error){ toast("Couldn't delete. Try again."); return; }
-  try{ localStorage.removeItem(shKey(c.id)); localStorage.removeItem("dc_th_"+c.id); if(c.sheet_path) sb.storage.from(SH_BUCKET).remove([c.sheet_path]); sb.storage.from("scene-pictures").remove([me.id+"/ref/"+c.id, ...(/\/face\//.test(c.face_path||"")?[c.face_path]:[])]); }catch(e){}
-  if(cbWho&&cbWho.id===c.id) cbWho=null; if(scWho&&scWho.id===c.id) scWho=null; toast(c.name+" is deleted"); location.hash="#cast"; await cbFetch(); cbDrawScene(); loadScWho();
+  if(!await castDrop(c)){ toast("Couldn't delete. Try again."); return; }
+  toast(c.name+" is deleted"); location.hash="#cast"; await cbFetch(); cbDrawScene(); loadScWho();
 }
 // Back to the making page with this character loaded: make a new picture, say what to change, then keep it with a new sheet.
 function castEdit(c){
