@@ -15,9 +15,10 @@ with sync_playwright() as pw:
         ok(tag+'sample card first','Next: make one sample picture' in t and 'Make scene 1 first' in t, t[:400])
         ok(tag+'skip option',p.locator('#srNext button',has_text='Skip the check').count()==1)
         ok(tag+'engine folded once chosen',x.ev("!document.querySelector('#sr details.sr-card').open"))
-        ok(tag+'ChatGPT copy hidden',p.locator('button',has_text='Or in ChatGPT').count()==0)
-        p.locator('summary',has_text='Other way: make the pictures in ChatGPT').click(); W(.3); p.locator('button',has_text='Show ChatGPT copy buttons').click(); W(.6)
-        ok(tag+'ChatGPT copy on request',p.locator('button',has_text='Or in ChatGPT').count()==3)
+        # Dec 20: the free ChatGPT way shows on every scene without a picture, with a way to bring the picture back.
+        ok(tag+'free ChatGPT copy on each empty scene',p.locator('button',has_text='Free in ChatGPT: copy').count()==3)
+        ok(tag+'bring back my ChatGPT picture',p.locator('label',has_text='Use my ChatGPT picture').count()==3)
+        ok(tag+'free way named',p.locator('summary',has_text='Free way: make the scene pictures in your ChatGPT').count()==1)
         # fix words
         p.locator('button',has_text='Fix words').first.click(); W(.3)
         f=p.locator('.sr-edit textarea'); f.nth(0).fill('Garden'); f.nth(3).fill('She waters roses')
