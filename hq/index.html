@@ -1,5 +1,8 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<html lang="en"><head><meta charset="utf-8">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta http-equiv="Content-Security-Policy" content="base-uri 'self'; object-src 'none'; upgrade-insecure-requests">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>SOS HQ</title>
 <meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1966,7 +1969,7 @@ body.lite .cb .tiny{font-size:13px}
 
 <div class="toast" id="toast" hidden role="status"></div>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
 <script>
 // Members' addresses use the live database. Any other address is the test site and uses its own separate test database.
 const IS_LIVE = /^(www\.)?(aihorizonsglobal|mydreamcaststudio)\.com$/.test(location.hostname);
@@ -2586,7 +2589,7 @@ const SW_URL = SB_URL + "/functions/v1/dreamcast/studio-write";
 let swInfo = null;
 async function swCall(body){
   const { data:ss } = await sb.auth.getSession();
-  return fetch(SW_URL, { method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer "+(ss&&ss.session?ss.session.access_token:"") }, body:JSON.stringify({ ...body, key:kieKeyGet() }) }).then(r=>r.json()).catch(()=>({ error:"Couldn't reach the writer. Check your internet and tap again." }));
+  return fetch(SW_URL, { method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer "+(ss&&ss.session?ss.session.access_token:"") }, body:JSON.stringify({ ...body, key:walPays() ? WAL_KEY : kieOwnKey() }) }).then(r=>r.json()).catch(()=>({ error:"Couldn't reach the writer. Check your internet and tap again." }));
 }
 async function swStatus(){ if(swInfo && swInfo.at>Date.now()-60000) return swInfo; const r=await swCall({ action:"status" }); swInfo={ on:!!r.on, left:r.left||{series:0,board:0}, at:Date.now() }; return swInfo; }
 // Storyboards keep going on the server after she leaves the page. We remember what's planning so the page shows it when she comes back.

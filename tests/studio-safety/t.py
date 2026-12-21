@@ -1,4 +1,4 @@
-import json,sys,time,threading,http.server,functools,os
+import base64,hashlib,re,json,sys,time,threading,http.server,functools,os
 from playwright.sync_api import sync_playwright
 ROOT=os.environ.get('SITE',os.path.abspath(os.path.join(os.path.dirname(__file__),'..','..')))
 class Hd(http.server.SimpleHTTPRequestHandler):
@@ -30,6 +30,12 @@ class P:
         s.ctx.route('**/*',s.rt); s.p.goto(U+hash); s.p.wait_for_selector('#app:not([hidden])',timeout=15000); s.p.evaluate("()=>{ const z=window.setTimeout; window.FAST=1; }"); s.p.wait_for_timeout(.6*1000)
     def rt(s,r):
         u=r.request.url
+        if u.split('?')[0] == U:
+            # The local mock has different bytes from the pinned CDN asset.
+            digest=base64.b64encode(hashlib.sha384(STUB.encode()).digest()).decode()
+            html=open(os.path.join(ROOT,'hq','index.html')).read()
+            html=re.sub(r'(supabase-js@[^"]+" integrity="sha384-)[^"]+',lambda m:m[1]+digest,html)
+            return r.fulfill(content_type='text/html; charset=utf-8',body=html)
         if 'supabase-js' in u: return r.fulfill(content_type='text/javascript',body=STUB)
         if u.startswith(U.rsplit('/hq',1)[0]) or u.startswith('data:') or u.startswith('blob:'): return r.continue_()
         if '/functions/v1/' in u:
