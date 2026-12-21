@@ -190,23 +190,23 @@ const twinMoreWords = (name: string, n: number) => n ? `\nThe ${n === 1 ? "next 
 
 // TALKING CLIP (Dec 20 2026, the UGC masterclass method): WHAT she says, HOW she says it, WHAT her face and body do,
 // on a timeline matched to the words, with a locked camera. Built here from the writer's fields so it is never thin.
-type Talk = { line: string; voice: { accent?: string; tone?: string; pace?: string; emotion?: string }; beats: { t: string; do: string }[]; hold?: string; cta?: boolean };
+type Talk = { line: string; voice: { accent?: string; tone?: string; pace?: string; emotion?: string }; beats: { t: string; do: string }[]; hold?: string; cta?: boolean; pod?: boolean };
 function talkOf(v: unknown): Talk | null {
   const t = v as Record<string, unknown> | null; if (!t || typeof t !== "object") return null;
   const line = clip(t.line, 400).replace(/"/g, "'").trim(); if (line.split(/\s+/).length < 3) return null;
   const vo = (t.voice || {}) as Record<string, unknown>;
   const beats = (Array.isArray(t.beats) ? t.beats : []).slice(0, 6).map((b: Record<string, unknown>) => ({ t: clip(b?.t, 12), do: clip(b?.do, 200) })).filter((b) => b.t && b.do);
-  return { line, voice: { accent: clip(vo.accent, 40), tone: clip(vo.tone, 60), pace: clip(vo.pace, 40), emotion: clip(vo.emotion, 60) }, beats, hold: clip(t.hold, 200), cta: t.cta === true };
+  return { line, voice: { accent: clip(vo.accent, 40), tone: clip(vo.tone, 60), pace: clip(vo.pace, 40), emotion: clip(vo.emotion, 60) }, beats, hold: clip(t.hold, 200), cta: t.cta === true, pod: t.set === "podcast" };
 }
 function talkPrompt(t: Talk, man: boolean, product: boolean, face: string): string {
   const her = man ? "his" : "her", she = man ? "he" : "she", v = t.voice;
   const voice = [`a ${man ? "man" : "woman"}'s natural voice`, v.accent ? `${v.accent} accent` : "", v.tone ? `${v.tone} tone` : "", v.pace ? `${v.pace} pace` : "", v.emotion ? `feeling ${v.emotion}` : ""].filter(Boolean).join(", ");
   return [
-    "Vertical 9:16 talking-to-camera video, starting from this exact picture. One continuous take, filmed like a real person talking to their phone.",
+    t.pod ? `Vertical 9:16 podcast clip, starting from this exact picture. One continuous take: ${she} is the host, seated at the microphone, talking on ${her} show.` : "Vertical 9:16 talking-to-camera video, starting from this exact picture. One continuous take, filmed like a real person talking to their phone.",
     `WHAT ${she.toUpperCase()} SAYS (these exact words, nothing added, nothing left out): "${t.line}"`,
     `HOW ${she.toUpperCase()} SAYS IT: ${voice}. Real, relaxed speech with small natural pauses, not an announcer. Precise lip-sync: ${her} lips match every word.`,
     t.beats.length ? `TIMELINE, matched to the words: ${t.beats.map((b) => `${b.t}: ${b.do}`).join(" ")}` : "",
-    `FACE AND BODY: eye contact with the camera most of the time, natural blinking, a real smile when it fits the words. Small natural hand gestures only.${product ? ` ${t.hold || "Hold the product naturally at chest height with the label toward the camera; don't swing, tilt or wave it."} There is exactly ONE of the product, and it never changes shape, color or label.` : ""}${t.cta ? ` This is the call to action: ${she} says it straight to the camera with warm confidence.` : ""}`,
+    t.pod ? `FACE AND BODY: ${she} talks into the microphone like a real host: mostly looking at the camera, sometimes glancing away for a second to think, natural blinking, small nods, hands moving naturally above the table. ${she === "he" ? "He" : "She"} stays seated. The microphone and everything on the table stay exactly where they are, and the microphone never covers ${her} mouth.` : `FACE AND BODY: eye contact with the camera most of the time, natural blinking, a real smile when it fits the words. Small natural hand gestures only.${product ? ` ${t.hold || "Hold the product naturally at chest height with the label toward the camera; don't swing, tilt or wave it."} There is exactly ONE of the product, and it never changes shape, color or label.` : ""}${t.cta ? ` This is the call to action: ${she} says it straight to the camera with warm confidence.` : ""}`,
     "CAMERA: completely still, locked off on a tripod, the same framing as the first frame the whole time. No zoom, no push-in, no pan, no tilt, no cuts, no shake.",
     `CONTINUITY: the same person, face, hair, outfit, makeup, place and light from the first frame to the last.${face ? ` ${man ? "His" : "Her"} face is always this face: ${face}` : ""}`,
     "DON'T: no zooming or camera moves, no cuts, no exaggerated gestures, no stiff or robotic acting, no product morphing, no extra fingers (five on each hand), no extra people, no captions, subtitles or text on screen, no music.",
