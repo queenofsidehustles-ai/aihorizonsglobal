@@ -1148,7 +1148,7 @@ b{color:#f4c96b}#pics{display:flex;gap:8px;margin-top:10px}#pics img{height:84px
   function find(o,d){ if(!o||typeof o!=="object"||d>6) return null; if(o.dreamcastRefs) return o.dreamcastRefs; for(var k in o){ var r=find(o[k],d+1); if(r) return r; } return null; }
   function file(p){ var s=atob(p.data),u=new Uint8Array(s.length); for(var i=0;i<s.length;i++) u[i]=s.charCodeAt(i); return new File([u],p.name,{type:"image/jpeg"}); }
   function ready(r){ say.innerHTML=""; var b=document.createElement("b"); b.textContent=r.name; var g=document.createElement("b"); g.textContent="go"; say.append(b,"'s pictures are ready ✓ Now type ",g," in the chat."); }
-  function manual(r,why){ say.textContent="Couldn't load the pictures by themselves"+(why?" ("+why+")":"")+". Please attach "+r.name+"'s close-up and character sheet (tap +), then say: Make my shoot list."; }
+  function manual(r,why){ say.textContent="Couldn't load the pictures by themselves"+(why?" ("+why+")":"")+". Please attach "+r.name+"'s close-up and character sheet (tap +, then Add from library), then say go."; }
   async function run(r){
     if(started) return; started=true;
     var st=oa().widgetState; if(st&&st.privateContent&&st.privateContent.done===r.key){ ready(r); return; }
@@ -1157,7 +1157,7 @@ b{color:#f4c96b}#pics{display:flex;gap:8px;margin-top:10px}#pics img{height:84px
     try{
       say.textContent="Adding "+r.name+"'s pictures to this chat…";
       var ids=[]; for(var n=0;n<r.pics.length;n++){ var u=await oa().uploadFile(file(r.pics[n])); if(!u||!u.fileId) throw new Error("no file id"); ids.push(u.fileId); }
-      oa().setWidgetState({modelContent:"Reference pictures of "+r.name+" are attached, in this order: "+r.pics.map(function(p){return p.label;}).join(", ")+". When she says go, make item 1 from these Dream Cast instructions.\\n\\n"+r.brief,privateContent:{done:r.key},imageIds:ids});
+      oa().setWidgetState({modelContent:"Reference pictures of "+r.name+" are attached, in this order: "+r.pics.map(function(p){return p.label;}).join(", ")+". When she says go, make what these Dream Cast instructions ask for (item 1 if they are a list).\\n\\n"+r.brief,privateContent:{done:r.key},imageIds:ids});
       ready(r);
     }catch(e){ manual(r,String(e&&e.message||e).slice(0,80)); return; }
     // The member sends the next message herself. One sent by this panel reached ChatGPT without the pictures (tested 2026-12-12).
@@ -1168,14 +1168,17 @@ b{color:#f4c96b}#pics{display:flex;gap:8px;margin-top:10px}#pics img{height:84px
     if(m.id==="dc-init"&&m.result) window.parent.postMessage({jsonrpc:"2.0",method:"ui/notifications/initialized",params:{}},"*");
     if(m.method==="ui/notifications/tool-result") look(m.params); });
   window.parent.postMessage({jsonrpc:"2.0",id:"dc-init",method:"ui/initialize",params:{appInfo:{name:"dream-cast-attach",version:"1.0.0"},appCapabilities:{},protocolVersion:"2026-01-26"}},"*");
-  look(null); setTimeout(function(){ look(null); if(!started) say.textContent="Still waiting for her pictures. If nothing happens, attach her close-up and sheet yourself (tap +)."; },6000);
+  look(null); setTimeout(function(){ look(null); if(!started){ say.textContent=""; document.body.style.display="none"; } },6000);
 })();
 </script></body></html>`;
 // Returns null when there's nothing to attach, so the normal answer is used.
-async function attachResult(text: string, chars: Char[]): Promise<Record<string, unknown> | null> {
+async function attachResult(text0: string, chars: Char[], uid = ""): Promise<Record<string, unknown> | null> {
+  // A look sent from the Studio (Dec 21): the outfit picture goes in with her close-up and sheet, as a real picture.
+  const om = /\[\[OUTFIT:([^\]]+)\]\]/.exec(text0), text = text0.replace(/\[\[OUTFIT:[^\]]+\]\]/g, "");
   const c = chars.find((x) => x.sheet_path && text.includes(`ATTACH: ${x.name}'s character sheet`)); if (!c) return null;
   const face = c.face_path ? await sheetImage(c.face_path, "scene-pictures") : null, sheet = await sheetImage(c.sheet_path!);
-  const pics = [face && { label: "face close-up", name: `${c.name} face.jpg`, data: face }, sheet && { label: "character sheet", name: `${c.name} sheet.jpg`, data: sheet }].filter(Boolean) as { label: string }[];
+  const outfit = om && uid && om[1].startsWith(uid + "/") ? await sheetImage(om[1], "scene-pictures") : null;
+  const pics = [face && { label: "face close-up", name: `${c.name} face.jpg`, data: face }, sheet && { label: "character sheet", name: `${c.name} sheet.jpg`, data: sheet }, outfit && { label: "outfit picture (copy only its clothes)", name: `${c.name} outfit.jpg`, data: outfit }].filter(Boolean) as { label: string }[];
   if (!pics.length) return null;
   const what = pics.map((p) => p.label).join(" and ");
   const wait = `STOP: do NOT make a picture in this reply. A Dream Cast panel is adding ${c.name}'s ${what} to this chat as real pictures, and you can only see them after her next message. Reply only with: "When the panel says ${c.name}'s pictures are ready, type go." and end your turn. When she says go (or anything like it), look at the attached ${what} and make item 1 from the instructions below, then save it to Dream Cast. Don't call my_shoot_list again for item 1. Use those pictures as the exact reference: if the written description disagrees with them (face shape, skin tone, age, hair), follow the pictures. Match her hair exactly (color, length, texture, hairline), her age, her makeup level and her jewelry (size and shape). If you can't see them then, say so and ask her to attach them. Never draw ${c.name} from words alone.\n\n`;
@@ -1372,12 +1375,13 @@ Deno.serve(async (req) => {
       } else if (m.method === "ping") {
         out.push({ jsonrpc: "2.0", id: m.id, result: {} });
       } else if (m.method === "tools/list") {
-        out.push({ jsonrpc: "2.0", id: m.id, result: { tools: await canAttach(krow.user_id) ? TOOLS.map((t) => t.name === "my_shoot_list" ? { ...t, _meta: PANEL_META } : t) : TOOLS } });
+        out.push({ jsonrpc: "2.0", id: m.id, result: { tools: await canAttach(krow.user_id) ? TOOLS.map((t) => t.name === "my_shoot_list" || t.name === "studio_request" ? { ...t, _meta: PANEL_META } : t) : TOOLS } });
       } else if (m.method === "tools/call") {
         const name = m.params?.name as string;
         if (!TOOLS.some((t) => t.name === name)) { out.push(rpcErr(m.id, -32602, `Unknown tool: ${name}`)); continue; }
         const text = await callTool(name, (m.params?.arguments as Record<string, unknown>) || {}, await loadChars(), krow.user_id);
-        const att = name === "my_shoot_list" && (m.params?.arguments as Record<string, unknown> | undefined)?.start === true && await canAttach(krow.user_id) ? await attachResult(text, chars || []) : null;
+        const isLook = name === "studio_request" && text.includes("save_look");
+        const att = ((name === "my_shoot_list" && (m.params?.arguments as Record<string, unknown> | undefined)?.start === true) || isLook) && await canAttach(krow.user_id) ? await attachResult(text, chars || [], String(krow.user_id)) : null;
         if (att) { out.push({ jsonrpc: "2.0", id: m.id, result: { ...att, isError: false } }); continue; }
         const imageRequest = !text.startsWith("PREVIEW ONLY") && name !== "video_prompt" && !/(?:VIDEO PROMPT:|DIRECTOR PACKET:)/.test(text) && /PROMPT:|PLAN \(/.test(text);
         const final = imageRequest ? GEN + text : text;
