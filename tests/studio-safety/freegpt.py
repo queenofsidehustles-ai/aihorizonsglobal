@@ -56,3 +56,11 @@ with sync_playwright() as p:
     ok('closet: ChatGPT way next to the paid button',q.locator('button',has_text='Or make it free in ChatGPT').count()==1 and q.locator('.rd-go',has_text='See it on').count()==1)
     ok('closet: nothing paid started',not g.starts())
     ok('closet: no page errors',not g.errs,g.errs[:3])
+    # --- Make a scene: a moment with a friend asks for the friend (Dec 20: "hugging a friend" came out alone)
+    g=P(b,db=json.loads(json.dumps(db)),hash='#home'); q=g.p
+    g.ev("SBL="+open(os.path.join(ROOT,'supabase-functions/builder/builder.json')).read())
+    t1=g.ev("(()=>{ Object.assign(sbS,{moment:'hugging a friend',story:'',edit:{}}); return sbText(); })()")
+    ok('scene: hug asks for the friend',('OTHER PEOPLE' in t1) and ('real, warm hug' in t1) and ('nobody else in the picture' not in t1),t1[-300:])
+    t2=g.ev("(()=>{ Object.assign(sbS,{moment:'sipping coffee',story:'',edit:{}}); return sbText(); })()")
+    ok('scene: alone moments stay alone',('nobody else in the picture' in t2) and ('OTHER PEOPLE' not in t2),t2[-200:])
+    ok('scene: no page errors',not g.errs,g.errs[:3])

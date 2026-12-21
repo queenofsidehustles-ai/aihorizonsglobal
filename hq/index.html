@@ -5003,7 +5003,16 @@ function sbFields(){ const p=sbS.place, cap=SBL.captures.find(c=>c[0]===sbS.cap)
     MOOD: mood ? mood[1]+"." : "",
     LOOK: sbS.prod && sbS.prod.wear ? "Exactly the outfit in the outfit picture (her product): same pieces, colors, fabric and fit." : sbS.sameOutfit && sbS.last ? "Exactly the same outfit, shoes and accessories as in the outfit picture." : look ? look+"." : "Her usual look, dressed to fit the scene.",
     CAMERA: cap ? cap[2]+"." : "" }; }
-function sbText(){ const f=sbFields(); return Object.keys(f).map(k=>{ const v=(sbS.edit[k]!==undefined?sbS.edit[k]:f[k]).trim(); return v?k+": "+v:""; }).filter(Boolean).join("\n")+"\nReal, unretouched photo look. Natural anatomy: exactly two arms and two hands with five fingers each, no extra limbs; nobody else in the picture unless the scene asks for them. No text, captions, logos or brand names anywhere."; }
+// Moments with other people (hugging a friend, dancing with friends, a toast…). Before Dec 20 the rules said "nobody else in the picture",
+// which fought the moment: Mina's "hugging a friend" on the red carpet came out alone. Now the friend is asked for, clearly.
+const SB_OTHERS=/\b(hug|hugs|hugging|friend|friends|together|couple|partner|date|dancing with|posing with|toast|cheers|high[- ]?five|kiss|family|crowd|group)\b/i;
+function sbText(){ const f=sbFields(), txt=Object.keys(f).map(k=>{ const v=(sbS.edit[k]!==undefined?sbS.edit[k]:f[k]).trim(); return v?k+": "+v:""; }).filter(Boolean).join("\n");
+  const act=[(sbS.edit.ACTION!==undefined?sbS.edit.ACTION:f.ACTION), (sbS.edit.STORY!==undefined?sbS.edit.STORY:f.STORY)].join(" "), others=SB_OTHERS.test(act);
+  const hug=/\bhug/i.test(act);
+  const people = others
+    ? "OTHER PEOPLE: this moment includes other people, so show them clearly. They are made-up, everyday-looking people (not famous, never a real person), and none of them has the character's face. The character is the main person: in focus, face toward the camera and matching the reference exactly."+(hug?" Show a real, warm hug: their arms around each other, the character's face turned toward the camera over her friend's shoulder or cheek to cheek.":"")+" Natural anatomy for everyone: each person has exactly two arms and two hands with five fingers each, no extra or merged limbs."
+    : "Natural anatomy: exactly two arms and two hands with five fingers each, no extra limbs; nobody else in the picture unless the scene asks for them.";
+  return txt+"\nReal, unretouched photo look. "+people+" No text, captions, logos or brand names anywhere."; }
 function sbSurprise(){ const g=sbPick(SBL.groups); sbS.g=g.id; sbS.place=sbPick(g.places); sbS.cap=sbPick(SBL.captures)[0]; sbS.moment=sbPick(sbMoments()); sbS.mood=sbPick(SBL.moods)[0]; sbS.vibe=Math.random()<.6?sbPick(SBL.vibes)[0]:null; sbS.outfit=null; sbS.story=sbPick(SBL.stories); sbS.edit={}; }
 // The engine she made this character with (else her last pick, else Budget). One Make button uses it.
 function sbEng(){ let last=null; try{ last=localStorage.getItem("sos_engine"); }catch(e){} return (sbS.eng && ENG[sbS.eng] && sbS.eng) || (scWho && ENG[scWho.engine] && scWho.engine) || (ENG[last]?last:"budget"); }
