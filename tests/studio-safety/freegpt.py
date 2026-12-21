@@ -64,3 +64,11 @@ with sync_playwright() as p:
     t2=g.ev("(()=>{ Object.assign(sbS,{moment:'sipping coffee',story:'',edit:{}}); return sbText(); })()")
     ok('scene: alone moments stay alone',('nobody else in the picture' in t2) and ('OTHER PEOPLE' not in t2),t2[-200:])
     ok('scene: no page errors',not g.errs,g.errs[:3])
+    # --- Biography: saved on her page, and what ChatGPT can do with it
+    g=P(b,db=json.loads(json.dumps(db)),hash='#cast/c9'); q=g.p; q.wait_for_timeout(2000)
+    bx=q.locator('details.ca-more summary',has_text='Biography'); ok('bio: box on her page',bx.count()==1)
+    bx.click(); q.wait_for_timeout(400); q.locator('details.ca-more textarea').fill('Nova grew up in Accra, runs a bakery, and talks fast when she is nervous. '*3)
+    q.locator('button',has_text='Save biography').click(); q.wait_for_timeout(800)
+    ok('bio: saved to her character','bakery' in (g.ev("(DB.characters.find(c=>c.id==='c9')||{}).bio||''")))
+    ok('bio: says how to save it from ChatGPT','Save Nova' in q.locator('details.ca-more',has_text='Biography').text_content())
+    ok('bio: no page errors',not g.errs,g.errs[:3])

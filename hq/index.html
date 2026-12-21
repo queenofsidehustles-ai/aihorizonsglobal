@@ -6524,6 +6524,25 @@ function vcElDraw(box, c, st, draw, close, onSaved){
   const cancel=el("button","btn ghost","Close"); cancel.type="button"; cancel.onclick=close;
   foot.append(save, cancel); box.append(foot);
 }
+// 📖 Her biography (Dec 20): who she is, so stories and dialogue stay true to her. Paste it here, or in ChatGPT say "Save her biography".
+function bioBox(c){
+  const d=el("details","ca-more"), sm=el("summary",null,"📖 Biography"); d.append(sm); const body=el("div"); body.style.marginTop="8px"; d.append(body);
+  (async()=>{ const { data, error } = await sb.from("characters").select("bio").eq("id",c.id).maybeSingle(); if(error){ d.hidden=true; return; }
+    const bio=(data&&data.bio)||""; const words=bio?bio.trim().split(/\s+/).length:0;
+    sm.textContent = bio ? "📖 Biography · saved ✓ ("+words.toLocaleString()+" words)" : "📖 Add "+(isMan(c.lock||"")?"his":"her")+" biography";
+    body.append(el("p","tiny","Who "+c.name+" is: backstory, family, job, personality, how "+(isMan(c.lock||"")?"he":"she")+" talks. Your stories and dialogue use it."));
+    const ta=el("textarea"); ta.rows=8; ta.maxLength=12000; ta.value=bio; ta.placeholder="Paste "+c.name+"'s biography here"; ta.style.cssText="width:100%;border-radius:10px;padding:8px;font:14px/1.45 inherit"; body.append(ta);
+    const cnt=el("p","tiny"); const upd=()=>cnt.textContent=ta.value.length.toLocaleString()+" of 12,000 characters"; ta.oninput=upd; upd(); body.append(cnt);
+    const row=el("div","row cb-row"); const sv=el("button","btn","Save biography"); sv.type="button";
+    sv.onclick=async()=>{ sv.disabled=true; const v=ta.value.trim().slice(0,12000)||null; const { error } = await sb.from("characters").update({ bio:v, updated_at:new Date().toISOString() }).eq("id",c.id); sv.disabled=false;
+      if(error){ toast("Couldn't save. Try again."); return; } toast(c.name+"'s biography is saved ✓"); sm.textContent = v ? "📖 Biography · saved ✓ ("+v.split(/\s+/).length.toLocaleString()+" words)" : "📖 Add her biography"; };
+    const fl=el("label","btn ghost","📄 From a .txt file"), fi=el("input"); fi.type="file"; fi.accept=".txt,text/plain"; fi.hidden=true; fl.append(fi);
+    fi.onchange=async()=>{ const f=fi.files&&fi.files[0]; if(!f) return; ta.value=(await f.text()).slice(0,12000); upd(); toast("Loaded. Tap Save biography."); };
+    row.append(sv, fl); body.append(row);
+    body.append(el("p","tiny","Have it as a Word file or in ChatGPT? In ChatGPT, attach the file, type @Dream, pick Dream Cast and say: Save "+c.name+"'s biography to Dream Cast. It lands here by itself."));
+  })();
+  return d;
+}
 let cbIdShow = null; // saved character she tapped to see on the ID card
 async function shUrlFor(c){
   const local = shGet(c.id);
@@ -7157,7 +7176,7 @@ function castOne(box, c, fresh){
   }
   if(!draft && !toon && castShoots && !pics.some(x=>x.video_path) && !(window.firstGuideOn && window.firstGuideOn())){ const d=el("div","ca-draft"); d.append(el("b",null,c.name+" is ready! "), el("span",null,"What would you like to do with "+him+"? ")); const r=el("div","row"); const a=el("button","btn","🎬 Make "+(pics.length?"a":"my first")+" video"); a.type="button"; a.onclick=()=>readyWith(c.id); r.append(a); d.append(r); R.append(d); }
   const edit=B("✏️ Change the look",()=>castEdit(c),1); if(draft) edit.hidden=true; R.append(act);
-  R.append(vcRow(c));
+  R.append(vcRow(c)); R.append(bioBox(c));
   const more=el("details","ca-more"); more.append(el("summary",null,"⋯ More")); const mr=el("div","row"); more.append(mr);
   if(!toon){ const fin=el("input"), fb=el("button","btn ghost",c.face_path?"🙂 Change face photo":"🙂 Add face photo"); fin.type="file"; fin.accept="image/*"; fin.hidden=true; fb.type="button"; fb.title="A clear, front-facing close-up. Every new picture of "+c.name+" copies the face from it."; fb.onclick=()=>fin.click(); fin.onchange=()=>{ if(fin.files[0]) faceUpload(c,fin.files[0],fb); };
     const sin=el("input"), sb2=el("button","btn ghost",has?"Use a different sheet":"＋ Add a sheet I have"); sin.type="file"; sin.accept="image/*"; sin.hidden=true; sb2.type="button"; sb2.onclick=()=>sin.click(); sin.onchange=()=>shAdd(c,sin.files[0]); mr.append(fb,fin,sb2,sin); }
