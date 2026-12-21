@@ -50,8 +50,22 @@ const req = block('case "studio_request":', 'const pl = (r.payload');
 assert.ok(req.indexOf('a.preview === true') < req.indexOf('.update({ done: true })'));
 assert.match(req, /\.eq\("done", false\)\.select\("id"\)\.maybeSingle\(\)/);
 
-// Kept as they are today: automatic credit switch and auto-saving.
-assert.match(source, /credits_own_key_ok", \{ p_user: uid \}\)\)\.data === false\)/);
+// Exercise payment selection without loading a key or invoking a provider.
+const guard = vm.runInNewContext(stripTypeScriptTypes(
+  'async (a,credOn,db)=>{const kind="board",uid="member",left=0,json=x=>x;'+
+  block('const PAY = a.key', 'if (PAY) a.key = HOST;')+
+  'return PAY;}'
+));
+const denied = {rpc:async()=>({data:false})};
+assert.ok((await guard({},true,denied)).error);
+assert.ok((await guard({pay:'credits'},false,denied)).error);
+assert.equal(await guard({pay:'credits'},true,denied),true);
+assert.equal((await guard({preview:true},true,{})).preview,true);
+assert.equal(await guard({},true,{rpc:async()=>({data:true})}),false);
+assert.match(source, /rest.length && r.ok && !r.error && !r.why/);
+assert.doesNotMatch(block("async function savePlan", "const GEN"), /filmed: false/);
+assert.match(block('case "product_video":','case "video_prompt":'), /eq\("id", pr\[0\].id\)/);
+assert.match(source, /if \(!saved\) return "Plan save failed/);
 assert.match(source, /SAVING RULE: save every picture in the same reply/);
 assert.match(block('case "reel_kit":', 'case "studio_request":'), /await savePlan\(/);
 
@@ -98,7 +112,7 @@ const save = vm.runInNewContext(stripTypeScriptTypes(code), {
   lighten: async () => ({ buf: [], type: "image/jpeg" }),
 });
 const open = vm.runInNewContext(stripTypeScriptTypes(
-  'async (uid,a) => { switch("studio_request") { ' + req + ' return r.title; } } }'
+  'async (uid,a) => { const chars=[{id:"c"}]; switch("studio_request") { ' + req + ' return r.title; } } }'
 ), { db: fakeDB });
 assert.match(await open("bob", { kind: "look", preview: true }), /No waiting/);
 assert.match(await open("alice", { kind: "look", preview: true }), /PREVIEW ONLY.*Blue jacket/);
@@ -116,3 +130,21 @@ assert.equal(tables.studio_requests[0].done, true);
 assert.match(await save("alice", args), /ready/);
 assert.equal(uploads, 1);
 assert.equal(tables.make_jobs.length, 1);
+
+// A text preview must leave Ready to film untouched. A failed save must not
+// promise success. Existing callers still save when they omit preview.
+tables.shoot_list = [{id:requestId,user_id:'alice',character_id:'c',kit:{shots:[['Intro',2.5,'Close','Wave']]}}];
+let writes = 0;
+const reel = vm.runInNewContext(stripTypeScriptTypes(
+  'async a=>{const uid="alice"; switch("reel_kit"){'+
+  block('case "reel_kit":','case "studio_request":')+'}}'
+), {
+  db:fakeDB, chars:[{id:'c'}], UUID:/^[0-9a-f-]{36}$/, ownedPath,
+  isOwner:async()=>false, reelPlan:()=> 'DIRECTOR PACKET:\nTest\n\nCLIP PROMPTS:\nTest',
+  savePlan:async()=>{ writes++; return false; }
+});
+assert.match(await reel({id:requestId,preview:true}), /PREVIEW ONLY/);
+assert.match(await reel({id:requestId,save:false}), /PREVIEW ONLY/);
+assert.equal(writes,0);
+assert.match(await reel({id:requestId}), /save failed/);
+assert.equal(writes,1);

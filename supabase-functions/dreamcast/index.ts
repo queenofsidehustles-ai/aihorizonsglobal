@@ -120,7 +120,7 @@ const R = { readOnlyHint: true, destructiveHint: false, openWorldHint: false };
 const W = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false };
 
 const TOOLS = [
-  { name: "my_characters", title: "My characters", description: "List the characters this member saved in Dream Cast Studio. Call this first in a new chat.", inputSchema: { type: "object", properties: {}, additionalProperties: false }, annotations: R },
+  { name: "my_characters", title: "My characters", description: "List the characters this member saved in Dream Cast Studio. Call this first in a new chat.", inputSchema: { type: "object", properties: { search: { type: "string" }, offset: { type: "integer", minimum: 0 } }, additionalProperties: false }, annotations: R },
   { name: "character_details", title: "Character details", description: "Get one saved character's full look description and the rules for keeping her the same in every picture.", inputSchema: { type: "object", properties: { character: { type: "string", description: "Character name" } }, required: ["character"], additionalProperties: false }, annotations: R },
   { name: "try_on", title: "Try her on", description: "Make the first picture of a character she designed in Dream Cast Studio (works for drafts). Returns the exact prompt to make her picture now.", inputSchema: { type: "object", properties: { character: { type: "string" } }, required: ["character"], additionalProperties: false }, annotations: R },
   { name: "change_look", title: "Change her look", description: "She wants her character to look different (hair, skin, age, face, body...). Returns the prompt for a new picture with the changes, keeping everything else the same.", inputSchema: { type: "object", properties: { character: { type: "string" }, changes: { type: "string", description: "The changes, in her words" } }, required: ["character", "changes"], additionalProperties: false }, annotations: R },
@@ -205,7 +205,7 @@ const TOOLS = [
     annotations: W, _meta: { "openai/fileParams": ["picture"] },
   },
   { name: "save_video_plan", title: "Save to Ready to film", description: "Right after you give her the clip prompts for a product video, call this with the title, star and clip prompts so the plan is saved in Dream Cast Studio (Ready to film) and Claude's Director Mode can film it from there without copy and paste.", inputSchema: { type: "object", properties: { title: { type: "string", description: "Short name, usually the product name" }, character: { type: "string", description: "The saved character who stars (empty for product only)" }, clips: { type: "array", minItems: 1, maxItems: 4, items: { type: "object", properties: { name: { type: "string", description: "Clip A, Clip B..." }, prompt: { type: "string" } }, required: ["name", "prompt"] } }, voiceover: { type: "string", description: "The voiceover script, if any" }, talking: { type: "boolean", description: "true when she speaks her lines on camera (lip sync with her own voice); false when a voiceover is added later" } }, required: ["title", "clips"], additionalProperties: false }, annotations: W },
-  { name: "reel_kit", title: "Make a reel", description: "A Scene Drops look from her shoot list as a full 15-second reel: storyboard sheet, start picture and timed video prompts. Call with the shoot list id when my_shoot_list marks an item (15-second reel), or when she says 'Make the reel' / 'Make the storyboard' for a look.", inputSchema: { type: "object", properties: { id: { type: "string", description: "Shoot list item id" }, character: { type: "string", description: "Only if she chose a different character to star" }, step: { type: "string", enum: ["storyboard", "picture", "move"], description: "Which part. Default storyboard." } }, required: ["id"], additionalProperties: false }, annotations: W },
+  { name: "reel_kit", title: "Make a reel", description: "A Scene Drops look from her shoot list as a full 15-second reel: storyboard sheet, start picture and timed video prompts. Call with the shoot list id when my_shoot_list marks an item (15-second reel), or when she says 'Make the reel' / 'Make the storyboard' for a look.", inputSchema: { type: "object", properties: { id: { type: "string", description: "Shoot list item id" }, character: { type: "string", description: "Only if she chose a different character to star" }, preview: { type: "boolean", description: "True for text-only review without saving." }, save: { type: "boolean", description: "False for preview only. Leave out for the usual save." }, step: { type: "string", enum: ["storyboard", "picture", "move"], description: "Which part. Default storyboard." } }, required: ["id"], additionalProperties: false }, annotations: W },
   { name: "studio_request", title: "My Studio picks", description: "What she picked in Dream Cast Studio and sent to Dream Cast (product video, video plan, outfit swap, two characters, make it move, look), with the exact next steps. Call FIRST whenever she asks to make something without spelling it out: 'photo shoot', 'make video', 'make it', 'Check my Studio', 'Make my product video / video plan / outfit swap / duo', or she attaches a product photo.", inputSchema: { type: "object", properties: { preview: { type: "boolean", description: "Read the pending title without marking it handled. Use for Check my Studio." }, kind: { type: "string", enum: ["product", "video_plan", "outfit", "duo", "move", "look"] } }, additionalProperties: false }, annotations: W },
   { name: "shoot_list_done", title: "Mark scenes done", description: "Mark shoot list scenes as made, after their pictures are done.", inputSchema: { type: "object", properties: { ids: { type: "array", items: { type: "string" }, minItems: 1, maxItems: 20 } }, required: ["ids"], additionalProperties: false }, annotations: W },
   { name: "product_video", title: "Product video", description: "Plan a TikTok Shop style product video starring her character. First call without scene: returns 10 scene ideas. Second call with the scene she picked: returns the script, picture prompt, video prompt and caption.", inputSchema: { type: "object", properties: { product: { type: "string", description: "Product name, as she said it or from her saved products" }, style: { type: "string", enum: ["Full presenter", "Hands only", "Product only"] }, character: { type: "string", description: "Saved character (not needed for Product only)" }, scene: { type: "string", description: "The scene she picked (second call)" } }, required: ["product"], additionalProperties: false }, annotations: R },
@@ -454,9 +454,14 @@ async function callTool(name: string, a: Record<string, unknown>, chars: Char[],
     case "my_characters": {
       const { data: wait } = await db.from("studio_requests").select("title").eq("user_id", uid).eq("done", false).order("created_at", { ascending: false }).limit(3);
       const waiting = wait && wait.length ? `\n\nWAITING FROM DREAM CAST STUDIO: ${wait.map((w) => w.title).join("; ")}. If she asks to make anything (photo shoot, video, "make it"), call studio_request first and follow it. Do not plan your own shoot.` : "";
-      return (chars.length
-        ? `Saved characters:\n${chars.map((c) => `- ${c.name}${c.status === "draft" ? " (draft: not kept yet, start with try_on)" : ""}: ${c.lock.slice(0, 160)}${c.lock.length > 160 ? "…" : ""}`).join("\n")}`
-        : "No saved characters yet. She can design one in Dream Cast Studio → My cast and tap Create.") + waiting;
+      const query = String(a.search || "").trim().toLowerCase();
+      const matches = chars.filter(c => c.name.toLowerCase().includes(query));
+      const offset = Number.isSafeInteger(a.offset) && Number(a.offset) >= 0 ? Number(a.offset) : 0;
+      const page = matches.slice(offset, offset + 50);
+      const more = offset + page.length < matches.length ? "\nCall my_characters with the same search and offset " + (offset + page.length) + " for more." : "";
+      return (page.length
+        ? `Saved characters:\n${page.map((c) => `- ${c.name}${c.status === "draft" ? " (draft: not kept yet, start with try_on)" : ""}: ${c.lock.slice(0, 160)}${c.lock.length > 160 ? "…" : ""}`).join("\n")}${more}`
+        : chars.length ? "No characters on this page. Check the name or restart at offset zero." : "No saved characters yet. She can design one in Dream Cast Studio → My cast and tap Create.") + waiting;
     }
     case "character_details": {
       const c = pick(chars, a.character as string); if (typeof c === "string") return c;
@@ -503,7 +508,9 @@ async function callTool(name: string, a: Record<string, unknown>, chars: Char[],
       } catch { return fail; }
     }
     case "my_story_brief": {
-      const { data: briefs } = await db.from("story_series").select(SERIES_COLS).eq("user_id", uid).eq("status", "brief").order("updated_at", { ascending: false }).limit(5);
+      let pending = db.from("story_series").select(SERIES_COLS).eq("user_id", uid).eq("status", "brief");
+      if (UUID.test(String(a.series_id || ""))) pending = pending.eq("id", String(a.series_id));
+      const { data: briefs } = await pending.order("updated_at", { ascending: false }).limit(5);
       const want = String(a.series_id || "");
       if (want && !UUID.test(want)) return "Invalid selection. List the waiting briefs again.";
       const data = UUID.test(want) ? (briefs || []).find((b) => b.id === want) : (briefs || []).length === 1 ? briefs![0] : null;
@@ -668,7 +675,10 @@ Show her the scenes as a short numbered TEXT list (place, who says what): no pic
       return `Saved ✓ The picture is on scene ${n}'s card. Tell her in one short line, then END with: "➡️ Next step: say **next** for scene ${nn}, then **Please create the picture now with your image tool.**"\n\nWhen she says next (or yes), draw scene ${nn} straight away from this prompt with the same character sheets, then call save_scene_picture for scene ${nn}. Do not call scene_picture again first.\n\n--- SCENE ${nn} ---\n${nextPrompt}`;
     }
     case "my_shoot_list": {
-      const { data } = await db.from("shoot_list").select("id,character_id,category,title,scene,kit").eq("user_id", uid).eq("done", false).order("created_at", { ascending: false }).limit(12);
+      let pending = db.from("shoot_list").select("id,character_id,category,title,scene,kit").eq("user_id", uid).eq("done", false);
+      if (a.start === true && UUID.test(String(a.id || ""))) pending = pending.eq("id", String(a.id));
+      const { data } = await pending.order("created_at", { ascending: false }).limit(12);
+      if (a.start === true && a.id && !data?.length) return "That item is unavailable. Please select again.";
       let items = data || []; // newest first: item 1 is the look she just picked in the Studio
       if (!items.length) return "Her shoot list is empty. She can add scenes in Dream Cast Studio → Step 2 (tap Add to shoot list), or ask you for ideas with find_scenes.";
       if (a.start !== true) { // she only asked to see it: show it, make nothing
@@ -680,11 +690,12 @@ Show her the scenes as a short numbered TEXT list (place, who says what): no pic
       if (picked) items = [picked, ...items.filter((x) => x.id !== picked.id)];
       const nameOf = (id: string | null) => { const c = chars.find((x) => x.id === id); return c ? c.name : (chars.find((x) => x.status !== "draft") || chars[0])?.name || "her character"; };
       const reels = items.filter((x) => x.kit);
-      const star = chars.find((x) => x.id === items[0].character_id) || chars.find((x) => x.status !== "draft") || chars[0];
+      const star = chars.find((x) => x.id === items[0].character_id);
+      if (!star) return "Choose a saved character for this look in Studio before starting.";
       if (reels.length) {
         const list = items.map((x, n) => `${n + 1}. ${x.title}${x.kit ? " (15-second reel)" : ""} · starring ${nameOf(x.character_id)} · id ${x.id}`).join("\n");
         const first = items[0];
-        const fc = chars.find((x) => x.id === first.character_id) || chars.find((x) => x.status !== "draft") || chars[0];
+        const fc = star;
         const startNow = !first.kit && fc ? `\n\n--- START NOW WITH ITEM 1 (unless its character doesn't fit) ---\nThis one is a single picture, not a reel. Make it now, then call save_shoot_picture with id ${first.id} and the picture.\n\n${scenePrompt(fc, first.scene, avoid)}` : first.kit && fc ? `\n\n--- START NOW WITH ITEM 1 (unless its character doesn't fit) ---\n${reelPlan(first, first.kit, fc, "storyboard", await isOwner(uid))}` : "";
         return `Shoot list (${items.length}, newest first):\n${list}\n\nDo NOT show this list. Item 1 is the look she asked for, so make only that one: say in one line "Starting with: ${first.title} starring ${nameOf(first.character_id)}." and begin. Do NOT show any pictures, thumbnails or web images other than the ones you make, and do not search the web. If item 1's character doesn't fit (a man's look on a woman, or the reverse), ask who should star instead; when she answers, call reel_kit with that id and the character she chose. Never make your own plan for a reel item: always follow reel_kit. ${first.kit ? "Item 1's storyboard instructions are below: start with them right away (storyboard sheet first)." : "Item 1's picture instructions are below: start with them right away."}${items.length > 1 ? ` At the very end of your reply add one short line: "You also have ${items.length - 1} older pick${items.length > 2 ? "s" : ""} waiting. Say show my list to see ${items.length > 2 ? "them" : "it"}, or clear my list to remove ${items.length > 2 ? "them" : "it"}." If she says show my list, show the others as a short numbered TEXT list. If she says clear my list, call shoot_list_done with the ids of every item except item 1.` : ""} For later reel items, call reel_kit with the id. For the others: picture_prompt kind "scene", then save_shoot_picture with the id and the picture. One at a time; ask before moving to the next.${startNow}`;
       }
@@ -695,8 +706,9 @@ Show her the scenes as a short numbered TEXT list (place, who says what): no pic
       const raw = await grabPicture(a.picture as { download_url?: string }); if (!raw) return fail;
       const pic = await lighten(raw, uid);
       let id = String(a.id || "");
-      if (id && !UUID.test(id)) id = "";
-      if (id) { const { data: row } = await db.from("shoot_list").select("id").eq("id", id).eq("user_id", uid).maybeSingle(); if (!row) id = ""; }
+      if (id && !UUID.test(id)) return "Invalid shoot selection. Please select again.";
+      if (id) { const { data: row } = await db.from("shoot_list").select("id").eq("id", id).eq("user_id", uid).maybeSingle(); if (!row) return "Shoot item unavailable. Please select again."; }
+
       if (!id) {
         const t = clip(a.title, 200) || "My picture";
         const who = a.character ? pick(chars, a.character as string) : null;
@@ -809,13 +821,16 @@ Show her the scenes as a short numbered TEXT list (place, who says what): no pic
       const title = clip(a.title, 120); if (!title) return "I need a short title for this video.";
       const clips = (Array.isArray(a.clips) ? a.clips : []).slice(0, 4).map((x) => { const o = x as Record<string, unknown>; return { name: clip(o.name, 30) || "Clip", prompt: clip(o.prompt, 1500) }; }).filter((x) => x.prompt);
       if (!clips.length) return "I need the clip prompts.";
-      const pc = a.character ? pick(chars, a.character as string) : null; const c = pc && typeof pc !== "string" ? pc : null;
-      const { data: sp } = await db.from("shoot_list").select("picture_path").eq("user_id", uid).eq("title", title.slice(0, 60)).not("picture_path", "is", null).order("created_at", { ascending: false }).limit(1);
+      const pc = a.character ? pick(chars, a.character as string) : null; if (typeof pc === "string") return pc; const c = pc || null;
+      let pictures = db.from("shoot_list").select("picture_path").eq("user_id", uid).eq("title", title.slice(0, 60)).not("picture_path", "is", null);
+      pictures = c ? pictures.eq("character_id", c.id) : pictures.is("character_id", null);
+      const { data: sp, error: lookupError } = await pictures.order("created_at", { ascending: false }).limit(1);
+      if (lookupError) return "Picture lookup failed. Nothing saved. Please try again.";
       const vo = clip(a.voiceover, 600);
       const talks = a.talking === true || (a.talking !== false && clips.some((x) => /\bsays?\b|\bspeaks?\b|"[^"]{6,}"/i.test(x.prompt)));
       const ingr = c ? `INGREDIENTS for every clip (likeness lock): 1) a close-up of ${c.name}'s face and 2) a full-body picture of ${c.name}, both cut from her character sheet (not the whole sheet), 3) the start picture "${title}" in my Dream Cast Studio My creations, which only sets the place, outfit and light, and 4) my product photo if I have one. I'll attach anything you can't find.` : `INGREDIENTS for every clip: the start picture "${title}" in my Dream Cast Studio My creations and my product photo. I'll attach anything you can't find.`;
-      const packet = `Read my Story Studio instructions doc. Film my Dream Cast product video "${title}"${c ? ` starring ${c.name}` : ""} in Google Flow for me (Director Mode). Tell me the cost in credits first and wait for my yes.\n\n${ingr} Use Ingredients mode, video, 9:16, 8 seconds, x1. Film Clip A first and check the face and the product against the references before the rest. ${talks ? `${c ? c.name : "She"} talks in these clips: she says each clip's line out loud in her own voice, lips in sync, and the sound is kept. No music.` : "Nobody talks in these clips: I add the voiceover myself."}\n\n${clips.map((x) => `${x.name.toUpperCase()}:\n${x.prompt}`).join("\n\n")}\n\nWhen the clips are done, download them and tell me which ones to check. Then put them together in order into one vertical video of about ${clips.length * 7} seconds, ${talks ? "keeping her voice, with no music (I add a sound when I post)." : "with no music and no voice (I add my voiceover and a sound when I post)."}${vo ? `\n\nMy voiceover script (for timing): ${vo}` : ""}`;
-      const ok = await savePlan(uid, { kind: "product", ref: `product:${title.toLowerCase()}`, title, character_id: c ? c.id : null, start_path: sp && sp[0] ? sp[0].picture_path : null, packet });
+      const packet = `Read my Story Studio instructions doc. Film my Dream Cast product video "${title}"${c ? ` starring ${c.name}` : ""} in Google Flow for me (Director Mode). Show me the references and total credit cost. Wait for my approval before sending files or filming. Stop on errors and ask before retrying.\n\n${ingr} Use Ingredients mode, video, 9:16, 8 seconds, x1. Film Clip A first and check the face and the product against the references before the rest. ${talks ? `${c ? c.name : "She"} talks in these clips: she says each clip's line out loud in her own voice, lips in sync, and the sound is kept. No music.` : "Nobody talks in these clips: I add the voiceover myself."}\n\n${clips.map((x) => `${x.name.toUpperCase()}:\n${x.prompt}`).join("\n\n")}\n\nWhen the clips are done, download them and tell me which ones to check. Then put them together in order into one vertical video of about ${clips.length * 7} seconds, ${talks ? "keeping her voice, with no music (I add a sound when I post)." : "with no music and no voice (I add my voiceover and a sound when I post)."}${vo ? `\n\nMy voiceover script (for timing): ${vo}` : ""}`;
+      const ok = await savePlan(uid, { kind: "product", ref: `product:${title.toLowerCase()}`, title, character_id: c ? c.id : null, start_path: ownedPath(uid, sp?.[0]?.picture_path), packet });
       return ok ? `Saved to Ready to film ✓ Tell her in one short line: on her computer, open Claude (with Claude in Chrome) and type: Director Mode: film my "${title}". Claude reads the plan from her Dream Cast Studio, no copying needed. (She can still paste the prompts into her video app herself.)` : "I couldn't save it to Ready to film this time. She can still copy the clip prompts above.";
     }
     case "reel_kit": {
@@ -825,20 +840,25 @@ Show her the scenes as a short numbered TEXT list (place, who says what): no pic
       if (!row) return "That look isn't on her shoot list anymore. Call my_shoot_list.";
       const kit = row.kit as { set: string; look: string; shots: [string, number, string, string][] } | null;
       if (!kit || !kit.shots?.length) return "This look has no reel kit. Make it as a single picture with picture_prompt kind scene.";
-      let c = chars.find((x) => x.id === row.character_id) || chars.find((x) => x.status !== "draft") || chars[0];
+      let c = chars.find((x) => x.id === row.character_id);
       if (a.character) { const pc = pick(chars, a.character as string); if (typeof pc === "string") return pc; c = pc; }
-      if (!c) return "She has no saved character yet. Tell her to make one in Dream Cast Studio first.";
+      if (!c) return "Ask which saved character should star, then pass her name to reel_kit.";
       const step = String(a.step || "storyboard");
       const owner = await isOwner(uid);
       const out = reelPlan(row, kit, c, step, owner);
-      // The plan goes to Ready to film right away, so she never has to ask for the full reel.
+      if (a.preview === true || a.save === false) {
+        const preview = step === "move" ? out.split("\n\nCLIP PROMPTS:").at(-1)?.split("\n\nAfter the copy boxes")[0] : kit.shots.slice(0, step === "picture" ? 1 : kit.shots.length).map(([title, seconds, camera, action]) => `${title} (${seconds}s) — ${camera}. ${action}`).join("\n");
+        return "PREVIEW ONLY. No plan saved. Return text only. Ask before saving or replacing this plan. On approval repeat reel_kit with the same arguments, preview false and save true.\n\n" + preview;
+      }
       const m = (step === "move" ? out : reelPlan(row, kit, c, "move", owner)).match(/DIRECTOR PACKET:\n([\s\S]*?)\n\nCLIP PROMPTS:/);
       if (m) {
-        const { data: sp } = await db.from("shoot_list").select("picture_path").eq("id", row.id).eq("user_id", uid).maybeSingle();
-        await savePlan(uid, { kind: "reel", ref: `reel:${row.id}`, title: row.title, character_id: c.id, start_path: sp?.picture_path || null, packet: m[1] });
+        const { data: sp, error: lookupError } = await db.from("shoot_list").select("picture_path").eq("id", row.id).eq("user_id", uid).maybeSingle();
+        if (lookupError || !sp) return "This look is unavailable. No plan saved.";
+        const saved = await savePlan(uid, { kind: "reel", ref: `reel:${row.id}`, title: row.title, character_id: c.id, start_path: c.id === row.character_id ? ownedPath(uid, sp.picture_path) : null, packet: m[1] });
+        if (!saved) return "Plan save failed. Do not start filming. Ask before retrying.";
         if (step === "move") return out + `\n\nREADY TO FILM: this reel is also saved in her Dream Cast Studio (My creations → Ready to film). Tell her the easiest way: on her computer, open Claude (with Claude in Chrome) and type: Director Mode: film my "${row.title}". Claude reads everything from her Studio, so she doesn't need to copy the packet.`;
       }
-      return out;
+      return m ? out : "Could not prepare the plan. Nothing saved. Stop here.";
     }
     case "studio_request": {
       let q = db.from("studio_requests").select("id,kind,title,payload,created_at").eq("user_id", uid).eq("done", false).order("created_at", { ascending: false }).limit(1);
@@ -852,6 +872,9 @@ Show her the scenes as a short numbered TEXT list (place, who says what): no pic
         return count ? `Nothing else is waiting, but her shoot list has ${count} scene${count === 1 ? "" : "s"}. Call my_shoot_list and make them.` : "Nothing is waiting from Dream Cast Studio. Tell her: pick something in Dream Cast Studio and tap Send to Dream Cast, or tell me what to make.";
       }
       if (a.preview === true) return "PREVIEW ONLY. Waiting in Studio: " + r.title;
+      const selected = (r.payload || {}) as Record<string, string>;
+      if (selected.character_id && !chars.some(c => c.id === selected.character_id))
+        return "That character is unavailable. Pick another in Studio.";
       // Looks stay retrievable until the picture and its link have both been saved.
       if (r.kind !== "look") {
         const { data: claimed, error: claimError } = await db.from("studio_requests").update({ done: true }).eq("id", r.id).eq("user_id", uid).eq("done", false).select("id").maybeSingle();
@@ -888,16 +911,20 @@ Show her the scenes as a short numbered TEXT list (place, who says what): no pic
         // Studio picks win over guesses: if she sent a product video from the Studio in the last 6 hours, use its style and character.
         const since = new Date(Date.now() - 6 * 3600 * 1000).toISOString();
         const { data: pr } = await db.from("studio_requests").select("id,payload").eq("user_id", uid).eq("kind", "product").eq("done", false).gte("created_at", since).order("created_at", { ascending: false }).limit(1);
-        if (pr && pr.length) {
+        if (!a.scene && pr && pr.length && (!a.product || (pr[0].payload as Record<string, string> | null)?.product === a.product)) {
           const pl = (pr[0].payload || {}) as Record<string, string>;
           const sc = chars.find((x) => x.id === pl.character_id);
-          if (!a.scene) await db.from("studio_requests").update({ done: true }).eq("user_id", uid).eq("kind", "product").eq("done", false);
+          if (pl.character_id && !sc) return "That character is unavailable. Pick another in Studio.";
+          const { data: claimed, error: claimError } = await db.from("studio_requests").update({ done: true })
+            .eq("id", pr[0].id).eq("user_id", uid).eq("kind", "product").eq("done", false).select("id").maybeSingle();
+          if (claimError || !claimed) return "This request could not be opened. Check Studio again.";
           return await callTool("product_video", { ...a, product: pl.product || a.product, style: a.style || pl.style, character: a.character || (sc ? sc.name : undefined), scene: a.scene || pl.scene || undefined, from_studio: true }, chars, uid);
         }
         const { data: last } = await db.from("studio_requests").select("payload").eq("user_id", uid).eq("kind", "product").eq("done", true).gte("created_at", since).order("created_at", { ascending: false }).limit(1);
-        if (a.scene && last && last.length) {
+        if (a.scene && last && last.length && (!a.product || (last[0].payload as Record<string, string> | null)?.product === a.product)) {
           const pl = (last[0].payload || {}) as Record<string, string>;
           const sc = chars.find((x) => x.id === pl.character_id);
+          if (pl.character_id && !sc) return "That character is unavailable. Pick another in Studio.";
           return await callTool("product_video", { ...a, style: a.style || pl.style, character: a.character || (sc ? sc.name : undefined), from_studio: true }, chars, uid);
         }
       }
@@ -936,7 +963,7 @@ If she asks for changes and you remake the picture, save it again and end with t
       if (a.reel === "full") {
         const recent = new Date(Date.now() - 3 * 3600 * 1000).toISOString();
         const { data: rl } = await db.from("shoot_list").select("id,title,category,character_id,kit").eq("user_id", uid).gte("created_at", recent).not("kit", "is", null).order("created_at", { ascending: false }).limit(1);
-        if (rl && rl.length && rl[0].kit) { const rc = chars.find((x) => x.id === rl[0].character_id) || chars[0]; if (rc) return `She asked for the full reel, so use the reel's clips below (they cover every shot).\n\n` + reelPlan(rl[0], rl[0].kit, rc, "move", await isOwner(uid)); }
+        if (rl && rl.length && rl[0].kit) { const rc = chars.find((x) => x.id === rl[0].character_id); if (!rc) return "Choose a character for this reel in Studio."; if (rc) return `She asked for the full reel, so use the reel's clips below (they cover every shot).\n\n` + reelPlan(rl[0], rl[0].kit, rc, "move", await isOwner(uid)); }
       }
       if (!a.action && !a.line) {
         const since = new Date(Date.now() - 6 * 3600 * 1000).toISOString();
@@ -1017,7 +1044,7 @@ const finishSteps = (title: string, owner: boolean) => `FINISH IT (do all of thi
 
 // A Scene Drops reel kit → storyboard sheet, start picture and timed clip prompts (clips of 8 seconds or less).
 function reelPlan(row: { id: string; title: string; category: string | null }, kit: { set: string; look: string; shots: [string, number, string, string][] }, c: Char, step: string, owner = false): string {
-  const total = Math.round(kit.shots.reduce((t, s) => t + Number(s[1] || 0), 0));
+  const total = Number(kit.shots.reduce((t, s) => t + Number(s[1] || 0), 0).toFixed(2));
   let t = 0;
   const timed = kit.shots.map((s, i) => { const a = t; t += Number(s[1] || 0); const f = (x: number) => `0:${String(Math.floor(x)).padStart(2, "0")}${x % 1 ? "." + Math.round((x % 1) * 10) : ""}`; return { n: i + 1, title: s[0], secs: Number(s[1]), from: a, to: t, range: `${f(a)}-${f(t)}`, camera: s[2], action: s[3] }; });
   const who = c.name, NAME = who.toUpperCase();
@@ -1036,9 +1063,9 @@ function reelPlan(row: { id: string; title: string; category: string | null }, k
     const clips: typeof timed[] = []; let cur: typeof timed = []; let start = 0;
     for (const s of timed) { if (cur.length && s.to - start > 8.01) { clips.push(cur); cur = []; start = s.from; } cur.push(s); }
     if (cur.length) clips.push(cur);
-    const parts = clips.map((cl, i) => { const b = cl[0].from; const f = (x: number) => `${(x - b).toFixed(1).replace(".0", "")}s`; const len = Math.ceil(cl[cl.length - 1].to - b);
+    const parts = clips.map((cl, i) => { const b = cl[0].from; const f = (x: number) => `${(x - b).toFixed(1).replace(".0", "")}s`; const len = Number((cl[cl.length - 1].to - b).toFixed(2));
       return `CLIP ${String.fromCharCode(65 + i)} (${len} seconds, vertical 9:16):\n${who}: her face is exactly the attached close-up and her body exactly the attached full-body picture. ${body} ${hairRule} Use the start picture for the place, the light and the outfit; never copy face, hair or body from it. The set: ${kit.set} The look: ${kit.look}\n` + cl.map((s) => `[${f(s.from)}-${f(s.to)}] ${s.camera}. ${s.action}`).join("\n") + `\n${rules} Soft room ambience only: no voices, talking or laughter, no music.\n${STRICT({ who, people: `${who} and anyone the set or shot names`, talk: "no" })}`; }).join("\n\n");
-    const packet = `Read my Story Studio instructions doc. Film my Dream Cast reel "${row.title}" starring ${who} in Google Flow for me (Director Mode). Tell me the cost in credits first and wait for my yes.\n\nINGREDIENTS for every clip (likeness lock): 1) a close-up of ${who}'s face and 2) a full-body picture of ${who}, both cut from her character sheet (the biggest portrait and one full-length outfit photo), plus 3) the start picture of this reel, which only sets the place and the light. Don't attach the whole sheet: a busy collage with text is a weak face reference. Everything is in my Dream Cast Studio (Your character and My creations); I'll attach them if you ask. Use Ingredients mode, video, 9:16, 8 seconds, x1. Film Clip A first and compare her face, skin tone, hair and body with the sheet. If it drifts, stop and tell me before filming the rest. Then make the other clips, check each one the same way, download them, and put them together in order into one ${total}-second reel.\n\n${parts}\n\n${finishSteps(row.title, owner)}`;
+    const packet = `Read my Story Studio instructions doc. Film my Dream Cast reel "${row.title}" starring ${who} in Google Flow for me (Director Mode). Show me the references and total credit cost. Wait for my approval before sending files or filming. Stop on errors and ask before retrying.\n\nINGREDIENTS for every clip (likeness lock): 1) a close-up of ${who}'s face and 2) a full-body picture of ${who}, both cut from her character sheet (the biggest portrait and one full-length outfit photo), plus 3) the start picture of this reel, which only sets the place and the light. Don't attach the whole sheet: a busy collage with text is a weak face reference. Everything is in my Dream Cast Studio (Your character and My creations); I'll attach them if you ask. Use Ingredients mode, video, 9:16, 8 seconds, x1. Film Clip A first and compare her face, skin tone, hair and body with the sheet. If it drifts, stop and tell me before filming the rest. Then make the other clips, check each one the same way, download them, and put them together in order into one ${total}-second reel.\n\n${parts}\n\n${finishSteps(row.title, owner)}`;
     return head + `Give her two ways, in this order:\n\n1) DIRECTOR MODE (hands-off, recommended): she opens Claude on her computer (with Claude in Chrome) and pastes the Director packet below. Claude films every clip in her Flow and puts the reel together. Show the packet in ONE copy box.\n\n2) BY HAND: the ${clips.length} clip prompts in separate copy boxes. In her video app (Google Flow works well) use Ingredients: a close-up of ${who}'s face and a full-body picture cut from her sheet (on a phone: screenshot the sheet and crop it) + the start picture. Make Clip A first and check her face against the sheet before making the rest. Put the clips together in order in CapCut.\n\nDIRECTOR PACKET:\n${packet}\n\nCLIP PROMPTS:\n${parts}\n\nAfter the copy boxes, END your reply with these lines, word for word:\n"➡️ Next steps:\n1. Download your start picture (tap it, then the download arrow).\n2. Copy the Director packet and paste it into Claude. Claude films your reel in Flow.\nWhen your reel is made, come back and type: Mark ${row.title} done."`;
   }
   const cols = timed.length > 6 ? 4 : 3, rows = Math.ceil(timed.length / cols);
@@ -1049,8 +1076,8 @@ function reelPlan(row: { id: string; title: string; category: string | null }, k
 // Likeness lock: the start/scene picture is what the video copies most, so it must match the sheet before it is saved or filmed.
 const LIKENESS = (who: string) => `LIKENESS CHECK before you save it: put the new picture next to ${who}'s character sheet and compare face shape, skin tone, hair length and texture, and body build. If any of them is different, say what's off in one line and remake the picture right away (it's free and saves video credits). Hair length and body shape always come from the sheet, never from the scene.`;
 async function savePlan(uid: string, p: { kind: string; ref: string; title: string; character_id: string | null; start_path: string | null; packet: string }): Promise<boolean> {
-  const { error } = await db.from("video_plans").upsert({ user_id: uid, ...p, filmed: false, updated_at: new Date().toISOString() }, { onConflict: "user_id,ref" });
-  if (error) console.log("savePlan failed:", error.message);
+  const { error } = await db.from("video_plans").upsert({ user_id: uid, ...p, updated_at: new Date().toISOString() }, { onConflict: "user_id,ref" });
+  if (error) console.log("savePlan failed:", error.code);
   return !error;
 }
 const GEN = "IMPORTANT: Create this picture brand new with your image generation tool, right now. Do NOT search the web or use stock photos (Unsplash, Pexels or any real person's photo). If you cannot draw it in this same reply, never say the image generator is unavailable: end your reply with exactly \"➡️ Next step: say **Please create the picture now with your image tool.**\". After the picture is made, end that reply with a ➡️ Next step line. SAVING RULE: save every picture in the same reply right after you draw it. If you could not save it there, then at the very start of your NEXT reply, whatever she says, first save that picture with the right Dream Cast tool (save_sheet for a character sheet, save_scene_picture for a Story Room scene, save_shoot_picture for any other picture of her character), then answer her.\n\n";
@@ -1085,9 +1112,12 @@ async function withSheets(text: string, chars: Char[]): Promise<{ type: string; 
   const content: { type: string; [k: string]: unknown }[] = [];
   const who = chars.filter((c) => c.sheet_path && text.includes(`${c.name}'s character sheet`)).slice(0, 2);
   const imgs: { type: string; [k: string]: unknown }[] = [];
-  for (const c of who) { const b = await sheetImage(c.sheet_path!); if (b) imgs.push({ type: "image", data: b, mimeType: "image/jpeg" }); }
+  const attached: string[] = [];
+  for (const c of who) { const b = await sheetImage(c.sheet_path!); if (b) { attached.push(c.name); imgs.push({ type: "image", data: b, mimeType: "image/jpeg" }); } }
   if (!imgs.length) return [{ type: "text", text }];
-  const names = who.slice(0, imgs.length).map((c) => c.name).join(" and ");
+  const names = attached.join(" and ");
+
+
   const note = `DREAM CAST SENT THE SHEET${imgs.length > 1 ? "S" : ""}: the picture${imgs.length > 1 ? "s" : ""} in this result ${imgs.length > 1 ? "are" : "is"} ${names}'s character sheet${imgs.length > 1 ? "s" : ""} from her Dream Cast Studio. Treat ${imgs.length > 1 ? "them" : "it"} as the attached character sheet: use ${imgs.length > 1 ? "them" : "it"} as the exact face, skin tone, hair and body reference for every picture. Your picture maker copies a face best from pictures attached in this chat. So if she hasn't attached a picture of ${names} in this chat yet, don't draw yet: ask her once, in one short line, to attach the face close-up and the character sheet (tap + → Add from library), then make it. If she says to go ahead without them, use the picture in this result.\n\n`;
   content.push({ type: "text", text: note + text }, ...imgs);
   return content;
@@ -1200,8 +1230,16 @@ async function studioWrite(req: Request): Promise<Response> {
   // and comes out of her credits, held first and settled at the real cost. Same rule as pictures and clips (_shared/wallet.ts).
   const HOST = (Deno.env.get("HOST_KIE_KEY") ?? "").trim(), CS = await creditSettings(db);
   const credOn = !!CS?.enabled && HOST.length >= 16;
-  const PAY = credOn && (a.key === "dream-cast-credits" || a.pay === "credits" || (await db.rpc("credits_own_key_ok", { p_user: uid })).data === false);
-  if (PAY) a.key = HOST; else if (a.key === "dream-cast-credits") return json({ error: "nokey", left });
+  // Do not silently change payment methods if a member can't use their own key.
+  const PAY = a.key === "dream-cast-credits" || a.pay === "credits";
+  if (a.preview === true) return json({ preview: true, kind, payment: PAY ? "credits" : "personal key", left });
+  if (PAY && !credOn) return json({ error: "Credit payment is unavailable. Nothing was submitted.", left });
+  if (!PAY && credOn) {
+    const eligibility = await db.rpc("credits_own_key_ok", { p_user: uid });
+    if (eligibility.error || eligibility.data !== true) return json({ error: "Personal key unavailable. Select credits to pay with Dream Cast credits.", left });
+  }
+  if (PAY) a.key = HOST;
+
   const pay: Pay = PAY ? { uid, s: CS } : null;
   if (!cleanKey(a.key)) return json({ error: "nokey", left });
   const cdata = await charRows(uid);
@@ -1223,8 +1261,8 @@ async function studioWrite(req: Request): Promise<Response> {
         let r: BoardResult;
         try { r = await boardOne(uid, sid, epn, key, chars, pay); } catch (e) { console.log("bg board", e); r = { error: "crashed" }; }
         if (r.error) console.log("bg board ep", epn, r.error);
-        // Stop the chain when the key or the money is the problem: the next episode would fail the same way.
-        if (rest.length && !(r.why && ["nokey", "badkey", "nocredit", "nocredits"].includes(String(r.why)))) {
+        // Do not continue spending after a failed episode.
+        if (rest.length && r.ok && !r.error && !r.why) {
           try { await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/dreamcast/studio-write`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: auth },
             body: JSON.stringify({ action: "storyboard", series_id: sid, episode: rest[0], rest: rest.slice(1), background: true, key: PAY ? "dream-cast-credits" : key }) }); } catch (e) { console.log("bg chain", e); }
         }
@@ -1341,11 +1379,12 @@ Deno.serve(async (req) => {
         const text = await callTool(name, (m.params?.arguments as Record<string, unknown>) || {}, await loadChars(), krow.user_id);
         const att = name === "my_shoot_list" && (m.params?.arguments as Record<string, unknown> | undefined)?.start === true && await canAttach(krow.user_id) ? await attachResult(text, chars || []) : null;
         if (att) { out.push({ jsonrpc: "2.0", id: m.id, result: { ...att, isError: false } }); continue; }
-        const final = /PROMPT:|PLAN \(/.test(text) ? GEN + text : text;
+        const imageRequest = !text.startsWith("PREVIEW ONLY") && name !== "video_prompt" && !/(?:VIDEO PROMPT:|DIRECTOR PACKET:)/.test(text) && /PROMPT:|PLAN \(/.test(text);
+        const final = imageRequest ? GEN + text : text;
         // A look sent from the Studio carries its outfit picture: [[OUTFIT:path]] becomes the picture itself.
         const om = /\[\[OUTFIT:([^\]]+)\]\]/.exec(final), fin2 = final.replace(/\[\[OUTFIT:[^\]]+\]\]/g, "");
-        const content = /PROMPT:|PLAN \(/.test(text) ? await withSheets(fin2, chars || []) : [{ type: "text", text: fin2 }];
-        if (om && ownedPath(String(krow.user_id), om[1])) { const ob = await sheetImage(om[1], "scene-pictures"); if (ob) content.push({ type: "text", text: "The next picture is the OUTFIT picture: copy only its clothes." }, { type: "image", data: ob, mimeType: "image/jpeg" }); }
+        const content = imageRequest ? await withSheets(fin2, chars || []) : [{ type: "text", text: fin2 }];
+        if (imageRequest && om && ownedPath(String(krow.user_id), om[1])) { const ob = await sheetImage(om[1], "scene-pictures"); if (ob) content.push({ type: "text", text: "The next picture is the OUTFIT picture: copy only its clothes." }, { type: "image", data: ob, mimeType: "image/jpeg" }); }
         out.push({ jsonrpc: "2.0", id: m.id, result: { content, isError: false } });
       } else if (m.method === "resources/list") {
         out.push({ jsonrpc: "2.0", id: m.id, result: { resources: await canAttach(krow.user_id) ? [{ uri: PANEL_URI, name: "Dream Cast pictures", mimeType: PANEL_MIME }] : [] } });
