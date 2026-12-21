@@ -3494,7 +3494,16 @@ function gptPic(o){ return new Promise(done=>{
     auto.append(say, go, st); box.append(auto, el("p","tiny cb-l","No Dream Cast plugin? Copy and paste instead:")); }
   box.append(el("p","tiny cb-l","Step 1 · Make it in ChatGPT"));
   const ol=el("ol","tiny"); ol.style.cssText="margin:4px 0 8px;padding-left:18px";
-  ol.append(el("li",null,"Open ChatGPT and start a new chat."), el("li",null,o.who?"Attach "+o.who+"'s character sheet: tap +, then Add from library, and type "+o.who+".":"Attach your character's sheet (tap +)."), el("li",null,"Paste the prompt and send."));
+  // Dec 21: ChatGPT only uses pictures attached by hand, and not everyone has them in ChatGPT, so the Studio hands over both.
+  const saves=el("div","row cb-row"); saves.style.margin="4px 0";
+  if(o.sheet){ const ds=el("a","btn ghost","⬇️ Save "+(o.who||"her")+"'s sheet"); ds.style.cssText="padding:4px 10px;font-size:13px"; ds.download=(o.who||"my")+"-sheet.jpg"; ds.href="#";
+    sb.storage.from("character-sheets").createSignedUrl(o.sheet,3600,{ download:(o.who||"my")+"-sheet.jpg" }).then(r=>{ if(r&&r.data) ds.href=r.data.signedUrl; else ds.remove(); }).catch(()=>ds.remove()); saves.append(ds); }
+  if(o.download){ const dl=el("a","btn ghost","⬇️ Save outfit picture"); dl.href=o.download; dl.download=(o.who||"my")+"-outfit.jpg"; dl.style.cssText="padding:4px 10px;font-size:13px"; saves.append(dl); }
+  if(saves.children.length) ol.append((()=>{ const li=el("li",null,"Save "+(o.sheet&&o.download?"both pictures":"the picture")+" to your phone or computer:"); li.append(saves); return li; })());
+  ol.append(el("li",null,"Copy the prompt below, then open ChatGPT and start a new chat."),
+    el("li",null,(o.sheet||o.download)?"Tap +, then Add photos & files, and pick "+(o.sheet&&o.download?"both pictures you saved":"the picture you saved")+".":(o.who?"Tap + and attach "+o.who+"'s character sheet.":"Tap + and attach your character's sheet.")),
+    el("li",null,"Paste the prompt and send."),
+    el("li",null,"Bring it back: say \"Save it to Dream Cast\" (it lands in My creations, then pick it below), or download it and tap Upload my ChatGPT picture."));
   box.append(ol);
   const ta=el("textarea"); ta.value=o.prompt||""; ta.rows=5; ta.style.cssText="width:100%;font:13px/1.4 inherit;border-radius:10px;padding:8px"; box.append(ta);
   const r1=el("div","row cb-row"); r1.style.marginTop="8px";
