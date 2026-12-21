@@ -17,6 +17,6 @@ with sync_playwright() as p:
     q.locator('.rd-look button',has_text='Make this look free in ChatGPT').first.click(); q.wait_for_selector('.vc-box textarea'); q.wait_for_timeout(600)
     t=q.locator('.vc-box').text_content()
     ok('ChatGPT steps: save the outfit picture',q.locator('.vc-box a',has_text='Save outfit picture').count()==1)
-    ok('ChatGPT steps: say where each picture comes from',('Add Space files' in t) and ('Add photos & files' in t) and ('Save it to Dream Cast' in t),t[:300])
+    ok('ChatGPT steps: say where each picture comes from',('Add photos & files' in t) and ('Add Space files' not in t) and q.locator('.vc-box a',has_text="sheet").count()==1 and ('Save it to Dream Cast' in t),t[:300])
     ok('ChatGPT: no automatic send',q.locator('.vc-box button',has_text='Send to ChatGPT').count()==0)
     ok('no page errors',not g.errs,g.errs[:3])

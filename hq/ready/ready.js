@@ -152,7 +152,7 @@ async function one(m){
       if(!l.url && typeof gptPic==="function") bt("🆓 Make this look free in ChatGPT",async()=>{ if(busy[key]) return;
         const words=lookText(m,x,i,star)+(l.color?", in "+l.color:"");
         const cq=closetOf(l.cl), oimg=cq?await closetClothes(cq.id).catch(()=>null):(l.own&&l.file)||null;
-        const got=await gptPic({ title:"Make "+star.name+"'s look free in ChatGPT", who:star.name, after:"Then you only pay to film the video.", download:oimg,
+        const got=await gptPic({ title:"Make "+star.name+"'s look free in ChatGPT", who:star.name, after:"Then you only pay to film the video.", download:oimg, sheet:star.sheet_path,
           prompt:"Using the attached character sheet of "+star.name+" as the exact face and body, make a realistic vertical 9:16 full-body photo of "+star.name+" wearing "+words+". Place: "+whereOf(m,x)+". Keep "+(man(star)?"his":"her")+" face exactly the same as the sheet. Natural light, real skin texture, a real photo look. No text, logos or watermarks." });
         if(!got || !here()) return; work("Bringing in your picture…"); drawLooks();
         const r=got.job_id ? { ok:true, job_id:got.job_id, url:got.url } : await gptImport({ target:"look", character_id:star.id, outfit:words, ...got });
@@ -255,7 +255,7 @@ async function stage(){
       if(typeof gptPic==="function"){ const fg=el("button","btn ghost","🆓 Or make it free in ChatGPT"); fg.type="button"; fg.style.marginTop="6px";
         fg.onclick=async()=>{ if(busy[key]) return; const words=q?q.w:(S.l&&(S.l.w||S.l.t))||"this outfit";
           const oimg=q?await closetClothes(q.id).catch(()=>null):null;
-          const got=await gptPic({ title:"Put "+star.name+" in this look, free in ChatGPT", who:star.name, after:"", download:oimg,
+          const got=await gptPic({ title:"Put "+star.name+" in this look, free in ChatGPT", who:star.name, after:"", download:oimg, sheet:star.sheet_path,
             prompt:"Using the attached character sheet of "+star.name+" as the exact face and body, make a realistic vertical 9:16 full-body photo of "+star.name+" wearing "+words+(q?" (copy the outfit in the attached outfit picture exactly; use only the clothes, never the face or body of whoever wears them)":"")+". Keep "+(mn?"his":"her")+" face exactly the same as the sheet. A nice real setting, natural light, real skin texture. No text, logos or watermarks." });
           if(!got || !here()) return; busy[key]="Bringing in your picture…"; draw();
           const r=got.job_id ? { ok:true, job_id:got.job_id, url:got.url } : await gptImport({ target:"look", character_id:star.id, outfit:words, ...got }); delete busy[key];
