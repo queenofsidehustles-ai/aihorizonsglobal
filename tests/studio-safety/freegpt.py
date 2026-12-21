@@ -80,3 +80,15 @@ with sync_playwright() as p:
     fl=q.locator('button',has_text='Practice free in Google Flow').count(); ad=q.locator('label',has_text='Add my Flow clip').count()
     ok('flow: Story Room scenes with a picture offer Flow and a way back',fl>0 and fl==ad,(fl,ad))
     ok('flow: no page errors',not g.errs,g.errs[:3])
+    # --- 👗 Fashion moves in Make it move: first for outfit pictures, timed for 8 seconds, no false face warning, and in the Flow words
+    g=P(b,db=json.loads(json.dumps(db)),hash='#home'); q=g.p
+    r=g.ev("""(()=>{ const d=mkMoveBox({ id:'sh1', title:'Fit check', category:'Ready-made videos', character_id:'c9', picture_path:'pp', scene:'outfit' }); document.body.append(d);
+      const sl=d.querySelector('details.mv-quick select'); const og=sl.querySelector('optgroup'); const first=og&&og.label;
+      sl.value=og.querySelector('option').value; sl.dispatchEvent(new Event('change'));
+      const len=[...d.querySelectorAll('details.mv-quick select')].find(x=>[...x.options].some(o=>o.value==='15'));
+      const warn=/Heads up/.test(d.textContent); return { first, len: len&&len.value, warn, words: flowPrompt({category:'x'}, sl.value, '') }; })()""")
+    ok('fashion: Fashion moves first for an outfit picture',r['first']=='👗 Fashion moves',r)
+    ok('fashion: timed move sets 8 seconds',r['len']=='8',r)
+    ok('fashion: no false face warning',not r['warn'],r)
+    ok('fashion: the timed move goes into the Flow words','0-2s' in r['words'],r['words'][:120])
+    ok('fashion: no page errors',not g.errs,g.errs[:3])

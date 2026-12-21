@@ -3781,7 +3781,15 @@ const backTo={ get(){ try{ return JSON.parse(sessionStorage.getItem("dc_back")||
 document.addEventListener("change",async e=>{ if(e.target && e.target.id==="cbBrFace"){ const f=e.target.files[0], im=$("cbBrPic"); im.hidden=!f; if(f) im.src=URL.createObjectURL(f); } });
 document.addEventListener("click",e=>{ if(e.target && e.target.id==="cbBrGo") cbBring(e.target); });
 // Ready-made choices for Make it move, so nobody has to think of words.
+// 👗 Fashion moves (Dec 20, from the Motion Architect): one main action and one camera move, timed in beats, half-turns only (a full spin
+// shows her back and the video maker redraws her face). Each fits an 8-second clip, so it works here and in free Google Flow.
 const MK_MOVE_GROUPS={
+ "👗 Fashion moves":["Fit check reveal: 0-2s she looks at the camera; 2-5s one slow step forward, hand on her hip; 5-8s a small half-turn to show the fit and a confident smile. Camera: slow push-in",
+  "Runway walk: 0-5s she walks slowly and confidently toward the camera, the fabric moving naturally; 5-8s she stops, weight on one hip, and smiles. Camera: steady, backing away to keep her full body in frame",
+  "Detail push-in: 0-4s she stands still while the camera slowly pushes in to her waist and the fabric; 4-8s she runs her hand down the fabric and looks up with a soft smile",
+  "Over-the-shoulder glance: 0-3s she takes a few slow steps away from the camera; 3-6s she stops and looks back over her shoulder, face clearly visible; 6-8s she smiles. Camera: steady at hip height",
+  "Shows the item: 0-3s she looks at the camera and lifts the bag, shoes or accessory to chest height; 3-6s she tilts it slowly to show the details; 6-8s she smiles and nods. Camera: slow push-in",
+  "Pose to pose: 0-3s she holds a confident pose, hands on hips; 3-6s she shifts into a second pose, one hand touching her collar; 6-8s she looks straight at the camera and smiles. Camera: locked, full body"],
  "Selfie":["Turns side to side in the mirror to show the outfit","Tilts the phone and smiles","Fixes her hair, then poses","Flips around to show the back of the outfit","Leans in close to the camera and winks"],
  "Walking":["Walks toward the camera with confidence","Walks away and looks back over the shoulder","Crosses the street with a smile","Swings the shopping bags as she walks","Strolls slowly, sipping a coffee"],
  "Car":["Opens the car door and slides in","Buckles up and smiles at the camera","Drives with one hand on the wheel, city passing by","Looks out the window at the lights","Steps out of the car and adjusts her coat"],
@@ -3831,13 +3839,14 @@ function flowBox(x, motion, asmr){
 // What a clip costs, start to finish: the cheapest (8-sec Veo quick clip) to the longest (15-sec directed clip). Shown as credits.
 const MK_MOVE_RANGE="about 15¢ to "+Math.round(15*4.1)+"¢";
 // Big moves that make the video maker lose her face: turning her back, walking to a new spot, sitting or lying down, lots of steps.
-function mkMotionRisk(t){ const s=String(t||"").toLowerCase(); if(!s) return "";
+function mkMotionRisk(t){ const s=String(t||"").toLowerCase().replace(/\bruns? (her|his|a) hands?\b/g,"touches"); if(!s) return "";
+  const beats=(s.match(/\b\d+-\d+s\b/g)||[]).length; // a timed move ("0-2s ... 2-5s ...") counts its beats, not its commas
   const why=[];
   if(/\b(turns? (around|slowly|to show|her back|his back)|full turn|360|spins?|twirls?|back to the camera|from the back)\b/.test(s.replace(/\b(small|slight|little|half)[- ]turns?\b/g,""))) why.push("turning around");
   if(/\b(walks? (to|over|into|across|toward|towards|away)|moves? to|goes? to|crosses|runs?)\b/.test(s)) why.push("moving to a new spot");
   if(/\b(sits?|sitting|lies|lying|lays|flops?|sinks?|kneels?|curls? up|stands? up|gets? up|onto the (couch|sofa|bed))\b/.test(s)) why.push("sitting, lying down or getting up");
   const steps=s.replace(/["“][^"”]*["”]/g," ").split(/,|;|\bthen\b|\band then\b|\.\s/).map(z=>z.trim()).filter(z=>z.length>3).length;
-  if(steps>4) why.push(steps+" different actions");
+  if(beats ? beats>4 : steps>4) why.push((beats||steps)+" different actions");
   return why.length?why.join(", "):""; }
 function mkRiskNote(t){ const r=mkMotionRisk(t); if(!r) return null;
   const n=el("div","tiny"); n.style.cssText="margin:8px 0 2px;padding:8px 10px;border-radius:10px;background:#fff4e0;border:1px solid #f0c27a;color:#6b4300";
@@ -3862,7 +3871,7 @@ function mkMoveBox(x, opt){
   const actIn=box("Type what happens, like: she twirls and laughs"), inp=box("Type the line they say, like: Good morning, you guys!");
   aw.append(actIn); lw.append(inp);
   let qRisk=null; const qWarn=()=>{ if(qRisk) qRisk.remove(); const t=act.value.startsWith("✏️")?actIn.value:act.value; qRisk=mkRiskNote(t); if(qRisk) aw.append(qRisk); };
-  act.onchange=()=>{ actIn.hidden=!act.value.startsWith("✏️"); if(!actIn.hidden) actIn.focus(); qWarn(); }; actIn.oninput=qWarn;
+  act.onchange=()=>{ actIn.hidden=!act.value.startsWith("✏️"); if(!actIn.hidden) actIn.focus(); qWarn(); if(/\b\d+-8s\b/.test(act.value) && typeof len!=="undefined"){ len.value="8"; len.dispatchEvent(new Event("change")); } }; actIn.oninput=qWarn; // fashion moves are timed for 8 seconds
   line.onchange=()=>{ inp.hidden=!line.value.startsWith("✏️"); if(!inp.hidden) inp.focus(); };
   const motion=()=>{ const own=inp.value.trim(), ln=line.value.startsWith("✏️")?own:line.value, a=act.value.startsWith("✏️")?actIn.value.trim():act.value;
     if(ln) return `The person looks at the camera and says "${ln.replace(/"/g,"'")}" in the first seconds${a?", then "+a.charAt(0).toLowerCase()+a.slice(1):""}.`;
@@ -3893,6 +3902,7 @@ function mkMoveBox(x, opt){
 function mkFitGroups(x){ const t=((x.title||"")+" "+(x.category||"")+" "+(x.scene||"")).toLowerCase(), f=[];
   if(/mirror|selfie/.test(t)) f.push("Selfie"); if(/car|suv|driv|jet|airport|yacht|convertible/.test(t)) f.push("Car"); if(/paparazzi|walk|street|stroll|crossing/.test(t)) f.push("Walking");
   if(/door|leaving|hallway|elevator|driveway/.test(t)) f.push("Leaving"); if(/hotel|arriv|balcony|villa|view/.test(t)) f.push("Arriving"); if(/ready|vanity|makeup|lipstick|earring|grwm/.test(t)) f.push("Getting ready");
+  if(/outfit|fit check|ootd|closet|look|dress|fashion|try-on|try on|ready-made|tap & go|style|wear/.test(t)) f.unshift("👗 Fashion moves");
   if(/product|ugc|unbox|serum|review/.test(t)) f.push("Product"); if(/party|birthday|toast|gala|red carpet|celebrat|dance/.test(t)) f.push("Celebrating"); if(/pool|spa|robe|beach|relax|reading|breakfast/.test(t)) f.push("Relaxing");
   if(/drone|wide|landmark|safari|tower|bridge/.test(t)) f.push("Camera moves"); return f.length?f:["Relaxing","Walking"]; }
 // 🎬 Direct it step by step: goal, how it plays out, length, audio, her line, her voice, then a director's shot card to approve.
