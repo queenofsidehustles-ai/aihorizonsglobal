@@ -92,3 +92,15 @@ with sync_playwright() as p:
     ok('fashion: no false face warning',not r['warn'],r)
     ok('fashion: the timed move goes into the Flow words','0-2s' in r['words'],r['words'][:120])
     ok('fashion: no page errors',not g.errs,g.errs[:3])
+    # --- Tap & Go: a second outfit piece joins the first into one outfit picture; the Closet offers the free Fashion content pack
+    g=P(b,db=json.loads(json.dumps(db)),hash='#ready',ls={'dc_ready_want':'c9'}); q=g.p
+    q.wait_for_selector('.rd-card'); q.evaluate("document.querySelector(`.rd-card[href='#ready/coffee-run']`).click()"); q.wait_for_selector('.rd-go'); q.wait_for_timeout(400)
+    q.locator('.rd-look summary').first.click() if q.locator('.rd-look summary').count() else None
+    q.locator('.rd-look label',has_text='Use my own outfit').first.locator('input').set_input_files([PNG,PNG]); q.wait_for_timeout(1200)
+    w=g.ev("(()=>{ const im=[...document.querySelectorAll('.rd-look img')].find(i=>i.alt==='Your outfit picture'); return im?im.naturalWidth:0; })()")
+    ok('outfit: two pieces become one side-by-side picture',w==1600,w)
+    ok('outfit: says 2 pieces',q.locator('.rd-look',has_text='2 pieces, worn together').count()>=1)
+    g=P(b,db=json.loads(json.dumps(db)),hash='#ready/style',ls={'dc_ready_want':'c9'}); q=g.p; q.wait_for_timeout(1200); q.wait_for_selector('.rd-cl',timeout=15000); q.locator('.rd-cl').first.click(); q.wait_for_timeout(700)
+    q.locator('button',has_text='Fashion content pack').click(); q.wait_for_selector('.vc-box textarea')
+    ok('pack: one prompt, five pictures',all(x in q.locator('.vc-box textarea').input_value() for x in ['Fit check','Front, side and back','Lifestyle','next']))
+    ok('pack/outfit: no page errors',not g.errs,g.errs[:3])

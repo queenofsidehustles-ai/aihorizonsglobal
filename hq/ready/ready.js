@@ -37,7 +37,7 @@ const closetOf=id=>id&&(window.CLOSET||{list:[]}).list.find(q=>q.id===id)||null,
 // A look the stylist designed has words but no photo: the better engine, in a place that suits it.
 const SPOT={ evening:"an upscale rooftop lounge at night with warm lights", smart:"a stylish restaurant terrace in soft daylight", casual:"a beautiful city street in golden light", beach:"a luxury beach resort at sunset", church:"a bright elegant church foyer", winter:"a snowy city street with warm shop lights", sport:"a bright modern gym", lounge:"a beautiful sunlit living room", festive:"a glamorous holiday party", print:"an elegant Accra hotel courtyard at dusk" };
 const designed=l=>!!(l&&l.w&&l.k), best=l=>designed(l)?{ quality:"gpt", place:SPOT[(l.o||[])[0]]||SPOT.smart }:{}, costOf=l=>l.own||designed(l.st)?OWN_CR:OUT_CR;
-const lookText=(m,x,i,c)=>x.looks[i].st?x.looks[i].st.t:closetOf(x.looks[i].cl)?closetOf(x.looks[i].cl).t+", from the Closet":x.looks[i].own?"Your own outfit":kinds(m,c)[i][x.looks[i].n];
+const lookText=(m,x,i,c)=>x.looks[i].st?x.looks[i].st.t:closetOf(x.looks[i].cl)?closetOf(x.looks[i].cl).t+", from the Closet":x.looks[i].own?(x.looks[i].parts===2?"Your own outfit (2 pieces, worn together)":"Your own outfit"):kinds(m,c)[i][x.looks[i].n];
 const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
 const plain=s=>cap(s.replace(/^Outfit [ABC](, long sleeves)?: /,""));
 const shots=(m,x)=>[...m.shots, m.ends[x.end]];
@@ -161,7 +161,13 @@ async function one(m){
       const X=el("details","rd-more"), xs=el("summary",null,"🎨 More choices"), xr=el("div","rd-btns"); X.open=more.has(i); X.ontoggle=()=>{ X.open?more.add(i):more.delete(i); }; X.append(xs,xr);
       const cb=bt("🎨 Pick a color",()=>{ const o=c.querySelector(".rd-cols"); if(o){ o.remove(); return; } const w=el("div","rd-cols"); R.colors.forEach(([n,v])=>{ const b=el("button","chip",n); b.type="button"; b.setAttribute("aria-pressed",String(l.color===v)); b.onclick=()=>{ const own=l.own, f=l.file, cl=l.cl, st=l.st&&l.st.w?l.st:null; fresh(l); if(own&&(f||cl)){ l.own=1; l.file=f; l.cl=cl; } l.st=st; l.color=v; save(); drawLooks(); }; w.append(b); }); X.append(w); }); cb.title="Keep this outfit, change its color"; xr.append(cb); if(l.own && !l.file && !l.cl) cb.hidden=true;
       const up=el("label","btn ghost","📷 Use my own outfit"), fi=el("input"); fi.type="file"; fi.accept="image/*"; fi.hidden=true; fi.disabled=!!busy[key]; up.append(fi); xr.append(up);
-      fi.onchange=async()=>{ const f=fi.files&&fi.files[0]; if(!f) return; try{ const d=await shrink(f); fresh(l); l.own=1; l.file=d; drawLooks(); }catch(e){ mkErr("Couldn't read that picture. Try another one."); } };
+      // Dec 20: one picture, or two (a top and a bottom from separate listings). Two become one picture side by side, so the outfit
+      // still goes in as ONE outfit picture (more pictures at once make the face drift).
+      fi.multiple=true;
+      fi.onchange=async()=>{ const fs=[...(fi.files||[])].slice(0,2); if(!fs.length) return; if((fi.files||[]).length>2) toast("Using the first 2 pictures (a top and a bottom).");
+        try{ const ds=await Promise.all(fs.map(shrink)); fresh(l); l.own=1; l.file=ds.length>1?await pairUp(ds[0],ds[1]):ds[0]; l.parts=ds.length; drawLooks(); }catch(e){ mkErr("Couldn't read that picture. Try another one."); } };
+      if(l.own && l.file && l.parts!==2 && !l.url && !l.hold && !busy[key]){ const ad=el("label","btn ghost","➕ Add a 2nd piece (like the pants)"), f2=el("input"); f2.type="file"; f2.accept="image/*"; f2.hidden=true; ad.append(f2); xr.append(ad);
+        f2.onchange=async()=>{ const f=f2.files&&f2.files[0]; if(!f) return; try{ const d=await shrink(f); l.file=await pairUp(l.file,d); l.parts=2; drawLooks(); }catch(e){ mkErr("Couldn't read that picture. Try another one."); } }; }
       if(l.own && l.file && !l.url && !l.hold){ pic.innerHTML=""; const im=el("img"); im.src=l.file; im.alt="Your outfit picture"; im.style.opacity=".75"; pic.append(im); pic.append(el("em",null,"Your picture")); }
       if(l.cl && !l.url && !l.say && !l.hold){ pic.innerHTML=""; const im=el("img"); im.src=closetPic(l.cl); im.alt=""; im.style.opacity=".8"; pic.append(im); pic.append(el("em",null,"Picked")); }
       if(l.st && l.st.k && !l.url && !l.say && !l.hold){ pic.innerHTML=STY.pic(l.st); pic.classList.add("st-sk"); pic.append(el("em",null,"Sketch")); }
@@ -192,7 +198,7 @@ async function one(m){
     if(busy[key]) return; if(!kieKeyGet()){ mkNoKey(); return; } const L=todo(), sum=L.reduce((a,l)=>a+costOf(l),0);
     if(!await payHold({ bulk:L.length>1, who:star.name, what:(L.length>1?"Make "+L.length+" outfits":"Make the outfit")+" for "+m.t, cents:sum/2 }) || busy[key]) return; made=null; doneBox.innerHTML=""; work("Making the look…"); drawLooks(); const h=await faces(star), fin=await FIN.send(star,fk,kind);
     C.hidden=true; await Promise.all(x.looks.map(async l=>{ if(l.url||l.hold) return; const q=closetOf(l.cl), pic=q?await closetClothes(q.id):l.file; if(q&&!pic){ mkErr("Couldn't get that outfit. Check your internet and tap again."); return; }
-      const r=await mkRun({ held:true, mode:"outfit", character_id:star.id, faces:h, quiet:true, ...(l.own?{ outfit_image:pic, ...(q?{ outfit:q.w, ...placeOf(q) }:{}) }:{ outfit:l.st?l.st.w:kinds(m,star)[x.looks.indexOf(l)][l.n], ...best(l.st) }), color:l.color||"", ...fin, onjob:id=>{ l.job=id; save(); } }, t=>{ l.say=t; });
+      const r=await mkRun({ held:true, mode:"outfit", character_id:star.id, faces:h, quiet:true, ...(l.own?{ outfit_image:pic, ...(q?{ outfit:q.w, ...placeOf(q) }:l.parts===2?{ outfit:"the two clothing items shown side by side in the outfit picture (a top and a bottom), worn together as one outfit" }:{}) }:{ outfit:l.st?l.st.w:kinds(m,star)[x.looks.indexOf(l)][l.n], ...best(l.st) }), color:l.color||"", ...fin, onjob:id=>{ l.job=id; save(); } }, t=>{ l.say=t; });
       if(r&&r.url){ l.url=r.url; l.job=r.job_id; if(credits!=null) credits-=costOf(l); } else if(l.job) await settle(l,await recs([l.job])); l.say=""; save(); drawLooks(); }));
     work(""); drawLooks(); bal();
   }
@@ -250,7 +256,12 @@ async function stage(){
           if(!got || !here()) return; busy[key]="Bringing in your picture…"; draw();
           const r=got.job_id ? { ok:true, job_id:got.job_id, url:got.url } : await gptImport({ target:"look", character_id:star.id, outfit:words, ...got }); delete busy[key];
           if(r&&r.ok){ S.job=r.job_id; S.url=r.url; save(); toast("Your ChatGPT look is in ✓"); } else mkErr((r&&r.error)||"Couldn't bring in that picture. Tap again."); draw(); };
-        d.append(fg); } }
+        d.append(fg);
+        // 📸 Fashion content pack: one prompt, five pictures in a row (main, fit check, front/side/back, close-ups, lifestyle) + a video prompt.
+        const fp=el("button","btn ghost","📸 Fashion content pack (5 pictures, free in ChatGPT)"); fp.type="button"; fp.style.marginTop="6px";
+        fp.onclick=()=>gptPic({ title:"Fashion content pack for "+star.name, who:star.name, after:(q?"Also attach the outfit picture. ":"Also attach your clothing photos (1 or 2). ")+"Then type next after each picture. Say \"Save it to Dream Cast\" on the ones you love; they land in My creations, ready for Make it move.",
+          prompt:"The first picture is "+star.name+"'s character sheet. The other pictures are clothing items. Make a fashion content set for TikTok Shop, ONE picture at a time, in this order. After each picture, wait for me to say \"next.\"\n\nRules for every picture: put ALL the clothing items on "+star.name+" as one outfit and copy each piece exactly (color, print, fabric, fit, length, buttons, hardware). Use only the clothes, never the face or body of whoever wears them. Keep "+star.name+"'s face, skin tone, hair and body exactly the same in every picture. Vertical 9:16, real photo look, natural light, no text or logos. After picture 1, use picture 1 as the reference so the outfit never changes.\n\n1. Main shot: full body, standing in a bright, clean modern room.\n2. Fit check: a mirror selfie in a stylish bedroom, phone at chest height, face fully visible, hand on hip.\n3. Front, side and back: three full-body views side by side on a plain light gray background.\n4. Close-ups: a 2x2 grid of the fabric, the waist and fit, the buttons or zipper, and the shoes or hem.\n5. Lifestyle: walking on a sunny city sidewalk, mid-stride, confident smile.\n\nStart with picture 1 now." }).then(got=>{ if(!got) return; if(got.image) gptImport({ target:"look", character_id:star.id, outfit:"Fashion content pack", ...got }).then(r=>toast(r&&r.ok?"Added to "+star.name+"'s looks ✓":"Couldn't add that picture. Tap again.")); else toast("Open it in My creations and tap Make it move."); });
+        d.append(fp); } }
     T.append(pic,d); if(fb.isConnected) FIN.panel(fb,{ c:star, key:"stage:"+star.id, kind:"worn", outfit:()=>q?q.w:S.l.w||"", moment:()=>(S.l&&S.l.o||[]).join(", ") }); if(S.url) T.append(videos()); }
   const choose=()=>{ S.url=""; S.hold=0; S.job=null; save(); draw(); T.scrollIntoView({behavior:"smooth",block:"start"}); }, wait=()=>{ if(!busy[key]) return false; toast("One moment. "+star.name+"'s look is still being made."); return true; };
   stageAgain={ k:key }; draw();
@@ -275,6 +286,11 @@ let photoStyle=""; function photos(box,m,c,now,pick){ const all=closetFor(m,c); 
     const g=el("div","rd-cgrid"); all.filter(q=>inStyle(q,photoStyle)).forEach(q=>{ const b=el("button","rd-cl"); b.type="button"; b.setAttribute("aria-pressed",String(now===q.id)); const im=el("img"); im.src=closetThumb(q.id); im.alt=""; im.loading="lazy"; b.append(im, el("b",null,q.t)); b.onclick=()=>pick(q); g.append(b); }); box.append(g); }; draw(); return true; }
 // Only the clothes go to the engine: the head of whoever models them is cut off, so her face can't slip in.
 async function closetClothes(id){ try{ const i=new Image(), u=URL.createObjectURL(await (await fetch(closetPic(id))).blob()); i.src=u; await i.decode(); const cut=(closetOf(id).cut||.155)*i.naturalHeight, c=draw(i,0,cut,i.naturalWidth,i.naturalHeight-cut,1400); URL.revokeObjectURL(u); return c.toDataURL("image/jpeg",.9); }catch(e){ return ""; } }
+// Two clothing pictures side by side on white, as one outfit picture.
+async function pairUp(a,b){ const ld=src=>new Promise((ok,no)=>{ const i=new Image(); i.onload=()=>ok(i); i.onerror=no; i.src=src; }); const [x,y]=await Promise.all([ld(a),ld(b)]);
+  const H=1200, W=1600, c=document.createElement("canvas"); c.width=W; c.height=H; const g=c.getContext("2d"); g.fillStyle="#fff"; g.fillRect(0,0,W,H);
+  [x,y].forEach((im,k)=>{ const sc=Math.min((W/2-40)/im.naturalWidth,(H-40)/im.naturalHeight), w=im.naturalWidth*sc, h=im.naturalHeight*sc; g.drawImage(im, k*W/2+(W/2-w)/2, (H-h)/2, w, h); });
+  return c.toDataURL("image/jpeg",0.9); }
 const faceCache={}; async function faceUrl(c){ if(!c||!c.face_path) return ""; const k=c.id+"|"+c.face_path; if(faceCache[k]) return faceCache[k]; try{ const { data }=await sb.storage.from("scene-pictures").createSignedUrl(c.face_path,3600); return faceCache[k]=(data&&data.signedUrl)||""; }catch(e){ return ""; } }
 const fresh=l=>{ l.st=null; l.cl=""; l.url=""; l.job=null; l.hold=0; l.wait=0; l.own=0; l.file=null; l.color=""; l.say=""; };
 const keep=x=>({ ...x, looks:x.looks.map(l=>({ n:l.n, color:l.color||"", own:l.cl||(l.job&&l.own)?1:0, cl:l.cl||"", st:l.st||null, job:l.job||null })) }); // links expire and uploads are big, so neither is kept on the device
