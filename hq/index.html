@@ -3494,7 +3494,13 @@ function gptPic(o){ return new Promise(done=>{
     auto.append(say, go, st); box.append(auto, el("p","tiny cb-l","No Dream Cast plugin? Copy and paste instead:")); }
   box.append(el("p","tiny cb-l","Step 1 · Make it in ChatGPT"));
   const ol=el("ol","tiny"); ol.style.cssText="margin:4px 0 8px;padding-left:18px";
-  ol.append(el("li",null,"Open ChatGPT and start a new chat."), el("li",null,o.who?"Attach "+o.who+"'s character sheet: tap +, then Add from library, and type "+o.who+".":"Attach your character's sheet (tap +)."), el("li",null,"Paste the prompt and send."));
+  // Dec 21: ChatGPT only uses pictures attached by hand, so the steps say exactly where each one comes from.
+  if(o.download) ol.append((()=>{ const li=el("li",null,"Save the outfit picture to your phone or computer: "); const dl=el("a","btn ghost","⬇️ Save outfit picture"); dl.href=o.download; dl.download=(o.who||"my")+"-outfit.jpg"; dl.style.cssText="padding:4px 10px;font-size:13px"; li.append(dl); return li; })());
+  ol.append(el("li",null,"Copy the prompt below, then open ChatGPT and start a new chat."),
+    el("li",null,o.who?"Tap +, then Add Space files (on some phones: Add from library), search "+o.who+" and pick "+o.who+"'s character sheet.":"Tap + and attach your character's sheet."),
+    ...(o.download?[el("li",null,"Tap + again, then Add photos & files, and pick the outfit picture you saved.")]:[]),
+    el("li",null,"Paste the prompt and send."),
+    el("li",null,"Bring it back: say \"Save it to Dream Cast\" (it lands in My creations), or download it and tap Upload my ChatGPT picture below."));
   box.append(ol);
   const ta=el("textarea"); ta.value=o.prompt||""; ta.rows=5; ta.style.cssText="width:100%;font:13px/1.4 inherit;border-radius:10px;padding:8px"; box.append(ta);
   const r1=el("div","row cb-row"); r1.style.marginTop="8px";

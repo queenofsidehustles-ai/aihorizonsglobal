@@ -152,7 +152,7 @@ async function one(m){
       if(!l.url && typeof gptPic==="function") bt("🆓 Make this look free in ChatGPT",async()=>{ if(busy[key]) return;
         const words=lookText(m,x,i,star)+(l.color?", in "+l.color:"");
         const cq=closetOf(l.cl), oimg=cq?await closetClothes(cq.id).catch(()=>null):(l.own&&l.file)||null;
-        const got=await gptPic({ title:"Make "+star.name+"'s look free in ChatGPT", who:star.name, after:"Then you only pay to film the video.", send:{ character_id:star.id, words, place:whereOf(m,x), outfitImage:oimg },
+        const got=await gptPic({ title:"Make "+star.name+"'s look free in ChatGPT", who:star.name, after:"Then you only pay to film the video.", download:oimg,
           prompt:"Using the attached character sheet of "+star.name+" as the exact face and body, make a realistic vertical 9:16 full-body photo of "+star.name+" wearing "+words+". Place: "+whereOf(m,x)+". Keep "+(man(star)?"his":"her")+" face exactly the same as the sheet. Natural light, real skin texture, a real photo look. No text, logos or watermarks." });
         if(!got || !here()) return; work("Bringing in your picture…"); drawLooks();
         const r=got.job_id ? { ok:true, job_id:got.job_id, url:got.url } : await gptImport({ target:"look", character_id:star.id, outfit:words, ...got });
@@ -169,7 +169,11 @@ async function one(m){
       if(l.own && l.file && l.parts!==2 && !l.url && !l.hold && !busy[key]){ const ad=el("label","btn ghost","➕ Add a 2nd piece (like the pants)"), f2=el("input"); f2.type="file"; f2.accept="image/*"; f2.hidden=true; ad.append(f2); xr.append(ad);
         f2.onchange=async()=>{ const f=f2.files&&f2.files[0]; if(!f) return; try{ const d=await shrink(f); l.file=await pairUp(l.file,d); l.parts=2; drawLooks(); }catch(e){ mkErr("Couldn't read that picture. Try another one."); } }; }
       if(l.own && l.file && !l.url && !l.hold){ pic.innerHTML=""; const im=el("img"); im.src=l.file; im.alt="Your outfit picture"; im.style.opacity=".75"; pic.append(im); pic.append(el("em",null,"Your picture")); }
-      if(l.cl && !l.url && !l.say && !l.hold){ pic.innerHTML=""; const im=el("img"); im.src=closetPic(l.cl); im.alt=""; im.style.opacity=".8"; pic.append(im); pic.append(el("em",null,"Picked")); }
+      if(l.cl && !l.url && !l.say && !l.hold){ pic.innerHTML=""; const im=el("img"); im.src=closetPic(l.cl); im.alt=""; pic.append(im); pic.style.position="relative";
+        // 👀 Free preview (Dec 21): her face on the Closet outfit (those photos stop below the nose), before anything is paid.
+        if(star.face_path){ const fc=el("div"); fc.style.cssText="position:absolute;left:50%;top:-2%;transform:translateX(-50%);width:36%;aspect-ratio:1;border-radius:50%;border:3px solid #fff;box-shadow:0 4px 14px rgba(0,0,0,.35);background:#ddd center 30%/cover no-repeat"; pic.append(fc);
+          faceUrl(star).then(u=>{ if(u) fc.style.backgroundImage='url("'+u+'")'; else fc.remove(); }); pic.append(el("em",null,"👀 Free preview")); }
+        else { im.style.opacity=".8"; pic.append(el("em",null,"Picked")); } }
       if(l.st && l.st.k && !l.url && !l.say && !l.hold){ pic.innerHTML=STY.pic(l.st); pic.classList.add("st-sk"); pic.append(el("em",null,"Sketch")); }
       c.append(r,X); LG.append(c); }); foot(); };
   // The Closet: looks picked for her, the picture outfits, every style, and the looks she already has. Tap one and she wears that one.
@@ -251,7 +255,7 @@ async function stage(){
       if(typeof gptPic==="function"){ const fg=el("button","btn ghost","🆓 Or make it free in ChatGPT"); fg.type="button"; fg.style.marginTop="6px";
         fg.onclick=async()=>{ if(busy[key]) return; const words=q?q.w:(S.l&&(S.l.w||S.l.t))||"this outfit";
           const oimg=q?await closetClothes(q.id).catch(()=>null):null;
-          const got=await gptPic({ title:"Put "+star.name+" in this look, free in ChatGPT", who:star.name, after:q?"Also attach the outfit picture (save it from this page first: press and hold it, or right-click it).":"", send:{ character_id:star.id, words, place:"", outfitImage:oimg },
+          const got=await gptPic({ title:"Put "+star.name+" in this look, free in ChatGPT", who:star.name, after:"", download:oimg,
             prompt:"Using the attached character sheet of "+star.name+" as the exact face and body, make a realistic vertical 9:16 full-body photo of "+star.name+" wearing "+words+(q?" (copy the outfit in the attached outfit picture exactly; use only the clothes, never the face or body of whoever wears them)":"")+". Keep "+(mn?"his":"her")+" face exactly the same as the sheet. A nice real setting, natural light, real skin texture. No text, logos or watermarks." });
           if(!got || !here()) return; busy[key]="Bringing in your picture…"; draw();
           const r=got.job_id ? { ok:true, job_id:got.job_id, url:got.url } : await gptImport({ target:"look", character_id:star.id, outfit:words, ...got }); delete busy[key];
