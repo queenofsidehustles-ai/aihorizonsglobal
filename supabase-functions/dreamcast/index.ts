@@ -280,7 +280,10 @@ function pick(chars: Char[], name: string | undefined): Char | string {
   const exact = chars.filter((c) => c.name.trim().toLowerCase() === n);
   const kept = exact.filter((c) => c.status !== "draft");
   if (kept.length === 1 || (exact.length === 1)) return kept[0] || exact[0];
-  if (exact.length > 1) return `She has ${exact.length} characters named "${exact[0].name}". Ask which one she means (for example the newest one or the one with a character sheet), and don't make anything until she answers.`;
+  // Two with the same name: if only one of them is finished (kept, with a sheet), that's the one she means.
+  const done = exact.filter((c) => c.status !== "draft" && c.sheet_path);
+  if (exact.length > 1 && done.length === 1) return done[0];
+  if (exact.length > 1) return `She has ${exact.length} characters named "${exact[0].name}". Ask which one she means (for example the newest one or the one with a character sheet), and don't make anything until she answers. Also tell her: \"To stop this question, rename or delete the extra ${exact[0].name} in Dream Cast → My cast.\"`;
   const part = n ? chars.filter((c) => c.name.toLowerCase().includes(n)) : [];
   if (part.length === 1) return part[0];
   if (part.length > 1) return `More than one saved character matches "${name}": ${part.map((c) => c.name).join(", ")}. Ask which one she means.`;
@@ -376,12 +379,14 @@ async function grabPicture(f: { download_url?: string } | undefined, limit = 25 
   // Only accept attachment providers. Reject redirects so the destination cannot change.
   const trusted = ["files.oaiusercontent.com", "files.openai.com", "chatgpt.com",
     ...(Deno.env.get("DREAMCAST_FILE_HOSTS") || "").split(",").map(x => x.trim().toLowerCase())];
-  if (u.protocol !== "https:" || u.port || u.username || u.password || !trusted.includes(u.hostname)) return null;
+  // ChatGPT serves pictures from many hosts under oaiusercontent.com (for example sdmntprwestus.oaiusercontent.com).
+  const okHost = trusted.includes(u.hostname) || u.hostname.endsWith(".oaiusercontent.com");
+  if (u.protocol !== "https:" || u.port || u.username || u.password || !okHost) return why("host not allowed: " + u.hostname);
   try {
     const r = await fetch(u, { redirect: "error", signal: AbortSignal.timeout(20000) });
     if (!r.ok || !r.body || Number(r.headers.get("content-length")) > limit) {
       await r.body?.cancel();
-      return null;
+      return why("download " + r.status);
     }
     const reader = r.body.getReader();
     const chunks: Uint8Array[] = [];
@@ -393,7 +398,7 @@ async function grabPicture(f: { download_url?: string } | undefined, limit = 25 
       if (size > limit) { await reader.cancel(); return null; }
       chunks.push(value);
     }
-    if (size < 1000) return null;
+    if (size < 1000) return why("too small");
     const buf = new Uint8Array(size);
     let offset = 0;
     for (const chunk of chunks) { buf.set(chunk, offset); offset += chunk.byteLength; }
@@ -401,7 +406,7 @@ async function grabPicture(f: { download_url?: string } | undefined, limit = 25 
     const type = header(0,137,80,78,71,13,10,26,10) ? "image/png"
       : header(0,255,216,255) ? "image/jpeg"
       : header(0,82,73,70,70) && header(8,87,69,66,80) ? "image/webp" : "";
-    if (!type) return null;
+    if (!type) return why("not a picture");
     return { buf, type };
   } catch { return why("attachment unavailable"); }
 }

@@ -3172,7 +3172,12 @@ function srDrawBoard(box){
     if(url) br.append(pcBtn(x, e.n, s));
     if(here && url && !srJob("film", s.n)){ const fb=srBtn(s.clip_path?"🎥 Film it again":"🎥 Film just this one","line sm"); fb.onclick=()=>srFilmAll(x, e, [s], srFilmPrefs(x), fb, t=>{ fb.title=t; toast(t||"Done"); }); br.append(fb); }
     if(url){ const a=el("a","sr-btn line sm","Download picture"); a.href=url; a.download=`ep${e.n}-scene${s.n}`; a.target="_blank"; a.rel="noopener noreferrer"; br.append(a); }
-    else if(sr.gpt) br.append(srCopyBtn("Or in ChatGPT: copy", say, "line sm"));
+    else if(!srJob("picture", s.n)){ br.append(srCopyBtn("🆓 Free in ChatGPT: copy", say, "line sm"));
+      // Made it in ChatGPT but it didn't land on the card? Bring it in here. Free, nothing is made.
+      const up=el("label","sr-btn line sm","📥 Use my ChatGPT picture"), fi=el("input"); fi.type="file"; fi.accept="image/*"; fi.hidden=true; up.append(fi);
+      fi.onchange=async()=>{ const f=fi.files&&fi.files[0]; if(!f) return; up.style.opacity=".6"; try{ const image=await gptShrink(f); const r=await gptImport({ target:"scene", series_id:x.id, episode:e.n, scene:s.n, image });
+          if(r&&r.ok){ toast("Scene "+s.n+" has its picture ✓"); await srLoadScenes(); srDraw(); } else toast((r&&r.error)||"Couldn't add that picture. Tap again."); }catch(err){ toast("Couldn't read that picture. Try another one."); } up.style.opacity=""; };
+      br.append(up); }
     if(!srJob("picture", s.n)) br.append(srBtn("✏️ Fix words","line sm",()=>srEditScene(x, e.n, s, d)), srBtn("🗑","line sm",()=>srDropScene(x, e.n, s)));
     if(br.lastChild && br.lastChild.textContent==="🗑") br.lastChild.setAttribute("aria-label","Remove scene "+s.n);
     if(url||cu) br.append(captionButton({title:(x.title||"My series")+" · Episode "+e.n+" · Scene "+s.n, formats:cu&&url?["Scene clip","Scene picture"]:cu?["Scene clip"]:["Scene picture"], context:[s.place,s.action].filter(Boolean).join("\n")},"sr-btn line sm"));
@@ -3183,7 +3188,7 @@ function srDrawBoard(box){
     d.append(br); c.append(pic,d); box.append(c); if(sr.editN===s.n){ sr.editN=null; srEditScene(x, e.n, s, d); } });
   { const cc=el("div","sr-row"); cc.style.marginTop="10px"; cc.append(srBtn("+ Add a scene","line sm",()=>srAddScene(x, e.n)), srBtn("↻ Plan this episode again","line sm",()=>srRedoBoard(x, e.n))); box.append(cc); }
   { const tip=el("p","sr-hint"); tip.textContent=GPT_TIP;
-    const ac=el("details","sr-card"); ac.append(Object.assign(el("summary","sr-q","Other way: make the pictures in ChatGPT"),{style:"cursor:pointer"}));
+    const ac=el("details","sr-card"); ac.append(Object.assign(el("summary","sr-q","🆓 Free way: make the scene pictures in your ChatGPT (no credits)"),{style:"cursor:pointer"}));
     const ol=el("ol"); ol.append(el("li",null,"In ChatGPT, open a new chat. Attach the character sheets: type @ and her name, tap her sheet (do the same for each person in the episode)."), el("li",null,"Type @Dream, pick Dream Cast, and paste what you copied from the first scene card below (Copy: make just this one)."), el("li",null,"If ChatGPT only describes the scene, say: Please create the picture now with your image tool. The picture lands on its card here ✓."), el("li",null,"Then just say next for each scene. If ChatGPT ever says Dream Cast isn't available, type @Dream, pick Dream Cast, and say it again.")); ac.append(ol);
     ac.append(Object.assign(el("p","sr-hint","Why one at a time? When you ask for all the pictures at once, ChatGPT often makes them but forgets to save them here. If a picture shows in ChatGPT but not on its card, say: Save that picture to scene 3 (use the right number)."),{style:"margin-top:8px"}));
     const ar=el("div","sr-row"); ar.style.marginTop="12px"; ar.append(srGpt(), srBtn(sr.gpt?"Hide the ChatGPT buttons":"Show ChatGPT copy buttons on each scene","line sm",()=>{ sr.gpt=!sr.gpt; const y=window.scrollY; srDraw(); window.scrollTo(0,y); })); ac.append(ar, Object.assign(tip,{style:"margin-top:10px"})); if(sr.gpt) ac.open=true;
@@ -3414,6 +3419,46 @@ async function mkCall(body){
 }
 // Free first pictures: a new member sees her character before she sets up any keys. The server keeps the count.
 const freeP = { on:false, left:0, total:3, asked:false };
+// ---------- 🆓 Free in ChatGPT, then bring it back (Dec 20) ----------
+// Anywhere the studio makes a picture, she can make it free in her own ChatGPT instead and pay credits only for what ChatGPT can't do (making it move).
+// gptPic({ title, prompt, who }) shows: 1) copy the prompt and open ChatGPT, 2) bring the picture back (upload it, or pick one ChatGPT saved to My creations).
+// Resolves { image } or { shoot_id }, or null if she closes it.
+async function gptImport(body){
+  const { data } = await sb.auth.getSession(); const tok = data && data.session ? data.session.access_token : "";
+  const r = await fetch(MK_URL, { method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer "+tok, apikey:SB_KEY }, body:JSON.stringify({ action:"import_pic", ...body }) });
+  return r.json().catch(()=>({ error:"Couldn't reach the studio. Tap again." }));
+}
+async function gptShrink(f){ const im=await new Promise((ok,no)=>{ const i=new Image(); i.onload=()=>ok(i); i.onerror=no; i.src=URL.createObjectURL(f); });
+  const k=Math.min(1,1600/Math.max(im.naturalWidth,im.naturalHeight)), c=document.createElement("canvas"); c.width=Math.round(im.naturalWidth*k); c.height=Math.round(im.naturalHeight*k);
+  c.getContext("2d").drawImage(im,0,0,c.width,c.height); return c.toDataURL("image/jpeg",0.9); }
+function gptPic(o){ return new Promise(done=>{
+  const ov=el("div","vc-ov"), box=el("div","vc-box"); ov.append(box); document.body.append(ov);
+  let fin=false; const end=v=>{ if(fin) return; fin=true; ov.remove(); done(v); }; ov.onclick=e=>{ if(e.target===ov) end(null); };
+  box.append(el("h2",null,"🆓 "+(o.title||"Make it free in ChatGPT")), el("p","tiny","No credits for the picture. Make it in your own ChatGPT, then bring it back here."+(o.after?" "+o.after:"")));
+  box.append(el("p","tiny cb-l","Step 1 · Make it in ChatGPT"));
+  const ol=el("ol","tiny"); ol.style.cssText="margin:4px 0 8px;padding-left:18px";
+  ol.append(el("li",null,"Open ChatGPT and start a new chat."), el("li",null,o.who?"Attach "+o.who+"'s character sheet: tap +, then Add from library, and type "+o.who+".":"Attach your character's sheet (tap +)."), el("li",null,"Paste the prompt and send."));
+  box.append(ol);
+  const ta=el("textarea"); ta.value=o.prompt||""; ta.rows=5; ta.style.cssText="width:100%;font:13px/1.4 inherit;border-radius:10px;padding:8px"; box.append(ta);
+  const r1=el("div","row cb-row"); r1.style.marginTop="8px";
+  const cp=el("button","btn","📋 Copy the prompt"); cp.type="button"; cp.onclick=async()=>{ try{ await navigator.clipboard.writeText(ta.value); toast("Copied ✓ Now paste it in ChatGPT"); }catch(e){ ta.select(); document.execCommand("copy"); toast("Copied ✓"); } };
+  const og=el("a","btn ghost","Open ChatGPT ↗"); og.href="https://chatgpt.com/"; og.target="_blank"; og.rel="noopener noreferrer";
+  r1.append(cp, og); box.append(r1);
+  box.append(el("p","tiny cb-l","Step 2 · Bring it back"));
+  box.append(el("p","tiny","Connected the Dream Cast plugin? Say \"Save it to Dream Cast\" in ChatGPT, then pick it below. Or download it from ChatGPT and upload it."));
+  const up=el("label","btn","📥 Upload my ChatGPT picture"), fi=el("input"); fi.type="file"; fi.accept="image/*"; fi.hidden=true; up.append(fi);
+  fi.onchange=async()=>{ const f=fi.files&&fi.files[0]; if(!f) return; up.classList.add("busy"); try{ end({ image: await gptShrink(f) }); }catch(e){ toast("Couldn't read that picture. Try another one."); } };
+  box.append(up);
+  const grid=el("div"); grid.style.cssText="display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px;margin-top:10px"; box.append(el("p","tiny","Or pick one already in My creations:"), grid);
+  (async()=>{ try{ const { data } = await sb.from("shoot_list").select("id,title,picture_path,created_at").not("picture_path","is",null).order("created_at",{ascending:false}).limit(12);
+      const rows=(data||[]).filter(x=>x.picture_path); if(!rows.length){ grid.append(el("p","tiny","Nothing yet.")); return; }
+      const { data:u } = await sb.storage.from("scene-pictures").createSignedUrls(rows.map(x=>x.picture_path),3600);
+      rows.forEach((x,i)=>{ const b=el("button"); b.type="button"; b.title=x.title||"My picture"; b.style.cssText="padding:0;border:2px solid transparent;border-radius:10px;overflow:hidden;aspect-ratio:3/4;background:#eee;cursor:pointer";
+        const im=el("img"); im.src=(u&&u[i]&&u[i].signedUrl)||""; im.alt=x.title||""; im.style.cssText="width:100%;height:100%;object-fit:cover;display:block"; b.append(im); b.onclick=()=>end({ shoot_id:x.id }); grid.append(b); });
+    }catch(e){ grid.append(el("p","tiny","Couldn't load My creations. Upload it instead.")); } })();
+  const cl=el("button","btn ghost","Close"); cl.type="button"; cl.style.marginTop="12px"; cl.onclick=()=>end(null); box.append(cl);
+}); }
+window.gptPic=gptPic; window.gptImport=gptImport;
 function freeOk(body){ return body.action==="free_left" || (freeP.on && (body.action==="check" || (body.action==="start" && body.mode!=="move" && freeP.left>0))); }
 async function freeLoad(){ if(freeP.asked || kieKeyGet()) return; freeP.asked=true;
   try{ const r=await mkCall({ action:"free_left" }); if(r && r.ok){ freeP.got=true; freeP.on=!!r.on; freeP.left=r.left||0; freeP.total=r.total||3; keysState(); if(freeP.on) mkResume(); } else freeP.asked=false; }catch(e){ freeP.asked=false; } }
@@ -3992,7 +4037,7 @@ async function epCard(x, n, poster){
 }
 function srMakeCard(box, x, e){
   const c=el("div","sr-card"); c.style.marginTop="12px"; c.append(el("div","sr-q","🖼 Make my episode"));
-  const pics=sr.scenes.filter(s=>s.picture_path && sr.urls[s.picture_path] && sr.urls[s.picture_path].url).length, all=sr.scenes.length, hasKey=!!vcKeyGet();
+  const pics=sr.scenes.filter(s=>s.picture_path && sr.urls[s.picture_path] && sr.urls[s.picture_path].url).length, all=sr.scenes.length, hasKey=vcAnyKey();
   const ul=el("ul","mk-list");
   const li=(ok, text, btn)=>{ const l=el("li"); l.append(el("span",null,ok?"✅":"⬜"), el("span",null,text)); if(btn) l.append(btn); ul.append(l); };
   li(pics===all, `Pictures: ${pics} of ${all} ready`+(pics===all?"":" (make the missing ones above first)"));
@@ -4059,7 +4104,7 @@ function srFilmCard(box, x, e){
   c.append(r, say, Object.assign(el("p","sr-hint","About "+each+"¢ a scene"+(veo?", sometimes up to 30¢":"")+", paid to kie.ai on your own account, never to us. Prices are what kie.ai charged in our tests and can change. kie.ai normally refunds clips that fail; your kie.ai log shows every charge. Not happy with one clip? Tap Film it again on that scene."),{style:"margin-top:6px"}));
   // 4. join them
   c.append(Object.assign(el("p","sr-hint",(N+1)+". Put your episode together"),{style:"margin-top:14px;font-weight:700"}));
-  const hasVoice=!!vcKeyGet(), needVoice=f.engine==="lite";
+  const hasVoice=vcAnyKey(), needVoice=f.engine==="lite";
   if(needVoice && !hasVoice){ const kr=el("div","sr-row"); kr.append(el("span","sr-hint","Silent clips get your characters' voices from your free voice key."), srBtn("Add my voice key","sm",()=>keysOpen(()=>srDraw(),"voice"))); c.append(kr); }
   c.append(srAdBox(x));
   const join=srBtn("▶ Join my episode", null, null); join.disabled = !(all>0 && filmed===all);
@@ -6305,7 +6350,20 @@ function vcWav(b64, mime){
   d.setUint32(24,rate,true); d.setUint32(28,rate*2,true); d.setUint16(32,2,true); d.setUint16(34,16,true); w(36,"data"); d.setUint32(40,pcm.length,true);
   new Uint8Array(buf,44).set(pcm); return URL.createObjectURL(new Blob([buf],{type:"audio/wav"}));
 }
+// ElevenLabs: optional, on the member's OWN ElevenLabs account and key (she pays ElevenLabs, never us). Saved voices start with "el:".
+const EL_KEY="dc_eleven_key", elKeyGet=()=>keyGet(EL_KEY), elKeySet=v=>keySet(EL_KEY,v);
+const vcAnyKey=()=>!!(vcKeyGet()||elKeyGet());
+async function elVoices(){ const key=elKeyGet(); if(!key) throw new Error("nokey");
+  const r=await fetch("https://api.elevenlabs.io/v1/voices",{ headers:{"xi-api-key":key} }); const j=await r.json().catch(()=>({}));
+  if(!r.ok){ const e=new Error(r.status===401||r.status===403?"badkey":"fail"); e.detail=j&&j.detail&&(j.detail.message||j.detail); throw e; }
+  return (j.voices||[]).map(v=>({ id:v.voice_id, name:v.name, preview:v.preview_url||"", labels:v.labels||{}, mine:v.category==="cloned"||v.category==="professional"||v.category==="generated" })); }
+async function elSpeak(text, id){ const key=elKeyGet(); if(!key) throw new Error("nokey");
+  const r=await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(id)}?output_format=mp3_44100_128`,{ method:"POST", headers:{"Content-Type":"application/json","xi-api-key":key,"Accept":"audio/mpeg"},
+    body:JSON.stringify({ text, model_id:"eleven_multilingual_v2" }) });
+  if(!r.ok){ const j=await r.json().catch(()=>({})), d=j&&j.detail, st=d&&d.status||""; const e=new Error(r.status===429?"slow":(r.status===401||r.status===403)?(/quota|credit/i.test(st+(d&&d.message||""))?"nocredit":"badkey"):/quota/i.test(st)?"nocredit":"fail"); e.detail=d&&(d.message||d); e.eleven=true; throw e; }
+  return URL.createObjectURL(await r.blob()); }
 async function vcSpeak(text, voice, direction){
+  if(String(voice||"").startsWith("el:")) return elSpeak(text, String(voice).slice(3));
   const key=vcKeyGet(); if(!key) throw new Error("nokey");
   // Each Gemini voice model has its own daily allowance on free keys, so try the backup model when the main one is used up.
   let r, j;
@@ -6319,8 +6377,8 @@ async function vcSpeak(text, voice, direction){
   const part=(((j.candidates||[])[0]||{}).content||{}).parts||[], au=part.find(p=>p.inlineData);
   if(!au) throw new Error("fail"); return vcWav(au.inlineData.data, au.inlineData.mimeType);
 }
-const vcErr=e=> e.message==="nokey"?"Add your free Google voice key first (yellow box)." : e.message==="slow"?"Google says slow down. Wait about a minute, then tap again." : e.message==="badkey"?"That key didn't work. Copy the whole key again from Google AI Studio and save it." : e.message==="nocredit"?"Your Google key is out of prepaid credits. Add credits in Google AI Studio, or use a free key from a project without billing (My keys → Remove, then paste the new key)." : "The voice didn't come through. Tap again.";
-function vcLabel(v){ return v ? `${v.voice?v.voice+" · ":""}${v.accent||"Natural"} · ${(v.age||"Adult").toLowerCase()} · ${(v.tone||"Warm").toLowerCase()}` : ""; }
+const vcErr=e=> e.eleven||(e.message==="nokey"&&!vcKeyGet()&&elKeyGet()) ? (e.message==="nokey"?"Add your ElevenLabs key first (open the voice and paste it).":e.message==="slow"?"ElevenLabs says slow down. Wait a minute, then tap again.":e.message==="badkey"?"That ElevenLabs key didn't work. Copy it again from ElevenLabs and save it.":e.message==="nocredit"?"Your ElevenLabs account is out of credits. Top it up on ElevenLabs, then tap again.":"ElevenLabs couldn't make that line. Tap again.") : e.message==="nokey"?"Add your free Google voice key first (yellow box)." : e.message==="slow"?"Google says slow down. Wait about a minute, then tap again." : e.message==="badkey"?"That key didn't work. Copy the whole key again from Google AI Studio and save it." : e.message==="nocredit"?"Your Google key is out of prepaid credits. Add credits in Google AI Studio, or use a free key from a project without billing (My keys → Remove, then paste the new key)." : "The voice didn't come through. Tap again.";
+function vcLabel(v){ if(v&&v.provider==="eleven") return `${v.name||"ElevenLabs voice"} · ElevenLabs`; return v ? `${v.voice?v.voice+" · ":""}${v.accent||"Natural"} · ${(v.age||"Adult").toLowerCase()} · ${(v.tone||"Warm").toLowerCase()}` : ""; }
 function vcRow(c){
   const row=el("div","vc-row"), v=c.voice;
   row.append(el("span","vc-lbl", v ? "🎙 "+vcLabel(v) : "🎙 No voice yet"));
@@ -6333,7 +6391,7 @@ function vcRow(c){
 function vcOpen(c, onSaved){
   const man=isMan(c.lock||""), cur=c.voice||{}, kid=isKidToon(c.lock);
   const st={ gender:cur.gender||(man?"Man":"Woman"), age:kid?"Kid":(cur.age||"Adult"), accent:cur.accent||"American", strength:cur.strength||"Clear", tone:cur.tone||(kid?"Playful":"Warm"), say_names:cur.say_names||"",
-    line:cur.line||(kid?`Hi, I'm ${c.name}. Do you want to be friends?`:`Hi, I'm ${c.name}. You will not believe what happened today.`), pick:cur.voice||"", opts:[] };
+    line:cur.line||(kid?`Hi, I'm ${c.name}. Do you want to be friends?`:`Hi, I'm ${c.name}. You will not believe what happened today.`), pick:cur.voice||"", opts:[], prov:cur.provider==="eleven"?"eleven":"google", el:null, elPick:cur.provider==="eleven"?cur.voice:"", elName:cur.provider==="eleven"?cur.name:"" };
   const ov=el("div","vc-ov"), box=el("div","vc-box"); ov.append(box); document.body.append(ov);
   const close=()=>{ ov.remove(); }; ov.onclick=e=>{ if(e.target===ov) close(); };
   const chips=(title,list,k,after)=>{ const wrap=el("div"); wrap.append(el("p","tiny cb-l",title)); const cs=el("div","chips");
@@ -6342,6 +6400,11 @@ function vcOpen(c, onSaved){
   const draw=()=>{
     box.innerHTML="";
     box.append(el("h2",null,"🎙 "+c.name+"'s voice"), el("p","tiny","Pick who "+(st.gender==="Man"?"he":"she")+" sounds like, hear 4 voices, and keep the one you love. "+(st.gender==="Man"?"He":"She")+" will sound the same in every episode."), el("p","tiny","Story Panels uses this exact voice. Flow and other video apps make their own voices. For those, we send the accent and tone, so the voice comes out close, not exact."));
+    // which voices: free Google (default) or her own ElevenLabs account
+    { const pv=el("div","chips"); pv.style.margin="4px 0 10px";
+      [["google","🆓 Free Google voices"],["eleven","🎧 My ElevenLabs voices"]].forEach(([k,t])=>{ const b=el("button","chip",t); b.type="button"; b.setAttribute("aria-pressed",st.prov===k); b.onclick=()=>{ st.prov=k; draw(); }; pv.append(b); });
+      box.append(pv); }
+    if(st.prov==="eleven"){ vcElDraw(box, c, st, draw, close, onSaved); return; }
     // key
     const kb=el("div","vc-key"), has=!!vcKeyGet();
     if(has){ kb.append(el("span","tiny","✓ Your Google voice key is saved on this device. ")); const ch=el("button","btn ghost","Change key"); ch.type="button"; ch.style.padding="2px 8px"; ch.style.fontSize="12px"; ch.onclick=()=>{ vcKeySet(""); draw(); }; kb.append(ch); }
@@ -6392,6 +6455,46 @@ function vcOpen(c, onSaved){
   draw();
 }
 
+// ElevenLabs inside the voice picker: her own key and her own voices (including a voice she cloned there). She pays ElevenLabs directly.
+function vcElDraw(box, c, st, draw, close, onSaved){
+  const he=st.gender==="Man", kb=el("div","vc-key");
+  box.append(el("p","tiny","Already have voices on ElevenLabs, like your own cloned voice? Use them here. It runs on your own ElevenLabs account: ElevenLabs bills you directly, and Dream Cast never sees or charges for it."));
+  if(elKeyGet()){ kb.append(el("span","tiny","✓ Your ElevenLabs key is saved on this device. ")); const ch=el("button","btn ghost","Change key"); ch.type="button"; ch.style.padding="2px 8px"; ch.style.fontSize="12px"; ch.onclick=()=>{ elKeySet(""); st.el=null; draw(); }; kb.append(ch); }
+  else {
+    kb.innerHTML='<b>One-time setup: your ElevenLabs key (about 2 minutes)</b><ol class="tiny" style="margin:6px 0 8px;padding-left:18px"><li>Open <a href="https://elevenlabs.io/app/settings/api-keys" target="_blank" rel="noopener noreferrer">ElevenLabs API keys</a> and sign in.</li><li>Tap <b>Create API key</b>. Turn on <b>Text to Speech</b> and <b>Voices</b> (read).</li><li>Copy the key and paste it below.</li></ol>';
+    const inp=el("input"); inp.type="password"; inp.placeholder="Paste your ElevenLabs key"; inp.autocomplete="off";
+    const sv=el("button","btn","Save"); sv.type="button"; sv.style.marginTop="6px"; sv.onclick=()=>{ const k=inp.value.trim(); if(k.length<20){ toast("That looks too short. Copy the whole key."); return; } elKeySet(k); toast("ElevenLabs key saved ✓"); st.el=null; draw(); };
+    kb.append(inp, sv);
+  }
+  box.append(kb);
+  const list=el("div","vc-opts");
+  if(elKeyGet()){
+    if(!st.el){ list.append(el("p","tiny","Loading your ElevenLabs voices…"));
+      elVoices().then(v=>{ st.el=v.sort((a,b)=>(b.mine-a.mine)||a.name.localeCompare(b.name)); draw(); }).catch(e=>{ st.el=[]; st.elErr=vcErr(Object.assign(e,{eleven:true})); draw(); }); }
+    else if(!st.el.length) list.append(el("p","tiny",st.elErr||"No voices on your ElevenLabs account yet. Add or clone one on ElevenLabs, then open this again."));
+    else st.el.forEach(v=>{ const card=el("div","vc-opt"+(st.elPick==="el:"+v.id?" on":"")); card.append(el("b",null,v.name+(v.mine?" ⭐":"")));
+      const lab=[v.labels.gender,v.labels.age,v.labels.accent].filter(Boolean).join(" · "); if(lab) card.append(el("span","tiny",lab));
+      if(v.preview){ const a=el("audio"); a.controls=true; a.src=v.preview; a.style.width="100%"; card.append(a); }
+      const use=el("button","btn"+(st.elPick==="el:"+v.id?"":" ghost"), st.elPick==="el:"+v.id?"✓ Chosen":"Use this voice"); use.type="button";
+      use.onclick=()=>{ st.elPick="el:"+v.id; st.elName=v.name; st.elLab=lab; draw(); }; card.append(use); list.append(card); });
+  }
+  box.append(list);
+  if(st.elPick){ const t=el("button","btn ghost","▶ Hear "+c.name+" say the sample line"); t.type="button"; t.style.marginTop="10px";
+    t.onclick=async()=>{ t.disabled=true; t.textContent="…"; try{ new Audio(await elSpeak(st.line||`Hi, I'm ${c.name}.`, st.elPick.slice(3))).play(); }catch(e){ e.eleven=true; toast(vcErr(e)); } t.disabled=false; t.textContent="▶ Hear "+c.name+" say the sample line"; };
+    box.append(t); }
+  const foot=el("div","row cb-row"); foot.style.marginTop="14px";
+  const save=el("button","btn","Save "+c.name+"'s voice"); save.type="button";
+  save.onclick=async()=>{
+    if(!st.elPick){ toast("Tap Use this voice on the one you want."); return; }
+    const voice={ provider:"eleven", voice:st.elPick, name:st.elName||"ElevenLabs voice", gender:st.gender, age:st.age, accent:st.accent, line:(st.line||"").trim(),
+      direction:`Say this in a voice like ${st.elName||"her ElevenLabs voice"}${st.elLab?" ("+st.elLab+")":""}. Sound like a real person in a TV drama, not an announcer.` };
+    save.disabled=true; const { error } = await sb.from("characters").update({ voice, updated_at:new Date().toISOString() }).eq("id", c.id); save.disabled=false;
+    if(error){ toast("Couldn't save. Try again."); return; }
+    toast(c.name+"'s voice is saved ✓ (ElevenLabs)"); close(); c.voice=voice; await cbFetch(); if(onSaved) onSaved();
+  };
+  const cancel=el("button","btn ghost","Close"); cancel.type="button"; cancel.onclick=close;
+  foot.append(save, cancel); box.append(foot);
+}
 let cbIdShow = null; // saved character she tapped to see on the ID card
 async function shUrlFor(c){
   const local = shGet(c.id);
@@ -6856,6 +6959,12 @@ function initBuilder(){
   $("cbProjCopy").onclick = e => copyText(cbProject(), e.currentTarget);
   $("cbAskLook").onclick = e => copyText(CB_ASK, e.currentTarget);
   $("cbName").addEventListener("input", cbDrawHome);
+  // Early warning: a name she already used (any capitals) would make two characters ChatGPT can't tell apart.
+  { const nm=$("cbName"), w=el("p","tiny"); w.id="cbNameWarn"; w.style.cssText="margin:-2px 0 8px;color:#b45309;font-weight:600"; w.hidden=true; nm.after(w);
+    const chk=()=>{ const n=(nm.value||"").trim().toLowerCase(), same=n?(cbChars||[]).filter(c=>c.name.trim().toLowerCase()===n):[];
+      w.hidden=!same.length; if(same.length) w.textContent = same.length>1 ? "⚠️ You already have "+same.length+" characters named "+same[0].name+". Rename or delete the extras in My cast so ChatGPT can save to the right one."
+        : "⚠️ You already have a character named "+same[0].name+". Tapping Create updates her look. Want a new character? Give her a different name."; };
+    nm.addEventListener("input", chk); nm.addEventListener("focus", chk); }
   $("cbHerMore").addEventListener("input", e=>{ cb.herMore=e.target.value; const pre=$("cbPrompt"); pre.textContent=cbPrompt(); cbDrawScene(); });
   $("cbCustom").addEventListener("input", e=>{ cb.custom=e.target.value; const pre=$("cbPrompt"); pre.textContent=cbPrompt(); cbDrawScene(); });
   const DC_URL=SB_URL+"/functions/v1/dreamcast/";

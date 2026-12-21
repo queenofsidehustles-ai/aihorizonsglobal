@@ -347,6 +347,44 @@ Deno.serve(async (req) => {
     return out(up.error ? { error: "Couldn't save your picture. Tap again." } : { ok: true });
   }
 
+  // ---- import_pic: a picture she made FREE in her own ChatGPT comes back into the studio. No credits, nothing made.
+  // target "look": becomes a finished look for Tap & Go / the Closet (so she pays only to film it).
+  // target "scene": goes on a Story Room scene card. The picture is her upload, or one already in My creations (shoot_id).
+  if (a.action === "import_pic") {
+    const target = String(a.target || "");
+    if (!["look", "scene"].includes(target)) return out({ error: "Unknown place for this picture." }, 400);
+    let buf: Uint8Array, type: string;
+    if (a.shoot_id) {
+      if (!UUID.test(String(a.shoot_id))) return out({ error: "Pick a picture first." }, 400);
+      const { data: sh } = await db.from("shoot_list").select("picture_path").eq("id", String(a.shoot_id)).eq("user_id", uid).maybeSingle();
+      if (!sh?.picture_path) return out({ error: "That picture isn't in My creations anymore." }, 404);
+      const dl = await db.storage.from("scene-pictures").download(sh.picture_path);
+      if (dl.error || !dl.data) return out({ error: "Couldn't open that picture. Tap again." });
+      buf = new Uint8Array(await dl.data.arrayBuffer()); type = dl.data.type || "image/jpeg";
+    } else { const p = dataPic(a.image, 5000, "picture"); if ("error" in p) return out({ error: p.error }, 400); buf = p.buf; type = p.type; }
+    if (target === "look") {
+      const cid = String(a.character_id || ""); if (!UUID.test(cid)) return out({ error: "Pick who's starring first." }, 400);
+      const { data: c } = await db.from("characters").select("id,lock").eq("id", cid).eq("user_id", uid).maybeSingle();
+      if (!c) return out({ error: "I couldn't find that character." }, 404);
+      if (await kidChar(uid, c)) return out({ error: KIDS_WHY.photo }, 400);
+      const path = `${uid}/looks/${cid}-gpt-${Date.now()}`;
+      const up = await db.storage.from("scene-pictures").upload(path, buf, { upsert: true, contentType: type });
+      if (up.error) return out({ error: "Couldn't save your picture. Tap again." });
+      const { data: row, error } = await db.from("make_jobs").insert({ user_id: uid, character_id: cid, mode: "outfit", status: "done", result_path: path, title: "My ChatGPT picture", scene: clip(a.outfit, 300) || "Made in ChatGPT" }).select("id").single();
+      if (error || !row) { await db.storage.from("scene-pictures").remove([path]); console.log("import look", error?.message); return out({ error: "Couldn't save your picture. Tap again." }); }
+      return out({ ok: true, job_id: row.id, url: await signed("scene-pictures", path) });
+    }
+    const sid = String(a.series_id || ""), epn = parseInt(String(a.episode), 10) || 0, n = parseInt(String(a.scene), 10) || 0;
+    if (!UUID.test(sid) || !epn || !n) return out({ error: "Pick a scene first." }, 400);
+    const { data: sc } = await db.from("story_scenes").select("id").eq("series_id", sid).eq("user_id", uid).eq("episode", epn).eq("n", n).maybeSingle();
+    if (!sc) return out({ error: "I couldn't find that scene." }, 404);
+    const path = `${uid}/${sid}/e${epn}-s${n}`;
+    const up = await db.storage.from("scene-pictures").upload(path, buf, { upsert: true, contentType: type, cacheControl: "0" });
+    if (up.error) return out({ error: "Couldn't save your picture. Tap again." });
+    const { error } = await db.from("story_scenes").update({ picture_path: path, updated_at: new Date().toISOString() }).eq("id", sc.id).eq("user_id", uid);
+    return out(error ? { error: "Couldn't save your picture. Tap again." } : { ok: true, path });
+  }
+
   // ---- product_photo: her photo of her own product, used in every picture of it ----
   if (a.action === "product_photo") {
     const pid = String(a.product_id || "");
