@@ -1,0 +1,28 @@
+// Saving a sheet from ChatGPT: never replaces without asking, can add a new character, keeps the old sheet. Pretend database, no credits.
+// Run: node supabase-functions/dreamcast/savenew.test.mjs
+import { readFileSync } from "node:fs"; import { stripTypeScriptTypes } from "node:module"; import assert from "node:assert/strict"; import vm from "node:vm";
+const src = readFileSync(new URL("./index.ts", import.meta.url), "utf8"), cut = (a, b) => { const i = src.indexOf(a), j = src.indexOf(b, i + 1); assert.ok(i >= 0 && j > i, a); return src.slice(i, j); };
+const LOOK = "A man in his late 20s with medium brown skin, short hair and a warm smile.";
+function world(o = {}) {
+  const files = { "u/d1": "OLD" }, rows = [{ id: "d1", name: "David", lock: LOOK, status: "kept", sheet_path: "u/d1", face_path: null }, { id: "r1", name: "Ruth", lock: LOOK, status: "draft", sheet_path: null }];
+  const bucket = { copy: async (a, b) => o.copyFails ? { error: { message: "down" } } : (files[b] = files[a], { error: null }), upload: async (p, b) => (files[p] = b, { error: null }), list: async (d, q) => ({ data: Object.keys(files).filter((k) => k.startsWith(d + "/" + q.search)).map((k) => ({ name: k.slice(d.length + 1) })) }), remove: async (L) => (L.forEach((k) => delete files[k]), {}) };
+  const db = { storage: { from: () => bucket }, from: () => ({ insert: (v) => ({ select: () => ({ single: async () => { const r = { id: "n" + rows.length, ...v }; rows.push(r); return { data: r, error: null }; } }) }), update: (v) => { const f = {}; const q = { eq: (k, x) => (f[k] = x, q), then: (ok) => { Object.assign(rows.find((r) => r.id === f.id), v); return Promise.resolve({ error: null }).then(ok); } }; return q; } }) };
+  const ctx = vm.createContext({ db, console: { log() {} }, isKid: () => false, KIDS_WHY: { chatgpt: "kid" }, clip: (s, n) => String(s ?? "").slice(0, n), pron: () => ({ him: "him", his: "his" }), sheetPrompt: (c) => "SHEET " + c.name, grab: { buf: "NEWPIC", type: "image/png" }, Date });
+  vm.runInContext(stripTypeScriptTypes((cut("function pick(chars", "// ---------- Story Room ----------") + cut("function whichCharacter", "async function grabPicture(") + "async function grabPicture(){ return grab; }\nasync function call(name,a,chars,uid){ switch(name){\n" + cut('    case "keep_character": {', '    case "my_story_brief": {') + cut('    case "new_character": {', '    case "save_look": {') + "} }\nglobalThis.call=call;").replace(/export /g, "")), ctx);
+  return { files, rows, ctx, call: (n, a) => ctx.call(n, a, rows.map((r) => ({ ...r })), "u") };
+}
+const sheet = { download_url: "x", file_id: "y" }; let w, t;
+w = world(); t = await w.call("save_sheet", { character: "David", sheet }); assert.match(t, /NOTHING IS SAVED YET/); assert.match(t, /NEW: David 2 \| FROM: David/); assert.match(t, /REPLACE: David/); assert.equal(w.files["u/d1"], "OLD"); assert.equal(w.rows.length, 2);
+t = await w.call("save_sheet", { character: "NEW: David 2 | FROM: David", sheet }); assert.match(t, /Saved ✓ David 2/); assert.equal(w.files["u/d1"], "OLD"); assert.equal(w.rows[2].name, "David 2"); assert.equal(w.rows[2].status, "kept"); assert.equal(w.rows[2].lock, LOOK); assert.equal(w.files["u/" + w.rows[2].id], "NEWPIC");
+t = await w.call("save_sheet", { character: "David", sheet }); assert.match(t, /called David 3/);
+t = await w.call("save_sheet", { character: "NEW: David 2 | FROM: David", sheet }); assert.match(t, /already has a character named David 2/); assert.equal(w.rows.length, 3);
+t = await w.call("save_sheet", { character: "REPLACE: David", sheet }); assert.match(t, /Saved ✓ David's/); assert.equal(w.files["u/d1"], "NEWPIC"); assert.ok(Object.entries(w.files).some(([k, v]) => k.startsWith("u/old-d1-") && v === "OLD"), "old sheet kept");
+for (let i = 0; i < 5; i++) { await new Promise((r) => setTimeout(r, 3)); await w.call("save_sheet", { character: "replace: david", sheet }); } assert.equal(Object.keys(w.files).filter((k) => k.startsWith("u/old-d1-")).length, 3);
+w = world({ copyFails: true }); t = await w.call("save_sheet", { character: "REPLACE: David", sheet }); assert.match(t, /couldn't put the sheet/); assert.equal(w.files["u/d1"], "OLD");
+w = world(); w.ctx.grab = null; t = await w.call("save_sheet", { character: "NEW: David 2 | FROM: David", sheet }); assert.equal(w.rows.length, 2, "no empty character after a failed picture");
+w = world(); t = await w.call("save_sheet", { character: "Zed", sheet }); assert.match(t, /new_character/); t = await w.call("new_character", { name: "Zed", look: LOOK }); assert.match(t, /Saved ✓ Zed/); t = await w.call("save_sheet", { character: "Zed", sheet }); assert.match(t, /Saved ✓ Zed's/); // starting in ChatGPT
+t = await w.call("new_character", { name: "David", look: LOOK }); assert.match(t, /called David 2/); assert.equal(w.rows.length, 3);
+w = world(); t = await w.call("save_sheet", { character: "Ruth", sheet }); assert.match(t, /Saved ✓ Ruth's/); // first sheet: no question
+w = world(); t = await w.call("keep_character", { character: "David", description: "" }); assert.match(t, /NOTHING IS SAVED YET/); t = await w.call("keep_character", { character: "REPLACE: David", description: LOOK + " Gray hair." }); assert.match(t, /character "REPLACE: David"/); assert.match(w.rows[0].lock, /Gray/);
+w = world(); t = await w.call("keep_character", { character: "NEW: Dave | FROM: David", description: LOOK + " Beard." }); assert.match(t, /Dave is kept/); assert.equal(w.rows[0].lock, LOOK); assert.match(w.rows[2].lock, /Beard/); assert.match(t, /save_sheet with character "Dave"/);
+console.log("savenew: all pass");
