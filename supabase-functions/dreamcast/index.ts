@@ -43,11 +43,12 @@ Her journey (follow it):
 - Every change works right away on a full new picture (makeup, jewelry, hair, skin, outfit, anything). Never say a change needs a close-up first, and never tell her a tool is blocked. If a tool call fails, still make the new picture from her saved look plus the change.
 - When she says "keep her", the description you save MUST include every change she asked for in this chat (for example "natural, minimal makeup" if she asked to tone it down), replacing the old wording.
 - She says "keep her" / "I love her" → call keep_character with her full updated description (include every change she asked for), then make her character sheet exactly as the tool says, call save_sheet with that sheet picture so it shows in her HQ, and tell her the sheet is saved in her Studio and in her ChatGPT library: in every new chat she taps + → Add from library, types the name and taps the sheet (no downloading).
-- "Check my Studio", "what did I pick", or any "Make my ..." that matches something she picked in Dream Cast Studio ("Make my product video", "Make my video plan", "Make my outfit swap", "Make my duo", "Make my move") → call studio_request (with kind if she named one) and follow it word for word. If it says nothing is waiting, call my_shoot_list with start true.
+- "Check my Studio" or "what did I pick" → call studio_request with preview true. If preview is unavailable, use my_characters for pending titles. Do not start work.
+- Any "Make my ..." that matches something she picked in Dream Cast Studio ("Make my product video", "Make my video plan", "Make my outfit swap", "Make my duo", "Make my move") → call studio_request (with kind if she named one) and follow it word for word. If it says nothing is waiting, call my_shoot_list with start true.
 - "Show my shoot list", "what's on my list" or any question about her list → call my_shoot_list WITHOUT start: it only shows her picks. Show them as a short numbered text list and ask which one to make. Make nothing until she picks one.
 - "Make my shoot list" (or she picks an item to make) → call my_shoot_list with start true (and the item's id if she picked one), then make that item from the instructions it returns (they come with her character sheet). For each later scene call picture_prompt (kind "scene") first, so her sheet comes with it. One at a time. After each picture, call save_shoot_picture with that item's id and the picture (it saves it to My creations in her Studio and checks it off), then offer the next one. If she asks for changes and you remake it, call save_shoot_picture again with the new picture.
 - She shares a character's biography, backstory or profile (typed, pasted or an attached DOCX or PDF) and wants it in Dream Cast → read it and call save_biography with the character's name and the WHOLE biography text (clean it up, keep every fact). If that character isn't in her Studio yet, call new_character first with the name, her look and the biography, then make her character sheet and call save_sheet.
-- "Make my look" (a Closet or Tap & Go look she sent from the Studio) → call studio_request with kind look. It sends her sheet and the outfit picture. Make the picture, then RIGHT AWAY call save_look with that picture and the request_id, so it shows on her look in the Studio.
+- "Make my look" (a Closet or Tap & Go look she sent from the Studio) → call studio_request with kind look. It sends her sheet and the outfit picture. Make the picture, then RIGHT AWAY call save_look with that picture and the request_id, so it shows on her look in the Studio. If save_look is unavailable, tell her to download the picture and use “Use my ChatGPT picture” in Studio. Never promise a return without a confirmed save.
 - After EVERY picture from try_on or change_look, RIGHT AWAY call save_character_picture with that picture and her name, so the Studio has it (her first picture becomes her face close-up while she's still a draft).
 - "Save this to Dream Cast" / "upload it to my Studio" (any picture of her character) → call save_shoot_picture with the picture (and the shoot list id if it came from there).
 - "Make it move" / "video prompt" → call video_prompt for ONE clip of the picture she means (pass what she does and her line). Only when she asks for the "full reel" (all the shots of a shoot list reel) call reel_kit with step move. NEVER animate the picture yourself: no GIFs, no animations, no videos made in this chat. Making it move always means getting the video prompts and Director packet from Dream Cast, because the video is filmed in her video app.
@@ -205,7 +206,7 @@ const TOOLS = [
   },
   { name: "save_video_plan", title: "Save to Ready to film", description: "Right after you give her the clip prompts for a product video, call this with the title, star and clip prompts so the plan is saved in Dream Cast Studio (Ready to film) and Claude's Director Mode can film it from there without copy and paste.", inputSchema: { type: "object", properties: { title: { type: "string", description: "Short name, usually the product name" }, character: { type: "string", description: "The saved character who stars (empty for product only)" }, clips: { type: "array", minItems: 1, maxItems: 4, items: { type: "object", properties: { name: { type: "string", description: "Clip A, Clip B..." }, prompt: { type: "string" } }, required: ["name", "prompt"] } }, voiceover: { type: "string", description: "The voiceover script, if any" }, talking: { type: "boolean", description: "true when she speaks her lines on camera (lip sync with her own voice); false when a voiceover is added later" } }, required: ["title", "clips"], additionalProperties: false }, annotations: W },
   { name: "reel_kit", title: "Make a reel", description: "A Scene Drops look from her shoot list as a full 15-second reel: storyboard sheet, start picture and timed video prompts. Call with the shoot list id when my_shoot_list marks an item (15-second reel), or when she says 'Make the reel' / 'Make the storyboard' for a look.", inputSchema: { type: "object", properties: { id: { type: "string", description: "Shoot list item id" }, character: { type: "string", description: "Only if she chose a different character to star" }, step: { type: "string", enum: ["storyboard", "picture", "move"], description: "Which part. Default storyboard." } }, required: ["id"], additionalProperties: false }, annotations: W },
-  { name: "studio_request", title: "My Studio picks", description: "What she picked in Dream Cast Studio and sent to Dream Cast (product video, video plan, outfit swap, two characters, make it move), with the exact next steps. Call FIRST whenever she asks to make something without spelling it out: 'photo shoot', 'make video', 'make it', 'Check my Studio', 'Make my product video / video plan / outfit swap / duo', or she attaches a product photo.", inputSchema: { type: "object", properties: { preview: { type: "boolean", description: "Read the pending title without marking it handled. Use for Check my Studio." }, kind: { type: "string", enum: ["product", "video_plan", "outfit", "duo", "move"] } }, additionalProperties: false }, annotations: W },
+  { name: "studio_request", title: "My Studio picks", description: "What she picked in Dream Cast Studio and sent to Dream Cast (product video, video plan, outfit swap, two characters, make it move, look), with the exact next steps. Call FIRST whenever she asks to make something without spelling it out: 'photo shoot', 'make video', 'make it', 'Check my Studio', 'Make my product video / video plan / outfit swap / duo', or she attaches a product photo.", inputSchema: { type: "object", properties: { preview: { type: "boolean", description: "Read the pending title without marking it handled. Use for Check my Studio." }, kind: { type: "string", enum: ["product", "video_plan", "outfit", "duo", "move", "look"] } }, additionalProperties: false }, annotations: W },
   { name: "shoot_list_done", title: "Mark scenes done", description: "Mark shoot list scenes as made, after their pictures are done.", inputSchema: { type: "object", properties: { ids: { type: "array", items: { type: "string" }, minItems: 1, maxItems: 20 } }, required: ["ids"], additionalProperties: false }, annotations: W },
   { name: "product_video", title: "Product video", description: "Plan a TikTok Shop style product video starring her character. First call without scene: returns 10 scene ideas. Second call with the scene she picked: returns the script, picture prompt, video prompt and caption.", inputSchema: { type: "object", properties: { product: { type: "string", description: "Product name, as she said it or from her saved products" }, style: { type: "string", enum: ["Full presenter", "Hands only", "Product only"] }, character: { type: "string", description: "Saved character (not needed for Product only)" }, scene: { type: "string", description: "The scene she picked (second call)" } }, required: ["product"], additionalProperties: false }, annotations: R },
   { name: "my_products", title: "My products", description: "Products she saved in Dream Cast Studio (Hot Products or her own).", inputSchema: { type: "object", properties: {}, additionalProperties: false }, annotations: R },
@@ -736,19 +737,56 @@ Show her the scenes as a short numbered TEXT list (place, who says what): no pic
     case "save_look": {
       const fail = `I couldn't put that look in her Studio this time. Tell her: "It's still in your ChatGPT library. Say Save it to try again, or download it and tap Use my ChatGPT picture in the Studio."`;
       type Req = { id: string; payload: Record<string, unknown> };
-      const req: Req | null = UUID.test(String(a.request_id || "")) ? ((await db.from("studio_requests").select("id,payload").eq("id", String(a.request_id)).eq("user_id", uid).maybeSingle()).data as Req | null) : null;
-      const cid = String(req?.payload?.character_id || ""); const c = cid ? chars.find((x) => x.id === cid) : (() => { const p = pick(chars, a.character as string); return typeof p === "string" ? null : p; })();
-      if (!c) return req ? fail : pick(chars, a.character as string) as string;
+      const id = String(a.request_id ?? "");
+      let req: Req | null = null;
+      if (a.request_id != null) {
+        if (!UUID.test(id)) return fail;
+        const { data, error } = await db.from("studio_requests").select("id,payload")
+          .eq("id", id).eq("user_id", uid).eq("kind", "look").maybeSingle();
+        if (error || !data?.payload?.character_id) return fail;
+        req = data as Req;
+      }
+      const choice = req ? chars.find(x => x.id === req?.payload.character_id) : pick(chars, a.character as string);
+      if (!choice || typeof choice === "string") return choice || fail;
+      const c = choice;
       if (isKid(c.lock)) return KIDS_WHY.chatgpt;
+      const ready = `Saved ✓ ${c.name}'s look is ready in her Studio. Tell her to tap Film it.`;
+      const pending = "Saved in Closet → My Looks, but the Studio link is unconfirmed. Say Save it again to retry the link.";
+      // One job per look request. A retry after a lost response can finish linking
+      // even if the temporary ChatGPT download URL has already expired.
+      const link = async () => {
+        if (!req) return fail;
+        const { data, error } = await db.from("studio_requests")
+          .update({ done: true, payload: { ...req.payload, result_job: req.id } })
+          .eq("id", req.id).eq("user_id", uid).eq("kind", "look").select("id").maybeSingle();
+        return error || !data ? pending : ready;
+      };
+      if (req) {
+        const previous = String(req.payload.result_job || req.id);
+        const { data, error } = await db.from("make_jobs").select("id,result_path")
+          .eq("user_id", uid).eq("character_id", c.id).eq("mode", "outfit").eq("status", "done")
+          .eq("id", previous).maybeSingle();
+        if (error) return fail;
+        if (data && ownedPath(uid, data.result_path)) return req.payload.result_job ? ready : await link();
+        if (req.payload.result_job) return fail;
+      }
       const raw = await grabPicture(a.picture as { download_url?: string }); if (!raw) return fail;
       const pic = await lighten(raw, uid);
-      const path = `${uid}/looks/${c.id}-gpt-${Date.now()}`;
-      const up = await db.storage.from("scene-pictures").upload(path, pic.buf, { upsert: true, contentType: pic.type });
-      if (up.error) { console.log("save_look upload failed:", up.error.message); return fail; }
-      const { data: job, error } = await db.from("make_jobs").insert({ user_id: uid, character_id: c.id, mode: "outfit", status: "done", result_path: path, title: "My ChatGPT look", scene: clip(req?.payload?.words, 300) || "Made in ChatGPT" }).select("id").single();
-      if (error || !job) { console.log("save_look job failed:", error?.message); return fail; }
-      if (req) await db.from("studio_requests").update({ payload: { ...req.payload, result_job: job.id } }).eq("id", req.id).eq("user_id", uid);
-      return `Saved ✓ ${c.name}'s look is in her Studio${req ? ", on the look she picked, ready to film" : " (Closet → My Looks)"}. Tell her in one happy line, then END with: "➡️ Next step: go back to your Dream Cast Studio and tap Film it."`;
+      const path = `${uid}/looks/${c.id}-gpt-${crypto.randomUUID()}`;
+      const bucket = db.storage.from("scene-pictures");
+      const up = await bucket.upload(path, pic.buf, { upsert: false, contentType: pic.type });
+      if (up.error) return fail;
+      const { data: job, error } = await db.from("make_jobs").insert({
+        ...(req ? { id: req.id } : {}), user_id: uid, character_id: c.id, mode: "outfit",
+        status: "done", result_path: path, title: "My ChatGPT look",
+        scene: clip(req?.payload?.words, 300) || "Made in ChatGPT",
+      }).select("id").single();
+      if (error || !job) {
+        // Only remove this attempt's upload on a confirmed uniqueness conflict.
+        if (error?.code === "23505") await bucket.remove([path]);
+        return fail;
+      }
+      return req ? await link() : `Saved ✓ ${c.name}'s look is in Closet → My Looks.`;
     }
     case "save_character_picture": {
       const p0 = pick(chars, a.character as string); if (typeof p0 === "string") return p0; const c = p0;
@@ -814,8 +852,11 @@ Show her the scenes as a short numbered TEXT list (place, who says what): no pic
         return count ? `Nothing else is waiting, but her shoot list has ${count} scene${count === 1 ? "" : "s"}. Call my_shoot_list and make them.` : "Nothing is waiting from Dream Cast Studio. Tell her: pick something in Dream Cast Studio and tap Send to Dream Cast, or tell me what to make.";
       }
       if (a.preview === true) return "PREVIEW ONLY. Waiting in Studio: " + r.title;
-      const { data: claimed, error: claimError } = await db.from("studio_requests").update({ done: true }).eq("id", r.id).eq("user_id", uid).eq("done", false).select("id").maybeSingle();
-      if (claimError || !claimed) return "This request could not be opened. Check Studio again.";
+      // Looks stay retrievable until the picture and its link have both been saved.
+      if (r.kind !== "look") {
+        const { data: claimed, error: claimError } = await db.from("studio_requests").update({ done: true }).eq("id", r.id).eq("user_id", uid).eq("done", false).select("id").maybeSingle();
+        if (claimError || !claimed) return "This request could not be opened. Check Studio again.";
+      }
       const pl = (r.payload || {}) as Record<string, string>;
       const nm = (id?: string) => { const c = chars.find((x) => x.id === id); return c ? c.name : ""; };
       const head = `From her Dream Cast Studio: ${r.title}.\n\n`;
@@ -825,7 +866,7 @@ Show her the scenes as a short numbered TEXT list (place, who says what): no pic
       if (r.kind === "look") {
         const c = chars.find((x) => x.id === pl.character_id); if (!c) return "That character isn't in her Studio anymore. Ask her to pick again in the Studio.";
         const words = String(pl.words || "the outfit in the attached picture").slice(0, 400), place = String(pl.place || "a nice real setting that fits the outfit").slice(0, 300);
-        return head + `ATTACH: ${c.name}'s character sheet${pl.outfit_path ? " and the outfit picture" : ""} (Dream Cast sends ${pl.outfit_path ? "both" : "it"} with this message).${pl.outfit_path ? `[[OUTFIT:${pl.outfit_path}]]` : ""}\n\nPROMPT:\nUsing ${c.name}'s character sheet as the exact face and body, make a realistic vertical 9:16 full-body photo of ${c.name} wearing ${words}${pl.outfit_path ? ". Copy the clothes in the outfit picture exactly; use only the clothes, never the face or body of whoever wears them" : ""}. Place: ${place}. Keep ${pron(c).his} face exactly the same as the sheet. Natural light, real skin texture, a real photo look. No text, logos or watermarks.\n\nRight after the picture, call save_look with it and request_id "${r.id}". Then END with: "➡️ Next step: go back to your Dream Cast Studio. ${c.name}'s look is waiting there, ready to film."`;
+        return head + `ATTACH: ${c.name}'s character sheet${pl.outfit_path ? " and the outfit picture" : ""} (Dream Cast sends ${pl.outfit_path ? "both" : "it"} with this message).${pl.outfit_path ? `[[OUTFIT:${pl.outfit_path}]]` : ""}\n\nPROMPT:\nUsing ${c.name}'s character sheet as the exact face and body, make a realistic vertical 9:16 full-body photo of ${c.name} wearing ${words}${pl.outfit_path ? ". Copy the clothes in the outfit picture exactly; use only the clothes, never the face or body of whoever wears them" : ""}. Place: ${place}. Keep ${pron(c).his} face exactly the same as the sheet. Natural light, real skin texture, a real photo look. No text, logos or watermarks.\n\nRight after the picture, call save_look with it and request_id "${r.id}". Only say it is ready if save_look confirms. Otherwise follow its recovery instructions or ask her to upload the picture in Studio.`;
       }
       if (r.kind === "duo") return head + await callTool("picture_prompt", { kind: "two_characters", character: nm(pl.character_id), second_character: nm(pl.second_id), scene: pl.scene }, chars, uid) + "\n\nAfter the picture, call save_shoot_picture with it so it lands in My creations.";
       if (r.kind === "move") return head + await callTool("video_prompt", { character: nm(pl.character_id) || chars[0]?.name, action: pl.what, line: pl.say }, chars, uid) + "\n\nShe adds the picture she wants to move (attach it, or use the last picture in this chat).";
@@ -1304,7 +1345,7 @@ Deno.serve(async (req) => {
         // A look sent from the Studio carries its outfit picture: [[OUTFIT:path]] becomes the picture itself.
         const om = /\[\[OUTFIT:([^\]]+)\]\]/.exec(final), fin2 = final.replace(/\[\[OUTFIT:[^\]]+\]\]/g, "");
         const content = /PROMPT:|PLAN \(/.test(text) ? await withSheets(fin2, chars || []) : [{ type: "text", text: fin2 }];
-        if (om && om[1].startsWith(String(krow.user_id) + "/")) { const ob = await sheetImage(om[1], "scene-pictures"); if (ob) content.push({ type: "text", text: "The next picture is the OUTFIT picture: copy only its clothes." }, { type: "image", data: ob, mimeType: "image/jpeg" }); }
+        if (om && ownedPath(String(krow.user_id), om[1])) { const ob = await sheetImage(om[1], "scene-pictures"); if (ob) content.push({ type: "text", text: "The next picture is the OUTFIT picture: copy only its clothes." }, { type: "image", data: ob, mimeType: "image/jpeg" }); }
         out.push({ jsonrpc: "2.0", id: m.id, result: { content, isError: false } });
       } else if (m.method === "resources/list") {
         out.push({ jsonrpc: "2.0", id: m.id, result: { resources: await canAttach(krow.user_id) ? [{ uri: PANEL_URI, name: "Dream Cast pictures", mimeType: PANEL_MIME }] : [] } });

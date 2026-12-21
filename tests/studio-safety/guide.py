@@ -118,6 +118,6 @@ with sync_playwright() as pw:
         x.ctx.close()
         # Classroom tells her which Module 1 lesson comes first
         x=P(b,phone,base(),hash='#classroom'); p=x.p; W(.5); x.ev("crOpen=0;crDraw()"); W(.3); t=p.inner_text('#crMod')
-        ok(tag+'Classroom: character lesson marked start here','start here · lesson 2' in t.lower() and 'when the studio asks · lesson 1' in t.lower(),t[:200]); x.ctx.close()
+        ok(tag+'Classroom: first module starts with Studio orientation','start here' in t.lower() and 'getting started in your studio' in t.lower(),t[:200]); x.ctx.close()
     b.close()
 print(sum(res),'of',len(res))

@@ -26,7 +26,7 @@ class P:
     def __init__(s,b,phone=False,db=None,fail=(),key=True,hash='#home',ls=None,live=False):
         s.ctx=b.new_context(viewport=dict(width=390,height=844) if phone else dict(width=1280,height=900)); s.p=s.ctx.new_page(); s.calls=[]; s.errs=[]; s.job='done'; s.lose=False
         s.p.on('pageerror',lambda e:s.errs.append(str(e)))
-        s.p.add_init_script("window.T_SEED="+json.dumps(db or seed())+";if(!sessionStorage.T_INIT){sessionStorage.T_INIT=1;sessionStorage.T_FAIL="+json.dumps(json.dumps(list(fail)))+";"+("localStorage.dc_kie_key='k';" if key else "")+"localStorage.dc_cast_mute='1';"+"".join(f"localStorage.dc_first_v1_u{i}_intro='seen';" for i in range(1,6))+"".join(f"localStorage.setItem({json.dumps(k)},{json.dumps(v)});" for k,v in (ls or {}).items())+"}")
+        s.p.add_init_script("window.T_SEED="+json.dumps(db or seed())+";if(!sessionStorage.T_INIT){sessionStorage.T_INIT=1;sessionStorage.T_FAIL="+json.dumps(json.dumps(list(fail)))+";"+("localStorage.dc_kie_key_u1='k';" if key else "")+"localStorage.dc_cast_mute='1';"+"".join(f"localStorage.dc_first_v1_u{i}_intro='seen';" for i in range(1,6))+"".join(f"localStorage.setItem({json.dumps(k)},{json.dumps(v)});" for k,v in (ls or {}).items())+"}")
         s.ctx.route('**/*',s.rt); s.p.goto(U+hash); s.p.wait_for_selector('#app:not([hidden])',timeout=15000); s.p.evaluate("()=>{ const z=window.setTimeout; window.FAST=1; }"); s.p.wait_for_timeout(.6*1000)
     def rt(s,r):
         u=r.request.url

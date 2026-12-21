@@ -9,7 +9,7 @@ Needs Python, Playwright and Chrome at /usr/bin/google-chrome. Set SITE to test 
     python3 goal.py       # the one question on Home, free first pictures, answers in the Host panel (desktop and phone)
     python3 menu.py       # menu order everywhere, Connect ChatGPT & Claude page (desktop and phone)
     python3 create.py     # Create under the character card, words for everyone, Dramatina in Tap & Go (desktop and phone)
-    python3 keys.py       # keys saved per member: old key moves to the first member, others can't use it (desktop and phone)
+    python3 keys.py       # keys saved per member: unassigned legacy keys are discarded (desktop and phone)
     python3 wear.py       # My product in Make pictures and UGC Brief: outfits get worn, other products get held, UGC product carries over
     python3 ideas.py      # smart "Where is she?" ideas: Outfit swap, Build a scene with My product, UGC Brief, free ideas when off
     python3 fixes.py      # plus-size kept for a headshot start, curly hair for men, gym Closet for men

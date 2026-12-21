@@ -5,7 +5,7 @@ from t import *
 PNG=os.path.join(ROOT,'images',sorted(f for f in os.listdir(os.path.join(ROOT,'images')) if f.lower().endswith(('.png','.jpg','.jpeg')))[0])
 db=seed(); db['stylist_hidden']=[]; db['stylist_cards']=[]
 with sync_playwright() as p:
-    b=p.chromium.launch(executable_path='/usr/bin/google-chrome') if os.path.exists('/usr/bin/google-chrome') else p.chromium.launch()
+    b=p.chromium.launch(executable_path=os.environ.get('CHROME','/usr/bin/google-chrome')) if os.path.exists(os.environ.get('CHROME','/usr/bin/google-chrome')) else p.chromium.launch()
     for ph in (False,True):
         tag='phone ' if ph else 'desk '
         g=P(b,phone=ph,db=json.loads(json.dumps(db)),hash='#ready',ls={'dc_ready_want':'c9'}); q=g.p
@@ -23,6 +23,9 @@ with sync_playwright() as p:
         rq=g.ev("(DB.studio_requests||[]).filter(r=>r.kind==='look')")
         ok(tag+'Tap & Go: look request saved for ChatGPT',len(rq)==1 and rq[0]['payload']['character_id']=='c9' and rq[0]['payload'].get('place'),str(rq)[:200])
         ok(tag+'Tap & Go: tells her what to say in ChatGPT','Make my look' in q.locator('.vc-box').text_content())
+        g.ev("DB.studio_requests.filter(r=>r.kind==='look').forEach(r=>r.payload.result_job='unavailable')")
+        q.wait_for_selector('.vc-box :text("Your picture is still loading")',timeout=12000)
+        ok(tag+'unavailable picture keeps upload fallback open',q.locator('.vc-box input[type=file]').count()>0)
         g.ev("DB.studio_requests.filter(r=>r.kind==='look').forEach(r=>{r.payload=Object.assign({},r.payload,{result_job:'gj1'})})"); q.wait_for_timeout(7000)
         ok(tag+'Tap & Go: picture came back by itself',q.locator('.vc-box').count()==0 and g.ev("JSON.stringify(Object.keys(localStorage).filter(k=>k.startsWith('dc_ready_')).map(k=>localStorage.getItem(k)))").count('gj1')>=1)
         # the copy-and-paste way on another video: upload the picture from ChatGPT

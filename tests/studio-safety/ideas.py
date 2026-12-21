@@ -13,10 +13,10 @@ def setup(x):
 def go(p):
     W(.8)
     if p.locator('#payGo').count() and p.locator('#payGo').is_visible(): p.click('#payGo')
-    W(2.5)
+    p.wait_for_selector('.zm-ov',timeout=20000)
 def make_call(x): return [b for f,b in x.calls if 'studio-make' in f and b.get('action')=='start']
 with sync_playwright() as pw:
-    b=pw.chromium.launch(executable_path='/usr/bin/google-chrome')
+    b=pw.chromium.launch(executable_path=os.environ.get('CHROME','/usr/bin/google-chrome'))
     for phone in (False,True):
         tag='phone ' if phone else 'desk '
         # 1 Outfit swap: smart ideas show, tapping fills where, skipping uses the top one
@@ -27,7 +27,8 @@ with sync_playwright() as pw:
         p.screenshot(path='/tmp/'+tag.strip()+'-swap-ideas.png')
         x.calls.clear(); p.locator('button',has_text='Budget version').first.click(); go(p)
         c=make_call(x); ok(tag+'skipped where uses top idea',c and 'cozy living room' in c[-1].get('scene',''),[str(z.get('scene'))[:120] for z in c])
-        x.ev("document.querySelectorAll('.zm-ov').forEach(e=>e.remove())"); W(.3)
+        p.keyboard.press('Escape')
+        p.wait_for_selector('.zm-ov',state='detached',timeout=3000)
         p.locator('.idea-row .chip',has_text='Coffee run').click(); W(.4)
         ok(tag+'tapping an idea fills where','sunny cafe sidewalk' in p.input_value('#picsFitWhere'))
         # 2 Build a scene with My product: top idea fills place and action
@@ -39,10 +40,11 @@ with sync_playwright() as pw:
         t=p.inner_text('#sbBox'); ok(tag+'tap another idea','Mirror check' in t and 'doing a mirror check' in t)
         x.calls.clear(); p.locator('.sb-bar button',has_text='Make my picture').click(); go(p)
         c=make_call(x); ok(tag+'scene uses the idea and wears the set',c and 'full-length mirror' in c[-1].get('scene','') and 'mirror check' in c[-1].get('scene','') and str(c[-1].get('outfit_image','')).startswith('data:image'))
-        x.ev("document.querySelectorAll('.zm-ov').forEach(e=>e.remove())"); W(.3)
+        p.keyboard.press('Escape')
+        p.wait_for_selector('.zm-ov',state='detached',timeout=3000)
         # 3 UGC brief shows ideas for the product
         x.ev("ugc.pid='11111111-1111-4111-8111-111111111111';ugc.pname='Ribbed lounge set sage';ugc.wear=true;ugc.plan=null;sbS.mode='ugc';picsDraw();sbDraw();0"); W(1.2)
-        x.ev("document.querySelectorAll('.zm-ov').forEach(e=>e.remove())")
+
         p.locator('#sbBox .idea-row .chip',has_text='Coffee run').click(timeout=5000); W(.3)
         ok(tag+'UGC idea fills where she films','sunny cafe sidewalk' in x.ev("ugc.place"))
         ok(tag+'no page errors',not x.errs,x.errs); x.ctx.close()
@@ -50,6 +52,8 @@ with sync_playwright() as pw:
         x=P(b,phone,db()); p=x.p; x.ideas_off=True; setup(x)
         x.ev("sbS.mode='scene';Object.assign(sbS,{place:null,moment:'',edit:{},open:'style',wear:'prod',prod:null});picsDraw();sbDraw();0"); W(.8)
         p.locator('.chip',has_text='coffee tumbler').click(); W(1.2)
+        p.wait_for_function("sbS.prodIdeas?.free === true")
+        p.locator("#sbBox .sb-step-h",has_text="Where is she?").click()
         t=p.inner_text('#sbBox'); ok(tag+'free ideas when smart ideas are off','Cozy morning coffee' in t and 'holding' in t.lower(),t[:500])
         x.ev("picsOwn='outfit';picsFit="+PNG+";picsIdeas=null;picsDraw();0"); p.wait_for_selector('.pics-own .idea-row',timeout=20000); W(.3)
         ok(tag+'outfit swap free ideas','City street, golden hour' in p.inner_text('.pics-own'))

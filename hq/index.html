@@ -153,7 +153,18 @@ body.dc .dcbar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:50;ju
 .vc-key .key-where{margin:4px 0 8px;padding:8px 10px;border-radius:10px;background:rgba(255,95,162,.10);font-size:13px}
 .dcbar a.on{background:rgba(255,95,162,.18);color:#fff}
 .dcbar a:hover,.dcbar button:hover{background:rgba(255,255,255,.08)}
-body.dc{padding-bottom:76px;--barH:84px}
+body.dc{padding-bottom:calc(84px + env(safe-area-inset-bottom));--barH:84px}
+html:has(body.dc){scroll-padding-bottom:calc(100px + env(safe-area-inset-bottom))}
+@media(max-width:420px){
+  body.dc .dcbar{gap:0;padding-inline:2px}
+  body.dc .dcbar a,body.dc .dcbar button{min-width:max-content;padding-inline:0}
+  body.dc .dcbar #dcTop{display:none}
+  body.dc .dcbar a:first-child{flex:1.35}
+}
+@media(max-width:370px){
+  body.dc .dcbar a{font-size:9px}
+  body.dc .dcbar a:first-child{flex:1.5}
+}
 .toast button{background:none;border:0;padding:0 0 0 8px;font:inherit;color:inherit;text-decoration:underline;cursor:pointer}
 .toast{position:fixed;left:50%;bottom:max(var(--barH,18px),env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--neon);color:var(--ink);font-weight:700;padding:10px 16px;border-radius:999px;box-shadow:0 0 20px rgba(71,215,255,.6);z-index:10050}
 .cb-step{display:flex;align-items:center;gap:10px;margin-bottom:6px}.cb-step h2{margin:0}
@@ -3230,12 +3241,16 @@ function srDrawBoard(box){
 // ---------- Step 6: how the episode moves (Story Panels made here, a video key, or Director Mode) ----------
 const KIE_KEY="dc_kie_key";
 async function srCharsLoad(){ try{ let r = await sb.from("characters").select("id,name,status,lock,voice,engine").order("created_at"); if(r.error) r = await sb.from("characters").select("id,name,status").order("created_at"); if(!r.error) sr.chars = r.data || []; }catch(e){} }
-// Keys are saved per member on this device, so on a shared computer one member can never use another's credits.
-// A key saved before this change (one for the whole browser) moves to the first member who signs in here afterwards,
-// so nobody loses a saved key. Signing out keeps her key for when she's back.
+// Unscoped legacy keys have no verifiable owner. Never assign them on login.
 function keyName(base){ return me && me.id ? base+"_"+me.id : ""; }
-function keyGet(base){ try{ const n=keyName(base); if(!n) return ""; let v=localStorage.getItem(n);
-  if(v===null){ const old=localStorage.getItem(base); if(old){ localStorage.setItem(n,old); localStorage.removeItem(base); v=old; } } return v||""; }catch(e){ return ""; } }
+function keyGet(base){
+  try {
+    const name=keyName(base);
+    if(!name) return "";
+    localStorage.removeItem(base);
+    return localStorage.getItem(name)||"";
+  } catch { return ""; }
+}
 function keySet(base,v){ try{ const n=keyName(base); if(!n) return; v?localStorage.setItem(n,v):localStorage.removeItem(n); localStorage.removeItem(base); }catch(e){} }
 // ---------- Dream Cast credits: buy a pack once, then create without any key (studio-make "wallet" / "buy") ----------
 // Paying with credits, every picture and clip runs on the studio's own kie.ai key and comes out of her credits.
@@ -3459,10 +3474,11 @@ function gptPic(o){ return new Promise(done=>{
         go.remove(); say.innerHTML=""; say.append("Sent ✓ Now in ChatGPT, type ", el("b",null,"@Dream"), ", pick Dream Cast and say ", el("b",null,"Make my look"), ".");
         const cp=el("button","btn ghost","📋 Copy: Make my look"); cp.type="button"; cp.onclick=async()=>{ try{ await navigator.clipboard.writeText("Make my look"); toast("Copied ✓"); }catch(e){} };
         const og2=el("a","btn","Open ChatGPT ↗"); og2.href="https://chatgpt.com/"; og2.target="_blank"; og2.rel="noopener noreferrer"; const rr=el("div","row cb-row"); rr.append(og2,cp); auto.append(rr);
-        st.textContent="⏳ Waiting for your picture from ChatGPT… Keep this page open, or come back to it.";
+        st.textContent="⏳ Waiting for your picture from ChatGPT… Keep this page open. If ChatGPT can’t save your look, download the picture and upload it below.";
         for(let i=0;i<360 && !stopWait;i++){ await new Promise(r=>setTimeout(r,i<3?1500:5000)); const { data:q } = await sb.from("studio_requests").select("payload").eq("id",row.id).maybeSingle();
           const jid=q&&q.payload&&q.payload.result_job; if(jid){ const { data:j } = await sb.from("make_jobs").select("id,result_path").eq("id",jid).maybeSingle();
             let url=""; if(j&&j.result_path){ const { data:u } = await sb.storage.from("scene-pictures").createSignedUrl(j.result_path,3600); url=(u&&u.signedUrl)||""; }
+            if(!url){ st.textContent="Your picture is still loading. We’ll retry automatically. You can also upload it below."; continue; }
             toast("Your picture from ChatGPT is here ✓"); fin0({ job_id:jid, url }); return; } }
         if(!stopWait) st.textContent="Still waiting. If ChatGPT made it but it didn't come back, say \"Save it\" in that chat, or upload it below.";
       }catch(e){ go.disabled=false; go.textContent="✨ Send to ChatGPT"; toast(e.message||"Couldn't send. Tap again."); } };
@@ -7397,7 +7413,7 @@ boot();
 })();
 </script>
 <nav class="dcbar" id="dcBar" aria-label="Quick links">
-  <a href="#community" data-v="community classroom"><span class="bi">💬</span>Community</a>
+  <a href="#community" data-v="community"><span class="bi">💬</span>Community</a>
   <a href="#keys" data-v="keys" data-keys id="barKeys"><span class="bi">🔑</span>Keys</a>
   <a href="#cast" data-v="cast builder"><span class="bi">🎭</span>My cast</a>
   <a href="#ready" data-v="ready"><span class="bi">✨</span>Tap&amp;Go</a>
@@ -8245,6 +8261,8 @@ body.dm-open #dmRing,body.dm-open #dmHint,body.dm-touring #dmRing,body.dm-tourin
     const bar=parseFloat(getComputedStyle(document.body).getPropertyValue("--barH"))||0, low=innerHeight-bar;
     const r=rectOf(gCur.el), p=6, on=r.top<low-28 && r.bottom>64;
     const show=tip.querySelector('[data-role="show"]'); if(show) show.hidden=on;
+    // Keep the Story Room controls usable when the guided step scrolls away.
+    tip.style.visibility=!on && location.hash.startsWith("#story") ? "hidden" : "";
     if(!on){ ring.style.display="none"; tip.classList.add("dm-dock"); tip.style.left=Math.max(12,(innerWidth-tip.offsetWidth)/2)+"px"; const fab=$("dmFab"), fr=fab&&fab.offsetParent?fab.getBoundingClientRect():null; tip.style.top=((fr?Math.min(low,fr.top):low)-tip.offsetHeight-10)+"px"; return; }
     tip.classList.remove("dm-dock"); ring.style.display="block";
     Object.assign(ring.style,{left:(r.left-p)+"px",top:(r.top-p)+"px",width:(r.width+2*p)+"px",height:(r.height+2*p)+"px"});

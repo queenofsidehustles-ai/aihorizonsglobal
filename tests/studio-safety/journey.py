@@ -1,7 +1,7 @@
 from t import *
 SH=os.environ.get('SHOTS','/tmp/studio-shots/'); os.makedirs(SH,exist_ok=True)
 with sync_playwright() as pw:
-    b=pw.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
+    b=pw.chromium.launch(executable_path=os.environ.get('CHROME','/usr/bin/google-chrome'),args=['--no-sandbox'])
     for phone in (False,True):
         tag='phone ' if phone else 'desktop '; W=lambda n:p.wait_for_timeout(n*1000)
         x=P(b,phone,hash='#story',ls={'dc_lessons_done':'[1,2]'}); p=x.p; W(1)
