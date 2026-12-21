@@ -3172,6 +3172,18 @@ function srDrawBoard(box){
     if(url) br.append(pcBtn(x, e.n, s));
     if(here && url && !srJob("film", s.n)){ const fb=srBtn(s.clip_path?"🎥 Film it again":"🎥 Film just this one","line sm"); fb.onclick=()=>srFilmAll(x, e, [s], srFilmPrefs(x), fb, t=>{ fb.title=t; toast(t||"Done"); }); br.append(fb); }
     if(url){ const a=el("a","sr-btn line sm","Download picture"); a.href=url; a.download=`ep${e.n}-scene${s.n}`; a.target="_blank"; a.rel="noopener noreferrer"; br.append(a); }
+    // 🆓 Practice free in Google Flow: the scene's film words (voice, accent, line) copied, Flow opened. Uses her own Flow free daily credits.
+    if(url && here && !srJob("film", s.n)){
+      br.append(srBtn("🆓 Practice free in Google Flow","line sm",async()=>{ try{ await navigator.clipboard.writeText(srFilmPrompt(s)); }catch(err){} window.open("https://labs.google/fx/tools/flow","_blank","noopener");
+        toast("Scene "+s.n+"'s words are copied ✓ In Flow pick Video, Frames, 9:16 and Veo 3.1 - Lite, add this scene's picture (Download picture), paste and generate. Then tap Add my Flow clip here."); }));
+      // The clip she made in Flow comes back onto this scene, so Join my episode can use it. Free, nothing is made.
+      const up=el("label","sr-btn line sm","⬆ Add my Flow clip"), fi=el("input"); fi.type="file"; fi.accept="video/*"; fi.hidden=true; up.append(fi);
+      fi.onchange=async()=>{ const f=fi.files&&fi.files[0]; if(!f) return; if(f.size>200*1024*1024){ toast("That video is too big (over 200 MB)."); return; } up.style.opacity=".6";
+        try{ const { data:{ session } } = await sb.auth.getSession(); const ext=((f.name||"").split(".").pop()||"mp4").toLowerCase().replace(/[^a-z0-9]/g,"")||"mp4";
+          const path=`${session.user.id}/flow/${x.id}-e${e.n}-s${s.n}-${Date.now()}.${ext}`; const u=await sb.storage.from("my-videos").upload(path, f, { contentType:f.type||"video/mp4" });
+          if(u.error) throw u.error; const { error } = await sb.from("story_scenes").update({ clip_path:path, filmed:true, updated_at:new Date().toISOString() }).eq("id", s.id); if(error) throw error;
+          toast("Scene "+s.n+" has its clip ✓"); await srLoadScenes(); srDraw(); }catch(err){ toast("Couldn't add that clip. Try again."); } up.style.opacity=""; };
+      br.append(up); }
     else if(!srJob("picture", s.n)){ br.append(srCopyBtn("🆓 Free in ChatGPT: copy", say, "line sm"));
       // Made it in ChatGPT but it didn't land on the card? Bring it in here. Free, nothing is made.
       const up=el("label","sr-btn line sm","📥 Use my ChatGPT picture"), fi=el("input"); fi.type="file"; fi.accept="image/*"; fi.hidden=true; up.append(fi);
@@ -3803,13 +3815,13 @@ function flowPrompt(x, motion, asmr){
 }
 function flowBox(x, motion, asmr){
   const d=el("details"); d.style.cssText="margin:8px 0 4px;padding:8px;border:1px dashed #c9a2c0;border-radius:10px";
-  d.append(el("summary","tiny","🎥 Use Google Flow instead"));
-  d.append(el("p","tiny","Uses your own Google Flow account and its credits, not kie.ai. Pick what happens above first, then:"));
+  d.append(el("summary","tiny","🆓 Practice free in Google Flow"));
+  d.append(el("p","tiny","No Dream Cast credits. Uses your own Google Flow account and its free daily credits. The words use what you picked in ⚡ Quick clip (or a gentle move if you picked nothing). Then:"));
   const b=(t,fn,ghost)=>{ const z=el("button","btn"+(ghost?" ghost":""),t); z.type="button"; z.dataset.label=t; z.style.cssText="padding:4px 8px;font-size:12px;margin:0 4px 6px 0"; z.onclick=()=>fn(z); return z; };
   d.append(b("1. Save the picture", async()=>{ const nm=(x.title||"My picture").replace(/[^\w &'-]+/g,"").trim().slice(0,60)+".png"; const { data }=await sb.storage.from("scene-pictures").createSignedUrl(x.picture_path, 600, { download:nm }); if(data&&data.signedUrl) location.href=data.signedUrl; else toast("Couldn't save it. Try again."); }),
     b("2. Copy the words", z=>copyText(flowPrompt(x, motion(), asmr()), z)));
   const a=el("a","btn","3. Open Google Flow"); a.href="https://labs.google/fx/tools/flow"; a.target="_blank"; a.rel="noopener noreferrer"; a.style.cssText="padding:4px 8px;font-size:12px;margin:0 4px 6px 0;text-decoration:none;display:inline-block"; d.append(a);
-  d.append(el("p","tiny","In Flow pick Video → Frames → 9:16, tap Start and add the picture, paste the words, then generate."));
+  d.append(el("p","tiny","In Flow: tap the settings next to the arrow and pick Video, Frames, 9:16 and the model Veo 3.1 - Lite (the cheapest; Flow's default uses more credits). Tap Start, add the picture, paste the words, then generate. Flow clips are 8 seconds, and her face can change more than in Dream Cast, so keep the move small."));
   const say=el("p","tiny"); say.setAttribute("aria-live","polite");
   d.append(b("🎬 Or have Claude do it for me", async z=>{ z.disabled=true; const who=(scAll||[]).find(c=>c.id===x.character_id); const line=await dmSend(x, (who?who.name+" · ":"")+(x.title||"one clip"), flowPrompt(x, motion(), asmr())); z.disabled=false;
       say.innerHTML=""; if(!line){ say.textContent="Couldn't send it. Try again."; return; }
@@ -3872,8 +3884,8 @@ function mkMoveBox(x, opt){
   len.onchange=price; price();
   // Direct it step by step comes first; the quick lists sit behind "⚡ Quick clip". Product pictures keep the quick lists.
   const note=el("div","tiny","Paid on your kie.ai account. Prices are what kie.ai charged in our tests and can change; the exact cost shows under the clip when it's done. kie.ai normally refunds clips that fail; your kie.ai log shows every charge.");
-  if(!prod && !isAsmr){ const q=el("details","mv-quick"); q.style.marginTop="6px"; q.append(el("summary","tiny","⚡ Quick clip instead (pick from lists)"), aw, lw, sw, nw, bS, bW, bV, flowBox(x, motion, asmr));
-    d.append(mkDirect(x, opt, ()=>d.querySelectorAll("button")), q, note, say); return d; }
+  if(!prod && !isAsmr){ const q=el("details","mv-quick"); q.style.marginTop="6px"; q.append(el("summary","tiny","⚡ Quick clip instead (pick from lists)"), aw, lw, sw, nw, bS, bW, bV);
+    d.append(mkDirect(x, opt, ()=>d.querySelectorAll("button")), q, flowBox(x, motion, asmr), note, say); return d; }
   d.append(aw, lw, sw, nw, bS, bW, bV, flowBox(x, motion, asmr), el("div","tiny","Paid on your kie.ai account. Prices are what kie.ai charged in our tests and can change; the exact cost shows under the clip when it's done. kie.ai normally refunds clips that fail; your kie.ai log shows every charge."), say);
   return d;
 }
