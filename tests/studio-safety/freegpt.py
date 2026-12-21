@@ -1,0 +1,46 @@
+# Dec 20: free in ChatGPT everywhere (Tap & Go looks, the Closet, Story Room), the Closet's free preview, ElevenLabs voices, repeated names.
+import sys,os,base64
+sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
+from t import *
+PNG=os.path.join(ROOT,'images',sorted(f for f in os.listdir(os.path.join(ROOT,'images')) if f.lower().endswith(('.png','.jpg','.jpeg')))[0])
+db=seed(); db['stylist_hidden']=[]; db['stylist_cards']=[]
+with sync_playwright() as p:
+    b=p.chromium.launch(executable_path='/usr/bin/google-chrome') if os.path.exists('/usr/bin/google-chrome') else p.chromium.launch()
+    for ph in (False,True):
+        tag='phone ' if ph else 'desk '
+        g=P(b,phone=ph,db=json.loads(json.dumps(db)),hash='#ready',ls={'dc_ready_want':'c9'}); q=g.p
+        # --- Tap & Go: make the look free in ChatGPT, bring it back, film only
+        q.wait_for_selector('.rd-card'); q.evaluate("document.querySelector(`.rd-card[href='#ready/coffee-run']`).click()"); q.wait_for_selector('.rd-go'); q.wait_for_timeout(400)
+        fb=q.locator('.rd-look button',has_text='Make this look free in ChatGPT'); ok(tag+'Tap & Go: free ChatGPT button on the look',fb.count()>=1)
+        fb.first.click(); q.wait_for_selector('.vc-box textarea')
+        pr=q.locator('.vc-box textarea').input_value(); ok(tag+'Tap & Go: prompt names her and the place',('Nova' in pr) and 'Place:' in pr,pr[:120])
+        ok(tag+'Tap & Go: open ChatGPT link',q.locator('.vc-box a[href="https://chatgpt.com/"]').count()==1)
+        q.wait_for_timeout(500); ok(tag+'Tap & Go: My creations pictures to pick',q.locator('.vc-box img').count()>=1)
+        q.locator('.vc-box input[type=file]').set_input_files(PNG); q.wait_for_timeout(1500)
+        imp=[x for f,x in g.calls if x.get('action')=='import_pic']; ok(tag+'Tap & Go: picture sent as a look, no credits',imp and imp[-1].get('target')=='look' and imp[-1].get('character_id')=='c9' and str(imp[-1].get('image','')).startswith('data:image/jpeg') and 'pay' not in imp[-1],str(imp[-1] if imp else '')[:160])
+        ok(tag+'Tap & Go: nothing paid was started',not g.starts())
+        # --- Story Room: free ChatGPT copy and upload on an empty scene
+        g.ev("location.hash='#story'"); q.wait_for_function('sr.list.length>0'); g.ev("(async()=>{sr.cur=sr.list.find(x=>x.id==='s1');sr.ep=2;await srLoadScenes();srGo('board')})()"); q.wait_for_timeout(1500)
+        ok(tag+'Story Room: free ChatGPT copy',q.locator('button',has_text='Free in ChatGPT: copy').count()>=1)
+        up=q.locator('label',has_text='Use my ChatGPT picture'); ok(tag+'Story Room: bring back my ChatGPT picture',up.count()>=1)
+        n0=len(g.calls); up.first.locator('input').set_input_files(PNG); q.wait_for_timeout(1500)
+        imp=[x for f,x in g.calls[n0:] if x.get('action')=='import_pic']; ok(tag+'Story Room: picture goes to its scene',imp and imp[-1].get('target')=='scene' and imp[-1].get('series_id')=='s1' and imp[-1].get('scene'),str(imp)[:160])
+        # --- repeated names: warning while typing
+        q.evaluate("location.hash='#builder'"); q.wait_for_selector('#cbName',state='visible'); q.locator('#cbName').fill('nova'); q.wait_for_timeout(200)
+        ok(tag+'name already used: warning',q.locator('#cbNameWarn').is_visible() and 'already have a character named Nova' in q.locator('#cbNameWarn').text_content())
+        q.locator('#cbName').fill('Brand New Name'); q.wait_for_timeout(200); ok(tag+'new name: no warning',not q.locator('#cbNameWarn').is_visible())
+        # --- voices: ElevenLabs on her own key
+        q.evaluate("vcOpen(cbChars.find(c=>c.name==='Nova'))"); q.wait_for_selector('.vc-box')
+        ok(tag+'voices: free Google is the default',q.locator('.vc-box .chip[aria-pressed=true]',has_text='Free Google voices').count()==1)
+        q.locator('.vc-box .chip',has_text='My ElevenLabs voices').click(); q.wait_for_timeout(200)
+        ok(tag+'voices: ElevenLabs key setup',q.locator('.vc-box a[href*="elevenlabs.io"]').count()==1 and q.locator('.vc-box input[type=password]').count()==1)
+        ok(tag+'voices: routed to ElevenLabs for el: voices',q.evaluate("(async()=>{ try{ await vcSpeak('hi','el:abc',''); return 'no'; }catch(e){ return e.message+'|'+!!e.eleven||e.message; } })()") in ('nokey|false','nokey|true','nokey'),'')
+        q.evaluate("document.querySelector('.vc-ov').remove()")
+        ok(tag+'no page errors',not g.errs,g.errs[:3]); g.ctx.close()
+    # --- the Closet: free preview with her face, and the ChatGPT way, before anything paid
+    g=P(b,db=json.loads(json.dumps(db)),hash='#ready/style',ls={'dc_ready_want':'c9'}); q=g.p; q.wait_for_timeout(1200)
+    q.wait_for_selector('.rd-cl',timeout=15000); q.locator('.rd-cl').first.click(); q.wait_for_timeout(700)
+    ok('closet: free preview badge',q.locator('.st-big em',has_text='Free preview').count()==1)
+    ok('closet: ChatGPT way next to the paid button',q.locator('button',has_text='Or make it free in ChatGPT').count()==1 and q.locator('.rd-go',has_text='See it on').count()==1)
+    ok('closet: nothing paid started',not g.starts())
+    ok('closet: no page errors',not g.errs,g.errs[:3])
