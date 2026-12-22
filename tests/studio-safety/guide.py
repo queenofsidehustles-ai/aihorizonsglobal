@@ -23,7 +23,7 @@ with sync_playwright() as pw:
         p.locator('#dmFirstVid').click(); W(.3); ok(tag+'Dramatina plays it',p.locator('#firstVid video').count()==1 and p.locator('#dmPanel').is_hidden())
         p.keyboard.press('Escape'); W(.2); x.ev("location.hash='#home'"); W(.8)
         ok(tag+'new member: one clear first button',p.locator(G+' .first-actions .btn:not(.ghost)').count()==1 and 'Create my first character' in p.locator(G+' .first-actions .btn:not(.ghost)').inner_text())
-        ok(tag+'new member: rest of Home tucked away',not p.locator('#keysStart').is_visible() and not p.locator('#homeDc .doors').is_visible())
+        ok(tag+'new member: rest of Home tucked away',not p.locator('#keysStart').is_visible() and not p.locator('#homeMain').is_visible())
         ov=x.ev("document.documentElement.scrollWidth-innerWidth"); ok(tag+'no sideways scroll',ov<=1,ov)
         bg=x.ev("getComputedStyle(document.querySelector('#firstExperience .first-step.now .first-num')).backgroundColor"); fg=x.ev("getComputedStyle(document.querySelector('#firstExperience .first-step.now .first-num')).color")
         r=ratio(hexof(bg),hexof(fg)); ok(tag+'current step number readable (4.5:1)',r>=4.5,(bg,fg,r))
@@ -49,19 +49,19 @@ with sync_playwright() as pw:
         x.ctx.close()
         # existing member with a kept character and one picture: asked once, Home not replaced
         x=P(b,phone,base(characters=[C('c1','Ama')],shoot_list=[dict(id='a1',user_id='u1',title='T',category='x',character_id='c1',picture_path='pp',video_path=None,created_at='2026-12-12T00:00:00Z')])); p=x.p; W(.8)
-        ok(tag+'returning member: asked once, not forced',p.locator(G+' button',has_text='Yes, guide me').is_visible() and p.locator(G+' button',has_text='go to my studio').is_visible())
-        p.locator(G+' button',has_text='go to my studio').click(); W(.6)
-        ok(tag+'said no: normal Home, resume button kept',not p.locator(G).is_visible() and p.locator('#firstResume').is_visible() and p.locator('#homeDc .doors').is_visible())
+        ok(tag+'returning member: her normal Home, with one next step',not p.locator(G).is_visible() and p.locator('#homeNext .btn:not(.ghost)').count()==1)
+        ok(tag+'the guide is one tap away',p.locator('#firstResume').is_visible() and p.locator('#homeMain').is_visible()); p.locator('#firstResume').click(); W(.6); ok(tag+'opened: guide shows',p.locator(G).is_visible())
+        p.locator(G+' button',has_text='Explore the studio').click(); W(.6); ok(tag+'left again: normal Home',not p.locator(G).is_visible())
         p.reload(); p.wait_for_selector('#app:not([hidden])'); W(.8); ok(tag+'said no: stays no after reload',not p.locator(G).is_visible())
         x.ctx.close()
         # 3. experienced member with a finished video: normal Home, no flash of the guide
         x=P(b,phone,base(characters=[C('c1','Ama')],shoot_list=[dict(id='v1',user_id='u1',title='T',category='x',character_id='c1',picture_path='pp',video_path='vv',created_at='2026-12-12T00:00:00Z')])); p=x.p
         seen=x.ev("new Promise(r=>{let s=false;const o=new MutationObserver(()=>{ if(!document.getElementById('firstExperience').hidden) s=true; });o.observe(document.getElementById('firstExperience'),{attributes:true});location.hash='#cast';setTimeout(()=>{location.hash='#home';setTimeout(()=>{o.disconnect();r(s)},900)},300)})")
-        ok(tag+'experienced: normal Home, guide never flashes',not seen and not p.locator(G).is_visible() and p.locator('#homeDc .doors').is_visible())
+        ok(tag+'experienced: normal Home, guide never flashes',not seen and not p.locator(G).is_visible() and p.locator('#homeMain').is_visible())
         x.ev("location.hash='#builder'"); W(.5); ok(tag+'experienced: no guided bar',not p.locator('#firstBar').is_visible()); x.ctx.close()
         # lookup fails: normal Home, never an error page
         x=P(b,phone,base(characters=[C('c1','Ama')]),fail=['shoot_list']); p=x.p; W(.8)
-        ok(tag+'lookup fails: normal Home, no error card',not p.locator(G).is_visible() and p.locator('#homeDc .doors').is_visible() and "couldn't check" not in p.inner_text('#homeDc').lower())
+        ok(tag+'lookup fails: normal Home, no error card',not p.locator(G).is_visible() and p.locator('#homeMain').is_visible() and "couldn't check" not in p.inner_text('#homeDc').lower())
         x.ctx.close()
         # finishing the whole journey: save the video, then open the studio
         v=dict(id='v1',user_id='u1',title='My first',category='x',character_id='c1',picture_path='pp',video_path='vv',created_at='2026-12-12T00:00:00Z')
@@ -70,7 +70,7 @@ with sync_playwright() as pw:
         p.locator(G+' button',has_text="I've saved my video").click(); W(.8)
         ok(tag+'all 4 done: celebration and one button','first video is complete' in p.inner_text(G) and '4 of 4' in p.inner_text(G) and p.locator(G+' button',has_text='Open my creative studio').is_visible())
         p.locator(G+' button',has_text='Open my creative studio').click(); W(.6)
-        ok(tag+'finished: normal Home',not p.locator(G).is_visible() and p.locator('#homeDc .doors').is_visible())
+        ok(tag+'finished: normal Home',not p.locator(G).is_visible() and p.locator('#homeMain').is_visible())
         p.reload(); p.wait_for_selector('#app:not([hidden])'); W(.8); ok(tag+'finished: stays finished after reload',not p.locator(G).is_visible()); x.ctx.close()
         # free-picture check still running, then it finishes: no promise until we know, then the guide redraws
         x=P(b,phone,base(),key=False); p=x.p; W(.9); x.ev("freeP.got=false;homeNext()"); W(.7)
@@ -89,13 +89,13 @@ with sync_playwright() as pw:
         # three pictures that belong to no character don't make her "experienced"
         pics=[dict(id=f'z{i}',user_id='u1',title='t',category='x',character_id=None,picture_path='pp',video_path=None,created_at='2026-12-12T00:00:00Z') for i in range(3)]
         x=P(b,phone,base(characters=[C('c1','Ama')],shoot_list=pics)); p=x.p; W(.9)
-        ok(tag+'unrelated pictures: still offered the guide',p.locator(G+' button',has_text='Yes, guide me').is_visible()); x.ctx.close()
+        ok(tag+'unrelated pictures: the guide is still offered',p.locator('#firstResume').is_visible()); x.ctx.close()
         mine=[dict(p_,character_id='c1') for p_ in pics]
         x=P(b,phone,base(characters=[C('c1','Ama')],shoot_list=mine)); p=x.p; W(.9)
         ok(tag+'3 pictures of her finished character: normal Home',not p.locator(G).is_visible()); x.ctx.close()
         # character lookup fails: normal Home, not a wrong step
         x=P(b,phone,base(characters=[C('c1','Ama')]),fail=['characters'],ls={'dc_first_v1_u1_mode':'active'}); p=x.p; W(.9)
-        ok(tag+'character lookup fails: normal Home',not p.locator(G).is_visible() and p.locator('#homeDc .doors').is_visible()); x.ctx.close()
+        ok(tag+'character lookup fails: normal Home',not p.locator(G).is_visible() and p.locator('#homeMain').is_visible()); x.ctx.close()
         # the bar keeps trying after a blip
         x=P(b,phone,base(),ls={'dc_first_v1_u1_mode':'active'}); p=x.p; W(.6); x.ev("FAIL.add('shoot_list');location.hash='#builder'"); W(.8)
         x.ev("FAIL.clear();DB.characters.push({id:'n1',user_id:'u1',name:'Zara',lock:'A woman.',status:'kept',sheet_path:'s',face_path:'f',created_at:'2026-12-17',updated_at:'2026-12-17T00:00:00Z'})"); W(16.5)

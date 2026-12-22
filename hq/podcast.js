@@ -7,7 +7,7 @@ const SETS=[["lamp","🛋️ Cozy lamps","a cozy podcast studio with a wood tabl
 const KINDS=[["tip","💡 A tip"],["story","📖 A story"],["hot","🔥 My opinion"],["pep","💪 Encouragement"],["faith","🙏 Faith"],["qa","❓ Answer a question"]];
 const LONG=[[1,"About 15 seconds"],[2,"About 30 seconds"],[3,"About 45 seconds"]];
 const RATE=2.4, MOST=36, MAXW=108; // words a second, words in one take, words in one reel
-const pod=window.pod={ way:"topic", topic:"", own:"", kind:"tip", takes:2, set:"lamp", setText:"", wear:"", accent:"", feel:"", words:true, plan:null, hook:0, hero:null, busy:false };
+const pod=window.pod={ way:"topic", topic:"", own:"", kind:"tip", takes:2, set:"lamp", setText:"", wear:"", accent:"", feel:"", words:true, plan:null, hook:0, hero:null, busy:false, done:false };
 const wc=t=>String(t||"").trim().split(/\s+/).filter(Boolean).length;
 const secs=t=>Math.max(4,Math.min(15,Math.ceil(wc(t)/RATE)+1));
 // Her own words, cut into takes at the ends of sentences. Not one word is changed, added or dropped.
@@ -37,11 +37,11 @@ function podDraw(box){
   step("1. What will "+(man?"he":"she")+" say?");
   const wy=el("div","sb-wear"); [["topic","✍️ Write it for me","Type a topic. We write the script, free."],["own","🗣️ My own words","Type or paste it. It's said exactly the way you wrote it."]].forEach(([k,t,sub])=>{ const b=el("button","sb-wopt"); b.type="button"; b.setAttribute("aria-pressed",String(pod.way===k)); b.append(el("b",null,t),el("small",null,sub)); b.onclick=()=>{ if(pod.way===k) return; pod.way=k; pod.plan=null; sbDraw(); }; wy.append(b); }); box.append(wy);
   if(pod.way==="topic"){
-    const t=box$("The topic"); t.rows=3; t.maxLength=1200; t.value=pod.topic; t.style.marginTop="10px"; t.placeholder="Like: why most people quit right before it works"; t.oninput=()=>{ pod.topic=t.value; }; box.append(t);
+    const t=box$("The topic"); t.rows=3; t.maxLength=1200; t.value=pod.topic; t.style.marginTop="10px"; t.placeholder="Like: why most people quit right before it works"; t.oninput=()=>{ pod.topic=t.value; pod.done=false; }; box.append(t);
     pills(box,KINDS,()=>pod.kind,k=>{ pod.kind=k; }); pills(box,LONG,()=>pod.takes,k=>{ pod.takes=k; });
   } else {
     const t=box$("Your own words"), n=el("p","tiny"); t.rows=6; t.maxLength=1200; t.value=pod.own; t.style.marginTop="10px"; t.placeholder="Type it the way you'd say it out loud."; const count=()=>{ const c=wc(t.value), L=cut(t.value); n.textContent=!c?"Up to "+MAXW+" words, about 45 seconds.":c>MAXW?c+" words. That's "+(c-MAXW)+" too many for one reel. Trim it, or make two reels.":c+" words · about "+L.reduce((a,x)=>a+secs(x),0)+" seconds · "+L.length+" take"+(L.length>1?"s":""); };
-    t.oninput=()=>{ pod.own=t.value; count(); }; count(); box.append(t,n); }
+    t.oninput=()=>{ pod.own=t.value; pod.done=false; count(); }; count(); box.append(t,n); }
   step("2. The set");
   const sc=pills(box,SETS,()=>pod.setText.trim()?"":pod.set,k=>{ pod.set=k; pod.setText=""; own.value=""; });
   const own=el("input"); own.type="text"; own.maxLength=240; own.value=pod.setText; own.placeholder="Or describe your own set"; own.setAttribute("aria-label","Your own set"); own.style.cssText="width:100%;margin-top:6px"; own.oninput=()=>{ pod.setText=own.value; [...sc.children].forEach((b,i)=>b.setAttribute("aria-pressed",String(!own.value.trim()&&SETS[i][0]===pod.set))); }; box.append(own);
@@ -51,12 +51,12 @@ function podDraw(box){
   const show=()=>{ rememberPodcast(); if(sbS.mode!=="podcast") return; sbDraw(); setTimeout(()=>{ const p=$("podPlan"); if(p) p.scrollIntoView({behavior:"smooth",block:"start"}); },50); };
   go.onclick=async()=>{ if(pod.busy) return;
     if(pod.way==="own"){ const c=wc(pod.own); if(c<3){ toast("Type a little more first."); return; } if(c>MAXW){ toast("That's too long for one reel. Trim it to "+MAXW+" words."); return; }
-      pod.plan={ mine:true, title:"My podcast reel", hooks:[], takes:cut(pod.own).map(line=>({ line, beats:[] })), voice:{ accent:pod.accent, tone:pod.feel||"warm and natural", pace:"relaxed, conversational", emotion:"" }, caption:"", hashtags:[] }; pod.hook=0; show(); return; }
+      pod.plan={ mine:true, title:"My podcast reel", hooks:[], takes:cut(pod.own).map(line=>({ line, beats:[] })), voice:{ accent:pod.accent, tone:pod.feel||"warm and natural", pace:"relaxed, conversational", emotion:"" }, caption:"", hashtags:[] }; pod.hook=0; pod.done=false; show(); return; }
     if(pod.topic.trim().length<3){ toast("Type your topic first."); return; }
     pod.busy=true; go.disabled=true; say.textContent="Writing your script… (about 20 seconds)"; const way=pod.way, id=pod.star, owner=pod.owner, topic=pod.topic; let r=null;
     try{ r=await ugcCall({ podcast:true, topic:pod.topic, style:pod.kind, takes:pod.takes, star:star?star.name:"", man, accent:pod.accent, words:true }); }catch(e){ console.log(e); }
     pod.busy=false; go.disabled=false; say.textContent=""; if(pod.way!==way || pod.star!==id || owner!==me?.id || topic!==pod.topic) return;
-    if(!r||!r.ok){ mkErr((r&&r.error)||"Couldn't write it. Tap again."); return; } pod.plan=r.plan; if(pod.feel) pod.plan.voice.tone=pod.feel; pod.hook=0; show(); };
+    if(!r||!r.ok){ mkErr((r&&r.error)||"Couldn't write it. Tap again."); return; } pod.plan=r.plan; pod.done=false; if(pod.feel) pod.plan.voice.tone=pod.feel; pod.hook=0; show(); };
   row.append(go,say); box.append(row); if(pod.plan) planDraw(box,{ star, ready, man, she, her });
 }
 function planDraw(box,{ star, ready, man, she, her }){
@@ -74,9 +74,9 @@ function planDraw(box,{ star, ready, man, she, her }){
   const pic=extra=>mkRun({ mode:"scene", character_id:star.id, title:"Podcast reel · "+P.title, scene:scene(), category:"Podcast reel", quiet:true, ...extra.body }, extra.say);
   const heroDraw=()=>{ lab(); hout.innerHTML=""; if(!pod.hero) return; const im=el("img","mk-img"); im.src=pod.hero.url; im.alt="Your podcast picture"; im.style.cssText="max-width:min(100%,260px);border-radius:14px;display:block;margin-top:8px"; hout.append(im);
     const r=el("div","sb-row"), i=el("input"), b=el("button","btn ghost","🔧 Fix only that · about 2¢"); r.style.marginTop="8px"; i.type="text"; i.maxLength=200; i.placeholder="One thing off? Like: move the microphone lower"; i.setAttribute("aria-label","One thing to fix"); i.style.cssText="flex:1;min-width:200px"; b.type="button";
-    b.onclick=async()=>{ const f=i.value.trim(); if(!f){ toast("Say the one thing to change."); i.focus(); return; } b.disabled=true; let jid=null; const id=star.id, g=await pic({ body:{ fix:f, source_job:pod.hero.job, onjob:j=>{ jid=j; } }, say:x=>{ b.textContent=x||"🔧 Fix only that · about 2¢"; } }); b.disabled=false; b.textContent="🔧 Fix only that · about 2¢"; if(!g||!g.url||pod.star!==id) return; pod.hero={ url:g.url, shoot_id:g.shoot_id, job:jid||g.job_id }; rememberPodcast(); heroDraw(); filmDraw(); toast("Fixed ✓ Only that changed"); };
+    b.onclick=async()=>{ const f=i.value.trim(); if(!f){ toast("Say the one thing to change."); i.focus(); return; } b.disabled=true; let jid=null; const id=star.id, g=await pic({ body:{ fix:f, source_job:pod.hero.job, onjob:j=>{ jid=j; } }, say:x=>{ b.textContent=x||"🔧 Fix only that · about 2¢"; } }); b.disabled=false; b.textContent="🔧 Fix only that · about 2¢"; if(!g||!g.url||pod.star!==id) return; pod.hero={ url:g.url, shoot_id:g.shoot_id, job:jid||g.job_id }; pod.done=false; rememberPodcast(); heroDraw(); filmDraw(); toast("Fixed ✓ Only that changed"); };
     r.append(i,b); hout.append(r); };
-  hb.onclick=async()=>{ if(!ready){ toast("Pick your host (with a character sheet) at the top."); return; } hb.disabled=true; let jid=null; const id=star.id, g=await pic({ body:{ onjob:j=>{ jid=j; } }, say:x=>{ if(x) hb.textContent=x; else lab(); } }); hb.disabled=false; lab(); if(!g||!g.url||pod.star!==id) return; pod.hero={ url:g.url, shoot_id:g.shoot_id, job:jid||g.job_id }; rememberPodcast(); heroDraw(); filmDraw(); };
+  hb.onclick=async()=>{ if(!ready){ toast("Pick your host (with a character sheet) at the top."); return; } hb.disabled=true; let jid=null; const id=star.id, g=await pic({ body:{ onjob:j=>{ jid=j; } }, say:x=>{ if(x) hb.textContent=x; else lab(); } }); hb.disabled=false; lab(); if(!g||!g.url||pod.star!==id) return; pod.hero={ url:g.url, shoot_id:g.shoot_id, job:jid||g.job_id }; pod.done=false; rememberPodcast(); heroDraw(); filmDraw(); };
   const estimate=el("p","pv-price"); w.append(estimate,hb,hout);
   // Film it.
   sub("Film it"); const fbox=el("div"), done=el("div"); w.append(fbox,done);
@@ -93,9 +93,9 @@ function planDraw(box,{ star, ready, man, she, her }){
       try{ const got=await filmMany(B,"Film "+B.length+" podcast take"+(B.length>1?"s and join them":"")+" (about "+B.reduce((a,x)=>a+x.seconds,0)+" seconds)",clipCents,star.name,t=>{ fs.textContent=t; });
         if(!got) return; if(got.some(u=>!u)){ fs.textContent="One take didn't finish. The ones that worked are kept, so tap Film again and only the missing one is filmed."; return; }
         done.innerHTML=""; const name="Podcast reel · "+star.name;
-        if(got.length===1){ reelShow(done,{ url:got[0] },name); fs.textContent="✓ Saved in My creations, on the podcast picture's card."; toast("Your podcast reel is ready 🎙️"); return; }
+        if(got.length===1){ reelShow(done,{ url:got[0] },name); fs.textContent="✓ Saved in My creations, on the podcast picture's card."; toast("Your podcast reel is ready 🎙️"); if(await clipSaved(pod.hero&&pod.hero.shoot_id)) projectDone("podcast",pod); return; }
         let rr; try{ rr=await vdJoin(got,t=>{ fs.textContent=t; },{ punch:true }); }catch(e){ console.log(e); fs.textContent="Your takes are saved in My creations, but joining didn't work in this browser. Open Dream Cast Studio in Google Chrome on a computer to join them."; return; }
-        reelShow(done,rr,name); fs.textContent="Saving it to My creations…"; try{ await reelSave(rr,name+" · "+P.title,"podcast",star.id); fs.textContent="✓ Saved in My creations, under Finished videos."; toast("Your podcast reel is ready 🎙️"); }catch(e){ console.log(e); fs.textContent="Your reel is ready, but it didn't save to My creations. Tap Save video to keep it."; }
+        reelShow(done,rr,name); fs.textContent="Saving it to My creations…"; try{ await reelSave(rr,name+" · "+P.title,"podcast",star.id); fs.textContent="✓ Saved in My creations, under Finished videos."; projectDone("podcast",pod); toast("Your podcast reel is ready 🎙️"); }catch(e){ console.log(e); fs.textContent="Your reel is ready, but it didn't save to My creations. Tap Save video to keep it."; }
       } finally { free(); } };
     fbox.append(b,fs,el("p","tiny",(B.length>1?"Each take is filmed on its own, so the voice can change a little between them. One take sounds the most even. ":"")+"Turn on the AI label when you post.")); };
   heroDraw(); filmDraw();

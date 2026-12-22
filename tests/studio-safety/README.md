@@ -23,3 +23,5 @@ Needs Python, Playwright and Chrome at /usr/bin/google-chrome. Set SITE to test 
     python3 trailers.py   # Movie Trailers: stories, shuffle, with/without a product, words and sound added after filming, changing the words, coming back later (desktop and phone)
     python3 castdel.py    # My cast: tick and delete many, older sheets (desktop and phone)
     python3 podcast.py    # UGC starts with the product, talk + show (a real joined video is checked), scenes with or without a product, Podcast Reel from a topic or her own words (desktop and phone)
+    python3 home_journeys.py # Home for every kind of member: one suggestion shared with Dramatina, credits vs own key, picture-only and product makers, finished talking ads, dismissing, Change my focus, lists that can't load, layout at 9 widths (desktop and phone)
+    node home_next.cjs      # the rules behind that suggestion (hq/home-next.js), no browser

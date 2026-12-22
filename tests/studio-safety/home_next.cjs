@@ -1,0 +1,63 @@
+// The rules behind Home's one recommendation (hq/home-next.js). Pure logic: no browser, no network.
+const H=require('../../hq/home-next.js'), assert=require('assert');
+const NOW=Date.parse('2026-12-22T12:00:00Z'), ago=(d,h=0,m=0)=>new Date(NOW-d*864e5-h*36e5-m*6e4).toISOString();
+const A={id:'a',name:'Ama',status:'kept',sheet_path:'s',updated_at:ago(30)};
+const base=o=>({chars:[A],shoots:[],plans:[],jobs:[],products:[],series:[],scenes:[],storyJobs:[],wholes:[],tap:null,plan:null,goal:'',hidden:{},...o});
+const pic=(id,d,o={})=>({id,title:'Beach',category:'Scene Builder',character_id:'a',picture_path:'p',video_path:null,created_at:ago(d),...o});
+const tap=(id,d)=>pic(id,d,{category:'Ready-made videos',video_path:'v'});
+const pick=o=>H.pick(base(o),NOW); let n=0; const t=(name,got,want)=>{ assert.deepStrictEqual(got,want,name+': '+JSON.stringify(got)); n++; console.log('PASS '+name); };
+// data we couldn't load
+for(const k of ['chars','shoots']) t(k+' unavailable: no claim about her work',[pick({[k]:null}).id,pick({[k]:null}).made],['unknown',null]);
+t('everything unavailable',H.pick(null,NOW).id,'unknown');
+t('smaller lists unavailable: still answers',pick({plans:null,jobs:null,products:null,series:null,scenes:null,storyJobs:null,wholes:null,goal:null,shoots:[pic('1',1)]}).id,'more');
+// really being made, or not
+const job=o=>({id:'j',mode:'scene',status:'working',character_id:'a',created_at:ago(0,0,3),...o});
+t('a job started 3 minutes ago comes first',pick({jobs:[job()],series:[{id:'s',status:'written',title:'S',episodes:[{}],updated_at:ago(1)}]}).id,'busy');
+t('stale job (2 hours) is ignored',pick({jobs:[job({created_at:ago(0,2)})]}).id,'first');
+t('failed and done jobs are ignored',pick({jobs:[job({status:'failed'}),job({status:'done'})]}).id,'first');
+t('made long ago but being saved now still counts',pick({jobs:[job({created_at:ago(0,2),made_at:ago(0,0,2)})]}).id,'busy');
+t('story film job',pick({storyJobs:[{series_id:'s',kind:'film',status:'working',created_at:ago(0,0,2)}],series:[{id:'s',status:'written',title:'Accra',episodes:[{}],updated_at:ago(1)}]}).title,'A video scene for Accra');
+t('failed and unsure story jobs are ignored',pick({storyJobs:[{status:'failed',created_at:ago(0,0,2)},{status:'unsure',created_at:ago(0,0,2)}]}).id,'first');
+t('whole video stuck for an hour is ignored',pick({wholes:[{status:'clips',step_at:ago(0,1)}]}).id,'first');
+// unfinished work
+const B=(d,o)=>({id:'b',name:'Bead Test',status:'draft',sheet_path:null,started:true,updated_at:ago(d),...o});
+t('recent unfinished character',pick({chars:[A,B(1)]}).title,'Bead Test');
+t('unfinished character she moved on from',pick({chars:[A,B(6)],shoots:[tap('1',3)]}).id!=='continue',true);
+t('a name with no picture is not a project',pick({chars:[A,B(1,{started:false})]}).id,'first');
+const S=d=>({id:'s',status:'written',title:'Gate',episodes:[{n:1},{n:2}],choices:{videos:{1:{path:'x',at:ago(20)}}},updated_at:ago(d)});
+t('13 days is inside the window',pick({series:[S(13)]}).title,'Gate'); t('15 days is outside it',pick({series:[S(15)]}).id!=='continue',true);
+t('scene work keeps a series recent',pick({series:[S(30)],scenes:[{series_id:'s',updated_at:ago(1)}]}).title,'Gate');
+t('one quick picture since: the series still shows',pick({series:[S(4)],shoots:[pic('1',1)]}).title,'Gate');
+t('three finished things since: she moved on',pick({series:[S(4)],shoots:[pic('1',1),pic('2',1),pic('3',2)]}).id!=='continue',true);
+t('every episode finished: not unfinished',pick({series:[{...S(1),choices:{videos:{1:{path:'x'},2:{path:'y'}}}}]}).id!=='continue',true);
+t('newest unfinished wins',pick({series:[S(3)],chars:[A,B(1)]}).title,'Bead Test');
+t('dismissed: the next one shows',pick({series:[S(3)],chars:[A,B(1)],hidden:{'char:b':Date.parse(ago(1))}}).title,'Gate');
+t('worked on again after hiding: it comes back',pick({chars:[A,B(0,{updated_at:ago(0,1)})],hidden:{'char:b':Date.parse(ago(1))}}).title,'Bead Test');
+const T=o=>({c:'a',n:'Ama',m:'coffee-run',t:'Coffee Run',at:Date.parse(ago(1)),look:'need',done:false,...o});
+t('Tap & Go look in progress',pick({tap:T()}).title,'Ama · Coffee Run'); t('Tap & Go already filmed',pick({tap:T({done:true})}).id!=='continue',true); t('Tap & Go look being made',pick({tap:T({look:'making'})}).id,'busy');
+const P={mode:'ugc',id:'p1',star:'a',label:'Cherry gloss',at:Date.parse(ago(1))};
+t('product draft',[pick({plan:P}).id,pick({plan:P}).title],['plan','Product video · Cherry gloss']); t('an old draft with no date is not pushed',pick({plan:{...P,at:undefined}}).id!=='plan',true);
+t('draft whose video was finished since',pick({plan:P,plans:[{ref:'talk-1',title:'Talking ad · Ama',character_id:'a',video_path:'v',created_at:ago(0,2)}]}).id!=='plan',true);
+t('draft for a deleted character',pick({plan:{...P,star:'zz'}}).id!=='plan',true);
+// progress, without judging her
+t('no character: create or bring one in',[pick({chars:[]}).id,!!pick({chars:[]}).alt],['character',true]);
+t('character, nothing made: a picture first, a video is optional',[pick({}).id,/can stay a picture/.test(pick({}).text)],['first',true]);
+t('uploads are not creations',pick({shoots:[pic('u',1,{category:'My uploads'}),pic('f',1,{category:'Face close-up'})]}).made,0);
+t('an upload she filmed is',pick({shoots:[pic('u',1,{category:'My uploads',video_path:'v'})]}).made,1);
+t('a picture made in ChatGPT is a creation',pick({shoots:[pic('c',1,{category:'Saved from ChatGPT'})]}).made,1);
+t('a finished talking ad counts once, not twice',pick({shoots:[pic('h',1,{title:'Talking ad · hero picture',category:'UGC Brief',video_path:'v'}),pic('k',1,{title:'Talk + show · label',category:'UGC Brief',video_path:'v'})],plans:[{ref:'show-1',title:'Talk + show · Ama',character_id:'a',video_path:'v',created_at:ago(1)}]}).made,1);
+t('the picture an ad starts from is not a finished creation',pick({shoots:[pic('h',1,{title:'Talking ad · hero picture',category:'UGC Brief'}),pic('q',1,{category:'Podcast reel'})]}).made,0);
+t('picture-only maker, one picture',[pick({shoots:[pic('1',1)]}).id,pick({shoots:[pic('1',1)]}).act.go],['more','scenes']);
+t('picture-only maker, three pictures',[pick({shoots:[pic('1',1),pic('2',2),pic('3',3)]}).id,pick({shoots:[pic('1',1),pic('2',2),pic('3',3)]}).act.go],['again','scenes']);
+// goal and recent work
+const G={image_path:'i',id:'p',title:'Perfume',created_at:ago(0,2)};
+t('goal brands, no product',pick({goal:'brands',shoots:[pic('1',1)]}).act.to,'#myproducts');
+t('goal business, older product',[pick({goal:'business',shoots:[pic('1',1)],products:[{...G,created_at:ago(40)}]}).id],['goal']);
+t('recent work outranks the goal',pick({goal:'brands',shoots:[pic('1',1),pic('2',2),pic('3',3)]}).act.go,'scenes');
+t('new product',pick({shoots:[tap('1',3)],products:[G]}).title,'Show off Perfume'); t('a product with no photo is not pushed',pick({shoots:[tap('1',3)],products:[{...G,image_path:null}]}).id,'easy');
+t('new product hidden',pick({shoots:[tap('1',3)],products:[G],hidden:{'prod:p':Date.parse(G.created_at)}}).id,'easy');
+t('goal page or not sure: Tap & Go after a video',[pick({goal:'page',shoots:[tap('1',1)]}).id,pick({goal:'unsure',shoots:[tap('1',1)]}).id],['easy','easy']);
+t("Monica's test account",pick({chars:[A,B(6)],shoots:[tap('1',3),tap('2',5),tap('3',5),tap('4',6),tap('5',6),tap('6',7)],series:[S(7)],products:[G]}).title,'Show off Perfume');
+const all=[pick({}),pick({chars:[]}),pick({shoots:[pic('1',1)]}),pick({goal:'brands'}),pick({shoots:[tap('1',1)]}),pick({chars:[A,B(1)]})];
+t('never calls her new, a beginner or experienced',all.some(r=>/beginner|newbie|experienced|expert|new to ai/i.test([r.title,r.text,r.k].join(' '))),false);
+console.log(n+' passed');

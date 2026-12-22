@@ -63,7 +63,7 @@ with sync_playwright() as pw:
         p.reload()
         p.wait_for_selector('#app:not([hidden])')
         open_host()
-        choice('Continue · Cherry lip gloss')
+        choice('Continue product video →')
         p.wait_for_selector('#ugcPlan')
         assert p.locator('#ugcPlan textarea').first.input_value()=='My new direction'
         p.wait_for_timeout(550)
@@ -78,7 +78,7 @@ with sync_playwright() as pw:
         p.reload()
         p.wait_for_selector('#app:not([hidden])')
         open_host()
-        panel.locator('button',has_text='Continue · Podcast').click()
+        choice('Continue podcast →')
         p.wait_for_selector('#podPlan')
         assert p.locator('#podPlan textarea').first.input_value()=='Keep this exact take'
         assert 'Retakes extra' in p.inner_text('#podPlan')

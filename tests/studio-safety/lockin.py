@@ -12,7 +12,8 @@ with sync_playwright() as pw:
         # 1 Home: the original text cards stay (the photo tiles were tried Dec 19 and taken back out)
         x=P(b,phone,db()); p=x.p; x.ev("location.hash='#home'"); W(1.5); x.ev("document.getElementById('homeDc').classList.remove('first-active')")
         hrefs=x.ev("[...document.querySelectorAll('#homeDc .doors a')].map(a=>a.getAttribute('href'))")
-        ok(tag+'Home: the original cards, same 8 places',hrefs==['#builder','#ready','#ready/style','#scenes','#creations','#story','#myproducts','#dckit'] and not p.locator('.tile').count(),hrefs)
+        ok(tag+'Home: the original 8 places are all still there',{'#builder','#ready','#ready/style','#scenes','#creations','#story','#myproducts','#dckit'}<=set(hrefs) and not p.locator('.tile').count(),hrefs)
+        p.locator('#homeMore>summary').click(); W(.2)
         ok(tag+'Home: cards still say what each one does','Browse outfits, pick a look' in p.inner_text('#homeDc'))
         # 2 TikTok-safe: on by default, nothing extra sent; off sends tiktok_safe:false and is remembered
         ok(tag+'safe: on by default and shown on Home','TikTok-safe is on' in p.inner_text('#homeDc'))
