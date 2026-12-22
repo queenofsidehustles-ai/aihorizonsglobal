@@ -16,7 +16,7 @@ const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers
 const out = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...CORS, "Content-Type": "application/json" } });
 const clip = (v: unknown, n: number) => String(v ?? "").slice(0, n);
 
-type Scene = { text: string; motion: string; co?: string | null; pid?: string | null; wear?: boolean; secs?: number; pic_job?: string | null; shoot_id?: string | null; clip_job?: string | null; clip_ok?: boolean; pic_tries?: number; clip_tries?: number; pic_gone?: boolean; clip_gone?: boolean };
+type Scene = { text: string; motion: string; co?: string | null; pid?: string | null; wear?: boolean; hd?: boolean; secs?: number; pic_job?: string | null; shoot_id?: string | null; clip_job?: string | null; clip_ok?: boolean; pic_tries?: number; clip_tries?: number; pic_gone?: boolean; clip_gone?: boolean };
 
 let cronKey = "";
 async function getCronKey() { if (!cronKey) { const { data } = await db.from("hot_private").select("cron_key").eq("id", 1).maybeSingle(); cronKey = data?.cron_key || ""; } return cronKey; }
@@ -80,7 +80,7 @@ async function work(w: any) {
       }
       if (!s.shoot_id && !s.pic_job) {
         s.pic_job = crypto.randomUUID(); if (!await note()) { s.pic_job = null; continue; }
-        const r = await studio(w.user_id, key, { action: "start", job_id: s.pic_job, mode: "scene", character_id: w.character_id, ...(s.co ? { co_id: s.co } : {}), ...(s.pid ? { product_id: s.pid, ...(s.wear ? { wear: true } : {}) } : {}), scene: clip(s.text, 4000), title: clip(`${w.title} · scene ${i + 1}`, 200), category: "Viral Drops" });
+        const r = await studio(w.user_id, key, { action: "start", job_id: s.pic_job, mode: "scene", character_id: w.character_id, ...(s.co ? { co_id: s.co } : {}), ...(s.pid ? { product_id: s.pid, ...(s.wear ? { wear: true } : {}), ...(s.hd ? { quality: "gpt" } : {}) } : {}), scene: clip(s.text, 4000), title: clip(`${w.title} · scene ${i + 1}`, 200), category: "Viral Drops" });
         if (r.ok && r.job_id) { s.pic_job = r.job_id; continue; }
         if (r.unclear || r.unsure) continue; // the next check says what happened to it
         s.pic_job = null;
@@ -159,7 +159,7 @@ Deno.serve(async (req) => {
       pid = mine.id;
     }
     const secs = [5, 8, 10].includes(Number(a.seconds)) ? Number(a.seconds) : CLIP_SECONDS;
-    const scenes: Scene[] = (Array.isArray(a.scenes) ? a.scenes : []).slice(0, MAX_SCENES).map((s: any) => ({ text: clip(s?.text, 4000), motion: clip(s?.motion, 600), co: co && s?.two !== false ? co : null, pid: pid && s?.prod !== false ? pid : null, wear: !!pid && a.wear === true && s?.prod !== false, secs })).filter((s: Scene) => s.text.trim());
+    const scenes: Scene[] = (Array.isArray(a.scenes) ? a.scenes : []).slice(0, MAX_SCENES).map((s: any) => ({ text: clip(s?.text, 4000), motion: clip(s?.motion, 600), co: co && s?.two !== false ? co : null, pid: pid && s?.prod !== false ? pid : null, wear: !!pid && a.wear === true && s?.prod !== false, hd: !!pid && a.wear === true && a.hd === true && s?.prod !== false, secs })).filter((s: Scene) => s.text.trim());
     if (scenes.length < 2) return out({ error: "This video needs at least 2 scenes." }, 400);
     const { count } = await db.from("viral_wholes").select("id", { count: "exact", head: true }).eq("user_id", uid).in("status", ["pictures", "clips"]);
     if ((count || 0) >= 2) return out({ error: "You already have 2 whole videos being made. Start this one when one finishes." }, 400);
