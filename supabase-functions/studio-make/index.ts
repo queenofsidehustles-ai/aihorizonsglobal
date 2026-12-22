@@ -49,7 +49,7 @@ const MAX_WORKING = 4;
 
 const ORIGINS = ["https://aihorizonsglobal.com", "https://www.aihorizonsglobal.com", "https://mydreamcaststudio.com", "https://www.mydreamcaststudio.com"];
 // On the test database only, the test site's addresses are allowed too.
-const TEST_OK = (o: string) => !URL_.includes("npomhoaxigydsxgqziwd") && /^https:\/\/([a-z0-9-]+\.)?aihorizonsglobal\.pages\.dev$/.test(o);
+const TEST_OK = (o: string) => !URL_.includes("npomhoaxigydsxgqziwd") && (/^https:\/\/([a-z0-9-]+\.)?aihorizonsglobal\.pages\.dev$/.test(o) || o === "https://deploy-preview-331--celebrated-pika-89ca04.netlify.app");
 const cors = (req: Request) => {
   const o = req.headers.get("origin") || "";
   return {
