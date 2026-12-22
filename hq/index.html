@@ -860,8 +860,9 @@ details.rd-step>summary,details.rd-more>summary{cursor:pointer;min-height:44px;d
       <p class="tiny" id="homeDoorsNote" style="margin-top:12px">Not sure? Pick one now. Both are included and you can switch any time.</p>
 
       <div id="homeDc" hidden>
+        <button type="button" id="homeWatch" class="first-watch" onclick="firstVideo()">▶ Watch how it works (2 min)</button>
         <section id="firstExperience" aria-label="Your guided first experience" hidden></section>
-        <button class="btn ghost" id="firstResume" type="button" hidden>✨ Start or resume the guided experience</button>
+        <button class="btn ghost" id="firstResume" type="button" hidden>Open the four-step guide</button>
         <div class="goal-ask" id="goalAsk" hidden></div>
         <div class="home-next" id="homeNext" hidden></div>
         <div class="studioLaunch" aria-label="Video projects">
@@ -869,12 +870,13 @@ details.rd-step>summary,details.rd-more>summary{cursor:pointer;min-height:44px;d
           <button type="button" data-product-studio>Product video<small>Choose what to promote</small></button>
           <button type="button" data-create-podcast>Podcast reel<small>Start with a topic or script</small></button>
         </div>
-        <div class="keys-start" id="keysStart">
+        <details id="homeSetup"><summary>Picture and voice setup</summary><div class="keys-start" id="keysStart">
           <span class="ks-ic" id="keysStartI">🔑</span>
           <div class="ks-txt"><span class="door-k" id="keysStartK">When needed · one-time setup</span><b id="keysStartT">Add your 2 keys</b><span id="keysStartS">Keys let your studio make pictures and voices. It takes about 5 minutes. We show you every tap.</span>
             <div class="ks-st" id="ksSt"><span id="ksPic">✗ Picture key</span><span id="ksVoice">✗ Voice key</span></div></div>
           <button class="btn" type="button" data-keys id="keysStartB">🔑 Add my keys</button>
         </div>
+        </details>
         <a class="cr-start" href="#classroom" hidden>
           <img src="media/dream-cast-module-1.jpg" alt="" loading="lazy">
           <div><span class="door-k">Learn at your own pace</span><b>13 short lessons with Monica</b><span id="crHomeProg">Optional walkthroughs. Start with character creation; use key setup when the studio asks for it.</span><span class="door-go">Open my Classroom →</span></div>
@@ -2120,7 +2122,7 @@ async function ensureMe(){
 }
 function myFirst(){ return ($("myName").value||"").trim(); }
 function greet(){ const n=myFirst(); const hi=$("hiName"); hi.textContent = n ? "Hi, "+n+" 👋" : "Welcome 👋"; hi.hidden=false;
-  try{ if(!sessionStorage.getItem("sos_greeted")){ sessionStorage.setItem("sos_greeted","1"); toast(n ? "Welcome back, "+n+"!" : "Welcome! Add your first name in Your profile."); } }catch(e){} }
+  try{ if(!sessionStorage.getItem("sos_greeted")){ sessionStorage.setItem("sos_greeted","1"); if(curPane!=="home") toast(n ? "Welcome back, "+n+"!" : "Welcome! Add your first name in Your profile."); } }catch(e){} }
 let onChan = null;
 function drawOnline(state){
   const seen = new Map();
@@ -7282,27 +7284,64 @@ async function firstGuide(seq){
       show(true); const n=myFirst();
       $("homeHi").textContent=n?"Welcome back, "+n+"!":"Welcome back!"; $("homeSub").textContent="Want a hand making your first video?";
       const acts=el("div","first-actions"); acts.append(btn("✨ Yes, guide me",()=>{firstWrite(uid,"mode","active");homeNext();}),btn("No thanks, go to my studio",leave,true));
-      out.replaceChildren(el("span","door-k","New · guided path"),el("h2",null,"Make your first video, one step at a time"),el("p",null,"Four short steps: your character, a scene, a video, then save it. Everything you've already made counts, so you won't start over."),acts);
+      out.replaceChildren(btn("▶ Watch how it works (2 min)",firstVideo,true),el("h2",null,"Make your first video, one step at a time"),el("p",null,"Four short steps: your character, a scene, a video, then save it. Everything you've already made counts, so you won't start over."),acts);
       return true;
     }
     firstWrite(uid,"mode","active"); mode="active";
   }
   const state=firstProgress(chars,rows,firstRead(uid,"character"),firstRead(uid,"saved"));
-  const {c,picture,video,step}=state;
-  if(c)firstWrite(uid,"character",c.id);
-  firstLast={uid,step}; firstShownKey=firstKeyState();
+  const {c,picture,video,step:progress}=state;
+  if(c) firstWrite(uid,"character",c.id);
+  firstLast={uid,step:progress}; firstShownKey=firstKeyState();
   show(true);
   const n=myFirst();
-  $("homeHi").textContent=n?"Welcome, "+n+"!":"Welcome to Dream Cast!";
-  $("homeSub").textContent="Let's make your first creation together, one step at a time.";
-  out.replaceChildren(el("span","door-k","Your guided path"),el("h2",null,step===4?"🎉 Your first video is complete!":"Step "+(step+1)+" of 4: "+FIRST_STEPS[step][0]));
-  const label=el("p","tiny",step+" of 4 steps complete"), prog=el("progress");prog.max=4;prog.value=step;prog.setAttribute("aria-label","Guided path: "+step+" of 4 steps complete");
-  const list=el("div","first-guide");
-  FIRST_STEPS.forEach(([title,desc],i)=>{const item=el("div","first-step"+(i===step?" now":i<step?" done":""));if(i===step)item.setAttribute("aria-current","step"); const text=el("div");text.append(el("b",null,title)); if(i===step) text.append(el("small",null,desc));item.append(el("span","first-num",i<step?"✓":String(i+1)),text);list.append(item);});
+  $("homeHi").textContent=n?"Welcome, "+n+"!":"Welcome to "+studioBrand.name+"!";
+  $("homeSub").textContent="Choose a step. Your saved work stays in place.";
+  function render(step,focus=false){
+    firstLast.view=step;
+    const watch=btn("▶  Watch how it works (2 min)",firstVideo,true);
+    watch.className="first-watch";
+    const heading=el("h2",null,step===4?"Your first video is complete!":"Step "+(step+1)+" of 4 · "+FIRST_STEPS[step][0]);
+    heading.tabIndex=-1;
+    const list=el("div","first-guide");
+    list.setAttribute("aria-label","Your video steps");
+    FIRST_STEPS.forEach(([title,desc],i)=>{
+      const item=btn("",()=>render(i,true));
+      item.className="first-step"+(i===step?" now":"")+(i<progress?" done":"");
+      item.setAttribute("aria-pressed",String(i===step));
+      item.setAttribute("aria-label","Step "+(i+1)+". "+title+(i<progress?". Completed. Revisit":""));
+      if(i===step) item.setAttribute("aria-current","step");
+      item.append(el("span","first-num",String(i+1)),el("b",null,["Character","Scene","Video","Save"][i]));
+      if(i<progress) item.append(el("span","step-check","✓"));
+      list.append(item);
+    });
+    out.replaceChildren(watch,list,heading);
+    if(step!==progress && step<progress){
+      const back=btn(progress===4?"Back to my finished video":"Continue Step "+(progress+1)+" →",()=>render(progress,true),true);
+      back.className="guide-return";
+      out.append(back);
+    }
+
+
+
+
+
+
+
+
+
+
+
   const note=el("div","first-note"), actions=el("div","first-actions"), top=el("div","first-top");
   const say=t=>{ const av=el("span","first-av","🎬"); av.setAttribute("aria-hidden","true"); const body=el("div"); body.append(el("b",null,"Dramatina"),el("div",null,t)); note.append(av,body); top.append(note); };
   const free=()=>{ const f=el("p","tiny first-free"); f.id="firstFree"; top.append(f); };
-  if(step===0){
+  if(step>progress){
+    say("First, "+FIRST_STEPS[progress][0].toLowerCase()+". Then you can "+FIRST_STEPS[step][0].toLowerCase()+".");
+    actions.append(btn("Go to Step "+(progress+1),()=>render(progress,true)));
+  }else if(step===0&&progress>0){
+    say(c.name+" is saved. Open your character or create another one. Your video will stay in My creations.");
+    actions.append(btn("Open "+c.name,()=>castGo(c.id)),btn("New character",()=>{ location.hash="#builder"; },true));
+  }else if(step===0){
     const k=firstKeyState();
     say(c?"Your character is saved. Finish the character sheet so her face stays the same in every picture."
       : k==="free"?"Pick a name and a look, then tap ✨ Create. Your first pictures are free, so you can see her face before any setup."
@@ -7316,7 +7355,7 @@ async function firstGuide(seq){
   }else if(step===1){
     say(c.name+" is ready! Pick a place for your first picture. The outfit and action are optional.");
     free();
-    actions.append(btn("Create my first scene →",()=>{scWho=scAll.find(x=>x.id===c.id)||c;scNone=false;starPick.set(c);picsOwn=false;location.hash="#scenes";}));
+    actions.append(btn("Create my first scene →",()=>{scWho=scAll.find(x=>x.id===c.id)||c;scNone=false;starPick.set(c);sbS.mode="scene";picsOwn=false;location.hash="#scenes";}));
     if(firstNeedKey()) actions.append(keyBtn(true));
   }else if(step===2){
     const needKey=(()=>{ try{ return !kieKeyGet(); }catch(e){ return true; } })();
@@ -7324,20 +7363,32 @@ async function firstGuide(seq){
     if(needKey) actions.append(keyBtn(false));
     actions.append(btn("Turn my picture into a video →",()=>castGo(c.id,{move:picture.id,quick:true}),needKey));
   }else if(step===3){
-    say("Your video is ready! Save it to your device, then tap I've saved my video.");
+    say(progress===4?"You can download your saved video again.":"Your video is ready! Save it to your device, then tap I've saved my video.");
     const save=btn("⬇ Save my video",()=>{}); actions.append(save);
     save.onclick=()=>saveFile(video.video_path,async()=>{const {data}=await sb.storage.from(EP_BUCKET).createSignedUrl(video.video_path,3600);return data&&data.signedUrl;},video.title,true,save);
-    actions.append(btn("I've saved my video ✓",()=>{firstWrite(uid,"saved",video.id);homeNext();},true));
+    if(progress<4) actions.append(btn("I've saved my video ✓",()=>{firstWrite(uid,"saved",video.id);homeNext();},true));
   }else{
-    say("You did it! Now explore the studio and decide what you want to make next.");
+    say("4 of 4 steps complete! Now explore the studio and decide what you want to make next.");
     actions.append(btn("Open my creative studio →",()=>{firstWrite(uid,"mode","done");show(false);viewApply();homeNext();}));
   }
-  if(step<4)actions.append(btn("I already know my way around",leave,true));
-  if(step<4 && firstRead(uid,"intro")!=="seen"){ firstWrite(uid,"intro","seen"); setTimeout(()=>{ if(firstOn() && curPane==="home") firstVideo(); },400); }
-  top.append(actions);
-  if(step<4){ const w=el("button","first-watch","▶ Watch how it works (2 min)"); w.type="button"; w.onclick=firstVideo; top.append(w); }
-  out.append(top,label,prog,list); firstFreeDraw(); // what to do now comes first; the four steps sit underneath
-  if(step<4)out.append(el("p","tiny","Each step saves as you go. Come back to Home any time, or tap Back to my guide at the top of any page."));
+  if(progress<4 && firstRead(uid,"intro")!=="seen"){ firstWrite(uid,"intro","seen"); setTimeout(()=>{ if(firstOn() && curPane==="home") firstVideo(); },400); }
+    top.append(actions);
+    out.append(top);
+    const foot=el("div","guide-footer");
+    if(step<4){
+      const start=btn("Start a new project",()=>document.querySelector('#dcBar [data-sheet="create"]').click(),true);
+      foot.append(start,btn("Explore the studio",leave,true));
+    }
+    out.append(foot);
+    firstFreeDraw();
+    if(focus) heading.focus({preventScroll:true});
+  }
+  render(progress);
+
+
+
+
+
   return true;
 }
 // The guided path follows her to the page where she does each step, and tells her when it's done.
@@ -7348,7 +7399,8 @@ async function firstBar(){
   if(!firstOn() || !FIRST_PANES.includes(curPane)){ bar.hidden=true; return; }
   const my=++firstBarSeq, uid=me.id, pane=curPane;
   const draw=(step,done)=>{ bar.classList.toggle("done",!!done); const go=el("button","btn"+(done?"":" ghost"),done?"Back to my guide →":"← Back to my guide"); go.type="button"; go.onclick=()=>{ location.hash="#home"; };
-    const t=done ? (step>=3 ? "✓ Step done! Your video is ready. Next: save it to your device." : "✓ Step done! Next: "+FIRST_STEPS[step][0].toLowerCase()+".")
+    const reviewing=!done && firstLast?.uid===uid && firstLast.view<firstLast.step;
+    const t=reviewing ? "Revisiting Step "+(firstLast.view+1)+" · "+FIRST_STEPS[firstLast.view][0] : done ? (step>=3 ? "✓ Step done! Your video is ready. Next: save it to your device." : "✓ Step done! Next: "+FIRST_STEPS[step][0].toLowerCase()+".")
       : "✨ Your guided path"+(step!=null&&step<4?" · Step "+(step+1)+" of 4: "+FIRST_STEPS[step][0]:"");
     bar.replaceChildren(el("span",null,t),go); bar.hidden=false; };
   const before=firstLast&&firstLast.uid===uid?firstLast.step:null; draw(before,false);
@@ -8141,7 +8193,65 @@ body.on-scenes.sb-on:not(.dm-open):not(.dm-touring) #dmFab{display:flex;bottom:1
 .pv-price{padding:12px;border:1px solid var(--line);border-radius:12px;font-size:14px}
 @media(max-width:540px){.pv-choices{grid-template-columns:1fr}}
 </style>
-<button type="button" id="dmFab" aria-haspopup="dialog" aria-controls="dmPanel"><span class="dm-av" aria-hidden="true">🎬</span>Dramatina</button>
+<style>
+body.only-dc [data-pane=home]{max-width:880px;margin-inline:auto}
+body.only-dc [data-pane=home]>.hero{background:none;box-shadow:none;border:0;padding:4px 0;margin:0;color:var(--fg)}
+body.only-dc [data-pane=home]>.hero :is(#homeSub,#homeEye),body.only-dc #homeView{display:none}
+body.only-dc #homeHi{font:750 clamp(22px,3vw,32px)/1.2 system-ui;margin:0;color:var(--fg)}
+#homeDc #firstExperience{margin:10px 0;padding:clamp(12px,2vw,20px)}
+#homeDc .first-watch{display:block;text-align:left;font:700 15px system-ui;color:var(--neon);min-height:44px;border:0;background:transparent;cursor:pointer;padding:4px 0}
+#homeDc #firstExperience h2{font:750 clamp(18px,2vw,22px)/1.3 system-ui;margin:12px 0 6px}
+#firstExperience .first-guide{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:6px 0 16px}
+#firstExperience .first-step{display:flex;flex-direction:column;position:relative;gap:4px;color:inherit;justify-content:center;background:none;cursor:pointer;min-height:70px;font:600 clamp(11px,2vw,15px) system-ui;padding:6px 0}
+#firstExperience .first-step.now{background:rgba(166,36,115,.08);padding:5px 0}
+#firstExperience .first-num{height:28px;width:28px;font-size:14px}
+.step-check{position:absolute;right:4px;top:1px;color:var(--neon)}
+#firstExperience .first-note{display:block;background:none;padding:0;border:none;font:400 14px/1.4 system-ui}
+#firstExperience .first-av,#firstExperience .first-note b{display:none}
+#firstExperience .first-free:empty{display:none}
+.guide-footer{display:flex;flex-wrap:wrap;gap:4px;border-top:1px solid var(--line);padding-top:6px}
+.guide-footer:empty{display:none}
+#firstExperience .guide-footer .btn,#firstExperience .guide-return{background:none;box-shadow:none;color:var(--neon);border:none;padding:6px;min-height:40px;font:650 14px system-ui;cursor:pointer}
+#homeDc .doors .door.dc>span{display:none}
+#homeDc .doors .door.dc{padding:14px;min-height:50px;gap:0}
+#homeDc .doors .door.dc b{font-size:16px}
+#homeDc .doors{gap:8px}
+#homeDc .home-bonus{display:none} #homeSetup{margin:14px 0} #homeSetup summary{cursor:pointer;font-weight:600;font-size:14px}
+#homeDc #firstResume{font-size:14px}
+body:is(.dc,.only-dc) #dmFab{font-size:0;gap:0;width:44px;height:44px;padding:5px;right:10px;box-shadow:0 3px 12px #39143633}
+#dmHint,#dmTip{box-sizing:border-box;width:min(205px,calc(100vw - 24px));border:1px solid #ebcddd;border-radius:12px;box-shadow:0 4px 16px #38112b22;padding:8px 10px;font:500 13px/1.35 system-ui}
+#dmHint .dm-k,#dmTip .dm-k{color:#821553;font-size:11px;margin:0 0 3px}
+#dmHint .dm-row,#dmTip .dm-row{margin-top:5px;gap:4px;flex-wrap:wrap}
+#dmHint button,#dmTip .dm-row button{padding:4px 7px;font-size:12px;min-height:28px}
+#dmHint .dm-txt,#dmTip>div:nth-child(2){max-height:5.5em;overflow:auto}
+#dmRing,#dmSpot{box-shadow:0 0 0 3px #d31d36,0 0 0 5px #fff9;animation:none;pointer-events:none;transition:none}
+:is(#dmHint,#dmTip)[data-arrow]::after{content:"";position:absolute;left:var(--point);border:10px solid transparent;pointer-events:none}
+:is(#dmHint,#dmTip)[data-arrow=up]::after{bottom:100%;border-bottom:14px solid #d31d36}
+:is(#dmHint,#dmTip)[data-arrow=down]::after{top:100%;border-top:14px solid #d31d36}
+@media(max-width:540px){#firstExperience .first-actions .btn{width:100%}#firstExperience .guide-footer{justify-content:space-between}#firstExperience .guide-footer .btn{font-size:13px;padding-inline:2px}}
+body.only-dc #homeHi{color:#391633!important}
+html.dk body.only-dc #homeHi{color:#fff!important}
+body.only-dc [data-pane=home]>.hero::after,body.only-dc:has([data-pane=home]:not([hidden])) .side .panel:has(a[href="#help"]),body.only-dc:has([data-pane=home]:not([hidden])) .panel.online{display:none}
+body.only-dc #homeDc #keysStart{margin-block:10px}
+body.only-dc #homeDc .doors{grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr))}
+#dmHint.dm-dock{width:auto;max-width:196px;padding:5px 8px}
+#dmHint.dm-dock .dm-txt,#dmHint.dm-dock .dm-k,#dmHint.dm-dock .dm-row button:not(.dm-go):not(.dm-skip){display:none}
+#dmHint.dm-dock .dm-row{margin:0}
+#dmHint button.dm-go{background:#fff1f1;color:#a40923;border-color:#fff1f1}
+#dmHint .dm-k{display:flex;justify-content:space-between;align-items:center}
+#dmHint .dm-k button{border:0;background:transparent;color:#76134e;padding:0;min-height:22px;width:28px;font-size:17px}
+#dmHint.mini .dm-txt,#dmHint.mini .dm-row{display:none}
+#dmHint.mini:not(.dm-dock){width:140px;padding:3px 8px}
+#dmHint.mini.dm-dock .dm-row{display:flex}
+#dmHint.mini .dm-k{margin:0}
+#dmPanel{width:min(340px,calc(100vw - 24px));max-height:min(62dvh,570px)}
+@media(max-width:900px){
+body.only-dc:has([data-pane=home]:not([hidden])) #nav{margin-block:2px}
+#firstBar:not([hidden]){font-size:13px;padding:8px}
+#homeDc #firstExperience .first-actions{gap:5px}
+}
+</style>
+<button type="button" title="Dramatina" aria-label="Dramatina" id="dmFab" aria-haspopup="dialog" aria-controls="dmPanel"><span class="dm-av" aria-hidden="true">🎬</span>Dramatina</button>
 <div id="dmPanel" role="dialog" aria-label="Dramatina, your studio guide" hidden></div>
 <script>
 (function(){
@@ -8193,7 +8303,7 @@ body.on-scenes.sb-on:not(.dm-open):not(.dm-touring) #dmFab{display:flex;bottom:1
       {find:()=>{ const b=$("srCastBar"); return b && vis(b) && !byText(b,"look from the story") && !cbMakeOk() ? $("cbCreate") : null; }, text:"Tap ✨ Create. You see the price first, and you can cancel."},
       {find:()=>{ const b=$("srCastBar"); return b && vis(b) && !byText(b,"look from the story") && cbMakeOk() ? (vis($("cbMakeSheet"))?$("cbMakeSheet"):$("cbMakeGo")) : null; }, text:"Love the look? Tap 💛 to keep it, so the face stays the same in every scene. Then tap Back to my cast."},
       {find:()=>{ const b=$("srCastBar"); return b && vis(b) ? byText(b,"Back to my cast") : null; }, text:"Done with this one? Tap Back to my cast and build the next person."},
-      {find:()=>cbPart("A"), done:()=>{ const n=$("cbName"); return !!(n && n.value.trim()); }, text:"Start here. Give your character a name. Any name you like."},
+      {find:()=>vis($("cbName"))?$("cbName"):cbPart("A"), done:()=>{ const n=$("cbName"); return !!(n && n.value.trim()); }, text:"Start here. Give your character a name. Any name you like."},
       {stay:true, find:()=>vis($("cbCreate"))?$("cbCreate"):null, done:()=>{ const o=$("cbMakeOut"); return !!(o && !o.hidden); }, get text(){ return $("cbCreate").disabled ? "Making the picture now. It takes about a minute, and it shows up right here." : cb.mode==="kid" ? "Tap the look you want in part A. Then tap ✨ Create. You see the price first." : "Change the look in parts B to E and watch the card change. Happy? Tap ✨ Create. You see the price first."; }},
       {find:()=>vis($("cbMakeSheet"))?$("cbMakeSheet"):null, done:()=>typeof mkCb!=="undefined" && window.__dcSheetDone===mkCb.cid, text:"Love it? Tap 💛 Make the character sheet. That saves the face for every picture. Not quite right? Tap ↻ Try again."}
     ]},
@@ -8335,9 +8445,8 @@ body.on-scenes.sb-on:not(.dm-open):not(.dm-touring) #dmFab{display:flex;bottom:1
     const row=mk("div","dm-row"); (opts.buttons||[]).forEach(b=>{ const x=mk("button",b.go?"go":(b.skip?"dm-skip":""),b.t); x.type="button"; x.onclick=b.on; row.append(x); }); tip.append(row);
     const place=()=>{
       if(target && vis(target)){ const r=rectOf(target), p=8; Object.assign(s.style,{display:"block",left:(r.left-p)+"px",top:(r.top-p)+"px",width:(r.width+2*p)+"px",height:(r.height+2*p)+"px"});
-        const tw=tip.offsetWidth, th=tip.offsetHeight, below=r.bottom+16+th<innerHeight;
-        tip.style.left=Math.max(12,Math.min(innerWidth-tw-12,r.left))+"px"; tip.style.top=(below? r.bottom+16 : Math.max(12,r.top-th-16))+"px"; }
-      else { s.style.display="none"; tip.style.left=Math.max(12,(innerWidth-tip.offsetWidth)/2)+"px"; tip.style.top=Math.max(12,(innerHeight-tip.offsetHeight)/2)+"px"; }
+        placeCard(tip,r); }
+      else { delete tip.dataset.arrow; s.style.display="none"; tip.style.left=Math.max(12,(innerWidth-tip.offsetWidth)/2)+"px"; tip.style.top=Math.max(12,(innerHeight-tip.offsetHeight)/2)+"px"; }
     };
     if(target && vis(target)){ const r=rectOf(target); if(r.top<70||r.bottom>innerHeight-120) target.scrollIntoView({block:"center",behavior:"smooth"});
       const w=target.ownerDocument.defaultView; if(w!==window && !w.__dmScroll){ w.__dmScroll=1; w.addEventListener("scroll",()=>spotOn.place&&spotOn.place(),true); } }
@@ -8851,7 +8960,7 @@ body.on-scenes.sb-on:not(.dm-open):not(.dm-touring) #dmFab{display:flex;bottom:1
   function gRefresh(){
     const k=gKey();
     const onStudio = document.body.classList.contains("dc") || document.body.classList.contains("only-dc");
-    if(document.querySelector(".pay-ov,#studioSheet[open]") || guideOff || !AUTO_TOUR[page()] || !onStudio || document.body.classList.contains("dm-open") || document.body.classList.contains("dm-touring") || document.hidden || document.querySelector(".vc-ov") || (page()==="home" && $("goalAsk") && !$("goalAsk").hidden) || (page()==="cast" && window.firstGuideOn && window.firstGuideOn())){ gHide(); return; } // the one question on Home goes first
+    if((page()==="home"&&!$("firstExperience").hidden)||document.querySelector(".pay-ov,#studioSheet[open]") || guideOff || !AUTO_TOUR[page()] || !onStudio || document.body.classList.contains("dm-open") || document.body.classList.contains("dm-touring") || document.hidden || document.querySelector(".vc-ov") || (page()==="home" && $("goalAsk") && !$("goalAsk").hidden) || (page()==="cast" && window.firstGuideOn && window.firstGuideOn())){ gHide(); return; } // the one question on Home goes first
     if(k!==gLastKey){ if(/^(story|ready):/.test(k)) gState[k]={i:0}; gLastKey=k; }
     const steps=gSteps(); const st=gState[k]||(gState[k]={i:0});
     let i=st.i, el=null; while(i<steps.length){ const sp=steps[i]; let d=false; try{ d=!!(sp.done && sp.done()); }catch(e){} if(!d){ el=sp.find(); if(el) break; } i++; }
@@ -8877,26 +8986,48 @@ body.on-scenes.sb-on:not(.dm-open):not(.dm-touring) #dmFab{display:flex;bottom:1
     if(!ring){ ring=mk("div"); ring.id="dmRing"; ring.setAttribute("aria-hidden","true"); document.body.append(ring); }
     if(!tip){ tip=mk("div"); tip.id="dmHint"; tip.setAttribute("role","status"); document.body.append(tip); }
     const sig=text+"|"+i; if(tip.dataset.sig!==sig){ tip.dataset.sig=sig; tip.innerHTML="";
-      const top=mk("div","dm-k"); top.textContent="💡 Dramatina · next step"; tip.append(top, mk("div","dm-txt",text));
-      const row=mk("div","dm-row"); const gone=mk("button","dm-go","Show me"); gone.type="button"; gone.textContent="👇 Show me where"; gone.onclick=()=>{ if(gCur) gCur.el.scrollIntoView({block:"center",behavior:"smooth"}); }; gone.dataset.role="show";
-      const nx=mk("button",null,"Got it, next"); nx.type="button"; nx.onclick=()=>{ if(gCur){ const s=gState[gCur.k]; if(s) s.i=gCur.i+1; } gRefresh(); };
+      const top=mk("div","dm-k"); top.textContent="Dramatina";
+      const mini=mk("button",null,tip.classList.contains("mini")?"+":"−");
+      mini.type="button"; mini.setAttribute("aria-label","Toggle tip size");
+      mini.onclick=()=>{mini.textContent=tip.classList.toggle("mini")?"+":"−";gPlace();};
+      top.append(mini); tip.append(top, mk("div","dm-txt",text));
+      const row=mk("div","dm-row"); const gone=mk("button","dm-go","Show me"); gone.type="button"; gone.textContent="Show me"; gone.onclick=()=>{ if(gCur) gCur.el.scrollIntoView({block:"center",behavior:"smooth"}); }; gone.dataset.role="show";
+      const nx=mk("button",null,"Next →"); nx.type="button"; nx.onclick=()=>{ if(gCur){ const s=gState[gCur.k]; if(s) s.i=gCur.i+1; } gRefresh(); };
       const off=mk("button","dm-skip","Hide tips"); off.type="button"; off.onclick=()=>{ setGuide(false); if(typeof toast==="function") toast("Tips are off. Turn them back on in Dramatina 🎬"); };
       row.append(gone,nx,off); tip.append(row); }
     ring.style.display="block"; tip.style.display="block"; gPlace();
+  }
+  function placeCard(tip,r){
+    const edge=innerHeight-(parseFloat(getComputedStyle(document.body).getPropertyValue("--barH"))||0)-8;
+    const w=tip.offsetWidth, h=tip.offsetHeight;
+    const x=Math.max(10,Math.min(innerWidth-w-10,r.left+(r.width-w)/2));
+    const above=r.top-h-24, below=r.bottom+24;
+    const up=below+h<=edge && (above<64);
+    delete tip.dataset.arrow;
+    tip.style.left=x+"px";
+    if(up || above>=8){
+      tip.dataset.arrow=up?"up":"down";
+      tip.style.setProperty("--point",Math.max(8,Math.min(w-28,r.left+r.width/2-x-10))+"px");
+      tip.style.top=(up?below:above)+"px";
+    }else{
+      const side=r.left>w+18?10:r.right+w+18<innerWidth?innerWidth-w-10:null;
+      tip.style.left=(side??x)+"px";
+      tip.style.top=Math.max(8,edge-h)+"px";
+      if(side===null && tip.id==="dmHint") tip.style.visibility="hidden";
+    }
   }
   function gPlace(){
     const ring=$("dmRing"), tip=$("dmHint"); if(!gCur||!ring||!tip||tip.style.display==="none") return;
     if(!vis(gCur.el)){ gRefresh(); return; }
     const bar=parseFloat(getComputedStyle(document.body).getPropertyValue("--barH"))||0, low=innerHeight-bar;
     const r=rectOf(gCur.el), p=6, on=r.top<low-28 && r.bottom>64;
-    const show=tip.querySelector('[data-role="show"]'); if(show) show.hidden=on;
+    const show=tip.querySelector('[data-role="show"]'); if(show){ show.hidden=on; show.textContent=r.top<64?"↑ Show me":"↓ Show me"; }
     // Keep the Story Room controls usable when the guided step scrolls away.
     tip.style.visibility=!on && location.hash.startsWith("#story") ? "hidden" : "";
-    if(!on){ ring.style.display="none"; tip.classList.add("dm-dock"); tip.style.left=Math.max(12,(innerWidth-tip.offsetWidth)/2)+"px"; const fab=$("dmFab"), fr=fab&&fab.offsetParent?fab.getBoundingClientRect():null; tip.style.top=((fr?Math.min(low,fr.top):low)-tip.offsetHeight-10)+"px"; return; }
+    delete tip.dataset.arrow; if(!on){ ring.style.display="none"; tip.classList.add("dm-dock"); tip.style.left="12px"; const fab=$("dmFab"), fr=fab&&fab.offsetParent?fab.getBoundingClientRect():null; tip.style.top=((fr?Math.min(low,fr.top):low)-tip.offsetHeight-10)+"px"; return; }
     tip.classList.remove("dm-dock"); ring.style.display="block";
     Object.assign(ring.style,{left:(r.left-p)+"px",top:(r.top-p)+"px",width:(r.width+2*p)+"px",height:(r.height+2*p)+"px"});
-    const tw=tip.offsetWidth, th=tip.offsetHeight; let top=r.bottom+14; if(top+th>low) top=r.top-th-14; if(top<8) top=Math.max(8,Math.min(low-th, r.top+14));
-    tip.style.left=Math.max(12,Math.min(innerWidth-tw-12,r.left))+"px"; tip.style.top=top+"px";
+    placeCard(tip,r);
   }
   function gTap(ev){
     if(!gCur) return; const t=ev.target; if(!t||!t.closest) return; if(t.closest("#dmHint")) return;
