@@ -3448,9 +3448,10 @@ function walPrices(){ if(walObs || !wal.prices) return; const pm=Number(wal.pric
   walk(document.body);
   walObs=new MutationObserver(ms=>{ for(const m of ms){ if(m.type==="characterData") walk(m.target); else m.addedNodes.forEach(walk); } });
   walObs.observe(document.body,{ childList:true, subtree:true, characterData:true }); }
-function keysOpen(onDone, only){
+function keysOpen(onDone, only, purpose){
   const ov=el("div","vc-ov"), box=el("div","vc-box"); ov.append(box); document.body.append(ov); const close=()=>{ ov.remove(); if(onDone) onDone(); }; ov.onclick=ev=>{ if(ev.target===ov) close(); };
-  const draw=()=>{ box.innerHTML=""; box.append(el("h2",null,"🔑 My keys"), el("p","tiny","Keys are like a library card for an AI tool. They stay only on this device. You pay the tool directly, never us."), el("p","tiny","📍 Find this box any time: tap 🔑 My keys in the menu (on a phone, tap 🔑 Keys at the bottom)."));
+  const draw=()=>{ box.innerHTML=""; box.append(el("h2",null,purpose==="video"?"🔑 Connect my video key":"🔑 My keys"), el("p","tiny","Keys are like a library card for an AI tool. They stay only on this device. You pay the tool directly, never us."), el("p","tiny","📍 Find this box any time: tap 🔑 My keys in the menu (on a phone, tap 🔑 Keys at the bottom)."));
+    if(purpose==="video") box.append(el("p","tiny","Your finished picture is already saved. This is the same kie.ai key used for pictures and videos. Connecting it does not start filming or use generation credits."));
     const card=(title,why,steps,link,get,set,extra)=>{ const k=el("div","vc-key"); k.append(el("b",null,title)); k.append(el("p","tiny",why));
       if(get()){ k.append(el("span","tiny","✓ Saved on this device. ")); const ch=el("button","btn ghost","Remove"); ch.type="button"; ch.style.cssText="padding:2px 8px;font-size:12px"; ch.onclick=()=>{ set(""); draw(); }; k.append(ch); }
       else { const ol=el("ol","tiny"); ol.style.cssText="margin:6px 0 8px;padding-left:18px"; steps.forEach((t,i)=>{ const li=el("li"); if(i===0){ li.append("Open "); const a=el("a",null,link[0]); a.href=link[1]; a.target="_blank"; a.rel="noopener noreferrer"; li.append(a, " and sign in. Continue with Google is easiest."); } else li.textContent=t; ol.append(li); }); k.append(ol);
@@ -3572,8 +3573,8 @@ function gptPic(o){ return new Promise(done=>{
   saved.append(el("summary",null,"Already saved it to My Creations?"),
     el("p","tiny","Recent pictures only. Select a finished picture to preview it. This won’t change your outfit choice."));
   returns.append(up,saved); box.append(returns);
-  const grid=el("div"); grid.style.cssText="display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px;margin-top:10px"; const preview=el("div"); saved.append(grid,preview);
-  const refresh=el("button","btn ghost","Refresh My Creations"); refresh.type="button"; saved.append(refresh); let loading=false; const loadSaved=async()=>{ if(!saved.open||loading) return; loading=true; grid.replaceChildren(); preview.replaceChildren();
+  const grid=el("div"); grid.style.cssText="display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px;margin-top:10px"; const preview=el("div","gpt-saved-preview"); saved.append(grid,preview);
+  const refresh=el("button","btn ghost gpt-saved-refresh","Refresh My Creations"); refresh.type="button"; saved.append(refresh); let loading=false; const loadSaved=async()=>{ if(!saved.open||loading) return; loading=true; grid.replaceChildren(); preview.replaceChildren();
     grid.append(el("p","tiny","Loading…"));
     try{ let q=sb.from("shoot_list").select("id,title,picture_path,created_at").eq("user_id",me.id).not("picture_path","is",null); if(o.send?.character_id) q=q.eq("character_id",o.send.character_id); const {data,error}=await q.order("created_at",{ascending:false}).limit(40);
       grid.replaceChildren(); if(error) throw error; const rows=(data||[]).filter(x=>x.picture_path).slice(0,12); if(!rows.length){ grid.append(el("p","tiny","Nothing yet.")); return; }
@@ -8328,12 +8329,17 @@ body:has(.vc-ov) :is(#dmRing,#dmHint){display:none!important}
 @media(max-width:1099px){
  body:is(.dc,.only-dc) #dmLane{align-items:center;justify-content:flex-end;flex-wrap:wrap;padding:4px 0}
  body:is(.dc,.only-dc) #main{padding-bottom:68px}
- body:is(.dc,.only-dc) #dmLane #dmFab{position:fixed!important;inset:auto max(12px,env(safe-area-inset-right,0px)) calc(65px + var(--studio-foot,0px) + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px))!important;z-index:55;width:auto;max-width:none;height:44px;margin:0!important;padding:5px 12px;gap:7px;font-size:13px;border-radius:12px;justify-content:flex-start}
+ body:is(.dc,.only-dc) #dmFab{position:fixed!important;inset:auto auto calc(65px + var(--studio-foot,0px) + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px))!important;z-index:55;width:calc(min(100%,100dvw) - max(12px,env(safe-area-inset-left,0px)) - max(12px,env(safe-area-inset-right,0px)));max-width:100%;min-width:0;height:44px;margin:0!important;padding:5px 12px;gap:7px;font-size:13px;border-radius:12px;justify-content:flex-start;box-sizing:border-box}
  #dmFab::after{content:"⌃";margin-left:auto;font-size:18px}
- body:is(.dc,.only-dc) #dmPanel{left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));bottom:calc(65px + var(--studio-foot,0px) + env(safe-area-inset-bottom,0px));width:auto;max-width:none;max-height:min(65dvh,calc(100dvh - 100px - var(--studio-foot,0px) - env(safe-area-inset-bottom,0px)));margin:0!important;overscroll-behavior:contain}
+ body:is(.dc,.only-dc) #dmPanel{left:max(12px,env(safe-area-inset-left,0px));right:auto;bottom:calc(65px + var(--studio-foot,0px) + env(safe-area-inset-bottom,0px));width:calc(min(100%,100dvw) - max(12px,env(safe-area-inset-left,0px)) - max(12px,env(safe-area-inset-right,0px)));max-width:100%;box-sizing:border-box;min-width:0;overflow-x:hidden;max-height:min(65dvh,calc(100dvh - 100px - var(--studio-foot,0px) - env(safe-area-inset-bottom,0px)));margin:0!important;overscroll-behavior:contain}
  #dmPanel .dm-head>div{min-width:0;flex:1;overflow-wrap:anywhere}
- #dmPanel .dm-x{flex:0 0 44px;width:44px;height:44px}
- body.dm-open #dmLane #dmFab{display:none!important}
+ #dmPanel .dm-x{flex:0 0 44px;width:44px;height:44px;position:relative;margin-left:0}
+ #dmPanel :is(.dm-sec,.dm-btn,.dm-row,.dc-row,.dm-chips,.dm-head){min-width:0;max-width:100%;overflow-wrap:anywhere}
+ #dmPanel :is(.dm-btn,.dm-row button,.dc-row button,.dm-chips button){min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+ #dmPanel .dm-btn>span{min-width:0}
+ #dmPanel .dm-head{gap:8px;padding:10px 12px}
+ #dmPanel .dm-av{flex:0 0 34px;width:34px;height:34px}
+ body.dm-open #dmFab,body.dm-touring #dmFab,body:has(.vc-ov) #dmFab{display:none!important}
  body #dmLane #dmHint{max-width:100%;flex:1 1 180px}
  body:has(.vc-ov) #dmLane{visibility:hidden}
  .vc-box{max-width:100%;min-width:0;max-height:calc(100dvh - 48px - var(--studio-foot,0px));overflow:auto;overscroll-behavior:contain}
@@ -8343,16 +8349,24 @@ body:has(.vc-ov) :is(#dmRing,#dmHint){display:none!important}
  .gpt-modal .gpt-heading{position:sticky;top:-18px;background:inherit;z-index:2}
 }
 @media(max-width:980px){
- html:has(body:is(.dc,.only-dc)){overflow-x:clip}
+ html:has(body:is(.dc,.only-dc)),body:is(.dc,.only-dc){width:100%;max-width:100%;min-width:0;overflow-x:clip}
  body:is(.dc,.only-dc) :is(#app,.shell,#main,.rail,[data-pane],.top){min-width:0;max-width:100%}
  body:is(.dc,.only-dc) .shell{grid-template-columns:minmax(0,1fr)}
  body:is(.dc,.only-dc) #nav{width:100%;max-width:100%;overflow-x:auto;overscroll-behavior-inline:contain}
  body:is(.dc,.only-dc) #nav a{flex:0 0 auto}
  body:is(.dc,.only-dc) .top .brand{min-width:0;max-width:100%;flex-wrap:wrap}
  body:is(.dc,.only-dc) #backPill{position:static;transform:none;display:block;margin:0 0 10px;width:100%;max-width:100%;box-shadow:none}
- body:is(.dc,.only-dc) #dcBar{width:100%;max-width:100%;gap:0;padding-inline:env(safe-area-inset-left,0px) env(safe-area-inset-right,0px)}
+ body:is(.dc,.only-dc) #dcBar{left:0;right:auto;width:min(100%,100dvw);max-width:100%;min-width:0;box-sizing:border-box;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;padding-inline:env(safe-area-inset-left,0px) env(safe-area-inset-right,0px)}
+ body.dc #dcBar,body.only-dc:has(#app:not([hidden]) [data-pane=home]:not([hidden])) #dcBar{display:grid}
  body:is(.dc,.only-dc) #dcBar>[data-v]{flex:1 1 0;min-width:0;max-width:none;white-space:normal;padding-inline:1px;font-size:clamp(10px,2.8vw,12px)}
  body:is(.dc,.only-dc) .rd-find{min-width:0;max-width:100%}
+ body:is(.dc,.only-dc) :is(#rdBox,.rd-one,.rd-step,.rd-look,.rd-head>div,.rd-foot,.tg-check,.tg-methods,.fin,.fin-g,.fin-f){min-width:0;max-width:100%;overflow-wrap:anywhere}
+ body:is(.dc,.only-dc) .rd-looks{grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr))}
+ body:is(.dc,.only-dc) .rd-grid{grid-template-columns:repeat(auto-fill,minmax(min(170px,100%),1fr))}
+ body:is(.dc,.only-dc) #rdBox :is(button,select,input,textarea){min-width:0;max-width:100%}
+ body:is(.dc,.only-dc) #rdBox .rd-head{flex-wrap:wrap}
+ body:is(.dc,.only-dc) #rdBox .rd-foot{margin-inline:0}
+ body:is(.dc,.only-dc) #rdBox .rd-btns .btn{white-space:normal;overflow-wrap:anywhere}
  body:is(.dc,.only-dc) .rd-foot>p.tiny{padding-right:0;min-height:0}
 }
 .gpt-heading{display:flex;align-items:center;gap:8px;justify-content:space-between;background:inherit;padding:4px 0}
@@ -8374,6 +8388,9 @@ body:has(.vc-ov) :is(#dmRing,#dmHint){display:none!important}
 .vc-box .gpt-return{display:grid;gap:18px;margin:14px 0;min-width:0}
 .vc-box .gpt-return>label.btn{display:flex;align-items:center;justify-content:center;position:static;margin:0;line-height:1.4;white-space:normal;height:auto}
 .gpt-saved{min-width:0;padding-top:10px;border-top:1px solid var(--line)}
+.gpt-saved-preview:not(:empty){display:grid;gap:10px;margin:16px 0 20px}
+.gpt-saved-refresh{margin-top:12px!important}
+.gpt-saved-preview .btn,.gpt-saved-refresh{min-height:44px;white-space:normal}
 .gpt-files img{height:78px;width:62px;object-fit:contain;background:#fff;border-radius:6px}
 .gpt-files a{display:inline-flex;gap:6px;align-items:center;white-space:normal}
 </style>
@@ -8408,6 +8425,28 @@ body:has(.vc-ov) :is(#dmRing,#dmHint){display:none!important}
   function frameDoc(){ const p=paneEl(), f=p&&p.querySelector("iframe"); try{ return f&&f.contentDocument&&f.contentDocument.body ? f.contentDocument.body : null; }catch(e){ return null; } }
   function roots(){ return [paneEl(), frameDoc()].filter(Boolean); }
   function q(sel, txt, root){ for(const r of (root?[root]:roots())){ const t=txt&&txt.toLowerCase(); const e=[...r.querySelectorAll(sel)].find(x=>vis(x) && (!t || (x.textContent||x.placeholder||"").replace(/\s+/g," ").toLowerCase().includes(t))); if(e) return e; } return null; }
+  // Both Dramatina surfaces use the exact stage published by the current Tap & Go draft.
+  function readyNext(stage){
+    const steps={
+      character:["Choose your character or finish their character sheet first.","Show my cast",".rd-need:not([hidden]) .btn,.rd-who"],
+      loading:["I’m getting your saved choices and picture back. Nothing is being generated.","Show my draft",".rd-one"],
+      product:["Choose the product for this video before creating your picture.","Show product choices",".rd-prod,.rd-go"],
+      picture:["Your character and template are selected. Review your outfit and scene, then create a picture here or in ChatGPT, or choose one from My Creations.","Show picture choices",".tg-methods,.tg-check"],
+      pending:["A picture transfer is still unconfirmed. Check your saved picture or retry the same transfer before creating again.","Check my picture",".tg-methods,.tg-check"],
+      recover:["Your picture is saved. Get your look back before creating anything else. Recovery is free.","Show recovery",".rd-go"],
+      "video-key":["Your finished picture is saved. Connect your video key to film it when you’re ready. No new picture is needed.","Show video key setup",".rd-go"],
+      film:["Your finished picture is ready for approval. Review it, then choose Film it when you’re ready. You’ll confirm the cost first.","Show my finished look",".tg-check"],
+      finished:["Your video is finished. Save it here or find it in My Creations.","Show my video",".rd-go"],
+      busy:["Your current step is in progress. Wait for it to finish before trying again.","Show progress",".rd-foot"]
+    };
+    return steps[stage]||null;
+  }
+  function readyGuide(){
+    if(page()!=="ready") return null;
+    const draft=q(".rd-one[data-ready-stage]"), stage=draft?.dataset.readyStage, next=readyNext(stage);
+    if(!next) return null;
+    return {stage,text:next[0],label:next[1],el:q(next[2],null,draft)||draft};
+  }
   function rectOf(el){ const r=el.getBoundingClientRect(); const fe=el.ownerDocument.defaultView.frameElement; if(!fe) return r; const f=fe.getBoundingClientRect(); return {left:r.left+f.left, top:r.top+f.top, right:r.right+f.left, bottom:r.bottom+f.top, width:r.width, height:r.height}; }
   function byText(root, txt){ if(!root) return null; const t=txt.toLowerCase();
     return [...root.querySelectorAll("button,a,summary,label")].find(e=>vis(e) && (e.textContent||"").trim().toLowerCase().includes(t)) || null; }
@@ -8437,10 +8476,8 @@ body:has(.vc-ov) :is(#dmRing,#dmHint){display:none!important}
       const arg=(location.hash||"").split("/")[1]||"", first={stay:true, find:()=>q(".rd-who a.btn","Make my first character"), text:"First you need a character. Tap here. We bring you right back after."}, sheet={stay:true, find:()=>q(".rd-need .btn"), text:"One thing is missing before this character can star. Tap here to finish it."};
       if(!arg) return [first, sheet, {stay:true, find:()=>q(".rd-grid .rd-card"), text:"Search for a place or activity. Tap any card to choose a template."}];
       if(arg==="style") return [first, sheet, {stay:true, find:()=>{ const g=q(".rd-go"); return g && !g.disabled ? g : null; }, text:"Like this outfit? Tap here to put it on your character."}, {stay:true, find:()=>q(".rd-cl"), text:"Tap any outfit you like."}];
-      const t=()=>(q(".rd-go")||{}).textContent||"";
-      return [first, sheet,
-        {stay:true, find:()=>{ const b=q(".rd-go"); return b && b.disabled && /Pick your product/.test(b.textContent) ? q(".rd-prod") : null; }, text:"This video stars your product. Tap the one you want."},
-        {stay:true, find:()=>q(".rd-go"), text:()=>/Add my product/.test(t()) ? "This video stars your product. Tap here to add a photo of it." : /picture key/.test(t()) ? "Videos need your picture key. Tap here. It's one time, and we show you every tap." : /See the look|Create here/.test(t()) ? "See the outfit first. Review your choices, then create here or in ChatGPT." : /Film it/.test(t()) ? "Love the look? Tap 🎬 Film it. The price is on the button." : /Save my video/.test(t()) ? "Your video is ready! Tap here to save it. It's in My creations too." : /look back/.test(t()) ? "Your look is safe. Tap here to get it back. It's free." : "We're making it now. You can leave this page. It will be waiting in My creations." }];
+      const guide=readyGuide();
+      return guide?[{stay:true,find:()=>readyGuide()?.el||null,text:()=>readyGuide()?.text||guide.text}]:[first,sheet];
     }},
     home:{title:"Welcome", steps:()=>[
       {find:()=>{ const e=$("keysStart"); return e && vis(e) && !e.classList.contains("all-set") ? e : null; }, done:()=>{ try{ return !!kieKeyGet() && !!vcKeyGet(); }catch(e){ return false; } }, get text(){ return !kieKeyGet() && freeP.left>0 ? "Your first pictures are free. Tap ✨ Make my character and see the face. No setup needed." : "First, add your 2 keys. Tap 🔑 Add my keys. I'll show you every tap. You can always find them again under 🔑 My keys in the menu."; }},
@@ -8688,7 +8725,9 @@ body:has(.vc-ov) :is(#dmRing,#dmHint){display:none!important}
   }
 
   function openPanel(){ $("dmPanel").hidden=false; draw(); castCheck(); document.body.classList.add("dm-open"); try{ gHide(); }catch(e){} $("dmFab").setAttribute("aria-expanded","true"); $("dmPanel").querySelector(".dm-x")?.focus({preventScroll:true}); }
-  $("dmLane").append($("dmFab")); $("dmFab").onclick=openPanel;
+  const mobileDock=matchMedia("(max-width:1099px)");
+  function dockLauncher(){ (mobileDock.matches?document.body:$("dmLane")).append($("dmFab")); }
+  dockLauncher(); mobileDock.addEventListener("change",dockLauncher); $("dmFab").onclick=openPanel;
   function seeList(){ const rs=roots(); if(!rs.length) return []; const out=[]; const seen=new Set();
     rs.forEach(p=>p.querySelectorAll("button,a.btn,a.sr-btn,summary,.door,.cr-card").forEach(e=>{ if(!vis(e)) return; const t=(e.textContent||"").replace(/\s+/g," ").trim(); if(t.length<2||t.length>60||seen.has(t)) return; seen.add(t); out.push(t); }));
     return out.slice(0,40); }
@@ -8728,16 +8767,20 @@ body:has(.vc-ov) :is(#dmRing,#dmHint){display:none!important}
         sbS.mode==="podcast"?["Start with a topic or paste your own words. Review the script before filming.","Guide me here","focus"]:
         ["Pick a character, then describe the picture you want.","Browse video ideas","ready"]
     };
-    const [tip,label,target]=steps[page()]||["Ask me about "+P.name+" or choose what to make next.","Explore video ideas","ready"];
-    studio.append(mk("div","dm-k","Your next step"),mk("p",null,tip));
+    const next=readyGuide();
+    const [tip,label,target]=next?[next.text,next.label,"ready-stage"]:steps[page()]||["Ask me about "+P.name+" or choose what to make next.","Explore video ideas","ready"];
+    const nextTip=mk("p",null,tip); if(next) nextTip.id="dmReadyTip";
+    studio.append(mk("div","dm-k","Your next step"),nextTip);
     const action=(label,fn)=>{
       const b=mk("button","dm-btn",label); b.type="button"; b.onclick=()=>{ closePanel(); fn(); }; studio.append(b);
     };
     action(label,()=>{
-      if(target==="helpQ") $("helpQ")?.focus(); else if(target==="focus") ($("ugcPlan")||$("sbBox")).scrollIntoView({block:"start"});
+      if(target==="ready-stage") readyGuide()?.el?.scrollIntoView({block:"start",behavior:"smooth"});
+      else if(target==="helpQ") $("helpQ")?.focus(); else if(target==="focus") ($("ugcPlan")||$("sbBox")).scrollIntoView({block:"start"});
       else if(target==="video") productStudio();
       else location.hash="#"+target;
     });
+    if(next) studio.querySelector(".dm-btn").id="dmReadyAction";
     if(!productMode&&target!=="video") action("Make a product video",()=>productStudio());
     hostControls(studio,action);
     box.append(studio);
@@ -9076,7 +9119,7 @@ body:has(.vc-ov) :is(#dmRing,#dmHint){display:none!important}
   const G_OFF="dc_guide_off", G_DONE="dc_guide_done";
   let guideOff=false, gDone={}, gState={}, gCur=null, gLastKey=null;
   try{ guideOff=localStorage.getItem(G_OFF)==="1"; gDone=JSON.parse(localStorage.getItem(G_DONE)||"{}")||{}; }catch(e){}
-  const gKey=()=>{ if(inProject()) return sbS.mode+":"+($("ugcPlan")||$("podPlan")?"review":sbS.mode==="ugc"&&!ugc.pid?"select":"prepare"); const p=page(); return p==="story" ? "story:"+((typeof sr!=="undefined"&&sr&&sr.view)||"list") : p==="ready" ? "ready:"+((location.hash||"").split("/")[1]||"all") : p; };
+  const gKey=()=>{ if(inProject()) return sbS.mode+":"+($("ugcPlan")||$("podPlan")?"review":sbS.mode==="ugc"&&!ugc.pid?"select":"prepare"); const p=page(); return p==="story" ? "story:"+((typeof sr!=="undefined"&&sr&&sr.view)||"list") : p==="ready" ? "ready:"+((location.hash||"").split("/")[1]||"all")+":"+(readyGuide()?.stage||"browse") : p; };
   const gSave=()=>{ try{ localStorage.setItem(G_DONE,JSON.stringify(gDone)); }catch(e){} };
   function setGuide(on){ guideOff=!on; try{ localStorage.setItem(G_OFF,guideOff?"1":"0"); }catch(e){} if(on){ delete gDone[gKey()]; gSave(); gState={}; } gRefresh(); }
   function autoReset(){ const k=gKey(); delete gDone[k]; gSave(); gState[k]={i:0}; guideOff=false; try{ localStorage.setItem(G_OFF,"0"); }catch(e){} setTimeout(gRefresh,200); }
@@ -9084,6 +9127,8 @@ body:has(.vc-ov) :is(#dmRing,#dmHint){display:none!important}
   const actionable=el=>el && /^(BUTTON|A|SUMMARY|SELECT)$/.test(el.tagName);
   function gSteps(){ if(inProject()) return projectSteps(); const T=TOURS[AUTO_TOUR[page()]]; if(!T) return []; try{ return T.steps()||[]; }catch(e){ return []; } }
   function gRefresh(){
+    const active=readyGuide(), tip=$("dmReadyTip"), action=$("dmReadyAction");
+    if(active&&tip&&action&&!$("dmPanel").hidden){ if(tip.textContent!==active.text) tip.textContent=active.text; if(action.textContent!==active.label) action.textContent=active.label; }
     const k=gKey();
     const onStudio = document.body.classList.contains("dc") || document.body.classList.contains("only-dc");
     if((page()==="home"&&!$("firstExperience").hidden)||document.querySelector(".pay-ov,#studioSheet[open]") || guideOff || !AUTO_TOUR[page()] || !onStudio || document.body.classList.contains("dm-open") || document.body.classList.contains("dm-touring") || document.hidden || document.querySelector(".vc-ov") || (page()==="home" && $("goalAsk") && !$("goalAsk").hidden) || (window.firstGuideOn && window.firstGuideOn())){ gHide(); return; } // the one question on Home goes first
