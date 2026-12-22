@@ -5410,7 +5410,7 @@ async function resumeProject(last){
   }catch{ toast("I couldn't open that project. Check your connection and try again."); }
 }
 
-const newProductDraft=()=>({ purpose:"", vision:"", revision:"", approved:false, advancedUnlocked:false, brief:"", format:"", pid:null, place:"", words:false, plan:null, hook:0, busy:false, secs:8, wear:undefined, kind:"talk", talk:"one", accent:"", brand:false, hero:null, what:"", shows:null, adding:false, openBrief:false, openMore:false });
+const newProductDraft=()=>({ purpose:"", vision:"", revision:"", approved:false, advancedUnlocked:false, advancedRequested:false, formatOverride:null, brief:"", format:"", pid:null, place:"", words:false, plan:null, hook:0, busy:false, secs:8, wear:undefined, kind:"talk", talk:"one", accent:"", brand:false, hero:null, what:"", shows:null, adding:false, openBrief:false, openMore:false });
 let ugc=newProductDraft();
 const draftKey=(pid,star=scWho?.id)=>JSON.stringify(["product-video-v1",me?.id,star||"",pid]);
 function readDraft(pid){
@@ -5445,7 +5445,7 @@ async function refreshDraftPictures(d){
   if(d.shows) d.shows=d.shows.map(p=>p?.url?p:null);
   if(sbS.mode==="ugc"){ sbDraw(); if(missing) toast("Some pictures could not be restored. Check My creations before making new ones."); }
 }
-function copyProductIntent(target,source){for(const k of ["purpose","vision","brief","format","place","words","wear","what","kind","talk","accent","brand","openBrief","openMore","advancedUnlocked"]) if(k in source) target[k]=source[k];}
+function copyProductIntent(target,source){for(const k of ["purpose","vision","brief","format","place","words","wear","what","kind","talk","accent","brand","openBrief","openMore","advancedUnlocked","advancedRequested","formatOverride"]) if(k in source) target[k]=source[k];}
 function ugcPick(p){
   if(p && ugc.key===draftKey(p.id) && ugc.photo===p.image_path) return;
   saveProductDraft();
@@ -5497,11 +5497,12 @@ function resetVideo(d){
   d.plan=d.hero=d.shows=null; d.planStale=false; d.approved=false; d.hook=0; d.done=false; return true;
 }
 function videoFormat(k){
-  if(k===ugcKindNow()||!resetVideo(ugc)) return;
-  ugc.advancedUnlocked=true;
+  if(k===ugcKindNow()&&ugc.formatOverride===k) return;
+  if(ugc.busy||!resetVideo(ugc)) return;
+  ugc.formatOverride=k; ugc.advancedUnlocked=true; ugc.advancedRequested=true; ugc.openMore=true;
   if(k==="tap"||k==="shots") ugc.kind=k;
   else { ugc.kind="talk"; ugc.talk=k; }
-  sbDraw();
+  saveProductDraft(); sbDraw(); $("pvPrepare")?.scrollIntoView({block:"nearest"});
 }
 function productNext(host){
   if(host.querySelector(".pv-next")) return;
@@ -5522,7 +5523,7 @@ async function ugcCall(body){ const { data } = await sb.auth.getSession(); const
 const UGC_WHAT=[["lips","💄 Lips"],["skin","🧴 Skincare"],["body","🚿 Body"],["hair","💇🏽‍♀️ Hair"],["outfit","👗 Outfit"],["food","🍳 Food & kitchen"],["other","📦 Something else"]];
 // The one-tap scenes that show each kind of product being used.
 const UGC_TAP={ lips:[["lip-combo","💋 Lip Combo","It goes on up close, then the finished lips.",1],["beauty-find","✨ Beauty Find","Bathroom, first try, big smile."]], skin:[["skin-prep","🧴 Skin Prep Glow","Texture up close, then the glow."],["beauty-find","✨ Beauty Find","Bathroom, first try, big smile."]], body:[["everything-shower","🚿 Everything Shower","Foam, soft skin and a robe."],["beauty-find","✨ Beauty Find","Bathroom, first try, big smile."]], hair:[["hair-day","💆🏽‍♀️ Hair Day","Oils, mists, edge control, tools."],["wig-reveal","👑 Wig Reveal","Wigs, bundles and ponytails.",1]], outfit:[["style-it","🧢 Style It","Bags, jewelry, shoes, hats."],["three-ways","👜 Wear It 3 Ways","One piece, three outfits."]], food:[["kitchen-helper","🍳 Kitchen Helper","Tools, cookware, drinks, food."],["stop-scrolling","🛑 Stop Scrolling","Anything you can hold."]], other:[["stop-scrolling","🛑 Stop Scrolling","Anything you can hold."],["secret-find","🤫 My Secret Find","Snacks, gadgets, books."],["quiet-unboxing","📦 Quiet Unboxing","Anything in a package."]] };
-const UGC_KINDS=[["tap","✨ One tap · easiest","A ready-made scene that shows your product being used. No talking."],["show","🎬 Talk + show","15 seconds. Your character talks, and the video cuts to 2 close-ups of the product in use."],["one","🎙️ Talking ad · easy","One 15-second take, talking to the camera the whole time."],["pieces","🧩 Talking ad · in pieces","3 short clips joined: the hook, the benefits, then shop now."],["shots","🎞️ Shot list","5 different shots with the product, like a montage."]];
+const UGC_KINDS=[["tap","Show my product","Choose a ready-made scene showing your product, without talking."],["show","Talk and show my product","15 seconds: your avatar talks while viewers see two close-ups."],["one","Talk to the camera","15 seconds: your avatar speaks directly to the viewer."],["pieces","Tell a story about my product","Three 8-second clips: get attention, explain the product, invite viewers to shop."],["shots","Show it from different angles","Five different shots of your product, put together into a video."]];
 const ugcGuess=(t,wear)=>{ t=String(t||""); return /\b(lip|lips|lipstick|gloss|lipliner)\b/i.test(t)?"lips":/\b(wigs?|hair|bundles?|braid\w*|ponytail|edges?|edge control|shampoo|conditioner|curls?)\b/i.test(t)?"hair":/\b(body|lotion|scrub|shower|bath|soap|deodorant)\b/i.test(t)?"body":/\b(serum|skin\w*|face|facial|cleanser|moisturi[sz]er|sunscreen|toner|mask|collagen|cream|jelly)\b/i.test(t)?"skin":/\b(kitchen|cookware|knife|mug|pan|pot)\b/i.test(t)?"food":wear?"outfit":/\b(food|snacks?|tea|coffee|juice|sauce|spice|seasoning|pan|pot|blender|kitchen|knife|cup|mug|tumbler|cook\w*)\b/i.test(t)?"food":"other"; };
 const ugcKindNow=()=>ugc.kind==="talk"?ugc.talk:ugc.kind;
 // Free, local inspiration. No AI request or image generation is made to show these options.
@@ -5544,12 +5545,22 @@ function pvIdeas(d){
 }
 function pvSuggestedFormat(text){
   const t=String(text||"");
-  if(/\b(no (talking|dialogue|speech|voice[ -]?over)|without (talking|dialogue|speech|voice[ -]?over)|silent|no words)\b/i.test(t)) return {kind:"shots",silent:true};
+  if(/\b(no (talking|dialogue|speech|voice[ -]?over)|without (talking|dialogue|speech|voice[ -]?over)|silent|no words|just show(?: my| the)? product)\b/i.test(t)) return {kind:"shots",silent:true};
   if(/\b(talk\s*\+\s*show|cutaways?|cut[ -]?aways?|two close[ -]?ups|multiple close[ -]?ups)\b/i.test(t)) return {kind:"show"};
   if(/\b(montage|shot list|multi[ -]?shot)\b/i.test(t)) return {kind:"shots"};
-  if(/\b(single take|one take|talking to camera|talking head)\b/i.test(t)) return {kind:"one"};
+  if(/\b(single take|one take|talk(?:ing)? (?:directly )?to (?:the )?camera|talking head)\b/i.test(t)) return {kind:"one"};
+  if(/\b(three clips|3 clips|three parts|3 parts|24.second|in pieces)\b/i.test(t)) return {kind:"pieces"};
   return null;
 }
+function pvRecommendedFormat(d){
+  const vision=[d.vision,d.brief].filter(Boolean).join(" ");
+  const explicit=pvSuggestedFormat(vision);
+  if(explicit)return explicit;
+  if(/\b(demo\w*|routine|review|show how|close[ -]?up|getting.ready|unbox\w*|try.on|show the|show its|show it)\b/i.test(vision))return {kind:"show"};
+  return {kind:"one"};
+}
+function pvChoice(d){return d.formatOverride?{kind:d.formatOverride,silent:d.formatOverride==="shots"&&!!pvSuggestedFormat(d.vision)?.silent}:d.plan?{kind:d.plan.talk||"shots",silent:!!d.plan.silent}:pvRecommendedFormat(d);}
+function pvFormatText(k){return ({tap:"Show my product · ready-made scene",show:"Talk and show my product · 15 seconds with two close-ups",one:"Talk to the camera · 15 seconds",pieces:"Tell a story about my product · three short clips",shots:"Show it from different angles · five shots"})[k]||"Talk to the camera";}
 function pvPlanningBrief(d, change=""){
   const purpose={affiliate:"TikTok Shop affiliate",ugc:"UGC brand deal",own:"Own business",help:"Suggest a suitable approach"}[d.purpose];
   const p=d.plan;
@@ -5661,7 +5672,7 @@ function ugcDraw(box){
   if(!scWho?.sheet_path){ box.append(el("p","tiny","Create or bring in an avatar with a character sheet. Your product draft is kept on this device.")); const create=el("a","btn","Create or import an avatar"); create.href="#builder"; box.append(create); }
   step("3. What’s your idea?");
   const vision=el("textarea"); vision.id="pvVision"; vision.rows=4; vision.maxLength=1800; vision.style.cssText="width:100%;box-sizing:border-box;font:inherit"; vision.placeholder="Example: A friendly 15-second demo at a kitchen counter. Show how I use it and invite viewers to shop."; vision.setAttribute("aria-label","Your video idea"); vision.value=ugc.vision||"";
-  vision.oninput=()=>{ugc.vision=vision.value;for(const c of box.querySelectorAll(".pv-idea"))c.setAttribute("aria-pressed","false");if(ugc.plan){ugc.planStale=true;ugc.approved=false;for(const id of ["ugcPlan","pvReview","pvRevision"])$(id)?.remove();const b=$("pvPrepare");if(b){b.hidden=false;b.textContent="Update my plan · free";}}saveProductDraft();}; box.append(vision);
+  vision.oninput=()=>{ugc.vision=vision.value;const hint=$("pvFormatHint");if(hint)hint.textContent=(ugc.formatOverride?"Your choice: ":"Dramatina suggests: ")+pvFormatText((ugc.formatOverride?pvChoice(ugc):pvRecommendedFormat(ugc)).kind);for(const c of box.querySelectorAll(".pv-idea"))c.setAttribute("aria-pressed","false");if(ugc.plan){ugc.planStale=true;ugc.approved=false;for(const id of ["ugcPlan","pvReview","pvRevision"])$(id)?.remove();const b=$("pvPrepare");if(b){b.hidden=false;b.textContent="Update my plan · free";}}saveProductDraft();}; box.append(vision);
   const ideas=el("div","pv-inspire"), inspire=el("button","chip","Give me 3 ideas"); ideas.hidden=true; inspire.type="button"; inspire.setAttribute("aria-expanded","false"); inspire.onclick=()=>{
     ideas.hidden=!ideas.hidden; inspire.setAttribute("aria-expanded",String(!ideas.hidden)); if(ideas.hidden)return;
     ideas.replaceChildren();
@@ -5672,24 +5683,23 @@ function ugcDraw(box){
   box.append(inspire,ideas,el("p","tiny","Leave it empty for a suggestion, or include campaign or brand instructions in your own words."));
   if(!scWho?.sheet_path) return;
   const invalidate=()=>{if(ugc.plan){ugc.planStale=true;ugc.approved=false;for(const id of ["ugcPlan","pvReview","pvRevision"])$(id)?.remove();const b=$("pvPrepare");if(b){b.hidden=false;b.textContent="Update my plan · free";}}saveProductDraft();};
-  const custom=el("details","ugc-fold"); custom.id="pvAdvanced"; custom.open=!!(ugc.advancedUnlocked&&ugc.openMore); custom.ontoggle=()=>{ugc.openMore=custom.open;if(custom.open)ugc.advancedUnlocked=true;}; custom.append(el("summary",null,"Advanced editing (optional)"),el("b",null,"Campaign goal"),purpose);
+  const custom=el("details","ugc-fold"); custom.id="pvAdvanced"; custom.open=!!(ugc.advancedRequested&&ugc.openMore); custom.ontoggle=()=>{ugc.openMore=custom.open;if(custom.open){ugc.advancedUnlocked=true;ugc.advancedRequested=true;}saveProductDraft();}; custom.append(el("summary",null,"Advanced editing (optional)"),el("b",null,"Campaign goal"),purpose);
   custom.append(el("b",null,"Product category"));
   const wh=el("div","chips sb-chips"); UGC_WHAT.forEach(([k,t])=>{ const b=el("button","chip",t); b.type="button"; b.dataset.what=k; b.setAttribute("aria-pressed",String(ugc.what===k)); b.onclick=()=>{ if(ugc.what===k||!resetVideo(ugc)) return; ugc.what=k; ugc.wear=k==="outfit"; if(ugc.wear&&ugc.kind==="tap") ugc.kind="talk"; ugc.plan=null; ugc.hero=null; ugc.shows=null; sbDraw(); }; wh.append(b); }); custom.append(wh);
   if(ugc.what==="outfit"){ const how=el("div","sb-wear"); how.style.marginTop="8px"; [[true,"👗 Wear it","Clothes, shoes, swimwear"],[false,"🤲 Hold it","Bags, jewelry, anything held"]].forEach(([w,t,sub])=>opt(how,!!ugc.wear===w,t,sub,()=>{ if(!!ugc.wear===w||!resetVideo(ugc)) return; ugc.wear=w; if(w&&ugc.kind==='tap') ugc.kind='talk'; ugc.plan=null; ugc.hero=null; ugc.shows=null; sbDraw(); })); custom.append(how); }
   // 3. The video.
-  custom.append(el("b",null,"Video format"));
-  const kd=el("div","pv-choices"), more=el("details","ugc-fold"), now=ugcKindNow();
-  more.append(el("summary",null,"More formats · clips and shot list"));
-  more.open=["pieces","shots"].includes(now);
+  custom.append(el("b",null,"How should the video look?"));
+  const kd=el("div","pv-choices"), now=pvChoice(ugc).kind;
   const worn=ugc.what==="outfit"&&ugc.wear;
-  const recommendation={lips:"Show the application and the finished look.",skin:"Show the texture and how it goes on.",body:"Show the product in a daily routine.",hair:"Show how to use it, then reveal the result.",food:"Show it in action in the kitchen.",outfit:worn?"Start with a try-on and two detail shots.":"Show how it completes a look."};
-  custom.append(el("p","tiny","Dramatina suggests · "+(recommendation[ugc.what]||"Start with a close look at your product.")));
+  const auto=el("button","chip","Let Dramatina choose");
+  auto.type="button";auto.setAttribute("aria-pressed",String(!ugc.formatOverride));
+  auto.onclick=()=>{if(!ugc.formatOverride||ugc.busy||!resetVideo(ugc))return;ugc.formatOverride=null;ugc.advancedRequested=false;ugc.openMore=false;ugc.kind="talk";ugc.talk="one";saveProductDraft();sbDraw();$("pvPrepare")?.scrollIntoView({block:"nearest"});};
+  custom.append(el("p","tiny","One choice changes how the finished video looks. You’ll review a new plan before creating anything."),auto);
   for(const [k,t,sub] of UGC_KINDS){
     if(k==="tap"&&worn) continue;
-    const label={tap:"Show my product",show:"Talk + show",one:"Talk about my product"}[k]||t;
-    opt(["shots","pieces"].includes(k)?more:kd,now===k,label,sub,()=>videoFormat(k));
+    opt(kd,now===k,t,sub,()=>videoFormat(k));
   }
-  custom.append(kd,more);
+  custom.append(kd,el("p","tiny","Selected: "+pvFormatText(now)));
   if(ugc.kind==="tap"){
     const brief=el("button","chip","📋 I have a brand brief");
     brief.type="button"; brief.onclick=()=>{ ugc.openBrief=true; videoFormat("show"); };
@@ -5722,14 +5732,14 @@ function ugcDraw(box){
   go.onclick=()=>prepare("");
   const prepare=async(change)=>{ if(ugc.busy) return; if(!scWho?.sheet_path || !(myProds||[]).some(p=>p.id===ugc.pid&&p.image_path)){toast("Choose an avatar and a product photo first.");return;} if(ugc.plan&&(ugc.hero||ugc.shows?.some(Boolean))&&!confirm("Update the plan? Your saved pictures stay in My creations, but this plan may need new pictures.")) return; const writing=ugc;
     ugc.busy=true; go.disabled=true; say.setAttribute("aria-live","polite"); say.textContent=ugc.kind==="talk"?"Writing your script… (about 20 seconds)":"Writing your hooks and shots… (about 20 seconds)"; const pid=ugc.pid, kind=ugcKindNow(), what=ugc.what, wear=ugc.wear, intent=JSON.stringify([ugc.vision,ugc.purpose,ugc.brief,ugc.format,ugc.place,ugc.accent,ugc.brand,ugc.words]);
-    const suggested=change?pvSuggestedFormat(change):!ugc.advancedUnlocked&&!ugc.plan?pvSuggestedFormat(ugc.vision):null, nextKind=suggested?.kind||kind, silent=!!(suggested?.silent||(!suggested&&ugc.plan?.silent));
+    const suggested=change?pvSuggestedFormat(change):null, choice=ugc.planStale&&!ugc.formatOverride?pvRecommendedFormat(ugc):pvChoice(ugc), nextKind=suggested?.kind||choice.kind, silent=!!(suggested?suggested.silent:choice.silent);
     const r=await ugcCall({ workflow:"product-v2", facts:ugcFacts(pid), brief:(silent?"No speech or voiceover. All spoken lines must be empty.\n":"")+pvPlanningBrief(ugc,change), format:ugc.format, what, wear:!!wear, product:(ugc.pname||"")+(wear?" (clothing "+(scWho&&isMan(scWho.lock||"")?"he":"she")+" WEARS, not holds)":""), place:ugc.place, star:scWho?scWho.name:"", words:ugc.words, shots:5,
       ...(!["tap","shots"].includes(nextKind)?{ talk:nextKind, man:!!(scWho&&isMan(scWho.lock||"")), accent:ugc.accent, brand_deal:ugc.brand }:{}) }).catch(()=>({error:"I couldn’t reach the script writer. Check your connection, then try the free script again."}));
     writing.busy=false; if(writing!==ugc) return; go.disabled=false; say.textContent=""; if(ugc.pid!==pid || ugcKindNow()!==kind || ugc.what!==what || ugc.wear!==wear || intent!==JSON.stringify([ugc.vision,ugc.purpose,ugc.brief,ugc.format,ugc.place,ugc.accent,ugc.brand,ugc.words])){say.textContent="Your choices changed. Prepare the plan again.";return;} // she changed her mind while it was writing
-    if(!r||!r.ok||!r.plan||(["shots"].includes(nextKind)?!r.plan.shots?.length:!r.plan.clips?.length||r.plan.talk!==nextKind)){ say.textContent=(r&&r.error)||"Couldn't write it. Tap again."; if(!ugc.plan&&!custom.isConnected){ugc.advancedUnlocked=true;box.append(custom);} return; } if(silent){r.plan.silent=true;r.plan.hooks=[];for(const shot of r.plan.shots||[]){shot.line="";shot.action=(shot.action||"Show the product")+". No speech or voiceover.";}}
-    ugc.kind=nextKind==="shots"?"shots":"talk";if(ugc.kind==="talk")ugc.talk=nextKind;
+    if(!r||!r.ok||!r.plan||(["shots"].includes(nextKind)?!r.plan.shots?.length:!r.plan.clips?.length||r.plan.talk!==nextKind)){ say.textContent=/isn.t set up|not configured/i.test(r?.error||"")?"Dramatina’s planner is not available on this test studio yet. Your idea is saved.":"Dramatina couldn’t finish your plan. Your idea is saved. Try again."; return; } if(silent){r.plan.silent=true;r.plan.hooks=[];for(const shot of r.plan.shots||[]){shot.line="";shot.action=(shot.action||"Show the product")+". No speech or voiceover.";}}
+    if(suggested)ugc.formatOverride=null;ugc.kind=nextKind==="shots"?"shots":"talk";if(ugc.kind==="talk")ugc.talk=nextKind;
     ugc.plan=r.plan; ugc.revision=""; ugc.approved=false; ugc.planStale=false; ugc.hook=0; ugc.hero=null; ugc.shows=null; ugc.done=false; ugc.begun=Date.now(); ugc.whole=""; saveProductDraft(); if(sbS.mode!=='ugc') return; sbDraw(); setTimeout(()=>{ const pc=$("pvReview")||$("ugcPlan"); if(pc) pc.scrollIntoView({behavior:"smooth",block:"start"}); },50); };
-  const row=el("div","sb-row"); go.hidden=!!(ugc.plan&&!ugc.planStale); row.append(go,say); box.append(row);
+  const row=el("div","sb-row"); go.hidden=!!(ugc.plan&&!ugc.planStale); row.append(go,say); if(!ugc.plan||ugc.planStale){const hint=el("p","tiny",(ugc.formatOverride?"Your choice: ":"Dramatina suggests: ")+pvFormatText((ugc.planStale&&!ugc.formatOverride?pvRecommendedFormat(ugc):pvChoice(ugc)).kind));hint.id="pvFormatHint";box.append(hint);}box.append(row);
   if(ugc.planStale) box.append(el("p","tiny","Your idea has changed. Update the plan before making pictures or filming."));
   else if(ugc.plan){
     const review=pvPlanSummary(box,ugc), approve=el("button","btn",ugc.approved?"Plan approved ✓":"I love it · Continue to create"); approve.type="button";approve.disabled=!!ugc.approved;
@@ -5739,7 +5749,7 @@ function ugcDraw(box){
     const update=el("button","btn ghost","Update my plan · free");update.type="button";update.onclick=async()=>{if(!change.value.trim()){change.focus();return;}update.disabled=true;await prepare(change.value.trim());update.disabled=false;};revision.append(change,update);box.append(revision);
     if(ugc.approved) (ugc.plan.talk ? ugcTalkDraw(box,ugc) : ugcPlanDraw(box,ugc));
   }
-  if(ugc.plan||ugc.advancedUnlocked||ugc.openBrief||ugc.kind!=="talk"||ugc.talk!=="one"){if(ugc.openBrief&&!ugc.plan)custom.open=true;box.append(custom);}
+  if(ugc.plan||ugc.formatOverride||ugc.openBrief||ugc.advancedRequested){if(ugc.openBrief&&!ugc.plan)custom.open=true;box.append(custom);}
 }
 // 🎙️ The talking ad: the brief, ONE hero picture (fix one thing, don't restart), then the clips from that same picture.
 // Easy = one 15-second take. In pieces = 3 clips of 8 seconds (hook, benefits, call to action), joined here in her browser.

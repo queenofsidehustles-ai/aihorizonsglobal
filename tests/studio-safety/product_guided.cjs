@@ -1,7 +1,7 @@
 // Guided product journey: actual renderer with a small DOM double, no external services.
 const fs=require("node:fs"),vm=require("node:vm"),assert=require("node:assert/strict"),path=require("node:path");
 const html=fs.readFileSync(path.join(__dirname,"../../hq/index.html"),"utf8");
-const source=html.slice(html.indexOf("const ugcKindNow="),html.indexOf("function ugcTalkDraw("));
+const source=html.slice(html.indexOf("function resetVideo("),html.indexOf("function productNext("))+html.slice(html.indexOf("const ugcKindNow="),html.indexOf("function ugcTalkDraw("));
 let root, starts=0, requests=[], rendered=0;
 class E{
  constructor(tag,cl="",text=""){this.tag=tag;this.className=cl||"";this.textContent=text||"";this.children=[];this.style={};this.dataset={};this.attrs={};this.hidden=false;this.classList={add:c=>{this.className+=" "+c}};}
@@ -25,6 +25,7 @@ vm.createContext(ctx);vm.runInContext(source,ctx);ctx.sbDraw=()=>{root=el("div")
 const find=t=>root.walk().find(e=>e.textContent===t), click=async t=>{const e=find(t);assert.ok(e,t);await e.click();};
 (async()=>{
   assert.equal($("pvAdvanced"),null);assert.equal($("pvReview"),null);assert.equal(rendered,0);
+  reject=true;await $("pvPrepare").click();assert.equal($("pvAdvanced"),null);assert.equal($("pvReview"),null);assert.equal(draft.advancedUnlocked,undefined);reject=false;requests=[];
   assert.equal(find("What’s your idea?"),undefined);assert.ok(find("3. What’s your idea?"));assert.ok($("pvPrepare"));
   await click("Give me 3 ideas");assert.equal(root.querySelectorAll(".pv-idea").length,3);
   const card=root.querySelectorAll(".pv-idea")[0];await card.click();assert.equal(card.attrs["aria-pressed"],"true");assert.match(draft.vision,/Perfume/);assert.equal(requests.length,0);
@@ -32,8 +33,8 @@ const find=t=>root.walk().find(e=>e.textContent===t), click=async t=>{const e=fi
   const change=$("pvRevision").querySelector("textarea");change.value="Make it outdoors";change.oninput();await $("pvRevision").querySelector("button").click();assert.match(requests.at(-1).brief,/Make it outdoors/);assert.match(requests.at(-1).brief,/Current plan to revise/);assert.equal(rendered,0);
   await click("I love it · Continue to create");assert.equal(draft.approved,true);assert.equal(rendered,1);assert.equal(starts,0);
   const v=$("pvVision");v.value="Make it silent";v.oninput();assert.equal(draft.approved,false);assert.equal($("pvReview"),null);assert.equal($("pvPrepare").hidden,false);
-  assert.deepEqual(JSON.parse(JSON.stringify(ctx.pvSuggestedFormat("No talking"))),{kind:"shots",silent:true});assert.equal(ctx.pvSuggestedFormat("two close-ups").kind,"show");
+  assert.deepEqual(JSON.parse(JSON.stringify(ctx.pvSuggestedFormat("No talking"))),{kind:"shots",silent:true});assert.equal(ctx.pvSuggestedFormat("two close-ups").kind,"show");assert.equal(ctx.pvSuggestedFormat("talk to the camera").kind,"one");assert.equal(ctx.pvRecommendedFormat({vision:"Show how to apply perfume"}).kind,"show");assert.equal(ctx.pvRecommendedFormat({vision:"Tell the viewer about this bottle"}).kind,"one");
   draft.plan=null;draft.planStale=false;draft.advancedUnlocked=false;ctx.sbDraw();await $("pvPrepare").click();assert.equal(requests.at(-1).talk,undefined);assert.equal(draft.plan.shots[0].line,"");assert.match(draft.plan.shots[0].action,/No speech/);assert.equal(draft.approved,false);
-  reject=true;const rev=$("pvRevision").querySelector("textarea");rev.value="Try a garden";rev.oninput();const prior=draft.plan;await $("pvRevision").querySelector("button").click();assert.equal(draft.plan,prior);assert.equal(starts,0);
+  reject=true;const rev=$("pvRevision").querySelector("textarea");rev.value="Try a garden";rev.oninput();const prior=draft.plan;await $("pvRevision").querySelector("button").click();assert.equal(draft.plan,prior);assert.equal(starts,0);reject=false;ctx.videoFormat("one");assert.equal(draft.formatOverride,"one");assert.equal(draft.plan,null);assert.match($("pvFormatHint").textContent,/Your choice: Talk to the camera/);await $("pvPrepare").click();assert.equal(requests.at(-1).talk,"one");assert.equal(draft.approved,false);await click("Let Dramatina choose");assert.equal(draft.formatOverride,null);assert.equal($("pvAdvanced"),null);assert.match($("pvFormatHint").textContent,/Dramatina suggests: Show it from different angles/);
   console.log("PASS: guided rendering, 3 ideas, no advanced decisions before plan, revision, approval gate, stale plan, format suggestion, silent script, failure preserves plan");
 })().catch(e=>{console.error(e);process.exit(1)});
