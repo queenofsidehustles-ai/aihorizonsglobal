@@ -860,14 +860,14 @@ details.rd-step>summary,details.rd-more>summary{cursor:pointer;min-height:44px;d
 
       <div id="homeDc" hidden>
         <section id="firstExperience" aria-label="Your guided first experience" hidden></section>
-        <!-- First visit: one thing to do. Everything under it is optional. The man in the middle is one file, media/home/hero-man.jpg. -->
+        <!-- First visit: one thing to do. Everything under it is optional. The two portraits are media/home/hero-ann.jpg and hero-man.jpg. -->
         <section class="hm-card hm-arrive" id="homeArrive" hidden>
           <div class="hm-body"><div class="hm-hi"></div>
             <p>Create an avatar, then star them in pictures and videos. You see the cost before anything is made.</p>
             <p class="hm-quiet" id="arriveFree" hidden></p>
             <div class="hm-go"><a class="btn hm-gold" id="arriveMake" href="#builder">Create my avatar</a><a class="btn hm-line" id="arriveBring" href="#builder/bring">Bring in an avatar I have</a></div>
             <p class="hm-quiet">Prefer some help? <button type="button" data-guide>Follow four easy steps</button> or <button type="button" data-tour>watch the tour</button>.</p></div>
-          <div class="hm-cast"><img src="media/home/hero-ann.jpg" alt="Ann, a young woman with a high ponytail in a burgundy leather jacket" width="480" height="760"><img src="media/home/hero-man.jpg" alt="An avatar with a beard in a black suit" width="480" height="760"><img src="media/home/hero-1.jpg" alt="An avatar with silver-streaked hair in an emerald dress" width="480" height="760"></div>
+          <div class="hm-cast"><img src="media/home/hero-ann.jpg" alt="Ann, a young woman with a high ponytail in a burgundy leather jacket" width="480" height="760"><img src="media/home/hero-man.jpg" alt="An avatar with a beard in a black suit" width="480" height="760"></div>
         </section>
         <div class="hm-card home-next" id="homeNext" hidden></div>
         <div id="goalSlot"><div class="goal-ask" id="goalAsk" hidden></div></div>
@@ -8072,7 +8072,7 @@ body.only-dc .hm-arrive #homeHi{font-size:clamp(33px,3.6vw,43px)}
 .hm-arrive .hm-go{flex-direction:column;align-items:stretch;max-width:400px}
 .hm-arrive .hm-gold{min-height:62px;font-size:19px}
 .hm-card .hm-quiet{font-size:15px}.hm-quiet button{background:none;border:0;padding:10px 0;margin:-9px 0;font:inherit;color:#f3dcae;text-decoration:underline;cursor:pointer}
-.hm-cast{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;min-height:500px}
+.hm-cast{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(0,1fr);overflow:hidden;gap:3px;min-height:500px}
 .hm-arrive{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 .hm-cast img,.home-next>img{width:100%;height:100%;object-fit:cover;object-position:50% 18%;display:block;min-width:0}
 .home-next>img{position:absolute;inset:0}.home-next{position:relative}.home-next>.hm-body{min-height:420px;box-sizing:border-box}
