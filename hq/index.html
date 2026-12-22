@@ -7,7 +7,7 @@
 <script>const studioBrand={name:"Dream Cast",title:"Dream Cast Studio"};</script>
 <meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Michroma&family=Sora:wght@400;600;700;800&family=JetBrains+Mono:wght@500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Michroma&family=Playfair+Display:wght@500;600&family=Sora:wght@400;600;700;800&family=JetBrains+Mono:wght@500&display=swap">
 <script>try{if(localStorage.getItem("dc_theme")==="dark")document.documentElement.classList.add("dk")}catch(e){}</script>
 <style>
 /* SOS HQ members site: sci-fi command deck. Left rail, center view, right status column; one column on phones. */
@@ -722,13 +722,12 @@ details.rd-step>summary,details.rd-more>summary{cursor:pointer;min-height:44px;d
 .first-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:0 0 14px;padding:10px 14px;border:1px solid var(--line);border-left:4px solid var(--neon);border-radius:12px;background:var(--panel);color:var(--fg);font-size:15px;line-height:1.4}
 .first-bar[hidden]{display:none}.first-bar span{flex:1 1 220px}.first-bar .btn{min-height:44px;white-space:normal}
 .first-bar.done{border-color:var(--neon);background:rgba(143,26,95,.07)}
-#firstResume{margin:8px 0 14px}
 </style></head><body>
 <script>(function(){ try{ var d=new URLSearchParams(location.search).get("door")||localStorage.getItem("sos_door"); var h=location.hash.slice(1), dcPane=["classroom","cast","builder","scenes","series","story","drops","ready","creations","products","myproducts","viral","dckit"].indexOf(h.split("/")[0])>-1; if(d!=="biz"&&(d!=="both"||dcPane||!h)) document.body.classList.add("lite"); if(d==="dc") document.body.classList.add("only-dc"); }catch(e){ document.body.classList.add("lite"); } })();</script>
 
 <header class="top">
   <div class="brand"><img src="/images/sos-logo.png" alt="SOS: Systems Over Stress"><span class="t">SOS HQ</span></div>
-  <div class="status"><button class="walchip" id="walChip" type="button" hidden title="Your Dream Cast credits">💎 <b id="walBal">0</b> credits</button><span class="hi" id="hiName" hidden></span><span class="pulse"></span><span id="statusText"></span><button class="dktog" id="dkTog" type="button" aria-pressed="false">🌙 Dark</button><button class="linkbtn" id="signOut" type="button" hidden>Sign out</button></div>
+  <div class="status"><button class="walchip" id="walChip" type="button" hidden title="Your Dream Cast credits">💎 <b id="walBal">0</b> credits</button><span class="hi" id="hiName" hidden></span><span class="pulse"></span><span id="statusText"></span><button class="dktog" id="dkTog" type="button" aria-pressed="false">🌙 Dark</button><button class="linkbtn" id="signOut" type="button" hidden>Sign out</button><button class="hp-btn" id="profBtn" type="button" aria-haspopup="dialog" aria-controls="profSheet"><span class="hp-av" id="profAv" aria-hidden="true">★</span><span class="hp-t">Profile</span></button></div>
 </header>
 
 <!-- Sign-in -->
@@ -861,29 +860,35 @@ details.rd-step>summary,details.rd-more>summary{cursor:pointer;min-height:44px;d
 
       <div id="homeDc" hidden>
         <section id="firstExperience" aria-label="Your guided first experience" hidden></section>
-        <div class="home-next" id="homeNext" hidden></div>
-        <div class="doors" id="homeMain">
-          <a class="door dc" href="#ready"><b>✨ Tap &amp; Go videos</b><span>Pick a ready-made moment, like Coffee Run. The outfit, the place and what happens are already written.</span></a>
-          <button type="button" class="door dc" data-product-studio><b>🛍️ Product video</b><span>Your character shows, uses or talks about something you sell or review.</span></button>
-          <a class="door dc" href="#scenes"><b>📸 Make pictures</b><span>Pick a place and see your character in it. Turn it into a video later if you like.</span></a>
+        <!-- First visit: one thing to do. Everything under it is optional. The man in the middle is one file, media/home/hero-man.jpg. -->
+        <section class="hm-card hm-arrive" id="homeArrive" hidden>
+          <div class="hm-body"><div class="hm-hi"></div>
+            <p>Create an avatar, then star them in pictures and videos. You see the cost before anything is made.</p>
+            <p class="hm-quiet" id="arriveFree" hidden></p>
+            <div class="hm-go"><a class="btn hm-gold" id="arriveMake" href="#builder">Create my avatar</a><a class="btn hm-line" id="arriveBring" href="#builder/bring">Bring in an avatar I have</a></div>
+            <p class="hm-quiet">Prefer some help? <button type="button" data-guide>Follow four easy steps</button> or <button type="button" data-tour>watch the tour</button>.</p></div>
+          <div class="hm-cast"><img src="media/home/hero-1.jpg" alt="An avatar with silver-streaked hair in an emerald dress" width="480" height="760"><img src="media/home/hero-man.jpg" alt="An avatar with a beard in a black suit" width="480" height="760"><img src="media/home/hero-3.jpg" alt="An avatar with long golden curls, smiling" width="420" height="665"></div>
+        </section>
+        <div class="hm-card home-next" id="homeNext" hidden></div>
+        <div id="goalSlot"><div class="goal-ask" id="goalAsk" hidden></div></div>
+        <h2 class="hm-h2" id="homeMainT">What would you like to make?</h2>
+        <div class="hm-tiles" id="homeMain">
+          <a class="door dc" id="tileAvatar" href="#builder"><img src="media/home/avatar.jpg" alt="" width="480" height="560"><b>Create an Avatar</b><span>Tap the look you want, or bring in one you already have.</span></a>
+          <a class="door dc" href="#ready"><img src="media/home/tapgo.jpg" alt="" width="480" height="560"><b>Tap &amp; Go</b><span>Pick a ready-made moment. The outfit, place and action are already written.</span></a>
+          <button type="button" class="door dc" data-product-studio><img src="media/home/product.jpg" alt="" width="420" height="490"><b>Product Video</b><span>Show, use or talk about something you sell or review.</span></button>
+          <a class="door dc" href="#scenes"><img src="media/home/pictures.jpg" alt="" width="480" height="560"><b>Make Pictures</b><span>Choose a place and see your avatar in it.</span></a>
         </div>
-        <div class="goal-ask" id="goalAsk" hidden></div>
-        <p class="tiny" id="homeFocus" hidden></p>
-        <details id="homeMore"><summary>More ways to create<small>Characters, outfits, podcasts, mini series, your products and more</small></summary>
-        <div class="doors">
-          <a class="door dc" href="#builder"><b>Make your character</b><span>Tap the look you want. The face stays the same in every picture.</span></a>
-          <a class="door dc" href="#ready/style"><b>👗 Shop the Closet</b><span>Browse outfits, pick a look, and put your character in it.</span></a>
-          <a class="door dc" href="#creations"><b>Make it move</b><span>Open a picture you already made and turn it into a short clip.</span></a>
-          <button type="button" class="door dc" data-create-podcast><b>🎙️ Podcast reel</b><span>Your character talks at a microphone. Start with a topic or your own words.</span></button>
-          <a class="door dc" href="#story"><b>Plan a mini series</b><span>Tap your choices and get the story, the cast and every episode.</span></a>
-          <a class="door dc" href="#myproducts"><b>Bring your own products</b><span>Add photos of what you sell, ready for your next video.</span></a>
-          <a class="door dc" href="#products"><b>🔥 Trends</b><span>See which products are selling now, and save the ones you like.</span></a>
-          <a class="door dc" href="#dckit"><b>Connect ChatGPT &amp; Claude</b><span>Optional. Make pictures in your own ChatGPT. You don't need it to start.</span></a>
+        <details id="homeMore"><summary>More ways to create</summary>
+        <div class="hm-list">
+          <a class="door dc" href="#ready/style"><b>Closet</b><span>Browse outfits and put your avatar in one.</span></a>
+          <a class="door dc" href="#creations"><b>Make a picture move</b><span>Turn a finished picture into a short clip.</span></a>
+          <button type="button" class="door dc" data-create-podcast><b>Podcast reel</b><span>Your avatar talks at a microphone.</span></button>
+          <a class="door dc" href="#story"><b>Mini series</b><span>Plan the story, the cast and every episode.</span></a>
+          <a class="door dc" href="#myproducts"><b>My Products</b><span>Add photos of what you sell.</span></a>
+          <a class="door dc" href="#products"><b>Trends</b><span>See which products are selling now.</span></a>
+          <a class="door dc" href="#dckit"><b>ChatGPT and Claude</b><span>Optional. Make pictures in your own ChatGPT.</span></a>
+          <button type="button" class="door dc" data-setview="both"><b>Build Your AI Team</b><span>Also in your membership. Adds it to your menu.</span></button>
         </div></details>
-        <div id="homeLearn">
-        <button type="button" id="homeWatch" class="first-watch" onclick="firstVideo()">▶ Watch how it works (2 min)</button>
-        <button class="btn ghost" id="firstResume" type="button" hidden>Open the four-step guide</button>
-        </div>
         <details id="homeSetup" hidden><summary>Picture and voice setup</summary><div class="keys-start" id="keysStart">
           <span class="ks-ic" id="keysStartI">🔑</span>
           <div class="ks-txt"><span class="door-k" id="keysStartK">When needed · one-time setup</span><b id="keysStartT">Add your 2 keys</b><span id="keysStartS">Keys let your studio make pictures and voices. It takes about 5 minutes. We show you every tap.</span>
@@ -895,8 +900,6 @@ details.rd-step>summary,details.rd-more>summary{cursor:pointer;min-height:44px;d
           <img src="media/dream-cast-module-1.jpg" alt="" loading="lazy">
           <div><span class="door-k">Learn at your own pace</span><b>13 short lessons with Monica</b><span id="crHomeProg">Optional walkthroughs. Start with character creation; use key setup when the studio asks for it.</span><span class="door-go">Open my Classroom →</span></div>
         </a>
-        <div class="safe-host" data-safe></div>
-        <div class="panel home-bonus"><div><b>Also in your membership: Build Your AI Team</b><p class="tiny" style="margin:4px 0 0">Five AI employees that help run a small business. It's tucked away so your studio stays simple.</p></div><button class="btn ghost" type="button" data-setview="both">Show it in my menu</button></div>
       </div>
 
       <div id="homeBiz" hidden>
@@ -913,7 +916,8 @@ details.rd-step>summary,details.rd-more>summary{cursor:pointer;min-height:44px;d
 
     <!-- CLASSROOM: lessons in modules -->
     <section data-pane="classroom" hidden>
-      <div class="hero"><div class="eyebrow">● Dream Cast · Classroom</div><h1>Your Classroom</h1><p>9 short lessons in 3 modules, plus 4 lessons in 2 optional modules. New here? <a href="#home">Start with the guided experience</a>. In Module 1, watch the character lesson first and use the key lesson only when needed. Tap <b>Mark done</b> to save lesson progress.</p></div>
+      <div class="hero"><div class="eyebrow">● Dream Cast · Classroom</div><h1>Your Classroom</h1><p>9 short lessons in 3 modules, plus 4 lessons in 2 optional modules. In Module 1, watch the character lesson first and use the key lesson only when needed. Tap <b>Mark done</b> to save lesson progress.</p></div>
+      <div class="panel hm-learn"><div><b>New to the studio?</b><p class="tiny" style="margin:4px 0 0">The tour was filmed before the latest changes, so some screens look different now. The four steps are up to date.</p></div><button class="btn" type="button" data-guide id="crGuide">Follow four easy steps</button><button class="btn ghost" type="button" data-tour id="crTour">Watch the 2-minute tour</button></div>
       <div class="cr-prog" id="crProg"></div>
       <div id="crMods" class="cr-grid"></div>
       <div id="crMod" hidden></div>
@@ -2005,16 +2009,16 @@ body.lite .cb .tiny{font-size:13px}
   <aside class="side">
     <div class="panel online"><h3>Online now <span class="badge" id="onCount">0</span></h3><div id="onList" class="on-list"><span class="tiny">Connecting…</span></div></div>
     <div class="panel"><h3>Need help?</h3><p class="tiny" style="margin:0 0 10px">Your AI help assistant answers right away, any time.</p><a class="btn" href="#help" style="display:block;text-align:center;text-decoration:none">Open the Help desk</a></div>
-    <div class="panel"><h3>Your profile</h3>
+    <div class="panel" id="profPanel"><h3>Your profile</h3>
       <p class="tiny" style="margin:0 0 8px"><button class="btn ghost" type="button" data-keys id="profKeys" style="padding:6px 12px;font-size:14px">🔑 My keys (optional)</button> <span id="profKeysSt"></span></p>
       <div class="compose"><input id="myName" type="text" maxlength="40" placeholder="First name"><input id="myBiz" type="text" maxlength="80" placeholder="Business (optional)"><button class="btn ghost" id="saveMe" type="button">Save</button></div></div>
-    <div class="panel"><h3 id="rulesT">The rules</h3><p class="tiny" id="rulesP" style="margin:0">Your team never sends, posts or pays without your yes. Blur private details before posting a brief. Be kind; we're all building.</p></div>
+    <div class="panel" id="rulesPanel"><h3 id="rulesT">The rules</h3><p class="tiny" id="rulesP" style="margin:0">Your team never sends, posts or pays without your yes. Blur private details before posting a brief. Be kind; we're all building.</p></div>
   </aside>
 </div>
 
 <div class="toast" id="toast" hidden role="status"></div>
 
-<script src="home-next.js?v=20261222home2"></script>
+<script src="home-next.js?v=20261222home3"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
 <script>
 // Members' addresses use the live database. Any other address is the test site and uses its own separate test database.
@@ -2159,7 +2163,7 @@ async function ensureMe(){
   greet(); startPresence();
 }
 function myFirst(){ return ($("myName").value||"").trim(); }
-function greet(){ const n=myFirst(); const hi=$("hiName"); hi.textContent = n ? "Hi, "+n+" 👋" : "Welcome 👋"; hi.hidden=false;
+function greet(){ const n=myFirst(); $("profAv").textContent=(n.charAt(0)||"★").toUpperCase(); const hi=$("hiName"); hi.textContent = n ? "Hi, "+n+" 👋" : "Welcome 👋"; hi.hidden=false;
   try{ if(!sessionStorage.getItem("sos_greeted")){ sessionStorage.setItem("sos_greeted","1"); if(curPane!=="home") toast(n ? "Welcome back, "+n+"!" : "Welcome! Add your first name in Your profile."); } }catch(e){} }
 let onChan = null;
 function drawOnline(state){
@@ -2197,6 +2201,8 @@ const VIEWS = ["dc","biz","both"];
 function viewLocal(){ try{ const v=localStorage.getItem("sos_door"); return VIEWS.includes(v) ? v : null; }catch(e){ return null; } }
 // Use the side this browser last used until the profile loads, so the page never flashes the other look.
 if(hqView===null) hqView = viewLocal();
+// The greeting is one heading. On the studio's Home it sits inside the card; everywhere else it stays in the page header.
+function homeHiTo(host){ const h=$("homeHi"), home=document.querySelector("[data-pane=home]>.hero"), to=host||home; if(h.parentElement!==to) to===home ? $("homeEye").after(h) : to.prepend(h); }
 function viewApply(){
   try{ if(VIEWS.includes(hqView)) localStorage.setItem("sos_door", hqView); }catch(e){}
   document.body.classList.toggle("only-dc", hqView==="dc"); document.body.classList.toggle("only-biz", hqView==="biz"); liteApply();
@@ -2210,7 +2216,8 @@ function viewApply(){
   $("homeViewNow").textContent = hqView==="dc" ? "content only" : hqView==="biz" ? "business only" : "both";
   const n=myFirst(), hi=$("homeHi"), sub=$("homeSub");
   { const ey=$("homeEye"); if(ey) ey.textContent = hqView==="dc" ? "● Welcome to your studio" : "● Welcome to your HQ"; }
-  if(hqView==="dc"){ hi.textContent=n ? "Welcome, "+n+"!" : "Welcome to "+studioBrand.name+"!"; sub.textContent="Let's make something today."; }
+  if(hqView!=="dc") homeHiTo(null);
+  if(hqView==="dc"){ if($("homeNext").hidden && $("homeArrive").hidden){ homeHiTo(null); hi.textContent=n ? "Welcome, "+n+"." : "Welcome to your studio."; } sub.textContent="Let's make something today."; }
   else if(hqView==="biz"){ hi.textContent=(n ? n+", let's" : "Let's")+" get your team hired."; sub.textContent="Two steps. Your team checks in here once it's set up."; }
   else if(hqView==="both"){ hi.textContent=(n ? n+", where" : "Where")+" do you want to go?"; sub.textContent="Both sides are in your menu."; }
   else { hi.textContent=(n ? n+", where" : "Where")+" do you want to start?"; sub.textContent="Pick the one you came for. You can add the other any time."; }
@@ -2288,7 +2295,7 @@ const finLoad=()=>finP||(finP=addJs("ready/finish.js").catch(()=>{ finP=null; th
 // Its box on Make pictures. If it can't load, the page works as before.
 function finBox(host,o){ finLoad().then(()=>{ if(host.isConnected) FIN.panel(host,o); },()=>{}); }
 const finSend=async(c,key)=>window.FIN?FIN.send(c,key,"photo"):{};
-const readyAdd=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.async=false; t.src=f+"?v=20261222home2"; t.onload=ok; t.onerror=no; document.head.append(t); });
+const readyAdd=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.async=false; t.src=f+"?v=20261222home3"; t.onload=ok; t.onerror=no; document.head.append(t); });
 function readyLoad(){
   // Download together, execute in dependency order.
   if(!readyP) readyP=Promise.all([finLoad(),...["data","trailers","trailer","closet","looks","sketch","stylist","ready"].map(name=>readyAdd("ready/"+name+".js"))]);
@@ -5352,11 +5359,11 @@ function rememberProject(data){
 }
 function rememberPodcast(){
   if(!window.pod || pod.done || !pod.star || pod.star!==scWho?.id || pod.owner!==me?.id) return;
-  const {way,topic,own,kind,takes,set,setText,wear,accent,feel,words,plan,hook,star}=pod;
+  const {way,topic,own,kind,takes,set,setText,wear,accent,feel,words,plan,hook,star,begun}=pod;
   if(!topic&&!own&&!plan) return;
   rememberProject({mode:"podcast",label:"Podcast · "+scWho.name,star,
     picture:pod.hero?.shoot_id?{shoot_id:pod.hero.shoot_id,job:pod.hero.job}:null,
-    draft:{way,topic,own,kind,takes,set,setText,wear,accent,feel,words,plan,hook}});
+    draft:{way,topic,own,kind,takes,set,setText,wear,accent,feel,words,plan,hook,begun}});
 }
 for(const event of ["input","change","click"]) document.addEventListener(event,e=>{
   if(sbS.mode==="podcast"&&e.target.closest?.("#sbBox")) queueMicrotask(rememberPodcast);
@@ -5608,7 +5615,7 @@ function ugcDraw(box){
     const r=await ugcCall({ brief:ugc.brief, format:ugc.format, what, wear:!!wear, product:(ugc.pname||"")+(wear?" (clothing "+(scWho&&isMan(scWho.lock||"")?"he":"she")+" WEARS, not holds)":""), place:ugc.place, star:scWho?scWho.name:"", words:ugc.words, shots:5,
       ...(ugc.kind==="talk"?{ talk:ugc.talk, man:!!(scWho&&isMan(scWho.lock||"")), accent:ugc.accent, brand_deal:ugc.brand }:{}) }).catch(()=>({error:"I couldn’t reach the script writer. Check your connection, then try the free script again."}));
     writing.busy=false; if(writing!==ugc) return; go.disabled=false; say.textContent=""; if(ugc.pid!==pid || ugcKindNow()!==kind || ugc.what!==what || ugc.wear!==wear) return; // she changed her mind while it was writing
-    if(!r||!r.ok){ mkErr((r&&r.error)||"Couldn't write it. Tap again."); return; } ugc.plan=r.plan; ugc.hook=0; ugc.hero=null; ugc.shows=null; ugc.done=false; ugc.whole=""; saveProductDraft(); if(sbS.mode!=='ugc') return; sbDraw(); setTimeout(()=>{ const pc=$("ugcPlan"); if(pc) pc.scrollIntoView({behavior:"smooth",block:"start"}); },50); };
+    if(!r||!r.ok){ mkErr((r&&r.error)||"Couldn't write it. Tap again."); return; } ugc.plan=r.plan; ugc.hook=0; ugc.hero=null; ugc.shows=null; ugc.done=false; ugc.begun=Date.now(); ugc.whole=""; saveProductDraft(); if(sbS.mode!=='ugc') return; sbDraw(); setTimeout(()=>{ const pc=$("ugcPlan"); if(pc) pc.scrollIntoView({behavior:"smooth",block:"start"}); },50); };
   const row=el("div","sb-row"); row.append(go, say); box.append(row);
   if(ugc.plan) (ugc.plan.talk ? ugcTalkDraw(box,ugc) : ugcPlanDraw(box,ugc));
 }
@@ -7256,18 +7263,18 @@ async function homeLook(last, uid){
     if(j.status==="working") return j.made_at || Date.now()-Date.parse(j.created_at)>900000 ? "hold" : "making"; return j.result_path && await shootUrl(j.result_path) ? "ready" : "hold"; }));
   return ["making","hold","need"].find(k=>st.includes(k))||"ready";
 }
-// One optional question, one tap: what she wants to make content for. Asked after her first finished picture or video, never before.
+// One optional question, one tap: what she wants to make content for. Asked on her first visit only; after that it lives in her Profile.
 // Her answer is a hint, not a label: what she makes lately always counts more, and she can change it any time.
 const GOALS=[["business","🏪","A business","Mine, or one I know"],["brands","🤝","Brands","Product videos (UGC)"],["page","📱","My own page","A character, a series or affiliate"],["unsure","🤔","I'm not sure yet","That's okay. Tell us!"]];
 const goalOffKey=()=>"dc_goal_off_"+(me&&me.id||"");
-function goalShow(f, made){
+function goalShow(f, first){
   const box=$("goalAsk"), foc=$("homeFocus"); if(!box||!foc) return; if(box.dataset.open) return;
   let off=false; try{ off=!!localStorage.getItem(goalOffKey()); }catch(e){}
   foc.hidden=true; foc.replaceChildren();
   if(f.goal===null){ box.hidden=true; return; }                       // couldn't look, or no table: ask nothing
-  if(!f.goal){ if(made>0 && !off){ if(!box.children.length) goalDraw(false); box.hidden=false; } else { box.hidden=true; box.replaceChildren(); if(made>0){ const b=el("button",null,"Choose my focus (optional)"); b.type="button"; b.onclick=()=>goalDraw(true); foc.append(b); foc.hidden=false; } } return; }
-  box.hidden=true; box.replaceChildren(); const g=GOALS.find(x=>x[0]===f.goal), b=el("button",null,"Change my focus"); b.type="button"; b.id="goalChange"; b.onclick=()=>goalDraw(true,f.goal);
-  foc.append("Your focus: "+(g?g[2]:"not set")+" · ",b); foc.hidden=false;
+  const g=GOALS.find(x=>x[0]===f.goal), b=el("button",null,g?"Change my focus":"Choose my focus (optional)"); b.type="button"; b.id="goalChange"; b.onclick=()=>goalDraw(true,f.goal||undefined);
+  foc.append(el("b",null,"My focus"),el("span",null,g?g[2]:"Not chosen"),b); foc.hidden=false;          // in her Profile, any time
+  if(first && !f.goal && !off){ if(!box.children.length) goalDraw(false); box.hidden=false; } else { box.hidden=true; box.replaceChildren(); }
 }
 function goalDraw(open, now){
   const box=$("goalAsk"); box.replaceChildren(); if(open){ box.dataset.open="1"; $("homeFocus").hidden=true; }
@@ -7278,9 +7285,10 @@ function goalDraw(open, now){
       // Already answered on another device: her newest tap is the one that counts.
       const again=error&&error.code==="23505" ? (await sb.from("member_goals").update({ ...row, updated_at:new Date().toISOString() }).eq("user_id", me.id)).error : error;
       if(again){ all.forEach(x=>x.disabled=false); toast("Couldn't save that. Tap again."); return; } goalMore(t); homeNext(); }; opts.append(b); });
-  const no=el("button","hn-hide",now?"Keep "+(GOALS.find(x=>x[0]===now)||[0,0,"it"])[2]:"Not now"); no.type="button"; no.style.alignSelf="flex-start";
+  const no=el("button","hn-hide",now?"Keep "+(GOALS.find(x=>x[0]===now)||[0,0,"it"])[2]:open?"Not now":"Skip"); no.type="button"; no.style.alignSelf="flex-start";
   no.onclick=()=>{ if(!now) try{ localStorage.setItem(goalOffKey(),"1"); }catch(e){} delete box.dataset.open; box.hidden=true; box.replaceChildren(); homeNext(); };
-  box.append(el("span","door-k","Optional · 1 tap"), el("b","hn-t","What do you want to make content for?"), el("span",null,"It helps me suggest what to make next. You can change it any time."), opts, no); box.hidden=false;
+  const head=el("div","goal-head"); head.append(el("b","hn-t","What is your content for?"), el("span",null,now||open?"It helps Dramatina suggest what to make next.":"Optional. It helps Dramatina suggest ideas. You can change it in your Profile."));
+  opts.append(no); box.append(head, opts); box.hidden=false;
 }
 function goalMore(t){
   const box=$("goalAsk"), ta=el("textarea"), row=el("div","row"), send=el("button","btn","Send"), no=el("button","btn ghost","No thanks"), close=()=>{ delete box.dataset.open; box.hidden=true; box.replaceChildren(); homeNext(); };
@@ -7320,14 +7328,17 @@ function firstVideo(){
   const x=el("button","fv-x","✕"); x.type="button"; x.setAttribute("aria-label","Close the video"); h.append(x);
   const v=document.createElement("video"); v.controls=true; v.playsInline=true; v.preload="metadata"; v.src="media/first-video.mp4"; v.poster="media/first-video.jpg";
   const go=el("button","btn","Got it, let's start →"); go.type="button";
-  const foot=el("div","fv-foot"); foot.append(el("span","tiny","Watch again any time: tap Dramatina, or ▶ Watch how on Home."),go);
+  const foot=el("div","fv-foot"); foot.append(el("span","tiny","Some screens look different now. Watch again any time in your Classroom."),go);
   box.append(h,v,foot); wrap.append(box); document.body.append(wrap);
   const close=()=>{ try{v.pause();}catch(e){} wrap.remove(); document.removeEventListener("keydown",esc); try{ back&&back.focus&&back.focus(); }catch(e){} };
   const esc=e=>{ if(e.key==="Escape") close(); }; document.addEventListener("keydown",esc);
   x.onclick=close; go.onclick=close; wrap.onclick=e=>{ if(e.target===wrap) close(); }; go.focus();
 }
 window.firstVideo=firstVideo;
-function firstOn(){ return !!(me && hqView==="dc" && firstRead(me.id,"mode")==="active"); }
+// She asked for the four steps, from Home or the Classroom.
+function firstStart(){ if(!me) return; firstWrite(me.id,"mode","active"); firstWrite(me.id,"chosen","1"); if(curPane==="home") homeNext(); else location.hash="#home"; }
+document.addEventListener("click",e=>{ if(e.target.closest?.("[data-tour]")) firstVideo(); else if(e.target.closest?.("[data-guide]")) firstStart(); });
+function firstOn(){ return !!(me && hqView==="dc" && firstRead(me.id,"mode")==="active" && firstRead(me.id,"chosen")==="1"); }
 window.firstGuideOn=firstOn;
 // What she can make right now: "key" (her own kie.ai key, she sees the price first), "checking" (we don't know yet: promise
 // nothing), "free" (free starter pictures left), "none" (no free pictures: she needs her key).
@@ -7340,37 +7351,27 @@ function firstFreeTxt(){ const k=firstKeyState();
   if(k==="free") return "🎁 "+freeP.left+" free picture"+(freeP.left===1?"":"s")+" left. Your face, your character sheet and your first scene each use one. Videos aren't free: they use your own kie.ai key.";
   if(k==="none") return (freeP.on?"Your free pictures are all used 🎉 ":"")+"Pictures and videos use your own kie.ai key, and you pay kie.ai directly. Set it up once (it stays on this device) and I'll show you every tap.";
   return ""; }
-function firstFreeDraw(){ const f=$("firstFree"); if(f){ const t=firstFreeTxt(); f.textContent=t; f.hidden=!t; }
+function firstFreeDraw(){ { const a=$("arriveFree"), on=firstKeyState()==="free"; if(a){ a.hidden=!on; a.textContent=on?freeP.left+" free picture"+(freeP.left===1?"":"s")+" to start. Your avatar's face, its sheet and your first scene each use one. Videos aren't free.":""; } } const f=$("firstFree"); if(f){ const t=firstFreeTxt(); f.textContent=t; f.hidden=!t; }
   const out=$("firstExperience"); if(out && !out.hidden && curPane==="home" && firstShownKey!==null && firstShownKey!==firstKeyState()){ firstShownKey=null; homeNext(); } }
 function firstNeedKey(){ return firstKeyState()==="none"; }
 async function firstGuide(seq, facts){
-  const wrap=$("homeDc"), out=$("firstExperience"), resume=$("firstResume");
-  if(!wrap||!out||!resume||!me||hqView!=="dc"||curPane!=="home") return false;
+  const wrap=$("homeDc"), out=$("firstExperience");
+  if(!wrap||!out||!me||hqView!=="dc"||curPane!=="home") return false;
   const uid=me.id, valid=()=>me&&me.id===uid&&seq===homeSeq&&curPane==="home"&&hqView==="dc";
   let mode=firstRead(uid,"mode");
   const btn=(label,fn,secondary=false)=>{ const b=el("button","btn"+(secondary?" ghost":""),label); b.type="button";b.onclick=fn;return b; };
   const keyBtn=(secondary)=>btn("🔑 Set up my picture key (one time)",()=>keysOpen(()=>{ keysState(); homeNext(); },"kie"),secondary);
-  const show=on=>{wrap.classList.toggle("first-active",on);out.hidden=!on;resume.hidden=on;};
-  // chosen: she asked for the guide herself, so it stays until she leaves it.
-  resume.onclick=()=>{firstWrite(uid,"mode","active");firstWrite(uid,"chosen","1");homeNext();};
+  const show=on=>{wrap.classList.toggle("first-active",on);out.hidden=!on;if(on) homeHiTo(null);};
   const leave=()=>{firstWrite(uid,"mode","studio");firstWrite(uid,"chosen","");show(false);viewApply();homeNext();};
-  if(mode==="studio"||mode==="done"){show(false);return false;}
-  let chars=cbChars; const kept=chars.filter(c=>c.status!=="draft"&&c.sheet_path);
-  // A likely beginner sees the card while we look. Anyone else keeps her normal Home in the meantime.
-  if(mode==="active"||!kept.length){ show(true); out.replaceChildren(el("h2",null,"Let's make your first creation"),el("p","muted","Checking your saved progress…")); }
+  // Help when she wants it: the guide opens only when she asks (firstStart), and stays until she leaves it.
+  if(mode!=="active"||firstRead(uid,"chosen")!=="1"){show(false);return false;}
+  let chars=cbChars;
+  { show(true); out.replaceChildren(el("h2",null,"Let's make your first creation"),el("p","muted","Checking your saved progress…")); }
   const f=await facts; let rows=null; if(f && f.shoots && f.chars){ rows=firstWork(f.shoots,f.plans); chars=f.chars; } // fresh: a sheet may have finished while she was away
   if(!valid()) return true;
   if(rows===null){ show(false); return false; } // either lookup failed: her normal Home, never an error page or a wrong step. The resume button stays.
-  if(!mode){
-    // Only someone with nothing saved yet starts in the guide. Anyone else has been here before: her normal Home already
-    // shows her next step, and the guide is one tap away. We never guess what she knows.
-    if(f.shoots.length || rows.length || chars.some(c=>c.status!=="draft"&&c.sheet_path)){ show(false); return false; }
-    firstWrite(uid,"mode","active"); mode="active";
-  }
   const state=firstProgress(chars,rows,firstRead(uid,"character"),firstRead(uid,"saved"));
   const {c,picture,video,step:progress}=state;
-  // Two finished pictures and no video: she's making pictures, and that's a fine thing to make. The guide steps aside unless she asked for it.
-  if(progress===2 && firstRead(uid,"chosen")!=="1" && rows.filter(x=>x.character_id===c.id).length>=2){ firstWrite(uid,"mode","studio"); show(false); return false; }
   const busy=HOME_NEXT.busy(f,Date.now()); if(busy){ clearTimeout(homePoll); homePoll=setTimeout(()=>{ if(curPane==="home") homeNext(); },12000); }
   if(c) firstWrite(uid,"character",c.id);
   firstLast={uid,step:progress}; firstShownKey=firstKeyState();
@@ -7456,7 +7457,6 @@ async function firstGuide(seq, facts){
     say("4 of 4 steps complete! Now explore the studio and decide what you want to make next.");
     actions.append(btn("Open my creative studio →",()=>{firstWrite(uid,"mode","done");show(false);viewApply();homeNext();}));
   }
-  if(progress<4 && firstRead(uid,"intro")!=="seen"){ firstWrite(uid,"intro","seen"); setTimeout(()=>{ if(firstOn() && curPane==="home") firstVideo(); },400); }
     top.append(actions);
     out.append(top);
     const foot=el("div","guide-footer");
@@ -7521,18 +7521,20 @@ async function homeFactsGet(uid){
   // Her Tap & Go look lives on this device. The records say how far it really got.
   let tap=null; const last=local("dc_last_"+uid), lc=last&&(chars||[]).find(c=>c.id===last.c&&c.sheet_path&&!isToon(c.lock));
   if(last&&lc){ const mix=local("dc_ready_"+uid+"_"+last.c+"_"+last.m)||{}, outfit=(lc.man?"His":"Her")+" outfit", look=await homeLook(last,uid);
-    const ids=(mix.looks||[]).map(l=>l.job).filter(Boolean), started=(jobs||[]).filter(j=>j.status==="working"&&ids.includes(j.id)).map(j=>Date.parse(j.created_at)).sort((a,b)=>b-a)[0];
+    const ids=(mix.looks||[]).map(l=>l.job).filter(Boolean), times=(jobs||[]).filter(j=>j.status==="working"&&ids.includes(j.id)).map(j=>Date.parse(j.created_at)), good=times.filter(Number.isFinite), started=times.length?(good.length?Math.max(...good):NaN):undefined; // NaN: a job is there, but its start time can't be read
     tap={ ...last, look, started, done:!!mix.filmed || (jobs||[]).some(j=>j.mode==="ready"&&j.status==="done"&&j.character_id===last.c&&j.changes===last.m&&Date.parse(j.updated_at)>last.at),
       say:{ hold:outfit+" is kept, but we can't show it just now. One tap gets it back, at no cost.", need:"You started this one. Next, make the outfit.", ready:outfit+" is ready. You can film it, or change anything first." }[look], btn:{ hold:"Get my look back →", need:"Finish my video →", ready:"Continue my video →" }[look] }; }
   // What would finish this draft: a video filmed from its own picture, or its own multi-shot video.
   let plan=lastProject(); if(plan){ const d=plan.mode==="ugc"?local(draftKey(plan.id,plan.star)):null, P=d?d.plan:plan.draft&&plan.draft.plan;
-    plan={ ...plan, hero:d?d.hero&&d.hero.shoot_id:plan.picture&&plan.picture.shoot_id, single:!!P&&(d?!!P.talk&&!/^(show|pieces)$/.test(P.talk):(P.takes||[]).length===1), whole:d&&d.whole||"" }; }
+    plan={ ...plan, hero:d?d.hero&&d.hero.shoot_id:plan.picture&&plan.picture.shoot_id, single:!!P&&(d?!!P.talk&&!/^(show|pieces)$/.test(P.talk):(P.takes||[]).length===1), whole:d&&d.whole||"", begun:d?d.begun:plan.draft&&plan.draft.begun }; }
   return { chars, shoots, plans, jobs, products, series, scenes, storyJobs, wholes, tap, plan:plan&&["ugc","podcast"].includes(plan.mode)?plan:null, goal:await goal, hidden:local("dc_home_hide_"+uid)||{} };
 }
 // Where each answer leads. Nothing here starts a picture or a video, or spends anything.
 function homeGo(a, f){
   if(!a) return; if(a.go==="hash") location.hash=a.to;
   else if(a.go==="cast") castGo(a.id);
+  // That exact saved picture, with its video choices open. She still picks one, sees the cost and says yes before anything is made.
+  else if(a.go==="move"){ if(a.who && ((f&&f.chars)||cbChars).some(c=>c.id===a.who)) castGo(a.who,{ move:a.id, quick:true }); else goCreation(a.id); }
   else if(a.go==="ready"){ if(a.c && a.m) readyWith(a.c,a.m); else location.hash="#ready"; }
   else if(a.go==="plan"){ const p=lastProject(); if(p) resumeProject(p); else homeNext(); }
   else if(a.go==="podcast") podOpen(scWho?.id);
@@ -7548,20 +7550,54 @@ function homeHide(key, at, where, on){
   if(on) toast("Hidden. It's still saved in "+where+".",["Undo",()=>homeHide(key,at,where,false)]); homeNext();
 }
 const planHidden=p=>{ try{ return (JSON.parse(localStorage.getItem("dc_home_hide_"+me.id)||"{}")||{})["plan:"+p.mode+":"+(p.id||"")+":"+p.star]>=p.at; }catch(e){ return false; } };
+// Her own work as the picture on the card. Only pictures she already has; one of ours stands in until it loads, or if it can't.
+async function homePic(im, r, f){
+  const star=f.chars.find(c=>c.id===(r.act&&(r.act.id||r.act.c)))||f.chars.find(c=>c.sheet_path&&c.status!=="draft"&&!c.toon), shot=id=>id&&(f.shoots.find(x=>x.id===id)||{}).picture_path, prod=id=>id&&((f.products||[]).find(p=>p.id===id)||{}).image_path;
+  const path = r.shoot ? shot(r.shoot) : r.id==="plan" ? shot(f.plan&&f.plan.hero)||prod(f.plan&&f.plan.id)||(star&&star.face_path) : r.id==="product" ? prod(r.act.id) : r.id==="character" ? null : star&&star.face_path;
+  if(!path) return; let u=null; try{ u=await shootUrl(path); }catch(e){} if(!u||!im.isConnected) return;
+  const t=new Image(); t.onload=()=>{ if(im.isConnected){ im.src=u; im.alt=r.shoot?"Your last picture":star&&path===star.face_path?star.name:"From your project"; } }; t.src=u;
+}
+// First visit = nothing saved here from an earlier visit. It lasts until she closes the tab.
+function homeFirstVisit(uid){ const k="dc_arrive_"+uid; try{ if(sessionStorage.getItem(k)) return true; if(firstRead(uid,"arrive")||firstRead(uid,"mode")||firstRead(uid,"intro")) return false; firstWrite(uid,"arrive","1"); sessionStorage.setItem(k,"1"); return true; }catch(e){ return !firstRead(uid,"arrive"); } }
 async function homeNext(){
-  const box=$("homeNext"), my=++homeSeq; clearTimeout(homePoll); if(!box || !me) return; if(hqView!=="dc" || !cbReady){ return; }
+  const box=$("homeNext"), arrive=$("homeArrive"), my=++homeSeq; clearTimeout(homePoll); if(!box || !me || hqView!=="dc") return;
+  // Hold the card's place while her work loads, so nothing jumps under her finger.
+  if(curPane==="home" && box.hidden && arrive.hidden && !firstOn()){ const b=el("div","hm-body"), h=el("div","hm-hi"), p=el("p",null,"Getting your studio ready…"), im=el("img"); im.src="media/home/start.jpg"; im.alt=""; p.setAttribute("role","status"); homeHiTo(h); b.append(h,p); box.dataset.rec="wait"; box.replaceChildren(b,im); box.hidden=false; }
+  if(!cbReady) return;
   const uid=me.id, facts=homeFacts(uid), stale=()=>my!==homeSeq || curPane!=="home" || !me || me.id!==uid || hqView!=="dc";
   const guided=await firstGuide(my,facts), f=await facts; if(stale()) return; // a newer draw has taken over
-  const r=HOME_NEXT.pick(f,Date.now()); if(f) goalShow(f, r.made||0); if(guided) return;
-  { const n=myFirst(); $("homeHi").textContent=(n?n+", what":"What")+" would you like to make today?"; $("homeSub").textContent=""; }
+  const r=HOME_NEXT.pick(f,Date.now()), n=myFirst(), hey=t=>{ $("homeHi").textContent=n?t+", "+n+".":t+"."; $("homeSub").textContent=""; };
+  const first=!!f && r.id==="character" && !r.made && !f.shoots.length && homeFirstVisit(uid);
+  if(f) goalShow(f, first&&!guided); $("homeDc").classList.toggle("arriving",first&&!guided); $("homeMainT").textContent=first?"Or look around first":"What would you like to make?";
+  if(guided){ box.hidden=arrive.hidden=true; return; }
   if(r.id==="busy") homePoll=setTimeout(()=>{ if(curPane==="home") homeNext(); },12000);
-  const go=()=>homeGo(r.act,f); homeRecSet({ ...r, run:go }); box.replaceChildren(); box.dataset.rec=r.id;
-  if(r.id==="unknown"){ box.hidden=true; return; } // no claim about her work: just her normal Home
-  const btn=(t,fn,gh)=>{ const b=el("button","btn"+(gh?" ghost":""),t); b.type="button"; b.onclick=fn; return b; }, row=el("div","row"), main=btn(r.btn,go); main.id="homeGo"; row.append(main);
-  if(r.alt) row.append(btn(r.alt.btn,()=>homeGo(r.alt.act,f),true));
+  const go=()=>homeGo(r.act,f); homeRecSet({ ...r, run:go }); box.dataset.rec=r.id;
+  if(first){ hey("Welcome to your studio"); homeHiTo(arrive.querySelector(".hm-hi")); arrive.hidden=false; firstFreeDraw(); box.hidden=true; box.replaceChildren(); return; }
+  arrive.hidden=true;
+  if(r.id==="unknown"){ homeHiTo(null); hey("Welcome"); box.hidden=true; box.replaceChildren(); return; } // no claim about her work: just her normal Home
+  const btn=(t,fn,gh)=>{ const b=el("button","btn "+(gh?"hm-line":"hm-gold"),t); b.type="button"; b.onclick=fn; return b; }, row=el("div","hm-go"), main=btn(r.btn.replace(/ →$/,""),go); main.id="homeGo"; row.append(main);
+  if(r.alt){ const b=btn(r.alt.btn,()=>homeGo(r.alt.act,f),true); b.id="homeAlt"; row.append(b); }
   if(r.hide){ const h=el("button","hn-hide","Hide this suggestion"); h.type="button"; h.onclick=()=>homeHide(r.key,r.at,r.where,true); row.append(h); }
-  box.append(el("span","door-k","🎬 Dramatina suggests · "+r.k), el("b","hn-t",r.title), el("span",null,r.text), row); box.hidden=false;
+  const star=r.id==="first"&&f.chars.find(c=>c.id===r.act.id), body=el("div","hm-body"), hi=el("div","hm-hi"), rec=el("div","hm-rec"), im=el("img"); im.src="media/home/start.jpg"; im.alt=""; im.width=720; im.height=760;
+  hey(star?star.name+" is ready":r.id==="character"?"Good to see you again":r.made===1&&r.id==="more"?"Your first picture is ready":"Welcome back");
+  rec.append(el("span","door-k","Dramatina suggests"), el("b","hn-t",r.title), el("span",null,r.text), row); body.append(hi,rec); homeHiTo(hi); box.replaceChildren(body,im); box.hidden=false; homePic(im,r,f);
 }
+// Profile: the same boxes the other pages keep in their side column. They move into the sheet while it's open, and go back after.
+document.addEventListener("DOMContentLoaded",()=>{
+  const sheet=$("profSheet"), side=document.querySelector("#app .side"), put=[["profPanel","profSlot"],["rulesPanel","profRules"]]; let back=null;
+  function open(){
+    if(sheet.open) return; back=put.map(([id])=>[$(id),$(id).nextSibling]); put.forEach(([id,to])=>$(to).append($(id)));
+    $("profFocus").append($("goalAsk")); $("goalAsk").hidden=true;
+    const w=$("walChip"), c=$("profCredits"); c.hidden=w.hidden; c.textContent=$("walBal").textContent+" credits · Add or see activity";
+    const dark=()=>{ $("profDark").textContent=document.documentElement.classList.contains("dk")?"Turn off dark mode":"Turn on dark mode"; }; dark(); $("profDark").onclick=()=>{ $("dkTog").click(); dark(); };
+    sheet.append($("toast")); sheet.showModal(); sheet.scrollTop=0;
+  }
+  sheet.addEventListener("close",()=>{ [...(back||[])].reverse().forEach(([e,next])=>side.insertBefore(e,next)); back=null; document.body.append($("toast")); const g=$("goalAsk"); delete g.dataset.open; g.hidden=true; g.replaceChildren(); $("goalSlot").append(g); if(curPane==="home") homeNext(); });
+  $("profX").onclick=()=>sheet.close(); sheet.addEventListener("click",e=>{ if(e.target===sheet || e.target.closest("[data-keys]")) sheet.close(); });
+  $("profCredits").onclick=()=>{ sheet.close(); $("walChip").click(); }; $("profOut").onclick=()=>{ sheet.close(); $("signOut").click(); };
+  window.addEventListener("hashchange",()=>{ if(sheet.open) sheet.close(); });
+  document.addEventListener("click",e=>{ if(e.target.closest?.("#profBtn,[data-profile]")) setTimeout(open); });
+});
 function cbDrawHome(){ if(curPane==="home") homeNext(); const w=cbHomeWho(); document.querySelectorAll(".cbHomeName").forEach(e=>e.textContent=w.name); cbDrawUpd(); }
 let cbUpdId = null;
 function cbDrawUpd(){ const box=$("cbUpdWho"); if(!box) return; box.innerHTML=""; if(!cbChars.length){ box.append(el("span","tiny","Tap ✨ Create first.")); return; } if(!cbChars.some(c=>c.id===cbUpdId)) cbUpdId = (cbWho&&cbWho.id) || cbChars[cbChars.length-1].id; castPick(box, { list:cbChars, cur:cbChars.find(c=>c.id===cbUpdId), onpick:c=>{ cbUpdId=c.id; cbDrawUpd(); } }); }
@@ -8012,6 +8048,124 @@ boot();
   if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",init); else init();
 })();
 </script>
+<style id="homeCss">
+/* Home, Dec 22 2026: a calm studio. One heading, one gold button, four picture choices. */
+.hp-btn{display:none}
+.hm-h2{font:600 28px/1.25 "Playfair Display",Georgia,serif;margin:36px 0 16px;color:var(--fg)}
+.hm-learn{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-bottom:14px}.hm-learn>div{flex:1 1 260px}
+[data-pane=home]>.hero:not(:has(#homeHi)){display:none}
+body.only-dc [data-pane=home]{max-width:none}
+body.only-dc [data-pane=home]>.hero #homeHi{font:500 clamp(30px,4vw,44px)/1.15 "Playfair Display",Georgia,serif}
+.hm-card{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,40%);border:0!important;border-radius:26px;overflow:hidden;background:#2b0f2e!important;color:#fff;margin:0;padding:0!important;gap:0!important;box-shadow:0 18px 40px rgba(43,15,46,.22)}
+.hm-card[hidden]{display:none!important}
+.hm-body{padding:clamp(22px,4vw,46px);display:flex;flex-direction:column;justify-content:center;gap:20px;min-width:0}
+body.only-dc .hm-card #homeHi{font:500 clamp(33px,3.9vw,48px)/1.13 "Playfair Display",Georgia,serif;color:#fff!important;margin:0;letter-spacing:0;overflow-wrap:break-word;text-wrap:balance}
+body.only-dc .hm-arrive #homeHi{font-size:clamp(33px,3.6vw,43px)}
+.hm-card :is(h1,b),.hm-h2,#homeDc .hm-tiles b{letter-spacing:0!important}.hm-card p{margin:0;font-size:17px;line-height:1.6;color:#ecdfea}
+.hm-go{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:6px}
+.hm-card .btn{min-height:54px;padding:12px 28px;border-radius:27px;font:600 17px/1.25 Sora,system-ui,sans-serif;display:inline-flex;align-items:center;justify-content:center;text-align:center;text-decoration:none;box-shadow:none;white-space:normal}
+.hm-card .hm-gold,html.dk body.lite .hm-card .hm-gold{background:#e6c37e!important;color:#2b0f2e!important;border:0!important}.hm-card .hm-gold:hover{background:#f0d49a}
+.hm-card .hm-line,html.dk body.lite .hm-card .hm-line{background:transparent!important;color:#fff!important;border:1px solid #a98ba9!important}.hm-card .hm-line:hover{border-color:#fff}
+.hm-card :is(a,button):focus-visible,.hm-tiles .door:focus-visible,.hp-btn:focus-visible{outline:3px solid #e6c37e;outline-offset:3px}
+.hm-arrive .hm-go{flex-direction:column;align-items:stretch;max-width:400px}
+.hm-arrive .hm-gold{min-height:62px;font-size:19px}
+.hm-card .hm-quiet{font-size:15px}.hm-quiet button{background:none;border:0;padding:10px 0;font:inherit;color:#f3dcae;text-decoration:underline;cursor:pointer}
+.hm-cast{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;min-height:500px}
+.hm-arrive{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.hm-cast img,.home-next>img{width:100%;height:100%;object-fit:cover;object-position:50% 18%;display:block;min-width:0}
+.home-next>img{position:absolute;inset:0}.home-next{position:relative}.home-next>.hm-body{min-height:420px;box-sizing:border-box}
+.home-next>img{left:60%;width:40%}
+.hm-rec{display:flex;flex-direction:column;gap:8px;border-top:1px solid #6b4a70;padding-top:20px}
+.hm-rec .door-k{font:600 15px/1.4 Sora,system-ui,sans-serif;letter-spacing:0;text-transform:none;color:#e6c37e}
+#homeDc .home-next .hn-t{font:600 27px/1.22 "Playfair Display",Georgia,serif;overflow-wrap:anywhere}
+.hm-rec>span:not(.door-k){font-size:17px;line-height:1.55;color:#ecdfea}
+.home-next .hn-hide{color:#ecdfea;font-size:15px}
+#homeDc .hm-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:22px;margin:0}
+#homeDc.arriving .hm-tiles{grid-template-columns:repeat(3,minmax(0,1fr))}#homeDc.arriving #tileAvatar{display:none}
+#homeDc .hm-tiles .door.dc{background:none;border:0;box-shadow:none;padding:0;min-height:0;gap:5px;border-radius:18px;color:var(--fg);justify-content:flex-start;align-items:stretch;text-align:left}
+#homeDc .hm-tiles .door img{width:100%;height:auto;aspect-ratio:6/7;object-fit:cover;object-position:50% 12%;border-radius:18px;margin-bottom:8px;display:block}
+#homeDc.arriving .hm-tiles .door img{aspect-ratio:5/4;object-position:50% 14%}
+#homeDc .hm-tiles .door b{font:600 21px/1.25 "Playfair Display",Georgia,serif}
+#homeDc .hm-tiles .door>span{font:400 15px/1.5 Sora,system-ui,sans-serif;color:var(--muted)}
+#homeDc #homeMore{margin:22px 0 14px}#homeDc #homeMore>summary{font:600 17px/1.4 Sora,system-ui,sans-serif}
+#homeDc .hm-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:36px;border-top:1px solid var(--line)}
+#homeDc .hm-list .door.dc{background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;box-shadow:none;padding:13px 0;min-height:0;gap:2px;color:var(--fg);text-align:left;align-items:flex-start}
+#homeDc .hm-list .door b{font:600 16px/1.4 Sora,system-ui,sans-serif}#homeDc .hm-list .door>span{font:400 14px/1.45 Sora,system-ui,sans-serif;color:var(--muted)}
+#homeDc #goalAsk.goal-ask{border:0;background:none;padding:26px 0 0;margin:0;display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:14px 32px;align-items:center}
+#homeDc #goalAsk.goal-ask[hidden],#profSheet .goal-ask[hidden]{display:none}
+#homeDc #goalAsk:has(textarea){display:flex;align-items:stretch}
+.goal-head{display:flex;flex-direction:column;gap:3px}.goal-head>span{font-size:15px;color:var(--muted);line-height:1.45}
+#homeDc #goalAsk b.hn-t,#profSheet #goalAsk b.hn-t{font:600 22px/1.25 "Playfair Display",Georgia,serif}
+#goalAsk .goal-opts{display:flex;flex-wrap:wrap;gap:10px;align-items:center}#goalAsk .goal-opts [data-goal]{min-height:48px;padding:10px 18px;border-radius:24px;border:1px solid #cdb9cb}
+#goalAsk .goal-opts :is(i,[data-goal] span span){display:none}#goalAsk .goal-opts [data-goal] b{font:600 15px/1.3 Sora,system-ui,sans-serif}#goalAsk .goal-opts [aria-pressed=true]{background:var(--neon);color:var(--ink);border-color:var(--neon)}
+#goalAsk .goal-opts .hn-hide{align-self:center!important;border:0;background:none;min-height:44px;padding:8px 6px;color:var(--neon);font:600 15px system-ui;text-decoration:underline}
+#profSheet{box-sizing:border-box;width:min(520px,94vw);max-height:86dvh;overflow:auto;border:0;border-radius:22px;padding:18px 20px;color:var(--fg);background:var(--panel);overscroll-behavior:contain}
+#profSheet::backdrop{background:rgba(24,10,28,.55)}#profSheet h2{letter-spacing:0;font:600 26px/1.2 "Playfair Display",Georgia,serif}
+#profX{background:transparent;border:0;cursor:pointer;font-size:20px;color:inherit;width:44px;height:44px}
+#profSheet .panel{border:0;box-shadow:none;padding:0;background:none;margin:0 0 6px}#profPanel{color:var(--fg)}#profSheet #profPanel h3{display:none}
+#profSheet #profRules h3{font:600 15px/1.4 Sora,system-ui,sans-serif;letter-spacing:0;text-transform:none;margin:14px 0 4px;color:var(--fg)}
+#profSheet .hp-focus{border-top:1px solid var(--line);margin-top:12px;padding:6px 0}#profSheet #homeFocus{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin:0}#profSheet #homeFocus[hidden]{display:none}
+#profSheet #homeFocus button{margin-left:auto;background:none;border:0;min-height:44px;font:600 15px system-ui;color:var(--neon);text-decoration:underline;cursor:pointer}
+#profSheet .goal-ask{border:0;padding:6px 0 10px;margin:0;background:none}
+.hp-rows{border-top:1px solid var(--line)}.hp-rows button{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);min-height:50px;padding:0;font:600 16px system-ui;color:var(--fg);cursor:pointer}.hp-rows button[hidden]{display:none}
+/* On Home the profile column and the header's extra buttons are behind Profile. Every other page keeps them. */
+body.only-dc:has(#app:not([hidden]) [data-pane=home]:not([hidden])) .side{display:none}
+body.only-dc:has(#app:not([hidden]) [data-pane=home]:not([hidden])) .shell{grid-template-columns:200px minmax(0,1fr);gap:32px}
+body.only-dc:has(#app:not([hidden]) [data-pane=home]:not([hidden])) .top .status :is(#hiName,.pulse,#statusText,#dkTog,#signOut){display:none}
+body.only-dc:has(#app:not([hidden]) [data-pane=home]:not([hidden])) .hp-btn{display:inline-flex;align-items:center;gap:9px;min-height:44px;padding:4px 16px 4px 5px;border-radius:22px;border:1px solid rgba(255,255,255,.45);background:rgba(255,255,255,.1);color:#fff;font:600 15px system-ui;cursor:pointer}
+.hp-av{width:34px;height:34px;border-radius:50%;background:#e6c37e;color:#2b0f2e;display:grid;place-items:center;font-weight:700}
+#dmFab .dm-ask{display:none}
+body.only-dc:has([data-pane=home]:not([hidden])) #dmFab .dm-ask{display:inline}
+@media(min-width:1100px){
+ body.only-dc:has([data-pane=home]:not([hidden])):not(.lane-side) #main{padding-right:0;padding-bottom:84px}
+ body.only-dc:has([data-pane=home]:not([hidden])) #dmLane{top:auto;bottom:calc(24px + var(--studio-foot,0px));right:24px;width:auto;max-height:none;overflow:visible;padding:0;margin:0}
+ body.only-dc:has([data-pane=home]:not([hidden])) #dmFab{width:auto;height:52px;padding:0 24px 0 9px;gap:9px;font-size:16px;border-radius:26px;background:#7d1652;box-shadow:0 8px 24px rgba(43,15,46,.35)}
+}
+@media(max-width:1099px){
+ body.only-dc:has([data-pane=home]:not([hidden])) #dmFab{left:auto!important;right:max(12px,env(safe-area-inset-right,0px))!important;width:auto;height:48px;padding:5px 18px 5px 8px;border-radius:24px;font-size:15px;background:#7d1652}
+ body.only-dc:has([data-pane=home]:not([hidden])) #dmFab::after{content:none}
+}
+@media(max-width:980px){
+ body.only-dc:has(#app:not([hidden]) [data-pane=home]:not([hidden])) .shell{grid-template-columns:minmax(0,1fr);gap:0}
+}
+/* The top menu steps aside only where the bottom bar is on screen, so there is always one menu. */
+@media(max-width:900px){ body.only-dc:has(#app:not([hidden]) [data-pane=home]:not([hidden])) .rail{display:none} }
+@media(max-width:700px){
+ .hm-card,.hm-arrive{display:flex;flex-direction:column}
+ .hm-body{padding:20px 20px 26px;gap:14px}
+ .home-next>.hm-body{min-height:0;display:contents}.home-next{padding:20px 20px 24px!important;gap:14px!important}
+ .home-next>img{position:static;width:100%;height:220px;border-radius:16px;order:2}.home-next .hm-hi{order:1}.home-next .hm-rec{order:3;border:0;padding:0}
+ .hm-arrive .hm-cast{order:-1;min-height:0;height:min(210px,27dvh)}
+ .hm-go{flex-direction:column;align-items:stretch}.hm-arrive .hm-go{max-width:none}
+ .hm-card p,.hm-rec>span:not(.door-k){font-size:16px;line-height:1.5}
+ body.only-dc .hm-card #homeHi{font-size:32px}
+ .hm-h2{font-size:25px;margin:30px 0 14px}
+ #homeDc .hm-tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 16px}
+ #homeDc .hm-tiles .door>span{font-size:14px}#homeDc .hm-tiles .door b{font-size:19px}
+ #homeDc.arriving .hm-tiles{grid-template-columns:minmax(0,1fr);gap:16px}
+ #homeDc.arriving .hm-tiles .door.dc{display:grid;grid-template-columns:104px minmax(0,1fr);grid-template-rows:auto 1fr;column-gap:16px;align-items:start}
+ #homeDc.arriving .hm-tiles .door img{grid-row:1/3;aspect-ratio:1;margin:0}#homeDc.arriving .hm-tiles .door b{align-self:end;padding-top:12px}
+ #homeDc .hm-list{grid-template-columns:minmax(0,1fr)}
+ #homeDc #goalAsk.goal-ask{display:flex;align-items:stretch}
+ #homeDc #goalAsk .goal-opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}#goalAsk .goal-opts [data-goal]{justify-content:center;text-align:center;padding:8px}
+}
+/* Phones: a round Dramatina button, so it never hides the words on the card's own buttons, and a one-line header. */
+@media(max-width:700px){
+ body.only-dc:has([data-pane=home]:not([hidden])) #dmFab{width:52px;height:52px;padding:0;border-radius:50%;font-size:0;gap:0;justify-content:center;border:2px solid #fff}
+ body.only-dc:has([data-pane=home]:not([hidden])) #dmFab .dm-ask{display:none}
+ body.only-dc:has(#app:not([hidden]) [data-pane=home]:not([hidden])) .top{flex-wrap:nowrap;padding:8px 12px}
+ body.only-dc:has(#app:not([hidden]) [data-pane=home]:not([hidden])) .top .brand{flex-wrap:nowrap}
+ body.only-dc:has(#app:not([hidden]) [data-pane=home]:not([hidden])) .top .status{width:auto;flex:0 0 auto;flex-wrap:nowrap}
+ body.only-dc:has(#app:not([hidden]) [data-pane=home]:not([hidden])) .hp-btn{padding:4px;position:relative}body.only-dc:has(#app:not([hidden]) [data-pane=home]:not([hidden])) .hp-btn .hp-t{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+}
+</style>
+<dialog id="profSheet" aria-labelledby="profT">
+  <div class="sheetHead"><h2 id="profT">Your profile</h2><button type="button" aria-label="Close profile" id="profX">✕</button></div>
+  <div id="profSlot"></div>
+  <div class="hp-focus" id="profFocus"><p id="homeFocus" hidden></p></div>
+  <div class="hp-rows"><button type="button" id="profCredits" hidden></button><button type="button" id="profDark"></button><button type="button" id="profOut">Sign out</button></div>
+  <div id="profRules"></div>
+</dialog>
 <nav class="dcbar" id="dcBar" aria-label="Studio shortcuts">
   <a href="#home" data-v="home"><span class="bi" aria-hidden="true">⌂</span>Home</a>
   <a href="#cast" data-v="cast builder"><span class="bi" aria-hidden="true">🎭</span>My cast</a>
@@ -8039,6 +8193,10 @@ boot();
     <a href="#keys" data-keys id="barKeys">My keys</a>
     <a href="#dckit">Connect ChatGPT &amp; Claude</a>
     <a href="#help">Help desk</a>
+    <a href="#store">Add-on store</a>
+    <button type="button" data-profile>Profile</button>
+    <a href="#host" id="moreHost" hidden>Host panel</a>
+    <a href="/partners/" id="moreAff" target="_blank" rel="noopener" hidden>Affiliates</a>
     <button type="button" id="dcTop">Back to top</button>
   </div>
 </dialog>
@@ -8083,6 +8241,7 @@ function dcBarOn(){
       document.getElementById("sheetTitle").textContent=create?"What would you like to make?":"More studio tools";
       document.getElementById("createLinks").hidden=!create;
       document.getElementById("moreLinks").hidden=create;
+      document.getElementById("moreHost").hidden=document.getElementById("hostNav").hidden; document.getElementById("moreAff").hidden=document.getElementById("affNav").hidden;
       sheet.showModal(); sheet.scrollTop=0;
     };
   }
@@ -8349,7 +8508,6 @@ body.only-dc #homeHi{font:750 clamp(22px,3vw,32px)/1.2 system-ui;margin:0;color:
 #homeDc .goal-ask{border:1px solid var(--line);padding:14px 16px}#homeDc .goal-ask b.hn-t{font:700 17px/1.35 system-ui}
 #homeDc .doors{gap:8px}
 #homeDc .home-bonus{display:none} #homeSetup{margin:14px 0} #homeSetup summary{cursor:pointer;font-weight:600;font-size:14px}
-#homeLearn{display:flex;flex-wrap:wrap;align-items:center;gap:0 18px;margin:0 0 10px}#homeDc #firstResume{background:none;border:0;box-shadow:none;padding:4px 0;min-height:44px;font:700 15px system-ui;color:var(--neon)}
 body:is(.dc,.only-dc) #dmFab{font-size:0;gap:0;width:44px;height:44px;padding:5px;right:10px;box-shadow:0 3px 12px #39143633}
 #dmHint,#dmTip{box-sizing:border-box;width:min(205px,calc(100vw - 24px));border:1px solid #ebcddd;border-radius:12px;box-shadow:0 4px 16px #38112b22;padding:8px 10px;font:500 13px/1.35 system-ui}
 #dmHint .dm-k,#dmTip .dm-k{color:#821553;font-size:11px;margin:0 0 3px}
@@ -8410,7 +8568,6 @@ body:has(.vc-ov) :is(#dmRing,#dmHint){display:none!important}
  body:is(.dc,.only-dc) .top .walchip{padding-inline:9px}
 }
 @media(max-width:480px){body:is(.dc,.only-dc) .top .status #hiName{display:none} body:is(.dc,.only-dc) .top .status #dkTog{margin-left:auto}}
-@media(max-width:560px){body.only-dc #homeDc #homeMain{grid-template-columns:1fr}}
 #rdBox .rd-one:not(.st-page) .rd-foot{position:static;margin-top:0}
 .tg-line>span{flex:1 1 auto;min-width:0}
 #rdBox .tg-line button.chip{flex:0 0 auto;white-space:nowrap;overflow-wrap:normal;word-break:normal;min-width:64px}
@@ -8486,7 +8643,7 @@ body:has(.vc-ov) :is(#dmRing,#dmHint){display:none!important}
 .gpt-files img{height:78px;width:62px;object-fit:contain;background:#fff;border-radius:6px}
 .gpt-files a{display:inline-flex;gap:6px;align-items:center;white-space:normal}
 </style>
-<button type="button" title="Dramatina" aria-label="Dramatina" id="dmFab" aria-haspopup="dialog" aria-controls="dmPanel"><span class="dm-av" aria-hidden="true">🎬</span>Dramatina</button>
+<button type="button" title="Dramatina" aria-label="Dramatina" id="dmFab" aria-haspopup="dialog" aria-controls="dmPanel"><span class="dm-av" aria-hidden="true">🎬</span><span class="dm-ask">Ask&nbsp;</span>Dramatina</button>
 <div id="dmPanel" role="dialog" aria-label="Dramatina, your studio guide" hidden></div>
 <script>
 (function(){

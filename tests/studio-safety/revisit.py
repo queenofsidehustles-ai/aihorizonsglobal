@@ -5,7 +5,7 @@ with sync_playwright() as pw:
     for phone in (True,False):
         video=dict(id='v1',user_id='u1',title='My first',category='x',character_id='c1',picture_path='pp',video_path='vv',created_at='2026-12-12T00:00:00Z')
         db=dict(seed(),characters=[C('c1','Ama')],shoot_list=[video],member_goals=[dict(user_id='u1',goal='page')])
-        x=P(browser,phone,db,ls={'dc_first_v1_u1_mode':'active'})
+        x=P(browser,phone,db,ls={'dc_first_v1_u1_mode':'active','dc_first_v1_u1_chosen':'1'})
         p=x.p
         p.set_default_timeout(8000)
         p.wait_for_selector('#firstExperience .first-step.now')

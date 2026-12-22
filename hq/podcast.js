@@ -7,7 +7,9 @@ const SETS=[["lamp","🛋️ Cozy lamps","a cozy podcast studio with a wood tabl
 const KINDS=[["tip","💡 A tip"],["story","📖 A story"],["hot","🔥 My opinion"],["pep","💪 Encouragement"],["faith","🙏 Faith"],["qa","❓ Answer a question"]];
 const LONG=[[1,"About 15 seconds"],[2,"About 30 seconds"],[3,"About 45 seconds"]];
 const RATE=2.4, MOST=36, MAXW=108; // words a second, words in one take, words in one reel
-const pod=window.pod={ way:"topic", topic:"", own:"", kind:"tip", takes:2, set:"lamp", setText:"", wear:"", accent:"", feel:"", words:true, plan:null, hook:0, hero:null, busy:false, done:false };
+const pod=window.pod={ way:"topic", topic:"", own:"", kind:"tip", takes:2, set:"lamp", setText:"", wear:"", accent:"", feel:"", words:true, plan:null, hook:0, hero:null, busy:false, done:false, begun:0 };
+// begun: when this version was started. The picture can be used again, so an older video of it must not count as this one's.
+const podNew=()=>{ pod.done=false; pod.begun=Date.now(); };
 const wc=t=>String(t||"").trim().split(/\s+/).filter(Boolean).length;
 const secs=t=>Math.max(4,Math.min(15,Math.ceil(wc(t)/RATE)+1));
 // Her own words, cut into takes at the ends of sentences. Not one word is changed, added or dropped.
@@ -37,11 +39,11 @@ function podDraw(box){
   step("1. What will "+(man?"he":"she")+" say?");
   const wy=el("div","sb-wear"); [["topic","✍️ Write it for me","Type a topic. We write the script, free."],["own","🗣️ My own words","Type or paste it. It's said exactly the way you wrote it."]].forEach(([k,t,sub])=>{ const b=el("button","sb-wopt"); b.type="button"; b.setAttribute("aria-pressed",String(pod.way===k)); b.append(el("b",null,t),el("small",null,sub)); b.onclick=()=>{ if(pod.way===k) return; pod.way=k; pod.plan=null; sbDraw(); }; wy.append(b); }); box.append(wy);
   if(pod.way==="topic"){
-    const t=box$("The topic"); t.rows=3; t.maxLength=1200; t.value=pod.topic; t.style.marginTop="10px"; t.placeholder="Like: why most people quit right before it works"; t.oninput=()=>{ pod.topic=t.value; pod.done=false; }; box.append(t);
+    const t=box$("The topic"); t.rows=3; t.maxLength=1200; t.value=pod.topic; t.style.marginTop="10px"; t.placeholder="Like: why most people quit right before it works"; t.oninput=()=>{ pod.topic=t.value; podNew(); }; box.append(t);
     pills(box,KINDS,()=>pod.kind,k=>{ pod.kind=k; }); pills(box,LONG,()=>pod.takes,k=>{ pod.takes=k; });
   } else {
     const t=box$("Your own words"), n=el("p","tiny"); t.rows=6; t.maxLength=1200; t.value=pod.own; t.style.marginTop="10px"; t.placeholder="Type it the way you'd say it out loud."; const count=()=>{ const c=wc(t.value), L=cut(t.value); n.textContent=!c?"Up to "+MAXW+" words, about 45 seconds.":c>MAXW?c+" words. That's "+(c-MAXW)+" too many for one reel. Trim it, or make two reels.":c+" words · about "+L.reduce((a,x)=>a+secs(x),0)+" seconds · "+L.length+" take"+(L.length>1?"s":""); };
-    t.oninput=()=>{ pod.own=t.value; pod.done=false; count(); }; count(); box.append(t,n); }
+    t.oninput=()=>{ pod.own=t.value; podNew(); count(); }; count(); box.append(t,n); }
   step("2. The set");
   const sc=pills(box,SETS,()=>pod.setText.trim()?"":pod.set,k=>{ pod.set=k; pod.setText=""; own.value=""; });
   const own=el("input"); own.type="text"; own.maxLength=240; own.value=pod.setText; own.placeholder="Or describe your own set"; own.setAttribute("aria-label","Your own set"); own.style.cssText="width:100%;margin-top:6px"; own.oninput=()=>{ pod.setText=own.value; [...sc.children].forEach((b,i)=>b.setAttribute("aria-pressed",String(!own.value.trim()&&SETS[i][0]===pod.set))); }; box.append(own);
@@ -51,12 +53,12 @@ function podDraw(box){
   const show=()=>{ rememberPodcast(); if(sbS.mode!=="podcast") return; sbDraw(); setTimeout(()=>{ const p=$("podPlan"); if(p) p.scrollIntoView({behavior:"smooth",block:"start"}); },50); };
   go.onclick=async()=>{ if(pod.busy) return;
     if(pod.way==="own"){ const c=wc(pod.own); if(c<3){ toast("Type a little more first."); return; } if(c>MAXW){ toast("That's too long for one reel. Trim it to "+MAXW+" words."); return; }
-      pod.plan={ mine:true, title:"My podcast reel", hooks:[], takes:cut(pod.own).map(line=>({ line, beats:[] })), voice:{ accent:pod.accent, tone:pod.feel||"warm and natural", pace:"relaxed, conversational", emotion:"" }, caption:"", hashtags:[] }; pod.hook=0; pod.done=false; show(); return; }
+      pod.plan={ mine:true, title:"My podcast reel", hooks:[], takes:cut(pod.own).map(line=>({ line, beats:[] })), voice:{ accent:pod.accent, tone:pod.feel||"warm and natural", pace:"relaxed, conversational", emotion:"" }, caption:"", hashtags:[] }; pod.hook=0; podNew(); show(); return; }
     if(pod.topic.trim().length<3){ toast("Type your topic first."); return; }
     pod.busy=true; go.disabled=true; say.textContent="Writing your script… (about 20 seconds)"; const way=pod.way, id=pod.star, owner=pod.owner, topic=pod.topic; let r=null;
     try{ r=await ugcCall({ podcast:true, topic:pod.topic, style:pod.kind, takes:pod.takes, star:star?star.name:"", man, accent:pod.accent, words:true }); }catch(e){ console.log(e); }
     pod.busy=false; go.disabled=false; say.textContent=""; if(pod.way!==way || pod.star!==id || owner!==me?.id || topic!==pod.topic) return;
-    if(!r||!r.ok){ mkErr((r&&r.error)||"Couldn't write it. Tap again."); return; } pod.plan=r.plan; pod.done=false; if(pod.feel) pod.plan.voice.tone=pod.feel; pod.hook=0; show(); };
+    if(!r||!r.ok){ mkErr((r&&r.error)||"Couldn't write it. Tap again."); return; } pod.plan=r.plan; podNew(); if(pod.feel) pod.plan.voice.tone=pod.feel; pod.hook=0; show(); };
   row.append(go,say); box.append(row); if(pod.plan) planDraw(box,{ star, ready, man, she, her });
 }
 function planDraw(box,{ star, ready, man, she, her }){

@@ -38,7 +38,7 @@ t('Tap & Go look in progress',pick({tap:T()}).title,'Ama · Coffee Run'); t('Tap
 t('Tap & Go look marked making for hours: check it, not "being made"',[pick({tap:T({look:'making'})}).id,pick({tap:T({look:'making'})}).btn],['continue','Check my look →']);
 t('Tap & Go look: the real start time decides, not the last time she opened it',pick({tap:T({look:'making',at:NOW-6e4,started:NOW-3*36e5})}).id,'continue');
 const P={mode:'ugc',id:'p1',star:'a',label:'Cherry gloss',at:Date.parse(ago(1))};
-t('product draft',[pick({plan:P}).id,pick({plan:P}).title],['plan','Product video · Cherry gloss']); t('an old draft with no date is not pushed',pick({plan:{...P,at:undefined}}).id!=='plan',true);
+t('product draft',[pick({plan:P}).id,pick({plan:P}).title],['plan','Continue your Cherry gloss video']); t('an old draft with no date is not pushed',pick({plan:{...P,at:undefined}}).id!=='plan',true);
 const H1='11111111-aaaa-4aaa-8aaa-111111111111', H2='22222222-bbbb-4bbb-8bbb-222222222222', ad=(ref,h,m=0)=>({ref,title:'Talking ad · Ama',character_id:'a',video_path:'v',created_at:ago(0,h,m)}), hero=(id,h,m=0,o={})=>pic(id,0,{title:'Talking ad · hero picture',category:'UGC Brief',video_path:'v',created_at:ago(0,h,m),...o});
 t('draft finished: its own joined video is there',pick({plan:{...P,hero:H1},plans:[ad('talk-1-'+H1,2)]}).id!=='plan',true);
 t('draft finished: its own single take is there',pick({plan:{...P,hero:H1,single:true},shoots:[hero(H1,2)]}).id!=='plan',true);
@@ -54,6 +54,26 @@ t('a joined ad and a separate single take count as two',pick({shoots:[hero(H1,2,
 t('two older joined ads with no ids still count as two',pick({shoots:[hero(H1,2,12),hero(H2,2,2)],plans:[ad('talk-1',2,10),ad('talk-2',2)]}).made,2);
 t('two podcasts from two pictures count as two',pick({shoots:[hero(H1,2,12,{title:'P',category:'Podcast reel'}),hero(H2,2,2,{title:'Q',category:'Podcast reel'})],plans:[{...ad('podcast-1-'+H1,2,10),title:'Podcast reel'},{...ad('podcast-2-'+H2,2),title:'Podcast reel'}]}).made,2);
 t('a five-shot product video is one creation, not six',pick({shoots:[1,2,3,4,5].map(i=>hero('w'+i,2,i,{title:'UGC: shot '+i})),wholes:[{status:'joined',ref:'ugc-5',parts:['w1','w2','w3','w4','w5'],updated_at:ago(0,2)}],plans:[{ref:'viral-9',title:'UGC: demo · Ama',character_id:'a',video_path:'v',created_at:ago(0,2)}]}).made,1);
+// a new draft can start from a picture that already has a video (podcasts keep the picture): only a video finished AFTER this draft was begun finishes it
+const at=(d,h=0,m=0)=>Date.parse(ago(d,h,m)), POD={mode:'podcast',star:'a',label:'Podcast · Ama',at:at(0,0,5),begun:at(0,0,30),hero:H1};
+t('podcast draft on a filmed picture: the older joined video does not finish it',pick({plan:{...POD},plans:[{...ad('podcast-1-'+H1,5),title:'Podcast reel'}]}).id,'plan');
+t('podcast draft on a filmed picture: the older single take does not finish it',pick({plan:{...POD,single:true},shoots:[hero(H1,6,0,{category:'Podcast reel'})],jobs:[{status:'done',mode:'move',shoot_id:H1,updated_at:ago(0,5)}]}).id,'plan');
+t('podcast draft: its own joined video, finished after it was begun',pick({plan:{...POD},plans:[{...ad('podcast-1-'+H1,5),title:'Podcast reel'},{...ad('podcast-2-'+H1,0,10),title:'Podcast reel'}]}).id!=='plan',true);
+t('podcast draft: its own single take on an old picture, finished after it was begun',pick({plan:{...POD,single:true},shoots:[hero(H1,6,0,{category:'Podcast reel'})],jobs:[{status:'done',mode:'move',shoot_id:H1,updated_at:ago(0,0,10)}]}).id!=='plan',true);
+t('opened again after its video finished: still finished',pick({plan:{...POD,at:at(0,0,1)},plans:[{...ad('podcast-2-'+H1,0,10),title:'Podcast reel'}]}).id!=='plan',true);
+t('a caption edit today does not make an old video look new',pick({plan:{...POD},plans:[{...ad('podcast-1-'+H1,5),title:'Podcast reel',updated_at:ago(0,0,1)}]}).id,'plan');
+t('a draft with no start time uses the last time it was touched',pick({plan:{...POD,begun:undefined},plans:[{...ad('podcast-1-'+H1,5),title:'Podcast reel'}]}).id,'plan');
+t('an older multi-shot video does not finish a newer draft',pick({plan:{...P,begun:at(0,0,30),whole:'ugc-5'},wholes:[{status:'joined',ref:'ugc-5',updated_at:ago(0,2)}]}).id,'plan');
+// dates that can't be true
+const later=h=>new Date(NOW+h*36e5).toISOString(), J=o=>[{status:'working',mode:'scene',...o}];
+t('job dated tomorrow is not "being made"',pick({jobs:J({created_at:later(24)})}).id,'first');
+t('job with an unreadable date is not "being made"',[pick({jobs:J({created_at:'soon'})}).id,pick({jobs:J({created_at:null})}).id],['first','first']);
+t('a clock five minutes behind still shows real work',pick({jobs:J({created_at:later(5/60)})}).id,'busy');
+t('story and multi-shot work dated tomorrow',[pick({storyJobs:[{status:'working',created_at:later(24)}]}).id,pick({wholes:[{status:'clips',step_at:later(24)}]}).id],['first','first']);
+t('Tap & Go look with a bad or future start is never "being made"',[NaN,'x',null,NOW+864e5].map(v=>pick({tap:T({look:'making',at:NOW-6e4,started:v})}).id),['continue','continue','continue','continue']);
+t('a draft dated next week is not pushed',pick({plan:{...P,at:NOW+7*864e5}}).id!=='plan',true);
+// Make this one move
+{ const r=pick({shoots:[pic('new',1),pic('old',2)]}); t('Make this one move: the newest saved picture, by its own id',[r.alt.btn,r.alt.act],['Make this one move',{go:'move',id:'new',who:'a'}]); }
 t('draft for a deleted character',pick({plan:{...P,star:'zz'}}).id!=='plan',true);
 // progress, without judging her
 t('no character: create or bring one in',[pick({chars:[]}).id,!!pick({chars:[]}).alt],['character',true]);

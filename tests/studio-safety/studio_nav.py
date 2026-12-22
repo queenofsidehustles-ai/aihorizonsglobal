@@ -29,9 +29,9 @@ with sync_playwright() as pw:
         p.click('#createLinks [data-create-podcast]')
         p.wait_for_selector('#podPrepare')
         bar('a[href="#home"]')
-        p.wait_for_selector('#homeNext:has-text("Continue product video")')
+        p.wait_for_selector('#homeNext:has-text("Continue my video")')
         p.reload()
-        p.click('#homeGo:has-text("Continue product video")')
+        p.click('#homeGo:has-text("Continue my video")')
         p.wait_for_selector('#pvPrepare')
         assert p.locator('#sbBox textarea').first.input_value()=='Keep this brief'
         menu('more')
