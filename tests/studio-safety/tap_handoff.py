@@ -23,6 +23,18 @@ with sync_playwright() as pw:
         p.reload()
         p.wait_for_selector('.tg-chat')
         assert p.text_content('.rd-mix')==scene
+        # Manual styling is saved and collapsed, including after a refresh.
+        p.locator('.fin-d summary').click()
+        p.locator('.fin #fin_lips').select_option('Classic red lips')
+        p.locator('.fin button',has_text='💛 Save').click()
+        p.get_by_text('Your look is saved ✓',exact=True).first.wait_for()
+        assert not p.locator('.fin #fin_lips').count()
+        p.reload()
+        p.locator('.fin button',has_text='Edit saved look').click()
+        p.locator('.fin-d summary').click()
+        assert p.locator('.fin #fin_lips').input_value()=='Classic red lips'
+        p.locator('.fin button',has_text='💛 Save').click()
+        p.locator('.fin button',has_text='Edit saved look').wait_for()
         assert p.locator('.tg-methods button').first.inner_text().startswith('Create here')
         assert p.locator('.tg-methods button').nth(1).inner_text()=='Create in ChatGPT'
         assert p.locator('[aria-label="Edit Scene"]').evaluate("""b=>{const r=document.createRange();r.selectNodeContents(b);return r.getClientRects().length===1 && b.scrollWidth<=b.clientWidth+1}""")
@@ -59,7 +71,13 @@ with sync_playwright() as pw:
         assert not p.locator('.gpt-beta button').first.is_visible()
         p.wait_for_selector('.gpt-files a[href]')
         assert p.locator('.gpt-files a').count()==2
-        assert 'Image 2' in p.input_value('.vc-ov textarea')
+        prompt=p.input_value('.vc-ov textarea')
+        assert 'Image 2 is the outfit reference only' in prompt
+        assert 'Do not use the clothes from image 1' in prompt
+        assert 'The scene must not change the outfit' in prompt
+        assert 'Classic red lips' in prompt
+        assert p.locator('.gpt-files a').nth(1).get_attribute('href')==p.locator('.rd-look img[src^="data:"]').get_attribute('src')
+        assert not x.starts()
         p.click('.gpt-beta > summary')
         p.wait_for_selector('.gpt-guided:not([open])',state='attached')
         assert not p.evaluate('DB.studio_requests?.length')
