@@ -5575,12 +5575,14 @@ function pvPlanPrice(d){
   const n=d.plan?.shots?.length||5;
   return "About $"+(n*(2+clipCents({seconds:d.secs}))/100).toFixed(2)+" for "+n+" pictures and clips";
 }
+function pvSpokenLines(d){const p=d.plan;return (p?.clips||[]).map((c,i)=>((i===0&&p.hooks?.[d.hook]?p.hooks[d.hook].replace(/[.!?]?$/,(m)=>m||".")+" ":"")+c.line).trim());}
+function pvSpeechFit(d){const p=d.plan;if(!p?.talk)return true;const limit=p.talk==="pieces"?16:28;const lines=pvSpokenLines(d);return lines.length===(p.talk==="pieces"?3:1)&&lines.every(s=>{const n=s.split(/\s+/).filter(Boolean).length;return n>0&&n<=limit;});}
 function pvPlanSummary(host,d){
   const p=d.plan, k=p.talk||"shots", w=el("div","sb-card pv-review"); w.id="pvReview";
   w.append(el("h3",null,"Dramatina’s creative plan"),el("p",null,p.concept||p.format||"Your product video"));
   const dl=el("dl","ugc-brief");
-  for(const [label,value] of [["Starring",scWho?.name],["Setting",p.place],["Look",p.look],["Video",k==="one"?"15-second talking reel":k==="show"?"15-second reel with two close-ups":k==="pieces"?"3 short talking clips":(p.shots?.length||5)+" shots · "+((p.shots?.length||5)*d.secs)+" seconds"+(p.silent?" · no spoken script":"")],["Opening",p.hooks?.[d.hook]],["What’s said",p.clips?.map(c=>c.line).filter(Boolean).join(" ")||p.shots?.map(c=>c.line).filter(Boolean).join(" ")],["Visual",p.hero||p.shots?.map(c=>c.title).filter(Boolean).join(" · ")]]) if(value) dl.append(el("dt",null,label),el("dd",null,value));
-  w.append(dl,el("p","pv-price",pvPlanPrice(d)+" · Retakes extra. You approve paid steps separately."));
+  for(const [label,value] of [["Starring",scWho?.name],["Setting",p.place],["Look",p.look],["Video",k==="one"?"15-second talking reel":k==="show"?"15-second reel with two close-ups":k==="pieces"?"3 short talking clips":(p.shots?.length||5)+" shots · "+((p.shots?.length||5)*d.secs)+" seconds"+(p.silent?" · no spoken script":"")],["What "+(scWho?.name||"your avatar")+" says",p.talk?pvSpokenLines(d).join("\n"):p.shots?.map(c=>c.line).filter(Boolean).join(" ")],["Visual",p.hero||p.shots?.map(c=>c.title).filter(Boolean).join(" · ")]]) if(value) dl.append(el("dt",null,label),el("dd",null,value));
+  w.append(dl);if(p.talk){const counts=pvSpokenLines(d).map(s=>s.split(/\s+/).filter(Boolean).length);w.append(el("p","tiny",pvSpeechFit(d)?counts.join(" + ")+" spoken words · paced for "+(p.talk==="pieces"?"8 seconds per clip":"15 seconds"):"This script is too long for the chosen video. Shorten it before creating."));}w.append(el("p","pv-price",pvPlanPrice(d)+" · Retakes extra. You approve paid steps separately."));
   host.append(w);return w;
 }
 
@@ -5742,12 +5744,12 @@ function ugcDraw(box){
   const row=el("div","sb-row"); go.hidden=!!(ugc.plan&&!ugc.planStale); row.append(go,say); if(!ugc.plan||ugc.planStale){const hint=el("p","tiny",(ugc.formatOverride?"Your choice: ":"Dramatina suggests: ")+pvFormatText((ugc.planStale&&!ugc.formatOverride?pvRecommendedFormat(ugc):pvChoice(ugc)).kind));hint.id="pvFormatHint";box.append(hint);}box.append(row);
   if(ugc.planStale) box.append(el("p","tiny","Your idea has changed. Update the plan before making pictures or filming."));
   else if(ugc.plan){
-    const review=pvPlanSummary(box,ugc), approve=el("button","btn",ugc.approved?"Plan approved ✓":"I love it · Continue to create"); approve.type="button";approve.disabled=!!ugc.approved;
-    approve.onclick=()=>{if(ugc.busy||ugc.planStale)return;ugc.approved=true;saveProductDraft();sbDraw();$("ugcPlan")?.scrollIntoView({block:"start"});}; review.append(approve);
+    const review=pvPlanSummary(box,ugc), approve=el("button","btn",ugc.approved?"Plan approved ✓":"I love it · Continue to create"); approve.type="button";approve.disabled=!!ugc.approved||!pvSpeechFit(ugc);
+    approve.onclick=()=>{if(ugc.busy||ugc.planStale||!pvSpeechFit(ugc))return;ugc.approved=true;saveProductDraft();sbDraw();$("ugcPlan")?.scrollIntoView({block:"start"});}; review.append(approve);if(!pvSpeechFit(ugc)){const shorten=el("button","btn ghost","Shorten my script · free");shorten.type="button";shorten.onclick=()=>prepare("Shorten the spoken script to fit the video at a relaxed pace, including the opening and call to action. Keep the rest of my idea the same.");review.append(shorten);}
     const revision=el("details","ugc-fold");revision.id="pvRevision";revision.append(el("summary",null,"I’d like to change something"));
     const change=el("textarea");change.rows=3;change.maxLength=600;change.style.cssText="width:100%;box-sizing:border-box;font:inherit";change.setAttribute("aria-label","Changes to my video plan");change.placeholder="Example: Make it outdoors, and keep everything else the same.";change.value=ugc.revision||"";change.oninput=()=>{ugc.revision=change.value;saveProductDraft();};
     const update=el("button","btn ghost","Update my plan · free");update.type="button";update.onclick=async()=>{if(!change.value.trim()){change.focus();return;}update.disabled=true;await prepare(change.value.trim());update.disabled=false;};revision.append(change,update);box.append(revision);
-    if(ugc.approved) (ugc.plan.talk ? ugcTalkDraw(box,ugc) : ugcPlanDraw(box,ugc));
+    if(ugc.approved&&pvSpeechFit(ugc)) (ugc.plan.talk ? ugcTalkDraw(box,ugc) : ugcPlanDraw(box,ugc));
   }
   if(ugc.plan||ugc.formatOverride||ugc.openBrief||ugc.advancedRequested){if(ugc.openBrief&&!ugc.plan)custom.open=true;box.append(custom);}
 }
@@ -5786,7 +5788,7 @@ function ugcTalkDraw(box,ugc){
   const vo=P.voice||{}; const vt=el("input"); vt.type="text"; vt.maxLength=160; vt.value=[vo.accent&&vo.accent+" accent",vo.tone,vo.pace,vo.emotion].filter(Boolean).join(", "); vt.style.cssText="width:100%"; vt.setAttribute("aria-label","Her voice");
   vt.oninput=()=>{ const p=vt.value.split(",").map(x=>x.trim()); P.voice={ accent:(p[0]||"").replace(/\s*accent$/i,""), tone:p[1]||"", pace:p[2]||"", emotion:p.slice(3).join(", ") }; };
   details.append(el("p","tiny","Voice"), vt);
-  const lines=()=>(P.clips||[]).map((c,i)=>({ ...c, said:(i===0&&P.hooks&&P.hooks[ugc.hook]?P.hooks[ugc.hook].replace(/[.!?]?$/,(m)=>m||".")+" ":"")+c.line }));
+  const lines=()=>(P.clips||[]).map((c,i)=>({ ...c, said:pvSpokenLines(ugc)[i] }));
   (P.clips||[]).forEach((c,i)=>{ const d=el("div"); d.style.cssText="border-top:1px solid var(--line);padding-top:10px;margin-top:10px";
     d.append(el("b",null,(one?"The take · 15 seconds":["Clip 1 · the hook","Clip 2 · the benefits","Clip 3 · shop now"][i]+" · 8 seconds")));
     if(i===0) d.append(el("p","tiny","Starts with your hook, then:"));
@@ -5810,7 +5812,7 @@ function ugcTalkDraw(box,ugc){
     if(show && (!(P.shows?.length===2)||ugc.shows?.length!==2||!ugc.shows.every(Boolean))){ fbox.append(el("p","tiny","Make both close-ups first.")); return; }
     const takeCost=clipCents({seconds:15}), cost=show?"about $"+((takeCost+2*clipCents({seconds:5}))/100).toFixed(2):one?"about "+takeCost+"¢":"about 45¢, sometimes up to 90¢";
     const fb=el("button","btn",show?"🎬 Film it and put it together · "+cost:one?"🎬 Film the 15-second take · "+cost:"🎬 Film all 3 clips and join them · "+cost); fb.type="button"; const fs=el("p","tiny"); fs.setAttribute("aria-live","polite");
-    fb.onclick=async()=>{ if(!star||!star.sheet_path||ugc.planStale||ugc.busy) return; fb.disabled=true; const L=lines(), talk=(c)=>({ line:c.said, voice:P.voice||{}, beats:c.beats||[], hold:ugc.wear?"":P.hold, cta:!!c.cta });
+    fb.onclick=async()=>{ if(!star||!star.sheet_path||ugc.planStale||ugc.busy) return; if(!pvSpeechFit(ugc)){fs.textContent="Your script is too long for this video. Shorten the words in Edit script and picture details before filming.";return;} fb.disabled=true; const L=lines(), talk=(c)=>({ line:c.said, voice:P.voice||{}, beats:c.beats||[], hold:ugc.wear?"":P.hold, cta:!!c.cta });
       const base={ mode:"move", shoot_id:ugc.hero.shoot_id, character_id:star.id, title:"Talking ad · "+star.name, talk_product:!ugc.wear };
       if(show){ await ugcShowFilm(fbox, fs, { ...base, engine:"seedance_sound", seconds:15, motion:"The person talks to the camera.", talk:talk(L[L.length-1]) }, P, ugc.shows); fb.disabled=false; return; }
       if(one){ const r=await mkRun({ explicit:true, ...base, engine:"seedance_sound", seconds:15, motion:"The person talks to the camera.", talk:talk(L[L.length-1]) }, x=>{ fs.textContent=x||""; });

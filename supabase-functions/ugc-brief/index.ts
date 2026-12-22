@@ -85,6 +85,45 @@ const TALK = {
   pieces: { n: 3, secs: 8, words: "clip 1 under 14 words (after the hook), clip 2 under 20 words, clip 3 under 18 words", beats: "0-3s, 3-5s, 5-8s", plan: "3 clips of 8 seconds: clip 1 (purpose \"hook\") continues straight after the hook with a supported product point; clip 2 (purpose \"benefits\") adds only supported product information; clip 3 (purpose \"cta\") is ONLY the call to action, for example shop now or order today." },
 };
 
+// Product videos are paced for natural speech, including the selected opening and CTA.
+// Keep complete sentences; do not slice a sentence at an arbitrary character/word boundary.
+const spokenWords = (s: string) => String(s || "").trim().split(/\s+/).filter(Boolean).length;
+const speechKey = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+const sentence = (s: string) => s.trim().replace(/[.!?]?$/, m => m || ".");
+function fitProductSpeech(kind: "one" | "show" | "pieces", rawHooks: unknown, rawCta: unknown, lines: string[]) {
+  const hooks = (Array.isArray(rawHooks) ? rawHooks : []).map(h => String(h || "").trim()).filter(h => h && spokenWords(h) <= 6 && h.length <= 100).slice(0, 3);
+  if (!hooks.length) hooks.push("Take a closer look.");
+  const c = String(rawCta || "").trim();
+  const cta = c && spokenWords(c) <= 6 && c.length <= 80 ? sentence(c) : "Tap to learn more.";
+  const hookWords = Math.max(...hooks.map(spokenWords));
+  const max = kind === "pieces" ? 16 : 28;
+  const counts = lines.map((_, i) => max - (i === 0 ? hookWords : 0) - (i === lines.length - 1 ? spokenWords(cta) : 0));
+  const result: string[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const last = i === lines.length - 1;
+    if (kind === "pieces" && last) { result.push(cta); continue; }
+    let raw = String(lines[i] || "").trim();
+    // Strip an already supplied final CTA; reserve the words for exactly one closing CTA.
+    if (last && speechKey(raw).endsWith(speechKey(cta))) {
+      const tail = raw.match(new RegExp(cta.replace(/[.!?]+$/, "").replace(/[.*+?^${}()|[\]\\]/g, "\\// Only the new Product Video journey uses the existing capped smart-ideas pool.") + "[.!?]*$", "i"));
+      if (tail?.index !== undefined) raw = raw.slice(0, tail.index).trim();
+    }
+    const parts = raw.split(/(?<=[.!?])\s+/);
+    const keep: string[] = [];
+    let used = 0;
+    for (const part of parts) {
+      const clean = part.trim();
+      if (!clean || speechKey(clean) === speechKey(cta) || hooks.some(h => speechKey(h) === speechKey(clean))) continue;
+      const n = spokenWords(clean);
+      if (used + n > counts[i]) continue;
+      keep.push(sentence(clean)); used += n;
+    }
+    if (!keep.length) return null; // Ask for a new plan rather than present a broken or empty script.
+    result.push([...keep, ...(last ? [cta] : [])].join(" "));
+  }
+  return { hooks, cta, lines: result };
+}
+
 // Only the new Product Video journey uses the existing capped smart-ideas pool.
 const CLAUDE_KEY = Deno.env.get("DREAMCAST_STYLIST_KEY") || Deno.env.get("ANTHROPIC_API_KEY") || Deno.env.get("CLAUDE_API_KEY") || "";
 function claudeSchema(s: any): any {
@@ -207,36 +246,39 @@ Write, in this order:
 - "benefits": zero to 3 supported product points, each under 8 words. If facts are sparse, use neutral observations or leave this empty. Never invent benefits to fill the list.
 - "audience": who it is for, one sentence.
 - "look": the look and feel, one sentence (light, mood, styling).
-- "cta": the call to action words, under 10 words (shop now, order today, tap the link...).
-- "hooks": exactly 3 different hooks for the first 3 seconds (a question, a bold claim, a relatable moment), each under 10 words, spoken and natural.
+- "cta": the call to action words, ${o.modern ? "3 to 6 words" : "under 10 words"} (shop now, order today, tap the link...).
+- "hooks": exactly 3 different hooks for the first 3 seconds (a question, a bold claim, a relatable moment), each at most ${o.modern ? 6 : 9} words, spoken and natural.
 - "place": the one place, one sentence (walls, light, props). No other people.
 - "hero": the ONE hero picture every clip starts from: "the character" facing the camera, framed from the waist or chest up, holding the product at chest height with the label toward the camera, a natural, friendly expression, in that place. Under 300 characters.
 - "hold": how the product is held the whole time, one sentence (for example: holds it naturally in the right hand at chest height, label facing the camera, never swinging or tilting it).
 - "voice": "accent" (${o.accent ? `"${o.accent}"` : "a natural accent that fits the creator and audience, or \"\""}), "tone" (like warm and friendly), "pace" (like relaxed, conversational), "emotion" (like excited but genuine).
 - "clips": ${K.plan} For each clip:
   - "purpose": hook, benefits, cta or full.
-  - "line": the EXACT words ${who} says, ${K.words}.${kind !== "pieces" ? " Do not repeat the hook at the start; it is added before this line." : " For clip 1, do not repeat the hook; it is added before the line."} The LAST words of the last clip are the call to action.
-  - "beats": the action timeline matched to the words, using these times: ${K.beats}. Each beat says what ${who} says in that moment and what ${who} does (eye contact, a small nod, lifting the product a little toward the camera, a smile). No camera moves.
+  - "line": the EXACT words ${who} says, ${o.modern ? (kind === "pieces" ? "clip 1 at most 10 words AFTER the hook; clip 2 at most 16 words; clip 3 only the short call to action" : "18 to 22 words INCLUDING the final call to action but EXCLUDING the hook. The complete opening + line must be at most 28 words") : K.words}.${kind !== "pieces" ? " Do not repeat the hook at the start; it is added before this line." : " For clip 1, do not repeat the hook; it is added before the line."} The LAST words of the last clip are the call to action.
+  - "beats": the action timeline matched to the words, using these times: ${K.beats}. ${o.modern ? "Each beat describes only the physical action, never quotes or repeats any dialogue. Keep movements simple and synchronized to the complete spoken script." : `Each beat says what ${who} says in that moment and what ${who} does`} (eye contact, a small nod, lifting the product a little toward the camera, a smile). No camera moves.
 ${kind === "show" ? `- "shows": exactly 2 silent product close-ups that play over the voice, in the same place and light. For each: "title" (2 to 4 words), "picture" (one still, under 300 characters: an extreme close-up of ${o.wear ? "the outfit on the character: the fabric and one detail" : "the product being used by the character's own hands on themselves or on a surface"}, only the part of the body it needs, never a mirror), "action" (what moves in 4 seconds, one sentence starting with "The person", under 200 characters). Number 1 is the product going on or being used. Number 2 is the finished look or the texture, the prettiest moment.` : ""}
 ${o.words ? '- "caption": a post caption under 220 characters, warm and honest, ending with the call to action.\n- "hashtags": 5 to 8 hashtags, including #ad and #AIgenerated.' : '- "caption": "" and "hashtags": [].'}
-Rules: never invent product claims the brief doesn't make (no medical or results promises). Everyday honest tone, like a real person, not salesy. ${HONEST} ${o.brand ? "This is a paid brand deal: the brand's own name may be said and its own logo may show." : "No brand names other than the product's own."} The creator's name is ${o.star}; in "hero" say "the character".`;
+Rules: never invent product claims the brief doesn't make (no medical or results promises). Everyday honest tone, like a real person, not salesy. ${o.modern ? "Use complete short sentences, everyday words and only one or two useful product details. Do not read the packaging aloud. Leave room for natural pauses. Never write fragments." : ""} ${HONEST} ${o.brand ? "This is a paid brand deal: the brand's own name may be said and its own logo may show." : "No brand names other than the product's own."} The creator's name is ${o.star}; in "hero" say "the character".`;
   let last = "";
   for await (const {model,txt} of planCandidates(key,prompt,kind === "show" ? { ...TALK_SCHEMA, properties: { ...TALK_SCHEMA.properties, shows: SHOWS }, required: [...TALK_SCHEMA.required, "shows"] } : TALK_SCHEMA,o.modern)) {
     try {
       const p = JSON.parse(txt);
       const clips = (Array.isArray(p.clips) ? p.clips : []).slice(0, K.n).map((c: Record<string, unknown>, i: number) => ({
-        purpose: clip(c.purpose, 20) || (kind !== "pieces" ? "full" : ["hook", "benefits", "cta"][i]), line: clip(c.line, 260),
+        purpose: clip(c.purpose, 20) || (kind !== "pieces" ? "full" : ["hook", "benefits", "cta"][i]), line: o.modern ? String(c.line || "").replace(/\s+/g, " ").trim() : clip(c.line, 260),
         beats: (Array.isArray(c.beats) ? c.beats : []).slice(0, 6).map((b: Record<string, unknown>) => ({ t: clip(b?.t, 12), do: clip(b?.do, 200) })).filter((b: { t: string; do: string }) => b.t && b.do),
       })).filter((c: { line: string }) => c.line);
       if (clips.length !== K.n) { last = `${model}: wrong clip count`; continue; }
-      const cta = clip(p.cta, 80);
+      const fitted = o.modern ? fitProductSpeech(kind, p.hooks, p.cta, clips.map(c => c.line)) : null;
+      if (o.modern && !fitted) { last = `${model}: script did not fit the video length`; continue; }
+      if (fitted) clips.forEach((c, i) => { const changed = c.line.trim() !== fitted.lines[i].trim(); c.line = fitted.lines[i]; if (changed || !c.beats.length) c.beats = (kind === "pieces" ? [{t:"0-3s",do:"Look naturally toward the camera."},{t:"3-8s",do:"Keep the product visible, with a small natural gesture."}] : [{t:"0-3s",do:"Look at the camera with a natural expression."},{t:"3-9s",do:"Show the product naturally while speaking."},{t:"9-15s",do:"Keep the product visible and finish with a friendly expression."}]); });
+      const cta = fitted?.cta || clip(p.cta, 80);
       // The call to action is never left out: if the last line doesn't end with it, it's added.
-      const end = clips[clips.length - 1]; if (cta && !end.line.toLowerCase().includes(cta.toLowerCase().replace(/[.!]+$/, ""))) end.line = `${end.line.replace(/[.!]?$/, ".")} ${cta}`;
+      const end = clips[clips.length - 1]; if (!fitted && cta && !end.line.toLowerCase().includes(cta.toLowerCase().replace(/[.!]+$/, ""))) end.line = `${end.line.replace(/[.!]?$/, ".")} ${cta}`;
       end.cta = true;
       const plan = {
         talk: kind, secs: K.secs, concept: clip(p.concept, 200), goal: clip(p.goal, 200), audience: clip(p.audience, 200), look: clip(p.look, 200),
         benefits: (Array.isArray(p.benefits) ? p.benefits : []).slice(0, 3).map((b: unknown) => clip(b, 80)), cta,
-        hooks: (Array.isArray(p.hooks) ? p.hooks : []).slice(0, 3).map((h: unknown) => clip(h, 120)), place: clip(p.place, 300), hero: clip(p.hero, 400), hold: clip(p.hold, 200),
+        hooks: fitted?.hooks || (Array.isArray(p.hooks) ? p.hooks : []).slice(0, 3).map((h: unknown) => clip(h, 120)), place: clip(p.place, 300), hero: clip(p.hero, 400), hold: clip(p.hold, 200),
         voice: { accent: clip(p.voice?.accent, 40) || o.accent, tone: clip(p.voice?.tone, 60), pace: clip(p.voice?.pace, 40), emotion: clip(p.voice?.emotion, 60) },
         clips, ...(kind === "show" ? { shows: (Array.isArray(p.shows) ? p.shows : []).slice(0, 2).map((x: Record<string, unknown>) => ({ title: clip(x?.title, 40), picture: clip(x?.picture, 400), action: clip(x?.action, 220) })).filter((x: { picture: string; action: string }) => x.picture && x.action) } : {}), caption: o.words ? clip(p.caption, 260) : "", hashtags: [] as string[],
       };
