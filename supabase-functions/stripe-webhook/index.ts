@@ -123,7 +123,38 @@ async function grant(s: any, account: "sos" | "dc") {
   // The door travels in the link, so she lands on the right side on any device.
   const { error: otpErr } = await admin.auth.signInWithOtp({ email, options: { emailRedirectTo: `${HQ_URL}?door=${track}`, shouldCreateUser: true } });
   if (!otpErr) await admin.from("purchases").update({ invite_sent: true }).eq("stripe_session_id", s.id);
-  return json({ ok: true, invite_sent: !otpErr, invite_error: otpErr?.message ?? null });
+
+  // Dream Cast buyers also get Monica's welcome email. Access and the sign-in link are already done by now,
+  // so a problem here never blocks the buyer.
+  const welcome = track === "dc" ? await welcomeBuyer(email, s.customer_details?.name) : null;
+  return json({ ok: true, invite_sent: !otpErr, invite_error: otpErr?.message ?? null, welcome });
+}
+
+// Adds the buyer to a MailerLite group. Joining the group sends the welcome email.
+const ML_BUYERS = "207029980994995925";
+async function welcomeBuyer(email: string, name?: string | null): Promise<string> {
+  let result = "";
+  try {
+    let key = Deno.env.get("MAILERLITE_API_KEY") ?? "";
+    if (!key) {
+      const { data } = await admin.from("app_secrets").select("value").eq("name", "MAILERLITE_API_KEY").maybeSingle();
+      key = data?.value ?? "";
+    }
+    if (!key) throw new Error("MailerLite key not set");
+    const first = String(name ?? "").trim().split(/\s+/)[0];
+    const r = await fetch("https://connect.mailerlite.com/api/subscribers", {
+      method: "POST",
+      signal: AbortSignal.timeout(8000),
+      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ email, groups: [ML_BUYERS], ...(first ? { fields: { name: first } } : {}) }),
+    });
+    if (!r.ok) throw new Error(`MailerLite answered ${r.status}`);
+    return "queued";
+  } catch (e) { result = `failed: ${(e as Error).message}`; }
+  console.error("buyer welcome email", result);
+  // Tell Monica, so she can send it by hand.
+  try { await admin.rpc("text_monica", { p_agent: "Dream Cast", p_body: `The welcome email did not go to ${email} (${result}). Their access and sign-in link are fine. Please send the welcome by hand.` }); } catch (_) { /* optional */ }
+  return result;
 }
 
 // What's left after Stripe's fee. Uses the real fee when the Dream Cast key is set,
