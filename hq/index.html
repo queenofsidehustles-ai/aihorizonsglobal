@@ -2242,7 +2242,7 @@ const finLoad=()=>finP||(finP=addJs("ready/finish.js").catch(()=>{ finP=null; th
 // Its box on Make pictures. If it can't load, the page works as before.
 function finBox(host,o){ finLoad().then(()=>{ if(host.isConnected) FIN.panel(host,o); },()=>{}); }
 const finSend=async(c,key)=>window.FIN?FIN.send(c,key,"photo"):{};
-const readyAdd=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.src=f+"?v=20261222pv1"; t.onload=ok; t.onerror=no; document.head.append(t); });
+const readyAdd=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.src=f+"?v=20261222guide2"; t.onload=ok; t.onerror=no; document.head.append(t); });
 function readyLoad(){ if(!readyP) readyP=readyAdd("ready/data.js").then(()=>readyAdd("ready/trailers.js")).then(()=>readyAdd("ready/trailer.js")).then(()=>readyAdd("ready/closet.js")).then(()=>readyAdd("ready/looks.js")).then(()=>readyAdd("ready/sketch.js")).then(()=>readyAdd("ready/stylist.js")).then(finLoad).then(()=>readyAdd("ready/ready.js")); return readyP; }
 // 🎙️ Podcast reel (podcast.js): her character hosts, saying her own words or a script written from her topic. Loaded when first opened.
 let podP=null; function podGo(box){ if(window.podDraw){ podDraw(box); return; } box.append(el("p","tiny","Setting up the microphone…")); if(!podP) podP=readyAdd("podcast.js"); podP.then(()=>{ if(curPane==="scenes" && sbS.mode==="podcast") sbDraw(); },()=>{ podP=null; box.innerHTML=""; box.append(el("p","tiny","Couldn't load this page. Refresh and try again.")); }); }
@@ -5260,6 +5260,62 @@ async function sbShowResult(out, L){ out.innerHTML="";
 }
 // 🛍️ UGC Brief: paste what the brand asked for, pick the product, get 3 hooks and a shot list starring her with the real product.
 const UGC_FORMATS=[["","Let it choose"],["testimonial","Testimonial"],["problem","Problem and solution"],["unboxing","Unboxing"],["demo","Product demo"],["before_after","Before and after"],["tutorial","Tutorial"],["comparison","Comparison"],["first_try","First try reaction"],["routine","Routine"],["grwm","Get ready with me"],["day","Day in my life"],["shop_with_me","Shop with me"],["try_on","Try-on haul"],["skit","Skit"],["recipe","Recipe"],["slideshow","Slideshow"]];
+// Keep the last writing project local to the signed-in member. Never resume a paid action.
+const projectSlot=()=> "dc_last_plan_v1_"+me.id;
+function lastProject(){
+  try{ return JSON.parse(localStorage.getItem(projectSlot())); }catch{ return null; }
+}
+function rememberProject(data){
+  if(!me?.id || !data.star) return;
+  try{ localStorage.setItem(projectSlot(),JSON.stringify(data)); }
+  catch{ toast("This browser couldn't save your place. Keep this tab open."); }
+}
+function rememberPodcast(){
+  if(!window.pod || !pod.star || pod.star!==scWho?.id || pod.owner!==me?.id) return;
+  const {way,topic,own,kind,takes,set,setText,wear,accent,feel,words,plan,hook,star}=pod;
+  if(!topic&&!own&&!plan) return;
+  rememberProject({mode:"podcast",label:"Podcast · "+scWho.name,star,
+    picture:pod.hero?.shoot_id?{shoot_id:pod.hero.shoot_id,job:pod.hero.job}:null,
+    draft:{way,topic,own,kind,takes,set,setText,wear,accent,feel,words,plan,hook}});
+}
+for(const event of ["input","change","click"]) document.addEventListener(event,e=>{
+  if(sbS.mode==="podcast"&&e.target.closest?.("#sbBox")) queueMicrotask(rememberPodcast);
+},true);
+async function resumeProject(last){
+  const uid=me?.id, route=location.hash;
+  try{
+    if(!scAll.length) await loadScWho();
+    const star=scAll.find(c=>c.id===last.star);
+    if(!star) return toast("Choose a saved character to continue.");
+    let item=null, hero=null;
+    if(last.mode==="ugc"){
+      const {data,error}=await sb.from("my_products").select("*").order("created_at",{ascending:false});
+      if(error) throw error;
+      item=data?.find(p=>p.id===last.id);
+      if(!item?.image_path) return toast("Open My Products and check the product photo.");
+      if(uid!==me?.id||route!==location.hash) return;
+      myProds=data;
+    }else if(last.mode==="podcast"){
+      if(!window.podDraw) await (podP ||= readyAdd("podcast.js"));
+      if(last.picture?.shoot_id){
+        const {data}=await sb.from("shoot_list").select("picture_path").eq("user_id",uid).eq("id",last.picture.shoot_id).maybeSingle();
+        const url=data?.picture_path && await shootUrl(data.picture_path);
+        if(url) hero={...last.picture,url};
+        else toast("The script is ready. Check My creations for your previous picture before paying again.");
+      }
+      if(window.pod.busy||window.pod.filming) return toast("Wait for the current podcast to finish.");
+    }else return;
+    if(uid!==me?.id||route!==location.hash) return;
+    scWho=star; scNone=false; starPick.set(star);
+    if(item) productStudio(item);
+    else{
+      pod.hero=hero;
+      Object.assign(pod,last.draft,{star:star.id,owner:uid});
+      podOpen(star.id);
+    }
+  }catch{ toast("I couldn't open that project. Check your connection and try again."); }
+}
+
 const newProductDraft=()=>({ brief:"", format:"", pid:null, place:"", words:false, plan:null, hook:0, busy:false, secs:8, wear:undefined, kind:"tap", talk:"show", accent:"", brand:false, hero:null, what:"", shows:null, adding:false, openBrief:false, openMore:false });
 let ugc=newProductDraft();
 const draftKey=(pid,star=scWho?.id)=>JSON.stringify(["product-video-v1",me?.id,star||"",pid]);
@@ -5272,6 +5328,7 @@ function saveProductDraft(d=ugc){
     // Store the script and media identifiers only. Refresh temporary links on resume.
     const data=JSON.stringify(d,(k,v)=>["url","busy","adding","key","owner"].includes(k)?undefined:v);
     localStorage.setItem(d.key,data);
+    if(d===ugc && sbS.mode==="ugc" && curPane==="scenes" && d.key===draftKey(d.pid)) rememberProject({mode:"ugc",id:d.pid,star:scWho?.id,label:d.pname.slice(0,42)});
   }catch{ const s=$("draftStatus"); if(s) s.textContent="Device storage unavailable. Keep this page open."; }
 }
 for(const event of ["input","change","click"]) document.addEventListener(event,e=>{
@@ -5419,7 +5476,7 @@ function ugcDraw(box){
     }
   };
   if(!myProds || !myProds.length){ pr.append(el("span","tiny","Getting your products…")); (async()=>{ let ok=true; try{ const {data,error}=await sb.from("my_products").select("*").order("created_at",{ascending:false}); if(error) throw error; myProds=data||[]; }catch(e){ ok=false; myProds=[]; } if(!pr.isConnected) return; const had=ugc.what; prods(); if(!ok) pr.append(el("span","tiny","Couldn't load your products. Refresh to try again.")); if(ugc.pid && !had && ugc.what) sbDraw(); })(); } else prods();
-  if(!ugc.pid) return; if(ugc.key && ugc.key!==draftKey(ugc.pid)){ ugcPick((myProds||[]).find(q=>q.id===ugc.pid)); return sbDraw(); }
+  if(!ugc.pid) return; if(ugc.key && scWho && ugc.key===draftKey(ugc.pid,"") && !readDraft(ugc.pid)){ ugc.key=draftKey(ugc.pid); saveProductDraft(); } if(ugc.key && ugc.key!==draftKey(ugc.pid)){ ugcPick((myProds||[]).find(q=>q.id===ugc.pid)); return sbDraw(); }
   // 2. What kind of thing it is decides how it gets shown.
   step("2. What kind of product is it?");
   const wh=el("div","chips sb-chips"); UGC_WHAT.forEach(([k,t])=>{ const b=el("button","chip",t); b.type="button"; b.dataset.what=k; b.setAttribute("aria-pressed",String(ugc.what===k)); b.onclick=()=>{ if(ugc.what===k||!resetVideo(ugc)) return; ugc.what=k; ugc.wear=k==="outfit"; if(ugc.wear&&ugc.kind==="tap") ugc.kind="talk"; ugc.plan=null; ugc.hero=null; ugc.shows=null; sbDraw(); }; wh.append(b); }); box.append(wh);
@@ -5465,11 +5522,11 @@ function ugcDraw(box){
   if(ugc.kind==="talk"){ mo.append(el("b",null,"The voice"));
     const ac=el("input"); ac.type="text"; ac.maxLength=40; ac.value=ugc.accent; ac.placeholder="Accent, like: American, British, Ghanaian, Nigerian. Or leave it."; ac.style.cssText="width:100%"; ac.oninput=()=>{ ugc.accent=ac.value; }; mo.append(ac); }
   const wl=el("label","cb-check"); const wc=el("input"); wc.type="checkbox"; wc.checked=ugc.words; wc.onchange=()=>{ ugc.words=wc.checked; }; wl.append(wc, ugc.kind==="talk"?" Also write the caption and hashtags":" Also write the caption, hashtags and on-screen text"); wl.style.marginTop="10px"; mo.append(wl);
-  const go=el("button","btn",ugc.kind==="talk"?"✨ Write my script · free":"✨ Build my shot list · free"); go.type="button"; go.style.marginTop="12px"; const say=el("span","tiny"); say.style.marginLeft="8px";
+  const go=el("button","btn",ugc.kind==="talk"?"✨ Write my script · free":"✨ Build my shot list · free"); go.id="pvPrepare"; go.type="button"; go.style.marginTop="12px"; const say=el("span","tiny"); say.style.marginLeft="8px";
   go.onclick=async()=>{ if(ugc.busy) return; if(ugc.plan&&!confirm("Write a new plan and replace your edits? Your pictures stay in My creations.")) return; const writing=ugc;
     ugc.busy=true; go.disabled=true; say.textContent=ugc.kind==="talk"?"Writing your script… (about 20 seconds)":"Writing your hooks and shots… (about 20 seconds)"; const pid=ugc.pid, kind=ugcKindNow(), what=ugc.what, wear=ugc.wear;
     const r=await ugcCall({ brief:ugc.brief, format:ugc.format, what, wear:!!wear, product:(ugc.pname||"")+(wear?" (clothing "+(scWho&&isMan(scWho.lock||"")?"he":"she")+" WEARS, not holds)":""), place:ugc.place, star:scWho?scWho.name:"", words:ugc.words, shots:5,
-      ...(ugc.kind==="talk"?{ talk:ugc.talk, man:!!(scWho&&isMan(scWho.lock||"")), accent:ugc.accent, brand_deal:ugc.brand }:{}) });
+      ...(ugc.kind==="talk"?{ talk:ugc.talk, man:!!(scWho&&isMan(scWho.lock||"")), accent:ugc.accent, brand_deal:ugc.brand }:{}) }).catch(()=>({error:"I couldn’t reach the script writer. Check your connection, then try the free script again."}));
     writing.busy=false; if(writing!==ugc) return; go.disabled=false; say.textContent=""; if(ugc.pid!==pid || ugcKindNow()!==kind || ugc.what!==what || ugc.wear!==wear) return; // she changed her mind while it was writing
     if(!r||!r.ok){ mkErr((r&&r.error)||"Couldn't write it. Tap again."); return; } ugc.plan=r.plan; ugc.hook=0; ugc.hero=null; ugc.shows=null; saveProductDraft(); if(sbS.mode!=='ugc') return; sbDraw(); setTimeout(()=>{ const pc=$("ugcPlan"); if(pc) pc.scrollIntoView({behavior:"smooth",block:"start"}); },50); };
   const row=el("div","sb-row"); row.append(go, say); box.append(row);
@@ -7974,6 +8031,7 @@ body.dm-open #dmRing,body.dm-open #dmHint,body.dm-touring #dmRing,body.dm-tourin
 
 </style>
 <style>
+#dmPanel details summary{cursor:pointer;font-weight:700} #dmPanel details[open] summary{margin-bottom:10px} #dmPanel .dm-sec details{padding:14px 0 0;overflow-wrap:anywhere} #dmPanel .dm-btn{white-space:normal;overflow-wrap:anywhere}
 body.only-dc:has(#app:not([hidden])):not(.dm-open):not(.dm-touring) #dmFab{display:flex}
 body.on-scenes.sb-on:not(.dm-open):not(.dm-touring) #dmFab{display:flex;bottom:148px}
 [data-pane="scenes"]:has(.pv-heading) .studio-tabs{display:none}
@@ -8030,6 +8088,8 @@ body.on-scenes.sb-on:not(.dm-open):not(.dm-touring) #dmFab{display:flex;bottom:1
 
   // ---- tours: each step finds its element when shown; missing steps are skipped
   const TOURS={
+    help:{title:"Ask for help",steps:()=>[{find:()=>$("helpQ"),text:"Describe the screen and what happened. Never include passwords or keys."}]},
+    community:{title:"Community",steps:()=>[{find:()=>$("newPost"),text:"Write a post when you are ready to share it with the community."}]},
     cast:{title:"My cast", steps:()=>[
       {find:()=>q(".ca-empty a"), text:"Start here. Make your first character. It's all tapping, about 2 minutes."},
       {find:()=>q("#castPicBtn"), text:"This is their page. Tap 📸 Make a picture to pick a look. It's saved here too."},
@@ -8216,6 +8276,90 @@ body.on-scenes.sb-on:not(.dm-open):not(.dm-touring) #dmFab{display:flex;bottom:1
 
   // ---- panel
   function closePanel(){ castQuiet(); $("dmPanel").hidden=true; document.body.classList.remove("dm-open"); $("dmFab").setAttribute("aria-expanded","false"); setTimeout(()=>{ try{ gRefresh(); }catch(e){} },300); }
+  function inProject(){
+    return page()==="scenes" && !picsOwn && ["ugc","podcast"].includes(sbS.mode);
+  }
+  function projectSteps(){
+    const steps=[], add=(selector,text)=>{
+      const find=()=>[...document.querySelectorAll("#sbBox "+selector)].find(vis);
+      if(find()) steps.push({find,text});
+    };
+    const plan=$("ugcPlan")||$("podPlan");
+    if(plan){
+      add("#"+plan.id+" textarea","Review the words and picture directions. Edit anything that sounds unlike you.");
+      add("#"+plan.id+" button.btn","Check the estimate and picture before filming. Each paid step needs your approval.");
+      add("#"+plan.id+" video","Play the result and check the voice and timing before saving.");
+    }else if(sbS.mode==="podcast"){
+      add("textarea","Write your topic or paste your own words. Preparing the script is free.");
+      add("#podPrepare","Prepare the script, then review it before making a picture.");
+    }else if(!ugc.pid){
+      add(".pv-grid button","Choose the item to feature. If a photo is missing, tap the item to add it.");
+      add(".ugc-add input[type=text]","Give the product a short name, then add its photo.");
+    }else{
+      add("[data-what][aria-pressed=true]","Check the category. It determines how your character will use the product.");
+      add(".pv-choices button[aria-pressed=true]","Choose a silent demonstration, a talking ad, or both. You can review the cost first.");
+      add("#pvPrepare","Your plan is free. Nothing is filmed when you tap here.");
+      if(ugc.kind==="tap") add(".sb-wear:last-of-type .sb-wopt","Choose a scene to preview your look and price.");
+    }
+    return steps;
+  }
+  function hostControls(studio,action){
+    const row=mk("div","dm-row");
+    row.style.flexWrap="wrap";
+    const mode=(label,selected,fn)=>{
+      const b=mk("button","dm-btn"+(selected?" go":""),label);
+      b.type="button"; b.style.cssText="flex:1 1 125px;justify-content:center;margin:0";
+      b.setAttribute("aria-pressed",String(selected)); b.onclick=fn; row.append(b);
+    };
+    mode("Guide me",!guideOff,()=>{
+      setGuide(true); closePanel();
+      if(AUTO_TOUR[page()]) autoReset();
+      else toast("Open Dramatina for the next step on this screen.");
+    });
+    mode("I’ll do it myself",guideOff,()=>{ setGuide(false); closePanel(); });
+    studio.append(row);
+    const active=inProject(), product=active&&sbS.mode==="ugc", podcast=active&&sbS.mode==="podcast";
+    const cost=document.querySelector("#sbBox .pv-price");
+    const make=mk("details","dm-sec"), title=mk("summary",null,"Do it for me");
+    title.style.cssText="cursor:pointer;font-weight:750"; make.append(title);
+    const offer=(text,fn)=>{
+      const b=mk("button","dm-btn go",text); b.type="button";
+      b.onclick=()=>{ closePanel(); fn(); }; make.append(b);
+    };
+    make.append(mk("p","dm-tiny","I’ll prepare a free script and scene directions. Review them before paying for pictures or filming."));
+    if(product&&ugc.pid){
+      if(cost) make.append(mk("p","dm-tiny",cost.textContent));
+      if(ugc.plan) offer("Review my saved plan",()=>$("ugcPlan")?.scrollIntoView({block:"start"}));
+      else offer(ugc.kind==="tap"?"Prepare Talk + show · free":"Prepare my product plan · free",()=>{
+        if(ugc.busy) return toast("Your plan is already being written.");
+        if(ugc.kind==="tap") videoFormat("show");
+        $("pvPrepare")?.click();
+      });
+    }else offer("Choose a product for my video",()=>productStudio());
+    if(podcast && window.pod){
+      if(cost) make.append(mk("p","dm-tiny",cost.textContent));
+      if(pod.plan) offer("Review my podcast script",()=>$("podPlan")?.scrollIntoView({block:"start"}));
+      else offer("Prepare my podcast script · free",()=>{
+        if(!(pod.way==="topic"?pod.topic:pod.own).trim()) return document.querySelector("#sbBox textarea")?.focus();
+        $("podPrepare")?.click();
+      });
+    }else offer("Start a podcast from a topic",()=>podOpen(scWho?.id));
+    studio.append(make);
+    const last=lastProject();
+    if(last && !(active&&last.mode===sbS.mode&&last.star===scWho?.id&&(!product||last.id===ugc.pid))){
+      action("Continue · "+last.label,()=>resumeProject(last));
+    }
+    const help=mk("details","dm-sec");
+    help.append(mk("summary",null,"Something went wrong?"));
+    const warning=$("mkErrBar")?.firstChild?.textContent; help.open=!!warning;
+    if(warning) help.append(mk("p",null,warning));
+    help.append(mk("p","dm-tiny",navigator.onLine===false?"You appear offline. Reconnect before trying again.":"If filming stopped, check My creations before paying again. If only the script failed, your draft is safe to retry."));
+    const check=mk("button","dm-btn","Check My creations"); check.type="button";
+    check.onclick=()=>{ closePanel(); location.hash="#creations"; }; help.append(check);
+    const key=mk("button","dm-btn","Check my picture key"); key.type="button"; key.dataset.keys="kie"; key.onclick=closePanel; help.append(key);
+    studio.append(help);
+  }
+
   function openPanel(){ $("dmPanel").hidden=false; draw(); castCheck(); document.body.classList.add("dm-open"); try{ gHide(); }catch(e){} $("dmFab").setAttribute("aria-expanded","true"); }
   $("dmFab").onclick=openPanel;
   function seeList(){ const rs=roots(); if(!rs.length) return []; const out=[]; const seen=new Set();
@@ -8231,13 +8375,20 @@ body.on-scenes.sb-on:not(.dm-open):not(.dm-touring) #dmFab{display:flex;bottom:1
       b.replaceWith(v); v.play().catch(()=>{}); };
     return b; }
   function draw(){
-    const P=PAGES[page()]||{name:"Studio",lessons:[]}, box=$("dmPanel"); box.innerHTML="";
+    const P=inProject()?{name:sbS.mode==="ugc"?"Product videos":"Podcast reel",lessons:[]}:PAGES[page()]||{name:"Studio",lessons:[]}, box=$("dmPanel"); box.innerHTML="";
     const h=mk("div","dm-head"); h.append(mk("span","dm-av","🎬")); const hh=mk("div"); hh.append(mk("b",null,"Dramatina"), mk("small",null,"Your studio guide · "+P.name)); h.append(hh);
     const x=mk("button","dm-x","✕"); x.type="button"; x.setAttribute("aria-label","Close Dramatina"); x.onclick=closePanel; h.append(x); box.append(h);
     if(castOk===me?.id && castView){ drawCast(box); return; }
     if(castOk===me?.id && filmView){ drawFilm(box); return; }
-    const studio=mk("div","dm-sec"), productMode=page()==="scenes"&&sbS.mode==="ugc";
+    const studio=mk("div","dm-sec"), productMode=inProject()&&sbS.mode==="ugc";
     const steps={
+      help:["Describe what happened and the last button you pressed.","Write my question","helpQ"],
+      community:["Share a win or browse the lessons. Leave private information out of posts.","Visit the Classroom","classroom"],
+      classroom:["Pick a lesson and follow along in the studio.","Try a scene","scenes"],
+      dckit:["Connect your assistant, then choose a character to work with.","Open My cast","cast"],
+      series:["Choose a saved picture to turn into a clip.","View my pictures","creations"],
+      viral:["Choose a trend and decide which product fits.","Open My Products","myproducts"],
+      drops:["Pick a sample scene that fits your character.","Start a picture","scenes"],
       home:["Choose a character to start creating.","Meet my cast","cast"],
       cast:["Pick someone you saved, or create a new face.","Create a character","builder"],
       builder:["Start with the face. Save a character sheet before filming.","See my cast","cast"],
@@ -8256,20 +8407,15 @@ body.on-scenes.sb-on:not(.dm-open):not(.dm-touring) #dmFab{display:flex;bottom:1
       const b=mk("button","dm-btn",label); b.type="button"; b.onclick=()=>{ closePanel(); fn(); }; studio.append(b);
     };
     action(label,()=>{
-      if(target==="focus") ($("ugcPlan")||$("sbBox")).scrollIntoView({block:"start"});
+      if(target==="helpQ") $("helpQ")?.focus(); else if(target==="focus") ($("ugcPlan")||$("sbBox")).scrollIntoView({block:"start"});
       else if(target==="video") productStudio();
       else location.hash="#"+target;
     });
     if(!productMode&&target!=="video") action("Make a product video",()=>productStudio());
-    if(!AUTO_TOUR[page()]) action(guideOff?"Guide me":"I’ll do it myself · turn off tips",()=>setGuide(guideOff));
+    hostControls(studio,action);
     box.append(studio);
     if(castOk===me?.id){ const g=mk("div","dm-sec"); g.append(mk("div","dm-k","Cast with me")); const b=mk("button","dm-btn go"); b.type="button"; b.style.marginBottom="0"; const sp=mk("span"); sp.append(mk("span",null,"🎭 "+(cs().turns.length>1?"Back to our casting call":"Make a character with me")), mk("small",null,"Tell me who you want. I'll do the rest. Only your accounts see this.")); b.append(sp); b.onclick=()=>castOpen(); g.append(b); const b2=mk("button","dm-btn go"); b2.type="button"; b2.style.margin="8px 0 0"; const s2=mk("span"); s2.append(mk("span",null,"🎥 "+(fs().who?"Back to our scene":"Make a picture or video with me")), mk("small",null,"Pick a character and tell me the scene. Only your accounts see this.")); b2.append(s2); b2.onclick=()=>filmOpen(); g.append(b2); box.append(g); }
-    if(AUTO_TOUR[page()]){ const g=mk("div","dm-sec"); g.append(mk("div","dm-k","Guide me as I go"));
-      const r=mk("div","dm-row"); r.style.marginTop="0"; const t=mk("button","dm-btn"+(guideOff?"":" go"),guideOff?"💡 Tips are off. Turn them on":"💡 Tips are on. I light up what to tap next"); t.type="button"; t.style.marginBottom="0";
-      t.onclick=()=>{ setGuide(guideOff); draw(); }; r.append(t); g.append(r);
-      if(!guideOff){ const a=mk("button","dm-chips"); a.type="button"; a.textContent="↺ Start this screen's tips over"; a.style.cssText="border:0;background:none;color:#8f1a5f;font:600 13px system-ui;cursor:pointer;padding:8px 0 0"; a.onclick=()=>{ autoReset(); closePanel(); }; g.append(a); }
-      box.append(g); }
-    if(P.tours && P.tours.length){ const s=mk("div","dm-sec"); s.append(mk("div","dm-k","Show me step by step"));
+    if(!inProject() && P.tours && P.tours.length){ const s=mk("div","dm-sec"); s.append(mk("div","dm-k","Show me step by step"));
       P.tours.forEach(k=>{ const b=mk("button","dm-btn go"); b.type="button"; const sp=mk("span"); sp.append(mk("span",null,"👆 "+TOURS[k].title), mk("small",null,"I'll light up each thing to tap")); b.append(sp); b.onclick=()=>startTour(k); s.append(b); });
       box.append(s); }
     { const s=mk("div","dm-sec"); s.append(mk("div","dm-k","Watch how"));
@@ -8599,21 +8745,21 @@ body.on-scenes.sb-on:not(.dm-open):not(.dm-touring) #dmFab{display:flex;bottom:1
   }
 
   // ---- auto guide: lights up the next thing to tap on every studio page, without waiting to be asked
-  const AUTO_TOUR={home:"home",ready:"ready",classroom:"classroom",cast:"cast",builder:"character",scenes:"scenes",creations:"creations",series:"series",products:"products",myproducts:"myproducts",story:"story"};
+  const AUTO_TOUR={help:"help",community:"community",home:"home",ready:"ready",classroom:"classroom",cast:"cast",builder:"character",scenes:"scenes",creations:"creations",series:"series",products:"products",myproducts:"myproducts",story:"story"};
   const G_OFF="dc_guide_off", G_DONE="dc_guide_done";
   let guideOff=false, gDone={}, gState={}, gCur=null, gLastKey=null;
   try{ guideOff=localStorage.getItem(G_OFF)==="1"; gDone=JSON.parse(localStorage.getItem(G_DONE)||"{}")||{}; }catch(e){}
-  const gKey=()=>{ const p=page(); return p==="story" ? "story:"+((typeof sr!=="undefined"&&sr&&sr.view)||"list") : p==="ready" ? "ready:"+((location.hash||"").split("/")[1]||"all") : p; };
+  const gKey=()=>{ if(inProject()) return sbS.mode+":"+($("ugcPlan")||$("podPlan")?"review":sbS.mode==="ugc"&&!ugc.pid?"select":"prepare"); const p=page(); return p==="story" ? "story:"+((typeof sr!=="undefined"&&sr&&sr.view)||"list") : p==="ready" ? "ready:"+((location.hash||"").split("/")[1]||"all") : p; };
   const gSave=()=>{ try{ localStorage.setItem(G_DONE,JSON.stringify(gDone)); }catch(e){} };
   function setGuide(on){ guideOff=!on; try{ localStorage.setItem(G_OFF,guideOff?"1":"0"); }catch(e){} if(on){ delete gDone[gKey()]; gSave(); gState={}; } gRefresh(); }
   function autoReset(){ const k=gKey(); delete gDone[k]; gSave(); gState[k]={i:0}; guideOff=false; try{ localStorage.setItem(G_OFF,"0"); }catch(e){} setTimeout(gRefresh,200); }
   function gHide(){ const a=$("dmRing"), b=$("dmHint"); if(a) a.style.display="none"; if(b) b.style.display="none"; gCur=null; }
   const actionable=el=>el && /^(BUTTON|A|SUMMARY|SELECT)$/.test(el.tagName);
-  function gSteps(){ const T=TOURS[AUTO_TOUR[page()]]; if(!T) return []; try{ return T.steps()||[]; }catch(e){ return []; } }
+  function gSteps(){ if(inProject()) return projectSteps(); const T=TOURS[AUTO_TOUR[page()]]; if(!T) return []; try{ return T.steps()||[]; }catch(e){ return []; } }
   function gRefresh(){
     const k=gKey();
-    const onStudio = document.body.classList.contains("dc") || (page()==="home" && document.body.classList.contains("only-dc"));
-    if(guideOff || !AUTO_TOUR[page()] || !onStudio || document.body.classList.contains("dm-open") || document.body.classList.contains("dm-touring") || document.hidden || document.querySelector(".vc-ov") || (page()==="home" && $("goalAsk") && !$("goalAsk").hidden) || (page()==="cast" && window.firstGuideOn && window.firstGuideOn())){ gHide(); return; } // the one question on Home goes first
+    const onStudio = document.body.classList.contains("dc") || document.body.classList.contains("only-dc");
+    if(document.querySelector(".pay-ov") || guideOff || !AUTO_TOUR[page()] || !onStudio || document.body.classList.contains("dm-open") || document.body.classList.contains("dm-touring") || document.hidden || document.querySelector(".vc-ov") || (page()==="home" && $("goalAsk") && !$("goalAsk").hidden) || (page()==="cast" && window.firstGuideOn && window.firstGuideOn())){ gHide(); return; } // the one question on Home goes first
     if(k!==gLastKey){ if(/^(story|ready):/.test(k)) gState[k]={i:0}; gLastKey=k; }
     const steps=gSteps(); const st=gState[k]||(gState[k]={i:0});
     let i=st.i, el=null; while(i<steps.length){ const sp=steps[i]; let d=false; try{ d=!!(sp.done && sp.done()); }catch(e){} if(!d){ el=sp.find(); if(el) break; } i++; }
@@ -8630,7 +8776,7 @@ body.on-scenes.sb-on:not(.dm-open):not(.dm-touring) #dmFab{display:flex;bottom:1
     series:["creations","Make clips right here: tap My creations, then 🎬 Make it move."],
     myproducts:["creations","Your product pictures land in My creations. Tap My creations to make them move."],
     products:["creations","Your product videos land in My creations. Tap My creations."] };
-  function gNext(){ if(window.firstGuideOn && window.firstGuideOn()) return null; // the guided path says what's next
+  function gNext(){ if(inProject()) return null; if(window.firstGuideOn && window.firstGuideOn()) return null; // the guided path says what's next
     const n = page()==="builder" && cb.mode==="kid" ? ["story","The sheet is saved ✓ Next: tap Story Room and pick Kids show."] : G_NEXT[page()]; if(!n) return null; const sel='a[href="#'+n[0]+'"]', pane=paneEl();
     const el=(pane && [...pane.querySelectorAll("[data-tabs] "+sel)].find(vis)) || [...document.querySelectorAll("#nav "+sel)].find(vis) || [...document.querySelectorAll(sel)].find(vis);
     return el ? { el, text:n[1] } : null; }

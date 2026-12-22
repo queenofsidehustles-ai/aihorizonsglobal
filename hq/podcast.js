@@ -24,7 +24,9 @@ window.podCut=cut; window.podSecs=secs;
 const setNow=()=>pod.setText.trim()||(SETS.find(s=>s[0]===pod.set)||SETS[0])[2];
 const box$=(t,cls)=>{ const x=el("textarea"); x.style.cssText="width:100%;box-sizing:border-box;border-radius:10px;padding:8px;font:inherit"; if(t) x.setAttribute("aria-label",t); if(cls) x.className=cls; return x; };
 const pills=(host,list,now,set)=>{ const c=el("div","chips sb-chips"); list.forEach(([k,t])=>{ const b=el("button","chip",t); b.type="button"; b.setAttribute("aria-pressed",String(now()===k)); b.onclick=()=>{ set(k); [...c.children].forEach(q=>q.setAttribute("aria-pressed",String(q===b))); }; c.append(b); }); host.append(c); return c; };
+const initialPodcast={...pod};
 function podDraw(box){
+  if(pod.owner!==me?.id) Object.assign(pod,initialPodcast,{owner:me?.id,star:"",filming:false});
   { const w=$("qpWrap"); if(w) w.hidden=true; }
   box.append(el("h2",null,"🎙️ Podcast reel"), el("p","tiny","Your character hosts the show and really talks. Give a topic and we write the script, or bring your own words."));
   const star=scWho, ready=star&&star.sheet_path, man=!!(star&&isMan(star.lock||"")), she=man?"he":"she", her=man?"his":"her", step=t=>box.append(el("h3","sb-step",t));
@@ -45,15 +47,15 @@ function podDraw(box){
   const own=el("input"); own.type="text"; own.maxLength=240; own.value=pod.setText; own.placeholder="Or describe your own set"; own.setAttribute("aria-label","Your own set"); own.style.cssText="width:100%;margin-top:6px"; own.oninput=()=>{ pod.setText=own.value; [...sc.children].forEach((b,i)=>b.setAttribute("aria-pressed",String(!own.value.trim()&&SETS[i][0]===pod.set))); }; box.append(own);
   const mo=el("details","ugc-fold"); mo.open=!!pod.more; mo.ontoggle=()=>{ pod.more=mo.open; }; mo.append(el("summary",null,"⚙️ Outfit and voice (optional)"));
   [["The outfit","wear","Like: cream blazer and gold hoops. Or leave it and we pick."],["The accent","accent","Like: American, British, Ghanaian, Nigerian. Or leave it."],["The feeling","feel","Like: calm and wise, or funny and fast. Or leave it."]].forEach(([t,k,ph])=>{ const i=el("input"); i.type="text"; i.maxLength=k==="wear"?200:60; i.value=pod[k]; i.placeholder=ph; i.setAttribute("aria-label",t); i.style.width="100%"; i.oninput=()=>{ pod[k]=i.value; }; mo.append(el("b",null,t),i); }); box.append(mo);
-  const go=el("button","btn",pod.way==="topic"?"✨ Write my script · free":"Use my words →"), say=el("span","tiny"), row=el("div","sb-row"); go.type="button"; go.style.marginTop="12px"; say.style.marginLeft="8px"; say.setAttribute("aria-live","polite");
-  const show=()=>{ sbDraw(); setTimeout(()=>{ const p=$("podPlan"); if(p) p.scrollIntoView({behavior:"smooth",block:"start"}); },50); };
+  const go=el("button","btn",pod.way==="topic"?"✨ Write my script · free":"Use my words →"), say=el("span","tiny"), row=el("div","sb-row"); go.id="podPrepare"; go.type="button"; go.style.marginTop="12px"; say.style.marginLeft="8px"; say.setAttribute("aria-live","polite");
+  const show=()=>{ rememberPodcast(); if(sbS.mode!=="podcast") return; sbDraw(); setTimeout(()=>{ const p=$("podPlan"); if(p) p.scrollIntoView({behavior:"smooth",block:"start"}); },50); };
   go.onclick=async()=>{ if(pod.busy) return;
     if(pod.way==="own"){ const c=wc(pod.own); if(c<3){ toast("Type a little more first."); return; } if(c>MAXW){ toast("That's too long for one reel. Trim it to "+MAXW+" words."); return; }
       pod.plan={ mine:true, title:"My podcast reel", hooks:[], takes:cut(pod.own).map(line=>({ line, beats:[] })), voice:{ accent:pod.accent, tone:pod.feel||"warm and natural", pace:"relaxed, conversational", emotion:"" }, caption:"", hashtags:[] }; pod.hook=0; show(); return; }
     if(pod.topic.trim().length<3){ toast("Type your topic first."); return; }
-    pod.busy=true; go.disabled=true; say.textContent="Writing your script… (about 20 seconds)"; const way=pod.way, id=pod.star; let r=null;
+    pod.busy=true; go.disabled=true; say.textContent="Writing your script… (about 20 seconds)"; const way=pod.way, id=pod.star, owner=pod.owner, topic=pod.topic; let r=null;
     try{ r=await ugcCall({ podcast:true, topic:pod.topic, style:pod.kind, takes:pod.takes, star:star?star.name:"", man, accent:pod.accent, words:true }); }catch(e){ console.log(e); }
-    pod.busy=false; go.disabled=false; say.textContent=""; if(pod.way!==way || pod.star!==id) return;
+    pod.busy=false; go.disabled=false; say.textContent=""; if(pod.way!==way || pod.star!==id || owner!==me?.id || topic!==pod.topic) return;
     if(!r||!r.ok){ mkErr((r&&r.error)||"Couldn't write it. Tap again."); return; } pod.plan=r.plan; if(pod.feel) pod.plan.voice.tone=pod.feel; pod.hook=0; show(); };
   row.append(go,say); box.append(row); if(pod.plan) planDraw(box,{ star, ready, man, she, her });
 }
@@ -72,15 +74,19 @@ function planDraw(box,{ star, ready, man, she, her }){
   const pic=extra=>mkRun({ mode:"scene", character_id:star.id, title:"Podcast reel · "+P.title, scene:scene(), category:"Podcast reel", quiet:true, ...extra.body }, extra.say);
   const heroDraw=()=>{ lab(); hout.innerHTML=""; if(!pod.hero) return; const im=el("img","mk-img"); im.src=pod.hero.url; im.alt="Your podcast picture"; im.style.cssText="max-width:min(100%,260px);border-radius:14px;display:block;margin-top:8px"; hout.append(im);
     const r=el("div","sb-row"), i=el("input"), b=el("button","btn ghost","🔧 Fix only that · about 2¢"); r.style.marginTop="8px"; i.type="text"; i.maxLength=200; i.placeholder="One thing off? Like: move the microphone lower"; i.setAttribute("aria-label","One thing to fix"); i.style.cssText="flex:1;min-width:200px"; b.type="button";
-    b.onclick=async()=>{ const f=i.value.trim(); if(!f){ toast("Say the one thing to change."); i.focus(); return; } b.disabled=true; let jid=null; const id=star.id, g=await pic({ body:{ fix:f, source_job:pod.hero.job, onjob:j=>{ jid=j; } }, say:x=>{ b.textContent=x||"🔧 Fix only that · about 2¢"; } }); b.disabled=false; b.textContent="🔧 Fix only that · about 2¢"; if(!g||!g.url||pod.star!==id) return; pod.hero={ url:g.url, shoot_id:g.shoot_id, job:jid||g.job_id }; heroDraw(); filmDraw(); toast("Fixed ✓ Only that changed"); };
+    b.onclick=async()=>{ const f=i.value.trim(); if(!f){ toast("Say the one thing to change."); i.focus(); return; } b.disabled=true; let jid=null; const id=star.id, g=await pic({ body:{ fix:f, source_job:pod.hero.job, onjob:j=>{ jid=j; } }, say:x=>{ b.textContent=x||"🔧 Fix only that · about 2¢"; } }); b.disabled=false; b.textContent="🔧 Fix only that · about 2¢"; if(!g||!g.url||pod.star!==id) return; pod.hero={ url:g.url, shoot_id:g.shoot_id, job:jid||g.job_id }; rememberPodcast(); heroDraw(); filmDraw(); toast("Fixed ✓ Only that changed"); };
     r.append(i,b); hout.append(r); };
-  hb.onclick=async()=>{ if(!ready){ toast("Pick your host (with a character sheet) at the top."); return; } hb.disabled=true; let jid=null; const id=star.id, g=await pic({ body:{ onjob:j=>{ jid=j; } }, say:x=>{ if(x) hb.textContent=x; else lab(); } }); hb.disabled=false; lab(); if(!g||!g.url||pod.star!==id) return; pod.hero={ url:g.url, shoot_id:g.shoot_id, job:jid||g.job_id }; heroDraw(); filmDraw(); };
-  w.append(hb,hout);
+  hb.onclick=async()=>{ if(!ready){ toast("Pick your host (with a character sheet) at the top."); return; } hb.disabled=true; let jid=null; const id=star.id, g=await pic({ body:{ onjob:j=>{ jid=j; } }, say:x=>{ if(x) hb.textContent=x; else lab(); } }); hb.disabled=false; lab(); if(!g||!g.url||pod.star!==id) return; pod.hero={ url:g.url, shoot_id:g.shoot_id, job:jid||g.job_id }; rememberPodcast(); heroDraw(); filmDraw(); };
+  const estimate=el("p","pv-price"); w.append(estimate,hb,hout);
   // Film it.
   sub("Film it"); const fbox=el("div"), done=el("div"); w.append(fbox,done);
   const money=c=>c>=100?"$"+(c/100).toFixed(2):c+"¢";
   const bodies=()=>said().map((line,i)=>({ mode:"move", shoot_id:pod.hero.shoot_id, character_id:star.id, title:"Podcast reel · "+P.title+(P.takes.length>1?" · take "+(i+1):""), engine:"seedance_sound", seconds:secs(line), motion:"The person talks into the microphone.", talk:{ line, set:"podcast", voice:P.voice, beats:P.takes[i].beats||[] } }));
-  const filmDraw=()=>{ if(pod.filming) return; fbox.innerHTML=""; if(!pod.hero){ fbox.append(el("p","tiny","Make the podcast picture first. When you like it, filming starts from it.")); return; }
+  const filmDraw=()=>{
+    if(pod.filming) return;
+    const filming=said().reduce((total,line)=>total+clipCents({seconds:secs(line)}),0);
+    estimate.textContent="Script free · About "+money(filming+2)+" for one picture and filming. Retakes extra. You approve each paid step.";
+     fbox.innerHTML=""; if(!pod.hero){ fbox.append(el("p","tiny","Make the podcast picture first. When you like it, filming starts from it.")); return; }
     const L=said(), bad=L.findIndex(x=>wc(x)<3), long=L.findIndex(x=>wc(x)>MOST+6||x.length>390); if(bad>=0||long>=0){ fbox.append(el("p","tiny",bad>=0?"Take "+(bad+1)+" needs at least 3 words.":"Take "+(long+1)+" is too long for 15 seconds. Trim it a little.")); return; }
     const B=bodies(), cost=B.reduce((a,b)=>a+clipCents(b),0), b=el("button","btn","🎬 Film my podcast reel · about "+money(cost)), fs=el("p","tiny"); b.type="button"; b.id="podFilm"; fs.setAttribute("aria-live","polite");
     b.onclick=async()=>{ if(!ready||pod.filming) return; pod.filming=true; b.disabled=true; w.querySelectorAll("textarea,input,button").forEach(x=>{ if(!done.contains(x)) x.disabled=true; }); const free=()=>{ pod.filming=false; w.querySelectorAll("textarea,input,button").forEach(x=>{ x.disabled=false; }); };
@@ -93,7 +99,7 @@ function planDraw(box,{ star, ready, man, she, her }){
       } finally { free(); } };
     fbox.append(b,fs,el("p","tiny",(B.length>1?"Each take is filmed on its own, so the voice can change a little between them. One take sounds the most even. ":"")+"Turn on the AI label when you post.")); };
   heroDraw(); filmDraw();
-  if(P.caption||P.hashtags.length){ sub("Caption"); const c=box$("Caption"); c.rows=4; c.value=((P.caption||"")+"\n\n"+P.hashtags.join(" ")).trim(); const b=el("button","btn ghost","Copy the caption"); b.type="button"; b.dataset.label="Copy the caption"; b.onclick=e=>copyText(c.value,e.currentTarget); w.append(c,b); }
+  if(P.caption||P.hashtags?.length){ sub("Caption"); const c=box$("Caption"); c.rows=4; c.oninput=()=>P.editedCaption=c.value; c.value=P.editedCaption??((P.caption||"")+"\n\n"+(P.hashtags||[]).join(" ")).trim(); const b=el("button","btn ghost","Copy the caption"); b.type="button"; b.dataset.label="Copy the caption"; b.onclick=e=>copyText(c.value,e.currentTarget); w.append(c,b); }
   box.append(w);
 }
 window.podDraw=podDraw;
