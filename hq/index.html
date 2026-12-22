@@ -3517,14 +3517,21 @@ function gptPic(o){ return new Promise(done=>{
   box.append(el("h2",null,""+(o.title||"Create in ChatGPT")), el("p","tiny","No studio picture credits. ChatGPT limits apply. Return one finished picture per look."+(o.after?" "+o.after:"")));
   // The easy way (Dream Cast plugin connected): the Studio sends the look, ChatGPT gets her sheet and the outfit by itself,
   // and the finished picture comes back here on its own. The copy-and-paste way stays below for anyone without the plugin.
-  let stopWait=false; const fin0=end; if(o.send){ const auto=el("div","sr-card"); auto.style.cssText="margin:8px 0 12px;border:2px solid #8f1a5f;border-radius:14px;padding:12px";
+  const manual=el("details","gpt-guided"); manual.open=true;
+  manual.append(el("summary",null,"Guided creation (Recommended)")); box.append(manual);
+  let stopWait=false; const fin0=end; if(o.send){
+    const auto=el("details","gpt-beta");
+    auto.append(el("summary",null,"Try automatic handoff (Beta)"),
+      el("p","tiny","Optional. We’re still testing picture transfers. If any pictures are missing, switch to Guided creation above."));
+    auto.ontoggle=()=>{ if(auto.open) manual.open=false; };
+    manual.ontoggle=()=>{ if(manual.open && !go.disabled) auto.open=false; };
     auto.append(el("b",null,"Connected to Dream Cast?"), el("p","tiny","Send "+o.who+"’s character reference"+(o.send.outfitImage?" and outfit picture":" and outfit description")+". Then ask Dream Cast in ChatGPT to make the look. Keep this tab open for the result."));
     const say=el("p"); say.style.margin="8px 0"; const go=el("button","btn","✨ Send to ChatGPT"); go.type="button"; const st=el("p","tiny");
     go.onclick=async()=>{ go.disabled=true; go.textContent="Sending…";
       try{ let outfit_path=null; if(o.send.outfitImage){ const r=await gptImport({ target:"ref", image:o.send.outfitImage }); if(!r.ok||!r.path) throw new Error(r.error||"Outfit upload failed. Use the manual steps below."); outfit_path=r.path; }
         if(stopWait) return; const { data:row, error } = await sb.from("studio_requests").insert({ kind:"look", title:(o.title||"A look").slice(0,200), payload:{ character_id:o.send.character_id, words:o.send.words||"", place:o.send.place||"", outfit_path } }).select("id").single();
         if(error||!row) throw new Error("Couldn't send. Tap again.");
-        if(stopWait) return; go.remove(); say.innerHTML=""; say.append("Sent ✓ Now in ChatGPT, type ", el("b",null,"@Dream"), ", pick Dream Cast and say ", el("b",null,"Make my look"), ".");
+        if(stopWait) return; go.remove(); say.innerHTML=""; say.append("Request saved. In ChatGPT, type ", el("b",null,"@Dream"), ", pick Dream Cast and say ", el("b",null,"Make my look"), ". Wait for the panel to say your pictures are ready, then type ",el("b",null,"Go"), ".");
         const cp=el("button","btn ghost","📋 Copy: Make my look"); cp.type="button"; cp.onclick=async()=>{ try{ await navigator.clipboard.writeText("Make my look"); toast("Copied ✓"); }catch(e){} };
         const og2=el("a","btn","Open ChatGPT ↗"); og2.href="https://chatgpt.com/"; og2.target="_blank"; og2.rel="noopener noreferrer"; const rr=el("div","row cb-row"); rr.append(og2,cp); auto.append(rr);
         st.textContent="⏳ Waiting for your picture from ChatGPT… Keep this page open. If ChatGPT can’t save your look, download the picture and upload it below.";
@@ -3534,10 +3541,9 @@ function gptPic(o){ return new Promise(done=>{
             if(!url){ st.textContent="Your picture is still loading. We’ll retry automatically. You can also upload it below."; continue; }
             if(stopWait) return; toast("Your picture from ChatGPT is here ✓"); fin0({ job_id:jid, url }); return; } }
         if(!stopWait) st.textContent="Still waiting. If ChatGPT made it but it didn't come back, say \"Save it\" in that chat, or upload it below.";
-      }catch(e){ if(stopWait) return; manual.open=true; go.disabled=false; go.textContent="✨ Send to ChatGPT"; st.textContent=go.isConnected?"Could not send. Try again or use the manual instructions below.":"Could not check for your picture. Upload the finished picture below."; } };
+      }catch(e){ if(stopWait) return; manual.open=true; go.disabled=false; toast("Automatic handoff paused. Use Guided creation."); go.textContent="✨ Send to ChatGPT"; st.textContent=go.isConnected?"Could not send. Use Guided creation above.":"Could not check for your picture. Upload the finished picture below."; } };
     st.setAttribute("role","status"); auto.append(say, go, st); box.append(auto); }
-  const manual=el("details"); manual.open=!o.send;
-  manual.append(el("summary",null,"Guide me through it manually")); box.append(manual);
+
   manual.append(el("p","tiny cb-l","Step 1 · Save your pictures"));
   const ol=el("ol","tiny"); ol.style.cssText="margin:4px 0 8px;padding-left:18px";
   // Dec 21: ChatGPT only uses pictures attached by hand, and not everyone has them in ChatGPT, so the Studio hands over both.
@@ -3565,7 +3571,7 @@ function gptPic(o){ return new Promise(done=>{
   const cp=el("button","btn","📋 Copy the prompt"); cp.type="button"; cp.onclick=async()=>{ try{ await navigator.clipboard.writeText(ta.value); toast("Copied ✓ Now paste it in ChatGPT"); }catch(e){ promptBox.open=true; ta.select(); toast(document.execCommand("copy")?"Copied ✓":"Select and copy the instructions."); } };
   const og=el("a","btn ghost","Open ChatGPT ↗"); og.href="https://chatgpt.com/"; og.target="_blank"; og.rel="noopener noreferrer";
   r1.append(cp, og); manual.append(r1);
-  box.append(el("p","tiny cb-l","Bring back one finished picture"));
+  box.append(el("p","tiny cb-l","Step 3 · Bring back one finished picture"));
   box.append(el("p","tiny","Connected the Dream Cast plugin? Say \"Save it to Dream Cast\" in ChatGPT, then pick it below. Or download it from ChatGPT and upload it."));
   const up=el("label","btn","📥 Upload my ChatGPT picture"), fi=el("input"); fi.type="file"; fi.accept="image/*"; fi.hidden=true; up.append(fi);
   fi.onchange=async()=>{ const f=fi.files&&fi.files[0]; if(!f) return; up.classList.add("busy"); try{ end({ image: await gptShrink(f) }); }catch(e){ toast("Couldn't read that picture. Try another one."); } };
@@ -8312,6 +8318,10 @@ body:has(.vc-ov) :is(#dmRing,#dmHint){display:none!important}
 .tg-line{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
 .tg-check h2{margin-top:16px}.tg-check .rd-row img{border-radius:12px;cursor:zoom-in;object-fit:cover}
 .tg-check .tg-chat{white-space:normal}
+.gpt-guided,.gpt-beta{border:1px solid var(--line);padding:12px;border-radius:12px;margin:12px 0}
+.gpt-guided{border-color:var(--neon)}
+.gpt-guided>summary,.gpt-beta>summary{font-weight:700;cursor:pointer;padding:5px 0}
+.gpt-beta>summary{font-size:14px}
 .gpt-files img{height:78px;width:62px;object-fit:contain;background:#fff;border-radius:6px}
 .gpt-files a{display:inline-flex;gap:6px;align-items:center;white-space:normal}
 </style>

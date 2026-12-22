@@ -19,7 +19,9 @@ with sync_playwright() as pw:
         p.wait_for_selector('.tg-chat')
         assert p.text_content('.rd-mix')==scene
         p.click('.tg-chat')
-        p.click('.vc-ov details > summary')
+        p.wait_for_selector('.gpt-guided[open]')
+        assert not p.locator('.gpt-beta[open]').count()
+        assert not p.locator('.gpt-beta button').first.is_visible()
         p.wait_for_selector('.gpt-files a[href]')
         assert p.locator('.gpt-files a').count()==1
         assert 'image 1' in p.input_value('.vc-ov textarea')
@@ -32,10 +34,15 @@ with sync_playwright() as pw:
         p.wait_for_selector('.rd-look img[src^="data:"]')
         p.evaluate("""()=>{gptImport=async a=>{window.REF=a;return {ok:true,path:'ref/test'}}}""")
         p.click('.tg-chat')
-        p.click('.vc-ov details > summary')
+        p.wait_for_selector('.gpt-guided[open]')
+        assert not p.locator('.gpt-beta[open]').count()
+        assert not p.locator('.gpt-beta button').first.is_visible()
         p.wait_for_selector('.gpt-files a[href]')
         assert p.locator('.gpt-files a').count()==2
         assert 'Image 2' in p.input_value('.vc-ov textarea')
+        p.click('.gpt-beta > summary')
+        p.wait_for_selector('.gpt-guided:not([open])',state='attached')
+        assert not p.evaluate('DB.studio_requests?.length')
         p.locator('.vc-ov button',has_text='Send to ChatGPT').click()
         p.wait_for_function("DB.studio_requests?.length===1")
         assert p.evaluate("REF.target==='ref' && DB.studio_requests[0].payload.outfit_path==='ref/test'")
