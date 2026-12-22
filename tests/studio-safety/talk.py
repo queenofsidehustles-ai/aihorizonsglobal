@@ -37,7 +37,7 @@ with sync_playwright() as pw:
         # ---- talking ad, easy: one 15-second take ----
         x=P(b,phone,db(),ls={'dc_guide_off':'1'}); p=x.p
         x.ev("location.hash='#scenes'"); W(1.5); x.ev("(()=>{const c=document.createElement('canvas');c.width=300;c.height=400;const u=c.toDataURL('image/png');window.shootUrl=async()=>u;})()")
-        x.ev("ugc.pid='22222222-2222-4222-8222-222222222222';ugc.pname='Collagen jelly cream';ugc.wear=false;ugc.brief='Show my jelly cream';sbS.mode='ugc';picsDraw();sbDraw();0"); W(1)
+        x.ev("ugc.pid='22222222-2222-4222-8222-222222222222';ugc.pname='Collagen jelly cream';ugc.wear=false;ugc.brief='Show my jelly cream';ugc.what='skin';ugc.kind='talk';ugc.talk='one';ugc.openMore=true;sbS.mode='ugc';picsDraw();sbDraw();0"); W(1)
         t1=p.inner_text('#sbBox'); ok(tag+'UGC Brief opens on the talking ad (easy)','Talking ad · easy' in t1 and p.locator('.sb-wopt[aria-pressed=true]',has_text='Talking ad · easy').count()==1,t1[:300])
         p.fill('input[placeholder^="Accent"]','American'); x.calls.clear(); p.locator('#sbBox button',has_text='Write my script').click(); p.wait_for_selector('#ugcPlan',timeout=15000)
         sent=[bb for f,bb in x.calls if f=='ugc-brief']; ok(tag+'writer asked for one take with her voice',sent and sent[0].get('talk')=='one' and sent[0].get('accent')=='American' and sent[0].get('brand_deal') is False,sent)

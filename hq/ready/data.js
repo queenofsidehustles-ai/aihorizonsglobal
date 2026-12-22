@@ -10,6 +10,8 @@
 //   settings    3 to 6 places            shots  4 things that happen          ends  3 last shots, one gets picked
 //   time, light, cam, mood   the name of a list in "sets", or your own list: light:["candlelight","one warm lamp"]
 //   product:1   needs her own product, with best:"what it's good for"         tip  a note on the template's page
+//   opt:1       works with OR without her product. "with" is what changes when she adds one: { settings, shots, ends }, the same number of each
+//   go          a door to another page under the template: [words, "podcast"]
 //   s   the sounds                       ex  finished examples, the first one is the card
 // EXAMPLES: "v:name" = hq/drops/vid/name.mp4 · "i:name" = hq/drops/img/name.jpg · "r:name" = hq/media/ready/name.mp4
 //   Never use Monica's own face or her twin in an example (Dec 17, 2026).
@@ -425,6 +427,10 @@ list: [
   shots:["Very close: the lip liner named in the place traces the edge of the lips, slow and steady.","Close-up: blends the liner in with one fingertip.","Very close: the gloss wand glides across the lower lip, shine building.","Close-up: presses the lips together, then lets them go, glossy."],
   ends:["Pulls back and smiles at the camera, the finished lips catching the light.","Holds the closed gloss beside the cheek and winks.","Blows a tiny kiss at the camera and laughs."],
   s:"a cap clicking, soft room quiet",
+  opt:1, best:"lip gloss, lipstick, liner and lip oil",
+  with:{ settings:["a plain warm beige studio wall","a soft pink studio wall","a blurred room with warm holiday bokeh","a cream sofa in a calm room"],
+   shots:["Very close, only the lips and the hand in frame: bare lips, the product comes in and touches the lower lip.","Extreme close-up: the product glides slowly across the lips from one corner to the other, the color building.","Extreme close-up: the finish on the lips, every bit of texture and shine catching the light.","Close-up: presses the lips together, then lets them go, the color even and complete."],
+   ends:["Pulls back to show the whole face: the finished lips, a slow smile at the camera, the product beside the cheek.","Pulls back to show the whole face: turns side to side so the finished lips catch the light, then winks.","Pulls back to show the whole face: holds the closed product up, label forward, and blows a tiny kiss."] },
   ex:["v:lips","v:berry","v:reset-talk","m:6ad32bd9","m:e65bccc6"] },
 { id:"skin-prep", t:"Skin Prep Glow", e:"🧴", c:"beauty", d:"Fresh face, cool cream, dewy glow. A calm skincare moment for any time of day.",
   wear:["sleep"], men:["sleep"],
@@ -433,7 +439,18 @@ list: [
   shots:["Close-up: splashes clean water on the face and pats it dry with a soft towel.","Close-up: a small amount of cream goes onto two fingertips.","Close-up: smooths the cream upward over both cheeks, eyes closed.","Presses both palms gently to the face and breathes in."],
   ends:["Opens both eyes and smiles at the camera, skin glowing.","Touches one cheek, surprised at how soft it is, and laughs.","Tilts the face to the window light and smiles."],
   s:"water splashing, a lid twisting open",
+  opt:1, best:"cleansers, creams, serums and masks",
+  with:{ settings:["a white-tiled bathroom with a clear counter","a marble bathroom with flowers on the counter","a pale wood bathroom with one green plant"],
+   shots:["Close-up: bare, clean skin in soft light, then the product comes up beside the cheek, label facing forward.","Extreme close-up: a small amount of the product goes onto two fingertips, the texture thick, smooth and glossy.","Extreme close-up: the fingertips smooth it slowly over one cheek, a soft sheen left on the skin.","Close-up: both hands press gently on the cheeks, eyes closed, relaxed."],
+   ends:["Pulls back: opens both eyes and smiles, skin dewy in the light, the product held beside the face.","Pulls back: tilts the face to the window light to show the finished glow, then smiles at the camera.","Pulls back: sets the product on the counter, label forward, and touches one cheek with a happy smile."] },
   ex:["m:bdc6936f","m:f9fe8129","m:d3d1cd29"] },
+{ id:"everything-shower", t:"Everything Shower", e:"🚿", c:"beauty", product:1, best:"body wash, scrubs, lotion and body oil", d:"Foam, steam, soft skin and a robe. Your body product, up close. Hands and arms only, so it is safe to post.",
+  wear:["sleep"], men:["sleep"],
+  settings:["a warm stone bathroom with soft steam and rolled cream towels","a bright white-tiled bathroom with one green plant and soft steam","a spa-style bathroom with a wood bench, one candle and soft steam"],
+  time:"any", light:"indoor", cam:"beauty", mood:"calm",
+  shots:["Close-up, only one hand and the product in frame: the hand holds the product, label forward, warm water running softly behind it.","Extreme close-up, only the hands in frame: a small amount of the product goes into one palm and turns rich and smooth between the hands.","Extreme close-up, only one forearm in frame: the hand smooths the product slowly along the forearm, the texture gliding.","Close-up, wearing the robe: pats one forearm dry with a soft towel, skin with a healthy sheen."],
+  ends:["Pulls back: standing in the robe, smiles at the camera and holds the product beside the face.","Pulls back: sits on the edge of the bench in the robe, strokes one forearm and laughs, delighted.","Pulls back: ties the robe, sets the product on the counter, label forward, and gives it a little nod."],
+  s:"warm water running, soft foam, a towel" },
 { id:"hair-day", t:"Hair Day", e:"💆🏽‍♀️", c:"beauty", d:"Mist, smooth, flip. A good hair day caught on camera.",
   wear:["casual"], men:["casual"],
   settings:["a vanity desk with one plain spray bottle and a small round brush","a soft lavender room with plants and one plain spray bottle on a shelf","a sunny bedroom corner with one plain spray bottle and a wide comb"],
@@ -441,7 +458,19 @@ list: [
   shots:["Sits down, touches the hair and gives the camera a let's-do-this look.","Close-up: a fine mist sprays over the hair, eyes closed.","Smooths the hair gently with both hands, section by section.","Close-up: fingertips set the hairline and edges just right."],
   ends:["Turns the head side to side, hair catching the light, and smiles.","Pats the hair softly with both hands and laughs, very pleased.","Looks back over one shoulder at the camera, chin up."],
   s:"a soft mist spray, gentle brushing",
+  opt:1, best:"hair oil, mist, edge control, brushes and tools",
+  with:{ settings:["a vanity desk with soft round bulbs","a soft lavender room with plants","a sunny bedroom corner"],
+   shots:["Sits down, touches the hair and gives the camera a let's-do-this look, the product in one hand.","Close-up: the product is held up, label forward, then used on the hair, slow and gentle.","Extreme close-up: the product works through one section of the hair, strands smooth and catching the light.","Close-up: fingertips set the hairline and edges just right."],
+   ends:["Pulls back to show the finished hair: turns the head side to side, hair catching the light, and smiles.","Pulls back to show the finished hair: holds the product beside the face and laughs, very pleased.","Pulls back to show the finished hair: looks back over one shoulder at the camera, chin up."] },
   ex:["m:9bb309ff"] },
+{ id:"wig-reveal", t:"Wig Reveal", e:"👑", c:"beauty", product:1, best:"wigs, bundles, ponytails and braiding hair", w:1, d:"Out of the box, brushed, up close, held high. Show off the hair you sell.",
+  tip:"Your star shows the hair in the hands and on a stand, and keeps her own hair. Want it on her head? Make a character with that hairstyle first.",
+  wear:["casual"],
+  settings:["a vanity room with soft round bulbs and one plain wig stand on the table","a bright beauty studio with a white table and one plain wig stand","a cozy bedroom with a wood table by the window and one plain wig stand"],
+  time:"day", light:"studio", cam:"beauty", mood:"sell",
+  shots:["Lifts the hair out of a plain open box with both hands and gasps with a smile.","Close-up: the hair sits on the stand while one hand brushes it slowly from top to ends.","Extreme close-up: fingers run through the hair, every strand shiny, soft and full.","Close-up: turns the stand slowly to show the hair from the side."],
+  ends:["Pulls back: stands beside the finished hair on its stand and opens one hand toward it, proud.","Pulls back: holds the hair up beside the face with both hands and smiles big at the camera.","Pulls back: gives the hair on the stand one last smooth, looks at the camera and winks."],
+  s:"a box opening, soft brushing" },
 { id:"morning-routine", t:"Morning Routine", e:"🌤️", c:"life",
   men:["sleep","smart"],
   looks:[["champagne satin long-sleeve pajama shirt with feather-trim cuffs and matching long pants","dusty rose satin camisole, matching long pants and an open matching robe with wide sleeves","black satin long-sleeve button pajama shirt with white piping and matching long pants"],
@@ -682,7 +711,7 @@ list: [
   ends:["Closes the journal, holds it close and looks at the camera, ready.","Taps the page with the pen and nods: let's go.","Takes a sip of the warm drink and smiles to the side."],
   s:"pen on paper, pages turning",
   ex:["m:7a2ad3d7"] },
-{ id:"podcast-day", t:"Podcast Day", e:"🎙️", c:"talk",
+{ id:"podcast-day", t:"Podcast Day", e:"🎙️", c:"talk", go:["🎙️ Want them to talk? Make a Podcast Reel →","podcast"],
   men:["casual"],
   looks:[["camel ribbed off-shoulder sweater, chunky gold chain, chocolate faux leather trousers, gold hoops","burgundy satin button shirt, gold collar necklace, cream wide-leg trousers, gold hoops","black corset-seam bodysuit, oversized plaid blazer with strong shoulders, silver hoops, loose dark jeans"]],
   settings:["a cozy podcast studio with a wood table, one plain black microphone on an arm, two leather chairs and lamps","a dark green studio with acoustic panels, one plain black microphone on an arm and one lamp","a studio with a brick wall, plants, one plain black microphone on an arm and big windows"],

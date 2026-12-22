@@ -33,8 +33,8 @@ with sync_playwright() as pw:
         c=make_call(x); ok(tag+'held product sent as product',c and c[-1].get('product_id')=='22222222-2222-4222-8222-222222222222' and 'outfit_image' not in c[-1])
         x.ev("document.querySelectorAll('.zm-ov').forEach(e=>e.remove())"); W(.3)
         # UGC brief carries over into Build a scene
-        x.ev("Object.assign(sbS,{prod:null,wear:undefined,prodFrom:null});ugc.pid='11111111-1111-4111-8111-111111111111';ugc.pname='Ribbed lounge set sage';ugc.wear=undefined;sbS.mode='ugc';picsDraw();sbDraw();0"); W(1)
-        t=p.inner_text('#sbBox'); ok(tag+'UGC shows wears/holds, wears picked','She wears it' in t and p.locator('.sb-wopt[aria-pressed=true]',has_text='She wears it').count()==1,t[:400])
+        x.ev("Object.assign(sbS,{prod:null,wear:undefined,prodFrom:null});ugc.pid='11111111-1111-4111-8111-111111111111';ugc.pname='Ribbed lounge set sage';ugc.wear=undefined;ugc.what='';ugc.kind='shots';sbS.mode='ugc';picsDraw();sbDraw();0"); W(1)
+        t=p.inner_text('#sbBox'); ok(tag+'UGC shows wears/holds, wears picked','Wear it' in t and p.locator('.sb-wopt[aria-pressed=true]',has_text='👗 Wear it').count()==1,t[:400])
         x.ev("ugc.plan={format:'Try-on',place:'Modern apartment',hooks:['h1'],shots:[{title:'One',picture:'standing in the mirror',action:'turns',line:'hi'}]};sbDraw();0"); W(.3)
         ok(tag+'whole video offered for worn outfit', p.locator('button',has_text='Make the whole video').is_visible())
         x.ev("document.querySelectorAll('.zm-ov').forEach(e=>e.remove())"); x.calls.clear(); p.locator('#ugcPlan button',has_text='Make this picture').first.click(); go(p)

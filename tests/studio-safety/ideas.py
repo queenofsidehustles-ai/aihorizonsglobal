@@ -43,7 +43,7 @@ with sync_playwright() as pw:
         p.keyboard.press('Escape')
         p.wait_for_selector('.zm-ov',state='detached',timeout=3000)
         # 3 UGC brief shows ideas for the product
-        x.ev("ugc.pid='11111111-1111-4111-8111-111111111111';ugc.pname='Ribbed lounge set sage';ugc.wear=true;ugc.plan=null;sbS.mode='ugc';picsDraw();sbDraw();0"); W(1.2)
+        x.ev("ugc.pid='11111111-1111-4111-8111-111111111111';ugc.pname='Ribbed lounge set sage';ugc.wear=true;ugc.plan=null;ugc.what='outfit';ugc.kind='talk';ugc.openMore=true;sbS.mode='ugc';picsDraw();sbDraw();0"); W(1.2)
 
         p.locator('#sbBox .idea-row .chip',has_text='Coffee run').click(timeout=5000); W(.3)
         ok(tag+'UGC idea fills where she films','sunny cafe sidewalk' in x.ev("ugc.place"))

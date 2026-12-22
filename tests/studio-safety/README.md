@@ -22,3 +22,4 @@ Needs Python, Playwright and Chrome at /usr/bin/google-chrome. Set SITE to test 
     python3 lockin.py     # product read-back (My Products and ideas), TikTok-safe switch sent and remembered, concept card before Create (desktop and phone)
     python3 trailers.py   # Movie Trailers: stories, shuffle, with/without a product, words and sound added after filming, changing the words, coming back later (desktop and phone)
     python3 castdel.py    # My cast: tick and delete many, older sheets (desktop and phone)
+    python3 podcast.py    # UGC starts with the product, talk + show (a real joined video is checked), scenes with or without a product, Podcast Reel from a topic or her own words (desktop and phone)
