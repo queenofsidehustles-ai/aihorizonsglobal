@@ -25,10 +25,10 @@ with sync_playwright() as pw:
         x.ev("location.hash='#cast'"); W(.6); x.ev("castSer='s1';castGrid();0"); ok(tag+'series filter: counts and fix button match','Everyone 3' in p.inner_text('#castKinds') and 'Fix the 3 shown' in p.inner_text('#cbCatchUp'),p.inner_text('#castKinds'))
         p.click('#cbCatchUp'); p.wait_for_selector('.pay-ov'); t=p.inner_text('.pay-box'); ok(tag+'fix all: filtered, reuses Bea (3 pictures)','3 pictures' in t and 'Nova' not in t,t); p.click('#payNo')
         # 7
-        x.ev("location.hash='#scenes'"); W(1); x.ev("scWho=scAll.find(c=>c.id==='c1');starPick.set(scWho);0"); x.ev("location.hash='#ready'"); W(2.5); ok(tag+'same character in Tap & Go','Ama' in p.inner_text('.rd-who'),p.inner_text('.rd-who')[:80]); p.screenshot(path=SH+tag.strip()+'-ready.png')
+        x.ev("location.hash='#scenes'"); W(1); x.ev("scWho=scAll.find(c=>c.id==='c1');starPick.set(scWho);0"); x.ev("location.hash='#ready'"); p.wait_for_selector('.rd-card'); ok(tag+'templates before character',not p.locator('.rd-who').count()); p.screenshot(path=SH+tag.strip()+'-ready.png')
         g=x.ev("(()=>{const b=document.querySelector('.dcbar').getBoundingClientRect(),t=[...document.body.children].find(e=>/TEST SITE/.test(e.textContent)&&getComputedStyle(e).position==='fixed').getBoundingClientRect();return [b.bottom,t.top]})()"); ok(tag+'test banner clear of the bottom buttons',g[0]<=g[1]+1,g)
         # Tap & Go outfit hold
-        x.ev("location.hash='#ready/coffee-run'"); W(2.5); n=p.locator('.rd-go'); ok(tag+'Tap & Go page opens',n.count()==1)
+        p.click('.rd-card[href="#ready/coffee-run"]'); W(2.5); ok(tag+'same character in Tap & Go','Ama' in p.inner_text('.tg-cast [aria-pressed=true]')); n=p.locator('.rd-go'); ok(tag+'Tap & Go page opens',n.count()==1)
         x.calls.clear(); n.click(); p.wait_for_selector('.pay-ov'); t=p.inner_text('.pay-box'); ok(tag+'Tap & Go names character and cost','Ama' in t and '¢' in t,t); p.click('#payNo'); W(.4); ok(tag+'Tap & Go cancel: look still picked, nothing sent',not x.starts() and n.is_enabled()); n.click(); W(.8); p.click('#payGo'); W(2.5); ok(tag+'Tap & Go sends one outfit, no second pause',len([c for c in x.starts() if c.get('mode')=='outfit'])==1 and p.locator('.pay-ov').count()==0,x.starts())
         # 10
         x.ev("mkOk('Ama: ready','Go',()=>{});location.hash='#creations'"); W(.6); ok(tag+'ready note closes when viewed',p.locator('#mkOkBar').count()==0)
