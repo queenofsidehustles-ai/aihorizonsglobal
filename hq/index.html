@@ -3762,9 +3762,9 @@ const mkBusy = m => /too many requests|busy|internal error|try again later|dns|e
 const MK_DOWN = "The picture service (kie.ai) isn't answering right now. Try again in a few minutes, or make her in ChatGPT instead (the steps are under the button).";
 async function mkRun(body, say, retried){
   if(!kieKeyGet()){ await freeLoad(); if(!freeOk({ ...body, action:"start" })){ mkNoKey(); return null; } }
-  const { held, cents, onjob, ...send }=body, pay=await payFor(body); mkRun.canceled=false;
+  const { held, cents, onjob, explicit, ...send }=body, pay=await payFor(body); mkRun.canceled=false;
   // held: she already said yes to the total. auto: Dramatina's "Just go", which has its own daily limit. A second try of the same request isn't a new one.
-  if(!held && !retried && body.auto!==true){ if(say) say("Waiting for your OK…"); if(!await payHold(pay)){ mkRun.canceled=true; if(say) say(""); return null; } }
+  if(!held && !retried && body.auto!==true){ if(say) say("Waiting for your OK…"); if(!await payHold(explicit?{...pay,ack:true}:pay)){ mkRun.canceled=true; if(say) say(""); return null; } }
   if(say) say(retried ? "Trying again…" : "Starting…");
   // This job's id is picked here first. If the answer gets lost we look for that same job. We never start (or pay for) a second one to find out.
   const job_id = mkId(); if(onjob) onjob(job_id); // the page can remember it, so a refresh finds it again
@@ -5410,7 +5410,7 @@ async function resumeProject(last){
   }catch{ toast("I couldn't open that project. Check your connection and try again."); }
 }
 
-const newProductDraft=()=>({ brief:"", format:"", pid:null, place:"", words:false, plan:null, hook:0, busy:false, secs:8, wear:undefined, kind:"tap", talk:"show", accent:"", brand:false, hero:null, what:"", shows:null, adding:false, openBrief:false, openMore:false });
+const newProductDraft=()=>({ purpose:"", vision:"", brief:"", format:"", pid:null, place:"", words:false, plan:null, hook:0, busy:false, secs:8, wear:undefined, kind:"talk", talk:"one", accent:"", brand:false, hero:null, what:"", shows:null, adding:false, openBrief:false, openMore:false });
 let ugc=newProductDraft();
 const draftKey=(pid,star=scWho?.id)=>JSON.stringify(["product-video-v1",me?.id,star||"",pid]);
 function readDraft(pid){
@@ -5422,6 +5422,7 @@ function saveProductDraft(d=ugc){
     // Store the script and media identifiers only. Refresh temporary links on resume.
     const data=JSON.stringify(d,(k,v)=>["url","busy","adding","key","owner"].includes(k)?undefined:v);
     localStorage.setItem(d.key,data);
+    if(d===ugc&&!d.done&&sbS.mode==="ugc"&&curPane==="scenes") localStorage.setItem("dc_product_resume_"+me.id,JSON.stringify({pid:d.pid,star:scWho?.id||""}));
     if(!d.done && d===ugc && sbS.mode==="ugc" && curPane==="scenes" && d.key===draftKey(d.pid)) rememberProject({mode:"ugc",id:d.pid,star:scWho?.id,label:d.pname.slice(0,42)});
   }catch{ const s=$("draftStatus"); if(s) s.textContent="Device storage unavailable. Keep this page open."; }
 }
@@ -5444,11 +5445,12 @@ async function refreshDraftPictures(d){
   if(d.shows) d.shows=d.shows.map(p=>p?.url?p:null);
   if(sbS.mode==="ugc"){ sbDraw(); if(missing) toast("Some pictures could not be restored. Check My creations before making new ones."); }
 }
+function copyProductIntent(target,source){for(const k of ["purpose","vision","brief","format","place","words","wear","what","kind","talk","accent","brand","openBrief","openMore"]) if(k in source) target[k]=source[k];}
 function ugcPick(p){
   if(p && ugc.key===draftKey(p.id) && ugc.photo===p.image_path) return;
   saveProductDraft();
-  const briefFirst=!ugc.pid && ugc.openBrief;
-  ugc=newProductDraft();
+  const briefFirst=!ugc.pid && ugc.openBrief, purpose=!ugc.pid?ugc.purpose:"";
+  ugc=newProductDraft(); ugc.purpose=purpose||"";
   if(!p) return;
   const saved=readDraft(p.id);
   if(saved?.pid===p.id && saved.photo===p.image_path) Object.assign(ugc,saved);
@@ -5463,8 +5465,8 @@ function ugcPick(p){
   refreshDraftPictures(ugc);
 }
 function productStudio(product=null,brief=false){
-  ugcPick(product);
-  if(!product) ugc.openBrief=brief;
+  if(product || !ugc.pid || ugc.owner!==me?.id) ugcPick(product);
+  if(brief) ugc.openBrief=true;
   sbS.mode="ugc"; picsOwn=false; location.hash="#scenes";
   setTimeout(()=>{
     if(sbS.mode!=="ugc"||location.hash!=="#scenes") return;
@@ -5475,9 +5477,24 @@ document.addEventListener("click",e=>{
   const door=e.target.closest?.("#ugcDoor,[data-product-studio]");
   if(door) productStudio(null,door.dataset.productStudio==="brief");
 });
+async function showProductResume(){
+  const uid=me?.id; let info; try{info=JSON.parse(localStorage.getItem("dc_product_resume_"+uid));}catch{}
+  if(!info?.pid||ugc.pid||!uid) return;
+  let p=(myProds||[]).find(x=>x.id===info.pid);
+  if(!p){try{const {data}=await sb.from("my_products").select("*").eq("id",info.pid).maybeSingle();p=data;}catch{}}
+  if(!p?.image_path||me?.id!==uid||ugc.pid||sbS.mode!=="ugc"||curPane!=="scenes")return;
+  const host=$("sbBox");if(!host||host.querySelector("#pvResume"))return;
+  const b=el("button","chip","Resume "+(p.title||"your product video"));b.id="pvResume";b.type="button";
+  b.onclick=()=>{const c=scAll.find(c=>c.id===info.star);if(c){scWho=c;scNone=false;starPick.set(c);}
+    if(!myProds?.some(x=>x.id===p.id))myProds=[...(myProds||[]),p];
+    ugcPick(p);
+    if(!info.star&&scWho&&!ugc.plan){try{const d=JSON.parse(localStorage.getItem(draftKey(p.id,"")));if(d?.photo===p.image_path){copyProductIntent(ugc,d);}}catch{}}
+    sbDraw();saveProductDraft();};
+  host.insertBefore(b,host.querySelector(".sb-step"));
+}
 function resetVideo(d){
   if(d.plan && !confirm("Replace this plan and its edits? Saved pictures stay in My creations.")) return false;
-  d.plan=d.hero=d.shows=null; d.hook=0; d.done=false; return true;
+  d.plan=d.hero=d.shows=null; d.planStale=false; d.hook=0; d.done=false; return true;
 }
 function videoFormat(k){
   if(k===ugcKindNow()||!resetVideo(ugc)) return;
@@ -5489,7 +5506,7 @@ function productNext(host){
   if(host.querySelector(".pv-next")) return;
   const row=el("div","pv-next"), link=el("a","chip","See my creations"), next=el("button","chip","Promote another product");
   link.href="#creations";
-  next.type="button"; next.onclick=()=>productStudio();
+  next.type="button"; next.onclick=()=>{ ugcPick(null); try{localStorage.removeItem("dc_product_resume_"+me.id);}catch{} productStudio(); };
   row.append(link,next); host.append(row);
 }
 
@@ -5497,7 +5514,7 @@ function productNext(host){
 function ugcFacts(pid){ const p=(myProds||[]).find(x=>x.id===pid); if(!p) return null; const k=p.ideas&&p.ideas.img===p.image_path?p.ideas:null;
   return { price:String(p.price||"").slice(0,40), details:String(p.details||"").slice(0,1200), looks:k&&Array.isArray(k.keep)?k.keep.slice(0,6).map(x=>String(x).slice(0,160)):[] }; }
 async function ugcCall(body){ const { data } = await sb.auth.getSession(); const tok=data&&data.session?data.session.access_token:"";
-  const r=await fetch(SB_URL+"/functions/v1/ugc-brief",{ method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer "+tok, apikey:SB_KEY }, body:JSON.stringify(body) });
+  const r=await fetch(SB_URL+"/functions/v1/ugc-brief",{ signal:AbortSignal.timeout(60000), method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer "+tok, apikey:SB_KEY }, body:JSON.stringify(body) });
   return r.json().catch(()=>({ error:"Couldn't reach the brief writer. Tap again." })); }
 
 // 1 the product, 2 what it is, 3 the kind of video. The brand's brief and everything else are optional and folded away (Dec 21 2026).
@@ -5510,11 +5527,19 @@ const ugcKindNow=()=>ugc.kind==="talk"?ugc.talk:ugc.kind;
 
 function ugcDraw(box){
   { const w=$("qpWrap"); if(w) w.hidden=true; }
-  box.append(el("h2","pv-heading","Product videos"), el("p","tiny",ugc.openBrief&&!ugc.pid?"Choose a product to add the brand’s instructions.":"Choose a product and review your video before spending anything."));
-  const who=el("p","tiny"); who.style.fontWeight="700"; who.textContent=scWho?"Starring: "+scWho.name+" (change who at the top of this page)":"Pick who's starring at the top of this page."; box.append(who); const starButton=el("button","chip",scWho?"Change character":"Choose a character"); starButton.type="button"; starButton.onclick=()=>document.querySelector('[data-pane="scenes"] [data-pics]').scrollIntoView({block:"center"}); who.textContent=scWho?"Starring · "+scWho.name+" ":""; who.append(starButton);
+  box.append(el("h2","pv-heading","Create a product video"), el("p","tiny","Bring your product and your idea. Dramatina can help with the rest. Nothing is filmed until you approve."));
+  const homeLink=el("a","chip","Other creative tools"); homeLink.href="#scenes"; homeLink.onclick=()=>{ saveProductDraft(); ugc=newProductDraft(); sbS.mode="scene"; picsDraw(); sbDraw(); }; box.append(homeLink);
   const step=t=>box.append(el("h3","sb-step",t)), opt=(host,on,t,sub,fn)=>{ const b=el("button","sb-wopt"); b.type="button"; b.setAttribute("aria-pressed",String(on)); b.append(el("b",null,t), el("small",null,sub)); b.onclick=fn; host.append(b); return b; };
   // 1. The product: hers, or a new photo right here.
   step("1. What are you selling?");
+  const purpose=el("select"); purpose.setAttribute("aria-label","What is this video for?"); purpose.style.width="100%";
+  for(const [value,label] of [["","Choose a purpose (optional)"],["affiliate","TikTok Shop / affiliate"],["ugc","UGC / brand deal"],["own","My own business"],["help","Not sure yet · Dramatina can help"]]){
+    const o=el("option",null,label); o.value=value; purpose.append(o);
+  }
+  purpose.value=ugc.purpose||"";
+  purpose.onchange=()=>{ if(!resetVideo(ugc)){purpose.value=ugc.purpose||"";return;} ugc.purpose=purpose.value; saveProductDraft(); sbDraw(); };
+  box.append(purpose,el("p","tiny","Choose a saved product or add a photo or screenshot. Product links can be saved in My Products; automatic link reading isn't available yet."));
+  const browse=el("a","chip","Browse Trending Products"); browse.href="#products"; box.append(browse);
   const pr=el("div","chips sb-chips"), ph=el("div"), af=el("div","ugc-add"); af.hidden=!ugc.adding; box.append(pr, af, ph);
   { const nm=el("input"), fi=el("input"), fb=el("button","btn","📷 Add its photo"), say=el("p","tiny"); nm.type="text"; nm.maxLength=80; nm.placeholder="What is it? Like: cherry lip gloss"; nm.setAttribute("aria-label","Product name"); fi.type="file"; fi.accept="image/*"; fi.hidden=true; fb.type="button"; say.setAttribute("aria-live","polite");
     fb.onclick=()=>{ if(!nm.value.trim()){ toast("Type what it is first."); nm.focus(); return; } fi.click(); };
@@ -5564,7 +5589,7 @@ function ugcDraw(box){
       shootUrl(cur.image_path).then(u=>{ if(u) im.src=u; });
       ph.className="pv-summary";
       const change=el("button","chip","Change product");
-      change.type="button"; change.onclick=()=>{ ugcPick(null); sbDraw(); };
+      change.type="button"; change.onclick=()=>{ ugcPick(null); try{localStorage.removeItem("dc_product_resume_"+me.id);}catch{} sbDraw(); };
       ph.append(im,el("b",null,cur.title||"My product"),change);
       pr.hidden=true;
       const status=el("small","tiny","Draft saves on this device for this character.");
@@ -5573,70 +5598,96 @@ function ugcDraw(box){
     }
   };
   if(!myProds || !myProds.length){ pr.append(el("span","tiny","Getting your products…")); (async()=>{ let ok=true; try{ const {data,error}=await sb.from("my_products").select("*").order("created_at",{ascending:false}); if(error) throw error; myProds=data||[]; }catch(e){ ok=false; myProds=[]; } if(!pr.isConnected) return; const had=ugc.what; prods(); if(!ok) pr.append(el("span","tiny","Couldn't load your products. Refresh to try again.")); if(ugc.pid && !had && ugc.what) sbDraw(); })(); } else prods();
-  if(!ugc.pid) return; if(ugc.key && scWho && ugc.key===draftKey(ugc.pid,"") && !readDraft(ugc.pid)){ ugc.key=draftKey(ugc.pid); saveProductDraft(); } if(ugc.key && ugc.key!==draftKey(ugc.pid)){ ugcPick((myProds||[]).find(q=>q.id===ugc.pid)); return sbDraw(); }
-  // 2. What kind of thing it is decides how it gets shown.
-  step("2. What kind of product is it?");
-  const wh=el("div","chips sb-chips"); UGC_WHAT.forEach(([k,t])=>{ const b=el("button","chip",t); b.type="button"; b.dataset.what=k; b.setAttribute("aria-pressed",String(ugc.what===k)); b.onclick=()=>{ if(ugc.what===k||!resetVideo(ugc)) return; ugc.what=k; ugc.wear=k==="outfit"; if(ugc.wear&&ugc.kind==="tap") ugc.kind="talk"; ugc.plan=null; ugc.hero=null; ugc.shows=null; sbDraw(); }; wh.append(b); }); box.append(wh);
-  if(ugc.what==="outfit"){ const how=el("div","sb-wear"); how.style.marginTop="8px"; [[true,"👗 Wear it","Clothes, shoes, swimwear"],[false,"🤲 Hold it","Bags, jewelry, anything held"]].forEach(([w,t,sub])=>opt(how,!!ugc.wear===w,t,sub,()=>{ if(!!ugc.wear===w||!resetVideo(ugc)) return; ugc.wear=w; if(w&&ugc.kind==='tap') ugc.kind='talk'; ugc.plan=null; ugc.hero=null; ugc.shows=null; sbDraw(); })); box.append(how); }
+  if(!ugc.pid){showProductResume();return;} if(ugc.key && scWho && ugc.key===draftKey(ugc.pid,"") && !readDraft(ugc.pid)){ ugc.key=draftKey(ugc.pid); saveProductDraft(); } if(ugc.key && ugc.key!==draftKey(ugc.pid)){ ugcPick((myProds||[]).find(q=>q.id===ugc.pid)); return sbDraw(); }
+  step("2. Who’s in it?");
+  const starHost=el("div"); box.append(starHost);
+  if(scAll.length) castPick(starHost,{list:scAll,cur:scWho,none:"Choose an avatar",label:"Choose an avatar",onpick:c=>{
+    if(!c || c.id===scWho?.id) return;
+    const old=ugc, product=(myProds||[]).find(p=>p.id===old.pid);
+    if(!product) return;
+    saveProductDraft(old); scWho=c; scNone=false; starPick.set(c);
+    const saved=readDraft(product.id); ugcPick(product);
+    if(!saved || saved.photo!==product.image_path){ copyProductIntent(ugc,old); saveProductDraft(); }
+    picsDraw(); sbDraw();
+  }});
+  if(!scWho?.sheet_path){ box.append(el("p","tiny","Create or bring in an avatar with a character sheet. Your product draft is kept on this device.")); const create=el("a","btn","Create or import an avatar"); create.href="#builder"; box.append(create); }
+  step("3. What’s your idea?");
+  const vision=el("textarea"); vision.id="pvVision"; vision.rows=4; vision.maxLength=1800; vision.style.cssText="width:100%;box-sizing:border-box;font:inherit"; vision.placeholder="Example: A friendly 15-second demo at a kitchen counter. Show how I use it and invite viewers to shop."; vision.setAttribute("aria-label","Your video idea"); vision.value=ugc.vision||"";
+  vision.oninput=()=>{ugc.vision=vision.value;if(ugc.plan){ugc.planStale=true;const p=$("ugcPlan");if(p)p.remove();}saveProductDraft();}; box.append(vision);
+  const ideas=el("div","chips"), inspire=el("button","chip","Give me 3 ideas"); inspire.type="button"; inspire.onclick=()=>{
+    ideas.replaceChildren(); const p=ugc.pname||"the product";
+    const options=[["Show how it works","A hands-on demonstration of "+p+". Show the real product closely and invite viewers to find out more."],["A day in my life","A natural daily routine featuring "+p+", with a friendly introduction and gentle call to action."],["A quick introduction","Introduce "+p+" to the viewer, show its exact appearance and explain only the facts supplied."]];
+    for(const [label,value] of options){ const b=el("button","chip",label); b.type="button"; b.onclick=()=>{vision.value=value;vision.oninput();ideas.replaceChildren();vision.focus();}; ideas.append(b); }
+  };
+  const speech=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(speech){ const mic=el("button","chip","Say my idea"); mic.type="button"; mic.onclick=()=>{try{const rec=new speech();rec.lang=navigator.language||"en-US";rec.onresult=e=>{if(!vision.isConnected)return;vision.value=(vision.value+" "+e.results[0][0].transcript).trim().slice(0,1800);vision.oninput();};rec.onerror=()=>toast("Voice input unavailable. You can type your idea.");rec.start();}catch{toast("Voice input unavailable. You can type your idea.");}}; box.append(mic); }
+  box.append(inspire,ideas,el("p","tiny","Leave this empty if you want Dramatina to suggest a plan. These idea starters are not live trend data."));
+  if(!scWho?.sheet_path) return;
+  const custom=el("details","ugc-fold"); custom.open=!!ugc.openMore; custom.ontoggle=()=>{ugc.openMore=custom.open;}; custom.append(el("summary",null,"Customize the video (optional)")); box.append(custom);
+  custom.append(el("b",null,"Product category"));
+  const wh=el("div","chips sb-chips"); UGC_WHAT.forEach(([k,t])=>{ const b=el("button","chip",t); b.type="button"; b.dataset.what=k; b.setAttribute("aria-pressed",String(ugc.what===k)); b.onclick=()=>{ if(ugc.what===k||!resetVideo(ugc)) return; ugc.what=k; ugc.wear=k==="outfit"; if(ugc.wear&&ugc.kind==="tap") ugc.kind="talk"; ugc.plan=null; ugc.hero=null; ugc.shows=null; sbDraw(); }; wh.append(b); }); custom.append(wh);
+  if(ugc.what==="outfit"){ const how=el("div","sb-wear"); how.style.marginTop="8px"; [[true,"👗 Wear it","Clothes, shoes, swimwear"],[false,"🤲 Hold it","Bags, jewelry, anything held"]].forEach(([w,t,sub])=>opt(how,!!ugc.wear===w,t,sub,()=>{ if(!!ugc.wear===w||!resetVideo(ugc)) return; ugc.wear=w; if(w&&ugc.kind==='tap') ugc.kind='talk'; ugc.plan=null; ugc.hero=null; ugc.shows=null; sbDraw(); })); custom.append(how); }
   // 3. The video.
-  step("3. Pick your video");
+  custom.append(el("b",null,"Video format"));
   const kd=el("div","pv-choices"), more=el("details","ugc-fold"), now=ugcKindNow();
   more.append(el("summary",null,"More formats · clips and shot list"));
   more.open=["pieces","shots"].includes(now);
   const worn=ugc.what==="outfit"&&ugc.wear;
   const recommendation={lips:"Show the application and the finished look.",skin:"Show the texture and how it goes on.",body:"Show the product in a daily routine.",hair:"Show how to use it, then reveal the result.",food:"Show it in action in the kitchen.",outfit:worn?"Start with a try-on and two detail shots.":"Show how it completes a look."};
-  box.append(el("p","tiny","Dramatina suggests · "+(recommendation[ugc.what]||"Start with a close look at your product.")));
+  custom.append(el("p","tiny","Dramatina suggests · "+(recommendation[ugc.what]||"Start with a close look at your product.")));
   for(const [k,t,sub] of UGC_KINDS){
     if(k==="tap"&&worn) continue;
     const label={tap:"Show my product",show:"Talk + show",one:"Talk about my product"}[k]||t;
     opt(["shots","pieces"].includes(k)?more:kd,now===k,label,sub,()=>videoFormat(k));
   }
-  box.append(kd,more);
+  custom.append(kd,more);
   if(ugc.kind==="tap"){
     const brief=el("button","chip","📋 I have a brand brief");
     brief.type="button"; brief.onclick=()=>{ ugc.openBrief=true; videoFormat("show"); };
-    box.append(brief);
+    custom.append(brief);
   }else{
     const cost=now==="show"?(clipCents({seconds:15})+2*clipCents({seconds:5})+6):now==="one"?clipCents({seconds:15})+2:null;
     box.append(el("p","pv-price", "Free plan · "+(cost?"About $"+(cost/100).toFixed(2)+" for pictures and filming":now==="pieces"?"About 47–92¢ for the picture and filming":"About $"+(5*(2+clipCents({seconds:ugc.secs}))/100).toFixed(2)+" for five pictures and clips at "+ugc.secs+" seconds each")+" · Retakes extra. You approve each paid step."));
   }
   if(ugc.kind==="tap"){
-    step("4. Tap one"); if(!scWho||!scWho.sheet_path){ box.append(el("p","tiny","Pick who's starring at the top of this page first. Your star needs a character sheet.")); return; }
+    step("4. Review and create"); custom.open=true; if(!scWho||!scWho.sheet_path){ box.append(el("p","tiny","Pick who's starring at the top of this page first. Your star needs a character sheet.")); return; }
 
     const g=el("div","sb-wear"), man=isMan(scWho.lock||""); (UGC_TAP[ugc.what]||UGC_TAP.other).filter(x=>!(man&&x[3])).forEach(([id,t,sub])=>opt(g,false,t+" →",sub,()=>{ try{ localStorage.setItem("dc_ready_prod",ugc.pid); }catch(e){} readyWith(scWho.id,id); })); box.append(g, el("p","tiny","Your product and your star come along. You see the look and the price before anything is spent.")); return; }
   // Optional things, folded away.
   const fold=(key,t)=>{ const d=el("details","ugc-fold"), s=el("summary",null,t); d.open=!!ugc[key]; d.ontoggle=()=>{ ugc[key]=d.open; }; d.append(s); box.append(d); return d; };
-  const bd=fold("openBrief","📋 I have a brand brief (optional)"); if(ugc.openBrief) box.insertBefore(bd,wh.previousElementSibling);
+  const bd=fold("openBrief","📋 I have a brand brief (optional)");
   const ta=el("textarea"); ta.rows=5; ta.maxLength=3000; ta.value=ugc.brief; ta.placeholder="Paste the brief here. Like: 30-second video for our vitamin C serum. Show it in a morning routine, mention it's gentle on sensitive skin, end with the 20% code."; ta.style.cssText="width:100%;box-sizing:border-box;border-radius:10px;padding:8px;font:inherit"; ta.setAttribute("aria-label","The brand's brief"); ta.oninput=()=>{ ugc.brief=ta.value; }; bd.append(ta);
   if(ugc.kind==="talk"){ const bl=el("label","cb-check"); const bc=el("input"); bc.type="checkbox"; bc.checked=ugc.brand; bc.onchange=()=>{ ugc.brand=bc.checked; }; bl.append(bc, " This is a paid brand deal: the brand's own logo can show (like a logo apron or tee)"); bl.style.marginTop="8px"; bd.append(bl, el("p","tiny","Leave it off for TikTok Shop and affiliate videos. AI sometimes gets logo letters wrong, so check the picture before you film.")); }
-  const mo=fold("openMore","⚙️ More choices (optional)");
+  const mo=el("div"); custom.append(mo);
   mo.append(el("b",null,"The style"));
   const fm=el("div","chips sb-chips"); UGC_FORMATS.forEach(([k,t])=>{ const b=el("button","chip",t); b.type="button"; b.setAttribute("aria-pressed",String(ugc.format===k)); b.onclick=()=>{ ugc.format=k; [...fm.children].forEach(c=>c.setAttribute("aria-pressed",String(c===b))); }; fm.append(b); }); mo.append(fm, el("b",null,"The place"));
   const pl=el("input"); pl.type="text"; pl.maxLength=300; pl.value=ugc.place; pl.placeholder="Like: bright bathroom vanity, morning light. Or leave it and the writer picks."; pl.style.cssText="width:100%"; pl.oninput=()=>{ ugc.place=pl.value; }; mo.append(pl);
   if(SBL){ const sug=el("div","chips sb-chips"); sug.style.marginTop="6px"; ["Spa bathroom","Vanity table","Marble kitchen island","Walk-in closet","Coffee shop window","Modern apartment","Passenger-seat selfie","Beach club daybed"].forEach(n=>{ const p=SBL.groups.flatMap(g=>g.places).find(x=>x[0]===n); if(!p) return; const b=el("button","chip",n); b.type="button"; b.onclick=()=>{ pl.value=p[0]+": "+p[1]; ugc.place=pl.value; }; sug.append(b); }); mo.append(sug); }
   { const pid=ugc.pid, p0=(myProds||[]).find(x=>x.id===pid), ih=el("div"); mo.append(ih);
-    if(p0) spotIdeas({ pid:p0.id, img:p0.image_path, title:p0.title, wear:ugc.wear }).then(r=>{ if(ugc.pid!==p0.id || !ih.isConnected) return; ideaRow(ih, "Ideas for this product (or leave it and the writer picks)", r, null, x=>{ pl.value=x.place+" "+(scWho&&isMan(scWho.lock||"")?"He":"She")+" is "+x.action+"."; ugc.place=pl.value; }); }); }
+    if(p0){ const b=el("button","chip","Suggest a place"); b.type="button"; b.onclick=()=>{const r=freeIdeas(p0.title,ugc.wear);ih.replaceChildren();ideaRow(ih,"Ideas for this product",r,null,x=>{pl.value=x.place+" "+x.action;ugc.place=pl.value;saveProductDraft();});};ih.append(b); } }
   if(ugc.kind==="talk"){ mo.append(el("b",null,"The voice"));
     const ac=el("input"); ac.type="text"; ac.maxLength=40; ac.value=ugc.accent; ac.placeholder="Accent, like: American, British, Ghanaian, Nigerian. Or leave it."; ac.style.cssText="width:100%"; ac.oninput=()=>{ ugc.accent=ac.value; }; mo.append(ac); }
   const wl=el("label","cb-check"); const wc=el("input"); wc.type="checkbox"; wc.checked=ugc.words; wc.onchange=()=>{ ugc.words=wc.checked; }; wl.append(wc, ugc.kind==="talk"?" Also write the caption and hashtags":" Also write the caption, hashtags and on-screen text"); wl.style.marginTop="10px"; mo.append(wl);
-  const go=el("button","btn",ugc.kind==="talk"?"✨ Write my script · free":"✨ Build my shot list · free"); go.id="pvPrepare"; go.type="button"; go.style.marginTop="12px"; const say=el("span","tiny"); say.style.marginLeft="8px";
-  go.onclick=async()=>{ if(ugc.busy) return; if(ugc.plan&&!confirm("Write a new plan and replace your edits? Your pictures stay in My creations.")) return; const writing=ugc;
-    ugc.busy=true; go.disabled=true; say.textContent=ugc.kind==="talk"?"Writing your script… (about 20 seconds)":"Writing your hooks and shots… (about 20 seconds)"; const pid=ugc.pid, kind=ugcKindNow(), what=ugc.what, wear=ugc.wear;
-    const r=await ugcCall({ facts:ugcFacts(pid), brief:ugc.brief, format:ugc.format, what, wear:!!wear, product:(ugc.pname||"")+(wear?" (clothing "+(scWho&&isMan(scWho.lock||"")?"he":"she")+" WEARS, not holds)":""), place:ugc.place, star:scWho?scWho.name:"", words:ugc.words, shots:5,
+  step("4. Review and create");
+  const go=el("button","btn",ugc.plan?"Revise my plan · free":"✨ Prepare my video plan · free"); go.id="pvPrepare"; go.type="button"; go.style.marginTop="12px"; const say=el("span","tiny"); say.style.marginLeft="8px";
+  go.onclick=async()=>{ if(ugc.busy) return; if(!scWho?.sheet_path || !(myProds||[]).some(p=>p.id===ugc.pid&&p.image_path)){toast("Choose an avatar and a product photo first.");return;} if(ugc.plan&&!confirm("Write a new plan and replace your edits? Your pictures stay in My creations.")) return; const writing=ugc;
+    ugc.busy=true; go.disabled=true; say.textContent=ugc.kind==="talk"?"Writing your script… (about 20 seconds)":"Writing your hooks and shots… (about 20 seconds)"; const pid=ugc.pid, kind=ugcKindNow(), what=ugc.what, wear=ugc.wear, intent=JSON.stringify([ugc.vision,ugc.purpose,ugc.brief,ugc.format,ugc.place,ugc.accent,ugc.brand,ugc.words]);
+    const r=await ugcCall({ workflow:"product-v2", facts:ugcFacts(pid), brief:[ugc.purpose?"Marketing purpose: "+({affiliate:"TikTok Shop affiliate",ugc:"UGC brand deal",own:"Own business",help:"Suggest a suitable approach"}[ugc.purpose]||""):"",ugc.vision?"Customer vision (prioritize this): "+ugc.vision:"",ugc.brief].filter(Boolean).join("\n").slice(0,3000), format:ugc.format, what, wear:!!wear, product:(ugc.pname||"")+(wear?" (clothing "+(scWho&&isMan(scWho.lock||"")?"he":"she")+" WEARS, not holds)":""), place:ugc.place, star:scWho?scWho.name:"", words:ugc.words, shots:5,
       ...(ugc.kind==="talk"?{ talk:ugc.talk, man:!!(scWho&&isMan(scWho.lock||"")), accent:ugc.accent, brand_deal:ugc.brand }:{}) }).catch(()=>({error:"I couldn’t reach the script writer. Check your connection, then try the free script again."}));
-    writing.busy=false; if(writing!==ugc) return; go.disabled=false; say.textContent=""; if(ugc.pid!==pid || ugcKindNow()!==kind || ugc.what!==what || ugc.wear!==wear) return; // she changed her mind while it was writing
-    if(!r||!r.ok){ mkErr((r&&r.error)||"Couldn't write it. Tap again."); return; } ugc.plan=r.plan; ugc.hook=0; ugc.hero=null; ugc.shows=null; ugc.done=false; ugc.begun=Date.now(); ugc.whole=""; saveProductDraft(); if(sbS.mode!=='ugc') return; sbDraw(); setTimeout(()=>{ const pc=$("ugcPlan"); if(pc) pc.scrollIntoView({behavior:"smooth",block:"start"}); },50); };
+    writing.busy=false; if(writing!==ugc) return; go.disabled=false; say.textContent=""; if(ugc.pid!==pid || ugcKindNow()!==kind || ugc.what!==what || ugc.wear!==wear || intent!==JSON.stringify([ugc.vision,ugc.purpose,ugc.brief,ugc.format,ugc.place,ugc.accent,ugc.brand,ugc.words])){say.textContent="Your choices changed. Prepare the plan again.";return;} // she changed her mind while it was writing
+    if(!r||!r.ok){ mkErr((r&&r.error)||"Couldn't write it. Tap again."); return; } ugc.plan=r.plan; ugc.planStale=false; ugc.hook=0; ugc.hero=null; ugc.shows=null; ugc.done=false; ugc.begun=Date.now(); ugc.whole=""; saveProductDraft(); if(sbS.mode!=='ugc') return; sbDraw(); setTimeout(()=>{ const pc=$("ugcPlan"); if(pc) pc.scrollIntoView({behavior:"smooth",block:"start"}); },50); };
   const row=el("div","sb-row"); row.append(go, say); box.append(row);
-  if(ugc.plan) (ugc.plan.talk ? ugcTalkDraw(box,ugc) : ugcPlanDraw(box,ugc));
+  if(ugc.planStale) box.append(el("p","tiny","Your idea has changed. Revise the plan before making pictures or filming."));
+  else if(ugc.plan) (ugc.plan.talk ? ugcTalkDraw(box,ugc) : ugcPlanDraw(box,ugc));
 }
 // 🎙️ The talking ad: the brief, ONE hero picture (fix one thing, don't restart), then the clips from that same picture.
 // Easy = one 15-second take. In pieces = 3 clips of 8 seconds (hook, benefits, call to action), joined here in her browser.
 function ugcTalkDraw(box,ugc){
-  const P=ugc.plan, w=el("div","sb-card"), man=!!(scWho&&isMan(scWho.lock||"")), she=man?"he":"she", her=man?"his":"her", show=P.talk==="show", one=P.talk!=="pieces";
+  const star=scWho, P=ugc.plan, w=el("div","sb-card"), man=!!(star&&isMan(star.lock||"")), she=man?"he":"she", her=man?"his":"her", show=P.talk==="show", one=P.talk!=="pieces";
   w.id="ugcPlan"; w.style.marginTop="14px";
   w.append(el("h3",null,show?"🎬 Your talk + show video · 15 seconds":"🎙️ Your talking ad · "+(one?"one 15-second take":"3 clips joined")));
   // 1. The creative brief, in plain words.
-  const dl=el("dl","ugc-brief"); [["Concept",P.concept],["Goal",P.goal],["For",P.audience],["Look",P.look],["3 benefits",(P.benefits||[]).join(" · ")],["Call to action",P.cta]].forEach(([k,v])=>{ if(!v) return; dl.append(el("dt",null,k), el("dd",null,v)); }); w.append(el("b",null,"1. The brief"), dl);
+  const dl=el("dl","ugc-brief"); [["Concept",P.concept],["Goal",P.goal],["For",P.audience],["Look",P.look],["Product points",(P.benefits||[]).join(" · ")],["Call to action",P.cta]].forEach(([k,v])=>{ if(!v) return; dl.append(el("dt",null,k), el("dd",null,v)); }); w.append(el("b",null,"1. The brief"), dl);
   // 2. The hook.
   w.append(el("b",null,"2. Pick your hook ("+her+" first words)"));
   const hk=el("div"); (P.hooks||[]).forEach((h,i)=>{ const l=el("label","cb-check"); const r=el("input"); r.type="radio"; r.name="ugcHook"; r.checked=i===ugc.hook; r.onchange=()=>{ ugc.hook=i; }; l.append(r," \u201C"+h+"\u201D"); hk.append(l); }); w.append(hk);
@@ -5651,13 +5702,13 @@ function ugcTalkDraw(box,ugc){
     const fx=el("div","sb-row"); fx.style.marginTop="8px"; const fi=el("input"); fi.type="text"; fi.maxLength=200; fi.placeholder="One thing off? Like: a softer smile, or the label facing forward"; fi.style.cssText="flex:1;min-width:200px";
     const fb=el("button","btn ghost","🔧 Fix only that · about 2¢"); fb.type="button";
     fb.onclick=async()=>{ const f=fi.value.trim(); if(!f){ toast("Say the one thing to change."); fi.focus(); return; } fb.disabled=true; const send=await heroSend(); if(!send){ fb.disabled=false; toast("Couldn't reach your product photo. Tap again."); return; } let jid=null;
-      const r=await mkRun({ mode:"scene", character_id:scWho.id, ...send, fix:f, source_job:ugc.hero.job, title:"Talking ad · hero picture", scene:heroScene(), category:"UGC Brief", onjob:j=>{ jid=j; } }, x=>{ fb.textContent=x||"🔧 Fix only that · about 2¢"; });
+      const r=await mkRun({ explicit:true, mode:"scene", character_id:star.id, ...send, fix:f, source_job:ugc.hero.job, title:"Talking ad · hero picture", scene:heroScene(), category:"UGC Brief", onjob:j=>{ jid=j; } }, x=>{ fb.textContent=x||"🔧 Fix only that · about 2¢"; });
       fb.disabled=false; fb.textContent="🔧 Fix only that · about 2¢"; if(!r||!r.url) return; ugc.hero={ url:r.url, shoot_id:r.shoot_id, job:jid||r.job_id }; ugc.done=false; saveProductDraft(ugc); showHero(); clipsDraw(); toast("Fixed ✓ Only that changed"); };
     fx.append(fi, fb); hout.append(fx); };
-  hb.onclick=async()=>{ if(!scWho||!scWho.sheet_path){ toast("Pick who's starring (with a character sheet) at the top."); return; } hb.disabled=true; const send=await heroSend(); if(!send){ hb.disabled=false; toast("Couldn't reach your product photo. Tap again."); return; } let jid=null;
-    const r=await mkRun({ mode:"scene", character_id:scWho.id, ...send, title:"Talking ad · hero picture", scene:heroScene(), category:"UGC Brief", onjob:j=>{ jid=j; } }, x=>{ hb.textContent=x||"↻ Make a new hero picture · about 2¢"; });
+  hb.onclick=async()=>{ if(!star||!star.sheet_path||ugc.planStale){ toast("Pick who's starring (with a character sheet) at the top."); return; } hb.disabled=true; const send=await heroSend(); if(!send){ hb.disabled=false; toast("Couldn't reach your product photo. Tap again."); return; } let jid=null;
+    const r=await mkRun({ explicit:true, mode:"scene", character_id:star.id, ...send, title:"Talking ad · hero picture", scene:heroScene(), category:"UGC Brief", onjob:j=>{ jid=j; } }, x=>{ hb.textContent=x||"↻ Make a new hero picture · about 2¢"; });
     hb.disabled=false; hb.textContent="↻ Make a new hero picture · about 2¢"; if(!r||!r.url) return; ugc.hero={ url:r.url, shoot_id:r.shoot_id, job:jid||r.job_id }; ugc.done=false; saveProductDraft(ugc); showHero(); clipsDraw(); toast("Saved in My creations ✓"); };
-  w.append(hb, hout);
+  
   // 4. The script, clip by clip: the exact words, the voice, and what she does second by second.
   w.append(el("b",null,"4. The script"));
   const vo=P.voice||{}; const vt=el("input"); vt.type="text"; vt.maxLength=160; vt.value=[vo.accent&&vo.accent+" accent",vo.tone,vo.pace,vo.emotion].filter(Boolean).join(", "); vt.style.cssText="width:100%"; vt.setAttribute("aria-label","Her voice");
@@ -5670,36 +5721,37 @@ function ugcTalkDraw(box,ugc){
     const t=el("textarea"); t.rows=2; t.value=c.line; t.style.cssText="width:100%;box-sizing:border-box;border-radius:8px;padding:6px 8px;font:inherit;font-size:14px;margin-top:4px"; t.oninput=()=>{ P.clips[i].line=t.value; }; t.setAttribute("aria-label","What "+she+" says"); d.append(t);
     const ol=el("ul","ugc-beats"); (c.beats||[]).forEach(b=>ol.append(el("li",null,b.t+": "+b.do))); d.append(ol); w.append(d); });
   w.append(el("p","tiny","🎥 Camera stays completely still, same framing as the picture. No zoom, no cuts, no text on screen."+(ugc.wear?"":" The product is held still, label to the camera.")));
+  w.append(hb, hout);
   // Talk + show: two close-ups of the product in use. They play over the voice, so the talking never stops.
-  if(show){ w.append(el("b",null,"5. The 2 close-ups"), el("p","tiny","These play while "+she+" keeps talking. Change the words if you like, then make the pictures.")); ugc.shows=ugc.shows||[null,null];
+  if(show){ w.append(el("b",null,"5. The 2 close-ups"), el("p","tiny","These play while "+she+" keeps talking. Change the words if you like, then make the pictures.")); ugc.shows=ugc.shows?.length===2?ugc.shows:[null,null];
     (P.shows||[]).forEach((c,i)=>{ const d=el("div"); d.style.cssText="border-top:1px solid var(--line);padding-top:10px;margin-top:10px"; d.append(el("b",null,(i?"Close-up 2 · ":"Close-up 1 · ")+c.title));
       const t=el("textarea"); t.rows=3; t.value=c.picture; t.setAttribute("aria-label","What close-up "+(i+1)+" shows"); t.style.cssText="width:100%;box-sizing:border-box;border-radius:8px;padding:6px 8px;font:inherit;font-size:14px;margin-top:4px"; t.oninput=()=>{ c.picture=t.value; }; d.append(t, el("p","tiny","🎬 "+c.action));
       const out=el("div"), b=el("button","btn ghost"); b.type="button"; const lab=()=>{ b.textContent=(ugc.shows[i]?"↻ Make it again":"✨ Make this close-up")+" · about 2¢"; }, pic=()=>{ out.innerHTML=""; const g=ugc.shows[i]; if(!g) return; const im=el("img","mk-img"); im.src=g.url; im.alt=c.title; im.style.cssText="max-width:180px;border-radius:12px;display:block;margin-top:8px"; out.append(im); };
-      b.onclick=async()=>{ if(!scWho||!scWho.sheet_path){ toast("Pick who's starring (with a character sheet) at the top."); return; } b.disabled=true; const store=ugc.shows, send=await heroSend(); if(!send){ b.disabled=false; toast("Couldn't reach your product photo. Tap again."); return; }
-        const r=await mkRun({ mode:"scene", character_id:scWho.id, ...send, title:"Talk + show · "+c.title, scene:(P.place?"SCENE: "+P.place+"\n":"")+"ACTION: "+c.picture+"\nFraming: an extreme close-up. Only what this moment needs is in the frame, sharp and beautifully lit."+(ugc.wear?"\nThe clothes are the outfit from the outfit picture.":""), category:"UGC Brief", quiet:true }, x=>{ b.textContent=x||""; });
+      b.onclick=async()=>{ if(!star||!star.sheet_path||ugc.planStale){ toast("Pick who's starring (with a character sheet) at the top."); return; } b.disabled=true; const store=ugc.shows, send=await heroSend(); if(!send){ b.disabled=false; toast("Couldn't reach your product photo. Tap again."); return; }
+        const r=await mkRun({ explicit:true, mode:"scene", character_id:star.id, ...send, title:"Talk + show · "+c.title, scene:(P.place?"SCENE: "+P.place+"\n":"")+"ACTION: "+c.picture+"\nFraming: an extreme close-up. Only what this moment needs is in the frame, sharp and beautifully lit."+(ugc.wear?"\nThe clothes are the outfit from the outfit picture.":""), category:"UGC Brief", quiet:true }, x=>{ b.textContent=x||""; });
         b.disabled=false; if(r&&r.url){ store[i]={ url:r.url, shoot_id:r.shoot_id }; saveProductDraft(ugc); } lab(); pic(); clipsDraw(); };
       lab(); pic(); d.append(b, out); w.append(d); }); }
   // Film it.
   const fbox=el("div"); w.append(el("b",null,(show?"6":"5")+". Film it"), fbox);
   const clipsDraw=()=>{ fbox.innerHTML="";
     if(!ugc.hero){ fbox.append(el("p","tiny","Make the hero picture first (step 3). When you like it, filming starts from it.")); return; }
-    if(show && !(ugc.shows||[]).every(Boolean)){ fbox.append(el("p","tiny","Make both close-ups first (step 5).")); return; }
+    if(show && (!(P.shows?.length===2)||ugc.shows?.length!==2||!ugc.shows.every(Boolean))){ fbox.append(el("p","tiny","Make both close-ups first (step 5).")); return; }
     const takeCost=clipCents({seconds:15}), cost=show?"about $"+((takeCost+2*clipCents({seconds:5}))/100).toFixed(2):one?"about "+takeCost+"¢":"about 45¢, sometimes up to 90¢";
     const fb=el("button","btn",show?"🎬 Film it and put it together · "+cost:one?"🎬 Film the 15-second take · "+cost:"🎬 Film all 3 clips and join them · "+cost); fb.type="button"; const fs=el("p","tiny"); fs.setAttribute("aria-live","polite");
-    fb.onclick=async()=>{ if(!scWho||!scWho.sheet_path) return; fb.disabled=true; const L=lines(), talk=(c)=>({ line:c.said, voice:P.voice||{}, beats:c.beats||[], hold:ugc.wear?"":P.hold, cta:!!c.cta });
-      const base={ mode:"move", shoot_id:ugc.hero.shoot_id, character_id:scWho.id, title:"Talking ad · "+scWho.name, talk_product:!ugc.wear };
+    fb.onclick=async()=>{ if(!star||!star.sheet_path||ugc.planStale) return; fb.disabled=true; const L=lines(), talk=(c)=>({ line:c.said, voice:P.voice||{}, beats:c.beats||[], hold:ugc.wear?"":P.hold, cta:!!c.cta });
+      const base={ mode:"move", shoot_id:ugc.hero.shoot_id, character_id:star.id, title:"Talking ad · "+star.name, talk_product:!ugc.wear };
       if(show){ await ugcShowFilm(fbox, fs, { ...base, engine:"seedance_sound", seconds:15, motion:"The person talks to the camera.", talk:talk(L[L.length-1]) }, P, ugc.shows); fb.disabled=false; return; }
-      if(one){ const r=await mkRun({ ...base, engine:"seedance_sound", seconds:15, motion:"The person talks to the camera.", talk:talk(L[L.length-1]) }, x=>{ fs.textContent=x||""; });
+      if(one){ const r=await mkRun({ explicit:true, ...base, engine:"seedance_sound", seconds:15, motion:"The person talks to the camera.", talk:talk(L[L.length-1]) }, x=>{ fs.textContent=x||""; });
         fb.disabled=false; if(!r) return; const u=r.url; fs.textContent=""; if(u){ const v=el("video"); v.controls=true; v.playsInline=true; v.src=u; v.style.cssText="max-width:min(100%,300px);border-radius:14px;display:block;margin-top:8px;background:#000"; fbox.append(v); productNext(fbox); } fbox.append(el("p","tiny","✓ Saved in My creations, on the hero picture's card.")); toast("Your talking ad is ready 🎬"); if(await clipSaved(ugc.hero&&ugc.hero.shoot_id)) projectDone("ugc",ugc); return; }
       // In pieces: one yes for the total, then the 3 clips at once, each from the same hero picture, joined in order.
-      if(!await payHold({ bulk:true, who:scWho.name, what:"Film 3 talking clips (8 seconds each) and join them", cents:45, price:"about 45¢, sometimes up to 90¢" })){ fb.disabled=false; return; }
+      if(!await payHold({ bulk:true, who:star.name, what:"Film 3 talking clips (8 seconds each) and join them", cents:45, price:"about 45¢, sometimes up to 90¢" })){ fb.disabled=false; return; }
       fs.textContent="Filming 3 clips… about 3 to 6 minutes. Keep this page open.";
       const got=await Promise.all(L.map((c,i)=>{ let jid=null; return mkRun({ ...base, held:true, engine:"veo", seconds:8, motion:"The person talks to the camera.", talk:talk(c), onjob:j=>{ jid=j; } }, x=>{ if(x) fs.textContent="Clip "+(i+1)+": "+x; }).then(r=>r&&{ url:r.url, job:jid||r.job_id }); }));
       if(got.some(g=>!g||!g.url)){ fb.disabled=false; fs.textContent="One clip didn't finish. The clips that worked are saved in My creations. Tap Film again to redo them all."; return; }
       try{ const rr=await vdJoin(got.map(g=>g.url), t=>{ fs.textContent=t; });
         reelShow(fbox,rr,"Talking ad"); productNext(fbox); fs.textContent="Saving it to My creations…";
         // "Saved" is only said once the file and its record are both in.
-        try{ await reelSave(rr,"Talking ad · "+scWho.name,"talk",scWho.id,ugc.hero&&ugc.hero.shoot_id); fs.textContent="✓ Joined and saved in My creations, under Finished videos."; projectDone("ugc",ugc); toast("Your talking ad is ready 🎬"); }
+        try{ await reelSave(rr,"Talking ad · "+star.name,"talk",scWho.id,ugc.hero&&ugc.hero.shoot_id); fs.textContent="✓ Joined and saved in My creations, under Finished videos."; projectDone("ugc",ugc); toast("Your talking ad is ready 🎬"); }
         catch(e){ console.log(e); fs.textContent="Your video is ready, but it didn't save to My creations. Tap Save video to keep it."; } }
       catch(e){ console.log(e); fs.textContent="The 3 clips are saved in My creations, but joining didn't work in this browser. Open Dream Cast Studio in Google Chrome on a computer to join them."; }
       fb.disabled=false; };
@@ -5744,7 +5796,7 @@ function ugcPlanDraw(box,ugc){
       let send={ product_id:ugc.pid };
       if(ugc.wear){ const p=(myProds||[]).find(x=>x.id===ugc.pid); mk.textContent="Getting your outfit…"; const u=p&&p.image_path?await shootUrl(p.image_path):null; const oi=u?await sbShrink(u):null;
         if(!oi){ mk.disabled=false; mk.textContent=keep; toast("Couldn't reach your product photo. Tap again."); return; } send={ outfit_image:oi }; }
-      const r=await mkRun({ mode:"scene", character_id:scWho.id, ...send, title:("UGC: "+(P.format||"")+" · "+s.title).slice(0,200), scene:(P.place?"SCENE: "+P.place+"\n":"")+"ACTION: "+P.shots[i].picture+(ugc.wear?"\nShe is WEARING the outfit from the outfit picture (that outfit is the product). Her hands are free; she is not holding the clothes.":""), category:"UGC Brief" }, x=>{ mk.textContent=x||keep; });
+      const r=await mkRun({ explicit:true, mode:"scene", character_id:scWho.id, ...send, title:("UGC: "+(P.format||"")+" · "+s.title).slice(0,200), scene:(P.place?"SCENE: "+P.place+"\n":"")+"ACTION: "+P.shots[i].picture+(ugc.wear?"\nShe is WEARING the outfit from the outfit picture (that outfit is the product). Her hands are free; she is not holding the clothes.":""), category:"UGC Brief" }, x=>{ mk.textContent=x||keep; });
       mk.disabled=false; mk.textContent=keep; if(!r||!r.url) return; const a=el("a"); a.href=r.url; a.target="_blank"; a.rel="noopener"; const im=el("img","mk-img"); im.src=r.url; im.alt=s.title; im.style.maxWidth="180px"; a.append(im); out.innerHTML=""; out.append(a); toast("Saved in My creations ✓"); };
     c.append(mk, out); w.append(c); });
   if(P.caption || (P.hashtags&&P.hashtags.length)){ const cap=(P.caption||"")+"\n\n"+(P.hashtags||[]).join(" "); w.append(el("b",null,"Caption")); const ct=el("textarea"); ct.rows=4; ct.value=P.editedCaption??cap.trim(); ct.oninput=()=>P.editedCaption=ct.value; ct.style.cssText="width:100%;box-sizing:border-box;border-radius:8px;padding:6px 8px;font:inherit;font-size:14px"; w.append(ct);
@@ -7970,6 +8022,7 @@ const KID_IDEAS=[
 function picsFrame(){ const f=$("dropsFrame"); try{ if(f && f.contentWindow && f.contentWindow.dropsWho && scWho && !isToon(scWho.lock)) f.contentWindow.dropsWho(scWho.id); }catch(e){} }
 function picsDraw(){
   const v=curPane; if(v!=="drops" && v!=="scenes") return; const pane=document.querySelector('[data-pane="'+v+'"]'), box=pane.querySelector("[data-pics]"); box.innerHTML="";
+  if(v==="scenes"&&sbS.mode==="ugc"&&!picsOwn){pane.classList.remove("pics-only");return;}
   const toon=!!scWho && isToon(scWho.lock); if(toon && picsOwn==="outfit") picsOwn=false; const over=toon||!!picsOwn; pane.classList.toggle("pics-only",over);
   const p=el("div","panel pics"), top=el("div","pics-top"), w=el("div"); p.append(top); top.append(el("b",null,"Making for"), w);
   if(!scAll.length){ const a=el("a","btn","➕ Make my character first"); a.href="#builder"; w.append(a); }

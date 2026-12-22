@@ -81,10 +81,44 @@ const TALK_SCHEMA = {
 };
 const TALK = {
   show: { n: 1, secs: 15, words: "30 to 36 words in total", beats: "0-3s, 3-6s, 6-9s, 9-12s, 12-15s", plan: "ONE clip of 15 seconds: it starts right after the hook. From 4 to 7 seconds the words describe the product going on or being used, from 8.5 to 12 seconds the words describe the finish, and it ENDS with the call to action." },
-  one: { n: 1, secs: 15, words: "30 to 36 words in total", beats: "0-3s, 3-6s, 6-9s, 9-12s, 12-15s", plan: "ONE clip of 15 seconds: it starts right after the hook, covers the 3 benefits briefly, and ENDS with the call to action." },
-  pieces: { n: 3, secs: 8, words: "clip 1 under 14 words (after the hook), clip 2 under 20 words, clip 3 under 18 words", beats: "0-3s, 3-5s, 5-8s", plan: "3 clips of 8 seconds: clip 1 (purpose \"hook\") continues straight after the hook with the first benefit; clip 2 (purpose \"benefits\") gives the other two benefits; clip 3 (purpose \"cta\") is ONLY the call to action, for example shop now or order today." },
+  one: { n: 1, secs: 15, words: "30 to 36 words in total", beats: "0-3s, 3-6s, 6-9s, 9-12s, 12-15s", plan: "ONE clip of 15 seconds: it starts right after the hook, covers only supported product points briefly, and ENDS with the call to action." },
+  pieces: { n: 3, secs: 8, words: "clip 1 under 14 words (after the hook), clip 2 under 20 words, clip 3 under 18 words", beats: "0-3s, 3-5s, 5-8s", plan: "3 clips of 8 seconds: clip 1 (purpose \"hook\") continues straight after the hook with a supported product point; clip 2 (purpose \"benefits\") adds only supported product information; clip 3 (purpose \"cta\") is ONLY the call to action, for example shop now or order today." },
 };
 
+// Only the new Product Video journey uses the existing capped smart-ideas pool.
+const CLAUDE_KEY = Deno.env.get("DREAMCAST_STYLIST_KEY") || Deno.env.get("ANTHROPIC_API_KEY") || Deno.env.get("CLAUDE_API_KEY") || "";
+function claudeSchema(s: any): any {
+  const t: any = { type: String(s.type).toLowerCase() };
+  if (s.items) t.items = claudeSchema(s.items);
+  if (s.properties) {
+    t.properties = Object.fromEntries(Object.entries(s.properties).map(([k,v])=>[k,claudeSchema(v)]));
+    t.required = Object.keys(t.properties); t.additionalProperties = false;
+  }
+  return t;
+}
+async function* planCandidates(key: string, prompt: string, schema: any, modern: boolean) {
+  if (modern && CLAUDE_KEY) {
+    try {
+      const r = await fetch("https://api.anthropic.com/v1/messages", {
+        method:"POST", signal:AbortSignal.timeout(25000),
+        headers:{"x-api-key":CLAUDE_KEY,"anthropic-version":"2023-06-01","Content-Type":"application/json"},
+        body:JSON.stringify({model:"claude-haiku-5-5",max_tokens:2000,thinking:{type:"disabled"},output_config:{effort:"low",format:{type:"json_schema",schema:claudeSchema(schema)}},messages:[{role:"user",content:prompt}]})
+      });
+      const j=await r.json().catch(()=>null);
+      if(r.ok) yield {model:"Claude",txt:(j?.content||[]).filter((b:any)=>b.type==="text").map((b:any)=>b.text).join("")};
+    } catch { /* one bounded backup attempt is allowed */ }
+  }
+  if(!key) return;
+  for (const model of modern ? MODELS.slice(0,1) : MODELS) {
+    const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,{
+      method:"POST",signal:AbortSignal.timeout(25000),headers:{"Content-Type":"application/json","x-goog-api-key":key},
+      body:JSON.stringify({contents:[{role:"user",parts:[{text:prompt}]}],generationConfig:{responseMimeType:"application/json",responseSchema:schema,temperature:0.7,...(modern?{maxOutputTokens:2000}:{})}})
+    }).catch(()=>null);
+    if(!r?.ok) continue;
+    const j=await r.json().catch(()=>null);
+    yield {model,txt:j?.candidates?.[0]?.content?.parts?.map((p:any)=>p.text||"").join("")||""};
+  }
+}
 async function geminiKey() {
   const { data } = await db.from("app_secrets").select("value").eq("name", "GEMINI_API_KEY").maybeSingle();
   return data?.value || Deno.env.get("GEMINI_API_KEY") || "";
@@ -105,8 +139,12 @@ Deno.serve(async (req) => {
   if (a.podcast === true) { const k = await geminiKey(); return k ? podcast(k, a) : out({ error: "The script writer isn't set up yet. Tell the studio host." }, 500); }
   const facts = factLines(a.facts);
   if (!brief && !fmt && !what) return out({ error: "Tell us what you're selling first." }, 400);
-  const key = await geminiKey(); if (!key) return out({ error: "The brief writer isn't set up yet. Tell the studio host." }, 500);
-  if (a.talk === "one" || a.talk === "pieces" || a.talk === "show") return talkAd(key, a.talk, { facts, what, wear: a.wear === true, brief, fmt, product, place, star, words, man: a.man === true, accent: clip(a.accent, 40), brand: a.brand_deal === true });
+  const modern=a.workflow==="product-v2";
+  const key = await geminiKey(); if (!key && !(modern&&CLAUDE_KEY)) return out({ error: "The brief writer isn't set up yet. Tell the studio host." }, 500);
+  let holdId: string | null = null;
+  if(modern){ const {data:hold}=await db.rpc("idea_hold",{p_user:user.id}); if(!hold?.id) return out({error:"The smart planning limit has been reached or is unavailable. Try again later."},429); holdId=hold.id; }
+  const finish=async (status: string)=>{if(holdId)try{await db.from("idea_log").update({status}).eq("id",holdId).eq("status","held");}catch{/* keep the reservation */}}; // Keep the reserved cost, even on failure and backup.
+  if (a.talk === "one" || a.talk === "pieces" || a.talk === "show") { const response = await talkAd(key, a.talk, { facts, what, wear: a.wear === true, brief, fmt, product, place, star, words, man: a.man === true, accent: clip(a.accent, 40), brand: a.brand_deal === true, modern }); await finish(response.ok?"done":"failed"); return response; }
 
   const prompt = `You are a UGC creative director. Turn this into a short vertical UGC video plan for an AI creator.
 
@@ -119,7 +157,7 @@ ${place ? `WHERE SHE FILMS: ${place}.` : "Choose one believable, attractive plac
 
 Write:
 - "format": the format's name.
-- "hooks": exactly 3 different opening lines for the first 3 seconds (a question, a bold claim, a relatable moment). Short, spoken, natural.
+- "hooks": exactly 3 different opening lines for the first 3 seconds (a question, an observation, a relatable moment). Short, spoken, natural.
 - "place": the one place she films, described in one sentence (walls, light, props).
 - "shots": exactly ${n} shots in order. For each:
   - "title": 2 to 4 words.
@@ -132,14 +170,7 @@ ${words ? '- "caption": a post caption under 220 characters, warm and honest, en
 Rules: never invent product claims the brief doesn't make (no medical or results promises). No brand names other than the product's own. Everyday honest tone, not salesy. ${HONEST} The creator's name is ${star}; in "picture" always say "the character".`;
 
   let last = "";
-  for (const model of MODELS) {
-    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-      method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-      body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { responseMimeType: "application/json", responseSchema: SCHEMA, temperature: 0.7 } }),
-    }).catch((e) => ({ ok: false, json: async () => ({ error: { message: String(e) } }) } as unknown as Response));
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) { last = `${model}: ${j?.error?.message || "busy"}`; continue; }
-    const txt = j?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text || "").join("") || "";
+  for await (const {model,txt} of planCandidates(key,prompt,SCHEMA,modern)) {
     try {
       const plan = JSON.parse(txt);
       plan.hooks = (plan.hooks || []).slice(0, 3).map((h: unknown) => clip(h, 160));
@@ -149,16 +180,16 @@ Rules: never invent product claims the brief doesn't make (no medical or results
       if (!plan.hashtags.some((t: string) => /^#ad$/i.test(t))) plan.hashtags.unshift("#ad");
       if (!plan.hashtags.some((t: string) => /^#aigenerated$/i.test(t))) plan.hashtags.splice(1, 0, "#AIgenerated");
       if (!words) { plan.caption = ""; plan.hashtags = []; }
-      return out({ ok: true, plan });
+      await finish("done"); return out({ ok: true, plan });
     } catch { last = `${model}: answer wasn't readable`; }
   }
-  console.log("ugc-brief failed", last);
+  await finish("failed"); console.log("ugc-brief failed", last);
   return out({ error: "The brief writer is busy right now. Tap again in a minute." }, 503);
 });
 
 // The talking ad's writer. The member's clip prompts are built from these fields in studio-make (talkPrompt), so every clip
 // carries the exact words, the voice, the timeline and the don'ts.
-async function talkAd(key: string, kind: "one" | "pieces" | "show", o: { facts: string; what: string; wear: boolean; brief: string; fmt: string; product: string; place: string; star: string; words: boolean; man: boolean; accent: string; brand: boolean }) {
+async function talkAd(key: string, kind: "one" | "pieces" | "show", o: { facts: string; what: string; wear: boolean; brief: string; fmt: string; product: string; place: string; star: string; words: boolean; man: boolean; accent: string; brand: boolean; modern: boolean }) {
   const K = TALK[kind], who = o.man ? "he" : "she";
   const prompt = `You are a UGC creative director. Plan ONE short talking-to-camera ad for an AI creator, filmed in ONE place from ONE picture.
 
@@ -173,7 +204,7 @@ THE CREATOR: ${o.star}, a ${o.man ? "man" : "woman"}${o.accent ? ` who speaks wi
 Write, in this order:
 - "concept": the idea of the ad in one sentence.
 - "goal": what the ad should make the viewer do or feel, one sentence.
-- "benefits": exactly 3 key benefits, each under 8 words, only ones the brief or product supports.
+- "benefits": zero to 3 supported product points, each under 8 words. If facts are sparse, use neutral observations or leave this empty. Never invent benefits to fill the list.
 - "audience": who it is for, one sentence.
 - "look": the look and feel, one sentence (light, mood, styling).
 - "cta": the call to action words, under 10 words (shop now, order today, tap the link...).
@@ -190,14 +221,7 @@ ${kind === "show" ? `- "shows": exactly 2 silent product close-ups that play ove
 ${o.words ? '- "caption": a post caption under 220 characters, warm and honest, ending with the call to action.\n- "hashtags": 5 to 8 hashtags, including #ad and #AIgenerated.' : '- "caption": "" and "hashtags": [].'}
 Rules: never invent product claims the brief doesn't make (no medical or results promises). Everyday honest tone, like a real person, not salesy. ${HONEST} ${o.brand ? "This is a paid brand deal: the brand's own name may be said and its own logo may show." : "No brand names other than the product's own."} The creator's name is ${o.star}; in "hero" say "the character".`;
   let last = "";
-  for (const model of MODELS) {
-    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-      method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-      body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { responseMimeType: "application/json", responseSchema: kind === "show" ? { ...TALK_SCHEMA, properties: { ...TALK_SCHEMA.properties, shows: SHOWS }, required: [...TALK_SCHEMA.required, "shows"] } : TALK_SCHEMA, temperature: 0.7 } }),
-    }).catch((e) => ({ ok: false, json: async () => ({ error: { message: String(e) } }) } as unknown as Response));
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) { last = `${model}: ${j?.error?.message || "busy"}`; continue; }
-    const txt = j?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text || "").join("") || "";
+  for await (const {model,txt} of planCandidates(key,prompt,kind === "show" ? { ...TALK_SCHEMA, properties: { ...TALK_SCHEMA.properties, shows: SHOWS }, required: [...TALK_SCHEMA.required, "shows"] } : TALK_SCHEMA,o.modern)) {
     try {
       const p = JSON.parse(txt);
       const clips = (Array.isArray(p.clips) ? p.clips : []).slice(0, K.n).map((c: Record<string, unknown>, i: number) => ({
