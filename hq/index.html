@@ -1343,9 +1343,9 @@ details.rd-step>summary,details.rd-more>summary{cursor:pointer;min-height:44px;d
 .tg-shelves summary{cursor:pointer;font:650 14px/1.5 system-ui;padding:3px 0}
 .tg-shelves .rd-row{margin-top:10px}
 #rdBox .tg-use{display:block;font-weight:700;color:var(--neon);padding:8px 0}
-#rdBox .tg-start .rd-who{max-width:100%;min-width:0;margin:0 0 12px}
-.tg-start .rd-who>b,.tg-start h2{font:700 17px/1.3 system-ui;margin:0}
-.tg-start .cp[hidden]{display:none}
+#rdBox .rd-one .rd-who{max-width:100%;min-width:0;margin:0 0 12px}
+.rd-one .rd-who>b,.tg-start h2{font:700 17px/1.3 system-ui;margin:0}
+.rd-one .cp[hidden]{display:none}
 .tg-cast{display:flex;gap:8px;overflow-x:auto;min-width:0;padding:2px}
 .tg-cast button,.tg-cast a{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:4px;flex:0 0 78px;min-width:0;padding:6px;border-radius:14px;border:1px solid var(--line);cursor:pointer;background:transparent;color:inherit;text-decoration:none;font:650 13px system-ui}
 .tg-cast button[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--neon);background:#b3277712}
@@ -1353,6 +1353,17 @@ details.rd-step>summary,details.rd-more>summary{cursor:pointer;min-height:44px;d
 #rdBox .tg-start .rd-cats{display:flex;flex-wrap:nowrap;overflow-x:auto;padding:4px 0 8px;gap:6px}
 .tg-start .rd-cats button{flex:none}
 #rdBox .tg-review{display:block;margin:6px 0 10px;font:600 14px/1.4 system-ui;overflow-wrap:anywhere}
+.tg-group{display:flex;align-items:center;justify-content:space-between;text-align:left;gap:8px;width:100%;padding:14px 12px;margin:8px 0;border-radius:12px;border:1px solid var(--line);background:transparent;color:inherit;font:650 16px/1.35 system-ui;cursor:pointer;scroll-margin-top:80px}
+.tg-group small{white-space:nowrap}
+.tg-group:hover,.tg-group[aria-expanded=true]{background:#b3277710;border-color:var(--neon)}
+.tg-groups .rd-grid{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:12px}
+.tg-tile{display:flex;flex-direction:column;gap:6px;min-width:0}
+.tg-tile .rd-card{flex:1}
+.tg-tile strong{display:block;font-size:14px;margin-top:8px;color:var(--neon)}
+.tg-tile .btn{font-size:14px;padding:8px 3px;width:100%}
+.tg-tile .rd-top{height:clamp(150px,24vw,245px);aspect-ratio:auto}
+.tg-shelves{padding-top:12px}
+@media(max-width:640px){.tg-groups .rd-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.tg-group{font-size:15px}}
 #rdBox .tg-start>input{margin-top:8px}
 </style>
       <div id="rdBox"><p class="tiny">Loading…</p></div>
@@ -2271,7 +2282,7 @@ const finLoad=()=>finP||(finP=addJs("ready/finish.js").catch(()=>{ finP=null; th
 // Its box on Make pictures. If it can't load, the page works as before.
 function finBox(host,o){ finLoad().then(()=>{ if(host.isConnected) FIN.panel(host,o); },()=>{}); }
 const finSend=async(c,key)=>window.FIN?FIN.send(c,key,"photo"):{};
-const readyAdd=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.src=f+"?v=20261222tap3"; t.onload=ok; t.onerror=no; document.head.append(t); });
+const readyAdd=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.src=f+"?v=20261222templates4"; t.onload=ok; t.onerror=no; document.head.append(t); });
 function readyLoad(){ if(!readyP) readyP=readyAdd("ready/data.js").then(()=>readyAdd("ready/trailers.js")).then(()=>readyAdd("ready/trailer.js")).then(()=>readyAdd("ready/closet.js")).then(()=>readyAdd("ready/looks.js")).then(()=>readyAdd("ready/sketch.js")).then(()=>readyAdd("ready/stylist.js")).then(finLoad).then(()=>readyAdd("ready/ready.js")); return readyP; }
 // 🎙️ Podcast reel (podcast.js): her character hosts, saying her own words or a script written from her topic. Loaded when first opened.
 let podP=null; function podGo(box){ if(window.podDraw){ podDraw(box); return; } box.append(el("p","tiny","Setting up the microphone…")); if(!podP) podP=readyAdd("podcast.js"); podP.then(()=>{ if(curPane==="scenes" && sbS.mode==="podcast") sbDraw(); },()=>{ podP=null; box.innerHTML=""; box.append(el("p","tiny","Couldn't load this page. Refresh and try again.")); }); }
@@ -8331,7 +8342,7 @@ body.only-dc:has([data-pane=home]:not([hidden])) #nav{margin-block:2px}
     ]},
     ready:{title:"Tap & Go videos", steps:()=>{
       const arg=(location.hash||"").split("/")[1]||"", first={stay:true, find:()=>q(".rd-who a.btn","Make my first character"), text:"First you need a character. Tap here. We bring you right back after."}, sheet={stay:true, find:()=>q(".rd-need .btn"), text:"One thing is missing before this character can star. Tap here to finish it."};
-      if(!arg) return [first, sheet, {stay:true, find:()=>q(".rd-grid .rd-card"), text:"Check who’s starring above. Tap any card to pick a scene. I’ll suggest a look."}];
+      if(!arg) return [first, sheet, {stay:true, find:()=>q(".rd-grid .rd-card"), text:"Tap any card to choose a template. You’ll pick your character next."}];
       if(arg==="style") return [first, sheet, {stay:true, find:()=>{ const g=q(".rd-go"); return g && !g.disabled ? g : null; }, text:"Like this outfit? Tap here to put it on your character."}, {stay:true, find:()=>q(".rd-cl"), text:"Tap any outfit you like."}];
       const t=()=>(q(".rd-go")||{}).textContent||"";
       return [first, sheet,
@@ -8617,7 +8628,7 @@ body.only-dc:has([data-pane=home]:not([hidden])) #nav{margin-block:2px}
       builder:["Start with the face. Save a character sheet before filming.","See my cast","cast"],
       products:["Found something to sell? Start with its photo.","Start a product video","video"],
       myproducts:["Pick a photo and I’ll suggest how to show it.","Start a product video","video"],
-      ready:["Choose your character and a scene. I’ll suggest a look. You approve the cost before filming.","See my creations","creations"],
+      ready:["Choose a template, then your character. You approve the cost before filming.","See my creations","creations"],
       creations:["Choose a finished video to download or caption.","Make another video","ready"],
       story:["Choose your cast and open a story to continue writing.","Review my cast","cast"],
       scenes:productMode?[ugc.pid?"Review the suggested format for "+ugc.pname+". Your script is free.":"Pick a product photo. I’ll suggest a format.",ugc.plan?"Review my plan":"Guide me here","focus"]:

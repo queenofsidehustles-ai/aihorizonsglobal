@@ -4,7 +4,7 @@
 const R=window.READY, CAT="Ready-made videos", OUT_CR=4, OWN_CR=12, FILM_CR=123, $r=()=>document.getElementById("rdBox");
 // Monica's finished ones, shipped with the Studio. Anything a host adds to the showcase comes first.
 const SHOW=[["new-years-eve","New Year's Eve"],["rainy-day-in","Rainy Day In"],["birthday-dinner","Birthday Dinner"],["coffee-run-2","Coffee Run"],["smoothie-time","Smoothie Time"],["accra-day-out","Accra Day Out"],["three-outfits","Three Outfits, One Mirror"],["coffee-run","Coffee Run"]].map(([f,t])=>({ t, v:"media/ready/"+f+".mp4", i:"media/ready/"+f+".jpg" }));
-let stills={}, links={}, shown=SHOW, chars=[], who=null, cat="all", find="", seq=0, credits=null, prods=null, prod=null, openId=null;
+let stills={}, links={}, shown=SHOW, chars=[], who=null, find="", seq=0, credits=null, prods=null, prod=null, openId=null;
 let wantProd=""; let tapped=""; let cur=""; const busy={}, ready={}; // ready: a video that finished while she was on another page
 const  cents=c=>{ const n=c/2; return n<100 ? Math.round(n)+"¢" : "$"+(n/100).toFixed(2); };
 // Paying with Dream Cast credits: Tap & Go has its own price (its own markup), pictures follow the picture markup.
@@ -34,7 +34,7 @@ function mixOf(m,c){ let x=ls.get(mixKey(m,c),null); const K=kinds(m,c), ok=(v,n
   if((m.tr&&!TR.okStory(m,x.v)) || !ok(x.place,m.settings.length) || !ok(x.end,m.ends.length) || Object.keys(SLOT).some(k=>!ok(x[k],opts(m,k).length))) roll(m,x);
   x.looks.forEach(l=>{ if(l.cl && !closetOf(l.cl)){ l.cl=""; if(!l.job) l.own=0; else if(!l.st) l.st={ t:"A look you already made", w:"" }; } }); // an outfit taken out of the Closet: a fresh one takes its place, and a picture already paid for stays
   return x; }
-// A tap on a template: new scene, and a new outfit unless she picked or paid for one she has not filmed yet.
+// Reopening a finished template starts a fresh take. Unfinished selections stay until the member mixes again.
 function tapMix(m,c){ const x=roll(m,mixOf(m,c)), K=kinds(m,c); if(x.filmed){ x.filmed=0; x.looks.forEach(fresh); } x.looks.forEach((l,i)=>{ if(!l.job&&!l.cl&&!l.st&&!l.own) l.n=other(K[i].length,l.n); }); seenMix(m,x); ls.set(mixKey(m,c),keep(x)); return x; }
 const closetOf=id=>id&&(window.CLOSET||{list:[]}).list.find(q=>q.id===id)||null, closetPic=id=>stills["closet · "+id]||(closetOf(id)||{}).p||"", closetThumb=id=>closetPic(id).replace(/^media\/closet\/(?!t\/)/,"media/closet/t/"), placeOf=q=>q&&q.pl?{ place:q.pl }:{};
 // A look the stylist designed has words but no photo: the better engine, in a place that suits it.
@@ -100,13 +100,14 @@ let ownAt=0; async function ownVideos(host,examples){ const my=++ownAt; let rows
   if(!L.length){status.textContent="Couldn’t load your videos. Close and reopen to retry.";return;}
   status.textContent="Your latest videos, newest first. Only you see these.";
   const row=el("div","rd-row"), vids=L.map(z=>({ src:z.v, alt:z.n?z.n+": "+z.t:z.t })); L.forEach((z,k)=>{ const f=el("figure"), b=playTile({ t:vids[k].alt, v:z.v, i:z.i },"rd-tile"), cap2=el("figcaption",null,z.t); b.onclick=()=>zoomOpen(z.v,{ video:true, alt:vids[k].alt, vids }); if(z.n) cap2.append(el("small",null,z.n)); const a=el("button","rd-own","⬇ Save video"); a.type="button"; a.onclick=()=>saveFile("own:"+z.id, async()=>z.v, z.t, true, a); f.append(b,cap2,a,captionButton({ title:z.t, formats:["Video clip"], shootId:z.id, videoPath:z.p, context:z.n?"Character: "+z.n:"" },"rd-own")); row.append(f); }); host.append(row); }; }
+let expandedCount=6, searchCount=6;
 function all(){
   const box=$r(); box.innerHTML="";
   const shelves=el("div","tg-shelves");
   const sc=el("details","rd-show"), mineBox=el("details","rd-show");
   sc.append(el("summary",null,"Get inspired"));
   mineBox.hidden=true;
-  shelves.append(sc,mineBox); box.append(shelves);
+  shelves.append(sc,mineBox); 
   sc.ontoggle=()=>{
     if(!sc.open) return;
     mineBox.open=false;
@@ -115,8 +116,8 @@ function all(){
     shown.forEach(s=>{
       const f=el("figure");
       f.append(playTile(s,"rd-tile"),el("figcaption",null,s.t));
-      const scene=R.list.find(m=>fits(m)&&m.t.toLowerCase()===s.t.toLowerCase());
-      if(scene&&who){
+      const scene=R.list.find(m=>m.t.toLowerCase()===s.t.toLowerCase());
+      if(scene){
         const use=el("a","tg-use","Try this scene →");
         use.href="#ready/"+scene.id; use.onclick=()=>{ tapped=scene.id; };
         f.append(use);
@@ -127,13 +128,104 @@ function all(){
   };
   ownVideos(mineBox,sc);
   const p=el("div","panel tg-start");
-  const cast=starring(all);
-  cast.firstChild.textContent="1 · Who’s starring?";
+  p.append(el("h2",null,"What would you like to create?"),el("p","tiny","Open a category or search for a template."));
+  const groups=[
+    ["easy","⭐ Popular & Easy to Start"],
+    ["ugc shop","🛍️ Product Reviews & TikTok Shop"],
+    ["style","👗 Fashion & Outfits"],
+    ["beauty","💄 Beauty & Self-Care"],
+    ["life food move","🏠 Lifestyle, Food & Fitness"],
+    ["biz","💼 Business & Promotions"],
+    ["talk","🎙️ Podcasts & Talking Videos"],
+    ["trailer story","🎬 Movies & Entertainment"],
+    ["travel lux","✈️ Travel & Luxury"],
+    ["hol","🎉 Holidays & Special Occasions"],
+    ["family faith","🧸 Family & Faith"],
+    ["all","📂 Browse All Templates"]
+  ];
+  const starters=["coffee-run","golden-hour-walk","gym-day"];
+  const memory="dc_template_group_"+me.id;
+  let active=ls.get(memory,"easy");
+  const q=el("input","rd-find"), list=el("div","tg-groups");
+  q.type="search"; q.placeholder="Search templates"; q.value=find;
+  q.setAttribute("aria-label",q.placeholder); p.append(q,list);
+  box.append(p,shelves);
+  function cards(host,items,count,more){
+    const g=el("div","rd-grid");
+    items.slice(0,count).forEach(m=>{
+      const tile=el("div","tg-tile"), a=el("a","rd-card");
+      a.href="#ready/"+m.id; a.onclick=()=>{ tapped=m.id; };
+      const s=sampleOf(m), pic=cardPic(m), top=el("div","rd-top");
+      if(pic){ const im=el("img"); im.onerror=()=>{ top.classList.add("no"); top.replaceChildren(el("span",null,m.e)); }; im.src=pic; im.alt=""; im.loading="lazy"; top.append(im); }
+      else if(m.tr) poster(m,top);
+      else { top.classList.add("no"); top.append(el("span",null,m.e)); }
+      const d=el("div","rd-txt");
+      d.append(el("b",null,m.t),el("span",null,m.product?"Product required":m.tr?"21 sec trailer":"15 sec video"),el("strong",null,"Use template →"));
+      a.append(top,d); tile.append(a);
+      if(s&&s.v){
+        const w=el("button","btn ghost","▶ Watch sample"); w.type="button";
+        w.setAttribute("aria-label","Watch sample for "+m.t);
+        w.onclick=()=>watch(s,exList(m)); tile.append(w);
+      }
+      g.append(tile);
+    });
+    host.append(g);
+    if(items.length>count){
+      const b=el("button","btn ghost","Show more templates ↓"); b.type="button";
+      b.onclick=()=>{ more(); list.querySelectorAll(".rd-card")[count]?.focus(); }; host.append(b);
+    }
+  }
+  function render(){
+    list.replaceChildren();
+    const words=find.toLowerCase().trim().split(/\s+/);
+    if(words[0]){
+      const results=R.list.filter(m=>{
+        const info=[m.t,R.cats.find(z=>z[0]===m.c)?.[1],m.best,m.d,...m.shots,...m.settings,m.tr?"movie trailer film":""].join(" ").toLowerCase();
+        return words.every(w=>info.includes(w));
+      });
+      list.append(el("p","tiny",results.length?results.length+" matching templates":"No matches. Try coffee, gym or travel."));
+      cards(list,results,searchCount,()=>{searchCount+=6; render();});
+      return;
+    }
+    groups.forEach(([key,title])=>{
+      const items=key==="easy"?starters.map(id=>R.list.find(m=>m.id===id)).filter(Boolean):R.list.filter(m=>key==="all"||key.split(" ").includes(m.c));
+      const b=el("button","tg-group"), open=active===key;
+      b.type="button"; b.dataset.group=key;
+      b.setAttribute("aria-expanded",String(open));
+      b.append(el("span",null,title),el("small",null,items.length+(open?"  ▴":"  ▾")));
+      list.append(b);
+      b.onclick=()=>{
+        active=open?"":key; expandedCount=6; ls.set(memory,active); render();
+        const next=list.querySelector('[data-group="'+key+'"]'); next.focus({preventScroll:true});
+        next.scrollIntoView({block:open?"nearest":"start"});
+      };
+      if(!open) return;
+  if(key==="talk"){ const d=el("button","st-door"), t=el("span"); d.type="button"; d.style.cssText="border:0;width:100%;font:inherit;text-align:left;cursor:pointer"; t.append(el("b",null,"🎙️ Podcast Reel"), el("small",null,"Your character really talks: your topic, or your own words.")); d.append(t, el("span","btn","Make one →")); d.onclick=()=>podOpen(who&&who.id); list.append(d); }
+      cards(list,items,expandedCount,()=>{expandedCount+=6; render();});
+    });
+  }
+  q.oninput=()=>{ find=q.value; searchCount=6; render(); }; render();
+}
+
+// What the records say about these looks. null = couldn't look, which never counts as "gone".
+const recs=async ids=>{ try{ const { data, error }=await sb.from("make_jobs").select("id,status,result_path,character_id").in("id",ids); if(error||!data) return null;
+      if(data.length<ids.length){ const { data:s }=await sb.auth.getSession(); if(!s||!s.session) return null; } return data; }catch(e){ return null; } };
+
+// ---- one video
+async function one(m){
+  const box=$r(); box.innerHTML="";
+  const back=el("a","ca-back","← Back to templates"); back.href="#ready"; box.append(back);
+  const p=el("div","panel rd-one"); box.append(p); const s=sampleOf(m);
+  const head=el("div","rd-head"), E=exList(m); const still=stills[m.t.toLowerCase()]; if(s) head.append(playTile(s,"rd-tile",E)); else if(still){ const w=el("div","rd-tile"), im=el("img"); im.src=still; im.alt=""; w.append(im); head.append(w); } else if(m.tr){ const w=el("div","rd-tile"); poster(m,w); head.append(w); } const ht=el("div"); ht.append(el("h1",null,m.e+" "+m.t), el("p","muted",m.tr?"A 21-second movie trailer · words, movie sound and title added for you":"15 seconds · 5 moments · natural sound")); if(m.d) ht.append(el("p",null,m.d)); if(s) ht.append(el("p","tiny",s.v?"Tap the picture to watch one that's finished.":"Tap the picture to see it big.")); head.append(ht); p.append(head);
+  if(E.length>1){ const D=el("details","rd-more"), w=el("div","rd-row"); D.append(el("summary",null,"👀 See "+E.length+" examples")); D.ontoggle=()=>{ if(D.open&&!w.childNodes.length) E.forEach(z=>{ const f=el("figure"); f.append(playTile(z,"rd-tile",E)); w.append(f); }); }; D.append(w); p.append(D); }
+  const refresh=()=>one(m);
+  const cast=starring(refresh);
+  cast.firstChild.textContent="2 · Who’s starring?";
   if(chars.length){
     const rail=el("div","tg-cast");
     const choices=who?[who,...chars.filter(c=>c.id!==who.id)]:chars;
     choices.slice(0,5).forEach(c=>{
-      const b=el("button"); b.type="button"; b.title=c.name;
+      const b=el("button"); b.type="button"; b.title=c.name; b.dataset.lock="1";
       b.setAttribute("aria-pressed",String(c.id===who?.id));
       b.append(castFace(c,44),el("span",null,c.name));
       b.onclick=()=>selectStar(c); rail.append(b);
@@ -145,46 +237,17 @@ function all(){
     if(chars.length<=5) picker.hidden=true;
     else picker.querySelector(".cp-btn b").textContent="View all characters ("+chars.length+")";
     function selectStar(c){
-      if(!c.sheet_path) return needSheet(cast.querySelector(".rd-need"),c,all);
-      who=c; starPick.set(c); ls.set("dc_ready_who_"+me.id,c.id); all();
+      if(!c.sheet_path) return needSheet(cast.querySelector(".rd-need"),c,refresh);
+      who=c; starPick.set(c); ls.set("dc_ready_who_"+me.id,c.id); refresh();
     }
   }
   p.append(cast);
-  if(!who){ box.append(p); return; }
-  if(!R.list.some(m=>fits(m)&&m.c===cat)) cat="all";
-  p.append(el("h2",null,"2 · Pick a scene"));
-
-
-
-  const q=el("input"); q.type="search"; q.className="rd-find"; q.placeholder="🔍 Try gym, church, gift, kitchen"; q.setAttribute("aria-label","Find a video"); q.value=find; p.append(q);
-  const ch=el("div","chips rd-cats"); [["all","All "+R.list.filter(fits).length],...R.cats.filter(([k])=>R.list.some(m=>m.c===k&&fits(m)))].forEach(([k,t])=>{ const b=el("button","chip",t); b.type="button"; b.setAttribute("aria-pressed",String(cat===k)); b.onclick=()=>{ cat=k; find=""; all(); document.querySelector(".rd-cats").scrollIntoView({block:"nearest"}); }; ch.append(b); }); p.append(ch);
-  if(cat==="talk"){ const d=el("button","st-door"), t=el("span"); d.type="button"; d.style.cssText="border:0;width:100%;font:inherit;text-align:left;cursor:pointer"; t.append(el("b",null,"🎙️ Podcast Reel"), el("small",null,"Your character really talks: your topic, or your own words.")); d.append(t, el("span","btn","Make one →")); d.onclick=()=>podOpen(who&&who.id); p.append(d); }
-  const g=el("div","rd-grid"); R.list.filter(m=>fits(m)&&(cat==="all"||m.c===cat)).forEach(m=>{ const a=el("a","rd-card"); a.href="#ready/"+m.id; a.onclick=()=>{ tapped=m.id; }; a.dataset.f=[m.t,(R.cats.find(z=>z[0]===m.c)||[])[1],m.best||"",m.d||"",...m.shots,...m.settings,m.tr?"movie trailer film":""].join(" ").toLowerCase(); const s=sampleOf(m), pic=cardPic(m), top=el("div","rd-top"); if(pic){ const im=el("img"); im.src=pic; im.alt=""; im.loading="lazy"; top.append(im); if(s&&s.v){ const w=el("button","rd-has","▶ Watch"); w.type="button"; w.setAttribute("aria-label","Watch "+m.t); w.onclick=e=>{ e.preventDefault(); e.stopPropagation(); watch(s,exList(m)); }; top.append(w); } } else if(m.tr) poster(m,top); else { top.classList.add("no"); top.append(el("span",null,m.e)); }
-    const d=el("div","rd-txt"); d.append(el("b",null,m.t), el("span",null,m.d||(m.product?"Best for "+m.best:plain(m.shots[0]).replace(/\.$/,"")))); a.append(top,d); g.append(a); });
-  const none=el("p",null,"Nothing matches that. Try one word, like gym or church."); none.hidden=true;
-  // Matches the start of words: "gym" finds Gym & fitness, "pray" finds prayer.
-  const look=()=>{ find=q.value; const w=find.trim().toLowerCase().split(/\s+/).filter(Boolean); let n=0; g.querySelectorAll(".rd-card").forEach(c=>{ const on=w.every(x=>(" "+c.dataset.f.replace(/[^a-z0-9&]+/g," ")).includes(" "+x)); c.hidden=!on; if(on) n++; }); none.hidden=!!n; }; q.oninput=look; look();
-  p.append(g,none); box.append(p);
-}
-
-// What the records say about these looks. null = couldn't look, which never counts as "gone".
-const recs=async ids=>{ try{ const { data, error }=await sb.from("make_jobs").select("id,status,result_path,character_id").in("id",ids); if(error||!data) return null;
-      if(data.length<ids.length){ const { data:s }=await sb.auth.getSession(); if(!s||!s.session) return null; } return data; }catch(e){ return null; } };
-
-// ---- one video
-async function one(m){
-  const box=$r(); box.innerHTML="";
-  const back=el("a","ca-back","← All Tap & Go videos"); back.href="#ready"; box.append(back);
-  const p=el("div","panel rd-one"); box.append(p); const s=sampleOf(m);
-  const head=el("div","rd-head"), E=exList(m); const still=stills[m.t.toLowerCase()]; if(s) head.append(playTile(s,"rd-tile",E)); else if(still){ const w=el("div","rd-tile"), im=el("img"); im.src=still; im.alt=""; w.append(im); head.append(w); } else if(m.tr){ const w=el("div","rd-tile"); poster(m,w); head.append(w); } const ht=el("div"); ht.append(el("h1",null,m.e+" "+m.t), el("p","muted",m.tr?"A 21-second movie trailer · words, movie sound and title added for you":"15 seconds · 5 moments · natural sound")); if(m.d) ht.append(el("p",null,m.d)); if(s) ht.append(el("p","tiny",s.v?"Tap the picture to watch one that's finished.":"Tap the picture to see it big.")); head.append(ht); p.append(head);
-  if(E.length>1){ const D=el("details","rd-more"), w=el("div","rd-row"); D.append(el("summary",null,"👀 See "+E.length+" examples")); D.ontoggle=()=>{ if(D.open&&!w.childNodes.length) E.forEach(z=>{ const f=el("figure"); f.append(playTile(z,"rd-tile",E)); w.append(f); }); }; D.append(w); p.append(D); }
-  p.append(starring(()=>one(m)));
   if(!who) { p.append(el("p","tiny","Make a character and a sheet first, then come back here.")); return; }
   if(!fits(m)){ p.append(el("p",null,"This one is made for women. Pick another character, or another video.")); return; }
   // Everything below belongs to this character and this video, even if she picks someone else while it works.
-  const star=who, key=star.id+":"+m.id, slot=mixKey(m,star), x=tapped!==m.id||busy[key]||ready[key]?mixOf(m,star):tapMix(m,star), mine="dc_last_"+me.id, save=()=>{ ls.set(slot,keep(x)); if(x.looks.some(l=>l.job)) ls.set(mine,{ c:star.id, n:star.name, m:m.id, t:m.t, at:Date.now() }); }; if(tapped===m.id) tapped=""; ls.set(slot,keep(x));
+  const star=who, key=star.id+":"+m.id, slot=mixKey(m,star), previous=mixOf(m,star), x=tapped===m.id&&!busy[key]&&!ready[key]&&previous.filmed?tapMix(m,star):previous, mine="dc_last_"+me.id, save=()=>{ ls.set(slot,keep(x)); if(x.looks.some(l=>l.job)) ls.set(mine,{ c:star.id, n:star.name, m:m.id, t:m.t, at:Date.now() }); }; if(tapped===m.id) tapped=""; ls.set(slot,keep(x));
   const A=el(m.tr?"div":"details","rd-step"); const drawStory=()=>{ A.innerHTML=""; if(m.tr){ drawTrailer(); return; } const sm=el("summary"); sm.append(el("h2",null,"What happens, and where")); A.append(sm); const ol=el("ol"); shots(m,x).forEach(t=>ol.append(el("li",null,plain(t)))); A.append(ol, el("p","tiny","📍 "+cap(whereOf(m,x))+"."), el("p","tiny rd-mix","🎬 "+cap(opts(m,"time")[x.time])+" · "+opts(m,"light")[x.light]+" · filmed "+opts(m,"cam")[x.cam]+" · "+opts(m,"mood")[x.mood]+"."));
-    const b=el("button","btn ghost","🎲 Mix it up again"); b.type="button"; b.dataset.lock="1"; b.onclick=()=>{ roll(m,x); seenMix(m,x); save(); drawStory(); foot(); }; A.append(b); };
+  };
   // 🎬 Movie trailers: the whole story to read, with the words that will be on screen. Shuffling is free; the star and the product stay.
   const prodName=()=>((prods||[]).find(q=>q.id===x.pid)||{}).title||"";
   const drawTrailer=()=>{ const W=TR.words(m,x,prodName()), hd=el("div","tr-head"); hd.append(el("small",null,"Your movie"), el("b",null,W.title)); A.append(el("h2",null,"Your story"), hd); const ol=el("ol","tr-story"); shots(m,x).forEach((t,i)=>{ const li=el("li"); li.append(el("span",null,plain(t)), el("em",null,(i===3&&W.star?"CO-STARRING ":"")+W.w[i])); ol.append(li); });
@@ -197,7 +260,12 @@ async function one(m){
   // Works with or without a product: with one, the shots show it being used and end on the finished look.
   if(m.opt){ if(wantProd){ x.pid=wantProd; wantProd=""; save(); } const P=el("div","rd-step"); p.append(P); await drawTrProd(P,x,()=>{ save(); drawStory(); foot(); },"No product, just the look",m.best); if(!p.isConnected) return; drawStory(); }
   if(m.tr){ const P=el("div","rd-step"); p.append(P); await drawTrProd(P,x,()=>{ save(); drawStory(); foot(); }); if(!p.isConnected) return; drawStory(); p.append(A); }
-  const L=el("div","rd-step"); p.append(L); if(!m.tr) p.append(A); L.append(el("h2",null,"3 · Style "+star.name)); L.append(el("p","tiny","A look is already picked for this scene. Keep it, or choose another before previewing.")); const LG=el("div","rd-looks"); L.append(LG);
+  const L=el("div","rd-step"); p.append(L); if(!m.tr){
+    const shuffle=el("button","btn ghost tg-random","🎲 Mix it up");
+    shuffle.type="button"; shuffle.dataset.lock="1";
+    shuffle.onclick=()=>{ if(busy[key]) return; roll(m,x); seenMix(m,x); save(); drawStory(); A.open=true; foot(); };
+    p.append(shuffle,el("p","tiny","Free to mix. Change the setting, lighting and camera while keeping your character and outfit."),A);
+  } L.append(el("h2",null,"3 · Style "+star.name)); L.append(el("p","tiny","A look is already picked for this scene. Keep it, or choose another before previewing.")); const LG=el("div","rd-looks"); L.append(LG);
   // Complete My Look for this video. A new styling needs a new picture; the one already paid for stays in My Looks.
   const FB=el("div"), fk="ready:"+star.id+":"+m.id, kind=x.looks.length>1?"face":"worn"; L.append(FB);
   const drawFin=()=>{ if(busy[key]) return; FIN.panel(FB,{ c:star, key:fk, kind, outfit:()=>x.looks.map((l,i)=>{ const q=closetOf(l.cl); return q?q.w:l.own?"":l.st?l.st.w||"":kinds(m,star)[i][l.n]; }).filter(Boolean).join(" / ").slice(0,420), color:()=>x.looks[0].color||"", moment:()=>m.t+", "+whereOf(m,x).slice(0,110),

@@ -12,7 +12,10 @@ with sync_playwright() as p:
     for ph in (False,True):
         g=P(b,phone=ph,db=json.loads(json.dumps(db)),hash='#drops',ls={'dc_ready_want':'c9'}); q=g.p; tag='phone ' if ph else 'desk '
         q.wait_for_selector('.rd-card',timeout=15000); ok(tag+'old link lands on Tap & Go',q.evaluate('location.hash')=='#ready',q.evaluate('location.hash'))
-        n=q.evaluate('READY.list.length'); cards=q.locator('.rd-card').count(); ok(tag+f'all {n} cards show',cards==n,cards)
+        n=q.evaluate('READY.list.length'); assert q.locator('.rd-card').count()==3
+        q.click('[data-group="all"]')
+        while q.get_by_text('Show more templates ↓').count(): q.get_by_text('Show more templates ↓').click()
+        cards=q.locator('.rd-card').count(); ok(tag+f'all {n} cards available',cards==n,cards)
         if not ph:
             bad=q.evaluate('''NAMES=>{ const R=READY,bad=[],ids=new Set(),ts=new Set(),re=new RegExp("\\\\b("+NAMES+")\\\\b"); R.list.forEach(m=>{ const no=x=>bad.push(m.id+": "+x);
               if(ids.has(m.id)||ts.has(m.t.toLowerCase())) no("twice"); ids.add(m.id); ts.add(m.t.toLowerCase()); if(!R.cats.some(c=>c[0]===m.c)) no("category");
@@ -28,10 +31,11 @@ with sync_playwright() as p:
             same=q.evaluate('''()=>{ const c={id:"t9",lock:"A woman."}; let same=0,seen=new Set(); for(const m of READY.list){ let was=""; for(let i=0;i<200;i++){ const s=readyMix.scene(m,readyMix.tapMix(m,c))+readyMix.mixOf(m,c).end; if(s===was) same++; was=s; if(m.id==="coffee-run") seen.add(s); } } return [same,seen.size]; }''')
             ok('never the same twice in a row (200 taps on each)',same[0]==0 and same[1]>100,same)
         # categories
-        for k in q.evaluate('READY.cats.map(c=>c[1])'):
-            q.evaluate("t=>[...document.querySelectorAll('.rd-cats .chip')].find(b=>b.textContent===t).click()",k); q.wait_for_timeout(60)
-            if not q.locator('.rd-card').count(): ok(tag+'category '+k,False)
-        q.evaluate("document.querySelector('.rd-cats .chip').click()"); q.wait_for_timeout(700); ok(tag+'Recently created starts closed',q.evaluate("[...document.querySelectorAll('.rd-show')].some(x=>/Recently created/.test(x.textContent)&&!x.hidden&&!x.open)"))
+        for button in q.locator('.tg-group').all():
+            button.click()
+            assert q.locator('.tg-group[aria-expanded=true]').count()==1
+            assert 1<=q.locator('.rd-card').count()<=6
+        q.wait_for_timeout(700); ok(tag+'Recently created starts closed',q.evaluate("[...document.querySelectorAll('.rd-show')].some(x=>/Recently created/.test(x.textContent)&&!x.hidden&&!x.open)"))
         ok(tag+'no sideways scroll',q.evaluate('document.documentElement.scrollWidth<=innerWidth+1'))
         # tap templates: what is sent to the video maker is her character, her outfit, a filled-in scene
         q.evaluate('''()=>{ window.SENT=[]; payHold=async()=>true; const real=mkCall; mkRun=async(a,say)=>{ SENT.push(JSON.parse(JSON.stringify(a))); const id="j"+SENT.length; if(a.onjob) a.onjob(id); return { url:"data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg'/>", job_id:id, shoot_id:"v1" }; }; mkCall=async a=>a.action==="credit"?{ok:true,credits:999}:a.action==="ready_faces"?{ok:false}:{ok:true}; }''')
@@ -39,6 +43,7 @@ with sync_playwright() as p:
             q.evaluate("w=>{ localStorage.setItem('dc_ready_want',w); location.hash='#home'; }",who); q.wait_for_timeout(150); q.evaluate("location.hash='#ready'"); q.wait_for_selector('.rd-card')
             for i in ids:
                 q.evaluate("location.hash='#ready'"); q.wait_for_selector('.rd-grid .rd-card'); q.wait_for_timeout(250); q.evaluate("SENT=[]")
+                q.fill('.rd-find',q.evaluate('id=>READY.list.find(m=>m.id===id).t',i))
                 q.evaluate("i=>document.querySelector(`.rd-card[href='#ready/${i}']`).click()",i); q.wait_for_selector('.rd-go'); q.wait_for_timeout(350)
                 if i=='walk-in-closet': # she picks an outfit from the Closet
                     q.evaluate("[...document.querySelectorAll('.rd-look button')].find(b=>/Shop the Closet/.test(b.textContent)).click()"); q.wait_for_selector('.rd-cl'); q.evaluate("document.querySelector('.rd-cl').click()"); q.wait_for_timeout(300); cl=q.evaluate("Object.keys(localStorage).filter(k=>/dc_ready_.*c9_walk-in-closet/.test(k)).map(k=>JSON.parse(localStorage[k]).looks[0].cl)[0]")
@@ -51,9 +56,10 @@ with sync_playwright() as p:
         # the same card three times
         L=[]
         for _ in range(3):
-            q.evaluate("location.hash='#ready'"); q.wait_for_selector('.rd-grid .rd-card'); q.wait_for_timeout(200); q.evaluate("document.querySelector(`.rd-card[href='#ready/coffee-run']`).click()"); q.wait_for_selector('.rd-mix',state='attached'); q.wait_for_timeout(200)
+            q.evaluate("location.hash='#ready'"); q.wait_for_selector('.rd-grid .rd-card'); q.wait_for_timeout(200); q.fill('.rd-find','coffee run'); q.evaluate("document.querySelector(`.rd-card[href='#ready/coffee-run']`).click()"); q.wait_for_selector('.rd-mix',state='attached'); q.wait_for_timeout(200)
+            q.click('.tg-random')
             L.append(q.evaluate("[...document.querySelectorAll('.rd-step p')].map(x=>x.textContent).join(' ')"))
-        ok(tag+'three taps, three different videos',len(set(L))==3,L)
+        ok(tag+'three mixes, three different videos',len(set(L))==3,L)
         # examples
         q.evaluate("location.hash='#ready/podcast-day'"); q.wait_for_function("/Podcast Day/.test((document.querySelector('.rd-head h1')||{}).textContent||'')"); q.wait_for_selector('.rd-head .rd-tile'); q.wait_for_function("[...document.querySelectorAll('summary')].some(x=>/examples/.test(x.textContent))"); q.evaluate("[...document.querySelectorAll('summary')].find(x=>/examples/.test(x.textContent)).click()"); q.wait_for_timeout(300)
         ok(tag+'more examples open',q.locator('.rd-more .rd-row .rd-tile').count()==5,q.locator('.rd-more .rd-row .rd-tile').count())
