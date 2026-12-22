@@ -1,0 +1,47 @@
+from t import *
+with sync_playwright() as pw:
+    b=pw.chromium.launch(executable_path=os.environ.get('CHROME','/usr/bin/google-chrome'))
+    for phone in (True,False):
+        x=P(b,phone,seed(),hash='#ready')
+        p=x.p
+        p.set_default_timeout(18000)
+        p.wait_for_selector('.rd-find')
+        p.reload()
+        p.wait_for_selector('.rd-find')
+        p.wait_for_selector('#dmHint')
+        assert p.evaluate("""()=>['dmHint','dmFab'].every(id=>{const a=document.getElementById(id).getBoundingClientRect(),b=document.querySelector('.rd-find').getBoundingClientRect();return a.bottom<=b.top||b.bottom<=a.top||a.right<=b.left||b.right<=a.left})""")
+        p.screenshot(path='/tmp/dock'+str(phone)+'.png')
+        p.click('.rd-card[href="#ready/coffee-run"]')
+        p.wait_for_selector('.tg-chat')
+        p.click('.tg-random')
+        scene=p.inner_text('.rd-mix')
+        p.reload()
+        p.wait_for_selector('.tg-chat')
+        assert p.text_content('.rd-mix')==scene
+        p.click('.tg-chat')
+        p.click('.vc-ov details > summary')
+        p.wait_for_selector('.gpt-files a[href]')
+        assert p.locator('.gpt-files a').count()==1
+        assert 'image 1' in p.input_value('.vc-ov textarea')
+        p.locator('.vc-ov button',has_text='Close').last.click()
+        print('PASS refresh and one reference',phone)
+        png=base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=')
+        p.locator('.rd-look input[type=file]').first.set_input_files(dict(name='test.png',mimeType='image/png',buffer=png))
+        p.wait_for_selector('.rd-look img[src^="data:"]')
+        p.reload()
+        p.wait_for_selector('.rd-look img[src^="data:"]')
+        p.evaluate("""()=>{gptImport=async a=>{window.REF=a;return {ok:true,path:'ref/test'}}}""")
+        p.click('.tg-chat')
+        p.click('.vc-ov details > summary')
+        p.wait_for_selector('.gpt-files a[href]')
+        assert p.locator('.gpt-files a').count()==2
+        assert 'Image 2' in p.input_value('.vc-ov textarea')
+        p.locator('.vc-ov button',has_text='Send to ChatGPT').click()
+        p.wait_for_function("DB.studio_requests?.length===1")
+        assert p.evaluate("REF.target==='ref' && DB.studio_requests[0].payload.outfit_path==='ref/test'")
+        p.evaluate("""()=>{DB.make_jobs.push({id:'testlook',result_path:'made/test'});DB.studio_requests[0].payload.result_job='testlook'}""")
+        p.wait_for_function("document.querySelector('.rd-go')?.innerText.includes('Film it')")
+        assert not x.starts() and not x.errs,x.errs
+        print('PASS automatic outfit return',phone)
+        x.ctx.close()
+    b.close()
