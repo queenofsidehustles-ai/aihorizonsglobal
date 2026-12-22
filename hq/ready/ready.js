@@ -12,7 +12,7 @@ const crOn=()=>typeof walPays==="function" && walPays() && wal.prices && wal.pri
 const picCr=k=>Math.ceil(k*0.5*(Number(wal.prices.picture_markup)||2));
 const filmCost=()=>crOn() ? walFmt(wal.prices.ready)+" credits" : cents(FILM_CR);
 const needIn=k=>crOn() ? picCr(k) : k, filmIn=()=>crOn() ? wal.prices.ready : FILM_CR, costTxt=k=>crOn() ? walFmt(k)+" credits" : cents(k);
-const ls={ get(k,d){ try{ return JSON.parse(localStorage.getItem(k))||d; }catch(e){ return d; } }, set(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} } };
+const ls={ get(k,d){ try{ return JSON.parse(localStorage.getItem(k))||d; }catch(e){ return d; } }, set(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); return true; }catch(e){return false;} } };
 const pick=n=>Math.floor(Math.random()*n), other=(n,now)=>n<2?0:(now+1+pick(n-1))%n;
 const man=(c=who)=>!!c && isMan(c.lock||"");
 const kinds=(m,c=who)=>man(c)?m.men.map(k=>R.men[k]):m.looks||m.wear.map(k=>R.women[k]);
@@ -130,7 +130,7 @@ function all(){
   const p=el("div","panel tg-start");
   const draft=ls.get("dc_ready_draft_"+me.id,null);
   if(draft){const c=chars.find(c=>c.id===draft.c&&c.sheet_path), m=R.list.find(m=>m.id===draft.m);
-    if(c&&m&&!mixOf(m,c).filmed){const resume=el("button","btn ghost","Resume "+c.name+" · "+m.t); resume.type="button"; resume.onclick=()=>{who=c;starPick.set(c);ls.set("dc_ready_who_"+me.id,c.id);location.hash="#ready/"+m.id;};p.append(resume);}
+    if(c&&m&&!mixOf(m,c).filmed){const resume=el("button","btn ghost","Resume "+c.name+" · "+m.t); resume.type="button"; resume.onclick=()=>{who=c;starPick.set(c);ls.set("dc_ready_who_"+me.id,c.id);try{sessionStorage.setItem("dc_ready_resume_"+me.id,m.id);}catch(e){} location.hash="#ready/"+m.id;};p.append(resume);}
   }
   p.append(el("h2",null,"What would you like to create?"),el("p","tiny","Search by activity, place or category, or open a collection below."));
   const groups=[
@@ -212,7 +212,7 @@ function all(){
 }
 
 // What the records say about these looks. null = couldn't look, which never counts as "gone".
-const recs=async ids=>{ try{ const { data, error }=await sb.from("make_jobs").select("id,status,result_path,character_id").in("id",ids); if(error||!data) return null;
+const recs=async ids=>{ try{ const { data, error }=await sb.from("make_jobs").select("id,status,result_path,character_id").eq("user_id",me.id).in("id",ids); if(error||!data) return null;
       if(data.length<ids.length){ const { data:s }=await sb.auth.getSession(); if(!s||!s.session) return null; } return data; }catch(e){ return null; } };
 
 // ---- one video
@@ -249,7 +249,7 @@ async function one(m){
   if(!who) { p.append(el("p","tiny","Make a character and a sheet first, then come back here.")); return; }
   if(!fits(m)){ p.append(el("p",null,"This one is made for women. Pick another character, or another video.")); return; }
   // Everything below belongs to this character and this video, even if she picks someone else while it works.
-  const star=who, key=star.id+":"+m.id, slot=mixKey(m,star), previous=mixOf(m,star), x=tapped===m.id&&!busy[key]&&!ready[key]&&previous.filmed?tapMix(m,star):previous, mine="dc_last_"+me.id, save=()=>{ ls.set(slot,keep(x)); try{sessionStorage.removeItem(draftKey); if(x.looks.some(l=>l.file))sessionStorage.setItem(draftKey,JSON.stringify(x.looks.map(l=>l.file?{file:l.file,parts:l.parts}:null)));}catch(e){toast("Keep this tab open. This outfit is too large to restore after refresh.");} if(x.looks.some(l=>l.job)) ls.set(mine,{ c:star.id, n:star.name, m:m.id, t:m.t, at:Date.now() }); }; if(tapped===m.id) tapped=""; ls.set(slot,keep(x)); if(!x.filmed)ls.set("dc_ready_draft_"+me.id,{c:star.id,m:m.id});
+  const star=who, key=star.id+":"+m.id, slot=mixKey(m,star), previous=mixOf(m,star), x=tapped===m.id&&!busy[key]&&!ready[key]&&previous.filmed?tapMix(m,star):previous, mine="dc_last_"+me.id, save=()=>{ if(!ls.set(slot,keep(x))) toast("Your progress could not be saved on this device. Keep this tab open."); try{sessionStorage.removeItem(draftKey); if(x.looks.some(l=>l.file))sessionStorage.setItem(draftKey,JSON.stringify(x.looks.map(l=>l.file?{file:l.file,parts:l.parts}:null)));}catch(e){toast("Keep this tab open. This outfit is too large to restore after refresh.");} if(x.looks.some(l=>l.job)) ls.set(mine,{ c:star.id, n:star.name, m:m.id, t:m.t, at:Date.now() }); }; if(tapped===m.id) tapped=""; ls.set(slot,keep(x)); if(!x.filmed)ls.set("dc_ready_draft_"+me.id,{c:star.id,m:m.id});
   const draftKey="dc_upload_"+slot;
   try{
     const files=JSON.parse(sessionStorage.getItem(draftKey)||"[]");
@@ -278,17 +278,23 @@ async function one(m){
   // Complete My Look for this video. A new styling needs a new picture; the one already paid for stays in My Looks.
   const FB=el("div"), fk="ready:"+star.id+":"+m.id, kind=x.looks.length>1?"face":"worn"; L.append(FB);
   const drawFin=()=>{ if(busy[key]) return; FIN.panel(FB,{ c:star, key:fk, kind, collapseOnSave:true, outfit:()=>x.looks.map((l,i)=>{ const q=closetOf(l.cl); return q?q.w:l.own?"":l.st?l.st.w||"":kinds(m,star)[i][l.n]; }).filter(Boolean).join(" / ").slice(0,420), color:()=>x.looks[0].color||"", moment:()=>m.t+", "+whereOf(m,x).slice(0,110),
-    onChange:()=>{ if(busy[key]) return; let n=0; x.looks.forEach(l=>{ if((l.url||l.job)&&!l.hold&&(l.own?l.cl||l.file:l.st?l.st.w:true)){ l.url=""; l.job=null; n++; } }); if(n){ made=null; save(); drawLooks(); toast("New styling. Your last picture is safe in My Looks."); } } }); };
+    onChange:()=>{ if(busy[key]) return; let n=0; x.looks.forEach(l=>{ if((l.url||l.job||l.importPending)&&!l.hold&&(l.own?l.cl||l.file:l.st?l.st.w:true)){ l.url=""; l.job=null; l.importPending=null; l.imported=false; n++; } }); if(n){ made=null; save(); drawLooks(); toast("New styling. Your last picture is safe in My Looks."); } } }); };
   const review=el("div","rd-step tg-check"); p.append(review); const doneBox=el("div"); p.append(doneBox); const F=el("div","rd-foot"); p.append(F); let made=null; const more=new Set(); // made: the finished video; more: which outfits have their extra choices open
   cur=key; const kept="dc_trailer_"+me.id+"_"+key;
   const here=()=>p.isConnected;
-  const drop=l=>{ l.job=null; if(!l.cl&&!l.file) l.own=0; if(l.st&&!l.st.w) l.st=null; };
+  const drop=l=>{ l.job=null; l.importPending=null; l.imported=false; if(!l.cl&&!l.file) l.own=0; if(l.st&&!l.st.w) l.st=null; };
   // A look she paid for is only let go when the records clearly say it failed or never started. Otherwise it's held, and one tap gets it back.
   const settle=async(l,rows,first)=>{ l.wait=0; l.hold=0; if(!l.job||l.url) return; const j=rows&&rows.find(q=>q.id===l.job);
-    if(!rows) l.hold=1; else if(!j){ if(first) l.wait=1; else drop(l); } else if(j.character_id!==star.id || j.status==="failed") drop(l);
+    if(!rows) l.hold=1; else if(!j){ if(l.imported) l.hold=1; else if(first) l.wait=1; else drop(l); } else if(j.character_id!==star.id || j.status==="failed") drop(l);
     else if(j.status==="done"&&j.result_path){ l.url=await shootUrl(j.result_path).catch(()=>"")||""; if(!l.url) l.hold=1; } else if(first) l.wait=1; else l.hold=1; };
   // The looks made earlier come back on a refresh.
-  const back2=async()=>{ const L2=x.looks.filter(l=>l.job&&!l.url); if(L2.length){ const rows=await recs(L2.map(l=>l.job)); await Promise.all(L2.map(l=>settle(l,rows,true))); }
+  const back2=async()=>{ const L2=x.looks.filter(l=>(l.job||l.importPending)&&!l.url); if(L2.length){ const rows=await recs(L2.map(l=>l.job||l.importPending)); await Promise.all(L2.map(async l=>{
+    if(!l.job&&l.importPending){ const j=rows?.find(q=>q.id===l.importPending&&q.character_id===star.id&&q.status==="done"&&q.result_path);
+      if(j){l.job=j.id;l.imported=true;l.importPending=null;}
+      else return; // no verified receipt yet, do not guess or generate
+    }
+    await settle(l,rows,true);
+  })); }
     if(here()&&!busy[key]) save(); };
   // Looks still going from before: follow them, never start them again.
   const chase=async()=>{ const late=x.looks.filter(l=>l.wait); if(!late.length) return; work("Making the look…"); late.forEach(l=>{ l.wait=0; l.say="Still making it…"; }); drawLooks();
@@ -303,12 +309,12 @@ async function one(m){
       if(l.st&&l.st.w&&!l.url) t.append(el("p","tiny",cap(l.st.w)+"."));
       bt("Shop the Closet",()=>shop(l));
       // 🆓 Free in ChatGPT: she makes the look there, brings it back, and pays only to film it.
-      handoffs[i]=async(showBeta=false)=>{ if(!here()||busy[key]||l.url) return;
+      handoffs[i]=async(startSaved=false)=>{ if(!here()||busy[key]||l.url) return;
         const cq=closetOf(l.cl), chosen={cl:l.cl, file:l.file, own:l.own, st:l.st, n:l.n, parts:l.parts, color:l.color};
         const place=[whereOf(m,x),...["time","light","cam","mood"].map(k=>opts(m,k)[x[k]])].join(", ");
         const description=cq?.w||l.st?.w||(l.own?"the exact clothing shown in the attached outfit reference":lookText(m,x,i,star));
         const oimg=cq?await closetClothes(cq.id).catch(()=>null):(chosen.own&&chosen.file)||null;
-        if((cq||chosen.own)&&!oimg) return toast("Please choose your outfit picture again.");
+        if(!startSaved&&(cq||chosen.own)&&!oimg) return toast("Please choose your outfit picture again.");
         const details=await FIN.send(star,fk,kind).catch(()=>({}));
         if(!here()||busy[key]||l.url||Object.keys(chosen).some(k=>l[k]!==chosen[k])||place!==[whereOf(m,x),...["time","light","cam","mood"].map(k=>opts(m,k)[x[k]])].join(", ")) return toast("Your choices changed. Open ChatGPT creation again.");
         const finish=Object.entries(details.finish||{}).map(([k,v])=>k+": "+v).join(", ");
@@ -316,17 +322,18 @@ async function one(m){
           (oimg?"Copy the outfit reference exactly: every garment, cut, fabric, print, fit, length and garment details. Preserve reference footwear and accessories only where no custom styling overrides them. Ignore the reference model’s face, hair and body. Do not substitute or add clothing."+(chosen.parts===2?" Wear both pieces together.":""):"Keep every clothing item in the outfit description.")+
           (chosen.color?" Only change the clothing color to "+chosen.color+"; retain the original cut, print and details.":" Keep the original clothing colors.")+(finish?" Apply these selected styling changes with priority over the reference and outfit description: "+finish+". For each customized category, replace the original item rather than adding a second one; explicit none means omit it. Keep all uncustomized clothing and accessories exactly as shown.":" Preserve the outfit’s original accessories and shoes.")+" The scene must not change the outfit.";
 
-        const got=await gptPic({showBeta,title:"Create "+star.name+"’s look in ChatGPT",who:star.name,after:oimg?"The two downloaded references are required: attach the character sheet first and the outfit picture second. Do not send until both are attached.":"Attach the character sheet before sending.",download:oimg,sheet:star.sheet_path,
+        const got=await gptPic({startSaved,title:"Create "+star.name+"’s look in ChatGPT",who:star.name,after:oimg?"The two downloaded references are required: attach the character sheet first and the outfit picture second. Do not send until both are attached.":"Attach the character sheet before sending.",download:oimg,sheet:star.sheet_path,
           send:{character_id:star.id,words,place,outfitImage:oimg},
           prompt:"Make one realistic vertical 9:16 full-body photo, head to shoes. Use image 1 as "+star.name+"’s identity reference only. Preserve face, hair, body proportions and skin tone. "+(oimg?"Image 2 is the outfit reference only. If either reference is missing, ask me to attach it before generating. Do not use the clothes from image 1. ":"If image 1 is missing, ask me to attach it before generating. ")+"Dress "+star.name+" in "+words+" Scene: "+place+". No added text or watermarks." });
         if(!got || !here()) return;
         const stillCurrent=()=>here()&&!l.url&&!Object.keys(chosen).some(k=>l[k]!==chosen[k])&&place===[whereOf(m,x),...["time","light","cam","mood"].map(k=>opts(m,k)[x[k]])].join(", ");
         const bring=async()=>{if(busy[key]||!stillCurrent()){retryImport=null;foot();return toast("Your choices changed. Open creation again.");}
           const current=await FIN.send(star,fk,kind).catch(()=>({})); if(!stillCurrent()||JSON.stringify(current.finish)!==JSON.stringify(details.finish)) {retryImport=null;foot();return toast("Your styling changed. Open creation again.");}
+          l.importPending=got.import_id; save(); // keep the exact import ID before sending, including when a response is lost
           work("Bringing in your picture…"); drawLooks();
           try{const r=await gptImport({target:"look",character_id:star.id,outfit:words,...got});
             if(!r?.ok||!r.job_id||!r.url)throw Error(r?.error||"Could not verify your picture.");
-            l.job=r.job_id;l.url=r.url;made=null;retryImport=null;save();toast("Picture received ✓ Review it before filming.");
+            l.job=r.job_id;l.url=r.url;l.imported=true;l.importPending=null;made=null;retryImport=null;save();toast("Picture received ✓ Review it before filming.");
           }catch(e){retryImport={run:bring,current:stillCurrent};mkErr(e.message||"Couldn't bring in that picture. Retry it.");}
           finally{work("");drawLooks();}
         }; await bring(); };
@@ -394,7 +401,9 @@ async function one(m){
         };
         chat.type="button";
         chat.onclick=()=>openChat(false);
-        methods.append(chat,el("p","tiny","Free with available ChatGPT image generations. ChatGPT limits apply."),beta);
+        const existing=el("button","btn ghost","Use a picture from My Creations"); existing.type="button"; existing.onclick=()=>openChat(true);
+        methods.append(chat,el("p","tiny","Free with available ChatGPT image generations. ChatGPT limits apply."),existing,beta);
+        if(x.looks[i].importPending){ const check=el("button","btn ghost","Check my saved picture · free"); check.type="button"; check.onclick=regain; methods.prepend(el("p","tiny","A previous picture transfer may have completed. Check it before creating again."),check); }
         if(retryImport?.current()){const retry=el("button","btn ghost","Retry this same picture");retry.type="button";retry.disabled=!!busy[key];retry.onclick=retryImport.run;methods.append(retry);}
         review.append(methods);
       }else if(!n){
@@ -462,8 +471,9 @@ async function one(m){
     const ag=el("button","btn ghost","🎲 Make a different one"); ag.type="button"; ag.onclick=()=>{ x.looks.forEach((l,i)=>{ fresh(l); l.n=other(kinds(m,star)[i].length,l.n); }); roll(m,x); seenMix(m,x); made=null; save(); doneBox.innerHTML=""; drawStory(); drawLooks(); p.scrollIntoView({behavior:"smooth"}); }; const otherScene=el("a","btn ghost","Pick another scene"); otherScene.href="#ready";
     q.append(go,ag,otherScene);
     if(r.shoot_id) q.append(captionButton({title:m.t,formats:["Video clip"],shootId:r.shoot_id,context:"Character: "+star.name},"rd-own")); d.append(q, el("p","tiny","Before you post: turn on the AI label, and add a sound from the app."+(m.product||(m.opt&&x.pid)?" This is an ad with an AI character, so don't call it a customer review.":""))); doneBox.append(d); foot(); d.scrollIntoView({behavior:"smooth",block:"center"}); }
-  if(x.looks.some(l=>l.job)) LG.append(el("p","tiny","Getting your look…")); await back2(); if(!here()) return;
-  drawLooks(); drawFin(); lock(); bal().then(foot); if(ready[key]){ const q=ready[key]; delete ready[key]; show(q); }
+  if(x.looks.some(l=>l.job||l.importPending)) LG.append(el("p","tiny","Getting your look…")); await back2(); if(!here()) return;
+  drawLooks(); drawFin(); lock(); bal().then(foot);
+  try{const resumeKey="dc_ready_resume_"+me.id;if(sessionStorage.getItem(resumeKey)===m.id){sessionStorage.removeItem(resumeKey);if(x.looks.every(l=>l.url)) review.scrollIntoView({block:"start"});}}catch(e){} if(ready[key]){ const q=ready[key]; delete ready[key]; show(q); }
   // Filmed, but she left before the words went in: pick it up again.
   else if(m.tr && !busy[key]){ const k=ls.get(kept,null); if(k&&k.shoot&&!k.done){ const { data:w }=await sb.from("shoot_list").select("id,video_path").eq("id",k.shoot).maybeSingle(); const u=w&&w.video_path?await sb.storage.from("my-videos").createSignedUrl(w.video_path,3600).then(q=>q.data&&q.data.signedUrl||"",()=>""):""; if(u&&here()&&!busy[key]&&!made) show({ url:u, shoot_id:k.shoot }); } }
   // Looks or a film still going from before a refresh: follow them, never start them again.
@@ -542,8 +552,8 @@ async function pairUp(a,b){ const ld=src=>new Promise((ok,no)=>{ const i=new Ima
   [x,y].forEach((im,k)=>{ const sc=Math.min((W/2-40)/im.naturalWidth,(H-40)/im.naturalHeight), w=im.naturalWidth*sc, h=im.naturalHeight*sc; g.drawImage(im, k*W/2+(W/2-w)/2, (H-h)/2, w, h); });
   return c.toDataURL("image/jpeg",0.9); }
 const faceCache={}; async function faceUrl(c){ if(!c||!c.face_path) return ""; const k=c.id+"|"+c.face_path; if(faceCache[k]) return faceCache[k]; try{ const { data }=await sb.storage.from("scene-pictures").createSignedUrl(c.face_path,3600); return faceCache[k]=(data&&data.signedUrl)||""; }catch(e){ return ""; } }
-const fresh=l=>{ l.st=null; l.cl=""; l.url=""; l.job=null; l.hold=0; l.wait=0; l.own=0; l.file=null; l.parts=0; l.color=""; l.say=""; };
-const keep=x=>({ ...x, looks:x.looks.map(l=>({ n:l.n, color:l.color||"", own:l.cl||(l.job&&l.own)?1:0, cl:l.cl||"", st:l.st||null, job:l.job||null })) }); // links expire and uploads are big, so neither is kept on the device
+const fresh=l=>{ l.st=null; l.cl=""; l.url=""; l.job=null; l.importPending=null; l.imported=false; l.hold=0; l.wait=0; l.own=0; l.file=null; l.parts=0; l.color=""; l.say=""; };
+const keep=x=>({ ...x, looks:x.looks.map(l=>({ n:l.n, color:l.color||"", own:l.cl||((l.job||l.importPending)&&l.own)?1:0, cl:l.cl||"", st:l.st||null, job:l.job||null, importPending:l.importPending||null, imported:!!l.imported })) }); // links expire and uploads are big, so neither is kept on the device
 const getProds=async()=>{ if(!prods){ const { data }=await sb.from("my_products").select("id,title,image_path").order("created_at",{ascending:false}); prods=(data||[]).filter(q=>q.image_path); } return prods; };
 // A trailer works with or without a product, so nothing is picked until she picks it.
 async function drawTrProd(P,x,after,none="No product, just the story",best=""){ P.innerHTML=""; P.append(el("h2",null,"Add a product? You choose")); if(best) P.append(el("p","tiny","Great with "+best+". Pick one and the video shows it being used, up close.")); const L=await getProds(); if(x.pid && !L.some(q=>q.id===x.pid)) x.pid=""; const g=el("div","rd-prods"), one=(id,name,pic)=>{ const b=el("button","rd-prod"); b.type="button"; b.dataset.lock="1"; b.setAttribute("aria-pressed",String((x.pid||"")===id)); b.append(pic, el("span",null,name.slice(0,40))); b.onclick=()=>{ x.pid=id; drawTrProd(P,x,after,none,best); after(); }; g.append(b); };

@@ -3530,10 +3530,10 @@ async function gptShrink(f){ const u=URL.createObjectURL(f); try {
   c.getContext("2d").drawImage(im,0,0,c.width,c.height); return c.toDataURL("image/jpeg",0.9);
 } finally { URL.revokeObjectURL(u); } }
 function gptPic(o){ return new Promise(done=>{
-  const ov=el("div","vc-ov"), box=el("div","vc-box"); ov.append(box); document.body.append(ov);
+  const ov=el("div","vc-ov gpt-modal"), box=el("div","vc-box"); box.setAttribute("role","dialog"); box.setAttribute("aria-modal","true"); box.setAttribute("aria-label",o.title||"Create in ChatGPT"); ov.append(box); document.body.append(ov);
   let fin=false; const end=v=>{ if(fin) return; fin=true; stopWait=true; ov.remove(); done(v); }; ov.onclick=e=>{ if(e.target===ov) end(null); };
-  box.append(el("h2",null,""+(o.title||"Create in ChatGPT")), el("p","tiny","No studio picture credits. ChatGPT limits apply. Return one finished picture per look."+(o.after?" "+o.after:"")));
-  const manual=el("details","gpt-guided"); manual.open=true;
+  const heading=el("div","gpt-heading"), topClose=el("button","btn ghost","✕"); topClose.type="button"; topClose.setAttribute("aria-label","Close ChatGPT instructions"); topClose.onclick=()=>end(null); heading.append(el("h2",null,o.title||"Create in ChatGPT"),topClose); box.append(heading,el("p","tiny","No studio picture credits. ChatGPT limits apply."+(o.after?" "+o.after:"")));
+  const manual=el("details","gpt-guided"); manual.open=!o.startSaved;
   manual.append(el("summary",null,"Guided creation (Recommended)")); box.append(manual);
   let stopWait=false;
   if(o.send) box.append(el("p","tiny","Automatic handoff · Coming soon"));
@@ -3554,12 +3554,12 @@ function gptPic(o){ return new Promise(done=>{
     saves.append(both);
   }
   if(saves.children.length) ol.append((()=>{ const li=el("li",null,"Save "+(o.sheet&&o.download?"both pictures":"the picture")+" to your phone or computer:"); li.append(saves); return li; })());
-  manual.append(ol,el("p","tiny cb-l","Step 2 · Copy your prompt and open ChatGPT")); const how=el("ol","tiny"); how.append(el("li",null,"Start a new chat. Type @Dreamcast and select the connected Dream Cast app. Use the same Studio account and "+(IS_LIVE?"live Studio":"test Studio")+". If the app is not connected to this Studio, you can still download and upload the finished picture manually."),
+  manual.append(ol,el("p","tiny cb-l","Step 2 · Copy your prompt and open ChatGPT")); const how=el("ol","tiny"); how.append(el("li",null,"Start a new chat. Type @Dreamcast and select "+(IS_LIVE?"Dream Cast":"Dream Cast TEST")+". Use the same Studio account."),
     el("li",null,(o.sheet||o.download)?"Tap +, then Add photos & files, and pick "+(o.sheet&&o.download?"the character sheet first, then the outfit picture":"the picture you saved")+".":(o.who?"Tap + and attach "+o.who+"'s character sheet.":"Tap + and attach your character's sheet.")),
     el("li",null,"Paste the prompt and send."),
-    el("li",null,"Bring it back: say \"Save it to Dream Cast\" with the app active. Only a verified save counts. Refresh My Creations below, or download it and tap Upload my ChatGPT picture."));
+    el("li",null,"Say \"Save it to Dream Cast\". Return here and choose your saved picture below. If the app is not connected, download your finished picture and upload it here instead."));
   manual.append(how);
-  const ta=el("textarea"); ta.setAttribute("aria-label","Your ChatGPT prompt"); ta.value=(o.prompt||"")+(o.send?.character_id?"\nAfter creating, if I ask to save, use @Dreamcast with the actual image attachment, expected_character_id "+o.send.character_id+" and expected_environment "+(IS_LIVE?"live":"test")+". Confirm only a verified save receipt. If unavailable, tell me to download and upload it in Studio.":""); ta.rows=5; ta.style.cssText="width:100%;font:13px/1.4 inherit;border-radius:10px;padding:8px"; const promptBox=el("details"); promptBox.append(el("summary",null,"View instructions"),ta); manual.append(promptBox);
+  const ta=el("textarea"); ta.setAttribute("aria-label","Your ChatGPT prompt"); ta.value=(o.prompt||"")+(o.send?.character_id?"\nAfter creating, if I ask to save, use "+(IS_LIVE?"@Dreamcast":"@Dream Cast TEST")+" with the actual image attachment, expected_character_id "+o.send.character_id+" and expected_environment "+(IS_LIVE?"live":"test")+". Confirm only a verified save receipt. If unavailable, tell me to download and upload it in Studio.":""); ta.rows=5; ta.style.cssText="width:100%;font:13px/1.4 inherit;border-radius:10px;padding:8px"; const promptBox=el("details"); promptBox.append(el("summary",null,"View instructions"),ta); manual.append(promptBox);
   const r1=el("div","row cb-row"); r1.style.marginTop="8px";
   const cp=el("button","btn","📋 Copy the prompt"); cp.type="button"; cp.onclick=async()=>{ try{ await navigator.clipboard.writeText(ta.value); toast("Copied ✓ Now paste it in ChatGPT"); }catch(e){ promptBox.open=true; ta.select(); toast(document.execCommand("copy")?"Copied ✓":"Select and copy the instructions."); } };
   const og=el("a","btn ghost","Open ChatGPT ↗"); og.href="https://chatgpt.com/"; og.target="_blank"; og.rel="noopener noreferrer";
@@ -3586,7 +3586,7 @@ function gptPic(o){ return new Promise(done=>{
           preview.replaceChildren(pic,el("p","tiny","This exact picture will be used for filming. Your selected outfit won’t be added to it."),use);
           use.focus();
         }; grid.append(b); });
-    }catch(e){ grid.replaceChildren(el("p","tiny","Couldn't load My Creations. Refresh or upload the finished picture instead.")); } finally {loading=false;} }; refresh.onclick=loadSaved; saved.ontoggle=()=>{if(saved.open)loadSaved();};
+    }catch(e){ grid.replaceChildren(el("p","tiny","Couldn't load My Creations. Refresh or upload the finished picture instead.")); } finally {loading=false;} }; refresh.onclick=loadSaved; saved.ontoggle=()=>{if(saved.open)loadSaved();}; if(o.startSaved){saved.open=true;loadSaved();}
   const cl=el("button","btn ghost","Close"); cl.type="button"; cl.style.marginTop="12px"; cl.onclick=()=>end(null); box.append(cl);
 }); }
 window.gptPic=gptPic; window.gptImport=gptImport;
@@ -3876,7 +3876,7 @@ function backAuto(v){ const was=backHash.slice(1).split("/")[0], g=backTo.get();
   else if(g && g.auto && location.hash!==g.hash) backTo.clear();
   backHash=location.hash||"#home"; }
 const backTo={ get(){ try{ return JSON.parse(sessionStorage.getItem("dc_back")||"null"); }catch(e){ return null; } }, set(hash,label,auto){ try{ sessionStorage.setItem("dc_back",JSON.stringify({hash,label,...(auto?{auto:true}:{})})); }catch(e){} }, clear(){ try{ sessionStorage.removeItem("dc_back"); }catch(e){} const b=$("backPill"); if(b) b.remove(); },
-  draw(){ const g=this.get(), old=$("backPill"); if(old) old.remove(); if(!g) return; if(location.hash===g.hash){ this.clear(); return; } const b=el("button",null,"← Back to "+g.label); b.type="button"; b.id="backPill"; b.onclick=()=>{ location.hash=g.hash; }; document.body.append(b); } };
+  draw(){ const g=this.get(), old=$("backPill"); if(old) old.remove(); if(!g) return; if(location.hash===g.hash){ this.clear(); return; } const b=el("button",null,"← Back to "+g.label); b.type="button"; b.id="backPill"; b.onclick=()=>{ if(/^#ready(?:\/|$)/.test(g.hash)&&me){ try{const d=JSON.parse(localStorage.getItem("dc_ready_draft_"+me.id)||"null"), requested=g.hash.split("/")[1]; if(d?.c&&(!requested||requested===d.m)&&window.READY?.list.some(m=>m.id===d.m)){ sessionStorage.setItem("dc_ready_resume_"+me.id,d.m); this.clear(); readyWith(d.c,d.m); return; }}catch(e){} } location.hash=g.hash; }; document.getElementById("main").prepend(b); } };
 document.addEventListener("change",async e=>{ if(e.target && e.target.id==="cbBrFace"){ const f=e.target.files[0], im=$("cbBrPic"); im.hidden=!f; if(f) im.src=URL.createObjectURL(f); } });
 document.addEventListener("click",e=>{ if(e.target && e.target.id==="cbBrGo") cbBring(e.target); });
 // Ready-made choices for Make it move, so nobody has to think of words.
@@ -8327,12 +8327,42 @@ body:has(.vc-ov) :is(#dmRing,#dmHint){display:none!important}
 #rdBox .tg-beta{justify-self:start;padding:7px 0;font:600 13px system-ui;color:var(--muted)}
 @media(max-width:1099px){
  body:is(.dc,.only-dc) #dmLane{align-items:center;justify-content:flex-end;flex-wrap:wrap;padding:4px 0}
- body:is(.dc,.only-dc) #main{padding-bottom:58px}
- body:is(.dc,.only-dc) #dmLane #dmFab{position:fixed!important;inset:auto 12px calc(var(--barH,82px) + 8px) auto!important;z-index:55;width:auto;height:44px;padding:5px 12px 5px 5px;gap:7px;font-size:13px}
+ body:is(.dc,.only-dc) #main{padding-bottom:68px}
+ body:is(.dc,.only-dc) #dmLane #dmFab{position:fixed!important;inset:auto max(12px,env(safe-area-inset-right,0px)) calc(65px + var(--studio-foot,0px) + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px))!important;z-index:55;width:auto;max-width:none;height:44px;margin:0!important;padding:5px 12px;gap:7px;font-size:13px;border-radius:12px;justify-content:flex-start}
+ #dmFab::after{content:"⌃";margin-left:auto;font-size:18px}
+ body:is(.dc,.only-dc) #dmPanel{left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));bottom:calc(65px + var(--studio-foot,0px) + env(safe-area-inset-bottom,0px));width:auto;max-width:none;max-height:min(65dvh,calc(100dvh - 100px - var(--studio-foot,0px) - env(safe-area-inset-bottom,0px)));margin:0!important;overscroll-behavior:contain}
+ #dmPanel .dm-head>div{min-width:0;flex:1;overflow-wrap:anywhere}
+ #dmPanel .dm-x{flex:0 0 44px;width:44px;height:44px}
+ body.dm-open #dmLane #dmFab{display:none!important}
  body #dmLane #dmHint{max-width:100%;flex:1 1 180px}
  body:has(.vc-ov) #dmLane{visibility:hidden}
- .vc-box{max-width:calc(100vw - 24px);max-height:calc(100dvh - 32px);overflow:auto}
+ .vc-box{max-width:100%;min-width:0;max-height:calc(100dvh - 48px - var(--studio-foot,0px));overflow:auto;overscroll-behavior:contain}
+ .vc-ov{padding:12px max(12px,env(safe-area-inset-right,0px)) calc(12px + var(--studio-foot,0px)) max(12px,env(safe-area-inset-left,0px));overflow:hidden}
+ body:has(.gpt-modal){overflow:hidden}
+ body:has(.gpt-modal) #dcBar{visibility:hidden}
+ .gpt-modal .gpt-heading{position:sticky;top:-18px;background:inherit;z-index:2}
 }
+@media(max-width:980px){
+ html:has(body:is(.dc,.only-dc)){overflow-x:clip}
+ body:is(.dc,.only-dc) :is(#app,.shell,#main,.rail,[data-pane],.top){min-width:0;max-width:100%}
+ body:is(.dc,.only-dc) .shell{grid-template-columns:minmax(0,1fr)}
+ body:is(.dc,.only-dc) #nav{width:100%;max-width:100%;overflow-x:auto;overscroll-behavior-inline:contain}
+ body:is(.dc,.only-dc) #nav a{flex:0 0 auto}
+ body:is(.dc,.only-dc) .top .brand{min-width:0;max-width:100%;flex-wrap:wrap}
+ body:is(.dc,.only-dc) #backPill{position:static;transform:none;display:block;margin:0 0 10px;width:100%;max-width:100%;box-shadow:none}
+ body:is(.dc,.only-dc) #dcBar{width:100%;max-width:100%;gap:0;padding-inline:env(safe-area-inset-left,0px) env(safe-area-inset-right,0px)}
+ body:is(.dc,.only-dc) #dcBar>[data-v]{flex:1 1 0;min-width:0;max-width:none;white-space:normal;padding-inline:1px;font-size:clamp(10px,2.8vw,12px)}
+ body:is(.dc,.only-dc) .rd-find{min-width:0;max-width:100%}
+ body:is(.dc,.only-dc) .rd-foot>p.tiny{padding-right:0;min-height:0}
+}
+.gpt-heading{display:flex;align-items:center;gap:8px;justify-content:space-between;background:inherit;padding:4px 0}
+.gpt-heading h2{min-width:0;margin:0;overflow-wrap:anywhere}
+.gpt-heading button{flex:none;min-width:44px;min-height:44px;padding:8px}
+.gpt-modal .gpt-guided,.gpt-modal .gpt-files,.gpt-modal textarea{min-width:0;max-width:100%}
+.gpt-modal .gpt-files>*{min-width:0;max-width:100%;overflow-wrap:anywhere}
+.gpt-modal .gpt-guided .row{flex-wrap:wrap}
+.gpt-modal .gpt-saved button{max-width:100%;white-space:normal}
+
 .tg-line{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
 .tg-check h2{margin-top:16px}.tg-check .rd-row img{border-radius:12px;cursor:zoom-in;object-fit:cover}
 .tg-check .tg-chat{white-space:normal}
@@ -8572,7 +8602,7 @@ body:has(.vc-ov) :is(#dmRing,#dmHint){display:none!important}
   }
 
   // ---- panel
-  function closePanel(){ castQuiet(); $("dmPanel").hidden=true; document.body.classList.remove("dm-open"); $("dmFab").setAttribute("aria-expanded","false"); setTimeout(()=>{ try{ gRefresh(); }catch(e){} },300); }
+  function closePanel(){ castQuiet(); $("dmPanel").hidden=true; document.body.classList.remove("dm-open"); $("dmFab").setAttribute("aria-expanded","false"); $("dmFab").focus({preventScroll:true}); setTimeout(()=>{ try{ gRefresh(); }catch(e){} },300); }
   function inProject(){
     return page()==="scenes" && !picsOwn && ["ugc","podcast"].includes(sbS.mode);
   }
@@ -8657,7 +8687,7 @@ body:has(.vc-ov) :is(#dmRing,#dmHint){display:none!important}
     studio.append(help);
   }
 
-  function openPanel(){ $("dmPanel").hidden=false; draw(); castCheck(); document.body.classList.add("dm-open"); try{ gHide(); }catch(e){} $("dmFab").setAttribute("aria-expanded","true"); }
+  function openPanel(){ $("dmPanel").hidden=false; draw(); castCheck(); document.body.classList.add("dm-open"); try{ gHide(); }catch(e){} $("dmFab").setAttribute("aria-expanded","true"); $("dmPanel").querySelector(".dm-x")?.focus({preventScroll:true}); }
   $("dmLane").append($("dmFab")); $("dmFab").onclick=openPanel;
   function seeList(){ const rs=roots(); if(!rs.length) return []; const out=[]; const seen=new Set();
     rs.forEach(p=>p.querySelectorAll("button,a.btn,a.sr-btn,summary,.door,.cr-card").forEach(e=>{ if(!vis(e)) return; const t=(e.textContent||"").replace(/\s+/g," ").trim(); if(t.length<2||t.length>60||seen.has(t)) return; seen.add(t); out.push(t); }));
@@ -9056,7 +9086,7 @@ body:has(.vc-ov) :is(#dmRing,#dmHint){display:none!important}
   function gRefresh(){
     const k=gKey();
     const onStudio = document.body.classList.contains("dc") || document.body.classList.contains("only-dc");
-    if((page()==="home"&&!$("firstExperience").hidden)||document.querySelector(".pay-ov,#studioSheet[open]") || guideOff || !AUTO_TOUR[page()] || !onStudio || document.body.classList.contains("dm-open") || document.body.classList.contains("dm-touring") || document.hidden || document.querySelector(".vc-ov") || (page()==="home" && $("goalAsk") && !$("goalAsk").hidden) || (page()==="cast" && window.firstGuideOn && window.firstGuideOn())){ gHide(); return; } // the one question on Home goes first
+    if((page()==="home"&&!$("firstExperience").hidden)||document.querySelector(".pay-ov,#studioSheet[open]") || guideOff || !AUTO_TOUR[page()] || !onStudio || document.body.classList.contains("dm-open") || document.body.classList.contains("dm-touring") || document.hidden || document.querySelector(".vc-ov") || (page()==="home" && $("goalAsk") && !$("goalAsk").hidden) || (window.firstGuideOn && window.firstGuideOn())){ gHide(); return; } // the one question on Home goes first
     if(k!==gLastKey){ if(/^(story|ready):/.test(k)) gState[k]={i:0}; gLastKey=k; }
     const steps=gSteps(); const st=gState[k]||(gState[k]={i:0});
     let i=st.i, el=null; while(i<steps.length){ const sp=steps[i]; let d=false; try{ d=!!(sp.done && sp.done()); }catch(e){} if(!d){ el=sp.find(); if(el) break; } i++; }
