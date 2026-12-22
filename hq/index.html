@@ -867,7 +867,7 @@ details.rd-step>summary,details.rd-more>summary{cursor:pointer;min-height:44px;d
             <p class="hm-quiet" id="arriveFree" hidden></p>
             <div class="hm-go"><a class="btn hm-gold" id="arriveMake" href="#builder">Create my avatar</a><a class="btn hm-line" id="arriveBring" href="#builder/bring">Bring in an avatar I have</a></div>
             <p class="hm-quiet">Prefer some help? <button type="button" data-guide>Follow four easy steps</button> or <button type="button" data-tour>watch the tour</button>.</p></div>
-          <div class="hm-cast"><img src="media/home/hero-1.jpg" alt="An avatar with silver-streaked hair in an emerald dress" width="480" height="760"><img src="media/home/hero-man.jpg" alt="An avatar with a beard in a black suit" width="480" height="760"><img src="media/home/hero-3.jpg" alt="An avatar with long golden curls, smiling" width="420" height="665"></div>
+          <div class="hm-cast"><img src="media/home/hero-ann.jpg" alt="Ann, a young woman with a high ponytail in a burgundy leather jacket" width="480" height="760"><img src="media/home/hero-man.jpg" alt="An avatar with a beard in a black suit" width="480" height="760"><img src="media/home/hero-1.jpg" alt="An avatar with silver-streaked hair in an emerald dress" width="480" height="760"></div>
         </section>
         <div class="hm-card home-next" id="homeNext" hidden></div>
         <div id="goalSlot"><div class="goal-ask" id="goalAsk" hidden></div></div>
@@ -2018,7 +2018,7 @@ body.lite .cb .tiny{font-size:13px}
 
 <div class="toast" id="toast" hidden role="status"></div>
 
-<script src="home-next.js?v=20261222home3"></script>
+<script src="home-next.js?v=20261222home4"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
 <script>
 // Members' addresses use the live database. Any other address is the test site and uses its own separate test database.
@@ -2043,8 +2043,8 @@ async function goTo(hash, sel){
   for(let i=0;i<40;i++){ await new Promise(r=>setTimeout(r,150)); if(location.hash!==hash) return; const e=document.querySelector(sel); if(e && !e.hidden && e.offsetParent){ e.scrollIntoView({behavior:"smooth",block:e.offsetHeight>innerHeight*.8?"start":"center"}); flash(e); return; } }
 }
 // Open My creations at one picture: its album opens and the picture lights up.
-let mcGoto=null;
-function goCreation(id){ mcGoto=id||null; mcMode="all"; mcQ=""; if(location.hash==="#creations") loadCreations(); else location.hash="#creations"; }
+let mcGoto=null, mcMove=false; // mcMove: also open that picture's video choices. Opening them makes nothing.
+function goCreation(id, move){ mcMove=!!(id&&move); mcGoto=id||null; mcMode="all"; mcQ=""; if(location.hash==="#creations") loadCreations(); else location.hash="#creations"; }
 function goLink(text, fn){ const a=el("a",null,text); a.href="#creations"; a.style.fontWeight="700"; a.onclick=e=>{ e.preventDefault(); fn(); }; return a; }
 function el(tag, cls, text){ const e=document.createElement(tag); if(cls) e.className=cls; if(text!=null) e.textContent=text; return e; }
 function ago(ts){ const s=(Date.now()-new Date(ts))/1000; if(s<60) return "just now"; if(s<3600) return Math.floor(s/60)+"m ago"; if(s<86400) return Math.floor(s/3600)+"h ago"; return Math.floor(s/86400)+"d ago"; }
@@ -2295,7 +2295,7 @@ const finLoad=()=>finP||(finP=addJs("ready/finish.js").catch(()=>{ finP=null; th
 // Its box on Make pictures. If it can't load, the page works as before.
 function finBox(host,o){ finLoad().then(()=>{ if(host.isConnected) FIN.panel(host,o); },()=>{}); }
 const finSend=async(c,key)=>window.FIN?FIN.send(c,key,"photo"):{};
-const readyAdd=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.async=false; t.src=f+"?v=20261222home3"; t.onload=ok; t.onerror=no; document.head.append(t); });
+const readyAdd=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.async=false; t.src=f+"?v=20261222home4"; t.onload=ok; t.onerror=no; document.head.append(t); });
 function readyLoad(){
   // Download together, execute in dependency order.
   if(!readyP) readyP=Promise.all([finLoad(),...["data","trailers","trailer","closet","looks","sketch","stylist","ready"].map(name=>readyAdd("ready/"+name+".js"))]);
@@ -5982,7 +5982,7 @@ function mcFig(x, o){ const { cost, who }=o, money=mcMoney, f = el("figure"); f.
     f.append(row); }
   const rdy=x.category==="Ready-made videos"; // already a finished video: nothing to move, redo or copy a face from
   if(rdy && x.video_path) a.style.display="none"; // the video already shows this picture
-  if((x.character_id || isProd(x)) && !rdy) f.append(mkMoveBox(x));
+  if(!rdy) f.append(mkMoveBox(x)); // with or without an avatar: the studio films from the picture itself
   if(canSample && rdy && x.video_path) f.append(showBtn(x));
   if(canSample && !rdy){ if(x.video_path) f.append(sampleBtn(x,"video")); f.append(sampleBtn(x,"image")); }
   if(x.character_id && !rdy && x.category!=="ASMR Videos"){ const fc = el("button","btn ghost","🙂 Use as face"); fc.type="button"; fc.title="Use this picture as "+(who?who.name:"this character")+"'s face in every new picture"; fc.style.cssText="padding:2px 8px;font-size:12px;margin:4px 4px 0 0"; fc.onclick=async()=>{ fc.disabled=true; const { data:ss } = await sb.auth.getSession(); const r = await fetch(MK_URL,{ method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer "+(ss&&ss.session?ss.session.access_token:""), apikey:SB_KEY }, body:JSON.stringify({ action:"set_face", shoot_id:x.id }) }).then(r=>r.json()).catch(()=>({})); fc.disabled=false; toast(r.ok ? "Face saved ✓ New pictures of "+(who?who.name:"this character")+" will match it" : (r.error||"Couldn't save. Tap again.")); }; f.append(fc); }
@@ -6057,7 +6057,7 @@ async function loadCreations(){
   const order = [...groups.keys()].sort((a,b)=> !nameOf(a) - !nameOf(b) || nameOf(a).localeCompare(nameOf(b), undefined, {sensitivity:"base"})); // A to Z, products last; the newest things are in Just made on top
   const byId = new Map(rows.map(r=>[r.id,r])), seenNew = new Set(), news = [];
   recent.forEach(j=>{ const r=byId.get(j.shoot_id); if(r && !seenNew.has(r.id) && news.length<4){ seenNew.add(r.id); news.push({ r, clip: j.mode!=="scene" && !!r.video_path, at: j.updated_at }); } });
-  const want = mcGoto ? byId.get(mcGoto) : null; mcGoto=null;
+  const want = mcGoto ? byId.get(mcGoto) : null; mcGoto=null; const wantMove=!!want&&mcMove; mcMove=false;
   const openKey = want ? (want.character_id || "other") : order.length<3 ? order[0] : null;
   const dets = {};
   if(news.length){
@@ -6090,7 +6090,7 @@ async function loadCreations(){
     wrap.append(d);
   });
   mcFilter(box);
-  if(want) setTimeout(()=>{ const f=$("mc-"+want.id); if(f){ f.scrollIntoView({behavior:"smooth",block:"center"}); flash(f); } }, 350);
+  if(want) setTimeout(()=>{ const f=$("mc-"+want.id); if(f){ const m=wantMove&&f.querySelector("details.mv"), q=m&&m.querySelector("details.mv-quick"); if(m) m.open=true; if(q) q.open=true; f.scrollIntoView({behavior:"smooth",block:m?"start":"center"}); flash(f); } }, 350);
 }
 function mcFilter(box){ const q=mcQ.trim().toLowerCase(); let n=0;
   box.querySelectorAll("details.mc-who").forEach(d=>{ const hit=!q || d.dataset.name.includes(q); d.hidden=!hit; if(hit) n++; });
@@ -7284,7 +7284,9 @@ function goalDraw(open, now){
       const row={ goal:k }, { error }= now ? await sb.from("member_goals").update({ ...row, updated_at:new Date().toISOString() }).eq("user_id", me.id) : await sb.from("member_goals").insert(row);
       // Already answered on another device: her newest tap is the one that counts.
       const again=error&&error.code==="23505" ? (await sb.from("member_goals").update({ ...row, updated_at:new Date().toISOString() }).eq("user_id", me.id)).error : error;
-      if(again){ all.forEach(x=>x.disabled=false); toast("Couldn't save that. Tap again."); return; } goalMore(t); homeNext(); }; opts.append(b); });
+      if(again){ all.forEach(x=>x.disabled=false); toast("Couldn't save that. Tap again."); return; }
+      if(open) goalMore(t); else { delete box.dataset.open; box.hidden=true; box.replaceChildren(); toast("Saved: "+t+". You can change it in your Profile."); }
+      homeNext(); }; opts.append(b); });
   const no=el("button","hn-hide",now?"Keep "+(GOALS.find(x=>x[0]===now)||[0,0,"it"])[2]:open?"Not now":"Skip"); no.type="button"; no.style.alignSelf="flex-start";
   no.onclick=()=>{ if(!now) try{ localStorage.setItem(goalOffKey(),"1"); }catch(e){} delete box.dataset.open; box.hidden=true; box.replaceChildren(); homeNext(); };
   const head=el("div","goal-head"); head.append(el("b","hn-t","What is your content for?"), el("span",null,now||open?"It helps Dramatina suggest what to make next.":"Optional. It helps Dramatina suggest ideas. You can change it in your Profile."));
@@ -7534,7 +7536,7 @@ function homeGo(a, f){
   if(!a) return; if(a.go==="hash") location.hash=a.to;
   else if(a.go==="cast") castGo(a.id);
   // That exact saved picture, with its video choices open. She still picks one, sees the cost and says yes before anything is made.
-  else if(a.go==="move"){ if(a.who && ((f&&f.chars)||cbChars).some(c=>c.id===a.who)) castGo(a.who,{ move:a.id, quick:true }); else goCreation(a.id); }
+  else if(a.go==="move"){ if(a.who && ((f&&f.chars)||cbChars).some(c=>c.id===a.who)) castGo(a.who,{ move:a.id, quick:true }); else goCreation(a.id,true); }
   else if(a.go==="ready"){ if(a.c && a.m) readyWith(a.c,a.m); else location.hash="#ready"; }
   else if(a.go==="plan"){ const p=lastProject(); if(p) resumeProject(p); else homeNext(); }
   else if(a.go==="podcast") podOpen(scWho?.id);
@@ -8121,7 +8123,7 @@ body.only-dc:has([data-pane=home]:not([hidden])) #dmFab .dm-ask{display:inline}
  body.only-dc:has([data-pane=home]:not([hidden])) #dmLane{top:auto;bottom:calc(24px + var(--studio-foot,0px));right:24px;width:auto;max-height:none;overflow:visible;padding:0;margin:0}
  body.only-dc:has([data-pane=home]:not([hidden])) #dmFab{width:auto;height:52px;padding:0 24px 0 9px;gap:9px;font-size:16px;border-radius:26px;background:#7d1652;box-shadow:0 8px 24px rgba(43,15,46,.35)}
 }
-@media(max-width:1099px){
+@media(min-width:701px) and (max-width:1099px){
  body.only-dc:has([data-pane=home]:not([hidden])) #dmFab{left:auto!important;right:max(12px,env(safe-area-inset-right,0px))!important;width:auto;height:48px;padding:5px 18px 5px 8px;border-radius:24px;font-size:15px;background:#7d1652}
  body.only-dc:has([data-pane=home]:not([hidden])) #dmFab::after{content:none}
 }
@@ -8134,8 +8136,8 @@ body.only-dc:has([data-pane=home]:not([hidden])) #dmFab .dm-ask{display:inline}
  .hm-card,.hm-arrive{display:flex;flex-direction:column}
  .hm-body{padding:20px 20px 26px;gap:14px}
  .home-next>.hm-body{min-height:0;display:contents}.home-next{padding:20px 20px 24px!important;gap:14px!important}
- .home-next>img{position:static;width:100%;height:220px;border-radius:16px;order:2}.home-next .hm-hi{order:1}.home-next .hm-rec{order:3;border:0;padding:0}
- .hm-arrive .hm-cast{order:-1;min-height:0;height:min(210px,27dvh)}
+ .home-next>img{position:static;width:100%;height:clamp(130px,20dvh,190px);border-radius:16px;order:2}.home-next .hm-hi{order:1}.home-next .hm-rec{order:3;border:0;padding:0}
+ .hm-arrive .hm-cast{order:-1;min-height:0;height:clamp(120px,21dvh,190px)}
  .hm-go{flex-direction:column;align-items:stretch}.hm-arrive .hm-go{max-width:none}
  .hm-card p,.hm-rec>span:not(.door-k){font-size:16px;line-height:1.5}
  body.only-dc .hm-card #homeHi{font-size:32px}
@@ -8149,10 +8151,9 @@ body.only-dc:has([data-pane=home]:not([hidden])) #dmFab .dm-ask{display:inline}
  #homeDc #goalAsk.goal-ask{display:flex;align-items:stretch}
  #homeDc #goalAsk .goal-opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}#goalAsk .goal-opts [data-goal]{justify-content:center;text-align:center;padding:8px}
 }
-/* Phones: a round Dramatina button, so it never hides the words on the card's own buttons, and a one-line header. */
+/* Phones: Dramatina is the same labelled bar as on every other page. It sits on the menu, in its own strip, so it never floats over a button. */
 @media(max-width:700px){
- body.only-dc:has([data-pane=home]:not([hidden])) #dmFab{width:52px;height:52px;padding:0;border-radius:50%;font-size:0;gap:0;justify-content:center;border:2px solid #fff}
- body.only-dc:has([data-pane=home]:not([hidden])) #dmFab .dm-ask{display:none}
+ body.only-dc:has([data-pane=home]:not([hidden])) #dmFab{font-size:15px;background:#7d1652;box-shadow:0 0 0 6px var(--void)}
  body.only-dc:has(#app:not([hidden]) [data-pane=home]:not([hidden])) .top{flex-wrap:nowrap;padding:8px 12px}
  body.only-dc:has(#app:not([hidden]) [data-pane=home]:not([hidden])) .top .brand{flex-wrap:nowrap}
  body.only-dc:has(#app:not([hidden]) [data-pane=home]:not([hidden])) .top .status{width:auto;flex:0 0 auto;flex-wrap:nowrap}
