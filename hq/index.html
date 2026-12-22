@@ -3872,7 +3872,7 @@ async function sheetFromFace(c, say){
 const BACK_WORK={ story:"my series", scenes:"my picture", drops:"my picture", ready:"my video" }, BACK_HELP=["cast","builder","help","classroom","myproducts"];
 let backHash="";
 function backAuto(v){ const was=backHash.slice(1).split("/")[0], g=backTo.get();
-  if(BACK_HELP.includes(v)){ if(BACK_WORK[was] && (!g || g.auto)) backTo.set(backHash, BACK_WORK[was], true); }
+  if(BACK_HELP.includes(v)||(v==="creations"&&was==="ready")){ if(BACK_WORK[was] && (!g || g.auto)) backTo.set(backHash, BACK_WORK[was], true); }
   else if(g && g.auto && location.hash!==g.hash) backTo.clear();
   backHash=location.hash||"#home"; }
 const backTo={ get(){ try{ return JSON.parse(sessionStorage.getItem("dc_back")||"null"); }catch(e){ return null; } }, set(hash,label,auto){ try{ sessionStorage.setItem("dc_back",JSON.stringify({hash,label,...(auto?{auto:true}:{})})); }catch(e){} }, clear(){ try{ sessionStorage.removeItem("dc_back"); }catch(e){} const b=$("backPill"); if(b) b.remove(); },
