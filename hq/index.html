@@ -2282,14 +2282,18 @@ const finLoad=()=>finP||(finP=addJs("ready/finish.js").catch(()=>{ finP=null; th
 // Its box on Make pictures. If it can't load, the page works as before.
 function finBox(host,o){ finLoad().then(()=>{ if(host.isConnected) FIN.panel(host,o); },()=>{}); }
 const finSend=async(c,key)=>window.FIN?FIN.send(c,key,"photo"):{};
-const readyAdd=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.src=f+"?v=20261222handoff7"; t.onload=ok; t.onerror=no; document.head.append(t); });
-function readyLoad(){ if(!readyP) readyP=readyAdd("ready/data.js").then(()=>readyAdd("ready/trailers.js")).then(()=>readyAdd("ready/trailer.js")).then(()=>readyAdd("ready/closet.js")).then(()=>readyAdd("ready/looks.js")).then(()=>readyAdd("ready/sketch.js")).then(()=>readyAdd("ready/stylist.js")).then(finLoad).then(()=>readyAdd("ready/ready.js")); return readyP; }
+const readyAdd=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.async=false; t.src=f+"?v=20261222choices8"; t.onload=ok; t.onerror=no; document.head.append(t); });
+function readyLoad(){
+  // Download together, execute in dependency order.
+  if(!readyP) readyP=Promise.all([finLoad(),...["data","trailers","trailer","closet","looks","sketch","stylist","ready"].map(name=>readyAdd("ready/"+name+".js"))]);
+  return readyP;
+}
 // 🎙️ Podcast reel (podcast.js): her character hosts, saying her own words or a script written from her topic. Loaded when first opened.
 let podP=null; function podGo(box){ if(window.podDraw){ podDraw(box); return; } box.append(el("p","tiny","Setting up the microphone…")); if(!podP) podP=readyAdd("podcast.js"); podP.then(()=>{ if(curPane==="scenes" && sbS.mode==="podcast") sbDraw(); },()=>{ podP=null; box.innerHTML=""; box.append(el("p","tiny","Couldn't load this page. Refresh and try again.")); }); }
 function podOpen(id){ const c=id&&(scAll||[]).find(x=>x.id===id); if(c){ scWho=c; scNone=false; } if(id&&c) starPick.set(c); sbS.mode="podcast"; picsOwn=false; if(location.hash==="#scenes"){ picsDraw(); sbDraw(); } else location.hash="#scenes"; setTimeout(()=>{ if(curPane==="scenes"){ picsDraw(); sbDraw(); window.scrollTo(0,0); } },300); }
 // Dramatina the agent (agent.js): one sentence in, one finished reel out. Host accounts only for now, on Home.
 let agentP=null; function agentGo(){ const box=$("agentBox"); if(!box) return; if(!isHost){ box.hidden=true; return; } box.hidden=false; if(!agentP) agentP=readyAdd("agent.js"); agentP.then(()=>window.agentMount&&window.agentMount(box),()=>{ agentP=null; }); }
-let readyVisit=0; function readyGo(arg){ const visit=++readyVisit; readyLoad(); readyP.then(()=>{ if(visit===readyVisit&&curPane==="ready") window.readyOpen(arg); },()=>{ readyP=null; $("rdBox").textContent="Couldn't load this page. Refresh and try again."; }); }
+let readyVisit=0; function readyGo(arg){ const visit=++readyVisit; if(!readyP) $("rdBox").textContent="Loading Tap & Go…"; readyLoad(); readyP.then(()=>{ if(visit===readyVisit&&curPane==="ready") window.readyOpen(arg); },()=>{ readyP=null; $("rdBox").textContent="Couldn't load this page. Refresh and try again."; }); }
 window.addEventListener("hashchange", () => { if(me) route(); });
 
 
@@ -3517,7 +3521,7 @@ function gptPic(o){ return new Promise(done=>{
   box.append(el("h2",null,""+(o.title||"Create in ChatGPT")), el("p","tiny","No studio picture credits. ChatGPT limits apply. Return one finished picture per look."+(o.after?" "+o.after:"")));
   // The easy way (Dream Cast plugin connected): the Studio sends the look, ChatGPT gets her sheet and the outfit by itself,
   // and the finished picture comes back here on its own. The copy-and-paste way stays below for anyone without the plugin.
-  const manual=el("details","gpt-guided"); manual.open=true;
+  const manual=el("details","gpt-guided"); manual.open=!(o.send&&o.showBeta);
   manual.append(el("summary",null,"Guided creation (Recommended)")); box.append(manual);
   let stopWait=false; const fin0=end; if(o.send){
     const auto=el("details","gpt-beta");
@@ -3542,7 +3546,7 @@ function gptPic(o){ return new Promise(done=>{
             if(stopWait) return; toast("Your picture from ChatGPT is here ✓"); fin0({ job_id:jid, url }); return; } }
         if(!stopWait) st.textContent="Still waiting. If ChatGPT made it but it didn't come back, say \"Save it\" in that chat, or upload it below.";
       }catch(e){ if(stopWait) return; manual.open=true; go.disabled=false; toast("Automatic handoff paused. Use Guided creation."); go.textContent="✨ Send to ChatGPT"; st.textContent=go.isConnected?"Could not send. Use Guided creation above.":"Could not check for your picture. Upload the finished picture below."; } };
-    st.setAttribute("role","status"); auto.append(say, go, st); box.append(auto); }
+    st.setAttribute("role","status"); auto.append(say, go, st); box.append(auto); if(o.showBeta) auto.open=true; }
 
   manual.append(el("p","tiny cb-l","Step 1 · Save your pictures"));
   const ol=el("ol","tiny"); ol.style.cssText="margin:4px 0 8px;padding-left:18px";
@@ -8315,6 +8319,12 @@ body:has(.vc-ov) :is(#dmRing,#dmHint){display:none!important}
  body #dmLane #dmHint{flex:none;width:100%}
 }
 #rdBox .rd-one:not(.st-page) .rd-foot{position:static;margin-top:0}
+.tg-line>span{flex:1 1 auto;min-width:0}
+#rdBox .tg-line button.chip{flex:0 0 auto;white-space:nowrap;overflow-wrap:normal;word-break:normal;min-width:64px}
+#rdBox .tg-methods{display:grid;gap:8px;margin-top:12px}
+#rdBox .tg-methods .btn{width:100%;white-space:normal;margin:0}
+#rdBox .tg-methods .tiny{margin:0 0 6px}
+#rdBox .tg-beta{justify-self:start;background:none;border:0;padding:7px 0;cursor:pointer;font:600 14px system-ui;color:var(--neon);text-decoration:underline}
 .tg-line{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
 .tg-check h2{margin-top:16px}.tg-check .rd-row img{border-radius:12px;cursor:zoom-in;object-fit:cover}
 .tg-check .tg-chat{white-space:normal}
@@ -8388,7 +8398,7 @@ body:has(.vc-ov) :is(#dmRing,#dmHint){display:none!important}
       const t=()=>(q(".rd-go")||{}).textContent||"";
       return [first, sheet,
         {stay:true, find:()=>{ const b=q(".rd-go"); return b && b.disabled && /Pick your product/.test(b.textContent) ? q(".rd-prod") : null; }, text:"This video stars your product. Tap the one you want."},
-        {stay:true, find:()=>q(".rd-go"), text:()=>/Add my product/.test(t()) ? "This video stars your product. Tap here to add a photo of it." : /picture key/.test(t()) ? "Videos need your picture key. Tap here. It's one time, and we show you every tap." : /See the look/.test(t()) ? "See the outfit first. Review your choices, then create here or in ChatGPT." : /Film it/.test(t()) ? "Love the look? Tap 🎬 Film it. The price is on the button." : /Save my video/.test(t()) ? "Your video is ready! Tap here to save it. It's in My creations too." : /look back/.test(t()) ? "Your look is safe. Tap here to get it back. It's free." : "We're making it now. You can leave this page. It will be waiting in My creations." }];
+        {stay:true, find:()=>q(".rd-go"), text:()=>/Add my product/.test(t()) ? "This video stars your product. Tap here to add a photo of it." : /picture key/.test(t()) ? "Videos need your picture key. Tap here. It's one time, and we show you every tap." : /See the look|Create here/.test(t()) ? "See the outfit first. Review your choices, then create here or in ChatGPT." : /Film it/.test(t()) ? "Love the look? Tap 🎬 Film it. The price is on the button." : /Save my video/.test(t()) ? "Your video is ready! Tap here to save it. It's in My creations too." : /look back/.test(t()) ? "Your look is safe. Tap here to get it back. It's free." : "We're making it now. You can leave this page. It will be waiting in My creations." }];
     }},
     home:{title:"Welcome", steps:()=>[
       {find:()=>{ const e=$("keysStart"); return e && vis(e) && !e.classList.contains("all-set") ? e : null; }, done:()=>{ try{ return !!kieKeyGet() && !!vcKeyGet(); }catch(e){ return false; } }, get text(){ return !kieKeyGet() && freeP.left>0 ? "Your first pictures are free. Tap ✨ Make my character and see the face. No setup needed." : "First, add your 2 keys. Tap 🔑 Add my keys. I'll show you every tap. You can always find them again under 🔑 My keys in the menu."; }},

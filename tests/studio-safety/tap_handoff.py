@@ -18,6 +18,14 @@ with sync_playwright() as pw:
         p.reload()
         p.wait_for_selector('.tg-chat')
         assert p.text_content('.rd-mix')==scene
+        assert p.locator('.tg-methods button').first.inner_text().startswith('Create here')
+        assert p.locator('.tg-methods button').nth(1).inner_text()=='Create in ChatGPT'
+        assert p.locator('[aria-label="Edit Scene"]').evaluate("""b=>{const r=document.createRange();r.selectNodeContents(b);return r.getClientRects().length===1 && b.scrollWidth<=b.clientWidth+1}""")
+        assert p.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
+        p.click('.tg-beta')
+        p.wait_for_selector('.gpt-beta[open]')
+        assert not p.evaluate('DB.studio_requests?.length')
+        p.locator('.vc-ov button',has_text='Close').last.click()
         p.click('.tg-chat')
         p.wait_for_selector('.gpt-guided[open]')
         assert not p.locator('.gpt-beta[open]').count()

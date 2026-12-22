@@ -298,7 +298,7 @@ async function one(m){
       if(l.st&&l.st.w&&!l.url) t.append(el("p","tiny",cap(l.st.w)+"."));
       bt("Shop the Closet",()=>shop(l));
       // 🆓 Free in ChatGPT: she makes the look there, brings it back, and pays only to film it.
-      handoffs[i]=async()=>{ if(!here()||busy[key]||l.url) return;
+      handoffs[i]=async(showBeta=false)=>{ if(!here()||busy[key]||l.url) return;
         const cq=closetOf(l.cl), oimg=cq?await closetClothes(cq.id).catch(()=>null):(l.own&&l.file)||null;
         if((cq||l.own)&&!oimg) return toast("Please choose your outfit picture again.");
         const details=await FIN.send(star,fk,kind).catch(()=>({}));
@@ -308,7 +308,7 @@ async function one(m){
           (oimg?". Use the outfit reference for clothing only. Match the cut, fabric, print and details. Ignore the model’s face and body."+(l.parts===2?" Wear both pieces together.":""):"")+
           (l.color?" Override the clothing color with "+l.color+".":"")+(finish?" Styling: "+finish:"");
         const place=[whereOf(m,x),...["time","light","cam","mood"].map(k=>opts(m,k)[x[k]])].join(", ");
-        const got=await gptPic({title:"Create "+star.name+"’s look in ChatGPT",who:star.name,after:"Filming still costs credits.",download:oimg,sheet:star.sheet_path,
+        const got=await gptPic({showBeta,title:"Create "+star.name+"’s look in ChatGPT",who:star.name,after:"Filming still costs credits.",download:oimg,sheet:star.sheet_path,
           send:{character_id:star.id,words,place,outfitImage:oimg},
           prompt:"Make one realistic vertical 9:16 full-body photo. Use image 1 as "+star.name+"’s identity reference. Preserve face, body proportions and skin tone. "+(oimg?"Image 2 is the outfit reference. ":"")+"Dress "+star.name+" in "+words+". Scene: "+place+". No added text or watermarks." });
         if(!got || !here()) return; work("Bringing in your picture…"); drawLooks();
@@ -356,14 +356,23 @@ async function one(m){
     if(selectedProduct) line("Product",selectedProduct,p.querySelector(".rd-prod")||cast);
     x.looks.forEach((l,i)=>line("Look "+(i+1),lookText(m,x,i,star)+(l.color?" · "+l.color:""),LG.children[i]||L));
     line("Scene",[whereOf(m,x),...["time","light","cam","mood"].map(k=>opts(m,k)[x[k]])].join(" · "),scenePanel);
-    if(!st&&(!m.product||prod)&&!x.looks.some(l=>l.hold)&&!made){
+    let methods;
+    if(!st&&(!m.product||prod)&&!x.looks.some(l=>l.hold)&&(!made||n)){
       review.append(el("h2",null,n?"6 · How would you like to create your picture?":"6 · Approve your look"));
       if(n&&typeof gptPic==="function"){
         const i=x.looks.findIndex(l=>!l.url);
-        const chat=el("button","btn ghost tg-chat","Create "+(x.looks.length>1?"look "+(i+1):"picture")+" in ChatGPT");
-        chat.type="button"; chat.onclick=async()=>{ chat.disabled=true; try{await handoffs[i]();}catch(e){toast("Could not open ChatGPT instructions. Try again.");}finally{chat.disabled=false;} };
-        review.append(chat,el("p","tiny","No studio picture credits. ChatGPT limits apply. Filming costs about "+filmCost()+"."),
-          el("b",null,"Or create "+(n>1?n+" pictures":"your picture")+" here"));
+        methods=el("div","tg-methods");
+        const chat=el("button","btn ghost tg-chat",x.looks.length>1?"Create look "+(i+1)+" in ChatGPT":"Create in ChatGPT");
+        const beta=el("button","tg-beta","Try automatic handoff (Beta)");
+        const openChat=async showBeta=>{
+          chat.disabled=beta.disabled=true;
+          try{await handoffs[i](showBeta);}catch(e){toast("Could not open ChatGPT instructions. Try again.");}
+          finally{chat.disabled=beta.disabled=false;}
+        };
+        chat.type=beta.type="button";
+        chat.onclick=()=>openChat(false); beta.onclick=()=>openChat(true);
+        methods.append(chat,el("p","tiny","Guided steps · No studio picture credits. ChatGPT limits apply. Filming costs about "+filmCost()+"."),beta);
+        review.append(methods);
       }else if(!n){
         const pics=el("div","rd-row");
         x.looks.forEach((l,i)=>{const im=el("img"); im.src=l.url; im.alt="Look "+(i+1); im.width=110; im.onclick=()=>zoomOpen(l.url,{alt:im.alt}); pics.append(im);});
@@ -372,14 +381,14 @@ async function one(m){
       }
     }
     if(!st && m.product && !prod){ b.textContent="📦 Add my product"; b.onclick=()=>{ backTo.set(location.hash,m.t); location.hash="#myproducts"; }; if(prods&&prods.length){ b.textContent="Pick your product above"; b.disabled=true; } F.append(b); return; }
-    if(!st && !kieKeyGet()){ b.textContent="🔑 Connect my picture key"; b.onclick=()=>keysOpen(()=>{ keysState(); balAt=0; bal().then(foot); foot(); },"kie"); F.append(b, el("p","tiny","One time only. Then you're back here to make your video.")); return; }
+    if(!st && !kieKeyGet()){ b.textContent=n?"Create here · Connect my picture key":"🔑 Connect my picture key"; b.onclick=()=>keysOpen(()=>{ keysState(); balAt=0; bal().then(foot); foot(); },"kie"); (methods||F).prepend(b, el("p","tiny","Connect once to create here. You’ll also need your key to film.")); return; }
     if(st){ b.disabled=true; b.textContent=st; F.append(b, el("p","tiny",/film/i.test(st)?"This takes about 3 to 6 minutes. You can leave this page. It will be waiting in Recently created and My creations.":"About a minute.")); return; }
     if(x.looks.some(l=>l.hold)){ b.textContent="↻ Get my look back"; b.onclick=regain; F.append(b, el("p","tiny","We couldn't load your look just now. It's kept, and getting it back doesn't cost anything.")); return; }
     if(made && m.tr && !n){ const v=made.tr, q=el("div","rd-row2"), g=el("button","btn ghost","🎬 Film another trailer · about "+filmCost()); g.type="button"; g.onclick=()=>film(); b.dataset.save="1"; if(v){ b.textContent="⬇ Save my trailer"; b.onclick=()=>saveFile(v.key, async()=>v.url, v.title, true, b); q.append(g); } else { b.disabled=!made.stopped; b.textContent=made.stopped?"⬇ Save it without the words":"🎬 Adding the words and sound…"; const rw=made; b.onclick=()=>saveFile("ready:"+rw.shoot_id, async()=>rw.url, m.t, true, b); } F.append(b); if(v) F.append(q); return; }
     if(made && !n){ const q=el("div","rd-row2"), g=el("button","btn ghost","🎬 Film a new version · about "+filmCost()), r=made; g.type="button"; g.onclick=()=>{ roll(m,x); save(); drawStory(); film(); }; b.textContent="⬇ Save my video"; b.dataset.save="1"; b.onclick=()=>saveFile("ready:"+r.shoot_id, async()=>r.url, m.t, true, b); q.append(g); F.append(b,q); return; }
-    if(n){ b.textContent="👗 See the look first · about "+cents(need); b.onclick=()=>looks(); } else { b.textContent="🎬 Film it · about "+filmCost(); b.onclick=()=>film(); }
+    if(n){ b.textContent="Create here · about "+cents(need); b.onclick=()=>looks(); } else { b.textContent="🎬 Film it · about "+filmCost(); b.onclick=()=>film(); }
 
-    F.append(b);
+    if(methods) methods.prepend(b,el("p","tiny","Preview "+(n>1?n+" looks":"your look")+" before filming. You’ll confirm the cost first.")); else F.append(b);
     const low=credits!=null && credits<(n?total:filmIn()), msg=el("p","tiny"); msg.textContent=n?"Preview and filming together cost about "+costTxt(total)+".":"Love the look? Film it."; if(credits!=null) msg.textContent+=" You have "+Math.floor(credits).toLocaleString()+" credits."; F.append(msg);
     if(low){ const w=el("p","rd-low"); w.append("You need about "+Math.ceil((n?total:filmIn())-credits)+" more credits to finish this video. "); const r=el("span","rd-row2"), a=el("a","btn","Add credits →"), ck=el("button","btn ghost","I added them"); a.href="https://kie.ai"; a.target="_blank"; a.rel="noopener noreferrer"; if(crOn()){ a.removeAttribute("target"); a.href="#"; a.onclick=ev=>{ ev.preventDefault(); walOpen(); }; } ck.type="button"; ck.onclick=()=>{ balAt=0; ck.textContent="Checking…"; bal().then(foot); }; r.append(a,ck); w.append(r); F.append(w); if(!n) b.disabled=true; }
   };
