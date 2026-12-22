@@ -13,6 +13,11 @@ with sync_playwright() as pw:
         p.screenshot(path='/tmp/dock'+str(phone)+'.png')
         p.click('.rd-card[href="#ready/coffee-run"]')
         p.wait_for_selector('.tg-chat')
+        assert p.is_visible('.rd-mix')
+        assert p.locator('.rd-mix').bounding_box()['y']<p.locator('.tg-random').bounding_box()['y']
+        assert '62¢' not in p.inner_text('#rdBox')
+        p.click('.tg-change summary')
+        assert p.is_visible('.tg-change a') and '#ready/coffee-run' in p.url
         p.click('.tg-random')
         scene=p.inner_text('.rd-mix')
         p.reload()
@@ -33,6 +38,13 @@ with sync_playwright() as pw:
         p.wait_for_selector('.gpt-files a[href]')
         assert p.locator('.gpt-files a').count()==1
         assert 'image 1' in p.input_value('.vc-ov textarea')
+        assert not p.locator('.gpt-saved[open]').count()
+        up=p.locator('.gpt-return label').bounding_box()
+        assert up['y']+up['height']<p.locator('.gpt-saved summary').bounding_box()['y']
+        p.click('.gpt-saved summary')
+        p.locator('.gpt-saved button').first.click()
+        assert p.get_by_text('Use this finished picture').is_visible()
+        assert not x.starts()
         p.locator('.vc-ov button',has_text='Close').last.click()
         print('PASS refresh and one reference',phone)
         png=base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=')

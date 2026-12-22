@@ -251,7 +251,7 @@ async function one(m){
     const files=JSON.parse(sessionStorage.getItem(draftKey)||"[]");
     x.looks.forEach((l,i)=>{const f=files[i]; if(f&&!l.job&&!l.cl&&!l.st&&f.file?.startsWith("data:image/")) Object.assign(l,f,{own:1});});
   }catch(e){}
-  const A=el(m.tr?"div":"details","rd-step"); const drawStory=()=>{ A.innerHTML=""; if(m.tr){ drawTrailer(); return; } const sm=el("summary"); sm.append(el("h2",null,"What happens, and where")); A.append(sm); const ol=el("ol"); shots(m,x).forEach(t=>ol.append(el("li",null,plain(t)))); A.append(ol, el("p","tiny","📍 "+cap(whereOf(m,x))+"."), el("p","tiny rd-mix","🎬 "+cap(opts(m,"time")[x.time])+" · "+opts(m,"light")[x.light]+" · filmed "+opts(m,"cam")[x.cam]+" · "+opts(m,"mood")[x.mood]+"."));
+  const A=el(m.tr?"div":"details","rd-step"); const drawStory=()=>{ A.innerHTML=""; if(m.tr){ drawTrailer(); return; } const sm=el("summary"); sm.append(el("h2",null,"4 · What happens and where")); A.append(sm); const ol=el("ol"); shots(m,x).forEach(t=>ol.append(el("li",null,plain(t)))); A.append(ol, el("p","tiny","📍 "+cap(whereOf(m,x))+"."), el("p","tiny rd-mix","🎬 "+cap(opts(m,"time")[x.time])+" · "+opts(m,"light")[x.light]+" · filmed "+opts(m,"cam")[x.cam]+" · "+opts(m,"mood")[x.mood]+"."));
   };
   // 🎬 Movie trailers: the whole story to read, with the words that will be on screen. Shuffling is free; the star and the product stay.
   const prodName=()=>((prods||[]).find(q=>q.id===x.pid)||{}).title||"";
@@ -265,11 +265,11 @@ async function one(m){
   // Works with or without a product: with one, the shots show it being used and end on the finished look.
   if(m.opt){ if(wantProd){ x.pid=wantProd; wantProd=""; save(); } const P=el("div","rd-step"); p.append(P); await drawTrProd(P,x,()=>{ save(); drawStory(); foot(); },"No product, just the look",m.best); if(!p.isConnected) return; drawStory(); }
   if(m.tr){ const P=el("div","rd-step"); p.append(P); await drawTrProd(P,x,()=>{ save(); drawStory(); foot(); }); if(!p.isConnected) return; drawStory(); } 
-  const L=el("div","rd-step"); p.append(L); const scenePanel=el("div","rd-step"); scenePanel.append(el("h2",null,"4 · Customize your scene")); p.append(scenePanel); if(m.tr) scenePanel.append(A); else {
+  const L=el("div","rd-step"); p.append(L); const scenePanel=el("div","rd-step"); if(m.tr) scenePanel.append(el("h2",null,"4 · Customize your scene")); p.append(scenePanel); if(m.tr) scenePanel.append(A); else {
     const shuffle=el("button","btn ghost tg-random","🎲 Mix it up");
     shuffle.type="button"; shuffle.dataset.lock="1";
     shuffle.onclick=()=>{ if(busy[key]) return; roll(m,x); seenMix(m,x); save(); drawStory(); A.open=true; foot(); };
-    scenePanel.append(shuffle,el("p","tiny","Free to mix. Change the setting, lighting and camera while keeping your character and outfit."),A);
+    A.open=true; scenePanel.append(A,shuffle,el("p","tiny","Mix the setting, lighting and camera for free. Your character and outfit stay the same."));
   } L.append(el("h2",null,"3 · Style "+star.name)); L.append(el("p","tiny","A look is already picked for this scene. Keep it, or choose another before previewing.")); const LG=el("div","rd-looks"); L.append(LG);
   // Complete My Look for this video. A new styling needs a new picture; the one already paid for stays in My Looks.
   const FB=el("div"), fk="ready:"+star.id+":"+m.id, kind=x.looks.length>1?"face":"worn"; L.append(FB);
@@ -308,7 +308,7 @@ async function one(m){
           (oimg?". Use the outfit reference for clothing only. Match the cut, fabric, print and details. Ignore the model’s face and body."+(l.parts===2?" Wear both pieces together.":""):"")+
           (l.color?" Override the clothing color with "+l.color+".":"")+(finish?" Styling: "+finish:"");
         const place=[whereOf(m,x),...["time","light","cam","mood"].map(k=>opts(m,k)[x[k]])].join(", ");
-        const got=await gptPic({showBeta,title:"Create "+star.name+"’s look in ChatGPT",who:star.name,after:"Filming still costs credits.",download:oimg,sheet:star.sheet_path,
+        const got=await gptPic({showBeta,title:"Create "+star.name+"’s look in ChatGPT",who:star.name,after:"",download:oimg,sheet:star.sheet_path,
           send:{character_id:star.id,words,place,outfitImage:oimg},
           prompt:"Make one realistic vertical 9:16 full-body photo. Use image 1 as "+star.name+"’s identity reference. Preserve face, body proportions and skin tone. "+(oimg?"Image 2 is the outfit reference. ":"")+"Dress "+star.name+" in "+words+". Scene: "+place+". No added text or watermarks." });
         if(!got || !here()) return; work("Bringing in your picture…"); drawLooks();
@@ -342,7 +342,7 @@ async function one(m){
       shelf:shelfOf(m,star), onPhoto:id=>{ fresh(l); l.own=1; l.cl=id; done(); }, onPick:q=>{ fresh(l); l.st=q; done(); }, onJob:j=>{ fresh(l); l.st={ t:"A look you already made", w:"" }; l.job=j.id; l.url=j.url; done(); } });
     C.scrollIntoView({behavior:"smooth",block:"start"}); };
   const todo=()=>x.looks.filter(l=>!l.url);
-  const foot=()=>{ if(!here()) return; F.innerHTML=""; const n=todo().length, need=todo().reduce((a,l)=>a+costOf(l),0), total=needIn(need)+filmIn(); const b=el("button","btn rd-go"); b.type="button";
+  const foot=()=>{ if(!here()) return; F.innerHTML=""; const n=todo().length, need=todo().reduce((a,l)=>a+costOf(l),0), total=needIn(need); const b=el("button","btn rd-go"); b.type="button";
     const st=busy[key], selectedProduct=m.product?prod?.title:(m.opt||m.tr)?prodName():"";
     review.replaceChildren(el("h2",null,"5 · Review your choices"));
     const line=(label,value,target)=>{
@@ -351,11 +351,18 @@ async function one(m){
       edit.onclick=()=>target.scrollIntoView({block:"center"});
       row.append(el("span",null,label+" · "+value),edit); review.append(row);
     };
-    const t=el("a","tg-review",star.name+" · "+m.t+" · "+(m.tr?"21":"15")+" seconds · Change template"); t.href="#ready"; review.append(t);
+    review.append(el("div","tg-review",star.name+" · "+m.t+" · "+(m.tr?"21":"15")+" seconds"));
     line("Character",star.name,cast);
     if(selectedProduct) line("Product",selectedProduct,p.querySelector(".rd-prod")||cast);
     x.looks.forEach((l,i)=>line("Look "+(i+1),lookText(m,x,i,star)+(l.color?" · "+l.color:""),LG.children[i]||L));
     line("Scene",[whereOf(m,x),...["time","light","cam","mood"].map(k=>opts(m,k)[x[k]])].join(" · "),scenePanel);
+    if(!st&&!made){
+      const change=el("details","tg-change"), leave=el("a","btn ghost","Go to templates");
+      leave.href="#ready";
+      change.append(el("summary",null,"Changed your mind? Choose another template"),
+        el("p","tiny","This opens the template gallery in this tab. Your scene and outfit stay with this template and character. They won’t carry over to a different template. Keep this tab open to retain uploaded clothes."),leave);
+      review.append(change);
+    }
     let methods;
     if(!st&&(!m.product||prod)&&!x.looks.some(l=>l.hold)&&(!made||n)){
       review.append(el("h2",null,n?"6 · How would you like to create your picture?":"6 · Approve your look"));
@@ -371,7 +378,7 @@ async function one(m){
         };
         chat.type=beta.type="button";
         chat.onclick=()=>openChat(false); beta.onclick=()=>openChat(true);
-        methods.append(chat,el("p","tiny","Guided steps · No studio picture credits. ChatGPT limits apply. Filming costs about "+filmCost()+"."),beta);
+        methods.append(chat,el("p","tiny","Free with available ChatGPT image generations. ChatGPT limits apply."),beta);
         review.append(methods);
       }else if(!n){
         const pics=el("div","rd-row");
@@ -382,15 +389,15 @@ async function one(m){
     }
     if(!st && m.product && !prod){ b.textContent="📦 Add my product"; b.onclick=()=>{ backTo.set(location.hash,m.t); location.hash="#myproducts"; }; if(prods&&prods.length){ b.textContent="Pick your product above"; b.disabled=true; } F.append(b); return; }
     if(!st && !kieKeyGet()){ b.textContent=n?"Create here · Connect my picture key":"🔑 Connect my picture key"; b.onclick=()=>keysOpen(()=>{ keysState(); balAt=0; bal().then(foot); foot(); },"kie"); (methods||F).prepend(b, el("p","tiny","Connect once to create here. You’ll also need your key to film.")); return; }
-    if(st){ b.disabled=true; b.textContent=st; F.append(b, el("p","tiny",/film/i.test(st)?"This takes about 3 to 6 minutes. You can leave this page. It will be waiting in Recently created and My creations.":"About a minute.")); return; }
+    if(st){ b.disabled=true; b.textContent=st; F.append(b, el("p","tiny",/film/i.test(st)?"This takes about 3 to 6 minutes. You can leave this page. It will be waiting in Recently created and My creations.":/Bringing in/.test(st)?"Saving your finished picture for review. Nothing is being filmed.":"About a minute.")); return; }
     if(x.looks.some(l=>l.hold)){ b.textContent="↻ Get my look back"; b.onclick=regain; F.append(b, el("p","tiny","We couldn't load your look just now. It's kept, and getting it back doesn't cost anything.")); return; }
     if(made && m.tr && !n){ const v=made.tr, q=el("div","rd-row2"), g=el("button","btn ghost","🎬 Film another trailer · about "+filmCost()); g.type="button"; g.onclick=()=>film(); b.dataset.save="1"; if(v){ b.textContent="⬇ Save my trailer"; b.onclick=()=>saveFile(v.key, async()=>v.url, v.title, true, b); q.append(g); } else { b.disabled=!made.stopped; b.textContent=made.stopped?"⬇ Save it without the words":"🎬 Adding the words and sound…"; const rw=made; b.onclick=()=>saveFile("ready:"+rw.shoot_id, async()=>rw.url, m.t, true, b); } F.append(b); if(v) F.append(q); return; }
     if(made && !n){ const q=el("div","rd-row2"), g=el("button","btn ghost","🎬 Film a new version · about "+filmCost()), r=made; g.type="button"; g.onclick=()=>{ roll(m,x); save(); drawStory(); film(); }; b.textContent="⬇ Save my video"; b.dataset.save="1"; b.onclick=()=>saveFile("ready:"+r.shoot_id, async()=>r.url, m.t, true, b); q.append(g); F.append(b,q); return; }
     if(n){ b.textContent="Create here · about "+cents(need); b.onclick=()=>looks(); } else { b.textContent="🎬 Film it · about "+filmCost(); b.onclick=()=>film(); }
 
     if(methods) methods.prepend(b,el("p","tiny","Preview "+(n>1?n+" looks":"your look")+" before filming. You’ll confirm the cost first.")); else F.append(b);
-    const low=credits!=null && credits<(n?total:filmIn()), msg=el("p","tiny"); msg.textContent=n?"Preview and filming together cost about "+costTxt(total)+".":"Love the look? Film it."; if(credits!=null) msg.textContent+=" You have "+Math.floor(credits).toLocaleString()+" credits."; F.append(msg);
-    if(low){ const w=el("p","rd-low"); w.append("You need about "+Math.ceil((n?total:filmIn())-credits)+" more credits to finish this video. "); const r=el("span","rd-row2"), a=el("a","btn","Add credits →"), ck=el("button","btn ghost","I added them"); a.href="https://kie.ai"; a.target="_blank"; a.rel="noopener noreferrer"; if(crOn()){ a.removeAttribute("target"); a.href="#"; a.onclick=ev=>{ ev.preventDefault(); walOpen(); }; } ck.type="button"; ck.onclick=()=>{ balAt=0; ck.textContent="Checking…"; bal().then(foot); }; r.append(a,ck); w.append(r); F.append(w); if(!n) b.disabled=true; }
+    const low=credits!=null && credits<(n?total:filmIn()), msg=el("p","tiny"); msg.textContent=n?"":"Love the look? Film it."; if(credits!=null) msg.textContent+=" You have "+Math.floor(credits).toLocaleString()+" credits."; F.append(msg);
+    if(low){ const w=el("p","rd-low"); w.append("You need about "+Math.ceil((n?total:filmIn())-credits)+(n?" more credits to create here. ":" more credits to film. ")); const r=el("span","rd-row2"), a=el("a","btn","Add credits →"), ck=el("button","btn ghost","I added them"); a.href="https://kie.ai"; a.target="_blank"; a.rel="noopener noreferrer"; if(crOn()){ a.removeAttribute("target"); a.href="#"; a.onclick=ev=>{ ev.preventDefault(); walOpen(); }; } ck.type="button"; ck.onclick=()=>{ balAt=0; ck.textContent="Checking…"; bal().then(foot); }; r.append(a,ck); w.append(r); F.append(w); if(!n) b.disabled=true; }
   };
   const lock=()=>p.querySelectorAll("button[data-lock],.cp-btn").forEach(b=>b.disabled=!!busy[key]);
   // She may leave and come back while it works. Then this page was drawn again, so the new one is told.

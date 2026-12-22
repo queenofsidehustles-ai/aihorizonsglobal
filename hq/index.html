@@ -2282,7 +2282,7 @@ const finLoad=()=>finP||(finP=addJs("ready/finish.js").catch(()=>{ finP=null; th
 // Its box on Make pictures. If it can't load, the page works as before.
 function finBox(host,o){ finLoad().then(()=>{ if(host.isConnected) FIN.panel(host,o); },()=>{}); }
 const finSend=async(c,key)=>window.FIN?FIN.send(c,key,"photo"):{};
-const readyAdd=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.async=false; t.src=f+"?v=20261222choices8"; t.onload=ok; t.onerror=no; document.head.append(t); });
+const readyAdd=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.async=false; t.src=f+"?v=20261222review9"; t.onload=ok; t.onerror=no; document.head.append(t); });
 function readyLoad(){
   // Download together, execute in dependency order.
   if(!readyP) readyP=Promise.all([finLoad(),...["data","trailers","trailer","closet","looks","sketch","stylist","ready"].map(name=>readyAdd("ready/"+name+".js"))]);
@@ -3576,17 +3576,28 @@ function gptPic(o){ return new Promise(done=>{
   const og=el("a","btn ghost","Open ChatGPT ↗"); og.href="https://chatgpt.com/"; og.target="_blank"; og.rel="noopener noreferrer";
   r1.append(cp, og); manual.append(r1);
   box.append(el("p","tiny cb-l","Step 3 · Bring back one finished picture"));
-  box.append(el("p","tiny","Connected the Dream Cast plugin? Say \"Save it to Dream Cast\" in ChatGPT, then pick it below. Or download it from ChatGPT and upload it."));
+  box.append(el("p","tiny","Upload the finished picture of your character wearing the outfit. This is the picture you’ll review before filming."));
   const up=el("label","btn","📥 Upload my ChatGPT picture"), fi=el("input"); fi.type="file"; fi.accept="image/*"; fi.hidden=true; up.append(fi);
   fi.onchange=async()=>{ const f=fi.files&&fi.files[0]; if(!f) return; up.classList.add("busy"); try{ end({ image: await gptShrink(f) }); }catch(e){ toast("Couldn't read that picture. Try another one."); } };
-  box.append(up);
-  const grid=el("div"); grid.style.cssText="display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px;margin-top:10px"; box.append(el("p","tiny","Or pick one already in My creations:"), grid);
-  (async()=>{ try{ const { data } = await sb.from("shoot_list").select("id,title,picture_path,created_at").order("created_at",{ascending:false}).limit(40);
-      const rows=(data||[]).filter(x=>x.picture_path).slice(0,12); if(!rows.length){ grid.append(el("p","tiny","Nothing yet.")); return; }
+  const returns=el("div","gpt-return"), saved=el("details","gpt-saved");
+  saved.append(el("summary",null,"Already saved it to My Creations?"),
+    el("p","tiny","Recent pictures only. Select a finished picture to preview it. This won’t change your outfit choice."));
+  returns.append(up,saved); box.append(returns);
+  const grid=el("div"); grid.style.cssText="display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px;margin-top:10px"; const preview=el("div"); saved.append(grid,preview);
+  saved.ontoggle=async()=>{ if(!saved.open||grid.childNodes.length) return;
+    grid.append(el("p","tiny","Loading…"));
+    try{ const { data,error } = await sb.from("shoot_list").select("id,title,picture_path,created_at").order("created_at",{ascending:false}).limit(40);
+      grid.replaceChildren(); if(error) throw error; const rows=(data||[]).filter(x=>x.picture_path).slice(0,12); if(!rows.length){ grid.append(el("p","tiny","Nothing yet.")); return; }
       const u = await Promise.all(rows.map(x=>sb.storage.from("scene-pictures").createSignedUrl(x.picture_path,3600).then(r=>r&&r.data||{}).catch(()=>({}))));
       rows.forEach((x,i)=>{ const b=el("button"); b.type="button"; b.title=x.title||"My picture"; b.style.cssText="padding:0;border:2px solid transparent;border-radius:10px;overflow:hidden;aspect-ratio:3/4;background:#eee;cursor:pointer";
-        const im=el("img"); im.src=(u&&u[i]&&u[i].signedUrl)||""; im.alt=x.title||""; im.style.cssText="width:100%;height:100%;object-fit:cover;display:block"; b.append(im); b.onclick=()=>end({ shoot_id:x.id }); grid.append(b); });
-    }catch(e){ grid.append(el("p","tiny","Couldn't load My creations. Upload it instead.")); } })();
+        const im=el("img"); im.src=(u&&u[i]&&u[i].signedUrl)||""; im.alt=x.title||""; im.style.cssText="width:100%;height:100%;object-fit:cover;display:block"; b.append(im); b.onclick=()=>{
+          const pic=im.cloneNode(); pic.style.cssText="display:block;max-height:240px;max-width:100%;margin:10px auto";
+          const use=el("button","btn","Use this finished picture"); use.type="button";
+          use.onclick=()=>end({shoot_id:x.id});
+          preview.replaceChildren(pic,el("p","tiny","This exact picture will be used for filming. Your selected outfit won’t be added to it."),use);
+          use.focus();
+        }; grid.append(b); });
+    }catch(e){ grid.replaceChildren(el("p","tiny","Couldn't load My Creations. Upload the finished picture instead.")); } };
   const cl=el("button","btn ghost","Close"); cl.type="button"; cl.style.marginTop="12px"; cl.onclick=()=>end(null); box.append(cl);
 }); }
 window.gptPic=gptPic; window.gptImport=gptImport;
@@ -8332,6 +8343,10 @@ body:has(.vc-ov) :is(#dmRing,#dmHint){display:none!important}
 .gpt-guided{border-color:var(--neon)}
 .gpt-guided>summary,.gpt-beta>summary{font-weight:700;cursor:pointer;padding:5px 0}
 .gpt-beta>summary{font-size:14px}
+.tg-change{margin:14px 0}.tg-change summary,.gpt-saved summary{cursor:pointer;font-weight:600;line-height:1.45;padding:6px 0}
+.vc-box .gpt-return{display:grid;gap:18px;margin:14px 0;min-width:0}
+.vc-box .gpt-return>label.btn{display:flex;align-items:center;justify-content:center;position:static;margin:0;line-height:1.4;white-space:normal;height:auto}
+.gpt-saved{min-width:0;padding-top:10px;border-top:1px solid var(--line)}
 .gpt-files img{height:78px;width:62px;object-fit:contain;background:#fff;border-radius:6px}
 .gpt-files a{display:inline-flex;gap:6px;align-items:center;white-space:normal}
 </style>
