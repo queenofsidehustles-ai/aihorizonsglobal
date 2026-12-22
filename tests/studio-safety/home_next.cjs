@@ -34,10 +34,26 @@ t('newest unfinished wins',pick({series:[S(3)],chars:[A,B(1)]}).title,'Bead Test
 t('dismissed: the next one shows',pick({series:[S(3)],chars:[A,B(1)],hidden:{'char:b':Date.parse(ago(1))}}).title,'Gate');
 t('worked on again after hiding: it comes back',pick({chars:[A,B(0,{updated_at:ago(0,1)})],hidden:{'char:b':Date.parse(ago(1))}}).title,'Bead Test');
 const T=o=>({c:'a',n:'Ama',m:'coffee-run',t:'Coffee Run',at:Date.parse(ago(1)),look:'need',done:false,...o});
-t('Tap & Go look in progress',pick({tap:T()}).title,'Ama · Coffee Run'); t('Tap & Go already filmed',pick({tap:T({done:true})}).id!=='continue',true); t('Tap & Go look being made',pick({tap:T({look:'making'})}).id,'busy');
+t('Tap & Go look in progress',pick({tap:T()}).title,'Ama · Coffee Run'); t('Tap & Go already filmed',pick({tap:T({done:true})}).id!=='continue',true); t('Tap & Go look being made',pick({tap:T({look:'making',at:NOW-6e4,started:NOW-3*6e4})}).id,'busy');
+t('Tap & Go look marked making for hours: check it, not "being made"',[pick({tap:T({look:'making'})}).id,pick({tap:T({look:'making'})}).btn],['continue','Check my look →']);
+t('Tap & Go look: the real start time decides, not the last time she opened it',pick({tap:T({look:'making',at:NOW-6e4,started:NOW-3*36e5})}).id,'continue');
 const P={mode:'ugc',id:'p1',star:'a',label:'Cherry gloss',at:Date.parse(ago(1))};
 t('product draft',[pick({plan:P}).id,pick({plan:P}).title],['plan','Product video · Cherry gloss']); t('an old draft with no date is not pushed',pick({plan:{...P,at:undefined}}).id!=='plan',true);
-t('draft whose video was finished since',pick({plan:P,plans:[{ref:'talk-1',title:'Talking ad · Ama',character_id:'a',video_path:'v',created_at:ago(0,2)}]}).id!=='plan',true);
+const H1='11111111-aaaa-4aaa-8aaa-111111111111', H2='22222222-bbbb-4bbb-8bbb-222222222222', ad=(ref,h,m=0)=>({ref,title:'Talking ad · Ama',character_id:'a',video_path:'v',created_at:ago(0,h,m)}), hero=(id,h,m=0,o={})=>pic(id,0,{title:'Talking ad · hero picture',category:'UGC Brief',video_path:'v',created_at:ago(0,h,m),...o});
+t('draft finished: its own joined video is there',pick({plan:{...P,hero:H1},plans:[ad('talk-1-'+H1,2)]}).id!=='plan',true);
+t('draft finished: its own single take is there',pick({plan:{...P,hero:H1,single:true},shoots:[hero(H1,2)]}).id!=='plan',true);
+t('draft finished: its own multi-shot video is there',pick({plan:{...P,whole:'ugc-5'},wholes:[{status:'joined',ref:'ugc-5',updated_at:ago(0,2)}]}).id!=='plan',true);
+t('another product video, same character: the draft stays',pick({plan:{...P,hero:H1},plans:[ad('talk-1-'+H2,2)],shoots:[hero(H2,2,5)]}).id,'plan');
+t('an older video with no id: the draft stays',pick({plan:{...P,hero:H1},plans:[ad('talk-1',2)]}).id,'plan');
+t('a multi-shot video of another project: the draft stays',pick({plan:{...P,whole:'ugc-5'},wholes:[{status:'joined',ref:'ugc-6',updated_at:ago(0,2)}]}).id,'plan');
+t('the talking take is filmed but the ad is not joined yet: the draft stays',pick({plan:{...P,hero:H1,single:false},shoots:[hero(H1,2)]}).id,'plan');
+// two different videos close together are two creations
+t('two joined ads 10 minutes apart count as two',pick({shoots:[hero(H1,2,12),hero(H2,2,2)],plans:[ad('talk-1-'+H1,2,10),ad('talk-2-'+H2,2)]}).made,2);
+t('two single-take ads 10 minutes apart count as two',pick({shoots:[hero(H1,2,10),hero(H2,2)]}).made,2);
+t('a joined ad and a separate single take count as two',pick({shoots:[hero(H1,2,12),hero(H2,2,5)],plans:[ad('talk-1-'+H1,2)]}).made,2);
+t('two older joined ads with no ids still count as two',pick({shoots:[hero(H1,2,12),hero(H2,2,2)],plans:[ad('talk-1',2,10),ad('talk-2',2)]}).made,2);
+t('two podcasts from two pictures count as two',pick({shoots:[hero(H1,2,12,{title:'P',category:'Podcast reel'}),hero(H2,2,2,{title:'Q',category:'Podcast reel'})],plans:[{...ad('podcast-1-'+H1,2,10),title:'Podcast reel'},{...ad('podcast-2-'+H2,2),title:'Podcast reel'}]}).made,2);
+t('a five-shot product video is one creation, not six',pick({shoots:[1,2,3,4,5].map(i=>hero('w'+i,2,i,{title:'UGC: shot '+i})),wholes:[{status:'joined',ref:'ugc-5',parts:['w1','w2','w3','w4','w5'],updated_at:ago(0,2)}],plans:[{ref:'viral-9',title:'UGC: demo · Ama',character_id:'a',video_path:'v',created_at:ago(0,2)}]}).made,1);
 t('draft for a deleted character',pick({plan:{...P,star:'zz'}}).id!=='plan',true);
 // progress, without judging her
 t('no character: create or bring one in',[pick({chars:[]}).id,!!pick({chars:[]}).alt],['character',true]);

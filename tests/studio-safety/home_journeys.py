@@ -61,7 +61,18 @@ with sync_playwright() as pw:
         # finish it for real: the draft state clears only when the record is there
         x.p.locator('#homeGo').click(); x.p.wait_for_timeout(1200); r=x.ev("(async()=>{ const k=projectSlot(), had=!!localStorage.getItem(k); const no=await clipSaved('nope'); projectDone('ugc',ugc); saveProductDraft(); const gone=!localStorage.getItem(k), kept=!!readDraft('p1'), done=ugc.done; ugc.done=false; saveProductDraft(); const back=!!lastProject()&&!!lastProject().at; return {had,no,gone,kept,done,back} })()")
         ok(T+'finished: draft stops being offered, its plan is kept, a new change brings it back',r==dict(had=True,no=False,gone=True,kept=True,done=True,back=True),r); end(x,'product draft',False)
-        x=M(b,phone,db(my_products=[prod],video_plans=[dict(AD,created_at=ago(m=20),updated_at=ago(m=20))]),ls={**OFF,'dc_last_plan_v1_u1':draft(ms(h=1))}); ok(T+'draft finished on another device: not offered','Continue product video' not in card(x),card(x)); end(x,'draft done elsewhere',False)
+        # finished is decided by the project's own picture, through the page's real save and draft records
+        HA,HB='aaaaaaaa-1111-4111-8111-111111111111','bbbbbbbb-2222-4222-8222-222222222222'
+        mine={**OFF,'dc_last_plan_v1_u1':draft(ms(h=1)),json.dumps(['product-video-v1','u1','c1','p1'],separators=(',',':')):json.dumps(dict(pid='p1',pname='Perfume',photo='ph',plan=dict(talk='pieces'),hero=dict(shoot_id=HA)))}
+        heroes=[pic(HA,0,title='Talking ad · hero picture',category='UGC Brief',video_path='vv',created_at=ago(m=50)),pic(HB,0,title='Talking ad · hero picture',category='UGC Brief',video_path='vv',created_at=ago(m=30))]
+        x=M(b,phone,db(my_products=[prod],shoot_list=heroes),ls=mine)
+        save="async h=>{ await reelSave({url:'data:video/mp4;base64,AAAA',ext:'mp4'},'Talking ad · Ama','talk','c1',h); location.hash='#cast'; await new Promise(r=>setTimeout(r,300)); location.hash='#home'; await new Promise(r=>setTimeout(r,900)); return homeRec.made }"
+        n=x.p.evaluate(save,HB); ok(T+'another product video finished, same character: the draft is still offered','Continue product video' in card(x),card(x)); ok(T+'saved with its own picture id',x.ev("DB.video_plans[0].ref").endswith(HB))
+        n=x.p.evaluate(save,HA); ok(T+'its own video finished: no longer offered','Continue product video' not in card(x),card(x)); ok(T+'two ads minutes apart count as two',n==2,n); end(x,'project ids',False)
+        stale=dict(id='jl',user_id='u1',character_id='c1',mode='outfit',status='working',created_at=ago(h=3),updated_at=ago(h=3),made_at=None,shoot_id=None,changes=None,source_path=None,result_path=None)
+        look=lambda at:{**OFF,'dc_last_u1':json.dumps(dict(c='c1',n='Ama',m='coffee-run',t='Coffee Run',at=at)),'dc_ready_u1_c1_coffee-run':json.dumps(dict(looks=[dict(job='jl')]))}
+        x=M(b,phone,db(make_jobs=[stale]),ls=look(ms())); ok(T+'Tap & Go look stuck for 3 hours, opened just now: not called being made',"it's being made" not in card(x).lower() and 'Coffee Run' in card(x),card(x)); end(x,'stale look',False)
+        x=M(b,phone,db(make_jobs=[dict(stale,created_at=ago(m=2),updated_at=ago(m=2))]),ls=look(ms())); ok(T+'Tap & Go look started 2 minutes ago: being made',"It's being made" in card(x),card(x)); end(x,'live look',False)
         x=M(b,phone,db(shoot_list=[tap('v1',3)]),ls={**OFF,'dc_last_plan_v1_u1':draft(None)}); ok(T+'old draft with no date: not pushed','Continue' not in card(x),card(x)); end(x,'undated draft',False)
         # ---- returning members
         half=lambda d:C('c2','Bead Test',status='draft',sheet_path=None,face_path='f',updated_at=ago(d),created_at=ago(d))

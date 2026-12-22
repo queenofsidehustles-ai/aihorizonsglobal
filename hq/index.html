@@ -2014,7 +2014,7 @@ body.lite .cb .tiny{font-size:13px}
 
 <div class="toast" id="toast" hidden role="status"></div>
 
-<script src="home-next.js?v=20261222home1"></script>
+<script src="home-next.js?v=20261222home2"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
 <script>
 // Members' addresses use the live database. Any other address is the test site and uses its own separate test database.
@@ -2288,7 +2288,7 @@ const finLoad=()=>finP||(finP=addJs("ready/finish.js").catch(()=>{ finP=null; th
 // Its box on Make pictures. If it can't load, the page works as before.
 function finBox(host,o){ finLoad().then(()=>{ if(host.isConnected) FIN.panel(host,o); },()=>{}); }
 const finSend=async(c,key)=>window.FIN?FIN.send(c,key,"photo"):{};
-const readyAdd=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.async=false; t.src=f+"?v=20261222home1"; t.onload=ok; t.onerror=no; document.head.append(t); });
+const readyAdd=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.async=false; t.src=f+"?v=20261222home2"; t.onload=ok; t.onerror=no; document.head.append(t); });
 function readyLoad(){
   // Download together, execute in dependency order.
   if(!readyP) readyP=Promise.all([finLoad(),...["data","trailers","trailer","closet","looks","sketch","stylist","ready"].map(name=>readyAdd("ready/"+name+".js"))]);
@@ -5682,7 +5682,7 @@ function ugcTalkDraw(box,ugc){
       try{ const rr=await vdJoin(got.map(g=>g.url), t=>{ fs.textContent=t; });
         reelShow(fbox,rr,"Talking ad"); productNext(fbox); fs.textContent="Saving it to My creations…";
         // "Saved" is only said once the file and its record are both in.
-        try{ await reelSave(rr,"Talking ad · "+scWho.name,"talk",scWho.id); fs.textContent="✓ Joined and saved in My creations, under Finished videos."; projectDone("ugc",ugc); toast("Your talking ad is ready 🎬"); }
+        try{ await reelSave(rr,"Talking ad · "+scWho.name,"talk",scWho.id,ugc.hero&&ugc.hero.shoot_id); fs.textContent="✓ Joined and saved in My creations, under Finished videos."; projectDone("ugc",ugc); toast("Your talking ad is ready 🎬"); }
         catch(e){ console.log(e); fs.textContent="Your video is ready, but it didn't save to My creations. Tap Save video to keep it."; } }
       catch(e){ console.log(e); fs.textContent="The 3 clips are saved in My creations, but joining didn't work in this browser. Open Dream Cast Studio in Google Chrome on a computer to join them."; }
       fb.disabled=false; };
@@ -5693,8 +5693,9 @@ function ugcTalkDraw(box,ugc){
   box.append(w);
 }
 // Finished video: joined in her browser, saved in My creations under Finished videos.
-async function reelSave(rr, title, tag, cid){ const blob=await fetch(rr.url).then(q=>q.blob()), id=Date.now(), path=me.id+"/reels/"+tag+"-"+id+"."+rr.ext, up=await sb.storage.from(EP_BUCKET).upload(path, blob, { contentType: blob.type||"video/mp4" }); if(up.error) throw up.error;
-  const ins=await sb.from("video_plans").insert({ user_id:me.id, kind:"reel", ref:tag+"-"+id, title:title.slice(0,200), character_id:cid, packet:"", filmed:true, video_path:path }); if(ins&&ins.error) throw ins.error; }
+// from: the picture it was filmed from. Kept at the end of ref, so Home can tell which project this video finishes.
+async function reelSave(rr, title, tag, cid, from){ const blob=await fetch(rr.url).then(q=>q.blob()), id=Date.now(), path=me.id+"/reels/"+tag+"-"+id+"."+rr.ext, up=await sb.storage.from(EP_BUCKET).upload(path, blob, { contentType: blob.type||"video/mp4" }); if(up.error) throw up.error;
+  const ins=await sb.from("video_plans").insert({ user_id:me.id, kind:"reel", ref:tag+"-"+id+(from?"-"+from:""), title:title.slice(0,200), character_id:cid, packet:"", filmed:true, video_path:path }); if(ins&&ins.error) throw ins.error; }
 const reelShow=(host,rr,name)=>{ const v=el("video"); v.controls=true; v.playsInline=true; v.src=rr.url; v.style.cssText="max-width:min(100%,300px);border-radius:14px;display:block;margin-top:8px;background:#000"; const s=el("button","btn ghost","⬇ Save video"); s.type="button"; s.style.marginTop="8px"; s.onclick=()=>saveFile("reel:"+rr.url, async()=>rr.url, name, true, s); host.append(v,s); };
 // Clips that worked are remembered for this visit, so a second tap only films (and pays for) what's missing.
 const clipKeep={}, clipKey=b=>JSON.stringify([b.shoot_id,b.engine,b.seconds,b.motion,b.talk||null]);
@@ -5708,7 +5709,7 @@ async function ugcShowFilm(host, fs, take, P, shows){ const star=scWho, draft=ug
   const got=await filmMany(bodies,"Film the talking take and 2 close-ups, then put them together",clipCents,star.name,t=>{ fs.textContent=t; }); if(!got) return;
   if(got.some(u=>!u)){ fs.textContent="One clip didn't finish. The ones that worked are kept, so tap Film it again and only the missing one is filmed."; return; }
   let rr; try{ rr=await vdJoin([got[0]], t=>{ fs.textContent=t; }, { over:[{ url:got[1], at:4, dur:3.4 },{ url:got[2], at:8.6, dur:3.4 }] }); }catch(e){ console.log(e); fs.textContent="Your clips are saved in My creations, but putting them together didn't work in this browser. Open Dream Cast Studio in Google Chrome on a computer and tap Film it again. You won't pay again for clips that worked if you stay on this page."; return; }
-  reelShow(host,rr,"Talk and show"); productNext(host); try{ fs.textContent="Saving it to My creations…"; await reelSave(rr,"Talk + show · "+star.name,"show",star.id); fs.textContent="✓ Saved in My creations, under Finished videos."; projectDone("ugc",draft); toast("Your video is ready 🎬"); }catch(e){ console.log(e); fs.textContent="Your video is ready, but it didn't save to My creations. Tap Save video to keep it."; } }
+  reelShow(host,rr,"Talk and show"); productNext(host); try{ fs.textContent="Saving it to My creations…"; await reelSave(rr,"Talk + show · "+star.name,"show",star.id,take.shoot_id); fs.textContent="✓ Saved in My creations, under Finished videos."; projectDone("ugc",draft); toast("Your video is ready 🎬"); }catch(e){ console.log(e); fs.textContent="Your video is ready, but it didn't save to My creations. Tap Save video to keep it."; } }
 function ugcPlanDraw(box,ugc){
   const P=ugc.plan, w=el("div","sb-card"); w.id="ugcPlan"; w.style.marginTop="14px";
   w.append(el("h3",null,"Your shot list · "+(P.format||"UGC video")));
@@ -7514,14 +7515,18 @@ async function homeFactsGet(uid){
     get(T("story_series","id,title,status,episodes,choices,updated_at").order("updated_at",{ascending:false}).limit(30)),
     get(T("story_scenes","series_id,updated_at").gt("updated_at",since).order("updated_at",{ascending:false}).limit(200)),
     get(T("story_jobs","id,series_id,kind,status,created_at,updated_at").in("status",["starting","working","made"]).order("created_at",{ascending:false}).limit(20)),
-    get(T("viral_wholes","id,title,status,step_at,updated_at").in("status",["pictures","clips"]).limit(10))]);
+    get(T("viral_wholes","id,title,status,video_ref,scenes,step_at,updated_at").order("updated_at",{ascending:false}).limit(20))]);
+  if(wholes) wholes.forEach(w=>{ w.ref=w.video_ref||""; w.parts=(w.scenes||[]).map(q=>q.shoot_id).filter(Boolean); delete w.scenes; });
   if(chars) chars.forEach(c=>{ const p=pendOf(c); c.man=isMan(c.lock||""); c.toon=isToon(c.lock); c.started=!!(p||c.face_path); const j=p&&(pendRows[c.id]||[]).find(x=>x.id===p.job); c.startedAt=j&&j.created_at; });
   // Her Tap & Go look lives on this device. The records say how far it really got.
   let tap=null; const last=local("dc_last_"+uid), lc=last&&(chars||[]).find(c=>c.id===last.c&&c.sheet_path&&!isToon(c.lock));
   if(last&&lc){ const mix=local("dc_ready_"+uid+"_"+last.c+"_"+last.m)||{}, outfit=(lc.man?"His":"Her")+" outfit", look=await homeLook(last,uid);
-    tap={ ...last, look, done:!!mix.filmed || (jobs||[]).some(j=>j.mode==="ready"&&j.status==="done"&&j.character_id===last.c&&j.changes===last.m&&Date.parse(j.updated_at)>last.at),
+    const ids=(mix.looks||[]).map(l=>l.job).filter(Boolean), started=(jobs||[]).filter(j=>j.status==="working"&&ids.includes(j.id)).map(j=>Date.parse(j.created_at)).sort((a,b)=>b-a)[0];
+    tap={ ...last, look, started, done:!!mix.filmed || (jobs||[]).some(j=>j.mode==="ready"&&j.status==="done"&&j.character_id===last.c&&j.changes===last.m&&Date.parse(j.updated_at)>last.at),
       say:{ hold:outfit+" is kept, but we can't show it just now. One tap gets it back, at no cost.", need:"You started this one. Next, make the outfit.", ready:outfit+" is ready. You can film it, or change anything first." }[look], btn:{ hold:"Get my look back →", need:"Finish my video →", ready:"Continue my video →" }[look] }; }
-  const plan=lastProject();
+  // What would finish this draft: a video filmed from its own picture, or its own multi-shot video.
+  let plan=lastProject(); if(plan){ const d=plan.mode==="ugc"?local(draftKey(plan.id,plan.star)):null, P=d?d.plan:plan.draft&&plan.draft.plan;
+    plan={ ...plan, hero:d?d.hero&&d.hero.shoot_id:plan.picture&&plan.picture.shoot_id, single:!!P&&(d?!!P.talk&&!/^(show|pieces)$/.test(P.talk):(P.takes||[]).length===1), whole:d&&d.whole||"" }; }
   return { chars, shoots, plans, jobs, products, series, scenes, storyJobs, wholes, tap, plan:plan&&["ugc","podcast"].includes(plan.mode)?plan:null, goal:await goal, hidden:local("dc_home_hide_"+uid)||{} };
 }
 // Where each answer leads. Nothing here starts a picture or a video, or spends anything.

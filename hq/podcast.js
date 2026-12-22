@@ -95,7 +95,7 @@ function planDraw(box,{ star, ready, man, she, her }){
         done.innerHTML=""; const name="Podcast reel · "+star.name;
         if(got.length===1){ reelShow(done,{ url:got[0] },name); fs.textContent="✓ Saved in My creations, on the podcast picture's card."; toast("Your podcast reel is ready 🎙️"); if(await clipSaved(pod.hero&&pod.hero.shoot_id)) projectDone("podcast",pod); return; }
         let rr; try{ rr=await vdJoin(got,t=>{ fs.textContent=t; },{ punch:true }); }catch(e){ console.log(e); fs.textContent="Your takes are saved in My creations, but joining didn't work in this browser. Open Dream Cast Studio in Google Chrome on a computer to join them."; return; }
-        reelShow(done,rr,name); fs.textContent="Saving it to My creations…"; try{ await reelSave(rr,name+" · "+P.title,"podcast",star.id); fs.textContent="✓ Saved in My creations, under Finished videos."; projectDone("podcast",pod); toast("Your podcast reel is ready 🎙️"); }catch(e){ console.log(e); fs.textContent="Your reel is ready, but it didn't save to My creations. Tap Save video to keep it."; }
+        reelShow(done,rr,name); fs.textContent="Saving it to My creations…"; try{ await reelSave(rr,name+" · "+P.title,"podcast",star.id,B[0].shoot_id); fs.textContent="✓ Saved in My creations, under Finished videos."; projectDone("podcast",pod); toast("Your podcast reel is ready 🎙️"); }catch(e){ console.log(e); fs.textContent="Your reel is ready, but it didn't save to My creations. Tap Save video to keep it."; }
       } finally { free(); } };
     fbox.append(b,fs,el("p","tiny",(B.length>1?"Each take is filmed on its own, so the voice can change a little between them. One take sounds the most even. ":"")+"Turn on the AI label when you post.")); };
   heroDraw(); filmDraw();

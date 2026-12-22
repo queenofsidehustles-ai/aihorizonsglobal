@@ -13,18 +13,26 @@ const isMade=r=>!!r.video_path || (!!r.picture_path && !isUpload(r));           
 const PRODUCT=/^(UGC Brief|Product Videos|ASMR Videos)$/i, PIECE=/^(Talk \+ show · |Talking ad · hero picture)/;
 function shootKind(r){ const c=r.category||""; return c==="Ready-made videos"?"tap":PRODUCT.test(c)?"product":c==="Podcast reel"?"podcast":"scene"; }
 function planKind(p){ const ref=p.ref||"", name=p.title||""; return /^podcast-/.test(ref)?"podcast":/^(talk|show)-/.test(ref)||/^(UGC:|Talking ad|Talk \+ show)/.test(name)?"product":"scene"; }
+// Which starting picture a joined ad or podcast was filmed from. The save writes its id at the end of ref (reelSave in index.html).
+const madeFrom=p=>((p.ref||"").match(/^(?:talk|show|podcast)-\d+-([0-9a-z][0-9a-z-]{5,})$/i)||[])[1]||"";
 function finished(f){
-  const out=[], when={};
+  const out=[], when={}, parts=new Set((f.wholes||[]).flatMap(w=>w.parts||[]));
   (f.jobs||[]).forEach(j=>{ if(j.status==="done" && j.shoot_id && /^(move|ready|scene)$/.test(j.mode)) when[j.shoot_id]=Math.max(when[j.shoot_id]||0, t(j.updated_at)); });
   (f.shoots||[]).forEach(r=>{ if(!isMade(r)) return; const kind=shootKind(r), title=r.title||"";
+    if(parts.has(r.id)) return;                                                  // one shot of a longer video, which is counted when it's joined
     if(/^Talk \+ show · /.test(title)) return;                                  // a close-up is one part of an ad
     if(!r.video_path && (kind==="podcast" || PIECE.test(title))) return;        // the picture an ad or a podcast starts from
-    out.push({ kind, at:Math.max(t(r.created_at), when[r.id]||0), who:r.character_id||null, video:!!r.video_path }); });
-  (f.plans||[]).forEach(p=>{ if(p.video_path) out.push({ kind:planKind(p), at:Math.max(t(p.created_at),t(p.updated_at)), who:p.character_id||null, video:true }); });
+    out.push({ kind, at:Math.max(t(r.created_at), when[r.id]||0), who:r.character_id||null, video:!!r.video_path, shoot:r.id }); });
+  (f.plans||[]).forEach(p=>{ if(p.video_path) out.push({ kind:planKind(p), at:Math.max(t(p.created_at),t(p.updated_at)), who:p.character_id||null, video:true, joined:/^(talk|show|podcast)-/.test(p.ref||""), from:madeFrom(p) }); });
   (f.series||[]).forEach(x=>{ const v=(x.choices||{}).videos||{}; Object.keys(v).forEach(n=>{ if(v[n]&&v[n].path) out.push({ kind:"series", at:t(v[n].at)||t(x.updated_at), who:null, video:true }); }); });
   out.sort(newest);
-  // A talking ad leaves a filmed clip AND a joined video. Same kind, same star, minutes apart = one creation.
-  return out.filter((a,i)=>!(/^(product|podcast)$/.test(a.kind) && out.slice(0,i).some(b=>b.kind===a.kind && b.who===a.who && b.at-a.at<SAME)));
+  // A joined ad leaves two records: the clip on its starting picture, and the joined video. That pair is one creation.
+  // The picture's id says which clip belongs to which video. Videos saved before the id was kept use up the one clip filmed
+  // just before them. Two different videos are never merged, however close together they were made.
+  const gone=new Set(), clips=out.filter(d=>d.shoot && d.video && /^(product|podcast)$/.test(d.kind)), joined=out.filter(d=>d.joined);
+  joined.filter(j=>j.from).forEach(j=>clips.forEach(c=>{ if(c.shoot===j.from) gone.add(c); }));
+  joined.filter(j=>!j.from).reverse().forEach(j=>{ const c=clips.find(x=>!gone.has(x) && x.kind===j.kind && x.who===j.who && x.at<=j.at+60000 && j.at-x.at<SAME); if(c) gone.add(c); });
+  return out.filter(d=>!gone.has(d));
 }
 
 // ---- what is really being made right now: started or saved in the last 20 minutes, and not failed or done
@@ -36,7 +44,8 @@ function busy(f, now){
   (f.storyJobs||[]).forEach(j=>{ if(!/^(starting|working|made)$/.test(j.status) || !live(j.created_at,j.updated_at)) return; const x=(f.series||[]).find(s=>s.id===j.series_id);
     L.push({ at:t(j.created_at), what:(j.kind==="film"?"A video scene":"A scene picture")+(x&&x.title?" for "+x.title:""), act:{ go:"series", id:j.series_id } }); });
   (f.wholes||[]).forEach(w=>{ if(/^(pictures|clips)$/.test(w.status) && live(w.step_at,w.updated_at)) L.push({ at:t(w.step_at||w.updated_at), what:w.title||"Your whole video", act:{ go:"hash", to:"#creations" } }); });
-  if(f.tap && f.tap.look==="making" && !L.some(x=>x.act.go==="ready")) L.push({ at:t(f.tap.at), what:f.tap.n+" · "+f.tap.t, act:{ go:"ready", c:f.tap.c, m:f.tap.m } });
+  // Her Tap & Go look, by the time its picture was really started. "Making" with nothing recent behind it isn't being made.
+  if(f.tap && f.tap.look==="making" && live(f.tap.started||f.tap.at) && !L.some(x=>x.act.go==="ready")) L.push({ at:t(f.tap.at), what:f.tap.n+" · "+f.tap.t, act:{ go:"ready", c:f.tap.c, m:f.tap.m } });
   if(!L.length) return null; L.sort(newest); const b=L[0];
   return { id:"busy", k:"Being made now", title:b.what, text:"It's being made. You don't need to start it again."+(L.length>1?" "+(L.length-1)+" more on the way.":""), btn:"See how it's going →", act:b.act };
 }
@@ -44,9 +53,11 @@ function busy(f, now){
 // ---- projects she started and hasn't finished
 function unfinished(f, done, now){
   const L=[], chars=f.chars||[], since=at=>done.filter(d=>d.at>at).length;
-  const tap=f.tap; if(tap && tap.at && !tap.done && tap.look!=="making") L.push({ key:"tap:"+tap.c+":"+tap.m, at:t(tap.at), title:tap.n+" · "+tap.t, text:tap.say||"You started this one.", btn:tap.btn||"Continue my video →", act:{ go:"ready", c:tap.c, m:tap.m }, where:"Tap & Go" });
-  const p=f.plan; if(p && p.at && chars.some(c=>c.id===p.star)){ const kind=p.mode==="ugc"?"product":"podcast";
-    if(!done.some(d=>d.kind===kind && d.video && d.who===p.star && d.at>p.at)) L.push({ key:"plan:"+p.mode+":"+(p.id||"")+":"+p.star, plan:true, at:t(p.at), title:p.mode==="ugc"?"Product video · "+p.label:p.label, text:"Your choices are saved on this device. Nothing is made or charged until you say so.", btn:p.mode==="ugc"?"Continue product video →":"Continue podcast →", act:{ go:"plan" }, where:p.mode==="ugc"?"Product video":"Podcast reel" }); }
+  const tap=f.tap; if(tap && tap.at && !tap.done) L.push({ key:"tap:"+tap.c+":"+tap.m, at:t(tap.at), title:tap.n+" · "+tap.t, text:tap.look==="making"?"This look is taking longer than usual. Open it to check before you start it again.":tap.say||"You started this one.", btn:tap.look==="making"?"Check my look →":tap.btn||"Continue my video →", act:{ go:"ready", c:tap.c, m:tap.m }, where:"Tap & Go" });
+  const p=f.plan; if(p && p.at && chars.some(c=>c.id===p.star)){
+    // Finished means THIS project's own video is there. Another video with the same character says nothing about it.
+    const own=(p.hero && ((f.plans||[]).some(v=>v.video_path && madeFrom(v)===p.hero) || (p.single && (f.shoots||[]).some(r=>r.id===p.hero && r.video_path)))) || (p.whole && (f.wholes||[]).some(w=>w.ref===p.whole && w.status==="joined"));
+    if(!own) L.push({ key:"plan:"+p.mode+":"+(p.id||"")+":"+p.star, plan:true, at:t(p.at), title:p.mode==="ugc"?"Product video · "+p.label:p.label, text:"Your choices are saved on this device. Nothing is made or charged until you say so.", btn:p.mode==="ugc"?"Continue product video →":"Continue podcast →", act:{ go:"plan" }, where:p.mode==="ugc"?"Product video":"Podcast reel" }); }
   chars.forEach(c=>{ if(c.sheet_path || !c.started) return; const at=Math.max(t(c.updated_at),t(c.startedAt));
     if(since(at)) return;                                                       // she has finished something since: this one was left behind
     L.push({ key:"char:"+c.id, at, title:c.name, text:"One more step and "+(c.man?"he":"she")+" is ready for pictures and videos.", btn:"Finish "+c.name+" →", act:{ go:"cast", id:c.id }, where:"My cast" }); });
