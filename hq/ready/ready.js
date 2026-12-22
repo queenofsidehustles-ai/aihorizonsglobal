@@ -5,7 +5,8 @@ const R=window.READY, CAT="Ready-made videos", OUT_CR=4, OWN_CR=12, FILM_CR=123,
 // Monica's finished ones, shipped with the Studio. Anything a host adds to the showcase comes first.
 const SHOW=[["new-years-eve","New Year's Eve"],["rainy-day-in","Rainy Day In"],["birthday-dinner","Birthday Dinner"],["coffee-run-2","Coffee Run"],["smoothie-time","Smoothie Time"],["accra-day-out","Accra Day Out"],["three-outfits","Three Outfits, One Mirror"],["coffee-run","Coffee Run"]].map(([f,t])=>({ t, v:"media/ready/"+f+".mp4", i:"media/ready/"+f+".jpg" }));
 let stills={}, links={}, shown=SHOW, chars=[], who=null, find="", seq=0, credits=null, prods=null, prod=null, openId=null;
-let wantProd=""; let tapped=""; let cur=""; const busy={}, ready={}; // ready: a video that finished while she was on another page
+let wantProd=""; let tapped=""; let cur=""; let activeFoot=null;
+window.addEventListener("dc-wallet-ready",()=>{if(curPane==="ready"&&activeFoot) activeFoot();}); const busy={}, ready={}; // ready: a video that finished while she was on another page
 const  cents=c=>{ const n=c/2; return n<100 ? Math.round(n)+"¢" : "$"+(n/100).toFixed(2); };
 // Paying with Dream Cast credits: Tap & Go has its own price (its own markup), pictures follow the picture markup.
 const crOn=()=>typeof walPays==="function" && walPays() && wal.prices && wal.prices.ready;
@@ -366,8 +367,8 @@ async function one(m){
     C.scrollIntoView({behavior:"smooth",block:"start"}); };
   const todo=()=>x.looks.filter(l=>!l.url);
   const foot=()=>{ if(!here()) return; F.innerHTML=""; const n=todo().length, need=todo().reduce((a,l)=>a+costOf(l),0), total=needIn(need); const b=el("button","btn rd-go"); b.type="button";
-    const st=busy[key], selectedProduct=m.product?prod?.title:(m.opt||m.tr)?prodName():"";
-    p.dataset.readyStage=st?"busy":m.product&&!prod?"product":x.looks.some(l=>l.hold)?"recover":made&&!n?"finished":n?(x.looks.some(l=>l.importPending)?"pending":"picture"):kieKeyGet()?"film":"video-key";
+    const st=busy[key], checkingPay=typeof wal!=="undefined"&&wal.loading&&!kieKeyGet(), selectedProduct=m.product?prod?.title:(m.opt||m.tr)?prodName():"";
+    p.dataset.readyStage=st?"busy":m.product&&!prod?"product":x.looks.some(l=>l.hold)?"recover":made&&!n?"finished":n?(x.looks.some(l=>l.importPending)?"pending":"picture"):checkingPay?"payment-check":kieKeyGet()?"film":"video-key";
     review.replaceChildren(el("h2",null,"5 · Review your choices"));
     const line=(label,value,target)=>{
       const row=el("div","tg-line"), edit=el("button","chip","Edit");
@@ -411,7 +412,7 @@ async function one(m){
         const pics=el("div","rd-row");
         x.looks.forEach((l,i)=>{const im=el("img"); im.src=l.url; im.alt="Look "+(i+1); im.width=110; im.onclick=()=>zoomOpen(l.url,{alt:im.alt}); pics.append(im);});
         const reset=el("button","btn ghost","Change my look"); reset.type="button"; reset.onclick=()=>L.scrollIntoView({block:"start"});
-        review.append(pics,reset,el("p","tiny",kieKeyGet()?"If you approve, choose Film it below. You’ll confirm the cost first.":"Your finished picture is saved. Connect your video key below when you’re ready to film. You won’t need to make the picture again."));
+        review.append(pics,reset,el("p","tiny",checkingPay?"Your finished picture is saved. Checking your video payment options…":kieKeyGet()?"If you approve, choose Film it below. You’ll confirm the cost first.":"Your finished picture is saved. Connect your video key below when you’re ready to film. You won’t need to make the picture again."));
       }
     }
     if(!st && m.product && !prod){ b.textContent="📦 Add my product"; b.onclick=()=>{ backTo.set(location.hash,m.t); location.hash="#myproducts"; }; if(prods&&prods.length){ b.textContent="Pick your product above"; b.disabled=true; } F.append(b); return; }
@@ -419,6 +420,11 @@ async function one(m){
     if(x.looks.some(l=>l.hold)){ b.textContent="↻ Get my look back"; b.onclick=regain; F.append(b, el("p","tiny","We couldn't load your look just now. It's kept, and getting it back doesn't cost anything.")); return; }
     if(made && m.tr && !n){ const v=made.tr, q=el("div","rd-row2"), g=el("button","btn ghost","🎬 Film another trailer · about "+filmCost()); g.type="button"; g.onclick=()=>film(); b.dataset.save="1"; if(v){ b.textContent="⬇ Save my trailer"; b.onclick=()=>saveFile(v.key, async()=>v.url, v.title, true, b); q.append(g); } else { b.disabled=!made.stopped; b.textContent=made.stopped?"⬇ Save it without the words":"🎬 Adding the words and sound…"; const rw=made; b.onclick=()=>saveFile("ready:"+rw.shoot_id, async()=>rw.url, m.t, true, b); } F.append(b); if(v) F.append(q); return; }
     if(made && !n){ const q=el("div","rd-row2"), g=el("button","btn ghost","🎬 Film a new version · about "+filmCost()), r=made; g.type="button"; g.onclick=()=>{ roll(m,x); save(); drawStory(); film(); }; b.textContent="⬇ Save my video"; b.dataset.save="1"; b.onclick=()=>saveFile("ready:"+r.shoot_id, async()=>r.url, m.t, true, b); q.append(g); F.append(b,q); return; }
+    if(checkingPay){
+      b.textContent=n?"Checking Studio credit options…":"Checking video access…"; b.disabled=true;
+      (methods||F).prepend(b,el("p","tiny","Checking whether you can use Dream Cast credits or need your own key. Nothing is being created."));
+      return;
+    }
     if(!kieKeyGet()){
       b.textContent=n?"Create here · Connect my picture key":"🔑 Connect my video key";
       b.onclick=()=>keysOpen(()=>{ keysState(); balAt=0; bal().then(foot); foot(); },"kie",n?"picture":"video");
@@ -478,6 +484,7 @@ async function one(m){
     q.append(go,ag,otherScene);
     if(r.shoot_id) q.append(captionButton({title:m.t,formats:["Video clip"],shootId:r.shoot_id,context:"Character: "+star.name},"rd-own")); d.append(q, el("p","tiny","Before you post: turn on the AI label, and add a sound from the app."+(m.product||(m.opt&&x.pid)?" This is an ad with an AI character, so don't call it a customer review.":""))); doneBox.append(d); foot(); d.scrollIntoView({behavior:"smooth",block:"center"}); }
   if(x.looks.some(l=>l.job||l.importPending)) LG.append(el("p","tiny","Getting your look…")); await back2(); if(!here()) return;
+  activeFoot=()=>{if(here()){foot();balAt=0;bal().then(foot);}};
   drawLooks(); drawFin(); lock(); bal().then(foot);
   try{const resumeKey="dc_ready_resume_"+me.id;if(sessionStorage.getItem(resumeKey)===m.id){sessionStorage.removeItem(resumeKey);if(x.looks.every(l=>l.url)) review.scrollIntoView({block:"start"});}}catch(e){} if(ready[key]){ const q=ready[key]; delete ready[key]; show(q); }
   // Filmed, but she left before the words went in: pick it up again.

@@ -3312,7 +3312,7 @@ function keySet(base,v){ try{ const n=keyName(base); if(!n) return; v?localStora
 // ---------- Dream Cast credits: buy a pack once, then create without any key (studio-make "wallet" / "buy") ----------
 // Paying with credits, every picture and clip runs on the studio's own kie.ai key and comes out of her credits.
 // The page then treats her as having a key (WAL_KEY is only a stand-in: the server never uses it).
-const wal={ on:false, balance:0, pay:"credits", packs:[], prices:null, history:[], test:false, asked:false, ownOk:true };
+const wal={ on:false, balance:0, pay:"credits", packs:[], prices:null, history:[], test:false, asked:false, loading:false, ownOk:true };
 const WAL_KEY="dream-cast-credits";
 const walPays=()=>wal.on && wal.pay==="credits";
 const kieKeyGet=()=>keyGet(KIE_KEY) || (walPays() ? WAL_KEY : "");
@@ -3327,7 +3327,8 @@ function walSeen(j){ if(j && typeof j.balance==="number" && (j.paid_credits || j
 async function walCall(body){ const { data } = await sb.auth.getSession(); const tok = data && data.session ? data.session.access_token : "";
   const r = await fetch(MK_URL, { method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer "+tok, apikey:SB_KEY }, body:JSON.stringify(body) });
   return r.json().catch(()=>({ error:"Couldn't reach the studio. Tap again." })); }
-async function walLoad(force){ if(!me || (wal.asked && !force)) return; wal.asked=true; walPayLoad();
+async function walLoad(force){ if(!me || (wal.asked && !force)) return; wal.asked=true; wal.loading=true; walPayLoad();
+  try{
   let j; try{ j=await walCall({ action:"wallet" }); }catch(e){ wal.asked=false; return; }
   if(!j || !j.ok){ wal.asked=false; return; }
   const was=wal.on; wal.on=!!j.on; if(!wal.on){ walShow(); return; }
@@ -3336,7 +3337,9 @@ async function walLoad(force){ if(!me || (wal.asked && !force)) return; wal.aske
   walShow(); if(walPays()) walPrices();
   if(j.gift) toast("🎁 Welcome! You have "+walFmt(j.gift)+" free credits to start creating. No keys needed.");
   if(!was){ try{ keysState(); }catch(e){} }
-  if(/[?&]credits=done/.test(location.search)){ history.replaceState(null,"",location.pathname+location.hash); toast("💎 Thank you! Your credits are in. You have "+walFmt(wal.balance)+" credits."); setTimeout(()=>walLoad(true),4000); } }
+  if(/[?&]credits=done/.test(location.search)){ history.replaceState(null,"",location.pathname+location.hash); toast("💎 Thank you! Your credits are in. You have "+walFmt(wal.balance)+" credits."); setTimeout(()=>walLoad(true),4000); }
+  }finally{ wal.loading=false; window.dispatchEvent(new Event("dc-wallet-ready")); }
+}
 function walNeed(j){ const n=j&&j.price; walOpen(n ? "This one needs about "+walFmt(n)+" credits. You have "+walFmt(wal.balance)+". Pick a pack to keep going." : ""); }
 // Credits set aside for something still being made: her balance already dropped, so she sees why (Dec 19, 2026).
 async function walPendFill(box){
@@ -8434,6 +8437,7 @@ body:has(.vc-ov) :is(#dmRing,#dmHint){display:none!important}
       picture:["Your character and template are selected. Review your outfit and scene, then create a picture here or in ChatGPT, or choose one from My Creations.","Show picture choices",".tg-methods,.tg-check"],
       pending:["A picture transfer is still unconfirmed. Check your saved picture or retry the same transfer before creating again.","Check my picture",".tg-methods,.tg-check"],
       recover:["Your picture is saved. Get your look back before creating anything else. Recovery is free.","Show recovery",".rd-go"],
+      "payment-check":["I’m checking your video access and payment options. Your finished picture is safe.","Show my finished look",".tg-check"],
       "video-key":["Your finished picture is saved. Connect your video key to film it when you’re ready. No new picture is needed.","Show video key setup",".rd-go"],
       film:["Your finished picture is ready for approval. Review it, then choose Film it when you’re ready. You’ll confirm the cost first.","Show my finished look",".tg-check"],
       finished:["Your video is finished. Save it here or find it in My Creations.","Show my video",".rd-go"],

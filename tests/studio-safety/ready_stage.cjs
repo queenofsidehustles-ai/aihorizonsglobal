@@ -7,11 +7,11 @@ function el(tag,cls,text=''){
   return {tag,cls,textContent:text,children:[],dataset:{},style:{},setAttribute(){},append(...v){this.children.push(...v)},prepend(...v){this.children.unshift(...v)},replaceChildren(...v){this.children=v},set innerHTML(v){this.children=[]}};
 }
 const search=(e,cls)=>e?.cls===cls?e:(e?.children||[]).map(x=>search(x,cls)).find(Boolean);
-function run({url='',key=false,pending=false,hold=false,working='',made=null}={}){
+function run({url='',key=false,pending=false,hold=false,working='',made=null,checking=false}={}){
   const F=el('div'),review=el('div'),p=el('div'),x={looks:[{url,importPending:pending,hold}]};
   let keyPurpose;const ctx={el,F,review,p,x,m:{t:'Coffee Run'},star:{name:'Ann'},prod:null,here:()=>true,costOf:()=>4,needIn:()=>8,
     busy:{draft:working},key:'draft',whereOf:()=> 'cafe',opts:()=>['morning'],lookText:()=> 'Kimono',cast:{},LG:{children:[]},L:{},scenePanel:{},
-    made,gptPic:()=>{},handoffs:[],retryImport:null,kieKeyGet:()=>key,keysOpen:(_,k,purpose)=>{keyPurpose=purpose;assert.equal(k,'kie')},filmCost:()=> '93 credits',filmIn:()=>93,credits:100,regain(){},film(){throw Error('generation must not run')},looks(){throw Error('generation must not run')}};
+    made,wal:{loading:checking},gptPic:()=>{},handoffs:[],retryImport:null,kieKeyGet:()=>key,keysOpen:(_,k,purpose)=>{keyPurpose=purpose;assert.equal(k,'kie')},filmCost:()=> '93 credits',filmIn:()=>93,credits:100,regain(){},film(){throw Error('generation must not run')},looks(){throw Error('generation must not run')}};
   vm.createContext(ctx);vm.runInContext(map+code+'\nfoot();this.next=readyNext(p.dataset.readyStage);',ctx);
   const b=search(F,'btn rd-go')||search(review,'btn rd-go');
   return {stage:p.dataset.readyStage,tip:ctx.next?.[0],b,review,F,getPurpose:()=>keyPurpose};
@@ -23,3 +23,5 @@ r=run({pending:true});assert.equal(r.stage,'pending');assert(r.tip.includes('ret
 r=run({hold:true});assert.equal(r.stage,'recover');assert(r.b.textContent.includes('Get my look back'));console.log('PASS held picture: free recovery without a key');
 r=run({working:'Bringing in your picture…'});assert.equal(r.stage,'busy');assert(r.b.disabled);console.log('PASS busy: no duplicate action while transfer runs');
 r=run({url:'saved',made:{shoot_id:'done'}});assert.equal(r.stage,'finished');assert(r.b.textContent.includes('Save my video'));console.log('PASS finished video: download without reconnecting key');
+
+r=run({url:"saved",checking:true});assert.equal(r.stage,"payment-check");assert(r.b.disabled);assert(!r.b.textContent.includes("key"));console.log("PASS wallet loading: no premature video key prompt");
