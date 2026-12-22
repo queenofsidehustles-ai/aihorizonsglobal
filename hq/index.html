@@ -702,7 +702,7 @@ details.rd-step>summary,details.rd-more>summary{cursor:pointer;min-height:44px;d
 @media(max-width:700px){.rd-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.dcbar a,.dcbar button{font-size:10px;padding:6px 0;white-space:nowrap}.rd-txt span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.rd-top.no{height:auto;aspect-ratio:4/5}.dcbar{gap:1px;padding-left:4px;padding-right:4px}.rd-btns .btn{flex:1 1 auto;justify-content:center}}
 
 /* Guided first experience. */
-#homeDc.first-active > :not(#firstExperience):not(#goalAsk){display:none!important}
+#homeDc.first-active > :not(#firstExperience):not(#goalAsk):not(.studioLaunch){display:none!important}
 #firstExperience{margin:14px 0;padding:clamp(16px,3vw,28px);border:1px solid var(--line);border-radius:18px;background:var(--panel);color:var(--fg)}
 #firstExperience h2{margin:4px 0 12px;font-size:clamp(20px,4vw,29px);line-height:1.18}
 #firstExperience .first-guide{display:grid;gap:12px;margin:16px 0}
@@ -864,6 +864,11 @@ details.rd-step>summary,details.rd-more>summary{cursor:pointer;min-height:44px;d
         <button class="btn ghost" id="firstResume" type="button" hidden>✨ Start or resume the guided experience</button>
         <div class="goal-ask" id="goalAsk" hidden></div>
         <div class="home-next" id="homeNext" hidden></div>
+        <div class="studioLaunch" aria-label="Video projects">
+          <button type="button" hidden id="resumeStudio"></button>
+          <button type="button" data-product-studio>Product video<small>Choose what to promote</small></button>
+          <button type="button" data-create-podcast>Podcast reel<small>Start with a topic or script</small></button>
+        </div>
         <div class="keys-start" id="keysStart">
           <span class="ks-ic" id="keysStartI">🔑</span>
           <div class="ks-txt"><span class="door-k" id="keysStartK">When needed · one-time setup</span><b id="keysStartT">Add your 2 keys</b><span id="keysStartS">Keys let your studio make pictures and voices. It takes about 5 minutes. We show you every tap.</span>
@@ -1977,7 +1982,7 @@ const IS_LIVE = /^(www\.)?(aihorizonsglobal|mydreamcaststudio)\.com$/.test(locat
 const SB_URL = IS_LIVE ? "https://npomhoaxigydsxgqziwd.supabase.co" : "https://bmxlqgnutzwjaphqxrak.supabase.co";
 const SB_KEY = IS_LIVE ? "sb_publishable_qoQhZYkspqzNy1ZdY3WDgQ_4KnWQbnk" : "sb_publishable_dcFnE6mDf0hv-jn7qk0IYA_aaBHUH72";
 if(!IS_LIVE){ const t=document.createElement("div"); t.textContent="TEST SITE · pictures and clips use real credits"; t.style.cssText="position:fixed;left:0;right:0;bottom:0;z-index:99999;background:#ff7a00;color:#000;font:700 13px/1.6 sans-serif;text-align:center;pointer-events:none"; document.body.append(t); document.title="TEST · "+document.title;
-  { const c=document.createElement("style"); c.textContent="body{--barH:30px}body.dc{--barH:106px;padding-bottom:98px}body.dc .dcbar{bottom:21px;padding-bottom:6px}#dmFab,#dmPanel{margin-bottom:21px}"; document.head.append(c); } // the banner sits under the buttons, not on them
+  { const c=document.createElement("style"); c.textContent="body{--barH:30px;--studio-foot:21px}body.dc{--barH:106px;padding-bottom:98px}body.dc .dcbar{bottom:21px;padding-bottom:6px}#dmFab,#dmPanel{margin-bottom:21px}"; document.head.append(c); } // the banner sits under the buttons, not on them
   const tv=document.createElement("script"); tv.src="test-video.js?v=1"; document.head.append(tv); // iPhones can't play this host's videos without it
   const gb=document.getElementById("googleBtn"); if(gb){ const n=gb.nextElementSibling; gb.hidden=true; gb.style.display="none"; if(n) n.textContent="Test site: sign in with your email and password below."; } } // Google sign-in only knows the live site
 const sb = supabase.createClient(SB_URL, SB_KEY);
@@ -2212,7 +2217,7 @@ function route(){
   if(v==="drops" || v==="scenes"){ picsDraw(); loadScWho(); }
   if(v==="creations" || (v==="cast" && arg)){ const ok=$("mkOkBar"); if(ok) ok.remove(); } // she is looking at what it was about
   liteApply();
-  if(v==="home"){ viewApply(); crHome(); homeMade===false && (homeMade=null); homeNext(); goalAsk(); agentGo(); }
+  if(v==="home"){ viewApply(); studioContinue(); crHome(); homeMade===false && (homeMade=null); homeNext(); goalAsk(); agentGo(); }
   try{ firstBar(); }catch(e){}
   try{ keysState(); walLoad(); freeLoad(); }catch(e){}
   if(me && !mkResumed && !cbReady && v!=="builder" && v!=="cast") cbFetch(); // any page: pictures that were cooking before a refresh are picked up
@@ -5262,6 +5267,14 @@ async function sbShowResult(out, L){ out.innerHTML="";
 const UGC_FORMATS=[["","Let it choose"],["testimonial","Testimonial"],["problem","Problem and solution"],["unboxing","Unboxing"],["demo","Product demo"],["before_after","Before and after"],["tutorial","Tutorial"],["comparison","Comparison"],["first_try","First try reaction"],["routine","Routine"],["grwm","Get ready with me"],["day","Day in my life"],["shop_with_me","Shop with me"],["try_on","Try-on haul"],["skit","Skit"],["recipe","Recipe"],["slideshow","Slideshow"]];
 // Keep the last writing project local to the signed-in member. Never resume a paid action.
 const projectSlot=()=> "dc_last_plan_v1_"+me.id;
+function studioContinue(){
+  const b=$("resumeStudio"), last=lastProject();
+  b.hidden=true; b.onclick=null; b.replaceChildren();
+  if(!last?.star || !["ugc","podcast"].includes(last.mode)) return;
+  b.append(el("strong",null,last.mode==="ugc"?"Continue product video":"Continue podcast"),el("small",null,last.label));
+  b.hidden=false;
+  b.onclick=async()=>{ b.disabled=true; try{ await resumeProject(last); }finally{ b.disabled=false; } };
+}
 function lastProject(){
   try{ return JSON.parse(localStorage.getItem(projectSlot())); }catch{ return null; }
 }
@@ -5286,13 +5299,13 @@ async function resumeProject(last){
   try{
     if(!scAll.length) await loadScWho();
     const star=scAll.find(c=>c.id===last.star);
-    if(!star) return toast("Choose a saved character to continue.");
+    if(!star){ toast("Choose a saved character to continue."); location.hash="#cast"; return; }
     let item=null, hero=null;
     if(last.mode==="ugc"){
       const {data,error}=await sb.from("my_products").select("*").order("created_at",{ascending:false});
       if(error) throw error;
       item=data?.find(p=>p.id===last.id);
-      if(!item?.image_path) return toast("Open My Products and check the product photo.");
+      if(!item?.image_path){ toast("Check your product photo before continuing."); location.hash="#myproducts"; return; }
       if(uid!==me?.id||route!==location.hash) return;
       myProds=data;
     }else if(last.mode==="podcast"){
@@ -7814,22 +7827,101 @@ boot();
   if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",init); else init();
 })();
 </script>
-<nav class="dcbar" id="dcBar" aria-label="Quick links">
-  <a href="#community" data-v="community"><span class="bi">💬</span>Community</a>
-  <a href="#keys" data-v="keys" data-keys id="barKeys"><span class="bi">🔑</span>Keys</a>
-  <a href="#cast" data-v="cast builder"><span class="bi">🎭</span>My cast</a>
-  <a href="#ready" data-v="ready"><span class="bi">✨</span>Tap&amp;Go</a>
-  <a href="#scenes" data-v="drops scenes"><span class="bi">📸</span>Pictures</a>
-  <a href="#creations" data-v="creations series"><span class="bi">🎬</span>Creations</a>
-  <a href="#classroom" data-v="classroom"><span class="bi">🎓</span>Lessons</a>
-  <a href="#myproducts" data-v="myproducts products viral"><span class="bi">📦</span>Products</a>
-  <button type="button" id="dcTop"><span class="bi">⬆️</span>Top</button>
+<nav class="dcbar" id="dcBar" aria-label="Studio shortcuts">
+  <a href="#home" data-v="home"><span class="bi" aria-hidden="true">⌂</span>Home</a>
+  <a href="#cast" data-v="cast builder"><span class="bi" aria-hidden="true">🎭</span>My cast</a>
+  <button type="button" data-v="ready scenes drops story" data-sheet="create" aria-haspopup="dialog" aria-controls="studioSheet"><span class="bi" aria-hidden="true">＋</span>Create</button>
+  <a href="#creations" data-v="creations series"><span class="bi" aria-hidden="true">🎬</span>Creations</a>
+  <button type="button" data-v="myproducts products viral classroom community dckit help" data-sheet="more" aria-haspopup="dialog" aria-controls="studioSheet"><span class="bi" aria-hidden="true">•••</span>More</button>
 </nav>
+<dialog id="studioSheet" aria-labelledby="sheetTitle">
+  <div class="sheetHead"><h2 id="sheetTitle">Create</h2><button type="button" aria-label="Close menu" id="closeSheet">✕</button></div>
+  <div id="createLinks" class="sheetLinks">
+    <a href="#ready">Tap &amp; Go videos<small>Choose a ready-made scene</small></a>
+    <button type="button" data-product-studio>Product video<small>Show, demonstrate or talk about a product</small></button>
+    <a href="#scenes">Make pictures<small>Build a scene with your character</small></a>
+    <button type="button" data-create-podcast>Podcast reel<small>Start with a topic or your own words</small></button>
+    <a href="#builder">New character</a>
+    <a href="#story">Story Room</a>
+    <a href="#ready/style">Shop the Closet</a>
+    <a href="#creations">Animate a picture</a>
+  </div>
+  <div id="moreLinks" class="sheetLinks" hidden>
+    <a href="#myproducts">My Products</a>
+    <a href="#products">Trends</a>
+    <a href="#classroom">Lessons</a>
+    <a href="#community">Community</a>
+    <a href="#keys" data-keys id="barKeys">My keys</a>
+    <a href="#dckit">Connect ChatGPT &amp; Claude</a>
+    <a href="#help">Help desk</a>
+    <button type="button" id="dcTop">Back to top</button>
+  </div>
+</dialog>
+<style>
+#dcBar>[data-v]{flex:1 1 0;min-width:0;min-height:48px;justify-content:center;font-size:clamp(10px,2.9vw,12px)}
+#dcBar button.on{background:rgba(255,95,162,.18);color:white}
+#dcBar [data-sheet=create] .bi{color:#ffacd6;font-size:23px}
+#studioSheet{box-sizing:border-box;width:min(530px,94vw);max-height:80dvh;border:0;border-radius:22px;padding:18px;color:#301b32;background:#fff;overscroll-behavior:contain}
+#studioSheet::backdrop{background:rgba(24,10,28,.55)}
+.sheetHead{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.sheetHead h2{margin:0;font-size:22px;color:inherit}
+#closeSheet{background:transparent;border:0;cursor:pointer;font-size:20px;color:inherit;width:44px;height:44px}
+.sheetLinks:not([hidden]),.studioLaunch{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.sheetLinks>* , .studioLaunch button{display:flex;flex-direction:column;justify-content:center;min-width:0;min-height:52px;padding:14px;border:1px solid #e9d8e6;background:#fff8fc;color:#631245;border-radius:14px;text-align:left;text-decoration:none;cursor:pointer;font:650 15px/1.3 system-ui;overflow-wrap:anywhere}
+.sheetLinks small,.studioLaunch small{display:block;margin-top:4px;font:400 13px/1.35 system-ui;color:#6b5065}
+#homeDc.first-active .studioLaunch button:not(#resumeStudio),#homeDc.first-active .studioLaunch:has(#resumeStudio[hidden]){display:none}
+.studioLaunch{margin:12px 0 18px}
+.studioLaunch #resumeStudio{grid-column:1/-1;background:#69184f;color:white}
+.studioLaunch #resumeStudio[hidden]{display:none}
+.studioLaunch #resumeStudio small{color:#ffeafa}
+html.dk #studioSheet,html.dk .sheetLinks>*,html.dk .studioLaunch button{background:#29222d;color:#fff;border-color:#65435f}
+html.dk .sheetLinks small,html.dk .studioLaunch small{color:#e4d5e2}
+#studioSheet .sheetLinks>*:hover,.studioLaunch button:hover{border-color:#c33a88}
+@media(max-width:420px){.sheetLinks>* , .studioLaunch button{padding:10px;font-size:14px}.studioLaunch small{font-size:12px}}
+@media(max-width:900px){
+body.only-dc:has(#app:not([hidden]) [data-pane=home]:not([hidden])){padding-bottom:120px;--barH:calc(82px + var(--studio-foot,0px))}
+body:is(.dc,.only-dc) #toast{bottom:calc(150px + var(--studio-foot,0px) + env(safe-area-inset-bottom,0px))}
+body.dc [data-pane] .studio-tabs[data-tabs]{display:none}
+body.only-dc #homeDc .studioLaunch{margin-bottom:20px}
+body.only-dc:has(#app:not([hidden]) [data-pane=home]:not([hidden])) #dcBar{display:flex;position:fixed;inset:auto 0 var(--studio-foot,0px);z-index:50;background:#201126;padding:6px 2px calc(6px + env(safe-area-inset-bottom,0px))}
+}
+</style>
 <script>
-document.getElementById("dcTop").onclick=()=>window.scrollTo({top:0,behavior:"smooth"});
-document.querySelectorAll("#dcBar a").forEach(a=>a.addEventListener("click",()=>setTimeout(()=>window.scrollTo({top:0}),30)));
-function dcBarOn(){ const v=(location.hash||"#home").slice(1).split("/")[0]; document.querySelectorAll("#dcBar a").forEach(a=>a.classList.toggle("on",a.dataset.v.split(" ").includes(v))); }
-window.addEventListener("hashchange",dcBarOn); dcBarOn();
+function dcBarOn(){
+  const page=(location.hash||"#home").slice(1).split("/")[0];
+  document.querySelectorAll("#dcBar [data-v]").forEach(item=>{
+    const current=item.dataset.v.split(" ").includes(page);
+    item.classList.toggle("on",current);
+    if(current) item.setAttribute("aria-current","page"); else item.removeAttribute("aria-current");
+  });
+}
+(()=>{
+  const sheet=document.getElementById("studioSheet");
+  const close=()=>{ if(sheet.open) sheet.close(); };
+  for(const b of document.querySelectorAll("#dcBar [data-sheet]")){
+    b.onclick=()=>{
+      const create=b.dataset.sheet==="create";
+      document.getElementById("sheetTitle").textContent=create?"What would you like to make?":"More studio tools";
+      document.getElementById("createLinks").hidden=!create;
+      document.getElementById("moreLinks").hidden=create;
+      sheet.showModal(); sheet.scrollTop=0;
+    };
+  }
+  sheet.onclick=e=>{ if(e.target.closest("a,button")||e.target===sheet) close(); };
+  document.getElementById("dcTop").onclick=()=>window.scrollTo({top:0,behavior:"smooth"});
+  document.addEventListener("click",e=>{
+    if(e.defaultPrevented||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey) return;
+    if(e.target.closest("[data-create-podcast]")) podOpen(scWho?.id);
+    if(e.target.closest('#nav a[href="#scenes"],[data-tabs] a[href="#scenes"],#homeDc a[href="#scenes"],#studioSheet a[href="#scenes"]')){
+      sbS.mode="scene"; picsOwn=false;
+      if(location.hash==="#scenes"){ picsDraw(); sbDraw(); window.scrollTo(0,0); }
+      else window.addEventListener("hashchange",()=>{ if(curPane==="scenes"&&sbS.mode==="scene") sbDraw(); },{once:true});
+    }
+    if(e.target.closest("#dcBar a,#studioSheet a")) setTimeout(()=>window.scrollTo(0,0),30);
+  });
+  window.addEventListener("hashchange",()=>{ close(); dcBarOn(); });
+  dcBarOn();
+})();
 </script>
 <style id="dkCss">
 html.dk body.lite .gbtn{border:1px solid #3a3a3a;background:#242424;color:#f5f5f5}
@@ -8759,7 +8851,7 @@ body.on-scenes.sb-on:not(.dm-open):not(.dm-touring) #dmFab{display:flex;bottom:1
   function gRefresh(){
     const k=gKey();
     const onStudio = document.body.classList.contains("dc") || document.body.classList.contains("only-dc");
-    if(document.querySelector(".pay-ov") || guideOff || !AUTO_TOUR[page()] || !onStudio || document.body.classList.contains("dm-open") || document.body.classList.contains("dm-touring") || document.hidden || document.querySelector(".vc-ov") || (page()==="home" && $("goalAsk") && !$("goalAsk").hidden) || (page()==="cast" && window.firstGuideOn && window.firstGuideOn())){ gHide(); return; } // the one question on Home goes first
+    if(document.querySelector(".pay-ov,#studioSheet[open]") || guideOff || !AUTO_TOUR[page()] || !onStudio || document.body.classList.contains("dm-open") || document.body.classList.contains("dm-touring") || document.hidden || document.querySelector(".vc-ov") || (page()==="home" && $("goalAsk") && !$("goalAsk").hidden) || (page()==="cast" && window.firstGuideOn && window.firstGuideOn())){ gHide(); return; } // the one question on Home goes first
     if(k!==gLastKey){ if(/^(story|ready):/.test(k)) gState[k]={i:0}; gLastKey=k; }
     const steps=gSteps(); const st=gState[k]||(gState[k]={i:0});
     let i=st.i, el=null; while(i<steps.length){ const sp=steps[i]; let d=false; try{ d=!!(sp.done && sp.done()); }catch(e){} if(!d){ el=sp.find(); if(el) break; } i++; }
