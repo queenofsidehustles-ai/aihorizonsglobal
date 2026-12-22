@@ -3508,46 +3508,29 @@ const freeP = { on:false, left:0, total:3, asked:false };
 // gptPic({ title, prompt, who }) shows: 1) copy the prompt and open ChatGPT, 2) bring the picture back (upload it, or pick one ChatGPT saved to My creations).
 // Resolves { image } or { shoot_id }, or null if she closes it.
 async function gptImport(body){
-  const { data } = await sb.auth.getSession(); const tok = data && data.session ? data.session.access_token : "";
-  const r = await fetch(MK_URL, { method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer "+tok, apikey:SB_KEY }, body:JSON.stringify({ action:"import_pic", ...body }) });
-  return r.json().catch(()=>({ error:"Couldn't reach the studio. Tap again." }));
+  try {
+    const { data } = await sb.auth.getSession(); const tok = data?.session?.access_token;
+    if(!tok || data.session.user.id!==me.id) return {error:"Sign in to the same Studio account and try again."};
+    const r = await fetch(MK_URL, { method:"POST", signal:AbortSignal.timeout(35000), headers:{ "Content-Type":"application/json", Authorization:"Bearer "+tok, apikey:SB_KEY }, body:JSON.stringify({ action:"import_pic", ...body }) });
+    const j=await r.json().catch(()=>({error:"Couldn't reach the studio. Tap again."}));
+    if(!r.ok || j.error) return {error:j.error||"Couldn't save the picture. Try again."};
+    if(body.target==="look" && (!j.ok||!j.job_id||!j.url||!j.storage_verified||!j.creation_id)) return {error:"The Studio could not verify the save. Retry this picture."};
+    return j;
+  } catch(e) { return {error:"The picture transfer timed out or lost connection. Retry this same picture."}; }
 }
-async function gptShrink(f){ const im=await new Promise((ok,no)=>{ const i=new Image(); i.onload=()=>ok(i); i.onerror=no; i.src=URL.createObjectURL(f); });
+async function gptShrink(f){ const u=URL.createObjectURL(f); try {
+  const im=await new Promise((ok,no)=>{ const i=new Image(); const t=setTimeout(()=>no(Error("Picture read timed out")),15000); i.onload=()=>{clearTimeout(t);ok(i);}; i.onerror=()=>{clearTimeout(t);no(Error("Invalid picture"));}; i.src=u; });
   const k=Math.min(1,1600/Math.max(im.naturalWidth,im.naturalHeight)), c=document.createElement("canvas"); c.width=Math.round(im.naturalWidth*k); c.height=Math.round(im.naturalHeight*k);
-  c.getContext("2d").drawImage(im,0,0,c.width,c.height); return c.toDataURL("image/jpeg",0.9); }
+  c.getContext("2d").drawImage(im,0,0,c.width,c.height); return c.toDataURL("image/jpeg",0.9);
+} finally { URL.revokeObjectURL(u); } }
 function gptPic(o){ return new Promise(done=>{
   const ov=el("div","vc-ov"), box=el("div","vc-box"); ov.append(box); document.body.append(ov);
   let fin=false; const end=v=>{ if(fin) return; fin=true; stopWait=true; ov.remove(); done(v); }; ov.onclick=e=>{ if(e.target===ov) end(null); };
   box.append(el("h2",null,""+(o.title||"Create in ChatGPT")), el("p","tiny","No studio picture credits. ChatGPT limits apply. Return one finished picture per look."+(o.after?" "+o.after:"")));
-  // The easy way (Dream Cast plugin connected): the Studio sends the look, ChatGPT gets her sheet and the outfit by itself,
-  // and the finished picture comes back here on its own. The copy-and-paste way stays below for anyone without the plugin.
-  const manual=el("details","gpt-guided"); manual.open=!(o.send&&o.showBeta);
+  const manual=el("details","gpt-guided"); manual.open=true;
   manual.append(el("summary",null,"Guided creation (Recommended)")); box.append(manual);
-  let stopWait=false; const fin0=end; if(o.send){
-    const auto=el("details","gpt-beta");
-    auto.append(el("summary",null,"Try automatic handoff (Beta)"),
-      el("p","tiny","Optional. We’re still testing picture transfers. If any pictures are missing, switch to Guided creation above."));
-    auto.ontoggle=()=>{ if(auto.open) manual.open=false; };
-    manual.ontoggle=()=>{ if(manual.open && !go.disabled) auto.open=false; };
-    auto.append(el("b",null,"Connected to Dream Cast?"), el("p","tiny","Send "+o.who+"’s character reference"+(o.send.outfitImage?" and outfit picture":" and outfit description")+". Then ask Dream Cast in ChatGPT to make the look. Keep this tab open for the result."));
-    const say=el("p"); say.style.margin="8px 0"; const go=el("button","btn","✨ Send to ChatGPT"); go.type="button"; const st=el("p","tiny");
-    go.onclick=async()=>{ go.disabled=true; go.textContent="Sending…";
-      try{ let outfit_path=null; if(o.send.outfitImage){ const r=await gptImport({ target:"ref", image:o.send.outfitImage }); if(!r.ok||!r.path) throw new Error(r.error||"Outfit upload failed. Use the manual steps below."); outfit_path=r.path; }
-        if(stopWait) return; const { data:row, error } = await sb.from("studio_requests").insert({ kind:"look", title:(o.title||"A look").slice(0,200), payload:{ character_id:o.send.character_id, words:o.send.words||"", place:o.send.place||"", outfit_path } }).select("id").single();
-        if(error||!row) throw new Error("Couldn't send. Tap again.");
-        if(stopWait) return; go.remove(); say.innerHTML=""; say.append("Request saved. In ChatGPT, type ", el("b",null,"@Dream"), ", pick Dream Cast and say ", el("b",null,"Make my look"), ". Wait for the panel to say your pictures are ready, then type ",el("b",null,"Go"), ".");
-        const cp=el("button","btn ghost","📋 Copy: Make my look"); cp.type="button"; cp.onclick=async()=>{ try{ await navigator.clipboard.writeText("Make my look"); toast("Copied ✓"); }catch(e){} };
-        const og2=el("a","btn","Open ChatGPT ↗"); og2.href="https://chatgpt.com/"; og2.target="_blank"; og2.rel="noopener noreferrer"; const rr=el("div","row cb-row"); rr.append(og2,cp); auto.append(rr);
-        st.textContent="⏳ Waiting for your picture from ChatGPT… Keep this page open. If ChatGPT can’t save your look, download the picture and upload it below.";
-        for(let i=0;i<360 && !stopWait;i++){ await new Promise(r=>setTimeout(r,i<3?1500:5000)); const { data:q } = await sb.from("studio_requests").select("payload").eq("id",row.id).maybeSingle();
-          if(stopWait) return; const jid=q&&q.payload&&q.payload.result_job; if(jid){ const { data:j } = await sb.from("make_jobs").select("id,result_path").eq("id",jid).maybeSingle();
-            let url=""; if(j&&j.result_path){ const { data:u } = await sb.storage.from("scene-pictures").createSignedUrl(j.result_path,3600); url=(u&&u.signedUrl)||""; }
-            if(!url){ st.textContent="Your picture is still loading. We’ll retry automatically. You can also upload it below."; continue; }
-            if(stopWait) return; toast("Your picture from ChatGPT is here ✓"); fin0({ job_id:jid, url }); return; } }
-        if(!stopWait) st.textContent="Still waiting. If ChatGPT made it but it didn't come back, say \"Save it\" in that chat, or upload it below.";
-      }catch(e){ if(stopWait) return; manual.open=true; go.disabled=false; toast("Automatic handoff paused. Use Guided creation."); go.textContent="✨ Send to ChatGPT"; st.textContent=go.isConnected?"Could not send. Use Guided creation above.":"Could not check for your picture. Upload the finished picture below."; } };
-    st.setAttribute("role","status"); auto.append(say, go, st); box.append(auto); if(o.showBeta) auto.open=true; }
-
+  let stopWait=false;
+  if(o.send) box.append(el("p","tiny","Automatic handoff · Coming soon"));
   manual.append(el("p","tiny cb-l","Step 1 · Save your pictures"));
   const ol=el("ol","tiny"); ol.style.cssText="margin:4px 0 8px;padding-left:18px";
   // Dec 21: ChatGPT only uses pictures attached by hand, and not everyone has them in ChatGPT, so the Studio hands over both.
@@ -3565,12 +3548,12 @@ function gptPic(o){ return new Promise(done=>{
     saves.append(both);
   }
   if(saves.children.length) ol.append((()=>{ const li=el("li",null,"Save "+(o.sheet&&o.download?"both pictures":"the picture")+" to your phone or computer:"); li.append(saves); return li; })());
-  manual.append(ol,el("p","tiny cb-l","Step 2 · Copy your prompt and open ChatGPT")); const how=el("ol","tiny"); how.append(el("li",null,"Start a new chat."),
+  manual.append(ol,el("p","tiny cb-l","Step 2 · Copy your prompt and open ChatGPT")); const how=el("ol","tiny"); how.append(el("li",null,"Start a new chat. Type @Dreamcast and select the connected Dream Cast app. Use the same Studio account and "+(IS_LIVE?"live Studio":"test Studio")+". If the app is not connected to this Studio, you can still download and upload the finished picture manually."),
     el("li",null,(o.sheet||o.download)?"Tap +, then Add photos & files, and pick "+(o.sheet&&o.download?"the character sheet first, then the outfit picture":"the picture you saved")+".":(o.who?"Tap + and attach "+o.who+"'s character sheet.":"Tap + and attach your character's sheet.")),
     el("li",null,"Paste the prompt and send."),
-    el("li",null,"Bring it back: say \"Save it to Dream Cast\" (it lands in My creations, then pick it below), or download it and tap Upload my ChatGPT picture."));
+    el("li",null,"Bring it back: say \"Save it to Dream Cast\" with the app active. Only a verified save counts. Refresh My Creations below, or download it and tap Upload my ChatGPT picture."));
   manual.append(how);
-  const ta=el("textarea"); ta.setAttribute("aria-label","Your ChatGPT prompt"); ta.value=o.prompt||""; ta.rows=5; ta.style.cssText="width:100%;font:13px/1.4 inherit;border-radius:10px;padding:8px"; const promptBox=el("details"); promptBox.append(el("summary",null,"View instructions"),ta); manual.append(promptBox);
+  const ta=el("textarea"); ta.setAttribute("aria-label","Your ChatGPT prompt"); ta.value=(o.prompt||"")+(o.send?.character_id?"\nAfter creating, if I ask to save, use @Dreamcast with the actual image attachment, expected_character_id "+o.send.character_id+" and expected_environment "+(IS_LIVE?"live":"test")+". Confirm only a verified save receipt. If unavailable, tell me to download and upload it in Studio.":""); ta.rows=5; ta.style.cssText="width:100%;font:13px/1.4 inherit;border-radius:10px;padding:8px"; const promptBox=el("details"); promptBox.append(el("summary",null,"View instructions"),ta); manual.append(promptBox);
   const r1=el("div","row cb-row"); r1.style.marginTop="8px";
   const cp=el("button","btn","📋 Copy the prompt"); cp.type="button"; cp.onclick=async()=>{ try{ await navigator.clipboard.writeText(ta.value); toast("Copied ✓ Now paste it in ChatGPT"); }catch(e){ promptBox.open=true; ta.select(); toast(document.execCommand("copy")?"Copied ✓":"Select and copy the instructions."); } };
   const og=el("a","btn ghost","Open ChatGPT ↗"); og.href="https://chatgpt.com/"; og.target="_blank"; og.rel="noopener noreferrer";
@@ -3578,26 +3561,26 @@ function gptPic(o){ return new Promise(done=>{
   box.append(el("p","tiny cb-l","Step 3 · Bring back one finished picture"));
   box.append(el("p","tiny","Upload the finished picture of your character wearing the outfit. This is the picture you’ll review before filming."));
   const up=el("label","btn","📥 Upload my ChatGPT picture"), fi=el("input"); fi.type="file"; fi.accept="image/*"; fi.hidden=true; up.append(fi);
-  fi.onchange=async()=>{ const f=fi.files&&fi.files[0]; if(!f) return; up.classList.add("busy"); try{ end({ image: await gptShrink(f) }); }catch(e){ toast("Couldn't read that picture. Try another one."); } };
+  fi.onchange=async()=>{ const f=fi.files&&fi.files[0]; if(!f) return; up.classList.add("busy"); try{ end({ image: await gptShrink(f), import_id:crypto.randomUUID() }); }catch(e){ toast("Couldn't read that picture. Try another one."); }finally{up.classList.remove("busy");fi.value="";} };
   const returns=el("div","gpt-return"), saved=el("details","gpt-saved");
   saved.append(el("summary",null,"Already saved it to My Creations?"),
     el("p","tiny","Recent pictures only. Select a finished picture to preview it. This won’t change your outfit choice."));
   returns.append(up,saved); box.append(returns);
   const grid=el("div"); grid.style.cssText="display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px;margin-top:10px"; const preview=el("div"); saved.append(grid,preview);
-  saved.ontoggle=async()=>{ if(!saved.open||grid.childNodes.length) return;
+  const refresh=el("button","btn ghost","Refresh My Creations"); refresh.type="button"; saved.append(refresh); let loading=false; const loadSaved=async()=>{ if(!saved.open||loading) return; loading=true; grid.replaceChildren(); preview.replaceChildren();
     grid.append(el("p","tiny","Loading…"));
-    try{ const { data,error } = await sb.from("shoot_list").select("id,title,picture_path,created_at").order("created_at",{ascending:false}).limit(40);
+    try{ let q=sb.from("shoot_list").select("id,title,picture_path,created_at").eq("user_id",me.id).not("picture_path","is",null); if(o.send?.character_id) q=q.eq("character_id",o.send.character_id); const {data,error}=await q.order("created_at",{ascending:false}).limit(40);
       grid.replaceChildren(); if(error) throw error; const rows=(data||[]).filter(x=>x.picture_path).slice(0,12); if(!rows.length){ grid.append(el("p","tiny","Nothing yet.")); return; }
       const u = await Promise.all(rows.map(x=>sb.storage.from("scene-pictures").createSignedUrl(x.picture_path,3600).then(r=>r&&r.data||{}).catch(()=>({}))));
-      rows.forEach((x,i)=>{ const b=el("button"); b.type="button"; b.title=x.title||"My picture"; b.style.cssText="padding:0;border:2px solid transparent;border-radius:10px;overflow:hidden;aspect-ratio:3/4;background:#eee;cursor:pointer";
+      rows.forEach((x,i)=>{ if(!u[i]?.signedUrl) return; const b=el("button"); b.type="button"; b.title=x.title||"My picture"; b.style.cssText="padding:0;border:2px solid transparent;border-radius:10px;overflow:hidden;aspect-ratio:3/4;background:#eee;cursor:pointer";
         const im=el("img"); im.src=(u&&u[i]&&u[i].signedUrl)||""; im.alt=x.title||""; im.style.cssText="width:100%;height:100%;object-fit:cover;display:block"; b.append(im); b.onclick=()=>{
           const pic=im.cloneNode(); pic.style.cssText="display:block;max-height:240px;max-width:100%;margin:10px auto";
           const use=el("button","btn","Use this finished picture"); use.type="button";
-          use.onclick=()=>end({shoot_id:x.id});
+          use.onclick=()=>end({shoot_id:x.id,import_id:crypto.randomUUID()});
           preview.replaceChildren(pic,el("p","tiny","This exact picture will be used for filming. Your selected outfit won’t be added to it."),use);
           use.focus();
         }; grid.append(b); });
-    }catch(e){ grid.replaceChildren(el("p","tiny","Couldn't load My Creations. Upload the finished picture instead.")); } };
+    }catch(e){ grid.replaceChildren(el("p","tiny","Couldn't load My Creations. Refresh or upload the finished picture instead.")); } finally {loading=false;} }; refresh.onclick=loadSaved; saved.ontoggle=()=>{if(saved.open)loadSaved();};
   const cl=el("button","btn ghost","Close"); cl.type="button"; cl.style.marginTop="12px"; cl.onclick=()=>end(null); box.append(cl);
 }); }
 window.gptPic=gptPic; window.gptImport=gptImport;
@@ -8335,7 +8318,15 @@ body:has(.vc-ov) :is(#dmRing,#dmHint){display:none!important}
 #rdBox .tg-methods{display:grid;gap:8px;margin-top:12px}
 #rdBox .tg-methods .btn{width:100%;white-space:normal;margin:0}
 #rdBox .tg-methods .tiny{margin:0 0 6px}
-#rdBox .tg-beta{justify-self:start;background:none;border:0;padding:7px 0;cursor:pointer;font:600 14px system-ui;color:var(--neon);text-decoration:underline}
+#rdBox .tg-beta{justify-self:start;padding:7px 0;font:600 13px system-ui;color:var(--muted)}
+@media(max-width:1099px){
+ body:is(.dc,.only-dc) #dmLane{align-items:center;justify-content:flex-end;flex-wrap:wrap;padding:4px 0}
+ body:is(.dc,.only-dc) #main{padding-bottom:58px}
+ body:is(.dc,.only-dc) #dmLane #dmFab{position:fixed!important;inset:auto 12px calc(var(--barH,82px) + 8px) auto!important;z-index:55;width:auto;height:44px;padding:5px 12px 5px 5px;gap:7px;font-size:13px}
+ body #dmLane #dmHint{max-width:100%;flex:1 1 180px}
+ body:has(.vc-ov) #dmLane{visibility:hidden}
+ .vc-box{max-width:calc(100vw - 24px);max-height:calc(100dvh - 32px);overflow:auto}
+}
 .tg-line{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
 .tg-check h2{margin-top:16px}.tg-check .rd-row img{border-radius:12px;cursor:zoom-in;object-fit:cover}
 .tg-check .tg-chat{white-space:normal}

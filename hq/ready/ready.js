@@ -128,6 +128,10 @@ function all(){
   };
   ownVideos(mineBox,sc);
   const p=el("div","panel tg-start");
+  const draft=ls.get("dc_ready_draft_"+me.id,null);
+  if(draft){const c=chars.find(c=>c.id===draft.c&&c.sheet_path), m=R.list.find(m=>m.id===draft.m);
+    if(c&&m&&!mixOf(m,c).filmed){const resume=el("button","btn ghost","Resume "+c.name+" · "+m.t); resume.type="button"; resume.onclick=()=>{who=c;starPick.set(c);ls.set("dc_ready_who_"+me.id,c.id);location.hash="#ready/"+m.id;};p.append(resume);}
+  }
   p.append(el("h2",null,"What would you like to create?"),el("p","tiny","Search by activity, place or category, or open a collection below."));
   const groups=[
     ["easy","⭐ Popular & Easy to Start"],
@@ -245,7 +249,7 @@ async function one(m){
   if(!who) { p.append(el("p","tiny","Make a character and a sheet first, then come back here.")); return; }
   if(!fits(m)){ p.append(el("p",null,"This one is made for women. Pick another character, or another video.")); return; }
   // Everything below belongs to this character and this video, even if she picks someone else while it works.
-  const star=who, key=star.id+":"+m.id, slot=mixKey(m,star), previous=mixOf(m,star), x=tapped===m.id&&!busy[key]&&!ready[key]&&previous.filmed?tapMix(m,star):previous, mine="dc_last_"+me.id, save=()=>{ ls.set(slot,keep(x)); try{sessionStorage.removeItem(draftKey); if(x.looks.some(l=>l.file))sessionStorage.setItem(draftKey,JSON.stringify(x.looks.map(l=>l.file?{file:l.file,parts:l.parts}:null)));}catch(e){toast("Keep this tab open. This outfit is too large to restore after refresh.");} if(x.looks.some(l=>l.job)) ls.set(mine,{ c:star.id, n:star.name, m:m.id, t:m.t, at:Date.now() }); }; if(tapped===m.id) tapped=""; ls.set(slot,keep(x));
+  const star=who, key=star.id+":"+m.id, slot=mixKey(m,star), previous=mixOf(m,star), x=tapped===m.id&&!busy[key]&&!ready[key]&&previous.filmed?tapMix(m,star):previous, mine="dc_last_"+me.id, save=()=>{ ls.set(slot,keep(x)); try{sessionStorage.removeItem(draftKey); if(x.looks.some(l=>l.file))sessionStorage.setItem(draftKey,JSON.stringify(x.looks.map(l=>l.file?{file:l.file,parts:l.parts}:null)));}catch(e){toast("Keep this tab open. This outfit is too large to restore after refresh.");} if(x.looks.some(l=>l.job)) ls.set(mine,{ c:star.id, n:star.name, m:m.id, t:m.t, at:Date.now() }); }; if(tapped===m.id) tapped=""; ls.set(slot,keep(x)); if(!x.filmed)ls.set("dc_ready_draft_"+me.id,{c:star.id,m:m.id});
   const draftKey="dc_upload_"+slot;
   try{
     const files=JSON.parse(sessionStorage.getItem(draftKey)||"[]");
@@ -291,6 +295,7 @@ async function one(m){
     await Promise.all(late.map(async l=>{ const r=await follow(l.job); if(r&&r.missing) await mkSleep(8000); if(r&&r.url) l.url=r.url; else await settle(l,await recs([l.job])); l.say=""; save(); drawLooks(); })); work(""); drawLooks(); };
   const regain=async()=>{ if(busy[key]) return; work("Getting your look…"); drawLooks(); await back2(); save(); work(""); drawLooks(); await chase(); };
   const handoffs=[];
+  let retryImport=null;
   const drawLooks=()=>{ if(!here()) return; LG.innerHTML=""; x.looks.forEach((l,i)=>{ const c=el("div","rd-look"), pic=el("div","rd-pic"); c.append(pic);
       if(l.url){ const im=el("img"); im.src=l.url; im.alt=star.name+" in this outfit"; im.onclick=()=>zoomOpen(l.url,{alt:im.alt}); pic.append(im); } else pic.append(el("span",null,l.say||(l.hold?"Your look is kept 💛":"👗")));
       const t=el("div","rd-lt"); if(x.looks.length>1) t.append(el("b",null,"Look "+(i+1))); t.append(el("p",null,cap(lookText(m,x,i,star))+(l.color&&!l.own?" · in "+l.color:l.color?" · in "+l.color:"")+".")); c.append(t);
@@ -308,15 +313,23 @@ async function one(m){
         if(!here()||busy[key]||l.url||Object.keys(chosen).some(k=>l[k]!==chosen[k])||place!==[whereOf(m,x),...["time","light","cam","mood"].map(k=>opts(m,k)[x[k]])].join(", ")) return toast("Your choices changed. Open ChatGPT creation again.");
         const finish=Object.entries(details.finish||{}).map(([k,v])=>k+": "+v).join(", ");
         const words=description.replace(/[.\s]+$/,"")+". "+
-          (oimg?"Copy the outfit reference exactly: every garment, cut, fabric, print, fit, length, footwear and details. Ignore the reference model’s face, hair and body. Do not substitute or add clothing."+(chosen.parts===2?" Wear both pieces together.":""):"Keep every clothing item in the outfit description.")+
-          (chosen.color?" Only change the clothing color to "+chosen.color+"; retain the original cut, print and details.":" Keep the original clothing colors.")+(finish?" Apply only these selected styling changes (not changes to the garments): "+finish+".":" Preserve the outfit’s original accessories and shoes.")+" The scene must not change the outfit.";
+          (oimg?"Copy the outfit reference exactly: every garment, cut, fabric, print, fit, length and garment details. Preserve reference footwear and accessories only where no custom styling overrides them. Ignore the reference model’s face, hair and body. Do not substitute or add clothing."+(chosen.parts===2?" Wear both pieces together.":""):"Keep every clothing item in the outfit description.")+
+          (chosen.color?" Only change the clothing color to "+chosen.color+"; retain the original cut, print and details.":" Keep the original clothing colors.")+(finish?" Apply these selected styling changes with priority over the reference and outfit description: "+finish+". For each customized category, replace the original item rather than adding a second one; explicit none means omit it. Keep all uncustomized clothing and accessories exactly as shown.":" Preserve the outfit’s original accessories and shoes.")+" The scene must not change the outfit.";
 
         const got=await gptPic({showBeta,title:"Create "+star.name+"’s look in ChatGPT",who:star.name,after:oimg?"The two downloaded references are required: attach the character sheet first and the outfit picture second. Do not send until both are attached.":"Attach the character sheet before sending.",download:oimg,sheet:star.sheet_path,
           send:{character_id:star.id,words,place,outfitImage:oimg},
           prompt:"Make one realistic vertical 9:16 full-body photo, head to shoes. Use image 1 as "+star.name+"’s identity reference only. Preserve face, hair, body proportions and skin tone. "+(oimg?"Image 2 is the outfit reference only. If either reference is missing, ask me to attach it before generating. Do not use the clothes from image 1. ":"If image 1 is missing, ask me to attach it before generating. ")+"Dress "+star.name+" in "+words+" Scene: "+place+". No added text or watermarks." });
-        if(!got || !here()) return; if(Object.keys(chosen).some(k=>l[k]!==chosen[k])) return toast("Your outfit changed. Open creation again for the current outfit."); work("Bringing in your picture…"); drawLooks();
-        const r=got.job_id ? { ok:true, job_id:got.job_id, url:got.url } : await gptImport({ target:"look", character_id:star.id, outfit:words, ...got });
-        work(""); if(r && r.ok){ l.job=r.job_id; l.url=r.url; made=null; save(); toast("Picture received ✓ Review it before filming."); } else mkErr((r&&r.error)||"Couldn't bring in that picture. Tap again."); drawLooks(); };
+        if(!got || !here()) return;
+        const stillCurrent=()=>here()&&!l.url&&!Object.keys(chosen).some(k=>l[k]!==chosen[k])&&place===[whereOf(m,x),...["time","light","cam","mood"].map(k=>opts(m,k)[x[k]])].join(", ");
+        const bring=async()=>{if(busy[key]||!stillCurrent()){retryImport=null;foot();return toast("Your choices changed. Open creation again.");}
+          const current=await FIN.send(star,fk,kind).catch(()=>({})); if(!stillCurrent()||JSON.stringify(current.finish)!==JSON.stringify(details.finish)) {retryImport=null;foot();return toast("Your styling changed. Open creation again.");}
+          work("Bringing in your picture…"); drawLooks();
+          try{const r=await gptImport({target:"look",character_id:star.id,outfit:words,...got});
+            if(!r?.ok||!r.job_id||!r.url)throw Error(r?.error||"Could not verify your picture.");
+            l.job=r.job_id;l.url=r.url;made=null;retryImport=null;save();toast("Picture received ✓ Review it before filming.");
+          }catch(e){retryImport={run:bring,current:stillCurrent};mkErr(e.message||"Couldn't bring in that picture. Retry it.");}
+          finally{work("");drawLooks();}
+        }; await bring(); };
       bt("Style me again",async e=>{ const b=e&&e.currentTarget; if(b) b.disabled=true; const q=await STY.surprise(star,m,i,man(star),shelfOf(m,star)).catch(()=>null); if(!here()||busy[key]) return; fresh(l); if(q&&q.ph){ l.own=1; l.cl=q.ph; } else if(q) l.st=q; else l.n=other(kinds(m,star)[i].length,l.n); save(); C.hidden=true; drawLooks(); });
       const X=el("details","rd-more"), xs=el("summary",null,"🎨 More choices"), xr=el("div","rd-btns"); X.open=more.has(i); X.ontoggle=()=>{ X.open?more.add(i):more.delete(i); }; X.append(xs,xr);
       const cb=bt("🎨 Pick a color",()=>{ const o=c.querySelector(".rd-cols"); if(o){ o.remove(); return; } const w=el("div","rd-cols"); R.colors.forEach(([n,v])=>{ const b=el("button","chip",n); b.type="button"; b.setAttribute("aria-pressed",String(l.color===v)); b.onclick=()=>{ const own=l.own, f=l.file, cl=l.cl, parts=l.parts, st=l.st&&l.st.w?l.st:null; fresh(l); if(own&&(f||cl)){ l.own=1; l.file=f; l.cl=cl; l.parts=parts; } l.st=st; l.color=v; save(); drawLooks(); }; w.append(b); }); X.append(w); }); cb.title="Keep this outfit, change its color"; xr.append(cb); if(l.own && !l.file && !l.cl) cb.hidden=true;
@@ -373,15 +386,16 @@ async function one(m){
         const i=x.looks.findIndex(l=>!l.url);
         methods=el("div","tg-methods");
         const chat=el("button","btn ghost tg-chat",x.looks.length>1?"Create look "+(i+1)+" in ChatGPT":"Create in ChatGPT");
-        const beta=el("button","tg-beta","Try automatic handoff (Beta)");
+        const beta=el("p","tiny tg-beta","Automatic handoff · Coming soon");
         const openChat=async showBeta=>{
-          chat.disabled=beta.disabled=true;
+          chat.disabled=true;
           try{await handoffs[i](showBeta);}catch(e){toast("Could not open ChatGPT instructions. Try again.");}
-          finally{chat.disabled=beta.disabled=false;}
+          finally{chat.disabled=false;}
         };
-        chat.type=beta.type="button";
-        chat.onclick=()=>openChat(false); beta.onclick=()=>openChat(true);
+        chat.type="button";
+        chat.onclick=()=>openChat(false);
         methods.append(chat,el("p","tiny","Free with available ChatGPT image generations. ChatGPT limits apply."),beta);
+        if(retryImport?.current()){const retry=el("button","btn ghost","Retry this same picture");retry.type="button";retry.disabled=!!busy[key];retry.onclick=retryImport.run;methods.append(retry);}
         review.append(methods);
       }else if(!n){
         const pics=el("div","rd-row");

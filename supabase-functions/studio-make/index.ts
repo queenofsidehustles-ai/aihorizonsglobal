@@ -403,8 +403,8 @@ Deno.serve(async (req) => {
     let buf: Uint8Array, type: string;
     if (a.shoot_id) {
       if (!UUID.test(String(a.shoot_id))) return out({ error: "Pick a picture first." }, 400);
-      const { data: sh } = await db.from("shoot_list").select("picture_path").eq("id", String(a.shoot_id)).eq("user_id", uid).maybeSingle();
-      if (!sh?.picture_path) return out({ error: "That picture isn't in My creations anymore." }, 404);
+      const { data: sh } = await db.from("shoot_list").select("picture_path,character_id").eq("id", String(a.shoot_id)).eq("user_id", uid).maybeSingle();
+      if (!sh?.picture_path || !sh.picture_path.startsWith(uid+"/") || (target==="look" && sh.character_id!==a.character_id)) return out({ error: "That picture is not in this character’s creations in this Studio." }, 404);
       const dl = await db.storage.from("scene-pictures").download(sh.picture_path);
       if (dl.error || !dl.data) return out({ error: "Couldn't open that picture. Tap again." });
       buf = new Uint8Array(await dl.data.arrayBuffer()); type = dl.data.type || "image/jpeg";
@@ -420,12 +420,35 @@ Deno.serve(async (req) => {
       const { data: c } = await db.from("characters").select("id,lock").eq("id", cid).eq("user_id", uid).maybeSingle();
       if (!c) return out({ error: "I couldn't find that character." }, 404);
       if (await kidChar(uid, c)) return out({ error: KIDS_WHY.photo }, 400);
-      const path = `${uid}/looks/${cid}-gpt-${Date.now()}`;
-      const up = await db.storage.from("scene-pictures").upload(path, buf, { upsert: true, contentType: type });
-      if (up.error) return out({ error: "Couldn't save your picture. Tap again." });
-      const { data: row, error } = await db.from("make_jobs").insert({ user_id: uid, character_id: cid, mode: "outfit", status: "done", result_path: path, title: "My ChatGPT picture", scene: clip(a.outfit, 300) || "Made in ChatGPT" }).select("id").single();
-      if (error || !row) { await db.storage.from("scene-pictures").remove([path]); console.log("import look", error?.message); return out({ error: "Couldn't save your picture. Tap again." }); }
-      return out({ ok: true, job_id: row.id, url: await signed("scene-pictures", path) });
+      const id = String(a.import_id || crypto.randomUUID());
+      if (!UUID.test(id)) return out({error:"Invalid picture retry. Choose the picture again."},400);
+      const path = `${uid}/looks/${cid}-gpt-${id}`;
+      const fail = () => out({error:"Could not verify your picture in this Studio. Retry the same picture."},503);
+      const {data:existing,error:lookupError}=await db.from("make_jobs").select("id,result_path,shoot_id").eq("id",id).eq("user_id",uid).eq("character_id",cid).eq("mode","outfit").eq("status","done").maybeSingle();
+      if(lookupError) return fail();
+      if(existing && existing.result_path!==path) return fail();
+      const creation = String(a.shoot_id || id);
+      if(!existing){
+        const up=await db.storage.from("scene-pictures").upload(path,buf,{upsert:true,contentType:type});
+        if(up.error) return fail();
+      }
+      const check=await db.storage.from("scene-pictures").download(path);
+      if(check.error||!check.data||check.data.size!==buf.byteLength) return fail();
+      const url=await signed("scene-pictures",path); if(!url) return fail();
+      if(!a.shoot_id){
+        const {error:albumError}=await db.from("shoot_list").upsert({id:creation,user_id:uid,character_id:cid,title:"My ChatGPT picture",scene:clip(a.outfit,300)||"Made in ChatGPT",category:"Saved from ChatGPT",done:true,picture_path:path},{onConflict:"id",ignoreDuplicates:true});
+        if(albumError) return fail();
+      }
+      const {data:album,error:albumCheck}=await db.from("shoot_list").select("id,picture_path").eq("id",creation).eq("user_id",uid).eq("character_id",cid).maybeSingle();
+      if(albumCheck||!album?.picture_path||(!a.shoot_id&&album.picture_path!==path)) return fail();
+      if(!existing){
+        const {error}=await db.from("make_jobs").upsert({id,user_id:uid,character_id:cid,mode:"outfit",status:"done",result_path:path,shoot_id:creation,title:"My ChatGPT picture",scene:clip(a.outfit,300)||"Made in ChatGPT"},{onConflict:"id",ignoreDuplicates:true});
+        if(error) return fail();
+      }
+      const {data:row,error}=await db.from("make_jobs").select("id,result_path,shoot_id").eq("id",id).eq("user_id",uid).eq("character_id",cid).eq("mode","outfit").eq("status","done").maybeSingle();
+      if(error||!row||row.result_path!==path||row.shoot_id!==creation) return fail();
+      return out({ok:true,job_id:row.id,creation_id:album.id,url,storage_verified:true});
+
     }
     const sid = String(a.series_id || ""), epn = parseInt(String(a.episode), 10) || 0, n = parseInt(String(a.scene), 10) || 0;
     if (!UUID.test(sid) || !epn || !n) return out({ error: "Pick a scene first." }, 400);
