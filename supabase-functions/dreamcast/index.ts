@@ -754,9 +754,23 @@ Show her the scenes as a short numbered TEXT list (place, who says what): no pic
       if(a.expected_character_id && (cid!==a.expected_character_id||!chars.some(c=>c.id===cid)))return "The character does not match this connected Studio account. Reconnect or upload manually.";
       const f=a.picture as {download_url?:string;file_id?:string};
       if(!f||typeof f!=="object"||!f.file_id||!f.download_url)return fail;
+      const fresh=!id;
+      if(fresh){
+        const hash=new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify([uid,cid,f.file_id]))));
+        hash[6]=(hash[6]&15)|64;hash[8]=(hash[8]&63)|128;
+        const h=Array.from(hash.slice(0,16),x=>x.toString(16).padStart(2,"0")).join("");
+        id=h.slice(0,8)+"-"+h.slice(8,12)+"-"+h.slice(12,16)+"-"+h.slice(16,20)+"-"+h.slice(20);
+        const {data:prior,error}=await db.from("shoot_list").select("id,picture_path,character_id").eq("id",id).eq("user_id",uid).maybeSingle();
+        if(error)return fail;
+        if(prior){
+          if(prior.character_id!==cid||!ownedPath(uid,prior.picture_path))return fail;
+          const saved=await db.storage.from("scene-pictures").download(prior.picture_path);
+          if(saved.error||!saved.data||saved.data.size<1000)return fail;
+          return "VERIFIED_SHOOT:"+JSON.stringify({success:true,creation_id:id,character_id:cid,environment,storage_verified:true,ready_to_film:false});
+        }
+      }
       const raw=await grabPicture(f);if(!raw)return fail;
       const pic=await lighten(raw,uid);
-      const fresh=!id; if(fresh)id=crypto.randomUUID();
       const path=`${uid}/shoot/${id}-${crypto.randomUUID()}`;
       const up=await db.storage.from("scene-pictures").upload(path,pic.buf,{upsert:false,contentType:pic.type});
       if(up.error)return fail;

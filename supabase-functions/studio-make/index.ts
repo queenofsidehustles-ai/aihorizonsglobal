@@ -299,6 +299,13 @@ Deno.serve(async (req) => {
     uid = user.id;
   }
 
+  // Read-only capability check: never send a look to a legacy backend that cannot verify a receipt.
+  if(a.action==="import_status"){
+    const project=new URL(URL_).hostname.split(".")[0];
+    const environment=project==="bmxlqgnutzwjaphqxrak"?"test":project==="npomhoaxigydsxgqziwd"?"live":"unknown";
+    return out({ok:true,import_version:2,environment});
+  }
+
   // ---- Dream Cast credits (see _shared/wallet.ts). A member who pays with credits needs no kie.ai key of her own:
   // her jobs run on the studio's key and her credits pay for them. Her own key (if she has one) is kept for her older jobs.
   const HOST_KIE = (Deno.env.get("HOST_KIE_KEY") ?? "").trim();

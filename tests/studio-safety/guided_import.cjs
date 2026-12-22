@@ -1,0 +1,13 @@
+const fs=require('fs'),vm=require('vm'),assert=require('assert');
+const h=fs.readFileSync('hq/index.html','utf8'),code=h.slice(h.indexOf('async function gptImport(body)'),h.indexOf('async function gptShrink(f)'));
+const env={sb:{auth:{getSession:async()=>({data:{session:{access_token:'test',user:{id:'member'}}}})}},me:{id:'member'},MK_URL:'mock',SB_KEY:'mock',IS_LIVE:false,AbortSignal,JSON};vm.createContext(env);vm.runInContext(code,env);
+(async()=>{let requests=[];let cap={import_version:2,environment:'test'},result={ok:true,job_id:'look',creation_id:'creation',storage_verified:true,url:'image'};
+env.fetch=async(u,o)=>{let a=JSON.parse(o.body);requests.push(a);if(a.action==='import_status')return {ok:true,json:async()=>cap};assert(a.import_id==='same');if(result===null)throw Error('connection lost');return {ok:true,json:async()=>result}};
+const run=()=>env.gptImport({target:'look',import_id:'same'});
+assert((await run()).storage_verified);console.log('PASS verified receipt');
+result=null;assert((await run()).error.includes('timed out'));console.log('PASS network failure settles');
+result={ok:true,job_id:'look',url:'image'};assert((await run()).error.includes('verify'));console.log('PASS rejects incomplete receipt');
+requests=[];cap={};assert((await run()).error.includes('not available'));assert.equal(requests.length,1);console.log('PASS blocks legacy server before upload');
+requests=[];cap={import_version:2,environment:'live'};assert((await run()).error.includes('not available'));assert.equal(requests.length,1);console.log('PASS blocks wrong environment before upload');
+requests=[];env.me.id='other';assert((await run()).error.includes('same Studio'));assert.equal(requests.length,0);console.log('PASS blocks wrong member before upload');
+})().catch(e=>{console.error(e);process.exitCode=1});

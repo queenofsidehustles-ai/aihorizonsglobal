@@ -3511,7 +3511,13 @@ async function gptImport(body){
   try {
     const { data } = await sb.auth.getSession(); const tok = data?.session?.access_token;
     if(!tok || data.session.user.id!==me.id) return {error:"Sign in to the same Studio account and try again."};
-    const r = await fetch(MK_URL, { method:"POST", signal:AbortSignal.timeout(35000), headers:{ "Content-Type":"application/json", Authorization:"Bearer "+tok, apikey:SB_KEY }, body:JSON.stringify({ action:"import_pic", ...body }) });
+    const headers={ "Content-Type":"application/json", Authorization:"Bearer "+tok, apikey:SB_KEY };
+    if(body.target==="look"){
+      const probe=await fetch(MK_URL,{method:"POST",signal:AbortSignal.timeout(10000),headers,body:JSON.stringify({action:"import_status"})});
+      const cap=await probe.json().catch(()=>({}));
+      if(!probe.ok||cap.import_version!==2||cap.environment!==(IS_LIVE?"live":"test")) return {error:"Verified picture uploads are not available in this Studio yet. Keep your picture and try again after the Studio update."};
+    }
+    const r = await fetch(MK_URL, { method:"POST", signal:AbortSignal.timeout(35000), headers, body:JSON.stringify({ action:"import_pic", ...body }) });
     const j=await r.json().catch(()=>({error:"Couldn't reach the studio. Tap again."}));
     if(!r.ok || j.error) return {error:j.error||"Couldn't save the picture. Try again."};
     if(body.target==="look" && (!j.ok||!j.job_id||!j.url||!j.storage_verified||!j.creation_id)) return {error:"The Studio could not verify the save. Retry this picture."};
