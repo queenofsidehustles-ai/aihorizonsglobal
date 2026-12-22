@@ -24,4 +24,6 @@ Needs Python, Playwright and Chrome at /usr/bin/google-chrome. Set SITE to test 
     python3 castdel.py    # My cast: tick and delete many, older sheets (desktop and phone)
     python3 podcast.py    # UGC starts with the product, talk + show (a real joined video is checked), scenes with or without a product, Podcast Reel from a topic or her own words (desktop and phone)
     python3 home_journeys.py # Home for every kind of member: one suggestion shared with Dramatina, credits vs own key, picture-only and product makers, finished talking ads, first visit, Make this one move, Profile, dismissing, podcast reuse, lists that can't load, layout at 9 widths (desktop and phone)
+    python3 repairs.py       # Phase 1 repairs: products with no picture, product facts to the writer, prices in credits, viral feed put away
+    node writer_facts.cjs    # what the script writer is told about a product, no browser
     node home_next.cjs      # the rules behind that suggestion (hq/home-next.js), no browser

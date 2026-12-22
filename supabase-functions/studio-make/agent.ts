@@ -45,7 +45,7 @@ Then:
 - character_id: the character they named (if the lists have named_in_request, it is that one). If they named none, pick the one that fits best. If they named someone who is not in the list, use kind "ask" and say you can't find that name in their cast. Never swap in a different character with a similar name. Never invent ids.
 - template_id: the Tap & Go video that best fits what they asked. Men can only use videos with men:true.
 - Products:
-  - If they ask for a trending, hot or best-selling product, pick product_source "hot" and the best fitting hot product (fashion requests: a clothing, shoe, bag or jewelry product).
+  - If they ask for a trending, hot or best-selling product, pick product_source "hot" and the best fitting hot product (fashion requests: a clothing, shoe, bag or jewelry product). Prefer one without no_photo. If they all have no_photo, still pick the best fit: the member will be asked for its picture.
   - If they mention their own product, pick product_source "mine".
   - A worn product (wear true) goes on a video with looks:1 and product:false, and closet_id stays empty, because the product is the outfit. Prefer videos that show off clothes: fit checks, mirror-free try-ons, walks, a cozy day in.
   - A held or used product (wear false) needs a video with product:true, and closet_id is a simple outfit that doesn't compete with the product.

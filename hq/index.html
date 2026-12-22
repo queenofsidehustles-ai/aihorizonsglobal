@@ -1909,12 +1909,12 @@ body.lite .cb .tiny{font-size:13px}
         <div class="chips" id="hpStyle"></div>
         <div id="hpWhoWrap"><p class="tiny cb-l" style="margin-top:10px">Pick your character:</p>
         <div class="chips" id="hpWho"></div></div>
-        <p class="tiny cb-l" style="margin-top:10px">Your idea (optional). Type it or speak it. It goes along when you tap Send:</p>
+        <p class="tiny cb-l" style="margin-top:10px">Your idea (optional). Type it or say it. It's used when you make the picture:</p>
         <textarea id="hpScene" rows="2" maxlength="400" placeholder="Example: backyard movie-night party, projector pointing at a white sheet on the fence, blankets, popcorn, string lights" style="width:100%;box-sizing:border-box;border-radius:10px;padding:8px;font:inherit"></textarea>
         <div id="hpMicRow"></div>
         <div id="hpHere" class="cb-guide" style="margin:12px 0;border:2px solid var(--neon)">
           <div class="tag">✨ Make it right here, no ChatGPT</div>
-          <p class="tiny" style="margin:6px 0">Product picture: <span id="hpImgNote">the shop's picture</span>. <label class="btn ghost" style="padding:4px 10px;font-size:13px;cursor:pointer">📷 Use a different photo<input type="file" id="hpImgFile" accept="image/jpeg,image/png,image/webp" hidden></label></p>
+          <p class="tiny" style="margin:6px 0">Product picture: <span id="hpImgNote">checking…</span> <label class="btn ghost" style="padding:4px 10px;font-size:13px;cursor:pointer">📷 Add or change photo<input type="file" id="hpImgFile" accept="image/jpeg,image/png,image/webp" hidden></label></p>
           <button class="btn" type="button" id="hpMakeHere">✨ Make the picture · about 2¢</button> <span class="tiny" id="hpHereSay"></span>
           <p class="tiny" style="margin:6px 0 0">It lands in <b>My creations</b>. Then tap <b>🎬 Make it move</b> under it to turn it into a video.</p>
         </div>
@@ -2194,6 +2194,8 @@ const loaded = {};
 // Set by the page she bought from, the door she picks, or the switch on Home. Kept on her account when the
 // members.track column exists (see supabase-functions/hq-view.sql), and on this device either way.
 let hqView = null, curPane = (location.hash.slice(1).split("/")[0] || "home");
+// The "What's going viral" feed is put away for now (Monica, Dec 22 2026). Its page, data and weekly update are all kept: set this to false to bring it back.
+const VIRAL_HIDDEN = true;
 const DC_PANES = ["classroom","cast","builder","scenes","series","story","drops","ready","creations","products","myproducts","viral","dckit"];
 // Content pages are light; business pages stay dark. A content-only member gets the light look everywhere.
 function liteApply(){ document.body.classList.toggle("lite", DC_PANES.includes(curPane) || hqView==="dc"); }
@@ -2247,6 +2249,7 @@ function route(){
     if(Date.now()-bk.at < 3600000 && bk.hash && bk.hash!=="#home" && (!location.hash||location.hash==="#home")){ history.replaceState(null,"",location.pathname+location.search+bk.hash); setTimeout(()=>{ try{ toast("Welcome back 💎 Your credits show up within a minute. Tap again when you're ready."); }catch(e){} },400); } } }catch(e){}
   let [v, arg] = (location.hash || "#home").slice(1).split("/");
   if(v==="drops"){ history.replaceState(null,"",location.pathname+location.search+"#ready"); v="ready"; arg=undefined; if(window.dcBarOn) dcBarOn(); } // Ready-Made Scenes joined Tap & Go (Dec 17, 2026); old links land there
+  if(v==="viral" && VIRAL_HIDDEN){ history.replaceState(null,"",location.pathname+location.search+"#products"); v="products"; arg=undefined; } // old links land on Trends
   if(v==="connect"){ history.replaceState(null,"",location.pathname+location.search+"#dckit"); v="dckit"; }
   if(v==="keys"){ const back=(curPane&&curPane!=="keys")?curPane:"home"; history.replaceState(null,"",location.pathname+location.search+"#"+back); v=back; setTimeout(()=>keysOpen(keysState),60); }
   if(!document.querySelector(`[data-pane="${v}"]`) || (v==="host" && !isHost)) v = "home";
@@ -3451,14 +3454,15 @@ let walObs=null;
 function walPrices(){ if(walObs || !wal.prices) return; const pm=Number(wal.prices.picture_markup)||2, vm=Number(wal.prices.video_markup)||1.5;
   const cr=c=>Math.max(1,Math.ceil(c*(c<=10?pm:vm)-1e-9)), word=n=>walFmt(n)+" credit"+(n===1?"":"s");
   const fix=t=>{ let u=t;
-    u=u.replace(/(less than|under) 1¢/gi,(m,w)=>w+" 1 credit").replace(/\babout \$(\d+(?:\.\d+)?)/g,(m,d)=>"about "+word(Math.ceil(Number(d)*100*vm)));
+    u=u.replace(/(less than|under) 1¢/gi,(m,w)=>w+" 1 credit").replace(/\b(about) \$(\d+(?:\.\d+)?)/gi,(m,w,d)=>w+" "+word(Math.ceil(Number(d)*100*vm)));
+    u=u.replace(/(\d+(?:\.\d+)?)(\s*[–-]\s*)(\d+(?:\.\d+)?)¢/g,(m,a,j,b)=>walFmt(cr(Number(a)))+j+word(cr(Number(b)))); // a range like 47–92¢: both ends, not only the last one
     u=u.replace(/(\d+(?:\.\d+)?)¢/g,(m,d)=>word(cr(Number(d))));
     u=u.replace(/It uses your own kie\.ai key.*?never to us\.(?: No key yet\?.*?one time\)\.)?/g,"Paid with your Dream Cast credits.").replace(/ ?Once it starts, kie\.ai has it and we can't promise the money back\./g," If it doesn't work, your credits come back.")
     .replace(/ ?kie\.ai normally refunds clips that fail; your kie\.ai log shows every charge\./g," If a clip fails, your credits come back.").replace(/ ?Prices are what kie\.ai charged in our tests and can change[^.]*\./g," The exact cost shows when it's done.")
     .replace(/Paid (?:to kie\.ai, never to us|on your kie\.ai account)/g,"Paid with your credits").replace(/[Ff]rom your kie\.ai account/g,m=>m[0]==="F"?"From your credits":"from your credits").replace(/ · your kie\.ai account/g," · from your credits").replace(/your (?:own )?kie\.ai account/g,"your credits").replace(/ on your own kie\.ai key/g," with your credits")
     .replace(/paid to kie\.ai with your own key, never to us/g,"paid with your credits").replace(/ of your kie\.ai credits/g,"").replace(/,? (?:paid )?(?:to|on|from) your (?:own )?kie\.ai (?:key|account|credits)/g," from your credits").replace(/paid to kie\.ai(?: on your own account, never to us)?/g,"from your credits").replace(/ on your kie\.ai key/g," from your credits");
     return u; };
-  const walk=root=>{ if(!root) return; if(root.nodeType===3){ if(/¢|kie\.ai|about \$/.test(root.nodeValue)){ const p=root.parentNode; if(p && !p.closest("[data-nocredit],script,style,textarea,input")){ const v=fix(root.nodeValue); if(v!==root.nodeValue) root.nodeValue=v; } } return; }
+  const walk=root=>{ if(!root) return; if(root.nodeType===3){ if(/¢|kie\.ai|about \$/i.test(root.nodeValue)){ const p=root.parentNode; if(p && !p.closest("[data-nocredit],script,style,textarea,input")){ const v=fix(root.nodeValue); if(v!==root.nodeValue) root.nodeValue=v; } } return; }
     if(root.nodeType!==1 || root.matches("script,style,textarea,[data-nocredit]")) return; const tw=document.createTreeWalker(root, NodeFilter.SHOW_TEXT); const list=[]; while(tw.nextNode()) list.push(tw.currentNode); list.forEach(walk);
     if(root.querySelectorAll) root.querySelectorAll("[title]").forEach(e=>{ if(/¢/.test(e.title)) e.title=fix(e.title); }); };
   walk(document.body);
@@ -4511,11 +4515,14 @@ function drawHot(){
     const btns=el("div"); btns.style.cssText="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap";
     const have=myProds.some(p=>p.source_product_id && p.source_product_id===r.product_id);
     const add=el("button","btn ghost",have?"✓ In my products":"+ Add to my products"); add.type="button"; add.disabled=have;
-    add.onclick=async()=>{ const {error}=await sb.from("my_products").insert({title:r.title,url:r.url,price:r.price!=null?"$"+Number(r.price).toFixed(2):null,category:r.category,source_product_id:r.product_id}); if(error){ toast("Couldn't save. Try again."); return; } toast("Added ✓", ["Open My Products →", ()=>goTo("#myproducts","#mpList")]); await loadMine(); drawHot(); };
-    const mk=el("button","btn","🎬 Make a video"); mk.type="button"; mk.onclick=()=>openMake({title:r.title,url:r.url});
+    add.onclick=async()=>{ const {error}=await sb.from("my_products").insert({title:r.title,url:r.url,price:r.price!=null?"$"+Number(r.price).toFixed(2):null,category:r.category,source_product_id:r.product_id}); if(error){ toast("Couldn't save. Try again."); return; } toast(r.image_url?"Added ✓":"Added ✓ Next, give it a photo", ["Open My Products →", ()=>goTo("#myproducts","#mpList")]); await loadMine(); drawHot(); };
+    const mk=el("button","btn","🎬 Make a video"); mk.type="button"; mk.onclick=()=>openMake({title:r.title,url:r.url,image_url:r.image_url||null,source_product_id:r.product_id});
     btns.append(add,mk); card.append(btns); L.append(card);
   });
 }
+// The list behind Trends has names, prices and sales, but no pictures. Say so, and show the quickest way to get one (Dec 22 2026).
+function needPic(p){ const w=el("span","tiny need-pic"); if(!p.url||!/^https?:\/\//i.test(p.url)){ w.textContent="Add a clear photo or a screenshot of it."; return w; }
+  const a=el("a",null,"Open the shop page"); a.href=p.url; a.target="_blank"; a.rel="noopener noreferrer"; w.append(a, ", take a screenshot of the product, then add it."); return w; }
 async function loadMine(){
   const {data}=await sb.from("my_products").select("*").order("created_at",{ascending:false}); myProds=data||[];
   const L=$("mpList"); L.innerHTML="";
@@ -4524,17 +4531,17 @@ async function loadMine(){
     const card=el("div","mp-card"); card.id="mp-"+p.id;
     const ph=el("div","ph"), fi=el("input"); fi.type="file"; fi.accept="image/*"; fi.hidden=true;
     if(p.image_path){ const im=el("img"); im.alt=p.title; im.loading="lazy"; shootUrl(p.image_path).then(u=>{ if(u) im.src=u; }); ph.append(im); }
-    else if(p.source_product_id){ ph.append(el("span","tiny","Uses the shop's picture")); }
     else ph.append(el("span","tiny","No photo yet"));
     const mk=el("button","btn","More video tools"); mk.type="button"; mk.onclick=()=>openMake(p);
-    const ug=el("button","btn",readDraft(p.id)?"Continue project":"Make a product video"); ug.type="button"; ug.title="Your character shows this product being used";
+    const ug=el("button","btn",!p.image_path?"📷 Add a photo to start":readDraft(p.id)?"Continue project":"Make a product video"); ug.type="button"; ug.title=p.image_path?"Your character shows this product being used":"A video needs a picture of the product";
     ug.onclick=()=>p.image_path?productStudio(p):fi.click();
-    const up=el("button","btn ghost",p.image_path?"📷 Change photo":"📷 Add photo"); up.type="button"; up.onclick=()=>fi.click();
-    fi.onchange=async()=>{ const f=fi.files[0]; if(!f) return; up.disabled=true; up.textContent="Saving…"; const er=await mpPhoto(p.id, f); if(er){ up.disabled=false; up.textContent="📷 Add photo"; mkErr(er); return; } toast("Photo saved ✓"); loadMine(); };
+    const up=el("button","btn ghost",p.image_path?"📷 Change photo":"📷 Add photo"); up.type="button"; up.onclick=()=>fi.click(); if(!p.image_path) up.hidden=true; // the main button already adds it
+    fi.onchange=async()=>{ const f=fi.files[0]; if(!f) return; up.disabled=ug.disabled=true; (p.image_path?up:ug).textContent="Saving…"; const er=await mpPhoto(p.id, f); if(er){ up.disabled=ug.disabled=false; if(!p.image_path) ug.textContent="📷 Add a photo to start"; up.textContent=p.image_path?"📷 Change photo":"📷 Add photo"; fi.value=""; mkErr(er); return; } toast("Photo saved ✓"); loadMine(); };
     const rm=el("button","btn ghost","🗑 Remove"); rm.type="button"; rm.onclick=async()=>{ if(!rm.dataset.sure){ rm.dataset.sure="1"; rm.textContent="Tap again to remove"; setTimeout(()=>{ rm.dataset.sure=""; rm.textContent="🗑 Remove"; },4000); return; }
       const { error }=await sb.from("my_products").delete().eq("id",p.id); if(error){ toast("Couldn't remove it. Try again."); return; }
       if(p.image_path){ try{ await sb.storage.from("scene-pictures").remove([p.image_path]); }catch(e){} } if(hpPick && hpPick.id===p.id) $("hpMake").hidden=true; await loadMine(); if(hpRows.length) drawHot(); };
     card.append(ph, el("b",null,p.title)); if(p.price) card.append(el("span","tiny",p.price));
+    if(!p.image_path) card.append(needPic(p));
     if(p.image_path){ const kb=el("div","mp-keep"); card.append(kb); mpKeep(p, kb); }
     card.append(ug, mk, up, rm, fi); L.append(card);
   });
@@ -4580,7 +4587,7 @@ async function hpMakeHere(btn){
   const need=hpNeeds(), who = need==="none" ? null : need==="hands" ? (hpWho && hpWho.sheet_path ? hpWho : null) : hpWho; // hands don't need a character: without one, any hands will do
   if(need==="who" && !who){ stop("Pick your character first (under Pick your character)."); return; }
   const mine = !hpOwnImg && hpPick.id && hpPick.image_path, url = hpOwnImg || mine ? null : await hpProductUrl();
-  if(!hpOwnImg && !mine && !url){ stop("This product has no picture saved. Tap 📷 Use a different photo first (a screenshot of the product works)."); return; }
+  if(!hpOwnImg && !mine && !url){ stop("This product has no picture yet. Take a screenshot of it, then tap 📷 Add or change photo."); return; }
   const idea=hpSceneV();
   const name=hpPick.title.length>90?hpPick.title.slice(0,90):hpPick.title, hands = who ? "her hands" : "a person's hands";
   const scene = hpStyleV==="Hands only"
@@ -4598,12 +4605,12 @@ async function hpMakeHere(btn){
 document.addEventListener("click",e=>{ if(e.target && e.target.id==="hpMakeHere") hpMakeHere(e.target); });
 document.addEventListener("change",async e=>{ if(!e.target || e.target.id!=="hpImgFile") return; const f=e.target.files&&e.target.files[0]; if(!f) return;
   try{ hpOwnImg=await cbShrink(f, 1400); $("hpImgNote").textContent="your photo ("+f.name+")"; }catch(err){ toast("I couldn't open that photo. Try a JPG or a screenshot of it."); } e.target.value=""; });
-const hpImgDefault=p=>p.image_path ? "your product photo ✓" : "the shop's picture";
+const hpImgDefault=p=>p.image_path ? "your product photo ✓" : p.image_url ? "the shop's picture" : "checking…";
 function openMake(p){
   if(!hpPick || hpPick!==p){ hpOwnImg=null; $("hpImgNote").textContent=hpImgDefault(p); $("hpHereSay").textContent=""; }
   $(location.hash==="#products" ? "hpSlotTrends" : "hpSlotMine").append($("hpMake")); // the same make box serves both pages
   hpPick=p; $("hpMake").hidden=false;
-  if(!hpOwnImg && !p.image_path) hpProductUrl().then(u=>{ if(hpPick===p && !hpOwnImg && $("hpImgNote")) $("hpImgNote").innerHTML = u ? "the shop's picture" : "<b>none saved for this product: add your own photo</b>"; }); if($("hpNext")) $("hpNext").hidden=true; $("hpMakeName").textContent=p.title.length>70?p.title.slice(0,70)+"…":p.title;
+  if(!hpOwnImg && !p.image_path) hpProductUrl().then(u=>{ const n=$("hpImgNote"); if(hpPick!==p || hpOwnImg || !n) return; if(u) n.textContent="the shop's picture"; else n.replaceChildren(el("b",null,"none yet. "), needPic(p)); }); if($("hpNext")) $("hpNext").hidden=true; $("hpMakeName").textContent=p.title.length>70?p.title.slice(0,70)+"…":p.title;
   const st=$("hpStyle"); st.innerHTML=""; HP_STYLE.forEach(([k,t])=>{ const b=el("button","chip",t); b.type="button"; b.setAttribute("aria-pressed",k===hpStyleV); b.onclick=()=>{ hpStyleV=k; openMake(p); }; st.append(b); });
   $("hpLine").textContent=hpLineTxt(); hpLoadWho(); $("hpMake").scrollIntoView({behavior:"smooth",block:"center"});
 }
@@ -4632,7 +4639,7 @@ async function sendToDC(kind, title, payload, btn, say){
     const r=new SR(); rec=r; r.lang="en-US"; r.interimResults=true; r.continuous=true; const start=ta.value.trim(); let said="";
     r.onresult=(e)=>{ let fin="",tmp=""; for(let i=0;i<e.results.length;i++){ const t=e.results[i][0].transcript; if(e.results[i].isFinal) fin+=t; else tmp+=t; } said=fin; ta.value=((start?start+" ":"")+fin+tmp).slice(0,400); };
     r.onerror=(e)=>{ if(e.error==="not-allowed"||e.error==="service-not-allowed") toast("Allow the microphone for this page, then try again."); else if(e.error!=="no-speech"&&e.error!=="aborted") toast("The mic stopped. Tap it to try again."); };
-    r.onend=()=>{ rec=null; idle(); hint.textContent= said ? "Got it. Fix any words above, then tap Send to Dream Cast." : "Tap and say your idea. Tap again when you're done."; };
+    r.onend=()=>{ rec=null; idle(); hint.textContent= said ? "Got it. Fix any words above, then make your picture." : "Tap and say your idea. Tap again when you're done."; };
     try{ r.start(); b.textContent="⏹ Stop"; b.classList.add("on"); hint.textContent="Listening… say your idea."; }catch(e){ rec=null; idle(); toast("The mic didn't start. Tap it again."); }
   };
   row.append(b,hint);
@@ -4673,7 +4680,7 @@ function vdAgo(t){ if(!t) return ""; const d=Math.round((Date.now()-Date.parse(t
 const VIRAL_SOON = false; // opened Dec 14 2026 (weekly refresh on, Mondays)
 // Trends = Shop Trends + Viral Drops under one menu item, as two tabs. While VIRAL_SOON, the viral tab says "soon" and shows Coming soon.
 function trendTabs(v){
-  document.querySelectorAll("[data-trendtabs]").forEach(box=>{ box.innerHTML=""; box.hidden=false;
+  document.querySelectorAll("[data-trendtabs]").forEach(box=>{ box.innerHTML=""; box.hidden=VIRAL_HIDDEN; if(VIRAL_HIDDEN) return; // one list needs no tabs
     [["products","🛍 What's selling"],["viral","🔥 What's going viral"+(VIRAL_SOON?" · soon":"")]].forEach(([k,t])=>{ const b=el("a","chip",t); b.href="#"+k; b.setAttribute("aria-pressed", k===v); box.append(b); }); });
 }
 async function loadViral(){
@@ -5486,6 +5493,9 @@ function productNext(host){
   row.append(link,next); host.append(row);
 }
 
+// What she already told us about the product goes to the script writer too, not only its name (Dec 22 2026).
+function ugcFacts(pid){ const p=(myProds||[]).find(x=>x.id===pid); if(!p) return null; const k=p.ideas&&p.ideas.img===p.image_path?p.ideas:null;
+  return { price:String(p.price||"").slice(0,40), details:String(p.details||"").slice(0,1200), looks:k&&Array.isArray(k.keep)?k.keep.slice(0,6).map(x=>String(x).slice(0,160)):[] }; }
 async function ugcCall(body){ const { data } = await sb.auth.getSession(); const tok=data&&data.session?data.session.access_token:"";
   const r=await fetch(SB_URL+"/functions/v1/ugc-brief",{ method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer "+tok, apikey:SB_KEY }, body:JSON.stringify(body) });
   return r.json().catch(()=>({ error:"Couldn't reach the brief writer. Tap again." })); }
@@ -5612,7 +5622,7 @@ function ugcDraw(box){
   const go=el("button","btn",ugc.kind==="talk"?"✨ Write my script · free":"✨ Build my shot list · free"); go.id="pvPrepare"; go.type="button"; go.style.marginTop="12px"; const say=el("span","tiny"); say.style.marginLeft="8px";
   go.onclick=async()=>{ if(ugc.busy) return; if(ugc.plan&&!confirm("Write a new plan and replace your edits? Your pictures stay in My creations.")) return; const writing=ugc;
     ugc.busy=true; go.disabled=true; say.textContent=ugc.kind==="talk"?"Writing your script… (about 20 seconds)":"Writing your hooks and shots… (about 20 seconds)"; const pid=ugc.pid, kind=ugcKindNow(), what=ugc.what, wear=ugc.wear;
-    const r=await ugcCall({ brief:ugc.brief, format:ugc.format, what, wear:!!wear, product:(ugc.pname||"")+(wear?" (clothing "+(scWho&&isMan(scWho.lock||"")?"he":"she")+" WEARS, not holds)":""), place:ugc.place, star:scWho?scWho.name:"", words:ugc.words, shots:5,
+    const r=await ugcCall({ facts:ugcFacts(pid), brief:ugc.brief, format:ugc.format, what, wear:!!wear, product:(ugc.pname||"")+(wear?" (clothing "+(scWho&&isMan(scWho.lock||"")?"he":"she")+" WEARS, not holds)":""), place:ugc.place, star:scWho?scWho.name:"", words:ugc.words, shots:5,
       ...(ugc.kind==="talk"?{ talk:ugc.talk, man:!!(scWho&&isMan(scWho.lock||"")), accent:ugc.accent, brand_deal:ugc.brand }:{}) }).catch(()=>({error:"I couldn’t reach the script writer. Check your connection, then try the free script again."}));
     writing.busy=false; if(writing!==ugc) return; go.disabled=false; say.textContent=""; if(ugc.pid!==pid || ugcKindNow()!==kind || ugc.what!==what || ugc.wear!==wear) return; // she changed her mind while it was writing
     if(!r||!r.ok){ mkErr((r&&r.error)||"Couldn't write it. Tap again."); return; } ugc.plan=r.plan; ugc.hook=0; ugc.hero=null; ugc.shows=null; ugc.done=false; ugc.begun=Date.now(); ugc.whole=""; saveProductDraft(); if(sbS.mode!=='ugc') return; sbDraw(); setTimeout(()=>{ const pc=$("ugcPlan"); if(pc) pc.scrollIntoView({behavior:"smooth",block:"start"}); },50); };
