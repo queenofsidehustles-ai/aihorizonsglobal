@@ -1331,8 +1331,30 @@ details.rd-step>summary,details.rd-more>summary{cursor:pointer;min-height:44px;d
     <!-- READY-MADE VIDEOS: everything on this page is drawn by ready/ready.js -->
     <section data-pane="ready" hidden>
       <div class="studio-tabs" data-tabs></div>
-      <div class="hero"><div class="eyebrow">● Dream Cast · one tap</div><h1>Tap &amp; Go videos</h1><p>No prompts to write. Pick who's starring, tap a moment, and get a finished 15-second video. The outfit, the place, the light and what happens change every time you tap.</p></div>
+      <div class="hero"><h1>Tap &amp; Go videos</h1></div>
       <div class="safe-host" data-safe></div>
+      <style>
+#rdBox .rd-card[hidden]{display:none!important}
+[data-pane="ready"]>.hero{padding:12px 18px;margin-bottom:10px}
+[data-pane="ready"]>.hero h1{font-size:clamp(21px,3vw,30px);margin:0}
+#rdBox .tg-shelves{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px}
+#rdBox .tg-shelves details{flex:1 1 120px;min-width:0;padding:10px 12px;border:1px solid var(--line);border-radius:13px;background:var(--panel);overflow-wrap:anywhere}
+#rdBox .tg-shelves details[open]{flex-basis:100%}
+.tg-shelves summary{cursor:pointer;font:650 14px/1.5 system-ui;padding:3px 0}
+.tg-shelves .rd-row{margin-top:10px}
+#rdBox .tg-use{display:block;font-weight:700;color:var(--neon);padding:8px 0}
+#rdBox .tg-start .rd-who{max-width:100%;min-width:0;margin:0 0 12px}
+.tg-start .rd-who>b,.tg-start h2{font:700 17px/1.3 system-ui;margin:0}
+.tg-start .cp[hidden]{display:none}
+.tg-cast{display:flex;gap:8px;overflow-x:auto;min-width:0;padding:2px}
+.tg-cast button,.tg-cast a{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:4px;flex:0 0 78px;min-width:0;padding:6px;border-radius:14px;border:1px solid var(--line);cursor:pointer;background:transparent;color:inherit;text-decoration:none;font:650 13px system-ui}
+.tg-cast button[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--neon);background:#b3277712}
+.tg-cast button>span:last-child{max-width:66px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#rdBox .tg-start .rd-cats{display:flex;flex-wrap:nowrap;overflow-x:auto;padding:4px 0 8px;gap:6px}
+.tg-start .rd-cats button{flex:none}
+#rdBox .tg-review{display:block;margin:6px 0 10px;font:600 14px/1.4 system-ui;overflow-wrap:anywhere}
+#rdBox .tg-start>input{margin-top:8px}
+</style>
       <div id="rdBox"><p class="tiny">Loading…</p></div>
     </section>
 
@@ -2249,7 +2271,7 @@ const finLoad=()=>finP||(finP=addJs("ready/finish.js").catch(()=>{ finP=null; th
 // Its box on Make pictures. If it can't load, the page works as before.
 function finBox(host,o){ finLoad().then(()=>{ if(host.isConnected) FIN.panel(host,o); },()=>{}); }
 const finSend=async(c,key)=>window.FIN?FIN.send(c,key,"photo"):{};
-const readyAdd=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.src=f+"?v=20261222guide2"; t.onload=ok; t.onerror=no; document.head.append(t); });
+const readyAdd=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.src=f+"?v=20261222tap3"; t.onload=ok; t.onerror=no; document.head.append(t); });
 function readyLoad(){ if(!readyP) readyP=readyAdd("ready/data.js").then(()=>readyAdd("ready/trailers.js")).then(()=>readyAdd("ready/trailer.js")).then(()=>readyAdd("ready/closet.js")).then(()=>readyAdd("ready/looks.js")).then(()=>readyAdd("ready/sketch.js")).then(()=>readyAdd("ready/stylist.js")).then(finLoad).then(()=>readyAdd("ready/ready.js")); return readyP; }
 // 🎙️ Podcast reel (podcast.js): her character hosts, saying her own words or a script written from her topic. Loaded when first opened.
 let podP=null; function podGo(box){ if(window.podDraw){ podDraw(box); return; } box.append(el("p","tiny","Setting up the microphone…")); if(!podP) podP=readyAdd("podcast.js"); podP.then(()=>{ if(curPane==="scenes" && sbS.mode==="podcast") sbDraw(); },()=>{ podP=null; box.innerHTML=""; box.append(el("p","tiny","Couldn't load this page. Refresh and try again.")); }); }
@@ -8309,12 +8331,12 @@ body.only-dc:has([data-pane=home]:not([hidden])) #nav{margin-block:2px}
     ]},
     ready:{title:"Tap & Go videos", steps:()=>{
       const arg=(location.hash||"").split("/")[1]||"", first={stay:true, find:()=>q(".rd-who a.btn","Make my first character"), text:"First you need a character. Tap here. We bring you right back after."}, sheet={stay:true, find:()=>q(".rd-need .btn"), text:"One thing is missing before this character can star. Tap here to finish it."};
-      if(!arg) return [first, sheet, {stay:true, find:()=>q(".rd-grid .rd-card"), text:"Pick a video you like. Tap any card. The outfit, the place and what happens are already done for you."}];
+      if(!arg) return [first, sheet, {stay:true, find:()=>q(".rd-grid .rd-card"), text:"Check who’s starring above. Tap any card to pick a scene. I’ll suggest a look."}];
       if(arg==="style") return [first, sheet, {stay:true, find:()=>{ const g=q(".rd-go"); return g && !g.disabled ? g : null; }, text:"Like this outfit? Tap here to put it on your character."}, {stay:true, find:()=>q(".rd-cl"), text:"Tap any outfit you like."}];
       const t=()=>(q(".rd-go")||{}).textContent||"";
       return [first, sheet,
         {stay:true, find:()=>{ const b=q(".rd-go"); return b && b.disabled && /Pick your product/.test(b.textContent) ? q(".rd-prod") : null; }, text:"This video stars your product. Tap the one you want."},
-        {stay:true, find:()=>q(".rd-go"), text:()=>/Add my product/.test(t()) ? "This video stars your product. Tap here to add a photo of it." : /picture key/.test(t()) ? "Videos need your picture key. Tap here. It's one time, and we show you every tap." : /See the look/.test(t()) ? "See the outfit first. Tap here. The price is on the button." : /Film it/.test(t()) ? "Love the look? Tap 🎬 Film it. The price is on the button." : /Save my video/.test(t()) ? "Your video is ready! Tap here to save it. It's in My creations too." : /look back/.test(t()) ? "Your look is safe. Tap here to get it back. It's free." : "We're making it now. You can leave this page. It will be waiting in My creations." }];
+        {stay:true, find:()=>q(".rd-go"), text:()=>/Add my product/.test(t()) ? "This video stars your product. Tap here to add a photo of it." : /picture key/.test(t()) ? "Videos need your picture key. Tap here. It's one time, and we show you every tap." : /See the look/.test(t()) ? "See the outfit first. Keep the suggested style or change it above. Check the price before you approve." : /Film it/.test(t()) ? "Love the look? Tap 🎬 Film it. The price is on the button." : /Save my video/.test(t()) ? "Your video is ready! Tap here to save it. It's in My creations too." : /look back/.test(t()) ? "Your look is safe. Tap here to get it back. It's free." : "We're making it now. You can leave this page. It will be waiting in My creations." }];
     }},
     home:{title:"Welcome", steps:()=>[
       {find:()=>{ const e=$("keysStart"); return e && vis(e) && !e.classList.contains("all-set") ? e : null; }, done:()=>{ try{ return !!kieKeyGet() && !!vcKeyGet(); }catch(e){ return false; } }, get text(){ return !kieKeyGet() && freeP.left>0 ? "Your first pictures are free. Tap ✨ Make my character and see the face. No setup needed." : "First, add your 2 keys. Tap 🔑 Add my keys. I'll show you every tap. You can always find them again under 🔑 My keys in the menu."; }},
@@ -8595,7 +8617,7 @@ body.only-dc:has([data-pane=home]:not([hidden])) #nav{margin-block:2px}
       builder:["Start with the face. Save a character sheet before filming.","See my cast","cast"],
       products:["Found something to sell? Start with its photo.","Start a product video","video"],
       myproducts:["Pick a photo and I’ll suggest how to show it.","Start a product video","video"],
-      ready:["Choose a scene, check the look and review the price before filming.","See my creations","creations"],
+      ready:["Choose your character and a scene. I’ll suggest a look. You approve the cost before filming.","See my creations","creations"],
       creations:["Choose a finished video to download or caption.","Make another video","ready"],
       story:["Choose your cast and open a story to continue writing.","Review my cast","cast"],
       scenes:productMode?[ugc.pid?"Review the suggested format for "+ugc.pname+". Your script is free.":"Pick a product photo. I’ll suggest a format.",ugc.plan?"Review my plan":"Guide me here","focus"]:
