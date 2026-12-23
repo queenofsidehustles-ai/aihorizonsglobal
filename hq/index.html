@@ -5418,7 +5418,8 @@ async function ccDirectorDecide(r,use){
 }
 function ccRunDraw(card,d,r){
   const button=(label,fn,ghost)=>{const x=el("button","btn"+(ghost?" ghost":""),label);x.type="button";x.onclick=fn;return x;};
-  const leave=()=>{d.run=null;if(ccBg===r&&!r.running)ccBg=null;sbDraw();};
+  // The picture list is read again, so shots that were just made can be reused. Photos added from her device are kept.
+  const leave=()=>{d.run=null;if(d.prep&&!Object.keys(d.prep.files||{}).length)d.prep=null;if(ccBg===r&&!r.running)ccBg=null;sbDraw();};
   if(r.state==="quote"){
     const q=r.quote;
     card.append(el("h2",null,"Review your total"),el("h3",null,"Maximum "+walFmt(q.max)+" credits"),el("p",null,r.title+" · "+r.characterName),el("p",null,q.picture_count+" new pictures plus one 15-second video."),el("p","cc-copy","This is the most you can pay. If it costs less, the unused credits come back. If the video can't be finished, every credit comes back. Each new picture is checked before filming, and a clear mistake gets one free remake."));
