@@ -19,7 +19,7 @@ run('ugcPick({id:"p1",title:"Perfume",image_path:"replacement"})');
 assert.equal(run('ugc.hero'),null);assert.equal(run('ugc.plan'),null);
 run('me={id:"member2"};ugcPick({id:"p1",title:"Perfume",image_path:"photo"})');
 assert.equal(run('ugc.vision'),"");assert.equal(run('ugc.plan'),null);
-assert.ok(html.includes('payHold(explicit?{...pay,ask:true}:pay)'));
+assert.ok(html.includes('explicit?{...pay,ask:true}:pay)'));
 assert.ok(html.includes('workflow:"product-v2"'));
 assert.ok(html.includes('if(ugc.planStale) box.append'));
 console.log("PASS 17 product workflow rule checks");

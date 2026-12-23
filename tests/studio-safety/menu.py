@@ -1,7 +1,7 @@
 # Menu order (side menu, top buttons, phone bar), and the Connect ChatGPT & Claude page.
 from t import *
 SH=os.environ.get('SHOTS','/tmp/')
-MENU=['Home','My keys','My cast','Tap & Go videos','Make pictures','My creations','Story Room','Trends','My Products','Community & Classroom','Help desk','Classroom','Connect ChatGPT & Claude','Add-on store']
+MENU=['Home','My keys','My cast','Tap & Go videos','Create Content','My creations','Story Room','Trends','My Products','Community & Classroom','Help desk','Classroom','Connect ChatGPT & Claude','Add-on store']
 import re
 clean=lambda a:[re.sub(r'\s+',' ',x).strip() for x in a]
 with sync_playwright() as pw:
@@ -17,7 +17,7 @@ with sync_playwright() as pw:
             ok(tag+'Home shortcuts above the test banner',x.ev("document.querySelector('#dcBar').getBoundingClientRect().bottom<=innerHeight-20"))
             x.ev("toast('Welcome back')")
             ok(tag+'message clears Dramatina',x.ev("$('toast').getBoundingClientRect().bottom<=$('dmFab').getBoundingClientRect().top"))
-        x.ev("location.hash='#cast'"); W(.6); t=x.ev("[...document.querySelectorAll('[data-pane=cast] [data-tabs] a')].map(a=>a.querySelector('span').firstChild.textContent)"); ok(tag+'top buttons: same order, Story Room last',t==['My cast','Tap & Go videos','Make pictures','My creations','Story Room'],t); p.screenshot(path=SH+tag.strip()+'-tabs.png')
+        x.ev("location.hash='#cast'"); W(.6); t=x.ev("[...document.querySelectorAll('[data-pane=cast] [data-tabs] a')].map(a=>a.querySelector('span').firstChild.textContent)"); ok(tag+'top buttons: same order, Story Room last',t==['My cast','Tap & Go videos','Create Content','My creations','Story Room'],t); p.screenshot(path=SH+tag.strip()+'-tabs.png')
         t=x.ev("[...document.querySelectorAll('#dcBar [data-v]')].map(a=>a.dataset.sheet||a.hash)"); ok(tag+'bottom bar order',t==['#home','#cast','create','#creations','more'],t)
         p.click('#dcBar [data-sheet=more]')
         ok(tag+'secondary shortcuts available',p.locator('#moreLinks :is(a,button):visible').count()==10)

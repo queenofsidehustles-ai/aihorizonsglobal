@@ -198,9 +198,32 @@ tests.push(["a Director quote shows the approved maximum, cancellation starts no
  const calls=[];x.context.MK_URL="https://test.invalid/studio-make";x.context.fetch=async(url,opts)=>{const a=JSON.parse(opts.body);calls.push(a.action);return{json:async()=>a.action==="director_capability"?{ok:true}:{ok:true,run_id:"test-run",max:141,picture_count:4,video_cap:93}};};
  await x.tap("Get my final total");assert.deepEqual(calls,["director_capability","director_quote"]);assert(x.find("Maximum 141 credits"));assert(x.find("Approve up to 141 credits"));x.tap("Back without spending");assert(x.find("Get my final total"));assert.equal(x.paid(),0);assert.deepEqual(calls,["director_capability","director_quote"]);
 }]);
-tests.push(["disabled server capability prevents even a quote or upload",async()=>{
- const {x}=prepHarness();x.tap("I have an idea");x.input("ccSeed","Coffee");x.tap("Review my idea");x.tap("Plan a short video");x.tap("Plan multiple shots");await x.tap("Plan my shots");await x.tap("Find my saved pictures");
- const calls=[];x.context.MK_URL="https://test.invalid/studio-make";x.context.fetch=async(url,opts)=>{calls.push(JSON.parse(opts.body).action);return{json:async()=>({error:"Director filming is not open on this test site yet."})};};
- await x.tap("Get my final total");assert.deepEqual(calls,["director_capability"]);assert(x.find("Director filming is not open on this test site yet."));assert.equal(x.paid(),0);
+const toQuote=async(x,seed="Use Rose Serum")=>{x.tap("I have an idea");x.input("ccSeed",seed);x.tap("Review my idea");x.tap("Plan a short video");x.tap("Plan multiple shots");await x.tap("Plan my shots");await x.tap("Find my saved pictures");};
+const bgHarness=storage=>{const {x}=prepHarness(storage);const ok=[];Object.assign(x.context,{MK_URL:"https://test.invalid/studio-make",mkSleep:()=>Promise.resolve(),walLoad:()=>Promise.resolve(),walShow(){},mkOk:(...a)=>ok.push(a),goCreation(){},zoomOpen(){},location:{hash:""},$:()=>null,gptShrink:async()=>"data:image/jpeg;base64,SMALL"});x.context.document.body.append=()=>{};return {x,ok};};
+tests.push(["filming switched off: her price only, nothing to approve",async()=>{
+ const {x}=bgHarness();await toQuote(x,"Coffee");const calls=[];
+ x.context.fetch=async(url,o)=>{const a=JSON.parse(o.body);calls.push(a.action);return{json:async()=>a.action==="director_capability"?{ok:true,open:false}:{ok:true,open:false,run_id:"r1",max:141,picture_count:4}};};
+ await x.tap("Get my final total");assert(x.find("Maximum 141 credits"));assert(!x.find("Approve up to 141 credits"));assert(x.find("Filming isn't open yet, so this is only your price. Nothing was made or charged."));assert.deepEqual(calls,["director_capability","director_quote"]);assert.equal(x.paid(),0);
 }]);
+tests.push(["a device picture is saved by the server, never straight to storage",async()=>{
+ const {x}=bgHarness();x.context.FileReader=class {readAsDataURL(){this.result="data:image/png;base64,BIG";this.onload();}};x.context.Image=class {set src(v){this.onload();}};
+ await toQuote(x);const f=x.node("ccRefFileproduct");f.files=[{type:"image/png",size:100,name:"My serum.png"}];f.onchange();const sent=[];
+ x.context.fetch=async(url,o)=>{if(!o)return{blob:async()=>({})};const a=JSON.parse(o.body);sent.push(a);return{json:async()=>a.action==="import_pic"?{ok:true,path:"a/director/x"}:{ok:true,open:true,run_id:"r1",max:141,picture_count:4}};};
+ await x.tap("Get my final total");const up=sent.find(a=>a.action==="import_pic");assert.equal(up.target,"director");assert.equal(up.image,"data:image/jpeg;base64,SMALL");assert.deepEqual(sent.find(a=>a.action==="director_quote").refs.product,{kind:"upload",path:"a/director/x"});assert(!html.includes('"/director/"+mkId()'));
+}]);
+tests.push(["an approved video keeps going on another page and says when it's ready",async()=>{
+ const {x,ok}=bgHarness(),c=x.context;await toQuote(x,"Coffee");c.Date=class extends Date{static now(){return (c.__t=(c.__t||1e12)+1000);}};let n=0;const calls=[];
+ c.fetch=async(url,o)=>{const a=JSON.parse(o.body);calls.push(a.action);if(a.action==="director_approve")c.curPane="cast";return{json:async()=>a.action==="director_next"?(n++<2?{ok:true,status:"working",job_id:"j"+n,mode:n===2?"ready":"scene",index:0}:{ok:true,status:"done",charged:120,video_id:"v1"}):a.action==="check"?{status:"done"}:{ok:true,open:true,run_id:"r1",max:141,picture_count:4,balance:9}};};
+ await x.tap("Get my final total");await x.tap("Approve up to 141 credits");assert.equal(calls.filter(a=>a==="director_approve").length,1);assert.equal(n,3);assert.equal(ok.length,1);assert(ok[0][0].includes("ready"));
+}]);
+tests.push(["after a refresh it picks up the same video, and never approves again",async()=>{
+ const {x}=bgHarness(),c=x.context,calls=[];c.fetch=async(url,o)=>{const a=JSON.parse(o.body);calls.push(a.action);return{json:async()=>a.action==="director_active"?{ok:true,status:"paid",run_id:"r9"}:{ok:true,status:"done",charged:1,video_id:"v"}};};
+ await c.ccBgAuto();await new Promise(r=>setTimeout(r,5));assert.deepEqual(calls,["director_active","director_next"]);
+}]);
+tests.push(["a wrong picture waits for her: keep going, or every credit back",async()=>{
+ for(const use of [true,false]){const {x}=bgHarness(),c=x.context;await toQuote(x,"Coffee");c.Date=class extends Date{static now(){return (c.__t=(c.__t||1e12)+1000);}};let n=0,said=null;
+ c.fetch=async(url,o)=>{const a=JSON.parse(o.body);if(a.action==="director_decide"){said=a;return{json:async()=>use?{ok:true,status:"paid"}:{ok:true,status:"failed",charged:0}};}return{json:async()=>a.action==="director_next"?(n++?{ok:true,status:"done",charged:120,video_id:"v1"}:{ok:true,status:"review",job_id:"j1",index:1,note:"The hand looks wrong.",url:"https://p"}):{ok:true,open:true,run_id:"r1",max:141,picture_count:4}};};
+ await x.tap("Get my final total");await x.tap("Approve up to 141 credits");assert(x.find("Check shot picture 2"));await x.tap(use?"It looks good, keep going":"Stop and return my credits");assert.equal(said.use,use);assert.equal(said.job_id,"j1");assert(x.find(use?"Your video is saved":"Stopped. Every credit came back"));assert.equal(n,use?2:1);}
+}]);
+tests.push(["production never looks for a Director run at sign-in",()=>assert(html.includes("if(wal.test && !was) ccBgAuto();"))]);
 (async()=>{for(const [name,fn] of tests)await test(name,fn);console.log(passed+" Create Content checks passed");})().catch(e=>{console.error(e);process.exitCode=1});

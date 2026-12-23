@@ -28,7 +28,7 @@ import { cast } from "./cast.ts";
 import { director } from "./director.ts";
 import { film } from "./film.ts";
 import { sameClothes, sameMoment, productClip, tryAgain, wornProduct } from "./product.ts";
-import { AGENT_PRICE_DEFAULT, check as agentCheck, plan as agentPlan, productCheck, productClipCheck, type Plan as AgentPlan } from "./agent.ts";
+import { AGENT_PRICE_DEFAULT, check as agentCheck, plan as agentPlan, productCheck, productClipCheck, type Plan as AgentPlan, shotCheck } from "./agent.ts";
 import { cleanShots, FACE_ASK, faceBox, outfitPrompt, READY_CAT, READY_EXTEND_KIE, READY_MODEL, READY_VEO, readyClipPrompt, readyExtendPrompt, readyPrompt, shootPrompt } from "./ready.ts";
 import { dayStart, LIMITS, mayGo, pocket, PRICE } from "./pocket.ts";
 import { finishWords, readFinish, wantsOriginal } from "../_shared/styling.ts";
@@ -438,12 +438,18 @@ Deno.serve(async (req) => {
   // The Director is isolated from normal pictures and Tap & Go. Production is always blocked.
   if (typeof a.action === "string" && a.action.startsWith("director_")) {
     if (cronKey || URL_.includes("npomhoaxigydsxgqziwd")) return out({ error: "Director is test only." }, 403);
-    return await director(a, { db, uid, CS, credOn, enabled: Deno.env.get("DIRECTOR_RUN_TEST") === "true", out, signed, kie, host: HOST_KIE, safeAdd, kidChar });
+    return await director(a, { db, uid, CS, credOn, enabled: Deno.env.get("DIRECTOR_RUN_TEST") === "true", out, signed, kie, host: HOST_KIE, safeAdd, kidChar, look: async (o: Parameters<typeof shotCheck>[1]) => {
+      const CK = (Deno.env.get("DREAMCAST_STYLIST_KEY") || Deno.env.get("ANTHROPIC_API_KEY") || "").trim(); if (!CK) return null;
+      const c = await shotCheck(CK, o); if (c.ok) { const { error: ue } = await db.from("studio_ai_usage").insert({ user_id: uid, kind: "pv_check", tokens_in: c.usage.input_tokens, tokens_out: c.usage.output_tokens }); if (ue) console.log("director check usage", ue.message); }
+      return c;
+    } });
   }
 
   // ---- wallet: her credit balance, the packs and the price of everything. Costs nothing. Gives the welcome credits once. ----
   if (a.action === "wallet") {
     if (!CS || !credOn) return out({ ok: true, on: false });
+    // A Director video left unfinished for days gives its credits back before the balance is read. Test only, like the Director.
+    if (!URL_.includes("npomhoaxigydsxgqziwd")) { const { error: se } = await db.rpc("director_sweep", { p_user: uid }); if (se) console.log("director_sweep", se.message); }
     const { data: w, error } = await db.rpc("credits_wallet", { p_user: uid });
     if (error) return out({ ok: true, on: false, note: "Couldn't open your credits just now." });
     const { data: led } = await db.from("credit_ledger").select("kind,credits,what,created_at,note").eq("user_id", uid).neq("kind", "hold").order("created_at", { ascending: false }).limit(15);
@@ -530,7 +536,7 @@ Deno.serve(async (req) => {
   // target "scene": goes on a Story Room scene card. The picture is her upload, or one already in My creations (shoot_id).
   if (a.action === "import_pic") {
     const target = String(a.target || "");
-    if (!["look", "scene", "ref"].includes(target)) return out({ error: "Unknown place for this picture." }, 400);
+    if (!["look", "scene", "ref", "director"].includes(target) || (target === "director" && URL_.includes("npomhoaxigydsxgqziwd"))) return out({ error: "Unknown place for this picture." }, 400);
     let buf: Uint8Array, type: string;
     if (a.shoot_id) {
       if (!UUID.test(String(a.shoot_id))) return out({ error: "Pick a picture first." }, 400);
@@ -545,6 +551,13 @@ Deno.serve(async (req) => {
       const path = `${uid}/gptref/${Date.now()}`;
       const up = await db.storage.from("scene-pictures").upload(path, buf, { upsert: true, contentType: type });
       return out(up.error ? { error: "Couldn't send the outfit picture. Tap again." } : { ok: true, path });
+    }
+    // "director": a reference picture from her phone or computer. Members can't write to this storage themselves, so the server saves it.
+    if (target === "director") {
+      if (!["image/jpeg", "image/png", "image/webp"].includes(type)) return out({ error: "Use a JPG, PNG or WebP picture." }, 400);
+      const path = `${uid}/director/${crypto.randomUUID()}`;
+      const up = await db.storage.from("scene-pictures").upload(path, buf, { upsert: false, contentType: type });
+      return out(up.error ? { error: "Couldn't save your picture. Tap again." } : { ok: true, path });
     }
     if (target === "look") {
       const cid = String(a.character_id || ""); if (!UUID.test(cid)) return out({ error: "Pick who's starring first." }, 400);

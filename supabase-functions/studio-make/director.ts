@@ -1,7 +1,8 @@
 // Isolated test-only Director. All paid work uses the existing provider job/check path.
 type Ref={role:string,path:string,bucket:string};
 type Shot={seconds:number,camera:string,action:string,ending:string};
-type Part={id:string,mode:"scene"|"ready",cap:number,markup:number,index?:number};
+type Part={id:string,mode:"scene"|"ready",cap:number,markup:number,index?:number,old?:string,fix?:string};
+type Check={match?:boolean,sure?:boolean,note?:string,fix?:string,skipped?:boolean,accepted?:boolean};
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const clip=(x:unknown,n:number)=>typeof x==="string"?x.trim().slice(0,n):"";
 const types=["lip","skincare","church","cooking","skit","custom"];
@@ -30,17 +31,18 @@ export function makeParts(shots:Shot[],reused:Record<string,Ref>,pm:number,vm:nu
   return {jobs,max:jobs.reduce((sum,j)=>sum+j.cap,0),picture,video};
 }
 const continuity=(t:string)=>"Use the same exact character, face, skin, body, hair, clothing, accessories, location and light. Product shape, real size, packaging and label stay exact. Worn items must be worn, never held; bags are carried appropriately. No invented claims, people or props, no captions or added text. "+(t==="lip"?"Keep all makeup except the lips unchanged; lip makeup must evolve from bare lips through liner, color and gloss to finished look.":"Change only what the action requires.");
-export function stillPrompt(p:any,i:number,labels:string[]){
+export const startState=(p:any,i:number)=>i===0?(p.type==="lip"?"Bare lips, before liner, color or gloss.":"Opening situation before the action."):"Previous shot end: "+p.shots[i-1].ending;
+export function stillPrompt(p:any,i:number,labels:string[],fix=""){
   const shot=p.shots[i];
-  const start=i===0?(p.type==="lip"?"Bare lips, before liner, color or gloss.":"Opening situation before the action."):"Previous shot end: "+p.shots[i-1].ending;
-  return ["A realistic vertical 9:16 starting still for a short film.",p.vision,continuity(p.type),labels.join(". "), "Framing: "+shot.camera,"Start state: "+start,"The next action is "+shot.action+". It has not happened yet. Show only its starting state, not its finished result."].join("\n");
+  const start=startState(p,i);
+  return ["A realistic vertical 9:16 starting still for a short film.",p.vision,continuity(p.type),labels.join(". "), "Framing: "+shot.camera,"Start state: "+start,"The next action is "+shot.action+". It has not happened yet. Show only its starting state, not its finished result.",...(fix?["The last try was wrong. Correct this: "+fix]:[])].join("\n");
 }
 export function moviePrompt(p:any,labels:string[]){
   let t=0;const shots=p.shots.map((s:Shot,i:number)=>{const start=t;t+=s.seconds;return start+"–"+t+" seconds: reference shot "+(i+1)+". "+s.camera+". "+s.action+". End: "+s.ending;});
   return ["Original 15-second vertical 9:16 film. Clean deliberate cuts, smooth natural motions. One action per shot. "+p.vision,continuity(p.type),labels.join(". "),...shots,p.sound==="natural"?"Natural synchronized room and product sounds, no music or speech.":"Silent, no speech or music."].join("\n");
 }
 export async function director(a:any,ctx:any){
-  const {db,uid,CS,credOn,enabled,out,signed,kie,host,safeAdd,kidChar}=ctx;
+  const {db,uid,CS,credOn,enabled,out,signed,kie,host,safeAdd,kidChar,look}=ctx;
   const fail=(message:string,status=400)=>out({error:message},status);
   const read=async(q:any)=>{const r=await q;if(r.error)throw Error("records");return r.data;};
   const runOf=async(id:unknown)=>UUID.test(String(id||""))?await read(db.from("director_runs").select("*").eq("id",id).eq("user_id",uid).maybeSingle()):null;
@@ -61,13 +63,14 @@ export async function director(a:any,ctx:any){
     return path&&await signed("scene-pictures",path)?{role,path,bucket:"scene-pictures"}:null;
   };
   try{
-    if(a.action==="director_capability")return enabled&&credOn&&CS?out({ok:true}):fail("Director filming is not open on this test site yet.",503);
+    // Prices are free to look up. Approving and filming need the switch (DIRECTOR_RUN_TEST).
+    if(a.action==="director_capability")return credOn&&CS?out({ok:true,open:enabled===true}):fail("Credits are not open on this test site yet.",503);
     if(a.action==="director_active"){
       const r=await read(db.from("director_runs").select("*").eq("user_id",uid).eq("status","paid").limit(1).maybeSingle());
-      return out(r?view(r):{ok:true,status:"none"});
+      return out(r?{...view(r),open:enabled===true}:{ok:true,status:"none"});
     }
     if(a.action==="director_quote"){
-      if(!enabled||!credOn||!CS)return fail("Director filming is not open on this test site yet.",503);
+      if(!credOn||!CS)return fail("Credits are not open on this test site yet.",503);
       const p=validatePlan(a);if(!p)return fail("Review your 15-second shot plan first.");
       const c=await read(db.from("characters").select("id,name,lock,sheet_path,face_path").eq("id",p.character_id).eq("user_id",uid).maybeSingle());
       if(!c?.sheet_path||await kidChar(uid,c))return fail("Pick a grown-up character with a saved sheet.");
@@ -86,8 +89,9 @@ export async function director(a:any,ctx:any){
       const parts=makeParts(p.shots,refs,CS.picture_markup,CS.video_markup,()=>crypto.randomUUID());
       if(!parts)return fail("Studio prices are unavailable.",503);
       const manifest={...p,identity,face,refs,jobs:parts.jobs};
-      const row=await read(db.from("director_runs").insert({user_id:uid,character_id:p.character_id,manifest,max_credits:parts.max}).select("*").single());
-      return out({...view(row),picture_count:parts.jobs.length-1,picture_cap:parts.picture,video_cap:parts.video});
+      const row=await read(db.rpc("director_save_quote",{p_user:uid,p_character:p.character_id,p_manifest:manifest,p_max:parts.max}));
+      if(!row)return fail("That's a lot of price checks for one day. Try again tomorrow.",429);
+      return out({...view(row),picture_count:parts.jobs.length-1,picture_cap:parts.picture,video_cap:parts.video,open:enabled===true});
     }
     const r=await runOf(a.run_id);if(!r)return fail("This Director plan wasn't found.",404);
     if(a.action==="director_status")return out(view(r));
@@ -97,6 +101,11 @@ export async function director(a:any,ctx:any){
       if(!Number.isInteger(a.max)||a.max!==r.max_credits)return fail("The price changed. Review a new quote.");
       const result=await read(db.rpc("director_approve",{p_user:uid,p_run:r.id,p_max:a.max}));
       return out({...result,run_id:r.id});
+    }
+    if(a.action==="director_decide"){
+      if(!UUID.test(String(a.job_id||""))||typeof a.use!=="boolean")return fail("Choose what to do with this picture.");
+      const d=await read(db.rpc("director_decide",{p_user:uid,p_run:r.id,p_job:a.job_id,p_use:a.use}));
+      return out({...d,run_id:r.id});
     }
     if(a.action!=="director_next")return fail("Unknown Director request.");
     if(r.status!=="paid")return out(view(r));
@@ -108,6 +117,34 @@ export async function director(a:any,ctx:any){
     const existing=found(next.id);
     if(existing?.status==="failed")return await finish(r);
     if(existing)return out({ok:true,status:"working",run_id:r.id,job_id:next.id,mode:next.mode,index:next.index});
+    // The off switch stops every new paid part. What is already made is kept, and unfinished credits come back (director_sweep).
+    if(!enabled)return out({ok:true,status:"off",run_id:r.id});
+    // Every new picture is checked once before anything is built on it. A clear mistake gets one free remake (two per video);
+    // after that she decides. The check runs on the studio's Claude key and never blocks the video if it can't answer.
+    for(const j of p.jobs as Part[]){
+      if(j.mode!=="scene"||found(j.id)?.status!=="done")continue;
+      let c:Check|null=r.checks?.[j.id]||null;
+      if(!c){
+        const path=found(j.id)?.result_path,pic=path?await signed("scene-pictures",path):null,id=p.face||p.identity,who=await signed(id.bucket,id.path);
+        let got:any=null;
+        if(look&&pic&&who){
+          const goods:{name:string,url:string}[]=[];
+          for(const x of Object.values(p.refs) as Ref[])if(productRole(x.role)){const u=await signed(x.bucket,x.path);if(u)goods.push({name:x.role,url:u});}
+          got=await look({who,pic,goods,type:p.type,start:startState(p,j.index!),camera:p.shots[j.index!].camera}).catch(()=>null);
+        }
+        const result:Check=got?.ok?{match:got.match,sure:got.sure,note:got.note,fix:got.fix}:{skipped:true};
+        c=await read(db.rpc("director_check_save",{p_user:uid,p_run:r.id,p_job:j.id,p_result:result}));
+        if(!c)return out({ok:true,status:"retry",run_id:r.id});
+      }
+      if(c.match===false&&c.sure===true&&c.accepted!==true){
+        const again=await read(db.rpc("director_remake",{p_user:uid,p_run:r.id,p_job:j.id,p_new:crypto.randomUUID(),p_fix:c.fix||c.note||""}));
+        if(again===true)return out({ok:true,status:"retry",remade:true,index:j.index,note:c.note||"",run_id:r.id});
+        // Another open page may have just started the remake. Then there is nothing for her to decide.
+        const now=await runOf(r.id);if(!now||now.status!=="paid"||!now.manifest.jobs.some((x:Part)=>x.id===j.id)||now.checks?.[j.id]?.accepted===true)return out({ok:true,status:"retry",run_id:r.id});
+        const url=await signed("scene-pictures",found(j.id).result_path);
+        return out({ok:true,status:"review",run_id:r.id,job_id:j.id,index:j.index,note:c.note||"",url});
+      }
+    }
     const frame=(i:number):Ref|null=>p.refs["shot"+i]||(()=>{const j=p.jobs.find((x:Part)=>x.mode==="scene"&&x.index===i);const path=j&&found(j.id)?.result_path;return path?{role:"shot "+(i+1),path,bucket:"scene-pictures"}:null;})();
     const list:Ref[]=[];
     if(next.mode==="scene"){
@@ -122,7 +159,7 @@ export async function director(a:any,ctx:any){
     const urls:string[]=[];
     for(const ref of list){const u=await signed(ref.bucket,ref.path);if(!u)return await finish(r,true);urls.push(u);}
     const labels=list.map((ref,i)=>"Picture "+(i+1)+": "+ref.role);
-    const isVideo=next.mode==="ready",prompt=safeAdd(isVideo?moviePrompt(p,labels):stillPrompt(p,next.index!,labels),isVideo,isVideo?4900:19000);
+    const isVideo=next.mode==="ready",prompt=safeAdd(isVideo?moviePrompt(p,labels):stillPrompt(p,next.index!,labels,clip(next.fix,260)),isVideo,isVideo?4900:19000);
     const input=isVideo?{prompt,reference_image_urls:urls,aspect_ratio:"9:16",resolution:"720p",duration:15,generate_audio:p.sound==="natural"}:{prompt,input_urls:urls,aspect_ratio:"9:16",resolution:"1K",quality:"high",output_format:"png"};
     const cover=isVideo?frame(0)?.path:null;
     const took=await read(db.rpc("director_claim",{p_user:uid,p_run:r.id,p_job:next.id,p_scene:prompt.slice(0,3900),p_title:isVideo?p.title:p.title+" · Shot "+(next.index!+1),p_source:cover}));
