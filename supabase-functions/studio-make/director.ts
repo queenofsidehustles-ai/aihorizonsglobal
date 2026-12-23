@@ -65,7 +65,7 @@ export function stillPrompt(p:any,i:number,labels:string[],fix=""){
       labels.join(". "),...wrong].join("\n");
   }
   return ["A realistic vertical 9:16 starting still for a short film.","Framing: "+shot.camera,...(i>0?["This is a new camera setup. Use the previous shot only for the same person, clothes, place and light, never for its framing or pose.","Story, for mood only: "+p.vision]:[p.vision]),continuity(p.type),labels.join(". "),"Start state: "+start,
-    ...(p.type==="lip"&&p.shots.length===5&&i===4?["Her hands are empty and out of the frame. No products in view.",...shadeRule(p,i)]:[]),...(p.type==="lip"&&i===0?["The liner tip and the lipstick show the exact shades in their product photos."]:[]),
+    ...(p.type==="lip"&&p.shots.length===5&&i===4?["Her hands are empty and out of the frame. No products in view.","Background: the place from the story, warm, recognizable and softly blurred, never a plain studio wall.",...shadeRule(p,i)]:[]),...(p.type==="lip"&&i===0?["The liner tip and the lipstick show the exact shades in their product photos."]:[]),
     "The next action is "+shot.action.replace(/[.\s]+$/,"")+". It has not happened yet. Show only its starting state, not its finished result.",...wrong].join("\n");
 }
 export function moviePrompt(p:any,labels:string[]){
@@ -181,9 +181,7 @@ export async function director(a:any,ctx:any){
     const list:Ref[]=[];
     if(next.mode==="scene"){
       list.push(...(p.face?[p.face]:[]),...(lipOnly(p,next.index!)&&p.face?[]:[p.identity]),...stillRefs(p,next.index!).map(x=>lipOnly(p,next.index!)&&x.role===lipTool[next.index!]?{...x,role:"the real "+({liner:"lip liner",color:"lipstick",gloss:"gloss"} as Record<string,string>)[x.role]+", the only product she holds"}:x),...shadeRefs(p,next.index!));
-      if(next.index!>0){const prior=frame(next.index!-1);if(!prior)return await finish(r,true);list.push({...prior,role:"previous shot (continuity only)"});
-        // After lip close-ups the last shot needs the first one again, or the place is lost.
-        const first=p.type==="lip"&&next.index!>1&&!lipOnly(p,next.index!)?frame(0):null;if(first)list.push({...first,role:"the first shot: same place, background, clothes and light as here"});}
+      if(next.index!>0){const prior=frame(next.index!-1);if(!prior)return await finish(r,true);list.push({...prior,role:"previous shot (continuity only)"});}
     }else{
       list.push(p.face||p.identity);
       for(let i=0;i<p.shots.length;i++){const f=frame(i);if(!f)return await finish(r,true);list.push({...f,role:"reference shot "+(i+1)});}
@@ -192,7 +190,7 @@ export async function director(a:any,ctx:any){
     let edit=false;
     if(next.mode==="scene"&&next.old&&editable(next.fix||"")){
       const last=await read(db.from("make_jobs").select("result_path").eq("id",next.old).eq("user_id",uid).maybeSingle());
-      if(last?.result_path){edit=true;const i=next.index!,own=list.filter(x=>x.role.includes("the only product she holds")||(!lipOnly(p,i)&&(productRole(x.role)||x.role==="face"||x.role.startsWith("the first shot"))));list.splice(0,list.length,{role:"the last try, the picture to edit",path:last.result_path,bucket:"scene-pictures"},...own);}
+      if(last?.result_path){edit=true;const i=next.index!,own=list.filter(x=>x.role.includes("the only product she holds")||(!lipOnly(p,i)&&(productRole(x.role)||x.role==="face")));list.splice(0,list.length,{role:"the last try, the picture to edit",path:last.result_path,bucket:"scene-pictures"},...own);}
     }
     if(list.length>9)return await finish(r,true);
     const urls:string[]=[];
