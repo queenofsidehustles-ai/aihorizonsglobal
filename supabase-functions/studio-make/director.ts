@@ -50,7 +50,7 @@ const shadeRule=(p:any,i:number)=>p.type==="lip"&&p.shots.length===5&&i>1?["The 
 export const editable=(fix:string)=>!!fix&&!/fram|crop|close-?up|zoom|\beyes?\b|shoulder|different (person|woman|man)|\bface\b/i.test(fix);
 export function editPrompt(p:any,i:number,labels:string[],fix:string){
   const tool=lipOnly(p,i)?{liner:"lip liner",color:"lipstick",gloss:"gloss"}[lipTool[i]]:"";
-  return ["Edit Picture 1. Change ONLY this: "+fix,"Keep everything else in Picture 1 exactly as it is: framing, lips, the makeup already on them, skin, hands, pose, clothes, place and light.",
+  return ["Edit Picture 1. Change ONLY this: "+fix,"Keep everything the correction does not mention exactly as it is in Picture 1: framing, lips, the makeup already on them, skin, hands, pose, clothes, place and light.",
     ...(tool?["The one product in her hand is the "+tool+". Copy its shape, material, label and the color of its tip or colored end exactly from its photo."]:[]),labels.join(". "),"Realistic photo, vertical 9:16. No captions or added text."].join("\n");
 }
 export function stillPrompt(p:any,i:number,labels:string[],fix=""){
@@ -192,7 +192,7 @@ export async function director(a:any,ctx:any){
     let edit=false;
     if(next.mode==="scene"&&next.old&&editable(next.fix||"")){
       const last=await read(db.from("make_jobs").select("result_path").eq("id",next.old).eq("user_id",uid).maybeSingle());
-      if(last?.result_path){edit=true;const i=next.index!,own=list.filter(x=>x.role.includes("the only product she holds")||(!lipOnly(p,i)&&(productRole(x.role)||x.role==="face")));list.splice(0,list.length,{role:"the last try, the picture to edit",path:last.result_path,bucket:"scene-pictures"},...own);}
+      if(last?.result_path){edit=true;const i=next.index!,own=list.filter(x=>x.role.includes("the only product she holds")||(!lipOnly(p,i)&&(productRole(x.role)||x.role==="face"||x.role.startsWith("the first shot"))));list.splice(0,list.length,{role:"the last try, the picture to edit",path:last.result_path,bucket:"scene-pictures"},...own);}
     }
     if(list.length>9)return await finish(r,true);
     const urls:string[]=[];
