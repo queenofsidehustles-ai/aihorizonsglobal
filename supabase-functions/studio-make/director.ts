@@ -36,7 +36,7 @@ const continuity=(t:string)=>"Use the same exact character, face, skin, body, ha
 const lipOnly=(p:any,i:number)=>p.type==="lip"&&p.shots.length===5&&i>0&&i<4;
 const lipTool=["","liner","color","gloss",""];
 const lipLook=["Bare lips, before liner, color or gloss.","Bare natural lips. No liner, color or gloss on them yet.",
-  "A wide, rich, deep band of liner frames the lips, a quarter of the lip deep, solid at both outer corners and feathered inward. Only the center is bare. Never a thin line.",
+  "A bold, opaque, deep band of liner frames both lips, a quarter of the lip deep, just over the lip edge, crisp outside, solid at both corners. Only the center is bare. Never a thin line.",
   "The wide, rich, deep liner band still frames the lips and fills both outer corners, melting into the lighter lip color, which sits only in the center. No shine yet.",
   "Finished: the wide, rich, deep liner band and filled outer corners melt into the lighter lip color in the center, under a glassy high shine."];
 export const startState=(p:any,i:number)=>p.type==="lip"&&p.shots.length===5?lipLook[i]:i===0?(p.type==="lip"?lipLook[0]:"Opening situation before the action."):"Previous shot end: "+p.shots[i-1].ending;
@@ -59,8 +59,9 @@ export function stillPrompt(p:any,i:number,labels:string[],fix=""){
     const tool={liner:"lip liner, its tip in its exact shade just touching the edge of the lip",color:"lipstick, its colored end in the exact light shade of its photo (clearly lighter than the liner) just touching the center of the lip",gloss:"gloss, its applicator tip (same material and color as in its photo, metal if it is metal there, and the brand name spelled exactly) just touching the center of the lip"}[lipTool[i]]!;
     const held={liner:"LIP LINER PENCIL",color:"LIPSTICK BULLET in its tube",gloss:"GLOSS TUBE"}[lipTool[i]]!,not={liner:"No lipstick, no gloss",color:"The liner step is finished and the pencil is gone: no pencil, no gloss",gloss:"The liner and lipstick are gone: no pencil, no lipstick, no wand"}[lipTool[i]]!;
     return ["EXTREME CLOSE-UP of the mouth. A realistic vertical 9:16 starting still for a beauty film.","THE ONE OBJECT IN HER HAND IS THE "+held+". "+not+".",
-      "Crop: from just under the nose to the chin. The lips fill most of the width of the frame. No eyes, no forehead, no shoulders, no dress, no table.",
-      "Lips now: "+start,"In the frame with the lips: her fingertips, coming in from one side, hold only the "+tool+". No other product anywhere.",
+      "Crop: beauty macro, camera straight on and still, from the tip of the nose to the chin. The mouth is so close that its two corners nearly touch the left and right edges of the frame. No eyes, no hair, no shoulders, no clothes, no table.",
+      "Lips: full, plump and softly parted with a small glimpse of clean white teeth, smooth and moisturized. Light: hard, warm, late-day sun from one side, with crisp bright highlights on the lips and skin and clear soft-edged shadows. Rich color, strong contrast, razor-sharp detail, real skin.",
+      "Lips now: "+start,"In the frame with the lips: her fingertips with long glossy almond nails, coming in low from the RIGHT edge so both lips stay in full view, hold only the "+tool+". No other product anywhere.",
       ...shadeRule(p,i),"Same woman, skin, lip shape and warm light as the reference pictures. Use the previous shot only for her identity, nails and light: never copy its framing, pose, hands or products. Real skin texture. The product's shape, size and label match its photo. No captions or added text.",
       labels.join(". "),...wrong].join("\n");
   }
