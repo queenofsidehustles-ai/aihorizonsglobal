@@ -5338,18 +5338,18 @@ async function ccDirectorQuote(d,p,b){
 }
 // Looks for an approved video and carries on with it. quiet: at sign-in, so nothing is said when there isn't one.
 async function ccBgFind(uid,quiet){
-  if(ccBg&&ccBg.uid===uid&&ccBg.running)return ccBg;
+  if(ccBg&&ccBg.uid===uid&&(ccBg.running||ccBg.joining))return ccBg;
   let id="";try{id=localStorage.getItem(ccRunKey(uid))||"";}catch{}
   let q=id?await ccRunRequest(uid,{action:"director_status",run_id:id}):null;
-  if(!q?.ok||q.status==="planned")q=await ccRunRequest(uid,{action:"director_active"});
+  if(!q?.ok||q.status==="planned"||(quiet&&!["paid","join"].includes(q.status)))q=await ccRunRequest(uid,{action:"director_active"});
   if(!q.ok)throw Error(q.error||"Couldn't find your video.");
   if(q.status==="none"){ccRunRemember(uid,null);return null;}
-  if(q.status==="join"){ccRunRemember(uid,null);ccBg={uid,runId:q.run_id,combo:true,state:"joining",message:"Joining your clips…",result:q};lcFinish(ccBg);return ccBg;}
+  if(q.status==="join"){ccRunRemember(uid,q.run_id);ccBg={uid,runId:q.run_id,combo:true,state:"joining",message:"Joining your clips…",result:q};lcFinish(ccBg);return ccBg;}
   if(q.status!=="paid"){ccRunRemember(uid,null);return quiet?null:{uid,runId:q.run_id,state:q.status,result:q};}
-  ccRunRemember(uid,q.run_id);ccBg={uid,runId:q.run_id,state:"working",message:"Carrying on with your video…"};
+  ccRunRemember(uid,q.run_id);ccBg={uid,runId:q.run_id,combo:q.recipe==="combo",state:"working",message:"Carrying on with your video…"};
   ccBgLoop(ccBg);return ccBg;
 }
-async function ccBgAuto(){const uid=me?.id;if(!uid||ccBg?.running)return;try{await ccBgFind(uid,true);}catch{}}
+async function ccBgAuto(){const uid=me?.id;if(!uid||ccBg?.running||ccBg?.joining)return;try{await ccBgFind(uid,true);}catch{}}
 async function ccDirectorResume(d){
   if(d.run)return;
   const r={state:"resuming",message:"Looking for your Director video…"};d.run=r;sbDraw();
@@ -5380,7 +5380,7 @@ async function ccBgLoop(r){
       const j=await ccRunRequest(r.uid,{action:"director_next",run_id:r.runId});
       if(!live())return;
       if(!j.ok)throw Error(j.error||"Couldn't check the run.");
-      if(j.status==="done"&&r.combo){r.result=j;ccRunRemember(r.uid,null);walLoad(true).catch(()=>{});await lcFinish(r);break;}
+      if(j.status==="done"&&(r.combo||j.recipe==="combo")){r.combo=true;r.result=j;ccRunRemember(r.uid,r.runId);walLoad(true).catch(()=>{});await lcFinish(r);break;}
       if(["done","failed","canceled","stopped"].includes(j.status)){
         r.state=j.status;r.result=j;ccRunRemember(r.uid,null);walLoad(true).catch(()=>{});
         const seen=curPane==="scenes"&&ccFlow?.run===r;
@@ -5388,7 +5388,7 @@ async function ccBgLoop(r){
         if(!seen&&j.status==="failed")toast("Your Director video couldn't be finished. Every credit came back.");
         break;
       }
-      if(j.status==="off"){r.state="off";r.message="Filming is on hold in the Studio right now. What's made so far is kept, and nothing new is being paid for. If it isn't finished in 3 days, your credits come back.";break;}
+      if(j.status==="off"){r.state="off";r.message="Filming is on hold in the Studio right now. Nothing new is being paid for. Unused credits come back if the run is left unfinished.";break;}
       if(j.status==="review"){r.state="review";r.review=j;break;}
       if(j.status==="approve"){r.combo=true;r.state="approve";r.approve=j;break;}
       if(j.status==="retry"){if(j.remade){r.message="Fixing shot picture "+(Number(j.index)+1)+", free…";ccBgShow();}await mkSleep(1500);continue;}
@@ -5479,12 +5479,17 @@ async function lcFinish(r){
   const live=()=>ccBg===r&&me?.id===r.uid,say=t=>{r.message=t;if(live())ccBgShow();};
   try{
     const q=await ccRunRequest(r.uid,{action:"director_clips",run_id:r.runId});if(!q.ok)throw Error(q.error||"Couldn't open your clips.");
-    const v=await lcJoin(q.clips,say);if(me?.id!==r.uid)return;
+    const v=await lcJoin(q.clips,say);if(!live())return;
     say("Saving your video…");const ref="combo-"+r.runId,path=r.uid+"/reels/"+ref+"."+v.ext;
-    await sb.storage.from(EP_BUCKET).remove([path]);const up=await sb.storage.from(EP_BUCKET).upload(path,v.blob,{contentType:v.blob.type||"video/mp4"});if(up.error)throw Error("Couldn't save your video. Try again, it's free.");
-    const {data:had}=await sb.from("video_plans").select("id").eq("ref",ref).limit(1);
-    if(!had?.length){const {error}=await sb.from("video_plans").insert({user_id:r.uid,kind:"reel",ref,title:q.title||"My lip combo",character_id:q.character_id||null,packet:"",filmed:true,video_path:path});if(error&&!/duplicate/i.test(error.message||""))throw Error("Couldn't save your video. Try again, it's free.");}
-    await ccRunRequest(r.uid,{action:"director_joined",run_id:r.runId});
+    const up=await sb.storage.from(EP_BUCKET).upload(path,v.blob,{upsert:true,contentType:v.blob.type||"video/mp4"});if(up.error)throw Error("Couldn't save your video. Try again, it's free.");
+    if(!live())return;
+    const {data:had,error:readErr}=await sb.from("video_plans").select("id").eq("user_id",r.uid).eq("ref",ref).limit(1);
+    if(readErr||!live())throw Error("Couldn't verify your saved video. Try again, it's free.");
+    const saved=had?.length?await sb.from("video_plans").update({video_path:path,filmed:true}).eq("id",had[0].id).eq("user_id",r.uid):await sb.from("video_plans").insert({user_id:r.uid,kind:"reel",ref,title:q.title||"My lip combo",character_id:q.character_id||null,packet:"",filmed:true,video_path:path});
+    if(saved.error)throw Error("Couldn't save your video. Try again, it's free.");
+    const receipt=await ccRunRequest(r.uid,{action:"director_joined",run_id:r.runId});
+    if(!receipt.ok)throw Error(receipt.error||"Couldn't verify your saved video. Try again, it's free.");
+    ccRunRemember(r.uid,null);
     r.state="done";r.joined=true;r.ext=v.ext;const seen=curPane==="scenes"&&ccFlow?.run===r;
     if(!seen)mkOk("Your lip combo is ready ✓","Watch it →",()=>goTo("#creations","#myFinished"));if(curPane==="creations")loadCreations();
   }catch(e){r.state="unjoined";r.message=e.message||"Couldn't join your clips. Try again, it's free.";}
@@ -5502,7 +5507,8 @@ function ccComboDraw(card,r,button){
     grid.append(cell);
   });
   card.append(grid,el("p","tiny",v.fixes_left>0&&v.open!==false?"Free fixes left: "+v.fixes_left+". A fix changes only that picture.":"No free fixes left for this video."));
-  card.append(button(look?"Yes, make the rest":"Film these",()=>ccComboAnswer(r,true)),button("Stop here and pay only for "+(look?"this picture":"the pictures"),()=>ccComboAnswer(r,false),true));
+  const proceed=button(look?"Yes, make the rest":"Film these",()=>ccComboAnswer(r,true));proceed.disabled=v.open===false;
+  card.append(proceed,button("Stop here and pay only for "+(look?"this picture":"the pictures"),()=>ccComboAnswer(r,false),true));
 }
 function ccRunDraw(card,d,r){
   const button=(label,fn,ghost)=>{const x=el("button","btn"+(ghost?" ghost":""),label);x.type="button";x.onclick=fn;return x;};
@@ -5510,7 +5516,7 @@ function ccRunDraw(card,d,r){
   const leave=()=>{d.run=null;if(d.prep&&!Object.keys(d.prep.files||{}).length)d.prep=null;if(ccBg===r&&!r.running)ccBg=null;sbDraw();};
   if(r.state==="quote"){
     const q=r.quote;
-    card.append(el("h2",null,"Review your total"),el("h3",null,"Maximum "+walFmt(q.max)+" credits"),el("p",null,r.title+" · "+r.characterName),el("p",null,q.recipe==="combo"?q.picture_count+" pictures, then "+q.clip_count+" short clips joined into one video of about 16 seconds.":q.picture_count+" new pictures plus one 15-second video."),el("p","cc-copy",q.recipe==="combo"?"This is the most you can pay. If it costs less, the unused credits come back. You approve the lip look first, then all the pictures, before anything is filmed. If you stop there, you only pay for the pictures already made, and you keep them. If something goes wrong on our side, every credit comes back.":"This is the most you can pay. If it costs less, the unused credits come back. If the video can't be finished, every credit comes back. Each new picture is checked before filming, and a clear mistake gets one free remake."));
+    card.append(el("h2",null,"Review your total"),el("h3",null,"Maximum "+walFmt(q.max)+" credits"),el("p",null,r.title+" · "+r.characterName),el("p",null,q.recipe==="combo"?q.picture_count+" pictures, then "+q.clip_count+" short clips joined into one video of about 16 seconds.":q.picture_count+" new pictures plus one 15-second video."),el("p","cc-copy",q.recipe==="combo"?"This is the most you can pay. If it costs less, the unused credits come back. You approve the lip look first, then all the pictures, before anything is filmed. If you stop there, or leave before filming for 3 days, you only pay for completed pictures and keep them. If something goes wrong on our side, every credit comes back.":"This is the most you can pay. If it costs less, the unused credits come back. If the video can't be finished, every credit comes back. Each new picture is checked before filming, and a clear mistake gets one free remake."));
     if(q.open===false){card.append(el("p","cc-copy","Filming isn't open yet, so this is only your price. Nothing was made or charged."),button("Back to my plan",()=>{d.run=null;sbDraw();}));return;}
     const born=Date.now(),go=button("Approve up to "+walFmt(q.max)+" credits",()=>{if(Date.now()-born>=600)return ccDirectorApprove(d,r);});
     card.append(go,button("Back without spending",()=>{d.run=null;sbDraw();},true));return;

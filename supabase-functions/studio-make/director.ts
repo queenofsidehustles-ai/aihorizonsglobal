@@ -3,7 +3,7 @@ import { isCombo, comboParts, comboStill, comboClip, PICS, CLIPS } from "./lipco
 type Ref={role:string,path:string,bucket:string};
 type Shot={seconds:number,camera:string,action:string,ending:string};
 type Part={id:string,mode:"scene"|"ready",cap:number,markup:number,index?:number,old?:string,fix?:string,step?:string,gate?:string,again?:string};
-type Check={match?:boolean,sure?:boolean,note?:string,fix?:string,skipped?:boolean,accepted?:boolean};
+type Check={match?:boolean,sure?:boolean,note?:string,fix?:string,skipped?:boolean,accepted?:boolean,manual?:boolean,pending?:boolean,claimed?:boolean,token?:string};
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const clip=(x:unknown,n:number)=>typeof x==="string"?x.trim().slice(0,n):"";
 const types=["lip","skincare","church","cooking","skit","custom"];
@@ -77,12 +77,13 @@ export function moviePrompt(p:any,labels:string[]){
   return ["Original 15-second vertical 9:16 film. Clean deliberate cuts, smooth natural motions. One action per shot. "+p.vision,continuity(p.type),labels.join(". "),...(p.type==="lip"?["Exactly "+p.shots.length+" cuts, in this order, each shown once: products and face, liner, lip color, gloss, finished face. A product appears only in its own cut after the opening; once the lip color starts, the liner pencil never comes back. The liner cut ends with the full band finished all the way around both lips. The reference shots are the exact look of each cut: keep their framing, lip shape and shades. Every stroke leaves color only where the product touches. The liner is built up into a wide, rich, deep band, solid at the outer corners and feathered inward, never a thin line, and it stays that wide and dark to the end. The lip color goes on the center only and keeps the lipstick's exact shade to the last frame."]:[]),...shots,p.sound==="natural"?"Natural synchronized room and product sounds, no music or speech.":"Silent, no speech or music."].join("\n");
 }
 export async function director(a:any,ctx:any){
-  const {db,uid,CS,credOn,enabled,out,signed,kie,host,safeAdd,kidChar,look}=ctx;
+  const {db,uid,CS,credOn,enabled,out,signed:signRaw,kie,host,safeAdd,kidChar,look}=ctx;
+  const signed=async(bucket:string,path:string)=>["scene-pictures","character-sheets","my-videos"].includes(bucket)&&typeof path==="string"&&path.startsWith(uid+"/")&&!path.split("/").some(x=>x===".."||x===".")?await signRaw(bucket,path):null;
   const fail=(message:string,status=400)=>out({error:message},status);
   const read=async(q:any)=>{const r=await q;if(r.error)throw Error("records");return r.data;};
   const runOf=async(id:unknown)=>UUID.test(String(id||""))?await read(db.from("director_runs").select("*").eq("id",id).eq("user_id",uid).maybeSingle()):null;
-  const view=(r:any)=>({ok:true,run_id:r.id,status:r.status,max:r.max_credits,charged:r.charged,expires_at:r.expires_at,job_count:r.manifest.jobs.length,video_id:r.manifest.jobs.at(-1).id});
-  const finish=async(r:any,abort=false)=>{const f=await read(db.rpc("director_finish",{p_user:uid,p_run:r.id,p_abort:abort}));return out({ok:true,run_id:r.id,video_id:r.manifest.jobs.at(-1).id,...f});};
+  const view=(r:any)=>({ok:true,run_id:r.id,status:r.status,max:r.max_credits,charged:r.charged,expires_at:r.expires_at,job_count:r.manifest.jobs.length,video_id:r.manifest.jobs.at(-1).id,recipe:r.manifest.recipe,join_state:r.join_state});
+  const finish=async(r:any,abort=false)=>{const f=await read(db.rpc("director_finish",{p_user:uid,p_run:r.id,p_abort:abort}));return out({ok:true,run_id:r.id,video_id:r.manifest.jobs.at(-1).id,recipe:r.manifest.recipe,...f});};
   const source=async(ref:any,role:string,character:string):Promise<Ref|null>=>{
     if(!ref)return null;
     if(ref.kind==="upload"){
@@ -134,7 +135,7 @@ export async function director(a:any,ctx:any){
       return out({...view(row),picture_count:parts.jobs.filter((j:Part)=>j.mode==="scene").length,...(combo?{recipe:"combo",clip_count:CLIPS.length}:{picture_cap:parts.picture,video_cap:parts.video}),open:enabled===true});
     }
     const r=await runOf(a.run_id);if(!r)return fail("This Director plan wasn't found.",404);
-    if(a.action==="director_status")return out(view(r));
+    if(a.action==="director_status")return out({...view(r),...(r.status==="done"&&r.join_state==="wait"?{status:"join"}:{})});
     if(a.action==="director_cancel")return out(await read(db.rpc("director_cancel",{p_user:uid,p_run:r.id})));
     if(a.action==="director_approve"){
       if(!enabled||!credOn)return fail("Director filming is not open yet.",503);
@@ -156,31 +157,34 @@ export async function director(a:any,ctx:any){
     if(a.action==="director_fix"){
       const fix=clip(a.fix,260);
       if(!isCombo(r.manifest)||!UUID.test(String(a.job_id||""))||fix.length<4)return fail("Say what to fix in a few words.");
-      if(!enabled)return fail("Filming is on hold right now, so nothing new can be made.",503);
+      if(!enabled||!credOn)return fail("Filming is on hold right now, so nothing new can be made.",503);
       const ok=await read(db.rpc("director_fix",{p_user:uid,p_run:r.id,p_job:a.job_id,p_new:crypto.randomUUID(),p_fix:fix}));
       return ok===true?out({ok:true,run_id:r.id}):fail("This picture can't be fixed again. Each video has two free fixes, one for each picture.");
     }
     if(a.action==="director_clips"){
       if(!isCombo(r.manifest)||r.status!=="done")return fail("The clips aren't ready yet.");
-      const js=r.manifest.jobs.filter((j:Part)=>j.mode==="ready"),done=await read(db.from("make_jobs").select("id,status,result_path").eq("user_id",uid).in("id",js.map((j:Part)=>j.id))),clips:Record<string,string>={};
+      const js=r.manifest.jobs.filter((j:Part)=>j.mode==="ready"),done=await read(db.from("make_jobs").select("id,status,result_path").eq("user_id",uid).eq("director_run_id",r.id).eq("status","done").in("id",js.map((j:Part)=>j.id))),clips:Record<string,string>={};
       for(const j of js){const at=done.find((x:any)=>x.id===j.id)?.result_path,u=at?await signed("my-videos",at):null;if(!u)return fail("One of your clips couldn't be opened. Try again.",503);clips[j.step]=u;}
       return out({ok:true,run_id:r.id,title:r.manifest.title,character_id:r.character_id,clips});
     }
     if(a.action==="director_joined"){
       if(!isCombo(r.manifest)||r.status!=="done")return fail("This video isn't ready yet.");
+      const ref="combo-"+r.id,base=uid+"/reels/"+ref+".";
+      const saved=await read(db.from("video_plans").select("video_path").eq("user_id",uid).eq("ref",ref).eq("filmed",true).maybeSingle());
+      if(!saved||![base+"mp4",base+"webm"].includes(saved.video_path)||!await signed("my-videos",saved.video_path))return fail("Your joined video has not been saved yet. Try joining again.",409);
       await read(db.from("director_runs").update({join_state:"done",updated_at:new Date().toISOString()}).eq("id",r.id).eq("user_id",uid));
       return out({ok:true,run_id:r.id});
     }
     if(a.action!=="director_next")return fail("Unknown Director request.");
     if(r.status!=="paid")return out(view(r));
     const p=r.manifest;
-    const rows=await read(db.from("make_jobs").select("id,status,result_path").eq("user_id",uid).in("id",p.jobs.map((j:Part)=>j.id)));
+    const rows=await read(db.from("make_jobs").select("id,status,result_path").eq("user_id",uid).eq("director_run_id",r.id).in("id",p.jobs.map((j:Part)=>j.id)));
     const found=(id:string)=>rows.find((j:any)=>j.id===id);
     const next:Part|undefined=p.jobs.find((j:Part)=>found(j.id)?.status!=="done");
     if(!next)return await finish(r);
     const existing=found(next.id),combo=isCombo(p);
     if(existing?.status==="failed"){
-      if(combo&&!next.again&&!enabled)return out({ok:true,status:"off",run_id:r.id});
+      if(combo&&!next.again&&(!enabled||!credOn))return out({ok:true,status:"off",run_id:r.id});
       if(combo&&!next.again&&await read(db.rpc("director_retry",{p_user:uid,p_run:r.id,p_job:next.id,p_new:crypto.randomUUID()}))===true)return out({ok:true,status:"retry",run_id:r.id});
       return await finish(r,combo);
     }
@@ -194,16 +198,21 @@ export async function director(a:any,ctx:any){
         pictures.push({job_id:j.id,label:x.label,order:x.order,url,fixed:!!j.old});
       }
       pictures.sort((x,y)=>x.order-y.order);
-      return out({ok:true,status:"approve",gate:next.gate,run_id:r.id,pictures,fixes_left:Math.max(0,2-p.jobs.filter((j:Part)=>j.old).length),open:enabled===true});
+      return out({ok:true,status:"approve",gate:next.gate,run_id:r.id,pictures,fixes_left:Math.max(0,2-p.jobs.filter((j:Part)=>j.old).length),open:enabled===true&&credOn});
     }
     // The off switch stops every new paid part. What is already made is kept, and unfinished credits come back (director_sweep).
-    if(!enabled)return out({ok:true,status:"off",run_id:r.id});
+    if(!enabled||!credOn)return out({ok:true,status:"off",run_id:r.id});
     // Every new picture is checked once before anything is built on it. A clear mistake gets one free remake (two per video);
     // after that she decides. The check runs on the studio's Claude key and never blocks the video if it can't answer.
     for(const j of p.jobs as Part[]){
       if(combo||j.mode!=="scene"||found(j.id)?.status!=="done")continue; // in the recipe she checks the pictures herself
       let c:Check|null=r.checks?.[j.id]||null;
-      if(!c){
+      if(!c||c.pending){
+        c=await read(db.rpc("director_check_claim",{p_user:uid,p_run:r.id,p_job:j.id}));
+        if(!c)return out({ok:true,status:"retry",run_id:r.id});
+        if(c.pending&&!c.claimed)return out({ok:true,status:"retry",run_id:r.id});
+      }
+      if(c.claimed&&c.token){
         const path=found(j.id)?.result_path,pic=path?await signed("scene-pictures",path):null,id=p.face||p.identity,who=await signed(id.bucket,id.path);
         let got:any=null;
         if(look&&pic&&who){
@@ -212,12 +221,13 @@ export async function director(a:any,ctx:any){
           for(const x of shadeRefs(p,j.index!).slice(-1)){const u=await signed(x.bucket,x.path);if(u)goods.push({name:x.role.replace("the real ",""),url:u});}
           got=await look({who,pic,goods,type:p.type,start:startState(p,j.index!),camera:p.shots[j.index!].camera,lips:lipOnly(p,j.index!),tool:["","lip liner pencil","lipstick","gloss tube",""][lipOnly(p,j.index!)?j.index!:0]}).catch(()=>null);
         }
-        const result:Check=got?.ok?{match:got.match,sure:got.sure,note:got.note,fix:got.fix}:{skipped:true};
-        c=await read(db.rpc("director_check_save",{p_user:uid,p_run:r.id,p_job:j.id,p_result:result}));
+        const result:Check=got?.ok&&got.sure===true?{match:got.match,sure:got.sure,note:got.note,fix:got.fix}:{match:false,sure:true,manual:true,note:"The automatic check could not confirm this picture. Please check it yourself."};
+        c=await read(db.rpc("director_check_complete",{p_user:uid,p_run:r.id,p_job:j.id,p_token:c.token,p_result:result}));
         if(!c)return out({ok:true,status:"retry",run_id:r.id});
       }
+      if(c.pending)return out({ok:true,status:"retry",run_id:r.id});
       if(c.match===false&&c.sure===true&&c.accepted!==true){
-        const again=await read(db.rpc("director_remake",{p_user:uid,p_run:r.id,p_job:j.id,p_new:crypto.randomUUID(),p_fix:c.fix||c.note||""}));
+        const again=!c.manual&&await read(db.rpc("director_remake",{p_user:uid,p_run:r.id,p_job:j.id,p_new:crypto.randomUUID(),p_fix:c.fix||c.note||""}));
         if(again===true)return out({ok:true,status:"retry",remade:true,index:j.index,note:c.note||"",run_id:r.id});
         // Another open page may have just started the remake. Then there is nothing for her to decide.
         const now=await runOf(r.id);if(!now||now.status!=="paid"||!now.manifest.jobs.some((x:Part)=>x.id===j.id)||now.checks?.[j.id]?.accepted===true)return out({ok:true,status:"retry",run_id:r.id});
@@ -229,7 +239,7 @@ export async function director(a:any,ctx:any){
     const made=(key:string):string|null=>{const j=p.jobs.find((x:Part)=>x.step===key&&x.mode==="scene");return (j&&found(j.id)?.status==="done"&&found(j.id)?.result_path)||null;};
     let list:Ref[]=[],recipe="",step:any=p.clip;
     if(combo&&next.mode==="scene"){
-      const last=next.old?await read(db.from("make_jobs").select("result_path").eq("id",next.old).eq("user_id",uid).maybeSingle()):null;
+      const last=next.old?await read(db.from("make_jobs").select("result_path").eq("id",next.old).eq("user_id",uid).eq("director_run_id",r.id).maybeSingle()):null;
       const s=comboStill(p,next,made,last?.result_path||null,editable);if(!s)return await finish(r,true);
       list=s.list;recipe=s.prompt;
     }else if(combo){
@@ -246,7 +256,7 @@ export async function director(a:any,ctx:any){
     }
     let edit=false;
     if(!combo&&next.mode==="scene"&&next.old&&editable(next.fix||"")){
-      const last=await read(db.from("make_jobs").select("result_path").eq("id",next.old).eq("user_id",uid).maybeSingle());
+      const last=await read(db.from("make_jobs").select("result_path").eq("id",next.old).eq("user_id",uid).eq("director_run_id",r.id).maybeSingle());
       if(last?.result_path){edit=true;const i=next.index!,own=list.filter(x=>x.role.includes("the only product she holds")||(!lipOnly(p,i)&&(productRole(x.role)||x.role==="face")));list.splice(0,list.length,{role:"the last try, the picture to edit",path:last.result_path,bucket:"scene-pictures"},...own);}
     }
     if(list.length>9)return await finish(r,true);

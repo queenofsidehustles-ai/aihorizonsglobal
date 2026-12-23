@@ -16,11 +16,11 @@ async function world(balance=300){
   await pg.exec(`create role anon;create role authenticated;create role service_role;create schema auth;create table auth.users(id uuid primary key);
    create table credit_wallets(user_id uuid primary key,balance int not null,updated_at timestamptz);create table credit_ledger(id serial,user_id uuid,kind text,credits int,balance_after int,job_id uuid,what text,kie_credits numeric,note text,created_at timestamptz default now());
    create table make_jobs(id uuid primary key,user_id uuid,character_id uuid,mode text,title text,scene text,category text,source_path text,paid_with text,by_dramatina boolean,task_id text,status text not null default 'working',result_path text,error text,credits numeric,updated_at timestamptz default now(),created_at timestamptz default now());
-   create table characters(id uuid primary key,user_id uuid,name text,lock text,sheet_path text,face_path text);create table my_products(id uuid primary key,user_id uuid,image_path text);create table shoot_list(id uuid,user_id uuid,character_id uuid,picture_path text);create table story_sets(id uuid,user_id uuid,picture_path text);
+   create table characters(id uuid primary key,user_id uuid,name text,lock text,sheet_path text,face_path text);create table my_products(id uuid primary key,user_id uuid,image_path text);create table shoot_list(id uuid,user_id uuid,character_id uuid,picture_path text);create table story_sets(id uuid,user_id uuid,picture_path text);create table video_plans(id uuid default gen_random_uuid(),user_id uuid, ref text,filmed boolean,video_path text);
    insert into auth.users values('${uid}'),('${other}');insert into credit_wallets values('${uid}',${balance},now());insert into characters values('${cid}','${uid}','Ann','','${uid}/sheet',null);
    insert into my_products values('${pid(1)}','${uid}','${uid}/liner'),('${pid(2)}','${uid}','${uid}/color'),('${pid(3)}','${uid}','${uid}/gloss');`);
   for(const n of ["credits_hold","credits_settle","credits_release"])await pg.exec(fn(n));
-  for(const f of ["director.sql","director2.sql","director3.sql","director3.sql"])await pg.exec(read("supabase-functions/studio-make/"+f)); // the last one twice: safe to run again
+  for(const f of ["director.sql","director2.sql","director3.sql","director4.sql","director4.sql"])await pg.exec(read("supabase-functions/studio-make/"+f)); // the last one twice: safe to run again
   const one=async(q,v)=>(await pg.query(q,v)).rows[0],calls=[];
   const db={from(t){const w=[],v=[];let op="select",data,lim="";const add=(k,o,x)=>{v.push(x);w.push(`"${k}"${o}$${v.length}`);};
     const run=async()=>{try{if(op==="update"){const set=Object.entries(data).map(([k,x])=>{v.push(x&&typeof x==="object"?JSON.stringify(x):x);return `"${k}"=$${v.length}`;}).join(",");return{data:(await pg.query(`update ${t} set ${set} where ${w.join(" and ")} returning *`,v)).rows};}return{data:(await pg.query(`select * from ${t} where ${w.join(" and ")||"true"}${lim}`,v)).rows};}catch(e){return{error:e};}};
@@ -59,7 +59,7 @@ T.push(["whole recipe: two approvals, eight pictures, four clips, one charge, th
   assert.equal(j.charged,8*9+31+25+31+25);assert.equal(await w.bal(),300-j.charged);
   const a=await w.call("director_active");assert.equal(a.status,"join");assert.equal(a.run_id,id);
   const cl=await w.call("director_clips",{run_id:id});assert.equal(Object.keys(cl.clips).sort().join(),"color,gloss,liner,look");
-  assert((await w.call("director_joined",{run_id:id})).ok);assert.equal((await w.call("director_active")).status,"none");assert.equal(await w.bal(),300-j.charged);
+  assert.equal((await w.call("director_status",{run_id:id})).status,"join");assert((await w.call("director_joined",{run_id:id})).error);await w.pg.query("insert into video_plans(user_id,ref,filmed,video_path) values($1,$2,true,$3)",[uid,"combo-"+id,uid+"/reels/combo-"+id+".mp4"]);assert((await w.call("director_joined",{run_id:id})).ok);assert.equal((await w.call("director_active")).status,"none");assert.equal(await w.bal(),300-j.charged);
 }]);
 T.push(["each picture sees only its own product, and copies the right one",async()=>{
   const w=await world(),id=await w.start();await w.go(id);await w.call("director_answer",{run_id:id,gate:"look",use:true});await w.go(id);
@@ -85,7 +85,7 @@ T.push(["free fixes: one per picture, two per video, never charged, nothing film
 }]);
 T.push(["a clip that fails free is tried once more, then everything comes back",async()=>{
   for(const twice of [false,true]){const w=await world(),id=await w.start();await w.go(id);await w.call("director_answer",{run_id:id,gate:"look",use:true});await w.go(id);await w.call("director_answer",{run_id:id,gate:"pictures",use:true});
-    let fails=0;const j=await w.go(id,x=>x.mode==="ready"&&x.n===2&&(twice||!fails)&&++fails?{status:"failed",credits:null}:x.mode==="ready"?{credits:41}:{});
+    let fails=0;const j=await w.go(id,x=>x.mode==="ready"&&x.n===2&&(twice||!fails)&&++fails?{status:"failed",credits:0}:x.mode==="ready"?{credits:41}:{});
     assert.equal(j.status,twice?"failed":"done");assert.equal(fails,twice?2:1);assert.equal(await w.bal(),twice?300:300-184);}
   // A failure the provider charged for is never tried again.
   const w=await world(),id=await w.start(),j=await w.go(id,()=>({status:"failed",credits:12}));assert.equal(j.status,"failed");assert.equal(w.calls.length,1);assert.equal(await w.bal(),300);
@@ -106,8 +106,30 @@ T.push(["two open pages can't start a part twice, and the database refuses a cli
   await w.end((await w.one("select id from make_jobs")).id);const jobs=(await w.one("select manifest from director_runs where id=$1",[id])).manifest.jobs;
   const r=await w.db.rpc("director_claim",{p_user:uid,p_run:id,p_job:jobs[1].id,p_scene:"x",p_title:"x",p_source:null});assert.equal(r.data,false);
 }]);
-T.push(["left alone for days: pictures waiting are charged, anything else comes back",async()=>{
+T.push(["left alone before filming: finished pictures cost only their actual charge, even between approvals",async()=>{
   for(const waiting of [true,false]){const w=await world(),id=await w.start();await w.go(id);if(!waiting)await w.call("director_answer",{run_id:id,gate:"look",use:true});
-    await w.pg.exec("update director_runs set updated_at=now()-interval '4 days'");await w.db.rpc("director_sweep",{p_user:uid});assert.equal(await w.bal(),waiting?291:300);assert.equal((await w.one("select status from director_runs where id=$1",[id])).status,waiting?"stopped":"failed");}
+    await w.pg.exec("update director_runs set updated_at=now()-interval '4 days'");await w.db.rpc("director_sweep_due",{});assert.equal(await w.bal(),291);assert.equal((await w.one("select status from director_runs where id=$1",[id])).status,"stopped");}
+}]);
+T.push(["hidden hold, reserved job IDs, zero costs and unknown failure do not trigger a second payment",async()=>{
+  const w=await world(),id=await w.start(),r=await w.one("select hold_id,manifest from director_runs where id=$1",[id]);
+  assert.notEqual(r.hold_id,id);assert.equal((await w.one("select job_id from credit_ledger where kind='hold'")).job_id,r.hold_id);
+  for(const k of [id,r.hold_id,r.manifest.jobs[0].id]){
+    assert.equal((await w.db.rpc("director_reserved_id",{p_id:k})).data,true);
+    assert.equal((await w.db.rpc("credits_hold",{p_user:uid,p_job:k,p_amount:10,p_what:"Picture"})).data,-1);
+  }
+  const j=await w.next(id);await w.end(j.job_id,{credits:0});await w.go(id);assert.equal((await w.call("director_answer",{run_id:id,gate:"look",use:false})).charged,0);assert.equal(await w.bal(),300);
+  const id2=await w.start(),j2=await w.next(id2);await w.end(j2.job_id,{status:"failed",credits:null});assert.equal((await w.next(id2)).status,"failed");assert.equal(await w.bal(),300);
+}]);
+T.push(["real SQL pauses with credits disabled and refuses foreign picture paths",async()=>{
+  const w=await world(),id=await w.start();w.ctx.credOn=false;assert.equal((await w.next(id)).status,"off");assert.equal(w.calls.length,0);
+  w.ctx.credOn=true;await w.pg.query("update characters set sheet_path=$1 where id=$2",[other+"/sheet",cid]);assert((await w.call("director_quote",{...plan,refs})).error);
+}]);
+T.push(["real SQL claims an automatic picture check exactly once",async()=>{
+  const w=await world(),q=await w.call("director_quote",{...plan,refs,recipe:"other"});
+  assert(q.ok);assert((await w.call("director_approve",{run_id:q.run_id,max:q.max})).ok);
+  const j=await w.next(q.run_id);await w.end(j.job_id);let count=0;
+  w.ctx.look=async()=>{count++;await new Promise(r=>setTimeout(r,40));return{ok:true,match:true,sure:true};};
+  await Promise.all(Array.from({length:6},()=>w.next(q.run_id)));assert.equal(count,1);
+  assert.equal(w.calls.length,2);
 }]);
 (async()=>{for(const [n,f] of T){try{await f();console.log("PASS "+n);}catch(e){console.error("FAIL "+n,e);process.exitCode=1;}}if(!process.exitCode)console.log(T.length+" lip combo recipe checks passed (real SQL, no provider calls)");})();

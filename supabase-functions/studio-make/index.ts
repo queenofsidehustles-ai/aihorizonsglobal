@@ -437,7 +437,7 @@ Deno.serve(async (req) => {
 
   // The Director is isolated from normal pictures and Tap & Go. Production is always blocked.
   if (typeof a.action === "string" && a.action.startsWith("director_")) {
-    if (cronKey || URL_.includes("npomhoaxigydsxgqziwd")) return out({ error: "Director is test only." }, 403);
+    if (cronKey || new URL(URL_).hostname !== "bmxlqgnutzwjaphqxrak.supabase.co") return out({ error: "Director is test only." }, 403);
     return await director(a, { db, uid, CS, credOn, enabled: Deno.env.get("DIRECTOR_RUN_TEST") === "true" || (globalThis as Record<string, unknown>).DIRECTOR_RUN_TEST === true, out, signed, kie, host: HOST_KIE, safeAdd, kidChar, look: async (o: Parameters<typeof shotCheck>[1]) => {
       const CK = (Deno.env.get("DREAMCAST_STYLIST_KEY") || Deno.env.get("ANTHROPIC_API_KEY") || "").trim(); if (!CK) return null;
       const c = await shotCheck(CK, o); if (c.ok) { const { error: ue } = await db.from("studio_ai_usage").insert({ user_id: uid, kind: "pv_check", tokens_in: c.usage.input_tokens, tokens_out: c.usage.output_tokens }); if (ue) console.log("director check usage", ue.message); }
@@ -449,7 +449,7 @@ Deno.serve(async (req) => {
   if (a.action === "wallet") {
     if (!CS || !credOn) return out({ ok: true, on: false });
     // A Director video left unfinished for days gives its credits back before the balance is read. Test only, like the Director.
-    if (!URL_.includes("npomhoaxigydsxgqziwd")) { const { error: se } = await db.rpc("director_sweep", { p_user: uid }); if (se) console.log("director_sweep", se.message); }
+    if (new URL(URL_).hostname === "bmxlqgnutzwjaphqxrak.supabase.co") { const { error: se } = await db.rpc("director_sweep", { p_user: uid }); if (se) console.log("director_sweep", se.message); }
     const { data: w, error } = await db.rpc("credits_wallet", { p_user: uid });
     if (error) return out({ ok: true, on: false, note: "Couldn't open your credits just now." });
     const { data: led } = await db.from("credit_ledger").select("kind,credits,what,created_at,note").eq("user_id", uid).neq("kind", "hold").order("created_at", { ascending: false }).limit(15);
@@ -536,7 +536,7 @@ Deno.serve(async (req) => {
   // target "scene": goes on a Story Room scene card. The picture is her upload, or one already in My creations (shoot_id).
   if (a.action === "import_pic") {
     const target = String(a.target || "");
-    if (!["look", "scene", "ref", "director"].includes(target) || (target === "director" && URL_.includes("npomhoaxigydsxgqziwd"))) return out({ error: "Unknown place for this picture." }, 400);
+    if (!["look", "scene", "ref", "director"].includes(target) || (target === "director" && new URL(URL_).hostname !== "bmxlqgnutzwjaphqxrak.supabase.co")) return out({ error: "Unknown place for this picture." }, 400);
     let buf: Uint8Array, type: string;
     if (a.shoot_id) {
       if (!UUID.test(String(a.shoot_id))) return out({ error: "Pick a picture first." }, 400);
@@ -947,6 +947,11 @@ ${JSON.stringify(PICKS)}`}`;
     // The page picks this job's id before it asks. Asking twice with the same id can never make (or pay for) two.
     const once = UUID.test(String(a.job_id || "")) ? String(a.job_id) : "";
     if (once) {
+      // Director owns its package ID and component IDs. Ordinary jobs must never consume those holds.
+      if(new URL(URL_).hostname === "bmxlqgnutzwjaphqxrak.supabase.co"){
+        const {data:reserved,error:re}=await db.rpc("director_reserved_id",{p_id:once});
+        if(re||reserved!==false)return out({error:"This request ID cannot start an ordinary Studio job. Start a new request."},409);
+      }
       const { data: had, error: he } = await db.from("make_jobs").select("id").eq("id", once).eq("user_id", uid).maybeSingle();
       if (he) return out({ error: "We couldn't reach your Studio's records, so we didn't start anything. Tap again." });
       if (had) return out({ ok: true, job_id: had.id, resumed: true });
@@ -1463,12 +1468,12 @@ ${JSON.stringify(PICKS)}`}`;
     if (state === "fail") {
       console.log("task failed", j.mode, j.category, r.data?.failCode, r.data?.failMsg);
       const why = kieWhy(0, String(r.data?.failMsg || "")) + (r.data?.failMsg ? ` (kie.ai: ${String(r.data.failMsg).slice(0, 120)})` : "") + (j.paid_with === "credits" ? " Your credits for it came back." : costOf(r.data));
-      await db.from("make_jobs").update({ status: "failed", error: why, credits: Number(r.data?.creditsConsumed) || null, updated_at: new Date().toISOString() }).eq("id", jid).eq("status", "working");
+      await db.from("make_jobs").update({ status: "failed", error: why, credits: j.director_run_id&&r.data?.creditsConsumed!=null&&Number.isFinite(Number(r.data.creditsConsumed))?Number(r.data.creditsConsumed):Number(r.data?.creditsConsumed)||null, updated_at: new Date().toISOString() }).eq("id", jid).eq("status", "working");
       if (j.trial) await freeBack("job_id", jid); // it didn't work, so she gets that free one back
       return done();
     }
     if (state !== "success") return out({ status: "working", progress: r.data?.progress ?? null });
-    used = Number(r.data?.creditsConsumed) || null;
+    used = j.director_run_id&&r.data?.creditsConsumed!=null&&Number.isFinite(Number(r.data.creditsConsumed))?Number(r.data.creditsConsumed):Number(r.data?.creditsConsumed)||null;
 
     // One save at a time, so two checks at once don't save it twice. The job stays "working" until everything is saved:
     // if a step breaks, the next check repeats only the saving. It is never made (or paid for) again.
