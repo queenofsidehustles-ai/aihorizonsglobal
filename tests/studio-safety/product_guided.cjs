@@ -7,6 +7,7 @@ class E{
  constructor(tag,cl="",text=""){this.tag=tag;this.className=cl||"";this.textContent=text||"";this.children=[];this.style={};this.dataset={};this.attrs={};this.hidden=false;this.classList={add:c=>{this.className+=" "+c}};}
  append(...es){for(const e of es){if(e instanceof E){e.parent=this;this.children.push(e);}else if(e!=null){this.append(new E("text","",String(e)));}}}
  after(e){if(this.parent){const i=this.parent.children.indexOf(this);this.parent.children.splice(i+1,0,e);e.parent=this.parent;}}
+ replaceWith(e){const i=this.parent.children.indexOf(this);this.parent.children[i]=e;e.parent=this.parent;this.parent=null;}
  remove(){if(this.parent){this.parent.children=this.parent.children.filter(c=>c!==this);this.parent=null;}}
  replaceChildren(...es){for(const c of this.children)c.parent=null;this.children=[];this.append(...es);}
  set innerHTML(v){this.replaceChildren();}
@@ -28,10 +29,14 @@ const find=t=>root.walk().find(e=>e.textContent===t), click=async t=>{const e=fi
   reject=true;await $("pvPrepare").click();assert.equal($("pvAdvanced"),null);assert.equal($("pvReview"),null);assert.equal(draft.advancedUnlocked,undefined);reject=false;requests=[];
   assert.equal(find("What’s your idea?"),undefined);assert.ok(find("3. What’s your idea?"));assert.ok($("pvPrepare"));
   await click("Give me 3 ideas");assert.equal(root.querySelectorAll(".pv-idea").length,3);
+  assert.deepEqual(root.walk().filter(e=>e.tag==="em").map(e=>e.textContent),["Your lane","A fresh perspective","Something unexpected"]);
+  {const seen=new Set();for(let i=0;i<4;i++){const t=ctx.pvIdeas({...draft,ideaTurn:i});assert.equal(t.length,3);seen.add(t[2].title);for(const x of t){assert.match(x.vision,/Perfume/);assert.match(x.vision,/only the product facts I gave/i);assert.ok(!/\{/.test(x.vision+x.title+x.desc));assert.ok(fs.existsSync(path.join(__dirname,"../..",x.pic)),x.pic);}}assert.equal(seen.size,4);
+   for(const what of ["lips","skin","body","hair","outfit","food","other"])for(const x of ctx.pvIdeas({pname:"$& thing",what}))assert.ok(x.vision.includes("$& thing")&&fs.existsSync(path.join(__dirname,"../..",x.pic)));}
   const card=root.querySelectorAll(".pv-idea")[0];await card.click();assert.equal(card.attrs["aria-pressed"],"true");assert.match(draft.vision,/Perfume/);assert.equal(requests.length,0);
   await $("pvPrepare").click();assert.equal(requests.length,1);assert.ok($("pvReview"));assert.ok($("pvAdvanced"));assert.equal($("pvAdvanced").open,false);assert.equal(rendered,0);assert.equal(draft.approved,false);assert.equal(ctx.pvSpeechFit(draft),true);const originalLine=draft.plan.clips[0].line;draft.plan.clips[0].line="word ".repeat(30);assert.equal(ctx.pvSpeechFit(draft),false);ctx.sbDraw();assert.equal(find("I love it · Continue to create").disabled,true);assert.ok(find("Shorten my script · free"));draft.plan.clips[0].line=originalLine;ctx.sbDraw();
   const change=$("pvRevision").querySelector("textarea");change.value="Make it outdoors";change.oninput();await $("pvRevision").querySelector("button").click();assert.match(requests.at(-1).brief,/Make it outdoors/);assert.match(requests.at(-1).brief,/Current plan to revise/);assert.equal(rendered,0);
   await click("I love it · Continue to create");assert.equal(draft.approved,true);assert.equal(rendered,1);assert.equal(starts,0);
+  assert.equal($("pvVision"),null);assert.equal(root.querySelectorAll(".pv-done").length,3);await click("Change idea");assert.ok($("pvReview"));
   const v=$("pvVision");v.value="Make it silent";v.oninput();assert.equal(draft.approved,false);assert.equal($("pvReview"),null);assert.equal($("pvPrepare").hidden,false);
   assert.deepEqual(JSON.parse(JSON.stringify(ctx.pvSuggestedFormat("No talking"))),{kind:"shots",silent:true});assert.equal(ctx.pvSuggestedFormat("two close-ups").kind,"show");assert.equal(ctx.pvSuggestedFormat("talk to the camera").kind,"one");assert.equal(ctx.pvRecommendedFormat({vision:"Show how to apply perfume"}).kind,"show");assert.equal(ctx.pvRecommendedFormat({vision:"Tell the viewer about this bottle"}).kind,"one");
   draft.plan=null;draft.planStale=false;draft.advancedUnlocked=false;ctx.sbDraw();await $("pvPrepare").click();assert.equal(requests.at(-1).talk,undefined);assert.equal(draft.plan.shots[0].line,"");assert.match(draft.plan.shots[0].action,/No speech/);assert.equal(draft.approved,false);

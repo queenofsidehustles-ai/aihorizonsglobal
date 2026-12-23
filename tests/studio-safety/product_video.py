@@ -21,11 +21,25 @@ with sync_playwright() as pw:
         assert x.ev("ugc.wear && ugcKindNow()==='one'")
         assert p.locator('#pvAdvanced').count()==0
         assert p.locator('#ugcPlan').count()==0
+        # One true thing about the product, saved with it
+        p.fill('#pvFacts','Stretch fabric, sizes S to XL');p.locator('#pvFacts').blur();p.wait_for_timeout(500)
+        assert x.ev("myProds.find(q=>q.title==='Black bodysuit').details==='Stretch fabric, sizes S to XL'")
         click('Give me 3 ideas');assert p.locator('.pv-idea').count()==3
+        assert p.locator('.pv-idea em').all_inner_texts()==['Your lane','A fresh perspective','Something unexpected']
+        first=p.locator('.pv-idea').nth(2).inner_text();click('Show me 3 more');assert p.locator('.pv-idea').nth(2).inner_text()!=first
+        assert p.locator('#sbBox button',has_text='Say my idea').count()==0
         p.locator('.pv-idea').first.click();assert 'Black bodysuit' in p.locator('#pvVision').input_value()
         assert not x.starts()
+        # Making someone new keeps the project and offers the way back
+        keep=p.locator('#pvVision').input_value();p.click('#pvNewStar');p.wait_for_timeout(500);assert 'builder' in p.url
+        p.click('#backPill');p.wait_for_selector('#pvVision');assert p.locator('#pvVision').input_value()==keep and x.ev("ugc.pname==='Black bodysuit'")
         p.click('#pvPrepare');p.wait_for_selector('#pvReview')
-        assert p.locator('#pvAdvanced').count()==1 and not p.locator('#pvAdvanced').get_attribute('open')
+        q=[q for f,q in x.calls if f=='ugc-brief'][-1];assert q['facts']['details']=='Stretch fabric, sizes S to XL'
+        # Finished steps are one line each, and Change opens them again with everything kept
+        assert p.locator('.pv-done').count()==3 and p.locator('#pvVision').count()==0 and p.locator('#pvFacts').count()==0
+        click('Change idea');p.wait_for_selector('#pvVision');assert p.locator('#pvVision').input_value()==keep and p.locator('#pvReview').count()==1
+        x.ev("ugc.editing=false;sbDraw()")
+        assert p.locator('#pvAdvanced').count()==1 and p.locator('#pvAdvanced').get_attribute('open') is None
         assert p.locator('#ugcPlan').count()==0
         p.locator('#pvRevision summary').click();p.locator('#pvRevision textarea').fill('Use the garden instead')
         p.locator('#pvRevision button').click();p.wait_for_selector('#pvReview')
@@ -37,10 +51,11 @@ with sync_playwright() as pw:
         p.locator('#pvAdvanced > summary').click()
         p.locator('#pvAdvanced select[aria-label="What is this video for?"]').select_option('ugc')
         p.wait_for_selector('#pvAdvanced')
-        if not p.locator('#pvAdvanced').get_attribute('open'):p.locator('#pvAdvanced > summary').click()
+        if p.locator('#pvAdvanced').get_attribute('open') is None:p.locator('#pvAdvanced > summary').click()
         p.locator('#pvAdvanced summary',has_text='brand brief').click()
         p.locator('#pvAdvanced textarea[aria-label="The brand\'s brief"]').fill('Code BODY')
         p.locator('#pvAdvanced details',has_text='paid brand deal').locator('input[type=checkbox]').first.check()
+        assert p.locator('.pv-done').count()==0
         click('Change product');click('Hair spray')
         assert p.locator('#pvAdvanced').count()==0
         p.locator('#pvVision').fill('A hair routine');p.click('#pvPrepare');p.wait_for_selector('#pvReview')
@@ -54,6 +69,9 @@ with sync_playwright() as pw:
         click('Change product');click('Hair spray')
         assert x.ev("ugc.plan.hero==='My custom edit'")
         assert x.ev('document.documentElement.scrollWidth<=innerWidth+1')
+        # The project is waiting after a refresh, on the same device
+        p.reload();p.wait_for_selector('#app:not([hidden])');p.evaluate("location.hash='#products'");p.click('#ugcDoor');p.wait_for_selector('#pvResume')
+        p.click('#pvResume');p.wait_for_selector('#ugcPlan');assert p.locator('#pvPlanFold').count()==1;assert x.ev("ugc.pname==='Hair spray'&&ugc.plan.hero==='My custom edit'")
         p.reload();p.wait_for_selector('#app:not([hidden])');p.evaluate("location.hash='#products'");p.click('#ugcDoor');p.wait_for_selector('#sbBox .pv-grid button')
         click('Hair spray');assert x.ev("ugc.plan.hero==='My custom edit'")
         assert not x.starts() and not x.errs,x.errs
