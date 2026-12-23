@@ -174,7 +174,7 @@ const SHOT_RULES = (lip: boolean, lips = false) => `You check one AI picture bef
 Answer match=false only when you can clearly see one of these in picture 2:
 - a different person: clearly different face, skin tone or hair from picture 1. In a tight close-up where most of the face is outside the frame, judge only skin tone and what shows
 - hands, fingers, lips, teeth, arms or legs that are clearly deformed, extra or missing
-- a product that shows and is clearly a different item, color, shape or label from its photo, or more than one of it. A product that isn't in the picture is fine
+- a product that shows and is clearly a different item, color, shape or label from its photo (a large brand name spelled differently, or a clear tip where the photo shows metal, counts), or more than one of it. A product that isn't in the picture is fine
 ${lips ? `- the wrong framing: this must be a very tight close-up of the mouth, from under the nose to the chin. It fails if her eyes, her shoulders or her clothes show
 - a second makeup product: only the one product named without "for its shade only" may be in the picture, so it also fails if she holds a pencil when the message names lip color or gloss, or a different kind of tool than that product
 ` : ""}- makeup on her lips in a clearly different color from a product photo marked "for its shade only" (for example pink or purple instead of caramel). Allow for light and shine. That product itself should not appear

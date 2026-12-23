@@ -45,7 +45,7 @@ export const stillRefs=(p:any,i:number)=>(Object.values(p.refs) as Ref[]).filter
 // Makeup already on her lips keeps its real shade, so later lip shots also see those products, for color only.
 export const SHADE="for its shade only, this item must not appear";
 export const shadeRefs=(p:any,i:number)=>(p.type==="lip"&&p.shots.length===5?[[],[],["liner"],["color"],["liner","color"]][i]:[]).filter(k=>p.refs[k]).map(k=>({...p.refs[k],role:"the real "+(k==="color"?"lip color":"lip liner")+", "+SHADE})) as Ref[];
-const shadeRule=(p:any,i:number)=>p.type==="lip"&&p.shots.length===5&&i>1?["The liner is the star of the look: full strength, built up in layers, as deep and dark as the swatch in its photo, wide enough to see from across a room, with strong dark-to-light contrast.","Exact shades: the liner on her lips is the liner photo's color"+(i>2?", and the lip color on her lips is the lipstick photo's color. Same hue, never pinker, more purple or darker":"")+"."]:[];
+const shadeRule=(p:any,i:number)=>p.type==="lip"&&p.shots.length===5&&i>1?["The liner is the star of the look: full strength, built up in layers, as deep and dark as the swatch in its photo, wide enough to see from across a room, with strong dark-to-light contrast.","Exact shades: the liner on her lips is the "+(i===3?"same brown as in the previous shot, never plum, purple or red":"liner photo's color")+(i>2?", and the lip color on her lips is the lipstick photo's color. Same hue, never pinker, more purple or darker":"")+"."]:[];
 // A remake edits the last try, so everything that was right stays. When the framing or the person was wrong there is nothing to keep, and it starts fresh.
 export const editable=(fix:string)=>!!fix&&!/fram|crop|close-?up|zoom|\beyes?\b|shoulder|different (person|woman|man)|\bface\b/i.test(fix);
 export function editPrompt(p:any,i:number,labels:string[],fix:string){
@@ -56,7 +56,7 @@ export function editPrompt(p:any,i:number,labels:string[],fix:string){
 export function stillPrompt(p:any,i:number,labels:string[],fix=""){
   const shot=p.shots[i],start=startState(p,i),wrong=fix?["The last try was wrong. Correct this: "+fix]:[];
   if(lipOnly(p,i)){
-    const tool={liner:"lip liner, its tip in its exact shade just touching the edge of the lip",color:"lipstick, its colored end in the exact light shade of its photo (clearly lighter than the liner) just touching the center of the lip",gloss:"gloss, its applicator tip (same material and color as in its photo) just touching the center of the lip"}[lipTool[i]]!;
+    const tool={liner:"lip liner, its tip in its exact shade just touching the edge of the lip",color:"lipstick, its colored end in the exact light shade of its photo (clearly lighter than the liner) just touching the center of the lip",gloss:"gloss, its applicator tip (same material and color as in its photo, metal if it is metal there, and the brand name spelled exactly) just touching the center of the lip"}[lipTool[i]]!;
     const held={liner:"LIP LINER PENCIL",color:"LIPSTICK BULLET in its tube",gloss:"GLOSS TUBE"}[lipTool[i]]!,not={liner:"No lipstick, no gloss",color:"The liner step is finished and the pencil is gone: no pencil, no gloss",gloss:"The liner and lipstick are gone: no pencil, no lipstick, no wand"}[lipTool[i]]!;
     return ["EXTREME CLOSE-UP of the mouth. A realistic vertical 9:16 starting still for a beauty film.","THE ONE OBJECT IN HER HAND IS THE "+held+". "+not+".",
       "Crop: from just under the nose to the chin. The lips fill most of the width of the frame. No eyes, no forehead, no shoulders, no dress, no table.",
@@ -181,7 +181,9 @@ export async function director(a:any,ctx:any){
     const list:Ref[]=[];
     if(next.mode==="scene"){
       list.push(...(p.face?[p.face]:[]),...(lipOnly(p,next.index!)&&p.face?[]:[p.identity]),...stillRefs(p,next.index!).map(x=>lipOnly(p,next.index!)&&x.role===lipTool[next.index!]?{...x,role:"the real "+({liner:"lip liner",color:"lipstick",gloss:"gloss"} as Record<string,string>)[x.role]+", the only product she holds"}:x),...shadeRefs(p,next.index!));
-      if(next.index!>0){const prior=frame(next.index!-1);if(!prior)return await finish(r,true);list.push({...prior,role:"previous shot (continuity only)"});}
+      if(next.index!>0){const prior=frame(next.index!-1);if(!prior)return await finish(r,true);list.push({...prior,role:"previous shot (continuity only)"});
+        // After lip close-ups the last shot needs the first one again, or the place is lost.
+        const first=p.type==="lip"&&next.index!>1&&!lipOnly(p,next.index!)?frame(0):null;if(first)list.push({...first,role:"the first shot: same place, background, clothes and light as here"});}
     }else{
       list.push(p.face||p.identity);
       for(let i=0;i<p.shots.length;i++){const f=frame(i);if(!f)return await finish(r,true);list.push({...f,role:"reference shot "+(i+1)});}
