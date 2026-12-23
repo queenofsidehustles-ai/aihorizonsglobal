@@ -99,6 +99,8 @@ const speechKey = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " "
 const sentence = (s: string) => s.trim().replace(/[.!?]?$/, m => m || ".");
 function fitProductSpeech(kind: "one" | "show" | "pieces", rawHooks: unknown, rawCta: unknown, lines: string[]) {
   const hooks = (Array.isArray(rawHooks) ? rawHooks : []).map(h => String(h || "").trim()).filter(h => h && spokenWords(h) <= 6 && h.length <= 100).slice(0, 3);
+  // A natural opening of 7 or 8 words is better than the same stock line every time.
+  if (!hooks.length) hooks.push(...(Array.isArray(rawHooks) ? rawHooks : []).map(h => String(h || "").trim()).filter(h => h && spokenWords(h) <= 8 && h.length <= 100).slice(0, 1));
   if (!hooks.length) hooks.push("Take a closer look.");
   const c = String(rawCta || "").trim();
   const cta = c && spokenWords(c) <= 6 && c.length <= 80 ? sentence(c) : "Tap to learn more.";
@@ -143,18 +145,22 @@ function claudeSchema(s: any): any {
   return t;
 }
 async function* planCandidates(key: string, prompt: string, schema: any, modern: boolean) {
-  if (modern && CLAUDE_KEY) {
+  // At most two tries, inside one reserved cost. If an answer came back but couldn't be used (usually one sentence too long),
+  // Claude gets one more go with the reason. If Claude couldn't be reached at all, Gemini is the backup.
+  let answered = false;
+  if (modern && CLAUDE_KEY) for (const again of ["", "\nYOUR LAST ANSWER COULD NOT BE USED: the words were too long to say in the time, or a part was missing. Use hooks of at most 5 words, and only short sentences of at most 9 words each. Return every field."]) {
     try {
       const r = await fetch("https://api.anthropic.com/v1/messages", {
         method:"POST", signal:AbortSignal.timeout(25000),
         headers:{"x-api-key":CLAUDE_KEY,"anthropic-version":"2023-06-01","Content-Type":"application/json"},
-        body:JSON.stringify({model:"claude-haiku-5-5",max_tokens:2000,thinking:{type:"disabled"},output_config:{effort:"low",format:{type:"json_schema",schema:claudeSchema(schema)}},messages:[{role:"user",content:prompt}]})
+        body:JSON.stringify({model:"claude-haiku-5-5",max_tokens:2000,thinking:{type:"disabled"},output_config:{effort:"low",format:{type:"json_schema",schema:claudeSchema(schema)}},messages:[{role:"user",content:prompt+again}]})
       });
       const j=await r.json().catch(()=>null);
-      if(r.ok) yield {model:"Claude",txt:(j?.content||[]).filter((b:any)=>b.type==="text").map((b:any)=>b.text).join("")};
-    } catch { /* one bounded backup attempt is allowed */ }
+      if(!r.ok) break;
+      answered = true; yield {model:"Claude",txt:(j?.content||[]).filter((b:any)=>b.type==="text").map((b:any)=>b.text).join("")};
+    } catch { break; }
   }
-  if(!key) return;
+  if(answered || !key) return;
   for (const model of modern ? MODELS.slice(0,1) : MODELS) {
     const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,{
       method:"POST",signal:AbortSignal.timeout(25000),headers:{"Content-Type":"application/json","x-goog-api-key":key},
@@ -265,7 +271,7 @@ Write, in this order:
   - "beats": the action timeline matched to the words, using these times: ${K.beats}. ${o.modern ? "Each beat describes only the physical action, never quotes or repeats any dialogue. Keep movements simple and synchronized to the complete spoken script." : `Each beat says what ${who} says in that moment and what ${who} does`} (eye contact, a small nod, lifting the product a little toward the camera, a smile). No camera moves.
 ${kind === "show" ? `- "shows": exactly 2 silent product close-ups that play over the voice, in the same place and light. For each: "title" (2 to 4 words), "picture" (one still, under 300 characters: an extreme close-up of ${o.wear ? "the outfit on the character: the fabric and one detail" : "the product being used by the character's own hands on themselves or on a surface"}, only the part of the body it needs, never a mirror), "action" (what moves in 4 seconds, one sentence starting with "The person", under 200 characters). Number 1 is the product going on or being used. Number 2 is the finished look or the texture, the prettiest moment.` : ""}
 ${o.words ? '- "caption": a post caption under 220 characters, warm and honest, ending with the call to action.\n- "hashtags": 5 to 8 hashtags, including #ad and #AIgenerated.' : '- "caption": "" and "hashtags": [].'}
-Rules: never invent product claims the brief doesn't make (no medical or results promises). Everyday honest tone, like a real person, not salesy. ${o.modern ? "Use complete short sentences, everyday words and only one or two useful product details. Do not read the packaging aloud. Leave room for natural pauses. Never write fragments." : ""} ${HONEST} ${o.brand ? "This is a paid brand deal: the brand's own name may be said and its own logo may show." : "No brand names other than the product's own."} The creator's name is ${o.star}; in "hero" say "the character".${o.modern ? TRUE_WORDS(!!o.facts) : ""}`;
+Rules: never invent product claims the brief doesn't make (no medical or results promises). Everyday honest tone, like a real person, not salesy. ${o.modern ? "Use complete short sentences, everyday words and only one or two useful product details. Do not read the packaging aloud. Every sentence is at most 10 words. Leave room for natural pauses. Never write fragments. Do not start the line with the same words as a hook." : ""} ${HONEST} ${o.brand ? "This is a paid brand deal: the brand's own name may be said and its own logo may show." : "No brand names other than the product's own."} The creator's name is ${o.star}; in "hero" say "the character".${o.modern ? TRUE_WORDS(!!o.facts) : ""}`;
   let last = "";
   for await (const {model,txt} of planCandidates(key,prompt,kind === "show" ? { ...TALK_SCHEMA, properties: { ...TALK_SCHEMA.properties, shows: SHOWS }, required: [...TALK_SCHEMA.required, "shows"] } : TALK_SCHEMA,o.modern)) {
     try {
