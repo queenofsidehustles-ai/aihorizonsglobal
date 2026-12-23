@@ -35,7 +35,14 @@ with sync_playwright() as pw:
         assert p.locator('.fin #fin_lips').input_value()=='Classic red lips'
         p.locator('.fin-d button',has_text='💛 Save').click()
         p.locator('.fin button',has_text='Edit saved look').wait_for()
-        assert p.locator('.tg-methods button').first.inner_text().startswith('Create here')
+        p.locator('.fin button',has_text='Edit saved look').click()
+        p.get_by_role('button',name='Change lips').click()
+        p.locator('.fin #fin_lips').select_option('Nude gloss')
+        p.locator('.fin button',has_text='Edit saved look').wait_for()
+        p.locator('.fin button',has_text='Edit saved look').click()
+        p.get_by_role('button',name='Change lips').click()
+        assert p.locator('.fin #fin_lips').input_value()=='Nude gloss'
+        assert p.locator('.tg-methods button').first.inner_text().startswith('Make this look')
         assert p.locator('.tg-methods button').nth(1).inner_text()=='Create in ChatGPT'
         assert p.locator('[aria-label="Edit Scene"]').evaluate("""b=>{const r=document.createRange();r.selectNodeContents(b);return r.getClientRects().length===1 && b.scrollWidth<=b.clientWidth+1}""")
         assert p.evaluate("document.documentElement.scrollWidth<=innerWidth+1")

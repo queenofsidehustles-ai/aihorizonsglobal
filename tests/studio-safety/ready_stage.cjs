@@ -9,7 +9,7 @@ function el(tag,cls,text=''){
 const search=(e,cls)=>e?.cls===cls?e:(e?.children||[]).map(x=>search(x,cls)).find(Boolean);
 function run({url='',key=false,pending=false,hold=false,working='',made=null,checking=false}={}){
   const F=el('div'),review=el('div'),p=el('div'),x={looks:[{url,importPending:pending,hold}]};
-  let keyPurpose;const ctx={el,F,review,p,x,m:{t:'Coffee Run'},star:{name:'Ann'},prod:null,here:()=>true,costOf:()=>4,needIn:()=>8,
+  let keyPurpose;const ctx={el,F,review,p,x,m:{t:'Coffee Run'},star:{name:'Ann'},prod:null,here:()=>true,costOf:()=>4,needIn:()=>3,costTxt:n=>n+" credits",
     busy:{draft:working},key:'draft',whereOf:()=> 'cafe',opts:()=>['morning'],lookText:()=> 'Kimono',cast:{},LG:{children:[]},L:{},scenePanel:{},
     made,wal:{loading:checking},gptPic:()=>{},handoffs:[],retryImport:null,kieKeyGet:()=>key,keysOpen:(_,k,purpose)=>{keyPurpose=purpose;assert.equal(k,'kie')},filmCost:()=> '93 credits',filmIn:()=>93,credits:100,regain(){},film(){throw Error('generation must not run')},looks(){throw Error('generation must not run')}};
   vm.createContext(ctx);vm.runInContext(map+code+'\nfoot();this.next=readyNext(p.dataset.readyStage);',ctx);
@@ -25,3 +25,5 @@ r=run({working:'Bringing in your picture…'});assert.equal(r.stage,'busy');asse
 r=run({url:'saved',made:{shoot_id:'done'}});assert.equal(r.stage,'finished');assert(r.b.textContent.includes('Save my video'));console.log('PASS finished video: download without reconnecting key');
 
 r=run({url:"saved",checking:true});assert.equal(r.stage,"payment-check");assert(r.b.disabled);assert(!r.b.textContent.includes("key"));console.log("PASS wallet loading: no premature video key prompt");
+
+r=run({key:true});assert.match(r.b.textContent,/Make this look · about 3 credits/);assert(JSON.stringify(r.review).includes("Choosing outfits is free"));console.log("PASS studio credits: clear price and free outfit selection");

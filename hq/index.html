@@ -8700,9 +8700,23 @@ async function castBack(c, her){
   $("cbMakeGo").scrollIntoView({behavior:"smooth",block:"center"});
   toast(pendWork[c.id] ? c.name+"'s picture is still being made. It pops up when it's ready, so no need to make another." : "First tap ✨ Make "+her+" picture here. Then say what to change.");
 }
-// The sheet is done: her page opens by itself. If she has moved on to something else, a button takes her there.
+// Clear only the matching completed builder, never a different or unfinished character.
+function cbAfterSaved(c){
+  if(!c?.sheet_path||c.status!=="kept"||cbWho?.id!==c.id||$("cbName").value.trim()!==c.name)return false;
+  $("cbName").value="";cbIdShow=null;cbLockedSig="";mkCb.cid=null;mkCb.job=null;mkCb.changes=[];
+  $("cbMakeImg").removeAttribute("src");$("cbMakeChange").value="";$("cbMakeSay").textContent="";if($("cbMakeSay2"))$("cbMakeSay2").textContent="";
+  $("cbMakeOut").hidden=true;$("cbMake").hidden=true;$("cbTryBox").hidden=true;if($("cbNameWarn"))$("cbNameWarn").hidden=true;
+  $("cbReset").click();return true;
+}
+// A finished sheet must be recorded in My Cast before we clear the form.
 function castDone(id){ const c=cbChars.find(x=>x.id===id), nm=c?c.name:"Your character";
-  if(location.hash==="#builder" && !srCast && !(backTo.get() && !backTo.get().auto)){ castGo(id); toast(nm+" is in your cast ✓ This is "+nm+"'s page."); }
+  if(!c?.sheet_path||c.status!=="kept"){mkErr("Your character is still saved. We couldn't confirm the finished sheet yet. Check My Cast before trying again.");return;}
+  const cleared=cbAfterSaved(c);
+  if(location.hash==="#builder" && !srCast && !(backTo.get() && !backTo.get().auto)){
+    if(window.firstGuideOn?.()){castGo(id);toast(nm+" is in your cast ✓");}
+    else if(cleared)mkOk(nm+" is saved in My Cast ✓ Make another?", "Make another", ()=>{$("cbName").scrollIntoView({block:"center"});$("cbName").focus({preventScroll:true});});
+    else mkOk(nm+" is saved in My Cast ✓", "Open "+nm+" →", ()=>castGo(id));
+  }
   else if(srCast) mkOk(nm+"'s sheet is saved ✓", "Back to my story →", ()=>{ srCast=null; sr.keep=true; location.hash="#story"; });
   else { const g=backTo.get(); if(g && /^#ready/.test(g.hash)) mkOk(nm+" is ready ✓","Back to "+g.label+" →",()=>{ readyWith(id, g.hash.split("/")[1]); }); else mkOk(nm+"'s sheet is saved ✓", "See "+nm+"'s page →", ()=>castGo(id)); } }
 
