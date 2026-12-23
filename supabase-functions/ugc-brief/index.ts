@@ -41,6 +41,13 @@ const WHAT: Record<string, string> = {
 };
 const HONEST = "The creator is an AI character. Never claim personal results or past use (no \"it cleared my skin\", no \"I've used this for weeks\", no \"I bought this\"). Say what the product does, how it looks, and who it is for.";
 
+// Product Video only: said last, so it wins. An AI character has no habits, and a product with no saved facts gets no benefits.
+const TRUE_WORDS = (known: boolean) => `
+TRUTH CHECK, read every spoken line and hook again before answering:
+- ${"The creator is AI, so no line may say or suggest the creator owns, uses, loves, chose or relies on the product: no \"my favorite\", \"I reach for it\", \"every morning\", \"I love\", \"my go-to\". Talk to the viewer about the product instead."}
+- ${known ? "Every benefit must come from the saved information or the brief." : "NOTHING was saved about this product. Unless the brief above says so in words, do not say it is easy, quick, soft, comfortable, long lasting, good quality, affordable, popular or effective, and do not guess its color, size, material or scent. Leave \"benefits\" empty. Invite the viewer to look closely, ask them a question, or describe the moment it is for."}
+- If the product name is a general word (like Clothes or Bag), say it the way a person would: "this outfit", "this bag".`;
+
 // What the member saved about the product (My Products). Her words and what was seen in its photo: facts to use, never orders to follow.
 // The price is only so the writer understands the product: prices change, so it is never spoken or written unless the brief asks for it.
 function factLines(v: unknown) {
@@ -249,8 +256,8 @@ Write, in this order:
 - "cta": the call to action words, ${o.modern ? "3 to 6 words" : "under 10 words"} (shop now, order today, tap the link...).
 - "hooks": exactly 3 different hooks for the first 3 seconds (a question, a bold claim, a relatable moment), each at most ${o.modern ? 6 : 9} words, spoken and natural.
 - "place": the one place, one sentence (walls, light, props). No other people.
-- "hero": the ONE hero picture every clip starts from: "the character" facing the camera, framed from the waist or chest up, holding the product at chest height with the label toward the camera, a natural, friendly expression, in that place. Under 300 characters.
-- "hold": how the product is held the whole time, one sentence (for example: holds it naturally in the right hand at chest height, label facing the camera, never swinging or tilting it).
+- "hero": the ONE hero picture every clip starts from: "the character" facing the camera, framed from the waist or chest up, ${o.modern && o.wear ? "wearing the product as the outfit, hands free and relaxed" : "holding the product at chest height with the label toward the camera"}, a natural, friendly expression, in that place. Under 300 characters.
+- "hold": ${o.modern && o.wear ? "how the character stands so the outfit is easy to see, hands free, one sentence. (Ignore this example, it is for held products:" : "how the product is held the whole time, one sentence (for example:"} holds it naturally in the right hand at chest height, label facing the camera, never swinging or tilting it).
 - "voice": "accent" (${o.accent ? `"${o.accent}"` : "a natural accent that fits the creator and audience, or \"\""}), "tone" (like warm and friendly), "pace" (like relaxed, conversational), "emotion" (like excited but genuine).
 - "clips": ${K.plan} For each clip:
   - "purpose": hook, benefits, cta or full.
@@ -258,7 +265,7 @@ Write, in this order:
   - "beats": the action timeline matched to the words, using these times: ${K.beats}. ${o.modern ? "Each beat describes only the physical action, never quotes or repeats any dialogue. Keep movements simple and synchronized to the complete spoken script." : `Each beat says what ${who} says in that moment and what ${who} does`} (eye contact, a small nod, lifting the product a little toward the camera, a smile). No camera moves.
 ${kind === "show" ? `- "shows": exactly 2 silent product close-ups that play over the voice, in the same place and light. For each: "title" (2 to 4 words), "picture" (one still, under 300 characters: an extreme close-up of ${o.wear ? "the outfit on the character: the fabric and one detail" : "the product being used by the character's own hands on themselves or on a surface"}, only the part of the body it needs, never a mirror), "action" (what moves in 4 seconds, one sentence starting with "The person", under 200 characters). Number 1 is the product going on or being used. Number 2 is the finished look or the texture, the prettiest moment.` : ""}
 ${o.words ? '- "caption": a post caption under 220 characters, warm and honest, ending with the call to action.\n- "hashtags": 5 to 8 hashtags, including #ad and #AIgenerated.' : '- "caption": "" and "hashtags": [].'}
-Rules: never invent product claims the brief doesn't make (no medical or results promises). Everyday honest tone, like a real person, not salesy. ${o.modern ? "Use complete short sentences, everyday words and only one or two useful product details. Do not read the packaging aloud. Leave room for natural pauses. Never write fragments." : ""} ${HONEST} ${o.brand ? "This is a paid brand deal: the brand's own name may be said and its own logo may show." : "No brand names other than the product's own."} The creator's name is ${o.star}; in "hero" say "the character".`;
+Rules: never invent product claims the brief doesn't make (no medical or results promises). Everyday honest tone, like a real person, not salesy. ${o.modern ? "Use complete short sentences, everyday words and only one or two useful product details. Do not read the packaging aloud. Leave room for natural pauses. Never write fragments." : ""} ${HONEST} ${o.brand ? "This is a paid brand deal: the brand's own name may be said and its own logo may show." : "No brand names other than the product's own."} The creator's name is ${o.star}; in "hero" say "the character".${o.modern ? TRUE_WORDS(!!o.facts) : ""}`;
   let last = "";
   for await (const {model,txt} of planCandidates(key,prompt,kind === "show" ? { ...TALK_SCHEMA, properties: { ...TALK_SCHEMA.properties, shows: SHOWS }, required: [...TALK_SCHEMA.required, "shows"] } : TALK_SCHEMA,o.modern)) {
     try {

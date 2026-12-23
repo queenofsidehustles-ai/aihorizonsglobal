@@ -5153,7 +5153,7 @@ async function sbLoad(){
 function sbWait(box){ document.body.classList.remove("sb-on"); box.append(sbWhy ? kitRetry(kitWhy("The Scene Builder",sbWhy), sbLoad) : el("p","tiny","Loading the Scene Builder…")); }
 const sbPick=a=>a[Math.floor(Math.random()*a.length)];
 // Clothes, shoes and swimwear get worn. Everything else (serum, gadget, bag) gets held.
-const WEARS=/\b(dress|dresses|top|tops|shirt|tee|t-shirt|blouse|jeans|pants|trousers|leggings|skirt|set|sets|jumpsuit|romper|hoodie|sweatshirt|jacket|coat|bra|bodysuit|shorts|sweater|cardigan|outfit|swimsuit|swimwear|bikini|shoes?|clogs?|heels|sneakers|boots|sandals|blazer|gown|loungewear|pajamas?|matching|two[- ]piece|corset|tank|crop|activewear|joggers|suit|lingerie|robe)\b/i;
+const WEARS=/\b(dress|dresses|top|tops|shirt|tee|t-shirt|blouse|jeans|pants|trousers|leggings|skirt|set|sets|jumpsuit|romper|hoodie|sweatshirt|jacket|coat|bra|bodysuit|shorts|sweater|cardigan|outfit|swimsuit|swimwear|bikini|shoes?|clogs?|heels|sneakers|boots|sandals|blazer|gown|loungewear|pajamas?|matching|two[- ]piece|corset|tank|crop|activewear|joggers|suit|lingerie|robe|clothes|clothing|sweats|sweatpants|sweatsuit|tracksuit|pullover|overalls|kimono|kaftan|caftan|dashiki)\b/i;
 const prodWears=p=>WEARS.test(String((p&&p.title)||""));
 function sbGroup(){ return SBL.groups.find(g=>g.id===sbS.g)||SBL.groups[0]; }
 function sbMoments(){ const g=sbGroup(), cap=SBL.captures.find(c=>c[0]===sbS.cap), keys=[...g.moments]; if(cap&&cap[3]==="ready") keys.unshift("ready"); if(cap&&cap[3]==="walk") keys.unshift("walk");
@@ -5604,10 +5604,10 @@ function pvPlanningBrief(d, change=""){
 function pvPlanPrice(d){
   const k=d.plan?.talk|| (d.plan?.shots?"shots":d.kind==="talk"?d.talk:d.kind);
   if(k==="one") return "About "+(clipCents({seconds:15})+2)+"¢ for the picture and video";
-  if(k==="show") return "About $"+((clipCents({seconds:15})+2*clipCents({seconds:5})+6)/100).toFixed(2)+" for 3 pictures and clips";
+  if(k==="show") return "About $"+((clipCents({seconds:15})+2*clipCents({seconds:5})+6)/100).toFixed(2)+" for 3 pictures and 3 clips";
   if(k==="pieces") return "About 47–92¢ for the picture and video";
   const n=d.plan?.shots?.length||5;
-  return "About $"+(n*(2+clipCents({seconds:d.secs}))/100).toFixed(2)+" for "+n+" pictures and clips";
+  return "About $"+(n*(2+clipCents({seconds:d.secs}))/100).toFixed(2)+" for "+n+" pictures and "+n+" clips";
 }
 function pvSpokenLines(d){const p=d.plan;return (p?.clips||[]).map((c,i)=>((i===0&&p.hooks?.[d.hook]?p.hooks[d.hook].replace(/[.!?]?$/,(m)=>m||".")+" ":"")+c.line).trim());}
 function pvSpeechFit(d){const p=d.plan;if(!p?.talk)return true;const limit=p.talk==="pieces"?16:28;const lines=pvSpokenLines(d);return lines.length===(p.talk==="pieces"?3:1)&&lines.every(s=>{const n=s.split(/\s+/).filter(Boolean).length;return n>0&&n<=limit;});}
@@ -5616,7 +5616,7 @@ function pvPlanSummary(host,d){
   w.append(el("h3",null,"Dramatina’s creative plan"),el("p",null,p.concept||p.format||"Your product video"));
   const dl=el("dl","ugc-brief");
   for(const [label,value] of [["Starring",scWho?.name],["Setting",p.place],["Look",p.look],["Video",k==="one"?"15-second talking reel":k==="show"?"15-second reel with two close-ups":k==="pieces"?"3 short talking clips":(p.shots?.length||5)+" shots · "+((p.shots?.length||5)*d.secs)+" seconds"+(p.silent?" · no spoken script":"")],["What "+(scWho?.name||"your avatar")+" says",p.talk?pvSpokenLines(d).join("\n"):p.shots?.map(c=>c.line).filter(Boolean).join(" ")],["Visual",p.hero||p.shots?.map(c=>c.title).filter(Boolean).join(" · ")]]) if(value) dl.append(el("dt",null,label),el("dd",null,value));
-  w.append(dl);if(p.talk){const counts=pvSpokenLines(d).map(s=>s.split(/\s+/).filter(Boolean).length);w.append(el("p","tiny",pvSpeechFit(d)?counts.join(" + ")+" spoken words · paced for "+(p.talk==="pieces"?"8 seconds per clip":"15 seconds"):"This script is too long for the chosen video. Shorten it before creating."));}w.append(el("p","pv-price",pvPlanPrice(d)+" · Retakes extra. You approve paid steps separately."));
+  w.append(dl);if(p.talk){const counts=pvSpokenLines(d).map(s=>s.split(/\s+/).filter(Boolean).length);w.append(el("p","tiny",pvSpeechFit(d)?counts.join(" + ")+" spoken words · paced for "+(p.talk==="pieces"?"8 seconds per clip":"15 seconds"):"This script is too long for the chosen video. Shorten it before creating."));}if(p.talk) w.append(el("p","tiny","Read the words before you say yes. Keep only what is true about your product. You can change them below."));w.append(el("p","pv-price",pvPlanPrice(d)+" · Retakes extra. You approve paid steps separately."));
   host.append(w);return w;
 }
 

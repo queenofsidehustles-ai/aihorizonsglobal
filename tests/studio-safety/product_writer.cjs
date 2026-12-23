@@ -3,13 +3,13 @@ const fs=require("node:fs"),vm=require("node:vm"),assert=require("node:assert/st
 const original=fs.readFileSync(path.join(__dirname,"../../supabase-functions/ugc-brief/index.ts"),"utf8");
 const code=stripTypeScriptTypes(original.replace(/^import .*;$/m,""),{mode:"strip"});
 const fixture={concept:"Demo",goal:"Show it",audience:"Buyers",look:"Natural",benefits:[],cta:"See it",hooks:["Curious?"],place:"Kitchen",hero:"Avatar holds product",hold:"Steady",voice:{tone:"warm",pace:"slow",emotion:"calm"},clips:[{purpose:"full",line:"The bottle has a simple shape. See it.",beats:[{t:"0-3",do:"smile"}]}]};
-async function scenario({claude=true,gemini=true,allow=true,broken=false,modern=true,answer=fixture,talk="one"}={}){
+async function scenario({claude=true,gemini=true,allow=true,broken=false,modern=true,answer=fixture,talk="one",facts,wear,seen}={}){
  const calls=[];let handler;
  const db={auth:{getUser:async()=>({data:{user:{id:"u"}}})},from:()=>({select(){return this},eq(){return this},maybeSingle:async()=>({data:gemini?{value:"fake-g"}:null})}),rpc:async(n)=>{calls.push(n);return {data:n==="is_member"?true:allow?{id:"held"}:{no:"day"}}}};
  const env={SUPABASE_URL:"url",SUPABASE_SERVICE_ROLE_KEY:"service",SUPABASE_ANON_KEY:"anon",...(claude?{DREAMCAST_STYLIST_KEY:"fake-c"}:{})};
- const ctx={createClient:()=>db,Deno:{env:{get:k=>env[k]},serve:f=>{handler=f}},Response,AbortSignal,console:{log(){}},fetch:async(url,o)=>{const c=url.includes("anthropic");calls.push(c?"Claude":"Gemini");if(c){const b=JSON.parse(o.body);assert.equal(b.max_tokens,2000);assert.equal(b.output_config.format.schema.type,"object");}return new Response(JSON.stringify(c?{content:[{type:"text",text:broken?"not json":JSON.stringify(answer)}]}:{candidates:[{content:{parts:[{text:JSON.stringify(answer)}]}}]}),{status:200});}};
+ const ctx={createClient:()=>db,Deno:{env:{get:k=>env[k]},serve:f=>{handler=f}},Response,AbortSignal,console:{log(){}},fetch:async(url,o)=>{if(seen)seen.push(JSON.parse(o.body).messages?.[0]?.content?.toString()||o.body);const c=url.includes("anthropic");calls.push(c?"Claude":"Gemini");if(c){const b=JSON.parse(o.body);assert.equal(b.max_tokens,2000);assert.equal(b.output_config.format.schema.type,"object");}return new Response(JSON.stringify(c?{content:[{type:"text",text:broken?"not json":JSON.stringify(answer)}]}:{candidates:[{content:{parts:[{text:JSON.stringify(answer)}]}}]}),{status:200});}};
  vm.createContext(ctx);vm.runInContext(code,ctx);
- const req={method:"POST",headers:{get:()=>"Bearer token"},json:async()=>({workflow:modern?"product-v2":undefined,product:"Perfume",what:"other",talk,brief:"Show the label"})};
+ const req={method:"POST",headers:{get:()=>"Bearer token"},json:async()=>({workflow:modern?"product-v2":undefined,product:"Perfume",what:"other",talk,facts,wear,brief:"Show the label"})};
  const res=await handler(req);return {status:res.status,body:await res.json(),calls};
 }
 (async()=>{let r=await scenario();assert.equal(r.body.ok,true);assert.deepEqual(r.calls,["is_member","idea_hold","Claude"]);
@@ -24,4 +24,9 @@ r=await scenario({answer:long});assert.equal(r.body.ok,true);for(const hook of r
 r=await scenario({answer:{...long,shows:[{title:"Bottle",picture:"Bottle close up",action:"Hands turn bottle"},{title:"Cap",picture:"Cap",action:"Hands lift cap"}]},talk:"show"});assert.equal(r.body.ok,true);assert.equal(r.body.plan.shows.length,2);assert.ok(count(r.body.plan.hooks[0]+" "+r.body.plan.clips[0].line)<=28);
 r=await scenario({answer:{...fixture,cta:"Tap to learn more",hooks:["Want a closer look?"],clips:[{purpose:"hook",line:"The bottle has a pink base."},{purpose:"benefits",line:"The cap has a silver ring."},{purpose:"cta",line:"Tap to learn more."}]},talk:"pieces"});assert.equal(r.body.ok,true);assert.ok(count(r.body.plan.hooks[0]+" "+r.body.plan.clips[0].line)<=16);assert.ok(r.body.plan.clips.every(c=>count(c.line)<=16));assert.equal(r.body.plan.clips[2].line,"Tap to learn more.");
 r=await scenario({answer:{...fixture,cta:"Tap (the link) now!",clips:[{...fixture.clips[0],line:"The bottle is pink. It stands tall and tap (the link) now!"}]}});assert.equal(r.body.ok,true);assert.equal((r.body.plan.clips[0].line.match(/tap \(the link\) now/gi)||[]).length,1);assert.ok(!original.includes("\\\\// Only"));
- console.log("PASS 9 mocked writer scenarios, including spoken timing and close-ups");})().catch(e=>{console.error(e);process.exit(1)});
+ // The truth rules: read from the real prompt each writer is sent.
+ const say=(async(o)=>{const seen=[];await scenario({...o,seen});return seen.join("\n");});
+ let q=await say({});assert.match(q,/NOTHING was saved about this product/);assert.match(q,/no line may say or suggest the creator owns/);assert.match(q,/holding the product at chest height/);
+ q=await say({facts:{details:"vegan leather"},wear:true});assert.doesNotMatch(q,/NOTHING was saved/);assert.match(q,/Every benefit must come from the saved information/);assert.match(q,/wearing the product as the outfit/);assert.doesNotMatch(q,/holding the product at chest height/);
+ q=await say({modern:false});assert.doesNotMatch(q,/TRUTH CHECK/);
+ console.log("PASS 12 mocked writer scenarios, including spoken timing and close-ups");})().catch(e=>{console.error(e);process.exit(1)});
