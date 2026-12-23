@@ -79,5 +79,17 @@
     if(!id)return "";
     return ["dc_cap_v2",uid,picture?"picture":"video",id].map(encodeURIComponent).join(":");
   }
-  return Object.freeze({ideas,plan,remote,motion,captionGoal,captionKey,isPicture});
+  // Store only free planning data. Never persist signed media, job IDs, or a paid action.
+  function freeDraft(value){
+    if(!value||typeof value!=="object")return null;
+    const seed=clean(value.seed,600), stage=value.stage==="loading"?(value.ideas?.length===3?"ideas":seed?"develop":"choose"):value.stage;
+    if(!["idea","develop","ideas","review"].includes(stage))return null;
+    const prior=Array.isArray(value.ideas)&&value.ideas.length===3?value.ideas.map((x,i)=>({tag:tags[i],title:clean(x?.title,80),description:clean(x?.description,240),format:clean(x?.format,60),vision:clean(x?.vision,600)})):[];
+    if(prior.some(x=>!x.title||!x.vision))prior.length=0;
+    const choice=plan(value.choice||{});
+    if(stage==="review"&&!choice)return null;
+    if(stage==="ideas"&&!prior.length)return null;
+    return {stage,seed,turn:Number.isInteger(value.turn)?Math.min(1000,Math.max(0,value.turn)):0,goal:typeof value.goal==="string"?clean(value.goal,40):null,choice,ideas:prior,source:value.source==="ai"?"ai":"library"};
+  }
+  return Object.freeze({ideas,plan,remote,motion,captionGoal,captionKey,isPicture,freeDraft});
 });

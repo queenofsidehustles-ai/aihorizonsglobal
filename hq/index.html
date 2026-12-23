@@ -1983,7 +1983,7 @@ body.lite .cb .tiny{font-size:13px}
 
 <div class="toast" id="toast" hidden role="status"></div>
 
-<script src="create-content.js?v=5"></script>
+<script src="create-content.js?v=6"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
 <script>
 // Members' addresses use the live database. Any other address is the test site and uses its own separate test database.
@@ -5108,12 +5108,15 @@ function sbVal(k){ const cap=SBL.captures.find(c=>c[0]===sbS.cap);
 function sbNext(k){ const i=SB_STEPS.findIndex(x=>x[0]===k); const nx=SB_STEPS.slice(i+1).find(x=>x[3] && !sbVal(x[0])); sbS.open = nx ? nx[0] : null; }
 // Phase 3 starter: free local concepts, then the established scene builder. No paid action starts here.
 let ccFlow=null;
+const ccDraftKey=uid=>"dc_cc_free_v1:"+encodeURIComponent(uid);
+function ccRemember(d){if(!d?.uid||me?.id!==d.uid)return;try{const data=CREATE_CONTENT.freeDraft(d);if(data)localStorage.setItem(ccDraftKey(d.uid),JSON.stringify(data));else localStorage.removeItem(ccDraftKey(d.uid));}catch{}}
+function ccRestore(uid){if(!uid)return null;try{return CREATE_CONTENT.freeDraft(JSON.parse(localStorage.getItem(ccDraftKey(uid))||"null"));}catch{return null;}}
 function ccState(){const uid=me?.id||"";
   if(ccFlow&&ccFlow.uid!==uid&&(sbS.last?.uid===ccFlow.uid||(ccFlow.choice&&sbS.ccTitle===ccFlow.choice.title&&sbS.edit.SCENE===ccFlow.choice.vision))){
     sbS.edit={};sbS.last=null;sbS.ccTitle=null;sbS.ideaPick="";
   }
-  if(!ccFlow||ccFlow.uid!==uid)ccFlow={uid,stage:"choose",seed:"",turn:0,goal:null,choice:null,ideas:[]};return ccFlow;}
-function ccReset(){ccFlow=null;}
+  if(!ccFlow||ccFlow.uid!==uid)ccFlow={stage:"choose",seed:"",turn:0,goal:null,choice:null,ideas:[],...(ccRestore(uid)||{}),uid};return ccFlow;}
+function ccReset(){if(ccFlow){ccFlow.stage="choose";ccRemember(ccFlow);}ccFlow=null;}
 function ccMode(stage){const d=ccState();d.stage=stage;sbDraw();}
 async function ccFindIdeas(){
   const d=ccState(), request={};d.request=request;d.stage="loading";sbDraw();
@@ -5137,7 +5140,7 @@ function ccApply(format="picture"){
   const d=ccState(), p=CREATE_CONTENT.plan(d.choice||{});if(!p)return;
   // Transfer only when she explicitly continues; paid approvals remain in the builder.
   Object.assign(sbS,{place:null,cap:null,moment:"",mood:null,vibe:null,outfit:null,outfitText:"",story:"",edit:{SCENE:p.vision,LOOK:""},open:null,last:null,wear:undefined,sameOutfit:false,gPick:false,q:"",prod:null,prodIdeas:null,ideaPick:p.title,ccTitle:p.title});
-  d.choice=p;d.format=format==="video"?"video":"picture";d.stage="applied";d.lastMotion=CREATE_CONTENT.motion(p.vision);sbDraw();
+  d.choice=p;d.format=format==="video"?"video":"picture";d.stage="applied";d.lastMotion=CREATE_CONTENT.motion(p.vision);ccRemember({...d,stage:"review"});sbDraw();
   $("sbBox")?.scrollIntoView({block:"start"});
 }
 function ccDraw(box){
@@ -5145,6 +5148,7 @@ function ccDraw(box){
   const d=ccState();
   // Old bookmarks, saved drafts and already selected scenes continue to work. The guide skips this new entry.
   if(sbS.place||sbS.edit.SCENE||sbS.last||d.stage==="custom"||d.stage==="applied")return false;
+  ccRemember(d);
   const card=el("div","cc-start"), btn=(t,fn,secondary=false)=>{const b=el("button","btn"+(secondary?" ghost":""),t);b.type="button";b.onclick=fn;return b;};
   const back=()=>btn("← Back",()=>{d.stage="choose";sbDraw();},true);
   const row=el("div","cc-actions"), title=el("h1",null,"Create Content");card.append(title);
@@ -5154,11 +5158,11 @@ function ccDraw(box){
     [["idea","I have an idea","Tell the studio what you have in mind."],["develop","Help me develop an idea","Start with a topic or a spark."],["inspire","Inspire me","See three creative directions to choose from."]].forEach(([k,t,sub])=>{
       const b=el("button","cc-path");b.type="button";b.append(el("b",null,t),el("span",null,sub));b.onclick=()=>{d.seed="";d.turn=0;d.ideas=[];if(k==="inspire")ccFindIdeas();else ccMode(k);};list.append(b);
     });
-    card.append(list,btn("Customize my scene",()=>ccMode("custom"),true));
+    card.append(list,btn("Customize my scene",()=>{ccReset();ccMode("custom");},true));
   }else if(d.stage==="idea"||d.stage==="develop"){
     const direct=d.stage==="idea";card.append(el("h2",null,direct?"Tell me your idea":"What's your starting point?"));
     const label=el("label",null,direct?"What do you want to see?":"A topic, mood or moment");label.htmlFor="ccSeed";
-    const t=el("textarea");t.id="ccSeed";t.rows=4;t.maxLength=direct?600:350;t.value=d.seed;t.placeholder=direct?"Like: My avatar enjoying a coffee on a rooftop in Accra.":"Like: A cozy lifestyle post, my small business, or a day in the city.";t.oninput=()=>{d.seed=t.value;};
+    const t=el("textarea");t.id="ccSeed";t.rows=4;t.maxLength=direct?600:350;t.value=d.seed;t.placeholder=direct?"Like: My avatar enjoying a coffee on a rooftop in Accra.":"Like: A cozy lifestyle post, my small business, or a day in the city.";t.oninput=()=>{d.seed=t.value;ccRemember(d);};
     card.append(label,t);row.append(back(),btn(direct?"Review my idea":"Show me three concepts",()=>{if(!d.seed.trim()){t.focus();return;}if(direct)ccReview("My creative idea",d.seed);else{d.turn=0;ccFindIdeas();}}));card.append(row);
   }else if(d.stage==="loading"){
     const p=el("p","cc-copy","Dramatina is developing three creative directions…");p.setAttribute("role","status");card.append(p,back());
@@ -5169,7 +5173,7 @@ function ccDraw(box){
     card.append(list);row.append(back(),btn("Show me different ideas",()=>{d.turn++;ccFindIdeas();},true));card.append(row);
   }else if(d.stage==="review"&&d.choice){
     card.append(el("h2",null,d.choice.title),el("p","cc-copy","Review your idea. Change anything you want before making a picture."));
-    const lab=el("label",null,"Your creative direction");lab.htmlFor="ccVision";const t=el("textarea");t.id="ccVision";t.rows=5;t.maxLength=600;t.value=d.choice.vision;t.oninput=()=>{d.choice.vision=t.value;};card.append(lab,t);
+    const lab=el("label",null,"Your creative direction");lab.htmlFor="ccVision";const t=el("textarea");t.id="ccVision";t.rows=5;t.maxLength=600;t.value=d.choice.vision;t.oninput=()=>{d.choice.vision=t.value;ccRemember(d);};card.append(lab,t);
     row.append(btn("← Change direction",()=>{d.stage=d.ideas.length?"ideas":"idea";sbDraw();},true),btn("Continue to my picture",()=>{if(!t.value.trim()){t.focus();return;}ccApply("picture");}),btn("Plan a short video",()=>{if(!t.value.trim()){t.focus();return;}ccApply("video");},true));card.append(row);
   }else{d.stage="choose";return ccDraw(box);}
   box.append(card);document.body.classList.remove("sb-on");return true;
@@ -5194,7 +5198,7 @@ function ccProduction(box){
       d.busy=true;d.status="Waiting for approval…";sbDraw();
       try{
         // No automatic start, no hidden wallet debit, no manual settings overriding the member's idea.
-        const r=await mkRun({mode:"scene",character_id:who,title,scene,category:"Scene Builder",quality:k==="budget"?"":k,confirm:true},t=>{d.status=t||"Waiting for approval…";const n=$("ccPictureStatus");if(ccFlow===d&&n)n.textContent=d.status;});
+        const r=await mkRun({mode:"scene",character_id:who,title,scene,category:"Scene Builder",quality:k==="budget"?"":k,confirm:true,onjob:()=>ccRemember(d)},t=>{d.status=t||"Waiting for approval…";const n=$("ccPictureStatus");if(ccFlow===d&&n)n.textContent=d.status;});
         if(!r||!r.url)return;
         if(ccFlow===d&&me?.id===uid&&scWho?.id===who&&d.stage==="applied"){
           sbS.last={url:r.url,shoot_id:r.shoot_id,title,credits:r.credits,creative:true,motion:d.lastMotion,vision:d.choice.vision,focus:d.goal,character_id:who,uid};
@@ -5228,7 +5232,7 @@ function ccFilmBox(x,L,opt){
       }catch(e){L.filmStatus="Could not finish the video request. Check My creations before trying again.";say.textContent=L.filmStatus;}finally{L.filming=false;buttons.forEach(z=>z.disabled=false);t.disabled=false;if(!w.isConnected&&sbS.last===L&&me?.id===L.uid&&curPane==="scenes")sbDraw();}
     };choices.append(b);
   };
-  if(!walPays())add("lite",5,"Silent · 5 sec · about 21¢");
+  add("lite",5,walPays()?(wal.prices?.per_second?.[5]?"Silent · 5 sec · about "+walFmt(wal.prices.per_second[5])+" credits":"Silent · 5 sec · review price"):"Silent · 5 sec · about 21¢");
   add("veo",8,walPays()&&wal.prices?.veo?"With sound · 8 sec · about "+walFmt(wal.prices.veo)+" credits":"With sound · 8 sec · about 15¢, sometimes 30¢");
   w.append(choices,say);return w;
 }
