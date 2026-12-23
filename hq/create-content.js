@@ -1,0 +1,51 @@
+/* Free, local starter concepts. No network, generation, or billing operations. */
+(function(root,factory){const api=factory(); if(typeof module==="object"&&module.exports)module.exports=api; else root.CREATE_CONTENT=api;})(typeof globalThis!=="undefined"?globalThis:this,function(){
+  "use strict";
+  const lanes={
+    business:[
+      ["A day behind the brand","A warm, realistic behind-the-scenes moment in a neat workspace; the character is preparing for the day.","Business lifestyle picture"],
+      ["The little details","A relaxed morning at a tidy work table, showing care and preparation without advertising claims.","Brand storytelling picture"],
+      ["A welcoming moment","A polished, inviting workspace; the character looks camera-ready and approachable.","Business introduction picture"]],
+    brands:[
+      ["Editorial lifestyle","A clean editorial lifestyle scene in a bright modern setting, with room for a brand's visual identity.","UGC concept picture"],
+      ["Behind the camera","A creator setting up a small content shoot in a sunlit studio.","Creator portfolio picture"],
+      ["Everyday discovery","A natural lifestyle moment in a cozy, carefully styled room.","Lifestyle concept picture"]],
+    page:[
+      ["A day in your life","A candid morning in a beautiful café, with warm window light and a confident, relaxed character.","Lifestyle picture"],
+      ["An evening out","A quiet city evening, warm lights in the background, and a polished personal style.","Lifestyle picture"],
+      ["A little escape","A peaceful weekend stroll in a leafy neighborhood, natural golden-hour light.","Lifestyle picture"]],
+    unsure:[
+      ["A little everyday magic","A simple, relatable morning moment in a welcoming café with soft window light.","Lifestyle picture"],
+      ["A new chapter","A confidently styled character in a bright creative workspace, ready for a fresh start.","Personal brand picture"],
+      ["A moment of calm","A relaxed afternoon in a reading nook with soft natural light.","Lifestyle picture"]]
+  };
+  const fresh=[
+    ["A cinematic detail","A close, intimate editorial composition, textured surroundings, thoughtful lighting and natural posture.","Editorial picture"],
+    ["From another angle","An eye-level candid composition with layered foreground and background, like a frame from a short film.","Storytelling picture"],
+    ["A quieter perspective","A minimalist visual with a single strong focal point, calm atmosphere and intentional framing.","Editorial picture"]];
+  const unexpected=[
+    ["A little movie moment","A dramatic but believable cinematic setup, rich atmosphere and a clear story hinted at in one frame.","Cinematic picture"],
+    ["The unexpected setting","A visually striking location with thoughtful color contrast, an original atmosphere and a natural pose.","Creative picture"],
+    ["A dreamlike escape","A tasteful imaginative setting with soft atmospheric light, grounded in believable details.","Creative picture"]];
+  const tags=["Your lane","A fresh perspective","Something unexpected"];
+  const seedDirections=[
+    ["Warm, natural and relatable.","Use an intimate editorial composition with thoughtful light.","Give the idea a cinematic atmosphere and a memorable composition."],
+    ["Make the moment polished and welcoming, with a confident visual style.","Use layered foreground and background, like a candid film frame.","Use a visually striking color contrast and an original atmosphere."],
+    ["Use a relaxed, understated look with soft light.","Create a minimalist composition around a single clear focal point.","Use soft atmospheric light for a tasteful imaginative look."]
+  ];
+  function clean(v,n){return String(v||"").trim().slice(0,n);}
+  function ideas({goal="",seed="",turn=0}={}){
+    const index=Number.isFinite(turn)?Math.max(0,Math.floor(turn))%3:0, subject=clean(seed,350);
+    const lane=Object.prototype.hasOwnProperty.call(lanes,goal)?lanes[goal]:lanes.unsure;
+    return [lane[index],fresh[index],unexpected[index]].map(([title,recipe,format],i)=>{
+      // The member's idea leads. Do not silently replace their requested place, people, outfit, or action.
+      const vision=subject?subject+"\nCreative direction: keep all requested details; adapt only unspecified styling and composition. "+seedDirections[index][i]:recipe;
+      return {tag:tags[i],title,description:subject?seedDirections[index][i]:recipe,format,vision:clean(vision,600)};
+    });
+  }
+  function plan({title="",vision=""}={}){
+    const text=clean(vision,600); if(!text)return null;
+    return {title:clean(title,80)||"My creative idea",vision:text};
+  }
+  return Object.freeze({ideas,plan});
+});
