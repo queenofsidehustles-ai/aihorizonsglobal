@@ -46,10 +46,17 @@ export const stillRefs=(p:any,i:number)=>(Object.values(p.refs) as Ref[]).filter
 export const SHADE="for its shade only, this item must not appear";
 export const shadeRefs=(p:any,i:number)=>(p.type==="lip"&&p.shots.length===5?[[],[],["liner"],["color"],["liner","color"]][i]:[]).filter(k=>p.refs[k]).map(k=>({...p.refs[k],role:"the real "+(k==="color"?"lip color":"lip liner")+", "+SHADE})) as Ref[];
 const shadeRule=(p:any,i:number)=>p.type==="lip"&&p.shots.length===5&&i>1?["The liner is the star of the look: full strength, built up in layers, as deep and dark as the swatch in its photo, wide enough to see from across a room, with strong dark-to-light contrast.","Exact shades: the liner on her lips is the liner photo's color"+(i>2?", and the lip color on her lips is the lipstick photo's color. Same hue, never pinker, more purple or darker":"")+"."]:[];
+// A remake edits the last try, so everything that was right stays. When the framing or the person was wrong there is nothing to keep, and it starts fresh.
+export const editable=(fix:string)=>!!fix&&!/fram|crop|close-?up|zoom|\beyes?\b|shoulder|different (person|woman|man)|\bface\b/i.test(fix);
+export function editPrompt(p:any,i:number,labels:string[],fix:string){
+  const tool=lipOnly(p,i)?{liner:"lip liner",color:"lipstick",gloss:"gloss"}[lipTool[i]]:"";
+  return ["Edit Picture 1. Change ONLY this: "+fix,"Keep everything else in Picture 1 exactly as it is: framing, lips, the makeup already on them, skin, hands, pose, clothes, place and light.",
+    ...(tool?["The one product in her hand is the "+tool+". Copy its shape, material, label and the color of its tip or colored end exactly from its photo."]:[]),labels.join(". "),"Realistic photo, vertical 9:16. No captions or added text."].join("\n");
+}
 export function stillPrompt(p:any,i:number,labels:string[],fix=""){
   const shot=p.shots[i],start=startState(p,i),wrong=fix?["The last try was wrong. Correct this: "+fix]:[];
   if(lipOnly(p,i)){
-    const tool={liner:"lip liner, its tip in its exact shade just touching the edge of the lip",color:"lipstick, its colored end just touching the center of the lip",gloss:"gloss, its applicator tip (same material and color as in its photo) just touching the center of the lip"}[lipTool[i]]!;
+    const tool={liner:"lip liner, its tip in its exact shade just touching the edge of the lip",color:"lipstick, its colored end in the exact light shade of its photo (clearly lighter than the liner) just touching the center of the lip",gloss:"gloss, its applicator tip (same material and color as in its photo) just touching the center of the lip"}[lipTool[i]]!;
     const held={liner:"LIP LINER PENCIL",color:"LIPSTICK BULLET in its tube",gloss:"GLOSS TUBE"}[lipTool[i]]!,not={liner:"No lipstick, no gloss",color:"The liner step is finished and the pencil is gone: no pencil, no gloss",gloss:"The liner and lipstick are gone: no pencil, no lipstick, no wand"}[lipTool[i]]!;
     return ["EXTREME CLOSE-UP of the mouth. A realistic vertical 9:16 starting still for a beauty film.","THE ONE OBJECT IN HER HAND IS THE "+held+". "+not+".",
       "Crop: from just under the nose to the chin. The lips fill most of the width of the frame. No eyes, no forehead, no shoulders, no dress, no table.",
@@ -180,11 +187,16 @@ export async function director(a:any,ctx:any){
       for(let i=0;i<p.shots.length;i++){const f=frame(i);if(!f)return await finish(r,true);list.push({...f,role:"reference shot "+(i+1)});}
       list.push(...Object.values(p.refs).filter((x:any)=>productRole(x.role)) as Ref[]);
     }
+    let edit=false;
+    if(next.mode==="scene"&&next.old&&editable(next.fix||"")){
+      const last=await read(db.from("make_jobs").select("result_path").eq("id",next.old).eq("user_id",uid).maybeSingle());
+      if(last?.result_path){edit=true;const i=next.index!,own=list.filter(x=>x.role.includes("the only product she holds")||(!lipOnly(p,i)&&(productRole(x.role)||x.role==="face")));list.splice(0,list.length,{role:"the last try, the picture to edit",path:last.result_path,bucket:"scene-pictures"},...own);}
+    }
     if(list.length>9)return await finish(r,true);
     const urls:string[]=[];
     for(const ref of list){const u=await signed(ref.bucket,ref.path);if(!u)return await finish(r,true);urls.push(u);}
     const labels=list.map((ref,i)=>"Picture "+(i+1)+": "+ref.role);
-    const isVideo=next.mode==="ready",prompt=safeAdd(isVideo?moviePrompt(p,labels):stillPrompt(p,next.index!,labels,clip(next.fix,260)),isVideo,isVideo?4900:19000);
+    const isVideo=next.mode==="ready",prompt=safeAdd(isVideo?moviePrompt(p,labels):edit?editPrompt(p,next.index!,labels,clip(next.fix,260)):stillPrompt(p,next.index!,labels,clip(next.fix,260)),isVideo,isVideo?4900:19000);
     const input=isVideo?{prompt,reference_image_urls:urls,aspect_ratio:"9:16",resolution:"720p",duration:15,generate_audio:p.sound==="natural"}:{prompt,input_urls:urls,aspect_ratio:"9:16",resolution:"1K",quality:"high",output_format:"png"};
     const cover=isVideo?frame(0)?.path:null;
     const took=await read(db.rpc("director_claim",{p_user:uid,p_run:r.id,p_job:next.id,p_scene:prompt.slice(0,3900),p_title:isVideo?p.title:p.title+" · Shot "+(next.index!+1),p_source:cover}));
