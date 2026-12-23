@@ -5610,13 +5610,23 @@ function pvPlanPrice(d){
   return "About $"+(n*(2+clipCents({seconds:d.secs}))/100).toFixed(2)+" for "+n+" pictures and "+n+" clips";
 }
 function pvSpokenLines(d){const p=d.plan;return (p?.clips||[]).map((c,i)=>((i===0&&p.hooks?.[d.hook]?p.hooks[d.hook].replace(/[.!?]?$/,(m)=>m||".")+" ":"")+c.line).trim());}
+// AI avatars cannot give real-life testimonials. This catches common explicit claims;
+// it is not a fact-checker. The member must still review other factual assertions.
+function productClaimProblem(value) {
+  const s=String(value||"").normalize("NFKC").replace(/[’‘]/g,"'").replace(/\s+/g," ").toLowerCase();
+  if (/\b(?:i|we)\s+(?:(?:have|had|really|personally|always|usually|just|finally|absolutely|honestly)\s+)*(?:use[ds]?|using|tried|try|bought|purchased|ordered|owned|wear|wore|worn|love[ds]?|prefer|recommend|rely|reach|swear|noticed|experienced|tested|chose|choose|keep|kept|found|felt|saw|switched|started)\b|\b(?:i|we)'(?:ve|d|m|re)\s+(?:(?:been|really|personally|always|just|finally|absolutely|honestly)\s+)*(?:us(?:e[ds]?|ing)|tried|trying|bought|purchased|owned|wearing|worn|lov(?:e[ds]?|ing)|relying|noticed|experienced|tested|chosen|found|felt|seen|switched|started)\b|\b(?:my|our)\s+(?:go[- ]to|favou?rite|daily routine|secret weapon|holy grail|skin|hair|results)\b|\b(?:works? for me|changed my life|every morning i|can't live without)\b/.test(s)) return "The AI avatar cannot claim personal use, preference or results. Describe the product instead.";
+  if (/\b(?:cures?|treats?|heals?)\s+(?:acne|eczema|diabetes|cancer|depression|arthritis|disease)|\b(?:guaranteed results|miracle cure|risk[- ]free results)\b/.test(s)) return "Remove medical or guaranteed-results claims.";
+  return "";
+}
+
 function pvSpeechFit(d){const p=d.plan;if(!p?.talk)return true;const limit=p.talk==="pieces"?16:28;const lines=pvSpokenLines(d);return lines.length===(p.talk==="pieces"?3:1)&&lines.every(s=>{const n=s.split(/\s+/).filter(Boolean).length;return n>0&&n<=limit;});}
+function pvClaimProblem(d){return pvSpokenLines(d).map(productClaimProblem).find(Boolean)||"";}
 function pvPlanSummary(host,d){
   const p=d.plan, k=p.talk||"shots", w=el("div","sb-card pv-review"); w.id="pvReview";
   w.append(el("h3",null,"Dramatina’s creative plan"),el("p",null,p.concept||p.format||"Your product video"));
   const dl=el("dl","ugc-brief");
   for(const [label,value] of [["Starring",scWho?.name],["Setting",p.place],["Look",p.look],["Video",k==="one"?"15-second talking reel":k==="show"?"15-second reel with two close-ups":k==="pieces"?"3 short talking clips":(p.shots?.length||5)+" shots · "+((p.shots?.length||5)*d.secs)+" seconds"+(p.silent?" · no spoken script":"")],["What "+(scWho?.name||"your avatar")+" says",p.talk?pvSpokenLines(d).join("\n"):p.shots?.map(c=>c.line).filter(Boolean).join(" ")],["Visual",p.hero||p.shots?.map(c=>c.title).filter(Boolean).join(" · ")]]) if(value) dl.append(el("dt",null,label),el("dd",null,value));
-  w.append(dl);if(p.talk){const counts=pvSpokenLines(d).map(s=>s.split(/\s+/).filter(Boolean).length);w.append(el("p","tiny",pvSpeechFit(d)?counts.join(" + ")+" spoken words · paced for "+(p.talk==="pieces"?"8 seconds per clip":"15 seconds"):"This script is too long for the chosen video. Shorten it before creating."));}if(p.talk) w.append(el("p","tiny","Read the words before you say yes. Keep only what is true about your product. You can change them below."));w.append(el("p","pv-price",pvPlanPrice(d)+" · Retakes extra. You approve paid steps separately."));
+  w.append(dl);if(p.talk){const counts=pvSpokenLines(d).map(s=>s.split(/\s+/).filter(Boolean).length);w.append(el("p","tiny",pvSpeechFit(d)?counts.join(" + ")+" spoken words · paced for "+(p.talk==="pieces"?"8 seconds per clip":"15 seconds"):"This script is too long for the chosen video. Shorten it before creating."));}if(p.talk&&pvClaimProblem(d)) w.append(el("p","tiny",pvClaimProblem(d)));if(p.talk) w.append(el("p","tiny","Read the words before you say yes. Keep only what is true about your product. You can change them below."));w.append(el("p","pv-price",pvPlanPrice(d)+" · Retakes extra. You approve paid steps separately."));
   host.append(w);return w;
 }
 
@@ -5795,18 +5805,18 @@ function pvLast(box,ugc,opt){
     const r=await ugcCall({ workflow:"product-v2", facts:ugcFacts(pid), brief:(silent?"No speech or voiceover. All spoken lines must be empty.\n":"")+pvPlanningBrief(ugc,change), format:ugc.format, what, wear:!!wear, product:(ugc.pname||"")+(wear?" (clothing "+(scWho&&isMan(scWho.lock||"")?"he":"she")+" WEARS, not holds)":""), place:ugc.place, star:scWho?scWho.name:"", words:ugc.words, shots:5,
       ...(!["tap","shots"].includes(nextKind)?{ talk:nextKind, man:!!(scWho&&isMan(scWho.lock||"")), accent:ugc.accent, brand_deal:ugc.brand }:{}) }).catch(()=>({error:"I couldn’t reach the script writer. Check your connection, then try the free script again."}));
     writing.busy=false; if(writing!==ugc) return; go.disabled=false; say.textContent=""; if(ugc.pid!==pid || ugcKindNow()!==kind || ugc.what!==what || ugc.wear!==wear || intent!==JSON.stringify([ugc.vision,ugc.purpose,ugc.brief,ugc.format,ugc.place,ugc.accent,ugc.brand,ugc.words])){say.textContent="Your choices changed. Prepare the plan again.";return;} // she changed her mind while it was writing
-    if(!r||!r.ok||!r.plan||(["shots"].includes(nextKind)?!r.plan.shots?.length:!r.plan.clips?.length||r.plan.talk!==nextKind)){ say.textContent=/isn.t set up|not configured/i.test(r?.error||"")?"Dramatina’s planner is not available on this test studio yet. Your idea is saved.":"Dramatina couldn’t finish your plan. Your idea is saved. Try again."; return; } if(silent){r.plan.silent=true;r.plan.hooks=[];for(const shot of r.plan.shots||[]){shot.line="";shot.action=(shot.action||"Show the product")+". No speech or voiceover.";}}
+    if(!r||!r.ok||!r.plan||(["shots"].includes(nextKind)?!r.plan.shots?.length:!r.plan.clips?.length||r.plan.talk!==nextKind)){ say.textContent=/planning limit/i.test(r?.error||"")?"The free planning limit has been reached. Your idea is saved. Try again later.":/isn.t set up|not configured/i.test(r?.error||"")?"Dramatina’s planner is not available on this test studio yet. Your idea is saved.":"Dramatina couldn’t finish your plan. Your idea is saved. Try again."; return; } if(silent){r.plan.silent=true;r.plan.hooks=[];for(const shot of r.plan.shots||[]){shot.line="";shot.action=(shot.action||"Show the product")+". No speech or voiceover.";}}
     if(suggested)ugc.formatOverride=null;ugc.kind=nextKind==="shots"?"shots":"talk";if(ugc.kind==="talk")ugc.talk=nextKind;
     ugc.plan=r.plan; ugc.editing=false; ugc.revision=""; ugc.approved=false; ugc.planStale=false; ugc.hook=0; ugc.hero=null; ugc.shows=ugc.heroRun=ugc.showRun=null; ugc.done=false; ugc.begun=Date.now(); ugc.whole=""; saveProductDraft(); if(sbS.mode!=='ugc') return; sbDraw(); setTimeout(()=>{ const pc=$("pvReview")||$("ugcPlan"); if(pc) pc.scrollIntoView({behavior:"smooth",block:"start"}); },50); };
   const row=el("div","sb-row"); go.hidden=!!(ugc.plan&&!ugc.planStale); row.append(go,say); if(!ugc.plan||ugc.planStale){const hint=el("p","tiny",(ugc.formatOverride?"Your choice: ":"Dramatina suggests: ")+pvFormatText((ugc.planStale&&!ugc.formatOverride?pvRecommendedFormat(ugc):pvChoice(ugc)).kind));hint.id="pvFormatHint";box.append(hint);}box.append(row);
   if(ugc.planStale) box.append(el("p","tiny","Your idea has changed. Update the plan before making pictures or filming."));
   else if(ugc.plan){
-    const review=pvPlanSummary(box,ugc), approve=el("button","btn",ugc.approved?"Plan approved ✓":"I love it · Continue to create"); approve.type="button";approve.disabled=!!ugc.approved||!pvSpeechFit(ugc);
-    approve.onclick=()=>{if(ugc.busy||ugc.planStale||!pvSpeechFit(ugc))return;ugc.approved=true;saveProductDraft();sbDraw();$("ugcPlan")?.scrollIntoView({block:"start"});}; if(ugc.approved){ const d=el("details","ugc-fold"); d.id="pvPlanFold"; d.append(el("summary",null,"✓ Plan approved · see it")); review.replaceWith(d); d.append(review); } else review.append(approve);if(!pvSpeechFit(ugc)){const shorten=el("button","btn ghost","Shorten my script · free");shorten.type="button";shorten.onclick=()=>prepare("Shorten the spoken script to fit the video at a relaxed pace, including the opening and call to action. Keep the rest of my idea the same.");review.append(shorten);}
+    const review=pvPlanSummary(box,ugc), approve=el("button","btn",ugc.approved?"Plan approved ✓":"I love it · Continue to create"); approve.type="button";approve.disabled=!!ugc.approved||!pvSpeechFit(ugc)||!!pvClaimProblem(ugc);
+    approve.onclick=()=>{if(ugc.busy||ugc.planStale||!pvSpeechFit(ugc)||pvClaimProblem(ugc))return;ugc.approved=true;saveProductDraft();sbDraw();$("ugcPlan")?.scrollIntoView({block:"start"});}; if(ugc.approved){ const d=el("details","ugc-fold"); d.id="pvPlanFold"; d.append(el("summary",null,"✓ Plan approved · see it")); review.replaceWith(d); d.append(review); } else review.append(approve);if(pvClaimProblem(ugc)){const fix=el("button","btn ghost","Remove personal claims · free");fix.type="button";fix.onclick=()=>prepare("Remove all claims of personal use, preference or results. Keep only verified product facts and neutral invitations to view the product.");review.append(fix);}if(!pvSpeechFit(ugc)){const shorten=el("button","btn ghost","Shorten my script · free");shorten.type="button";shorten.onclick=()=>prepare("Shorten the spoken script to fit the video at a relaxed pace, including the opening and call to action. Keep the rest of my idea the same.");review.append(shorten);}
     const revision=el("details","ugc-fold");revision.id="pvRevision";revision.append(el("summary",null,"I’d like to change something"));
     const change=el("textarea");change.rows=3;change.maxLength=600;change.style.cssText="width:100%;box-sizing:border-box;font:inherit";change.setAttribute("aria-label","Changes to my video plan");change.placeholder="Example: Make it outdoors, and keep everything else the same.";change.value=ugc.revision||"";change.oninput=()=>{ugc.revision=change.value;saveProductDraft();};
     const update=el("button","btn ghost","Update my plan · free");update.type="button";update.onclick=async()=>{if(!change.value.trim()){change.focus();return;}update.disabled=true;await prepare(change.value.trim());update.disabled=false;};revision.append(change,update);box.append(revision);
-    if(ugc.approved&&pvSpeechFit(ugc)) (ugc.plan.talk ? ugcTalkDraw(box,ugc) : ugcPlanDraw(box,ugc));
+    if(ugc.approved) (ugc.plan.talk ? ugcTalkDraw(box,ugc) : ugcPlanDraw(box,ugc));
   }
   if(ugc.plan||ugc.formatOverride||ugc.openBrief||ugc.advancedRequested){if(ugc.openBrief&&!ugc.plan)custom.open=true;box.append(custom);}
 }
@@ -5894,11 +5904,13 @@ function ugcTalkDraw(box,ugc){
     if(show&&P.shows?.length!==2){fbox.append(el("p","tiny","This plan needs two close-ups. Update your plan before filming."));return;}
     // One 15-second take, or three 8-second clips. Paid jobs are remembered, so only a missing one is ever made again.
     const makeClip=c=>({mode:"move",shoot_id:ugc.hero.shoot_id,character_id:star.id,title:"Talking ad · "+star.name,talk_product:!ugc.wear,engine:one?"seedance_sound":"veo",seconds:one?15:8,motion:"The person talks to the camera.",talk:{line:c.said,voice:P.voice||{},beats:c.beats||[],hold:ugc.wear?"":P.hold,cta:!!c.cta}});
+    if(!pvSpeechFit(ugc)){fbox.append(el("p","tiny","Shorten the script before filming."));return;}
+    if(pvClaimProblem(ugc)){fbox.append(el("p","tiny",pvClaimProblem(ugc)));return;}
     pvShowControls(fbox,ugc,star,one?()=>{const L=lines();return makeClip(L[L.length-1]);}:()=>lines().map(makeClip),heroSend);
   };
   clipsDraw(); showHero();
   if(P.caption || (P.hashtags&&P.hashtags.length)){ const cap=(P.caption||"")+"\n\n"+(P.hashtags||[]).join(" "); w.append(el("b",null,"Caption")); const ct=el("textarea"); ct.rows=4; ct.value=P.editedCaption??cap.trim(); ct.oninput=()=>P.editedCaption=ct.value; ct.style.cssText="width:100%;box-sizing:border-box;border-radius:8px;padding:6px 8px;font:inherit;font-size:14px"; w.append(ct);
-    const cc=el("button","btn ghost","Copy the caption"); cc.type="button"; cc.dataset.label="Copy the caption"; cc.onclick=e=>copyText(ct.value, e.currentTarget); w.append(cc); }
+    const cc=el("button","btn ghost","Copy the caption"); cc.type="button"; cc.dataset.label="Copy the caption"; cc.onclick=e=>{const problem=productClaimProblem(ct.value);if(problem){toast(problem);return;}copyText(ct.value, e.currentTarget);}; w.append(cc); }
   w.append(details);box.append(w);
 }
 // Finished video: joined in her browser, saved in My creations under Finished videos.
@@ -6010,7 +6022,7 @@ function pvShowControls(host,d,star,makeTake,heroSend){
   else if(pending())fs.textContent="Something you paid for may still be on its way. Tap Check progress. It won't charge you again.";
   let assembled=null;
   fb.onclick=async()=>{
-    if(!active()||d.busy||pvShowActive.has(key)||!pvSpeechFit(d))return;
+    if(!active()||d.busy||pvShowActive.has(key)||!pvSpeechFit(d)||pvClaimProblem(d))return;
     if(!kieKeyGet()){mkNoKey();return;}
     const payWithCredits=walPays(), still=()=>active()&&walPays()===payWithCredits;
     d.busy=true;pvShowActive.add(key);fb.disabled=true;

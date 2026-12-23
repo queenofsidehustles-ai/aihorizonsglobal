@@ -190,6 +190,13 @@ const twinMoreWords = (name: string, n: number) => n ? `\nThe ${n === 1 ? "next 
 
 // TALKING CLIP (Dec 20 2026, the UGC masterclass method): WHAT she says, HOW she says it, WHAT her face and body do,
 // on a timeline matched to the words, with a locked camera. Built here from the writer's fields so it is never thin.
+function productClaimProblem(value: unknown) {
+  const s=String(value||"").normalize("NFKC").replace(/[’‘]/g,"'").replace(/\s+/g," ").toLowerCase();
+  if (/\b(?:i|we)\s+(?:(?:have|had|really|personally|always|usually|just|finally|absolutely|honestly)\s+)*(?:use[ds]?|using|tried|try|bought|purchased|ordered|owned|wear|wore|worn|love[ds]?|prefer|recommend|rely|reach|swear|noticed|experienced|tested|chose|choose|keep|kept|found|felt|saw|switched|started)\b|\b(?:i|we)'(?:ve|d|m|re)\s+(?:(?:been|really|personally|always|just|finally|absolutely|honestly)\s+)*(?:us(?:e[ds]?|ing)|tried|trying|bought|purchased|owned|wearing|worn|lov(?:e[ds]?|ing)|relying|noticed|experienced|tested|chosen|found|felt|seen|switched|started)\b|\b(?:my|our)\s+(?:go[- ]to|favou?rite|daily routine|secret weapon|holy grail|skin|hair|results)\b|\b(?:works? for me|changed my life|every morning i|can't live without)\b/.test(s)) return "The AI avatar cannot claim personal use, preference or results. Describe the product instead.";
+  if (/\b(?:cures?|treats?|heals?)\s+(?:acne|eczema|diabetes|cancer|depression|arthritis|disease)|\b(?:guaranteed results|miracle cure|risk[- ]free results)\b/.test(s)) return "Remove medical or guaranteed-results claims.";
+  return "";
+}
+
 type Talk = { line: string; voice: { accent?: string; tone?: string; pace?: string; emotion?: string }; beats: { t: string; do: string }[]; hold?: string; cta?: boolean; pod?: boolean };
 function talkOf(v: unknown): Talk | null {
   const t = v as Record<string, unknown> | null; if (!t || typeof t !== "object") return null;
@@ -814,6 +821,12 @@ ${JSON.stringify(PICKS)}`}`;
       if (he) return out({ error: "We couldn't reach your Studio's records, so we didn't start anything. Tap again." });
       if (had) return out({ ok: true, job_id: had.id, resumed: true });
     }
+    if(a.product_job===true && mode==="move" && a.talk && typeof a.talk==="object"){
+      const t=a.talk as Record<string,unknown>;
+      const beats=Array.isArray(t.beats)?t.beats:[];
+      const problem=[t.line,...beats.map(b=>b?.do)].map(productClaimProblem).find(Boolean);
+      if(problem)return out({error:problem},400);
+    }
     const { count } = await db.from("make_jobs").select("id", { count: "exact", head: true }).eq("user_id", uid).eq("status", "working").gt("created_at", new Date(Date.now() - 15 * 60000).toISOString());
     if ((count || 0) >= MAX_WORKING) return out({ error: `You have ${count} pictures cooking. Wait for one to finish, then tap again.` });
 
@@ -1326,3 +1339,4 @@ ${JSON.stringify(PICKS)}`}`;
 
   return out({ error: "Unknown action." }, 400);
 });
+

@@ -42,6 +42,15 @@ const WHAT: Record<string, string> = {
 const HONEST = "The creator is an AI character. Never claim personal results or past use (no \"it cleared my skin\", no \"I've used this for weeks\", no \"I bought this\"). Say what the product does, how it looks, and who it is for.";
 
 // Product Video only: said last, so it wins. An AI character has no habits, and a product with no saved facts gets no benefits.
+// AI avatars cannot give real-life testimonials. This catches common explicit claims;
+// it is not a fact-checker. The member must still review other factual assertions.
+function productClaimProblem(value: unknown) {
+  const s=String(value||"").normalize("NFKC").replace(/[’‘]/g,"'").replace(/\s+/g," ").toLowerCase();
+  if (/\b(?:i|we)\s+(?:(?:have|had|really|personally|always|usually|just|finally|absolutely|honestly)\s+)*(?:use[ds]?|using|tried|try|bought|purchased|ordered|owned|wear|wore|worn|love[ds]?|prefer|recommend|rely|reach|swear|noticed|experienced|tested|chose|choose|keep|kept|found|felt|saw|switched|started)\b|\b(?:i|we)'(?:ve|d|m|re)\s+(?:(?:been|really|personally|always|just|finally|absolutely|honestly)\s+)*(?:us(?:e[ds]?|ing)|tried|trying|bought|purchased|owned|wearing|worn|lov(?:e[ds]?|ing)|relying|noticed|experienced|tested|chosen|found|felt|seen|switched|started)\b|\b(?:my|our)\s+(?:go[- ]to|favou?rite|daily routine|secret weapon|holy grail|skin|hair|results)\b|\b(?:works? for me|changed my life|every morning i|can't live without)\b/.test(s)) return "The AI avatar cannot claim personal use, preference or results. Describe the product instead.";
+  if (/\b(?:cures?|treats?|heals?)\s+(?:acne|eczema|diabetes|cancer|depression|arthritis|disease)|\b(?:guaranteed results|miracle cure|risk[- ]free results)\b/.test(s)) return "Remove medical or guaranteed-results claims.";
+  return "";
+}
+
 const TRUE_WORDS = (known: boolean) => `
 TRUTH CHECK, read every spoken line and hook again before answering:
 - ${"The creator is AI, so no line may say or suggest the creator owns, uses, loves, chose or relies on the product: no \"my favorite\", \"I reach for it\", \"every morning\", \"I love\", \"my go-to\". Talk to the viewer about the product instead."}
@@ -144,11 +153,12 @@ function claudeSchema(s: any): any {
   }
   return t;
 }
-async function* planCandidates(key: string, prompt: string, schema: any, modern: boolean) {
-  // At most two tries, inside one reserved cost. If an answer came back but couldn't be used (usually one sentence too long),
+async function* planCandidates(key: string, prompt: string, schema: any, modern: boolean, reserve: () => Promise<boolean> = async () => true) {
+  // Reserve separately before every billable provider request. If an answer came back but couldn't be used (usually one sentence too long),
   // Claude gets one more go with the reason. If Claude couldn't be reached at all, Gemini is the backup.
   let answered = false;
   if (modern && CLAUDE_KEY) for (const again of ["", "\nYOUR LAST ANSWER COULD NOT BE USED: the words were too long to say in the time, or a part was missing. Use hooks of at most 5 words, and only short sentences of at most 9 words each. Return every field."]) {
+    if (!await reserve()) return;
     try {
       const r = await fetch("https://api.anthropic.com/v1/messages", {
         method:"POST", signal:AbortSignal.timeout(25000),
@@ -162,6 +172,7 @@ async function* planCandidates(key: string, prompt: string, schema: any, modern:
   }
   if(answered || !key) return;
   for (const model of modern ? MODELS.slice(0,1) : MODELS) {
+    if (modern && !await reserve()) return;
     const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,{
       method:"POST",signal:AbortSignal.timeout(25000),headers:{"Content-Type":"application/json","x-goog-api-key":key},
       body:JSON.stringify({contents:[{role:"user",parts:[{text:prompt}]}],generationConfig:{responseMimeType:"application/json",responseSchema:schema,temperature:0.7,...(modern?{maxOutputTokens:2000}:{})}})
@@ -193,10 +204,19 @@ Deno.serve(async (req) => {
   if (!brief && !fmt && !what) return out({ error: "Tell us what you're selling first." }, 400);
   const modern=a.workflow==="product-v2";
   const key = await geminiKey(); if (!key && !(modern&&CLAUDE_KEY)) return out({ error: "The brief writer isn't set up yet. Tell the studio host." }, 500);
-  let holdId: string | null = null;
-  if(modern){ const {data:hold}=await db.rpc("idea_hold",{p_user:user.id}); if(!hold?.id) return out({error:"The smart planning limit has been reached or is unavailable. Try again later."},429); holdId=hold.id; }
-  const finish=async (status: string)=>{if(holdId)try{await db.from("idea_log").update({status}).eq("id",holdId).eq("status","held");}catch{/* keep the reservation */}}; // Keep the reserved cost, even on failure and backup.
-  if (a.talk === "one" || a.talk === "pieces" || a.talk === "show") { const response = await talkAd(key, a.talk, { facts, what, wear: a.wear === true, brief, fmt, product, place, star, words, man: a.man === true, accent: clip(a.accent, 40), brand: a.brand_deal === true, modern }); await finish(response.ok?"done":"failed"); return response; }
+  const holdIds: string[] = [];
+  let budgetDenied = false;
+  const reserve = async () => {
+    if (!modern) return true;
+    try {
+      const {data:hold}=await db.rpc("idea_hold",{p_user:user.id});
+      if(hold?.id){holdIds.push(hold.id);return true;}
+    } catch { /* refuse the request if reservation cannot be confirmed */ }
+    budgetDenied = true; return false;
+  };
+  const finish=async (status: string)=>{for(const id of holdIds)try{await db.from("idea_log").update({status}).eq("id",id).eq("status","held");}catch{/* keep the reservation */}};
+  const limitError=()=>out({error:"The smart planning limit has been reached or is unavailable. Try again later."},429);
+  if (a.talk === "one" || a.talk === "pieces" || a.talk === "show") { const response = await talkAd(key, a.talk, { facts, what, wear: a.wear === true, brief, fmt, product, place, star, words, man: a.man === true, accent: clip(a.accent, 40), brand: a.brand_deal === true, modern, reserve }); await finish(response.ok?"done":"failed"); return !response.ok&&budgetDenied?limitError():response; }
 
   const prompt = `You are a UGC creative director. Turn this into a short vertical UGC video plan for an AI creator.
 
@@ -219,10 +239,10 @@ Write:
   ${words ? '- "onscreen": a short on-screen text line for this shot, under 8 words.' : '- "onscreen": "".'}
 ${words ? '- "caption": a post caption under 220 characters, warm and honest, ending with a soft call to action.\n- "hashtags": 5 to 8 hashtags, including #ad and #AIgenerated.' : '- "caption": "" and "hashtags": [].'}
 - "notes": one sentence on anything the brand asked for that the shots can't show (or "").
-Rules: never invent product claims the brief doesn't make (no medical or results promises). No brand names other than the product's own. Everyday honest tone, not salesy. ${HONEST} The creator's name is ${star}; in "picture" always say "the character".`;
+Rules: never invent product claims the brief doesn't make (no medical or results promises). No brand names other than the product's own. Everyday honest tone, not salesy. ${HONEST} The creator's name is ${star}; in "picture" always say "the character".${modern ? TRUE_WORDS(!!facts) : ""}`;
 
   let last = "";
-  for await (const {model,txt} of planCandidates(key,prompt,SCHEMA,modern)) {
+  for await (const {model,txt} of planCandidates(key,prompt,SCHEMA,modern,reserve)) {
     try {
       const plan = JSON.parse(txt);
       plan.hooks = (plan.hooks || []).slice(0, 3).map((h: unknown) => clip(h, 160));
@@ -232,16 +252,17 @@ Rules: never invent product claims the brief doesn't make (no medical or results
       if (!plan.hashtags.some((t: string) => /^#ad$/i.test(t))) plan.hashtags.unshift("#ad");
       if (!plan.hashtags.some((t: string) => /^#aigenerated$/i.test(t))) plan.hashtags.splice(1, 0, "#AIgenerated");
       if (!words) { plan.caption = ""; plan.hashtags = []; }
+      if(modern && [...plan.hooks, ...plan.shots.flatMap((x:any)=>[x.line,x.onscreen]), plan.caption].some(productClaimProblem)){last="Unsupported personal or medical claim";continue;}
       await finish("done"); return out({ ok: true, plan });
     } catch { last = `${model}: answer wasn't readable`; }
   }
-  await finish("failed"); console.log("ugc-brief failed", last);
+  await finish("failed"); if(budgetDenied)return limitError(); console.log("ugc-brief failed", last);
   return out({ error: "The brief writer is busy right now. Tap again in a minute." }, 503);
 });
 
 // The talking ad's writer. The member's clip prompts are built from these fields in studio-make (talkPrompt), so every clip
 // carries the exact words, the voice, the timeline and the don'ts.
-async function talkAd(key: string, kind: "one" | "pieces" | "show", o: { facts: string; what: string; wear: boolean; brief: string; fmt: string; product: string; place: string; star: string; words: boolean; man: boolean; accent: string; brand: boolean; modern: boolean }) {
+async function talkAd(key: string, kind: "one" | "pieces" | "show", o: { facts: string; what: string; wear: boolean; brief: string; fmt: string; product: string; place: string; star: string; words: boolean; man: boolean; accent: string; brand: boolean; modern: boolean; reserve: () => Promise<boolean> }) {
   const K = TALK[kind], who = o.man ? "he" : "she";
   const prompt = `You are a UGC creative director. Plan ONE short talking-to-camera ad for an AI creator, filmed in ONE place from ONE picture.
 
@@ -273,7 +294,7 @@ ${kind === "show" ? `- "shows": exactly 2 silent product close-ups that play ove
 ${o.words ? '- "caption": a post caption under 220 characters, warm and honest, ending with the call to action.\n- "hashtags": 5 to 8 hashtags, including #ad and #AIgenerated.' : '- "caption": "" and "hashtags": [].'}
 Rules: never invent product claims the brief doesn't make (no medical or results promises). Everyday honest tone, like a real person, not salesy. ${o.modern ? "Use complete short sentences, everyday words and only one or two useful product details. Do not read the packaging aloud. Every sentence is at most 10 words. Leave room for natural pauses. Never write fragments. Do not start the line with the same words as a hook." : ""} ${HONEST} ${o.brand ? "This is a paid brand deal: the brand's own name may be said and its own logo may show." : "No brand names other than the product's own."} The creator's name is ${o.star}; in "hero" say "the character".${o.modern ? TRUE_WORDS(!!o.facts) : ""}`;
   let last = "";
-  for await (const {model,txt} of planCandidates(key,prompt,kind === "show" ? { ...TALK_SCHEMA, properties: { ...TALK_SCHEMA.properties, shows: SHOWS }, required: [...TALK_SCHEMA.required, "shows"] } : TALK_SCHEMA,o.modern)) {
+  for await (const {model,txt} of planCandidates(key,prompt,kind === "show" ? { ...TALK_SCHEMA, properties: { ...TALK_SCHEMA.properties, shows: SHOWS }, required: [...TALK_SCHEMA.required, "shows"] } : TALK_SCHEMA,o.modern,o.reserve)) {
     try {
       const p = JSON.parse(txt);
       const clips = (Array.isArray(p.clips) ? p.clips : []).slice(0, K.n).map((c: Record<string, unknown>, i: number) => ({
@@ -302,6 +323,7 @@ Rules: never invent product claims the brief doesn't make (no medical or results
       }
       if (kind === "show" && ((plan as { shows?: unknown[] }).shows || []).length !== 2) { last = `${model}: missing close-ups`; continue; }
       if (!plan.hooks.length || !plan.hero) { last = `${model}: missing hooks or hero`; continue; }
+      if(o.modern && [...plan.hooks, ...plan.benefits, ...plan.clips.flatMap(c=>[c.line,...c.beats.map(b=>b.do)]), plan.cta, plan.caption].some(productClaimProblem)){last="Unsupported personal or medical claim";continue;}
       return out({ ok: true, plan });
     } catch { last = `${model}: answer wasn't readable`; }
   }
@@ -362,3 +384,4 @@ Rules: the host is an AI character, so no made-up personal history, results, cre
   console.log("ugc-brief podcast failed", last);
   return out({ error: "The script writer is busy right now. Tap again in a minute." }, 503);
 }
+
