@@ -59,7 +59,7 @@ export function stillPrompt(p:any,i:number,labels:string[],fix=""){
 }
 export function moviePrompt(p:any,labels:string[]){
   let t=0;const shots=p.shots.map((s:Shot,i:number)=>{const start=t;t+=s.seconds;return start+"–"+t+" seconds: reference shot "+(i+1)+". "+s.camera+". "+s.action+". End: "+s.ending;});
-  return ["Original 15-second vertical 9:16 film. Clean deliberate cuts, smooth natural motions. One action per shot. "+p.vision,continuity(p.type),labels.join(". "),...shots,p.sound==="natural"?"Natural synchronized room and product sounds, no music or speech.":"Silent, no speech or music."].join("\n");
+  return ["Original 15-second vertical 9:16 film. Clean deliberate cuts, smooth natural motions. One action per shot. "+p.vision,continuity(p.type),labels.join(". "),...(p.type==="lip"?["The reference shots are the exact look of each cut: keep their framing, lip shape and shades. Every stroke leaves color only where the product touches. The liner stays a clearly darker border and the lip color keeps the lipstick's exact shade to the last frame."]:[]),...shots,p.sound==="natural"?"Natural synchronized room and product sounds, no music or speech.":"Silent, no speech or music."].join("\n");
 }
 export async function director(a:any,ctx:any){
   const {db,uid,CS,credOn,enabled,out,signed,kie,host,safeAdd,kidChar,look}=ctx;
