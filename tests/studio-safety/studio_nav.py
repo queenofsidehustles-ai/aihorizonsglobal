@@ -19,9 +19,7 @@ with sync_playwright() as pw:
         p.wait_for_selector('.pv-grid button')
         p.wait_for_timeout(600)
         p.locator('.pv-grid button',has_text='Cherry gloss').click()
-        p.locator('#sbBox button',has_text='Talk + show').click()
-        p.locator('#sbBox summary',has_text='brand brief').click()
-        p.locator('#sbBox textarea').first.fill('Keep this brief')
+        p.fill('#pvVision','Keep this idea')
         menu('create')
         p.click('#createLinks a[href="#scenes"]')
         assert x.ev("sbS.mode==='scene' && !document.querySelector('.pv-heading')")
@@ -33,13 +31,14 @@ with sync_playwright() as pw:
         p.reload()
         p.click('#homeGo:has-text("Continue my video")')
         p.wait_for_selector('#pvPrepare')
-        assert p.locator('#sbBox textarea').first.input_value()=='Keep this brief'
+        assert p.input_value('#pvVision')=='Keep this idea'
         menu('more')
         p.click('#moreLinks a[href="#myproducts"]')
         p.wait_for_selector('[data-pane=myproducts]:visible')
         menu('create')
         p.click('#createLinks [data-product-studio]')
-        p.wait_for_selector('.pv-grid button')
+        p.wait_for_selector('#pvVision')
+        assert p.input_value('#pvVision')=='Keep this idea'
         assert not p.locator('#studioSheet').is_visible()
         assert not [b for f,b in x.calls if f=='studio-make' and b.get('action')=='start']
         assert not x.errs, x.errs

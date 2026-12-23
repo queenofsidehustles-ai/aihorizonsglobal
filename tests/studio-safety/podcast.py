@@ -40,7 +40,7 @@ with sync_playwright() as pw:
         x=P(b,ph,db(),ls={'dc_guide_off':'1'}); p=x.p; x.ev(FAKEPIC); x.ev("location.hash='#products'"); p.wait_for_timeout(700); ok(tag+'the door starts with the product','Start with my product' in p.inner_text('[data-pane=products]')); p.click('#ugcDoor'); p.wait_for_selector('#sbBox .sb-step'); p.wait_for_timeout(700)
         tx=p.inner_text('#sbBox'); ok(tag+'asks what she sells first, no blank brief','1. What are you selling?' in tx and '2. What kind' not in tx and not p.locator('#sbBox textarea').count(),tx[:300])
         p.locator('#sbBox .chip',has_text='Cherry lip gloss').click(); p.wait_for_timeout(500)
-        ok(tag+'it guesses lips from the name',p.get_attribute('#sbBox [data-what=lips]','aria-pressed')=='true'); ok(tag+'one tap is picked and shows Lip Combo','Lip Combo' in p.inner_text('#sbBox'))
+        x.ev('ugc.advancedRequested=ugc.openMore=true;sbDraw();0'); ok(tag+'it guesses lips from the name',p.get_attribute('#sbBox [data-what=lips]','aria-pressed')=='true'); p.locator('#pvAdvanced .sb-wopt',has_text='without talking').click(); p.wait_for_timeout(300); ok(tag+'one tap shows Lip Combo','Lip Combo' in p.inner_text('#sbBox'))
         ok(tag+'no sideways scroll',x.ev('document.documentElement.scrollWidth<=innerWidth+1')); p.screenshot(path=f'/tmp/ugc-{tag.strip()}.png',full_page=True)
         # ---- one tap: the product comes along
         p.locator('#sbBox .sb-wopt',has_text='Lip Combo').click(); p.wait_for_selector('.rd-prod',timeout=15000); p.wait_for_timeout(700)
@@ -48,13 +48,13 @@ with sync_playwright() as pw:
         x.ev("[...document.querySelectorAll('.rd-prod')].find(b=>/No product/.test(b.textContent)).click()"); p.wait_for_timeout(500); t2=x.ev("[...document.querySelectorAll('.rd-step')].map(e=>e.textContent).join(' ')"); ok(tag+'without a product it is the old Lip Combo','the lip liner named in the place' in t2 and 'the product glides' not in t2,t2[:300])
         ok(tag+'no page errors (ugc)',not x.errs,x.errs[:3]); x.ctx.close()
         # ---- talk + show
-        x=P(b,ph,db(),ls={'dc_guide_off':'1'}); p=x.p; x.ev(FAKEPIC); x.ev("(async()=>{ myProds=(await sb.from('my_products').select('*')).data; ugcPick(myProds[0]); ugc.kind='talk'; ugc.talk='show'; sbS.mode='ugc'; location.hash='#scenes'; })()"); p.wait_for_timeout(1600); x.ev('picsDraw();sbDraw();0'); p.wait_for_timeout(400)
-        p.locator('#sbBox button',has_text='Write my script').click(); p.wait_for_selector('#ugcPlan'); s0=[q for f,q in x.calls if f=='ugc-brief'][-1]; ok(tag+'writer is told the kind of product, brief not needed',s0.get('what')=='lips' and s0.get('talk')=='show' and s0.get('brief')=='',s0)
-        p.locator('#ugcPlan button',has_text='Make the hero picture').click(); yes(p); p.wait_for_selector('#ugcHero img'); ok(tag+'filming waits for the close-ups','Make both close-ups first' in p.inner_text('#ugcPlan'))
-        for _ in range(2): p.locator('#ugcPlan button',has_text='Make this close-up').first.click(); yes(p); p.wait_for_timeout(1500)
-        sc=scenes(x); ok(tag+'close-ups use her real product',len(sc)==3 and all(q.get('product_id')==PR for q in sc) and 'extreme close-up' in sc[1]['scene'],[q.get('title') for q in sc])
+        x=P(b,ph,db(),ls={'dc_guide_off':'1'}); p=x.p; x.ev(FAKEPIC); x.ev("(async()=>{ myProds=(await sb.from('my_products').select('*')).data; ugcPick(myProds[0]); ugc.kind='talk'; ugc.talk='show'; ugc.formatOverride='show'; sbS.mode='ugc'; location.hash='#scenes'; })()"); p.wait_for_timeout(1600); x.ev('picsDraw();sbDraw();0'); p.wait_for_timeout(400)
+        pv_plan(p); s0=[q for f,q in x.calls if f=='ugc-brief'][-1]; ok(tag+'writer is told the kind of product, brief not needed',s0.get('what')=='lips' and s0.get('talk')=='show' and 'No speech' not in s0.get('brief',''),s0)
+        p.locator('#ugcPlan button',has_text='Make the picture').click(); yes(p); p.wait_for_selector('#ugcHero img')
         x.ev("(()=>{ window.JOIN=[]; const real=vdJoin; vdJoin=async(u,s,o)=>{ JOIN.push([u.length,(o.over||[]).map(q=>[q.at,q.dur]),!!o.punch]); return window.REALJOIN?real(u,s,o):{url:u[0],ext:'mp4'}; }; window.REALJOIN=%s; })()"%('false' if ph else 'true'))
-        p.locator('#ugcPlan button',has_text='Film it and put it together').click(); w=yes(p); ok(tag+'one yes for the whole price','$1.0' in w,w[:200])
+        p.click('#pvCreateVideo'); w=yes(p); ok(tag+'one yes for the whole price, close-ups included','$1.0' in w and '2 close-up' in w,w[:200])
+        p.wait_for_selector('#pvCreateVideo:has-text("Finish my video"):not([disabled])',timeout=90000); sc=scenes(x); ok(tag+'close-ups use her real product',len(sc)==3 and all(q.get('product_id')==PR for q in sc) and 'extreme close-up' in sc[1]['scene'],[q.get('title') for q in sc])
+        p.click('#pvCreateVideo')
         p.wait_for_selector('#ugcPlan video',timeout=90000); m=moves(x); ok(tag+'one 15-second voice and two silent close-ups',len(m)==3 and [q['engine'] for q in m]==['seedance_sound','lite','lite'] and m[0]['talk']['line'].startswith('Look at this shine.') and all(q.get('face_refs') is False and q.get('free_end') is True for q in m[1:]),m)
         ok(tag+'the close-ups go over the voice',x.ev('JOIN')==[[1,[[4,3.4],[8.6,3.4]],False]],x.ev('JOIN')); p.wait_for_timeout(700); ok(tag+'saved with finished videos','Saved in My creations' in p.inner_text('#ugcPlan')); ok(tag+'finished: no longer offered as an unfinished project, and its record exists',x.ev("!lastProject()&&ugc.done===true&&DB.video_plans.some(v=>/^show-/.test(v.ref)&&v.video_path)"),x.ev('JSON.stringify([lastProject(),ugc.done,DB.video_plans])')[:300])
         if not ph: # look inside the real joined video

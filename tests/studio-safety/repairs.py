@@ -9,7 +9,7 @@ base=P.rt
 def route(self,r):
     if '/functions/v1/ugc-brief' not in r.request.url: return base(self,r)
     self.calls.append(('ugc-brief',json.loads(r.request.post_data or '{}')))
-    return r.fulfill(json=dict(ok=True,plan=dict(talk='show',hooks=['Hi'],clips=[dict(line='Line')],shows=[],hero='Demo',benefits=[])))
+    return r.fulfill(json=dict(ok=True,plan=dict(talk=self.calls[-1][1].get('talk','one'),hooks=['Hi'],clips=[dict(line='Line')]*(3 if self.calls[-1][1].get('talk')=='pieces' else 1),shows=[],hero='Demo',benefits=[])))
 P.rt=route
 BOOTS=dict(id='p1',title='Rhinestone boots',image_path='ph',created_at='2026-12-20',price='$49.99',details='Stretch fit, 3 inch heel',url='https://shop.example/x',
   ideas=dict(v='i2',img='ph',what='boots',wear=True,keep=['silver rhinestones','pointed toe'],ideas=[]))
