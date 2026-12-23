@@ -5439,7 +5439,7 @@ function pvDraftJSON(d){return JSON.stringify(d,(k,v)=>["url","busy","adding","k
 async function pvAccountCall(d,more={}){
   const ids=more.list===true?{}:pvAccountIds(d);if(!ids)return null;
   const {data}=await sb.auth.getSession();const tok=data?.session?.access_token;if(!tok)return null;
-  const r=await fetch(MK_URL,{method:"POST",signal:AbortSignal.timeout(15000),headers:{"Content-Type":"application/json",Authorization:"Bearer "+tok,apikey:SB_KEY},body:JSON.stringify({action:"pv_account",...ids,...more})});
+  const r=await fetch(MK_URL,{method:"POST",signal:AbortSignal.timeout(more.action==="pv_clip_check"?45000:15000),headers:{"Content-Type":"application/json",Authorization:"Bearer "+tok,apikey:SB_KEY},body:JSON.stringify({action:"pv_account",...ids,...more})});
   return r.json();
 }
 async function pvAccountList(){try{const x=await pvAccountCall(null,{list:true});return x?.ok?x.drafts||[]:[];}catch{return [];}}
@@ -6335,6 +6335,35 @@ async function pvSilentJoin(photo,urls,words,say){
     return {url:URL.createObjectURL(new Blob(chunks,{type:"video/mp4"})),ext:"mp4",phone:true};
   }finally{clearTimeout(timer);clearInterval(interval);try{if(rec&&rec.state!=="inactive")rec.stop();}catch{}stream?.getTracks().forEach(t=>t.stop());videos.forEach(v=>{v.pause();v.removeAttribute("src");v.load();});made.forEach(u=>URL.revokeObjectURL(u));}
 }
+// Sample the real saved clip without recording, uploading a video, or saving frames in a draft.
+async function pvClipFrames(url){
+  let obj;const v=document.createElement("video"),cv=document.createElement("canvas");
+  v.muted=true;v.playsInline=true;v.preload="auto";
+  const wait=(event,go)=>new Promise((ok,no)=>{
+    const done=()=>{clearTimeout(t);v.removeEventListener(event,good);v.removeEventListener("error",bad);},good=()=>{done();ok();},bad=()=>{done();no(Error("The saved clip couldn't be read."));},t=setTimeout(bad,10000);
+    v.addEventListener(event,good);v.addEventListener("error",bad);try{go();}catch{bad();}
+  });
+  try{
+    const res=await fetch(url,{signal:AbortSignal.timeout(20000)});if(!res.ok)throw Error("Couldn't read saved clip.");
+    obj=URL.createObjectURL(await res.blob());await wait("loadeddata",()=>{v.src=obj;});
+    if(!Number.isFinite(v.duration)||v.duration<1||!v.videoWidth||!v.videoHeight)throw Error("Invalid clip.");
+    const scale=Math.min(1,720/Math.max(v.videoWidth,v.videoHeight));cv.width=Math.max(1,Math.round(v.videoWidth*scale));cv.height=Math.max(1,Math.round(v.videoHeight*scale));
+    const ctx=cv.getContext("2d");if(!ctx)throw Error("No frame reader.");
+    const frames=[];for(const f of [.15,.5,.85]){await wait("seeked",()=>{v.currentTime=v.duration*f;});ctx.drawImage(v,0,0,cv.width,cv.height);const pic=cv.toDataURL("image/jpeg",.72);if(pic.length>500000||pic.length<2000)throw Error("Frame unreadable.");frames.push(pic);}return frames;
+  }finally{try{v.pause();v.removeAttribute("src");v.load();}catch{}if(obj)URL.revokeObjectURL(obj);}
+}
+async function pvClipReview(d,r,slot,clip,say){
+  const jid=clip?.job_id||r.jobs[slot]?.id;
+  try{
+    const ids=pvAccountIds(d);if(!ids||!jid||!clip?.url)return {job:jid,skipped:true};
+    const body={action:"pv_clip_check",...ids,signature:r.signature,slot,job_id:jid};
+    const normalize=x=>x?.ok&&(x.pending||x.skipped||typeof x.match==="boolean")?{job:jid,pending:!!x.pending,skipped:!!x.skipped,match:x.match,sure:x.sure===true,note:String(x.note||"")}:null;
+    const cached=await pvAccountCall(d,{...body,status_only:true});const c=normalize(cached);if(c)return c;
+    if(!cached?.needed)return {job:jid,skipped:true};
+    say("Dramatina is checking your saved clip…");
+    const frames=await pvClipFrames(clip.url);return normalize(await pvAccountCall(d,{...body,frames}))||{job:jid,skipped:true};
+  }catch{return {job:jid,skipped:true};}
+}
 function pvSilentDraw(box,d){
   const P=d.plan,star=scWho, item=(myProds||[]).find(x=>x.id===d.pid), worn=pvWorn(d), w=el("div","sb-card");w.id="ugcPlan";w.style.marginTop="14px";box.append(w);
   w.append(el("h3",null,worn?"Create your try-on reel":"Create your product reel"));
@@ -6348,7 +6377,7 @@ function pvSilentDraw(box,d){
   const r=d.showRun;d.shows=d.shows?.length===2?d.shows:[null,null];
   const sync=()=>{for(const slot of PV_SILENT_SLOTS)pvJournalRead(d,r,slot);for(let i=0;i<2;i++){const id=r.jobs["picture"+i]?.shoot_id;if(id&&d.shows[i]?.shoot_id!==id)d.shows[i]={shoot_id:id};}};
   sync();
-  const key=d.key, status=el("p","tiny"), pictures=el("div","sb-row"), action=el("button","btn"), edit=el("div"), result=el("div");action.type="button";action.id="pvSilentAction";status.setAttribute("aria-live","polite");
+  const key=d.key, status=el("p","tiny"), pictures=el("div","sb-row"), quality=el("div"), action=el("button","btn"), edit=el("div"), result=el("div");action.type="button";action.id="pvSilentAction";status.setAttribute("aria-live","polite");
   const active=()=>ugc===d&&d.owner===me?.id&&d.plan===P&&!d.planStale&&d.approved&&scWho?.id===star.id&&d.showRun===r&&item.image_path===d.photo;
   const say=t=>{if(t)status.textContent=t;};
   const candidate=String(item.title||"").slice(0,60);const defaultWords=[candidate&&!productClaimProblem(candidate)?candidate:"Product details","See product details"];
@@ -6360,6 +6389,20 @@ function pvSilentDraw(box,d){
     card("Original product",originalURL);card(specs[1].title,d.shows[1]?.url,d.checks?.picture1);card(specs[0].title,d.shows[0]?.url,d.checks?.picture0);
   };
   picturesDraw();
+  const qualityDraw=()=>{
+    quality.replaceChildren();for(let i=0;i<2;i++){
+      const slot="clip"+i,j=r.jobs[slot],c=d.checks?.[slot];if(j?.state!=="done")continue;
+      const line=!c||c.job!==j.id||c.pending?"Waiting for the clip check.":c.skipped||!c.sure?"I couldn't check it clearly. Please preview this clip.":c.match?"Sampled frames look consistent.":"Needs attention: "+(c.note||"I noticed a possible change in this clip.");
+      quality.append(el("p","tiny",specs[i].title+" · "+line));
+    }
+  };
+  const reviewClip=async(i,x)=>{
+    const slot="clip"+i,j=r.jobs[slot],c=d.checks?.[slot];if(!x?.url||!active())return;
+    if(c&&c.job===j?.id&&!c.pending&&!c.skipped)return;
+    const reviewed=await pvClipReview(d,r,slot,x,say);if(!active())return;
+    d.checks={...(d.checks||{}),[slot]:reviewed};qualityDraw();saveProductDraft(d);
+  };
+  qualityDraw();
   const quote=phase=>pvShowQuote(pvSilentParts(r,phase,pvPicPart(d)),walPays()?wal.prices:null);
   const price=q=>walPays()&&!wal.prices?"check price":q.estimate?(q.fixed?"":"about ")+q.estimate+" credits":payMoney(q.cents);
   const draw=()=>{const stage=pvSilentStage(r);action.disabled=d.busy||pvShowActive.has(key);action.textContent=stage==="check"?"Check progress · free":stage==="pictures"?"Make my pictures · "+price(quote("pictures")):stage==="video"?"Film my video · "+price(quote("video")):"Preview my finished video · free";edit.hidden=stage!=="finish";checkWrap.hidden=stage!=="video";if(stage==="video"&&(!verified.checked||d.shows.some(p=>!p?.url)||!originalURL))action.disabled=true;};
@@ -6368,7 +6411,7 @@ function pvSilentDraw(box,d){
   reload.onclick=async()=>{if(d.busy)return;reload.disabled=true;try{originalURL=await shootUrl(item.image_path);for(const pic of d.shows.filter(Boolean)){const {data}=await sb.from("shoot_list").select("picture_path").eq("id",pic.shoot_id).eq("user_id",me.id).maybeSingle();if(data?.picture_path)pic.url=await shootUrl(data.picture_path);}picturesDraw();draw();}catch{say("Couldn't reload the pictures. Try again for free.");}finally{reload.disabled=false;}};
   const reads=el("div");
   const readsDraw=()=>{const k=item.ideas?.img===item.image_path?item.ideas?.keep:null;reads.replaceChildren();if(!k?.length)return;reads.append(el("b",null,"What I’ll keep exact"),el("p","tiny",k.slice(0,6).join(" · ")));};readsDraw();
-  w.append(el("p",null,"Two pictures and two short clips. Your original product photo opens and closes the reel at no extra cost."),reads,pictures,reload,checkWrap,action,status,edit,result);
+  w.append(el("p",null,"Two pictures and two short clips. Your original product photo opens and closes the reel at no extra cost."),reads,pictures,reload,checkWrap,action,status,quality,edit,result);
   shootUrl(item.image_path).then(u=>{originalURL=u;picturesDraw();draw();}).catch(()=>{});
   if(!pvSilentMime())w.append(el("p","tiny","This browser cannot export H.264 MP4. You can finish your saved project on a compatible browser without filming again."));
   if(d.silentSaved)w.append(el("p","tiny","A finished version is in My creations. You can change the words and save another version for free."));
@@ -6395,6 +6438,7 @@ function pvSilentDraw(box,d){
         if(!pvSilentMime()){say("This browser cannot create an H.264 MP4. Open this saved project on a compatible browser; no new filming charge.");return;}
         const clips=await Promise.all([0,1].map(i=>pvShowJob(d,r,"clip"+i,{},say,active,false)));
         if(clips.some(c=>!c?.url)){say("Couldn't load both saved clips. Try again for free.");return;}
+        for(let i=0;i<2;i++)await reviewClip(i,clips[i]);if(!active())return;
         const original=await shootUrl(item.image_path);if(!original){say("Couldn't load your original product photo. Try again for free.");return;}
         const rr=await pvSilentJoin(original,clips.map(c=>c.url),words,say);
         if(!active()||JSON.stringify(fields.map(f=>f.value.trim()))!==JSON.stringify(words)){URL.revokeObjectURL(rr.url);say("Your words changed. Preview again for free.");return;}
@@ -6415,13 +6459,13 @@ function pvSilentDraw(box,d){
           const slot="clip"+i;if(existing&&!r.jobs[slot]||r.jobs[slot]?.state==="done")continue;
           if(!existing&&!d.shows[i]?.shoot_id){say("Reload your saved pictures first.");return;}
           const x=await pvShowJob(d,r,slot,{mode:"move",character_id:star.id,shoot_id:d.shows[i]?.shoot_id,title:"Product reel · "+specs[i].title,engine:"lite",seconds:5,motion:specs[i].motion,pv_shot:i?"full":"close",wear:worn,carry:pvCarry(d),face_refs:false,quiet:true},say,still,!existing);
-          if(!x?.url&&!existing){sayFailure();return;}
+          if(!x?.url&&!existing){sayFailure();return;}if(x?.url)await reviewClip(i,x);
         }
       }
       if(!active())return;
-      const next=pvSilentStage(r);if(next==="video"){say("Review your pictures before filming.");}else if(next==="finish")say("Your clips are ready. Finish your video for free.");else sayFailure();
+      const next=pvSilentStage(r);if(next==="video"){say("Review your pictures before filming.");}else if(next==="finish")say("Your clips are saved. Read the checks below and preview your video for free.");else sayFailure();
     }catch(e){say(e?.message||"This step couldn't finish. Your paid parts are kept.");}
-    finally{d.busy=false;pvShowActive.delete(key);saveProductDraft(d);picturesDraw();draw();}
+    finally{d.busy=false;pvShowActive.delete(key);saveProductDraft(d);picturesDraw();qualityDraw();draw();}
   };
   draw();
 }

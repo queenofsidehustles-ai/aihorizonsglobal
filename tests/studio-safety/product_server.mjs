@@ -76,4 +76,19 @@ s.state="done"; s.remade=false; s.check_result={job:a.job_id,match:false,sure:tr
 { const h=holds.length,k=tasks.length; r=await call(clip({product_account:acct("picture1"),remake_of:a.job_id,pv_shot:"full",seconds:15})); assert.equal(r.code,400); assert.equal(holds.length,h); assert.equal(tasks.length,k); assert.equal(s.job_id,a.job_id); pass("free picture remake cannot film a video");
   r=await call(pic({product_id:W,product_account:acct("picture1"),remake_of:a.job_id})); assert.equal(r.code,400); assert.equal(tasks.length,k); pass("free picture remake cannot change the product"); }
 { const j=T.make_jobs.find(x=>x.id===a.job_id), id2=id(); T.make_jobs.push({...j,id:id2,result_path:"talk-close",source_path:"hero-wide",status:"done"}); const sig=JSON.stringify([P,W,{},"room",[],true,false]); T.product_video_slots.push({user_id:U,product_id:P,character_id:C,slot:"picture1",signature_hash:hash(sig),job_id:id2,state:"done",remade:false}); verdict={match:false,sure:true,note:"The jacket changed color.",fix:"Use the cream jacket."}; second=true; r=await call({...ck,signature:sig,slot:"picture1",close:true}); assert.equal(r.match,false); assert.equal(r.remake,true); assert.deepEqual(asks.at(-1).messages[0].content.filter(x=>x.source).map(x=>x.source.url.split("/").pop()),["real-boots","talk-close","hero-wide"]); assert.deepEqual(looks.at(-1).messages[0].content.filter(x=>x.source).map(x=>x.source.url.split("/").pop()),["real-boots","talk-close","hero-wide"]); pass("Talk + Show second close-up compares its actual wide reference in both checks"); }
+{ const sig=JSON.stringify(["silent-reel-v2",1,P,"real-boots","room",[],false]),jid=id();
+  T.make_jobs.push({id:jid,user_id:U,character_id:C,mode:"move",status:"done",source_path:"approved-close",result_path:"made-clip"});
+  T.product_video_slots.push({user_id:U,product_id:P,character_id:C,signature_hash:hash(sig),slot:"clip0",job_id:jid,state:"done",check_result:null});
+  const request={action:"pv_clip_check",product_id:P,character_id:C,signature:sig,slot:"clip0",job_id:jid}, h=holds.length,k=tasks.length, num=asks.length;
+  r=await call({...request,status_only:true});assert.equal(r.needed,true);assert.equal(asks.length,num);
+  r=await call({...request,frames:["bad"]});assert.equal(r.code,400);assert.equal(asks.length,num);
+  const frames=["A","B","C"].map(c=>"data:image/jpeg;base64,"+c.repeat(3000));
+  verdict={match:false,sure:true,note:"The bag changes color."};
+  const both=await Promise.all([call({...request,frames}),call({...request,frames})]);
+  assert.ok(both.some(q=>q.match===false&&q.sure===true));assert.equal(asks.length,num+1);assert.equal(holds.length,h);assert.equal(tasks.length,k);
+  assert.deepEqual(asks.at(-1).messages[0].content.slice(0,2).map(x=>x.source.url.split("/").pop()),["real-boots","approved-close"]);
+  assert.equal(asks.at(-1).messages[0].content.filter(x=>x.source?.type==="base64").length,3);assert.match(asks.at(-1).system,/do not require a face/);
+  r=await call({...request,status_only:true});assert.equal(r.match,false);assert.equal(r.sure,true);assert.equal(asks.length,num+1);assert.equal(T.studio_ai_usage.at(-1).kind,"pv_check");
+  r=await call({...request,job_id:id(),frames});assert.equal(r.skipped,true);assert.equal(asks.length,num+1);
+  pass("saved silent clip review checks three frames against product and approved picture, once, without generation or a hold"); }
 console.log(n+" passed, 0 failed");

@@ -27,7 +27,7 @@ import { askKie, WHY } from "../_shared/kie_ai.ts";
 import { cast } from "./cast.ts";
 import { film } from "./film.ts";
 import { sameClothes, sameMoment, productClip, tryAgain, wornProduct } from "./product.ts";
-import { AGENT_PRICE_DEFAULT, check as agentCheck, plan as agentPlan, productCheck, type Plan as AgentPlan } from "./agent.ts";
+import { AGENT_PRICE_DEFAULT, check as agentCheck, plan as agentPlan, productCheck, productClipCheck, type Plan as AgentPlan } from "./agent.ts";
 import { cleanShots, FACE_ASK, faceBox, outfitPrompt, READY_CAT, READY_EXTEND_KIE, READY_MODEL, READY_VEO, readyClipPrompt, readyExtendPrompt, readyPrompt, shootPrompt } from "./ready.ts";
 import { dayStart, LIMITS, mayGo, pocket, PRICE } from "./pocket.ts";
 import { finishWords, readFinish, wantsOriginal } from "../_shared/styling.ts";
@@ -380,6 +380,40 @@ Deno.serve(async (req) => {
     const {error:ce}=await at(db.from("product_video_slots").update({check_result:c})).eq("job_id",s.job_id);
     if(ce)return out({ok:true,skipped:true});
     return tell(c);
+  }
+
+  // Silent Product Video: sampled-frame quality review. Browser-supplied frames are advisory only.
+  if(a.action==="pv_clip_check"){
+    if(cronKey)return out({error:"Not allowed."},403);
+    const product=String(a.product_id||""),character=String(a.character_id||""),slot=String(a.slot||""),sig=String(a.signature||""),jid=String(a.job_id||"");
+    if(!UUID.test(product)||!UUID.test(character)||!UUID.test(jid)||!["clip0","clip1"].includes(slot)||sig.length>65536)return out({error:"Choose a saved silent product clip."},400);
+    let parts:unknown[]=[];try{const v=JSON.parse(sig);if(Array.isArray(v))parts=v;}catch{}
+    if(parts[0]!=="silent-reel-v2"||parts[2]!==product)return out({error:"Choose a saved silent product clip."},400);
+    const hash=[...new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(sig)))].map(b=>b.toString(16).padStart(2,"0")).join("");
+    // deno-lint-ignore no-explicit-any
+    const at=(q:any)=>q.eq("user_id",uid).eq("product_id",product).eq("character_id",character).eq("signature_hash",hash).eq("slot",slot).eq("job_id",jid).eq("state","done");
+    const {data:s,error:se}=await at(db.from("product_video_slots").select("job_id,check_result")).maybeSingle();
+    if(se||!s)return out({ok:true,skipped:true});
+    const report=(c:Record<string,unknown>)=>out({ok:true,job_id:jid,...(c.pending?{pending:Date.now()-Date.parse(String(c.at))<120000,skipped:Date.now()-Date.parse(String(c.at))>=120000}:c.skipped?{skipped:true}:{match:c.match,sure:c.sure,note:c.note||""})});
+    if(s.check_result?.job===jid)return report(s.check_result);
+    if(a.status_only===true)return out({ok:true,job_id:jid,needed:true});
+    const frames=Array.isArray(a.frames)?a.frames:[];
+    if(frames.length!==3||frames.some(f=>typeof f!=="string"||f.length<2000||f.length>500000||!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(f)))return out({error:"Three valid video frames are needed."},400);
+    const key=(Deno.env.get("DREAMCAST_STYLIST_KEY")||Deno.env.get("ANTHROPIC_API_KEY")||"").trim();
+    if(!key)return out({ok:true,skipped:true});
+    const [j,p]=await Promise.all([db.from("make_jobs").select("source_path,result_path").eq("id",jid).eq("user_id",uid).eq("character_id",character).eq("mode","move").eq("status","done").maybeSingle(),db.from("my_products").select("image_path").eq("id",product).eq("user_id",uid).maybeSingle()]);
+    if(!j.data?.result_path||!j.data?.source_path||!p.data?.image_path||p.data.image_path!==parts[3])return out({ok:true,skipped:true});
+    const [approved,real]=await Promise.all([signed("scene-pictures",j.data.source_path,900),signed("scene-pictures",p.data.image_path,900)]);
+    if(!approved||!real)return out({ok:true,skipped:true});
+    const started={job:jid,pending:true,at:new Date().toISOString()};
+    // Claim the once-per-job advisory check before AI. No extra schema or generation calls.
+    const {data:claimed,error:ce}=await at(db.from("product_video_slots").update({check_result:started})).is("check_result",null).select("job_id").maybeSingle();
+    if(ce||!claimed)return out({ok:true,job_id:jid,pending:true});
+    const r=await productClipCheck(key,real,approved,frames as string[],slot==="clip0");
+    if(r.ok){const {error:ue}=await db.from("studio_ai_usage").insert({user_id:uid,kind:"pv_check",tokens_in:r.usage.input_tokens||0,tokens_out:r.usage.output_tokens||0});if(ue)console.log("pv_clip_check usage",ue.message);}
+    const c={job:jid,at:new Date().toISOString(),...(r.ok?{match:r.match,sure:r.sure,note:r.note}:{skipped:true})};
+    const {error:save}=await at(db.from("product_video_slots").update({check_result:c}));
+    return save?out({ok:true,skipped:true}):report(c);
   }
 
   // Read-only capability check: never send a look to a legacy backend that cannot verify a receipt.
