@@ -67,5 +67,16 @@
     const direction="Keep the exact person, outfit, objects and setting in the starting picture. Add subtle natural movement appropriate to the scene, with smooth steady camera movement. Do not add new props, people or actions that contradict the picture.";
     return v?direction+" Original idea: "+v.slice(0,340):direction;
   }
-  return Object.freeze({ideas,plan,remote,motion});
+  function captionGoal(focus){
+    return focus==="business"||focus==="brands"?"Promote or sell":focus==="page"?"Start a conversation":"Entertain";
+  }
+  const isPicture=format=>/picture|photo|image/i.test(String(format||""));
+  function captionKey(uid,meta={},format="Picture"){
+    if(!uid)return "";
+    const picture=isPicture(format);
+    const id=picture?meta.shootId:meta.videoPath||meta.shootId;
+    if(!id)return "";
+    return ["dc_cap_v2",uid,picture?"picture":"video",id].map(encodeURIComponent).join(":");
+  }
+  return Object.freeze({ideas,plan,remote,motion,captionGoal,captionKey,isPicture});
 });

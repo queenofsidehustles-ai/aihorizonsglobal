@@ -1983,7 +1983,7 @@ body.lite .cb .tiny{font-size:13px}
 
 <div class="toast" id="toast" hidden role="status"></div>
 
-<script src="create-content.js?v=3"></script>
+<script src="create-content.js?v=4"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
 <script>
 // Members' addresses use the live database. Any other address is the test site and uses its own separate test database.
@@ -5104,7 +5104,11 @@ function sbVal(k){ const cap=SBL.captures.find(c=>c[0]===sbS.cap);
 function sbNext(k){ const i=SB_STEPS.findIndex(x=>x[0]===k); const nx=SB_STEPS.slice(i+1).find(x=>x[3] && !sbVal(x[0])); sbS.open = nx ? nx[0] : null; }
 // Phase 3 starter: free local concepts, then the established scene builder. No paid action starts here.
 let ccFlow=null;
-function ccState(){const uid=me?.id||""; if(!ccFlow||ccFlow.uid!==uid)ccFlow={uid,stage:"choose",seed:"",turn:0,goal:null,choice:null,ideas:[]}; return ccFlow;}
+function ccState(){const uid=me?.id||"";
+  if(ccFlow&&ccFlow.uid!==uid&&(sbS.last?.uid===ccFlow.uid||(ccFlow.choice&&sbS.ccTitle===ccFlow.choice.title&&sbS.edit.SCENE===ccFlow.choice.vision))){
+    sbS.edit={};sbS.last=null;sbS.ccTitle=null;sbS.ideaPick="";
+  }
+  if(!ccFlow||ccFlow.uid!==uid)ccFlow={uid,stage:"choose",seed:"",turn:0,goal:null,choice:null,ideas:[]};return ccFlow;}
 function ccReset(){ccFlow=null;}
 function ccMode(stage){const d=ccState();d.stage=stage;sbDraw();}
 async function ccFindIdeas(){
@@ -5189,7 +5193,7 @@ function ccProduction(box){
         const r=await mkRun({mode:"scene",character_id:who,title,scene,category:"Scene Builder",quality:k==="budget"?"":k,confirm:true},t=>{d.status=t||"Waiting for approval…";const n=$("ccPictureStatus");if(ccFlow===d&&n)n.textContent=d.status;});
         if(!r||!r.url)return;
         if(ccFlow===d&&me?.id===uid&&scWho?.id===who&&d.stage==="applied"){
-          sbS.last={url:r.url,shoot_id:r.shoot_id,title,credits:r.credits,creative:true,motion:d.lastMotion,character_id:who,uid};
+          sbS.last={url:r.url,shoot_id:r.shoot_id,title,credits:r.credits,creative:true,motion:d.lastMotion,vision:d.choice.vision,focus:d.goal,character_id:who,uid};
           sbS.open=null;
         }
       }catch(e){toast("Could not finish the picture request. Check My creations before trying again.");}finally{d.busy=false;if(ccFlow===d&&curPane==="scenes")sbDraw();}
@@ -5388,16 +5392,35 @@ function ideaRow(host, title, res, cur, onPick){ const w=el("div","idea-row");
 async function sbShrink(url){ try{ const b=await (await fetch(url)).blob(); const im=await createImageBitmap(b); const k=Math.min(1,1400/Math.max(im.width,im.height)); const c=document.createElement("canvas"); c.width=Math.round(im.width*k); c.height=Math.round(im.height*k); c.getContext("2d").drawImage(im,0,0,c.width,c.height); return c.toDataURL("image/jpeg",0.88); }catch(e){ return null; } }
 function sbTitle(){ const c=SBL.captures.find(x=>x[0]===sbS.cap); return ((sbS.place?sbS.place[0]:sbS.ccTitle&&sbS.ideaPick===sbS.ccTitle?sbS.ccTitle:"My scene")+(c?" · "+c[1]:"")).slice(0,200); }
 function sbReady(){ const f=sbFields(), sc=(sbS.edit.SCENE!==undefined?sbS.edit.SCENE:f.SCENE).trim(); if(!sc){ toast("Pick a place first (📍 Where)."); sbS.open="where"; sbDraw(); return false; } if(!scWho){ toast("Pick who's starring at the top of this page."); return false; } if(!scWho.sheet_path){ toast(scWho.name+" needs a character sheet first (tap My cast)."); return false; } return true; }
+function ccPostActions(x,L,kind){
+  const row=el("div","cc-actions");
+  if(!x||!L||L.uid!==me?.id||x.id!==L.shoot_id)return row;
+  const video=kind==="video",path=video?x.video_path:x.picture_path;
+  const meta={title:L.title||x.title||"My creation",formats:[video?"Video clip":"Picture"],shootId:x.id,context:[L.vision,video&&L.motion?"Planned movement (not verified against finished video): "+L.motion:""].filter(Boolean).join("\n"),videoPath:video?path||"":""};
+  if(path&&!video){
+    const save=el("button","btn ghost","Save picture");save.type="button";save.onclick=()=>saveFile(path,()=>shootUrl(path),meta.title,false,save);row.append(save);
+  }
+  const caption=el("button","btn",video?"Write my video caption":"Write my picture caption");caption.type="button";
+  caption.onclick=()=>{if(L.uid!==me?.id)return;captionOpen(meta,{goal:CREATE_CONTENT.captionGoal(L.focus)});};row.append(caption);
+  if(video&&!path)row.append(el("p","tiny","The video is ready. Open My creations to download it once saved."));
+  return row;
+}
 async function sbShowResult(out, L){ out.innerHTML="";
   const a=el("a"); a.href=L.url; a.target="_blank"; a.rel="noopener"; const im=el("img","mk-img"); im.src=L.url; im.alt=L.title; im.style.cssText="max-width:min(100%,340px);border-radius:14px;display:block"; a.append(im);
   const p=el("p","tiny","✓ Saved in "); p.append(goLink("My creations →", ()=>goCreation(L.shoot_id))); if(mkCost(L)) p.append(" · This one used "+mkCost(L));
   out.append(el("h3","sb-step","Your picture"), a, p);
   try{ const { data:x } = await sb.from("shoot_list").select("id,title,category,character_id,picture_path,video_path,created_at").eq("id",L.shoot_id).maybeSingle();
     if(!x || !out.isConnected || (L.creative&&(L.uid!==me?.id||x.character_id!==L.character_id))){ if(L.creative&&out.isConnected)out.append(el("p","tiny","Your picture is saved. Open My creations to make it move, or return to this screen later."));return;}
-    const onclip=async r2=>{ if(!out.isConnected)return; const old=out.querySelector("video"); if(old) old.remove(); let u=r2.url; if(!u){ const { data:y }=await sb.from("shoot_list").select("video_path").eq("id",x.id).maybeSingle(); if(y&&y.video_path){ const { data:sg }=await sb.storage.from(EP_BUCKET).createSignedUrl(y.video_path,3600); u=sg&&sg.signedUrl; } }
-      if(!u) return; const vd=el("video"); vd.controls=true; vd.playsInline=true; vd.loop=true; vd.src=u; vd.style.cssText="max-width:min(100%,340px);border-radius:14px;display:block;margin-top:8px;background:#000"; mv.before(vd); const pl=vd.play(); if(pl&&pl.catch) pl.catch(()=>{}); };
-    const mv=L.creative&&L.uid===me?.id?ccFilmBox(x,L,{onclip}):mkMoveBox(x,{onclip});
-    mv.open=true; out.append(mv); if(L.clipUrl)onclip({url:L.clipUrl}); }catch(e){}
+    const guided=L.creative&&L.uid===me?.id;
+    if(guided)out.append(ccPostActions(x,L,"picture"));
+    const videoActions=el("div","cc-video-post");
+    const onclip=async r2=>{ if(!out.isConnected||(guided&&L.uid!==me?.id))return; const old=out.querySelector("video"); if(old) old.remove(); let u=r2.url;
+      // Refresh the saved video path after the clip finishes; never use a stale or guessed path.
+      if(guided||!u){try{const {data:y}=await sb.from("shoot_list").select("video_path").eq("id",x.id).maybeSingle();if(guided)x.video_path=y?.video_path||"";if(!u&&y?.video_path){const {data:sg}=await sb.storage.from(EP_BUCKET).createSignedUrl(y.video_path,3600);u=sg?.signedUrl;}}catch(e){if(guided)x.video_path="";}}
+      if(!out.isConnected||(guided&&L.uid!==me?.id))return;
+      if(!u) return; const vd=el("video"); vd.controls=true; vd.playsInline=true; vd.loop=true; vd.src=u; vd.style.cssText="max-width:min(100%,340px);border-radius:14px;display:block;margin-top:8px;background:#000"; if(guided){videoActions.before(vd);videoActions.replaceChildren(ccPostActions(x,L,"video"));}else mv.before(vd); const pl=vd.play(); if(pl&&pl.catch) pl.catch(()=>{}); };
+    const mv=guided?ccFilmBox(x,L,{onclip}):mkMoveBox(x,{onclip});
+    mv.open=true; if(guided)out.append(videoActions);out.append(mv); if(L.clipUrl||(guided&&x.video_path))onclip({url:L.clipUrl}); }catch(e){}
 }
 // 🛍️ UGC Brief: paste what the brand asked for, pick the product, get 3 hooks and a shot list starring her with the real product.
 const UGC_FORMATS=[["","Let it choose"],["testimonial","Testimonial"],["problem","Problem and solution"],["unboxing","Unboxing"],["demo","Product demo"],["before_after","Before and after"],["tutorial","Tutorial"],["comparison","Comparison"],["first_try","First try reaction"],["routine","Routine"],["grwm","Get ready with me"],["day","Day in my life"],["shop_with_me","Shop with me"],["try_on","Try-on haul"],["skit","Skit"],["recipe","Recipe"],["slideshow","Slideshow"]];
@@ -5727,6 +5750,7 @@ function captionEpisode(x,n){
 }
 function captionOpen(meta, draft={}){
   if($("dcCaption")) return;
+  const owner=me?.id;if(!owner)return;
   const d=el("dialog","dc-cap"); d.id="dcCaption"; d.setAttribute("aria-labelledby","dcCaptionTitle");
   const b=(t,c,fn)=>{ const x=el("button",c||"cap-btn",t); x.type="button"; if(fn)x.onclick=fn; return x; };
   const hd=el("div","cap-row"); hd.style.justifyContent="space-between";
@@ -5749,7 +5773,7 @@ function captionOpen(meta, draft={}){
     r.onend=()=>{rec=null;talking=false;gen.disabled=busy||!writerReady;mic.textContent="🎤 Speak my idea";if(hint.textContent==="Listening…")hint.textContent="Edit your words above before writing.";};
     try{r.start();mic.textContent="Stop listening";hint.textContent="Listening…";}catch(e){rec=null;talking=false;gen.disabled=busy||!writerReady;hint.textContent="The mic couldn't start. Type instead.";}
   };
-  const note=el("p","cap-sub","Dramatina uses the saved title and description, not a reading of your finished video. AI captions are included within the studio’s writing limits."+(meta.videoPath?" Nothing posts by itself.":" Nothing will be posted."));
+  const note=el("p","cap-sub","Dramatina uses the saved title and description, not a reading of the finished picture or video. AI captions are included within the studio’s writing limits."+(meta.videoPath?" Nothing posts by itself.":" Nothing will be posted."));
   const gen=b("✨ Generate my caption","cap-btn"); gen.disabled=true; const quick=b("Quick caption · no credits","cap-alt"); const prompt=b("Copy AI caption request","cap-alt"); prompt.dataset.label=prompt.textContent; const actions=el("div","cap-row");actions.style.marginTop="8px";actions.append(quick,prompt); const status=el("p","cap-sub","Checking the AI writer…"); status.setAttribute("role","status"); status.setAttribute("aria-live","polite");
   d.append(note,gen,actions,status);
   const out=el("div","cap-out"); out.hidden=true;
@@ -5759,17 +5783,21 @@ function captionOpen(meta, draft={}){
   resultField("On-screen hook",hook);out.append(copy("Copy hook",hook));
   resultField("Post caption, call to action & hashtags",cap);out.append(copy("Copy caption",cap),el("p","cap-sub","Review the text and switch on the platform’s AI content label where required."));
   d.append(out);
-  // A video's caption is kept on this device, so it's still there when she comes back to post.
-  const capKey=meta.videoPath?"dc_cap_"+meta.videoPath:"", keepCap=()=>{ if(capKey) try{ localStorage.setItem(capKey,JSON.stringify({hook:hook.value,caption:cap.value})); }catch(e){} };
-  if(capKey&&!draft.result){ try{ const s=JSON.parse(localStorage.getItem(capKey)); if(s&&(s.caption||s.hook)) draft.result={hook:s.hook||"",caption:s.caption||""}; }catch(e){} }
+  // Store local drafts separately for each member and media type, never on the server.
+  const pictureFormat=()=>/picture|photo|image/i.test(String(fmt.value||""));
+  const capKey=()=>typeof CREATE_CONTENT!=="undefined"?CREATE_CONTENT.captionKey(owner,meta,fmt.value):"",keepCap=()=>{const k=capKey();if(k&&me?.id===owner)try{localStorage.setItem(k,JSON.stringify({hook:hook.value,caption:cap.value}));}catch(e){}};
+  const readCap=()=>{try{const k=capKey(),legacy=meta.videoPath&&!pictureFormat()?"dc_cap_"+meta.videoPath:"";const raw=(k&&localStorage.getItem(k))||(legacy&&localStorage.getItem(legacy));const s=raw&&JSON.parse(raw);if(s&&(typeof s.hook==="string"||typeof s.caption==="string"))return {hook:typeof s.hook==="string"?s.hook:"",caption:typeof s.caption==="string"?s.caption:""};}catch(e){}return null;};
+  const restoreCap=r=>{hook.value=r?.hook||"";cap.value=r?.caption||"";out.hidden=!(hook.value||cap.value);};
   hook.oninput=cap.oninput=keepCap;
-  if(meta.videoPath) postBox(d, meta, cap);
-  if(draft.result){hook.value=draft.result.hook;cap.value=draft.result.caption;out.hidden=false;}
-  quick.onclick=()=>{const r=captionQuick(meta,goal.value,idea.value.trim());hook.value=r.hook;cap.value=r.caption;out.hidden=false;keepCap();status.textContent="Quick caption ready. This is a template, not AI writing. Edit it before posting.";};
+  const postHost=el("div");d.append(postHost);
+  const drawPost=()=>{postHost.replaceChildren();const video=meta.videoPath&&!pictureFormat();h.textContent=video?"📲 Caption & post":"✨ Write my caption";if(video)postBox(postHost,meta,cap);};
+  const refreshFormat=()=>{restoreCap(readCap());drawPost();};
+  fmt.onchange=refreshFormat;restoreCap(draft.result||readCap());drawPost();
+  quick.onclick=()=>{if(me?.id!==owner)return;const r=captionQuick(meta,goal.value,idea.value.trim());hook.value=r.hook;cap.value=r.caption;out.hidden=false;keepCap();status.textContent="Quick caption ready. This is a template, not AI writing. Edit it before posting.";};
   prompt.onclick=()=>copyText("Write a short social media caption for my AI creation. Give me an on-screen hook, honest caption, CTA and 3 to 5 hashtags including #AIGenerated. No invented facts or spoilers.\n"+JSON.stringify({title:meta.title,context:meta.context,format:fmt.value,goal:goal.value,platform:platform.value,message:idea.value.trim()}),prompt);
-  (async()=>{try{const {data}=await sb.auth.getSession();const tok=data?.session?.access_token;if(!tok)return;const r=await fetch(CAP_URL,{headers:{Authorization:"Bearer "+tok,apikey:SB_KEY},signal:AbortSignal.timeout(7000)});writerReady=r.ok&&(await r.json()).ready===true;}catch(e){}if(!d.open)return;gen.disabled=busy||talking||!writerReady;if(!busy&&out.hidden)status.textContent=writerReady?"":"The AI writer is being set up. You can use a quick caption or copy the AI request now.";})();
+  (async()=>{try{const {data}=await sb.auth.getSession();const tok=data?.session?.access_token;if(!tok||data.session.user?.id!==owner)return;const r=await fetch(CAP_URL,{headers:{Authorization:"Bearer "+tok,apikey:SB_KEY},signal:AbortSignal.timeout(7000)});writerReady=r.ok&&(await r.json()).ready===true;}catch(e){}if(!d.open)return;gen.disabled=busy||talking||!writerReady;if(!busy&&out.hidden)status.textContent=writerReady?"":"The AI writer is being set up. You can use a quick caption or copy the AI request now.";})();
   gen.onclick=async()=>{
-    if(busy||talking||!writerReady)return;
+    if(busy||talking||!writerReady||me?.id!==owner)return;
     const input={format:fmt.value,goal:goal.value,platform:platform.value,intent:idea.value.trim()};
     busy=true;gen.disabled=true;mic.disabled=true;close.disabled=true;quick.disabled=true;prompt.disabled=true;fmt.disabled=goal.disabled=platform.disabled=idea.disabled=true;status.textContent="Dramatina is writing…";
     try {
@@ -5777,9 +5805,9 @@ function captionOpen(meta, draft={}){
       if(meta.shootId){try{const {data}=await sb.from("shoot_list").select("scene").eq("id",meta.shootId).maybeSingle();if(data?.scene)ctx+="\nScene description: "+String(data.scene).slice(0,1800);}catch(e){}}
       if(!d.open)return;
       const {data}=await sb.auth.getSession();const token=data?.session?.access_token;
-      if(!token){status.textContent="Please sign in again.";return;}
+      if(!token||data.session.user?.id!==owner||me?.id!==owner){status.textContent="Please sign in again.";return;}
       const result=await fetch(CAP_URL,{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token,apikey:SB_KEY},body:JSON.stringify({...input,title:meta.title||"My creation",context:ctx.slice(0,2400)}),signal:AbortSignal.timeout(30000)}).then(r=>r.json());
-      if(!d.open)return;
+      if(!d.open||me?.id!==owner)return;
       if(!result.ok){status.textContent=result.error||"The writer didn't finish. Try a quick caption instead.";return;}
       hook.value=result.hook;cap.value=[result.caption,result.cta,(result.hashtags||[]).join(" ")].filter(Boolean).join("\n\n");out.hidden=false;keepCap();status.textContent="Your caption is ready ✓ Edit anything before you copy.";gen.textContent="↻ Write another version";
     }catch(e){if(d.open)status.textContent="Couldn't reach the writer. Try a quick caption instead.";}

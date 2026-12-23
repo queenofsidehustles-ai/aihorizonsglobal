@@ -11,7 +11,7 @@ tests.push(["seed retained in every direction",()=>{const seed="Ann sipping coff
 tests.push(["new round changes actual vision",()=>{let a=cc.ideas({seed:"Coffee",turn:0}),b=cc.ideas({seed:"Coffee",turn:1});assert(b.every((x,i)=>x.vision!==a[i].vision))}]);
 tests.push(["empty plans rejected and bounded",()=>{assert.equal(cc.plan({vision:"  "}),null);assert.equal(cc.plan({title:"t".repeat(100),vision:"x".repeat(700)}).vision.length,600);assert.equal(cc.plan({title:"t".repeat(100),vision:"x"}).title.length,80)}]);
 tests.push(["fallback concepts no network or payment",()=>{const src=fs.readFileSync(path.join(root,"hq/create-content.js"),"utf8");assert(!/\b(fetch|mkRun|walSpend|createSignedUrl)\s*\(/.test(src))}]);
-tests.push(["new name in Home, rail and Create menu, old route retained",()=>{assert(html.includes('<b>Create Content</b>'));assert(html.includes('Create Content<small>Develop an original idea'));assert(html.includes('data-view="scenes"'));assert(html.includes('["scenes","✨","Create Content"'));assert(html.includes('src="create-content.js?v=3"'))}]);
+tests.push(["new name in Home, rail and Create menu, old route retained",()=>{assert(html.includes('<b>Create Content</b>'));assert(html.includes('Create Content<small>Develop an original idea'));assert(html.includes('data-view="scenes"'));assert(html.includes('["scenes","✨","Create Content"'));assert(html.includes('src="create-content.js?v=4"'))}]);
 class E{constructor(tag,cls,text){this.tag=tag;this.cls=cls;this.text=text||"";this.children=[];this.value="";this.attrs={};}append(...x){this.children.push(...x)}setAttribute(k,v){this.attrs[k]=v}focus(){this.focused=true}scrollIntoView(){}}
 function harness(api,generate){
   let tree=new E("root"),body=new E("body"), paid=0;
@@ -57,5 +57,27 @@ tests.push(["explicit confirmation is not a timed auto-start and never reaches s
  let requests=0,hold;const context={kieKeyGet:()=>"key",payFor:async()=>({who:"Ann",cents:2}),payHold:async p=>{hold=p;return false},mkCall:()=>{requests++;},mkId:()=>"id"};
  vm.createContext(context);vm.runInContext(html.slice(html.indexOf("async function mkRun("),html.indexOf("async function mkFind(")),context);
  assert.equal(await context.mkRun({mode:"scene",confirm:true}),null);assert.equal(hold.bulk,true);assert.equal(requests,0);
+}]);
+tests.push(["caption defaults follow member focus without requiring a prompt",()=>{assert.equal(cc.captionGoal("business"),"Promote or sell");assert.equal(cc.captionGoal("brands"),"Promote or sell");assert.equal(cc.captionGoal("page"),"Start a conversation");assert.equal(cc.captionGoal(""),"Entertain")}]);
+tests.push(["caption drafts isolated by account and media, and no unsaved keys",()=>{const m={shootId:"row",videoPath:"user/clip.mp4"};assert.notEqual(cc.captionKey("one",m,"Picture"),cc.captionKey("one",m,"Video clip"));assert.notEqual(cc.captionKey("one",m,"Picture"),cc.captionKey("two",m,"Picture"));assert.equal(cc.captionKey("",m,"Picture"),"");assert.equal(cc.captionKey("one",{},"Picture"),"");assert.equal(cc.captionKey("one",m,"Picture"),cc.captionKey("one",{shootId:"row"},"Picture"))}]);
+tests.push(["ready-to-post buttons use saved media and do not launch the writer automatically",()=>{
+ const calls=[],meta={id:"saved",title:"Coffee",picture_path:"p",video_path:"v"};const L={uid:"one",shoot_id:"saved",title:"Coffee",vision:"Coffee in Accra",focus:"business",motion:"Sip"};
+ const ctx={CREATE_CONTENT:cc,me:{id:"one"},el:(...a)=>new E(...a),captionOpen:(...a)=>calls.push(a),saveFile:()=>{},shootUrl:()=>{}};
+ vm.createContext(ctx);vm.runInContext(html.slice(html.indexOf("function ccPostActions("),html.indexOf("async function sbShowResult(")),ctx);
+ const p=ctx.ccPostActions(meta,L,"picture"),v=ctx.ccPostActions(meta,L,"video");assert.equal(calls.length,0);
+ p.children.find(x=>x.text==="Write my picture caption").onclick();v.children.find(x=>x.text==="Write my video caption").onclick();
+ assert.equal(calls[0][0].videoPath,"");assert.equal(calls[0][0].formats[0],"Picture");assert.equal(calls[0][0].shootId,"saved");assert.equal(calls[0][1].goal,"Promote or sell");assert.equal(calls[1][0].videoPath,"v");assert.equal(calls[1][0].formats[0],"Video clip");
+ ctx.me={id:"another"};p.children[1].onclick();assert.equal(calls.length,2);
+}]);
+tests.push(["caption modal separates picture and video drafts and hides video posting for picture",async()=>{
+ class D extends E{constructor(...a){super(...a);this.style={};this.dataset={};this.textContent=this.text;this.open=false}replaceChildren(...x){this.children=x}showModal(){this.open=true}close(){this.open=false}remove(){}}
+ const store=new Map(),body=new D("body"),requests=[];
+ const meta={title:"Coffee",shootId:"s",videoPath:"u/v.mp4",formats:["Video clip","Picture"]};
+ const context={CREATE_CONTENT:cc,me:{id:"u"},window:{},SB_URL:"https://test.invalid",SB_KEY:"anon",AbortSignal,el:(...a)=>new D(...a),$:()=>null,document:{body},localStorage:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v)},sb:{auth:{getSession:async()=>({data:{session:{access_token:"t",user:{id:"u"}}}})}},fetch:async(url,opts)=>{requests.push(opts.method||"GET");return{ok:true,json:async()=>({ready:false})}},postBox:host=>host.append(new D("post","", "video post tools")),copyText:()=>{}};
+ vm.createContext(context);vm.runInContext(html.slice(html.indexOf("const CAP_GOALS="),html.indexOf("/* 📲 Post it:")),context);
+ store.set("dc_cap_"+meta.videoPath,JSON.stringify({hook:"Old video hook",caption:"Old video caption"}));
+ context.captionOpen(meta);await new Promise(r=>setImmediate(r));const d=body.children[0],flat=n=>[n,...n.children.filter(x=>x instanceof D).flatMap(flat)],all=()=>flat(d);const fmt=all().find(x=>x.tag==="select");const hook=()=>all().filter(x=>x.tag==="textarea")[1];const cap=()=>all().filter(x=>x.tag==="textarea")[2];
+ assert.equal(hook().value,"Old video hook");assert(all().some(x=>x.text==="video post tools"));fmt.value="Picture";fmt.onchange();assert.equal(hook().value,"");assert(!all().some(x=>x.text==="video post tools"));hook().value="Picture hook";cap().value="Picture caption";cap().oninput();
+ fmt.value="Video clip";fmt.onchange();assert.equal(hook().value,"Old video hook");assert(all().some(x=>x.text==="video post tools"));fmt.value="Picture";fmt.onchange();assert.equal(hook().value,"Picture hook");assert.equal(cap().value,"Picture caption");assert.deepEqual(requests,["GET"]);
 }]);
 (async()=>{for(const [name,fn] of tests)await test(name,fn);console.log(passed+" Create Content checks passed");})().catch(e=>{console.error(e);process.exitCode=1});
