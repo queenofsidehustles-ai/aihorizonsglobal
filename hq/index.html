@@ -5644,7 +5644,11 @@ function pvIdeas(d){
 // Shoes and clothes are always worn, never held, even if "Hold it" was picked. Things for shoes or clothes (a shoe rack, a steamer) are not worn.
 const PV_WORN=/\b(boots?|shoes?|heels|sneakers?|sandals?|clogs?|slippers?|loafers?|dress(?:es)?|gown|jeans|trousers|leggings|skirt|jumpsuit|romper|hoodie|sweatshirt|sweatpants|blouse|bodysuit|cardigan|swimsuit|bikini|blazer|jacket|coat|kaftan|dashiki)\b/i;
 const PV_NOT_WORN=/\b(rack|trays?|organi[sz]er|cleaner|polish|steamer|hangers?|storage|box(?:es)?|spray|laces|insoles?|brush|iron|bag|hooks?|pattern|kit)\b/i;
-function pvWorn(d){const t=d.pname||"";return !!d.wear||PV_WORN.test(t)&&!PV_NOT_WORN.test(t);}
+// Bags get a Try-on too, carried the way they are made to be carried. Bags for other things (a trash bag, a shoe bag) don't.
+const PV_BAG=/\b(bags?|handbags?|purses?|totes?|clutch|backpacks?|crossbody|satchel|hobo|duffel)\b/i;
+const PV_NOT_BAG=/\b(trash|garbage|bin|sleeping|tea|punching|bean|zip ?lock|ziploc|storage|gift|goodie|paper|plastic|vacuum|laundry|shoe|garment|dress|freezer|treat|organi[sz]er|insert|charm|hooks?|hangers?|holder|sealer|clips?|pattern)\b/i;
+function pvCarry(d){const t=d.pname||"";return PV_BAG.test(t)&&!PV_NOT_BAG.test(t);}
+function pvWorn(d){const t=d.pname||"";return !!d.wear||pvCarry(d)||PV_WORN.test(t)&&!PV_NOT_WORN.test(t);}
 function pvSuggestedFormat(text){
   const t=String(text||"");
   if(/\b(no (talking|dialogue|speech|voice[ -]?over)|without (talking|dialogue|speech|voice[ -]?over)|silent|no words|just show(?: my| the)? product)\b/i.test(t)) return {kind:"shots",silent:true};
@@ -5659,7 +5663,7 @@ function pvRecommendedFormat(d){
   const explicit=pvSuggestedFormat(vision);
   if(explicit)return explicit;
   // Something she wears, and an idea about seeing it on: the Try-on reel, no talking.
-  if(d.wear&&/\b(try(?:ing)?[ -]?on|(?:mirror|outfit|fit) check|full look|show (?:off )?(?:the |this |my )?(?:look|outfit|fit))\b/i.test(vision)&&!/\b(talks?|talking|says?|speaks|tells?|explains?|voice[ -]?over|script)\b/i.test(vision))return {kind:"shots",silent:true};
+  if((d.wear||pvCarry(d))&&/\b(try(?:ing)?[ -]?on|(?:mirror|outfit|fit) check|full look|show (?:off )?(?:the |this |my )?(?:look|outfit|fit))\b/i.test(vision)&&!/\b(talks?|talking|says?|speaks|tells?|explains?|voice[ -]?over|script)\b/i.test(vision))return {kind:"shots",silent:true};
   if(/\b(demo\w*|routine|review|show how|close[ -]?up|getting.ready|unbox\w*|try.on|show the|show its|show it)\b/i.test(vision))return {kind:"show"};
   return {kind:"one"};
 }
@@ -5927,8 +5931,8 @@ function ugcTalkDraw(box,ugc){
   };
   const picPrice=()=>{const q=pvShowQuote([pvPicPart(d)],walPays()?wal.prices:null);return q.estimate?q.estimate+" credits":payMoney(q.cents);};
   const hbName=()=>heroRun().jobs.hero?"Check picture progress · free":d.hero?"↻ Make a new picture · "+picPrice():"✨ Make the picture · "+picPrice(), hb=el("button","btn",hbName()); hb.type="button"; const hout=el("div"); hout.id="ugcHero";
-  const worn=pvWorn(ugc), heroSend=async()=>({ product_id:d.pid, ...(worn?{ wear:true, ...(d.brand?{ brand_deal:true }:{}) }:{}) });
-  const heroScene=()=>(P.place?"SCENE: "+P.place+"\n":"")+"ACTION: "+P.hero+(worn?"\nThe product is WORN, never held. Hands are free.":"\nPRODUCT HOLD: "+(P.hold||"held naturally at chest height, label toward the camera"))+"\nFraming for a talking video: facing the camera, "+(worn&&pvTryOn(d).low?"the whole body from head to toe so the product shows":"waist or chest up")+", centered, room above the head, nothing blocking the mouth.";
+  const worn=pvWorn(ugc), heroSend=async()=>({ product_id:d.pid, ...(worn?{ wear:true, ...(pvCarry(d)?{ carry:true }:{}), ...(d.brand?{ brand_deal:true }:{}) }:{}) });
+  const heroScene=()=>(P.place?"SCENE: "+P.place+"\n":"")+"ACTION: "+P.hero+(pvCarry(d)?"\nThe bag is carried by its handles or strap, on the arm or shoulder, and is fully in the frame.":worn?"\nThe product is WORN, never held. Hands are free.":"\nPRODUCT HOLD: "+(P.hold||"held naturally at chest height, label toward the camera"))+"\nFraming for a talking video: facing the camera, "+(worn&&pvTryOn(d).low?"the whole body from head to toe so the product shows":"waist or chest up")+", centered, room above the head, nothing blocking the mouth.";
   const heroMake=async(f,button)=>{
     if(!pvCurrentDraft(d)||d.busy||d.planStale||pvShowActive.has(d.key)||!star?.sheet_path)return;
     const r=heroRun(), active=()=>pvCurrentDraft(d)&&d.plan===P&&!d.planStale&&d.owner===me?.id&&scWho?.id===star.id&&d.heroRun===r;
@@ -6114,7 +6118,7 @@ async function pvPicCheck(d,r,slot,say){
   const ids=pvAccountIds(d);if(!ids)return {skipped:true};
   say("Comparing it with your product photo…");
   try{
-    const x=await mkCall({action:"pv_check",...ids,signature:r.signature,slot,worn:pvWorn(d),close:slot!=="hero"&&!(d.plan?.silent&&slot==="picture1")});
+    const x=await mkCall({action:"pv_check",...ids,signature:r.signature,slot,worn:pvWorn(d),carry:pvCarry(d),close:slot!=="hero"&&!(d.plan?.silent&&slot==="picture1")});
     if(x?.ok&&typeof x.match==="boolean")return {match:x.match,sure:x.sure===true,note:String(x.note||""),remade:!!x.remade,remake:!!x.remake};
   }catch{}
   return {skipped:true};
@@ -6221,7 +6225,7 @@ function pvShowControls(host,d,star,makeTake,heroSend){
         if(x?.shoot_id){d.shows[i]={shoot_id:x.shoot_id,url:x.url};saveProductDraft(d);}
       }
       if(kind==="show"&&d.shows.some(g=>!g?.shoot_id)){fs.textContent="Some saved close-ups need to be restored. Check progress before finishing.";return;}
-      const bodies=kind!=="show"?takes:[take,...d.shows.map((g,i)=>({mode:"move",shoot_id:g.shoot_id,character_id:star.id,title:"Talk + show · close-up "+(i+1),engine:"lite",seconds:5,motion:P.shows[i].action,pv_shot:"close",wear:pvWorn(d),face_refs:false,free_end:true}))];
+      const bodies=kind!=="show"?takes:[take,...d.shows.map((g,i)=>({mode:"move",shoot_id:g.shoot_id,character_id:star.id,title:"Talk + show · close-up "+(i+1),engine:"lite",seconds:5,motion:P.shows[i].action,pv_shot:"close",wear:pvWorn(d),carry:pvCarry(d),face_refs:false,free_end:true}))];
       // The clips film at the same time. Each one keeps its own record, so one failure never touches the others.
       if(!checking&&!finish)say(count===1?"Filming… about 3 to 5 minutes. You can leave: tap Check progress when you're back.":"Filming your clips… about 3 to 6 minutes. You can leave: tap Check progress when you're back.");
       const results=await Promise.all(bodies.map((b,i)=>runSlot("clip"+i,b))), got=results.map(q=>q?.url), missing=got.filter(u=>!u).length;
@@ -6246,7 +6250,7 @@ const PV_TRYON=[
     move:"{she} turns the front foot slightly outward to show the side, then brings it back",style:"Bare legs with a short skirt or dress, or slim pants tucked inside tall boots, so nothing covers the product."},
   {re:/\b(hats?|caps?|beanie|sunglasses|glasses|headband|scarf)\b/i,close:"The product fills the frame where it is worn.",move:"{she} tips {her} head down a little, then back up",style:"Simple clothes and hair that leave the product clear."},
   {re:/\b(necklace|earrings?|bracelet|bangles?|ring|rings|anklet|watch|jewelry)\b/i,close:"The product fills the frame where it is worn on the body.",move:"a very small, slow turn so the piece catches the light, then back",style:"Plain clothes and no other jewelry nearby."},
-  {re:/\b(bags?|purse|tote|handbag|clutch|backpack|crossbody)\b/i,close:"The bag is worn on {her} shoulder or arm. The frame runs from the shoulder to the hip, with the whole bag in it.",move:"{her} fingertips brush once along the edge of the bag",style:"A simple outfit in plain colors."},
+  {re:/\b(bags?|handbags?|purses?|totes?|clutch|backpacks?|crossbody|satchel|hobo|duffel)\b/i,close:"The whole bag fills the frame, carried by its handles or strap, with only the hand, forearm and a little of the outfit around it. The head, legs and feet are outside the frame.",move:"the bag sways very slightly on {her} arm, then settles",style:"A simple outfit in plain colors that lets the bag stand out."},
   {re:/\b(jeans|pants|trousers|leggings|skirt|shorts|joggers|sweatpants)\b/i,low:true,close:"The frame runs from mid-thigh to the ankle only, showing the side seam, the fabric and the hem. The waist, hands and head are outside the frame.",move:"{she} bends one knee slightly, then straightens it",style:"A plain fitted top tucked in, so the whole product shows."},
   {re:/\b(tops?|shirt|tee|t-shirt|blouse|hoodie|sweatshirt|sweater|cardigan|jacket|blazer|coat|corset|tank)\b/i,close:"The frame runs from the collarbone to the ribs only, filled by the shoulder, sleeve and front detail of the product. The face, hips and legs are outside the frame.",move:"{she} turns one shoulder slightly toward the camera, then back",style:"Plain bottoms that don't compete with it."},
   {re:/./,low:true,close:"The frame runs from the ribs to the top of the hips only, filled by the waist of the product: its fabric, stitching and any tie, button or seam there. The head, shoulders, knees and feet are outside the frame.",move:"{her} hand smooths the fabric at {her} side once",style:"Simple shoes and little or no jewelry."} ];
@@ -6260,7 +6264,7 @@ function pvSilentSpecs(d){
   const p=d.plan, look=String(p.look||"").slice(0,300), idea=String(d.vision||"").replace(/\s+/g," ").trim().slice(0,400);
   const exact="Match the real product photo exactly: the same kind of item, height or length, color, material, shape, label, pattern and its true size next to the avatar. No similar products, no second one, no added text. ";
   if(pvWorn(d)){
-    const t=pvTryOn(d), wears="The avatar WEARS the product on the correct body part, never holds it. "+t.style+" ";
+    const t=pvTryOn(d), wears=(pvCarry(d)?"The avatar CARRIES the bag naturally by its handles or strap, on the arm, in one hand or on the shoulder. ":"The avatar WEARS the product on the correct body part, never holds it. ")+t.style+" ";
     return [
       {title:"Close-up",picture:"TIGHT CLOSE-UP, not a full-body picture. "+t.close+"\n"+exact+wears+"The product fills most of the frame, sharp, with the texture easy to see. No face in the picture.",motion:t.move},
       {title:"Full look",picture:exact+wears+(look?"The rest of the look: "+look+". ":"")+(idea?"Her idea, for the clothes and mood only (the rules here come first): "+idea+" ":"")+"FRAMING: the full look, head to toe, standing relaxed and facing the camera, feet and hands in frame. The whole product is easy to see and nothing covers it.",motion:t.turn}
@@ -6396,7 +6400,7 @@ function pvSilentDraw(box,d){
       }
       const existing=stage==="check";
       // The wide picture first. The close-up is then made from it, so the clothes, place and light match across the cut.
-      const send={product_id:d.pid,...(worn?{wear:true,...(d.brand?{brand_deal:true}:{})}:{})};
+      const send={product_id:d.pid,...(worn?{wear:true,...(pvCarry(d)?{carry:true}:{}),...(d.brand?{brand_deal:true}:{})}:{})};
       if(!existing&&stage==="pictures"){await pvReadProduct(d,say);readsDraw();}
       for(const i of [1,0]){
         const slot="picture"+i;if(existing&&!r.jobs[slot]||!existing&&stage!=="pictures"||r.jobs[slot]?.state==="done"&&d.shows[i]?.url)continue;
@@ -6407,7 +6411,7 @@ function pvSilentDraw(box,d){
         for(let i=0;i<2;i++){
           const slot="clip"+i;if(existing&&!r.jobs[slot]||r.jobs[slot]?.state==="done")continue;
           if(!existing&&!d.shows[i]?.shoot_id){say("Reload your saved pictures first.");return;}
-          const x=await pvShowJob(d,r,slot,{mode:"move",character_id:star.id,shoot_id:d.shows[i]?.shoot_id,title:"Product reel · "+specs[i].title,engine:"lite",seconds:5,motion:specs[i].motion,pv_shot:i?"full":"close",wear:worn,face_refs:false,quiet:true},say,still,!existing);
+          const x=await pvShowJob(d,r,slot,{mode:"move",character_id:star.id,shoot_id:d.shows[i]?.shoot_id,title:"Product reel · "+specs[i].title,engine:"lite",seconds:5,motion:specs[i].motion,pv_shot:i?"full":"close",wear:worn,carry:pvCarry(d),face_refs:false,quiet:true},say,still,!existing);
           if(!x?.url&&!existing){sayFailure();return;}
         }
       }

@@ -350,7 +350,7 @@ Deno.serve(async (req) => {
     if(!j.data?.result_path||!p.data?.image_path)return out({ok:true,skipped:true});
     const [pic,real]=await Promise.all([signed("scene-pictures",j.data.result_path,900),signed("scene-pictures",p.data.image_path,900)]);
     if(!pic||!real)return out({ok:true,skipped:true});
-    const r=await productCheck(CK,real,pic,{worn:a.worn===true,close:a.close===true,title:String(p.data.title||"")});
+    const r=await productCheck(CK,real,pic,{worn:a.worn===true,carry:a.carry===true,close:a.close===true,title:String(p.data.title||"")});
     if(!r.ok)return out({ok:true,skipped:true});
     const {error:ue}=await db.from("studio_ai_usage").insert({user_id:uid,kind:"pv_check",tokens_in:r.usage?.input_tokens||0,tokens_out:r.usage?.output_tokens||0});
     if(ue)console.log("pv_check usage",ue.message); // only for the cost report, but never lost silently again
@@ -985,7 +985,7 @@ ${JSON.stringify(PICKS)}`}`;
       // which is what pulled product close-ups up to the face. First and last frame are both the approved picture.
       if (pvJob && !veo && !talk && !kid && (a.pv_shot === "close" || a.pv_shot === "full")) {
         const loop = a.free_end !== true;
-        prompt = productClip({ shot: a.pv_shot, move: clip(a.motion, 260) || "the light moves softly across the product", man: isMan(c.lock), worn: a.wear === true, face: a.pv_shot === "full" && !noChar ? faceWords(c.lock) : "", loop });
+        prompt = productClip({ shot: a.pv_shot, move: clip(a.motion, 260) || "the light moves softly across the product", man: isMan(c.lock), worn: a.wear === true, carry: a.carry === true, face: a.pv_shot === "full" && !noChar ? faceWords(c.lock) : "", loop });
         input = { prompt, first_frame_url: u, ...(loop ? { last_frame_url: u } : {}), aspect_ratio: "9:16", resolution: "720p", duration: secs, generate_audio: false };
       }
       job.shoot_id = shoot.id; job.title = shoot.title; job.source_path = shoot.picture_path; job.changes = clip(a.motion, 600) || null; job.category = veo ? "veo" : talk ? "seedance_sound" : "lite";
@@ -1152,10 +1152,10 @@ ${JSON.stringify(PICKS)}`}`;
         : kid ? kidScene(c, scene, !!f)
         : `${refLock(c, !!f)}\n\nSCENE: ${scene}. Fill in natural, believable details (setting, light, pose, expression) that fit this scene.${model === GPT_MODEL ? `\n\nThe attached pictures of ${c.name} are the truth. If the written description disagrees with them (face shape, skin tone, age, hair), follow the pictures.` : ""}${fixWords ? "" : `\n\n${finishWords(look.fin, c.name, pron(c).his, isMan(c.lock), false)}`}${prod ? "\n\nTHE PRODUCT: the last attached picture is the real product. Show this exact product: same shape, colors, label, logo and packaging. Do not change, redesign or invent the product or the words on it. Show exactly ONE of it, in her hand or hands: never a second copy anywhere in the picture. The only words in the picture are the ones printed on the real product: no captions, titles, stickers, TikTok-style text boxes or overlays, even if the scene mentions TikTok or a review." : ""}\n\n${await avoidText()}`;
       if (matched) prompt += sameMoment;
-      if (pvWorn) prompt += wornProduct(c.name, a.brand_deal === true);
+      if (pvWorn) prompt += wornProduct(c.name, a.brand_deal === true, a.carry === true);
       else if (outfit) prompt += `\n\nTHE OUTFIT: the LAST attached picture shows clothes ${c.name} should wear. Dress ${c.name} in exactly this outfit: same pieces, style, colors, pattern, fabric and fit, and the same shoes and accessories if they show. Use that picture ONLY for the clothes. Never copy the face, hair, skin, body or identity of anyone in it, and never copy its background or pose. ${c.name}'s face and body come only from ${c.name}'s own pictures. Leave out any logos, brand names, text or watermarks from it.`;
       // With a fix, the picture being fixed is last, so the product or outfit picture is the one before it.
-      if (fixOf && (prod || outfit)) prompt = prompt.replace("the last attached picture is the real product", "the second-to-last attached picture is the real product").replace("THE OUTFIT: the LAST attached picture", "THE OUTFIT: the second-to-last attached picture").replace("THE PRODUCT, WORN: the LAST attached picture", "THE PRODUCT, WORN: the second-to-last attached picture");
+      if (fixOf && (prod || outfit)) prompt = prompt.replace("the last attached picture is the real product", "the second-to-last attached picture is the real product").replace("THE OUTFIT: the LAST attached picture", "THE OUTFIT: the second-to-last attached picture").replace("THE PRODUCT, WORN: the LAST attached picture", "THE PRODUCT, WORN: the second-to-last attached picture").replace("THE PRODUCT, CARRIED: the LAST attached picture", "THE PRODUCT, CARRIED: the second-to-last attached picture");
       // Brand deal (Dec 20 2026): a paid brand deal may show the brand's own logo from their outfit photo. Off by default (TikTok Shop).
       if (outfit && a.brand_deal === true) prompt = prompt.replace("Leave out any logos, brand names, text or watermarks from it.", "This is a paid brand deal: keep the brand's own logo exactly as it appears on these clothes. No other brands, text or watermarks.");
       prompt += fixOf + twinNote;

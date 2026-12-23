@@ -57,6 +57,8 @@ T.make_jobs.at(-1).status="failed"; T.make_jobs.at(-1).error="It didn't work"; r
 kieDown=true; r=await call(pic({product_account:acct("picture1"),remake_of:a.job_id})); assert.ok(r.error); assert.equal(s.job_id,a.job_id); assert.equal(s.state,"done"); kieDown=false; pass("a remake the maker refuses also gives the first picture back");
 
 r=await call(pic({product_account:acct("picture0"),match_shoot:W})); t=tasks.at(-1); assert.deepEqual(t.input.input_urls.slice(-2),["https://files.test/scene-pictures/wide-picture","https://files.test/scene-pictures/real-boots"]); assert.match(t.input.prompt,/THE SAME MOMENT/); assert.match(t.input.prompt,/Do NOT copy its framing/); pass("close-up is made from the full look, with the real product last");
+r=await call(pic({carry:true,product_account:acct("picture1","bag")})); t=tasks.at(-1); assert.match(t.model,/gpt-image/); assert.match(t.input.prompt,/THE PRODUCT, CARRIED/); assert.doesNotMatch(t.input.prompt,/never held, carried/); pass("a bag is carried by its handles or strap");
+T.make_jobs.forEach(x=>{x.status="done";});
 r=await call(pic({wear:false,product_account:acct("hero","h")})); t=tasks.at(-1); assert.match(t.model,/nano-banana-edit/); assert.match(t.input.prompt,/THE PRODUCT: the last attached/); assert.ok(t.input.prompt.length<5000,"held prompt fits: "+t.input.prompt.length); assert.match(t.input.prompt,/PRODUCT DETAILS TO KEEP/); assert.equal(holds.at(-1).p_amount,4); pass("held product: everyday engine, whole prompt fits");
 T.make_jobs.forEach(x=>{x.status="done";});
 
