@@ -800,7 +800,7 @@ details.rd-step>summary,details.rd-more>summary{cursor:pointer;min-height:44px;d
     <div class="navlbl dc">Create</div>
     <a href="#cast" data-view="cast" data-views="cast builder" class="dcnav"><span class="ic">🎭</span>My cast</a>
     <a href="#ready" data-view="ready" class="dcnav"><span class="ic">✨</span>Tap &amp; Go videos</a>
-    <a href="#scenes" data-view="scenes" data-views="drops scenes" class="dcnav"><span class="ic">📸</span>Make pictures</a>
+    <a href="#scenes" data-view="scenes" data-views="drops scenes" class="dcnav"><span class="ic">✨</span>Create Content</a>
     <a href="#creations" data-view="creations" data-views="creations series" class="dcnav"><span class="ic">🎬</span>My creations</a>
     <a href="#story" data-view="story" class="dcnav"><span class="ic">📖</span>Story Room</a>
     <div class="navlbl dc">Ideas &amp; products</div>
@@ -876,7 +876,7 @@ details.rd-step>summary,details.rd-more>summary{cursor:pointer;min-height:44px;d
           <a class="door dc" id="tileAvatar" href="#builder"><img src="media/home/avatar.jpg" alt="" width="480" height="560"><b>Create an Avatar</b><span>Tap the look you want, or bring in one you already have.</span></a>
           <a class="door dc" href="#ready"><img src="media/home/tapgo.jpg" alt="" width="480" height="560"><b>Tap &amp; Go</b><span>Pick a ready-made moment. The outfit, place and action are already written.</span></a>
           <button type="button" class="door dc" data-product-studio><img src="media/home/product.jpg" alt="" width="420" height="490"><b>Product Video</b><span>Show, use or talk about something you sell or review.</span></button>
-          <a class="door dc" href="#scenes"><img src="media/home/pictures.jpg" alt="" width="480" height="560"><b>Make Pictures</b><span>Choose a place and see your avatar in it.</span></a>
+          <a class="door dc" href="#scenes"><img src="media/home/pictures.jpg" alt="" width="480" height="560"><b>Create Content</b><span>Bring your idea to life, or explore creative suggestions.</span></a>
         </div>
         <details id="homeMore"><summary>More ways to create</summary>
         <div class="hm-list">
@@ -2020,6 +2020,7 @@ body.lite .cb .tiny{font-size:13px}
 <div class="toast" id="toast" hidden role="status"></div>
 
 <script src="home-next.js?v=20261222home4"></script>
+<script src="create-content.js?v=9"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
 <script>
 // Members' addresses use the live database. Any other address is the test site and uses its own separate test database.
@@ -2317,7 +2318,7 @@ window.addEventListener("hashchange", () => { if(me) route(); });
 // ---------- Classroom (lessons in modules; progress saved on this device) ----------
 const CR_LESSONS = [{"t": "Get your 2 keys", "d": "Watch when the studio asks for your picture key from kie.ai. The Google voice key is only needed for character voices. You can try eligible free pictures first.", "len": "4:07"}, {"t": "Make your character", "d": "Start in My cast. Build her part A to G, make her picture, then her sheet.", "len": "3:15"}, {"t": "Make pictures with Scene Drops", "d": "Pick who it is for, pick a look, tap Make it here. Or use More ideas or type your own.", "len": "2:09"}, {"t": "Make it move", "d": "Turn any picture into a clip: pick what she does and what she says, then tap.", "len": "1:55"}, {"t": "TikTok Shop product videos", "d": "Open Trends, pick a product, tap Make a video. Add a clear product photo, then make it move.", "len": "2:33"}, {"t": "Story Room: plan your series", "d": "Tap your choices, pick who plays them, and the studio writes your whole series. About 30 seconds.", "len": "3:36"}, {"t": "Build your cast", "d": "Make your whole cast in one tap, or one at a time. Lock every face, and give everyone a voice.", "len": "3:03"}, {"t": "Storyboard and lock your locations", "d": "Plan every episode, build your sets so every room stays the same, then make and check every scene picture.", "len": "3:20"}, {"t": "Make it move, with voices", "d": "Story Panels (free) or Film it here. Locked voices, Fix this clip, Join my episode, then download.", "len": "4:24"}, {"t": "Connect Dream Cast to ChatGPT", "d": "Optional. A one-time setup, one tap at a time. Only if you want to use ChatGPT.", "len": "1:23"}, {"t": "Director Mode setup, one time", "d": "Optional. Set up Claude to film your episodes. Needs a paid Claude plan.", "len": "4:46"}, {"t": "Director Mode: let Claude film it", "d": "Optional. Claude films your episode while you sip your tea.", "len": "1:47"}, {"t": "The ChatGPT way, start to finish", "d": "Optional. Do almost everything inside ChatGPT, no kie.ai key.", "len": "1:59"}, {"t": "Getting started in your Studio", "d": "Sign in, your guide, Dramatina, the menu, credits and prices, and where to get help.", "len": "2:12"}, {"t": "Make your first character", "d": "My cast, parts A to G, Create, Lock her in, her first picture and her character sheet. Plus the free ChatGPT way.", "len": "2:26"}, {"t": "Your first Tap & Go video", "d": "Pick who stars, pick a video, see the look first, then Film it. No writing.", "len": "1:42"}];
 // The lesson videos were filmed before My cast. These notes say what moved, until a lesson is filmed again.
-const CR_NEW = {"2": "Try her on is now ✨ Create, right under the character card. Pick Woman or Man at the top, next to the name. One tap shows the price, then makes the picture.", "3": "Looks and Ready-Made Scenes are now part of ✨ Tap & Go videos. Every scene is there, ready to star in. Build a scene is still under 📸 Make pictures.", "10": "The connect box moved: tap 🔌 Connect ChatGPT & Claude in the menu, then tap ChatGPT.", "13": "Character sheets are now in My cast: tap her name, then Download sheet. The connect box is now under 🔌 Connect ChatGPT & Claude in the menu."};
+const CR_NEW = {"2": "Try her on is now ✨ Create, right under the character card. Pick Woman or Man at the top, next to the name. One tap shows the price, then makes the picture.", "3": "Looks and Ready-Made Scenes are now part of ✨ Tap & Go videos. Every scene is there, ready to star in. Build a scene is now under ✨ Create Content.", "10": "The connect box moved: tap 🔌 Connect ChatGPT & Claude in the menu, then tap ChatGPT.", "13": "Character sheets are now in My cast: tap her name, then Download sheet. The connect box is now under 🔌 Connect ChatGPT & Claude in the menu."};
 const CR_VER = {1:"20261214",2:"20261214",3:"20261214",4:"20261214",5:"20261214",6:"20261214b",7:"20261214b",8:"20261214b",9:"20261214b",10:"20261214b",13:"20261214b"}; // bump when a lesson video is re-made, so phones load the new one
 // Dec 20 2026: the new step-by-step videos come first. The older modules are locked until their videos are re-made.
 const CR_MODS = [{t:"Start here",ids:[14,15,16],img:"media/dream-cast-module-new.jpg"},{t:"Get started",ids:[1,2],img:"media/dream-cast-module-1.jpg",locked:true},{t:"Pictures and clips",ids:[3,4,5],img:"media/dream-cast-module-2.jpg",locked:true},{t:"Make your series",ids:[6,7,8,9],img:"media/dream-cast-module-3.jpg",locked:true},{t:"Director Mode",ids:[11,12],opt:true,img:"media/dream-cast-module-4.jpg",locked:true},{t:"The ChatGPT way",ids:[10,13],opt:true,img:"media/dream-cast-module-5.jpg",locked:true}];
@@ -2384,12 +2385,14 @@ function payHold(o){
     const ov=el("div","pay-ov"), box=el("div","pay-box"); box.setAttribute("role","dialog"); box.setAttribute("aria-modal","true"); box.setAttribute("aria-labelledby","payT"); ov.append(box);
     const t=el("h2",null,o.title||(ask?"Check the total first":"Starting in "+PAY_SECS+"…")); t.id="payT"; box.append(t);
     const row=(k,v,id)=>{ const r=el("div","pay-row"), b=el("span",null,v); if(id) b.id=id; r.append(el("b",null,k),b); box.append(r); };
-    if(o.who) row("Who",o.who,"payWho"); row("What",o.what,"payWhat"); row(o.bulk?"Total":"Cost",price+(o.free||walPays()?"":" · your kie.ai account"),"payCost");
+    if(o.who) row("Who",o.who,"payWho"); row("What",o.what,"payWhat"); row(o.reserve?"Estimated charge":o.bulk?"Total":"Cost",price+(o.free||walPays()?"":" · your kie.ai account"),"payCost");
+    if(o.reserve) row("Temporarily reserved",walFmt(o.reserve)+" credits","payReserve");
     // Paying with credits (Dec 20): show her balance and what's left after this, so nothing feels like it was taken.
     if(walPays() && !o.free && typeof wal==="object" && typeof wal.balance==="number"){ const br=el("div","pay-row"), bv=el("span",null,walFmt(wal.balance)+" credits"); bv.id="payBal"; br.append(el("b",null,"You have"),bv); box.append(br);
       setTimeout(()=>{ try{ const c=$("payCost"); const m=c&&/([\d,]+)\s*credit/.exec(c.textContent); if(!m||!bv.isConnected) return; const need=Number(m[1].replace(/,/g,"")), left=wal.balance-need;
         bv.textContent=walFmt(wal.balance)+" credits · about "+walFmt(Math.max(0,left))+" left after"+(left<0?"":"");
-        if(left<0){ const w=el("p","pay-note","That's more than you have right now. Pick a pack first, and your choices here stay as they are."); w.id="payShort"; bv.parentNode.after(w); } }catch(e){} },30); }
+        if(!o.reserve&&left<0){ const w=el("p","pay-note","That's more than you have right now. Pick a pack first, and your choices here stay as they are."); w.id="payShort"; bv.parentNode.after(w); } }catch(e){} },30); }
+    if(o.reserve) box.append(el("p","pay-note","The studio temporarily sets aside "+walFmt(o.reserve)+" credits in case the cost varies. Unused credits come back when it finishes. You will need at least "+walFmt(o.reserve)+" credits to start."));
     if(o.note) box.append(el("p","pay-note",o.note));
     let ok=null; if(o.ack){ const l=el("label","pay-ack"); ok=el("input"); ok.type="checkbox"; ok.id="payAck"; l.append(ok,el("span",null,o.ack)); box.append(l); }
     const bar=el("div","pay-bar"), fill=el("i"); bar.append(fill); if(!ask) box.append(bar);
@@ -2400,8 +2403,10 @@ function payHold(o){
     const end=(v,quiet)=>{ if(over) return; over=true; clearInterval(timer); document.removeEventListener("keydown",key,true); ov.remove(); payOpen=false; if(back&&back.isConnected&&back.focus) back.focus({preventScroll:true}); if(!v&&!quiet) toast("Canceled ✓ Nothing was spent."); done(v); };
     const key=e=>{ if(e.key==="Escape"){ e.preventDefault(); e.stopPropagation(); end(false); } else if(e.key==="Tab"){ const F=[ok,no,go].filter(b=>b&&!b.disabled); e.preventDefault(); e.stopPropagation(); F[(F.indexOf(document.activeElement)+(e.shiftKey?-1:1)+F.length)%F.length].focus(); } };
     document.addEventListener("keydown",key,true);
-    no.onclick=()=>end(false); go.onclick=()=>{ if(Date.now()-born<600) return; end(true); }; // the second half of a double tap doesn't count as yes
-    if(ok){ go.disabled=true; ok.onchange=()=>{ go.disabled=!ok.checked; }; }
+    const shortReserve=!!o.reserve&&wal.balance<o.reserve;
+    no.onclick=()=>end(false); go.onclick=()=>{ if(shortReserve||Date.now()-born<600) return; end(true); }; // the second half of a double tap doesn't count as yes
+    if(ok){ go.disabled=true; ok.onchange=()=>{ go.disabled=shortReserve||!ok.checked; }; }
+    if(shortReserve){go.disabled=true;box.append(el("p","pay-note","Not enough credits for the temporary reserve. Cancel to keep your choices."));}
     document.body.append(ov); (ok||no).focus({preventScroll:true});
     if(!ask){ let ms=PAY_SECS*1000, at=Date.now(); timer=setInterval(()=>{ const now=Date.now(); if(!document.hidden) ms-=Math.min(now-at,500); at=now; // looking at another tab or a locked phone: the clock waits for her
       t.textContent="Starting in "+Math.max(1,Math.ceil(ms/1000))+"…"; fill.style.width=Math.max(0,100-ms/PAY_SECS/10)+"%"; if(ms<=0) end(true); },100); }
@@ -2417,8 +2422,9 @@ async function payFor(b){
   const what={ try_on:"Make a first picture", change:"Change the picture: "+q(b.changes), sheet:"Make the character sheet", scene:(b.fix?"Fix the picture: "+q(b.fix):"Make a picture"+(title?": "+q(title):"")), move:"Make a "+secs+"-second clip"+(title?" from: "+q(title):""), outfit:"Try on an outfit", ready:"Film the video"+(title?": "+q(title):"") }[b.mode]||"Make a picture";
   const cents=b.cents||(b.mode==="move"?(b.engine==="veo"?15:Math.round(secs*4.1)):b.mode==="ready"?62:b.mode==="outfit"?2:gpt?ENG.gpt.cents:ENG.budget.cents);
   const cc = walPays() && b.character_id && ["try_on","change","sheet"].includes(b.mode) ? await walCharFor(b) : null;
+  const quote=b.confirm&&walPays()&&wal.prices?(b.mode==="move"?(b.engine==="veo"?wal.prices.veo:wal.prices.per_second?.[secs]):wal.prices[gpt?"gpt":"budget"]):null;
   const what2 = cc && cc.pack && b.mode==="try_on" ? "Set up your character (one time). The face is saved for every picture and video after this." : what;
-  return { who:who||(b.product_only?"No character, just the product":"Your character"), what:what2, cents, ...(b.mode==="move"&&b.engine==="veo"?{ price:"about 15¢, sometimes up to 30¢" }:{}), ...(cc?{ price:cc.text }:{}), ...(cc&&cc.incl?{ note:cc.incl }:{}), free:!kieKeyGet() };
+  return { who:who||(b.product_only?"No character, just the product":"Your character"), what:what2, cents, ...(b.mode==="move"&&b.engine==="veo"?{ price:"about 15¢, sometimes up to 30¢" }:{}), ...(cc?{ price:cc.text }:{}), ...(Number(quote)>0?{price:"about "+walFmt(quote)+" credits",...(["scene","move"].includes(b.mode)?{reserve:b.mode==="move"?Number(quote)*2:Math.max(Number(quote)*2,Number(quote)+4)}:{})}:{}), ...(cc&&cc.incl?{ note:cc.incl }:{}), free:!kieKeyGet() };
 }
 
 // ---------- Story Room (mini series: tap choices → ChatGPT writes it → cards here → storyboard → film → put together) ----------
@@ -3764,9 +3770,9 @@ const mkBusy = m => /too many requests|busy|internal error|try again later|dns|e
 const MK_DOWN = "The picture service (kie.ai) isn't answering right now. Try again in a few minutes, or make her in ChatGPT instead (the steps are under the button).";
 async function mkRun(body, say, retried){
   if(!kieKeyGet()){ await freeLoad(); if(!freeOk({ ...body, action:"start" })){ mkNoKey(); return null; } }
-  const { held, cents, onjob, explicit, ...send }=body, pay=await payFor(body); mkRun.canceled=false;
+  const { held, cents, onjob, explicit, confirm, ...send }=body, pay=await payFor(body); mkRun.canceled=false;
   // held: she already said yes to the total. auto: Dramatina's "Just go", which has its own daily limit. A second try of the same request isn't a new one.
-  if(!held && !retried && body.auto!==true){ if(say) say("Waiting for your OK…"); if(!await payHold(explicit?{...pay,ask:true}:pay)){ mkRun.canceled=true; if(say) say(""); return null; } }
+  if(!held && !retried && body.auto!==true){ if(say) say("Waiting for your OK…"); if(!await payHold(confirm?{...pay,bulk:true,title:"Review and approve",note:pay.note||"Nothing starts until you approve."}:explicit?{...pay,ask:true}:pay)){ mkRun.canceled=true; if(say) say(""); return null; } }
   if(say) say(retried ? "Trying again…" : "Starting…");
   // This job's id is picked here first. If the answer gets lost we look for that same job. We never start (or pay for) a second one to find out.
   const job_id = mkId(); if(onjob) onjob(job_id); // the page can remember it, so a refresh finds it again
@@ -3774,11 +3780,11 @@ async function mkRun(body, say, retried){
   if(s.lost){ if(say) say("We lost the connection. Checking whether it started…"); s=await mkFind(job_id); if(!s){ if(say) say(""); mkErr("We lost the connection and can't tell yet if this started. If it did, it will show up by itself. Wait a few minutes before you try again."); return null; } }
   const again = async () => { if(say) say("kie.ai is busy. Trying again in 20s…"); await mkSleep(20000); return mkRun(body, say, true); };
   // Only tried again by itself when kie.ai clearly said it didn't start.
-  if(!s.ok){ if(say) say(""); if(s.unsure){ mkErr(s.error); return null; } const busy=mkBusy(s.error+" "+(s.detail||"")); if(!retried && busy) return again(); mkErr(busy ? MK_DOWN : (s.error||"Couldn't start. Tap again.")); return null; }
+  if(!s.ok){ if(say) say(""); if(s.unsure){ mkErr(s.error); return null; } const busy=mkBusy(s.error+" "+(s.detail||"")); if(!confirm && !retried && busy) return again(); mkErr(busy ? MK_DOWN : (s.error||"Couldn't start. Tap again.")); return null; }
   if(say) say("Making it… about a minute");
   const r = await mkWait(s.job_id, say, true);
   if(r && r.later){ mkErr(r.error||"It's made, but it isn't saved here yet. We'll keep trying. You don't need to make it again."); return null; }
-  if(r && r.failed){ const busy=mkBusy(r.error); if(!retried && busy && !r.unsure) return again(); mkErr(r.error||"kie.ai couldn't make that one. Tap again."); return null; }
+  if(r && r.failed){ const busy=mkBusy(r.error); if(!confirm && !retried && busy && !r.unsure) return again(); mkErr(r.error||"kie.ai couldn't make that one. Tap again."); return null; }
   if(r && r.url && body.mode==="move" && !body.quiet && (curPane==="creations"||curPane==="cast")) zoomOpen(r.url,{video:true}); // pop the new clip open, so it can't be missed
   if(r && (body.mode==="scene" || body.mode==="move") && !body.quiet) mkOk(pay.who+": your "+(body.mode==="move"?"clip":"picture")+(body.title?" \u201C"+String(body.title).slice(0,60)+"\u201D":"")+" is ready ✓", "Take me to it →", ()=>goCreation(r.shoot_id));
   return r;
@@ -5195,6 +5201,417 @@ function sbVal(k){ const cap=SBL.captures.find(c=>c[0]===sbS.cap);
    : k==="cap" ? (cap?cap[1]:"") : k==="moment" ? sbS.moment : k==="mood" ? (sbS.mood||"")
    : k==="style" ? (sbS.prod ? (sbS.prod.wear?"wearing ":"holding ")+(sbS.prod.title||"my product") : "") || (sbS.sameOutfit && sbS.last ? "same as my last picture" : "") || (sbS.wear==="usual" ? "her usual look" : "") || [sbS.vibe, sbS.outfit && sbS.outfit!=="Keep her usual look" ? sbS.outfit : "", sbS.outfitText].filter(Boolean).join(" · ") : sbS.story; }
 function sbNext(k){ const i=SB_STEPS.findIndex(x=>x[0]===k); const nx=SB_STEPS.slice(i+1).find(x=>x[3] && !sbVal(x[0])); sbS.open = nx ? nx[0] : null; }
+// Phase 3 starter: free local concepts, then the established scene builder. No paid action starts here.
+let ccFlow=null;
+const ccDraftKey=uid=>"dc_cc_free_v1:"+encodeURIComponent(uid);
+function ccRemember(d){if(!d?.uid||me?.id!==d.uid)return;try{const data=CREATE_CONTENT.freeDraft(d);if(data)localStorage.setItem(ccDraftKey(d.uid),JSON.stringify(data));else localStorage.removeItem(ccDraftKey(d.uid));}catch{}}
+function ccRestore(uid){if(!uid)return null;try{return CREATE_CONTENT.freeDraft(JSON.parse(localStorage.getItem(ccDraftKey(uid))||"null"));}catch{return null;}}
+function ccState(){const uid=me?.id||"";
+  if(ccFlow&&ccFlow.uid!==uid&&(sbS.last?.uid===ccFlow.uid||(ccFlow.choice&&sbS.ccTitle===ccFlow.choice.title&&sbS.edit.SCENE===ccFlow.choice.vision))){
+    sbS.edit={};sbS.last=null;sbS.ccTitle=null;sbS.ideaPick="";
+  }
+  if(!ccFlow||ccFlow.uid!==uid)ccFlow={stage:"choose",seed:"",turn:0,goal:null,choice:null,ideas:[],...(ccRestore(uid)||{}),uid};return ccFlow;}
+function ccReset(){if(ccFlow){ccFlow.stage="choose";ccRemember(ccFlow);}ccFlow=null;}
+function ccMode(stage){const d=ccState();d.stage=stage;sbDraw();}
+async function ccFindIdeas(){
+  const d=ccState(), request={};d.request=request;d.stage="loading";sbDraw();
+  const active=()=>ccFlow===d&&me?.id===d.uid&&d.stage==="loading"&&d.request===request;
+  if(d.goal===null){let goal="";try{if(d.uid){const {data}=await sb.from("member_goals").select("goal").eq("user_id",d.uid).maybeSingle();goal=data?.goal||"";}}catch(e){} if(!active())return;d.goal=goal;}
+  if(!active())return;
+  let remote=null;
+  try{
+    const {data}=await sb.auth.getSession(),tok=data?.session?.access_token;
+    if(!active())return;
+    if(tok&&data.session.user?.id===d.uid){
+      const r=await fetch(SB_URL+"/functions/v1/creative-plan",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+tok,apikey:SB_KEY},body:JSON.stringify({seed:d.seed,turn:d.turn,previousTitles:d.ideas.map(x=>x.title)}),signal:AbortSignal.timeout(23000)});
+      if(r.ok)remote=CREATE_CONTENT.remote((await r.json()).ideas,d.seed,d.ideas.map(x=>x.title));
+    }
+  }catch(e){}
+  if(!active())return;
+  d.ideas=remote||CREATE_CONTENT.ideas({goal:d.goal,seed:d.seed,turn:d.turn});d.source=remote?"ai":"library";d.stage="ideas";if(curPane==="scenes"&&(!sbS.mode||sbS.mode==="scene")&&!picsOwn)sbDraw();
+}
+function ccReview(title,vision){const d=ccState();d.choice=CREATE_CONTENT.plan({title,vision});if(!d.choice)return;d.stage="review";sbDraw();}
+function ccApply(format="picture"){
+  const d=ccState(), p=CREATE_CONTENT.plan(d.choice||{});if(!p)return;
+  // Transfer only when she explicitly continues; paid approvals remain in the builder.
+  Object.assign(sbS,{place:null,cap:null,moment:"",mood:null,vibe:null,outfit:null,outfitText:"",story:"",edit:{SCENE:p.vision,LOOK:""},open:null,last:null,wear:undefined,sameOutfit:false,gPick:false,q:"",prod:null,prodIdeas:null,ideaPick:p.title,ccTitle:p.title});
+  if(d.director?.vision!==p.vision)d.director=null;d.directorOpen=false;d.run=null;d.choice=p;d.format=format==="video"?"video":"picture";d.stage="applied";d.lastMotion=CREATE_CONTENT.motion(p.vision);ccRemember({...d,stage:"review"});sbDraw();
+  $("sbBox")?.scrollIntoView({block:"start"});
+}
+function ccDraw(box){
+  if(typeof CREATE_CONTENT==="undefined"||curPane!=="scenes"||firstOn()||picsOwn||(scWho&&isToon(scWho.lock))||sbS.prod)return false;
+  const d=ccState();
+  // Old bookmarks, saved drafts and already selected scenes continue to work. The guide skips this new entry.
+  if(sbS.place||sbS.edit.SCENE||sbS.last||d.stage==="custom"||d.stage==="applied")return false;
+  ccRemember(d);
+  const card=el("div","cc-start"), btn=(t,fn,secondary=false)=>{const b=el("button","btn"+(secondary?" ghost":""),t);b.type="button";b.onclick=fn;return b;};
+  const back=()=>btn("← Back",()=>{d.stage="choose";sbDraw();},true);
+  const row=el("div","cc-actions"), title=el("h1",null,"Create Content");card.append(title);
+  if(d.stage==="choose"){
+    card.append(el("p","cc-copy","What would you like to create? Start wherever you are."));
+    const list=el("div","cc-paths");
+    [["idea","I have an idea","Tell the studio what you have in mind."],["develop","Help me develop an idea","Start with a topic or a spark."],["inspire","Inspire me","See three creative directions to choose from."]].forEach(([k,t,sub])=>{
+      const b=el("button","cc-path");b.type="button";b.append(el("b",null,t),el("span",null,sub));b.onclick=()=>{d.seed="";d.turn=0;d.ideas=[];if(k==="inspire")ccFindIdeas();else ccMode(k);};list.append(b);
+    });
+    card.append(list,btn("Customize my scene",()=>{ccReset();ccMode("custom");},true));
+  }else if(d.stage==="idea"||d.stage==="develop"){
+    const direct=d.stage==="idea";card.append(el("h2",null,direct?"Tell me your idea":"What's your starting point?"));
+    const label=el("label",null,direct?"What do you want to see?":"A topic, mood or moment");label.htmlFor="ccSeed";
+    const t=el("textarea");t.id="ccSeed";t.rows=4;t.maxLength=direct?600:350;t.value=d.seed;t.placeholder=direct?"Like: My avatar enjoying a coffee on a rooftop in Accra.":"Like: A cozy lifestyle post, my small business, or a day in the city.";t.oninput=()=>{d.seed=t.value;ccRemember(d);};
+    card.append(label,t);row.append(back(),btn(direct?"Review my idea":"Show me three concepts",()=>{if(!d.seed.trim()){t.focus();return;}if(direct)ccReview("My creative idea",d.seed);else{d.turn=0;ccFindIdeas();}}));card.append(row);
+  }else if(d.stage==="loading"){
+    const p=el("p","cc-copy","Dramatina is developing three creative directions…");p.setAttribute("role","status");card.append(p,back());
+  }else if(d.stage==="ideas"){
+    card.append(el("h2",null,"Choose a creative direction"),el("p","cc-copy",d.source==="ai"?"Dramatina created these ideas for you. No pictures are made until you approve.":"Starter ideas from the studio library. Live planning is unavailable right now. No pictures are made until you approve."));
+    const list=el("div","cc-concepts");
+    d.ideas.forEach(x=>{const b=el("button","cc-path cc-concept");b.type="button";b.append(el("span","cc-tag",x.tag),el("b",null,x.title),el("span",null,x.description),el("small",null,x.format));b.onclick=()=>ccReview(x.title,x.vision);list.append(b);});
+    card.append(list);row.append(back(),btn("Show me different ideas",()=>{d.turn++;ccFindIdeas();},true));card.append(row);
+  }else if(d.stage==="review"&&d.choice){
+    card.append(el("h2",null,d.choice.title),el("p","cc-copy","Review your idea. Change anything you want before making a picture."));
+    const lab=el("label",null,"Your creative direction");lab.htmlFor="ccVision";const t=el("textarea");t.id="ccVision";t.rows=5;t.maxLength=600;t.value=d.choice.vision;t.oninput=()=>{d.choice.vision=t.value;ccRemember(d);};card.append(lab,t);
+    row.append(btn("← Change direction",()=>{d.stage=d.ideas.length?"ideas":"idea";sbDraw();},true),btn("Continue to my picture",()=>{if(!t.value.trim()){t.focus();return;}ccApply("picture");}),btn("Plan a short video",()=>{if(!t.value.trim()){t.focus();return;}ccApply("video");},true));card.append(row);
+  }else{d.stage="choose";return ccDraw(box);}
+  box.append(card);document.body.classList.remove("sb-on");return true;
+}
+// Director run: one server quote, one explicit approval, then resumable component jobs.
+const ccRunKey=uid=>"dc_director_run_v1:"+encodeURIComponent(uid);
+function ccRunAlive(d,r){return ccFlow===d&&me?.id===d.uid&&d.run===r&&d.directorOpen&&curPane==="scenes";}
+function ccRunRemember(d,id){if(me?.id!==d.uid)return;try{if(id)localStorage.setItem(ccRunKey(d.uid),id);else localStorage.removeItem(ccRunKey(d.uid));}catch{}}
+async function ccRunRequest(d,r,body){
+  if(!ccRunAlive(d,r))throw Error("Paused");
+  const {data}=await sb.auth.getSession();
+  if(!ccRunAlive(d,r)||!data?.session?.access_token||data.session.user?.id!==d.uid)throw Error("Paused");
+  // Use the verified session, never a member's own provider key.
+  const res=await fetch(MK_URL,{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+data.session.access_token,apikey:SB_KEY},body:JSON.stringify(body)});
+  const j=await res.json();
+  if(!ccRunAlive(d,r))throw Error("Paused");
+  return j;
+}
+async function ccDirectorQuote(d,p,b){
+  if(!ccPrepActive(d,p,b)||d.run)return;
+  const r={state:"quoting",message:"Preparing your maximum total…",character:b.character,characterName:scWho.name||"Your character",title:d.choice.title};d.run=r;sbDraw();
+  try{
+    const capability=await ccRunRequest(d,r,{action:"director_capability"});if(!capability.ok)throw Error(capability.error||"Director filming is not open yet.");
+    const refs={};
+    for(const [role,sel] of Object.entries(p.selections||{})){
+      if(b.assets.some(a=>a.id===sel.id&&a.kind===sel.kind))refs[role]={kind:sel.kind,id:sel.id};
+    }
+    for(const [role,file] of Object.entries(b.files||{})){
+      if(!ccRunAlive(d,r))throw Error("Paused");
+      if(!file.path){
+        const {data}=await sb.auth.getSession();
+        if(!ccRunAlive(d,r)||data?.session?.user?.id!==d.uid)throw Error("Paused");
+        const blob=await (await fetch(file.preview)).blob();
+        if(!ccRunAlive(d,r))throw Error("Paused");
+        const path=d.uid+"/director/"+mkId();
+        const {error}=await sb.storage.from("scene-pictures").upload(path,blob,{upsert:false,contentType:blob.type});
+        if(error)throw Error("Couldn't save one of your reference pictures.");
+        file.path=path;
+      }
+      refs[role]={kind:"upload",path:file.path};
+    }
+    const q=await ccRunRequest(d,r,{action:"director_quote",character_id:b.character,type:p.type,sound:p.sound,vision:p.vision,title:d.choice.title,shots:p.shots,refs});
+    if(!q.ok||!q.run_id||!Number.isSafeInteger(q.max)||q.max<1)throw Error(q.error||"Your total isn't available yet.");
+    r.state="quote";r.quote=q;
+  }catch(e){if(ccFlow===d&&d.run===r&&me?.id===d.uid){r.state="error";r.message=e.message||"Couldn't get the total.";}}
+  if(ccRunAlive(d,r))sbDraw();
+}
+async function ccDirectorResume(d){
+  if(d.run)return;
+  const r={state:"resuming",message:"Looking for your Director video…"};d.run=r;sbDraw();
+  try{
+    let id="";try{id=localStorage.getItem(ccRunKey(d.uid))||"";}catch{}
+    let q=id?await ccRunRequest(d,r,{action:"director_status",run_id:id}):null;
+    if(!q?.ok||q.status==="planned")q=await ccRunRequest(d,r,{action:"director_active"});
+    if(!q.ok)throw Error(q.error||"Couldn't find your video.");
+    if(q.status==="none"){ccRunRemember(d,null);r.state="error";r.message="No approved Director video to resume.";}
+    else if(q.status==="paid"){r.runId=q.run_id;ccRunRemember(d,r.runId);return await ccDirectorLoop(d,r);}
+    else{r.state=q.status;r.result=q;ccRunRemember(d,null);}
+  }catch(e){if(ccFlow===d&&d.run===r&&me?.id===d.uid){r.state="error";r.message=e.message||"Couldn't find the run.";}}
+  if(ccRunAlive(d,r))sbDraw();
+}
+async function ccDirectorApprove(d,r){
+  if(!ccRunAlive(d,r)||r.state!=="quote"||!r.quote)return;
+  if(scWho?.id!==r.character){r.state="error";r.message="Your character changed. Get a new total for this character.";sbDraw();return;}
+  const q=r.quote;r.state="approving";r.runId=q.run_id;ccRunRemember(d,r.runId);sbDraw();
+  try{
+    const j=await ccRunRequest(d,r,{action:"director_approve",run_id:r.runId,max:q.max});
+    if(!j.ok)throw Error(j.error||"Couldn't confirm approval.");
+    if(typeof j.balance==="number"){wal.balance=j.balance;walShow();}
+    return await ccDirectorLoop(d,r);
+  }catch(e){if(ccFlow===d&&d.run===r&&me?.id===d.uid){r.state="paused";r.message=(e.message||"Connection interrupted.")+" Check the same run before starting another.";if(curPane==="scenes")sbDraw();}}
+}
+async function ccDirectorLoop(d,r){
+  if(r.running||!ccRunAlive(d,r))return;
+  r.running=true;r.state="working";r.message="Preparing your video…";sbDraw();
+  try{
+    for(let step=0;step<20&&ccRunAlive(d,r);step++){
+      const j=await ccRunRequest(d,r,{action:"director_next",run_id:r.runId});
+      if(!j.ok)throw Error(j.error||"Couldn't check the run.");
+      if(j.status==="done"||j.status==="failed"){r.state=j.status;r.result=j;ccRunRemember(d,null);if(ccRunAlive(d,r))walLoad(true).catch(()=>{});break;}
+      if(j.status==="retry"){await mkSleep(1500);continue;}
+      if(j.status!=="working"||!j.job_id)throw Error("The run needs to be checked before continuing.");
+      r.message=j.mode==="ready"?"Filming your 15-second video…":"Making shot picture "+(Number(j.index)+1)+"…";sbDraw();
+      let terminal=false;
+      for(let i=0;i<150&&ccRunAlive(d,r);i++){
+        await mkSleep(i<2?7000:4000);
+        if(!ccRunAlive(d,r))return;
+        const c=await ccRunRequest(d,r,{action:"check",job_id:j.job_id});
+        if(c.status==="done"||c.status==="failed"){terminal=true;break;}
+        if(c.error&&!c.made&&c.status!=="working")throw Error("Couldn't confirm this part. Resume the same run.");
+      }
+      if(!terminal)throw Error("This part is still being made. Resume this same run later.");
+    }
+    if(r.state==="working"){r.state="paused";r.message="Your run is saved. Resume it to continue.";}
+  }catch(e){if(ccRunAlive(d,r)){r.state="paused";r.message=e.message||"Connection interrupted. Your run is saved.";}}
+  finally{r.running=false;if(ccFlow===d&&d.run===r&&me?.id===d.uid){if(r.state==="working"){r.state="paused";r.message="Your run is saved. Resume it to continue.";}if(curPane==="scenes")sbDraw();}}
+}
+function ccRunDraw(card,d,r){
+  const button=(label,fn)=>{const x=el("button","btn",label);x.type="button";x.onclick=fn;return x;};
+  if(r.state==="quote"){
+    const q=r.quote;
+    card.append(el("h2",null,"Review your total"),el("h3",null,"Maximum "+walFmt(q.max)+" credits"),el("p",null,r.title+" · "+r.characterName),el("p",null,q.picture_count+" new pictures plus one 15-second video."),el("p","cc-copy","This is the most you can pay. If the provider charges less, the unused credits return. If the video cannot be completed, the package hold is returned. No automatic paid retries."));
+    const born=Date.now(),go=button("Approve up to "+walFmt(q.max)+" credits",()=>{if(Date.now()-born>=600)return ccDirectorApprove(d,r);});
+    card.append(go,button("Back without spending",()=>{d.run=null;sbDraw();}));return;
+  }
+  if(r.state==="done"){
+    card.append(el("h2",null,"Your video is saved"),el("p",null,"Charged "+walFmt(r.result?.charged)+" credits."),button("Open my creation",()=>goCreation(r.result.video_id)),button("Back to my plan",()=>{d.run=null;sbDraw();}));return;
+  }
+  if(r.state==="canceled"){card.append(el("h2",null,"Your run was canceled"),el("p","cc-copy","Nothing was made. Any credits reserved were returned."),button("Back to my plan",()=>{d.run=null;sbDraw();}));return;}
+  if(r.state==="failed"){card.append(el("h2",null,"The video could not be completed"),el("p","cc-copy","The package hold was returned. No paid retry was started."),button("Back to my plan",()=>{d.run=null;sbDraw();}));return;}
+  const status=el("p","cc-copy",r.message||"Checking your video…");status.setAttribute("role","status");card.append(status);
+  if(r.state==="paused"||r.state==="error"){
+    card.append(button("Check or resume my run",()=>{d.run=null;return ccDirectorResume(d);}),button("Back to my plan",()=>{d.run=null;sbDraw();}));
+    if(r.runId)card.append(button("Cancel if nothing started",async()=>{
+      if(!ccRunAlive(d,r)||r.state==="canceling")return;r.state="canceling";r.message="Checking whether anything started…";sbDraw();
+      try{const j=await ccRunRequest(d,r,{action:"director_cancel",run_id:r.runId});if(!j.ok)throw Error(j.error||"Couldn't cancel.");r.state="canceled";ccRunRemember(d,null);if(ccRunAlive(d,r))walLoad(true).catch(()=>{});}
+      catch(e){if(ccFlow===d&&d.run===r&&me?.id===d.uid){r.state="paused";r.message=e.message||"Resume the same run.";}}
+      if(ccRunAlive(d,r))sbDraw();
+    }));
+  }
+}
+// Reference preparation reuses existing member-owned pictures; nothing is generated here.
+function ccPrepActive(d,p,b){
+  return ccFlow===d&&me?.id===d.uid&&d.stage==="applied"&&d.directorOpen&&d.director===p&&d.prep===b&&(scWho?.id||"")===b.character;
+}
+async function ccPrepLoad(d,p){
+  if(!d.uid||me?.id!==d.uid||!d.directorOpen||d.director!==p||!scWho?.id||!scWho.sheet_path)return;
+  const character=scWho.id;
+  if(p.prepCharacter!==character){p.selections={};p.prepCharacter=character;}
+  const b={character,loading:true,assets:[],files:{},urls:{},pricing:null};
+  d.prep=b;ccRemember({...d,stage:"review"});sbDraw();
+  const alive=()=>ccPrepActive(d,p,b);
+  const read=async q=>{const r=await q;if(r.error)throw Error("reference library");return r.data||[];};
+  try{
+    const {data}=await sb.auth.getSession(),tok=data?.session?.access_token;
+    if(!alive())return;
+    if(!tok||data.session.user?.id!==d.uid)throw Error("sign in");
+    const results=await Promise.allSettled([
+      read(sb.from("shoot_list").select("id,title,picture_path").eq("user_id",d.uid).eq("character_id",character).not("picture_path","is",null).order("created_at",{ascending:false}).limit(80)),
+      read(sb.from("my_products").select("id,title,image_path").eq("user_id",d.uid).not("image_path","is",null).order("created_at",{ascending:false}).limit(80)),
+      read(sb.from("story_sets").select("id,place,picture_path").eq("user_id",d.uid).not("picture_path","is",null).limit(80))
+    ]);
+    if(!alive())return;
+    const [pics,products,sets]=results.map(r=>r.status==="fulfilled"?r.value:[]);
+    b.assets=[...pics.map(x=>({id:x.id,title:x.title||"Saved picture",path:x.picture_path,kind:"picture"})),...products.map(x=>({id:x.id,title:x.title||"Saved product",path:x.image_path,kind:"product"})),...sets.map(x=>({id:x.id,title:x.place||"Saved place",path:x.picture_path,kind:"place"}))].filter(x=>x.id&&x.path);
+    b.loaded=true;b.partial=results.some(r=>r.status==="rejected");
+  }catch{if(alive())b.error="Couldn't load your saved pictures. Try again before preparing the video.";}
+  if(!alive())return;
+  try{
+    // Same existing wallet price list, read only. No hold, purchase or generation.
+    const {data}=await sb.auth.getSession();
+    if(!alive())return;
+    if(data?.session?.user?.id===d.uid&&data.session.access_token){
+      const r=await walCall({action:"wallet"});
+      if(!alive())return;
+      if(r?.ok&&r.on&&walPays())b.pricing=r.prices;
+    }
+  }catch{}
+  if(!alive())return;
+  b.loading=false;if(curPane==="scenes")sbDraw();
+}
+function ccPrepDraw(card,d,p){
+  card.append(el("h3",null,"Prepare the pictures"),el("p","cc-copy","Dramatina will use your character and the pictures you choose. Only missing shot pictures are included in the preparation estimate."));
+  const start=el("button","btn ghost","Find my saved pictures");start.type="button";
+  start.onclick=()=>ccPrepLoad(d,p);start.disabled=!scWho?.id||!scWho.sheet_path;
+  if(start.disabled){card.append(el("p","tiny","Choose a character with a saved character sheet above."));return;}
+  if(d.prep&&d.prep.character!==scWho.id){d.prep=null;d.prepPlan=null;}
+  const b=d.prep;
+  if(!b||d.prepPlan!==p){start.onclick=()=>{d.prepPlan=p;return ccPrepLoad(d,p);};card.append(start);return;}
+  const alive=()=>ccPrepActive(d,p,b), save=()=>ccRemember({...d,stage:"review"});
+  card.append(el("p",null,"Character: "+(scWho.name||"Your character")+" · saved sheet"));
+  if(b.loading){const status=el("p","tiny","Finding your pictures and studio prices…");status.setAttribute("role","status");card.append(status);return;}
+  if(!b.loaded){card.append(el("p","tiny",b.error||"Pictures unavailable."),start);return;}
+  if(b.partial)card.append(el("p","tiny","Some saved pictures could not be loaded. You can add device pictures, or try again."),start);
+  const chosen=p.selections||(p.selections={});
+  const asset=(id,kind)=>b.assets.find(x=>x.id===id&&x.kind===kind);
+  const selection=role=>asset(chosen[role.id]?.id,role.kind);
+  const local=role=>b.files[role.id];
+  function slot(host,role,allowFile){
+    const wrap=el("div","cc-vision"), lab=el("label",null,role.label+(role.required?" (needed)":""));
+    lab.htmlFor="ccRef"+role.id;const select=el("select");select.id=lab.htmlFor;
+    const empty=el("option",null,role.id.startsWith("shot")?"Dramatina prepares this picture":"No saved picture selected");empty.value="";select.append(empty);
+    b.assets.filter(a=>a.kind===role.kind).forEach(a=>{const o=el("option",null,a.title);o.value=a.id;select.append(o);});
+    const current=selection(role);select.value=current?.id||"";
+    select.onchange=()=>{if(!alive())return;const x=asset(select.value,role.kind);if(b.fileRequests)delete b.fileRequests[role.id];delete b.files[role.id];if(x)chosen[role.id]={kind:x.kind,id:x.id};else delete chosen[role.id];save();sbDraw();};
+    wrap.append(lab,select);
+    const suggested=!current&&!local(role)&&!role.id.startsWith("shot")&&role.kind!=="picture"?CREATE_CONTENT.directorMatch(p.vision,b.assets,role.kind):null;
+    if(suggested){const use=el("button","btn ghost","Use suggested: "+suggested.title);use.type="button";use.onclick=()=>{if(!alive())return;chosen[role.id]={kind:role.kind,id:suggested.id};save();sbDraw();};wrap.append(use);}
+    if(allowFile){
+      const file=el("input");file.id="ccRefFile"+role.id;file.type="file";file.accept="image/jpeg,image/png,image/webp";file.setAttribute("aria-label","Add "+role.label.toLowerCase()+" picture from your device");
+      file.onchange=()=>{
+        if(!alive())return;const f=file.files?.[0];if(!f)return;
+        if(!["image/jpeg","image/png","image/webp"].includes(f.type)||f.size>8*1024*1024){toast("Choose a JPG, PNG or WebP picture under 8 MB.");file.value="";return;}
+        const token={};b.fileRequests=b.fileRequests||{};b.fileRequests[role.id]=token;
+        const reader=new FileReader();reader.onerror=()=>{if(alive())toast("Couldn't open that picture.");};
+        reader.onload=()=>{if(!alive()||b.fileRequests[role.id]!==token)return;const img=new Image();img.onerror=()=>{if(alive())toast("That picture couldn't be opened.");};img.onload=()=>{if(!alive()||b.fileRequests[role.id]!==token)return;delete chosen[role.id];b.files[role.id]={name:f.name,preview:reader.result};save();sbDraw();};img.src=reader.result;};reader.readAsDataURL(f);
+      };
+      wrap.append(file);
+    }
+    const selected=local(role)||current;
+    if(selected){
+      const img=el("img","cc-ref-preview");img.alt=role.label+" reference";
+      if(local(role))img.src=selected.preview;
+      else{
+        const cached=b.urls[selected.path];
+        if(cached)img.src=cached;
+        else shootUrl(selected.path).then(url=>{if(alive()&&url){b.urls[selected.path]=url;img.src=url;}}).catch(()=>{});
+      }
+      const remove=el("button","btn ghost","Remove picture");remove.type="button";remove.onclick=()=>{if(!alive())return;delete b.files[role.id];delete chosen[role.id];if(b.fileRequests)delete b.fileRequests[role.id];save();sbDraw();};
+      wrap.append(img,el("p","tiny",local(role)?"From this device: "+selected.name:current.title),remove);
+    }
+    host.append(wrap);
+  }
+  const roles=CREATE_CONTENT.directorSlots(p.type);
+  roles.forEach(role=>slot(card,role,true));
+  const extras=el("details");extras.append(el("summary",null,"Already have pictures for some shots? Reuse them here."));
+  const prepared={};
+  CREATE_CONTENT.directorFramePlan(p).forEach((frame,i)=>{const role={id:frame.role,label:"Shot "+(i+1)+" · "+frame.camera,kind:"picture"};extras.append(el("p","tiny",frame.start));if(selection(role))prepared[role.id]=true;slot(extras,role,false);});
+  card.append(extras);
+  const missing=roles.filter(r=>r.required&&!selection(r)&&!local(r));
+  if(missing.length)card.append(el("p","cc-copy","Still needed: "+missing.map(r=>r.label).join(", ")+". Exact product photos must come from you, not be invented."));
+  card.append(el("p","tiny","Device pictures are uploaded privately when you request a total. Saved picture choices return with your draft. Verify each reference before filming."));
+  const cost=CREATE_CONTENT.directorEstimate(p,prepared,b.pricing);
+  if(cost){
+    const total=el("div","cc-vision");total.id="ccPrepTotal";
+    total.append(el("h3",null,"Estimated total · "+walFmt(cost.total)+" credits"),el("p",null,cost.newPictures+" new HD shot picture"+(cost.newPictures===1?"":"s")+" · "+walFmt(cost.pictureTotal)+" credits"),el("p",null,cost.reusedPictures+" reused shot picture"+(cost.reusedPictures===1?"":"s")+" · 0 credits"),el("p",null,"One 15-second video · "+walFmt(cost.film)+" credits"),el("p","tiny","Estimate only, based on the studio’s current listed prices and your selected references. Actual image cost can vary. No credits have been reserved or spent."));
+    card.append(total);
+  }else card.append(el("p","cc-copy","The total is unavailable until studio credit prices can be loaded."));
+  const quote=el("button","btn","Get my final total");quote.type="button";quote.disabled=!!missing.length||!cost;quote.onclick=()=>ccDirectorQuote(d,p,b);card.append(quote,el("p","tiny","Test only. Nothing is made or charged until you explicitly approve the maximum total."));
+}
+// Free Director planning only. No generation, wallet or provider settings here.
+function ccDirectorDraw(card,d){
+  const active=()=>ccFlow===d&&me?.id===d.uid&&d.stage==="applied"&&d.directorOpen;
+  const save=()=>ccRemember({...d,stage:"review"});
+  const btn=(label,fn,ghost=false)=>{const b=el("button","btn"+(ghost?" ghost":""),label);b.type="button";b.onclick=fn;return b;};
+  if(d.run){ccRunDraw(card,d,d.run);return;}
+  card.append(el("h2",null,"Let Dramatina direct it"),el("p","cc-copy","Plan a 15-second video with several shots. Planning is free. Filming requires your approval."),btn("Resume a Director video",()=>ccDirectorResume(d),true));
+  const settings=d.directorPending?.settings||d.director||{type:"custom",sound:"silent",vision:d.choice.vision};
+  const label=el("label",null,"What kind of video?");label.htmlFor="ccDirectorType";
+  const type=el("select");type.id="ccDirectorType";
+  CREATE_CONTENT.directorTypes.forEach(x=>{const o=el("option",null,x.title);o.value=x.id;type.append(o);});type.value=settings.type;
+  const audioLabel=el("label",null,"Sound");audioLabel.htmlFor="ccDirectorSound";
+  const sound=el("select");sound.id="ccDirectorSound";[["silent","Silent"],["natural","Natural sounds (no talking)"]].forEach(([v,t])=>{const o=el("option",null,t);o.value=v;sound.append(o);});sound.value=settings.sound;
+  type.disabled=sound.disabled=!!d.directorPending;
+  const planButton=btn(d.directorPending?"Dramatina is planning…":"Plan my shots",async()=>{
+    if(!active()||d.directorPending)return;
+    const input={type:type.value,vision:d.choice.vision,sound:sound.value};
+    const base=CREATE_CONTENT.directorPlan(input);if(!base)return;
+    const request={settings:input};d.directorPending=request;sbDraw();
+    const current=()=>active()&&d.directorPending===request&&d.choice.vision===input.vision;
+    let remote=null;
+    try{
+      const {data}=await sb.auth.getSession(),tok=data?.session?.access_token;
+      if(!current())return;
+      if(tok&&data.session.user?.id===d.uid){
+        const r=await fetch(SB_URL+"/functions/v1/creative-plan",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+tok,apikey:SB_KEY},body:JSON.stringify({mode:"director",type:input.type,seed:input.vision,sound:input.sound}),signal:AbortSignal.timeout(23000)});
+        if(r.ok)remote=CREATE_CONTENT.directorRemote((await r.json()).shots,input);
+      }
+    }catch{}
+    if(!current())return;
+    d.director={...(remote||base),source:remote?"ai":"starter"};d.prep=null;d.prepPlan=null;d.directorPending=null;save();
+    if(curPane==="scenes")sbDraw();
+  });planButton.disabled=!!d.directorPending;
+  card.append(label,type,audioLabel,sound,planButton);
+  const p=d.director;
+  if(p&&!d.directorPending){
+    card.append(el("h3",null,p.source==="ai"?"Your shot plan":"Studio starter plan"),el("p","cc-copy",p.source==="ai"?"Review or change each action.":"Live directing is unavailable. Review and adapt this starter to your idea."),el("p","tiny","15 seconds total · "+(p.sound==="natural"?"Natural sounds, no talking":"Silent")),el("p","cc-copy",p.continuity));
+    let elapsed=0;
+    p.shots.forEach((shot,i)=>{
+      const item=el("div","cc-vision"),start=elapsed;elapsed+=shot.seconds;
+      item.append(el("h4",null,"Shot "+(i+1)+" · "+start+"–"+elapsed+" sec"),el("p",null,shot.camera));
+      const l=el("label",null,"Action");l.htmlFor="ccShot"+i;const t=el("textarea");t.id=l.htmlFor;t.rows=2;t.maxLength=280;t.value=shot.action;
+      let changedReuse=false;
+      t.oninput=()=>{if(active()&&d.director===p&&t.value.trim()){const next=t.value.slice(0,280);if(next!==shot.action&&p.selections){for(let j=i;j<p.shots.length;j++){if(p.selections["shot"+j])changedReuse=true;delete p.selections["shot"+j];}if(changedReuse){const quote=$("ccPrepTotal");if(quote)quote.hidden=true;}}shot.action=next;save();}};t.onblur=()=>{t.value=shot.action;if(changedReuse&&active()&&d.director===p)sbDraw();};
+      item.append(l,t,el("p","tiny","End frame: "+shot.ending));card.append(item);
+    });
+    const refs=el("ul");p.references.forEach(r=>refs.append(el("li",null,r)));
+    card.append(el("h3",null,"Pictures to prepare"),refs);ccPrepDraw(card,d,p);
+  }
+  card.append(btn("Back to single clip",()=>{d.directorPending=null;if(d.prep?.loading)d.prep=null;d.directorOpen=false;sbDraw();},true),btn("Change my idea",()=>{d.directorPending=null;d.prep=null;d.prepPlan=null;d.directorOpen=false;sbS.edit={};sbS.ccTitle=null;sbS.ideaPick="";d.stage="review";sbDraw();},true));
+}
+// A completed concept needs only the star and a clear approval, not three more questions.
+function ccProduction(box){
+  const d=ccFlow;
+  if(!d||d.uid!==me?.id||d.stage!=="applied"||!d.choice||firstOn()||picsOwn||sbS.prod||(scWho&&isToon(scWho.lock))||sbS.edit.SCENE!==d.choice.vision)return false;
+  const card=el("div","cc-start"), row=el("div","cc-actions");
+  const btn=(text,fn,secondary=false)=>{const b=el("button","btn"+(secondary?" ghost":""),text);b.type="button";b.onclick=fn;b.disabled=!!d.busy;return b;};
+  const isVideo=d.format==="video";
+  card.append(el("h1",null,d.choice.title),el("p","cc-copy",isVideo&&d.directorOpen?"Review your idea and plan the shots before filming.":isVideo?"Your short video starts with a picture. Make the picture first, then review it before approving the clip.":"Your creative direction is ready. Pick who's starring above, then make your picture."));
+  card.append(el("p","cc-vision",d.choice.vision));
+  if(isVideo&&!sbS.last&&d.directorOpen){
+    ccDirectorDraw(card,d);box.append(card);document.body.classList.remove("sb-on");return true;
+  }
+  if(isVideo&&!sbS.last)card.append(btn("Plan multiple shots",()=>{if(d.busy)return;d.directorOpen=true;sbDraw();},true));
+  if(!sbS.last){
+    const k=sbEng(), quality=el("div","sb-eng");quality.setAttribute("role","group");quality.setAttribute("aria-label","Picture quality");
+    [["budget","Standard"],["gpt","HD"]].forEach(([id,label])=>{const b=el("button",null);b.type="button";b.disabled=!!d.busy;b.setAttribute("aria-pressed",String(id===k));b.append(el("b",null,label),el("small",null,walPays()&&wal.prices?.[id]?"about "+walFmt(wal.prices[id])+" credits":"about "+ENG[id].cents+"¢"));b.onclick=()=>{sbS.eng=id;sbDraw();};quality.append(b);});
+    card.append(quality);
+    const note=el("p","tiny",d.busy?(d.status||"Waiting for approval…"):"Estimated picture cost. You'll confirm it separately before anything starts.");note.id="ccPictureStatus";note.setAttribute("role","status");
+    const make=btn(d.busy?"Picture request in progress…":isVideo?"Review starting picture cost":"Review picture cost",async()=>{
+      if(d.busy||!sbReady())return;
+      const who=scWho.id, uid=d.uid, title=d.choice.title, scene=sbText().slice(0,4000);
+      d.busy=true;d.status="Waiting for approval…";sbDraw();
+      try{
+        // No automatic start, no hidden wallet debit, no manual settings overriding the member's idea.
+        const r=await mkRun({mode:"scene",character_id:who,title,scene,category:"Scene Builder",quality:k==="budget"?"":k,confirm:true,onjob:()=>ccRemember(d)},t=>{d.status=t||"Waiting for approval…";const n=$("ccPictureStatus");if(ccFlow===d&&n)n.textContent=d.status;});
+        if(!r||!r.url)return;
+        if(ccFlow===d&&me?.id===uid&&scWho?.id===who&&d.stage==="applied"){
+          sbS.last={url:r.url,shoot_id:r.shoot_id,title,credits:r.credits,creative:true,motion:d.lastMotion,vision:d.choice.vision,focus:d.goal,character_id:who,uid};
+          sbS.open=null;
+        }
+      }catch(e){toast("Could not finish the picture request. Check My creations before trying again.");}finally{d.busy=false;if(ccFlow===d&&curPane==="scenes")sbDraw();}
+    });
+    if(!scWho||!scWho.sheet_path){make.disabled=true;card.append(el("p","tiny","Choose a character with a saved character sheet above."));}
+    card.append(note,make);
+  }else{
+    const out=el("div","sb-out");out.id="sbOut";card.append(out);sbShowResult(out,sbS.last);
+  }
+  row.append(btn("Change my idea",()=>{if(d.busy||sbS.last?.filming)return;sbS.edit={};sbS.ccTitle=null;sbS.ideaPick="";sbS.last=null;d.stage="review";sbDraw();},true),btn("Customize my scene",()=>{if(d.busy||sbS.last?.filming)return;d.stage="custom";sbDraw();},true));
+  card.append(row);box.append(card);document.body.classList.remove("sb-on");return true;
+}
+// Only offer a clip after the actual saved start picture has been returned.
+function ccFilmBox(x,L,opt){
+  const w=el("div","cc-film"), lab=el("label",null,"Suggested movement");lab.htmlFor="ccMotion";
+  const t=el("textarea");t.id="ccMotion";t.rows=3;t.maxLength=600;t.value=L.motion||CREATE_CONTENT.motion("");t.disabled=!!L.filming;t.oninput=()=>{if(!L.filming)L.motion=t.value;};
+  w.append(el("h3",null,"Turn this picture into a short video"),el("p","cc-copy","Happy with your picture? Review its movement and choose a clip. This is a separate paid step."),lab,t);
+  const say=el("p","tiny",L.filming?(L.filmStatus||"Your video request is in progress…"):(L.filmStatus||""));say.setAttribute("role","status");say.id="ccFilmStatus";
+  const choices=el("div","cc-actions"), buttons=[];
+  const add=(engine,seconds,label)=>{
+    const b=el("button","btn",label);b.type="button";buttons.push(b);b.disabled=!!L.filming;b.onclick=async()=>{
+      if(L.filming||me?.id!==L.uid||sbS.last!==L)return;
+      const motion=t.value.trim();if(!motion){t.focus();return;}
+      L.filming=true;L.filmStatus="Waiting for approval…";say.textContent=L.filmStatus;buttons.forEach(z=>z.disabled=true);t.disabled=true;
+      try{
+        const r=await mkRun({mode:"move",shoot_id:x.id,character_id:L.character_id,title:L.title,engine,seconds,motion,confirm:true},v=>{L.filmStatus=v||"";say.textContent=L.filmStatus;const live=$("ccFilmStatus");if(sbS.last===L&&live)live.textContent=L.filmStatus;});
+        if(r&&opt&&opt.onclip){L.filmedMotion=motion;if(r.url)L.clipUrl=r.url;await opt.onclip(r);}
+      }catch(e){L.filmStatus="Could not finish the video request. Check My creations before trying again.";say.textContent=L.filmStatus;}finally{L.filming=false;buttons.forEach(z=>z.disabled=false);t.disabled=false;if(!w.isConnected&&sbS.last===L&&me?.id===L.uid&&curPane==="scenes")sbDraw();}
+    };choices.append(b);
+  };
+  add("lite",5,walPays()?(wal.prices?.per_second?.[5]?"Silent · 5 sec · about "+walFmt(wal.prices.per_second[5])+" credits":"Silent · 5 sec · review price"):"Silent · 5 sec · about 21¢");
+  add("veo",8,walPays()&&wal.prices?.veo?"With sound · 8 sec · about "+walFmt(wal.prices.veo)+" credits":"With sound · 8 sec · about 15¢, sometimes 30¢");
+  w.append(choices,say);return w;
+}
 function sbDraw(){
   const box=$("sbBox"); box.innerHTML="";
   { const w=$("qpWrap"); if(w){ const on=sbS.mode==="ideas"; w.hidden=!on; w.classList.toggle("qp-full",on); if(on) w.open=true; } box.hidden=sbS.mode==="ideas"; }
@@ -5205,11 +5622,14 @@ function sbDraw(){
   // Came here from the UGC Brief or My Products? Her product comes along into step 3.
   if(ugc.pid && sbS.prodFrom!==ugc.pid){ const p=(myProds||[]).find(x=>x.id===ugc.pid && x.image_path);
     if(p){ sbS.prodFrom=ugc.pid; sbS.prod={ id:p.id, title:p.title||"My product", image_path:p.image_path, wear: ugc.wear!==undefined ? !!ugc.wear : prodWears(p) }; sbS.wear="prod"; sbS.sameOutfit=false; sbS.vibe=null; sbS.outfit=null; sbS.outfitText=""; sbS.prodIdeas=null; delete sbS.edit.LOOK; if(ugc.wear!==undefined) sbS.prod.wearSet=true; sbAutoIdea(); } }
+  if(ccDraw(box)) return;
+  if(ccProduction(box)) return;
   if(sbS.open===undefined) sbS.open="where";
   const top=el("div","sb-row"); const intro=el("p","sb-intro","Answer 3 quick questions, then tap Make. "); intro.style.margin="0";
+  if(!firstOn()&&!sbS.place&&!sbS.edit.SCENE&&!sbS.prod&&ccFlow?.uid===me?.id&&ccFlow.stage==="custom"){const back=el("button","btn ghost","← Creative choices");back.type="button";back.onclick=()=>{ccReset();sbDraw();};box.append(back);}
   const qp=el("a",null,"Or let Tap & Go do it all ✨"); qp.href="#ready"; qp.style.fontWeight="700"; intro.append(qp); top.append(intro);
   const sur=el("button","btn ghost","🎲 Surprise me"); sur.type="button"; sur.style.cssText="padding:6px 10px;font-size:13px"; sur.onclick=()=>{ sbSurprise(); sbS.open=null; sbDraw(); }; top.append(sur);
-  if(sbVal("where")){ const clr=el("button","btn ghost","Start over"); clr.type="button"; clr.style.cssText="padding:6px 10px;font-size:13px"; clr.onclick=()=>{ Object.assign(sbS,{ place:null, cap:null, moment:"", mood:null, vibe:null, outfit:null, outfitText:"", story:"", edit:{}, open:"where", last:null, wear:undefined, sameOutfit:false, gPick:false, q:"", prod:null, ideaPick:"" }); sbDraw(); }; top.append(clr); }
+  if(sbVal("where")){ const clr=el("button","btn ghost","Start over"); clr.type="button"; clr.style.cssText="padding:6px 10px;font-size:13px"; clr.onclick=()=>{ ccReset(); Object.assign(sbS,{ place:null, cap:null, moment:"", mood:null, vibe:null, outfit:null, outfitText:"", story:"", edit:{}, open:"where", last:null, wear:undefined, sameOutfit:false, gPick:false, q:"", prod:null, ideaPick:"", ccTitle:null }); sbDraw(); }; top.append(clr); }
   box.append(top);
   const chips=(host, list, cur, on, extra)=>{ const c=el("div","chips sb-chips"); list.forEach(x=>{ const b=el("button","chip",x); b.type="button"; b.setAttribute("aria-pressed",String(x===cur)); b.onclick=()=>on(x===cur?null:x); c.append(b); }); if(extra) c.append(extra); host.append(c); return c; };
   const ex=el("details","sb-extra"); ex.append(el("summary",null,"✨ Extra touches (optional): camera, light, story"));
@@ -5354,17 +5774,37 @@ function ideaRow(host, title, res, cur, onPick){ const w=el("div","idea-row");
   w.append(c); host.append(w); return w; }
 // The last picture, made small enough to send back as the outfit picture.
 async function sbShrink(url){ try{ const b=await (await fetch(url)).blob(); const im=await createImageBitmap(b); const k=Math.min(1,1400/Math.max(im.width,im.height)); const c=document.createElement("canvas"); c.width=Math.round(im.width*k); c.height=Math.round(im.height*k); c.getContext("2d").drawImage(im,0,0,c.width,c.height); return c.toDataURL("image/jpeg",0.88); }catch(e){ return null; } }
-function sbTitle(){ const c=SBL.captures.find(x=>x[0]===sbS.cap); return ((sbS.place?sbS.place[0]:"My scene")+(c?" · "+c[1]:"")).slice(0,200); }
+function sbTitle(){ const c=SBL.captures.find(x=>x[0]===sbS.cap); return ((sbS.place?sbS.place[0]:sbS.ccTitle&&sbS.ideaPick===sbS.ccTitle?sbS.ccTitle:"My scene")+(c?" · "+c[1]:"")).slice(0,200); }
 function sbReady(){ const f=sbFields(), sc=(sbS.edit.SCENE!==undefined?sbS.edit.SCENE:f.SCENE).trim(); if(!sc){ toast("Pick a place first (📍 Where)."); sbS.open="where"; sbDraw(); return false; } if(!scWho){ toast("Pick who's starring at the top of this page."); return false; } if(!scWho.sheet_path){ toast(scWho.name+" needs a character sheet first (tap My cast)."); return false; } return true; }
+function ccPostActions(x,L,kind){
+  const row=el("div","cc-actions");
+  if(!x||!L||L.uid!==me?.id||x.id!==L.shoot_id)return row;
+  const video=kind==="video",path=video?x.video_path:x.picture_path;
+  const meta={title:L.title||x.title||"My creation",formats:[video?"Video clip":"Picture"],shootId:x.id,context:[L.vision,video&&L.filmedMotion?"Planned movement (not verified against finished video): "+L.filmedMotion:""].filter(Boolean).join("\n"),videoPath:video?path||"":""};
+  if(path&&!video){
+    const save=el("button","btn ghost","Save picture");save.type="button";save.onclick=()=>{if(L.uid===me?.id)saveFile(path,()=>shootUrl(path),meta.title,false,save);};row.append(save);
+  }
+  const caption=el("button","btn",video?"Write my video caption":"Write my picture caption");caption.type="button";
+  caption.onclick=()=>{if(L.uid!==me?.id)return;captionOpen(meta,{goal:CREATE_CONTENT.captionGoal(L.focus)});};row.append(caption);
+  if(video&&!path)row.append(el("p","tiny","The video is ready. Open My creations to download it once saved."));
+  return row;
+}
 async function sbShowResult(out, L){ out.innerHTML="";
   const a=el("a"); a.href=L.url; a.target="_blank"; a.rel="noopener"; const im=el("img","mk-img"); im.src=L.url; im.alt=L.title; im.style.cssText="max-width:min(100%,340px);border-radius:14px;display:block"; a.append(im);
   const p=el("p","tiny","✓ Saved in "); p.append(goLink("My creations →", ()=>goCreation(L.shoot_id))); if(mkCost(L)) p.append(" · This one used "+mkCost(L));
   out.append(el("h3","sb-step","Your picture"), a, p);
   try{ const { data:x } = await sb.from("shoot_list").select("id,title,category,character_id,picture_path,video_path,created_at").eq("id",L.shoot_id).maybeSingle();
-    if(!x || !out.isConnected) return;
-    const mv=mkMoveBox(x, { onclip:async r2=>{ const old=out.querySelector("video"); if(old) old.remove(); let u=r2.url; if(!u){ const { data:y }=await sb.from("shoot_list").select("video_path").eq("id",x.id).maybeSingle(); if(y&&y.video_path){ const { data:sg }=await sb.storage.from(EP_BUCKET).createSignedUrl(y.video_path,3600); u=sg&&sg.signedUrl; } }
-      if(!u) return; const vd=el("video"); vd.controls=true; vd.playsInline=true; vd.loop=true; vd.src=u; vd.style.cssText="max-width:min(100%,340px);border-radius:14px;display:block;margin-top:8px;background:#000"; mv.before(vd); const pl=vd.play(); if(pl&&pl.catch) pl.catch(()=>{}); } });
-    mv.open=true; out.append(mv); }catch(e){}
+    if(!x || !out.isConnected || (L.creative&&(L.uid!==me?.id||x.character_id!==L.character_id))){ if(L.creative&&out.isConnected)out.append(el("p","tiny","Your picture is saved. Open My creations to make it move, or return to this screen later."));return;}
+    const guided=L.creative&&L.uid===me?.id;
+    if(guided)out.append(ccPostActions(x,L,"picture"));
+    const videoActions=el("div","cc-video-post");
+    const onclip=async r2=>{ if(!out.isConnected||(guided&&L.uid!==me?.id))return; const old=out.querySelector("video"); if(old) old.remove(); if(guided)videoActions.replaceChildren();let u=r2.url;
+      // Refresh the saved video path after the clip finishes; never use a stale or guessed path.
+      if(guided||!u){try{const {data:y}=await sb.from("shoot_list").select("video_path").eq("id",x.id).maybeSingle();if(guided)x.video_path=y?.video_path||"";if(!u&&y?.video_path){const {data:sg}=await sb.storage.from(EP_BUCKET).createSignedUrl(y.video_path,3600);u=sg?.signedUrl;}}catch(e){if(guided)x.video_path="";}}
+      if(!out.isConnected||(guided&&L.uid!==me?.id))return;
+      if(!u){if(guided)videoActions.append(el("p","tiny","Could not load the clip. Open My creations to check its saved status."));return;} const vd=el("video"); vd.controls=true; vd.playsInline=true; vd.loop=true; vd.src=u; vd.style.cssText="max-width:min(100%,340px);border-radius:14px;display:block;margin-top:8px;background:#000"; if(guided){videoActions.before(vd);videoActions.replaceChildren(ccPostActions(x,L,"video"));}else mv.before(vd); const pl=vd.play(); if(pl&&pl.catch) pl.catch(()=>{}); };
+    const mv=guided?ccFilmBox(x,L,{onclip}):mkMoveBox(x,{onclip});
+    mv.open=true; if(guided)out.append(videoActions);out.append(mv); if(L.clipUrl||(guided&&x.video_path))onclip({url:L.clipUrl}); }catch(e){}
 }
 // 🛍️ UGC Brief: paste what the brand asked for, pick the product, get 3 hooks and a shot list starring her with the real product.
 const UGC_FORMATS=[["","Let it choose"],["testimonial","Testimonial"],["problem","Problem and solution"],["unboxing","Unboxing"],["demo","Product demo"],["before_after","Before and after"],["tutorial","Tutorial"],["comparison","Comparison"],["first_try","First try reaction"],["routine","Routine"],["grwm","Get ready with me"],["day","Day in my life"],["shop_with_me","Shop with me"],["try_on","Try-on haul"],["skit","Skit"],["recipe","Recipe"],["slideshow","Slideshow"]];
@@ -6638,6 +7078,7 @@ function captionEpisode(x,n){
 }
 function captionOpen(meta, draft={}){
   if($("dcCaption")) return;
+  const owner=me?.id;if(!owner)return;
   const d=el("dialog","dc-cap"); d.id="dcCaption"; d.setAttribute("aria-labelledby","dcCaptionTitle");
   const b=(t,c,fn)=>{ const x=el("button",c||"cap-btn",t); x.type="button"; if(fn)x.onclick=fn; return x; };
   const hd=el("div","cap-row"); hd.style.justifyContent="space-between";
@@ -6660,7 +7101,7 @@ function captionOpen(meta, draft={}){
     r.onend=()=>{rec=null;talking=false;gen.disabled=busy||!writerReady;mic.textContent="🎤 Speak my idea";if(hint.textContent==="Listening…")hint.textContent="Edit your words above before writing.";};
     try{r.start();mic.textContent="Stop listening";hint.textContent="Listening…";}catch(e){rec=null;talking=false;gen.disabled=busy||!writerReady;hint.textContent="The mic couldn't start. Type instead.";}
   };
-  const note=el("p","cap-sub","Dramatina uses the saved title and description, not a reading of your finished video. AI captions are included within the studio’s writing limits."+(meta.videoPath?" Nothing posts by itself.":" Nothing will be posted."));
+  const note=el("p","cap-sub","Dramatina uses the saved title and description, not a reading of the finished picture or video. AI captions are included within the studio’s writing limits."+(meta.videoPath?" Nothing posts by itself.":" Nothing will be posted."));
   const gen=b("✨ Generate my caption","cap-btn"); gen.disabled=true; const quick=b("Quick caption · no credits","cap-alt"); const prompt=b("Copy AI caption request","cap-alt"); prompt.dataset.label=prompt.textContent; const actions=el("div","cap-row");actions.style.marginTop="8px";actions.append(quick,prompt); const status=el("p","cap-sub","Checking the AI writer…"); status.setAttribute("role","status"); status.setAttribute("aria-live","polite");
   d.append(note,gen,actions,status);
   const out=el("div","cap-out"); out.hidden=true;
@@ -6670,17 +7111,21 @@ function captionOpen(meta, draft={}){
   resultField("On-screen hook",hook);out.append(copy("Copy hook",hook));
   resultField("Post caption, call to action & hashtags",cap);out.append(copy("Copy caption",cap),el("p","cap-sub","Review the text and switch on the platform’s AI content label where required."));
   d.append(out);
-  // A video's caption is kept on this device, so it's still there when she comes back to post.
-  const capKey=meta.videoPath?"dc_cap_"+meta.videoPath:"", keepCap=()=>{ if(capKey) try{ localStorage.setItem(capKey,JSON.stringify({hook:hook.value,caption:cap.value})); }catch(e){} };
-  if(capKey&&!draft.result){ try{ const s=JSON.parse(localStorage.getItem(capKey)); if(s&&(s.caption||s.hook)) draft.result={hook:s.hook||"",caption:s.caption||""}; }catch(e){} }
+  // Store local drafts separately for each member and media type, never on the server.
+  const pictureFormat=()=>/picture|photo|image/i.test(String(fmt.value||""));
+  const capKey=()=>typeof CREATE_CONTENT!=="undefined"?CREATE_CONTENT.captionKey(owner,meta,fmt.value):"",keepCap=()=>{const k=capKey();if(k&&me?.id===owner)try{localStorage.setItem(k,JSON.stringify({hook:hook.value,caption:cap.value}));}catch(e){}};
+  const readCap=()=>{try{const k=capKey(),legacy=meta.videoPath&&!pictureFormat()?"dc_cap_"+meta.videoPath:"";const raw=(k&&localStorage.getItem(k))||(legacy&&localStorage.getItem(legacy));const s=raw&&JSON.parse(raw);if(s&&(typeof s.hook==="string"||typeof s.caption==="string"))return {hook:typeof s.hook==="string"?s.hook:"",caption:typeof s.caption==="string"?s.caption:""};}catch(e){}return null;};
+  const restoreCap=r=>{hook.value=r?.hook||"";cap.value=r?.caption||"";out.hidden=!(hook.value||cap.value);};
   hook.oninput=cap.oninput=keepCap;
-  if(meta.videoPath) postBox(d, meta, cap);
-  if(draft.result){hook.value=draft.result.hook;cap.value=draft.result.caption;out.hidden=false;}
-  quick.onclick=()=>{const r=captionQuick(meta,goal.value,idea.value.trim());hook.value=r.hook;cap.value=r.caption;out.hidden=false;keepCap();status.textContent="Quick caption ready. This is a template, not AI writing. Edit it before posting.";};
+  const postHost=el("div");d.append(postHost);
+  const drawPost=()=>{postHost.replaceChildren();const video=meta.videoPath&&!pictureFormat();h.textContent=video?"📲 Caption & post":"✨ Write my caption";if(video)postBox(postHost,meta,cap);};
+  const refreshFormat=()=>{restoreCap(readCap());drawPost();};
+  fmt.onchange=refreshFormat;restoreCap(draft.result||readCap());drawPost();
+  quick.onclick=()=>{if(me?.id!==owner)return;const r=captionQuick(meta,goal.value,idea.value.trim());hook.value=r.hook;cap.value=r.caption;out.hidden=false;keepCap();status.textContent="Quick caption ready. This is a template, not AI writing. Edit it before posting.";};
   prompt.onclick=()=>copyText("Write a short social media caption for my AI creation. Give me an on-screen hook, honest caption, CTA and 3 to 5 hashtags including #AIGenerated. No invented facts or spoilers.\n"+JSON.stringify({title:meta.title,context:meta.context,format:fmt.value,goal:goal.value,platform:platform.value,message:idea.value.trim()}),prompt);
-  (async()=>{try{const {data}=await sb.auth.getSession();const tok=data?.session?.access_token;if(!tok)return;const r=await fetch(CAP_URL,{headers:{Authorization:"Bearer "+tok,apikey:SB_KEY},signal:AbortSignal.timeout(7000)});writerReady=r.ok&&(await r.json()).ready===true;}catch(e){}if(!d.open)return;gen.disabled=busy||talking||!writerReady;if(!busy&&out.hidden)status.textContent=writerReady?"":"The AI writer is being set up. You can use a quick caption or copy the AI request now.";})();
+  (async()=>{try{const {data}=await sb.auth.getSession();const tok=data?.session?.access_token;if(!tok||data.session.user?.id!==owner)return;const r=await fetch(CAP_URL,{headers:{Authorization:"Bearer "+tok,apikey:SB_KEY},signal:AbortSignal.timeout(7000)});writerReady=r.ok&&(await r.json()).ready===true;}catch(e){}if(!d.open)return;gen.disabled=busy||talking||!writerReady;if(!busy&&out.hidden)status.textContent=writerReady?"":"The AI writer is being set up. You can use a quick caption or copy the AI request now.";})();
   gen.onclick=async()=>{
-    if(busy||talking||!writerReady)return;
+    if(busy||talking||!writerReady||me?.id!==owner)return;
     const input={format:fmt.value,goal:goal.value,platform:platform.value,intent:idea.value.trim()};
     busy=true;gen.disabled=true;mic.disabled=true;close.disabled=true;quick.disabled=true;prompt.disabled=true;fmt.disabled=goal.disabled=platform.disabled=idea.disabled=true;status.textContent="Dramatina is writing…";
     try {
@@ -6688,9 +7133,9 @@ function captionOpen(meta, draft={}){
       if(meta.shootId){try{const {data}=await sb.from("shoot_list").select("scene").eq("id",meta.shootId).maybeSingle();if(data?.scene)ctx+="\nScene description: "+String(data.scene).slice(0,1800);}catch(e){}}
       if(!d.open)return;
       const {data}=await sb.auth.getSession();const token=data?.session?.access_token;
-      if(!token){status.textContent="Please sign in again.";return;}
+      if(!token||data.session.user?.id!==owner||me?.id!==owner){status.textContent="Please sign in again.";return;}
       const result=await fetch(CAP_URL,{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token,apikey:SB_KEY},body:JSON.stringify({...input,title:meta.title||"My creation",context:ctx.slice(0,2400)}),signal:AbortSignal.timeout(30000)}).then(r=>r.json());
-      if(!d.open)return;
+      if(!d.open||me?.id!==owner)return;
       if(!result.ok){status.textContent=result.error||"The writer didn't finish. Try a quick caption instead.";return;}
       hook.value=result.hook;cap.value=[result.caption,result.cta,(result.hashtags||[]).join(" ")].filter(Boolean).join("\n\n");out.hidden=false;keepCap();status.textContent="Your caption is ready ✓ Edit anything before you copy.";gen.textContent="↻ Write another version";
     }catch(e){if(d.open)status.textContent="Couldn't reach the writer. Try a quick caption instead.";}
@@ -6813,7 +7258,7 @@ async function loadCreations(){
     bar.append(q, sw); box.append(bar);
   }
   if(!rows.length && allRows.length){ box.append(el("p","tiny","No clips yet. Under any picture, tap 🎬 Make it move.")); return; }
-  if(!rows.length){ box.append(el("p","tiny","Nothing here yet. Go to ✨ Tap & Go videos and pick one, or go to 📸 Make pictures. What you make lands here.")); return; }
+  if(!rows.length){ box.append(el("p","tiny","Nothing here yet. Go to ✨ Tap & Go videos and pick one, or go to ✨ Create Content. What you make lands here.")); return; }
   // What each picture and clip cost on her kie.ai account (Studio-made only).
   const cost = {}; try{ const { data:jb } = await sb.from("make_jobs").select("shoot_id,mode,credits").eq("status","done").not("shoot_id","is",null); (jb||[]).forEach(j=>{ const k=cost[j.shoot_id]||(cost[j.shoot_id]={}); if(j.credits) k[j.mode==="move"||j.mode==="ready"?"clip":"pic"]=j.credits; }); }catch(e){}
   const groups = new Map();
@@ -7022,7 +7467,7 @@ function drawTools(){
   castPick(dw, { list:others, cur:others.find(c=>c.id===duoId), onpick:c=>{ duoId=c.id; drawTools(); } });
 }
 function drawStudioTabs(v){
-  const T=[["cast","🎭","My cast","Everyone you made"],["ready","✨","Tap & Go videos","Tap one, star in it"],["scenes","📸","Make pictures","Build a scene, tap Make it"],["creations","🎬","My creations","Pictures, clips, Make it move"],["story","📖","Story Room","Plan a mini series"]];
+  const T=[["cast","🎭","My cast","Everyone you made"],["ready","✨","Tap & Go videos","Tap one, star in it"],["scenes","✨","Create Content","Start with an idea"],["creations","🎬","My creations","Pictures, clips, Make it move"],["story","📖","Story Room","Plan a mini series"]];
   if(v==="drops") v="scenes"; if(v==="series") v="creations"; if(v==="builder") v="cast";
   document.querySelectorAll("[data-tabs]").forEach(box=>{ box.innerHTML=""; T.forEach(t=>{ const a=el("a"); a.href="#"+t[0]; if(t[0]===v){ a.className="on"; a.setAttribute("aria-current","page"); } const b=el("b",null,t[1]); const s=el("span"); s.append(document.createTextNode(t[2])); s.append(el("small",null,t[3])); a.append(b,s); box.append(a); }); });
 }
@@ -8830,6 +9275,25 @@ boot();
   if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",init); else init();
 })();
 </script>
+<style id="ccCss">
+.cc-start{max-width:820px;margin:auto;display:flex;flex-direction:column;gap:16px}
+.cc-start h1{font:500 clamp(30px,4vw,44px)/1.15 "Playfair Display",Georgia,serif;margin:0;color:var(--fg)}
+.cc-start h2{margin:0;font:600 24px/1.25 "Playfair Display",Georgia,serif}
+.cc-copy{margin:0;color:var(--muted);font-size:16px;line-height:1.55}
+.cc-paths,.cc-concepts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.cc-path{width:100%;font:inherit;text-align:left;padding:20px;border:1px solid #cdb9cb;border-radius:16px;display:flex;flex-direction:column;gap:10px;background:var(--panel);color:var(--fg);cursor:pointer;min-height:144px;overflow-wrap:anywhere}
+.cc-path:hover{border-color:#c2267f;box-shadow:0 8px 20px rgba(43,15,46,.12)}
+.cc-path:focus-visible,.cc-start .btn:focus-visible{outline:3px solid #c2267f;outline-offset:3px}
+.cc-path b{font:600 22px/1.25 "Playfair Display",Georgia,serif}
+.cc-path span,.cc-path small{font-size:15px;color:var(--muted);line-height:1.45}
+.cc-path .cc-tag{color:var(--neon);font-weight:700;font-size:13px}
+.cc-start>textarea,.cc-vision textarea,.cc-start>select,.cc-vision select{width:100%;box-sizing:border-box;font:inherit;resize:vertical;padding:12px;border:1px solid var(--line);border-radius:10px;color:var(--fg);background:var(--panel)}
+.cc-start>label{font-weight:600}
+.cc-ref-preview{display:block;object-fit:contain;max-width:100%;max-height:180px;margin:10px 0;border-radius:8px}.cc-vision input[type=file]{max-width:100%;margin:8px 0}.cc-vision{white-space:pre-wrap;border:1px solid var(--line);border-radius:14px;padding:16px;line-height:1.5;margin:0;overflow-wrap:anywhere}
+.cc-film{margin-top:16px;display:flex;flex-direction:column;gap:10px}.cc-film h3{margin:0}.cc-film textarea{width:100%;box-sizing:border-box;font:inherit;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--fg)}
+.cc-actions{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}.cc-start .btn{min-height:44px;align-self:flex-start}
+@media(max-width:700px){.cc-paths,.cc-concepts{grid-template-columns:minmax(0,1fr)}.cc-path{min-height:auto;padding:16px}.cc-actions{flex-direction:column}.cc-actions .btn{width:100%;justify-content:center}}
+</style>
 <style id="homeCss">
 /* Home, Dec 22 2026: a calm studio. One heading, one gold button, four picture choices. */
 .hp-btn{display:none}
@@ -8961,7 +9425,7 @@ body.only-dc:has([data-pane=home]:not([hidden])) #dmFab .dm-ask{display:inline}
   <div id="createLinks" class="sheetLinks">
     <a href="#ready">Tap &amp; Go videos<small>Choose a ready-made scene</small></a>
     <button type="button" data-product-studio>Product video<small>Show, demonstrate or talk about a product</small></button>
-    <a href="#scenes">Make pictures<small>Build a scene with your character</small></a>
+    <a href="#scenes">Create Content<small>Develop an original idea with your character</small></a>
     <button type="button" data-create-podcast>Podcast reel<small>Start with a topic or your own words</small></button>
     <a href="#builder">New character</a>
     <a href="#story">Story Room</a>
@@ -9559,7 +10023,7 @@ body:has(.vc-ov) :is(#dmRing,#dmHint){display:none!important}
       {find:()=>q("summary","Make it move"), text:"Under a picture, tap 🎬 Make it move to turn it into a clip."},
       {find:()=>q("button","Silent"), text:"Pick silent or with sound. The price is on each button."},
       {find:()=>q("h2,h3","My episodes"), text:"Finished episodes show down here."},
-      {find:()=>q(".stab,a,button","Make pictures"), text:"Nothing here yet. Tap Make pictures and make your first one. It lands here."}
+      {find:()=>q(".stab,a,button","Create Content"), text:"Want to make something new? Tap Create Content. Your saved pictures and clips appear here."}
     ]},
     series:{title:"Make it move", steps:()=>[
       {find:()=>$("mvGoCreations"), text:"The easiest way: tap Open My creations, then 🎬 Make it move under any picture. It's all done right here."},
@@ -10328,3 +10792,4 @@ body:has(.vc-ov) :is(#dmRing,#dmHint){display:none!important}
 </script>
 
 </body></html>
+
