@@ -1983,7 +1983,7 @@ body.lite .cb .tiny{font-size:13px}
 
 <div class="toast" id="toast" hidden role="status"></div>
 
-<script src="create-content.js?v=2"></script>
+<script src="create-content.js?v=3"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
 <script>
 // Members' addresses use the live database. Any other address is the test site and uses its own separate test database.
@@ -2370,8 +2370,9 @@ async function payFor(b){
   const what={ try_on:"Make a first picture", change:"Change the picture: "+q(b.changes), sheet:"Make the character sheet", scene:(b.fix?"Fix the picture: "+q(b.fix):"Make a picture"+(title?": "+q(title):"")), move:"Make a "+secs+"-second clip"+(title?" from: "+q(title):""), outfit:"Try on an outfit", ready:"Film the video"+(title?": "+q(title):"") }[b.mode]||"Make a picture";
   const cents=b.cents||(b.mode==="move"?(b.engine==="veo"?15:Math.round(secs*4.1)):b.mode==="ready"?62:b.mode==="outfit"?2:gpt?ENG.gpt.cents:ENG.budget.cents);
   const cc = walPays() && b.character_id && ["try_on","change","sheet"].includes(b.mode) ? await walCharFor(b) : null;
+  const quote=b.confirm&&walPays()&&wal.prices?(b.mode==="move"?(b.engine==="veo"?wal.prices.veo:wal.prices.per_second?.[secs]):wal.prices[gpt?"gpt":"budget"]):null;
   const what2 = cc && cc.pack && b.mode==="try_on" ? "Set up your character (one time). The face is saved for every picture and video after this." : what;
-  return { who:who||(b.product_only?"No character, just the product":"Your character"), what:what2, cents, ...(b.mode==="move"&&b.engine==="veo"?{ price:"about 15¢, sometimes up to 30¢" }:{}), ...(cc?{ price:cc.text }:{}), ...(cc&&cc.incl?{ note:cc.incl }:{}), free:!kieKeyGet() };
+  return { who:who||(b.product_only?"No character, just the product":"Your character"), what:what2, cents, ...(b.mode==="move"&&b.engine==="veo"?{ price:"about 15¢, sometimes up to 30¢" }:{}), ...(cc?{ price:cc.text }:{}), ...(Number(quote)>0?{price:"about "+walFmt(quote)+" credits"}:{}), ...(cc&&cc.incl?{ note:cc.incl }:{}), free:!kieKeyGet() };
 }
 
 // ---------- Story Room (mini series: tap choices → ChatGPT writes it → cards here → storyboard → film → put together) ----------
@@ -3694,9 +3695,9 @@ const mkBusy = m => /too many requests|busy|internal error|try again later|dns|e
 const MK_DOWN = "The picture service (kie.ai) isn't answering right now. Try again in a few minutes, or make her in ChatGPT instead (the steps are under the button).";
 async function mkRun(body, say, retried){
   if(!kieKeyGet()){ await freeLoad(); if(!freeOk({ ...body, action:"start" })){ mkNoKey(); return null; } }
-  const { held, cents, onjob, ...send }=body, pay=await payFor(body); mkRun.canceled=false;
+  const { held, cents, onjob, confirm, ...send }=body, pay=await payFor(body); mkRun.canceled=false;
   // held: she already said yes to the total. auto: Dramatina's "Just go", which has its own daily limit. A second try of the same request isn't a new one.
-  if(!held && !retried && body.auto!==true){ if(say) say("Waiting for your OK…"); if(!await payHold(pay)){ mkRun.canceled=true; if(say) say(""); return null; } }
+  if(!held && !retried && body.auto!==true){ if(say) say("Waiting for your OK…"); if(!await payHold(confirm?{...pay,bulk:true,title:"Review and approve",note:pay.note||"Nothing starts until you approve."}:pay)){ mkRun.canceled=true; if(say) say(""); return null; } }
   if(say) say(retried ? "Trying again…" : "Starting…");
   // This job's id is picked here first. If the answer gets lost we look for that same job. We never start (or pay for) a second one to find out.
   const job_id = mkId(); if(onjob) onjob(job_id); // the page can remember it, so a refresh finds it again
@@ -5124,11 +5125,11 @@ async function ccFindIdeas(){
   d.ideas=remote||CREATE_CONTENT.ideas({goal:d.goal,seed:d.seed,turn:d.turn});d.source=remote?"ai":"library";d.stage="ideas";if(curPane==="scenes"&&(!sbS.mode||sbS.mode==="scene")&&!picsOwn)sbDraw();
 }
 function ccReview(title,vision){const d=ccState();d.choice=CREATE_CONTENT.plan({title,vision});if(!d.choice)return;d.stage="review";sbDraw();}
-function ccApply(){
+function ccApply(format="picture"){
   const d=ccState(), p=CREATE_CONTENT.plan(d.choice||{});if(!p)return;
   // Transfer only when she explicitly continues; paid approvals remain in the builder.
   Object.assign(sbS,{place:null,cap:null,moment:"",mood:null,vibe:null,outfit:null,outfitText:"",story:"",edit:{SCENE:p.vision,LOOK:""},open:null,last:null,wear:undefined,sameOutfit:false,gPick:false,q:"",prod:null,prodIdeas:null,ideaPick:p.title,ccTitle:p.title});
-  d.stage="applied";sbDraw();
+  d.choice=p;d.format=format==="video"?"video":"picture";d.stage="applied";d.lastMotion=CREATE_CONTENT.motion(p.vision);sbDraw();
   $("sbBox")?.scrollIntoView({block:"start"});
 }
 function ccDraw(box){
@@ -5161,9 +5162,67 @@ function ccDraw(box){
   }else if(d.stage==="review"&&d.choice){
     card.append(el("h2",null,d.choice.title),el("p","cc-copy","Review your idea. Change anything you want before making a picture."));
     const lab=el("label",null,"Your creative direction");lab.htmlFor="ccVision";const t=el("textarea");t.id="ccVision";t.rows=5;t.maxLength=600;t.value=d.choice.vision;t.oninput=()=>{d.choice.vision=t.value;};card.append(lab,t);
-    row.append(btn("← Change direction",()=>{d.stage=d.ideas.length?"ideas":"idea";sbDraw();},true),btn("Continue to my picture",()=>{if(!t.value.trim()){t.focus();return;}ccApply();}));card.append(row);
+    row.append(btn("← Change direction",()=>{d.stage=d.ideas.length?"ideas":"idea";sbDraw();},true),btn("Continue to my picture",()=>{if(!t.value.trim()){t.focus();return;}ccApply("picture");}),btn("Plan a short video",()=>{if(!t.value.trim()){t.focus();return;}ccApply("video");},true));card.append(row);
   }else{d.stage="choose";return ccDraw(box);}
   box.append(card);document.body.classList.remove("sb-on");return true;
+}
+// A completed concept needs only the star and a clear approval, not three more questions.
+function ccProduction(box){
+  const d=ccFlow;
+  if(!d||d.uid!==me?.id||d.stage!=="applied"||!d.choice||firstOn()||picsOwn||sbS.prod||(scWho&&isToon(scWho.lock))||sbS.edit.SCENE!==d.choice.vision)return false;
+  const card=el("div","cc-start"), row=el("div","cc-actions");
+  const btn=(text,fn,secondary=false)=>{const b=el("button","btn"+(secondary?" ghost":""),text);b.type="button";b.onclick=fn;b.disabled=!!d.busy;return b;};
+  const isVideo=d.format==="video";
+  card.append(el("h1",null,d.choice.title),el("p","cc-copy",isVideo?"Your short video starts with a picture. Make the picture first, then review it before approving the clip.":"Your creative direction is ready. Pick who's starring above, then make your picture."));
+  card.append(el("p","cc-vision",d.choice.vision));
+  if(!sbS.last){
+    const k=sbEng(), quality=el("div","sb-eng");quality.setAttribute("role","group");quality.setAttribute("aria-label","Picture quality");
+    [["budget","Standard"],["gpt","HD"]].forEach(([id,label])=>{const b=el("button",null);b.type="button";b.disabled=!!d.busy;b.setAttribute("aria-pressed",String(id===k));b.append(el("b",null,label),el("small",null,walPays()&&wal.prices?.[id]?"about "+walFmt(wal.prices[id])+" credits":"about "+ENG[id].cents+"¢"));b.onclick=()=>{sbS.eng=id;sbDraw();};quality.append(b);});
+    card.append(quality);
+    const note=el("p","tiny",d.busy?(d.status||"Waiting for approval…"):"Estimated picture cost. You'll confirm it separately before anything starts.");note.id="ccPictureStatus";note.setAttribute("role","status");
+    const make=btn(d.busy?"Picture request in progress…":isVideo?"Review starting picture cost":"Review picture cost",async()=>{
+      if(d.busy||!sbReady())return;
+      const who=scWho.id, uid=d.uid, title=d.choice.title, scene=sbText().slice(0,4000);
+      d.busy=true;d.status="Waiting for approval…";sbDraw();
+      try{
+        // No automatic start, no hidden wallet debit, no manual settings overriding the member's idea.
+        const r=await mkRun({mode:"scene",character_id:who,title,scene,category:"Scene Builder",quality:k==="budget"?"":k,confirm:true},t=>{d.status=t||"Waiting for approval…";const n=$("ccPictureStatus");if(ccFlow===d&&n)n.textContent=d.status;});
+        if(!r||!r.url)return;
+        if(ccFlow===d&&me?.id===uid&&scWho?.id===who&&d.stage==="applied"){
+          sbS.last={url:r.url,shoot_id:r.shoot_id,title,credits:r.credits,creative:true,motion:d.lastMotion,character_id:who,uid};
+          sbS.open=null;
+        }
+      }catch(e){toast("Could not finish the picture request. Check My creations before trying again.");}finally{d.busy=false;if(ccFlow===d&&curPane==="scenes")sbDraw();}
+    });
+    if(!scWho||!scWho.sheet_path){make.disabled=true;card.append(el("p","tiny","Choose a character with a saved character sheet above."));}
+    card.append(note,make);
+  }else{
+    const out=el("div","sb-out");out.id="sbOut";card.append(out);sbShowResult(out,sbS.last);
+  }
+  row.append(btn("Change my idea",()=>{if(d.busy||sbS.last?.filming)return;sbS.edit={};sbS.ccTitle=null;sbS.ideaPick="";sbS.last=null;d.stage="review";sbDraw();},true),btn("Customize my scene",()=>{if(d.busy||sbS.last?.filming)return;d.stage="custom";sbDraw();},true));
+  card.append(row);box.append(card);document.body.classList.remove("sb-on");return true;
+}
+// Only offer a clip after the actual saved start picture has been returned.
+function ccFilmBox(x,L,opt){
+  const w=el("div","cc-film"), lab=el("label",null,"Suggested movement");lab.htmlFor="ccMotion";
+  const t=el("textarea");t.id="ccMotion";t.rows=3;t.maxLength=600;t.value=L.motion||CREATE_CONTENT.motion("");t.oninput=()=>{L.motion=t.value;};
+  w.append(el("h3",null,"Turn this picture into a short video"),el("p","cc-copy","Happy with your picture? Review its movement and choose a clip. This is a separate paid step."),lab,t);
+  const say=el("p","tiny");say.setAttribute("role","status");
+  const choices=el("div","cc-actions"), buttons=[];
+  const add=(engine,seconds,label)=>{
+    const b=el("button","btn",label);b.type="button";buttons.push(b);b.disabled=!!L.filming;b.onclick=async()=>{
+      if(L.filming||me?.id!==L.uid||sbS.last!==L)return;
+      const motion=t.value.trim();if(!motion){t.focus();return;}
+      L.filming=true;buttons.forEach(z=>z.disabled=true);t.disabled=true;
+      try{
+        const r=await mkRun({mode:"move",shoot_id:x.id,character_id:L.character_id,title:L.title,engine,seconds,motion,confirm:true},v=>{say.textContent=v||"";});
+        if(r&&opt&&opt.onclip){if(r.url)L.clipUrl=r.url;await opt.onclip(r);}
+      }catch(e){say.textContent="Could not finish the video request. Check My creations before trying again.";}finally{L.filming=false;buttons.forEach(z=>z.disabled=false);t.disabled=false;}
+    };choices.append(b);
+  };
+  if(!walPays())add("lite",5,"Silent · 5 sec · about 21¢");
+  add("veo",8,walPays()&&wal.prices?.veo?"With sound · 8 sec · about "+walFmt(wal.prices.veo)+" credits":"With sound · 8 sec · about 15¢, sometimes 30¢");
+  w.append(choices,say);return w;
 }
 function sbDraw(){
   const box=$("sbBox"); box.innerHTML="";
@@ -5176,8 +5235,9 @@ function sbDraw(){
   if(ugc.pid && sbS.prodFrom!==ugc.pid){ const p=(myProds||[]).find(x=>x.id===ugc.pid && x.image_path);
     if(p){ sbS.prodFrom=ugc.pid; sbS.prod={ id:p.id, title:p.title||"My product", image_path:p.image_path, wear: ugc.wear!==undefined ? !!ugc.wear : prodWears(p) }; sbS.wear="prod"; sbS.sameOutfit=false; sbS.vibe=null; sbS.outfit=null; sbS.outfitText=""; sbS.prodIdeas=null; delete sbS.edit.LOOK; if(ugc.wear!==undefined) sbS.prod.wearSet=true; sbAutoIdea(); } }
   if(ccDraw(box)) return;
+  if(ccProduction(box)) return;
   if(sbS.open===undefined) sbS.open="where";
-  const top=el("div","sb-row"); const intro=el("p","sb-intro",sbS.ccTitle&&sbS.ideaPick===sbS.ccTitle?"Your creative direction is ready. Make your picture, or customize anything first. ":"Answer 3 quick questions, then tap Make. "); intro.style.margin="0";
+  const top=el("div","sb-row"); const intro=el("p","sb-intro","Answer 3 quick questions, then tap Make. "); intro.style.margin="0";
   if(!firstOn()&&!sbS.place&&!sbS.edit.SCENE&&!sbS.prod&&ccFlow?.uid===me?.id&&ccFlow.stage==="custom"){const back=el("button","btn ghost","← Creative choices");back.type="button";back.onclick=()=>{ccReset();sbDraw();};box.append(back);}
   const qp=el("a",null,"Or let Tap & Go do it all ✨"); qp.href="#ready"; qp.style.fontWeight="700"; intro.append(qp); top.append(intro);
   const sur=el("button","btn ghost","🎲 Surprise me"); sur.type="button"; sur.style.cssText="padding:6px 10px;font-size:13px"; sur.onclick=()=>{ sbSurprise(); sbS.open=null; sbDraw(); }; top.append(sur);
@@ -5333,10 +5393,11 @@ async function sbShowResult(out, L){ out.innerHTML="";
   const p=el("p","tiny","✓ Saved in "); p.append(goLink("My creations →", ()=>goCreation(L.shoot_id))); if(mkCost(L)) p.append(" · This one used "+mkCost(L));
   out.append(el("h3","sb-step","Your picture"), a, p);
   try{ const { data:x } = await sb.from("shoot_list").select("id,title,category,character_id,picture_path,video_path,created_at").eq("id",L.shoot_id).maybeSingle();
-    if(!x || !out.isConnected) return;
-    const mv=mkMoveBox(x, { onclip:async r2=>{ const old=out.querySelector("video"); if(old) old.remove(); let u=r2.url; if(!u){ const { data:y }=await sb.from("shoot_list").select("video_path").eq("id",x.id).maybeSingle(); if(y&&y.video_path){ const { data:sg }=await sb.storage.from(EP_BUCKET).createSignedUrl(y.video_path,3600); u=sg&&sg.signedUrl; } }
-      if(!u) return; const vd=el("video"); vd.controls=true; vd.playsInline=true; vd.loop=true; vd.src=u; vd.style.cssText="max-width:min(100%,340px);border-radius:14px;display:block;margin-top:8px;background:#000"; mv.before(vd); const pl=vd.play(); if(pl&&pl.catch) pl.catch(()=>{}); } });
-    mv.open=true; out.append(mv); }catch(e){}
+    if(!x || !out.isConnected || (L.creative&&(L.uid!==me?.id||x.character_id!==L.character_id))){ if(L.creative&&out.isConnected)out.append(el("p","tiny","Your picture is saved. Open My creations to make it move, or return to this screen later."));return;}
+    const onclip=async r2=>{ if(!out.isConnected)return; const old=out.querySelector("video"); if(old) old.remove(); let u=r2.url; if(!u){ const { data:y }=await sb.from("shoot_list").select("video_path").eq("id",x.id).maybeSingle(); if(y&&y.video_path){ const { data:sg }=await sb.storage.from(EP_BUCKET).createSignedUrl(y.video_path,3600); u=sg&&sg.signedUrl; } }
+      if(!u) return; const vd=el("video"); vd.controls=true; vd.playsInline=true; vd.loop=true; vd.src=u; vd.style.cssText="max-width:min(100%,340px);border-radius:14px;display:block;margin-top:8px;background:#000"; mv.before(vd); const pl=vd.play(); if(pl&&pl.catch) pl.catch(()=>{}); };
+    const mv=L.creative&&L.uid===me?.id?ccFilmBox(x,L,{onclip}):mkMoveBox(x,{onclip});
+    mv.open=true; out.append(mv); if(L.clipUrl)onclip({url:L.clipUrl}); }catch(e){}
 }
 // 🛍️ UGC Brief: paste what the brand asked for, pick the product, get 3 hooks and a shot list starring her with the real product.
 const UGC_FORMATS=[["","Let it choose"],["testimonial","Testimonial"],["problem","Problem and solution"],["unboxing","Unboxing"],["demo","Product demo"],["before_after","Before and after"],["tutorial","Tutorial"],["comparison","Comparison"],["first_try","First try reaction"],["routine","Routine"],["grwm","Get ready with me"],["day","Day in my life"],["shop_with_me","Shop with me"],["try_on","Try-on haul"],["skit","Skit"],["recipe","Recipe"],["slideshow","Slideshow"]];
@@ -7708,6 +7769,8 @@ boot();
 .cc-path .cc-tag{color:var(--neon);font-weight:700;font-size:13px}
 .cc-start>textarea{width:100%;box-sizing:border-box;font:inherit;resize:vertical;padding:12px;border:1px solid var(--line);border-radius:10px;color:var(--fg);background:var(--panel)}
 .cc-start>label{font-weight:600}
+.cc-vision{white-space:pre-wrap;border:1px solid var(--line);border-radius:14px;padding:16px;line-height:1.5;margin:0;overflow-wrap:anywhere}
+.cc-film{margin-top:16px;display:flex;flex-direction:column;gap:10px}.cc-film h3{margin:0}.cc-film textarea{width:100%;box-sizing:border-box;font:inherit;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--fg)}
 .cc-actions{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}.cc-start .btn{min-height:44px;align-self:flex-start}
 @media(max-width:700px){.cc-paths,.cc-concepts{grid-template-columns:minmax(0,1fr)}.cc-path{min-height:auto;padding:16px}.cc-actions{flex-direction:column}.cc-actions .btn{width:100%;justify-content:center}}
 </style>
@@ -8784,3 +8847,4 @@ body.dm-open #dmRing,body.dm-open #dmHint,body.dm-touring #dmRing,body.dm-tourin
 </script>
 
 </body></html>
+

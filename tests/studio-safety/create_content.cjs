@@ -11,16 +11,16 @@ tests.push(["seed retained in every direction",()=>{const seed="Ann sipping coff
 tests.push(["new round changes actual vision",()=>{let a=cc.ideas({seed:"Coffee",turn:0}),b=cc.ideas({seed:"Coffee",turn:1});assert(b.every((x,i)=>x.vision!==a[i].vision))}]);
 tests.push(["empty plans rejected and bounded",()=>{assert.equal(cc.plan({vision:"  "}),null);assert.equal(cc.plan({title:"t".repeat(100),vision:"x".repeat(700)}).vision.length,600);assert.equal(cc.plan({title:"t".repeat(100),vision:"x"}).title.length,80)}]);
 tests.push(["fallback concepts no network or payment",()=>{const src=fs.readFileSync(path.join(root,"hq/create-content.js"),"utf8");assert(!/\b(fetch|mkRun|walSpend|createSignedUrl)\s*\(/.test(src))}]);
-tests.push(["new name in Home, rail and Create menu, old route retained",()=>{assert(html.includes('<b>Create Content</b>'));assert(html.includes('Create Content<small>Develop an original idea'));assert(html.includes('data-view="scenes"'));assert(html.includes('["scenes","✨","Create Content"'));assert(html.includes('src="create-content.js?v=2"'))}]);
+tests.push(["new name in Home, rail and Create menu, old route retained",()=>{assert(html.includes('<b>Create Content</b>'));assert(html.includes('Create Content<small>Develop an original idea'));assert(html.includes('data-view="scenes"'));assert(html.includes('["scenes","✨","Create Content"'));assert(html.includes('src="create-content.js?v=3"'))}]);
 class E{constructor(tag,cls,text){this.tag=tag;this.cls=cls;this.text=text||"";this.children=[];this.value="";this.attrs={};}append(...x){this.children.push(...x)}setAttribute(k,v){this.attrs[k]=v}focus(){this.focused=true}scrollIntoView(){}}
-function harness(api){
+function harness(api,generate){
   let tree=new E("root"),body=new E("body"), paid=0;
-  const context={AbortSignal,SB_URL:"https://test.invalid",SB_KEY:"anon",fetch:api||(()=>Promise.reject(Error("offline"))),CREATE_CONTENT:cc,me:{id:"a"},curPane:"scenes",picsOwn:false,scWho:{lock:"",id:"char"},sbS:{edit:{}},isToon:s=>s==="toon",firstOn:()=>false,document:{body:{classList:{remove(){}}}},el:(...a)=>new E(...a),$:()=>body,sb:{auth:{getSession:async()=>({data:{session:{access_token:"test-token",user:{id:"a"}}}})},from:()=>({select:()=>({eq:()=>({maybeSingle:async()=>({data:{goal:"business"}})})})})},mkRun:()=>{paid++;throw Error("must not generate")}};
+  const context={AbortSignal,SB_URL:"https://test.invalid",SB_KEY:"anon",fetch:api||(()=>Promise.reject(Error("offline"))),CREATE_CONTENT:cc,me:{id:"a"},curPane:"scenes",picsOwn:false,scWho:{lock:"",id:"char",sheet_path:"sheet"},sbS:{edit:{}},isToon:s=>s==="toon",firstOn:()=>false,document:{body:{classList:{remove(){}}}},el:(...a)=>new E(...a),$:()=>body,sb:{auth:{getSession:async()=>({data:{session:{access_token:"test-token",user:{id:"a"}}}})},from:()=>({select:()=>({eq:()=>({maybeSingle:async()=>({data:{goal:"business"}})})})})},ENG:{budget:{cents:2},gpt:{cents:5}},wal:{prices:null},walPays:()=>false,walFmt:String,sbEng:()=>context.sbS.eng||"budget",sbReady:()=>!!context.scWho?.sheet_path,sbText:()=>context.sbS.edit.SCENE,toast:()=>{},sbShowResult:(out,L)=>out.append(context.ccFilmBox({id:L.shoot_id},L,{onclip:async()=>{}})),mkRun:async(body)=>{paid++;if(!generate)throw Error("must not generate");return generate(body)}};
   const source=html.slice(html.indexOf("let ccFlow=null;"),html.indexOf("function sbDraw(){",html.indexOf("let ccFlow=null;")));
   vm.createContext(context);vm.runInContext(source,context);
-  context.sbDraw=()=>{tree=new E("root");return context.ccDraw(tree);};
+  context.sbDraw=()=>{tree=new E("root");return context.ccDraw(tree)||context.ccProduction(tree);};
   const flat=n=>[n,...n.children.filter(x=>x instanceof E).flatMap(flat)],find=(text)=>flat(tree).find(n=>n.text===text||n.children.some(x=>x instanceof E&&x.text===text));
-  const tap=text=>{const n=flat(tree).find(n=>n.onclick&&(n.text===text||n.children.some(x=>x instanceof E&&x.text===text)));assert(n,"missing "+text);return n.onclick();},input=(id,value)=>{const n=flat(tree).find(x=>x.id===id);assert(n);n.value=value;n.oninput();};
+  const tap=text=>{const n=flat(tree).find(n=>n.onclick&&(n.text===text||n.children.some(x=>x instanceof E&&x.text===text)));assert(n,"missing "+text);assert(!n.disabled,"disabled "+text);return n.onclick();},input=(id,value)=>{const n=flat(tree).find(x=>x.id===id);assert(n);n.value=value;n.oninput();};
   context.sbDraw();return {context,tap,input,find,paid:()=>paid};
 }
 tests.push(["direct idea review and explicit handoff do not create anything",()=>{const x=harness();x.tap("I have an idea");x.input("ccSeed","Ann in Accra");x.tap("Review my idea");assert.equal(x.context.sbS.edit.SCENE,undefined);x.input("ccVision","Ann in Accra with a blue dress");x.tap("Continue to my picture");assert.equal(x.context.sbS.edit.SCENE,"Ann in Accra with a blue dress");assert.equal(x.paid(),0)}]);
@@ -34,4 +34,28 @@ tests.push(["valid AI concepts preserve seed and three fixed directions",()=>{co
 tests.push(["malformed and duplicate AI output falls back",()=>{assert.equal(cc.remote([sample[0]]),null);assert.equal(cc.remote([sample[0],sample[0],sample[0]]),null);assert.equal(cc.remote(sample.map(x=>({...x,direction:"x".repeat(191)}))),null)}]);
 tests.push(["AI request is authenticated, explicit, and does not spend picture credits",async()=>{let requests=0;const x=harness(async(url,config)=>{requests++;assert(url.endsWith("/creative-plan"));assert.equal(config.headers.Authorization,"Bearer test-token");assert.equal(JSON.parse(config.body).seed,"Coffee");return {ok:true,json:async()=>({ideas:sample})}});x.tap("Help me develop an idea");x.input("ccSeed","Coffee");assert.equal(requests,0);x.tap("Show me three concepts");await new Promise(r=>setImmediate(r));assert.equal(requests,1);assert(x.find("Idea 1"));x.tap("Idea 1");x.tap("Continue to my picture");assert(x.context.sbS.edit.SCENE.startsWith("Coffee"));assert.equal(x.paid(),0)}]);
 tests.push(["stale AI response cannot overwrite a new request",async()=>{let finish;const x=harness(()=>new Promise(r=>{finish=r}));x.tap("Inspire me");await new Promise(r=>setImmediate(r));x.tap("← Back");x.tap("I have an idea");x.input("ccSeed","New idea");finish({ok:true,json:async()=>({ideas:sample})});await new Promise(r=>setImmediate(r));assert.equal(x.context.ccState().stage,"idea");assert.equal(x.context.ccState().seed,"New idea") }]);
+tests.push(["guided video starts with picture, both approvals explicit and no automatic clip",async()=>{
+ const calls=[];const x=harness(null,async body=>{calls.push(body);return {url:"https://example.invalid/result",shoot_id:"saved-picture",credits:4}});
+ x.tap("I have an idea");x.input("ccSeed","  Coffee on a rooftop in Accra  ");x.tap("Review my idea");x.tap("Plan a short video");
+ assert(x.find("Review starting picture cost"));assert.equal(calls.length,0);
+ await x.tap("Review starting picture cost");assert.equal(calls.length,1);assert.equal(calls[0].confirm,true);assert.equal(calls[0].mode,"scene");assert(calls[0].scene.includes("Coffee on a rooftop in Accra"));
+ assert(x.find("Turn this picture into a short video"));assert.equal(calls.length,1);
+ x.input("ccMotion","Sip coffee slowly");await x.tap("Silent · 5 sec · about 21¢");
+ assert.equal(calls.length,2);assert.equal(calls[1].mode,"move");assert.equal(calls[1].shoot_id,"saved-picture");assert.equal(calls[1].motion,"Sip coffee slowly");assert.equal(calls[1].confirm,true);
+}]);
+tests.push(["picture cancel leaves plan and never offers a clip",async()=>{
+ const x=harness(null,async()=>null);x.tap("I have an idea");x.input("ccSeed","Quiet café");x.tap("Review my idea");x.tap("Continue to my picture");await x.tap("Review picture cost");
+ assert(x.find("Review picture cost"));assert(!x.find("Turn this picture into a short video"));assert.equal(x.context.sbS.last,null);
+}]);
+tests.push(["picture approval disabled without a ready character",()=>{
+ const x=harness();x.context.scWho.sheet_path="";x.tap("I have an idea");x.input("ccSeed","Quiet café");x.tap("Review my idea");x.tap("Continue to my picture");assert.throws(()=>x.tap("Review picture cost"),/disabled Review picture cost/);assert.equal(x.paid(),0);
+}]);
+tests.push(["change idea returns to review without rebuilding or spending",()=>{
+ const x=harness();x.tap("I have an idea");x.input("ccSeed","Quiet café");x.tap("Review my idea");x.tap("Plan a short video");x.tap("Change my idea");assert.equal(x.context.ccState().stage,"review");assert.equal(x.context.ccState().choice.vision,"Quiet café");assert.equal(x.paid(),0);
+}]);
+tests.push(["explicit confirmation is not a timed auto-start and never reaches server when canceled",async()=>{
+ let requests=0,hold;const context={kieKeyGet:()=>"key",payFor:async()=>({who:"Ann",cents:2}),payHold:async p=>{hold=p;return false},mkCall:()=>{requests++;},mkId:()=>"id"};
+ vm.createContext(context);vm.runInContext(html.slice(html.indexOf("async function mkRun("),html.indexOf("async function mkFind(")),context);
+ assert.equal(await context.mkRun({mode:"scene",confirm:true}),null);assert.equal(hold.bulk,true);assert.equal(requests,0);
+}]);
 (async()=>{for(const [name,fn] of tests)await test(name,fn);console.log(passed+" Create Content checks passed");})().catch(e=>{console.error(e);process.exitCode=1});

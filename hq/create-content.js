@@ -61,5 +61,11 @@
     if(new Set(result.map(x=>x.title.toLowerCase())).size!==3||new Set(result.map(x=>x.vision.toLowerCase())).size!==3)return null;
     return result;
   }
-  return Object.freeze({ideas,plan,remote});
+  // A conservative single-shot suggestion. No extra props, actions or identity changes.
+  function motion(vision=""){
+    const v=clean(vision,600);
+    const direction="Keep the exact person, outfit, objects and setting in the starting picture. Add subtle natural movement appropriate to the scene, with smooth steady camera movement. Do not add new props, people or actions that contradict the picture.";
+    return v?direction+" Original idea: "+v.slice(0,340):direction;
+  }
+  return Object.freeze({ideas,plan,remote,motion});
 });
