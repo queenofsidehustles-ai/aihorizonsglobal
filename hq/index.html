@@ -861,7 +861,7 @@ details.rd-step>summary,details.rd-more>summary{cursor:pointer;min-height:44px;d
       <div id="homeDc" hidden>
         <section id="firstExperience" aria-label="Your guided first experience" hidden></section>
         <!-- First visit: one thing to do. Everything under it is optional. The two portraits are media/home/hero-ann.jpg and hero-man.jpg. -->
-        <section class="hm-card hm-arrive" id="homeArrive" hidden>
+        <section class="hm-card hm-arrive" id="homeArrive" aria-label="Create an avatar" hidden>
           <div class="hm-body"><div class="hm-hi"></div>
             <p>Create an avatar, then star them in pictures and videos. You see the cost before anything is made.</p>
             <p class="hm-quiet" id="arriveFree" hidden></p>
@@ -900,6 +900,7 @@ details.rd-step>summary,details.rd-more>summary{cursor:pointer;min-height:44px;d
           <img src="media/dream-cast-module-1.jpg" alt="" loading="lazy">
           <div><span class="door-k">Learn at your own pace</span><b>13 short lessons with Monica</b><span id="crHomeProg">Optional walkthroughs. Start with character creation; use key setup when the studio asks for it.</span><span class="door-go">Open my Classroom →</span></div>
         </a>
+        <div class="safe-host" data-safe></div>
       </div>
 
       <div id="homeBiz" hidden>
@@ -2026,7 +2027,7 @@ const IS_LIVE = /^(www\.)?(aihorizonsglobal|mydreamcaststudio)\.com$/.test(locat
 const SB_URL = IS_LIVE ? "https://npomhoaxigydsxgqziwd.supabase.co" : "https://bmxlqgnutzwjaphqxrak.supabase.co";
 const SB_KEY = IS_LIVE ? "sb_publishable_qoQhZYkspqzNy1ZdY3WDgQ_4KnWQbnk" : "sb_publishable_dcFnE6mDf0hv-jn7qk0IYA_aaBHUH72";
 if(!IS_LIVE){ const t=document.createElement("div"); t.textContent="TEST SITE · pictures and clips use real credits"; t.style.cssText="position:fixed;left:0;right:0;bottom:0;z-index:99999;background:#ff7a00;color:#000;font:700 13px/1.6 sans-serif;text-align:center;pointer-events:none"; document.body.append(t); document.title="TEST · "+document.title;
-  { const c=document.createElement("style"); c.textContent="body{--barH:30px;--studio-foot:21px}body.dc{--barH:106px;padding-bottom:98px}body.dc .dcbar{bottom:21px;padding-bottom:6px}#dmFab,#dmPanel{margin-bottom:21px}"; document.head.append(c); } // the banner sits under the buttons, not on them
+  { const c=document.createElement("style"); c.textContent="body{--barH:30px;--studio-foot:21px;--home-test-offset:21px}body.dc{--barH:106px;padding-bottom:98px}body.dc .dcbar{bottom:21px;padding-bottom:6px}#dmFab,#dmPanel{margin-bottom:21px}"; document.head.append(c); } // the banner sits under the buttons, not on them
   const tv=document.createElement("script"); tv.src="test-video.js?v=1"; document.head.append(tv); // iPhones can't play this host's videos without it
   const gb=document.getElementById("googleBtn"); if(gb){ const n=gb.nextElementSibling; gb.hidden=true; gb.style.display="none"; if(n) n.textContent="Test site: sign in with your email and password below."; } } // Google sign-in only knows the live site
 const sb = supabase.createClient(SB_URL, SB_KEY);
@@ -8913,6 +8914,8 @@ body.only-dc:has([data-pane=home]:not([hidden])) #dmFab .dm-ask{display:inline}
  body.only-dc:has(#app:not([hidden]) [data-pane=home]:not([hidden])) .top .status{width:auto;flex:0 0 auto;flex-wrap:nowrap}
  body.only-dc:has(#app:not([hidden]) [data-pane=home]:not([hidden])) .hp-btn{padding:4px;position:relative}body.only-dc:has(#app:not([hidden]) [data-pane=home]:not([hidden])) .hp-btn .hp-t{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 }
+.hm-body h2{font:500 clamp(28px,3.6vw,43px)/1.15 "Playfair Display",Georgia,serif;margin:0;color:#fff;text-wrap:balance}
+#homeDc .hm-tiles .door.dc:hover{transform:translateY(-2px)}
 </style>
 <dialog id="profSheet" aria-labelledby="profT">
   <div class="sheetHead"><h2 id="profT">Your profile</h2><button type="button" aria-label="Close profile" id="profX">✕</button></div>
@@ -8956,7 +8959,7 @@ body.only-dc:has([data-pane=home]:not([hidden])) #dmFab .dm-ask{display:inline}
   </div>
 </dialog>
 <style>
-#dcBar>[data-v]{flex:1 1 0;min-width:0;min-height:48px;justify-content:center;font-size:clamp(10px,2.9vw,12px)}
+#dcBar>[data-v],body.dc #dcBar>[data-v]{flex:1 1 0;min-width:0;min-height:48px;justify-content:center;font-size:clamp(10px,2.9vw,12px)}
 #dcBar button.on{background:rgba(255,95,162,.18);color:white}
 #dcBar [data-sheet=create] .bi{color:#ffacd6;font-size:23px}
 #studioSheet{box-sizing:border-box;width:min(530px,94vw);max-height:80dvh;border:0;border-radius:22px;padding:18px;color:#301b32;background:#fff;overscroll-behavior:contain}
@@ -8969,6 +8972,7 @@ body.only-dc:has([data-pane=home]:not([hidden])) #dmFab .dm-ask{display:inline}
 .sheetLinks small{display:block;margin-top:4px;font:400 13px/1.35 system-ui;color:#6b5065}
 html.dk #studioSheet,html.dk .sheetLinks>*{background:#29222d;color:#fff;border-color:#65435f}
 html.dk .sheetLinks small{color:#e4d5e2}
+#studioSheet #dcTop{display:flex}
 #studioSheet .sheetLinks>*:hover{border-color:#c33a88}
 @media(max-width:420px){.sheetLinks>*{padding:10px;font-size:14px}}
 @media(max-width:900px){
@@ -8976,6 +8980,7 @@ body.only-dc:has(#app:not([hidden]) [data-pane=home]:not([hidden])){padding-bott
 body:is(.dc,.only-dc) #toast{bottom:calc(150px + var(--studio-foot,0px) + env(safe-area-inset-bottom,0px))}
 body.dc [data-pane] .studio-tabs[data-tabs]{display:none}
 body.only-dc:has(#app:not([hidden]) [data-pane=home]:not([hidden])) #dcBar{display:flex;position:fixed;inset:auto 0 var(--studio-foot,0px);z-index:50;background:#201126;padding:6px 2px calc(6px + env(safe-area-inset-bottom,0px))}
+body.only-dc:has(#app:not([hidden]) [data-pane=home]:not([hidden])) .rail{display:none}
 }
 </style>
 <script>
