@@ -46,6 +46,9 @@ function fake(){
   assert.equal((await director({action:"director_decide",run_id:q.run_id,job_id:rev.job_id},h.ctx)).http,400);
   assert((await director({action:"director_decide",run_id:q.run_id,job_id:rev.job_id,use:true},h.ctx)).ok);bad=false;await next();assert.equal(h.calls.length,3);finish();
   h.ctx.look=async()=>{throw Error("down")};assert.equal((await next()).status,"working");assert.equal(h.calls.length,4);}
+// One step filmed on its own goes from its start picture to its finished picture, never with reference pictures (the engine refuses both).
+ {const k=fake(),id=crypto.randomUUID(),ref=n=>({role:n,path:uid+"/"+n,bucket:"scene-pictures"});k.records.director_runs.push({id:"dddddddd-dddd-4ddd-8ddd-dddddddddddd",user_id:uid,status:"paid",max_credits:31,checks:{},manifest:{...plan,refs:{},clip:{start:ref("a"),end:ref("b"),seconds:5,prompt:"Gloss glides"},jobs:[{id,mode:"ready",cap:31,markup:1.5}]}});
+  const c=await director({action:"director_next",run_id:"dddddddd-dddd-4ddd-8ddd-dddddddddddd"},k.ctx);assert.equal(c.status,"working");const i=k.calls[0].input;assert(i.first_frame_url.endsWith("/a"));assert(i.last_frame_url.endsWith("/b"));assert.equal(i.duration,5);assert.equal(i.reference_image_urls,undefined);assert.equal(k.calls.length,1);}
  const sql=fs.readFileSync(path.join(base,"supabase-functions/studio-make/director.sql"),"utf8");assert(sql.includes("for update"));assert(sql.includes("pg_advisory_xact_lock"));assert(sql.includes("credits_hold"));assert(sql.includes("credits_release"));assert(sql.includes("credits_settle"));assert(sql.includes("on conflict(id) do nothing"));
  console.log("Director mocked end-to-end: quote, approval, five stills, one Seedance video, resume, failure/refund contract and SQL guards passed. No provider calls or database writes.");
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -183,6 +183,7 @@ export async function director(a:any,ctx:any){
     if(next.mode==="scene"){
       list.push(...(p.face?[p.face]:[]),...(lipOnly(p,next.index!)&&p.face?[]:[p.identity]),...stillRefs(p,next.index!).map(x=>lipOnly(p,next.index!)&&x.role===lipTool[next.index!]?{...x,role:"the real "+({liner:"lip liner",color:"lipstick",gloss:"gloss"} as Record<string,string>)[x.role]+", the only product she holds"}:x),...shadeRefs(p,next.index!));
       if(next.index!>0){const prior=frame(next.index!-1);if(!prior)return await finish(r,true);list.push({...prior,role:"previous shot (continuity only)"});}
+    }else if(p.clip){list.push(p.clip.start,p.clip.end); // one step on its own: from its start picture to its finished picture
     }else{
       list.push(p.face||p.identity);
       for(let i=0;i<p.shots.length;i++){const f=frame(i);if(!f)return await finish(r,true);list.push({...f,role:"reference shot "+(i+1)});}
@@ -197,9 +198,9 @@ export async function director(a:any,ctx:any){
     const urls:string[]=[];
     for(const ref of list){const u=await signed(ref.bucket,ref.path);if(!u)return await finish(r,true);urls.push(u);}
     const labels=list.map((ref,i)=>"Picture "+(i+1)+": "+ref.role);
-    const isVideo=next.mode==="ready",prompt=safeAdd(isVideo?moviePrompt(p,labels):edit?editPrompt(p,next.index!,labels,clip(next.fix,260)):stillPrompt(p,next.index!,labels,clip(next.fix,260)),isVideo,isVideo?4900:19000);
-    const input=isVideo?{prompt,reference_image_urls:urls,aspect_ratio:"9:16",resolution:"720p",duration:15,generate_audio:p.sound==="natural"}:{prompt,input_urls:urls,aspect_ratio:"9:16",resolution:"1K",quality:"high",output_format:"png"};
-    const cover=isVideo?frame(0)?.path:null;
+    const isVideo=next.mode==="ready",prompt=safeAdd(isVideo?(p.clip?clip(p.clip.prompt,1500):moviePrompt(p,labels)):edit?editPrompt(p,next.index!,labels,clip(next.fix,260)):stillPrompt(p,next.index!,labels,clip(next.fix,260)),isVideo,isVideo?4900:19000);
+    const input=isVideo&&p.clip?{prompt,first_frame_url:urls[0],last_frame_url:urls[1],aspect_ratio:"9:16",resolution:"720p",duration:Math.max(4,Math.min(8,Math.round(Number(p.clip.seconds))||5)),generate_audio:false}:isVideo?{prompt,reference_image_urls:urls,aspect_ratio:"9:16",resolution:"720p",duration:15,generate_audio:p.sound==="natural"}:{prompt,input_urls:urls,aspect_ratio:"9:16",resolution:"1K",quality:"high",output_format:"png"};
+    const cover=isVideo?(p.clip?p.clip.start.path:frame(0)?.path):null;
     const took=await read(db.rpc("director_claim",{p_user:uid,p_run:r.id,p_job:next.id,p_scene:prompt.slice(0,3900),p_title:isVideo?p.title:p.title+" · Shot "+(next.index!+1),p_source:cover}));
     if(took!==true)return out({ok:true,status:"retry",run_id:r.id});
     // Exactly one provider call after the atomic claim. Never retry uncertain starts.
