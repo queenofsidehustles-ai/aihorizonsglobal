@@ -94,4 +94,13 @@ tests.push(["explicit approval never auto-retries a failed paid job",async()=>{
  assert.equal(await context.mkRun({mode:"move",confirm:true}),null);assert.equal(starts,1);assert.equal(holds,1);
 }]);
 tests.push(["My Creations tip is accurate even when saved albums exist",()=>{assert(html.includes("Want to make something new? Tap Create Content. Your saved pictures and clips appear here."));assert(!html.includes("Nothing here yet. Tap Create Content and make your first picture. It lands here."))}]);
+tests.push(["Create Content approval discloses estimate and temporary wallet reserve",async()=>{
+ const context={payName:()=>"Nova",walPays:()=>true,wal:{prices:{budget:3,gpt:8,veo:23,per_second:{5:16}}},walFmt:String,kieKeyGet:()=>"key",ENG:{budget:{cents:2},gpt:{cents:5}}};
+ vm.createContext(context);vm.runInContext(html.slice(html.indexOf("async function payFor("),html.indexOf("// ---------- Story Room",html.indexOf("async function payFor("))),context);
+ for(const [body,price,reserve] of [[{mode:"scene"},3,7],[{mode:"scene",quality:"gpt"},8,16],[{mode:"move",engine:"veo",seconds:8},23,46]]){
+  const q=await context.payFor({...body,confirm:true});assert.equal(q.price,"about "+price+" credits");assert.equal(q.reserve,reserve);
+ }
+ assert.equal((await context.payFor({mode:"scene"})).reserve,undefined);
+ assert(html.includes('row("Temporarily reserved"'));assert(html.includes('if(shortReserve){go.disabled=true'));assert(html.includes("Unused credits come back"));
+}]);
 (async()=>{for(const [name,fn] of tests)await test(name,fn);console.log(passed+" Create Content checks passed");})().catch(e=>{console.error(e);process.exitCode=1});
