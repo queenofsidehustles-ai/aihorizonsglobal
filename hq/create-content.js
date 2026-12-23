@@ -122,6 +122,16 @@
     const r=directorRecipes[type], continuity="Keep the same face, hair, clothing, lighting, place and exact product size. Items intended to be worn stay worn. "+(type==="lip"?"Only the lip makeup changes, in order; keep all other makeup unchanged.":"Preserve the chosen details and change only what the action requires.");
     return {type,vision:clean(vision,600),sound:sound==="natural"?"natural":"silent",references:["Saved character sheet","Exact outfit reference","Same place or saved Set Card",...r.refs],continuity,shots:r.shots.map(([seconds,camera,action,ending])=>({seconds,camera,action,ending}))};
   }
+  // Reads the kind of video from her own words, so she doesn't have to pick it. She can still change it.
+  function directorGuess(vision=""){
+    const t=clean(vision,600).toLowerCase(), has=re=>re.test(t);
+    if(has(/\b(skit|sketch|funny|comedy|prank|argu\w+)\b/))return "skit";
+    if(has(/\blip ?(combo|liner|stick|gloss|oil|tint|kit)s?\b|\b(ombr[eé]|glossy|lined) lips?\b/))return "lip";
+    if(has(/\b(skincare|skin care|serum|cleanser|moisturi[sz]er|sunscreen|toner|face (cream|mask|wash))\b/))return "skincare";
+    if(has(/\bchurch\b|\bsunday (best|service|outfit)\b/))return "church";
+    if(has(/\b(cook\w*|recipe|baking|bakes?|fry(ing)?|jollof|meal prep|chopping|saut[eé]\w*)\b/))return "cooking";
+    return "custom";
+  }
   function directorRemote(shots,settings){
     const base=directorPlan(settings);if(!base||!Array.isArray(shots)||shots.length<3||shots.length>6)return null;
     const result=[];
@@ -187,7 +197,9 @@
     const total=film+n*pic;
     const reserve=film*2+n*Math.max(pic*2,pic+4);
     if(!Number.isSafeInteger(total)||!Number.isSafeInteger(reserve))return null;
-    return {newPictures:n,reusedPictures:plan.shots.length-n,film,pictureTotal:n*pic,total,reserve};
+    // What the server can approve at most: a picture's real cost moves, so its ceiling is half again its usual price.
+    const pictureMax=n*Math.ceil(pic*1.5);
+    return {max:film+pictureMax,pictureMax,newPictures:n,reusedPictures:plan.shots.length-n,film,pictureTotal:n*pic,total,reserve};
   }
   function directorDraft(value,vision){
     if(!value||value.vision!==vision)return null;
@@ -208,5 +220,5 @@
     if(stage==="ideas"&&!prior.length)return null;
     return {stage,seed,turn:Number.isInteger(value.turn)?Math.min(1000,Math.max(0,value.turn)):0,goal:typeof value.goal==="string"?clean(value.goal,40):null,choice,ideas:prior,source:value.source==="ai"?"ai":"library",director:choice?directorDraft(value.director,choice.vision):null};
   }
-  return Object.freeze({ideas,plan,remote,motion,captionGoal,captionKey,isPicture,freeDraft,directorTypes:Object.freeze(directorTypes),directorPlan,directorRemote,directorDraft,directorSlots,directorSelections,directorMatch,directorEstimate,directorFramePlan});
+  return Object.freeze({ideas,plan,remote,motion,captionGoal,captionKey,isPicture,freeDraft,directorTypes:Object.freeze(directorTypes),directorPlan,directorGuess,directorRemote,directorDraft,directorSlots,directorSelections,directorMatch,directorEstimate,directorFramePlan});
 });

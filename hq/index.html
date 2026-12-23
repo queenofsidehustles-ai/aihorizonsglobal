@@ -2020,7 +2020,7 @@ body.lite .cb .tiny{font-size:13px}
 <div class="toast" id="toast" hidden role="status"></div>
 
 <script src="home-next.js?v=20261222home4"></script>
-<script src="create-content.js?v=9"></script>
+<script src="create-content.js?v=10"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
 <script>
 // Members' addresses use the live database. Any other address is the test site and uses its own separate test database.
@@ -5553,7 +5553,7 @@ function ccPrepDraw(card,d,p){
   const cost=CREATE_CONTENT.directorEstimate(p,prepared,b.pricing);
   if(cost){
     const total=el("div","cc-vision");total.id="ccPrepTotal";
-    total.append(el("h3",null,"Estimated total · "+walFmt(cost.total)+" credits"),el("p",null,cost.newPictures+" new HD shot picture"+(cost.newPictures===1?"":"s")+" · "+walFmt(cost.pictureTotal)+" credits"),el("p",null,cost.reusedPictures+" reused shot picture"+(cost.reusedPictures===1?"":"s")+" · 0 credits"),el("p",null,"One 15-second video · "+walFmt(cost.film)+" credits"),el("p","tiny","Estimate only, based on the studio’s current listed prices and your selected references. Actual image cost can vary. No credits have been reserved or spent."));
+    total.append(el("h3",null,"Up to "+walFmt(cost.max)+" credits"),el("p",null,cost.newPictures+" new HD shot picture"+(cost.newPictures===1?"":"s")+" · up to "+walFmt(cost.pictureMax)+" credits"),...(cost.reusedPictures?[el("p",null,cost.reusedPictures+" reused shot picture"+(cost.reusedPictures===1?"":"s")+" · 0 credits")]:[]),el("p",null,"One 15-second video · up to "+walFmt(cost.film)+" credits"),el("p","tiny","It often costs less, and what isn't used comes back. No credits have been reserved or spent."));
     card.append(total);
   }else card.append(el("p","cc-copy","The total is unavailable until studio credit prices can be loaded."));
   const quote=el("button","btn","Get my final total");quote.type="button";quote.disabled=!!missing.length||!cost;quote.onclick=()=>ccDirectorQuote(d,p,b);card.append(quote,el("p","tiny","Test only. Nothing is made or charged until you explicitly approve the maximum total."));
@@ -5566,7 +5566,7 @@ function ccDirectorDraw(card,d){
   if(!d.run&&ccBg&&!ccBg.away&&ccBg.uid===d.uid&&(ccBg.running||["paused","off","review"].includes(ccBg.state)))d.run=ccBg;
   if(d.run){ccRunDraw(card,d,d.run);return;}
   card.append(el("h2",null,"Let Dramatina direct it"),el("p","cc-copy","Plan a 15-second video with several shots. Planning is free. Filming requires your approval."),btn("Resume a Director video",()=>ccDirectorResume(d),true));
-  const settings=d.directorPending?.settings||d.director||{type:"custom",sound:"silent",vision:d.choice.vision};
+  const settings=d.directorPending?.settings||d.director||{type:CREATE_CONTENT.directorGuess(d.choice.vision),sound:"silent",vision:d.choice.vision};
   const label=el("label",null,"What kind of video?");label.htmlFor="ccDirectorType";
   const type=el("select");type.id="ccDirectorType";
   CREATE_CONTENT.directorTypes.forEach(x=>{const o=el("option",null,x.title);o.value=x.id;type.append(o);});type.value=settings.type;
