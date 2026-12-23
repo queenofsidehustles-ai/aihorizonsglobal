@@ -49,10 +49,11 @@ Plan 3 to 6 shots that add up to exactly 15 seconds. For each shot:
 - action: one clear physical action that can really be filmed in that time, at most 260 characters. Say what the hand does, where it starts and ends, and what the light or texture does.
 - ending: the exact picture this shot ends on, at most 160 characters. The next shot starts from it, so it must be precise.
 
-Always keep the same person, hair, outfit, jewelry, nails, place and light. Products keep their real look and size. Worn things are worn, bags are carried. No other people, no text, no talking, no music. Never invent claims, results or testimonials.
+Always keep the same person, hair, outfit, jewelry, nails, place and light. Products keep their real look and size. Worn things are worn, bags are carried. No other people, no text, no talking, no music.
+Keep it filmable, because AI video breaks when a shot is crowded: one movement per shot, and a shot of 1 or 2 seconds is a single small gesture that is already under way. At most one item in each hand; anything else rests on the table in view. Never mention a mirror, a reflection, a phone or a screen, even if there is a vanity. She looks at the camera or slightly past it. Never invent claims, results or testimonials.
 
 By type:
-- lip: exactly 5 shots. 1 her face with BARE lips, holding up the liner, lip color and gloss. 2 tight on the lips, the liner tracing the edge. 3 the lip color filling the center and blending into the liner. 4 the gloss gliding on, catching the light. 5 her whole face, the finished lips, a natural expression. Only the lips change, one step at a time, and every ending says exactly what is on the lips so far, with her shades named.
+- lip: exactly 5 shots. 1 her face with BARE lips, already holding the liner in one hand and the lip color in the other near her chin, the gloss standing on the table in view; one small gesture, she tilts them to catch the light. 2 tight on the lips, the liner tracing the edge in one smooth stroke along the lower lip, the upper edge already lined. 3 the lip color filling the center and blending into the liner. 4 the gloss gliding on, catching the light. 5 her whole face, the finished lips, a natural expression. Only the lips change, one step at a time, and every ending says exactly what is on the lips so far, with her shades named.
 - skincare: open the product, show its real texture, apply it, then calm skin in the light. No before and after, no effects.
 - church: she is dressed from the start. Close details of the outfit, jewelry, shoes and bag, then the full look walking.
 - cooking: real steps for the dish she named, with close-ups of hands and food, then the first bite or the plated dish.
