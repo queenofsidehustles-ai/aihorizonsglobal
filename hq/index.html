@@ -5292,17 +5292,24 @@ async function ccRunRequest(uid,body){
 function ccBgShow(){
   const r=ccBg&&ccBg.uid===me?.id?ccBg:null,d=ccFlow,here=!!r&&!r.away&&curPane==="scenes"&&d&&d.uid===r.uid&&d.directorOpen&&d.stage==="applied";
   if(here&&(!d.run||d.run.runId===r.runId)){d.run=r;sbDraw();}
-  let bar=$("ccBgBar");const busy=r&&["working","paused","off","review"].includes(r.state)&&!here;
+  if(ccBgPop)ccBgPopDraw();
+  let bar=$("ccBgBar");const busy=r&&["working","paused","off","review"].includes(r.state)&&!here&&!ccBgPop;
   if(!busy){if(bar)bar.hidden=true;return;}
   if(!bar){bar=el("button","cc-bgbar");bar.id="ccBgBar";bar.type="button";document.body.append(bar);}
   bar.hidden=false;bar.textContent=r.state==="working"?"🎬 "+r.message:r.state==="review"?"🎬 Dramatina needs you: check one picture →":r.state==="off"?"🎬 Your video is on hold →":"🎬 Your video is paused. Tap to continue →";
   bar.onclick=()=>ccBgOpen();
 }
+// Opens her video in a small window, so a picture she is setting up on another page is never touched.
+let ccBgPop=null;
+function ccBgClose(){if(ccBgPop){ccBgPop.ov.remove();ccBgPop=null;}ccBgShow();}
 function ccBgOpen(){
-  if(!ccBg)return;ccBg.away=false;const d=ccState();
-  if(!d.choice)d.choice=CREATE_CONTENT.plan({title:ccBg.title||"Your Director video",vision:"Your Director video"});
-  d.stage="applied";d.format="video";d.directorOpen=true;d.run=ccBg;picsOwn=false;sbS.mode="scene";sbS.last=null;
-  if(curPane==="scenes")sbDraw();else location.hash="#scenes";
+  if(!ccBg)return;ccBg.away=false;
+  if(!ccBgPop){const ov=el("div","vc-ov"),box=el("div","vc-box cc-bgpop");box.setAttribute("role","dialog");box.setAttribute("aria-modal","true");box.setAttribute("aria-label","Your Director video");ov.append(box);ov.onclick=e=>{if(e.target===ov)ccBgClose();};document.body.append(ov);ccBgPop={ov,box,run:ccBg};}
+  ccBgPop.run=ccBg;ccBgPopDraw();ccBgShow();
+}
+function ccBgPopDraw(){
+  const q=ccBgPop;if(!q)return;if(ccBg)q.run=ccBg;const r=q.run,d={uid:r.uid,get run(){return r;},set run(v){if(v===null&&["done","failed","canceled","paused","error"].includes(r.state))setTimeout(ccBgClose,0);}};
+  q.box.replaceChildren();ccRunDraw(q.box,d,r);const x=el("button","btn ghost","Close");x.type="button";x.onclick=ccBgClose;q.box.append(x);
 }
 async function ccDirectorQuote(d,p,b){
   if(!ccPrepActive(d,p,b)||d.run)return;
@@ -5433,13 +5440,13 @@ function ccRunDraw(card,d,r){
   if(r.state==="working")card.append(el("p","tiny","You can use the rest of the Studio while this is made. If you close it, your video carries on the next time you open the Studio."));
   if(r.state==="off"){card.append(button("Check again",()=>ccBg===r?ccBgLoop(r):ccDirectorResume(d)));}
   if(r.state==="paused"||r.state==="error"){
-    card.append(button("Check or resume my run",()=>{d.run=null;if(ccBg===r&&!r.running)ccBg=null;return ccDirectorResume(d);}),button("Back to my plan",()=>{r.away=true;d.run=null;sbDraw();ccBgShow();},true));
+    card.append(button("Check or resume my run",()=>{if(ccBg===r&&!r.running)return ccBgLoop(r);d.run=null;return ccDirectorResume(d);}),button("Back to my plan",()=>{r.away=true;d.run=null;sbDraw();ccBgShow();},true));
   }
   if(["paused","error","off"].includes(r.state)&&r.runId)card.append(button("Cancel if nothing started",async()=>{
     if(r.state==="canceling")return;const uid=d.uid;r.state="canceling";r.message="Checking whether anything started…";sbDraw();
     try{const j=await ccRunRequest(uid,{action:"director_cancel",run_id:r.runId});if(!j.ok)throw Error(j.error||"Couldn't cancel.");r.state="canceled";ccRunRemember(uid,null);walLoad(true).catch(()=>{});}
     catch(e){r.state="paused";r.message=e.message||"Resume the same run.";}
-    if(ccFlow===d&&d.run===r&&curPane==="scenes")sbDraw();
+    if(ccBgPop)ccBgPopDraw();else if(ccFlow===d&&d.run===r&&curPane==="scenes")sbDraw();
   },true));
 }
 // Reference preparation reuses existing member-owned pictures; nothing is generated here.
@@ -9342,7 +9349,7 @@ boot();
 .cc-path .cc-tag{color:var(--neon);font-weight:700;font-size:13px}
 .cc-start>textarea,.cc-vision textarea,.cc-start>select,.cc-vision select{width:100%;box-sizing:border-box;font:inherit;resize:vertical;padding:12px;border:1px solid var(--line);border-radius:10px;color:var(--fg);background:var(--panel)}
 .cc-start>label{font-weight:600}
-.cc-bgbar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom));z-index:60;max-width:min(92vw,420px);padding:12px 18px;border:0;border-radius:999px;background:#8f1a5f;color:#fff;font:600 15px/1.3 inherit;box-shadow:0 8px 24px rgba(0,0,0,.25);cursor:pointer}.cc-bgbar[hidden]{display:none}.cc-ref-preview{display:block;object-fit:contain;max-width:100%;max-height:180px;margin:10px 0;border-radius:8px}.cc-vision input[type=file]{max-width:100%;margin:8px 0}.cc-vision{white-space:pre-wrap;border:1px solid var(--line);border-radius:14px;padding:16px;line-height:1.5;margin:0;overflow-wrap:anywhere}
+.cc-bgbar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(132px + env(safe-area-inset-bottom));z-index:56;width:max-content;max-width:min(92vw,420px);padding:12px 18px;border:0;border-radius:999px;background:#8f1a5f;color:#fff;font:600 15px/1.3 inherit;box-shadow:0 8px 24px rgba(0,0,0,.25);cursor:pointer}.cc-bgbar[hidden]{display:none}.cc-bgpop .btn{margin:8px 8px 0 0}.cc-bgpop .cc-ref-preview{max-height:46vh}.cc-ref-preview{display:block;object-fit:contain;max-width:100%;max-height:180px;margin:10px 0;border-radius:8px}.cc-vision input[type=file]{max-width:100%;margin:8px 0}.cc-vision{white-space:pre-wrap;border:1px solid var(--line);border-radius:14px;padding:16px;line-height:1.5;margin:0;overflow-wrap:anywhere}
 .cc-film{margin-top:16px;display:flex;flex-direction:column;gap:10px}.cc-film h3{margin:0}.cc-film textarea{width:100%;box-sizing:border-box;font:inherit;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--fg)}
 .cc-actions{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}.cc-start .btn{min-height:44px;align-self:flex-start}
 @media(max-width:700px){.cc-paths,.cc-concepts{grid-template-columns:minmax(0,1fr)}.cc-path{min-height:auto;padding:16px}.cc-actions{flex-direction:column}.cc-actions .btn{width:100%;justify-content:center}}
