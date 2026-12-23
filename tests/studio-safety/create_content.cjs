@@ -11,7 +11,7 @@ tests.push(["seed retained in every direction",()=>{const seed="Ann sipping coff
 tests.push(["new round changes actual vision",()=>{let a=cc.ideas({seed:"Coffee",turn:0}),b=cc.ideas({seed:"Coffee",turn:1});assert(b.every((x,i)=>x.vision!==a[i].vision))}]);
 tests.push(["empty plans rejected and bounded",()=>{assert.equal(cc.plan({vision:"  "}),null);assert.equal(cc.plan({title:"t".repeat(100),vision:"x".repeat(700)}).vision.length,600);assert.equal(cc.plan({title:"t".repeat(100),vision:"x"}).title.length,80)}]);
 tests.push(["fallback concepts no network or payment",()=>{const src=fs.readFileSync(path.join(root,"hq/create-content.js"),"utf8");assert(!/\b(fetch|mkRun|walSpend|createSignedUrl)\s*\(/.test(src))}]);
-tests.push(["new name in Home, rail and Create menu, old route retained",()=>{assert(html.includes('<b>Create Content</b>'));assert(html.includes('Create Content<small>Develop an original idea'));assert(html.includes('data-view="scenes"'));assert(html.includes('["scenes","✨","Create Content"'));assert(html.includes('src="create-content.js?v=8"'))}]);
+tests.push(["new name in Home, rail and Create menu, old route retained",()=>{assert(html.includes('<b>Create Content</b>'));assert(html.includes('Create Content<small>Develop an original idea'));assert(html.includes('data-view="scenes"'));assert(html.includes('["scenes","✨","Create Content"'));assert(html.includes('src="create-content.js?v=9"'))}]);
 class E{constructor(tag,cls,text){this.tag=tag;this.cls=cls;this.text=text||"";this.children=[];this.value="";this.attrs={};}append(...x){this.children.push(...x)}setAttribute(k,v){this.attrs[k]=v}focus(){this.focused=true}scrollIntoView(){}}
 function harness(api,generate,storage=new Map()){
   let tree=new E("root"),body=new E("body"), paid=0;
@@ -192,5 +192,15 @@ tests.push(["a missing optional library does not hide the other sources",async()
  x.context.sb.from=table=>{if(table==="story_sets")return {select(){return this},eq(){return this},not(){return this},limit(){return Promise.resolve({error:"missing table"})}};return from(table);};
  x.tap("I have an idea");x.input("ccSeed","Use Rose Serum");x.tap("Review my idea");x.tap("Plan a short video");x.tap("Plan multiple shots");await x.tap("Plan my shots");await x.tap("Find my saved pictures");
  assert(x.find("Some saved pictures could not be loaded. You can add device pictures, or try again."));assert(x.find("Use suggested: Rose Serum"));assert.equal(x.paid(),0);
+}]);
+tests.push(["a Director quote shows the approved maximum, cancellation starts no jobs",async()=>{
+ const {x}=prepHarness();x.tap("I have an idea");x.input("ccSeed","A coffee video");x.tap("Review my idea");x.tap("Plan a short video");x.tap("Plan multiple shots");await x.tap("Plan my shots");await x.tap("Find my saved pictures");
+ const calls=[];x.context.MK_URL="https://test.invalid/studio-make";x.context.fetch=async(url,opts)=>{const a=JSON.parse(opts.body);calls.push(a.action);return{json:async()=>a.action==="director_capability"?{ok:true}:{ok:true,run_id:"test-run",max:141,picture_count:4,video_cap:93}};};
+ await x.tap("Get my final total");assert.deepEqual(calls,["director_capability","director_quote"]);assert(x.find("Maximum 141 credits"));assert(x.find("Approve up to 141 credits"));x.tap("Back without spending");assert(x.find("Get my final total"));assert.equal(x.paid(),0);assert.deepEqual(calls,["director_capability","director_quote"]);
+}]);
+tests.push(["disabled server capability prevents even a quote or upload",async()=>{
+ const {x}=prepHarness();x.tap("I have an idea");x.input("ccSeed","Coffee");x.tap("Review my idea");x.tap("Plan a short video");x.tap("Plan multiple shots");await x.tap("Plan my shots");await x.tap("Find my saved pictures");
+ const calls=[];x.context.MK_URL="https://test.invalid/studio-make";x.context.fetch=async(url,opts)=>{calls.push(JSON.parse(opts.body).action);return{json:async()=>({error:"Director filming is not open on this test site yet."})};};
+ await x.tap("Get my final total");assert.deepEqual(calls,["director_capability"]);assert(x.find("Director filming is not open on this test site yet."));assert.equal(x.paid(),0);
 }]);
 (async()=>{for(const [name,fn] of tests)await test(name,fn);console.log(passed+" Create Content checks passed");})().catch(e=>{console.error(e);process.exitCode=1});

@@ -1983,7 +1983,7 @@ body.lite .cb .tiny{font-size:13px}
 
 <div class="toast" id="toast" hidden role="status"></div>
 
-<script src="create-content.js?v=8"></script>
+<script src="create-content.js?v=9"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
 <script>
 // Members' addresses use the live database. Any other address is the test site and uses its own separate test database.
@@ -5140,7 +5140,7 @@ function ccApply(format="picture"){
   const d=ccState(), p=CREATE_CONTENT.plan(d.choice||{});if(!p)return;
   // Transfer only when she explicitly continues; paid approvals remain in the builder.
   Object.assign(sbS,{place:null,cap:null,moment:"",mood:null,vibe:null,outfit:null,outfitText:"",story:"",edit:{SCENE:p.vision,LOOK:""},open:null,last:null,wear:undefined,sameOutfit:false,gPick:false,q:"",prod:null,prodIdeas:null,ideaPick:p.title,ccTitle:p.title});
-  if(d.director?.vision!==p.vision)d.director=null;d.directorOpen=false;d.choice=p;d.format=format==="video"?"video":"picture";d.stage="applied";d.lastMotion=CREATE_CONTENT.motion(p.vision);ccRemember({...d,stage:"review"});sbDraw();
+  if(d.director?.vision!==p.vision)d.director=null;d.directorOpen=false;d.run=null;d.choice=p;d.format=format==="video"?"video":"picture";d.stage="applied";d.lastMotion=CREATE_CONTENT.motion(p.vision);ccRemember({...d,stage:"review"});sbDraw();
   $("sbBox")?.scrollIntoView({block:"start"});
 }
 function ccDraw(box){
@@ -5177,6 +5177,123 @@ function ccDraw(box){
     row.append(btn("← Change direction",()=>{d.stage=d.ideas.length?"ideas":"idea";sbDraw();},true),btn("Continue to my picture",()=>{if(!t.value.trim()){t.focus();return;}ccApply("picture");}),btn("Plan a short video",()=>{if(!t.value.trim()){t.focus();return;}ccApply("video");},true));card.append(row);
   }else{d.stage="choose";return ccDraw(box);}
   box.append(card);document.body.classList.remove("sb-on");return true;
+}
+// Director run: one server quote, one explicit approval, then resumable component jobs.
+const ccRunKey=uid=>"dc_director_run_v1:"+encodeURIComponent(uid);
+function ccRunAlive(d,r){return ccFlow===d&&me?.id===d.uid&&d.run===r&&d.directorOpen&&curPane==="scenes";}
+function ccRunRemember(d,id){if(me?.id!==d.uid)return;try{if(id)localStorage.setItem(ccRunKey(d.uid),id);else localStorage.removeItem(ccRunKey(d.uid));}catch{}}
+async function ccRunRequest(d,r,body){
+  if(!ccRunAlive(d,r))throw Error("Paused");
+  const {data}=await sb.auth.getSession();
+  if(!ccRunAlive(d,r)||!data?.session?.access_token||data.session.user?.id!==d.uid)throw Error("Paused");
+  // Use the verified session, never a member's own provider key.
+  const res=await fetch(MK_URL,{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+data.session.access_token,apikey:SB_KEY},body:JSON.stringify(body)});
+  const j=await res.json();
+  if(!ccRunAlive(d,r))throw Error("Paused");
+  return j;
+}
+async function ccDirectorQuote(d,p,b){
+  if(!ccPrepActive(d,p,b)||d.run)return;
+  const r={state:"quoting",message:"Preparing your maximum total…",character:b.character,characterName:scWho.name||"Your character",title:d.choice.title};d.run=r;sbDraw();
+  try{
+    const capability=await ccRunRequest(d,r,{action:"director_capability"});if(!capability.ok)throw Error(capability.error||"Director filming is not open yet.");
+    const refs={};
+    for(const [role,sel] of Object.entries(p.selections||{})){
+      if(b.assets.some(a=>a.id===sel.id&&a.kind===sel.kind))refs[role]={kind:sel.kind,id:sel.id};
+    }
+    for(const [role,file] of Object.entries(b.files||{})){
+      if(!ccRunAlive(d,r))throw Error("Paused");
+      if(!file.path){
+        const {data}=await sb.auth.getSession();
+        if(!ccRunAlive(d,r)||data?.session?.user?.id!==d.uid)throw Error("Paused");
+        const blob=await (await fetch(file.preview)).blob();
+        if(!ccRunAlive(d,r))throw Error("Paused");
+        const path=d.uid+"/director/"+mkId();
+        const {error}=await sb.storage.from("scene-pictures").upload(path,blob,{upsert:false,contentType:blob.type});
+        if(error)throw Error("Couldn't save one of your reference pictures.");
+        file.path=path;
+      }
+      refs[role]={kind:"upload",path:file.path};
+    }
+    const q=await ccRunRequest(d,r,{action:"director_quote",character_id:b.character,type:p.type,sound:p.sound,vision:p.vision,title:d.choice.title,shots:p.shots,refs});
+    if(!q.ok||!q.run_id||!Number.isSafeInteger(q.max)||q.max<1)throw Error(q.error||"Your total isn't available yet.");
+    r.state="quote";r.quote=q;
+  }catch(e){if(ccFlow===d&&d.run===r&&me?.id===d.uid){r.state="error";r.message=e.message||"Couldn't get the total.";}}
+  if(ccRunAlive(d,r))sbDraw();
+}
+async function ccDirectorResume(d){
+  if(d.run)return;
+  const r={state:"resuming",message:"Looking for your Director video…"};d.run=r;sbDraw();
+  try{
+    let id="";try{id=localStorage.getItem(ccRunKey(d.uid))||"";}catch{}
+    let q=id?await ccRunRequest(d,r,{action:"director_status",run_id:id}):null;
+    if(!q?.ok||q.status==="planned")q=await ccRunRequest(d,r,{action:"director_active"});
+    if(!q.ok)throw Error(q.error||"Couldn't find your video.");
+    if(q.status==="none"){ccRunRemember(d,null);r.state="error";r.message="No approved Director video to resume.";}
+    else if(q.status==="paid"){r.runId=q.run_id;ccRunRemember(d,r.runId);return await ccDirectorLoop(d,r);}
+    else{r.state=q.status;r.result=q;ccRunRemember(d,null);}
+  }catch(e){if(ccFlow===d&&d.run===r&&me?.id===d.uid){r.state="error";r.message=e.message||"Couldn't find the run.";}}
+  if(ccRunAlive(d,r))sbDraw();
+}
+async function ccDirectorApprove(d,r){
+  if(!ccRunAlive(d,r)||r.state!=="quote"||!r.quote)return;
+  if(scWho?.id!==r.character){r.state="error";r.message="Your character changed. Get a new total for this character.";sbDraw();return;}
+  const q=r.quote;r.state="approving";r.runId=q.run_id;ccRunRemember(d,r.runId);sbDraw();
+  try{
+    const j=await ccRunRequest(d,r,{action:"director_approve",run_id:r.runId,max:q.max});
+    if(!j.ok)throw Error(j.error||"Couldn't confirm approval.");
+    if(typeof j.balance==="number"){wal.balance=j.balance;walShow();}
+    return await ccDirectorLoop(d,r);
+  }catch(e){if(ccFlow===d&&d.run===r&&me?.id===d.uid){r.state="paused";r.message=(e.message||"Connection interrupted.")+" Check the same run before starting another.";if(curPane==="scenes")sbDraw();}}
+}
+async function ccDirectorLoop(d,r){
+  if(r.running||!ccRunAlive(d,r))return;
+  r.running=true;r.state="working";r.message="Preparing your video…";sbDraw();
+  try{
+    for(let step=0;step<20&&ccRunAlive(d,r);step++){
+      const j=await ccRunRequest(d,r,{action:"director_next",run_id:r.runId});
+      if(!j.ok)throw Error(j.error||"Couldn't check the run.");
+      if(j.status==="done"||j.status==="failed"){r.state=j.status;r.result=j;ccRunRemember(d,null);if(ccRunAlive(d,r))walLoad(true).catch(()=>{});break;}
+      if(j.status==="retry"){await mkSleep(1500);continue;}
+      if(j.status!=="working"||!j.job_id)throw Error("The run needs to be checked before continuing.");
+      r.message=j.mode==="ready"?"Filming your 15-second video…":"Making shot picture "+(Number(j.index)+1)+"…";sbDraw();
+      let terminal=false;
+      for(let i=0;i<150&&ccRunAlive(d,r);i++){
+        await mkSleep(i<2?7000:4000);
+        if(!ccRunAlive(d,r))return;
+        const c=await ccRunRequest(d,r,{action:"check",job_id:j.job_id});
+        if(c.status==="done"||c.status==="failed"){terminal=true;break;}
+        if(c.error&&!c.made&&c.status!=="working")throw Error("Couldn't confirm this part. Resume the same run.");
+      }
+      if(!terminal)throw Error("This part is still being made. Resume this same run later.");
+    }
+    if(r.state==="working"){r.state="paused";r.message="Your run is saved. Resume it to continue.";}
+  }catch(e){if(ccRunAlive(d,r)){r.state="paused";r.message=e.message||"Connection interrupted. Your run is saved.";}}
+  finally{r.running=false;if(ccFlow===d&&d.run===r&&me?.id===d.uid){if(r.state==="working"){r.state="paused";r.message="Your run is saved. Resume it to continue.";}if(curPane==="scenes")sbDraw();}}
+}
+function ccRunDraw(card,d,r){
+  const button=(label,fn)=>{const x=el("button","btn",label);x.type="button";x.onclick=fn;return x;};
+  if(r.state==="quote"){
+    const q=r.quote;
+    card.append(el("h2",null,"Review your total"),el("h3",null,"Maximum "+walFmt(q.max)+" credits"),el("p",null,r.title+" · "+r.characterName),el("p",null,q.picture_count+" new pictures plus one 15-second video."),el("p","cc-copy","This is the most you can pay. If the provider charges less, the unused credits return. If the video cannot be completed, the package hold is returned. No automatic paid retries."));
+    const born=Date.now(),go=button("Approve up to "+walFmt(q.max)+" credits",()=>{if(Date.now()-born>=600)return ccDirectorApprove(d,r);});
+    card.append(go,button("Back without spending",()=>{d.run=null;sbDraw();}));return;
+  }
+  if(r.state==="done"){
+    card.append(el("h2",null,"Your video is saved"),el("p",null,"Charged "+walFmt(r.result?.charged)+" credits."),button("Open my creation",()=>goCreation(r.result.video_id)),button("Back to my plan",()=>{d.run=null;sbDraw();}));return;
+  }
+  if(r.state==="canceled"){card.append(el("h2",null,"Your run was canceled"),el("p","cc-copy","Nothing was made. Any credits reserved were returned."),button("Back to my plan",()=>{d.run=null;sbDraw();}));return;}
+  if(r.state==="failed"){card.append(el("h2",null,"The video could not be completed"),el("p","cc-copy","The package hold was returned. No paid retry was started."),button("Back to my plan",()=>{d.run=null;sbDraw();}));return;}
+  const status=el("p","cc-copy",r.message||"Checking your video…");status.setAttribute("role","status");card.append(status);
+  if(r.state==="paused"||r.state==="error"){
+    card.append(button("Check or resume my run",()=>{d.run=null;return ccDirectorResume(d);}),button("Back to my plan",()=>{d.run=null;sbDraw();}));
+    if(r.runId)card.append(button("Cancel if nothing started",async()=>{
+      if(!ccRunAlive(d,r)||r.state==="canceling")return;r.state="canceling";r.message="Checking whether anything started…";sbDraw();
+      try{const j=await ccRunRequest(d,r,{action:"director_cancel",run_id:r.runId});if(!j.ok)throw Error(j.error||"Couldn't cancel.");r.state="canceled";ccRunRemember(d,null);if(ccRunAlive(d,r))walLoad(true).catch(()=>{});}
+      catch(e){if(ccFlow===d&&d.run===r&&me?.id===d.uid){r.state="paused";r.message=e.message||"Resume the same run.";}}
+      if(ccRunAlive(d,r))sbDraw();
+    }));
+  }
 }
 // Reference preparation reuses existing member-owned pictures; nothing is generated here.
 function ccPrepActive(d,p,b){
@@ -5278,21 +5395,22 @@ function ccPrepDraw(card,d,p){
   card.append(extras);
   const missing=roles.filter(r=>r.required&&!selection(r)&&!local(r));
   if(missing.length)card.append(el("p","cc-copy","Still needed: "+missing.map(r=>r.label).join(", ")+". Exact product photos must come from you, not be invented."));
-  card.append(el("p","tiny","Device pictures stay in this tab for now. Saved picture choices return with your draft. Verify each reference before filming."));
+  card.append(el("p","tiny","Device pictures are uploaded privately when you request a total. Saved picture choices return with your draft. Verify each reference before filming."));
   const cost=CREATE_CONTENT.directorEstimate(p,prepared,b.pricing);
   if(cost){
     const total=el("div","cc-vision");total.id="ccPrepTotal";
     total.append(el("h3",null,"Estimated total · "+walFmt(cost.total)+" credits"),el("p",null,cost.newPictures+" new HD shot picture"+(cost.newPictures===1?"":"s")+" · "+walFmt(cost.pictureTotal)+" credits"),el("p",null,cost.reusedPictures+" reused shot picture"+(cost.reusedPictures===1?"":"s")+" · 0 credits"),el("p",null,"One 15-second video · "+walFmt(cost.film)+" credits"),el("p","tiny","Estimate only, based on the studio’s current listed prices and your selected references. Actual image cost can vary. No credits have been reserved or spent."));
     card.append(total);
   }else card.append(el("p","cc-copy","The total is unavailable until studio credit prices can be loaded."));
-  card.append(el("p","cc-copy","Filming stays off until a final total can be confirmed and approved."));
+  const quote=el("button","btn","Get my final total");quote.type="button";quote.disabled=!!missing.length||!cost;quote.onclick=()=>ccDirectorQuote(d,p,b);card.append(quote,el("p","tiny","Test only. Nothing is made or charged until you explicitly approve the maximum total."));
 }
 // Free Director planning only. No generation, wallet or provider settings here.
 function ccDirectorDraw(card,d){
   const active=()=>ccFlow===d&&me?.id===d.uid&&d.stage==="applied"&&d.directorOpen;
   const save=()=>ccRemember({...d,stage:"review"});
   const btn=(label,fn,ghost=false)=>{const b=el("button","btn"+(ghost?" ghost":""),label);b.type="button";b.onclick=fn;return b;};
-  card.append(el("h2",null,"Let Dramatina direct it"),el("p","cc-copy","Plan a 15-second video with several shots. The plan is free. Filming is not available for this plan yet."));
+  if(d.run){ccRunDraw(card,d,d.run);return;}
+  card.append(el("h2",null,"Let Dramatina direct it"),el("p","cc-copy","Plan a 15-second video with several shots. Planning is free. Filming requires your approval."),btn("Resume a Director video",()=>ccDirectorResume(d),true));
   const settings=d.directorPending?.settings||d.director||{type:"custom",sound:"silent",vision:d.choice.vision};
   const label=el("label",null,"What kind of video?");label.htmlFor="ccDirectorType";
   const type=el("select");type.id="ccDirectorType";

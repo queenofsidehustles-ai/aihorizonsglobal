@@ -25,6 +25,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { askKie, WHY } from "../_shared/kie_ai.ts";
 import { cast } from "./cast.ts";
+import { director } from "./director.ts";
 import { film } from "./film.ts";
 import { AGENT_PRICE_DEFAULT, check as agentCheck, plan as agentPlan, type Plan as AgentPlan } from "./agent.ts";
 import { cleanShots, FACE_ASK, faceBox, outfitPrompt, READY_CAT, READY_EXTEND_KIE, READY_MODEL, READY_VEO, readyClipPrompt, readyExtendPrompt, readyPrompt, shootPrompt } from "./ready.ts";
@@ -309,6 +310,12 @@ Deno.serve(async (req) => {
   const ownKeyOk = !credOn || cronKey ? true : (await db.rpc("credits_own_key_ok", { p_user: uid })).data !== false;
   const payCredits = credOn && !cronKey && (a.pay === "credits" || !ownKeyOk);
   if (payCredits) a.key = HOST_KIE;
+
+  // The Director is isolated from normal pictures and Tap & Go. Production is always blocked.
+  if (typeof a.action === "string" && a.action.startsWith("director_")) {
+    if (cronKey || URL_.includes("npomhoaxigydsxgqziwd")) return out({ error: "Director is test only." }, 403);
+    return await director(a, { db, uid, CS, credOn, enabled: Deno.env.get("DIRECTOR_RUN_TEST") === "true", out, signed, kie, host: HOST_KIE, safeAdd, kidChar });
+  }
 
   // ---- wallet: her credit balance, the packs and the price of everything. Costs nothing. Gives the welcome credits once. ----
   if (a.action === "wallet") {
@@ -1146,7 +1153,8 @@ ${JSON.stringify(PICKS)}`}`;
       const bucket = j.mode === "sheet" ? "character-sheets" : j.mode === "move" || j.mode === "ready" ? "my-videos" : "scene-pictures";
       const { data: k } = await db.from("make_jobs").select("status,result_path,shoot_id,error").eq("id", jid).single();
       const paid = j.paid_with === "credits";
-      if (paid && k!.status === "failed") { await release(db, jid); await packBack(db, uid, j.character_id, j.credit_part, jid); }
+      if (paid && k!.status === "failed" && !j.director_run_id) { await release(db, jid); await packBack(db, uid, j.character_id, j.credit_part, jid); }
+      if (j.director_run_id && ["done", "failed"].includes(k!.status)) await db.rpc("director_finish", { p_user: uid, p_run: j.director_run_id, p_abort: false });
       return out({ status: k!.status, error: k!.error, ...(k!.status === "failed" && (k!.error === UNSURE || k!.error === UNSURE_CREDITS) ? { unsure: true } : {}), shoot_id: k!.shoot_id, credits: used,
         ...(paid ? { paid_credits: true, balance: await walletBalance(db, uid), charged: await charged(jid) } : {}), url: k!.result_path ? await signed(bucket, k!.result_path) : null });
     };
@@ -1155,7 +1163,8 @@ ${JSON.stringify(PICKS)}`}`;
       if (Date.now() - new Date(j.created_at).getTime() < 180000) return out({ status: "working", note: "Just starting." });
       const why = j.paid_with === "credits" ? UNSURE_CREDITS : UNSURE;
       await db.from("make_jobs").update({ status: "failed", error: why, updated_at: new Date().toISOString() }).eq("id", jid).eq("status", "working").is("task_id", null);
-      if (j.paid_with === "credits") { await release(db, jid, "The connection dropped while it started, so every credit came back"); await packBack(db, uid, j.character_id, j.credit_part, jid); }
+      if (j.director_run_id) await db.rpc("director_finish", { p_user: uid, p_run: j.director_run_id, p_abort: false });
+      else if (j.paid_with === "credits") { await release(db, jid, "The connection dropped while it started, so every credit came back"); await packBack(db, uid, j.character_id, j.credit_part, jid); }
       return out({ status: "failed", error: why, unsure: true });
     }
 
@@ -1255,7 +1264,7 @@ ${JSON.stringify(PICKS)}`}`;
         const cu = f ? await db.storage.from("scene-pictures").upload(cover, f, { upsert: true, contentType: f.type || "image/png" }) : { error: { message: "no look picture" } };
         if (cu.error) cover = j.source_path; // the outfit picture itself still works as the cover
       }
-      const { error: re } = await db.from("shoot_list").upsert({ id: jid, user_id: uid, title: j.title, scene: j.scene, category: READY_CAT, character_id: j.character_id, done: true, picture_path: cover, video_path: path }); if (re) return later("card", re.message);
+      const { error: re } = await db.from("shoot_list").upsert({ id: jid, user_id: uid, title: j.title, scene: j.scene, category: j.category === "Director" ? "Director" : READY_CAT, character_id: j.character_id, done: true, picture_path: cover, video_path: path }); if (re) return later("card", re.message);
       shootId = jid;
     } else if (j.mode === "sheet") {
       path = `${uid}/${j.character_id}`;
@@ -1283,7 +1292,7 @@ ${JSON.stringify(PICKS)}`}`;
     const { error: fe } = await db.from("make_jobs").update({ status: "done", error: null, claimed_at: null, result_path: path, shoot_id: shootId, credits: used, updated_at: new Date().toISOString() }).eq("id", jid);
     if (fe) return later("record", fe.message);
     if (j.paid_with === "credits") {
-      await settle(db, CS, jid, j.mode === "move" || j.mode === "ready" ? "video" : "picture", used, j.mode === "ready" && CS && used ? readyPrice(CS, used) : j.credit_flat);
+      if (!j.director_run_id) await settle(db, CS, jid, j.mode === "move" || j.mode === "ready" ? "video" : "picture", used, j.mode === "ready" && CS && used ? readyPrice(CS, used) : j.credit_flat);
       const bal = await kie(HOST_KEY, "/chat/credit"); if (bal.code === 200) await watchPool(db, CS, Number(bal.data));
     }
     return done();
