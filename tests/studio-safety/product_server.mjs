@@ -41,7 +41,7 @@ const pic=(o={})=>({action:"start",pay:"credits",mode:"scene",character_id:C,pro
 
 let a=pic({product_account:acct("picture1")}), r=await call(a); assert.equal(r.ok,true,JSON.stringify(r)); let t=tasks.at(-1), text=t.input.prompt;
 assert.match(t.model,/gpt-image/); assert.equal(t.input.input_urls.at(-1),"https://files.test/scene-pictures/real-boots"); assert.match(text,/THE PRODUCT, WORN/); assert.match(text,/never held/); assert.match(text,/its own label or logo/); assert.doesNotMatch(text,/Leave out any logos|THE OUTFIT:/);
-assert.match(text,/PRODUCT DETAILS TO KEEP EXACTLY.*knee-high shaft; pointed toe/); assert.equal(holds.at(-1).p_amount,10); assert.equal(T.make_jobs.at(-1).credit_flat,10); pass("worn picture: better engine, real photo last, saved details sent, own logo kept, fixed 10 credits at 2x");
+assert.match(text,/PRODUCT DETAILS TO KEEP EXACTLY.*knee-high shaft; pointed toe/); assert.equal(holds.at(-1).p_amount,15); assert.equal(T.make_jobs.at(-1).credit_flat,15); pass("worn picture: better engine, real photo last, saved details sent, own logo kept, fixed 15 credits at 2x");
 
 T.make_jobs.at(-1).status="done"; T.make_jobs.at(-1).result_path="made-1"; const s=T.product_video_slots[0]; s.state="done";
 const ck={action:"pv_check",product_id:P,character_id:C,signature:"sig",slot:"picture1",worn:true,close:false};

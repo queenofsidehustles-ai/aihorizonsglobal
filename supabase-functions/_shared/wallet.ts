@@ -11,7 +11,8 @@ export type Pack = { id: string; name: string; price_cents: number; credits: num
 // Only used for the price shown before a tap and for how much to hold; the member is charged the real cost.
 export const KIE_EST = {
   budget: 4,          // Nano Banana picture, about 2 cents
-  gpt: 10,            // ChatGPT engine picture, about 5 cents (billed by size)
+  gpt: 10,            // Normal ChatGPT engine estimate (other studio flows unchanged)
+  productGpt: 15,     // Product Video high-quality edit: observed 11–15 Kie credits; quote the upper observed cost
   pro: 18,            // Nano Banana Pro, about 9 cents
   perSecond: 8.2,     // Seedance 2 Mini clip, silent or with sound, per second
   veo: 30,            // Google Veo 3.1 clip, about 15 cents (sometimes up to 30)
@@ -45,7 +46,7 @@ export const clipKie = (engine: unknown, secs: number) => engine === "veo" ? KIE
 export function prices(s: Settings) {
   const v = (k: number) => price(s, "video", k), p = (k: number) => price(s, "picture", k);
   const secs: Record<string, number> = {}; for (let n = 4; n <= 15; n++) secs[n] = v(n * KIE_EST.perSecond);
-  return { budget: p(KIE_EST.budget), gpt: p(KIE_EST.gpt), pro: p(KIE_EST.pro), veo: v(KIE_EST.veo), ready: readyPrice(s, KIE_EST.ready), ready_markup: s.ready_markup, per_second: secs, character: charPrices(s), char_redos: s.char_redos, picture_markup: s.picture_markup, video_markup: s.video_markup, ...(s.product_markup ? { product_markup: s.product_markup } : {}) };
+  return { budget: p(KIE_EST.budget), gpt: p(KIE_EST.gpt), pro: p(KIE_EST.pro), veo: v(KIE_EST.veo), ready: readyPrice(s, KIE_EST.ready), ready_markup: s.ready_markup, per_second: secs, character: charPrices(s), char_redos: s.char_redos, picture_markup: s.picture_markup, video_markup: s.video_markup, product_hd_kie: KIE_EST.productGpt, ...(s.product_markup ? { product_markup: s.product_markup } : {}) };
 }
 
 // Product Video has its own markup and a fixed price: what she saw is what she pays, with one free remake per part inside it.

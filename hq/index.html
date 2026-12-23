@@ -6021,13 +6021,16 @@ const clipCents=b=>Math.round((Number(b.seconds)||5)*4.1);
 // Talk + show: one paid approval for the remaining pictures and clips, followed by a free finish tap.
 function pvShowQuote(parts, prices){
   // 0 is an everyday picture, "hd" the better engine for something she wears, "veo" an 8-second talking clip, a number is seconds of film.
-  const cents=parts.reduce((n,p)=>n+(p===0?2:p==="hd"?5:p==="veo"?15:p*4.1),0), isPic=p=>p===0||p==="hd";
+  // A current server publishes the estimate it uses for billing; older test servers still quote 10.
+  // With an outside key, use the upper observed provider cost (15 Kie credits = 7.5 cents).
+  const hdKie=prices?(Number(prices.product_hd_kie)||10):15;
+  const cents=parts.reduce((n,p)=>n+(p===0?2:p==="hd"?hdKie*.5:p==="veo"?15:p*4.1),0), isPic=p=>p===0||p==="hd";
   if(!prices) return {cents:Math.ceil(cents), estimate:0, max:0};
   if(prices.product_markup){ // a fixed price for each part: what she sees is what she pays
-    const total=parts.reduce((n,p)=>n+Math.ceil((isPic(p)?p==="hd"?10:4:p==="veo"?30:Math.round(p*8.2))*.5*prices.product_markup-1e-9),0);
+    const total=parts.reduce((n,p)=>n+Math.ceil((isPic(p)?p==="hd"?hdKie:4:p==="veo"?30:Math.round(p*8.2))*.5*prices.product_markup-1e-9),0);
     return {cents:Math.ceil(cents),estimate:total,max:total,fixed:true};
   }
-  const costs=parts.map(p=>isPic(p)?Math.ceil((p==="hd"?5:2)*prices.picture_markup-1e-9):Math.ceil((p==="veo"?30:Math.round(p*8.2))*.5*prices.video_markup-1e-9));
+  const costs=parts.map(p=>isPic(p)?Math.ceil((p==="hd"?hdKie*.5:2)*prices.picture_markup-1e-9):Math.ceil((p==="veo"?30:Math.round(p*8.2))*.5*prices.video_markup-1e-9));
   return {cents:Math.ceil(cents),estimate:costs.reduce((a,b)=>a+b,0),max:costs.reduce((n,c,i)=>n+(isPic(parts[i])?Math.max(c*2,c+4):c*2),0)};
 }
 const pvPicPart=d=>pvWorn(d)?"hd":0;

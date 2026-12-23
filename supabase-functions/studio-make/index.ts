@@ -1252,7 +1252,7 @@ ${JSON.stringify(PICKS)}`}`;
     }
     if (payCredits && CS && !runId) {
       const est = mode === "ready" ? KIE_EST.ready : model === MOVE_VEO ? KIE_EST.veo : model === MOVE_LITE ? clipKie("lite", Number((input as { duration?: number })?.duration) || 5)
-        : model === PRO_MODEL ? picKie("pro") : model === GPT_MODEL || model === GPT_TEXT ? picKie("gpt") : picKie("budget");
+        : model === PRO_MODEL ? picKie("pro") : model === GPT_MODEL || model === GPT_TEXT ? (pvJob ? KIE_EST.productGpt : picKie("gpt")) : picKie("budget");
       let need = holdFor(CS, kindOf, est);
       job.id = once || crypto.randomUUID(); job.paid_with = "credits";
       let what = mode === "move" ? `Clip · ${model === MOVE_VEO ? "Veo, with sound" : `${Number((input as { duration?: number })?.duration) || 5} sec`}` : mode === "ready" ? "Tap & Go video" : mode === "sheet" ? "Character sheet" : "Picture";
