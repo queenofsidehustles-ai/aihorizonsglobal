@@ -6257,13 +6257,13 @@ function pvTryOn(d){
 }
 // Two pictures, two clips, one small move in each. The cut between the close-up and the full look is a clean cut, never one long move.
 function pvSilentSpecs(d){
-  const p=d.plan, look=String(p.look||"").slice(0,300);
+  const p=d.plan, look=String(p.look||"").slice(0,300), idea=String(d.vision||"").replace(/\s+/g," ").trim().slice(0,400);
   const exact="Match the real product photo exactly: the same kind of item, height or length, color, material, shape, label, pattern and its true size next to the avatar. No similar products, no second one, no added text. ";
   if(pvWorn(d)){
     const t=pvTryOn(d), wears="The avatar WEARS the product on the correct body part, never holds it. "+t.style+" ";
     return [
       {title:"Close-up",picture:exact+wears+"FRAMING: a close-up. "+t.close+" The product fills most of the frame, sharp. No face in the picture.",motion:t.move},
-      {title:"Full look",picture:exact+wears+(look?"The rest of the look: "+look+". ":"")+"FRAMING: the full look, head to toe, standing relaxed and facing the camera, feet and hands in frame. The whole product is easy to see and nothing covers it.",motion:t.turn}
+      {title:"Full look",picture:exact+wears+(look?"The rest of the look: "+look+". ":"")+(idea?"Her idea, for the clothes and mood only (the rules here come first): "+idea+" ":"")+"FRAMING: the full look, head to toe, standing relaxed and facing the camera, feet and hands in frame. The whole product is easy to see and nothing covers it.",motion:t.turn}
     ];
   }
   const uses="The avatar uses the product naturally, the way it is made to be used. ";
