@@ -20,6 +20,11 @@ export const sameMoment = `
 
 THE SAME MOMENT: the attached picture just before the product photo is the wider shot of this same scene. Take ONLY these from it: the same person, body, clothes, place and light. Do NOT copy its framing or repeat that picture. The camera has moved in close, so this new picture shows only the small area the scene asks for up close, filling the whole frame, and everything else is cut off by the edges. If the product in that picture and the product photo disagree, follow the product photo.`;
 
+// Said last, because the reference pictures show the character in another outfit and the scene has general outfit words.
+export const sameClothes = `
+
+THE CLOTHES: exactly the garments and colors worn in the wider shot (the picture just before the product photo). Never the outfit from the character's own reference pictures, which are only for the face and body. Ignore any other outfit words above. If the wider shot shows a cream jacket, the sleeve here is that same cream jacket.`;
+
 export const tryAgain = (fix: string) => fix ? `
 
 THE LAST TRY WAS WRONG. Correct this and keep everything else: ${fix}` : "";

@@ -26,7 +26,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { askKie, WHY } from "../_shared/kie_ai.ts";
 import { cast } from "./cast.ts";
 import { film } from "./film.ts";
-import { sameMoment, productClip, tryAgain, wornProduct } from "./product.ts";
+import { sameClothes, sameMoment, productClip, tryAgain, wornProduct } from "./product.ts";
 import { AGENT_PRICE_DEFAULT, check as agentCheck, plan as agentPlan, productCheck, type Plan as AgentPlan } from "./agent.ts";
 import { cleanShots, FACE_ASK, faceBox, outfitPrompt, READY_CAT, READY_EXTEND_KIE, READY_MODEL, READY_VEO, readyClipPrompt, readyExtendPrompt, readyPrompt, shootPrompt } from "./ready.ts";
 import { dayStart, LIMITS, mayGo, pocket, PRICE } from "./pocket.ts";
@@ -350,7 +350,14 @@ Deno.serve(async (req) => {
     if(!j.data?.result_path||!p.data?.image_path)return out({ok:true,skipped:true});
     const [pic,real]=await Promise.all([signed("scene-pictures",j.data.result_path,900),signed("scene-pictures",p.data.image_path,900)]);
     if(!pic||!real)return out({ok:true,skipped:true});
-    const r=await productCheck(CK,real,pic,{worn:a.worn===true,carry:a.carry===true,close:a.close===true,title:String(p.data.title||"")});
+    // The close-up is cut together with the full look, so its clothes have to match too.
+    let wide:string|null=null;
+    if(slot==="picture0"&&a.close===true){
+      const {data:w}=await db.from("product_video_slots").select("job_id").eq("user_id",uid).eq("product_id",product).eq("character_id",character).eq("slot","picture1").eq("signature_hash",hash).eq("state","done").maybeSingle();
+      const {data:wj}=w?await db.from("make_jobs").select("result_path").eq("id",w.job_id).eq("user_id",uid).eq("status","done").maybeSingle():{data:null};
+      if(wj?.result_path)wide=await signed("scene-pictures",wj.result_path,900);
+    }
+    const r=await productCheck(CK,real,pic,{wide,worn:a.worn===true,carry:a.carry===true,close:a.close===true,title:String(p.data.title||"")});
     if(!r.ok)return out({ok:true,skipped:true});
     const {error:ue}=await db.from("studio_ai_usage").insert({user_id:uid,kind:"pv_check",tokens_in:r.usage?.input_tokens||0,tokens_out:r.usage?.output_tokens||0});
     if(ue)console.log("pv_check usage",ue.message); // only for the cost report, but never lost silently again
@@ -1154,6 +1161,7 @@ ${JSON.stringify(PICKS)}`}`;
       if (matched) prompt += sameMoment;
       if (pvWorn) prompt += wornProduct(c.name, a.brand_deal === true, a.carry === true);
       else if (outfit) prompt += `\n\nTHE OUTFIT: the LAST attached picture shows clothes ${c.name} should wear. Dress ${c.name} in exactly this outfit: same pieces, style, colors, pattern, fabric and fit, and the same shoes and accessories if they show. Use that picture ONLY for the clothes. Never copy the face, hair, skin, body or identity of anyone in it, and never copy its background or pose. ${c.name}'s face and body come only from ${c.name}'s own pictures. Leave out any logos, brand names, text or watermarks from it.`;
+      if (matched) prompt += sameClothes;
       // With a fix, the picture being fixed is last, so the product or outfit picture is the one before it.
       if (fixOf && (prod || outfit)) prompt = prompt.replace("the last attached picture is the real product", "the second-to-last attached picture is the real product").replace("THE OUTFIT: the LAST attached picture", "THE OUTFIT: the second-to-last attached picture").replace("THE PRODUCT, WORN: the LAST attached picture", "THE PRODUCT, WORN: the second-to-last attached picture").replace("THE PRODUCT, CARRIED: the LAST attached picture", "THE PRODUCT, CARRIED: the second-to-last attached picture");
       // Brand deal (Dec 20 2026): a paid brand deal may show the brand's own logo from their outfit photo. Off by default (TikTok Shop).
