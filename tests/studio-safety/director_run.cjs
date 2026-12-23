@@ -1,7 +1,7 @@
 "use strict";
 const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path"),vm=require("node:vm"),{stripTypeScriptTypes}=require("node:module"),crypto=require("node:crypto");
 const base=path.resolve(__dirname,"../.."),source=fs.readFileSync(path.join(base,"supabase-functions/studio-make/director.ts"),"utf8");
-const context={crypto};vm.createContext(context);vm.runInContext(stripTypeScriptTypes(source,{mode:"strip"}).replace(/\bexport /g,"")+"\nthis.api={director,validatePlan,makeParts,moviePrompt,stillPrompt,stillRefs,startState};",context);const {director,validatePlan,makeParts,moviePrompt,stillPrompt,stillRefs,startState}=context.api;
+const context={crypto};vm.createContext(context);vm.runInContext(stripTypeScriptTypes(source,{mode:"strip"}).replace(/\bexport /g,"")+"\nthis.api={director,validatePlan,makeParts,moviePrompt,stillPrompt,stillRefs,startState,shadeRefs};",context);const {shadeRefs}=context.api;const {director,validatePlan,makeParts,moviePrompt,stillPrompt,stillRefs,startState}=context.api;
 const uid="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",cid="bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",pid="cccccccc-cccc-4ccc-8ccc-cccccccccccc";
 const plan={character_id:cid,type:"lip",sound:"silent",vision:"Rose lip combo",title:"My lip combo",shots:[2,3,3,3,4].map((seconds,i)=>({seconds,camera:"Close-up",action:["Show bare lips","Apply liner","Apply color","Apply gloss","Reveal"][i],ending:["Bare lips","Liner complete","Color complete","Gloss complete","Finished"][i]}))};
 const refs={liner:{kind:"product",id:pid},color:{kind:"product",id:pid},gloss:{kind:"product",id:pid}};
@@ -19,7 +19,7 @@ function fake(){
  // First live test: a close-up came back as another Shot 1 because it was told about her pose, the other products and the whole story.
  {const p={...plan,refs:{liner:{role:"liner"},color:{role:"color"},gloss:{role:"gloss"},outfit:{role:"outfit"}},shots:plan.shots.map((x,i)=>i?x:{...x,ending:"Products held near her chin"})};
   for(let i=1;i<4;i++){const t=stillPrompt(p,i,[]);assert(t.startsWith("EXTREME CLOSE-UP"));assert(!t.includes("near her chin"));assert(!t.includes(p.vision));assert.equal(stillRefs(p,i).map(x=>x.role).join(),["","liner","color","gloss"][i]);}
-  assert.equal(stillRefs(p,0).length,4);assert.equal(stillRefs(p,4).map(x=>x.role).join(),"outfit");assert(stillPrompt(p,4,[]).includes("Her hands are empty"));
+  assert.equal([0,1,2,3,4].map(i=>shadeRefs(p,i).length).join(),"0,0,1,2,2");assert(shadeRefs(p,3)[1].role.includes("must not appear"));assert(stillPrompt(p,3,[]).includes("never pinker"));assert(!stillPrompt(p,1,[]).includes("Exact shades"));assert.equal(stillRefs(p,0).length,4);assert.equal(stillRefs(p,4).map(x=>x.role).join(),"outfit");assert(stillPrompt(p,4,[]).includes("Her hands are empty"));
   const church={...p,type:"church"};assert(stillPrompt(church,1,[]).includes("new camera setup"));assert(startState(church,1).includes("near her chin"));assert.equal(stillRefs(church,2).length,4);}assert(moviePrompt(plan,[]).includes("Silent"));
  const f=fake();f.ctx.enabled=false;assert.equal((await director({action:"director_capability"},f.ctx)).open,false);
  {const q=await director({action:"director_quote",...plan,refs},f.ctx);assert(q.ok);assert.equal(q.open,false);assert.equal((await director({action:"director_approve",run_id:q.run_id,max:q.max},f.ctx)).http,503);assert(!f.rpcCalls.includes("director_approve"));}
