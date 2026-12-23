@@ -8,7 +8,7 @@ const T={ characters:[{id:C,user_id:U,name:"Ann",lock:"A woman. Her face is oval
   shoot_list:[{id:W,user_id:U,character_id:C,title:"Full look",scene:"x",category:"UGC Brief",picture_path:"wide-picture"}],
   credit_settings:[{id:1,enabled:true,picture_markup:1.5,video_markup:1.5,ready_markup:1.5,low_alert_cents:0,packs:[],welcome_credits:0,welcome_on:false,char_prices:{},char_redos:1,product_markup:2}],
   make_jobs:[],product_video_slots:[],credit_ledger:[],credit_wallets:[{user_id:U,balance:1000}],studio_ai_usage:[],dramatina_settings:[] };
-const rpcs=[], holds=[], tasks=[], asks=[]; let second=true;const looks=[]; let verdict={match:true,sure:true,note:"",fix:""}, kieDown=false, record={state:"success",creditsConsumed:10};
+const rpcs=[], holds=[], tasks=[], asks=[], directorReserved=new Set(); let second=true;const looks=[]; let verdict={match:true,sure:true,note:"",fix:""}, kieDown=false, record={state:"success",creditsConsumed:10};
 const q=(t)=>{ const f=[]; let op="select",val=null,one=false; const run=()=>{ T[t]??=[]; let rows=T[t].filter(r=>f.every(x=>x(r)));
     if(op==="insert"){ const a=(Array.isArray(val)?val:[val]).map(v=>({created_at:new Date().toISOString(),status:"working",...v})); T[t].push(...a); rows=a; }
     if(op==="update") rows.forEach(r=>Object.assign(r,val)); if(op==="delete") T[t]=T[t].filter(r=>!rows.includes(r));
@@ -19,6 +19,7 @@ const q=(t)=>{ const f=[]; let op="select",val=null,one=false; const run=()=>{ T
 globalThis.__db={ from:q, auth:{getUser:async()=>({data:{user:{id:U}},error:null})},
   storage:{from:b=>({createSignedUrl:async p=>({data:{signedUrl:"https://files.test/"+b+"/"+p}}),list:async()=>({data:[]}),upload:async()=>({error:null}),remove:async()=>({})})},
   rpc:async(n,a)=>{ rpcs.push([n,a]); const s=T.product_video_slots;
+    if(n==="director_reserved_id")return {data:directorReserved.has(a.p_id)};
     if(n==="credits_hold"){holds.push(a);T.credit_ledger.push({user_id:U,job_id:a.p_job,kind:"hold",credits:-a.p_amount});return {data:500};}
     if(n==="credits_release"){const h=T.credit_ledger.find(x=>x.job_id===a.p_job);if(h)T.credit_ledger.push({user_id:U,job_id:a.p_job,kind:"release",credits:-h.credits});return {data:0};}
     if(n==="pv_account_claim"){s.push({user_id:U,product_id:P,character_id:C,slot:a.p_slot,signature_hash:hash(a.p_signature),job_id:a.p_job,state:"reserved",remade:false});return {data:{job_id:a.p_job,claimed:true}};}
@@ -39,6 +40,7 @@ let n=0; const pass=t=>{console.log("PASS",t);n++;}, id=()=>crypto.randomUUID();
 const acct=(slot,signature="sig")=>({product:P,character:C,revision:1,signature,slot});
 const pic=(o={})=>({action:"start",pay:"credits",mode:"scene",character_id:C,product_id:P,wear:true,title:"T",scene:"SCENE: hotel room\nACTION: wearing them",product_job:true,job_id:id(),...o});
 
+{const reserved=id();directorReserved.add(reserved);const r=await call(pic({job_id:reserved,product_account:acct("picture1")}));assert.equal(r.code,409);assert.equal(holds.length,0);assert.equal(tasks.length,0);directorReserved.delete(reserved);pass("ordinary product jobs cannot consume Director package or component IDs");}
 let a=pic({product_account:acct("picture1")}), r=await call(a); assert.equal(r.ok,true,JSON.stringify(r)); let t=tasks.at(-1), text=t.input.prompt;
 assert.match(t.model,/gpt-image/); assert.equal(t.input.input_urls.at(-1),"https://files.test/scene-pictures/real-boots"); assert.match(text,/THE PRODUCT, WORN/); assert.match(text,/never held/); assert.match(text,/its own label or logo/); assert.doesNotMatch(text,/Leave out any logos|THE OUTFIT:/);
 assert.match(text,/PRODUCT DETAILS TO KEEP EXACTLY.*knee-high shaft; pointed toe/); assert.equal(holds.at(-1).p_amount,15); assert.equal(T.make_jobs.at(-1).credit_flat,15); pass("worn picture: better engine, real photo last, saved details sent, own logo kept, fixed 15 credits at 2x");
