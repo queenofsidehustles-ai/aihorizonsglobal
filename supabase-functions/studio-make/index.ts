@@ -346,16 +346,31 @@ Deno.serve(async (req) => {
     if(s.check_result?.job===s.job_id)return tell(s.check_result);
     const CK=(Deno.env.get("DREAMCAST_STYLIST_KEY")||Deno.env.get("ANTHROPIC_API_KEY")||"").trim();
     if(!CK)return out({ok:true,skipped:true});
-    const [j,p]=await Promise.all([db.from("make_jobs").select("result_path").eq("id",s.job_id).eq("user_id",uid).eq("mode","scene").eq("status","done").maybeSingle(),db.from("my_products").select("title,image_path").eq("id",product).eq("user_id",uid).maybeSingle()]);
+    const [j,p]=await Promise.all([db.from("make_jobs").select("result_path,source_path").eq("id",s.job_id).eq("user_id",uid).eq("mode","scene").eq("status","done").maybeSingle(),db.from("my_products").select("title,image_path").eq("id",product).eq("user_id",uid).maybeSingle()]);
     if(!j.data?.result_path||!p.data?.image_path)return out({ok:true,skipped:true});
     const [pic,real]=await Promise.all([signed("scene-pictures",j.data.result_path,900),signed("scene-pictures",p.data.image_path,900)]);
     if(!pic||!real)return out({ok:true,skipped:true});
     // The close-up is cut together with the full look, so its clothes have to match too.
     let wide:string|null=null;
-    if(slot==="picture0"&&a.close===true){
-      const {data:w}=await db.from("product_video_slots").select("job_id").eq("user_id",uid).eq("product_id",product).eq("character_id",character).eq("slot","picture1").eq("signature_hash",hash).eq("state","done").maybeSingle();
-      const {data:wj}=w?await db.from("make_jobs").select("result_path").eq("id",w.job_id).eq("user_id",uid).eq("status","done").maybeSingle():{data:null};
-      if(wj?.result_path)wide=await signed("scene-pictures",wj.result_path,900);
+    if(a.close===true){
+      // New pictures record their exact source, for both Try-on and Talk + Show.
+      if(j.data.source_path)wide=await signed("scene-pictures",j.data.source_path,900);
+      else {
+        // Older drafts: distinguish silent reels (picture1 is wide) from Talk + Show
+        // (both numbered pictures are close-ups; the hero shoot is the wide reference).
+        let parts:unknown[]=[];
+        try { const v=JSON.parse(sig); if(Array.isArray(v))parts=v; } catch { /* legacy signature */ }
+        if(parts[0]==="silent-reel-v2"&&slot==="picture0"){
+          const {data:w}=await db.from("product_video_slots").select("job_id").eq("user_id",uid).eq("product_id",product).eq("character_id",character).eq("slot","picture1").eq("signature_hash",hash).eq("state","done").maybeSingle();
+          const {data:wj}=w?await db.from("make_jobs").select("result_path").eq("id",w.job_id).eq("user_id",uid).eq("status","done").maybeSingle():{data:null};
+          if(wj?.result_path)wide=await signed("scene-pictures",wj.result_path,900);
+        } else if(parts[0]===product&&UUID.test(String(parts[1]||""))&&slot!=="hero"){
+          const {data:w}=await db.from("shoot_list").select("picture_path").eq("id",parts[1]).eq("user_id",uid).eq("character_id",character).maybeSingle();
+          if(w?.picture_path)wide=await signed("scene-pictures",w.picture_path,900);
+        }
+      }
+      // Never report a full comparison when the reference cannot be loaded.
+      if(!wide)return out({ok:true,skipped:true});
     }
     const r=await productCheck(CK,real,pic,{wide,worn:a.worn===true,carry:a.carry===true,close:a.close===true,title:String(p.data.title||"")});
     if(!r.ok)return out({ok:true,skipped:true});
@@ -900,7 +915,10 @@ ${JSON.stringify(PICKS)}`}`;
     let remakeFix = ""; // what the picture check said was wrong
     if (remakeOf) {
       if (!payCredits) return out({ error: "The free remake is part of videos paid with credits." }, 400);
-      const { data: was } = await db.from("product_video_slots").select("check_result").eq("user_id", uid).eq("job_id", remakeOf).maybeSingle();
+      const account = a.product_account as Record<string, unknown> | undefined;
+      // A free picture correction must never authorize filming or a different product.
+      if (mode !== "scene" || !account || !["hero","picture0","picture1"].includes(String(account.slot)) || !UUID.test(String(a.product_id || "")) || String(account.product) !== String(a.product_id) || String(account.character) !== String(a.character_id) || a.product_image || a.product_url || a.outfit_image || a.co_id || a.shoot_id || a.fix || a.source_job) return out({ error: "A free remake must correct the same product picture." }, 400);
+      const { data: was } = await db.from("product_video_slots").select("check_result").eq("user_id", uid).eq("job_id", remakeOf).eq("product_id", account.product).eq("character_id", account.character).eq("slot", account.slot).maybeSingle();
       remakeFix = clip(was?.check_result?.fix || was?.check_result?.note, 260);
     }
     let twinNote = ""; // a twin's extra photos, explained in the scene prompt
@@ -1117,7 +1135,7 @@ ${JSON.stringify(PICKS)}`}`;
         const { data: w } = await db.from("shoot_list").select("picture_path").eq("id", String(a.match_shoot)).eq("user_id", uid).eq("character_id", c.id).maybeSingle();
         const wu = w?.picture_path ? await signed("scene-pictures", w.picture_path) : null;
         if (!wu) return out({ error: "I couldn't reach your other picture. Tap again." });
-        images.push(wu); matched = true;
+        images.push(wu); matched = true; job.source_path = w.picture_path; // the actual wide reference used for this picture
       }
       if (prod) images.push(prod);
       // wear: the product is clothing (an outfit from My Products). She wears it instead of holding it.
