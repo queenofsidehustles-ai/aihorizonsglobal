@@ -1983,7 +1983,7 @@ body.lite .cb .tiny{font-size:13px}
 
 <div class="toast" id="toast" hidden role="status"></div>
 
-<script src="create-content.js?v=4"></script>
+<script src="create-content.js?v=5"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
 <script>
 // Members' addresses use the live database. Any other address is the test site and uses its own separate test database.
@@ -3705,11 +3705,11 @@ async function mkRun(body, say, retried){
   if(s.lost){ if(say) say("We lost the connection. Checking whether it started…"); s=await mkFind(job_id); if(!s){ if(say) say(""); mkErr("We lost the connection and can't tell yet if this started. If it did, it will show up by itself. Wait a few minutes before you try again."); return null; } }
   const again = async () => { if(say) say("kie.ai is busy. Trying again in 20s…"); await mkSleep(20000); return mkRun(body, say, true); };
   // Only tried again by itself when kie.ai clearly said it didn't start.
-  if(!s.ok){ if(say) say(""); if(s.unsure){ mkErr(s.error); return null; } const busy=mkBusy(s.error+" "+(s.detail||"")); if(!retried && busy) return again(); mkErr(busy ? MK_DOWN : (s.error||"Couldn't start. Tap again.")); return null; }
+  if(!s.ok){ if(say) say(""); if(s.unsure){ mkErr(s.error); return null; } const busy=mkBusy(s.error+" "+(s.detail||"")); if(!confirm && !retried && busy) return again(); mkErr(busy ? MK_DOWN : (s.error||"Couldn't start. Tap again.")); return null; }
   if(say) say("Making it… about a minute");
   const r = await mkWait(s.job_id, say, true);
   if(r && r.later){ mkErr(r.error||"It's made, but it isn't saved here yet. We'll keep trying. You don't need to make it again."); return null; }
-  if(r && r.failed){ const busy=mkBusy(r.error); if(!retried && busy && !r.unsure) return again(); mkErr(r.error||"kie.ai couldn't make that one. Tap again."); return null; }
+  if(r && r.failed){ const busy=mkBusy(r.error); if(!confirm && !retried && busy && !r.unsure) return again(); mkErr(r.error||"kie.ai couldn't make that one. Tap again."); return null; }
   if(r && r.url && body.mode==="move" && !body.quiet && (curPane==="creations"||curPane==="cast")) zoomOpen(r.url,{video:true}); // pop the new clip open, so it can't be missed
   if(r && (body.mode==="scene" || body.mode==="move") && !body.quiet) mkOk(pay.who+": your "+(body.mode==="move"?"clip":"picture")+(body.title?" \u201C"+String(body.title).slice(0,60)+"\u201D":"")+" is ready ✓", "Take me to it →", ()=>goCreation(r.shoot_id));
   return r;
@@ -5122,7 +5122,7 @@ async function ccFindIdeas(){
     if(!active())return;
     if(tok&&data.session.user?.id===d.uid){
       const r=await fetch(SB_URL+"/functions/v1/creative-plan",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+tok,apikey:SB_KEY},body:JSON.stringify({seed:d.seed,turn:d.turn,previousTitles:d.ideas.map(x=>x.title)}),signal:AbortSignal.timeout(23000)});
-      if(r.ok)remote=CREATE_CONTENT.remote((await r.json()).ideas,d.seed);
+      if(r.ok)remote=CREATE_CONTENT.remote((await r.json()).ideas,d.seed,d.ideas.map(x=>x.title));
     }
   }catch(e){}
   if(!active())return;
@@ -5209,19 +5209,19 @@ function ccProduction(box){
 // Only offer a clip after the actual saved start picture has been returned.
 function ccFilmBox(x,L,opt){
   const w=el("div","cc-film"), lab=el("label",null,"Suggested movement");lab.htmlFor="ccMotion";
-  const t=el("textarea");t.id="ccMotion";t.rows=3;t.maxLength=600;t.value=L.motion||CREATE_CONTENT.motion("");t.oninput=()=>{L.motion=t.value;};
+  const t=el("textarea");t.id="ccMotion";t.rows=3;t.maxLength=600;t.value=L.motion||CREATE_CONTENT.motion("");t.disabled=!!L.filming;t.oninput=()=>{if(!L.filming)L.motion=t.value;};
   w.append(el("h3",null,"Turn this picture into a short video"),el("p","cc-copy","Happy with your picture? Review its movement and choose a clip. This is a separate paid step."),lab,t);
-  const say=el("p","tiny");say.setAttribute("role","status");
+  const say=el("p","tiny",L.filming?(L.filmStatus||"Your video request is in progress…"):(L.filmStatus||""));say.setAttribute("role","status");say.id="ccFilmStatus";
   const choices=el("div","cc-actions"), buttons=[];
   const add=(engine,seconds,label)=>{
     const b=el("button","btn",label);b.type="button";buttons.push(b);b.disabled=!!L.filming;b.onclick=async()=>{
       if(L.filming||me?.id!==L.uid||sbS.last!==L)return;
       const motion=t.value.trim();if(!motion){t.focus();return;}
-      L.filming=true;buttons.forEach(z=>z.disabled=true);t.disabled=true;
+      L.filming=true;L.filmStatus="Waiting for approval…";say.textContent=L.filmStatus;buttons.forEach(z=>z.disabled=true);t.disabled=true;
       try{
-        const r=await mkRun({mode:"move",shoot_id:x.id,character_id:L.character_id,title:L.title,engine,seconds,motion,confirm:true},v=>{say.textContent=v||"";});
-        if(r&&opt&&opt.onclip){if(r.url)L.clipUrl=r.url;await opt.onclip(r);}
-      }catch(e){say.textContent="Could not finish the video request. Check My creations before trying again.";}finally{L.filming=false;buttons.forEach(z=>z.disabled=false);t.disabled=false;}
+        const r=await mkRun({mode:"move",shoot_id:x.id,character_id:L.character_id,title:L.title,engine,seconds,motion,confirm:true},v=>{L.filmStatus=v||"";say.textContent=L.filmStatus;const live=$("ccFilmStatus");if(sbS.last===L&&live)live.textContent=L.filmStatus;});
+        if(r&&opt&&opt.onclip){L.filmedMotion=motion;if(r.url)L.clipUrl=r.url;await opt.onclip(r);}
+      }catch(e){L.filmStatus="Could not finish the video request. Check My creations before trying again.";say.textContent=L.filmStatus;}finally{L.filming=false;buttons.forEach(z=>z.disabled=false);t.disabled=false;if(!w.isConnected&&sbS.last===L&&me?.id===L.uid&&curPane==="scenes")sbDraw();}
     };choices.append(b);
   };
   if(!walPays())add("lite",5,"Silent · 5 sec · about 21¢");
@@ -5396,9 +5396,9 @@ function ccPostActions(x,L,kind){
   const row=el("div","cc-actions");
   if(!x||!L||L.uid!==me?.id||x.id!==L.shoot_id)return row;
   const video=kind==="video",path=video?x.video_path:x.picture_path;
-  const meta={title:L.title||x.title||"My creation",formats:[video?"Video clip":"Picture"],shootId:x.id,context:[L.vision,video&&L.motion?"Planned movement (not verified against finished video): "+L.motion:""].filter(Boolean).join("\n"),videoPath:video?path||"":""};
+  const meta={title:L.title||x.title||"My creation",formats:[video?"Video clip":"Picture"],shootId:x.id,context:[L.vision,video&&L.filmedMotion?"Planned movement (not verified against finished video): "+L.filmedMotion:""].filter(Boolean).join("\n"),videoPath:video?path||"":""};
   if(path&&!video){
-    const save=el("button","btn ghost","Save picture");save.type="button";save.onclick=()=>saveFile(path,()=>shootUrl(path),meta.title,false,save);row.append(save);
+    const save=el("button","btn ghost","Save picture");save.type="button";save.onclick=()=>{if(L.uid===me?.id)saveFile(path,()=>shootUrl(path),meta.title,false,save);};row.append(save);
   }
   const caption=el("button","btn",video?"Write my video caption":"Write my picture caption");caption.type="button";
   caption.onclick=()=>{if(L.uid!==me?.id)return;captionOpen(meta,{goal:CREATE_CONTENT.captionGoal(L.focus)});};row.append(caption);
@@ -5414,11 +5414,11 @@ async function sbShowResult(out, L){ out.innerHTML="";
     const guided=L.creative&&L.uid===me?.id;
     if(guided)out.append(ccPostActions(x,L,"picture"));
     const videoActions=el("div","cc-video-post");
-    const onclip=async r2=>{ if(!out.isConnected||(guided&&L.uid!==me?.id))return; const old=out.querySelector("video"); if(old) old.remove(); let u=r2.url;
+    const onclip=async r2=>{ if(!out.isConnected||(guided&&L.uid!==me?.id))return; const old=out.querySelector("video"); if(old) old.remove(); if(guided)videoActions.replaceChildren();let u=r2.url;
       // Refresh the saved video path after the clip finishes; never use a stale or guessed path.
       if(guided||!u){try{const {data:y}=await sb.from("shoot_list").select("video_path").eq("id",x.id).maybeSingle();if(guided)x.video_path=y?.video_path||"";if(!u&&y?.video_path){const {data:sg}=await sb.storage.from(EP_BUCKET).createSignedUrl(y.video_path,3600);u=sg?.signedUrl;}}catch(e){if(guided)x.video_path="";}}
       if(!out.isConnected||(guided&&L.uid!==me?.id))return;
-      if(!u) return; const vd=el("video"); vd.controls=true; vd.playsInline=true; vd.loop=true; vd.src=u; vd.style.cssText="max-width:min(100%,340px);border-radius:14px;display:block;margin-top:8px;background:#000"; if(guided){videoActions.before(vd);videoActions.replaceChildren(ccPostActions(x,L,"video"));}else mv.before(vd); const pl=vd.play(); if(pl&&pl.catch) pl.catch(()=>{}); };
+      if(!u){if(guided)videoActions.append(el("p","tiny","Could not load the clip. Open My creations to check its saved status."));return;} const vd=el("video"); vd.controls=true; vd.playsInline=true; vd.loop=true; vd.src=u; vd.style.cssText="max-width:min(100%,340px);border-radius:14px;display:block;margin-top:8px;background:#000"; if(guided){videoActions.before(vd);videoActions.replaceChildren(ccPostActions(x,L,"video"));}else mv.before(vd); const pl=vd.play(); if(pl&&pl.catch) pl.catch(()=>{}); };
     const mv=guided?ccFilmBox(x,L,{onclip}):mkMoveBox(x,{onclip});
     mv.open=true; if(guided)out.append(videoActions);out.append(mv); if(L.clipUrl||(guided&&x.video_path))onclip({url:L.clipUrl}); }catch(e){}
 }

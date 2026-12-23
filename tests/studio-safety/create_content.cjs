@@ -11,7 +11,7 @@ tests.push(["seed retained in every direction",()=>{const seed="Ann sipping coff
 tests.push(["new round changes actual vision",()=>{let a=cc.ideas({seed:"Coffee",turn:0}),b=cc.ideas({seed:"Coffee",turn:1});assert(b.every((x,i)=>x.vision!==a[i].vision))}]);
 tests.push(["empty plans rejected and bounded",()=>{assert.equal(cc.plan({vision:"  "}),null);assert.equal(cc.plan({title:"t".repeat(100),vision:"x".repeat(700)}).vision.length,600);assert.equal(cc.plan({title:"t".repeat(100),vision:"x"}).title.length,80)}]);
 tests.push(["fallback concepts no network or payment",()=>{const src=fs.readFileSync(path.join(root,"hq/create-content.js"),"utf8");assert(!/\b(fetch|mkRun|walSpend|createSignedUrl)\s*\(/.test(src))}]);
-tests.push(["new name in Home, rail and Create menu, old route retained",()=>{assert(html.includes('<b>Create Content</b>'));assert(html.includes('Create Content<small>Develop an original idea'));assert(html.includes('data-view="scenes"'));assert(html.includes('["scenes","✨","Create Content"'));assert(html.includes('src="create-content.js?v=4"'))}]);
+tests.push(["new name in Home, rail and Create menu, old route retained",()=>{assert(html.includes('<b>Create Content</b>'));assert(html.includes('Create Content<small>Develop an original idea'));assert(html.includes('data-view="scenes"'));assert(html.includes('["scenes","✨","Create Content"'));assert(html.includes('src="create-content.js?v=5"'))}]);
 class E{constructor(tag,cls,text){this.tag=tag;this.cls=cls;this.text=text||"";this.children=[];this.value="";this.attrs={};}append(...x){this.children.push(...x)}setAttribute(k,v){this.attrs[k]=v}focus(){this.focused=true}scrollIntoView(){}}
 function harness(api,generate){
   let tree=new E("root"),body=new E("body"), paid=0;
@@ -79,5 +79,18 @@ tests.push(["caption modal separates picture and video drafts and hides video po
  context.captionOpen(meta);await new Promise(r=>setImmediate(r));const d=body.children[0],flat=n=>[n,...n.children.filter(x=>x instanceof D).flatMap(flat)],all=()=>flat(d);const fmt=all().find(x=>x.tag==="select");const hook=()=>all().filter(x=>x.tag==="textarea")[1];const cap=()=>all().filter(x=>x.tag==="textarea")[2];
  assert.equal(hook().value,"Old video hook");assert(all().some(x=>x.text==="video post tools"));fmt.value="Picture";fmt.onchange();assert.equal(hook().value,"");assert(!all().some(x=>x.text==="video post tools"));hook().value="Picture hook";cap().value="Picture caption";cap().oninput();
  fmt.value="Video clip";fmt.onchange();assert.equal(hook().value,"Old video hook");assert(all().some(x=>x.text==="video post tools"));fmt.value="Picture";fmt.onchange();assert.equal(hook().value,"Picture hook");assert.equal(cap().value,"Picture caption");assert.deepEqual(requests,["GET"]);
+}]);
+tests.push(["alternative AI concepts cannot repeat the previous title",()=>{assert.equal(cc.remote(sample,"",["idea 1"]),null);assert(cc.remote(sample,"",["Different title"]))}]);
+tests.push(["video redraw while filming recovers controls and preserves filmed movement",async()=>{
+ let finish;const x=harness(null,async body=>body.mode==="scene"?{url:"picture",shoot_id:"saved"}:new Promise(r=>{finish=r}));
+ x.tap("I have an idea");x.input("ccSeed","Café");x.tap("Review my idea");x.tap("Plan a short video");await x.tap("Review starting picture cost");
+ x.input("ccMotion","Sip coffee");const pending=x.tap("Silent · 5 sec · about 21¢");x.context.sbDraw();assert.throws(()=>x.tap("Silent · 5 sec · about 21¢"),/disabled/);
+ finish({url:"clip",shoot_id:"saved"});await pending;assert.equal(x.context.sbS.last.filming,false);assert.equal(x.context.sbS.last.filmedMotion,"Sip coffee");x.input("ccMotion","Wave");assert.equal(x.context.sbS.last.filmedMotion,"Sip coffee");assert.equal(x.paid(),2);
+}]);
+tests.push(["approved creation is removed on account switch",async()=>{const x=harness(null,async()=>({url:"private",shoot_id:"saved"}));x.tap("I have an idea");x.input("ccSeed","Private concept");x.tap("Review my idea");x.tap("Continue to my picture");await x.tap("Review picture cost");x.context.me={id:"other"};x.context.sbDraw();assert(x.find("I have an idea"));assert.equal(x.context.sbS.last,null);assert.equal(x.context.sbS.edit.SCENE,undefined)}]);
+tests.push(["explicit approval never auto-retries a failed paid job",async()=>{
+ let starts=0,holds=0;const context={kieKeyGet:()=>"key",payFor:async()=>({who:"Ann",cents:2}),payHold:async()=>{holds++;return true},mkCall:async()=>{starts++;return {ok:true,job_id:"x"}},mkWait:async()=>({failed:true,error:"provider busy"}),mkBusy:()=>true,mkId:()=>"id",mkErr:()=>{},MK_DOWN:"down",mkSleep:async()=>{}};
+ vm.createContext(context);vm.runInContext(html.slice(html.indexOf("async function mkRun("),html.indexOf("async function mkFind(")),context);
+ assert.equal(await context.mkRun({mode:"move",confirm:true}),null);assert.equal(starts,1);assert.equal(holds,1);
 }]);
 (async()=>{for(const [name,fn] of tests)await test(name,fn);console.log(passed+" Create Content checks passed");})().catch(e=>{console.error(e);process.exitCode=1});
