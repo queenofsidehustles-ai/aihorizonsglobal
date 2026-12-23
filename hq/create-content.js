@@ -47,5 +47,19 @@
     const text=clean(vision,600); if(!text)return null;
     return {title:clean(title,80)||"My creative idea",vision:text};
   }
-  return Object.freeze({ideas,plan});
+  function remote(value,seed=""){
+    if(!Array.isArray(value)||value.length!==3)return null;
+    const subject=clean(seed,350), result=[];
+    for(let i=0;i<3;i++){
+      const x=value[i];if(!x||typeof x!=="object")return null;
+      for(const [k,n] of Object.entries({title:80,description:240,format:60,direction:190})){
+        if(typeof x[k]!=="string"||!x[k].trim()||x[k].trim().length>n)return null;
+      }
+      const direction=x.direction.trim();
+      result.push({tag:tags[i],title:x.title.trim(),description:x.description.trim(),format:x.format.trim(),vision:subject?subject+"\nCreative direction (keep all requested details): "+direction:direction});
+    }
+    if(new Set(result.map(x=>x.title.toLowerCase())).size!==3||new Set(result.map(x=>x.vision.toLowerCase())).size!==3)return null;
+    return result;
+  }
+  return Object.freeze({ideas,plan,remote});
 });

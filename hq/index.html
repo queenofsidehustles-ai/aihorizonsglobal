@@ -1983,7 +1983,7 @@ body.lite .cb .tiny{font-size:13px}
 
 <div class="toast" id="toast" hidden role="status"></div>
 
-<script src="create-content.js?v=1"></script>
+<script src="create-content.js?v=2"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
 <script>
 // Members' addresses use the live database. Any other address is the test site and uses its own separate test database.
@@ -5107,10 +5107,21 @@ function ccState(){const uid=me?.id||""; if(!ccFlow||ccFlow.uid!==uid)ccFlow={ui
 function ccReset(){ccFlow=null;}
 function ccMode(stage){const d=ccState();d.stage=stage;sbDraw();}
 async function ccFindIdeas(){
-  const d=ccState();d.stage="loading";sbDraw();
-  if(d.goal===null){let goal="";try{if(d.uid){const {data}=await sb.from("member_goals").select("goal").eq("user_id",d.uid).maybeSingle();goal=data?.goal||"";}}catch(e){} if(ccFlow!==d||me?.id!==d.uid||d.stage!=="loading")return;d.goal=goal;}
-  if(ccFlow!==d||d.stage!=="loading")return;
-  d.ideas=CREATE_CONTENT.ideas({goal:d.goal,seed:d.seed,turn:d.turn});d.stage="ideas";if(curPane==="scenes"&&(!sbS.mode||sbS.mode==="scene")&&!picsOwn)sbDraw();
+  const d=ccState(), request={};d.request=request;d.stage="loading";sbDraw();
+  const active=()=>ccFlow===d&&me?.id===d.uid&&d.stage==="loading"&&d.request===request;
+  if(d.goal===null){let goal="";try{if(d.uid){const {data}=await sb.from("member_goals").select("goal").eq("user_id",d.uid).maybeSingle();goal=data?.goal||"";}}catch(e){} if(!active())return;d.goal=goal;}
+  if(!active())return;
+  let remote=null;
+  try{
+    const {data}=await sb.auth.getSession(),tok=data?.session?.access_token;
+    if(!active())return;
+    if(tok&&data.session.user?.id===d.uid){
+      const r=await fetch(SB_URL+"/functions/v1/creative-plan",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+tok,apikey:SB_KEY},body:JSON.stringify({seed:d.seed,turn:d.turn,previousTitles:d.ideas.map(x=>x.title)}),signal:AbortSignal.timeout(23000)});
+      if(r.ok)remote=CREATE_CONTENT.remote((await r.json()).ideas,d.seed);
+    }
+  }catch(e){}
+  if(!active())return;
+  d.ideas=remote||CREATE_CONTENT.ideas({goal:d.goal,seed:d.seed,turn:d.turn});d.source=remote?"ai":"library";d.stage="ideas";if(curPane==="scenes"&&(!sbS.mode||sbS.mode==="scene")&&!picsOwn)sbDraw();
 }
 function ccReview(title,vision){const d=ccState();d.choice=CREATE_CONTENT.plan({title,vision});if(!d.choice)return;d.stage="review";sbDraw();}
 function ccApply(){
@@ -5141,9 +5152,9 @@ function ccDraw(box){
     const t=el("textarea");t.id="ccSeed";t.rows=4;t.maxLength=direct?600:350;t.value=d.seed;t.placeholder=direct?"Like: My avatar enjoying a coffee on a rooftop in Accra.":"Like: A cozy lifestyle post, my small business, or a day in the city.";t.oninput=()=>{d.seed=t.value;};
     card.append(label,t);row.append(back(),btn(direct?"Review my idea":"Show me three concepts",()=>{if(!d.seed.trim()){t.focus();return;}if(direct)ccReview("My creative idea",d.seed);else{d.turn=0;ccFindIdeas();}}));card.append(row);
   }else if(d.stage==="loading"){
-    const p=el("p","cc-copy","Finding starter ideas from the studio library…");p.setAttribute("role","status");card.append(p,back());
+    const p=el("p","cc-copy","Dramatina is developing three creative directions…");p.setAttribute("role","status");card.append(p,back());
   }else if(d.stage==="ideas"){
-    card.append(el("h2",null,"Choose a creative direction"),el("p","cc-copy","Free starter ideas from the studio library. No pictures are made until you approve."));
+    card.append(el("h2",null,"Choose a creative direction"),el("p","cc-copy",d.source==="ai"?"Dramatina created these ideas for you. No pictures are made until you approve.":"Starter ideas from the studio library. Live planning is unavailable right now. No pictures are made until you approve."));
     const list=el("div","cc-concepts");
     d.ideas.forEach(x=>{const b=el("button","cc-path cc-concept");b.type="button";b.append(el("span","cc-tag",x.tag),el("b",null,x.title),el("span",null,x.description),el("small",null,x.format));b.onclick=()=>ccReview(x.title,x.vision);list.append(b);});
     card.append(list);row.append(back(),btn("Show me different ideas",()=>{d.turn++;ccFindIdeas();},true));card.append(row);
