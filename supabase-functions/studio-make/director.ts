@@ -31,11 +31,27 @@ export function makeParts(shots:Shot[],reused:Record<string,Ref>,pm:number,vm:nu
   return {jobs,max:jobs.reduce((sum,j)=>sum+j.cap,0),picture,video};
 }
 const continuity=(t:string)=>"Use the same exact character, face, skin, body, hair, clothing, accessories, location and light. Product shape, real size, packaging and label stay exact. Worn items must be worn, never held; bags are carried appropriately. No invented claims, people or props, no captions or added text. "+(t==="lip"?"Keep all makeup except the lips unchanged; lip makeup must evolve from bare lips through liner, color and gloss to finished look.":"Change only what the action requires.");
-export const startState=(p:any,i:number)=>i===0?(p.type==="lip"?"Bare lips, before liner, color or gloss.":"Opening situation before the action."):"Previous shot end: "+p.shots[i-1].ending;
+// Lip combos: shots 2 to 4 show the lips alone, each with only its own product. Telling the picture model about her pose,
+// the other products or the whole story made it repeat the first shot (first live test, Dec 23).
+const lipOnly=(p:any,i:number)=>p.type==="lip"&&p.shots.length===5&&i>0&&i<4;
+const lipTool=["","liner","color","gloss",""];
+const lipLook=["Bare lips, before liner, color or gloss.","Bare natural lips. No liner, color or gloss on them yet.","The lips are outlined with the liner in its exact shade. Inside the line they are still bare.","The liner shows as a clearly darker border and the lip color fills the center. No shine yet.","Finished lips: the darker liner border, the lip color in the center and a glossy shine."];
+export const startState=(p:any,i:number)=>p.type==="lip"&&p.shots.length===5?lipLook[i]:i===0?(p.type==="lip"?lipLook[0]:"Opening situation before the action."):"Previous shot end: "+p.shots[i-1].ending;
+// Which product photos a still may see. The others are left out so they can't wander into a close-up.
+export const stillRefs=(p:any,i:number)=>(Object.values(p.refs) as Ref[]).filter(x=>!x.role.startsWith("shot")&&(!(p.type==="lip"&&p.shots.length===5&&i>0)||(i<4?x.role===lipTool[i]:!productRole(x.role))));
 export function stillPrompt(p:any,i:number,labels:string[],fix=""){
-  const shot=p.shots[i];
-  const start=startState(p,i);
-  return ["A realistic vertical 9:16 starting still for a short film.",p.vision,continuity(p.type),labels.join(". "), "Framing: "+shot.camera,"Start state: "+start,"The next action is "+shot.action+". It has not happened yet. Show only its starting state, not its finished result.",...(fix?["The last try was wrong. Correct this: "+fix]:[])].join("\n");
+  const shot=p.shots[i],start=startState(p,i),wrong=fix?["The last try was wrong. Correct this: "+fix]:[];
+  if(lipOnly(p,i)){
+    const tool={liner:"lip liner, its tip in its exact shade just touching the edge of the lip",color:"lipstick, its colored end just touching the center of the lip",gloss:"gloss, its tip just touching the center of the lip"}[lipTool[i]]!;
+    return ["EXTREME CLOSE-UP of the mouth. A realistic vertical 9:16 starting still for a beauty film.",
+      "Crop: from just under the nose to the chin. The lips fill most of the width of the frame. No eyes, no forehead, no shoulders, no dress, no table.",
+      "Lips now: "+start,"In the frame with the lips: her fingertips, coming in from one side, hold only the "+tool+". No other product anywhere.",
+      "Same woman, skin, lip shape and warm light as the reference pictures. Use the previous shot only for her identity, nails and light: never copy its framing, pose, hands or products. Real skin texture. The product's shape, size and label match its photo. No captions or added text.",
+      labels.join(". "),...wrong].join("\n");
+  }
+  return ["A realistic vertical 9:16 starting still for a short film.","Framing: "+shot.camera,...(i>0?["This is a new camera setup. Use the previous shot only for the same person, clothes, place and light, never for its framing or pose.","Story, for mood only: "+p.vision]:[p.vision]),continuity(p.type),labels.join(". "),"Start state: "+start,
+    ...(p.type==="lip"&&p.shots.length===5&&i===4?["Her hands are empty and out of the frame. No products in view."]:[]),...(p.type==="lip"&&i===0?["The liner tip and the lipstick show the exact shades in their product photos."]:[]),
+    "The next action is "+shot.action.replace(/[.\s]+$/,"")+". It has not happened yet. Show only its starting state, not its finished result.",...wrong].join("\n");
 }
 export function moviePrompt(p:any,labels:string[]){
   let t=0;const shots=p.shots.map((s:Shot,i:number)=>{const start=t;t+=s.seconds;return start+"–"+t+" seconds: reference shot "+(i+1)+". "+s.camera+". "+s.action+". End: "+s.ending;});
@@ -129,8 +145,8 @@ export async function director(a:any,ctx:any){
         let got:any=null;
         if(look&&pic&&who){
           const goods:{name:string,url:string}[]=[];
-          for(const x of Object.values(p.refs) as Ref[])if(productRole(x.role)){const u=await signed(x.bucket,x.path);if(u)goods.push({name:x.role,url:u});}
-          got=await look({who,pic,goods,type:p.type,start:startState(p,j.index!),camera:p.shots[j.index!].camera}).catch(()=>null);
+          for(const x of stillRefs(p,j.index!))if(productRole(x.role)){const u=await signed(x.bucket,x.path);if(u)goods.push({name:x.role,url:u});}
+          got=await look({who,pic,goods,type:p.type,start:startState(p,j.index!),camera:p.shots[j.index!].camera,lips:lipOnly(p,j.index!)}).catch(()=>null);
         }
         const result:Check=got?.ok?{match:got.match,sure:got.sure,note:got.note,fix:got.fix}:{skipped:true};
         c=await read(db.rpc("director_check_save",{p_user:uid,p_run:r.id,p_job:j.id,p_result:result}));
@@ -148,7 +164,7 @@ export async function director(a:any,ctx:any){
     const frame=(i:number):Ref|null=>p.refs["shot"+i]||(()=>{const j=p.jobs.find((x:Part)=>x.mode==="scene"&&x.index===i);const path=j&&found(j.id)?.result_path;return path?{role:"shot "+(i+1),path,bucket:"scene-pictures"}:null;})();
     const list:Ref[]=[];
     if(next.mode==="scene"){
-      list.push(...(p.face?[p.face]:[]),p.identity,...Object.values(p.refs).filter((x:any)=>!x.role.startsWith("shot")) as Ref[]);
+      list.push(...(p.face?[p.face]:[]),...(lipOnly(p,next.index!)&&p.face?[]:[p.identity]),...stillRefs(p,next.index!));
       if(next.index!>0){const prior=frame(next.index!-1);if(!prior)return await finish(r,true);list.push({...prior,role:"previous shot (continuity only)"});}
     }else{
       list.push(p.face||p.identity);
