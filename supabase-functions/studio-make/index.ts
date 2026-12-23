@@ -26,11 +26,12 @@ import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { askKie, WHY } from "../_shared/kie_ai.ts";
 import { cast } from "./cast.ts";
 import { film } from "./film.ts";
-import { AGENT_PRICE_DEFAULT, check as agentCheck, plan as agentPlan, type Plan as AgentPlan } from "./agent.ts";
+import { sameMoment, productClip, tryAgain, wornProduct } from "./product.ts";
+import { AGENT_PRICE_DEFAULT, check as agentCheck, plan as agentPlan, productCheck, type Plan as AgentPlan } from "./agent.ts";
 import { cleanShots, FACE_ASK, faceBox, outfitPrompt, READY_CAT, READY_EXTEND_KIE, READY_MODEL, READY_VEO, readyClipPrompt, readyExtendPrompt, readyPrompt, shootPrompt } from "./ready.ts";
 import { dayStart, LIMITS, mayGo, pocket, PRICE } from "./pocket.ts";
 import { finishWords, readFinish, wantsOriginal } from "../_shared/styling.ts";
-import { balance as walletBalance, readyPrice, charEngine, charPrices, clipKie, packBack, packUse, hold, holdFor, KIE_EST, NOCREDITS, picKie, POOL_LOW, price as creditPrice, prices as creditPrices, release, settings as creditSettings, settle, watchPool } from "../_shared/wallet.ts";
+import { balance as walletBalance, readyPrice, charEngine, charPrices, clipKie, packBack, packUse, hold, holdFor, KIE_EST, NOCREDITS, picKie, POOL_LOW, price as creditPrice, prices as creditPrices, productPrice, release, settings as creditSettings, settle, watchPool } from "../_shared/wallet.ts";
 import { isKid, kidChange, kidMove, kidProblem, KIDS_WHY, kidScene, kidSheet, kidsOpen, kidTryOn } from "../_shared/kids.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
@@ -329,6 +330,33 @@ Deno.serve(async (req) => {
     const [draft,slots]=await Promise.all([db.from("product_video_drafts").select("revision,state").eq("user_id",uid).eq("product_id",product).eq("character_id",character).maybeSingle(),db.from("product_video_slots").select("signature,slot,job_id,state,shoot_id").eq("user_id",uid).eq("product_id",product).eq("character_id",character)]);
     if(draft.error||slots.error)return out({error:"Couldn't load your account draft."},503);
     return out({ok:true,draft:draft.data,slots:slots.data||[]});
+  }
+
+  // Product Video: compare one finished picture with the real product photo. Once per picture, on the studio's own key, free to her.
+  if(a.action==="pv_check"){
+    if(cronKey)return out({error:"Not allowed."},403);
+    const product=String(a.product_id||""),character=String(a.character_id||""),slot=String(a.slot||""),sig=String(a.signature||"");
+    if(!UUID.test(product)||!UUID.test(character)||!["hero","picture0","picture1"].includes(slot)||!sig||sig.length>65536)return out({error:"Choose a picture."},400);
+    const hash=[...new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(sig)))].map(b=>b.toString(16).padStart(2,"0")).join("");
+    // deno-lint-ignore no-explicit-any
+    const at=(q:any)=>q.eq("user_id",uid).eq("product_id",product).eq("character_id",character).eq("slot",slot).eq("signature_hash",hash);
+    const {data:s,error:se}=await at(db.from("product_video_slots").select("job_id,state,remade,check_result")).maybeSingle();
+    if(se||!s||s.state!=="done")return out({ok:true,skipped:true});
+    const tell=(c:Record<string,unknown>)=>out({ok:true,job_id:s.job_id,match:c.match,sure:c.sure,note:c.note||"",remade:s.remade===true,remake:c.match===false&&c.sure===true&&s.remade!==true});
+    if(s.check_result?.job===s.job_id)return tell(s.check_result);
+    const CK=(Deno.env.get("DREAMCAST_STYLIST_KEY")||Deno.env.get("ANTHROPIC_API_KEY")||"").trim();
+    if(!CK)return out({ok:true,skipped:true});
+    const [j,p]=await Promise.all([db.from("make_jobs").select("result_path").eq("id",s.job_id).eq("user_id",uid).eq("mode","scene").eq("status","done").maybeSingle(),db.from("my_products").select("title,image_path").eq("id",product).eq("user_id",uid).maybeSingle()]);
+    if(!j.data?.result_path||!p.data?.image_path)return out({ok:true,skipped:true});
+    const [pic,real]=await Promise.all([signed("scene-pictures",j.data.result_path,900),signed("scene-pictures",p.data.image_path,900)]);
+    if(!pic||!real)return out({ok:true,skipped:true});
+    const r=await productCheck(CK,real,pic,{worn:a.worn===true,close:a.close===true,title:String(p.data.title||"")});
+    if(!r.ok)return out({ok:true,skipped:true});
+    try{await db.from("studio_ai_usage").insert({user_id:uid,kind:"pv_check",tokens_in:r.usage?.input_tokens||0,tokens_out:r.usage?.output_tokens||0});}catch{/* the count is only for the cost report */}
+    const c={job:s.job_id,match:r.match,sure:r.sure,note:r.note,fix:r.fix,at:new Date().toISOString()};
+    const {error:ce}=await at(db.from("product_video_slots").update({check_result:c})).eq("job_id",s.job_id);
+    if(ce)return out({ok:true,skipped:true});
+    return tell(c);
   }
 
   // Read-only capability check: never send a look to a legacy backend that cannot verify a receipt.
@@ -860,6 +888,13 @@ ${JSON.stringify(PICKS)}`}`;
     // Dramatina's one-sentence video: this job is covered by the price already held under her run (looks up to 3, the video and one redo).
     let runId = "", runPlan: AgentPlan | null = null;
     let keepNotes: string[] = []; // the product read-back she was shown (spot-ideas), added to the prompt
+    const pvJob = a.product_job === true, remakeOf = pvJob && UUID.test(String(a.remake_of || "")) ? String(a.remake_of) : "";
+    let remakeFix = ""; // what the picture check said was wrong
+    if (remakeOf) {
+      if (!payCredits) return out({ error: "The free remake is part of videos paid with credits." }, 400);
+      const { data: was } = await db.from("product_video_slots").select("check_result").eq("user_id", uid).eq("job_id", remakeOf).maybeSingle();
+      remakeFix = clip(was?.check_result?.fix || was?.check_result?.note, 260);
+    }
     let twinNote = ""; // a twin's extra photos, explained in the scene prompt
     if (a.run_id) {
       if (!UUID.test(String(a.run_id)) || !["outfit", "ready"].includes(mode) || !payCredits) return out({ error: "That Dramatina plan can't make this. Ask her again." }, 400);
@@ -944,6 +979,13 @@ ${JSON.stringify(PICKS)}`}`;
           prompt = `${refs} ${base}`;
           input = { prompt, reference_image_urls: [u, ...faces], aspect_ratio: "9:16", resolution: "720p", duration: secs, generate_audio: talk };
         }
+      }
+      // PRODUCT VIDEO: one small move, filmed from her approved picture. The normal clip words ask to keep her face in view,
+      // which is what pulled product close-ups up to the face. First and last frame are both the approved picture.
+      if (pvJob && !veo && !talk && !kid && (a.pv_shot === "close" || a.pv_shot === "full")) {
+        const loop = a.free_end !== true;
+        prompt = productClip({ shot: a.pv_shot, move: clip(a.motion, 260) || "the light moves softly across the product", man: isMan(c.lock), worn: a.wear === true, face: a.pv_shot === "full" && !noChar ? faceWords(c.lock) : "", loop });
+        input = { prompt, first_frame_url: u, ...(loop ? { last_frame_url: u } : {}), aspect_ratio: "9:16", resolution: "720p", duration: secs, generate_audio: false };
       }
       job.shoot_id = shoot.id; job.title = shoot.title; job.source_path = shoot.picture_path; job.changes = clip(a.motion, 600) || null; job.category = veo ? "veo" : talk ? "seedance_sound" : "lite";
     } else if (mode === "outfit") {
@@ -1054,12 +1096,21 @@ ${JSON.stringify(PICKS)}`}`;
       } else if (a.product_id) {
         if (!UUID.test(String(a.product_id))) return out({ error: "Pick a product first." }, 400);
         const { data: mine } = await db.from("my_products").select("image_path,ideas").eq("id", String(a.product_id)).eq("user_id", uid).maybeSingle();
+        if (pvJob && mine?.ideas && mine.ideas.img !== mine.image_path) mine.ideas = null; // details read from an older photo
         if (!mine?.image_path) return out({ error: "Add a photo of this product first." });
         keepNotes = keepOf(mine);
         prod = await signed("scene-pictures", mine.image_path);
         if (!prod) return out({ error: "Couldn't reach the product photo. Tap again." });
       } else if (/^https:\/\/[^\s]+$/.test(String(a.product_url || ""))) prod = String(a.product_url).slice(0, 2000);
       if (noChar && !prod) return out({ error: "Add a photo of this product first." });
+      // Product Video: the close-up follows the wide picture she already has, so the clothes, place and light match.
+      let matched = false;
+      if (pvJob && prod && !noChar && UUID.test(String(a.match_shoot || ""))) {
+        const { data: w } = await db.from("shoot_list").select("picture_path").eq("id", String(a.match_shoot)).eq("user_id", uid).eq("character_id", c.id).maybeSingle();
+        const wu = w?.picture_path ? await signed("scene-pictures", w.picture_path) : null;
+        if (!wu) return out({ error: "I couldn't reach your other picture. Tap again." });
+        images.push(wu); matched = true;
+      }
       if (prod) images.push(prod);
       // wear: the product is clothing (an outfit from My Products). She wears it instead of holding it.
       const wearIt = a.wear === true && !!prod && !noChar;
@@ -1088,6 +1139,8 @@ ${JSON.stringify(PICKS)}`}`;
       }
       if (a.quality === "pro") model = trial ? GPT_MODEL : PRO_MODEL; // free pictures stay on the everyday engines
       if (a.quality === "gpt") model = GPT_MODEL;
+      const pvWorn = pvJob && wearIt;
+      if (pvWorn) model = GPT_MODEL; // the cheaper engine copied the body of whoever wears the product in the photo
       const scene = shoot ? shoot.scene : clip(a.scene, 4000);
       if (!scene) return out({ error: "Pick a scene first." }, 400);
       job.scene = scene; job.title = shoot ? shoot.title : (clip(a.title, 200) || "My picture");
@@ -1097,9 +1150,11 @@ ${JSON.stringify(PICKS)}`}`;
       prompt = noChar ? `Make a realistic photo starring this product.\n\nSCENE: ${scene}. Fill in natural, believable details (surface, setting, light) that fit this product. Show the product at its true size.\n\nTHE PRODUCT: the attached picture is the real product. Show this exact product: same shape, colors, label, logo and packaging. Do not change, redesign or invent the product or the words on it. Use the picture only for the product, not for its background.\n\nReal, unretouched look with natural light. If hands show, they have five natural fingers. Never show a face. Vertical 9:16. No added text, captions or watermarks.`
         : kid ? kidScene(c, scene, !!f)
         : `${refLock(c, !!f)}\n\nSCENE: ${scene}. Fill in natural, believable details (setting, light, pose, expression) that fit this scene.${model === GPT_MODEL ? `\n\nThe attached pictures of ${c.name} are the truth. If the written description disagrees with them (face shape, skin tone, age, hair), follow the pictures.` : ""}${fixWords ? "" : `\n\n${finishWords(look.fin, c.name, pron(c).his, isMan(c.lock), false)}`}${prod ? "\n\nTHE PRODUCT: the last attached picture is the real product. Show this exact product: same shape, colors, label, logo and packaging. Do not change, redesign or invent the product or the words on it. Show exactly ONE of it, in her hand or hands: never a second copy anywhere in the picture. The only words in the picture are the ones printed on the real product: no captions, titles, stickers, TikTok-style text boxes or overlays, even if the scene mentions TikTok or a review." : ""}\n\n${await avoidText()}`;
-      if (outfit) prompt += `\n\nTHE OUTFIT: the LAST attached picture shows clothes ${c.name} should wear. Dress ${c.name} in exactly this outfit: same pieces, style, colors, pattern, fabric and fit, and the same shoes and accessories if they show. Use that picture ONLY for the clothes. Never copy the face, hair, skin, body or identity of anyone in it, and never copy its background or pose. ${c.name}'s face and body come only from ${c.name}'s own pictures. Leave out any logos, brand names, text or watermarks from it.`;
+      if (matched) prompt += sameMoment;
+      if (pvWorn) prompt += wornProduct(c.name, a.brand_deal === true);
+      else if (outfit) prompt += `\n\nTHE OUTFIT: the LAST attached picture shows clothes ${c.name} should wear. Dress ${c.name} in exactly this outfit: same pieces, style, colors, pattern, fabric and fit, and the same shoes and accessories if they show. Use that picture ONLY for the clothes. Never copy the face, hair, skin, body or identity of anyone in it, and never copy its background or pose. ${c.name}'s face and body come only from ${c.name}'s own pictures. Leave out any logos, brand names, text or watermarks from it.`;
       // With a fix, the picture being fixed is last, so the product or outfit picture is the one before it.
-      if (fixOf && (prod || outfit)) prompt = prompt.replace("the last attached picture is the real product", "the second-to-last attached picture is the real product").replace("THE OUTFIT: the LAST attached picture", "THE OUTFIT: the second-to-last attached picture");
+      if (fixOf && (prod || outfit)) prompt = prompt.replace("the last attached picture is the real product", "the second-to-last attached picture is the real product").replace("THE OUTFIT: the LAST attached picture", "THE OUTFIT: the second-to-last attached picture").replace("THE PRODUCT, WORN: the LAST attached picture", "THE PRODUCT, WORN: the second-to-last attached picture");
       // Brand deal (Dec 20 2026): a paid brand deal may show the brand's own logo from their outfit photo. Off by default (TikTok Shop).
       if (outfit && a.brand_deal === true) prompt = prompt.replace("Leave out any logos, brand names, text or watermarks from it.", "This is a paid brand deal: keep the brand's own logo exactly as it appears on these clothes. No other brands, text or watermarks.");
       prompt += fixOf + twinNote;
@@ -1124,6 +1179,7 @@ ${JSON.stringify(PICKS)}`}`;
 
     // The product read-back (spot-ideas "keep"): the exact details she was shown, so the product can't drift.
     if (keepNotes.length) { const kp = `\n\nPRODUCT DETAILS TO KEEP EXACTLY (read from the real product photo): ${keepNotes.join("; ")}.`; if (input && typeof (input as { prompt?: unknown }).prompt === "string") (input as { prompt: string }).prompt += kp; else prompt += kp; }
+    if (remakeFix && mode === "scene") prompt += tryAgain(remakeFix);
     // TikTok-safe (on unless she switched it off): keeps outfits and moves inside TikTok's rules. Bold, fitted and cut-out clothes stay allowed.
     if (!kid && a.tiktok_safe !== false && mode !== "sheet") {
       const vid = mode === "move" || mode === "ready";
@@ -1139,8 +1195,11 @@ ${JSON.stringify(PICKS)}`}`;
     if(a.product_job===true){
       const p=a.product_account as Record<string,unknown>|undefined;
       if(!p||!once||!UUID.test(String(p.product||""))||!UUID.test(String(p.character||""))||String(p.character)!==String(job.character_id)||!["scene","move"].includes(mode)||!Number.isSafeInteger(p.revision)||typeof p.signature!=="string"||p.signature.length>65536)return out({error:"Reload your account draft before starting paid work."},409);
-      const {data,error}=await db.rpc("pv_account_claim",{p_user:uid,p_product:p.product,p_character:p.character,p_revision:p.revision,p_signature:p.signature,p_slot:p.slot,p_job:once});
+      const {data,error}=remakeOf
+        ? await db.rpc("pv_account_remake",{p_user:uid,p_product:p.product,p_character:p.character,p_signature:p.signature,p_slot:p.slot,p_old:remakeOf,p_new:once})
+        : await db.rpc("pv_account_claim",{p_user:uid,p_product:p.product,p_character:p.character,p_revision:p.revision,p_signature:p.signature,p_slot:p.slot,p_job:once});
       if(error)return out({error:"Couldn't verify the saved paid slot. Nothing new was started.",unsure:true},503);
+      if(remakeOf&&!data?.job_id)return out({error:"The free remake for this part isn't available."},409);
       if(!data?.job_id)return out({error:"This project changed on another device. Reload it before making anything.",account_conflict:true},409);
       if(!data.claimed)return out({ok:true,job_id:data.job_id,resumed:true});
       accountSlot=true;
@@ -1148,6 +1207,7 @@ ${JSON.stringify(PICKS)}`}`;
     // Only explicit, verified no-start/refund outcomes unlock a slot for another approval.
     const slotRetry=async()=>{
       if(!accountSlot)return true;
+      if(remakeOf){const {data:back,error:be}=await db.rpc("pv_account_unremake",{p_user:uid,p_job:once});return !be&&back===true;} // nothing was charged: her first picture comes back
       const {data:led,error:le}=await db.from("credit_ledger").select("kind,credits").eq("job_id",once).eq("user_id",uid);
       if(le||!led)return false;
       if(led.some(x=>x.kind==="hold")&&(!led.some(x=>x.kind==="release")||led.reduce((n,x)=>n+Number(x.credits),0)!==0))return false;
@@ -1178,6 +1238,10 @@ ${JSON.stringify(PICKS)}`}`;
         else if (part === "redo" || part === "sheet") need = 0; // included in her character's price
       }
       if (mode === "ready") { job.credit_flat = readyPrice(CS, est); need = Math.ceil(job.credit_flat as number * 1.5); } // Tap & Go: its own markup, fixed price
+      // Product Video: its own markup, one fixed price per part. The remake after a failed check is free.
+      const flat = pvJob ? productPrice(CS, est) : null;
+      if (flat) { job.credit_flat = flat; need = flat; }
+      if (remakeOf) { need = 0; job.credit_flat = null; what = "Free remake"; }
       if (need > 0) {
         const left = await hold(db, uid, String(job.id), need, what);
         if (left < 0) await packBack(db, uid, (job.character_id as string) ?? null, (job.credit_part as string) ?? null, String(job.id));
@@ -1241,6 +1305,7 @@ ${JSON.stringify(PICKS)}`}`;
       const bucket = j.mode === "sheet" ? "character-sheets" : j.mode === "move" || j.mode === "ready" ? "my-videos" : "scene-pictures";
       const { data: k } = await db.from("make_jobs").select("status,result_path,shoot_id,error").eq("id", jid).single();
       const paid = j.paid_with === "credits";
+      if (k!.status === "failed" && j.mode !== "ready") { const { data: back } = await db.rpc("pv_account_unremake", { p_user: uid, p_job: jid }); if (back === true) return out({ status: "failed", remake_failed: true, error: "The free remake didn't finish, so your first picture is kept. Nothing was charged." }); }
       if (paid && k!.status === "failed") { await release(db, jid); await packBack(db, uid, j.character_id, j.credit_part, jid); }
       const charge=paid?await charged(jid):null;
       const uncertain=k!.error===UNSURE||k!.error===UNSURE_CREDITS;
@@ -1259,6 +1324,7 @@ ${JSON.stringify(PICKS)}`}`;
       const why = j.paid_with === "credits" ? UNSURE_CREDITS : UNSURE;
       await db.from("make_jobs").update({ status: "failed", error: why, updated_at: new Date().toISOString() }).eq("id", jid).eq("status", "working").is("task_id", null);
       if (j.paid_with === "credits") { await release(db, jid, "The connection dropped while it started, so every credit came back"); await packBack(db, uid, j.character_id, j.credit_part, jid); }
+      const { data: back } = await db.rpc("pv_account_unremake", { p_user: uid, p_job: jid }); if (back === true) return out({ status: "failed", remake_failed: true, error: "The free remake didn't start, so your first picture is kept. Nothing was charged." });
       return out({ status: "failed", error: why, unsure: true });
     }
 

@@ -29,6 +29,9 @@ with sync_playwright() as pw:
         first=p.locator('.pv-idea').nth(2).inner_text();click('Show me 3 more');assert p.locator('.pv-idea').nth(2).inner_text()!=first
         assert p.locator('#sbBox button',has_text='Say my idea').count()==0
         p.locator('.pv-idea').first.click();assert 'Black bodysuit' in p.locator('#pvVision').input_value()
+        # Something she wears, with an idea about seeing it on: Dramatina suggests Try-on. Asking her to talk still gets a talking video.
+        p.locator('#pvVision').fill('A mirror check. Show the full look and a small turn.');assert 'Try-on' in p.locator('#pvFormatHint').inner_text()
+        p.locator('#pvVision').fill('Talk to the camera about the Black bodysuit');assert 'Try-on' not in p.locator('#pvFormatHint').inner_text()
         assert not x.starts()
         # Making someone new keeps the project and offers the way back
         keep=p.locator('#pvVision').input_value();p.click('#pvNewStar');p.wait_for_timeout(500);assert 'builder' in p.url

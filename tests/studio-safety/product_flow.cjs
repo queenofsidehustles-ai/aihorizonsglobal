@@ -3,7 +3,7 @@ const fs=require("node:fs"), vm=require("node:vm"), assert=require("node:assert/
 const html=fs.readFileSync(require("node:path").join(__dirname,"../../hq/index.html"),"utf8");
 const code=html.slice(html.indexOf("const newProductDraft="),html.indexOf("function productStudio("));
 const kv=new Map();
-const ctx={me:{id:"member1"},scWho:{id:"ann"},sbS:{mode:"ugc"},curPane:"scenes",localStorage:{getItem:k=>kv.get(k)||null,setItem:(k,v)=>kv.set(k,v)},document:{addEventListener(){}},window:{addEventListener(){}},rememberProject(){},prodWears:p=>p.title.includes("dress"),ugcGuess:(t,w)=>w?"outfit":"other",console};
+const ctx={$:()=>null,setTimeout:()=>0,clearTimeout(){},WeakMap,AbortSignal,sb:{auth:{getSession:async()=>({data:null})}},MK_URL:"",SB_KEY:"",fetch:async()=>{throw Error("no network")},sbDraw(){},toast(){},me:{id:"member1"},scWho:{id:"ann"},sbS:{mode:"ugc"},curPane:"scenes",localStorage:{getItem:k=>kv.get(k)||null,setItem:(k,v)=>kv.set(k,v)},document:{addEventListener(){}},window:{addEventListener(){}},rememberProject(){},prodWears:p=>p.title.includes("dress"),ugcGuess:(t,w)=>w?"outfit":"other",console};
 vm.createContext(ctx);vm.runInContext(code,ctx);const run=c=>vm.runInContext(c,ctx);
 assert.equal(run('ugc.kind'),"talk");
 assert.equal(run('ugc.talk'),"one");
