@@ -35,14 +35,17 @@ const continuity=(t:string)=>"Use the same exact character, face, skin, body, ha
 // the other products or the whole story made it repeat the first shot (first live test, Dec 23).
 const lipOnly=(p:any,i:number)=>p.type==="lip"&&p.shots.length===5&&i>0&&i<4;
 const lipTool=["","liner","color","gloss",""];
-const lipLook=["Bare lips, before liner, color or gloss.","Bare natural lips. No liner, color or gloss on them yet.","The lips are outlined with the liner in its exact shade. Inside the line they are still bare.","The liner shows as a clearly darker border and the lip color fills the center. No shine yet.","Finished lips: the darker liner border, the lip color in the center and a glossy shine."];
+const lipLook=["Bare lips, before liner, color or gloss.","Bare natural lips. No liner, color or gloss on them yet.",
+  "A wide, rich, deep band of liner frames the lips, a quarter of the lip deep, solid at both outer corners and feathered inward. Only the center is bare. Never a thin line.",
+  "The wide, rich, deep liner band still frames the lips and fills both outer corners, melting into the lighter lip color, which sits only in the center. No shine yet.",
+  "Finished: the wide, rich, deep liner band and filled outer corners melt into the lighter lip color in the center, under a glassy high shine."];
 export const startState=(p:any,i:number)=>p.type==="lip"&&p.shots.length===5?lipLook[i]:i===0?(p.type==="lip"?lipLook[0]:"Opening situation before the action."):"Previous shot end: "+p.shots[i-1].ending;
 // Which product photos a still may see. The others are left out so they can't wander into a close-up.
 export const stillRefs=(p:any,i:number)=>(Object.values(p.refs) as Ref[]).filter(x=>!x.role.startsWith("shot")&&(!(p.type==="lip"&&p.shots.length===5&&i>0)||(i<4?x.role===lipTool[i]:!productRole(x.role))));
 // Makeup already on her lips keeps its real shade, so later lip shots also see those products, for color only.
 export const SHADE="for its shade only, this item must not appear";
 export const shadeRefs=(p:any,i:number)=>(p.type==="lip"&&p.shots.length===5?[[],[],["liner"],["liner","color"],["liner","color"]][i]:[]).filter(k=>p.refs[k]).map(k=>({...p.refs[k],role:"the real "+(k==="color"?"lip color":"lip liner")+", "+SHADE})) as Ref[];
-const shadeRule=(p:any,i:number)=>p.type==="lip"&&p.shots.length===5&&i>1?["Exact shades: the liner on her lips is the liner photo's color"+(i>2?", and the lip color on her lips is the lipstick photo's color. Same hue, never pinker, more purple or darker":"")+"."]:[];
+const shadeRule=(p:any,i:number)=>p.type==="lip"&&p.shots.length===5&&i>1?["The liner is the star of the look: full strength, built up in layers, as deep and dark as the swatch in its photo, wide enough to see from across a room, with strong dark-to-light contrast.","Exact shades: the liner on her lips is the liner photo's color"+(i>2?", and the lip color on her lips is the lipstick photo's color. Same hue, never pinker, more purple or darker":"")+"."]:[];
 export function stillPrompt(p:any,i:number,labels:string[],fix=""){
   const shot=p.shots[i],start=startState(p,i),wrong=fix?["The last try was wrong. Correct this: "+fix]:[];
   if(lipOnly(p,i)){
@@ -59,7 +62,7 @@ export function stillPrompt(p:any,i:number,labels:string[],fix=""){
 }
 export function moviePrompt(p:any,labels:string[]){
   let t=0;const shots=p.shots.map((s:Shot,i:number)=>{const start=t;t+=s.seconds;return start+"–"+t+" seconds: reference shot "+(i+1)+". "+s.camera+". "+s.action+". End: "+s.ending;});
-  return ["Original 15-second vertical 9:16 film. Clean deliberate cuts, smooth natural motions. One action per shot. "+p.vision,continuity(p.type),labels.join(". "),...(p.type==="lip"?["The reference shots are the exact look of each cut: keep their framing, lip shape and shades. Every stroke leaves color only where the product touches. The liner stays a clearly darker border and the lip color keeps the lipstick's exact shade to the last frame."]:[]),...shots,p.sound==="natural"?"Natural synchronized room and product sounds, no music or speech.":"Silent, no speech or music."].join("\n");
+  return ["Original 15-second vertical 9:16 film. Clean deliberate cuts, smooth natural motions. One action per shot. "+p.vision,continuity(p.type),labels.join(". "),...(p.type==="lip"?["The reference shots are the exact look of each cut: keep their framing, lip shape and shades. Every stroke leaves color only where the product touches. The liner is built up into a wide, rich, deep band, solid at the outer corners and feathered inward, never a thin line, and it stays that wide and dark to the end. The lip color goes on the center only and keeps the lipstick's exact shade to the last frame."]:[]),...shots,p.sound==="natural"?"Natural synchronized room and product sounds, no music or speech.":"Silent, no speech or music."].join("\n");
 }
 export async function director(a:any,ctx:any){
   const {db,uid,CS,credOn,enabled,out,signed,kie,host,safeAdd,kidChar,look}=ctx;

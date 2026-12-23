@@ -15,7 +15,7 @@ function fake(){
 (async()=>{
  assert(validatePlan(plan));assert.equal(validatePlan({...plan,shots:plan.shots.slice(1)}),null);
  const parts=makeParts(plan.shots,{},1.5,1.5,()=>crypto.randomUUID());assert.equal(parts.max,153);assert.equal(parts.jobs.length,6);assert.equal(makeParts(plan.shots,{shot0:{}},1.5,1.5,()=>crypto.randomUUID()).max,141);
- assert(stillPrompt(plan,0,[]).includes("Bare lips"));assert(startState(plan,2).includes("outlined"));
+ assert(stillPrompt(plan,0,[]).includes("Bare lips"));assert([2,3,4].every(i=>startState(plan,i).length<=220&&startState(plan,i).includes("rich, deep")));
  // First live test: a close-up came back as another Shot 1 because it was told about her pose, the other products and the whole story.
  {const p={...plan,refs:{liner:{role:"liner"},color:{role:"color"},gloss:{role:"gloss"},outfit:{role:"outfit"}},shots:plan.shots.map((x,i)=>i?x:{...x,ending:"Products held near her chin"})};
   for(let i=1;i<4;i++){const t=stillPrompt(p,i,[]);assert(t.startsWith("EXTREME CLOSE-UP"));assert(!t.includes("near her chin"));assert(!t.includes(p.vision));assert.equal(stillRefs(p,i).map(x=>x.role).join(),["","liner","color","gloss"][i]);}
