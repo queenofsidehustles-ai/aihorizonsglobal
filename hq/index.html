@@ -5824,10 +5824,10 @@ function ugcTalkDraw(box,ugc){
   // 3. The ONE hero picture.
   details.append(el("b",null,"Picture description"), el("p","tiny","Every clip starts from this one picture, so the face, outfit, place and product stay the same. Where: "+(P.place||"")));
   const ht=el("textarea"); ht.rows=3; ht.value=P.hero; ht.style.cssText="width:100%;box-sizing:border-box;border-radius:8px;padding:6px 8px;font:inherit;font-size:14px"; ht.oninput=()=>{ P.hero=ht.value; }; details.append(ht);
-  const hb=el("button","btn",ugc.hero?"↻ Make a new picture · about 2¢":"✨ Make the picture · about 2¢"); hb.type="button"; const hout=el("div"); hout.id="ugcHero";
+  const hbName=()=>ugc.hero?"↻ Make a new picture · about 2¢":"✨ Make the picture · about 2¢", hb=el("button","btn",hbName()); hb.type="button"; const hout=el("div"); hout.id="ugcHero";
   const heroSend=async()=>{ if(!ugc.wear) return { product_id:ugc.pid }; const p=(myProds||[]).find(x=>x.id===ugc.pid); const u=p&&p.image_path?await shootUrl(p.image_path):null; const oi=u?await sbShrink(u):null; return oi?{ outfit_image:oi, ...(ugc.brand?{ brand_deal:true }:{}) }:null; };
   const heroScene=()=>(P.place?"SCENE: "+P.place+"\n":"")+"ACTION: "+P.hero+(ugc.wear?"\nShe is WEARING the outfit from the outfit picture (that outfit is the product). Her hands are free.":"\nPRODUCT HOLD: "+(P.hold||"held naturally at chest height, label toward the camera"))+"\nFraming for a talking video: facing the camera, waist or chest up, centered, room above the head, nothing blocking the mouth.";
-  const showHero=()=>{ hout.innerHTML=""; hb.className=ugc.hero?"btn ghost":"btn"; if(!ugc.hero) return; const im=el("img","mk-img"); im.src=ugc.hero.url; im.alt="Hero picture"; im.style.cssText="max-width:min(100%,260px);border-radius:14px;display:block;margin-top:8px"; hout.append(im);
+  const showHero=()=>{ hout.innerHTML=""; hb.className=ugc.hero?"btn ghost":"btn"; if(!hb.disabled) hb.textContent=hbName(); if(!ugc.hero) return; const im=el("img","mk-img"); im.src=ugc.hero.url; im.alt="Hero picture"; im.style.cssText="max-width:min(100%,260px);border-radius:14px;display:block;margin-top:8px"; hout.append(im);
     // Fix only what's off (the face, the smile, the hand), never a restart.
     const fx=el("div","sb-row"); fx.style.marginTop="8px"; const fi=el("input"); fi.type="text"; fi.maxLength=200; fi.placeholder="One thing off? Like: a softer smile, or the label facing forward"; fi.style.cssText="flex:1;min-width:200px";
     const fb=el("button","btn ghost","🔧 Fix only that · about 2¢"); fb.type="button";
@@ -5836,8 +5836,8 @@ function ugcTalkDraw(box,ugc){
       fb.disabled=false; fb.textContent="🔧 Fix only that · about 2¢"; if(!r||!r.url) return; ugc.hero={ url:r.url, shoot_id:r.shoot_id, job:jid||r.job_id }; ugc.shows=ugc.showRun=null; ugc.done=false; saveProductDraft(ugc); showHero(); clipsDraw(); toast("Fixed ✓ Only that changed"); };
     fx.append(fi, fb); hout.append(fx); };
   hb.onclick=async()=>{ if(!star||!star.sheet_path||ugc.planStale||ugc.busy){ toast("Pick who's starring (with a character sheet) at the top."); return; } hb.disabled=true; const send=await heroSend(); if(!send){ hb.disabled=false; toast("Couldn't reach your product photo. Tap again."); return; } let jid=null;
-    const r=await mkRun({ explicit:true, mode:"scene", character_id:star.id, ...send, title:"Talking ad · hero picture", scene:heroScene(), category:"UGC Brief", onjob:j=>{ jid=j; } }, x=>{ hb.textContent=x||"↻ Make a new picture · about 2¢"; });
-    hb.disabled=false; hb.textContent="↻ Make a new picture · about 2¢"; if(!r||!r.url) return; ugc.hero={ url:r.url, shoot_id:r.shoot_id, job:jid||r.job_id }; ugc.shows=ugc.showRun=null; ugc.done=false; saveProductDraft(ugc); showHero(); clipsDraw(); toast("Saved in My creations ✓"); };
+    const r=await mkRun({ explicit:true, mode:"scene", character_id:star.id, ...send, title:"Talking ad · hero picture", scene:heroScene(), category:"UGC Brief", onjob:j=>{ jid=j; } }, x=>{ hb.textContent=x||hbName(); });
+    hb.disabled=false; hb.textContent=hbName(); if(!r||!r.url) return; ugc.hero={ url:r.url, shoot_id:r.shoot_id, job:jid||r.job_id }; ugc.shows=ugc.showRun=null; ugc.done=false; saveProductDraft(ugc); showHero(); clipsDraw(); toast("Saved in My creations ✓"); };
   
   // 4. The script, clip by clip: the exact words, the voice, and what she does second by second.
   details.append(el("b",null,"Script"));

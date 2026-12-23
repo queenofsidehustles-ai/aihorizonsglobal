@@ -43,6 +43,7 @@ with sync_playwright() as pw:
         sent=[bb for f,bb in x.calls if f=='ugc-brief']; ok(tag+'writer asked for one take with her voice',sent and sent[0].get('talk')=='one' and sent[0].get('accent')=='American' and sent[0].get('brand_deal') is False,sent)
         t2=p.inner_text('#ugcPlan'); ok(tag+'brief shows concept, 3 benefits and the call to action','Morning glow' in t2 and 'Soft skin · Light feel · Gentle' in t2 and 'Tap the link to shop' in t2,t2[:400])
         ok(tag+'no filming before the hero picture','Make your picture first' in t2)
+        p.locator('#ugcPlan button',has_text='Make the picture').click(); p.wait_for_selector('#payNo'); W(.8); p.click('#payNo'); W(.5); ok(tag+'cancel the picture: nothing sent, the button still says Make the picture',not starts(x,'scene') and p.locator('#ugcPlan button',has_text='Make the picture').count()==1)
         x.calls.clear(); p.locator('#ugcPlan button',has_text='Make the picture').click(); payok(p); p.wait_for_selector('#ugcHero img',timeout=20000)
         c=starts(x,'scene'); ok(tag+'hero: one picture with the real product, framed for talking',c and c[-1].get('product_id')=='22222222-2222-4222-8222-222222222222' and 'PRODUCT HOLD' in c[-1].get('scene','') and 'waist or chest up' in c[-1].get('scene',''),c[-1:] )
         p.fill('#ugcHero input','a softer smile'); x.calls.clear(); p.locator('#ugcHero button',has_text='Fix only that').click(); payok(p); waitfor(x,'scene')
