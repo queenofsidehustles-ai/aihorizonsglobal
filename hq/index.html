@@ -4811,7 +4811,11 @@ async function vdJoin(urls, say, o={}){
     const cut=over.find(q=>now>=q.at && now<q.end); over.forEach(q=>{ if(q!==cut && q.on){ q.on=false; q.v.pause(); } }); if(cut && !cut.on){ cut.on=true; play(cut.v); }
     cover(cut?cut.v:v, !cut&&o.punch&&g.i%2?1.12:1);
     ctx.textAlign="left"; ctx.font="600 20px system-ui,sans-serif"; ctx.fillStyle="rgba(255,255,255,.8)"; ctx.fillText("AI-generated",22,40); };
-  const dest=ac.createMediaStreamDestination(); vids.forEach(v=>{ try{ v.muted=false; ac.createMediaElementSource(v).connect(dest); }catch(e){} });
+  const dest=ac.createMediaStreamDestination(); let meter=null;const heard=new Set();
+  if(o.requireSound){meter=ac.createAnalyser();meter.fftSize=2048;meter.connect(dest);}
+  vids.forEach(v=>{ try{ v.muted=false; ac.createMediaElementSource(v).connect(meter||dest); }catch(e){if(o.requireSound)throw fail("Could not connect the clip sound. Your clips are saved.");} });
+  const samples=meter?new Float32Array(meter.fftSize):null;
+  const listen=()=>{const i=vids.indexOf(playing);if(meter&&i>=0&&!heard.has(i)){meter.getFloatTimeDomainData(samples);if(samples.some(v=>Math.abs(v)>.0005))heard.add(i);}};
   stream=new MediaStream([...cv.captureStream(30).getVideoTracks(), ...dest.stream.getAudioTracks()]);
   const mime=vdMime();
   if(!mime) throw fail("This browser can't join videos. Open Dream Cast Studio in Google Chrome on a computer and tap Finish my whole video.");
@@ -4819,8 +4823,9 @@ async function vdJoin(urls, say, o={}){
   const stopped=new Promise((res,no)=>{rec.onstop=res;rec.onerror=()=>no(fail("Recording failed."));}); stopped.catch(()=>{}); await wait(ac.resume()); const t0=ac.currentTime+0.2;
   arm(total*1000+60000); draw(0); rec.start(250); say("Joining your scenes… keep this page open (you can switch tabs).");
   wurl=URL.createObjectURL(new Blob(["let t=setInterval(()=>postMessage(0),33); onmessage=()=>clearInterval(t);"],{type:"text/javascript"})); clock=new Worker(wurl);
-  await wait(new Promise(res=>{ clock.onmessage=()=>{ const now=ac.currentTime-t0; draw(Math.max(0,now)); if(now>=total){ res(); } }; }));
+  await wait(new Promise(res=>{ clock.onmessage=()=>{ const now=ac.currentTime-t0; draw(Math.max(0,now)); listen(); if(now>=total){ res(); } }; }));
   rec.stop(); await wait(stopped); if(!chunks.length)throw fail("No video was recorded.");
+  if(o.requireSound&&heard.size!==vids.length)throw fail("No audible sound was detected. Your original clips are saved. Try finishing again.");
   const type=(rec.mimeType||mime).split(";")[0]; return { url:URL.createObjectURL(new Blob(chunks,{type})), ext: type==="video/mp4"?"mp4":"webm", phone: type==="video/mp4" };
   }finally{clearTimeout(timer);try{clock?.terminate();if(wurl)URL.revokeObjectURL(wurl);}catch{}try{if(rec&&rec.state!=="inactive")rec.stop();}catch{}stream?.getTracks().forEach(tr=>tr.stop());[...vids,...over.map(q=>q.v)].forEach(v=>{try{v.pause();}catch{}});urlsMade.forEach(u=>URL.revokeObjectURL(u));try{ac.close().catch(()=>{});}catch{}}
 }
@@ -6185,7 +6190,7 @@ function pvShowControls(host,d,star,makeTake,heroSend){
   const pending=()=>Object.values(r.jobs).some(j=>j.state!=="done");
   const pendingHelp=()=>Object.values(r.jobs).some(j=>j.state==="uncertain")?"We cannot confirm a paid part yet. Check progress or contact Help desk. Nothing new will be charged.":"A paid part is still being checked. Tap Check progress before trying again.";
   const quote=()=>pvShowQuote(pvShowParts(d,r),walPays()?wal.prices:null);
-  const label=()=>{const q=quote();fb.disabled=d.done||pvShowActive.has(key);fb.textContent=d.done?"✓ Video saved":allClips()?kind==="one"?"Show my video · free":"Finish my video · free":pending()?"Check progress · free":q.estimate?"Create my video · about "+q.estimate+" credits":"Create my video · "+payMoney(q.cents);};
+  const label=()=>{const q=quote();fb.disabled=d.done||pvShowActive.has(key);fb.textContent=d.done?"✓ Video saved":allClips()?kind==="one"?"Show my video · free":"Finish my video · free":pending()?"Check progress · free":q.estimate?"Create my video · "+(q.fixed?"":"about ")+q.estimate+" credits":"Create my video · "+payMoney(q.cents);};
   label();
   if(d.done){fs.textContent="Your video is in My creations.";productNext(host);return;}
   if(allClips()&&kind!=="one")fs.textContent="Your clips are ready. Tap Finish my video to join them and save the finished reel.";
@@ -6198,15 +6203,18 @@ function pvShowControls(host,d,star,makeTake,heroSend){
     d.busy=true;pvShowActive.add(key);fb.disabled=true;
     let audio, players;
     try{
+      // Unlock audio and media players during the actual tap, before any network request.
+      const tappedFinish=allClips();
+      if(tappedFinish&&!assembled&&kind!=="one"){players=vdTapPlayers(kind==="show"?1:count);const AC=window.AudioContext||window.webkitAudioContext;if(AC){audio=new AC();audio.resume().catch(()=>{});}}
       if(!await pvAccountRefreshSlots(d)){fs.textContent="Reload the account draft before continuing.";return;}
       syncJobs();
       const finish=allClips(), checking=pending();
-      if(finish&&!assembled&&kind!=="one"){players=vdTapPlayers(kind==="show"?1:count);const AC=window.AudioContext||window.webkitAudioContext;if(AC){audio=new AC();audio.resume().catch(()=>{});}}
+      if(finish&&!tappedFinish&&kind!=="one"){fs.textContent="Your clips are ready. Tap Finish my video to join them with sound, free.";return;}
       const q=quote();
       if(!finish&&!checking&&q.cents){
         if(!await pvAccountFlush(d)){fs.textContent="Reload your account draft before paying.";return;}
         if(payWithCredits&&!wal.prices){fs.textContent="Checking your credit prices. Try again in a moment.";await walLoad(true);return;}
-        const ok=await payHold({bulk:true,who:star.name,what:kind==="show"?"Make "+[pvShowParts(d,r).filter(p=>p===0||p==="hd").length&&pvShowParts(d,r).filter(p=>p===0||p==="hd").length+" close-up picture(s)",pvShowParts(d,r).filter(p=>p!==0&&p!=="hd").length+" clip(s)"].filter(Boolean).join(" and ")+" for your 15-second video":kind==="one"?"Film your 15-second video":"Film "+pvShowParts(d,r).length+" of 3 talking clips (8 seconds each)",cents:q.cents,...(q.estimate?{price:"About "+q.estimate+" credits",note:pvPriceNote(q)+" If your balance runs low, the studio pauses and keeps the finished parts."}:{note:"Estimated provider cost; actual charges may vary."})});
+        const ok=await payHold({bulk:true,who:star.name,what:kind==="show"?"Make "+[pvShowParts(d,r).filter(p=>p===0||p==="hd").length&&pvShowParts(d,r).filter(p=>p===0||p==="hd").length+" close-up picture(s)",pvShowParts(d,r).filter(p=>p!==0&&p!=="hd").length+" clip(s)"].filter(Boolean).join(" and ")+" for your 15-second video":kind==="one"?"Film your 15-second video":"Film "+pvShowParts(d,r).length+" of 3 talking clips (8 seconds each)",cents:q.cents,...(q.estimate?{price:(q.fixed?"":"About ")+q.estimate+" credits",note:pvPriceNote(q)+" If your balance runs low, the studio pauses and keeps the finished parts."}:{note:"Estimated provider cost; actual charges may vary."})});
         if(!ok||!still())return;
       }
       const say=t=>{if(t)fs.textContent=t;};
@@ -6238,7 +6246,7 @@ function pvShowControls(host,d,star,makeTake,heroSend){
       if(kind==="one"){const v=el("video"),s=el("button","btn ghost","⬇ Save video");v.controls=true;v.playsInline=true;v.src=got[0];v.className="pv-video";s.type="button";s.onclick=()=>saveFile("job:"+r.jobs.clip0.id,async()=>{const q=await mkCall({action:"check",job_id:r.jobs.clip0.id});return q&&q.url;},"Talking ad "+star.name,true,s);host.append(v,s);
         projectDone("ugc",d);fs.textContent="✓ Saved in My creations, on your picture's card.";productNext(host);return;}
       if(!finish){fs.textContent="Your clips are ready. Tap Finish my video to join them for free.";return;}
-      if(!assembled){try{assembled=await vdJoin(kind==="show"?[got[0]]:got,say,{audioContext:audio,videos:players,...(kind==="show"?{over:[{url:got[1],at:4,dur:3.4},{url:got[2],at:8.6,dur:3.4}]}:{})});reelShow(host,assembled,kind==="show"?"Talk and show":"Talking ad");}catch(e){console.log(e);fs.textContent=/needs a tap/.test(e?.message||"")?"Your clips are saved. This browser wants one more tap: tap Finish my video again.":"Your clips are saved. Joining didn't work in this browser. Try Finish my video again or open this draft in Chrome on a computer (same device if possible). No new filming charge.";return;}}
+      if(!assembled){try{assembled=await vdJoin(kind==="show"?[got[0]]:got,say,{audioContext:audio,videos:players,requireSound:true,...(kind==="show"?{over:[{url:got[1],at:4,dur:3.4},{url:got[2],at:8.6,dur:3.4}]}:{})});reelShow(host,assembled,kind==="show"?"Talk and show":"Talking ad");}catch(e){console.log(e);fs.textContent=/No audible sound|connect the clip sound/.test(e?.message||"")?"Sound could not be confirmed. Your original clips are saved. Try Finish my video again for free, or preview the original clips.":/needs a tap/.test(e?.message||"")?"Your clips are saved. This browser wants one more tap: tap Finish my video again.":"Your clips are saved. Joining didn't work in this browser. Try Finish my video again or open this draft in Chrome on a computer (same device if possible). No new filming charge.";return;}}
       try{say("Saving it to My creations…");await reelSave(assembled,(kind==="show"?"Talk + show · ":"Talking ad · ")+star.name,kind==="show"?"show":"talk",star.id,takes[0].shoot_id);projectDone("ugc",d);fs.textContent="✓ Saved in My creations, under Finished videos.";productNext(host);}
       catch(e){fs.textContent="Your video is ready, but the studio couldn't save it. Tap Finish my video to retry saving, or Save video to download it.";}
     }catch(e){console.log(e);fs.textContent="The studio couldn't finish this step. Check progress before making anything again.";}
@@ -6393,7 +6401,7 @@ function pvSilentDraw(box,d){
   const qualityDraw=()=>{
     quality.replaceChildren();for(let i=0;i<2;i++){
       const slot="clip"+i,j=r.jobs[slot],c=d.checks?.[slot];if(j?.state!=="done")continue;
-      const line=!c||c.job!==j.id||c.pending?"Waiting for the clip check.":c.skipped||!c.sure?"I couldn't check it clearly. Please preview this clip.":c.match?"Sampled frames look consistent.":"Needs attention: "+(c.note||"I noticed a possible change in this clip.");
+      const line=!c||c.job!==j.id||c.pending?"Waiting for the clip check.":c.skipped||!c.sure?"I couldn't check it clearly. Please preview this clip.":c.match?"Sampled frames look consistent. Watch the full clip for smoothness.":"Needs attention: "+(c.note||"I noticed a possible change in this clip.");
       quality.append(el("p","tiny",specs[i].title+" · "+line));
     }
   };
@@ -6444,7 +6452,10 @@ function pvSilentDraw(box,d){
         const rr=await pvSilentJoin(original,clips.map(c=>c.url),words,say);
         if(!active()||JSON.stringify(fields.map(f=>f.value.trim()))!==JSON.stringify(words)){URL.revokeObjectURL(rr.url);say("Your words changed. Preview again for free.");return;}
         if(assembled)URL.revokeObjectURL(assembled.url);assembled=rr;previewWords=JSON.stringify(words);result.replaceChildren();reelShow(result,rr,"Product reel "+item.title);
-        const save=el("button","btn","Save to My creations · free");save.type="button";save.onclick=async()=>{if(!active()||!assembled||previewWords!==JSON.stringify(fields.map(f=>f.value.trim()))||!truth.checked||d.busy)return;save.disabled=true;d.busy=true;draw();try{await reelSave(assembled,"Product reel · "+item.title,"silent",star.id,d.shows[0]?.shoot_id);d.silentSaved=true;projectDone("ugc",d);say("✓ Finished video saved in My creations.");save.textContent="✓ Saved";productNext(w);}catch{say("Couldn't save the finished video. Try saving again for free, or download it.");save.disabled=false;}finally{d.busy=false;saveProductDraft(d);draw();}};result.append(save);say("Your reel is ready. Check it, then save or adjust the words for free.");return;
+        const reviewNeeded=[0,1].some(i=>{const slot="clip"+i,c=d.checks?.[slot];return !c||c.job!==r.jobs[slot]?.id||c.pending||c.skipped||!c.sure||!c.match;});
+        const confirmed=el("input");confirmed.type="checkbox";
+        if(reviewNeeded){const warning=el("label","cb-check");warning.append(confirmed," I watched my reel and checked the product and movement. I am happy to keep this version.");result.append(warning);}
+        const save=el("button","btn","Save to My creations · free");save.type="button";save.onclick=async()=>{if(reviewNeeded&&!confirmed.checked){say("Please review the reel and confirm before saving. No credits are needed.");return;}if(!active()||!assembled||previewWords!==JSON.stringify(fields.map(f=>f.value.trim()))||!truth.checked||d.busy)return;save.disabled=true;d.busy=true;draw();try{await reelSave(assembled,"Product reel · "+item.title,"silent",star.id,d.shows[0]?.shoot_id);d.silentSaved=true;projectDone("ugc",d);say("✓ Finished video saved in My creations.");save.textContent="✓ Saved";productNext(w);}catch{say("Couldn't save the finished video. Try saving again for free, or download it.");save.disabled=false;}finally{d.busy=false;saveProductDraft(d);draw();}};result.append(save);say("Your reel is ready. Check it, then save or adjust the words for free.");return;
       }
       const existing=stage==="check";
       // The wide picture first. The close-up is then made from it, so the clothes, place and light match across the cut.

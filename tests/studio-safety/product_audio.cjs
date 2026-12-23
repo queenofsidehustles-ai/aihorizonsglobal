@@ -1,0 +1,27 @@
+// Pure simulation of the actual browser join function. Nothing leaves this process.
+const fs=require("node:fs"),vm=require("node:vm"),assert=require("node:assert/strict");
+const h=fs.readFileSync(require("node:path").join(__dirname,"../../hq/index.html"),"utf8");
+const code=h.slice(h.indexOf("async function vdJoin("),h.indexOf("function vdStory("));
+async function run({requireSound=true,quiet=false,broken=false}={}){
+  let currentTime=0,playing=-1,closed=false,next=0;const track={stop(){}};
+  const ac={resume:async()=>{},close:async()=>{closed=true;},get currentTime(){return currentTime;},
+    createMediaStreamDestination:()=>({stream:{getAudioTracks:()=>[track]}}),
+    createAnalyser:()=>({connect(){},getFloatTimeDomainData(a){a.fill(quiet===true||quiet===playing?0:.1);}}),
+    createMediaElementSource:()=>{if(broken)throw Error("connection");return {connect(){}};}};
+  const ctx={fillRect(){},drawImage(){},fillText(){}};
+  class Stream{getTracks(){return [track];}}
+  class Recorder{constructor(){this.mimeType="video/mp4";this.state="inactive";} start(){this.state="recording";} stop(){this.state="inactive";this.ondataavailable({data:new Blob(["video"])});this.onstop();}}
+  class Worker{set onmessage(fn){this.timer=setInterval(()=>{currentTime+=.25;fn();},1);} terminate(){clearInterval(this.timer);}}
+  const x={setTimeout,clearTimeout,Blob,Worker,MediaStream:Stream,MediaRecorder:Recorder,window:{},vdMime:()=>"video/mp4",fetch:async()=>({ok:true,blob:async()=>new Blob(["clip"])}),URL:{createObjectURL:()=>"blob:local",revokeObjectURL(){}},
+    document:{createElement(tag){if(tag==="canvas")return {getContext:()=>ctx,captureStream:()=>({getVideoTracks:()=>[track]})};const id=next++;return {readyState:2,duration:1,videoWidth:720,videoHeight:1280,play:async()=>{playing=id;},pause(){}};}}};
+  vm.createContext(x);vm.runInContext(code,x);
+  try{return await x.vdJoin(["clip1","clip2"],()=>{},{audioContext:ac,requireSound});}finally{assert(closed);}
+}
+(async()=>{
+  assert.equal((await run()).ext,"mp4");
+  await assert.rejects(run({quiet:true}),/No audible sound/);
+  await assert.rejects(run({quiet:1}),/No audible sound/);
+  await assert.rejects(run({broken:true}),/Could not connect/);
+  assert.equal((await run({requireSound:false,quiet:true})).ext,"mp4");
+  console.log("PASS: talking reels require detectable audio in every talking clip; failed audio connection rejects; non-product joins retain existing behavior");
+})().catch(e=>{console.error(e);process.exitCode=1;});
