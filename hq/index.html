@@ -9699,7 +9699,7 @@ body:has(.vc-ov) :is(#dmRing,#dmHint){display:none!important}
       const nx=mk("button",null,"Next →"); nx.type="button"; nx.onclick=()=>{ if(gCur){ const s=gState[gCur.k]; if(s) s.i=gCur.i+1; } gRefresh(); };
       const off=mk("button","dm-skip","Hide tips"); off.type="button"; off.onclick=()=>{ setGuide(false); if(typeof toast==="function") toast("Tips are off. Turn them back on in Dramatina 🎬"); };
       row.append(gone,nx,off); tip.append(row); }
-    ring.style.display="block"; tip.style.display="block"; gPlace();
+    ring.style.display="block"; tip.style.display="block"; gPlace(true);
   }
   function placeCard(tip,r){
     const edge=innerHeight-(parseFloat(getComputedStyle(document.body).getPropertyValue("--barH"))||0)-8;
@@ -9720,9 +9720,9 @@ body:has(.vc-ov) :is(#dmRing,#dmHint){display:none!important}
       if(side===null && tip.id==="dmHint") tip.style.visibility="hidden";
     }
   }
-  function gPlace(){
+  function gPlace(fresh){
     const ring=$("dmRing"), tip=$("dmHint"); if(!gCur||!ring||!tip||tip.style.display==="none") return;
-    if(!vis(gCur.el)){ gRefresh(); return; }
+    if(!vis(gCur.el)){ if(fresh===true) gHide(); else gRefresh(); return; } // just drawn and already gone (the page changed): hide, never loop
     const bar=parseFloat(getComputedStyle(document.body).getPropertyValue("--barH"))||0, low=innerHeight-bar;
     const r=rectOf(gCur.el), p=6, on=r.top<low-28 && r.bottom>64;
     const show=tip.querySelector('[data-role="show"]'); if(show){ show.hidden=on; show.textContent=r.top<64?"↑ Show me":"↓ Show me"; }

@@ -25,7 +25,7 @@ def ok(n,c,x=''): res.append(bool(c)); print(('PASS ' if c else 'FAIL ')+n,x if 
 class P:
     def __init__(s,b,phone=False,db=None,fail=(),key=True,hash='#home',ls=None,live=False):
         s.ctx=b.new_context(viewport=dict(width=390,height=844) if phone else dict(width=1280,height=900)); s.p=s.ctx.new_page(); s.calls=[]; s.errs=[]; s.job='done'; s.lose=False
-        s.p.on('pageerror',lambda e:s.errs.append(str(e)))
+        s.p.on('pageerror',lambda e:s.errs.append(str(e)+" || "+(e.stack or "")[:1500]))
         s.p.add_init_script("window.T_SEED="+json.dumps(db or seed())+";if(!sessionStorage.T_INIT){sessionStorage.T_INIT=1;sessionStorage.T_FAIL="+json.dumps(json.dumps(list(fail)))+";"+("localStorage.dc_kie_key_u1='k';" if key else "")+"localStorage.dc_cast_mute='1';"+"".join(f"localStorage.dc_first_v1_u{i}_intro='seen';" for i in range(1,6))+"".join(f"localStorage.setItem({json.dumps(k)},{json.dumps(v)});" for k,v in (ls or {}).items())+"}")
         s.ctx.route('**/*',s.rt); s.p.goto(U+hash); s.p.wait_for_selector('#app:not([hidden])',timeout=15000); s.p.evaluate("()=>{ const z=window.setTimeout; window.FAST=1; }"); s.p.wait_for_timeout(.6*1000)
     def rt(s,r):
@@ -57,3 +57,11 @@ class P:
     def open_series(s,v='series'):
         s.p.evaluate("location.hash='#story'"); s.p.wait_for_function("sr.list.length>0&&document.querySelector('#sr .sr-band')"); s.p.wait_for_timeout(.2*1000)
         s.ev("async v=>{sr.cur=sr.list[0];sr.ep=1;if(v==='board')await srLoadScenes();srGo(v)}" if 0 else f"(async()=>{{sr.cur=sr.list.find(x=>x.status==='written');sr.ep=1;if('{v}'==='board')await srLoadScenes();srGo('{v}')}})()"); s.p.wait_for_timeout(.5*1000)
+
+
+def pv_plan(p, wait=9000):
+    """Product Video as a member does it: ask for the free plan, approve it, open the optional script and picture details."""
+    p.click('#pvPrepare'); p.wait_for_selector('#pvReview',timeout=wait)
+    p.locator('#pvReview button',has_text='I love it').click(); p.wait_for_selector('#ugcPlan')
+    d=p.locator('#ugcPlan summary',has_text='Edit script and picture details')
+    if d.count(): d.click()
