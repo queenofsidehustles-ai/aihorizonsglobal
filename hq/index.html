@@ -3346,6 +3346,10 @@ function walOpen(note){
       const clips=pr&&pr.veo ? Math.floor(pk.credits/pr.veo) : 0;
       b.append(el("div","cr",pk.name), el("div","amt","$"+(pk.price_cents/100).toFixed(0)), el("div","cr",walFmt(pk.credits)+" credits"), el("small",null,clips?"about "+clips+" video scenes (8 seconds each)"+(pr.ready?" or "+Math.floor(pk.credits/pr.ready)+" Tap & Go videos (15 seconds each)":""):""));
       b.onclick=()=>walBuy(pk,b,close); grid.append(b); }); box.append(grid);
+    { const pw=el("div","paybadges"); pw.setAttribute("aria-label","Pay with Klarna, Cash App Pay, Apple Pay or card");
+      pw.style.cssText="display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 4px";
+      [["Klarna.","#ffa8cd","#17120f"],["$ Cash App Pay","#00d64f","#fff"],["Apple Pay","#000","#fff"],["💳 Card","#fff","#1a1f36"]].forEach(([t,bg,fg])=>{ const b=el("span",null,t); b.style.cssText="display:inline-flex;align-items:center;height:26px;padding:0 10px;border-radius:7px;font:800 12px/1 system-ui,sans-serif;background:"+bg+";color:"+fg+";border:1px solid rgba(0,0,0,.12)"; pw.append(b); });
+      box.append(el("p","tiny","Pay with card, Cash App Pay, Klarna, Apple Pay and more at checkout."), pw); }
     box.append(el("p","tiny","One-time packs. No subscription. Secure checkout by Stripe. All credit purchases are final: credits can't be refunded or exchanged for cash."+(wal.test?" TEST SITE: the host gets a pretend pack, no card.":"")));
     // How she pays: credits, or her own kie.ai key if she has one
     const own=!!kieOwnKey(); const pay=el("div","wal-pay");
