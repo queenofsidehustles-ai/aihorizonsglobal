@@ -105,7 +105,7 @@ function fitProductSpeech(kind: "one" | "show" | "pieces", rawHooks: unknown, ra
     let raw = String(lines[i] || "").trim();
     // Strip an already supplied final CTA; reserve the words for exactly one closing CTA.
     if (last && speechKey(raw).endsWith(speechKey(cta))) {
-      const tail = raw.match(new RegExp(cta.replace(/[.!?]+$/, "").replace(/[.*+?^${}()|[\]\\]/g, "\\// Only the new Product Video journey uses the existing capped smart-ideas pool.") + "[.!?]*$", "i"));
+      const tail = raw.match(new RegExp(cta.replace(/[.!?]+$/, "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "[.!?]*$", "i"));
       if (tail?.index !== undefined) raw = raw.slice(0, tail.index).trim();
     }
     const parts = raw.split(/(?<=[.!?])\s+/);
