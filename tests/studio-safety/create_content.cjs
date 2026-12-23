@@ -93,4 +93,5 @@ tests.push(["explicit approval never auto-retries a failed paid job",async()=>{
  vm.createContext(context);vm.runInContext(html.slice(html.indexOf("async function mkRun("),html.indexOf("async function mkFind(")),context);
  assert.equal(await context.mkRun({mode:"move",confirm:true}),null);assert.equal(starts,1);assert.equal(holds,1);
 }]);
+tests.push(["My Creations tip is accurate even when saved albums exist",()=>{assert(html.includes("Want to make something new? Tap Create Content. Your saved pictures and clips appear here."));assert(!html.includes("Nothing here yet. Tap Create Content and make your first picture. It lands here."))}]);
 (async()=>{for(const [name,fn] of tests)await test(name,fn);console.log(passed+" Create Content checks passed");})().catch(e=>{console.error(e);process.exitCode=1});
