@@ -438,7 +438,7 @@ Deno.serve(async (req) => {
   // The Director is isolated from normal pictures and Tap & Go. Production is always blocked.
   if (typeof a.action === "string" && a.action.startsWith("director_")) {
     if (cronKey || URL_.includes("npomhoaxigydsxgqziwd")) return out({ error: "Director is test only." }, 403);
-    return await director(a, { db, uid, CS, credOn, enabled: Deno.env.get("DIRECTOR_RUN_TEST") === "true", out, signed, kie, host: HOST_KIE, safeAdd, kidChar, look: async (o: Parameters<typeof shotCheck>[1]) => {
+    return await director(a, { db, uid, CS, credOn, enabled: Deno.env.get("DIRECTOR_RUN_TEST") === "true" || (globalThis as Record<string, unknown>).DIRECTOR_RUN_TEST === true, out, signed, kie, host: HOST_KIE, safeAdd, kidChar, look: async (o: Parameters<typeof shotCheck>[1]) => {
       const CK = (Deno.env.get("DREAMCAST_STYLIST_KEY") || Deno.env.get("ANTHROPIC_API_KEY") || "").trim(); if (!CK) return null;
       const c = await shotCheck(CK, o); if (c.ok) { const { error: ue } = await db.from("studio_ai_usage").insert({ user_id: uid, kind: "pv_check", tokens_in: c.usage.input_tokens, tokens_out: c.usage.output_tokens }); if (ue) console.log("director check usage", ue.message); }
       return c;
