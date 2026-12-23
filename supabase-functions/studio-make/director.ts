@@ -44,13 +44,14 @@ export const startState=(p:any,i:number)=>p.type==="lip"&&p.shots.length===5?lip
 export const stillRefs=(p:any,i:number)=>(Object.values(p.refs) as Ref[]).filter(x=>!x.role.startsWith("shot")&&(!(p.type==="lip"&&p.shots.length===5&&i>0)||(i<4?x.role===lipTool[i]:!productRole(x.role))));
 // Makeup already on her lips keeps its real shade, so later lip shots also see those products, for color only.
 export const SHADE="for its shade only, this item must not appear";
-export const shadeRefs=(p:any,i:number)=>(p.type==="lip"&&p.shots.length===5?[[],[],["liner"],["liner","color"],["liner","color"]][i]:[]).filter(k=>p.refs[k]).map(k=>({...p.refs[k],role:"the real "+(k==="color"?"lip color":"lip liner")+", "+SHADE})) as Ref[];
+export const shadeRefs=(p:any,i:number)=>(p.type==="lip"&&p.shots.length===5?[[],[],["liner"],["color"],["liner","color"]][i]:[]).filter(k=>p.refs[k]).map(k=>({...p.refs[k],role:"the real "+(k==="color"?"lip color":"lip liner")+", "+SHADE})) as Ref[];
 const shadeRule=(p:any,i:number)=>p.type==="lip"&&p.shots.length===5&&i>1?["The liner is the star of the look: full strength, built up in layers, as deep and dark as the swatch in its photo, wide enough to see from across a room, with strong dark-to-light contrast.","Exact shades: the liner on her lips is the liner photo's color"+(i>2?", and the lip color on her lips is the lipstick photo's color. Same hue, never pinker, more purple or darker":"")+"."]:[];
 export function stillPrompt(p:any,i:number,labels:string[],fix=""){
   const shot=p.shots[i],start=startState(p,i),wrong=fix?["The last try was wrong. Correct this: "+fix]:[];
   if(lipOnly(p,i)){
     const tool={liner:"lip liner, its tip in its exact shade just touching the edge of the lip",color:"lipstick, its colored end just touching the center of the lip",gloss:"gloss, its applicator tip (same material and color as in its photo) just touching the center of the lip"}[lipTool[i]]!;
-    return ["EXTREME CLOSE-UP of the mouth. A realistic vertical 9:16 starting still for a beauty film.",
+    const held={liner:"LIP LINER PENCIL",color:"LIPSTICK BULLET in its tube",gloss:"GLOSS TUBE"}[lipTool[i]]!,not={liner:"No lipstick, no gloss",color:"The liner step is finished and the pencil is gone: no pencil, no gloss",gloss:"The liner and lipstick are gone: no pencil, no lipstick, no wand"}[lipTool[i]]!;
+    return ["EXTREME CLOSE-UP of the mouth. A realistic vertical 9:16 starting still for a beauty film.","THE ONE OBJECT IN HER HAND IS THE "+held+". "+not+".",
       "Crop: from just under the nose to the chin. The lips fill most of the width of the frame. No eyes, no forehead, no shoulders, no dress, no table.",
       "Lips now: "+start,"In the frame with the lips: her fingertips, coming in from one side, hold only the "+tool+". No other product anywhere.",
       ...shadeRule(p,i),"Same woman, skin, lip shape and warm light as the reference pictures. Use the previous shot only for her identity, nails and light: never copy its framing, pose, hands or products. Real skin texture. The product's shape, size and label match its photo. No captions or added text.",
@@ -154,7 +155,7 @@ export async function director(a:any,ctx:any){
           const goods:{name:string,url:string}[]=[];
           for(const x of stillRefs(p,j.index!))if(productRole(x.role)){const u=await signed(x.bucket,x.path);if(u)goods.push({name:x.role,url:u});}
           for(const x of shadeRefs(p,j.index!).slice(-1)){const u=await signed(x.bucket,x.path);if(u)goods.push({name:x.role.replace("the real ",""),url:u});}
-          got=await look({who,pic,goods,type:p.type,start:startState(p,j.index!),camera:p.shots[j.index!].camera,lips:lipOnly(p,j.index!)}).catch(()=>null);
+          got=await look({who,pic,goods,type:p.type,start:startState(p,j.index!),camera:p.shots[j.index!].camera,lips:lipOnly(p,j.index!),tool:["","lip liner pencil","lipstick","gloss tube",""][lipOnly(p,j.index!)?j.index!:0]}).catch(()=>null);
         }
         const result:Check=got?.ok?{match:got.match,sure:got.sure,note:got.note,fix:got.fix}:{skipped:true};
         c=await read(db.rpc("director_check_save",{p_user:uid,p_run:r.id,p_job:j.id,p_result:result}));
@@ -172,7 +173,7 @@ export async function director(a:any,ctx:any){
     const frame=(i:number):Ref|null=>p.refs["shot"+i]||(()=>{const j=p.jobs.find((x:Part)=>x.mode==="scene"&&x.index===i);const path=j&&found(j.id)?.result_path;return path?{role:"shot "+(i+1),path,bucket:"scene-pictures"}:null;})();
     const list:Ref[]=[];
     if(next.mode==="scene"){
-      list.push(...(p.face?[p.face]:[]),...(lipOnly(p,next.index!)&&p.face?[]:[p.identity]),...stillRefs(p,next.index!),...shadeRefs(p,next.index!));
+      list.push(...(p.face?[p.face]:[]),...(lipOnly(p,next.index!)&&p.face?[]:[p.identity]),...stillRefs(p,next.index!).map(x=>lipOnly(p,next.index!)&&x.role===lipTool[next.index!]?{...x,role:"the real "+({liner:"lip liner",color:"lipstick",gloss:"gloss"} as Record<string,string>)[x.role]+", the only product she holds"}:x),...shadeRefs(p,next.index!));
       if(next.index!>0){const prior=frame(next.index!-1);if(!prior)return await finish(r,true);list.push({...prior,role:"previous shot (continuity only)"});}
     }else{
       list.push(p.face||p.identity);
