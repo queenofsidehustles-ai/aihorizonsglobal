@@ -79,6 +79,71 @@
     if(!id)return "";
     return ["dc_cap_v2",uid,picture?"picture":"video",id].map(encodeURIComponent).join(":");
   }
+  const directorRecipes={
+    lip:{title:"Lip combo",refs:["Bare-lip close-up","Lip liner and its exact shade","Lip color and its exact shade","Gloss and its exact shade","Finished lip reference"],shots:[
+      [2,"Medium close-up, steady","Show the exact lip products beside the face.","Bare lips and products visible."],
+      [3,"Lips only, steady","Trace the lip edge with the liner.","Liner complete; no fill yet."],
+      [3,"Lips only, steady","Apply the lip color inside the liner.","Both lips evenly colored."],
+      [3,"Macro close-up, steady","Apply one thin layer of gloss.","Gloss visible, liner and color retained."],
+      [4,"Face close-up, gentle pullback","Turn slightly to reveal the finished look.","Match the finished lip reference."]]},
+    skincare:{title:"Skincare routine",refs:["Exact product photos including label and cap","Product texture reference","Before and application references"],shots:[
+      [2,"Close-up, steady","Show the product on the counter.","Product label visible."],
+      [3,"Hand close-up, steady","Open the product as designed.","Cap or lid open."],
+      [4,"Macro close-up, steady","Dispense the product as designed.","Texture and amount visible."],
+      [4,"Face close-up, steady","Apply to the intended area as directed.","Product applied naturally."],
+      [2,"Medium close-up, steady","Relax and look toward the camera.","Natural finish, no invented results."]]},
+    church:{title:"Get ready for church",refs:["Exact outfit, shoes, jewelry and bag","Dressed full-length reference"],shots:[
+      [3,"Medium shot, steady","Smooth the outfit already being worn.","Same outfit, neat fit."],
+      [3,"Detail close-up, steady","Fasten one accessory from the reference.","Accessory in place."],
+      [3,"Low close-up, steady","Put on the specified shoes.","Shoes worn, not held."],
+      [2,"Medium detail, steady","Carry the specified bag in its intended position if present; otherwise show an outfit detail.","Bag or outfit detail matches."],
+      [4,"Full-length, gentle pullback","Take a small step and reveal the finished look.","All pieces match the reference."]]},
+    cooking:{title:"Cooking",refs:["Ingredients and utensils","Dish in each relevant preparation stage","Finished dish reference"],shots:[
+      [2,"Overhead, steady","Show the ingredients for the chosen dish.","Ingredients organized."],
+      [3,"Hands close-up, steady","Perform one preparation action appropriate to the dish.","Prepared ingredients visible."],
+      [4,"Close-up, steady","Perform one actual cooking or assembly action.","Next stage visible."],
+      [3,"Detail shot, steady","Plate the prepared dish.","Dish plated."],
+      [3,"Medium detail, gentle pullback","Reveal the finished dish.","Match the finished reference."]]},
+    skit:{title:"Product skit",refs:["Exact product, scale and intended use","Before and after action references"],shots:[
+      [3,"Medium shot, steady","Show a relatable problem suited to the idea.","Problem clearly visible."],
+      [2,"Product detail, steady","Introduce the exact product naturally.","Product recognizable."],
+      [4,"Medium close-up, steady","Use or wear the product as intended.","One clear use action complete."],
+      [3,"Detail shot, steady","Show the visible result of that action.","No invented benefit or testimonial."],
+      [3,"Medium shot, gentle pullback","React naturally and resolve the opening moment.","Clear story payoff."]]},
+    custom:{title:"My own idea",refs:["Photos of any product or object that must match","Starting and finished look references"],shots:[
+      [3,"Medium shot, steady","Introduce the person and setting from the idea.","Subject and setting established."],
+      [4,"Close-up, steady","Show one important natural action from the idea.","Action complete."],
+      [3,"Detail shot, steady","Reveal a meaningful visual detail.","Detail visible."],
+      [5,"Medium shot, gentle pullback","Resolve the idea in a memorable final frame.","Clear final moment."]]}
+  };
+  const directorTypes=Object.keys(directorRecipes).map(id=>Object.freeze({id,title:directorRecipes[id].title}));
+  function directorPlan({type="custom",vision="",sound="silent"}={}){
+    if(!Object.hasOwn(directorRecipes,type)||!clean(vision,600))return null;
+    const r=directorRecipes[type], continuity="Keep the same face, hair, clothing, lighting, place and exact product size. Items intended to be worn stay worn. "+(type==="lip"?"Only the lip makeup changes, in order; keep all other makeup unchanged.":"Preserve the chosen details and change only what the action requires.");
+    return {type,vision:clean(vision,600),sound:sound==="natural"?"natural":"silent",references:["Saved character sheet","Exact outfit reference","Same place or saved Set Card",...r.refs],continuity,shots:r.shots.map(([seconds,camera,action,ending])=>({seconds,camera,action,ending}))};
+  }
+  function directorRemote(shots,settings){
+    const base=directorPlan(settings);if(!base||!Array.isArray(shots)||shots.length<3||shots.length>6)return null;
+    const result=[];
+    for(const shot of shots){
+      if(!shot||!Number.isInteger(shot.seconds)||shot.seconds<1||shot.seconds>8)return null;
+      const item={seconds:shot.seconds};
+      for(const [key,max] of Object.entries({camera:100,action:280,ending:180})){
+        if(typeof shot[key]!=="string"||!shot[key].trim()||shot[key].trim().length>max)return null;
+        item[key]=shot[key].trim();
+      }
+      result.push(item);
+    }
+    if(result.reduce((sum,x)=>sum+x.seconds,0)!==15)return null;
+    return {...base,shots:result};
+  }
+  function directorDraft(value,vision){
+    if(!value||value.vision!==vision)return null;
+    const base=directorPlan(value);if(!base)return null;
+    const plan=directorRemote(value.shots,value);
+    // Preserve a valid edited plan, never a pending request or paid action.
+    return {...base,shots:plan?.shots||base.shots,source:value.source==="ai"&&plan?"ai":"starter"};
+  }
   // Store only free planning data. Never persist signed media, job IDs, or a paid action.
   function freeDraft(value){
     if(!value||typeof value!=="object")return null;
@@ -89,7 +154,7 @@
     const choice=plan(value.choice||{});
     if(stage==="review"&&!choice)return null;
     if(stage==="ideas"&&!prior.length)return null;
-    return {stage,seed,turn:Number.isInteger(value.turn)?Math.min(1000,Math.max(0,value.turn)):0,goal:typeof value.goal==="string"?clean(value.goal,40):null,choice,ideas:prior,source:value.source==="ai"?"ai":"library"};
+    return {stage,seed,turn:Number.isInteger(value.turn)?Math.min(1000,Math.max(0,value.turn)):0,goal:typeof value.goal==="string"?clean(value.goal,40):null,choice,ideas:prior,source:value.source==="ai"?"ai":"library",director:choice?directorDraft(value.director,choice.vision):null};
   }
-  return Object.freeze({ideas,plan,remote,motion,captionGoal,captionKey,isPicture,freeDraft});
+  return Object.freeze({ideas,plan,remote,motion,captionGoal,captionKey,isPicture,freeDraft,directorTypes:Object.freeze(directorTypes),directorPlan,directorRemote,directorDraft});
 });

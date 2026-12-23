@@ -11,7 +11,7 @@ tests.push(["seed retained in every direction",()=>{const seed="Ann sipping coff
 tests.push(["new round changes actual vision",()=>{let a=cc.ideas({seed:"Coffee",turn:0}),b=cc.ideas({seed:"Coffee",turn:1});assert(b.every((x,i)=>x.vision!==a[i].vision))}]);
 tests.push(["empty plans rejected and bounded",()=>{assert.equal(cc.plan({vision:"  "}),null);assert.equal(cc.plan({title:"t".repeat(100),vision:"x".repeat(700)}).vision.length,600);assert.equal(cc.plan({title:"t".repeat(100),vision:"x"}).title.length,80)}]);
 tests.push(["fallback concepts no network or payment",()=>{const src=fs.readFileSync(path.join(root,"hq/create-content.js"),"utf8");assert(!/\b(fetch|mkRun|walSpend|createSignedUrl)\s*\(/.test(src))}]);
-tests.push(["new name in Home, rail and Create menu, old route retained",()=>{assert(html.includes('<b>Create Content</b>'));assert(html.includes('Create Content<small>Develop an original idea'));assert(html.includes('data-view="scenes"'));assert(html.includes('["scenes","✨","Create Content"'));assert(html.includes('src="create-content.js?v=6"'))}]);
+tests.push(["new name in Home, rail and Create menu, old route retained",()=>{assert(html.includes('<b>Create Content</b>'));assert(html.includes('Create Content<small>Develop an original idea'));assert(html.includes('data-view="scenes"'));assert(html.includes('["scenes","✨","Create Content"'));assert(html.includes('src="create-content.js?v=7"'))}]);
 class E{constructor(tag,cls,text){this.tag=tag;this.cls=cls;this.text=text||"";this.children=[];this.value="";this.attrs={};}append(...x){this.children.push(...x)}setAttribute(k,v){this.attrs[k]=v}focus(){this.focused=true}scrollIntoView(){}}
 function harness(api,generate,storage=new Map()){
   let tree=new E("root"),body=new E("body"), paid=0;
@@ -119,5 +119,26 @@ tests.push(["wallet members can choose silent clips with credit prices before an
  const x=harness(null,async body=>({url:"picture",shoot_id:"saved"}));x.context.walPays=()=>true;x.context.wal.prices={budget:3,gpt:8,veo:23,per_second:{5:31}};
  x.tap("I have an idea");x.input("ccSeed","Coffee");x.tap("Review my idea");x.tap("Plan a short video");await x.tap("Review starting picture cost");
  assert(x.find("Silent · 5 sec · about 31 credits"));assert(x.find("With sound · 8 sec · about 23 credits"));assert.equal(x.paid(),1);
+}]);
+tests.push(["all six Director starter plans have 15 seconds, continuity and reference checklists",()=>{
+ for(const {id} of cc.directorTypes){const p=cc.directorPlan({type:id,vision:"My idea",sound:"natural"});assert.equal(p.shots.reduce((a,x)=>a+x.seconds,0),15);assert.equal(p.sound,"natural");assert(p.references.includes("Saved character sheet"));assert(p.shots.every(x=>x.camera&&x.action&&x.ending));assert(p.continuity.includes("exact product size"));}
+ const lip=cc.directorPlan({type:"lip",vision:"Red lips"});assert(lip.references.includes("Bare-lip close-up"));assert(lip.continuity.includes("Only the lip makeup changes"));assert(lip.shots[1].action.includes("liner"));assert(lip.shots[3].action.includes("gloss"));
+}]);
+tests.push(["Director validates AI duration and bounded fields",()=>{
+ const settings={type:"lip",vision:"My red lip combo"},p=cc.directorPlan(settings);
+ assert(cc.directorRemote(p.shots,settings));assert.equal(cc.directorRemote([{...p.shots[0],seconds:7},...p.shots.slice(1)],settings),null);
+ assert.equal(cc.directorRemote(p.shots.map(x=>({...x,action:"x".repeat(281)})),settings),null);assert.equal(cc.directorPlan({type:"__proto__",vision:"idea"}),null);
+}]);
+tests.push(["free Director shows fallback, hides paid controls and restores edited shots",async()=>{
+ const storage=new Map(),x=harness(null,null,storage);x.tap("I have an idea");x.input("ccSeed","My lip combo");x.tap("Review my idea");x.tap("Plan a short video");x.tap("Plan multiple shots");assert(!x.find("Review starting picture cost"));
+ await x.tap("Plan my shots");assert(x.find("Studio starter plan"));assert(x.find("Pictures to prepare"));x.input("ccShot0","Show my red lip liner");assert.equal(x.paid(),0);
+ const y=harness(null,null,storage);y.tap("Plan a short video");y.tap("Plan multiple shots");assert.equal(y.context.ccState().director.shots[0].action,"Show my red lip liner");assert(!y.find("Review starting picture cost"));y.tap("Back to single clip");assert(y.find("Review starting picture cost"));assert.equal(y.paid(),0);
+}]);
+tests.push(["Director requests AI only on explicit click, no paid generation",async()=>{
+ let requests=0;const x=harness(async(url,config)=>{requests++;assert(url.endsWith("/creative-plan"));const body=JSON.parse(config.body);assert.equal(body.mode,"director");assert.equal(body.seed,"My idea");return {ok:true,json:async()=>({shots:cc.directorPlan({vision:body.seed}).shots})};});
+ x.tap("I have an idea");x.input("ccSeed","My idea");x.tap("Review my idea");x.tap("Plan a short video");x.tap("Plan multiple shots");assert.equal(requests,0);await x.tap("Plan my shots");assert.equal(requests,1);assert(x.find("Your shot plan"));assert.equal(x.paid(),0);
+}]);
+tests.push(["leaving the Director discards a late response",async()=>{
+ let finish;const x=harness(()=>new Promise(r=>{finish=r}));x.tap("I have an idea");x.input("ccSeed","New idea");x.tap("Review my idea");x.tap("Plan a short video");x.tap("Plan multiple shots");const promise=x.tap("Plan my shots");await new Promise(r=>setImmediate(r));x.tap("Back to single clip");finish({ok:true,json:async()=>({shots:cc.directorPlan({vision:"New idea"}).shots})});await promise;assert(!x.context.ccState().director);assert(x.find("Review starting picture cost"));assert.equal(x.paid(),0);
 }]);
 (async()=>{for(const [name,fn] of tests)await test(name,fn);console.log(passed+" Create Content checks passed");})().catch(e=>{console.error(e);process.exitCode=1});

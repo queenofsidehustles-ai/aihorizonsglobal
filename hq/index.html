@@ -1983,7 +1983,7 @@ body.lite .cb .tiny{font-size:13px}
 
 <div class="toast" id="toast" hidden role="status"></div>
 
-<script src="create-content.js?v=6"></script>
+<script src="create-content.js?v=7"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
 <script>
 // Members' addresses use the live database. Any other address is the test site and uses its own separate test database.
@@ -5140,7 +5140,7 @@ function ccApply(format="picture"){
   const d=ccState(), p=CREATE_CONTENT.plan(d.choice||{});if(!p)return;
   // Transfer only when she explicitly continues; paid approvals remain in the builder.
   Object.assign(sbS,{place:null,cap:null,moment:"",mood:null,vibe:null,outfit:null,outfitText:"",story:"",edit:{SCENE:p.vision,LOOK:""},open:null,last:null,wear:undefined,sameOutfit:false,gPick:false,q:"",prod:null,prodIdeas:null,ideaPick:p.title,ccTitle:p.title});
-  d.choice=p;d.format=format==="video"?"video":"picture";d.stage="applied";d.lastMotion=CREATE_CONTENT.motion(p.vision);ccRemember({...d,stage:"review"});sbDraw();
+  if(d.director?.vision!==p.vision)d.director=null;d.directorOpen=false;d.choice=p;d.format=format==="video"?"video":"picture";d.stage="applied";d.lastMotion=CREATE_CONTENT.motion(p.vision);ccRemember({...d,stage:"review"});sbDraw();
   $("sbBox")?.scrollIntoView({block:"start"});
 }
 function ccDraw(box){
@@ -5178,6 +5178,55 @@ function ccDraw(box){
   }else{d.stage="choose";return ccDraw(box);}
   box.append(card);document.body.classList.remove("sb-on");return true;
 }
+// Free Director planning only. No generation, wallet or provider settings here.
+function ccDirectorDraw(card,d){
+  const active=()=>ccFlow===d&&me?.id===d.uid&&d.stage==="applied"&&d.directorOpen;
+  const save=()=>ccRemember({...d,stage:"review"});
+  const btn=(label,fn,ghost=false)=>{const b=el("button","btn"+(ghost?" ghost":""),label);b.type="button";b.onclick=fn;return b;};
+  card.append(el("h2",null,"Let Dramatina direct it"),el("p","cc-copy","Plan a 15-second video with several shots. The plan is free. Filming is not available for this plan yet."));
+  const settings=d.directorPending?.settings||d.director||{type:"custom",sound:"silent",vision:d.choice.vision};
+  const label=el("label",null,"What kind of video?");label.htmlFor="ccDirectorType";
+  const type=el("select");type.id="ccDirectorType";
+  CREATE_CONTENT.directorTypes.forEach(x=>{const o=el("option",null,x.title);o.value=x.id;type.append(o);});type.value=settings.type;
+  const audioLabel=el("label",null,"Sound");audioLabel.htmlFor="ccDirectorSound";
+  const sound=el("select");sound.id="ccDirectorSound";[["silent","Silent"],["natural","Natural sounds (no talking)"]].forEach(([v,t])=>{const o=el("option",null,t);o.value=v;sound.append(o);});sound.value=settings.sound;
+  type.disabled=sound.disabled=!!d.directorPending;
+  const planButton=btn(d.directorPending?"Dramatina is planning…":"Plan my shots",async()=>{
+    if(!active()||d.directorPending)return;
+    const input={type:type.value,vision:d.choice.vision,sound:sound.value};
+    const base=CREATE_CONTENT.directorPlan(input);if(!base)return;
+    const request={settings:input};d.directorPending=request;sbDraw();
+    const current=()=>active()&&d.directorPending===request&&d.choice.vision===input.vision;
+    let remote=null;
+    try{
+      const {data}=await sb.auth.getSession(),tok=data?.session?.access_token;
+      if(!current())return;
+      if(tok&&data.session.user?.id===d.uid){
+        const r=await fetch(SB_URL+"/functions/v1/creative-plan",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+tok,apikey:SB_KEY},body:JSON.stringify({mode:"director",type:input.type,seed:input.vision,sound:input.sound}),signal:AbortSignal.timeout(23000)});
+        if(r.ok)remote=CREATE_CONTENT.directorRemote((await r.json()).shots,input);
+      }
+    }catch{}
+    if(!current())return;
+    d.director={...(remote||base),source:remote?"ai":"starter"};d.directorPending=null;save();
+    if(curPane==="scenes")sbDraw();
+  });planButton.disabled=!!d.directorPending;
+  card.append(label,type,audioLabel,sound,planButton);
+  const p=d.director;
+  if(p&&!d.directorPending){
+    card.append(el("h3",null,p.source==="ai"?"Your shot plan":"Studio starter plan"),el("p","cc-copy",p.source==="ai"?"Review or change each action.":"Live directing is unavailable. Review and adapt this starter to your idea."),el("p","tiny","15 seconds total · "+(p.sound==="natural"?"Natural sounds, no talking":"Silent")),el("p","cc-copy",p.continuity));
+    let elapsed=0;
+    p.shots.forEach((shot,i)=>{
+      const item=el("div","cc-vision"),start=elapsed;elapsed+=shot.seconds;
+      item.append(el("h4",null,"Shot "+(i+1)+" · "+start+"–"+elapsed+" sec"),el("p",null,shot.camera));
+      const l=el("label",null,"Action");l.htmlFor="ccShot"+i;const t=el("textarea");t.id=l.htmlFor;t.rows=2;t.maxLength=280;t.value=shot.action;
+      t.oninput=()=>{if(active()&&d.director===p&&t.value.trim()){shot.action=t.value.slice(0,280);save();}};t.onblur=()=>{t.value=shot.action;};
+      item.append(l,t,el("p","tiny","End frame: "+shot.ending));card.append(item);
+    });
+    const refs=el("ul");p.references.forEach(r=>refs.append(el("li",null,r)));
+    card.append(el("h3",null,"Pictures to prepare"),refs,el("p","tiny","This is a checklist, not an upload step. The total filming price will be shown before any paid production."));
+  }
+  card.append(btn("Back to single clip",()=>{d.directorPending=null;d.directorOpen=false;sbDraw();},true),btn("Change my idea",()=>{d.directorPending=null;d.directorOpen=false;sbS.edit={};sbS.ccTitle=null;sbS.ideaPick="";d.stage="review";sbDraw();},true));
+}
 // A completed concept needs only the star and a clear approval, not three more questions.
 function ccProduction(box){
   const d=ccFlow;
@@ -5185,8 +5234,12 @@ function ccProduction(box){
   const card=el("div","cc-start"), row=el("div","cc-actions");
   const btn=(text,fn,secondary=false)=>{const b=el("button","btn"+(secondary?" ghost":""),text);b.type="button";b.onclick=fn;b.disabled=!!d.busy;return b;};
   const isVideo=d.format==="video";
-  card.append(el("h1",null,d.choice.title),el("p","cc-copy",isVideo?"Your short video starts with a picture. Make the picture first, then review it before approving the clip.":"Your creative direction is ready. Pick who's starring above, then make your picture."));
+  card.append(el("h1",null,d.choice.title),el("p","cc-copy",isVideo&&d.directorOpen?"Review your idea and plan the shots before filming.":isVideo?"Your short video starts with a picture. Make the picture first, then review it before approving the clip.":"Your creative direction is ready. Pick who's starring above, then make your picture."));
   card.append(el("p","cc-vision",d.choice.vision));
+  if(isVideo&&!sbS.last&&d.directorOpen){
+    ccDirectorDraw(card,d);box.append(card);document.body.classList.remove("sb-on");return true;
+  }
+  if(isVideo&&!sbS.last)card.append(btn("Plan multiple shots",()=>{if(d.busy)return;d.directorOpen=true;sbDraw();},true));
   if(!sbS.last){
     const k=sbEng(), quality=el("div","sb-eng");quality.setAttribute("role","group");quality.setAttribute("aria-label","Picture quality");
     [["budget","Standard"],["gpt","HD"]].forEach(([id,label])=>{const b=el("button",null);b.type="button";b.disabled=!!d.busy;b.setAttribute("aria-pressed",String(id===k));b.append(el("b",null,label),el("small",null,walPays()&&wal.prices?.[id]?"about "+walFmt(wal.prices[id])+" credits":"about "+ENG[id].cents+"¢"));b.onclick=()=>{sbS.eng=id;sbDraw();};quality.append(b);});
@@ -7803,7 +7856,7 @@ boot();
 .cc-path b{font:600 22px/1.25 "Playfair Display",Georgia,serif}
 .cc-path span,.cc-path small{font-size:15px;color:var(--muted);line-height:1.45}
 .cc-path .cc-tag{color:var(--neon);font-weight:700;font-size:13px}
-.cc-start>textarea{width:100%;box-sizing:border-box;font:inherit;resize:vertical;padding:12px;border:1px solid var(--line);border-radius:10px;color:var(--fg);background:var(--panel)}
+.cc-start>textarea,.cc-vision textarea,.cc-start>select{width:100%;box-sizing:border-box;font:inherit;resize:vertical;padding:12px;border:1px solid var(--line);border-radius:10px;color:var(--fg);background:var(--panel)}
 .cc-start>label{font-weight:600}
 .cc-vision{white-space:pre-wrap;border:1px solid var(--line);border-radius:14px;padding:16px;line-height:1.5;margin:0;overflow-wrap:anywhere}
 .cc-film{margin-top:16px;display:flex;flex-direction:column;gap:10px}.cc-film h3{margin:0}.cc-film textarea{width:100%;box-sizing:border-box;font:inherit;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--fg)}

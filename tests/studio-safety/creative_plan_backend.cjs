@@ -16,5 +16,11 @@ async function run({auth=true,member=true,allowed=true,secret=true,body={seed:"C
   }
   const good=await run();assert.equal(good.status,200);assert.equal(good.providerCalls,1);assert.equal(good.reservations,1);assert.equal(good.data.ideas.length,3);
   const bad=await run({answer:[sample[0]]});assert.equal(bad.status,503);assert.equal(bad.providerCalls,1);
-  console.log("8 creative-plan backend checks passed (mock provider, no paid requests)");
+  const body={mode:"director",type:"lip",seed:"My idea",sound:"silent"};
+  const shots=[3,4,4,4].map(seconds=>({seconds,camera:"Close-up",action:"Apply",ending:"Done"}));
+  const director=await run({body,answer:shots});assert.equal(director.status,200);assert.equal(director.reservations,1);assert.equal(director.data.shots.length,4);
+  const malformed=await run({body,answer:shots.slice(1)});assert.equal(malformed.status,503);
+  const wrongType=await run({body:{...body,type:"unknown"},answer:shots});assert.equal(wrongType.status,400);assert.equal(wrongType.providerCalls,0);
+  const blocked=await run({body,allowed:false,answer:shots});assert.equal(blocked.status,429);assert.equal(blocked.providerCalls,0);
+  console.log("12 creative-plan backend checks passed (mock provider, no paid requests)");
 })().catch(e=>{console.error(e);process.exitCode=1});
