@@ -24,7 +24,7 @@ begin
   if r.status='paid' then return jsonb_build_object('ok',true,'resumed',true); end if;
   if r.status<>'planned' or r.expires_at<=now() then return jsonb_build_object('error','This quote expired. Get a new one.'); end if;
   if exists(select 1 from director_runs where user_id=p_user and status='paid') then return jsonb_build_object('error','Finish your existing Director video first.'); end if;
-  if (select count(*) from director_runs where user_id=p_user and status<>'canceled' and approved_at>now()-interval '24 hours')>=10 then return jsonb_build_object('error','The test limit is ten videos per day.'); end if;
+  if (select count(*) from director_runs where user_id=p_user and status<>'canceled' and approved_at>now()-interval '24 hours')>=20 then return jsonb_build_object('error','The test limit is twenty videos per day.'); end if;
   b:=credits_hold(p_user,p_run,r.max_credits,'Director video and pictures');
   if b<0 then return jsonb_build_object('error','Not enough credits for this total.'); end if;
   update director_runs set status='paid',approved_at=now(),updated_at=now() where id=p_run;
