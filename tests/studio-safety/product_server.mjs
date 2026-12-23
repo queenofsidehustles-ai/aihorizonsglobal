@@ -8,7 +8,7 @@ const T={ characters:[{id:C,user_id:U,name:"Ann",lock:"A woman. Her face is oval
   shoot_list:[{id:W,user_id:U,character_id:C,title:"Full look",scene:"x",category:"UGC Brief",picture_path:"wide-picture"}],
   credit_settings:[{id:1,enabled:true,picture_markup:1.5,video_markup:1.5,ready_markup:1.5,low_alert_cents:0,packs:[],welcome_credits:0,welcome_on:false,char_prices:{},char_redos:1,product_markup:2}],
   make_jobs:[],product_video_slots:[],credit_ledger:[],credit_wallets:[{user_id:U,balance:1000}],studio_ai_usage:[],dramatina_settings:[] };
-const rpcs=[], holds=[], tasks=[], asks=[]; let verdict={match:true,sure:true,note:"",fix:""}, kieDown=false, record={state:"success",creditsConsumed:10};
+const rpcs=[], holds=[], tasks=[], asks=[]; let second=true;const looks=[]; let verdict={match:true,sure:true,note:"",fix:""}, kieDown=false, record={state:"success",creditsConsumed:10};
 const q=(t)=>{ const f=[]; let op="select",val=null,one=false; const run=()=>{ T[t]??=[]; let rows=T[t].filter(r=>f.every(x=>x(r)));
     if(op==="insert"){ const a=(Array.isArray(val)?val:[val]).map(v=>({created_at:new Date().toISOString(),status:"working",...v})); T[t].push(...a); rows=a; }
     if(op==="update") rows.forEach(r=>Object.assign(r,val)); if(op==="delete") T[t]=T[t].filter(r=>!rows.includes(r));
@@ -29,7 +29,7 @@ import { createHash } from "node:crypto"; const hash=x=>createHash("sha256").upd
 let handler; globalThis.Deno={ env:{get:k=>({SUPABASE_URL:"https://bmxlqgnutzwjaphqxrak.supabase.co",SUPABASE_SERVICE_ROLE_KEY:"s",SUPABASE_ANON_KEY:"a",HOST_KIE_KEY:"h".repeat(32),DREAMCAST_STYLIST_KEY:"c"})[k]}, serve:f=>{handler=f;} };
 globalThis.EdgeRuntime={waitUntil(){}};
 globalThis.fetch=async(u,o={})=>{ u=String(u); const j=x=>new Response(JSON.stringify(x),{headers:{"Content-Type":"application/json"}});
-  if(u.includes("anthropic")){asks.push(JSON.parse(o.body));return j({content:[{type:"text",text:JSON.stringify(verdict)}],usage:{input_tokens:2700,output_tokens:40}});}
+  if(u.includes("anthropic")){const b=JSON.parse(o.body);if(/Another checker/.test(b.system)){looks.push(b);return second===null?new Response("{}",{status:500}):j({content:[{type:"text",text:JSON.stringify({real:second})}],usage:{input_tokens:2500,output_tokens:8}});}asks.push(b);return j({content:[{type:"text",text:JSON.stringify(verdict)}],usage:{input_tokens:2700,output_tokens:40}});}
   if(u.includes("createTask")){if(kieDown)return j({code:500,msg:"bad input"});tasks.push(JSON.parse(o.body));return j({code:200,data:{taskId:"t"+tasks.length}});}
   if(u.includes("recordInfo"))return j({code:200,data:record}); throw Error("Unexpected network call: "+u); };
 registerHooks({ resolve(s,c,n){ if(s.startsWith("npm:@supabase"))return {url:"data:text/javascript,export const createClient=()=>globalThis.__db",shortCircuit:true}; if(/^(npm:|https:)/.test(s))return {url:"data:text/javascript,export default {}",shortCircuit:true}; return n(s,c); } });
@@ -47,7 +47,9 @@ T.make_jobs.at(-1).status="done"; T.make_jobs.at(-1).result_path="made-1"; const
 const ck={action:"pv_check",product_id:P,character_id:C,signature:"sig",slot:"picture1",worn:true,close:false};
 verdict={match:false,sure:true,note:"The boots stop at the ankle.",fix:"Make the shaft reach just below the knee."}; r=await call(ck);
 assert.equal(r.match,false); assert.equal(r.remake,true); assert.deepEqual(asks[0].messages[0].content.slice(0,2).map(x=>x.source.url),["https://files.test/scene-pictures/real-boots","https://files.test/scene-pictures/made-1"]);
-await call(ck); assert.equal(asks.length,1); assert.equal(T.studio_ai_usage[0].kind,"pv_check"); pass("check compares the real photo with the new picture, once per picture");
+await call(ck); assert.equal(asks.length,1); assert.equal(looks.length,1); assert.equal(T.studio_ai_usage[0].kind,"pv_check"); assert.equal(T.studio_ai_usage[0].tokens_in,5200);
+const kept=s.check_result; s.check_result=null; second=false; r=await call(ck); assert.equal(r.match,true); assert.equal(r.remake,false); s.check_result=null; second=null; r=await call(ck); assert.equal(r.sure,false); assert.equal(r.remake,false); second=true; s.check_result=kept; pass("a no needs a second look to agree, or nothing is remade");
+ pass("check compares the real photo with the new picture, once per picture");
 
 const h0=holds.length; let b=pic({product_account:acct("picture1"),remake_of:a.job_id}); r=await call(b); assert.equal(r.ok,true,JSON.stringify(r)); assert.equal(holds.length,h0); assert.match(tasks.at(-1).input.prompt,/THE LAST TRY WAS WRONG.*just below the knee/); assert.equal(T.make_jobs.at(-1).credit_flat,null); pass("free remake: nothing held, told what to correct");
 r=await call(pic({product_account:acct("picture1"),remake_of:b.job_id})); assert.equal(r.code,409); assert.equal(holds.length,h0); pass("a second free remake is refused");

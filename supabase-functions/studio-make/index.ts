@@ -352,7 +352,8 @@ Deno.serve(async (req) => {
     if(!pic||!real)return out({ok:true,skipped:true});
     const r=await productCheck(CK,real,pic,{worn:a.worn===true,close:a.close===true,title:String(p.data.title||"")});
     if(!r.ok)return out({ok:true,skipped:true});
-    try{await db.from("studio_ai_usage").insert({user_id:uid,kind:"pv_check",tokens_in:r.usage?.input_tokens||0,tokens_out:r.usage?.output_tokens||0});}catch{/* the count is only for the cost report */}
+    const {error:ue}=await db.from("studio_ai_usage").insert({user_id:uid,kind:"pv_check",tokens_in:r.usage?.input_tokens||0,tokens_out:r.usage?.output_tokens||0});
+    if(ue)console.log("pv_check usage",ue.message); // only for the cost report, but never lost silently again
     const c={job:s.job_id,match:r.match,sure:r.sure,note:r.note,fix:r.fix,at:new Date().toISOString()};
     const {error:ce}=await at(db.from("product_video_slots").update({check_result:c})).eq("job_id",s.job_id);
     if(ce)return out({ok:true,skipped:true});

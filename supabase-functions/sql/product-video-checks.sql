@@ -39,3 +39,7 @@ begin
 end $$;
 revoke all on function public.pv_account_remake(uuid,uuid,uuid,text,text,uuid,uuid),public.pv_account_unremake(uuid,uuid) from public,anon,authenticated;
 grant execute on function public.pv_account_remake(uuid,uuid,uuid,text,text,uuid,uuid),public.pv_account_unremake(uuid,uuid) to service_role;
+
+-- The picture check is counted with the studio's other AI use, for the cost report.
+alter table public.studio_ai_usage drop constraint if exists studio_ai_usage_kind_check;
+alter table public.studio_ai_usage add constraint studio_ai_usage_kind_check check (kind = any (array['series','board','agent_plan','agent_check','pv_check']));
