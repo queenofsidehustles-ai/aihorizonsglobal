@@ -306,6 +306,31 @@ Deno.serve(async (req) => {
     uid = user.id;
   }
 
+  // Product Video account state is independent of device-local storage and needs no generation key.
+  if(a.action==="pv_account"){
+    if(cronKey)return out({error:"Not allowed."},403);
+    if(a.list===true){
+      const {data,error}=await db.from("product_video_drafts").select("product_id,character_id,state,updated_at").eq("user_id",uid).order("updated_at",{ascending:false}).limit(50);
+      if(error)return out({error:"Couldn't load account drafts."},503);
+      return out({ok:true,drafts:(data||[]).filter(d=>!d.state?.done).map(d=>({pid:d.product_id,star:d.character_id,photo:d.state?.photo}))});
+    }
+    const product=String(a.product_id||""),character=String(a.character_id||"");
+    if(!UUID.test(product)||!UUID.test(character))return out({error:"Choose a product and avatar."},400);
+    const [p,c]=await Promise.all([db.from("my_products").select("id").eq("id",product).eq("user_id",uid).maybeSingle(),db.from("characters").select("id").eq("id",character).eq("user_id",uid).maybeSingle()]);
+    if(p.error||c.error)return out({error:"Couldn't reach the account."},503);
+    if(!p.data||!c.data)return out({error:"Not your project."},403);
+    if(a.save===true){
+      const revision=Number(a.revision);
+      if(!Number.isSafeInteger(revision)||revision<0||!a.state||typeof a.state!=="object"||Array.isArray(a.state)||JSON.stringify(a.state).length>200000)return out({error:"Invalid draft."},400);
+      const {data,error}=await db.rpc("pv_account_save",{p_user:uid,p_product:product,p_character:character,p_revision:revision,p_state:a.state});
+      if(error)return out({error:"Couldn't save the account draft."},503);
+      return data?.revision?out({ok:true,revision:data.revision}):out({error:data?.error||"conflict"},409);
+    }
+    const [draft,slots]=await Promise.all([db.from("product_video_drafts").select("revision,state").eq("user_id",uid).eq("product_id",product).eq("character_id",character).maybeSingle(),db.from("product_video_slots").select("signature,slot,job_id,state,shoot_id").eq("user_id",uid).eq("product_id",product).eq("character_id",character)]);
+    if(draft.error||slots.error)return out({error:"Couldn't load your account draft."},503);
+    return out({ok:true,draft:draft.data,slots:slots.data||[]});
+  }
+
   // Read-only capability check: never send a look to a legacy backend that cannot verify a receipt.
   if(a.action==="import_status"){
     const project=new URL(URL_).hostname.split(".")[0];
@@ -1109,6 +1134,26 @@ ${JSON.stringify(PICKS)}`}`;
     if (!input) input = model === PRO_MODEL
       ? { prompt: prompt.slice(0, 5000), image_input: images, aspect_ratio: ratio, resolution: "1K", output_format: "png" }
       : { prompt: prompt.slice(0, 5000), ...(images.length ? { image_urls: images } : {}), output_format: "png", aspect_ratio: ratio };
+    // A server-side claim serializes the same approved slot across all devices, before any hold.
+    let accountSlot=false;
+    if(a.product_job===true){
+      const p=a.product_account as Record<string,unknown>|undefined;
+      if(!p||!once||!UUID.test(String(p.product||""))||!UUID.test(String(p.character||""))||String(p.character)!==String(job.character_id)||!["scene","move"].includes(mode)||!Number.isSafeInteger(p.revision)||typeof p.signature!=="string"||p.signature.length>65536)return out({error:"Reload your account draft before starting paid work."},409);
+      const {data,error}=await db.rpc("pv_account_claim",{p_user:uid,p_product:p.product,p_character:p.character,p_revision:p.revision,p_signature:p.signature,p_slot:p.slot,p_job:once});
+      if(error)return out({error:"Couldn't verify the saved paid slot. Nothing new was started.",unsure:true},503);
+      if(!data?.job_id)return out({error:"This project changed on another device. Reload it before making anything.",account_conflict:true},409);
+      if(!data.claimed)return out({ok:true,job_id:data.job_id,resumed:true});
+      accountSlot=true;
+    }
+    // Only explicit, verified no-start/refund outcomes unlock a slot for another approval.
+    const slotRetry=async()=>{
+      if(!accountSlot)return true;
+      const {data:led,error:le}=await db.from("credit_ledger").select("kind,credits").eq("job_id",once).eq("user_id",uid);
+      if(le||!led)return false;
+      if(led.some(x=>x.kind==="hold")&&(!led.some(x=>x.kind==="release")||led.reduce((n,x)=>n+Number(x.credits),0)!==0))return false;
+      const {error}=await db.from("product_video_slots").update({state:"retry"}).eq("user_id",uid).eq("job_id",once).eq("state","reserved");
+      return !error;
+    };
     // Paying with credits: hold enough for this job before anything is asked of kie.ai.
     let held = 0;
     const kindOf = mode === "move" || mode === "ready" ? "video" as const : "picture" as const;
@@ -1136,8 +1181,8 @@ ${JSON.stringify(PICKS)}`}`;
       if (need > 0) {
         const left = await hold(db, uid, String(job.id), need, what);
         if (left < 0) await packBack(db, uid, (job.character_id as string) ?? null, (job.credit_part as string) ?? null, String(job.id));
-        if (left === -2) return out({ error: "We couldn't reach your credits, so we didn't start anything. Tap again." });
-        if (left < 0) return out({ error: NOCREDITS, need, price: job.credit_flat || creditPrice(CS, kindOf, est), balance: await walletBalance(db, uid) }, 402);
+        if (left === -2) return out({ error: "We couldn't reach your credits, so we didn't start anything. Tap again.", ...(accountSlot?{unsure:true}: {}) });
+        if (left < 0) return out({ error: NOCREDITS, need, price: job.credit_flat || creditPrice(CS, kindOf, est), balance: await walletBalance(db, uid), ...(accountSlot?{unsure:!await slotRetry()}: {}) }, 402);
         held = need;
       }
     }
@@ -1145,7 +1190,7 @@ ${JSON.stringify(PICKS)}`}`;
     let claim = "";
     if (trial) {
       const { data: got } = await db.rpc("claim_free_picture", { p_user: uid, p_each: FREE_EACH, p_day: FREE_DAY });
-      if (!got) return out({ error: "nokey", free_done: true }, 400);
+      if (!got) { await slotRetry(); return out({ error: "nokey", free_done: true }, 400); }
       claim = String(got); job.trial = true;
     }
     // Saved BEFORE kie.ai is asked, so a closed page or a dropped connection can't lose a paid job.
@@ -1156,21 +1201,23 @@ ${JSON.stringify(PICKS)}`}`;
       if (once && error?.code === "23505" && held) return out({ ok: true, job_id: once, resumed: true });
       await giveBack("It didn't start, so every credit came back");
       if (once && error?.code === "23505") { const { data: had } = await db.from("make_jobs").select("id").eq("id", once).eq("user_id", uid).maybeSingle(); if (had) return out({ ok: true, job_id: had.id, resumed: true }); }
-      console.log("job insert failed", error?.message); return out({ error: "We couldn't reach your Studio's records, so we didn't start anything. Tap again." });
+      console.log("job insert failed", error?.message); return out({ error: "We couldn't reach your Studio's records, so we didn't start anything. Tap again.", ...(accountSlot?{unsure:!await slotRetry()}: {}) });
     }
     if (trial) await db.from("free_pictures").update({ job_id: row.id }).eq("id", claim);
     const r = await kie(key, "/jobs/createTask", { model, input });
     if (r.code !== 200 || !r.data?.taskId) { console.log("createTask failed", trial ? "FREE" : "", model, r.code, r.msg, r.sure ? "" : "(no clear answer)");
       if (!r.sure || r.code === 200) return out({ error: held ? UNSURE_CREDITS : UNSURE, unsure: true, job_id: row.id }); // the job stays on file; check says what is known
-      await db.from("make_jobs").delete().eq("id", row.id).is("task_id", null); // kie.ai said no, so there is nothing to follow
+      const removed=await db.from("make_jobs").delete().eq("id", row.id).is("task_id", null); // kie.ai said no, so there is nothing to follow
       if (held) {
         await giveBack("It didn't start, so every credit came back");
+        if(accountSlot&&(removed.error||!await slotRetry()))return out({error:"The studio is verifying the refund. Check progress.",unsure:true,job_id:row.id});
         if (r.code === 401 || r.code === 402 || /credit|balance|insufficient/i.test(r.msg)) {
           await watchPool(db, CS, 0);
           return out({ error: POOL_LOW, pool: true, balance: await walletBalance(db, uid) });
         }
         return out({ error: kieWhy(r.code, r.msg).replace(/ Add credits on kie\.ai, then tap again\./, ""), balance: await walletBalance(db, uid) });
       }
+      if(accountSlot&&(removed.error||!await slotRetry()))return out({error:"The studio is verifying the job. Check progress.",unsure:true,job_id:row.id});
       if (trial) { await freeBack("id", claim); if (r.code === 401 || r.code === 402) return out({ error: "nokey", free_off: true }, 400); }
       return out({ error: kieWhy(r.code, r.msg), detail: `kie.ai said: ${r.code} ${r.msg}`.slice(0, 200) }); }
     const keep = () => db.from("make_jobs").update({ task_id: String(r.data.taskId), updated_at: new Date().toISOString() }).eq("id", row.id);
@@ -1195,8 +1242,16 @@ ${JSON.stringify(PICKS)}`}`;
       const { data: k } = await db.from("make_jobs").select("status,result_path,shoot_id,error").eq("id", jid).single();
       const paid = j.paid_with === "credits";
       if (paid && k!.status === "failed") { await release(db, jid); await packBack(db, uid, j.character_id, j.credit_part, jid); }
+      const charge=paid?await charged(jid):null;
+      const uncertain=k!.error===UNSURE||k!.error===UNSURE_CREDITS;
+      const slotState=k!.status==="done"&&k!.result_path?"done":k!.status==="failed"&&!uncertain&&paid&&charge===0?"retry":null;
+      let slotRetryVerified=false;
+      if(slotState){
+        const {data,error}=await db.from("product_video_slots").update({state:slotState,shoot_id:k!.shoot_id}).eq("user_id",uid).eq("job_id",jid).select("job_id");
+        slotRetryVerified=!error&&!!data?.length&&slotState==="retry";
+      }
       return out({ status: k!.status, error: k!.error, ...(k!.status === "failed" && (k!.error === UNSURE || k!.error === UNSURE_CREDITS) ? { unsure: true } : {}), shoot_id: k!.shoot_id, credits: used,
-        ...(paid ? { paid_credits: true, balance: await walletBalance(db, uid), charged: await charged(jid) } : {}), url: k!.result_path ? await signed(bucket, k!.result_path) : null });
+        ...(paid ? { paid_credits: true, balance: await walletBalance(db, uid), charged: charge } : {}), account_retry:slotRetryVerified, url: k!.result_path ? await signed(bucket, k!.result_path) : null });
     };
     if (j.status !== "working") return done();
     if (!j.task_id) { // its spot was saved, but kie.ai's answer never came back

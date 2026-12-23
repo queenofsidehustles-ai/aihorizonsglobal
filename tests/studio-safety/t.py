@@ -42,6 +42,17 @@ class P:
             b=json.loads(r.request.post_data or '{}'); f=u.split('/v1/')[1]; s.calls.append((f,b)); a=b.get('action')
             if s.lose and a in('start','film'): return r.abort()
             o={'ok':True}
+            if a=='pv_account':
+                if not hasattr(s,'pv_drafts'): s.pv_drafts={}
+                k=(b.get('product_id'),b.get('character_id'))
+                d=s.pv_drafts.get(k)
+                if b.get('list'): o={'ok':True,'drafts':[{'pid':k[0],'star':k[1],'photo':v['state'].get('photo')} for k,v in s.pv_drafts.items() if not v['state'].get('done')]}
+                elif b.get('save'):
+                    if b.get('revision')!=(d or {}).get('revision',0): o={'error':'conflict'}
+                    else:
+                        s.pv_drafts[k]={'revision':(d or {}).get('revision',0)+1,'state':b['state']}
+                        o={'ok':True,'revision':s.pv_drafts[k]['revision']}
+                else: o={'ok':True,'draft':d,'slots':[]}
             if a=='start' or a=='film': o={'ok':True,'job_id':b.get('job_id','j'),'task_id':'t','now':{'status':'done'}} if 'story' in f else {'ok':True,'job_id':b.get('job_id','j'),'id':'w1'}
             if a in('check','film_check'): o={'status':'done','url':'data:image/png;base64,iVBORw0KGgo=','shoot_id':'sh1','job_id':b.get('job_id')}
             if a=='credit': o={'ok':True,'credits':5000}

@@ -4528,6 +4528,7 @@ async function loadMine(){
   const {data}=await sb.from("my_products").select("*").order("created_at",{ascending:false}); myProds=data||[];
   const L=$("mpList"); L.innerHTML="";
   if(!myProds.length){ L.append(el("p","tiny","Nothing here yet. Add your first product above.")); return; }
+  const accountDrafts=pvAccountList(), accountOwner=me?.id;
   myProds.forEach(p=>{
     const card=el("div","mp-card"); card.id="mp-"+p.id;
     const ph=el("div","ph"), fi=el("input"); fi.type="file"; fi.accept="image/*"; fi.hidden=true;
@@ -4536,6 +4537,7 @@ async function loadMine(){
     const mk=el("button","btn","More video tools"); mk.type="button"; mk.onclick=()=>openMake(p);
     const ug=el("button","btn",!p.image_path?"📷 Add a photo to start":readDraft(p.id)?"Continue project":"Make a product video"); ug.type="button"; ug.title=p.image_path?"Your character shows this product being used":"A video needs a picture of the product";
     ug.onclick=()=>p.image_path?productStudio(p):fi.click();
+    accountDrafts.then(rows=>{const resume=rows.find(r=>r.pid===p.id&&r.photo===p.image_path);if(!resume||!ug.isConnected||me?.id!==accountOwner||!p.image_path)return;ug.textContent="Continue project";ug.onclick=()=>{const star=scAll.find(c=>c.id===resume.star);if(star){scWho=star;scNone=false;starPick.set(star);}productStudio(p);};});
     const up=el("button","btn ghost",p.image_path?"📷 Change photo":"📷 Add photo"); up.type="button"; up.onclick=()=>fi.click(); if(!p.image_path) up.hidden=true; // the main button already adds it
     fi.onchange=async()=>{ const f=fi.files[0]; if(!f) return; up.disabled=ug.disabled=true; (p.image_path?up:ug).textContent="Saving…"; const er=await mpPhoto(p.id, f); if(er){ up.disabled=ug.disabled=false; if(!p.image_path) ug.textContent="📷 Add a photo to start"; up.textContent=p.image_path?"📷 Change photo":"📷 Add photo"; fi.value=""; mkErr(er); return; } toast("Photo saved ✓"); loadMine(); };
     const rm=el("button","btn ghost","🗑 Remove"); rm.type="button"; rm.onclick=async()=>{ if(!rm.dataset.sure){ rm.dataset.sure="1"; rm.textContent="Tap again to remove"; setTimeout(()=>{ rm.dataset.sure=""; rm.textContent="🗑 Remove"; },4000); return; }
@@ -5430,15 +5432,75 @@ const draftKey=(pid,star=scWho?.id)=>JSON.stringify(["product-video-v1",me?.id,s
 function readDraft(pid){
   try{ return JSON.parse(localStorage.getItem(draftKey(pid))); }catch{ return null; }
 }
+// The account is authoritative. The device copy is a cache and a recovery aid for older jobs.
+const pvCloud=new WeakMap();
+function pvAccountIds(d){try{const [,user,character,product]=JSON.parse(d.key);return user===me?.id&&character&&product?{product_id:product,character_id:character}:null;}catch{return null;}}
+function pvDraftJSON(d){return JSON.stringify(d,(k,v)=>["url","busy","adding","key","owner","editing"].includes(k)?undefined:v);}
+async function pvAccountCall(d,more={}){
+  const ids=more.list===true?{}:pvAccountIds(d);if(!ids)return null;
+  const {data}=await sb.auth.getSession();const tok=data?.session?.access_token;if(!tok)return null;
+  const r=await fetch(MK_URL,{method:"POST",signal:AbortSignal.timeout(15000),headers:{"Content-Type":"application/json",Authorization:"Bearer "+tok,apikey:SB_KEY},body:JSON.stringify({action:"pv_account",...ids,...more})});
+  return r.json();
+}
+async function pvAccountList(){try{const x=await pvAccountCall(null,{list:true});return x?.ok?x.drafts||[]:[];}catch{return [];}}
+function pvCloudStatus(d){const c=pvCloud.get(d);const e=$("draftStatus");if(d===ugc&&e)e.textContent=c?.error?"Account draft needs attention. Reload it before paying.":c?.ready?"Draft saved to your account when connected.":"Loading your account draft…";}
+function pvSlotKey(r,slot){return JSON.stringify([r.signature,slot]);}
+async function pvAccountLoad(d){
+  if(!pvAccountIds(d))return;
+  const c={ready:false,revision:0,slots:new Map(),queue:Promise.resolve(),last:null,error:""};pvCloud.set(d,c);pvCloudStatus(d);
+  try{
+    const x=await pvAccountCall(d);if(!x?.ok||pvCloud.get(d)!==c)throw Error("load");
+    c.revision=x.draft?.revision||0;
+    for(const j of x.slots||[])c.slots.set(JSON.stringify([j.signature,j.slot]),j);
+    if(x.draft?.state){
+      const state=x.draft.state;
+      if(state.photo===d.photo){
+        const identity={key:d.key,owner:d.owner,pid:d.pid,photo:d.photo,pname:d.pname};
+        Object.assign(d,newProductDraft(),state,identity);
+        c.last=pvDraftJSON(d);
+      }else if((x.slots||[]).some(j=>j.state==="reserved"))throw Error("A paid project uses the previous product photo.");
+    }
+    c.ready=true;refreshDraftPictures(d);
+  }catch(e){c.error=e?.message||"load";}
+  if(d===ugc&&sbS.mode==="ugc"){sbDraw();pvCloudStatus(d);}
+}
+async function pvAccountRefreshSlots(d){
+  const c=pvCloud.get(d);if(!c?.ready||c.error)return false;
+  // Wait for queued changes before comparing the account revision.
+  clearTimeout(c.timer);await c.queue;
+  try{
+    const x=await pvAccountCall(d);if(!x?.ok)throw Error("load");
+    if((x.draft?.revision||0)!==c.revision)throw Error("conflict");
+    c.slots.clear();for(const j of x.slots||[])c.slots.set(JSON.stringify([j.signature,j.slot]),j);
+    return true;
+  }catch(e){c.error=e?.message||"load";pvCloudStatus(d);return false;}
+}
+function pvCloudSlot(d,r,slot){return pvCloud.get(d)?.slots.get(pvSlotKey(r,slot));}
+function pvCloudSet(d,r,slot,j){const c=pvCloud.get(d);if(c)c.slots.set(pvSlotKey(r,slot),{signature:r.signature,slot,job_id:j.id,state:j.state==="done"?"done":j.state==="retry"?"retry":"reserved",shoot_id:j.shoot_id||null});}
+async function pvAccountFlush(d){
+  const c=pvCloud.get(d);if(!c?.ready||c.error||!pvAccountIds(d))return false;
+  const work=async()=>{
+    if(c.error||pvCloud.get(d)!==c||!pvAccountIds(d))return false;
+    const raw=pvDraftJSON(d);if(c.last===raw&&c.revision)return true;
+    try{
+      const x=await pvAccountCall(d,{save:true,revision:c.revision,state:JSON.parse(raw)});
+      if(!x?.ok){if(x?.error==="pending")return false;throw Error(x?.error||"save");}
+      c.revision=x.revision;c.last=raw;return true;
+    }catch(e){c.error=e?.message||"save";pvCloudStatus(d);if(d===ugc&&!d.busy&&sbS.mode==="ugc")sbDraw();return false;}
+  };
+  c.queue=c.queue.then(work,work);return c.queue;
+}
+function pvAccountQueue(d){const c=pvCloud.get(d);if(!c?.ready||c.error||d.busy)return;clearTimeout(c.timer);c.timer=setTimeout(()=>{if(!d.busy)pvAccountFlush(d);},250);}
 function saveProductDraft(d=ugc){
   if((d!==ugc && d.key===ugc.key) || !d.key || !d.pid || !me || d.owner!==me.id) return;
   try{
     // Store the script and media identifiers only. Refresh temporary links on resume.
-    const data=JSON.stringify(d,(k,v)=>["url","busy","adding","key","owner","editing"].includes(k)?undefined:v);
+    const data=pvDraftJSON(d);
     localStorage.setItem(d.key,data);
     if(d===ugc&&!d.done&&sbS.mode==="ugc"&&curPane==="scenes") localStorage.setItem("dc_product_resume_"+me.id,JSON.stringify({pid:d.pid,star:scWho?.id||""}));
     if(!d.done && d===ugc && sbS.mode==="ugc" && curPane==="scenes" && d.key===draftKey(d.pid)) rememberProject({mode:"ugc",id:d.pid,star:scWho?.id,label:d.pname.slice(0,42)});
   }catch{ const s=$("draftStatus"); if(s) s.textContent="Device storage unavailable. Keep this page open."; }
+  pvAccountQueue(d);
 }
 for(const event of ["input","change","click"]) document.addEventListener(event,e=>{
   if(e.target.closest?.("#sbBox") && sbS.mode==="ugc") queueMicrotask(()=>saveProductDraft());
@@ -5475,7 +5537,7 @@ function ugcPick(p){
   }
   Object.assign(ugc,{pid:p.id,pname:p.title||"",key:draftKey(p.id),owner:me.id,photo:p.image_path});
   if(briefFirst){ ugc.openBrief=true; if(ugc.kind==="tap") ugc.kind="talk"; }
-  refreshDraftPictures(ugc);
+  if(pvAccountIds(ugc))pvAccountLoad(ugc);else refreshDraftPictures(ugc);
 }
 function productStudio(product=null,brief=false){
   if(product || !ugc.pid || ugc.owner!==me?.id) ugcPick(product);
@@ -5492,7 +5554,9 @@ document.addEventListener("click",e=>{
 });
 async function showProductResume(){
   const uid=me?.id; let info; try{info=JSON.parse(localStorage.getItem("dc_product_resume_"+uid));}catch{}
-  if(!info?.pid||ugc.pid||!uid) return;
+  if(!uid||ugc.pid)return;
+  if(!info?.pid){const rows=await pvAccountList();info=rows[0];}
+  if(!info?.pid||ugc.pid||me?.id!==uid)return;
   let p=(myProds||[]).find(x=>x.id===info.pid);
   if(!p){try{const {data}=await sb.from("my_products").select("*").eq("id",info.pid).maybeSingle();p=data;}catch{}}
   if(!p?.image_path||me?.id!==uid||ugc.pid||sbS.mode!=="ugc"||curPane!=="scenes")return;
@@ -5696,13 +5760,22 @@ function ugcDraw(box){
       change.type="button"; change.onclick=()=>{ ugcPick(null); try{localStorage.removeItem("dc_product_resume_"+me.id);}catch{} sbDraw(); };
       ph.append(im,el("b",null,cur.title||"My product"),change);
       pr.hidden=true;
-      const status=el("small","tiny","Draft saves on this device for this character.");
+      const status=el("small","tiny",pvAccountIds(ugc)?"Draft saves to your account when connected.":"Choose an avatar to save this draft to your account.");
       status.id="draftStatus"; ph.after(status);
       saveProductDraft();
     }
   };
   if(!myProds || !myProds.length){ pr.append(el("span","tiny","Getting your products…")); (async()=>{ let ok=true; try{ const {data,error}=await sb.from("my_products").select("*").order("created_at",{ascending:false}); if(error) throw error; myProds=data||[]; }catch(e){ ok=false; myProds=[]; } if(!pr.isConnected) return; const had=ugc.what; prods(); if(!ok) pr.append(el("span","tiny","Couldn't load your products. Refresh to try again.")); if(ugc.pid && !had && ugc.what) sbDraw(); })(); } else prods();
   if(!ugc.pid){showProductResume();return;} if(ugc.key && scWho && ugc.key===draftKey(ugc.pid,"") && !readDraft(ugc.pid)){ ugc.key=draftKey(ugc.pid); saveProductDraft(); } if(ugc.key && ugc.key!==draftKey(ugc.pid)){ ugcPick((myProds||[]).find(q=>q.id===ugc.pid)); return sbDraw(); }
+  if(pvAccountIds(ugc)){
+    if(!pvCloud.has(ugc))pvAccountLoad(ugc);
+    const c=pvCloud.get(ugc);pvCloudStatus(ugc);
+    if(!c?.ready||c.error){
+      box.append(el("p","tiny",c?.error?"Couldn't sync this draft. Your device copy is kept. No paid work can start.":"Loading the saved project on your account…"));
+      if(c?.error){const retry=el("button","btn ghost","Reload account draft");retry.type="button";retry.onclick=()=>{pvAccountLoad(ugc);sbDraw();};box.append(retry);}
+      return;
+    }
+  }
   // Once there is a plan, steps 1 to 3 are done: one line each, with Change (the same idea as Tap & Go).
   if(ugc.plan&&!ugc.planStale&&!ugc.editing&&scWho?.sheet_path){ box.querySelectorAll(".pv-open1").forEach(e=>e.remove());
     const line=(n,t,label,fn)=>{ const r=el("div","pv-done"), b=el("button","chip",label); r.dataset.step=String(n); b.type="button"; b.onclick=()=>{ if(ugc.busy) return; fn(); }; r.append(el("span","pv-tick","✓"),el("span",null,t),b); box.append(r); };
@@ -5849,9 +5922,12 @@ function ugcTalkDraw(box,ugc){
     const r=heroRun(), active=()=>pvCurrentDraft(d)&&d.plan===P&&!d.planStale&&d.owner===me?.id&&scWho?.id===star.id&&d.heroRun===r;
     d.busy=true;pvShowActive.add(d.key);button.disabled=true;
     try{
+      if(!await pvAccountRefreshSlots(d)){toast("Reload the account draft before continuing.");return;}
+      pvJournalRead(d,r,"hero");
       const checking=!!r.jobs.hero, payWithCredits=walPays();
       let body={};
       if(!checking){
+        if(!await pvAccountFlush(d)){toast("Reload your account draft before paying.");return;}
         const send=await heroSend();if(!send){toast("Couldn't reach your product photo. Tap again.");return;}
         body={mode:"scene",character_id:star.id,...send,...(f?{fix:f,source_job:d.hero?.job}:{}),title:"Talking ad · hero picture",scene:heroScene(),category:"UGC Brief"};
         const pay=await payFor(body);
@@ -5862,7 +5938,7 @@ function ugcTalkDraw(box,ugc){
       d.hero={url:result.url,shoot_id:result.shoot_id,job:result.job_id};d.shows=d.showRun=d.heroRun=null;d.done=false;
       saveProductDraft(d);toast("Saved in My creations ✓");
     }finally{
-      d.busy=false;pvShowActive.delete(d.key);button.disabled=false;
+      d.busy=false;pvShowActive.delete(d.key);button.disabled=false;saveProductDraft(d);
       if(pvCurrentDraft(d)&&d.plan===P){showHero();clipsDraw();}
     }
   };
@@ -5940,6 +6016,9 @@ function pvShowParts(d,r){const k=pvShowKind(d);return (k==="show"?[0,1]:[]).fil
 function pvCurrentDraft(d){return d===ugc;}
 function pvJournalKey(d,r,slot){return JSON.stringify(["dc-paid-slot-v2",d.key||draftKey(d.pid),r.signature,slot]);}
 function pvJournalRead(d,r,slot){
+  const remote=pvCloudSlot(d,r,slot);
+  if(remote?.state==="retry"){delete r.jobs[slot];return null;}
+  if(remote?.job_id){const local=r.jobs[slot];const j=local?.id===remote.job_id?{...local,state:remote.state==="done"?"done":local.state==="done"?"pending":local.state,shoot_id:remote.shoot_id||local.shoot_id}:{id:remote.job_id,state:remote.state==="done"?"done":"pending",shoot_id:remote.shoot_id};r.jobs[slot]=j;return j;}
   try{
     const cached=localStorage.getItem(pvJournalKey(d,r,slot));
     if(cached!==null){const j=JSON.parse(cached);if(j?.state==="retry"){delete r.jobs[slot];return null;}if(j?.id){r.jobs[slot]=j;return j;}throw Error("invalid saved job");}
@@ -5964,7 +6043,7 @@ function pvPaidPending(d){
 }
 function pvRetryConfirmed(q){
   // Never discard a job because its status lookup timed out or returned no URL.
-  return q?.status==="failed"&&!q.unsure&&(!q.paid_credits||q.charged===0);
+  return q?.status==="failed"&&!q.unsure&&q.paid_credits===true&&q.charged===0;
 }
 async function pvShowJob(d,r,slot,body,say,active,allowStart=true){
   const key=pvJournalKey(d,r,slot);
@@ -5975,28 +6054,32 @@ async function pvShowJob(d,r,slot,body,say,active,allowStart=true){
     if(job?.blocked){say("Your device cannot read the saved job. Nothing new was started.");return null;}
     if(!job){
       if(!active()||!allowStart)return null;
-      if(!navigator.locks){say("Open this project in an up-to-date browser before starting a paid job.");return null;}
+      const c=pvCloud.get(d), ids=pvAccountIds(d);
+      if(!c?.ready||c.error||!c.revision||!ids){say("Reload your account draft before starting a paid job.");return null;}
       job={id:mkId(),state:"pending",at:Date.now()};
       if(!saved(job)){say("Your device cannot save progress. Nothing was started.");return null;}
       let started;
-      try{started=await mkCall({action:"start",job_id:job.id,...body,product_job:true});}
+      try{started=await mkCall({action:"start",job_id:job.id,...body,product_job:true,product_account:{product:ids.product_id,character:ids.character_id,revision:c.revision,signature:r.signature,slot}});}
       catch(e){if(e?.message==="nokey")saved(null);return null;}
       if(!started?.ok){
-        if(started?.error&&!started.lost&&!started.unsure)saved(null);
+        if(started?.account_conflict){c.error="conflict";pvCloudStatus(d);}
+        if(started?.error&&!started.lost&&!started.unsure){saved(null);if(pvCloudSlot(d,r,slot))pvCloudSet(d,r,slot,{...job,state:"retry"});}
         return null;
       }
+      if(started.job_id&&started.job_id!==job.id){job={...job,id:started.job_id};saved(job);}
+      pvCloudSet(d,r,slot,job);
       let result;try{result=await mkWait(job.id,say,true);}catch{}
-      if(result?.url){job={...job,state:"done",shoot_id:result.shoot_id};saved(job);return {...result,job_id:job.id};}
+      if(result?.url){job={...job,state:"done",shoot_id:result.shoot_id};pvCloudSet(d,r,slot,job);saved(job);return {...result,job_id:job.id};}
       // mkWait also reports transient errors as failed. Only a fresh authoritative status can clear it.
     }
     let result;try{result=await mkCall({action:"check",job_id:job.id});}catch{}
-    if(result?.status==="done"&&result.url){saved({...job,state:"done",shoot_id:result.shoot_id||job.shoot_id});return {...result,job_id:job.id};}
-    if(pvRetryConfirmed(result))saved(null);
+    if(result?.status==="done"&&result.url){const j={...job,state:"done",shoot_id:result.shoot_id||job.shoot_id};pvCloudSet(d,r,slot,j);saved(j);return {...result,job_id:job.id};}
+    if(result?.account_retry===true||(!pvCloudSlot(d,r,slot)&&pvRetryConfirmed(result))){pvCloudSet(d,r,slot,{...job,state:"retry"});saved(null);}
     else if(result?.missing||result?.unsure){saved({...job,state:"uncertain"});say("We cannot confirm this paid job yet. Check progress again; do not pay for it again.");}
     return null;
   };
   // Web Locks serializes tabs of this same origin; the independent journal survives a closed tab.
-  if(!navigator.locks){if(!pvJournalRead(d,r,slot))return null;return work();}
+  if(!navigator.locks)return work();
   return navigator.locks.request(key,{ifAvailable:true},lock=>lock?work():(say("This part is being checked in another tab. No new charge."),null));
 }
 function pvShowControls(host,d,star,makeTake,heroSend){
@@ -6028,11 +6111,13 @@ function pvShowControls(host,d,star,makeTake,heroSend){
     d.busy=true;pvShowActive.add(key);fb.disabled=true;
     let audio, players;
     try{
+      if(!await pvAccountRefreshSlots(d)){fs.textContent="Reload the account draft before continuing.";return;}
       syncJobs();
       const finish=allClips(), checking=pending();
       if(finish&&!assembled&&kind!=="one"){players=vdTapPlayers(kind==="show"?1:count);const AC=window.AudioContext||window.webkitAudioContext;if(AC){audio=new AC();audio.resume().catch(()=>{});}}
       const q=quote();
       if(!finish&&!checking&&q.cents){
+        if(!await pvAccountFlush(d)){fs.textContent="Reload your account draft before paying.";return;}
         if(payWithCredits&&!wal.prices){fs.textContent="Checking your credit prices. Try again in a moment.";await walLoad(true);return;}
         const ok=await payHold({bulk:true,who:star.name,what:kind==="show"?"Make "+[pvShowParts(d,r).filter(p=>p===0).length&&pvShowParts(d,r).filter(p=>p===0).length+" close-up picture(s)",pvShowParts(d,r).filter(p=>p!==0).length+" clip(s)"].filter(Boolean).join(" and ")+" for your 15-second video":kind==="one"?"Film your 15-second video":"Film "+pvShowParts(d,r).length+" of 3 talking clips (8 seconds each)",cents:q.cents,...(q.estimate?{price:"About "+q.estimate+" credits",note:"Up to "+q.max+" credits may be charged for these jobs in total. Credits are held per job, unused credits come back. If your balance is too low, the studio pauses without remaking successful parts."}:{note:"Estimated provider cost; actual charges may vary."})});
         if(!ok||!still())return;
