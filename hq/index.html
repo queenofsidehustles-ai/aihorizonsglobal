@@ -1983,7 +1983,7 @@ body.lite .cb .tiny{font-size:13px}
 
 <div class="toast" id="toast" hidden role="status"></div>
 
-<script src="create-content.js?v=7"></script>
+<script src="create-content.js?v=8"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
 <script>
 // Members' addresses use the live database. Any other address is the test site and uses its own separate test database.
@@ -5178,6 +5178,115 @@ function ccDraw(box){
   }else{d.stage="choose";return ccDraw(box);}
   box.append(card);document.body.classList.remove("sb-on");return true;
 }
+// Reference preparation reuses existing member-owned pictures; nothing is generated here.
+function ccPrepActive(d,p,b){
+  return ccFlow===d&&me?.id===d.uid&&d.stage==="applied"&&d.directorOpen&&d.director===p&&d.prep===b&&(scWho?.id||"")===b.character;
+}
+async function ccPrepLoad(d,p){
+  if(!d.uid||me?.id!==d.uid||!d.directorOpen||d.director!==p||!scWho?.id||!scWho.sheet_path)return;
+  const character=scWho.id;
+  if(p.prepCharacter!==character){p.selections={};p.prepCharacter=character;}
+  const b={character,loading:true,assets:[],files:{},urls:{},pricing:null};
+  d.prep=b;ccRemember({...d,stage:"review"});sbDraw();
+  const alive=()=>ccPrepActive(d,p,b);
+  const read=async q=>{const r=await q;if(r.error)throw Error("reference library");return r.data||[];};
+  try{
+    const {data}=await sb.auth.getSession(),tok=data?.session?.access_token;
+    if(!alive())return;
+    if(!tok||data.session.user?.id!==d.uid)throw Error("sign in");
+    const results=await Promise.allSettled([
+      read(sb.from("shoot_list").select("id,title,picture_path").eq("user_id",d.uid).eq("character_id",character).not("picture_path","is",null).order("created_at",{ascending:false}).limit(80)),
+      read(sb.from("my_products").select("id,title,image_path").eq("user_id",d.uid).not("image_path","is",null).order("created_at",{ascending:false}).limit(80)),
+      read(sb.from("story_sets").select("id,place,picture_path").eq("user_id",d.uid).not("picture_path","is",null).limit(80))
+    ]);
+    if(!alive())return;
+    const [pics,products,sets]=results.map(r=>r.status==="fulfilled"?r.value:[]);
+    b.assets=[...pics.map(x=>({id:x.id,title:x.title||"Saved picture",path:x.picture_path,kind:"picture"})),...products.map(x=>({id:x.id,title:x.title||"Saved product",path:x.image_path,kind:"product"})),...sets.map(x=>({id:x.id,title:x.place||"Saved place",path:x.picture_path,kind:"place"}))].filter(x=>x.id&&x.path);
+    b.loaded=true;b.partial=results.some(r=>r.status==="rejected");
+  }catch{if(alive())b.error="Couldn't load your saved pictures. Try again before preparing the video.";}
+  if(!alive())return;
+  try{
+    // Same existing wallet price list, read only. No hold, purchase or generation.
+    const {data}=await sb.auth.getSession();
+    if(!alive())return;
+    if(data?.session?.user?.id===d.uid&&data.session.access_token){
+      const r=await walCall({action:"wallet"});
+      if(!alive())return;
+      if(r?.ok&&r.on&&walPays())b.pricing=r.prices;
+    }
+  }catch{}
+  if(!alive())return;
+  b.loading=false;if(curPane==="scenes")sbDraw();
+}
+function ccPrepDraw(card,d,p){
+  card.append(el("h3",null,"Prepare the pictures"),el("p","cc-copy","Dramatina will use your character and the pictures you choose. Only missing shot pictures are included in the preparation estimate."));
+  const start=el("button","btn ghost","Find my saved pictures");start.type="button";
+  start.onclick=()=>ccPrepLoad(d,p);start.disabled=!scWho?.id||!scWho.sheet_path;
+  if(start.disabled){card.append(el("p","tiny","Choose a character with a saved character sheet above."));return;}
+  if(d.prep&&d.prep.character!==scWho.id){d.prep=null;d.prepPlan=null;}
+  const b=d.prep;
+  if(!b||d.prepPlan!==p){start.onclick=()=>{d.prepPlan=p;return ccPrepLoad(d,p);};card.append(start);return;}
+  const alive=()=>ccPrepActive(d,p,b), save=()=>ccRemember({...d,stage:"review"});
+  card.append(el("p",null,"Character: "+(scWho.name||"Your character")+" · saved sheet"));
+  if(b.loading){const status=el("p","tiny","Finding your pictures and studio prices…");status.setAttribute("role","status");card.append(status);return;}
+  if(!b.loaded){card.append(el("p","tiny",b.error||"Pictures unavailable."),start);return;}
+  if(b.partial)card.append(el("p","tiny","Some saved pictures could not be loaded. You can add device pictures, or try again."),start);
+  const chosen=p.selections||(p.selections={});
+  const asset=(id,kind)=>b.assets.find(x=>x.id===id&&x.kind===kind);
+  const selection=role=>asset(chosen[role.id]?.id,role.kind);
+  const local=role=>b.files[role.id];
+  function slot(host,role,allowFile){
+    const wrap=el("div","cc-vision"), lab=el("label",null,role.label+(role.required?" (needed)":""));
+    lab.htmlFor="ccRef"+role.id;const select=el("select");select.id=lab.htmlFor;
+    const empty=el("option",null,role.id.startsWith("shot")?"Dramatina prepares this picture":"No saved picture selected");empty.value="";select.append(empty);
+    b.assets.filter(a=>a.kind===role.kind).forEach(a=>{const o=el("option",null,a.title);o.value=a.id;select.append(o);});
+    const current=selection(role);select.value=current?.id||"";
+    select.onchange=()=>{if(!alive())return;const x=asset(select.value,role.kind);if(b.fileRequests)delete b.fileRequests[role.id];delete b.files[role.id];if(x)chosen[role.id]={kind:x.kind,id:x.id};else delete chosen[role.id];save();sbDraw();};
+    wrap.append(lab,select);
+    const suggested=!current&&!local(role)&&!role.id.startsWith("shot")&&role.kind!=="picture"?CREATE_CONTENT.directorMatch(p.vision,b.assets,role.kind):null;
+    if(suggested){const use=el("button","btn ghost","Use suggested: "+suggested.title);use.type="button";use.onclick=()=>{if(!alive())return;chosen[role.id]={kind:role.kind,id:suggested.id};save();sbDraw();};wrap.append(use);}
+    if(allowFile){
+      const file=el("input");file.id="ccRefFile"+role.id;file.type="file";file.accept="image/jpeg,image/png,image/webp";file.setAttribute("aria-label","Add "+role.label.toLowerCase()+" picture from your device");
+      file.onchange=()=>{
+        if(!alive())return;const f=file.files?.[0];if(!f)return;
+        if(!["image/jpeg","image/png","image/webp"].includes(f.type)||f.size>8*1024*1024){toast("Choose a JPG, PNG or WebP picture under 8 MB.");file.value="";return;}
+        const token={};b.fileRequests=b.fileRequests||{};b.fileRequests[role.id]=token;
+        const reader=new FileReader();reader.onerror=()=>{if(alive())toast("Couldn't open that picture.");};
+        reader.onload=()=>{if(!alive()||b.fileRequests[role.id]!==token)return;const img=new Image();img.onerror=()=>{if(alive())toast("That picture couldn't be opened.");};img.onload=()=>{if(!alive()||b.fileRequests[role.id]!==token)return;delete chosen[role.id];b.files[role.id]={name:f.name,preview:reader.result};save();sbDraw();};img.src=reader.result;};reader.readAsDataURL(f);
+      };
+      wrap.append(file);
+    }
+    const selected=local(role)||current;
+    if(selected){
+      const img=el("img","cc-ref-preview");img.alt=role.label+" reference";
+      if(local(role))img.src=selected.preview;
+      else{
+        const cached=b.urls[selected.path];
+        if(cached)img.src=cached;
+        else shootUrl(selected.path).then(url=>{if(alive()&&url){b.urls[selected.path]=url;img.src=url;}}).catch(()=>{});
+      }
+      const remove=el("button","btn ghost","Remove picture");remove.type="button";remove.onclick=()=>{if(!alive())return;delete b.files[role.id];delete chosen[role.id];if(b.fileRequests)delete b.fileRequests[role.id];save();sbDraw();};
+      wrap.append(img,el("p","tiny",local(role)?"From this device: "+selected.name:current.title),remove);
+    }
+    host.append(wrap);
+  }
+  const roles=CREATE_CONTENT.directorSlots(p.type);
+  roles.forEach(role=>slot(card,role,true));
+  const extras=el("details");extras.append(el("summary",null,"Already have pictures for some shots? Reuse them here."));
+  const prepared={};
+  CREATE_CONTENT.directorFramePlan(p).forEach((frame,i)=>{const role={id:frame.role,label:"Shot "+(i+1)+" · "+frame.camera,kind:"picture"};extras.append(el("p","tiny",frame.start));if(selection(role))prepared[role.id]=true;slot(extras,role,false);});
+  card.append(extras);
+  const missing=roles.filter(r=>r.required&&!selection(r)&&!local(r));
+  if(missing.length)card.append(el("p","cc-copy","Still needed: "+missing.map(r=>r.label).join(", ")+". Exact product photos must come from you, not be invented."));
+  card.append(el("p","tiny","Device pictures stay in this tab for now. Saved picture choices return with your draft. Verify each reference before filming."));
+  const cost=CREATE_CONTENT.directorEstimate(p,prepared,b.pricing);
+  if(cost){
+    const total=el("div","cc-vision");total.id="ccPrepTotal";
+    total.append(el("h3",null,"Estimated total · "+walFmt(cost.total)+" credits"),el("p",null,cost.newPictures+" new HD shot picture"+(cost.newPictures===1?"":"s")+" · "+walFmt(cost.pictureTotal)+" credits"),el("p",null,cost.reusedPictures+" reused shot picture"+(cost.reusedPictures===1?"":"s")+" · 0 credits"),el("p",null,"One 15-second video · "+walFmt(cost.film)+" credits"),el("p","tiny","Estimate only, based on the studio’s current listed prices and your selected references. Actual image cost can vary. No credits have been reserved or spent."));
+    card.append(total);
+  }else card.append(el("p","cc-copy","The total is unavailable until studio credit prices can be loaded."));
+  card.append(el("p","cc-copy","Filming stays off until a final total can be confirmed and approved."));
+}
 // Free Director planning only. No generation, wallet or provider settings here.
 function ccDirectorDraw(card,d){
   const active=()=>ccFlow===d&&me?.id===d.uid&&d.stage==="applied"&&d.directorOpen;
@@ -5207,7 +5316,7 @@ function ccDirectorDraw(card,d){
       }
     }catch{}
     if(!current())return;
-    d.director={...(remote||base),source:remote?"ai":"starter"};d.directorPending=null;save();
+    d.director={...(remote||base),source:remote?"ai":"starter"};d.prep=null;d.prepPlan=null;d.directorPending=null;save();
     if(curPane==="scenes")sbDraw();
   });planButton.disabled=!!d.directorPending;
   card.append(label,type,audioLabel,sound,planButton);
@@ -5219,13 +5328,14 @@ function ccDirectorDraw(card,d){
       const item=el("div","cc-vision"),start=elapsed;elapsed+=shot.seconds;
       item.append(el("h4",null,"Shot "+(i+1)+" · "+start+"–"+elapsed+" sec"),el("p",null,shot.camera));
       const l=el("label",null,"Action");l.htmlFor="ccShot"+i;const t=el("textarea");t.id=l.htmlFor;t.rows=2;t.maxLength=280;t.value=shot.action;
-      t.oninput=()=>{if(active()&&d.director===p&&t.value.trim()){shot.action=t.value.slice(0,280);save();}};t.onblur=()=>{t.value=shot.action;};
+      let changedReuse=false;
+      t.oninput=()=>{if(active()&&d.director===p&&t.value.trim()){const next=t.value.slice(0,280);if(next!==shot.action&&p.selections){for(let j=i;j<p.shots.length;j++){if(p.selections["shot"+j])changedReuse=true;delete p.selections["shot"+j];}if(changedReuse){const quote=$("ccPrepTotal");if(quote)quote.hidden=true;}}shot.action=next;save();}};t.onblur=()=>{t.value=shot.action;if(changedReuse&&active()&&d.director===p)sbDraw();};
       item.append(l,t,el("p","tiny","End frame: "+shot.ending));card.append(item);
     });
     const refs=el("ul");p.references.forEach(r=>refs.append(el("li",null,r)));
-    card.append(el("h3",null,"Pictures to prepare"),refs,el("p","tiny","This is a checklist, not an upload step. The total filming price will be shown before any paid production."));
+    card.append(el("h3",null,"Pictures to prepare"),refs);ccPrepDraw(card,d,p);
   }
-  card.append(btn("Back to single clip",()=>{d.directorPending=null;d.directorOpen=false;sbDraw();},true),btn("Change my idea",()=>{d.directorPending=null;d.directorOpen=false;sbS.edit={};sbS.ccTitle=null;sbS.ideaPick="";d.stage="review";sbDraw();},true));
+  card.append(btn("Back to single clip",()=>{d.directorPending=null;if(d.prep?.loading)d.prep=null;d.directorOpen=false;sbDraw();},true),btn("Change my idea",()=>{d.directorPending=null;d.prep=null;d.prepPlan=null;d.directorOpen=false;sbS.edit={};sbS.ccTitle=null;sbS.ideaPick="";d.stage="review";sbDraw();},true));
 }
 // A completed concept needs only the star and a clear approval, not three more questions.
 function ccProduction(box){
@@ -7856,9 +7966,9 @@ boot();
 .cc-path b{font:600 22px/1.25 "Playfair Display",Georgia,serif}
 .cc-path span,.cc-path small{font-size:15px;color:var(--muted);line-height:1.45}
 .cc-path .cc-tag{color:var(--neon);font-weight:700;font-size:13px}
-.cc-start>textarea,.cc-vision textarea,.cc-start>select{width:100%;box-sizing:border-box;font:inherit;resize:vertical;padding:12px;border:1px solid var(--line);border-radius:10px;color:var(--fg);background:var(--panel)}
+.cc-start>textarea,.cc-vision textarea,.cc-start>select,.cc-vision select{width:100%;box-sizing:border-box;font:inherit;resize:vertical;padding:12px;border:1px solid var(--line);border-radius:10px;color:var(--fg);background:var(--panel)}
 .cc-start>label{font-weight:600}
-.cc-vision{white-space:pre-wrap;border:1px solid var(--line);border-radius:14px;padding:16px;line-height:1.5;margin:0;overflow-wrap:anywhere}
+.cc-ref-preview{display:block;object-fit:contain;max-width:100%;max-height:180px;margin:10px 0;border-radius:8px}.cc-vision input[type=file]{max-width:100%;margin:8px 0}.cc-vision{white-space:pre-wrap;border:1px solid var(--line);border-radius:14px;padding:16px;line-height:1.5;margin:0;overflow-wrap:anywhere}
 .cc-film{margin-top:16px;display:flex;flex-direction:column;gap:10px}.cc-film h3{margin:0}.cc-film textarea{width:100%;box-sizing:border-box;font:inherit;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--fg)}
 .cc-actions{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}.cc-start .btn{min-height:44px;align-self:flex-start}
 @media(max-width:700px){.cc-paths,.cc-concepts{grid-template-columns:minmax(0,1fr)}.cc-path{min-height:auto;padding:16px}.cc-actions{flex-direction:column}.cc-actions .btn{width:100%;justify-content:center}}

@@ -11,7 +11,7 @@ tests.push(["seed retained in every direction",()=>{const seed="Ann sipping coff
 tests.push(["new round changes actual vision",()=>{let a=cc.ideas({seed:"Coffee",turn:0}),b=cc.ideas({seed:"Coffee",turn:1});assert(b.every((x,i)=>x.vision!==a[i].vision))}]);
 tests.push(["empty plans rejected and bounded",()=>{assert.equal(cc.plan({vision:"  "}),null);assert.equal(cc.plan({title:"t".repeat(100),vision:"x".repeat(700)}).vision.length,600);assert.equal(cc.plan({title:"t".repeat(100),vision:"x"}).title.length,80)}]);
 tests.push(["fallback concepts no network or payment",()=>{const src=fs.readFileSync(path.join(root,"hq/create-content.js"),"utf8");assert(!/\b(fetch|mkRun|walSpend|createSignedUrl)\s*\(/.test(src))}]);
-tests.push(["new name in Home, rail and Create menu, old route retained",()=>{assert(html.includes('<b>Create Content</b>'));assert(html.includes('Create Content<small>Develop an original idea'));assert(html.includes('data-view="scenes"'));assert(html.includes('["scenes","✨","Create Content"'));assert(html.includes('src="create-content.js?v=7"'))}]);
+tests.push(["new name in Home, rail and Create menu, old route retained",()=>{assert(html.includes('<b>Create Content</b>'));assert(html.includes('Create Content<small>Develop an original idea'));assert(html.includes('data-view="scenes"'));assert(html.includes('["scenes","✨","Create Content"'));assert(html.includes('src="create-content.js?v=8"'))}]);
 class E{constructor(tag,cls,text){this.tag=tag;this.cls=cls;this.text=text||"";this.children=[];this.value="";this.attrs={};}append(...x){this.children.push(...x)}setAttribute(k,v){this.attrs[k]=v}focus(){this.focused=true}scrollIntoView(){}}
 function harness(api,generate,storage=new Map()){
   let tree=new E("root"),body=new E("body"), paid=0;
@@ -21,7 +21,7 @@ function harness(api,generate,storage=new Map()){
   context.sbDraw=()=>{tree=new E("root");return context.ccDraw(tree)||context.ccProduction(tree);};
   const flat=n=>[n,...n.children.filter(x=>x instanceof E).flatMap(flat)],find=(text)=>flat(tree).find(n=>n.text===text||n.children.some(x=>x instanceof E&&x.text===text));
   const tap=text=>{const n=flat(tree).find(n=>n.onclick&&(n.text===text||n.children.some(x=>x instanceof E&&x.text===text)));assert(n,"missing "+text);assert(!n.disabled,"disabled "+text);return n.onclick();},input=(id,value)=>{const n=flat(tree).find(x=>x.id===id);assert(n);n.value=value;n.oninput();};
-  context.sbDraw();return {context,tap,input,find,paid:()=>paid};
+  context.sbDraw();return {context,tap,input,find,node:id=>flat(tree).find(x=>x.id===id),change:(id,value)=>{const n=flat(tree).find(x=>x.id===id);assert(n,"missing "+id);n.value=value;n.onchange();},paid:()=>paid};
 }
 tests.push(["direct idea review and explicit handoff do not create anything",()=>{const x=harness();x.tap("I have an idea");x.input("ccSeed","Ann in Accra");x.tap("Review my idea");assert.equal(x.context.sbS.edit.SCENE,undefined);x.input("ccVision","Ann in Accra with a blue dress");x.tap("Continue to my picture");assert.equal(x.context.sbS.edit.SCENE,"Ann in Accra with a blue dress");assert.equal(x.paid(),0)}]);
 tests.push(["inspiration reads saved focus and offers three distinct ideas",async()=>{const x=harness();x.tap("Inspire me");await new Promise(r=>setImmediate(r));assert(x.find("A day behind the brand"));assert(x.find("A cinematic detail"));assert(x.find("A little movie moment"));x.tap("Show me different ideas");await new Promise(r=>setImmediate(r));assert(x.find("The little details"));assert.equal(x.paid(),0)}]);
@@ -140,5 +140,57 @@ tests.push(["Director requests AI only on explicit click, no paid generation",as
 }]);
 tests.push(["leaving the Director discards a late response",async()=>{
  let finish;const x=harness(()=>new Promise(r=>{finish=r}));x.tap("I have an idea");x.input("ccSeed","New idea");x.tap("Review my idea");x.tap("Plan a short video");x.tap("Plan multiple shots");const promise=x.tap("Plan my shots");await new Promise(r=>setImmediate(r));x.tap("Back to single clip");finish({ok:true,json:async()=>({shots:cc.directorPlan({vision:"New idea"}).shots})});await promise;assert(!x.context.ccState().director);assert(x.find("Review starting picture cost"));assert.equal(x.paid(),0);
+}]);
+const pictureId="11111111-1111-4111-8111-111111111111",productId="22222222-2222-4222-8222-222222222222",setId="33333333-3333-4333-8333-333333333333",castId="44444444-4444-4444-8444-444444444444";
+const priceList={gpt:8,per_second:{15:93}};
+tests.push(["reference roles require exact products and stage frame briefs preserve previous state",()=>{
+ const lip=cc.directorPlan({type:"lip",vision:"Red lip combo"});assert.deepEqual(cc.directorSlots("lip").filter(x=>x.required).map(x=>x.id),["liner","color","gloss"]);
+ const frames=cc.directorFramePlan(lip);assert.equal(frames.length,5);assert(frames[0].start.includes("bare lips"));assert(frames[2].start.includes("Liner complete"));assert(frames[4].start.includes("Gloss visible"));assert(frames.every(x=>x.brief.includes("Only the lip makeup changes")));
+}]);
+tests.push(["combined estimate counts missing frames, uses ordinary video price not Tap & Go markup, fails closed",()=>{
+ const p=cc.directorPlan({type:"lip",vision:"Red lip combo"});
+ assert.deepEqual(cc.directorEstimate(p,{shot0:true,shot2:true},{...priceList,ready:123}),{newPictures:3,reusedPictures:2,film:93,pictureTotal:24,total:117,reserve:234});
+ assert.equal(cc.directorEstimate(p,{},null),null);assert.equal(cc.directorEstimate(p,{}, {gpt:8,per_second:{15:0}}),null);assert.equal(cc.directorEstimate(p,{}, {gpt:8,per_second:{15:"93"}}),null);
+}]);
+tests.push(["reference drafts preserve only valid role IDs and never store uploaded media",()=>{
+ const p=cc.directorPlan({type:"skincare",vision:"Serum"});p.selections={outfit:{kind:"picture",id:pictureId,url:"https://private",data:"base64"},product:{kind:"product",id:productId},shot0:{kind:"picture",id:"bad"},shot9:{kind:"picture",id:pictureId}};p.prepCharacter=castId;p.files={product:"private"};
+ const r=cc.freeDraft({stage:"review",choice:{title:"Serum",vision:"Serum"},director:p});assert.deepEqual(r.director.selections,{outfit:{kind:"picture",id:pictureId},product:{kind:"product",id:productId}});assert(!JSON.stringify(r).includes("private"));assert(!JSON.stringify(r).includes("base64"));assert.equal(r.director.prepCharacter,castId);
+}]);
+tests.push(["reference matches must be unambiguous and explicit in the idea",()=>{
+ const a={id:productId,kind:"product",title:"Rose Serum"},b={id:setId,kind:"place",title:"Rose Serum"};
+ assert.equal(cc.directorMatch("Use my Rose Serum", [a,b],"product"),a);assert.equal(cc.directorMatch("Use my serum", [a,b],"product"),null);assert.equal(cc.directorMatch("Use Rose Serum",[a,{...a,id:pictureId}],"product"),null);
+}]);
+function prepHarness(storage=new Map()){
+ const x=harness(null,null,storage);x.context.scWho={id:castId,name:"Ann",sheet_path:"sheet",lock:""};
+ const reads=[],walletCalls=[];
+ const records={shoot_list:[{id:pictureId,title:"Ann in red",picture_path:"a/shot"}],my_products:[{id:productId,title:"Rose Serum",image_path:"a/product"}],story_series:[{id:"series"}],story_sets:[{id:setId,place:"Rose Studio",picture_path:"a/place"}]};
+ x.context.sb.from=table=>{const q={select(){return q},eq(k,v){reads.push([table,k,v]);return q},not(){return q},order(){return q},in(k,v){reads.push([table,k,v]);return q},limit(){return Promise.resolve({data:records[table]||[]})}};return q;};
+ x.context.walPays=()=>true;x.context.walCall=async body=>{walletCalls.push(body);return{ok:true,on:true,prices:priceList}};x.context.shootUrl=async()=>null;
+ return {x,reads,walletCalls};
+}
+tests.push(["preparation retrieves own assets only, estimates all shots, reuses saved frame for free",async()=>{
+ const {x,reads,walletCalls}=prepHarness();x.tap("I have an idea");x.input("ccSeed","Use Rose Serum in Rose Studio");x.tap("Review my idea");x.tap("Plan a short video");x.tap("Plan multiple shots");await x.tap("Plan my shots");await x.tap("Find my saved pictures");
+ assert(reads.some(r=>r[0]==="shoot_list"&&r[1]==="user_id"&&r[2]==="a"));assert(reads.some(r=>r[0]==="shoot_list"&&r[1]==="character_id"&&r[2]===castId));assert(reads.some(r=>r[0]==="my_products"&&r[1]==="user_id"&&r[2]==="a"));assert(reads.some(r=>r[0]==="story_sets"&&r[1]==="user_id"&&r[2]==="a"));assert.deepEqual(walletCalls.map(r=>r.action),["wallet"]);
+ assert(x.find("Estimated total · 125 credits"));assert(x.find("Use suggested: Rose Serum"));x.tap("Use suggested: Rose Serum");assert.equal(x.context.ccState().director.selections.product.id,productId);x.change("ccRefshot0",pictureId);assert(x.find("Estimated total · 117 credits"));assert(x.find("1 reused shot picture · 0 credits"));assert(!x.find("Review starting picture cost"));assert.equal(x.paid(),0);
+}]);
+tests.push(["saved references recover after refresh and clear when the character changes",async()=>{
+ const storage=new Map(),{x}=prepHarness(storage);x.tap("I have an idea");x.input("ccSeed","Use Rose Serum");x.tap("Review my idea");x.tap("Plan a short video");x.tap("Plan multiple shots");await x.tap("Plan my shots");await x.tap("Find my saved pictures");x.change("ccRefshot0",pictureId);
+ const {x:y}=prepHarness(storage);y.tap("Plan a short video");y.tap("Plan multiple shots");await y.tap("Find my saved pictures");assert(y.find("Estimated total · 117 credits"));
+ y.context.scWho={...y.context.scWho,id:productId};y.context.sbDraw();await y.tap("Find my saved pictures");assert(y.find("Estimated total · 125 credits"));assert.equal(y.paid(),0);
+}]);
+tests.push(["editing an action clears affected reused shot choices",async()=>{
+ const {x}=prepHarness();x.tap("I have an idea");x.input("ccSeed","Use Rose Serum");x.tap("Review my idea");x.tap("Plan a short video");x.tap("Plan multiple shots");await x.tap("Plan my shots");await x.tap("Find my saved pictures");x.change("ccRefshot0",pictureId);x.input("ccShot0","Show the bottle");x.context.sbDraw();assert(x.find("Estimated total · 125 credits"));assert.equal(x.paid(),0);
+}]);
+tests.push(["device upload stays in memory and is not sent or saved to a draft",async()=>{
+ const storage=new Map(),{x}=prepHarness(storage);x.context.FileReader=class {readAsDataURL(){this.result="data:image/png;base64,PRIVATE";this.onload();}};x.context.Image=class {set src(v){this.onload();}};
+ x.tap("I have an idea");x.input("ccSeed","Use Rose Serum");x.tap("Review my idea");x.tap("Plan a short video");x.tap("Plan multiple shots");await x.tap("Plan my shots");await x.tap("Find my saved pictures");
+ const f=x.node("ccRefFileproduct");f.files=[{type:"image/png",size:100,name:"My serum.png"}];f.onchange();
+ assert(x.find("From this device: My serum.png"));assert(![...storage.values()].join("").includes("PRIVATE"));assert.equal(x.paid(),0);
+}]);
+tests.push(["a missing optional library does not hide the other sources",async()=>{
+ const {x}=prepHarness(),from=x.context.sb.from;
+ x.context.sb.from=table=>{if(table==="story_sets")return {select(){return this},eq(){return this},not(){return this},limit(){return Promise.resolve({error:"missing table"})}};return from(table);};
+ x.tap("I have an idea");x.input("ccSeed","Use Rose Serum");x.tap("Review my idea");x.tap("Plan a short video");x.tap("Plan multiple shots");await x.tap("Plan my shots");await x.tap("Find my saved pictures");
+ assert(x.find("Some saved pictures could not be loaded. You can add device pictures, or try again."));assert(x.find("Use suggested: Rose Serum"));assert.equal(x.paid(),0);
 }]);
 (async()=>{for(const [name,fn] of tests)await test(name,fn);console.log(passed+" Create Content checks passed");})().catch(e=>{console.error(e);process.exitCode=1});

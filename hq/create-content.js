@@ -137,12 +137,64 @@
     if(result.reduce((sum,x)=>sum+x.seconds,0)!==15)return null;
     return {...base,shots:result};
   }
+  // Reference requests distinguish the real source photos from the new shot pictures.
+  function directorSlots(type){
+    const shared=[{id:"outfit",label:"Outfit",kind:"picture",required:false},{id:"place",label:"Place",kind:"place",required:false}];
+    const special={
+      lip:[{id:"liner",label:"Lip liner",kind:"product",required:true},{id:"color",label:"Lip color",kind:"product",required:true},{id:"gloss",label:"Gloss",kind:"product",required:true}],
+      skincare:[{id:"product",label:"Skincare product",kind:"product",required:true}],
+      church:[{id:"product",label:"Bag or accessories (if used)",kind:"product",required:false}],
+      cooking:[{id:"ingredients",label:"Ingredients or finished dish",kind:"picture",required:false}],
+      skit:[{id:"product",label:"Product",kind:"product",required:true}],
+      custom:[{id:"product",label:"Product (if used)",kind:"product",required:false}]
+    };
+    return Object.hasOwn(special,type)?[...shared,...special[type]]:[];
+  }
+  // Save IDs, not images, provider URLs, prices, authorizations or job data.
+  const validId=v=>typeof v==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+  function directorSelections(value,plan){
+    const result={};
+    if(!value||typeof value!=="object")return result;
+    const roles=[...directorSlots(plan.type),...plan.shots.map((_,i)=>({id:"shot"+i,kind:"picture"}))];
+    for(const role of roles){
+      const x=value[role.id];
+      if(x&&x.kind===role.kind&&validId(x.id))result[role.id]={kind:x.kind,id:x.id};
+    }
+    return result;
+  }
+  function directorMatch(vision,assets,kind){
+    const norm=v=>String(v||"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
+    const idea=" "+norm(vision)+" ";
+    const matching=assets.filter(a=>a.kind===kind&&norm(a.title).length>=4&&idea.includes(" "+norm(a.title)+" "));
+    return matching.length===1?matching[0]:null;
+  }
+  function directorFramePlan(plan){
+    if(!directorRemote(plan?.shots,plan||{}))return [];
+    return plan.shots.map((shot,i)=>({
+      role:"shot"+i, camera:shot.camera,
+      start:i===0?(plan.type==="lip"?"Show bare lips before any liner, color or gloss.":"Show the opening situation before the first action."):"Carry forward the previous shot's end: "+plan.shots[i-1].ending,
+      action:shot.action,
+      brief:"Create a vertical 9:16 still, framed for "+shot.camera+". "+plan.continuity+" Keep the picture appropriate for the instant just before this shot's action. Respect the member's idea: "+plan.vision
+    }));
+  }
+  // A single 15-second Seedance Mini pass plus one HD starting picture per shot
+  // not explicitly reused. Prices are estimates; execution and a locked quote come later.
+  function directorEstimate(plan,prepared,pricing){
+    if(!directorRemote(plan?.shots,plan||{})||!pricing)return null;
+    const n=plan.shots.filter((_,i)=>!prepared?.["shot"+i]).length;
+    const film=pricing.per_second?.[15],pic=pricing.gpt;
+    if(!Number.isSafeInteger(film)||film<=0||!Number.isSafeInteger(pic)||pic<=0)return null;
+    const total=film+n*pic;
+    const reserve=film*2+n*Math.max(pic*2,pic+4);
+    if(!Number.isSafeInteger(total)||!Number.isSafeInteger(reserve))return null;
+    return {newPictures:n,reusedPictures:plan.shots.length-n,film,pictureTotal:n*pic,total,reserve};
+  }
   function directorDraft(value,vision){
     if(!value||value.vision!==vision)return null;
     const base=directorPlan(value);if(!base)return null;
     const plan=directorRemote(value.shots,value);
     // Preserve a valid edited plan, never a pending request or paid action.
-    return {...base,shots:plan?.shots||base.shots,source:value.source==="ai"&&plan?"ai":"starter"};
+    return {...base,shots:plan?.shots||base.shots,source:value.source==="ai"&&plan?"ai":"starter",selections:plan?directorSelections(value.selections,plan):{},prepCharacter:validId(value.prepCharacter)?value.prepCharacter:null};
   }
   // Store only free planning data. Never persist signed media, job IDs, or a paid action.
   function freeDraft(value){
@@ -156,5 +208,5 @@
     if(stage==="ideas"&&!prior.length)return null;
     return {stage,seed,turn:Number.isInteger(value.turn)?Math.min(1000,Math.max(0,value.turn)):0,goal:typeof value.goal==="string"?clean(value.goal,40):null,choice,ideas:prior,source:value.source==="ai"?"ai":"library",director:choice?directorDraft(value.director,choice.vision):null};
   }
-  return Object.freeze({ideas,plan,remote,motion,captionGoal,captionKey,isPicture,freeDraft,directorTypes:Object.freeze(directorTypes),directorPlan,directorRemote,directorDraft});
+  return Object.freeze({ideas,plan,remote,motion,captionGoal,captionKey,isPicture,freeDraft,directorTypes:Object.freeze(directorTypes),directorPlan,directorRemote,directorDraft,directorSlots,directorSelections,directorMatch,directorEstimate,directorFramePlan});
 });
