@@ -5517,13 +5517,14 @@ function ccPrepDraw(card,d,p){
     const suggested=!current&&!local(role)&&!role.id.startsWith("shot")&&role.kind!=="picture"?CREATE_CONTENT.directorMatch(p.vision,b.assets,role.kind):null;
     if(suggested){const use=el("button","btn ghost","Use suggested: "+suggested.title);use.type="button";use.onclick=()=>{if(!alive())return;chosen[role.id]={kind:role.kind,id:suggested.id};save();sbDraw();};wrap.append(use);}
     if(allowFile){
-      const file=el("input");file.id="ccRefFile"+role.id;file.type="file";file.accept="image/jpeg,image/png,image/webp";file.setAttribute("aria-label","Add "+role.label.toLowerCase()+" picture from your device");
+      const file=el("input");file.id="ccRefFile"+role.id;file.type="file";file.accept="image/*";file.setAttribute("aria-label","Add "+role.label.toLowerCase()+" picture from your device");
       file.onchange=()=>{
         if(!alive())return;const f=file.files?.[0];if(!f)return;
-        if(!["image/jpeg","image/png","image/webp"].includes(f.type)||f.size>8*1024*1024){toast("Choose a JPG, PNG or WebP picture under 8 MB.");file.value="";return;}
+        // Any picture this browser can open works: it is turned into a JPG before it is saved. Shops often use AVIF, phones HEIC.
+        if((f.type&&!f.type.startsWith("image/"))||f.type==="image/svg+xml"||f.size>25*1024*1024){toast("Choose a picture under 25 MB.");file.value="";return;}
         const token={};b.fileRequests=b.fileRequests||{};b.fileRequests[role.id]=token;
         const reader=new FileReader();reader.onerror=()=>{if(alive())toast("Couldn't open that picture.");};
-        reader.onload=()=>{if(!alive()||b.fileRequests[role.id]!==token)return;const img=new Image();img.onerror=()=>{if(alive())toast("That picture couldn't be opened.");};img.onload=()=>{if(!alive()||b.fileRequests[role.id]!==token)return;delete chosen[role.id];b.files[role.id]={name:f.name,preview:reader.result};save();sbDraw();};img.src=reader.result;};reader.readAsDataURL(f);
+        reader.onload=()=>{if(!alive()||b.fileRequests[role.id]!==token)return;const img=new Image();img.onerror=()=>{if(alive())toast("This browser can't open that kind of picture. Take a screenshot of it and add the screenshot.");};img.onload=()=>{if(!alive()||b.fileRequests[role.id]!==token)return;delete chosen[role.id];b.files[role.id]={name:f.name,preview:reader.result};save();sbDraw();};img.src=reader.result;};reader.readAsDataURL(f);
       };
       wrap.append(file);
     }

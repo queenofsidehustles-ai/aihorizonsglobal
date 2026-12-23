@@ -227,4 +227,9 @@ tests.push(["a wrong picture waits for her: keep going, or every credit back",as
 }]);
 tests.push(["production never looks for a Director run at sign-in",()=>assert(html.includes("if(wal.test && !was) ccBgAuto();"))]);
 tests.push(["the kind of video is read from her words",()=>{const g=cc.directorGuess;assert.equal(g("A lip combo at a warm vanity. Dark brown liner, caramel lip color, clear gloss"),"lip");assert.equal(g("Morning serum routine"),"skincare");assert.equal(g("Get ready with me for church"),"church");assert.equal(g("Cooking jollof rice"),"cooking");assert.equal(g("A funny skit about my wig"),"skit");for(const x of ["A trip on a ship with a clip","A coffee on a rooftop in Accra",""])assert.equal(g(x),"custom");}]);
+tests.push(["shop and phone picture types are accepted, other files are not",async()=>{
+ const {x}=prepHarness();x.context.FileReader=class {readAsDataURL(){this.result="data:x";this.onload();}};x.context.Image=class {set src(v){this.onload();}};await toQuote(x);
+ const pick=(type,name)=>{const f=x.node("ccRefFileproduct");f.files=[{type,size:100,name}];f.onchange();};
+ pick("application/pdf","list.pdf");assert(!x.find("From this device: list.pdf"));pick("image/svg+xml","a.svg");assert(!x.find("From this device: a.svg"));pick("image/avif","liner.avif");assert(x.find("From this device: liner.avif"));
+}]);
 (async()=>{for(const [name,fn] of tests)await test(name,fn);console.log(passed+" Create Content checks passed");})().catch(e=>{console.error(e);process.exitCode=1});
