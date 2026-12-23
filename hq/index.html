@@ -6242,14 +6242,14 @@ const PV_SILENT_SLOTS=["picture0","picture1","clip0","clip1"];
 // Try-on, by what it is: how the close-up is framed, its one small move, what else she wears, and the one small turn in the full look.
 const PV_TRYON=[
   {re:/\b(boots?|shoes?|heels|sneakers?|sandals?|clogs?|slippers?|loafers?|pumps|mules)\b(?![- ]?cut)/i,low:true,
-    close:"Low camera near the floor, from the knees down. Both feet are in frame, wearing the pair. The whole product shows from its top edge to the sole, with the front foot slightly angled so the toe, heel and side are clear.",
+    close:"Low camera near the floor. The top edge of the frame cuts just above the knees and the bottom edge is just under the soles. Both feet wear the pair, large in the frame, with the front foot slightly angled so the toe, heel and side are clear. The waist, hands, thighs and head are outside the frame.",
     move:"{she} turns the front foot slightly outward to show the side, then brings it back",style:"Bare legs with a short skirt or dress, or slim pants tucked inside tall boots, so nothing covers the product."},
   {re:/\b(hats?|caps?|beanie|sunglasses|glasses|headband|scarf)\b/i,close:"The product fills the frame where it is worn.",move:"{she} tips {her} head down a little, then back up",style:"Simple clothes and hair that leave the product clear."},
   {re:/\b(necklace|earrings?|bracelet|bangles?|ring|rings|anklet|watch|jewelry)\b/i,close:"The product fills the frame where it is worn on the body.",move:"a very small, slow turn so the piece catches the light, then back",style:"Plain clothes and no other jewelry nearby."},
   {re:/\b(bags?|purse|tote|handbag|clutch|backpack|crossbody)\b/i,close:"The bag is worn on {her} shoulder or arm. The frame runs from the shoulder to the hip, with the whole bag in it.",move:"{her} fingertips brush once along the edge of the bag",style:"A simple outfit in plain colors."},
-  {re:/\b(jeans|pants|trousers|leggings|skirt|shorts|joggers|sweatpants)\b/i,low:true,close:"From mid-thigh to the ankle, showing the side seam, the fabric and the hem.",move:"{she} bends one knee slightly, then straightens it",style:"A plain fitted top tucked in, so the whole product shows."},
-  {re:/\b(tops?|shirt|tee|t-shirt|blouse|hoodie|sweatshirt|sweater|cardigan|jacket|blazer|coat|corset|tank)\b/i,close:"The shoulder, sleeve and front detail of the product.",move:"{she} turns one shoulder slightly toward the camera, then back",style:"Plain bottoms that don't compete with it."},
-  {re:/./,low:true,close:"The fabric and stitching at the side of the waist and one sleeve or strap.",move:"{her} hand smooths the fabric at {her} side once",style:"Simple shoes and little or no jewelry."} ];
+  {re:/\b(jeans|pants|trousers|leggings|skirt|shorts|joggers|sweatpants)\b/i,low:true,close:"The frame runs from mid-thigh to the ankle only, showing the side seam, the fabric and the hem. The waist, hands and head are outside the frame.",move:"{she} bends one knee slightly, then straightens it",style:"A plain fitted top tucked in, so the whole product shows."},
+  {re:/\b(tops?|shirt|tee|t-shirt|blouse|hoodie|sweatshirt|sweater|cardigan|jacket|blazer|coat|corset|tank)\b/i,close:"The frame runs from the collarbone to the ribs only, filled by the shoulder, sleeve and front detail of the product. The face, hips and legs are outside the frame.",move:"{she} turns one shoulder slightly toward the camera, then back",style:"Plain bottoms that don't compete with it."},
+  {re:/./,low:true,close:"The frame runs from the ribs to the top of the hips only, filled by the waist of the product: its fabric, stitching and any tie, button or seam there. The head, shoulders, knees and feet are outside the frame.",move:"{her} hand smooths the fabric at {her} side once",style:"Simple shoes and little or no jewelry."} ];
 function pvTryOn(d){
   const man=typeof isMan==="function"&&typeof scWho!=="undefined"&&!!scWho&&isMan(scWho.lock||""), fill=t=>t.replace(/\{she\}/g,man?"he":"she").replace(/\{her\}/g,man?"his":"her");
   const t=PV_TRYON.find(x=>x.re.test(d.pname||""))||PV_TRYON[PV_TRYON.length-1];
@@ -6262,13 +6262,13 @@ function pvSilentSpecs(d){
   if(pvWorn(d)){
     const t=pvTryOn(d), wears="The avatar WEARS the product on the correct body part, never holds it. "+t.style+" ";
     return [
-      {title:"Close-up",picture:exact+wears+"FRAMING: a close-up. "+t.close+" The product fills most of the frame, sharp. No face in the picture.",motion:t.move},
+      {title:"Close-up",picture:"TIGHT CLOSE-UP, not a full-body picture. "+t.close+"\n"+exact+wears+"The product fills most of the frame, sharp, with the texture easy to see. No face in the picture.",motion:t.move},
       {title:"Full look",picture:exact+wears+(look?"The rest of the look: "+look+". ":"")+(idea?"Her idea, for the clothes and mood only (the rules here come first): "+idea+" ":"")+"FRAMING: the full look, head to toe, standing relaxed and facing the camera, feet and hands in frame. The whole product is easy to see and nothing covers it.",motion:t.turn}
     ];
   }
   const uses="The avatar uses the product naturally, the way it is made to be used. ";
   return [
-    {title:"Close-up",picture:String(p.shots?.[0]?.picture||"").slice(0,450)+"\nThese rules override the lines above. "+exact+uses+"FRAMING: extreme detail of the product in use. It fills most of the vertical frame, sharp, label readable. No face in the picture.",motion:"the hand tilts the product slightly toward the light, then back"},
+    {title:"Close-up",picture:String(p.shots?.[0]?.picture||"").slice(0,450)+"\nThese rules override the lines above. TIGHT CLOSE-UP, not a full-body picture. "+exact+uses+"FRAMING: extreme detail of the product in use. It fills most of the vertical frame, sharp, label readable. No face in the picture.",motion:"the hand tilts the product slightly toward the light, then back"},
     {title:"Avatar using it",picture:String(p.shots?.[1]?.picture||"").slice(0,450)+"\nThese rules override the lines above. "+exact+uses+"FRAMING: a wider view of the avatar with the product. Keep the whole product in frame.",motion:"a small, gentle movement of the hands with the product, then back"}
   ];
 }

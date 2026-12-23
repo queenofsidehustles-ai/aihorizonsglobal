@@ -125,7 +125,7 @@ Answer match=false when you can clearly see any of these in picture 2:
 - the wrong size next to the person, or more than one of the product (a normal pair counts as one)
 - ${worn ? "the product is held, carried or shown beside the person instead of worn, or other clothes cover it" : "the product is hidden or used in a way that makes no sense"}
 - hands, feet, arms or legs that are clearly deformed, extra or missing
-Never fail it for light, shadows, camera angle, background, the person, a natural crop, or details too small to see.${close ? " Picture 2 is a close-up, so parts of the product may be outside the frame. Judge only what shows." : ""}
+Never fail it for light, shadows, camera angle, background, the person, a natural crop, or details too small to see.${close ? "\nPicture 2 must be a tight close-up, so parts of the product may be outside the frame. Judge only what shows. Also answer match=false when picture 2 is not a close-up: the person's head shows, or most of the body shows. Then the fix is to move the camera in much closer and say which part to fill the frame with." : ""}
 Set sure=false when the product is too small, blurred or hidden to judge.
 note: when it doesn't match, the biggest difference in one plain sentence of at most 18 words, for someone who isn't technical. Otherwise "".
 fix: when it doesn't match, one instruction of at most 30 words telling the picture maker what to correct. Otherwise "".

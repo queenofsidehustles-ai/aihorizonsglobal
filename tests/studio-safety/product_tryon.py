@@ -34,7 +34,7 @@ with sync_playwright() as pw:
         p.wait_for_function("document.querySelectorAll('.pv-checked').length===2")
         s=x.starts();assert [bool(q.get('remake_of')) for q in s]==[False,True,False],s
         assert all(q['product_id']=='boots' and q['wear'] is True and 'outfit_image' not in q for q in s)
-        assert 'She holds' not in s[0]['scene'] and 'head to toe' in s[0]['scene'] and 'from the knees down' in s[2]['scene'] and s[2].get('match_shoot')
+        assert 'She holds' not in s[0]['scene'] and 'head to toe' in s[0]['scene'] and 'just above the knees' in s[2]['scene'] and s[2].get('match_shoot')
         t=p.locator('#ugcPlan').inner_text();assert 'free remake fixed it' in t and 'Knee-high shaft' in t,t
         if os.environ.get('SHOT'): p.locator('#ugcPlan').screenshot(path=os.environ['SHOT']+('-phone' if phone else '-desktop')+'.png')
         assert act.is_disabled();p.locator('#ugcPlan .cb-check input').first.check();assert '82 credits' in act.inner_text()

@@ -12,7 +12,7 @@ Use that picture ONLY for the product. Never copy the person, body, face, pose, 
 // The wide picture is made first. The close-up is then the same moment, seen closer.
 export const sameMoment = `
 
-THE SAME MOMENT: the attached picture just before the product photo is the wider shot of this same scene. This picture is a closer view of it: the same person, body, clothes, place and light. Follow the framing written in the scene, not the wide framing. If the product in that picture and the product photo disagree, follow the product photo.`;
+THE SAME MOMENT: the attached picture just before the product photo is the wider shot of this same scene. Take ONLY these from it: the same person, body, clothes, place and light. Do NOT copy its framing or repeat that picture. The camera has moved in close, so this new picture shows only the small area described under TIGHT CLOSE-UP, filling the whole frame, and everything else is cut off by the edges. If the product in that picture and the product photo disagree, follow the product photo.`;
 
 export const tryAgain = (fix: string) => fix ? `
 
