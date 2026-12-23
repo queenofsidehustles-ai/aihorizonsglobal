@@ -201,6 +201,16 @@
     const pictureMax=n*Math.ceil(pic*1.5);
     return {max:film+pictureMax,pictureMax,newPictures:n,reusedPictures:plan.shots.length-n,film,pictureTotal:n*pic,total,reserve};
   }
+  // Lip combos follow one tested recipe: eight pictures she approves, then four short clips joined into one video.
+  const comboSteps=["Finished look first, to pull people in","Liner drawn on, thick and rich around the edges","Lip color in the middle","Gloss on top","Close-up of the shiny lips","Your character shows off the finished look"];
+  const isCombo=type=>type==="lip";
+  // The same ceilings the server uses (studio-make/lipcombo.ts). 
+  function comboEstimate(pricing){
+    const pm=Number(pricing?.picture_markup),vm=Number(pricing?.video_markup),up=(kie,m)=>Math.ceil(kie*0.5*m-1e-9);
+    if(!(pm>0)||!(vm>0))return null;
+    const pictureMax=2*up(18.5,pm)+6*up(13,pm),film=2*up(41,vm)+2*up(32.8,vm);
+    return {max:pictureMax+film,pictureMax,film,pictures:8,clips:4};
+  }
   function directorDraft(value,vision){
     if(!value||value.vision!==vision)return null;
     const base=directorPlan(value);if(!base)return null;
@@ -220,5 +230,5 @@
     if(stage==="ideas"&&!prior.length)return null;
     return {stage,seed,turn:Number.isInteger(value.turn)?Math.min(1000,Math.max(0,value.turn)):0,goal:typeof value.goal==="string"?clean(value.goal,40):null,choice,ideas:prior,source:value.source==="ai"?"ai":"library",director:choice?directorDraft(value.director,choice.vision):null};
   }
-  return Object.freeze({ideas,plan,remote,motion,captionGoal,captionKey,isPicture,freeDraft,directorTypes:Object.freeze(directorTypes),directorPlan,directorGuess,directorRemote,directorDraft,directorSlots,directorSelections,directorMatch,directorEstimate,directorFramePlan});
+  return Object.freeze({ideas,plan,remote,motion,captionGoal,captionKey,isPicture,freeDraft,directorTypes:Object.freeze(directorTypes),directorPlan,directorGuess,directorRemote,directorDraft,directorSlots,directorSelections,directorMatch,directorEstimate,directorFramePlan,comboSteps:Object.freeze(comboSteps),isCombo,comboEstimate});
 });

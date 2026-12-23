@@ -5293,10 +5293,10 @@ function ccBgShow(){
   const r=ccBg&&ccBg.uid===me?.id?ccBg:null,d=ccFlow,here=!!r&&!r.away&&curPane==="scenes"&&d&&d.uid===r.uid&&d.directorOpen&&d.stage==="applied";
   if(here&&(!d.run||d.run.runId===r.runId)){d.run=r;sbDraw();}
   if(ccBgPop)ccBgPopDraw();
-  let bar=$("ccBgBar");const busy=r&&["working","paused","off","review"].includes(r.state)&&!here&&!ccBgPop;
+  let bar=$("ccBgBar");const busy=r&&["working","joining","unjoined","approve","paused","off","review"].includes(r.state)&&!here&&!ccBgPop;
   if(!busy){if(bar)bar.hidden=true;return;}
   if(!bar){bar=el("button","cc-bgbar");bar.id="ccBgBar";bar.type="button";document.body.append(bar);}
-  bar.hidden=false;bar.textContent=r.state==="working"?"🎬 "+r.message:r.state==="review"?"🎬 Dramatina needs you: check one picture →":r.state==="off"?"🎬 Your video is on hold →":"🎬 Your video is paused. Tap to continue →";
+  bar.hidden=false;bar.textContent=r.state==="working"||r.state==="joining"?"🎬 "+r.message:r.state==="approve"?"🎬 Your pictures are ready to check →":r.state==="unjoined"?"🎬 Your clips are ready to join →":r.state==="review"?"🎬 Dramatina needs you: check one picture →":r.state==="off"?"🎬 Your video is on hold →":"🎬 Your video is paused. Tap to continue →";
   bar.onclick=()=>ccBgOpen();
 }
 // Opens her video in a small window, so a picture she is setting up on another page is never touched.
@@ -5308,7 +5308,7 @@ function ccBgOpen(){
   ccBgPop.run=ccBg;ccBgPopDraw();ccBgShow();
 }
 function ccBgPopDraw(){
-  const q=ccBgPop;if(!q)return;if(ccBg)q.run=ccBg;const r=q.run,d={uid:r.uid,get run(){return r;},set run(v){if(v===null&&["done","failed","canceled","paused","error"].includes(r.state))setTimeout(ccBgClose,0);}};
+  const q=ccBgPop;if(!q)return;if(ccBg)q.run=ccBg;const r=q.run,d={uid:r.uid,get run(){return r;},set run(v){if(v===null&&["done","failed","canceled","stopped","paused","error"].includes(r.state))setTimeout(ccBgClose,0);}};
   q.box.replaceChildren();ccRunDraw(q.box,d,r);const x=el("button","btn ghost","Close");x.type="button";x.onclick=ccBgClose;q.box.append(x);
 }
 async function ccDirectorQuote(d,p,b){
@@ -5330,7 +5330,7 @@ async function ccDirectorQuote(d,p,b){
       }
       refs[role]={kind:"upload",path:file.path};
     }
-    const q=await ask({action:"director_quote",character_id:b.character,type:p.type,sound:p.sound,vision:p.vision,title:d.choice.title,shots:p.shots,refs});
+    const q=await ask({action:"director_quote",character_id:b.character,type:p.type,sound:p.sound,vision:p.vision,title:d.choice.title,shots:p.shots,refs,...(CREATE_CONTENT.isCombo(p.type)?{recipe:"combo"}:{})});
     if(!q.ok||!q.run_id||!Number.isSafeInteger(q.max)||q.max<1)throw Error(q.error||"Your total isn't available yet.");
     r.state="quote";r.quote=q;
   }catch(e){if(ccFlow===d&&d.run===r&&me?.id===d.uid){r.state="error";r.message=e.message||"Couldn't get the total.";}}
@@ -5344,6 +5344,7 @@ async function ccBgFind(uid,quiet){
   if(!q?.ok||q.status==="planned")q=await ccRunRequest(uid,{action:"director_active"});
   if(!q.ok)throw Error(q.error||"Couldn't find your video.");
   if(q.status==="none"){ccRunRemember(uid,null);return null;}
+  if(q.status==="join"){ccRunRemember(uid,null);ccBg={uid,runId:q.run_id,combo:true,state:"joining",message:"Joining your clips…",result:q};lcFinish(ccBg);return ccBg;}
   if(q.status!=="paid"){ccRunRemember(uid,null);return quiet?null:{uid,runId:q.run_id,state:q.status,result:q};}
   ccRunRemember(uid,q.run_id);ccBg={uid,runId:q.run_id,state:"working",message:"Carrying on with your video…"};
   ccBgLoop(ccBg);return ccBg;
@@ -5375,11 +5376,12 @@ async function ccBgLoop(r){
   if(r.running||!live())return;
   r.running=true;r.away=false;r.state="working";r.message=r.message||"Preparing your video…";ccBgShow();
   try{
-    for(let step=0;step<40&&live();step++){
+    for(let step=0;step<60&&live();step++){
       const j=await ccRunRequest(r.uid,{action:"director_next",run_id:r.runId});
       if(!live())return;
       if(!j.ok)throw Error(j.error||"Couldn't check the run.");
-      if(["done","failed","canceled"].includes(j.status)){
+      if(j.status==="done"&&r.combo){r.result=j;ccRunRemember(r.uid,null);walLoad(true).catch(()=>{});await lcFinish(r);break;}
+      if(["done","failed","canceled","stopped"].includes(j.status)){
         r.state=j.status;r.result=j;ccRunRemember(r.uid,null);walLoad(true).catch(()=>{});
         const seen=curPane==="scenes"&&ccFlow?.run===r;
         if(!seen&&j.status==="done")mkOk("Your Director video is ready ✓","Watch it →",()=>goCreation(j.video_id||r.result.video_id));
@@ -5388,9 +5390,11 @@ async function ccBgLoop(r){
       }
       if(j.status==="off"){r.state="off";r.message="Filming is on hold in the Studio right now. What's made so far is kept, and nothing new is being paid for. If it isn't finished in 3 days, your credits come back.";break;}
       if(j.status==="review"){r.state="review";r.review=j;break;}
+      if(j.status==="approve"){r.combo=true;r.state="approve";r.approve=j;break;}
       if(j.status==="retry"){if(j.remade){r.message="Fixing shot picture "+(Number(j.index)+1)+", free…";ccBgShow();}await mkSleep(1500);continue;}
       if(j.status!=="working"||!j.job_id)throw Error("The run needs to be checked before continuing.");
-      r.message=j.mode==="ready"?"Filming your 15-second video…":"Making shot picture "+(Number(j.index)+1)+"…";ccBgShow();
+      if(j.recipe==="combo")r.combo=true;
+      r.message=j.recipe==="combo"?(j.mode==="ready"?"Filming clip ":"Making picture ")+j.n+" of "+j.of+"…":j.mode==="ready"?"Filming your 15-second video…":"Making shot picture "+(Number(j.index)+1)+"…";ccBgShow();
       let terminal=false;
       for(let i=0;i<225&&live();i++){
         await mkSleep(i<2?7000:4000);
@@ -5416,17 +5420,105 @@ async function ccDirectorDecide(r,use){
   }catch(e){r.state="paused";r.message=e.message||"Resume the same run.";}
   ccBgShow();
 }
+// Lip combo: she goes on with these pictures, or stops and pays only for them.
+async function ccComboAnswer(r,use){
+  if(r.state!=="approve"||!r.approve)return;const v=r.approve;r.state="working";r.message=use?(v.gate==="look"?"Making the rest of your pictures…":"Getting ready to film…"):"Stopping…";ccBgShow();
+  try{
+    const j=await ccRunRequest(r.uid,{action:"director_answer",run_id:r.runId,gate:v.gate,use});
+    if(!j.ok)throw Error(j.error||"Couldn't save your choice.");
+    r.approve=null;if(use)return await ccBgLoop(r);
+    r.state=j.status;r.result=j;ccRunRemember(r.uid,null);walLoad(true).catch(()=>{});
+  }catch(e){r.state="paused";r.message=e.message||"Resume the same run.";}
+  ccBgShow();
+}
+async function ccComboFix(r,job,words){
+  if(r.state!=="approve"||!r.approve)return;const v=r.approve;r.state="working";r.message="Fixing that picture, free…";ccBgShow();
+  try{const j=await ccRunRequest(r.uid,{action:"director_fix",run_id:r.runId,job_id:job,fix:words});if(!j.ok)throw Error(j.error||"Couldn't fix that picture.");r.approve=null;return await ccBgLoop(r);}
+  catch(e){r.state="approve";r.approve=v;toast(e.message||"Couldn't fix that picture.");}
+  ccBgShow();
+}
+// The joined video: what plays, from which clip, from and to which second. hold: the last moment of a clip, slowly moving closer.
+// Each gloss clip is left before its second half, where gloss tends to drip, and its last moment is the finished shine.
+const LC_CUTS=[["look",1.4,2.5],["liner",.12,4.85],["color",.12,3.92],["gloss",.12,2.5],["gloss","end",.95,true],["look",.7,4]];
+// Joins silent clips in her browser, muted, so no tap is needed. Free, and it can be done again.
+async function lcJoin(clips,say){
+  const W=720,H=1280,made=[],fail=t=>new Error(t),mime=vdMime();if(!mime)throw fail("This browser can't join videos. Open Dream Cast Studio in Google Chrome on a computer.");
+  let clock,wurl,rec,stream,timer,bad;const limit=new Promise((_,no)=>{bad=no;});limit.catch(()=>{});const wait=p=>Promise.race([p,limit]),arm=ms=>{clearTimeout(timer);timer=setTimeout(()=>bad(fail("Joining took too long. Try again, it's free.")),ms);};
+  const hid=()=>{if(document.hidden)bad(fail("Keep this page open and in front while it joins."));};
+  try{
+    arm(120000);say("Getting your clips…");const urls={};
+    for(const k of new Set(LC_CUTS.map(c=>c[0]))){const b=await wait(fetch(clips[k]).then(q=>{if(!q.ok)throw fail("A clip could not be downloaded.");return q.blob();}));urls[k]=URL.createObjectURL(b);made.push(urls[k]);}
+    // Every cut has its own player, already waiting at its first moment, so the change from one to the next is clean.
+    const segs=[];let total=0;
+    for(const [k,from,to,hold] of LC_CUTS){
+      const v=document.createElement("video");v.muted=true;v.playsInline=true;v.preload="auto";v.src=urls[k];
+      await wait(new Promise((ok,no)=>{if(v.readyState>=2)ok();else{v.onloadeddata=ok;v.onerror=()=>no(fail("A clip won't open."));}}));
+      const len=Number.isFinite(v.duration)&&v.duration>0?v.duration:4,at=hold?Math.max(0,len-.06):Math.min(from,Math.max(0,len-.5)),dur=hold?to:Math.max(.3,Math.min(to,len-.04)-at);
+      await wait(new Promise(ok=>{v.onseeked=ok;v.currentTime=at;}));
+      segs.push({v,start:total,dur,hold});total+=dur;
+    }
+    const cv=document.createElement("canvas");cv.width=W;cv.height=H;const ctx=cv.getContext("2d");let now=null;
+    const draw=t=>{const g=segs.find(q=>t<q.start+q.dur)||segs[segs.length-1],v=g.v;
+      if(now!==g){if(now)now.v.pause();now=g;if(!g.hold){const p=v.play();if(p&&p.catch)p.catch(()=>bad(fail("This browser needs a tap before it can join. Tap Join my clips.")));}}
+      const z=g.hold?1+.05*Math.min(1,Math.max(0,t-g.start)/g.dur):1,k=Math.max(W/v.videoWidth,H/v.videoHeight)*z,w=v.videoWidth*k,h=v.videoHeight*k;
+      ctx.drawImage(v,(W-w)/2,(H-h)*.4,w,h);ctx.font="600 20px system-ui,sans-serif";ctx.fillStyle="rgba(255,255,255,.8)";ctx.fillText("AI-generated",22,40);};
+    if(document.hidden)throw fail("Keep this page open and in front while it joins.");
+    document.addEventListener("visibilitychange",hid);
+    draw(0);stream=cv.captureStream(30);rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:9000000});const chunks=[];rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data);};
+    const stopped=new Promise((ok,no)=>{rec.onstop=ok;rec.onerror=()=>no(fail("Recording failed. Try again, it's free."));});stopped.catch(()=>{});
+    arm(total*1000+45000);rec.start(250);say("Joining your clips. Keep this page in front for about "+Math.ceil(total)+" seconds…");const t0=performance.now();
+    wurl=URL.createObjectURL(new Blob(["setInterval(()=>postMessage(0),25);"],{type:"text/javascript"}));clock=new Worker(wurl);
+    await wait(new Promise(ok=>{clock.onmessage=()=>{const t=(performance.now()-t0)/1000;draw(t);if(t>=total)ok();};}));
+    rec.stop();await wait(stopped);if(!chunks.length)throw fail("No video was recorded. Try again, it's free.");
+    const type=(rec.mimeType||mime).split(";")[0];return {blob:new Blob(chunks,{type}),ext:type==="video/mp4"?"mp4":"webm"};
+  }finally{clearTimeout(timer);document.removeEventListener("visibilitychange",hid);try{clock?.terminate();if(wurl)URL.revokeObjectURL(wurl);}catch{}try{if(rec&&rec.state!=="inactive")rec.stop();}catch{}stream?.getTracks().forEach(t=>t.stop());made.forEach(u=>URL.revokeObjectURL(u));}
+}
+// Everything is filmed and paid. Joining and saving are free, and can be tried again without filming anything.
+async function lcFinish(r){
+  if(r.joining)return;r.joining=true;r.state="joining";r.message="Joining your clips…";ccBgShow();
+  const live=()=>ccBg===r&&me?.id===r.uid,say=t=>{r.message=t;if(live())ccBgShow();};
+  try{
+    const q=await ccRunRequest(r.uid,{action:"director_clips",run_id:r.runId});if(!q.ok)throw Error(q.error||"Couldn't open your clips.");
+    const v=await lcJoin(q.clips,say);if(me?.id!==r.uid)return;
+    say("Saving your video…");const ref="combo-"+r.runId,path=r.uid+"/reels/"+ref+"."+v.ext;
+    await sb.storage.from(EP_BUCKET).remove([path]);const up=await sb.storage.from(EP_BUCKET).upload(path,v.blob,{contentType:v.blob.type||"video/mp4"});if(up.error)throw Error("Couldn't save your video. Try again, it's free.");
+    const {data:had}=await sb.from("video_plans").select("id").eq("ref",ref).limit(1);
+    if(!had?.length){const {error}=await sb.from("video_plans").insert({user_id:r.uid,kind:"reel",ref,title:q.title||"My lip combo",character_id:q.character_id||null,packet:"",filmed:true,video_path:path});if(error&&!/duplicate/i.test(error.message||""))throw Error("Couldn't save your video. Try again, it's free.");}
+    await ccRunRequest(r.uid,{action:"director_joined",run_id:r.runId});
+    r.state="done";r.joined=true;r.ext=v.ext;const seen=curPane==="scenes"&&ccFlow?.run===r;
+    if(!seen)mkOk("Your lip combo is ready ✓","Watch it →",()=>goTo("#creations","#myFinished"));if(curPane==="creations")loadCreations();
+  }catch(e){r.state="unjoined";r.message=e.message||"Couldn't join your clips. Try again, it's free.";}
+  finally{r.joining=false;if(live())ccBgShow();}
+}
+function ccComboDraw(card,r,button){
+  const v=r.approve,look=v.gate==="look";
+  card.append(el("h2",null,look?"Do you like this lip look?":"Check your pictures"),el("p","cc-copy",look?"Every close-up will copy these lips, so make sure the liner, the color and the product look right. The rest of the pictures are made next.":"These become your video. Look closely at the lips, the hands and the product names. Nothing has been filmed yet."));
+  const grid=el("div","lc-grid"+(look?" one":""));
+  v.pictures.forEach(x=>{
+    const cell=el("div","lc-cell"),img=el("img");img.src=x.url;img.alt=x.label;img.onclick=()=>zoomOpen(x.url,{alt:x.label});cell.append(img,el("p","tiny",x.label+(x.fixed?" · fixed":"")));
+    if(v.fixes_left>0&&!x.fixed&&v.open!==false){const f=button("Fix this one",()=>{
+      f.hidden=true;const t=el("textarea");t.rows=2;t.maxLength=260;t.placeholder="What should change? For example: make the liner thicker";t.setAttribute("aria-label","What should change in "+x.label);
+      cell.append(t,button("Fix it, free",()=>{const w=t.value.trim();if(w.length<4){t.focus();return;}ccComboFix(r,x.job_id,w);}));t.focus();},true);cell.append(f);}
+    grid.append(cell);
+  });
+  card.append(grid,el("p","tiny",v.fixes_left>0&&v.open!==false?"Free fixes left: "+v.fixes_left+". A fix changes only that picture.":"No free fixes left for this video."));
+  card.append(button(look?"Yes, make the rest":"Film these",()=>ccComboAnswer(r,true)),button("Stop here and pay only for "+(look?"this picture":"the pictures"),()=>ccComboAnswer(r,false),true));
+}
 function ccRunDraw(card,d,r){
   const button=(label,fn,ghost)=>{const x=el("button","btn"+(ghost?" ghost":""),label);x.type="button";x.onclick=fn;return x;};
   // The picture list is read again, so shots that were just made can be reused. Photos added from her device are kept.
   const leave=()=>{d.run=null;if(d.prep&&!Object.keys(d.prep.files||{}).length)d.prep=null;if(ccBg===r&&!r.running)ccBg=null;sbDraw();};
   if(r.state==="quote"){
     const q=r.quote;
-    card.append(el("h2",null,"Review your total"),el("h3",null,"Maximum "+walFmt(q.max)+" credits"),el("p",null,r.title+" · "+r.characterName),el("p",null,q.picture_count+" new pictures plus one 15-second video."),el("p","cc-copy","This is the most you can pay. If it costs less, the unused credits come back. If the video can't be finished, every credit comes back. Each new picture is checked before filming, and a clear mistake gets one free remake."));
+    card.append(el("h2",null,"Review your total"),el("h3",null,"Maximum "+walFmt(q.max)+" credits"),el("p",null,r.title+" · "+r.characterName),el("p",null,q.recipe==="combo"?q.picture_count+" pictures, then "+q.clip_count+" short clips joined into one video of about 16 seconds.":q.picture_count+" new pictures plus one 15-second video."),el("p","cc-copy",q.recipe==="combo"?"This is the most you can pay. If it costs less, the unused credits come back. You approve the lip look first, then all the pictures, before anything is filmed. If you stop there, you only pay for the pictures already made, and you keep them. If something goes wrong on our side, every credit comes back.":"This is the most you can pay. If it costs less, the unused credits come back. If the video can't be finished, every credit comes back. Each new picture is checked before filming, and a clear mistake gets one free remake."));
     if(q.open===false){card.append(el("p","cc-copy","Filming isn't open yet, so this is only your price. Nothing was made or charged."),button("Back to my plan",()=>{d.run=null;sbDraw();}));return;}
     const born=Date.now(),go=button("Approve up to "+walFmt(q.max)+" credits",()=>{if(Date.now()-born>=600)return ccDirectorApprove(d,r);});
     card.append(go,button("Back without spending",()=>{d.run=null;sbDraw();},true));return;
   }
+  if(r.state==="approve"&&r.approve){ccComboDraw(card,r,button);return;}
+  if(r.state==="stopped"){card.append(el("h2",null,"Stopped before filming"),el("p","cc-copy","You paid "+walFmt(r.result?.charged)+" credits for the pictures. They're in My creations, and the rest of your credits came back."),button("Back to my plan",leave));return;}
+  if(r.state==="unjoined"){card.append(el("h2",null,"Your clips are ready"),el("p","cc-copy",(r.message||"")+" Your clips are saved in My creations, and joining them is free."),button("Join my clips",()=>{ccBg=r;return lcFinish(r);}));return;}
+  if(r.state==="done"&&r.joined){card.append(el("h2",null,"Your lip combo is saved"),el("p",null,"Charged "+walFmt(r.result?.charged)+" credits. Add your own sound when you post it."),...(r.ext==="webm"?[el("p","tiny","This browser saved a WebM file, which iPhones and TikTok may not open. For an MP4, join it again in Google Chrome on a computer."),button("Join it again",()=>{ccBg=r;lcFinish(r);},true)]:[]),button("Watch my video",()=>{ccBgClose();goTo("#creations","#myFinished");}),button("Back to my plan",leave,true));return;}
   if(r.state==="done"){
     card.append(el("h2",null,"Your video is saved"),el("p",null,"Charged "+walFmt(r.result?.charged)+" credits."),button("Open my creation",()=>{ccBgClose();goCreation(r.result.video_id);}),button("Back to my plan",leave,true));return;
   }
@@ -5543,17 +5635,23 @@ function ccPrepDraw(card,d,p){
     }
     host.append(wrap);
   }
-  const roles=CREATE_CONTENT.directorSlots(p.type);
-  roles.forEach(role=>slot(card,role,true));
+  const roles=CREATE_CONTENT.directorSlots(p.type),combo=CREATE_CONTENT.isCombo(p.type);
+  // For a lip combo the three products come first. An outfit or place is only for the finished look.
+  if(combo){roles.filter(x=>x.required).forEach(role=>slot(card,role,true));const more=el("details");more.append(el("summary",null,"Pick her outfit or place for the finished look (optional)"));roles.filter(x=>!x.required).forEach(role=>slot(more,role,true));card.append(more);}
+  else roles.forEach(role=>slot(card,role,true));
   const extras=el("details");extras.append(el("summary",null,"Already have pictures for some shots? Reuse them here."));
   const prepared={};
   CREATE_CONTENT.directorFramePlan(p).forEach((frame,i)=>{const role={id:frame.role,label:"Shot "+(i+1)+" · "+frame.camera,kind:"picture"};extras.append(el("p","tiny",frame.start));if(selection(role))prepared[role.id]=true;slot(extras,role,false);});
-  card.append(extras);
+  if(!combo)card.append(extras);
   const missing=roles.filter(r=>r.required&&!selection(r)&&!local(r));
   if(missing.length)card.append(el("p","cc-copy","Still needed: "+missing.map(r=>r.label).join(", ")+". Exact product photos must come from you, not be invented."));
   card.append(el("p","tiny","Device pictures are uploaded privately when you request a total. Saved picture choices return with your draft. Verify each reference before filming."));
-  const cost=CREATE_CONTENT.directorEstimate(p,prepared,b.pricing);
-  if(cost){
+  const cost=combo?CREATE_CONTENT.comboEstimate(b.pricing):CREATE_CONTENT.directorEstimate(p,prepared,b.pricing);
+  if(cost&&combo){
+    const total=el("div","cc-vision");total.id="ccPrepTotal";
+    total.append(el("h3",null,"Up to "+walFmt(cost.max)+" credits"),el("p",null,cost.pictures+" pictures · up to "+walFmt(cost.pictureMax)+" credits"),el("p",null,cost.clips+" short clips, joined into one video · up to "+walFmt(cost.film)+" credits"),el("p","tiny","It usually costs a little less, and what isn't used comes back. No credits have been reserved or spent."));
+    card.append(total);
+  }else if(cost){
     const total=el("div","cc-vision");total.id="ccPrepTotal";
     total.append(el("h3",null,"Up to "+walFmt(cost.max)+" credits"),el("p",null,cost.newPictures+" new HD shot picture"+(cost.newPictures===1?"":"s")+" · up to "+walFmt(cost.pictureMax)+" credits"),...(cost.reusedPictures?[el("p",null,cost.reusedPictures+" reused shot picture"+(cost.reusedPictures===1?"":"s")+" · 0 credits")]:[]),el("p",null,"One 15-second video · up to "+walFmt(cost.film)+" credits"),el("p","tiny","It often costs less, and what isn't used comes back. No credits have been reserved or spent."));
     card.append(total);
@@ -5565,7 +5663,7 @@ function ccDirectorDraw(card,d){
   const active=()=>ccFlow===d&&me?.id===d.uid&&d.stage==="applied"&&d.directorOpen;
   const save=()=>ccRemember({...d,stage:"review"});
   const btn=(label,fn,ghost=false)=>{const b=el("button","btn"+(ghost?" ghost":""),label);b.type="button";b.onclick=fn;return b;};
-  if(!d.run&&ccBg&&!ccBg.away&&ccBg.uid===d.uid&&(ccBg.running||["paused","off","review"].includes(ccBg.state)))d.run=ccBg;
+  if(!d.run&&ccBg&&!ccBg.away&&ccBg.uid===d.uid&&(ccBg.running||["paused","off","review","approve","unjoined"].includes(ccBg.state)))d.run=ccBg;
   if(d.run){ccRunDraw(card,d,d.run);return;}
   card.append(el("h2",null,"Let Dramatina direct it"),el("p","cc-copy","Plan a 15-second video with several shots. Planning is free. Filming requires your approval."),btn("Resume a Director video",()=>ccDirectorResume(d),true));
   const settings=d.directorPending?.settings||d.director||{type:CREATE_CONTENT.directorGuess(d.choice.vision),sound:"silent",vision:d.choice.vision};
@@ -5574,11 +5672,14 @@ function ccDirectorDraw(card,d){
   CREATE_CONTENT.directorTypes.forEach(x=>{const o=el("option",null,x.title);o.value=x.id;type.append(o);});type.value=settings.type;
   const audioLabel=el("label",null,"Sound");audioLabel.htmlFor="ccDirectorSound";
   const sound=el("select");sound.id="ccDirectorSound";[["silent","Silent"],["natural","Natural sounds (no talking)"]].forEach(([v,t])=>{const o=el("option",null,t);o.value=v;sound.append(o);});sound.value=settings.sound;
+  // A lip combo is always silent: she adds her own sound when she posts.
+  const lipOnly=()=>{audioLabel.hidden=sound.hidden=CREATE_CONTENT.isCombo(type.value);};type.onchange=lipOnly;lipOnly();
   type.disabled=sound.disabled=!!d.directorPending;
   const planButton=btn(d.directorPending?"Dramatina is planning…":"Plan my shots",async()=>{
     if(!active()||d.directorPending)return;
-    const input={type:type.value,vision:d.choice.vision,sound:sound.value};
+    const input={type:type.value,vision:d.choice.vision,sound:CREATE_CONTENT.isCombo(type.value)?"silent":sound.value};
     const base=CREATE_CONTENT.directorPlan(input);if(!base)return;
+    if(CREATE_CONTENT.isCombo(input.type)){d.director={...base,source:"starter"};d.prep=null;d.prepPlan=null;save();sbDraw();return;} // the recipe is already planned
     const request={settings:input};d.directorPending=request;sbDraw();
     const current=()=>active()&&d.directorPending===request&&d.choice.vision===input.vision;
     let remote=null;
@@ -5596,7 +5697,10 @@ function ccDirectorDraw(card,d){
   });planButton.disabled=!!d.directorPending;
   card.append(label,type,audioLabel,sound,planButton);
   const p=d.director;
-  if(p&&!d.directorPending){
+  if(p&&!d.directorPending&&CREATE_CONTENT.isCombo(p.type)){
+    const steps=el("ol");CREATE_CONTENT.comboSteps.forEach(x=>steps.append(el("li",null,x)));
+    card.append(el("h3",null,"How your lip combo plays"),steps,el("p","cc-copy","About 16 seconds, silent, so you can add your own sound. You see and approve every picture before anything is filmed."));ccPrepDraw(card,d,p);
+  }else if(p&&!d.directorPending){
     card.append(el("h3",null,p.source==="ai"?"Your shot plan":"Studio starter plan"),el("p","cc-copy",p.source==="ai"?"Review or change each action.":"Live directing is unavailable. Review and adapt this starter to your idea."),el("p","tiny","15 seconds total · "+(p.sound==="natural"?"Natural sounds, no talking":"Silent")),el("p","cc-copy",p.continuity));
     let elapsed=0;
     p.shots.forEach((shot,i)=>{
@@ -9351,6 +9455,7 @@ boot();
 .cc-path .cc-tag{color:var(--neon);font-weight:700;font-size:13px}
 .cc-start>textarea,.cc-vision textarea,.cc-start>select,.cc-vision select{width:100%;box-sizing:border-box;font:inherit;resize:vertical;padding:12px;border:1px solid var(--line);border-radius:10px;color:var(--fg);background:var(--panel)}
 .cc-start>label{font-weight:600}
+.lc-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0}.lc-grid.one{grid-template-columns:minmax(0,340px)}.lc-cell img{width:100%;aspect-ratio:9/16;object-fit:cover;border-radius:12px;cursor:zoom-in;display:block}.lc-cell textarea{width:100%;box-sizing:border-box}.lc-cell .btn{width:100%;margin-top:6px}
 .cc-bgbar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(132px + env(safe-area-inset-bottom));z-index:56;width:max-content;max-width:min(92vw,420px);padding:12px 18px;border:0;border-radius:999px;background:#8f1a5f;color:#fff;font:600 15px/1.3 inherit;box-shadow:0 8px 24px rgba(0,0,0,.25);cursor:pointer}.cc-bgbar[hidden]{display:none}.cc-bgpop .btn{margin:8px 8px 0 0}.cc-bgpop .cc-ref-preview{max-height:46vh}.cc-ref-preview{display:block;object-fit:contain;max-width:100%;max-height:180px;margin:10px 0;border-radius:8px}.cc-vision input[type=file]{max-width:100%;margin:8px 0}.cc-vision{white-space:pre-wrap;border:1px solid var(--line);border-radius:14px;padding:16px;line-height:1.5;margin:0;overflow-wrap:anywhere}
 .cc-film{margin-top:16px;display:flex;flex-direction:column;gap:10px}.cc-film h3{margin:0}.cc-film textarea{width:100%;box-sizing:border-box;font:inherit;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--fg)}
 .cc-actions{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}.cc-start .btn{min-height:44px;align-self:flex-start}

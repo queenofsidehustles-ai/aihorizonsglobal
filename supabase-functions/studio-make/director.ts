@@ -1,7 +1,8 @@
 // Isolated test-only Director. All paid work uses the existing provider job/check path.
+import { isCombo, comboParts, comboStill, comboClip, PICS, CLIPS } from "./lipcombo.ts";
 type Ref={role:string,path:string,bucket:string};
 type Shot={seconds:number,camera:string,action:string,ending:string};
-type Part={id:string,mode:"scene"|"ready",cap:number,markup:number,index?:number,old?:string,fix?:string};
+type Part={id:string,mode:"scene"|"ready",cap:number,markup:number,index?:number,old?:string,fix?:string,step?:string,gate?:string,again?:string};
 type Check={match?:boolean,sure?:boolean,note?:string,fix?:string,skipped?:boolean,accepted?:boolean};
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const clip=(x:unknown,n:number)=>typeof x==="string"?x.trim().slice(0,n):"";
@@ -30,6 +31,8 @@ export function makeParts(shots:Shot[],reused:Record<string,Ref>,pm:number,vm:nu
   jobs.push({id:id(),mode:"ready",cap:video,markup:vm});
   return {jobs,max:jobs.reduce((sum,j)=>sum+j.cap,0),picture,video};
 }
+// "Making picture 3 of 8", "Filming clip 2 of 4".
+const part=(p:any,j:Part)=>{const same=p.jobs.filter((x:Part)=>x.mode===j.mode);return {recipe:"combo",n:same.findIndex((x:Part)=>x.id===j.id)+1,of:same.length};};
 const continuity=(t:string)=>"Use the same exact character, face, skin, body, hair, clothing, accessories, location and light. Product shape, real size, packaging and label stay exact. Worn items must be worn, never held; bags are carried appropriately. No invented claims, people or props, no captions or added text. "+(t==="lip"?"Keep all makeup except the lips unchanged; lip makeup must evolve from bare lips through liner, color and gloss to finished look.":"Change only what the action requires.");
 // Lip combos: shots 2 to 4 show the lips alone, each with only its own product. Telling the picture model about her pose,
 // the other products or the whole story made it repeat the first shot (first live test, Dec 23).
@@ -99,7 +102,9 @@ export async function director(a:any,ctx:any){
     if(a.action==="director_capability")return credOn&&CS?out({ok:true,open:enabled===true}):fail("Credits are not open on this test site yet.",503);
     if(a.action==="director_active"){
       const r=await read(db.from("director_runs").select("*").eq("user_id",uid).eq("status","paid").limit(1).maybeSingle());
-      return out(r?{...view(r),open:enabled===true}:{ok:true,status:"none"});
+      if(r)return out({...view(r),open:enabled===true});
+      const w=await read(db.from("director_runs").select("*").eq("user_id",uid).eq("join_state","wait").limit(1).maybeSingle());
+      return out(w?{...view(w),status:"join"}:{ok:true,status:"none"});
     }
     if(a.action==="director_quote"){
       if(!credOn||!CS)return fail("Credits are not open on this test site yet.",503);
@@ -118,12 +123,15 @@ export async function director(a:any,ctx:any){
       }
       if(requiredRoles(p.type).some(r=>!refs[r]))return fail("Add the exact product pictures first.");
       if(1+p.shots.length+Object.keys(refs).filter(productRole).length>9)return fail("Too many references for one video. Ask Dramatina for a shorter shot list.");
-      const parts=makeParts(p.shots,refs,CS.picture_markup,CS.video_markup,()=>crypto.randomUUID());
+      // Lip combos made with the recipe: eight pictures, her approval, then four clips. Always silent.
+      const combo=a.recipe==="combo"&&p.type==="lip";
+      if(combo)for(const k of Object.keys(refs))if(k.startsWith("shot"))delete refs[k];
+      const parts:any=combo?comboParts(CS.picture_markup,CS.video_markup,()=>crypto.randomUUID()):makeParts(p.shots,refs,CS.picture_markup,CS.video_markup,()=>crypto.randomUUID());
       if(!parts)return fail("Studio prices are unavailable.",503);
-      const manifest={...p,identity,face,refs,jobs:parts.jobs};
+      const manifest={...p,...(combo?{recipe:"combo",sound:"silent"}:{}),identity,face,refs,jobs:parts.jobs};
       const row=await read(db.rpc("director_save_quote",{p_user:uid,p_character:p.character_id,p_manifest:manifest,p_max:parts.max}));
       if(!row)return fail("That's a lot of price checks for one day. Try again tomorrow.",429);
-      return out({...view(row),picture_count:parts.jobs.length-1,picture_cap:parts.picture,video_cap:parts.video,open:enabled===true});
+      return out({...view(row),picture_count:parts.jobs.filter((j:Part)=>j.mode==="scene").length,...(combo?{recipe:"combo",clip_count:CLIPS.length}:{picture_cap:parts.picture,video_cap:parts.video}),open:enabled===true});
     }
     const r=await runOf(a.run_id);if(!r)return fail("This Director plan wasn't found.",404);
     if(a.action==="director_status")return out(view(r));
@@ -139,6 +147,30 @@ export async function director(a:any,ctx:any){
       const d=await read(db.rpc("director_decide",{p_user:uid,p_run:r.id,p_job:a.job_id,p_use:a.use}));
       return out({...d,run_id:r.id});
     }
+    // Her answers in the lip combo recipe: this look, these pictures, or one free fix.
+    if(a.action==="director_answer"){
+      if(!isCombo(r.manifest)||typeof a.use!=="boolean"||!["look","pictures"].includes(a.gate))return fail("Choose whether to go on or stop.");
+      const d=await read(db.rpc("director_answer",{p_user:uid,p_run:r.id,p_gate:a.gate,p_use:a.use}));
+      return d.error?fail(d.error):out({...d,run_id:r.id});
+    }
+    if(a.action==="director_fix"){
+      const fix=clip(a.fix,260);
+      if(!isCombo(r.manifest)||!UUID.test(String(a.job_id||""))||fix.length<4)return fail("Say what to fix in a few words.");
+      if(!enabled)return fail("Filming is on hold right now, so nothing new can be made.",503);
+      const ok=await read(db.rpc("director_fix",{p_user:uid,p_run:r.id,p_job:a.job_id,p_new:crypto.randomUUID(),p_fix:fix}));
+      return ok===true?out({ok:true,run_id:r.id}):fail("This picture can't be fixed again. Each video has two free fixes, one for each picture.");
+    }
+    if(a.action==="director_clips"){
+      if(!isCombo(r.manifest)||r.status!=="done")return fail("The clips aren't ready yet.");
+      const js=r.manifest.jobs.filter((j:Part)=>j.mode==="ready"),done=await read(db.from("make_jobs").select("id,status,result_path").eq("user_id",uid).in("id",js.map((j:Part)=>j.id))),clips:Record<string,string>={};
+      for(const j of js){const at=done.find((x:any)=>x.id===j.id)?.result_path,u=at?await signed("my-videos",at):null;if(!u)return fail("One of your clips couldn't be opened. Try again.",503);clips[j.step]=u;}
+      return out({ok:true,run_id:r.id,title:r.manifest.title,character_id:r.character_id,clips});
+    }
+    if(a.action==="director_joined"){
+      if(!isCombo(r.manifest)||r.status!=="done")return fail("This video isn't ready yet.");
+      await read(db.from("director_runs").update({join_state:"done",updated_at:new Date().toISOString()}).eq("id",r.id).eq("user_id",uid));
+      return out({ok:true,run_id:r.id});
+    }
     if(a.action!=="director_next")return fail("Unknown Director request.");
     if(r.status!=="paid")return out(view(r));
     const p=r.manifest;
@@ -146,15 +178,30 @@ export async function director(a:any,ctx:any){
     const found=(id:string)=>rows.find((j:any)=>j.id===id);
     const next:Part|undefined=p.jobs.find((j:Part)=>found(j.id)?.status!=="done");
     if(!next)return await finish(r);
-    const existing=found(next.id);
-    if(existing?.status==="failed")return await finish(r);
-    if(existing)return out({ok:true,status:"working",run_id:r.id,job_id:next.id,mode:next.mode,index:next.index});
+    const existing=found(next.id),combo=isCombo(p);
+    if(existing?.status==="failed"){
+      if(combo&&!next.again&&!enabled)return out({ok:true,status:"off",run_id:r.id});
+      if(combo&&!next.again&&await read(db.rpc("director_retry",{p_user:uid,p_run:r.id,p_job:next.id,p_new:crypto.randomUUID()}))===true)return out({ok:true,status:"retry",run_id:r.id});
+      return await finish(r,combo);
+    }
+    if(existing)return out({ok:true,status:"working",run_id:r.id,job_id:next.id,mode:next.mode,index:next.index,...(combo?part(p,next):{})});
+    // She sees her lip look first, then every picture, before anything is filmed.
+    if(combo&&next.gate&&!r.approvals?.[next.gate]){
+      const pictures=[];
+      for(const j of p.jobs as Part[]){
+        const at=j.mode==="scene"&&found(j.id)?.result_path;if(!at)continue;
+        const x=PICS.find(q=>q.key===j.step)!,url=await signed("scene-pictures",at);
+        pictures.push({job_id:j.id,label:x.label,order:x.order,url,fixed:!!j.old});
+      }
+      pictures.sort((x,y)=>x.order-y.order);
+      return out({ok:true,status:"approve",gate:next.gate,run_id:r.id,pictures,fixes_left:Math.max(0,2-p.jobs.filter((j:Part)=>j.old).length),open:enabled===true});
+    }
     // The off switch stops every new paid part. What is already made is kept, and unfinished credits come back (director_sweep).
     if(!enabled)return out({ok:true,status:"off",run_id:r.id});
     // Every new picture is checked once before anything is built on it. A clear mistake gets one free remake (two per video);
     // after that she decides. The check runs on the studio's Claude key and never blocks the video if it can't answer.
     for(const j of p.jobs as Part[]){
-      if(j.mode!=="scene"||found(j.id)?.status!=="done")continue;
+      if(combo||j.mode!=="scene"||found(j.id)?.status!=="done")continue; // in the recipe she checks the pictures herself
       let c:Check|null=r.checks?.[j.id]||null;
       if(!c){
         const path=found(j.id)?.result_path,pic=path?await signed("scene-pictures",path):null,id=p.face||p.identity,who=await signed(id.bucket,id.path);
@@ -179,18 +226,26 @@ export async function director(a:any,ctx:any){
       }
     }
     const frame=(i:number):Ref|null=>p.refs["shot"+i]||(()=>{const j=p.jobs.find((x:Part)=>x.mode==="scene"&&x.index===i);const path=j&&found(j.id)?.result_path;return path?{role:"shot "+(i+1),path,bucket:"scene-pictures"}:null;})();
-    const list:Ref[]=[];
-    if(next.mode==="scene"){
+    const made=(key:string):string|null=>{const j=p.jobs.find((x:Part)=>x.step===key&&x.mode==="scene");return (j&&found(j.id)?.status==="done"&&found(j.id)?.result_path)||null;};
+    let list:Ref[]=[],recipe="",step:any=p.clip;
+    if(combo&&next.mode==="scene"){
+      const last=next.old?await read(db.from("make_jobs").select("result_path").eq("id",next.old).eq("user_id",uid).maybeSingle()):null;
+      const s=comboStill(p,next,made,last?.result_path||null,editable);if(!s)return await finish(r,true);
+      list=s.list;recipe=s.prompt;
+    }else if(combo){
+      const c=comboClip(next,made);if(!c)return await finish(r,true);
+      step={...c,start:{role:"start",bucket:"scene-pictures",path:c.start},end:{role:"end",bucket:"scene-pictures",path:c.end}};list=[step.start,step.end];
+    }else if(next.mode==="scene"){
       list.push(...(p.face?[p.face]:[]),...(lipOnly(p,next.index!)&&p.face?[]:[p.identity]),...stillRefs(p,next.index!).map(x=>lipOnly(p,next.index!)&&x.role===lipTool[next.index!]?{...x,role:"the real "+({liner:"lip liner",color:"lipstick",gloss:"gloss"} as Record<string,string>)[x.role]+", the only product she holds"}:x),...shadeRefs(p,next.index!));
       if(next.index!>0){const prior=frame(next.index!-1);if(!prior)return await finish(r,true);list.push({...prior,role:"previous shot (continuity only)"});}
-    }else if(p.clip){list.push(p.clip.start,p.clip.end); // one step on its own: from its start picture to its finished picture
+    }else if(step){list.push(step.start,step.end); // one step on its own: from its start picture to its finished picture
     }else{
       list.push(p.face||p.identity);
       for(let i=0;i<p.shots.length;i++){const f=frame(i);if(!f)return await finish(r,true);list.push({...f,role:"reference shot "+(i+1)});}
       list.push(...Object.values(p.refs).filter((x:any)=>productRole(x.role)) as Ref[]);
     }
     let edit=false;
-    if(next.mode==="scene"&&next.old&&editable(next.fix||"")){
+    if(!combo&&next.mode==="scene"&&next.old&&editable(next.fix||"")){
       const last=await read(db.from("make_jobs").select("result_path").eq("id",next.old).eq("user_id",uid).maybeSingle());
       if(last?.result_path){edit=true;const i=next.index!,own=list.filter(x=>x.role.includes("the only product she holds")||(!lipOnly(p,i)&&(productRole(x.role)||x.role==="face")));list.splice(0,list.length,{role:"the last try, the picture to edit",path:last.result_path,bucket:"scene-pictures"},...own);}
     }
@@ -198,15 +253,16 @@ export async function director(a:any,ctx:any){
     const urls:string[]=[];
     for(const ref of list){const u=await signed(ref.bucket,ref.path);if(!u)return await finish(r,true);urls.push(u);}
     const labels=list.map((ref,i)=>"Picture "+(i+1)+": "+ref.role);
-    const isVideo=next.mode==="ready",prompt=safeAdd(isVideo?(p.clip?clip(p.clip.prompt,1500):moviePrompt(p,labels)):edit?editPrompt(p,next.index!,labels,clip(next.fix,260)):stillPrompt(p,next.index!,labels,clip(next.fix,260)),isVideo,isVideo?4900:19000);
-    const input=isVideo&&p.clip?{prompt,first_frame_url:urls[0],last_frame_url:urls[1],aspect_ratio:"9:16",resolution:"720p",duration:Math.max(4,Math.min(8,Math.round(Number(p.clip.seconds))||5)),generate_audio:false}:isVideo?{prompt,reference_image_urls:urls,aspect_ratio:"9:16",resolution:"720p",duration:15,generate_audio:p.sound==="natural"}:{prompt,input_urls:urls,aspect_ratio:"9:16",resolution:"1K",quality:"high",output_format:"png"};
-    const cover=isVideo?(p.clip?p.clip.start.path:frame(0)?.path):null;
-    const took=await read(db.rpc("director_claim",{p_user:uid,p_run:r.id,p_job:next.id,p_scene:prompt.slice(0,3900),p_title:isVideo?p.title:p.title+" · Shot "+(next.index!+1),p_source:cover}));
+    const isVideo=next.mode==="ready",prompt=safeAdd(isVideo?(step?clip(step.prompt,1500):moviePrompt(p,labels)):recipe?recipe:edit?editPrompt(p,next.index!,labels,clip(next.fix,260)):stillPrompt(p,next.index!,labels,clip(next.fix,260)),isVideo,isVideo?4900:19000);
+    const input=isVideo&&step?{prompt,first_frame_url:urls[0],last_frame_url:urls[1],aspect_ratio:"9:16",resolution:"720p",duration:Math.max(4,Math.min(8,Math.round(Number(step.seconds))||5)),generate_audio:false}:isVideo?{prompt,reference_image_urls:urls,aspect_ratio:"9:16",resolution:"720p",duration:15,generate_audio:p.sound==="natural"}:{prompt,input_urls:urls,aspect_ratio:"9:16",resolution:"1K",quality:"high",output_format:"png"};
+    const cover=isVideo?(step?(combo?step.end:step.start).path:frame(0)?.path):null;
+    const name=combo?p.title+" · "+(isVideo?CLIPS.find(x=>x.key===next.step)!.label+" clip":PICS.find(x=>x.key===next.step)!.label):isVideo?p.title:p.title+" · Shot "+(next.index!+1);
+    const took=await read(db.rpc("director_claim",{p_user:uid,p_run:r.id,p_job:next.id,p_scene:prompt.slice(0,3900),p_title:name,p_source:cover}));
     if(took!==true)return out({ok:true,status:"retry",run_id:r.id});
     // Exactly one provider call after the atomic claim. Never retry uncertain starts.
     const result=await kie(host,"/jobs/createTask",{model:isVideo?"bytedance/seedance-2-mini":"gpt-image-2-6/sunburst-image-to-image",input});
     if(result.code===200&&result.data?.taskId)await read(db.from("make_jobs").update({task_id:String(result.data.taskId),updated_at:new Date().toISOString()}).eq("id",next.id));
     else if(result.sure&&result.code!==200){await read(db.from("make_jobs").update({status:"failed",error:"Director could not start this part.",updated_at:new Date().toISOString()}).eq("id",next.id).is("task_id",null));return await finish(r);}
-    return out({ok:true,status:"working",run_id:r.id,job_id:next.id,mode:next.mode,index:next.index});
+    return out({ok:true,status:"working",run_id:r.id,job_id:next.id,mode:next.mode,index:next.index,...(combo?part(p,next):{})});
   }catch{return fail("Couldn't reach the Director's records. Resume the same run rather than starting again.",503);}
 }

@@ -130,9 +130,9 @@ tests.push(["Director validates AI duration and bounded fields",()=>{
  assert.equal(cc.directorRemote(p.shots.map(x=>({...x,action:"x".repeat(281)})),settings),null);assert.equal(cc.directorPlan({type:"__proto__",vision:"idea"}),null);
 }]);
 tests.push(["free Director shows fallback, hides paid controls and restores edited shots",async()=>{
- const storage=new Map(),x=harness(null,null,storage);x.tap("I have an idea");x.input("ccSeed","My lip combo");x.tap("Review my idea");x.tap("Plan a short video");x.tap("Plan multiple shots");assert(!x.find("Review starting picture cost"));
- await x.tap("Plan my shots");assert(x.find("Studio starter plan"));assert(x.find("Pictures to prepare"));x.input("ccShot0","Show my red lip liner");assert.equal(x.paid(),0);
- const y=harness(null,null,storage);y.tap("Plan a short video");y.tap("Plan multiple shots");assert.equal(y.context.ccState().director.shots[0].action,"Show my red lip liner");assert(!y.find("Review starting picture cost"));y.tap("Back to single clip");assert(y.find("Review starting picture cost"));assert.equal(y.paid(),0);
+ const storage=new Map(),x=harness(null,null,storage);x.tap("I have an idea");x.input("ccSeed","My coffee break");x.tap("Review my idea");x.tap("Plan a short video");x.tap("Plan multiple shots");assert(!x.find("Review starting picture cost"));
+ await x.tap("Plan my shots");assert(x.find("Studio starter plan"));assert(x.find("Pictures to prepare"));x.input("ccShot0","Show my red cup");assert.equal(x.paid(),0);
+ const y=harness(null,null,storage);y.tap("Plan a short video");y.tap("Plan multiple shots");assert.equal(y.context.ccState().director.shots[0].action,"Show my red cup");assert(!y.find("Review starting picture cost"));y.tap("Back to single clip");assert(y.find("Review starting picture cost"));assert.equal(y.paid(),0);
 }]);
 tests.push(["Director requests AI only on explicit click, no paid generation",async()=>{
  let requests=0;const x=harness(async(url,config)=>{requests++;assert(url.endsWith("/creative-plan"));const body=JSON.parse(config.body);assert.equal(body.mode,"director");assert.equal(body.seed,"My idea");return {ok:true,json:async()=>({shots:cc.directorPlan({vision:body.seed}).shots})};});
@@ -231,5 +231,20 @@ tests.push(["shop and phone picture types are accepted, other files are not",asy
  const {x}=prepHarness();x.context.FileReader=class {readAsDataURL(){this.result="data:x";this.onload();}};x.context.Image=class {set src(v){this.onload();}};await toQuote(x);
  const pick=(type,name)=>{const f=x.node("ccRefFileproduct");f.files=[{type,size:100,name}];f.onchange();};
  pick("application/pdf","list.pdf");assert(!x.find("From this device: list.pdf"));pick("image/svg+xml","a.svg");assert(!x.find("From this device: a.svg"));pick("image/avif","liner.avif");assert(x.find("From this device: liner.avif"));
+}]);
+tests.push(["lip combo: products first, one price, she approves the look and the pictures, then it joins by itself",async()=>{
+ const {x}=bgHarness(),c=x.context;c.walCall=async()=>({ok:true,on:true,prices:{...priceList,picture_markup:1.5,video_markup:1.5}});c.Date=class extends Date{static now(){return (c.__t=(c.__t||1e12)+1000);}};
+ x.tap("I have an idea");x.input("ccSeed","A lip combo by my window");x.tap("Review my idea");x.tap("Plan a short video");x.tap("Plan multiple shots");await x.tap("Plan my shots");
+ assert(x.find("How your lip combo plays"));assert(!x.node("ccShot0"));await x.tap("Find my saved pictures");assert(x.find("Up to 200 credits"));assert(!x.find("Already have pictures for some shots? Reuse them here."));
+ for(const k of ["liner","color","gloss"])x.change("ccRef"+k,productId);
+ const sent=[];let step=0;const pics=[{job_id:"p1",label:"Bare lips",url:"https://p/1",fixed:false}];
+ c.fetch=async(url,o)=>{const a=JSON.parse(o.body);sent.push(a);return{json:async()=>({director_capability:{ok:true,open:true},director_quote:{ok:true,open:true,run_id:"r1",max:200,picture_count:8,clip_count:4,recipe:"combo"},director_approve:{ok:true,balance:0},director_answer:{ok:true,status:"paid"},director_fix:{ok:true},director_clips:{ok:true,clips:{}},director_joined:{ok:true},
+  director_next:a.action==="director_next"&&[{ok:true,status:"approve",gate:"look",pictures:pics,fixes_left:2,open:true},{ok:true,status:"approve",gate:"pictures",pictures:pics,fixes_left:2,open:true},{ok:true,status:"done",charged:182,video_id:"v"}][step++]})[a.action]};};
+ let joins=0;c.__join=()=>{joins++;return joins===1?Promise.reject(Error("Keep this page open and in front while it joins.")):Promise.resolve({blob:{type:"video/mp4"},ext:"mp4"});};c.lcJoin=c.__join;c.EP_BUCKET="my-videos";c.sb.storage={from:()=>({remove:async()=>({}),upload:async()=>({})})};
+ const from=c.sb.from;c.sb.from=t=>t==="video_plans"?{select(){return this},eq(){return this},limit:async()=>({data:[]}),insert:async v=>{c.__plan=v;return{};}}:from(t);
+ await x.tap("Get my final total");const q=sent.find(a=>a.action==="director_quote");assert.equal(q.recipe,"combo");assert.equal(q.sound,"silent");assert.equal(q.refs.liner.id,productId);assert(x.find("8 pictures, then 4 short clips joined into one video of about 16 seconds."));
+ await x.tap("Approve up to 200 credits");assert(x.find("Do you like this lip look?"));assert(x.find("Stop here and pay only for this picture"));
+ await x.tap("Yes, make the rest");assert.equal(sent.find(a=>a.action==="director_answer").gate,"look");assert(x.find("Check your pictures"));assert(!sent.some(a=>a.action==="director_clips"));
+ await x.tap("Film these");assert(x.find("Your clips are ready"));assert(!c.__plan);await x.tap("Join my clips");assert(x.find("Your lip combo is saved"));assert.equal(joins,2);assert.equal(c.__plan.video_path,"a/reels/combo-r1.mp4");assert.equal(sent.filter(a=>a.action==="director_approve").length,1);assert(sent.some(a=>a.action==="director_joined"));
 }]);
 (async()=>{for(const [name,fn] of tests)await test(name,fn);console.log(passed+" Create Content checks passed");})().catch(e=>{console.error(e);process.exitCode=1});
