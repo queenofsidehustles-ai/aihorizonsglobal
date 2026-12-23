@@ -40,7 +40,7 @@ with sync_playwright() as pw:
         x=P(b,ph,db(),ls={'dc_guide_off':'1'}); p=x.p; x.ev(FAKEPIC); x.ev("location.hash='#products'"); p.wait_for_timeout(700); ok(tag+'the door starts with the product','Start with my product' in p.inner_text('[data-pane=products]')); p.click('#ugcDoor'); p.wait_for_selector('#sbBox .sb-step'); p.wait_for_timeout(700)
         tx=p.inner_text('#sbBox'); ok(tag+'asks what she sells first, no blank brief','1. What are you selling?' in tx and '2. What kind' not in tx and not p.locator('#sbBox textarea').count(),tx[:300])
         p.locator('#sbBox .chip',has_text='Cherry lip gloss').click(); p.wait_for_timeout(500)
-        x.ev('ugc.advancedRequested=ugc.openMore=true;sbDraw();0'); ok(tag+'it guesses lips from the name',p.get_attribute('#sbBox [data-what=lips]','aria-pressed')=='true'); p.locator('#pvAdvanced .sb-wopt',has_text='without talking').click(); p.wait_for_timeout(300); ok(tag+'one tap shows Lip Combo','Lip Combo' in p.inner_text('#sbBox'))
+        x.ev('ugc.advancedRequested=ugc.openMore=true;sbDraw();0'); ok(tag+'it guesses lips from the name',p.get_attribute('#sbBox [data-what=lips]','aria-pressed')=='true'); p.locator('#pvAdvanced .sb-wopt',has_text='Choose a ready-made scene').click(); p.wait_for_timeout(300); ok(tag+'one tap shows Lip Combo','Lip Combo' in p.inner_text('#sbBox'))
         ok(tag+'no sideways scroll',x.ev('document.documentElement.scrollWidth<=innerWidth+1')); p.screenshot(path=f'/tmp/ugc-{tag.strip()}.png',full_page=True)
         # ---- one tap: the product comes along
         p.locator('#sbBox .sb-wopt',has_text='Lip Combo').click(); p.wait_for_selector('.rd-prod',timeout=15000); p.wait_for_timeout(700)
