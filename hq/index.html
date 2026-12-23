@@ -1990,7 +1990,7 @@ const IS_LIVE = /^(www\.)?(aihorizonsglobal|mydreamcaststudio)\.com$/.test(locat
 const SB_URL = IS_LIVE ? "https://npomhoaxigydsxgqziwd.supabase.co" : "https://bmxlqgnutzwjaphqxrak.supabase.co";
 const SB_KEY = IS_LIVE ? "sb_publishable_qoQhZYkspqzNy1ZdY3WDgQ_4KnWQbnk" : "sb_publishable_dcFnE6mDf0hv-jn7qk0IYA_aaBHUH72";
 if(!IS_LIVE){ const t=document.createElement("div"); t.textContent="TEST SITE · pictures and clips use real credits"; t.style.cssText="position:fixed;left:0;right:0;bottom:0;z-index:99999;background:#ff7a00;color:#000;font:700 13px/1.6 sans-serif;text-align:center;pointer-events:none"; document.body.append(t); document.title="TEST · "+document.title;
-  { const c=document.createElement("style"); c.textContent="body{--barH:30px}body.dc{--barH:106px;padding-bottom:98px}body.dc .dcbar{bottom:21px;padding-bottom:6px}#dmFab,#dmPanel{margin-bottom:21px}"; document.head.append(c); } // the banner sits under the buttons, not on them
+  { const c=document.createElement("style"); c.textContent="body{--barH:30px;--home-test-offset:21px}body.dc{--barH:106px;padding-bottom:98px}body.dc .dcbar{bottom:21px;padding-bottom:6px}#dmFab,#dmPanel{margin-bottom:21px}"; document.head.append(c); } // the banner sits under the buttons, not on them
   const tv=document.createElement("script"); tv.src="test-video.js?v=1"; document.head.append(tv); // iPhones can't play this host's videos without it
   const gb=document.getElementById("googleBtn"); if(gb){ const n=gb.nextElementSibling; gb.hidden=true; gb.style.display="none"; if(n) n.textContent="Test site: sign in with your email and password below."; } } // Google sign-in only knows the live site
 const sb = supabase.createClient(SB_URL, SB_KEY);
@@ -7735,6 +7735,16 @@ html.dk .sheetLinks small{color:#e4d5e2}
 #studioSheet #dcTop{display:flex}
 #studioSheet .sheetLinks>*:hover{border-color:#c33a88}
 @media(max-width:420px){.sheetLinks>*{padding:10px;font-size:14px}}
+/* Keep the published profile and help panel available below Home, rather than removing it. */
+@media(min-width:981px){
+ body.only-dc:has(#app:not([hidden]) [data-pane=home]:not([hidden])) .shell{grid-template-columns:200px minmax(0,1fr);gap:24px}
+ body.only-dc:has(#app:not([hidden]) [data-pane=home]:not([hidden])) .side{grid-column:2;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+}
+@media(max-width:900px){
+ body.only-dc:has(#app:not([hidden]) [data-pane=home]:not([hidden])){padding-bottom:calc(104px + var(--home-test-offset,0px) + env(safe-area-inset-bottom,0px));--barH:calc(84px + var(--home-test-offset,0px))}
+ body.only-dc:has(#app:not([hidden]) [data-pane=home]:not([hidden])) #dcBar{display:flex;position:fixed;inset:auto 0 var(--home-test-offset,0px);z-index:50;background:#201126;padding:6px 2px calc(6px + env(safe-area-inset-bottom,0px))}
+ body.only-dc:has(#app:not([hidden]) [data-pane=home]:not([hidden])) .rail{display:none}
+}
 </style>
 <script>
 function dcBarOn(){
