@@ -33,13 +33,16 @@ ctx.fetch = async (_url, options) => {
   data.set([255, 216, 255]);
   return new Response(data);
 };
-for (const bad of ["https://example.org/p", "http://files.oaiusercontent.com/p", "https://files.oaiusercontent.com:8443/p", "https://127.0.0.1/p", "not a url"]) {
+for (const bad of ["https://evil.blob.core.windows.net/p", "https://oaisdmntpreastus2.blob.core.windows.net.evil.com/p", "https://example.org/p", "http://files.oaiusercontent.com/p", "https://files.oaiusercontent.com:8443/p", "https://127.0.0.1/p", "not a url"]) {
   assert.equal(await grabPicture({ download_url: bad }), null, bad);
 }
 assert.equal(calls, 0);
 const file = { download_url: "https://files.oaiusercontent.com/photo" };
 assert.equal(await grabPicture(file, 1000), null);
 assert.equal((await grabPicture(file)).type, "image/jpeg");
+for (const h of ["oaisdmntpreastus2", "oaisdmntpreastus3", "oaisdmntprcentralus"]) {
+  assert.ok(await grabPicture({ download_url: `https://${h}.blob.core.windows.net/p` }), h);
+}
 ctx.fetch = async () => new Response(new Uint8Array(2048)); // not an image
 assert.equal(await grabPicture(file), null);
 

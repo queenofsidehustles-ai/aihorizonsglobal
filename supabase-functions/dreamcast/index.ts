@@ -443,7 +443,9 @@ async function grabPicture(f: { download_url?: string } | undefined, limit = 25 
   const trusted = ["files.oaiusercontent.com", "files.openai.com", "chatgpt.com",
     ...(Deno.env.get("DREAMCAST_FILE_HOSTS") || "").split(",").map(x => x.trim().toLowerCase())];
   // ChatGPT serves pictures from many hosts under oaiusercontent.com (for example sdmntprwestus.oaiusercontent.com).
-  const okHost = trusted.includes(u.hostname) || u.hostname.endsWith(".oaiusercontent.com");
+  // Since Dec 24 2026 it also hands out OpenAI's own Azure storage hosts (for example oaisdmntpreastus2.blob.core.windows.net).
+  const okHost = trusted.includes(u.hostname) || u.hostname.endsWith(".oaiusercontent.com") ||
+    /^oaisdmnt[a-z0-9]{1,16}\.blob\.core\.windows\.net$/.test(u.hostname);
   if (u.protocol !== "https:" || u.port || u.username || u.password || !okHost) return why("host not allowed: " + u.hostname);
   try {
     const r = await fetch(u, { redirect: "error", signal: AbortSignal.timeout(20000) });
