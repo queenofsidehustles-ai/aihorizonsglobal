@@ -7014,7 +7014,8 @@ async function pvShowJob(d,r,slot,body,say,active,allowStart=true){
   };
   // Web Locks serializes tabs of this same origin; the independent journal survives a closed tab.
   if(!navigator.locks)return work();
-  return navigator.locks.request(key,{ifAvailable:true},lock=>lock?work():(say("This part is being checked in another tab. No new charge."),null));
+  // Safari (every iPhone) refuses a lock name over 1,024 characters, and this key holds the whole script, so the lock gets a short name (Dec 24 2026).
+  return navigator.locks.request("dc-paid-slot:"+slot+":"+pvMark(key),{ifAvailable:true},lock=>lock?work():(say("This part is being checked in another tab. No new charge."),null));
 }
 // ---- The picture check: every new picture is compared with her own product photo before she's asked to film it. ----
 // The server does the looking and decides on the one free remake. If the check can't run, she still compares it herself.

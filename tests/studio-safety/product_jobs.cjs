@@ -1,11 +1,11 @@
 /* No network or credits. Exercise the actual Product Video recovery functions in separate tab contexts. */
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const h=fs.readFileSync(require('node:path').join(__dirname,'../../hq/index.html'),'utf8');
-const source=h.slice(h.indexOf('function pvJournalKey('),h.indexOf('function pvShowControls('));
+const source=h.match(/^const pvMark=.*$/m)[0]+'\n'+h.slice(h.indexOf('function pvJournalKey('),h.indexOf('function pvShowControls('));
 const restore=h.slice(h.indexOf('async function refreshDraftPictures('),h.indexOf('function copyProductIntent('));
 const storage=new Map(),locks=new Set(),starts=[],checks=[],slots=new Map();
 let seq=0, failWrite=false, failRead=false, status={status:'done',url:'fake',shoot_id:'saved'}, wait=async()=>({url:'fake',shoot_id:'saved'}), start=async()=>({ok:true}), messages=[];
-const navigator={locks:{async request(k,o,fn){if(locks.has(k))return fn(null);locks.add(k);try{return await fn({name:k});}finally{locks.delete(k);}}}};
+const navigator={locks:{async request(k,o,fn){if(k.length>1024||k[0]==='-')throw Error('Safari refuses this lock name');if(locks.has(k))return fn(null);locks.add(k);try{return await fn({name:k});}finally{locks.delete(k);}}}};
 const localStorage={getItem:k=>{if(failRead)throw Error('disabled');return storage.get(k)??null;},setItem(k,v){if(failWrite)throw Error('quota');storage.set(k,v)}};
 const slotKey=(r,s)=>JSON.stringify([r.signature,s]);
 const tab=()=>{const x={navigator,localStorage,Date,pvCloud:{get:()=>({ready:true,revision:1})},pvAccountIds:()=>({product_id:'p',character_id:'s'}),pvCloudStatus(){},pvCloudSlot:(d,r,s)=>slots.get(slotKey(r,s)),pvCloudSet:(d,r,s,j)=>slots.set(slotKey(r,s),{job_id:j.id,state:j.state==="done"?"done":j.state==="retry"?"retry":"reserved",shoot_id:j.shoot_id}),mkId:()=>String(++seq),draftKey:()=> 'member-product-star',saveProductDraft(){},mkCall:async b=>{if(b.action==='start'){starts.push(b);return start(b);}checks.push(b);return status;},mkWait:(...a)=>wait(...a)};vm.createContext(x);vm.runInContext(source,x);return x};
