@@ -106,6 +106,8 @@ const TALK = {
 const spokenWords = (s: string) => String(s || "").trim().split(/\s+/).filter(Boolean).length;
 const speechKey = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 const sentence = (s: string) => s.trim().replace(/[.!?]?$/, m => m || ".");
+// "Tap the link below." belongs in the last clip only. In an earlier one it asks before she has said what the product is (Dec 24 2026).
+const asksToBuy = (s: string) => /^(?:(?:so|now|just|then|and|go|ahead|please)[, ]+)*(?:tap|click|swipe|shop|order|buy|(?:get|grab) yours|add (?:it|this|yours) to)\b|\blink (?:is )?(?:below|here|in (?:my |the |our )?bio)\b/i.test(s.trim());
 function fitProductSpeech(kind: "one" | "show" | "pieces", rawHooks: unknown, rawCta: unknown, lines: string[]) {
   const hooks = (Array.isArray(rawHooks) ? rawHooks : []).map(h => String(h || "").trim()).filter(h => h && spokenWords(h) <= 6 && h.length <= 100).slice(0, 3);
   // A natural opening of 7 or 8 words is better than the same stock line every time.
@@ -128,14 +130,16 @@ function fitProductSpeech(kind: "one" | "show" | "pieces", rawHooks: unknown, ra
     }
     const parts = raw.split(/(?<=[.!?])\s+/);
     const keep: string[] = [];
-    let used = 0;
+    let used = 0, early = "";
     for (const part of parts) {
       const clean = part.trim();
       if (!clean || speechKey(clean) === speechKey(cta) || hooks.some(h => speechKey(h) === speechKey(clean))) continue;
       const n = spokenWords(clean);
       if (used + n > counts[i]) continue;
+      if (kind === "pieces" && asksToBuy(clean)) { early ||= sentence(clean); continue; }
       keep.push(sentence(clean)); used += n;
     }
+    if (!keep.length && early) keep.push(early); // nothing else to say here: better than no script
     if (!keep.length) return null; // Ask for a new plan rather than present a broken or empty script.
     result.push([...keep, ...(last ? [cta] : [])].join(" "));
   }
@@ -288,7 +292,7 @@ Write, in this order:
 - "voice": "accent" (${o.accent ? `"${o.accent}"` : "a natural accent that fits the creator and audience, or \"\""}), "tone" (like warm and friendly), "pace" (like relaxed, conversational), "emotion" (like excited but genuine).
 - "clips": ${K.plan} For each clip:
   - "purpose": hook, benefits, cta or full.
-  - "line": the EXACT words ${who} says, ${o.modern ? (kind === "pieces" ? "clip 1 at most 10 words AFTER the hook; clip 2 at most 16 words; clip 3 only the short call to action" : "18 to 22 words INCLUDING the final call to action but EXCLUDING the hook. The complete opening + line must be at most 28 words") : K.words}.${kind !== "pieces" ? " Do not repeat the hook at the start; it is added before this line." : " For clip 1, do not repeat the hook; it is added before the line."} The LAST words of the last clip are the call to action.
+  - "line": the EXACT words ${who} says, ${o.modern ? (kind === "pieces" ? "clip 1 at most 10 words AFTER the hook; clip 2 at most 16 words; clip 3 only the short call to action" : "18 to 22 words INCLUDING the final call to action but EXCLUDING the hook. The complete opening + line must be at most 28 words") : K.words}.${kind !== "pieces" ? " Do not repeat the hook at the start; it is added before this line." : " For clip 1, do not repeat the hook; it is added before the line. Only clip 3 may ask viewers to tap, shop, order or use a link."} The LAST words of the last clip are the call to action.
   - "beats": the action timeline matched to the words, using these times: ${K.beats}. ${o.modern ? "Each beat describes only the physical action, never quotes or repeats any dialogue. Keep movements simple and synchronized to the complete spoken script." : `Each beat says what ${who} says in that moment and what ${who} does`} (eye contact, a small nod, lifting the product a little toward the camera, a smile). No camera moves.
 ${kind === "show" ? `- "shows": exactly 2 silent product close-ups that play over the voice, in the same place and light. For each: "title" (2 to 4 words), "picture" (one still, under 300 characters: an extreme close-up of ${o.wear ? "the outfit on the character: the fabric and one detail" : "the product being used by the character's own hands on themselves or on a surface"}, only the part of the body it needs, never a mirror), "action" (what moves in 4 seconds, one sentence starting with "The person", under 200 characters). Number 1 is the product going on or being used. Number 2 is the finished look or the texture, the prettiest moment.` : ""}
 ${o.words ? '- "caption": a post caption under 220 characters, warm and honest, ending with the call to action.\n- "hashtags": 5 to 8 hashtags, including #ad and #AIgenerated.' : '- "caption": "" and "hashtags": [].'}
