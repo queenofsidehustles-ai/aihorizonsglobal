@@ -16,6 +16,10 @@ def seed():
       story_series=[dict(id='s1',status='written',choices={'genre':['Drama']},idea=None,title='Recovery test',logline='l',story='Once.',cast_list=cast,episodes=[dict(n=1,title='One',hook='h',cliffhanger='c'),dict(n=2,title='Two',hook='h',cliffhanger='c'),dict(n=3,title='Three',hook='h',cliffhanger='c')],film_tool='Film here',picture_engine='budget',updated_at='2026-12-10T00:00:00Z')],
       story_scenes=sc, story_jobs=[], make_jobs=[dict(id='jb',user_id='u1',character_id='c2',mode='try_on',status='done',changes=None,source_path=None,result_path='r/jb',created_at='2026-12-12T00:00:00Z')],
       shoot_list=[dict(id='sh1',user_id='u1',title='Coffee shop',category='x',character_id='c9',picture_path='pp',video_path=None,scene='s',created_at='2026-12-12T00:00:00Z')], story_sets=[])
+def jsonb(v):
+    # The real account gives a saved draft back with its parts in another order (short names first, then a to z). A test that keeps the order hides bugs.
+    if isinstance(v,dict): return {k:jsonb(v[k]) for k in sorted(v,key=lambda k:(len(k),k))}
+    return [jsonb(x) for x in v] if isinstance(v,list) else v
 res=[]
 import atexit
 @atexit.register
@@ -53,7 +57,7 @@ class P:
                     else:
                         s.pv_drafts[k]={'revision':(d or {}).get('revision',0)+1,'state':b['state']}
                         o={'ok':True,'revision':s.pv_drafts[k]['revision']}
-                else: o={'ok':True,'draft':d,'slots':getattr(s,'pv_slots',[])}
+                else: o={'ok':True,'draft':d and dict(d,state=jsonb(d['state'])),'slots':getattr(s,'pv_slots',[])}
             if a=='start' or a=='film': o={'ok':True,'job_id':b.get('job_id','j'),'task_id':'t','now':{'status':'done'}} if 'story' in f else {'ok':True,'job_id':b.get('job_id','j'),'id':'w1'}
             if a in('check','film_check'): o={'status':'done','url':'data:image/png;base64,iVBORw0KGgo=','shoot_id':'sh1','job_id':b.get('job_id')}
             if a=='import_status': o={'ok':True,'import_version':2,'environment':'test'}

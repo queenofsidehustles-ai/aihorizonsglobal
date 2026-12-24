@@ -6279,7 +6279,10 @@ async function pvAccountCall(d,more={}){
 }
 async function pvAccountList(){try{const x=await pvAccountCall(null,{list:true});return x?.ok?x.drafts||[]:[];}catch{return [];}}
 function pvCloudStatus(d){const c=pvCloud.get(d);const e=$("draftStatus");if(d===ugc&&e)e.textContent=c?.theirs?"Choose which copy to keep.":c?.error?"Account draft needs attention. Reload it before paying.":c?.ready?"Draft saved to your account when connected.":"Loading your account draft…";}
-function pvSlotKey(r,slot){return JSON.stringify([r.signature,slot]);}
+// A paid part is found by what it was made from, never by the order its details are written in. The account gives a draft back with its parts in
+// another order, so after a reload her paid clips weren't recognized and she was offered the full price again (Dec 24 2026).
+function pvSame(signature){try{return pvCanon(JSON.parse(signature));}catch{return String(signature);}}
+function pvSlotKey(r,slot){return JSON.stringify([pvSame(r.signature),slot]);}
 // What the account and this device last agreed on. Anything different on the device after that is an edit the account hasn't got yet, so an
 // older account copy must not replace it (Dec 23 2026: a script edit was lost when she switched products and came back quickly).
 const pvMark=t=>{let h=5381;for(let i=0;i<t.length;i++)h=((h*33)^t.charCodeAt(i))>>>0;return t.length+":"+h;};
@@ -6324,7 +6327,7 @@ async function pvAccountLoad(d){
     await pvLeaving.get(d.key);if(pvCloud.get(d)!==c)return;
     const x=await pvAccountCall(d);if(!x?.ok||pvCloud.get(d)!==c)throw Error("load");
     c.revision=x.draft?.revision||0;
-    for(const j of x.slots||[])c.slots.set(JSON.stringify([j.signature,j.slot]),j);
+    for(const j of x.slots||[])c.slots.set(pvSlotKey(j,j.slot),j);
     if(x.draft?.state){
       if(x.draft.state.photo===d.photo){
         const keep=pvCompare(d,x.draft);
@@ -6343,7 +6346,7 @@ async function pvAccountRefreshSlots(d){
   try{
     const x=await pvAccountCall(d);if(!x?.ok)throw Error("load");
     if((x.draft?.revision||0)!==c.revision)throw Error("conflict");
-    c.slots.clear();for(const j of x.slots||[])c.slots.set(JSON.stringify([j.signature,j.slot]),j);
+    c.slots.clear();for(const j of x.slots||[])c.slots.set(pvSlotKey(j,j.slot),j);
     return true;
   }catch(e){c.error=e?.message||"load";pvCloudStatus(d);return false;}
 }
@@ -6934,7 +6937,7 @@ function pvShowQuote(parts, prices){
 const pvPicPart=d=>pvWorn(d)?"hd":0;
 function pvPriceNote(q){return q.fixed?"This is the whole price for these parts. If a picture doesn't match your product, one remake is free.":"Up to "+q.max+" credits may be held for these parts. Unused credits come back.";}
 const pvShowActive=new Set();
-function pvShowSignature(d,take){return JSON.stringify([d.pid,d.hero?.shoot_id,take,d.plan.place,d.plan.shows,d.wear,d.brand]);}
+function pvShowSignature(d,take){return pvCanon([d.pid,d.hero?.shoot_id,take,d.plan.place,d.plan.shows,d.wear,d.brand]);}
 const pvShowKind=d=>d.plan?.talk==="one"||d.plan?.talk==="pieces"?d.plan.talk:"show";
 function pvShowParts(d,r){const k=pvShowKind(d);return (k==="show"?[0,1]:[]).filter(i=>!d.shows?.[i]&&!r.jobs["picture"+i]).map(()=>pvPicPart(d)).concat({one:[15],pieces:["veo","veo","veo"],show:[15,5,5]}[k].filter((_,i)=>!r.jobs["clip"+i]));}
 // Separate per-slot journal: a stale draft save in another tab cannot erase a paid job.
@@ -7278,7 +7281,7 @@ function pvSilentDraw(box,d){
   w.append(el("h3",null,worn?"Create your try-on reel":"Create your product reel"));
   if(d.whole){w.append(el("p","tiny","Your earlier multi-shot video is saved or still being made. Check My creations before starting a new reel."));productNext(w);return;}
   if(!star?.sheet_path||!item?.image_path){w.append(el("p","tiny","Choose an avatar and a product photo first."));return;}
-  const specs=pvSilentSpecs(d),signature=JSON.stringify(["silent-reel-v2",d.begun||0,d.pid,d.photo,P.place,specs,d.brand]);
+  const specs=pvSilentSpecs(d),signature=pvCanon(["silent-reel-v2",d.begun||0,d.pid,d.photo,P.place,specs,d.brand]);
   if(d.showRun?.signature!==signature){
     if(pvPaidPending(d)){w.append(el("p","tiny","Check your existing paid work before replacing this plan."));return;}
     d.showRun={signature,jobs:{}};d.checks=null;d.shows=[null,null];d.done=false;d.silentWords=null;d.silentSaved=null;saveProductDraft(d);

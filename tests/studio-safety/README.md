@@ -44,3 +44,4 @@ Needs Python, Playwright and Chrome at /usr/bin/google-chrome. Set SITE to test 
 - `safari_sound.py`: talking clips with a sound encoder that copies Safari's wrong label, checked in the saved file second by second, then damaged sound that must be refused.
 - `podcast_retry.py`: Podcast Reel takes are never paid for twice: a join that fails, a refresh, a page closed while filming, no connection, one failed take.
 - `trim_talk.py`: the three-clip Product Video leaves out the quiet before and after her words and the flash at the end of a clip. Her words are never cut, and every other video joins as before.
+- `product_reopen.py`: paid Product Video clips are never charged twice after a refresh or on another device. The pretend account in `t.py` now gives drafts back in another order, as the real one does.
