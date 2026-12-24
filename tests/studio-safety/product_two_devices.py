@@ -20,7 +20,7 @@ P.rt=route
 with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=os.environ.get('CHROME','/usr/bin/google-chrome'))
     for phone in (False,True):
-        for case in ('keep mine','use theirs','while typing','still being made','answer lost','same change'):
+        for case in ('keep mine','use theirs','while typing','still being made','answer lost','same change','legacy history'):
             db=seed();db['my_products']=[dict(id=str(i),title=t,image_path='photo',created_at='2026-12-17') for i,t in enumerate(['Black bodysuit','Hair spray'])]
             x=P(browser,phone,db,ls={'dc_guide_off':'1'});p=x.p;p.set_default_timeout(9000);x.pv_slots=[]
             def click(label): p.locator('#sbBox button',has_text=label).first.click()
@@ -40,6 +40,7 @@ with sync_playwright() as pw:
                 if case=='answer lost': assert acct()['state']['plan']['hero']=='My edit here';p.evaluate("ugc.plan.hero='My later edit';saveProductDraft()")
                 elif case=='same change': other('My edit here')
                 else: other('Edited on my phone')
+                if case=='legacy history': p.evaluate("localStorage.removeItem(ugc.key+':agreed');localStorage.removeItem(ugc.key+':sent')")
                 if case=='still being made': x.pv_slots[1]['state']='reserved'
                 x.mode='';p.reload();p.wait_for_timeout(500);p.evaluate("location.hash='#products'");p.click('#ugcDoor');p.locator('#pvResume').click()
             if case in ('answer lost','same change'):

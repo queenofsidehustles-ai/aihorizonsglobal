@@ -4843,8 +4843,11 @@ async function lcMp4(W,H){
 // parts: [{v,from,dur,draw}] for clips, [{dur,draw(p)}] for a still. sound: an AudioBuffer, or null for a silent film. Returns null where a browser can't do it.
 async function dcFilm(W,H,parts,sound,wait){
   if(typeof HTMLVideoElement==="undefined"||!HTMLVideoElement.prototype.requestVideoFrameCallback)return null;
-  const aac=sound?await dcAac(sound):null;if(sound&&!aac)return null;
-  const film=await lcMp4(W,H);if(!film)return null;
+  // Encoder setup and AAC flushing count against the caller's deadline too. Close a late video encoder before it can be used.
+  const aac=sound?await wait(dcAac(sound,wait)):null;if(sound&&!aac)return null;
+  const setup=lcMp4(W,H);let film;
+  try{film=await wait(setup);}catch(e){setup.then(f=>f?.close()).catch(()=>{});throw e;}
+  if(!film)return null;
   const cv=document.createElement("canvas");cv.width=W;cv.height=H;const ctx=cv.getContext("2d",{alpha:false});let start=0,stop=false;
   try{
     for(const p of parts){
@@ -4855,7 +4858,7 @@ async function dcFilm(W,H,parts,sound,wait){
       await wait(new Promise((ok,no)=>{
         let last=0,rate=1,over=false,ending=false,dog;const off=()=>over||stop,done=e=>{if(over)return;over=true;clearTimeout(dog);if(stop)return;v.onended=null;v.pause();v.playbackRate=1;e?no(e):ok();},feed=()=>{clearTimeout(dog);dog=setTimeout(()=>done(Error("A clip stopped playing. Try again, it's free.")),8000);};
         const run=()=>{const q=v.play();if(q&&q.catch)q.catch(e=>{if(!over&&e.name!=="AbortError")done(e);});};
-        const fill=async to=>{while(last+1/30<to-.004){await seek(p.from+last+1/30);if(off())return;feed();last+=1/30;p.draw(ctx,last/p.dur);film.frame(cv,start+last);await film.room();}};
+        const fill=async to=>{while(!off()&&last+1/30<to-.004){await seek(p.from+last+1/30);if(off())return;feed();last+=1/30;p.draw(ctx,last/p.dur);film.frame(cv,start+last);await film.room();}};
         // The clip is over. If its last moments never arrived, they are fetched too, so the film is never cut short or frozen at the end.
         const end=async()=>{if(off()||ending)return;ending=true;try{v.pause();if(p.dur-last>.1)await fill(p.dur);done();}catch(e){done(e);}};
         const step=async(_,m)=>{if(off()||ending)return;feed();try{
@@ -4886,18 +4889,19 @@ async function vdWhole(blob,total){
   }finally{v.removeAttribute("src");v.load();URL.revokeObjectURL(u);}
 }
 // The film's sound as AAC, made by the browser's own encoder.
-async function dcAac(buf){
+async function dcAac(buf,wait=p=>p){
   if(typeof AudioEncoder!=="function"||typeof AudioData!=="function")return null;
   const rate=buf.sampleRate,channels=buf.numberOfChannels,config={codec:"mp4a.40.2",sampleRate:rate,numberOfChannels:channels,bitrate:160000,aac:{format:"aac"}};
+  let enc;
   try{
-    if(!(await AudioEncoder.isConfigSupported(config)).supported)return null;
-    const list=[];let asc=null,broke=null;const enc=new AudioEncoder({output:(k,m)=>{const d=new Uint8Array(k.byteLength);k.copyTo(d);const c=m?.decoderConfig?.description;if(c&&!asc)asc=ArrayBuffer.isView(c)?new Uint8Array(c.buffer,c.byteOffset,c.byteLength).slice():new Uint8Array(c).slice();list.push(d);},error:e=>{broke=e;}});
+    if(!(await wait(AudioEncoder.isConfigSupported(config))).supported)return null;
+    const list=[];let asc=null,broke=null;enc=new AudioEncoder({output:(k,m)=>{const d=new Uint8Array(k.byteLength);k.copyTo(d);const c=m?.decoderConfig?.description;if(c&&!asc)asc=ArrayBuffer.isView(c)?new Uint8Array(c.buffer,c.byteOffset,c.byteLength).slice():new Uint8Array(c).slice();list.push(d);},error:e=>{broke=e;}});
     enc.configure(config);const N=4096;
     for(let i=0;i<buf.length;i+=N){const n=Math.min(N,buf.length-i),d=new Float32Array(n*channels);for(let c=0;c<channels;c++)d.set(buf.getChannelData(c).subarray(i,i+n),c*n);const a=new AudioData({format:"f32-planar",sampleRate:rate,numberOfFrames:n,numberOfChannels:channels,timestamp:Math.round(i/rate*1e6),data:d});enc.encode(a);a.close();}
-    await enc.flush();enc.close();if(broke||!list.length)return null;
+    await wait(enc.flush());if(broke||!list.length)return null;
     if(!asc){const f=[96000,88200,64000,48000,44100,32000,24000,22050,16000].indexOf(rate);if(f<0)return null;asc=new Uint8Array([16|(f>>1),((f&1)<<7)|(channels<<3)]);}
     return {list,asc,rate,channels};
-  }catch{return null;}
+  }catch{return null;}finally{try{if(enc&&enc.state!=="closed")enc.close();}catch{}}
 }
 // Called inside her tap: players started by a tap are allowed to play sound a little later, after the clips have downloaded.
 function vdTapPlayers(n){ return Array.from({length:n},()=>{ const v=document.createElement("video"); v.playsInline=true; try{ v.load(); const p=v.play(); if(p&&p.catch) p.catch(()=>{}); }catch(e){} return v; }); }
@@ -6194,7 +6198,7 @@ function readDraft(pid){
   try{ return JSON.parse(localStorage.getItem(draftKey(pid))); }catch{ return null; }
 }
 // The account is authoritative. The device copy is a cache and a recovery aid for older jobs.
-const pvCloud=new WeakMap();
+const pvCloud=new WeakMap(),pvRestored=new WeakSet(); // a saved device copy, not the empty draft of a new visitor
 function pvAccountIds(d){try{const [,user,character,product]=JSON.parse(d.key);return user===me?.id&&character&&product?{product_id:product,character_id:character}:null;}catch{return null;}}
 function pvDraftJSON(d){return JSON.stringify(d,(k,v)=>["url","busy","adding","key","owner","editing"].includes(k)?undefined:v);}
 async function pvAccountCall(d,more={}){
@@ -6216,14 +6220,19 @@ const pvNote=(d,k,v)=>{try{localStorage.setItem(d.key+":"+k,JSON.stringify(v));}
 function pvAgreed(d,revision,raw){pvNote(d,"agreed",{revision,mark:pvMark(pvCanon(JSON.parse(raw)))});}
 // Which copy is right? "account": nothing unsent here. "mine": only this device changed it. "ask": both changed, so she decides and neither is lost.
 function pvCompare(d,draft){
-  const a=pvNoted(d,"agreed"),mine=pvDraftMark(d);if(!a||a.mark===mine)return "account";
+  const a=pvNoted(d,"agreed"),mine=pvDraftMark(d),theirs=pvMark(pvCanon(draft.state));
+  if(theirs===mine)return "account";
+  // Old drafts and interrupted first saves may have no sync history. A real device copy must not be discarded just because the history is missing.
+  if(!a||typeof a.mark!=="string"||!Number.isInteger(a.revision))return (pvRestored.has(d)||d.plan||d.vision||d.brief||d.hero||d.shows?.length)?"ask":"account";
+  if(a.mark===mine)return "account";
   if(a.revision===draft.revision)return "mine";
-  const theirs=pvMark(pvCanon(draft.state));if(theirs===mine)return "account";
   return pvNoted(d,"sent")===theirs?"mine":"ask"; // this device's own save arrived, only the answer got lost
 }
 function pvTake(d,c,draft){
   const identity={key:d.key,owner:d.owner,pid:d.pid,photo:d.photo,pname:d.pname};
-  Object.assign(d,newProductDraft(),draft.state,identity);c.revision=draft.revision;c.last=pvDraftJSON(d);pvAgreed(d,c.revision,c.last);
+  Object.assign(d,newProductDraft(),draft.state,identity);c.revision=draft.revision;c.last=pvDraftJSON(d);
+  // Keep the device snapshot and its agreement in sync even if she closes the page before the next screen redraw.
+  try{localStorage.setItem(d.key,c.last);pvAgreed(d,c.revision,c.last);}catch{}
 }
 // Her answer when both copies changed. Paid pictures and videos are kept on the account by themselves, whichever copy she picks.
 async function pvChoose(d,mine){
@@ -6322,7 +6331,7 @@ function ugcPick(p){
   ugc=newProductDraft(); ugc.purpose=purpose||"";
   if(!p) return;
   const saved=readDraft(p.id);
-  if(saved?.pid===p.id && saved.photo===p.image_path) Object.assign(ugc,saved);
+  if(saved?.pid===p.id && saved.photo===p.image_path){Object.assign(ugc,saved);pvRestored.add(ugc);}
   else {
     ugc.wear=prodWears(p);
     ugc.what=ugcGuess(p.title,ugc.wear);
@@ -6581,7 +6590,7 @@ function ugcDraw(box){
     if(c?.theirs){
       const both=el("div","pv-summary");both.id="pvBoth";
       const pick=(t,cls,mine)=>{const b=el("button",cls,t);b.type="button";b.onclick=()=>pvChoose(ugc,mine);both.append(b);};
-      both.append(el("b",null,"You changed this project on two devices."),el("p","tiny","Which one do you want to keep? Pictures and videos you paid for stay saved either way."));
+      both.append(el("b",null,"Your device and account have different saved copies."),el("p","tiny","Which one do you want to keep? Pictures and videos you paid for stay saved either way."));
       pick("Keep the changes on this device","btn",true);pick("Use the other device's copy","btn ghost",false);box.append(both);return;
     }
     if(!c?.ready||c.error){
