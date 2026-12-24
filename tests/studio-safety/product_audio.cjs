@@ -7,6 +7,7 @@ async function run({requireSound=true,quiet=false,broken=false}={}){
   const ac={resume:async()=>{},close:async()=>{closed=true;},get currentTime(){return currentTime;},
     createMediaStreamDestination:()=>({stream:{getAudioTracks:()=>[track]}}),
     createAnalyser:()=>({connect(){},getFloatTimeDomainData(a){a.fill(quiet===true||quiet===playing?0:.1);}}),
+    createGain:()=>({gain:{value:1},connect(){}}),
     createMediaElementSource:()=>{if(broken)throw Error("connection");return {connect(){}};}};
   const ctx={fillRect(){},drawImage(){},fillText(){}};
   class Stream{getTracks(){return [track];}}

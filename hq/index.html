@@ -4806,20 +4806,23 @@ async function vdJoin(urls, say, o={}){
   try{
   arm(10000); await wait(ac.resume()).catch(()=>{ throw fail(NOTAP); }); arm(120000);
   for(let i=0;i<urls.length;i++){ say("Getting your clips: "+(i+1)+" of "+urls.length+"…"); const b=await wait(fetch(urls[i]).then(r=>{if(!r.ok)throw fail("A clip could not be downloaded.");return r.blob();})); const v=made(); v.src=URL.createObjectURL(b); urlsMade.push(v.src); v.playsInline=true; v.preload="auto";
-    await wait(new Promise((ok,no)=>{ if(v.readyState>=2)ok(); else {v.onloadeddata=ok; v.onerror=()=>no(fail("Scene "+(i+1)+"'s clip won't open."));} })); vids.push(v); }
+    await wait(new Promise((ok,no)=>{ if(v.readyState>=2)ok(); else {v.onloadeddata=ok; v.onerror=()=>no(fail("Scene "+(i+1)+"'s clip won't open."));} }));
+    // A player started by her tap begins playing by itself the moment its clip arrives. Left alone, every clip talks at once (found on a real Android phone, Dec 23 2026).
+    v.pause(); try{ v.currentTime=0; }catch(e){} vids.push(v); }
   for(const q of o.over||[]){ const b=await wait(fetch(q.url).then(r=>{if(!r.ok)throw fail("A close-up could not be downloaded.");return r.blob();})), v=made(); v.src=URL.createObjectURL(b); urlsMade.push(v.src); v.muted=true; v.playsInline=true; v.preload="auto"; await wait(new Promise((ok,no)=>{if(v.readyState>=2)ok();else{v.onloadeddata=ok; v.onerror=()=>no(fail("A close-up won't open."));}})); over.push({ v, at:q.at, end:q.at+Math.min(q.dur,(v.duration||q.dur)-.05), on:false }); }
   const segs=[]; let t=0; vids.forEach((v,i)=>{ const d=v.duration||VD_CLIP_S; segs.push({i,start:t,dur:d}); t+=d; }); const total=t;
   const cv=document.createElement("canvas"); cv.width=W; cv.height=H; const ctx=cv.getContext("2d");
   const cover=(v,z=1)=>{ const iw=v.videoWidth, ih=v.videoHeight; if(!iw||!ih) return; const k=Math.max(W/iw,H/ih)*z, w2=iw*k, h2=ih*k; ctx.drawImage(v,(W-w2)/2,(H-h2)/2,w2,h2); };
-  let playing=null;
+  let playing=null; const taps=[];
   const draw=now=>{ ctx.fillStyle="#000"; ctx.fillRect(0,0,W,H); const g=segs.find(q=>now>=q.start && now<q.start+q.dur)||segs[segs.length-1], v=vids[g.i];
-    if(playing!==v){ if(playing) playing.pause(); playing=v; try{ v.currentTime=0; }catch(e){} play(v); }
+    if(playing!==v){ if(playing) playing.pause(); playing=v; taps.forEach((k,i)=>{ if(k) k.gain.value=vids[i]===v?1:0; }); try{ v.currentTime=0; }catch(e){} play(v); }
     const cut=over.find(q=>now>=q.at && now<q.end); over.forEach(q=>{ if(q!==cut && q.on){ q.on=false; q.v.pause(); } }); if(cut && !cut.on){ cut.on=true; play(cut.v); }
     cover(cut?cut.v:v, !cut&&o.punch&&g.i%2?1.12:1);
     ctx.textAlign="left"; ctx.font="600 20px system-ui,sans-serif"; ctx.fillStyle="rgba(255,255,255,.8)"; ctx.fillText("AI-generated",22,40); };
   const dest=ac.createMediaStreamDestination(); let meter=null;const heard=new Set();
   if(o.requireSound){meter=ac.createAnalyser();meter.fftSize=2048;meter.connect(dest);}
-  vids.forEach(v=>{ try{ v.muted=false; ac.createMediaElementSource(v).connect(meter||dest); }catch(e){if(o.requireSound)throw fail("Could not connect the clip sound. Your clips are saved.");} });
+  // Each clip has its own volume, open only while that clip is the one on screen, so two voices can never be recorded together.
+  vids.forEach((v,i)=>{ try{ v.muted=false; const k=ac.createGain(); k.gain.value=0; ac.createMediaElementSource(v).connect(k); k.connect(meter||dest); taps[i]=k; }catch(e){if(o.requireSound)throw fail("Could not connect the clip sound. Your clips are saved.");} });
   const samples=meter?new Float32Array(meter.fftSize):null;
   const listen=()=>{const i=vids.indexOf(playing);if(meter&&i>=0&&!heard.has(i)){meter.getFloatTimeDomainData(samples);if(samples.some(v=>Math.abs(v)>.0005))heard.add(i);}};
   stream=new MediaStream([...cv.captureStream(30).getVideoTracks(), ...dest.stream.getAudioTracks()]);
