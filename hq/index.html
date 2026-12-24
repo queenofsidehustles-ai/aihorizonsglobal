@@ -2300,7 +2300,7 @@ const finLoad=()=>finP||(finP=addJs("ready/finish.js").catch(()=>{ finP=null; th
 // Its box on Make pictures. If it can't load, the page works as before.
 function finBox(host,o){ finLoad().then(()=>{ if(host.isConnected) FIN.panel(host,o); },()=>{}); }
 const finSend=async(c,key)=>window.FIN?FIN.send(c,key,"photo"):{};
-const readyAdd=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.async=false; t.src=f+"?v=20261222home4"; t.onload=ok; t.onerror=no; document.head.append(t); });
+const readyAdd=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.async=false; t.src=f+"?v=20261224takes1"; t.onload=ok; t.onerror=no; document.head.append(t); });
 function readyLoad(){
   // Download together, execute in dependency order.
   if(!readyP) readyP=Promise.all([finLoad(),...["data","trailers","trailer","closet","looks","sketch","stylist","ready"].map(name=>readyAdd("ready/"+name+".js"))]);
@@ -5923,12 +5923,13 @@ function ccProduction(box){
   const card=el("div","cc-start"), row=el("div","cc-actions");
   const btn=(text,fn,secondary=false)=>{const b=el("button","btn"+(secondary?" ghost":""),text);b.type="button";b.onclick=fn;b.disabled=!!d.busy;return b;};
   const isVideo=d.format==="video";
+  if(IS_LIVE)d.directorOpen=false; // the Director is test only: the live server refuses it, so its door stays closed there
   card.append(el("h1",null,d.choice.title),el("p","cc-copy",isVideo&&d.directorOpen?"Review your idea and plan the shots before filming.":isVideo?"Your short video starts with a picture. Make the picture first, then review it before approving the clip.":"Your creative direction is ready. Pick who's starring above, then make your picture."));
   card.append(el("p","cc-vision",d.choice.vision));
   if(isVideo&&!sbS.last&&d.directorOpen){
     ccDirectorDraw(card,d);box.append(card);document.body.classList.remove("sb-on");return true;
   }
-  if(isVideo&&!sbS.last)card.append(btn("Plan multiple shots",()=>{if(d.busy)return;d.directorOpen=true;sbDraw();},true));
+  if(isVideo&&!sbS.last&&!IS_LIVE)card.append(btn("Plan multiple shots",()=>{if(d.busy)return;d.directorOpen=true;sbDraw();},true));
   if(!sbS.last){
     const k=sbEng(), quality=el("div","sb-eng");quality.setAttribute("role","group");quality.setAttribute("aria-label","Picture quality");
     [["budget","Standard"],["gpt","HD"]].forEach(([id,label])=>{const b=el("button",null);b.type="button";b.disabled=!!d.busy;b.setAttribute("aria-pressed",String(id===k));b.append(el("b",null,label),el("small",null,walPays()&&wal.prices?.[id]?"about "+walFmt(wal.prices[id])+" credits":"about "+ENG[id].cents+"¢"));b.onclick=()=>{sbS.eng=id;sbDraw();};quality.append(b);});
@@ -6869,10 +6870,29 @@ async function reelSave(rr, title, tag, cid, from){ const blob=await fetch(rr.ur
 const reelShow=(host,rr,name)=>{ const v=el("video"); v.controls=true; v.playsInline=true; v.src=rr.url; v.style.cssText="max-width:min(100%,300px);border-radius:14px;display:block;margin-top:8px;background:#000"; const s=el("button","btn ghost","⬇ Save video"); s.type="button"; s.style.marginTop="8px"; s.onclick=()=>saveFile("reel:"+rr.url, async()=>rr.url, name, true, s); host.append(v,s); if(rr.phone===false) host.append(el("p","tiny","This browser saved your reel as a WebM file. TikTok and iPhones may not open it. For an MP4, open this project in Google Chrome or Safari on a computer. Joining again is free.")); };
 // Clips that worked are remembered for this visit, so a second tap only films (and pays for) what's missing.
 const clipKeep={}, clipKey=b=>JSON.stringify([b.shoot_id,b.engine,b.seconds,b.motion,b.talk||null]);
-async function filmMany(bodies, total, cents, who, say){ const todo=bodies.filter(b=>!clipKeep[clipKey(b)]); const c=todo.reduce((a,b)=>a+cents(b),0);
+// Every take's job is also kept on this device from the moment it starts, so a refresh, a closed page or a join that didn't work never means
+// paying for it again (Dec 24 2026). Forgotten once the finished video is saved.
+const takeSlot=()=>"dc_takes_v1:"+(me?.id||"");
+function takeIds(){ try{ const x=JSON.parse(localStorage.getItem(takeSlot())||"{}"); return x&&typeof x==="object"&&!Array.isArray(x)?x:{}; }catch(e){ return {}; } }
+function takeNote(k,id){ const x=takeIds(); delete x[k]; if(id) x[k]=id; const all=Object.entries(x).slice(-60); try{ localStorage.setItem(takeSlot(),JSON.stringify(Object.fromEntries(all))); }catch(e){} }
+const takesForget=bodies=>bodies.forEach(b=>takeNote(clipKey(b),null)), takesKept=bodies=>{ const x=takeIds(); return bodies.every(b=>clipKeep[clipKey(b)]||x[clipKey(b)]); };
+// After a join that didn't work, fresh links are fetched next time (old ones run out). Only for takes this device can find again.
+const takesFresh=bodies=>{ const x=takeIds(); bodies.forEach(b=>{ if(x[clipKey(b)]) delete clipKeep[clipKey(b)]; }); };
+// A take from before: its link, "" when it really didn't work (free to film again), or null when we can't tell, and then nothing new is filmed.
+async function takeBack(id,say){ let gone=0, odd=0;
+  for(let i=0;i<150;i++){ if(i) await mkSleep(4000); let c; try{ c=await mkCall({ action:"check", job_id:id }); }catch(e){ if(e.message==="nokey") return null; if(++odd>4) return null; continue; }
+    if(c.status==="done") return c.url||null; if(c.status==="failed") return ""; if(c.missing){ if(++gone>2) return ""; continue; }
+    if(c.lost||c.error){ if(++odd>4) return null; continue; } odd=0; say("🎬 Still finishing a take you already started…"); }
+  return null; }
+async function filmMany(bodies, total, cents, who, say){
+  const ids=takeIds(), old=bodies.filter(b=>!clipKeep[clipKey(b)]&&ids[clipKey(b)]);
+  if(old.length){ say("Getting the takes you already filmed…"); const uid=me?.id, back=await Promise.all(old.map(b=>takeBack(ids[clipKey(b)],say))); if(me?.id!==uid) return null;
+    old.forEach((b,i)=>{ if(back[i]) clipKeep[clipKey(b)]=back[i]; else if(back[i]==="") takeNote(clipKey(b),null); });
+    if(back.includes(null)){ say("We couldn't reach a take you already filmed, so nothing new was started or charged. Check your internet, then tap again."); return null; } }
+  const todo=bodies.filter(b=>!clipKeep[clipKey(b)]); const c=todo.reduce((a,b)=>a+cents(b),0);
   if(todo.length && !await payHold({ bulk:true, who, what:total+(todo.length<bodies.length?" ("+todo.length+" left to film)":""), cents:c })) return null;
   if(todo.length) say("Filming "+todo.length+" clip"+(todo.length>1?"s":"")+"… about 3 to 6 minutes. Keep this page open.");
-  await Promise.all(todo.map(b=>mkRun({ ...b, held:true, quiet:true }, x=>{ if(x) say("🎬 Filming… "+x); }).then(r=>{ if(r&&r.url) clipKeep[clipKey(b)]=r.url; },()=>{}))); return bodies.map(b=>clipKeep[clipKey(b)]||null); }
+  await Promise.all(todo.map(b=>mkRun({ ...b, held:true, quiet:true, onjob:id=>takeNote(clipKey(b),id) }, x=>{ if(x) say("🎬 Filming… "+x); }).then(r=>{ if(r&&r.url) clipKeep[clipKey(b)]=r.url; },()=>{}))); return bodies.map(b=>clipKeep[clipKey(b)]||null); }
 const clipCents=b=>Math.round((Number(b.seconds)||5)*4.1);
 // Talk + show: one paid approval for the remaining pictures and clips, followed by a free finish tap.
 function pvShowQuote(parts, prices){

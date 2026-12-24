@@ -85,19 +85,21 @@ function planDraw(box,{ star, ready, man, she, her }){
   const money=c=>c>=100?"$"+(c/100).toFixed(2):c+"¢";
   const bodies=()=>said().map((line,i)=>({ mode:"move", shoot_id:pod.hero.shoot_id, character_id:star.id, title:"Podcast reel · "+P.title+(P.takes.length>1?" · take "+(i+1):""), engine:"seedance_sound", seconds:secs(line), motion:"The person talks into the microphone.", talk:{ line, set:"podcast", voice:P.voice, beats:P.takes[i].beats||[] } }));
   const filmDraw=()=>{
-    if(pod.filming) return;
+    // The page can redraw while takes are being made or joined. She still sees how it's going, and the button comes back when it ends.
+    if(pod.filming){ fbox.innerHTML=""; const z=el("p","tiny",pod.said||"Working on your podcast reel…"); z.id="podSay"; z.setAttribute("role","status"); fbox.append(z); return; }
     const filming=said().reduce((total,line)=>total+clipCents({seconds:secs(line)}),0);
     estimate.textContent="Script free · About "+money(filming+2)+" for one picture and filming. Retakes extra. You approve each paid step.";
      fbox.innerHTML=""; if(!pod.hero){ fbox.append(el("p","tiny","Make the podcast picture first. When you like it, filming starts from it.")); return; }
     const L=said(), bad=L.findIndex(x=>wc(x)<3), long=L.findIndex(x=>wc(x)>MOST+6||x.length>390); if(bad>=0||long>=0){ fbox.append(el("p","tiny",bad>=0?"Take "+(bad+1)+" needs at least 3 words.":"Take "+(long+1)+" is too long for 15 seconds. Trim it a little.")); return; }
-    const B=bodies(), cost=B.reduce((a,b)=>a+clipCents(b),0), b=el("button","btn","🎬 Film my podcast reel · about "+money(cost)), fs=el("p","tiny"); b.type="button"; b.id="podFilm"; fs.setAttribute("aria-live","polite");
-    b.onclick=async()=>{ if(!ready||pod.filming) return; pod.filming=true; b.disabled=true; w.querySelectorAll("textarea,input,button").forEach(x=>{ if(!done.contains(x)) x.disabled=true; }); const free=()=>{ pod.filming=false; w.querySelectorAll("textarea,input,button").forEach(x=>{ x.disabled=false; }); };
-      try{ const got=await filmMany(B,"Film "+B.length+" podcast take"+(B.length>1?"s and join them":"")+" (about "+B.reduce((a,x)=>a+x.seconds,0)+" seconds)",clipCents,star.name,t=>{ fs.textContent=t; });
-        if(!got) return; if(got.some(u=>!u)){ fs.textContent="One take didn't finish. The ones that worked are kept, so tap Film again and only the missing one is filmed."; return; }
+    const B=bodies(), cost=B.reduce((a,b)=>a+clipCents(b),0), kept=takesKept(B), b=el("button","btn",kept?"🎬 Finish my podcast reel · already filmed":"🎬 Film my podcast reel · about "+money(cost)), fs=el("p","tiny",pod.echo||""); pod.echo=""; fs.id="podSay"; b.type="button"; b.id="podFilm"; fs.setAttribute("aria-live","polite");
+    const tell=t=>{ pod.said=t; ($("podSay")||fs).textContent=t; };
+    b.onclick=async()=>{ if(!ready||pod.filming) return; pod.filming=true; pod.said=""; b.disabled=true; w.querySelectorAll("textarea,input,button").forEach(x=>{ if(!done.contains(x)) x.disabled=true; }); const free=()=>{ pod.filming=false; w.querySelectorAll("textarea,input,button").forEach(x=>{ x.disabled=false; }); if(!w.isConnected&&curPane==="scenes"&&sbS.mode==="podcast"){ pod.echo=pod.said; sbDraw(); } };
+      try{ const got=await filmMany(B,"Film "+B.length+" podcast take"+(B.length>1?"s and join them":"")+" (about "+B.reduce((a,x)=>a+x.seconds,0)+" seconds)",clipCents,star.name,tell);
+        if(!got) return; if(got.some(u=>!u)){ tell("One take didn't finish. The ones that worked are kept, so tap Film again and only the missing one is filmed."); return; }
         done.innerHTML=""; const name="Podcast reel · "+star.name;
-        if(got.length===1){ reelShow(done,{ url:got[0] },name); fs.textContent="✓ Saved in My creations, on the podcast picture's card."; toast("Your podcast reel is ready 🎙️"); if(await clipSaved(pod.hero&&pod.hero.shoot_id)) projectDone("podcast",pod); return; }
-        let rr; try{ rr=await vdJoin(got,t=>{ fs.textContent=t; },{ punch:true }); }catch(e){ console.log(e); fs.textContent="Your takes are saved in My creations, but joining didn't work in this browser. Open Dream Cast Studio in Google Chrome on a computer to join them."; return; }
-        reelShow(done,rr,name); fs.textContent="Saving it to My creations…"; try{ await reelSave(rr,name+" · "+P.title,"podcast",star.id,B[0].shoot_id); fs.textContent="✓ Saved in My creations, under Finished videos."; projectDone("podcast",pod); toast("Your podcast reel is ready 🎙️"); }catch(e){ console.log(e); fs.textContent="Your reel is ready, but it didn't save to My creations. Tap Save video to keep it."; }
+        if(got.length===1){ reelShow(done,{ url:got[0] },name); tell("✓ Saved in My creations, on the podcast picture's card."); toast("Your podcast reel is ready 🎙️"); takesForget(B); if(await clipSaved(pod.hero&&pod.hero.shoot_id)) projectDone("podcast",pod); return; }
+        let rr; try{ rr=await vdJoin(got,tell,{ punch:true }); }catch(e){ console.log(e); takesFresh(B); b.textContent="🎬 Try joining again · free"; tell("Your takes are saved, but joining them didn't work this time. Nothing needs to be filmed or paid for again. Close your other apps, then tap Try joining again on this same device."); return; }
+        reelShow(done,rr,name); tell("Saving it to My creations…"); try{ await reelSave(rr,name+" · "+P.title,"podcast",star.id,B[0].shoot_id); tell("✓ Saved in My creations, under Finished videos."); takesForget(B); projectDone("podcast",pod); toast("Your podcast reel is ready 🎙️"); }catch(e){ console.log(e); tell("Your reel is ready, but it didn't save to My creations. Tap Save video to keep it."); }
       } finally { free(); } };
     fbox.append(b,fs,el("p","tiny",(B.length>1?"Each take is filmed on its own, so the voice can change a little between them. One take sounds the most even. ":"")+"Turn on the AI label when you post.")); };
   heroDraw(); filmDraw();

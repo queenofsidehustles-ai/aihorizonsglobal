@@ -42,3 +42,4 @@ Needs Python, Playwright and Chrome at /usr/bin/google-chrome. Set SITE to test 
 - `product_two_devices.py`: one Product Video changed on two devices. Unsent edits and paid records are both kept.
 - `shot_check_seen.json`: the picture check's real answers on 26 existing test pictures (Dec 23 2026), re-scored by `shot_check.cjs` at no cost.
 - `safari_sound.py`: talking clips with a sound encoder that copies Safari's wrong label, checked in the saved file second by second, then damaged sound that must be refused.
+- `podcast_retry.py`: Podcast Reel takes are never paid for twice: a join that fails, a refresh, a page closed while filming, no connection, one failed take.
