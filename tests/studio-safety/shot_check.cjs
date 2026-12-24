@@ -2,24 +2,27 @@
 // The picture check's rules, on what the real test pictures of Dec 23 2026 showed. No provider calls. The eyes (the AI part) are tested live, separately.
 const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path"),vm=require("node:vm"),{stripTypeScriptTypes}=require("node:module");
 const src=fs.readFileSync(path.join(__dirname,"../../supabase-functions/studio-make/agent.ts"),"utf8"),part=src.slice(src.indexOf("// ---- Director: is this shot's starting picture good enough to film?"));
-let replies=[],sent=[];const c={claude:async(...a)=>{sent.push(a);const d=replies.shift();return d?{ok:true,data:d,usage:{}}:{ok:false,why:"down"};},clip:(t,n)=>typeof t==="string"?t.trim().slice(0,n):"",SECOND_LOOK:{}};
-vm.createContext(c);vm.runInContext(stripTypeScriptTypes(part,{mode:"strip"}).replace(/\bexport /g,"")+"\nthis.api={shotVerdict,misspelled,shotCheck,SEEN};",c);const {shotVerdict,misspelled,shotCheck,SEEN}=c.api;
-const see=o=>({person:"same",body:"fine",body_note:"",view:"mouth_only",items:1,held:"gloss",held_note:"",held_match:"yes",tip:"same",letters:"TLB",real_letters:"TLB",liner:"wide",color:"on",gloss:"none",shade:"right",finished:false,...o});
-const lip=(index,o={})=>shotVerdict({type:"lip",lips:index>0&&index<4,index,goods:2},see(o));
+let replies={},sent=[];const c={claude:async(k,sys,content,schema)=>{const p=schema.properties||{},w=p.person?"her":p.lower_edge?"lips":p.same_kind?"item":"again";sent.push({w,sys,content});const d=replies[w];return d?{ok:true,data:d,usage:{input_tokens:10,output_tokens:1}}:{ok:false,why:"down"};},clip:(t,n)=>typeof t==="string"?t.trim().slice(0,n):"",SECOND_LOOK:{}};
+vm.createContext(c);vm.runInContext(stripTypeScriptTypes(part,{mode:"strip"}).replace(/\bexport /g,"")+"\nthis.api={shotVerdict,misspelled,shotCheck};",c);const {shotVerdict,misspelled,shotCheck}=c.api;
+const her=o=>({person:"same",body:"fine",body_note:"",view:"mouth_only",hands:"holding",finished:false,...o}),lips=o=>({look:"",lower_edge:"band",upper_edge:"band",middle:"color",shine:"dry",...o}),item=o=>({there:true,items:1,made_tip:"silver metal",real_tip:"silver metal",same_kind:"yes",kind_note:"",same_tip:"yes",made_word:"TLB",real_words:"TLB THE LIP BAR",...o});
+const lip=(index,l={},g={},h={})=>shotVerdict({type:"lip",lips:index>0&&index<4,index},{her:her(index===4?{view:"face",hands:"empty",...h}:h),lips:lips(l),item:index>0&&index<4?item(g):null});
 let n=0;const ok=(name,v,want,re)=>{assert.equal(v.match,want,name+": "+v.note);if(re)assert.match(v.note,re,name);n++;};
-const L={held:"liner",liner:"none",color:"none",shade:"cannot_tell"},C={held:"color",color:"none"};
-ok("bare lips with a naturally dark edge, twice refused by mistake",lip(1,L),true);ok("the same, with the edge read as a faint line",lip(1,{...L,liner:"thin"}),true);
-ok("made-up lips at the bare step",lip(1,{...L,liner:"wide",color:"on"}),false,/already have makeup/);
-ok("pencil in hand at the lipstick step",lip(2,{held:"liner"}),false,/wrong product/);ok("dark bullet instead of light caramel",lip(2,{...C,tip:"different"}),false,/end of the product/);ok("thin liner",lip(2,{...C,liner:"thin"}),false,/too thin/);ok("good lipstick step",lip(2,C),true);
-ok("clear gloss tip where the real one is metal, once passed by mistake",lip(3,{tip:"different"}),false,/end of the product/);ok("scrambled brand name, once passed by mistake",lip(3,{letters:"TBL"}),false,/spelled wrong/);ok("good gloss step",lip(3),true);ok("lips plum instead of brown",lip(3,{shade:"wrong"}),false,/different color/);
-ok("a close-up that shows her whole face again",lip(3,{view:"face"}),false,/too far away/);ok("two products",lip(3,{items:2}),false,/more than one/);
-ok("good finished look",lip(4,{view:"face",held:"none",items:0,gloss:"wet"}),true);ok("no gloss at the end",lip(4,{view:"face",held:"none",items:0}),false,/gloss is missing/);ok("another woman",lip(4,{view:"face",held:"none",items:0,gloss:"wet",person:"different"}),false,/same person/);
-ok("six fingers",lip(3,{body:"wrong",body_note:"six fingers"}),false,/six fingers/);
-const other=o=>shotVerdict({type:"church",goods:1},see({view:"wider",held:"other",...o}));ok("ordinary shot",other({}),true);ok("ordinary shot already finished",other({finished:true}),false,/finished result/);assert.equal(other({person:"cannot_tell"}).sure,false);
-assert(!misspelled("TLB","TLB BEAUTY")&&!misspelled("","TLB")&&!misspelled("tlb.","TLB")&&misspelled("SOFT KISSIS","SOFT KISSES"));assert.equal(SEEN.required.length,Object.keys(SEEN.properties).length);
-(async()=>{const o={who:"w",pic:"p",goods:[{name:"gloss",url:"g"}],type:"lip",lips:true,index:3,start:"Apply gloss",camera:""},run=async(...r)=>{replies=r;sent=[];return shotCheck("k",o);};
-  let v=await run(see());assert(v.match&&v.sure);assert.equal(sent.length,1); // a good picture costs one look
-  v=await run(see({letters:"TBL"}),{real:true});assert(!v.match&&v.sure);assert.equal(sent.length,2);
-  v=await run(see({letters:"TBL"}),{real:false});assert(!v.match&&!v.sure&&v.note,"when the two looks disagree she decides, and nothing is remade");
-  v=await run(see({letters:"TBL"}));assert(!v.sure);v=await run();assert.equal(v.ok,false);
-  console.log(n+" picture rules and 5 check paths passed (no provider calls)");})().catch(e=>{console.error(e);process.exitCode=1;});
+const bare={lower_edge:"same",upper_edge:"same",middle:"bare"};
+ok("bare lips",lip(1,bare),true);ok("bare lips with a naturally dark upper lip, twice refused by mistake",lip(1,{...bare,upper_edge:"band"}),true);ok("soft natural lip read as color",lip(0,{...bare,middle:"color"},{},{view:"wider"}),true);
+ok("lined lips at the bare step",lip(1),false,/already have liner/);
+ok("pencil in hand at the lipstick step",lip(2,{},{same_kind:"no"}),false,/wrong product/);ok("dark bullet instead of light caramel",lip(2,{},{same_tip:"no"}),false,/end of the product/);ok("thin liner",lip(2,{lower_edge:"line"}),false,/too thin/);ok("no liner",lip(2,{lower_edge:"same"}),false,/missing/);ok("good lipstick step, center still bare",lip(2,{middle:"bare"}),true);
+ok("clear gloss tip where the real one is metal, once passed by mistake",lip(3,{},{same_tip:"no"}),false,/end of the product/);ok("scrambled brand name",lip(3,{},{made_word:"TBL"}),false,/spelled wrong/);ok("good gloss step",lip(3),true);ok("no color at the gloss step",lip(3,{middle:"bare"}),false,/lip color is missing/);
+ok("a close-up that shows her whole face",lip(3,{},{},{view:"face"}),false,/too far away/);ok("two products",lip(3,{},{items:2}),false,/more than one/);ok("no product",lip(3,{},{there:false}),false,/gloss is missing/);
+ok("good finished look",lip(4,{shine:"wet"}),true);ok("no gloss at the end",lip(4),false,/gloss is missing/);ok("another woman",lip(4,{shine:"wet"},{},{person:"different"}),false,/same person/);ok("still holding a tube at the end",lip(4,{shine:"wet"},{},{hands:"holding"}),false,/empty hands/);
+ok("six fingers",lip(3,{},{},{body:"wrong",body_note:"six fingers"}),false,/six fingers/);
+const other=(h={},g={})=>shotVerdict({type:"church"},{her:her({view:"wider",...h}),item:item(g)});ok("ordinary shot",other(),true);ok("ordinary shot already finished",other({finished:true}),false,/finished result/);ok("a bag of another shape",other({},{same_kind:"no",kind_note:"round, not square"}),false,/round, not square/);ok("a product turned out of sight",other({},{there:false,same_kind:"no"}),true);assert.equal(other({person:"cannot_tell"}).sure,false);
+assert(!misspelled("TLB","TLB BEAUTY")&&!misspelled("","TLB")&&!misspelled("tlb.","TLB")&&!misspelled("STRAIGHT","TLB STRAIGHT FACTS")&&misspelled("SOFT KISSIS","SOFT KISSES"));
+(async()=>{const o={who:"w",pic:"p",goods:[{name:"gloss",url:"g"},{name:"lip color",url:"c"}],type:"lip",lips:true,index:3,start:"Apply gloss",camera:""},run=async(r,x={})=>{replies=r;sent=[];return shotCheck("k",{...o,...x});},good={her:her(),lips:lips(),item:item()},urls=s=>s.content.filter(z=>z.type==="image").map(z=>z.source.url).join();
+  let v=await run(good);assert(v.match&&v.sure);assert.equal(sent.map(s=>s.w+":"+urls(s)).join(" "),"her:w,p lips:p item:p,g");assert.equal(v.usage.input_tokens,30); // a good picture costs three small looks, each with only the pictures it needs
+  const typo={...good,item:item({made_word:"TBL"})};v=await run({...typo,again:{real:true}});assert(!v.match&&v.sure);assert.equal(sent.length,4);assert.equal(urls(sent[3]),"p,g");assert.equal(v.usage.input_tokens,40);
+  v=await run({...typo,again:{real:false}});assert(!v.match&&!v.sure&&v.note,"when the two looks disagree she decides, and nothing is remade");
+  v=await run(typo);assert(!v.sure);
+  for(const k of ["her","lips","item"]){v=await run({...good,[k]:null});assert.equal(v.ok,false,"half a check is no check: "+k);}
+  await run({her:her({view:"wider"})},{type:"church",lips:false,index:undefined,goods:[]});assert.equal(sent.length,1);
+  await run({...good},{lips:false,index:4});assert.equal(sent.map(s=>s.w).slice(0,2).join(),"her,lips");
+  console.log(n+" picture rules and 9 check paths passed (no provider calls)");})().catch(e=>{console.error(e);process.exitCode=1;});
