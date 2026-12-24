@@ -4841,6 +4841,20 @@ async function lcMp4(W,H){
 // Builds the film from each clip's own pictures and their own times, not by recording the screen live. Live recording put every hiccup of a busy
 // phone into her video: freezes, and a late ending (real Android phone, Dec 23 2026). When the phone falls behind, the clip goes back and plays slower. If it still falls behind at the slowest speed, the rest of that clip is fetched one picture at a time.
 // parts: [{v,from,dur,draw}] for clips, [{dur,draw(p)}] for a still. sound: an AudioBuffer, or null for a silent film. Returns null where a browser can't do it.
+// Moves a paused player to a moment. An iPhone can go quiet here and never say it arrived (real iPhone, Safari 27, Dec 24 2026), which used to throw
+// the whole film away after 12 seconds. So look at the player as well as listening to it, ask again after 2.5s, and open the clip afresh after 5s.
+function vdSeek(v,t){return new Promise((ok,no)=>{
+  let since=performance.now(),calm=0,tries=0,over=false,timer;const begun=since;
+  const done=e=>{if(over)return;over=true;clearInterval(timer);v.onseeked=null;e?no(e):ok();},go=x=>{calm=0;try{v.currentTime=x;}catch{}},there=()=>!v.seeking&&v.readyState>=2&&Math.abs(v.currentTime-t)<.06;
+  v.onseeked=()=>{if(Math.abs(v.currentTime-t)<.06)done();};
+  timer=setInterval(()=>{const n=performance.now();calm=there()?calm+1:0;
+    if(calm>=3)return done();
+    if(n-begun>12000)return done(Error("the player never reached "+t.toFixed(1)+"s (seeking "+v.seeking+", ready "+v.readyState+", tries "+(tries+1)+")"));
+    if(tries===0&&n-since>2500){tries=1;go(Math.max(0,t-.01));}
+    else if(tries===1&&n-since>5000){tries=2;const back=()=>{v.removeEventListener("loadeddata",back);if(!over){v.pause();go(t);}};v.addEventListener("loadeddata",back);try{v.load();}catch{}}
+  },100);
+  go(t);
+});}
 // tell(why): hears the plain reason when it can't.
 async function dcFilm(W,H,parts,sound,wait,tell=()=>{}){
   if(typeof HTMLVideoElement==="undefined"||!HTMLVideoElement.prototype.requestVideoFrameCallback){tell("this browser can't read a video picture by picture");return null;}
@@ -4854,7 +4868,7 @@ async function dcFilm(W,H,parts,sound,wait,tell=()=>{}){
     for(const p of parts){at=p;
       if(!p.v){for(let t=0;t<p.dur-1e-3;t+=1/24){p.draw(ctx,t/p.dur);film.frame(cv,start+t);await wait(film.room());}start+=p.dur;continue;}
       const v=p.v;v.muted=true;v.pause();
-      const seek=t=>wait(new Promise((ok,no)=>{const k=setTimeout(()=>no(Error("seek")),12000);v.onseeked=()=>{clearTimeout(k);v.onseeked=null;ok();};v.currentTime=t;}));
+      const seek=t=>wait(vdSeek(v,t));
       await seek(p.from);p.draw(ctx,0);film.frame(cv,start);await wait(film.room());
       await wait(new Promise((ok,no)=>{
         let last=0,rate=1,over=false,ending=false,dog;const off=()=>over||stop,done=e=>{if(over)return;over=true;clearTimeout(dog);if(stop)return;v.onended=null;v.pause();v.playbackRate=1;e?no(e):ok();},feed=()=>{clearTimeout(dog);dog=setTimeout(()=>done(Error("A clip stopped playing. Try again, it's free.")),8000);};

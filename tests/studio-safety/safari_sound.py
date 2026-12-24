@@ -39,13 +39,21 @@ with sync_playwright() as pw:
         r=p.evaluate(f'R.{t}');f=f'/tmp/_safari_{t}.mp4'
         if not r.get('error'):
             d=p.evaluate("async t=>{const b=await(await fetch(document.getElementById('go-'+t).parentElement.querySelector('video').src)).blob();return new Promise(y=>{const f=new FileReader();f.onload=()=>y(f.result.split(',')[1]);f.readAsDataURL(b)})}",t);open(f,'wb').write(base64.b64decode(d))
-        p.close();return r,f
+        r['hits']=p.evaluate('window.__hits||0');p.close();return r,f
     for t,u in T.items():
         r,f=run(t,good);bad=seconds(f,u,.1) if not r.get('error') else 'error'
         say(r.get('how')=='frame by frame' and r['check']['sound']=='ok' and bad==[],f'Safari label, {t}: the saved file has every second of sound',json.dumps(r)+f' missing: {bad}')
     for name,enc in (('numbers skipped',dropped),('two voices at once',doubled)):
         r,f=run('three',enc);bad=seconds(f,T['three'],.6) if not r.get('error') else 'error'
         say(r.get('how')=='recorded live' and 'refused' in (r.get('why') or '') and bad==[],f'{name}: refused, and the backup is complete',json.dumps(r)+f' missing: {bad}')
+    # The iPhone's quiet seek at the last piece of the close-up video (Dec 24 2026): it needs asking twice, or the clip opened again.
+    for name,need in (('needs asking twice',1),('needs opening again',2)):
+        js="""(()=>{const NEED=%d,P=HTMLMediaElement.prototype,c=Object.getOwnPropertyDescriptor(P,'currentTime'),h=Object.getOwnPropertyDescriptor(P,'onseeked'),k=Object.getOwnPropertyDescriptor(P,'seeking'),ld=P.load,st=new WeakMap();window.__hits=0;
+        const near=t=>t>11.9&&t<12.02;Object.defineProperty(P,'currentTime',{get(){const q=st.get(this);return q&&q.stuck?12:c.get.call(this);},set(t){const q=st.get(this)||{n:0,loads:0,stuck:false,done:false};st.set(this,q);if(near(t)&&this.duration>14&&!this.isConnected&&!q.done){window.__hits++;q.n++;if(NEED===0){q.mute=true;q.done=true;}else if(NEED===1&&q.n<2||NEED===2&&!q.loads){q.stuck=true;return;}else{q.stuck=false;q.done=true;}}else if(!near(t))q.mute=false;c.set.call(this,t);}});
+        Object.defineProperty(P,'seeking',{get(){const q=st.get(this);return q&&q.stuck?true:k.get.call(this);}});P.load=function(){const q=st.get(this);if(q){if(q.stuck)q.loads++;}return ld.call(this);};
+        Object.defineProperty(P,'onseeked',{get:h.get,set(f){const v=this;h.set.call(this,f&&function(e){const q=st.get(v);if(q&&(q.mute||q.stuck))return;return f.call(v,e);});}});})();"""%need
+        r,f=run('show',good,js);bad=seconds(f,T['show'],.1) if not r.get('error') else 'error'
+        say(r['hits']>1 and r.get('how')=='frame by frame' and r['check']['sound']=='ok' and r['check']['picture']=='ok' and bad==[],'quiet seek, '+name+': still frame by frame',json.dumps(r)+f' missing: {bad}')
     r,f=run('three',dropped,MUTE);say("sound didn't come out right" in (r.get('error') or '') and 'free' in r['error'],'both ways damaged: never saved as finished',json.dumps(r))
     b.close()
 assert not fails,fails
