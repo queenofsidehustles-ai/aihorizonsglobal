@@ -2,7 +2,7 @@
 // The picture check's rules, on what the real test pictures of Dec 23 2026 showed. No provider calls. The eyes (the AI part) are tested live, separately.
 const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path"),vm=require("node:vm"),{stripTypeScriptTypes}=require("node:module");
 const src=fs.readFileSync(path.join(__dirname,"../../supabase-functions/studio-make/agent.ts"),"utf8"),part=src.slice(src.indexOf("// ---- Director: is this shot's starting picture good enough to film?"));
-let replies={},sent=[];const c={claude:async(k,sys,content,schema)=>{const p=schema.properties||{},w=p.person?"her":p.lower_edge?"lips":p.same_kind?"item":"again";sent.push({w,sys,content});const d=replies[w];return d?{ok:true,data:d,usage:{input_tokens:10,output_tokens:1}}:{ok:false,why:"down"};},clip:(t,n)=>typeof t==="string"?t.trim().slice(0,n):"",SECOND_LOOK:{}};
+let replies={},sent=[];const c={claude:async(k,sys,content,schema)=>{const p=schema.properties||{},w=p.person?"her":p.lower_edge?"lips":p.same_kind?"item":"again";sent.push({w,sys,content});let d=replies[w];if(Array.isArray(d))d=d.shift();return d?{ok:true,data:d,usage:{input_tokens:10,output_tokens:1}}:{ok:false,why:"down"};},clip:(t,n)=>typeof t==="string"?t.trim().slice(0,n):"",SECOND_LOOK:{},setTimeout:f=>f()};
 vm.createContext(c);vm.runInContext(stripTypeScriptTypes(part,{mode:"strip"}).replace(/\bexport /g,"")+"\nthis.api={shotVerdict,misspelled,shotCheck};",c);const {shotVerdict,misspelled,shotCheck}=c.api;
 const her=o=>({person:"same",body:"fine",body_note:"",view:"mouth_only",hands:"holding",finished:false,...o}),lips=o=>({look:"",lower_edge:"band",upper_edge:"band",middle:"color",shine:"dry",...o}),item=o=>({there:true,items:1,made_tip:"silver metal",real_tip:"silver metal",same_kind:"yes",kind_note:"",same_tip:"yes",made_word:"TLB",real_words:"TLB THE LIP BAR",...o});
 const lip=(index,l={},g={},h={})=>shotVerdict({type:"lip",lips:index>0&&index<4,index},{her:her(index===4?{view:"face",hands:"empty",...h}:h),lips:lips(l),item:index>0&&index<4?item(g):null});
@@ -23,6 +23,7 @@ assert(!misspelled("TLB","TLB BEAUTY")&&!misspelled("","TLB")&&!misspelled("tlb.
   v=await run({...typo,again:{real:false}});assert(!v.match&&!v.sure&&v.note,"when the two looks disagree she decides, and nothing is remade");
   v=await run(typo);assert(!v.sure);
   for(const k of ["her","lips","item"]){v=await run({...good,[k]:null});assert.equal(v.ok,false,"half a check is no check: "+k);}
+  v=await run({...good,lips:[null,lips()]});assert(v.ok&&v.match,"one busy moment is tried again");assert.equal(sent.length,4);
   await run({her:her({view:"wider"})},{type:"church",lips:false,index:undefined,goods:[]});assert.equal(sent.length,1);
   await run({...good},{lips:false,index:4});assert.equal(sent.map(s=>s.w).slice(0,2).join(),"her,lips");
-  console.log(n+" picture rules and 9 check paths passed (no provider calls)");})().catch(e=>{console.error(e);process.exitCode=1;});
+  console.log(n+" picture rules and 10 check paths passed (no provider calls)");})().catch(e=>{console.error(e);process.exitCode=1;});
