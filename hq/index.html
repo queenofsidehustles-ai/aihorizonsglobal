@@ -4841,16 +4841,17 @@ async function lcMp4(W,H){
 // Builds the film from each clip's own pictures and their own times, not by recording the screen live. Live recording put every hiccup of a busy
 // phone into her video: freezes, and a late ending (real Android phone, Dec 23 2026). When the phone falls behind, the clip goes back and plays slower. If it still falls behind at the slowest speed, the rest of that clip is fetched one picture at a time.
 // parts: [{v,from,dur,draw}] for clips, [{dur,draw(p)}] for a still. sound: an AudioBuffer, or null for a silent film. Returns null where a browser can't do it.
-async function dcFilm(W,H,parts,sound,wait){
-  if(typeof HTMLVideoElement==="undefined"||!HTMLVideoElement.prototype.requestVideoFrameCallback)return null;
+// tell(why): hears the plain reason when it can't.
+async function dcFilm(W,H,parts,sound,wait,tell=()=>{}){
+  if(typeof HTMLVideoElement==="undefined"||!HTMLVideoElement.prototype.requestVideoFrameCallback){tell("this browser can't read a video picture by picture");return null;}
   // Encoder setup and AAC flushing count against the caller's deadline too. Close a late video encoder before it can be used.
-  const aac=sound?await wait(dcAac(sound,wait)):null;if(sound&&!aac)return null;
+  const aac=sound?await wait(dcAac(sound,wait,tell)):null;if(sound&&!aac)return null;
   const setup=lcMp4(W,H);let film;
   try{film=await wait(setup);}catch(e){setup.then(f=>f?.close()).catch(()=>{});throw e;}
-  if(!film)return null;
-  const cv=document.createElement("canvas");cv.width=W;cv.height=H;const ctx=cv.getContext("2d",{alpha:false});let start=0,stop=false;
+  if(!film){tell("this browser has no H.264 video encoder");return null;}
+  const cv=document.createElement("canvas");cv.width=W;cv.height=H;const ctx=cv.getContext("2d",{alpha:false});let start=0,stop=false,at=null;
   try{
-    for(const p of parts){
+    for(const p of parts){at=p;
       if(!p.v){for(let t=0;t<p.dur-1e-3;t+=1/24){p.draw(ctx,t/p.dur);film.frame(cv,start+t);await wait(film.room());}start+=p.dur;continue;}
       const v=p.v;v.muted=true;v.pause();
       const seek=t=>wait(new Promise((ok,no)=>{const k=setTimeout(()=>no(Error("seek")),12000);v.onseeked=()=>{clearTimeout(k);v.onseeked=null;ok();};v.currentTime=t;}));
@@ -4871,7 +4872,8 @@ async function dcFilm(W,H,parts,sound,wait){
       }));
       start+=p.dur;
     }
-    return await wait(film.finish(start,aac));
+    at=null;return await wait(film.finish(start,aac));
+  }catch(e){tell((at?"piece "+(parts.indexOf(at)+1)+" of "+parts.length+(at.v?", at "+at.v.currentTime.toFixed(1)+"s of "+at.from.toFixed(1)+" to "+(at.from+at.dur).toFixed(1)+"s":""):"putting the file together")+": "+vdErr(e));throw e;
   }finally{stop=true;film.close();for(const p of parts)if(p.v){p.v.onended=p.v.onseeked=null;try{p.v.pause();}catch{}}}
 }
 // Before the older way records the clips, every player goes back to its start: the main clips and the close-ups. The first way leaves them stopped halfway.
@@ -4879,6 +4881,29 @@ const vdRewind=vs=>Promise.all(vs.map(v=>new Promise(ok=>{const k=setTimeout(ok,
 // The older way records live, so a busy phone can lose part of the film. Nothing short or frozen is ever saved as finished: she can try again, free.
 const VD_BUSY="Your device was too busy to join this without losing a part. Your clips are saved. Close other apps and try again, it's free.";
 function vdPace(){let at=0,worst=0;return{tick(late=0){const n=performance.now();if(at)worst=Math.max(worst,n-at,late*1000);at=n;},ok:()=>worst<1000};}
+const vdErr=e=>e?String(e.message||e.name||e):"no reason given"; // Safari can fail with an empty error
+// The finished video's sound is compared with the clips it came from, second by second, before it counts as finished (Dec 24 2026).
+const VD_SOUND="The sound didn't come out right, so this video wasn't saved as finished. Your clips are saved. Try again, it's free.";
+const vdDecode=(blob,ac,wait)=>wait(blob.arrayBuffer().then(b=>ac.decodeAudioData(b))).catch(()=>null);
+// How loud it is, fifty times a second.
+function vdLoud(a,secs=a.duration){const d=a.getChannelData(0),k=a.sampleRate/50,n=Math.max(0,Math.floor(Math.min(secs,a.duration)*50)),o=new Float32Array(n);for(let i=0;i<n;i++){const s=Math.floor(i*k),z=Math.min(d.length,Math.floor((i+1)*k));let q=0;for(let j=s;j<z;j++)q+=d[j]*d[j];o[i]=Math.sqrt(q/Math.max(1,z-s));}return o;}
+// want: [{start,loud}], one for each clip. got: the finished sound. Returns "" when every second is there, once, in its place. Otherwise what is wrong.
+function vdSame(want,got,total,exact){
+  const mean=(x,a,n)=>{let q=0;for(let i=0;i<n;i++)q+=x[a+i]||0;return q/n;};
+  const like=(x,a,y,b,n)=>{const A=mean(x,a,n),B=mean(y,b,n);let p=0,q=0,r=0;for(let i=0;i<n;i++){const u=x[a+i]-A,v=(y[b+i]||0)-B;p+=u*v;q+=u*u;r+=v*v;}return{fit:p/Math.sqrt(q*r||1),A,B,sway:Math.sqrt(q/n)/(A||1)};};
+  if(got.length/50<total-.6)return "the sound stops early, at "+(got.length/50).toFixed(1)+"s of "+total.toFixed(1)+"s";
+  for(let c=0;c<want.length;c++){const w=want[c].loud,at=Math.round(want[c].start*50),n=w.length;if(n<50)continue;
+    let lag=0,top=-2;for(let l=-15;l<=60;l++){const q=like(w,0,got,at+l,n).fit;if(q>top){top=q;lag=l;}}
+    if(mean(w,0,n)<.0005)lag=0;else if(exact&&Math.abs(lag)>7&&like(w,0,got,at+lag,n).sway>.3)return "clip "+(c+1)+"'s sound is out of step with the picture";
+    for(let s=0;s+50<=n;s+=50){let best=null;for(let l=-5;l<=5;l++){const q=like(w,s,got,at+lag+l+s,50);if(!best||q.fit>best.fit)best=q;}
+      const {A,B,fit,sway}=best,when=Math.round(want[c].start+s/50)+"s";
+      if(A<.002){if(B>.02)return "extra sound at "+when;continue;}
+      if(A<.01)continue;
+      if(B<A*.35)return "sound is missing at "+when; if(B>A*2.5)return "extra sound at "+when;
+      if(sway>.3&&fit<.6)return "the wrong sound is playing at "+when;
+    }}
+  return "";
+}
 async function vdWhole(blob,total){
   const v=document.createElement("video"),u=URL.createObjectURL(blob);v.muted=true;v.playsInline=true;v.preload="auto";
   const on=(ev,ms,go)=>new Promise(ok=>{const k=setTimeout(()=>ok(false),ms);v.addEventListener(ev,()=>{clearTimeout(k);ok(true);},{once:true});v.addEventListener("error",()=>{clearTimeout(k);ok(false);},{once:true});go();});
@@ -4888,38 +4913,43 @@ async function vdWhole(blob,total){
     return Number.isFinite(v.duration)&&v.videoWidth>0&&v.duration>total-.75&&v.duration<total+2.5;
   }finally{v.removeAttribute("src");v.load();URL.revokeObjectURL(u);}
 }
-// The film's sound as AAC, made by the browser's own encoder.
-async function dcAac(buf,wait=p=>p){
-  if(typeof AudioEncoder!=="function"||typeof AudioData!=="function")return null;
+// The film's sound as AAC, made by the browser's own encoder. Its label (which AAC, what speed, how many channels) is written here from what we asked for.
+// Never use the label the browser hands back: Safari wraps it in extra bytes, which read as 22050 Hz with no channels, so the finished video had
+// broken sound on a real iPhone (Dec 24 2026, bugs.webkit.org 302253).
+async function dcAac(buf,wait=p=>p,tell=()=>{}){
+  if(typeof AudioEncoder!=="function"||typeof AudioData!=="function"){tell("this browser has no sound encoder");return null;}
   const rate=buf.sampleRate,channels=buf.numberOfChannels,config={codec:"mp4a.40.2",sampleRate:rate,numberOfChannels:channels,bitrate:160000,aac:{format:"aac"}};
   let enc;
   try{
-    if(!(await wait(AudioEncoder.isConfigSupported(config))).supported)return null;
-    const list=[];let asc=null,broke=null;enc=new AudioEncoder({output:(k,m)=>{const d=new Uint8Array(k.byteLength);k.copyTo(d);const c=m?.decoderConfig?.description;if(c&&!asc)asc=ArrayBuffer.isView(c)?new Uint8Array(c.buffer,c.byteOffset,c.byteLength).slice():new Uint8Array(c).slice();list.push(d);},error:e=>{broke=e;}});
+    const f=[96000,88200,64000,48000,44100,32000,24000,22050,16000].indexOf(rate);
+    if(f<0||!(await wait(AudioEncoder.isConfigSupported(config))).supported){tell("this browser can't encode AAC sound");return null;}
+    const asc=new Uint8Array([16|(f>>1),((f&1)<<7)|(channels<<3)]),list=[];let broke=null;enc=new AudioEncoder({output:k=>{const d=new Uint8Array(k.byteLength);k.copyTo(d);list.push(d);},error:e=>{broke=e;}});
     enc.configure(config);const N=4096;
     for(let i=0;i<buf.length;i+=N){const n=Math.min(N,buf.length-i),d=new Float32Array(n*channels);for(let c=0;c<channels;c++)d.set(buf.getChannelData(c).subarray(i,i+n),c*n);const a=new AudioData({format:"f32-planar",sampleRate:rate,numberOfFrames:n,numberOfChannels:channels,timestamp:Math.round(i/rate*1e6),data:d});enc.encode(a);a.close();}
-    await wait(enc.flush());if(broke||!list.length)return null;
-    if(!asc){const f=[96000,88200,64000,48000,44100,32000,24000,22050,16000].indexOf(rate);if(f<0)return null;asc=new Uint8Array([16|(f>>1),((f&1)<<7)|(channels<<3)]);}
+    await wait(enc.flush());if(broke||!list.length){tell("the sound encoder stopped: "+vdErr(broke));return null;}
     return {list,asc,rate,channels};
-  }catch{return null;}finally{try{if(enc&&enc.state!=="closed")enc.close();}catch{}}
+  }catch(e){tell("the sound encoder stopped: "+vdErr(e));return null;}finally{try{if(enc&&enc.state!=="closed")enc.close();}catch{}}
 }
 // Called inside her tap: players started by a tap are allowed to play sound a little later, after the clips have downloaded.
 function vdTapPlayers(n){ return Array.from({length:n},()=>{ const v=document.createElement("video"); v.playsInline=true; try{ v.load(); const p=v.play(); if(p&&p.catch) p.catch(()=>{}); }catch(e){} return v; }); }
 // The frame-by-frame way for clips with sound. null: this browser can't, or it failed, so vdJoin records them the older way.
-async function vdFilm(W,H,vids,over,blobs,segs,total,ac,o,wait,arm,say,fail){
-  if(o.live||document.hidden)return null; let mix;
+// chk.want keeps how loud each clip is, for the sound check. chk.why keeps the reason this way wasn't used.
+async function vdFilm(W,H,vids,over,blobs,segs,total,ac,o,wait,arm,say,fail,chk){
+  const tell=t=>{chk.why=t;};if(o.live||document.hidden){tell("the page wasn't in front");return null;} let mix;
   try{
-    const OC=window.OfflineAudioContext||window.webkitOfflineAudioContext; if(!OC)return null;
+    const OC=window.OfflineAudioContext||window.webkitOfflineAudioContext; if(!OC){tell("this browser can't mix sound");return null;}
     const oc=new OC(2,Math.ceil(total*48000),48000), quiet=[];
-    for(const g of segs){ const a=await wait(blobs[g.i].arrayBuffer().then(b=>ac.decodeAudioData(b))).catch(()=>null); let top=0; if(a){ const d=a.getChannelData(0); for(let i=0;i<d.length;i+=7) top=Math.max(top,Math.abs(d[i])); const n=oc.createBufferSource(); n.buffer=a; n.connect(oc.destination); n.start(g.start,0,g.dur); } if(top<.0005) quiet.push(g.i); }
-    if(o.requireSound&&quiet.length) return null; // the older way says what is wrong with the sound
+    for(const g of segs){ const a=await vdDecode(blobs[g.i],ac,wait); let top=0; if(a){ chk.want.push({start:g.start,loud:vdLoud(a,g.dur)}); const d=a.getChannelData(0); for(let i=0;i<d.length;i+=7) top=Math.max(top,Math.abs(d[i])); const n=oc.createBufferSource(); n.buffer=a; n.connect(oc.destination); n.start(g.start,0,g.dur); } if(top<.0005) quiet.push(g.i); }
+    if(o.requireSound&&quiet.length){ tell("no sound found in clip "+quiet.map(i=>i+1).join(", ")); return null; } // the older way says what is wrong with the sound
     mix=await wait(oc.startRendering());
-  }catch(e){ return null; }
+  }catch(e){ tell("mixing the sound: "+vdErr(e)); return null; }
   const cover=(ctx,v,z=1)=>{ const iw=v.videoWidth, ih=v.videoHeight; if(!iw||!ih) return; const k=Math.max(W/iw,H/ih)*z, w=iw*k, h=ih*k; ctx.fillStyle="#000"; ctx.fillRect(0,0,W,H); ctx.drawImage(v,(W-w)/2,(H-h)/2,w,h); ctx.textAlign="left"; ctx.font="600 20px system-ui,sans-serif"; ctx.fillStyle="rgba(255,255,255,.8)"; ctx.fillText("AI-generated",22,40); };
   const parts=[], edges=[...new Set([0,total,...segs.map(g=>g.start),...over.flatMap(q=>[q.at,q.end])].map(t=>Math.round(t*1e4)/1e4))].filter(t=>t>=0&&t<=total+1e-3).sort((a,b)=>a-b);
   for(let i=0;i<edges.length-1;i++){ const t=edges[i], dur=edges[i+1]-t; if(dur<.02) continue; const mid=t+dur/2, cut=over.find(q=>mid>=q.at&&mid<q.end), g=segs.find(q=>mid>=q.start&&mid<q.start+q.dur)||segs[segs.length-1], v=cut?cut.v:vids[g.i], z=!cut&&o.punch&&g.i%2?1.12:1; parts.push({v,from:Math.max(0,t-(cut?cut.at:g.start)),dur,draw:c=>cover(c,v,z)}); }
   let left; const gone=new Promise((_,no)=>{ left=()=>{ if(document.hidden) no(fail("Keep this page open and in front while it joins, then try again. It's free.")); }; }); gone.catch(()=>{}); document.addEventListener("visibilitychange",left);
-  try{ arm(total*12000+60000); say("Joining your scenes… keep this page open and in front."); const b=await dcFilm(W,H,parts,mix,p=>wait(Promise.race([p,gone]))); return b?{url:URL.createObjectURL(b),ext:"mp4",phone:true,how:"frame by frame"}:null; }
+  try{ arm(total*12000+60000); say("Joining your scenes… keep this page open and in front."); const b=await dcFilm(W,H,parts,mix,p=>wait(Promise.race([p,gone])),tell); if(!b) return null;
+    if(chk.want.length){ say("Checking the sound…"); const a=await vdDecode(b,ac,wait), wrong=a?vdSame(chk.want,vdLoud(a),total,true):"its sound can't be opened"; if(wrong){ tell("the finished file was refused: "+wrong); console.log("film",wrong); return null; } }
+    return {url:URL.createObjectURL(b),ext:"mp4",phone:true,how:"frame by frame"}; }
   catch(e){ if(document.hidden||/in front/.test(e?.message||"")) throw e; console.log("film",e); return null; }
   finally{ document.removeEventListener("visibilitychange",left); }
 }
@@ -4940,7 +4970,7 @@ async function vdJoin(urls, say, o={}){
     v.pause(); try{ v.currentTime=0; }catch(e){} vids.push(v); }
   for(const q of o.over||[]){ const b=await wait(fetch(q.url).then(r=>{if(!r.ok)throw fail("A close-up could not be downloaded.");return r.blob();})), v=made(); v.src=URL.createObjectURL(b); urlsMade.push(v.src); v.muted=true; v.playsInline=true; v.preload="auto"; await wait(new Promise((ok,no)=>{if(v.readyState>=2)ok();else{v.onloadeddata=ok; v.onerror=()=>no(fail("A close-up won't open."));}})); over.push({ v, at:q.at, end:q.at+Math.min(q.dur,(v.duration||q.dur)-.05), on:false }); }
   const segs=[]; let t=0; vids.forEach((v,i)=>{ const d=v.duration||VD_CLIP_S; segs.push({i,start:t,dur:d}); t+=d; }); const total=t;
-  const film=await vdFilm(W,H,vids,over,blobs,segs,total,ac,o,wait,ms=>arm(ms),say,fail); if(film) return film;
+  const chk={want:[],why:""}, film=await vdFilm(W,H,vids,over,blobs,segs,total,ac,o,wait,ms=>arm(ms),say,fail,chk); if(film) return film;
   arm(120000); await wait(vdRewind([...vids,...over.map(q=>q.v)])); const pace=vdPace();
   const cv=document.createElement("canvas"); cv.width=W; cv.height=H; const ctx=cv.getContext("2d");
   const cover=(v,z=1)=>{ const iw=v.videoWidth, ih=v.videoHeight; if(!iw||!ih) return; const k=Math.max(W/iw,H/ih)*z, w2=iw*k, h2=ih*k; ctx.drawImage(v,(W-w2)/2,(H-h2)/2,w2,h2); };
@@ -4967,7 +4997,10 @@ async function vdJoin(urls, say, o={}){
   rec.stop(); await wait(stopped); if(!chunks.length)throw fail("No video was recorded.");
   if(o.requireSound&&heard.size!==vids.length)throw fail("No audible sound was detected. Your original clips are saved. Try finishing again.");
   const type=(rec.mimeType||mime).split(";")[0], whole=new Blob(chunks,{type}); arm(30000); if(!pace.ok()||!await wait(vdWhole(whole,total)))throw fail(VD_BUSY);
-  return { url:URL.createObjectURL(whole), ext: type==="video/mp4"?"mp4":"webm", phone: type==="video/mp4" };
+  // The same sound check for the older way. Clips this browser can't read can't be compared, so there the listening above decides.
+  arm(60000); if(chk.want.length!==segs.length){ chk.want=[]; for(const g of segs){ const a=await vdDecode(blobs[g.i],ac,wait); if(a) chk.want.push({start:g.start,loud:vdLoud(a,g.dur)}); } }
+  if(chk.want.length){ say("Checking the sound…"); const a=await vdDecode(whole,ac,wait), wrong=a?vdSame(chk.want,vdLoud(a),total,false):o.requireSound?"its sound can't be opened":""; if(wrong){ console.log("live",wrong); const er=fail(VD_SOUND); er.why=wrong+(chk.why?" · first way: "+chk.why:""); throw er; } }
+  return { url:URL.createObjectURL(whole), ext: type==="video/mp4"?"mp4":"webm", phone: type==="video/mp4", how:"recorded live", why:chk.why };
   }finally{clearTimeout(timer);try{clock?.terminate();if(wurl)URL.revokeObjectURL(wurl);}catch{}try{if(rec&&rec.state!=="inactive")rec.stop();}catch{}stream?.getTracks().forEach(tr=>tr.stop());[...vids,...over.map(q=>q.v)].forEach(v=>{try{v.pause();}catch{}});urlsMade.forEach(u=>URL.revokeObjectURL(u));try{ac.close().catch(()=>{});}catch{}}
 }
 function vdStory(r){ const b=r.breakdown||{}; return String(b.story_idea||b.idea||"").slice(0,600); }
@@ -7049,7 +7082,7 @@ function pvShowControls(host,d,star,makeTake,heroSend){
       if(kind==="one"){const v=el("video"),s=el("button","btn ghost","⬇ Save video");v.controls=true;v.playsInline=true;v.src=got[0];v.className="pv-video";s.type="button";s.onclick=()=>saveFile("job:"+r.jobs.clip0.id,async()=>{const q=await mkCall({action:"check",job_id:r.jobs.clip0.id});return q&&q.url;},"Talking ad "+star.name,true,s);host.append(v,s);
         projectDone("ugc",d);fs.textContent="✓ Saved in My creations, on your picture's card.";productNext(host);return;}
       if(!finish){fs.textContent="Your clips are ready. Tap Finish my video to join them for free.";return;}
-      if(!assembled){try{assembled=await vdJoin(kind==="show"?[got[0]]:got,say,{audioContext:audio,videos:players,requireSound:true,...(kind==="show"?{over:[{url:got[1],at:4,dur:3.4},{url:got[2],at:8.6,dur:3.4}]}:{})});reelShow(host,assembled,kind==="show"?"Talk and show":"Talking ad");}catch(e){console.log(e);fs.textContent=/No audible sound|connect the clip sound/.test(e?.message||"")?"Sound could not be confirmed. Your original clips are saved. Try Finish my video again for free, or preview the original clips.":/needs a tap/.test(e?.message||"")?"Your clips are saved. This browser wants one more tap: tap Finish my video again.":"Your clips are saved. Joining didn't work in this browser. Try Finish my video again or open this draft in Chrome on a computer (same device if possible). No new filming charge.";return;}}
+      if(!assembled){try{assembled=await vdJoin(kind==="show"?[got[0]]:got,say,{audioContext:audio,videos:players,requireSound:true,...(kind==="show"?{over:[{url:got[1],at:4,dur:3.4},{url:got[2],at:8.6,dur:3.4}]}:{})});reelShow(host,assembled,kind==="show"?"Talk and show":"Talking ad");}catch(e){console.log(e);fs.textContent=/No audible sound|connect the clip sound|sound didn't come out right/.test(e?.message||"")?"Sound could not be confirmed. Your original clips are saved. Try Finish my video again for free, or preview the original clips.":/needs a tap/.test(e?.message||"")?"Your clips are saved. This browser wants one more tap: tap Finish my video again.":"Your clips are saved. Joining didn't work in this browser. Try Finish my video again or open this draft in Chrome on a computer (same device if possible). No new filming charge.";return;}}
       try{say("Saving it to My creations…");await reelSave(assembled,(kind==="show"?"Talk + show · ":"Talking ad · ")+star.name,kind==="show"?"show":"talk",star.id,takes[0].shoot_id);projectDone("ugc",d);fs.textContent="✓ Saved in My creations, under Finished videos.";productNext(host);}
       catch(e){fs.textContent="Your video is ready, but the studio couldn't save it. Tap Finish my video to retry saving, or Save video to download it.";}
     }catch(e){console.log(e);fs.textContent="The studio couldn't finish this step. Check progress before making anything again.";}

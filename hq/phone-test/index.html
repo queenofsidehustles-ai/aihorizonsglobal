@@ -20,7 +20,7 @@ pre{white-space:pre-wrap;word-break:break-word;background:#f6eff3;border-radius:
 </style></head><body><main>
 <h1>Phone test</h1>
 <p>This checks that your phone can join video clips. It uses free sample clips. No credits, no sign-in.</p>
-<p class="small"><b>Version 3.</b> For tests 1 and 2, turn your sound up and switch off silent mode. Keep this page open while each test runs. On a slower phone, a test can take a few minutes. That is fine.</p>
+<p class="small"><b>Version 4.</b> For tests 1 and 2, turn your sound up and switch off silent mode. Keep this page open while each test runs. On a slower phone, a test can take a few minutes. That is fine.</p>
 <div class="warn" id="warn" hidden></div>
 <div id="tests"></div>
 <section><h2>Send me the results</h2><p>When the tests are done, tap the button and paste the results in our chat.</p>
@@ -47,16 +47,17 @@ async function load(){ const r=await fetch("../index.html",{cache:"no-store"}); 
 let note=()=>{};
 
 // What the phone really saved: length, size, picture and sound.
+const why=e=>e?String(e.message||e.name||e):"the phone gave no reason"; // Safari can fail with an empty error
 const until=(p,ms,w)=>Promise.race([p,new Promise((_,n)=>setTimeout(()=>n(new Error(w+" took too long")),ms))]);
 async function inspect(url,t){ const out={}, v=document.createElement("video"); v.muted=true; v.playsInline=true; v.preload="auto"; v.src=url; v.load();
   await until(new Promise((y,n)=>{ v.onloadedmetadata=y; v.onerror=()=>n(new Error("the saved video won't open")); }),15000,"opening");
   if(!isFinite(v.duration)){ const s=new Promise(y=>v.ondurationchange=()=>isFinite(v.duration)&&y()); v.currentTime=1e6; await until(s,8000,"length").catch(()=>{}); }
   out.seconds=Math.round(v.duration*10)/10; out.size=v.videoWidth+"x"+v.videoHeight;
   const c=document.createElement("canvas"); c.width=9; c.height=16; const g=c.getContext("2d",{willReadFrequently:true}), got=[];
-  for(const [at,want] of t.colors){ try{ const s=new Promise(y=>v.onseeked=y); v.currentTime=at; await until(s,6000,"moving"); await new Promise(y=>setTimeout(y,200)); g.drawImage(v,0,0,9,16); const [r,gg,b]=g.getImageData(1,13,1,1).data; const is=r>gg&&r>b?"red":gg>r&&gg>b?"green":b>r&&b>gg?"blue":"black"; got.push(is===want?"ok":"at "+at+"s "+is+" not "+want); }catch(e){ got.push("at "+at+"s "+e.message); } }
+  for(const [at,want] of t.colors){ try{ const s=new Promise(y=>v.onseeked=y); v.currentTime=at; await until(s,6000,"moving"); await new Promise(y=>setTimeout(y,200)); g.drawImage(v,0,0,9,16); const [r,gg,b]=g.getImageData(1,13,1,1).data; const is=r>gg&&r>b?"red":gg>r&&gg>b?"green":b>r&&b>gg?"blue":"black"; got.push(is===want?"ok":"at "+at+"s "+is+" not "+want); }catch(e){ got.push("at "+at+"s "+why(e)); } }
   out.picture=got.every(x=>x==="ok")?"ok":got.filter(x=>x!=="ok").join(", ");
   if(t.silent){const b=await (await fetch(url)).blob();out.mb=Math.round(b.size/1e5)/10;out.sound="silent expected (listen to confirm)";}else try{ const ab=await (await fetch(url)).arrayBuffer(); out.mb=Math.round(ab.byteLength/1e5)/10; const AC=window.AudioContext||window.webkitAudioContext, ac=new AC(), au=await until(new Promise((y,n)=>{ const p=ac.decodeAudioData(ab,y,n); if(p&&p.then) p.then(y,n); }),15000,"sound"), D=au.getChannelData(0), sr=au.sampleRate; ac.close();
-    const loud=s=>{ let q=0; const a=Math.floor(s*sr), z=Math.min(D.length,a+sr); for(let i=a;i<z;i++) q+=D[i]*D[i]; return z>a?Math.sqrt(q/(z-a)):0; }, quiet=t.voice.filter(s=>loud(s)<.005); out.sound=quiet.length?"missing at "+quiet.join(", ")+"s":await rightVoice(t,D,sr)?"ok":"WRONG: other voices are playing at the same time"; }catch(e){ out.sound="couldn't check: "+(e.message||e.name||e); }
+    const loud=s=>{ let q=0; const a=Math.floor(s*sr), z=Math.min(D.length,a+sr); for(let i=a;i<z;i++) q+=D[i]*D[i]; return z>a?Math.sqrt(q/(z-a)):0; }, quiet=t.voice.filter(s=>loud(s)<.005); out.sound=quiet.length?"missing at "+quiet.join(", ")+"s":await rightVoice(t,D,sr)?"ok":"WRONG: other voices are playing at the same time"; }catch(e){ out.sound="BROKEN: the phone can't open the finished video's sound ("+why(e)+")"; }
   v.removeAttribute("src"); v.load(); return out; }
 
 // Loud isn't enough: the rise and fall of the sound must match the clip that is on screen. Two voices at once don't.
@@ -65,9 +66,9 @@ async function rightVoice(t,D,sr){ const env=(x,rate,a,n)=>Array.from({length:n}
   const AC=window.AudioContext||window.webkitAudioContext, ac=new AC(); let at=0, good=true;
   for(const u of t.urls){ const b=await (await fetch(u)).arrayBuffer(), c=await new Promise((y,n)=>{ const p=ac.decodeAudioData(b,y,n); if(p&&p.then) p.then(y,n); }), n=Math.floor((c.duration-1.2)/.05), want=env(c.getChannelData(0),c.sampleRate,.5,n); let top=-1; for(let l=-.5;l<=.6;l+=.025) top=Math.max(top,like(want,env(D,sr,at+.5+l,n))); (R.voices=R.voices||[]).push(Math.round(top*100)/100); if(top<.8) good=false; at+=c.duration; }
   ac.close(); return good; }
-function report(){ const ua=navigator.userAgent, L=["PHONE TEST version 3, "+new Date().toLocaleString(),"Phone: "+ua,"Records: "+(kit?kit.vdMime()||"nothing":"studio not loaded")];
+function report(){ const ua=navigator.userAgent, L=["PHONE TEST version 4, "+new Date().toLocaleString(),"Phone: "+ua,"Records: "+(kit?kit.vdMime()||"nothing":"studio not loaded")];
   for(const t of TESTS){ const r=R[t.id]; L.push("",t.name); if(!r){ L.push("Not run yet"); continue; }
-    if(r.error) L.push("DIDN'T WORK: "+r.error); else L.push("Joined in "+r.took+"s as ."+r.ext+", "+r.how+(r.phone?"":" (NOT phone-ready)")); if(r.away) L.push("Left the page "+r.away+" time(s) during the test");
+    if(r.error) L.push("DIDN'T WORK: "+r.error); else L.push("Joined in "+r.took+"s as ."+r.ext+", "+r.how+(r.phone?"":" (NOT phone-ready)")); if(r.why) L.push("Why not frame by frame: "+r.why); if(r.away) L.push("Left the page "+r.away+" time(s) during the test");
     if(r.check) L.push("Check: "+Object.entries(r.check).map(([k,v])=>k+" "+v).join(" · ")); L.push("Heard and matched: "+(r.heard||"not answered"),"Smooth picture: "+(r.smooth||"not answered"),"Saved and plays in Photos: "+(r.saved||"not answered")); }
   $("out").textContent=L.join("\n"); return L.join("\n"); }
 
@@ -80,13 +81,13 @@ for(const t of TESTS){ const s=el("section"), go=el("button",null,"Start "+t.nam
     const players=t.silent?[]:kit.vdTapPlayers(t.tap), AC=window.AudioContext||window.webkitAudioContext; let audio; if(AC&&!t.silent){ audio=new AC(); audio.resume().catch(()=>{}); }
     const r=R[t.id]={}, t0=Date.now(), gone=()=>{ if(document.hidden) r.away=(r.away||0)+1; }; document.addEventListener("visibilitychange",gone);
     try{ let v;if(t.combo){const go={look:"talk3.mp4",liner:"talk1.mp4",color:"talk2.mp4",gloss:"talk1.mp4"},say2=x=>say.textContent=x,q=await kit.lcJoin(go,say2)||await kit.lcJoin(go,say2,true);v={url:URL.createObjectURL(q.blob),ext:q.ext,phone:q.ext==="mp4",how:q.how};}else if(t.silent){const c=document.createElement("canvas");c.width=720;c.height=1280;const g=c.getContext("2d");g.fillStyle="#d21010";g.fillRect(0,0,720,1280);const photo=URL.createObjectURL(await new Promise(ok=>c.toBlob(ok,"image/png")));try{v=await kit.pvSilentJoin(photo,t.urls,["Sample product","See details"],x=>say.textContent=x);}finally{URL.revokeObjectURL(photo);}}else v=await kit.vdJoin([...t.urls],x=>{ say.textContent=x; },{audioContext:audio,videos:players,requireSound:true,...(t.over?{over:t.over}:{})});
-      r.took=Math.round((Date.now()-t0)/100)/10; r.how=v.how||"recorded live"; r.ext=v.ext; r.phone=v.phone; const vd=el("video"); vd.controls=true; vd.playsInline=true; vd.src=v.url; res.append(vd); say.textContent="Joined. Checking it…"; report();
-      try{ r.check=await inspect(v.url,t); }catch(e){ r.check={problem:e.message}; }
+      r.took=Math.round((Date.now()-t0)/100)/10; r.how=v.how||"recorded live"; r.why=v.why; r.ext=v.ext; r.phone=v.phone; const vd=el("video"); vd.controls=true; vd.playsInline=true; vd.src=v.url; res.append(vd); say.textContent="Joined. Checking it…"; report();
+      try{ r.check=await inspect(v.url,t); }catch(e){ r.check={problem:why(e)}; }
       say.textContent=t.silent?"✓ Joined. Play it and check the silent reel.":"✓ Joined. Now play it with the sound on.";
       ask(res,r,"heard",t.q); ask(res,r,"smooth","Did the picture move smoothly, with no freezing or black screen?");
       const sv=el("button","lite","⬇ Save video"); sv.type="button"; sv.onclick=()=>kit.saveFile("t:"+v.url,async()=>v.url,"Phone "+t.id,true,sv); res.append(sv,el("p","small","On iPhone, choose Save Video. On Android, choose Photos, or look in Downloads."));
       ask(res,r,"saved","Did it save, and does it play from your Photos or Downloads?");
-    }catch(e){ r.took=Math.round((Date.now()-t0)/100)/10; r.error=(e&&e.message||String(e))+" (after "+r.took+"s)"; say.textContent="That didn't work: "+(e&&e.message||e)+" You can try again."; }
+    }catch(e){ r.took=Math.round((Date.now()-t0)/100)/10; if(e&&e.why) r.why=e.why; r.error=why(e)+" (after "+r.took+"s)"; say.textContent="That didn't work: "+(e&&e.message||e)+" You can try again."; }
     finally{ document.removeEventListener("visibilitychange",gone); if(audio&&audio.state!=="closed") audio.close().catch(()=>{}); running=false; go.textContent="Run it again"; document.querySelectorAll("[id^=go-]").forEach(b=>b.disabled=false); report(); } }; }
 $("copy").onclick=async()=>{ const x=report(); try{ await navigator.clipboard.writeText(x); $("copySay").textContent="Copied ✓ Paste it in our chat."; }catch(e){ const g=getSelection(), q=document.createRange(); q.selectNodeContents($("out")); g.removeAllRanges(); g.addRange(q); $("copySay").textContent="Press and hold the results below, then tap Copy."; } };
 if(LIVE) warn("This test only runs on the preview.");
