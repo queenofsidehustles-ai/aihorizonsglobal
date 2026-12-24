@@ -9,7 +9,7 @@ def route(self, r):
     if getattr(self,'offline',False):
         return r.abort()
     self.calls.append(('ugc-brief', data))
-    plan = dict(talk='show', hooks=['Hello'], clips=[dict(line='New')], shows=[], hero='Demo', benefits=[])
+    plan = dict(talk=data.get('talk','one'), hooks=['Hello'], clips=[dict(line='New')], shows=[], hero='Demo', benefits=[])
     if data.get('podcast'):
         plan = dict(title='My topic', hooks=['Listen'], takes=[dict(line='What a story.', beats=[])], voice={}, caption="", hashtags=[])
     return r.fulfill(json=dict(ok=True, plan=plan))
@@ -56,8 +56,9 @@ with sync_playwright() as pw:
         assert panel.get_by_text('Check My creations',exact=True).is_visible()
         choice('I’ll do it myself')
         prepare('Prepare my product plan · free')
-        p.wait_for_selector('#ugcPlan')
-        assert p.locator('.pv-price').is_visible()
+        p.wait_for_selector('#pvReview'); click('I love it')
+        p.wait_for_selector('#ugcPlan'); p.locator('#ugcPlan summary',has_text='Edit script and picture details').click()
+        shown=p.inner_text('#ugcPlan'); assert ('¢' in shown or 'credits' in shown) and not x.starts(),shown[:900] # the price shows before anything is paid
         p.locator('#ugcPlan textarea').first.fill('My new direction')
         p.goto(U+'#home')
         p.reload()

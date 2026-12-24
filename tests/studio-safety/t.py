@@ -55,6 +55,8 @@ class P:
                 else: o={'ok':True,'draft':d,'slots':[]}
             if a=='start' or a=='film': o={'ok':True,'job_id':b.get('job_id','j'),'task_id':'t','now':{'status':'done'}} if 'story' in f else {'ok':True,'job_id':b.get('job_id','j'),'id':'w1'}
             if a in('check','film_check'): o={'status':'done','url':'data:image/png;base64,iVBORw0KGgo=','shoot_id':'sh1','job_id':b.get('job_id')}
+            if a=='import_status': o={'ok':True,'import_version':2,'environment':'test'}
+            if a=='import_pic' and b.get('target')=='look': o={'ok':True,'job_id':'look1','creation_id':'cr1','storage_verified':True,'url':'data:image/png;base64,iVBORw0KGgo='}
             if a=='credit': o={'ok':True,'credits':5000}
             if 'spot-ideas' in f: o={'fallback':True} if getattr(s,'ideas_off',False) else {'ok':True,'what':'grey lounge set','wear':'2222' not in str(b.get('product_id','')),'keep':['frosted coral-pink round jar','rose-gold metallic lid',"white 'COLLAGEN JELLY CREAM' text on the front"],'ideas':[{'label':'Cozy sofa morning','place':'a cozy living room with soft morning light','action':'relaxing on the sofa in the grey set'},{'label':'Mirror check','place':'a bright bedroom with a full-length mirror','action':'doing a mirror check'},{'label':'Coffee run','place':'a sunny cafe sidewalk','action':'walking with an iced coffee'}]}
             if a=='status': o={'ok':True,'on':True,'left':{'series':9,'board':9}}

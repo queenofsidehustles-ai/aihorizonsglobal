@@ -27,14 +27,7 @@ with sync_playwright() as pw:
         p.wait_for_selector('[data-pane=builder]:visible')
         p.wait_for_timeout(2000)
         assert 'Revisiting Step 1' in p.inner_text('#firstBar')
-        if p.locator('#dmHint .dm-go').is_visible():
-            p.locator('#dmHint .dm-go').click()
-            p.wait_for_timeout(850)
-        p.screenshot(path='/tmp/hint'+str(phone)+'.png')
-        p.wait_for_selector('#dmHint:visible') # the guide sits in its own space now, clear of the highlighted control
-        assert x.ev("(()=>{const a=$('dmHint').getBoundingClientRect(),b=$('dmRing').getBoundingClientRect();return a.bottom<=b.top||a.top>=b.bottom})()")
-        p.locator('#dmHint .dm-k button').click()
-        assert p.locator('#dmHint.mini').is_visible()
+        assert not p.locator('#dmHint:visible').count() # one guide at a time: the step bar leads here, Dramatina's tips stay out of the way
         p.evaluate("location.hash='#home'")
         p.wait_for_selector('#firstExperience .first-step.now')
         p.reload()

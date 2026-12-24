@@ -4853,7 +4853,7 @@ async function dcFilm(W,H,parts,sound,wait){
       const seek=t=>wait(new Promise((ok,no)=>{const k=setTimeout(()=>no(Error("seek")),12000);v.onseeked=()=>{clearTimeout(k);v.onseeked=null;ok();};v.currentTime=t;}));
       await seek(p.from);p.draw(ctx,0);film.frame(cv,start);await wait(film.room());
       await wait(new Promise((ok,no)=>{
-        let last=0,rate=1,over=false,dog;const done=e=>{if(over)return;over=true;clearTimeout(dog);v.onended=null;v.pause();v.playbackRate=1;e?no(e):ok();},feed=()=>{clearTimeout(dog);dog=setTimeout(()=>done(Error("A clip stopped playing. Try again, it's free.")),12000);};
+        let last=0,rate=1,over=false,dog;const done=e=>{if(over)return;over=true;clearTimeout(dog);v.onended=null;v.pause();v.playbackRate=1;e?no(e):ok();},feed=()=>{clearTimeout(dog);dog=setTimeout(()=>done(Error("A clip stopped playing. Try again, it's free.")),8000);};
         const run=()=>{const q=v.play();if(q&&q.catch)q.catch(e=>{if(!over&&e.name!=="AbortError")done(e);});};
         const step=async(_,m)=>{if(over)return;feed();try{
           const t=m.mediaTime-p.from;if(t>=p.dur-1e-3)return done();
@@ -4898,7 +4898,7 @@ async function vdFilm(W,H,vids,over,blobs,segs,total,ac,o,wait,arm,say,fail){
   const parts=[], edges=[...new Set([0,total,...segs.map(g=>g.start),...over.flatMap(q=>[q.at,q.end])].map(t=>Math.round(t*1e4)/1e4))].filter(t=>t>=0&&t<=total+1e-3).sort((a,b)=>a-b);
   for(let i=0;i<edges.length-1;i++){ const t=edges[i], dur=edges[i+1]-t; if(dur<.02) continue; const mid=t+dur/2, cut=over.find(q=>mid>=q.at&&mid<q.end), g=segs.find(q=>mid>=q.start&&mid<q.start+q.dur)||segs[segs.length-1], v=cut?cut.v:vids[g.i], z=!cut&&o.punch&&g.i%2?1.12:1; parts.push({v,from:Math.max(0,t-(cut?cut.at:g.start)),dur,draw:c=>cover(c,v,z)}); }
   let left; const gone=new Promise((_,no)=>{ left=()=>{ if(document.hidden) no(fail("Keep this page open and in front while it joins, then try again. It's free.")); }; }); gone.catch(()=>{}); document.addEventListener("visibilitychange",left);
-  try{ arm(total*5000+60000); say("Joining your scenes… keep this page open and in front."); const b=await dcFilm(W,H,parts,mix,p=>wait(Promise.race([p,gone]))); return b?{url:URL.createObjectURL(b),ext:"mp4",phone:true}:null; }
+  try{ arm(total*5000+60000); say("Joining your scenes… keep this page open and in front."); const b=await dcFilm(W,H,parts,mix,p=>wait(Promise.race([p,gone]))); return b?{url:URL.createObjectURL(b),ext:"mp4",phone:true,how:"frame by frame"}:null; }
   catch(e){ if(document.hidden||/in front/.test(e?.message||"")) throw e; console.log("film",e); vids.forEach(v=>{ v.pause(); try{ v.currentTime=0; v.playbackRate=1; }catch(x){} }); return null; }
   finally{ document.removeEventListener("visibilitychange",left); }
 }
@@ -5583,7 +5583,7 @@ async function lcJoin(clips,say,noMp4){
       arm(total*5000+60000);say("Joining your clips. Keep this page in front for about "+Math.ceil(total)+" seconds…");
       const frame=(g,z)=>(c)=>{const v=g.v,k=Math.max(W/v.videoWidth,H/v.videoHeight)*z,w=v.videoWidth*k,h=v.videoHeight*k;c.drawImage(v,(W-w)/2,(H-h)*.4,w,h);c.font="600 20px system-ui,sans-serif";c.fillStyle="rgba(255,255,255,.8)";c.fillText("AI-generated",22,40);};
       const blob=await wait(dcFilm(W,H,segs.map(g=>g.hold?{dur:g.dur,draw:(c,p)=>frame(g,1+.05*p)(c)}:{v:g.v,from:g.at,dur:g.dur,draw:frame(g,1)}),null,wait)).catch(e=>{if(document.hidden||/in front/.test(e?.message||""))throw e;console.log("film",e);return null;});
-      if(blob)return {blob,ext:"mp4"};
+      if(blob)return {blob,ext:"mp4",how:"frame by frame"};
       return null; // this browser can't: join once more with the recorder
     }
     draw(0);stream=cv.captureStream(30);rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:9000000});const chunks=[];rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data);};
@@ -7081,7 +7081,7 @@ async function pvSilentJoin(photo,urls,words,say){
     // Frame by frame first; the live recorder below is only for browsers that can't.
     {let left,limit;const gone=new Promise((_,no)=>{left=()=>{if(document.hidden)no(Error("Keep this page open while finishing your video."));};limit=setTimeout(()=>no(Error("Finishing timed out. Your paid clips are saved.")),120000);});gone.catch(()=>{});document.addEventListener("visibilitychange",left);
       const on=(still,img2,word)=>(c,p)=>{draw(img2,still,p,word);c.drawImage(cv,0,0);};
-      try{say("Joining your reel… keep this page open and in front.");const b=await dcFilm(W,H,[{dur:2.5,draw:on(true,img,words[0])},...videos.map(v=>({v,from:0,dur:Math.min(5,v.duration),draw:on(false,v,"")})),{dur:2.5,draw:on(true,img,words[1])}],null,p=>Promise.race([p,gone]));if(b)return {url:URL.createObjectURL(b),ext:"mp4",phone:true};}
+      try{say("Joining your reel… keep this page open and in front.");const b=await dcFilm(W,H,[{dur:2.5,draw:on(true,img,words[0])},...videos.map(v=>({v,from:0,dur:Math.min(5,v.duration),draw:on(false,v,"")})),{dur:2.5,draw:on(true,img,words[1])}],null,p=>Promise.race([p,gone]));if(b)return {url:URL.createObjectURL(b),ext:"mp4",phone:true,how:"frame by frame"};}
       catch(e){if(document.hidden||/Keep this page/.test(e?.message||""))throw e;console.log("film",e);videos.forEach(v=>{v.pause();try{v.currentTime=0;v.playbackRate=1;}catch{}});}
       finally{clearTimeout(limit);document.removeEventListener("visibilitychange",left);}}
     stream=cv.captureStream(30);rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:3000000});const chunks=[];rec.ondataavailable=e=>{if(e.data?.size)chunks.push(e.data);};

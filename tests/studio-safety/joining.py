@@ -22,7 +22,7 @@ with sync_playwright() as pw:
     p.goto(f'http://127.0.0.1:{srv.server_port}/hq/phone-test/index.html');p.wait_for_selector('#go-three:not([disabled])');p.context.new_cdp_session(p).send('Emulation.setCPUThrottlingRate',{'rate':8})
     for t,secs in WANT.items():
         p.wait_for_selector(f'#go-{t}:not([disabled])',timeout=60000);p.click(f'#go-{t}');p.wait_for_function(f'R.{t}&&(R.{t}.check||R.{t}.error)',timeout=180000);r=p.evaluate(f'R.{t}');assert not r.get('error'),(t,r)
-        assert r['ext']=='mp4' and r['check']['picture']=='ok' and abs(r['check']['seconds']-secs)<.4 and (r['check']['sound']=='ok' or 'silent expected' in r['check']['sound']),(t,r)
+        assert r['how']=='frame by frame' and r['ext']=='mp4' and r['check']['picture']=='ok' and abs(r['check']['seconds']-secs)<.4 and (r['check']['sound']=='ok' or 'silent expected' in r['check']['sound']),(t,r)
         d=p.evaluate("async t=>{const b=await(await fetch(document.getElementById('go-'+t).parentElement.querySelector('video').src)).blob();return new Promise(y=>{const f=new FileReader();f.onload=()=>y(f.result.split(',')[1]);f.readAsDataURL(b)})}",t)
         q=subprocess.run(['ffmpeg','-hide_banner','-i','-','-vf','freezedetect=n=0.0005:d=0.4','-map','0:v','-f','null','-'],input=base64.b64decode(d),capture_output=True).stderr.decode();fz=re.findall(r'freeze_duration: ([\d.]+)',q);assert not fz,(t,'froze',fz)
         print('PASS',t,r['check']['seconds'],'s, no freezes, took',r['took'],'s on a slow phone')

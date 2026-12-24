@@ -43,8 +43,8 @@ with sync_playwright() as p:
     # --- the Closet: free preview with her face, and the ChatGPT way, before anything paid
     g=P(b,db=json.loads(json.dumps(db)),hash='#ready/style',ls={'dc_ready_want':'c9'}); q=g.p; q.wait_for_timeout(1200)
     q.wait_for_selector('.rd-cl',timeout=15000); q.locator('.rd-cl').first.click(); q.wait_for_timeout(700)
-    ok('closet: free preview badge',q.locator('.st-big em',has_text='Free preview').count()==1)
-    ok('closet: ChatGPT way next to the paid button',q.locator('button',has_text='Or make it free in ChatGPT').count()==1 and q.locator('.rd-go',has_text='See it on').count()==1)
+    ok('closet: the outfit she picked is shown',q.locator('.st-big img').count()==1)
+    ok('closet: ChatGPT way next to the paid button',q.locator('button',has_text='Create in ChatGPT').count()==1 and q.locator('.rd-go',has_text='Make this look').count()==1)
     ok('closet: nothing paid started',not g.starts())
     ok('closet: no page errors',not g.errs,g.errs[:3])
     # --- Make a scene: a moment with a friend asks for the friend (Dec 20: "hugging a friend" came out alone)
@@ -87,7 +87,7 @@ with sync_playwright() as p:
     g=P(b,db=json.loads(json.dumps(db)),hash='#ready',ls={'dc_ready_want':'c9'}); q=g.p
     q.wait_for_selector('.rd-card'); q.evaluate("document.querySelector(`.rd-card[href='#ready/coffee-run']`).click()"); q.wait_for_selector('.rd-go'); q.wait_for_timeout(400)
     q.locator('.rd-look summary').first.click() if q.locator('.rd-look summary').count() else None
-    q.locator('.rd-look label',has_text='Use my own outfit').first.locator('input').set_input_files([PNG,PNG]); q.wait_for_timeout(1200)
+    q.locator('.rd-look input[type=file][multiple]').first.set_input_files([PNG,PNG]); q.wait_for_timeout(1200)
     w=g.ev("(()=>{ const im=[...document.querySelectorAll('.rd-look img')].find(i=>i.alt==='Your outfit picture'); return im?im.naturalWidth:0; })()")
     ok('outfit: two pieces become one side-by-side picture',w==1600,w)
     ok('outfit: says 2 pieces',q.locator('.rd-look',has_text='2 pieces, worn together').count()>=1)
