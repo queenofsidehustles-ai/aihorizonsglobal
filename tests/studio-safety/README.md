@@ -37,3 +37,7 @@ Needs Python, Playwright and Chrome at /usr/bin/google-chrome. Set SITE to test 
     node product_flow.cjs    # drafts per product, character and member
     node product_writer.cjs  # the planner's limits, backup and spoken length
     node home_next.cjs      # the rules behind that suggestion (hq/home-next.js), no browser
+
+- `joining_hard.py`: joining on the slowest phones, a first try that dies halfway, and a backup recording that must be refused. `ONLY=skip|die|refuse` runs one part.
+- `product_two_devices.py`: one Product Video changed on two devices. Unsent edits and paid records are both kept.
+- `shot_check_seen.json`: the picture check's real answers on 26 existing test pictures (Dec 23 2026), re-scored by `shot_check.cjs` at no cost.

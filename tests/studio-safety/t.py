@@ -49,10 +49,11 @@ class P:
                 if b.get('list'): o={'ok':True,'drafts':[{'pid':k[0],'star':k[1],'photo':v['state'].get('photo')} for k,v in s.pv_drafts.items() if not v['state'].get('done')]}
                 elif b.get('save'):
                     if b.get('revision')!=(d or {}).get('revision',0): o={'error':'conflict'}
+                    elif d and d['state']!=b['state'] and any(j['state']=='reserved' for j in getattr(s,'pv_slots',[])): o={'error':'pending'}
                     else:
                         s.pv_drafts[k]={'revision':(d or {}).get('revision',0)+1,'state':b['state']}
                         o={'ok':True,'revision':s.pv_drafts[k]['revision']}
-                else: o={'ok':True,'draft':d,'slots':[]}
+                else: o={'ok':True,'draft':d,'slots':getattr(s,'pv_slots',[])}
             if a=='start' or a=='film': o={'ok':True,'job_id':b.get('job_id','j'),'task_id':'t','now':{'status':'done'}} if 'story' in f else {'ok':True,'job_id':b.get('job_id','j'),'id':'w1'}
             if a in('check','film_check'): o={'status':'done','url':'data:image/png;base64,iVBORw0KGgo=','shoot_id':'sh1','job_id':b.get('job_id')}
             if a=='import_status': o={'ok':True,'import_version':2,'environment':'test'}

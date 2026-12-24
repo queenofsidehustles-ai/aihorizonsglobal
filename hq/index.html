@@ -4839,13 +4839,13 @@ async function lcMp4(W,H){
   };
 }
 // Builds the film from each clip's own pictures and their own times, not by recording the screen live. Live recording put every hiccup of a busy
-// phone into her video: freezes, and a late ending (real Android phone, Dec 23 2026). When the phone falls behind, the clip goes back and plays slower.
+// phone into her video: freezes, and a late ending (real Android phone, Dec 23 2026). When the phone falls behind, the clip goes back and plays slower. If it still falls behind at the slowest speed, the rest of that clip is fetched one picture at a time.
 // parts: [{v,from,dur,draw}] for clips, [{dur,draw(p)}] for a still. sound: an AudioBuffer, or null for a silent film. Returns null where a browser can't do it.
 async function dcFilm(W,H,parts,sound,wait){
   if(typeof HTMLVideoElement==="undefined"||!HTMLVideoElement.prototype.requestVideoFrameCallback)return null;
   const aac=sound?await dcAac(sound):null;if(sound&&!aac)return null;
   const film=await lcMp4(W,H);if(!film)return null;
-  const cv=document.createElement("canvas");cv.width=W;cv.height=H;const ctx=cv.getContext("2d",{alpha:false});let start=0;
+  const cv=document.createElement("canvas");cv.width=W;cv.height=H;const ctx=cv.getContext("2d",{alpha:false});let start=0,stop=false;
   try{
     for(const p of parts){
       if(!p.v){for(let t=0;t<p.dur-1e-3;t+=1/24){p.draw(ctx,t/p.dur);film.frame(cv,start+t);await wait(film.room());}start+=p.dur;continue;}
@@ -4853,20 +4853,37 @@ async function dcFilm(W,H,parts,sound,wait){
       const seek=t=>wait(new Promise((ok,no)=>{const k=setTimeout(()=>no(Error("seek")),12000);v.onseeked=()=>{clearTimeout(k);v.onseeked=null;ok();};v.currentTime=t;}));
       await seek(p.from);p.draw(ctx,0);film.frame(cv,start);await wait(film.room());
       await wait(new Promise((ok,no)=>{
-        let last=0,rate=1,over=false,dog;const done=e=>{if(over)return;over=true;clearTimeout(dog);v.onended=null;v.pause();v.playbackRate=1;e?no(e):ok();},feed=()=>{clearTimeout(dog);dog=setTimeout(()=>done(Error("A clip stopped playing. Try again, it's free.")),8000);};
+        let last=0,rate=1,over=false,ending=false,dog;const off=()=>over||stop,done=e=>{if(over)return;over=true;clearTimeout(dog);if(stop)return;v.onended=null;v.pause();v.playbackRate=1;e?no(e):ok();},feed=()=>{clearTimeout(dog);dog=setTimeout(()=>done(Error("A clip stopped playing. Try again, it's free.")),8000);};
         const run=()=>{const q=v.play();if(q&&q.catch)q.catch(e=>{if(!over&&e.name!=="AbortError")done(e);});};
-        const step=async(_,m)=>{if(over)return;feed();try{
-          const t=m.mediaTime-p.from;if(t>=p.dur-1e-3)return done();
-          if(t-last>.1&&rate>.26){rate=Math.max(.25,rate*.6);v.pause();v.playbackRate=rate;await seek(p.from+last);if(over)return;v.requestVideoFrameCallback(step);run();return;}
+        const fill=async to=>{while(last+1/30<to-.004){await seek(p.from+last+1/30);if(off())return;feed();last+=1/30;p.draw(ctx,last/p.dur);film.frame(cv,start+last);await film.room();}};
+        // The clip is over. If its last moments never arrived, they are fetched too, so the film is never cut short or frozen at the end.
+        const end=async()=>{if(off()||ending)return;ending=true;try{v.pause();if(p.dur-last>.1)await fill(p.dur);done();}catch(e){done(e);}};
+        const step=async(_,m)=>{if(off()||ending)return;feed();try{
+          const t=m.mediaTime-p.from;if(t>=p.dur-1e-3)return end();
+          if(t-last>.1){v.pause();if(rate>.26){rate=Math.max(.25,rate*.6);v.playbackRate=rate;await seek(p.from+last);}else{ending=true;await fill(p.dur);return done();}if(off()||ending)return;v.requestVideoFrameCallback(step);run();return;}
           if(t>last+.004){p.draw(ctx,t/p.dur);film.frame(cv,start+t);last=t;}
-          if(film.behind()>8){v.pause();await film.room();if(over)return;v.requestVideoFrameCallback(step);run();}else v.requestVideoFrameCallback(step);
+          if(film.behind()>8){v.pause();await film.room();if(off()||ending)return;v.requestVideoFrameCallback(step);run();}else v.requestVideoFrameCallback(step);
         }catch(e){done(e);}};
-        v.onended=()=>done();feed();v.requestVideoFrameCallback(step);run();
+        v.onended=()=>end();feed();v.requestVideoFrameCallback(step);run();
       }));
       start+=p.dur;
     }
     return await wait(film.finish(start,aac));
-  }finally{film.close();}
+  }finally{stop=true;film.close();for(const p of parts)if(p.v){p.v.onended=p.v.onseeked=null;try{p.v.pause();}catch{}}}
+}
+// Before the older way records the clips, every player goes back to its start: the main clips and the close-ups. The first way leaves them stopped halfway.
+const vdRewind=vs=>Promise.all(vs.map(v=>new Promise(ok=>{const k=setTimeout(ok,4000),go=()=>{clearTimeout(k);v.onseeked=null;ok();};v.onended=null;try{v.pause();v.playbackRate=1;v.onseeked=go;v.currentTime=0;}catch{go();}})));
+// The older way records live, so a busy phone can lose part of the film. Nothing short or frozen is ever saved as finished: she can try again, free.
+const VD_BUSY="Your device was too busy to join this without losing a part. Your clips are saved. Close other apps and try again, it's free.";
+function vdPace(){let at=0,worst=0;return{tick(late=0){const n=performance.now();if(at)worst=Math.max(worst,n-at,late*1000);at=n;},ok:()=>worst<1000};}
+async function vdWhole(blob,total){
+  const v=document.createElement("video"),u=URL.createObjectURL(blob);v.muted=true;v.playsInline=true;v.preload="auto";
+  const on=(ev,ms,go)=>new Promise(ok=>{const k=setTimeout(()=>ok(false),ms);v.addEventListener(ev,()=>{clearTimeout(k);ok(true);},{once:true});v.addEventListener("error",()=>{clearTimeout(k);ok(false);},{once:true});go();});
+  try{
+    if(!await on("loadedmetadata",10000,()=>{v.src=u;v.load();}))return false;
+    if(!Number.isFinite(v.duration))await on("durationchange",10000,()=>{v.currentTime=1e6;});
+    return Number.isFinite(v.duration)&&v.videoWidth>0&&v.duration>total-.75&&v.duration<total+2.5;
+  }finally{v.removeAttribute("src");v.load();URL.revokeObjectURL(u);}
 }
 // The film's sound as AAC, made by the browser's own encoder.
 async function dcAac(buf){
@@ -4898,8 +4915,8 @@ async function vdFilm(W,H,vids,over,blobs,segs,total,ac,o,wait,arm,say,fail){
   const parts=[], edges=[...new Set([0,total,...segs.map(g=>g.start),...over.flatMap(q=>[q.at,q.end])].map(t=>Math.round(t*1e4)/1e4))].filter(t=>t>=0&&t<=total+1e-3).sort((a,b)=>a-b);
   for(let i=0;i<edges.length-1;i++){ const t=edges[i], dur=edges[i+1]-t; if(dur<.02) continue; const mid=t+dur/2, cut=over.find(q=>mid>=q.at&&mid<q.end), g=segs.find(q=>mid>=q.start&&mid<q.start+q.dur)||segs[segs.length-1], v=cut?cut.v:vids[g.i], z=!cut&&o.punch&&g.i%2?1.12:1; parts.push({v,from:Math.max(0,t-(cut?cut.at:g.start)),dur,draw:c=>cover(c,v,z)}); }
   let left; const gone=new Promise((_,no)=>{ left=()=>{ if(document.hidden) no(fail("Keep this page open and in front while it joins, then try again. It's free.")); }; }); gone.catch(()=>{}); document.addEventListener("visibilitychange",left);
-  try{ arm(total*5000+60000); say("Joining your scenes… keep this page open and in front."); const b=await dcFilm(W,H,parts,mix,p=>wait(Promise.race([p,gone]))); return b?{url:URL.createObjectURL(b),ext:"mp4",phone:true,how:"frame by frame"}:null; }
-  catch(e){ if(document.hidden||/in front/.test(e?.message||"")) throw e; console.log("film",e); vids.forEach(v=>{ v.pause(); try{ v.currentTime=0; v.playbackRate=1; }catch(x){} }); return null; }
+  try{ arm(total*12000+60000); say("Joining your scenes… keep this page open and in front."); const b=await dcFilm(W,H,parts,mix,p=>wait(Promise.race([p,gone]))); return b?{url:URL.createObjectURL(b),ext:"mp4",phone:true,how:"frame by frame"}:null; }
+  catch(e){ if(document.hidden||/in front/.test(e?.message||"")) throw e; console.log("film",e); return null; }
   finally{ document.removeEventListener("visibilitychange",left); }
 }
 // Plays the clips one after another into one video, with their own sound. Same way the Story Room joins episodes.
@@ -4920,6 +4937,7 @@ async function vdJoin(urls, say, o={}){
   for(const q of o.over||[]){ const b=await wait(fetch(q.url).then(r=>{if(!r.ok)throw fail("A close-up could not be downloaded.");return r.blob();})), v=made(); v.src=URL.createObjectURL(b); urlsMade.push(v.src); v.muted=true; v.playsInline=true; v.preload="auto"; await wait(new Promise((ok,no)=>{if(v.readyState>=2)ok();else{v.onloadeddata=ok; v.onerror=()=>no(fail("A close-up won't open."));}})); over.push({ v, at:q.at, end:q.at+Math.min(q.dur,(v.duration||q.dur)-.05), on:false }); }
   const segs=[]; let t=0; vids.forEach((v,i)=>{ const d=v.duration||VD_CLIP_S; segs.push({i,start:t,dur:d}); t+=d; }); const total=t;
   const film=await vdFilm(W,H,vids,over,blobs,segs,total,ac,o,wait,ms=>arm(ms),say,fail); if(film) return film;
+  arm(120000); await wait(vdRewind([...vids,...over.map(q=>q.v)])); const pace=vdPace();
   const cv=document.createElement("canvas"); cv.width=W; cv.height=H; const ctx=cv.getContext("2d");
   const cover=(v,z=1)=>{ const iw=v.videoWidth, ih=v.videoHeight; if(!iw||!ih) return; const k=Math.max(W/iw,H/ih)*z, w2=iw*k, h2=ih*k; ctx.drawImage(v,(W-w2)/2,(H-h2)/2,w2,h2); };
   let playing=null; const taps=[];
@@ -4941,10 +4959,11 @@ async function vdJoin(urls, say, o={}){
   const stopped=new Promise((res,no)=>{rec.onstop=res;rec.onerror=()=>no(fail("Recording failed."));}); stopped.catch(()=>{}); await wait(ac.resume()); const t0=ac.currentTime+0.2;
   arm(total*1000+60000); draw(0); rec.start(250); say("Joining your scenes… keep this page open (you can switch tabs).");
   wurl=URL.createObjectURL(new Blob(["let t=setInterval(()=>postMessage(0),33); onmessage=()=>clearInterval(t);"],{type:"text/javascript"})); clock=new Worker(wurl);
-  await wait(new Promise(res=>{ clock.onmessage=()=>{ const now=ac.currentTime-t0; draw(Math.max(0,now)); listen(); if(now>=total){ res(); } }; }));
+  await wait(new Promise(res=>{ clock.onmessage=()=>{ const now=ac.currentTime-t0; draw(Math.max(0,now)); const g=segs.find(q=>now>=q.start&&now<q.start+q.dur); pace.tick(g?now-g.start-vids[g.i].currentTime:0); listen(); if(now>=total){ res(); } }; }));
   rec.stop(); await wait(stopped); if(!chunks.length)throw fail("No video was recorded.");
   if(o.requireSound&&heard.size!==vids.length)throw fail("No audible sound was detected. Your original clips are saved. Try finishing again.");
-  const type=(rec.mimeType||mime).split(";")[0]; return { url:URL.createObjectURL(new Blob(chunks,{type})), ext: type==="video/mp4"?"mp4":"webm", phone: type==="video/mp4" };
+  const type=(rec.mimeType||mime).split(";")[0], whole=new Blob(chunks,{type}); arm(30000); if(!pace.ok()||!await wait(vdWhole(whole,total)))throw fail(VD_BUSY);
+  return { url:URL.createObjectURL(whole), ext: type==="video/mp4"?"mp4":"webm", phone: type==="video/mp4" };
   }finally{clearTimeout(timer);try{clock?.terminate();if(wurl)URL.revokeObjectURL(wurl);}catch{}try{if(rec&&rec.state!=="inactive")rec.stop();}catch{}stream?.getTracks().forEach(tr=>tr.stop());[...vids,...over.map(q=>q.v)].forEach(v=>{try{v.pause();}catch{}});urlsMade.forEach(u=>URL.revokeObjectURL(u));try{ac.close().catch(()=>{});}catch{}}
 }
 function vdStory(r){ const b=r.breakdown||{}; return String(b.story_idea||b.idea||"").slice(0,600); }
@@ -5580,7 +5599,7 @@ async function lcJoin(clips,say,noMp4){
     if(document.hidden)throw fail("Keep this page open and in front while it joins.");
     document.addEventListener("visibilitychange",hid);
     if(!noMp4){
-      arm(total*5000+60000);say("Joining your clips. Keep this page in front for about "+Math.ceil(total)+" seconds…");
+      arm(total*12000+60000);say("Joining your clips. Keep this page in front for about "+Math.ceil(total)+" seconds…");
       const frame=(g,z)=>(c)=>{const v=g.v,k=Math.max(W/v.videoWidth,H/v.videoHeight)*z,w=v.videoWidth*k,h=v.videoHeight*k;c.drawImage(v,(W-w)/2,(H-h)*.4,w,h);c.font="600 20px system-ui,sans-serif";c.fillStyle="rgba(255,255,255,.8)";c.fillText("AI-generated",22,40);};
       const blob=await wait(dcFilm(W,H,segs.map(g=>g.hold?{dur:g.dur,draw:(c,p)=>frame(g,1+.05*p)(c)}:{v:g.v,from:g.at,dur:g.dur,draw:frame(g,1)}),null,wait)).catch(e=>{if(document.hidden||/in front/.test(e?.message||""))throw e;console.log("film",e);return null;});
       if(blob)return {blob,ext:"mp4",how:"frame by frame"};
@@ -5588,11 +5607,12 @@ async function lcJoin(clips,say,noMp4){
     }
     draw(0);stream=cv.captureStream(30);rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:9000000});const chunks=[];rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data);};
     const stopped=new Promise((ok,no)=>{rec.onstop=ok;rec.onerror=()=>no(fail("Recording failed. Try again, it's free."));});stopped.catch(()=>{});
-    arm(total*1000+45000);rec.start(250);say("Joining your clips. Keep this page in front for about "+Math.ceil(total)+" seconds…");const t0=performance.now();
+    arm(total*1000+45000);rec.start(250);say("Joining your clips. Keep this page in front for about "+Math.ceil(total)+" seconds…");const pace=vdPace(),t0=performance.now();
     wurl=URL.createObjectURL(new Blob(["setInterval(()=>postMessage(0),25);"],{type:"text/javascript"}));clock=new Worker(wurl);
-    await wait(new Promise(ok=>{clock.onmessage=()=>{const t=(performance.now()-t0)/1000;draw(t);if(t>=total)ok();};}));
+    await wait(new Promise(ok=>{clock.onmessage=()=>{const t=(performance.now()-t0)/1000;draw(t);const g=segs.find(q=>t<q.start+q.dur);pace.tick(g&&!g.hold?t-g.start-(g.v.currentTime-g.at):0);if(t>=total)ok();};}));
     rec.stop();await wait(stopped);if(!chunks.length)throw fail("No video was recorded. Try again, it's free.");
-    const type=(rec.mimeType||mime).split(";")[0];return {blob:new Blob(chunks,{type}),ext:type==="video/mp4"?"mp4":"webm"};
+    const type=(rec.mimeType||mime).split(";")[0],whole=new Blob(chunks,{type});arm(30000);if(!pace.ok()||!await wait(vdWhole(whole,total)))throw fail(VD_BUSY);
+    return {blob:whole,ext:type==="video/mp4"?"mp4":"webm"};
   }finally{clearTimeout(timer);document.removeEventListener("visibilitychange",hid);try{clock?.terminate();if(wurl)URL.revokeObjectURL(wurl);}catch{}try{if(rec&&rec.state!=="inactive")rec.stop();}catch{}stream?.getTracks().forEach(t=>t.stop());made.forEach(u=>URL.revokeObjectURL(u));}
 }
 // Everything is filmed and paid. Joining and saving are free, and can be tried again without filming anything.
@@ -6184,13 +6204,35 @@ async function pvAccountCall(d,more={}){
   return r.json();
 }
 async function pvAccountList(){try{const x=await pvAccountCall(null,{list:true});return x?.ok?x.drafts||[]:[];}catch{return [];}}
-function pvCloudStatus(d){const c=pvCloud.get(d);const e=$("draftStatus");if(d===ugc&&e)e.textContent=c?.error?"Account draft needs attention. Reload it before paying.":c?.ready?"Draft saved to your account when connected.":"Loading your account draft…";}
+function pvCloudStatus(d){const c=pvCloud.get(d);const e=$("draftStatus");if(d===ugc&&e)e.textContent=c?.theirs?"Choose which copy to keep.":c?.error?"Account draft needs attention. Reload it before paying.":c?.ready?"Draft saved to your account when connected.":"Loading your account draft…";}
 function pvSlotKey(r,slot){return JSON.stringify([r.signature,slot]);}
 // What the account and this device last agreed on. Anything different on the device after that is an edit the account hasn't got yet, so an
 // older account copy must not replace it (Dec 23 2026: a script edit was lost when she switched products and came back quickly).
 const pvMark=t=>{let h=5381;for(let i=0;i<t.length;i++)h=((h*33)^t.charCodeAt(i))>>>0;return t.length+":"+h;};
-function pvAgreed(d,revision,raw){try{localStorage.setItem(d.key+":agreed",JSON.stringify({revision,mark:pvMark(raw)}));}catch{}}
-function pvUnsent(d,revision){try{const a=JSON.parse(localStorage.getItem(d.key+":agreed"));return !!a&&a.revision===revision&&a.mark!==pvMark(pvDraftJSON(d));}catch{return false;}}
+// The same draft always gives the same text, whatever order its parts come back in.
+const pvCanon=x=>JSON.stringify(x,(k,v)=>v&&typeof v==="object"&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(n=>[n,v[n]])):v);
+const pvDraftMark=d=>pvMark(pvCanon(JSON.parse(pvDraftJSON(d))));
+const pvNote=(d,k,v)=>{try{localStorage.setItem(d.key+":"+k,JSON.stringify(v));}catch{}},pvNoted=(d,k)=>{try{return JSON.parse(localStorage.getItem(d.key+":"+k));}catch{return null;}};
+function pvAgreed(d,revision,raw){pvNote(d,"agreed",{revision,mark:pvMark(pvCanon(JSON.parse(raw)))});}
+// Which copy is right? "account": nothing unsent here. "mine": only this device changed it. "ask": both changed, so she decides and neither is lost.
+function pvCompare(d,draft){
+  const a=pvNoted(d,"agreed"),mine=pvDraftMark(d);if(!a||a.mark===mine)return "account";
+  if(a.revision===draft.revision)return "mine";
+  const theirs=pvMark(pvCanon(draft.state));if(theirs===mine)return "account";
+  return pvNoted(d,"sent")===theirs?"mine":"ask"; // this device's own save arrived, only the answer got lost
+}
+function pvTake(d,c,draft){
+  const identity={key:d.key,owner:d.owner,pid:d.pid,photo:d.photo,pname:d.pname};
+  Object.assign(d,newProductDraft(),draft.state,identity);c.revision=draft.revision;c.last=pvDraftJSON(d);pvAgreed(d,c.revision,c.last);
+}
+// Her answer when both copies changed. Paid pictures and videos are kept on the account by themselves, whichever copy she picks.
+async function pvChoose(d,mine){
+  const c=pvCloud.get(d);if(!c?.theirs||c.choosing)return;
+  if(mine&&[...c.slots.values()].some(j=>j.state==="reserved")){toast("A picture or video is still being made for this project. Wait for it to finish, then choose. Nothing is lost.");return pvAccountLoad(d);}
+  c.choosing=true;const draft=c.theirs;c.theirs=null;c.error="";c.ready=true;
+  if(mine){c.revision=draft.revision;c.last=null;await pvAccountFlush(d);}else{pvTake(d,c,draft);saveProductDraft(d);}
+  c.choosing=false;refreshDraftPictures(d);if(d===ugc&&sbS.mode==="ugc"){sbDraw();pvCloudStatus(d);}
+}
 const pvLeaving=new Map(); // drafts still being sent to the account after she moved to another product
 function pvLeave(d){
   const c=pvCloud.get(d);if(!c?.ready||c.error||d.busy||!d.key)return;
@@ -6204,13 +6246,11 @@ async function pvAccountLoad(d){
     const x=await pvAccountCall(d);if(!x?.ok||pvCloud.get(d)!==c)throw Error("load");
     c.revision=x.draft?.revision||0;
     for(const j of x.slots||[])c.slots.set(JSON.stringify([j.signature,j.slot]),j);
-    if(x.draft?.state&&x.draft.state.photo===d.photo&&pvUnsent(d,c.revision))c.unsent=true; // hers is newer: keep it and send it below
-    else if(x.draft?.state){
-      const state=x.draft.state;
-      if(state.photo===d.photo){
-        const identity={key:d.key,owner:d.owner,pid:d.pid,photo:d.photo,pname:d.pname};
-        Object.assign(d,newProductDraft(),state,identity);
-        c.last=pvDraftJSON(d);pvAgreed(d,c.revision,c.last);
+    if(x.draft?.state){
+      if(x.draft.state.photo===d.photo){
+        const keep=pvCompare(d,x.draft);
+        if(keep==="ask"){c.theirs=x.draft;throw Error("conflict");}
+        if(keep==="mine")c.unsent=true;else pvTake(d,c,x.draft); // hers is newer: keep it and send it below
       }else if((x.slots||[]).some(j=>j.state==="reserved"))throw Error("A paid project uses the previous product photo.");
     }
     c.ready=true;if(c.unsent)pvAccountQueue(d);refreshDraftPictures(d);
@@ -6236,10 +6276,11 @@ async function pvAccountFlush(d){
     if(c.error||pvCloud.get(d)!==c||!pvAccountIds(d))return false;
     const raw=pvDraftJSON(d);if(c.last===raw&&c.revision)return true;
     try{
+      pvNote(d,"sent",pvMark(pvCanon(JSON.parse(raw))));
       const x=await pvAccountCall(d,{save:true,revision:c.revision,state:JSON.parse(raw)});
       if(!x?.ok){if(x?.error==="pending")return false;throw Error(x?.error||"save");}
       c.revision=x.revision;c.last=raw;pvAgreed(d,x.revision,raw);return true;
-    }catch(e){c.error=e?.message||"save";pvCloudStatus(d);if(d===ugc&&!d.busy&&sbS.mode==="ugc")sbDraw();return false;}
+    }catch(e){c.error=e?.message||"save";pvCloudStatus(d);if(c.error==="conflict"&&d===ugc&&!d.busy&&pvCloud.get(d)===c){pvAccountLoad(d);return false;}if(d===ugc&&!d.busy&&sbS.mode==="ugc")sbDraw();return false;}
   };
   c.queue=c.queue.then(work,work);return c.queue;
 }
@@ -6537,6 +6578,12 @@ function ugcDraw(box){
   if(pvAccountIds(ugc)){
     if(!pvCloud.has(ugc))pvAccountLoad(ugc);
     const c=pvCloud.get(ugc);pvCloudStatus(ugc);
+    if(c?.theirs){
+      const both=el("div","pv-summary");both.id="pvBoth";
+      const pick=(t,cls,mine)=>{const b=el("button",cls,t);b.type="button";b.onclick=()=>pvChoose(ugc,mine);both.append(b);};
+      both.append(el("b",null,"You changed this project on two devices."),el("p","tiny","Which one do you want to keep? Pictures and videos you paid for stay saved either way."));
+      pick("Keep the changes on this device","btn",true);pick("Use the other device's copy","btn ghost",false);box.append(both);return;
+    }
     if(!c?.ready||c.error){
       box.append(el("p","tiny",c?.error?"Couldn't sync this draft. Your device copy is kept. No paid work can start.":"Loading the saved project on your account…"));
       if(c?.error){const retry=el("button","btn ghost","Reload account draft");retry.type="button";retry.onclick=()=>{pvAccountLoad(ugc);sbDraw();};box.append(retry);}
@@ -7079,22 +7126,24 @@ async function pvSilentJoin(photo,urls,words,say){
     for(const url of urls){const v=document.createElement("video");videos.push(v);v.muted=true;v.playsInline=true;v.preload="auto";const vr=ready(v,"loadeddata");vr.catch(()=>{});v.src=await loadBlob(url);await vr;if(!Number.isFinite(v.duration)||v.duration<4.5)throw Error("A saved clip is too short. Your clips have been kept.");}
     if(document.hidden)throw Error("Keep this page open while finishing your video.");
     // Frame by frame first; the live recorder below is only for browsers that can't.
-    {let left,limit;const gone=new Promise((_,no)=>{left=()=>{if(document.hidden)no(Error("Keep this page open while finishing your video."));};limit=setTimeout(()=>no(Error("Finishing timed out. Your paid clips are saved.")),120000);});gone.catch(()=>{});document.addEventListener("visibilitychange",left);
+    {let left,limit;const gone=new Promise((_,no)=>{left=()=>{if(document.hidden)no(Error("Keep this page open while finishing your video."));};limit=setTimeout(()=>no(Error("Finishing timed out. Your paid clips are saved.")),240000);});gone.catch(()=>{});document.addEventListener("visibilitychange",left);
       const on=(still,img2,word)=>(c,p)=>{draw(img2,still,p,word);c.drawImage(cv,0,0);};
       try{say("Joining your reel… keep this page open and in front.");const b=await dcFilm(W,H,[{dur:2.5,draw:on(true,img,words[0])},...videos.map(v=>({v,from:0,dur:Math.min(5,v.duration),draw:on(false,v,"")})),{dur:2.5,draw:on(true,img,words[1])}],null,p=>Promise.race([p,gone]));if(b)return {url:URL.createObjectURL(b),ext:"mp4",phone:true,how:"frame by frame"};}
-      catch(e){if(document.hidden||/Keep this page/.test(e?.message||""))throw e;console.log("film",e);videos.forEach(v=>{v.pause();try{v.currentTime=0;v.playbackRate=1;}catch{}});}
+      catch(e){if(document.hidden||/Keep this page/.test(e?.message||""))throw e;console.log("film",e);await vdRewind(videos);}
       finally{clearTimeout(limit);document.removeEventListener("visibilitychange",left);}}
-    stream=cv.captureStream(30);rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:3000000});const chunks=[];rec.ondataavailable=e=>{if(e.data?.size)chunks.push(e.data);};
+    if(!mime)throw Error("This browser cannot export a compatible MP4. Open your saved project in a browser that supports H.264 MP4.");
+    const pace=vdPace();let filmed=5;stream=cv.captureStream(30);rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:3000000});const chunks=[];rec.ondataavailable=e=>{if(e.data?.size)chunks.push(e.data);};
     const stopped=new Promise((ok,no)=>{rec.onstop=ok;rec.onerror=()=>no(Error("MP4 recording failed."));});stopped.catch(()=>{});
     const bounded=(promise,ms)=>Promise.race([promise,new Promise((_,no)=>{timer=setTimeout(()=>no(Error("Finishing timed out. Your paid clips are saved.")),ms);})]).finally(()=>clearTimeout(timer));
     // Use playback time for video frames, not a wall-clock cut that can lose frames on slower phones.
-    const segment=(media,dur,still,word)=>bounded(new Promise((ok,no)=>{const start=performance.now();interval=setInterval(()=>{try{if(document.hidden)throw Error("Keep this page open while finishing your video.");const t=still?(performance.now()-start)/1000:media.currentTime;draw(media,still,Math.min(1,t/dur),word);if(t>=dur||(media.ended&&!still)){clearInterval(interval);ok();}}catch(e){clearInterval(interval);no(e);}},33);}),Math.ceil(dur*1000)+12000).finally(()=>clearInterval(interval));
+    const segment=(media,dur,still,word)=>bounded(new Promise((ok,no)=>{const start=performance.now();interval=setInterval(()=>{try{pace.tick();if(document.hidden)throw Error("Keep this page open while finishing your video.");const t=still?(performance.now()-start)/1000:media.currentTime;draw(media,still,Math.min(1,t/dur),word);if(t>=dur||(media.ended&&!still)){clearInterval(interval);ok();}}catch(e){clearInterval(interval);no(e);}},33);}),Math.ceil(dur*1000)+12000).finally(()=>clearInterval(interval));
     draw(img,true,0,words[0]);rec.start(250);say("Joining your reel… keep this page open for about 15 seconds.");
     await segment(img,2.5,true,words[0]);
-    for(const v of videos){draw(v,false,0,"");await bounded(v.play(),5000);await segment(v,Math.min(5,v.duration),false,"");v.pause();}
+    for(const v of videos){draw(v,false,0,"");await bounded(v.play(),5000);const d=Math.min(5,v.duration);filmed+=d;await segment(v,d,false,"");v.pause();}
     await segment(img,2.5,true,words[1]);rec.stop();await bounded(stopped,10000);
     if(!chunks.length||!/^video\/mp4/i.test(rec.mimeType||mime))throw Error("A compatible MP4 wasn't recorded.");
-    return {url:URL.createObjectURL(new Blob(chunks,{type:"video/mp4"})),ext:"mp4",phone:true};
+    const whole=new Blob(chunks,{type:"video/mp4"});if(!pace.ok()||!await bounded(vdWhole(whole,filmed),30000))throw Error(VD_BUSY);
+    return {url:URL.createObjectURL(whole),ext:"mp4",phone:true};
   }finally{clearTimeout(timer);clearInterval(interval);try{if(rec&&rec.state!=="inactive")rec.stop();}catch{}stream?.getTracks().forEach(t=>t.stop());videos.forEach(v=>{v.pause();v.removeAttribute("src");v.load();});made.forEach(u=>URL.revokeObjectURL(u));}
 }
 // Sample the real saved clip without recording, uploading a video, or saving frames in a draft.

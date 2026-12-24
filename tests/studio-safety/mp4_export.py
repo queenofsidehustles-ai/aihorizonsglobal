@@ -20,7 +20,10 @@ with sync_playwright() as pw:
         with tempfile.NamedTemporaryFile(suffix='.bin') as t: # no .mp4 name to help it
             t.write(data);t.flush();q=probe(t.name,'-show_streams','-show_format');v=[s for s in q['streams'] if s['codec_type']=='video'][0]
             assert 'mp4' in q['format']['format_name'] and v['codec_name']=='h264' and '420p' in v['pix_fmt'] and (v['width'],v['height'])==(720,1280),v
-            assert not subprocess.run(['ffmpeg','-v','error','-i',t.name,'-f','null','-'],capture_output=True,text=True).stderr
+            # Two live-recorded pictures can fall in the same 1/30 s. That is fine to play, but it made this check fail now and then, so times are kept as they are.
+            assert not subprocess.run(['ffmpeg','-v','error','-i',t.name,'-fps_mode','passthrough','-enc_time_base','1:90000','-f','null','-'],capture_output=True,text=True).stderr
+            at=[float(x['pts_time']) for x in probe(t.name,'-select_streams','v','-show_entries','packet=pts_time')['packets']];at.sort();assert all(b>a for a,b in zip(at,at[1:])),'every picture has its own moment'
+            assert 15.5<at[-1]<17.5,'nothing cut off at the end'
             if not hide:
                 a=[s for s in q['streams'] if s['codec_type']=='audio'];assert a and a[0]['codec_name']=='aac' and 15.5<float(q['format']['duration'])<17
                 assert data.index(b'moov')<data.index(b'mdat'),'starts before it is fully downloaded'

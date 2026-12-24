@@ -7,7 +7,7 @@ class H(http.server.SimpleHTTPRequestHandler):
     def log_message(self,*a): pass
 srv=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(H,directory=root));threading.Thread(target=srv.serve_forever,daemon=True).start()
 broken=studio
-for a,b in (("v.pause(); try{ v.currentTime=0; }catch(e){} vids.push(v); }","vids.push(v); }"),("k.gain.value=0;","k.gain.value=1;"),("k.gain.value=vids[i]===v?1:0;","k.gain.value=1;")):
+for a,b in (("v.pause(); try{ v.currentTime=0; }catch(e){} vids.push(v); }","vids.push(v); }"),("await wait(vdRewind([...vids,...over.map(q=>q.v)]));",""),("k.gain.value=0;","k.gain.value=1;"),("k.gain.value=vids[i]===v?1:0;","k.gain.value=1;")):
     assert broken.count(a)==1,a;broken=broken.replace(a,b)
 with sync_playwright() as pw:
     b=pw.chromium.launch(executable_path=os.environ.get('CHROME','/usr/bin/google-chrome'))
