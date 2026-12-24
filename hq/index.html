@@ -4900,7 +4900,26 @@ const vdErr=e=>e?String(e.message||e.name||e):"no reason given"; // Safari can f
 const VD_SOUND="The sound didn't come out right, so this video wasn't saved as finished. Your clips are saved. Try again, it's free.";
 const vdDecode=(blob,ac,wait)=>wait(blob.arrayBuffer().then(b=>ac.decodeAudioData(b))).catch(()=>null);
 // How loud it is, fifty times a second.
-function vdLoud(a,secs=a.duration){const d=a.getChannelData(0),k=a.sampleRate/50,n=Math.max(0,Math.floor(Math.min(secs,a.duration)*50)),o=new Float32Array(n);for(let i=0;i<n;i++){const s=Math.floor(i*k),z=Math.min(d.length,Math.floor((i+1)*k));let q=0;for(let j=s;j<z;j++)q+=d[j]*d[j];o[i]=Math.sqrt(q/Math.max(1,z-s));}return o;}
+function vdLoud(a,secs=a.duration,from=0){const d=a.getChannelData(0),k=a.sampleRate/50,f=Math.round(from*a.sampleRate),n=Math.max(0,Math.floor(Math.min(secs,a.duration-from)*50)),o=new Float32Array(n);for(let i=0;i<n;i++){const s=f+Math.floor(i*k),z=Math.min(d.length,f+Math.floor((i+1)*k));let q=0;for(let j=s;j<z;j++)q+=d[j]*d[j];o[i]=Math.sqrt(q/Math.max(1,z-s));}return o;}
+// Which part of a talking clip to keep. The video maker always films 8 seconds, so she often stops talking early, and its last moments can flash
+// (Dec 24 2026). words: how many she says. Her words are never cut: when it isn't clear where they start and end, the whole clip stays.
+function vdTalk(loud,dur,words,last){
+  const whole={from:0,to:dur},n=loud.length;if(n<100||!(words>0))return whole;
+  const top=[...loud].sort((a,b)=>a-b)[Math.floor(n*.9)],on=top*.22;if(top<.01)return whole;
+  let bits=[],runs=[],a=-1;for(let i=0;i<=n;i++){const v=i<n&&loud[i]>on;if(v&&a<0)a=i;if(!v&&a>=0){bits.push([a,i]);a=-1;}}
+  bits=bits.filter((x,i)=>x[1]-x[0]>4||i>0&&x[0]-bits[i-1][1]<10||i+1<bits.length&&bits[i+1][0]-x[1]<10); // a click on its own
+  for(const x of bits){const z=runs[runs.length-1];if(z&&x[0]-z[1]<=18)z[1]=x[1];else runs.push([...x]);}
+  runs=runs.filter(x=>x[1]-x[0]>=9); // a pop is shorter than any word
+  // Room sound can be nearly as loud as a soft word. A soft part counts when it sits right beside clear talking; on its own it's the room.
+  const peak=x=>{const l=[...loud.slice(x[0],x[1])].sort((p,q)=>q-p);return l[Math.floor(l.length*.1)]/top;},near=(x,y)=>Math.max(x[0]-y[1],y[0]-x[1])<=20;
+  runs=runs.map(x=>({x,p:peak(x)}));const clear=runs.filter(r=>r.p>=.6);if(!clear.length)return whole;
+  const alone=runs.filter(r=>r.p<.6&&!clear.some(c=>near(r.x,c.x)));if(alone.some(r=>r.p>.45))return whole; // could be her: keep it all
+  runs=runs.filter(r=>!alone.includes(r)).map(r=>r.x);
+  const first=runs[0][0]/50,end=runs[runs.length-1][1]/50;
+  if(end-first<Math.max(.8,words/4.6))return whole; // too short for all her words: something was missed
+  const from=first>.3?first-.14:0,to=end+(last?.9:.35)>dur-.3?Math.max(Math.min(end+.12,dur),dur-.3):end+(last?.9:.35);
+  return {from,to};
+}
 // want: [{start,loud}], one for each clip. got: the finished sound. Returns "" when every second is there, once, in its place. Otherwise what is wrong.
 function vdSame(want,got,total,exact){
   const mean=(x,a,n)=>{let q=0;for(let i=0;i<n;i++)q+=x[a+i]||0;return q/n;};
@@ -4953,13 +4972,13 @@ async function vdFilm(W,H,vids,over,blobs,segs,total,ac,o,wait,arm,say,fail,chk)
   try{
     const OC=window.OfflineAudioContext||window.webkitOfflineAudioContext; if(!OC){tell("this browser can't mix sound");return null;}
     const oc=new OC(2,Math.ceil(total*48000),48000), quiet=[];
-    for(const g of segs){ const a=await vdDecode(blobs[g.i],ac,wait); let top=0; if(a){ chk.want.push({start:g.start,loud:vdLoud(a,g.dur)}); const d=a.getChannelData(0); for(let i=0;i<d.length;i+=7) top=Math.max(top,Math.abs(d[i])); const n=oc.createBufferSource(); n.buffer=a; n.connect(oc.destination); n.start(g.start,0,g.dur); } if(top<.0005) quiet.push(g.i); }
+    for(const g of segs){ const a=await vdDecode(blobs[g.i],ac,wait); let top=0; if(a){ chk.want.push({start:g.start,loud:vdLoud(a,g.dur,g.from)}); const d=a.getChannelData(0); for(let i=0;i<d.length;i+=7) top=Math.max(top,Math.abs(d[i])); const n=oc.createBufferSource(); n.buffer=a; if(g.cut){ const k=oc.createGain(), e=g.start+g.dur; k.gain.setValueAtTime(0,g.start); k.gain.linearRampToValueAtTime(1,g.start+.03); k.gain.setValueAtTime(1,e-.06); k.gain.linearRampToValueAtTime(0,e); n.connect(k); k.connect(oc.destination); } else n.connect(oc.destination); n.start(g.start,g.from,g.dur); } if(top<.0005) quiet.push(g.i); }
     if(o.requireSound&&quiet.length){ tell("no sound found in clip "+quiet.map(i=>i+1).join(", ")); return null; } // the older way says what is wrong with the sound
     mix=await wait(oc.startRendering());
   }catch(e){ tell("mixing the sound: "+vdErr(e)); return null; }
   const cover=(ctx,v,z=1)=>{ const iw=v.videoWidth, ih=v.videoHeight; if(!iw||!ih) return; const k=Math.max(W/iw,H/ih)*z, w=iw*k, h=ih*k; ctx.fillStyle="#000"; ctx.fillRect(0,0,W,H); ctx.drawImage(v,(W-w)/2,(H-h)/2,w,h); ctx.textAlign="left"; ctx.font="600 20px system-ui,sans-serif"; ctx.fillStyle="rgba(255,255,255,.8)"; ctx.fillText("AI-generated",22,40); };
   const parts=[], edges=[...new Set([0,total,...segs.map(g=>g.start),...over.flatMap(q=>[q.at,q.end])].map(t=>Math.round(t*1e4)/1e4))].filter(t=>t>=0&&t<=total+1e-3).sort((a,b)=>a-b);
-  for(let i=0;i<edges.length-1;i++){ const t=edges[i], dur=edges[i+1]-t; if(dur<.02) continue; const mid=t+dur/2, cut=over.find(q=>mid>=q.at&&mid<q.end), g=segs.find(q=>mid>=q.start&&mid<q.start+q.dur)||segs[segs.length-1], v=cut?cut.v:vids[g.i], z=!cut&&o.punch&&g.i%2?1.12:1; parts.push({v,from:Math.max(0,t-(cut?cut.at:g.start)),dur,draw:c=>cover(c,v,z)}); }
+  for(let i=0;i<edges.length-1;i++){ const t=edges[i], dur=edges[i+1]-t; if(dur<.02) continue; const mid=t+dur/2, cut=over.find(q=>mid>=q.at&&mid<q.end), g=segs.find(q=>mid>=q.start&&mid<q.start+q.dur)||segs[segs.length-1], v=cut?cut.v:vids[g.i], z=!cut&&o.punch&&g.i%2?1.12:1; parts.push({v,from:cut?Math.max(0,t-cut.at):g.from+Math.max(0,t-g.start),dur,draw:c=>cover(c,v,z)}); }
   let left; const gone=new Promise((_,no)=>{ left=()=>{ if(document.hidden) no(fail("Keep this page open and in front while it joins, then try again. It's free.")); }; }); gone.catch(()=>{}); document.addEventListener("visibilitychange",left);
   try{ arm(total*12000+60000); say("Joining your scenes… keep this page open and in front."); const b=await dcFilm(W,H,parts,mix,p=>wait(Promise.race([p,gone])),tell); if(!b) return null;
     if(chk.want.length){ say("Checking the sound…"); const a=await vdDecode(b,ac,wait), wrong=a?vdSame(chk.want,vdLoud(a),total,true):"its sound can't be opened"; if(wrong){ tell("the finished file was refused: "+wrong); console.log("film",wrong); return null; } }
@@ -4969,6 +4988,7 @@ async function vdFilm(W,H,vids,over,blobs,segs,total,ac,o,wait,arm,say,fail,chk)
 }
 // Plays the clips one after another into one video, with their own sound. Same way the Story Room joins episodes.
 // o.over: [{url,at,dur}] silent clips shown over the main video while its sound keeps going. o.punch: every second clip is framed a little closer.
+// o.trim: [words in each clip]. The quiet before and after her words is left out.
 async function vdJoin(urls, say, o={}){
   const W=720, H=1280, fail=t=>new Error(t), AC=window.AudioContext||window.webkitAudioContext, ac=o.audioContext||new AC(), vids=[], over=[], blobs=[]; let stream,rec,clock,wurl; const urlsMade=[]; let timer, bad; const limit=new Promise((_,no)=>{ bad=no; }); limit.catch(()=>{}); const wait=p=>Promise.race([p,limit]);
   // One clock for each part, so a long video gets the time it needs and a stuck one still ends.
@@ -4983,14 +5003,16 @@ async function vdJoin(urls, say, o={}){
     // A player started by her tap begins playing by itself the moment its clip arrives. Left alone, every clip talks at once (found on a real Android phone, Dec 23 2026).
     v.pause(); try{ v.currentTime=0; }catch(e){} vids.push(v); }
   for(const q of o.over||[]){ const b=await wait(fetch(q.url).then(r=>{if(!r.ok)throw fail("A close-up could not be downloaded.");return r.blob();})), v=made(); v.src=URL.createObjectURL(b); urlsMade.push(v.src); v.muted=true; v.playsInline=true; v.preload="auto"; await wait(new Promise((ok,no)=>{if(v.readyState>=2)ok();else{v.onloadeddata=ok; v.onerror=()=>no(fail("A close-up won't open."));}})); over.push({ v, at:q.at, end:q.at+Math.min(q.dur,(v.duration||q.dur)-.05), on:false }); }
-  const segs=[]; let t=0; vids.forEach((v,i)=>{ const d=v.duration||VD_CLIP_S; segs.push({i,start:t,dur:d}); t+=d; }); const total=t;
+  const segs=[]; let t=0; for(let i=0;i<vids.length;i++){ const d=vids[i].duration||VD_CLIP_S; let from=0, dur=d;
+    if(o.trim){ const a=await vdDecode(blobs[i],ac,wait), k=a&&vdTalk(vdLoud(a,d),d,o.trim[i],i===vids.length-1); if(k){ from=k.from; dur=k.to-k.from; } }
+    segs.push({i,start:t,dur,from,cut:dur<d}); t+=dur; } const total=t;
   const chk={want:[],why:""}, film=await vdFilm(W,H,vids,over,blobs,segs,total,ac,o,wait,ms=>arm(ms),say,fail,chk); if(film) return film;
   arm(120000); await wait(vdRewind([...vids,...over.map(q=>q.v)])); const pace=vdPace();
   const cv=document.createElement("canvas"); cv.width=W; cv.height=H; const ctx=cv.getContext("2d");
   const cover=(v,z=1)=>{ const iw=v.videoWidth, ih=v.videoHeight; if(!iw||!ih) return; const k=Math.max(W/iw,H/ih)*z, w2=iw*k, h2=ih*k; ctx.drawImage(v,(W-w2)/2,(H-h2)/2,w2,h2); };
   let playing=null; const taps=[];
   const draw=now=>{ ctx.fillStyle="#000"; ctx.fillRect(0,0,W,H); const g=segs.find(q=>now>=q.start && now<q.start+q.dur)||segs[segs.length-1], v=vids[g.i];
-    if(playing!==v){ if(playing) playing.pause(); playing=v; taps.forEach((k,i)=>{ if(k) k.gain.value=vids[i]===v?1:0; }); try{ v.currentTime=0; }catch(e){} play(v); }
+    if(playing!==v){ if(playing) playing.pause(); playing=v; taps.forEach((k,i)=>{ if(k) k.gain.value=vids[i]===v?1:0; }); try{ v.currentTime=g.from; }catch(e){} play(v); }
     const cut=over.find(q=>now>=q.at && now<q.end); over.forEach(q=>{ if(q!==cut && q.on){ q.on=false; q.v.pause(); } }); if(cut && !cut.on){ cut.on=true; play(cut.v); }
     cover(cut?cut.v:v, !cut&&o.punch&&g.i%2?1.12:1);
     ctx.textAlign="left"; ctx.font="600 20px system-ui,sans-serif"; ctx.fillStyle="rgba(255,255,255,.8)"; ctx.fillText("AI-generated",22,40); };
@@ -5007,12 +5029,12 @@ async function vdJoin(urls, say, o={}){
   const stopped=new Promise((res,no)=>{rec.onstop=res;rec.onerror=()=>no(fail("Recording failed."));}); stopped.catch(()=>{}); await wait(ac.resume()); const t0=ac.currentTime+0.2;
   arm(total*1000+60000); draw(0); rec.start(250); say("Joining your scenes… keep this page open (you can switch tabs).");
   wurl=URL.createObjectURL(new Blob(["let t=setInterval(()=>postMessage(0),33); onmessage=()=>clearInterval(t);"],{type:"text/javascript"})); clock=new Worker(wurl);
-  await wait(new Promise(res=>{ clock.onmessage=()=>{ const now=ac.currentTime-t0; draw(Math.max(0,now)); const g=segs.find(q=>now>=q.start&&now<q.start+q.dur); pace.tick(g?now-g.start-vids[g.i].currentTime:0); listen(); if(now>=total){ res(); } }; }));
+  await wait(new Promise(res=>{ clock.onmessage=()=>{ const now=ac.currentTime-t0; draw(Math.max(0,now)); const g=segs.find(q=>now>=q.start&&now<q.start+q.dur); pace.tick(g?now-g.start-(vids[g.i].currentTime-g.from):0); listen(); if(now>=total){ res(); } }; }));
   rec.stop(); await wait(stopped); if(!chunks.length)throw fail("No video was recorded.");
   if(o.requireSound&&heard.size!==vids.length)throw fail("No audible sound was detected. Your original clips are saved. Try finishing again.");
   const type=(rec.mimeType||mime).split(";")[0], whole=new Blob(chunks,{type}); arm(30000); if(!pace.ok()||!await wait(vdWhole(whole,total)))throw fail(VD_BUSY);
   // The same sound check for the older way. Clips this browser can't read can't be compared, so there the listening above decides.
-  arm(60000); if(chk.want.length!==segs.length){ chk.want=[]; for(const g of segs){ const a=await vdDecode(blobs[g.i],ac,wait); if(a) chk.want.push({start:g.start,loud:vdLoud(a,g.dur)}); } }
+  arm(60000); if(chk.want.length!==segs.length){ chk.want=[]; for(const g of segs){ const a=await vdDecode(blobs[g.i],ac,wait); if(a) chk.want.push({start:g.start,loud:vdLoud(a,g.dur,g.from)}); } }
   if(chk.want.length){ say("Checking the sound…"); const a=await vdDecode(whole,ac,wait), wrong=a?vdSame(chk.want,vdLoud(a),total,false):o.requireSound?"its sound can't be opened":""; if(wrong){ console.log("live",wrong); const er=fail(VD_SOUND); er.why=wrong+(chk.why?" · first way: "+chk.why:""); throw er; } }
   return { url:URL.createObjectURL(whole), ext: type==="video/mp4"?"mp4":"webm", phone: type==="video/mp4", how:"recorded live", why:chk.why };
   }finally{clearTimeout(timer);try{clock?.terminate();if(wurl)URL.revokeObjectURL(wurl);}catch{}try{if(rec&&rec.state!=="inactive")rec.stop();}catch{}stream?.getTracks().forEach(tr=>tr.stop());[...vids,...over.map(q=>q.v)].forEach(v=>{try{v.pause();}catch{}});urlsMade.forEach(u=>URL.revokeObjectURL(u));try{ac.close().catch(()=>{});}catch{}}
@@ -7116,7 +7138,7 @@ function pvShowControls(host,d,star,makeTake,heroSend){
       if(kind==="one"){const v=el("video"),s=el("button","btn ghost","⬇ Save video");v.controls=true;v.playsInline=true;v.src=got[0];v.className="pv-video";s.type="button";s.onclick=()=>saveFile("job:"+r.jobs.clip0.id,async()=>{const q=await mkCall({action:"check",job_id:r.jobs.clip0.id});return q&&q.url;},"Talking ad "+star.name,true,s);host.append(v,s);
         projectDone("ugc",d);fs.textContent="✓ Saved in My creations, on your picture's card.";productNext(host);return;}
       if(!finish){fs.textContent="Your clips are ready. Tap Finish my video to join them for free.";return;}
-      if(!assembled){try{assembled=await vdJoin(kind==="show"?[got[0]]:got,say,{audioContext:audio,videos:players,requireSound:true,...(kind==="show"?{over:[{url:got[1],at:4,dur:3.4},{url:got[2],at:8.6,dur:3.4}]}:{})});reelShow(host,assembled,kind==="show"?"Talk and show":"Talking ad");}catch(e){console.log(e);fs.textContent=/No audible sound|connect the clip sound|sound didn't come out right/.test(e?.message||"")?"Sound could not be confirmed. Your original clips are saved. Try Finish my video again for free, or preview the original clips.":/needs a tap/.test(e?.message||"")?"Your clips are saved. This browser wants one more tap: tap Finish my video again.":"Your clips are saved. Joining didn't work in this browser. Try Finish my video again or open this draft in Chrome on a computer (same device if possible). No new filming charge.";return;}}
+      if(!assembled){try{assembled=await vdJoin(kind==="show"?[got[0]]:got,say,{audioContext:audio,videos:players,requireSound:true,...(kind==="show"?{over:[{url:got[1],at:4,dur:3.4},{url:got[2],at:8.6,dur:3.4}]}:kind==="pieces"?{punch:true,trim:takes.map(x=>String(x.talk?.line||"").split(/\s+/).filter(Boolean).length)}:{})});reelShow(host,assembled,kind==="show"?"Talk and show":"Talking ad");}catch(e){console.log(e);fs.textContent=/No audible sound|connect the clip sound|sound didn't come out right/.test(e?.message||"")?"Sound could not be confirmed. Your original clips are saved. Try Finish my video again for free, or preview the original clips.":/needs a tap/.test(e?.message||"")?"Your clips are saved. This browser wants one more tap: tap Finish my video again.":"Your clips are saved. Joining didn't work in this browser. Try Finish my video again or open this draft in Chrome on a computer (same device if possible). No new filming charge.";return;}}
       try{say("Saving it to My creations…");await reelSave(assembled,(kind==="show"?"Talk + show · ":"Talking ad · ")+star.name,kind==="show"?"show":"talk",star.id,takes[0].shoot_id);projectDone("ugc",d);fs.textContent="✓ Saved in My creations, under Finished videos.";productNext(host);}
       catch(e){fs.textContent="Your video is ready, but the studio couldn't save it. Tap Finish my video to retry saving, or Save video to download it.";}
     }catch(e){console.log(e);fs.textContent="The studio couldn't finish this step. Check progress before making anything again.";}
