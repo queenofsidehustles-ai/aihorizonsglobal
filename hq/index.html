@@ -5440,9 +5440,55 @@ async function ccComboFix(r,job,words){
 // The joined video: what plays, from which clip, from and to which second. hold: the last moment of a clip, slowly moving closer.
 // Each gloss clip is left before its second half, where gloss tends to drip, and its last moment is the finished shine.
 const LC_CUTS=[["look",1.4,2.5],["liner",.12,4.85],["color",.12,3.92],["gloss",.12,2.5],["gloss","end",.95,true],["look",.7,4]];
+// A real MP4 for iPhone, Android, TikTok and Instagram: H.264 picture made by the browser's own video encoder, plus a silent AAC track,
+// because some apps refuse a video with no sound track. The recorder built into browsers can't be relied on for this: a Chrome that has no AAC
+// encoder saved WebM instead (Dec 23 2026). Returns null where the browser has no H.264 encoder.
+async function lcMp4(W,H){
+  if(typeof VideoEncoder!=="function"||typeof VideoFrame!=="function")return null;
+  let config=null;
+  for(const codec of ["avc1.4D4028","avc1.640028","avc1.42E028","avc1.42001F"]){const c={codec,width:W,height:H,bitrate:10000000,framerate:30,avc:{format:"avc"}};try{const q=await VideoEncoder.isConfigSupported(c);if(q.supported){config=c;break;}}catch{}}
+  if(!config)return null;
+  const got=[];let avcC=null,broke=null,n=0,last=-1;
+  const enc=new VideoEncoder({output:(k,m)=>{const d=new Uint8Array(k.byteLength);k.copyTo(d);const c=m?.decoderConfig?.description;if(c&&!avcC)avcC=ArrayBuffer.isView(c)?new Uint8Array(c.buffer,c.byteOffset,c.byteLength).slice():new Uint8Array(c).slice();got.push({d,t:k.timestamp,key:k.type==="key"});},error:e=>{broke=e;}});
+  enc.configure(config);
+  const join=l=>{const o=new Uint8Array(l.reduce((a,x)=>a+x.length,0));let i=0;for(const x of l){o.set(x,i);i+=x.length;}return o;},
+    b=(size,...v)=>{const o=new Uint8Array(v.length*size),d=new DataView(o.buffer);v.forEach((x,i)=>size===4?d.setUint32(i*4,x):size===2?d.setUint16(i*2,x):d.setUint8(i,x));return o;},
+    u4=(...v)=>b(4,...v),u2=(...v)=>b(2,...v),u1=(...v)=>b(1,...v),tx=t=>u1(...[...t].map(c=>c.charCodeAt(0))),
+    box=(t,...p)=>{const x=join(p);return join([u4(x.length+8),tx(t),x]);},full=(t,f,...p)=>box(t,u4(f),...p),M=u4(65536,0,0,0,65536,0,0,0,0x40000000);
+  return {
+    // One picture of the film, at its real moment. A slow phone may skip some; the times stay right.
+    frame(cv,t){if(broke)throw broke;const i=Math.floor(t*30+1e-6);if(i<=last||enc.encodeQueueSize>45)return;last=i;const f=new VideoFrame(cv,{timestamp:Math.round(i*1e6/30)});enc.encode(f,{keyFrame:n%30===0});n++;f.close();},
+    close(){try{if(enc.state!=="closed")enc.close();}catch{}},
+    async finish(total){
+      await enc.flush();enc.close();if(broke)throw broke;
+      if(!avcC||got.length<2||!got[0].key||got.some((x,i)=>i&&x.t<=got[i-1].t))throw Error("mp4");
+      const TS=90000,at=got.map(x=>Math.round((x.t-got[0].t)*TS/1e6)),end=Math.max(Math.round(total*TS),at[at.length-1]+TS/30),dur=at.map((x,i)=>(i+1<at.length?at[i+1]:end)-x);
+      const quiet=u1(0,0xc8,0,0x80,0x23,0x80),AN=Math.ceil(end/TS*44100/1024),mvd=Math.round(end/TS*1000);
+      // Picture and sound in turns of about one second, so it can start playing before it is fully downloaded.
+      const vc=[],ac=[];for(let i=0,a=0;i<got.length;i+=30){const v=got.slice(i,i+30),lastOne=i+30>=got.length,upto=lastOne?AN:Math.min(AN,Math.round(at[i+30]/TS*44100/1024));vc.push(v.map(x=>x.d));ac.push(Math.max(0,upto-a));a=upto;}
+      const runs=l=>{const o=[];l.forEach(x=>{const z=o[o.length-1];if(z&&z[1]===x)z[0]++;else o.push([1,x]);});return o;};
+      const stsc=l=>{const o=[];l.forEach((x,i)=>{if(!o.length||o[o.length-1][1]!==x)o.push([i+1,x,1]);});return full("stsc",0,u4(o.length),u4(...o.flat()));};
+      const make=(vo,ao)=>{
+        const track=(id,d,w,h,vol,mdia)=>box("trak",full("tkhd",3,u4(0,0,id,0,d,0,0),u2(0,0,vol,0),M,u4(w*65536,h*65536)),mdia);
+        const media=(scale,d,kind,name,head,stbl)=>box("mdia",full("mdhd",0,u4(0,0,scale,d),u2(0x55c4,0)),full("hdlr",0,u4(0),tx(kind),u4(0,0,0),tx(name),u1(0)),box("minf",head,box("dinf",full("dref",0,u4(1),full("url ",1))),stbl));
+        const avc1=box("avc1",u4(0),u2(0,1),u4(0,0,0,0),u2(W,H),u4(0x480000,0x480000,0),u2(1),new Uint8Array(32),u2(24,65535),box("avcC",avcC));
+        const vst=runs(dur),vs=box("stbl",full("stsd",0,u4(1),avc1),full("stts",0,u4(vst.length),u4(...vst.flat())),full("stss",0,u4(got.filter(x=>x.key).length),u4(...got.map((x,i)=>x.key?i+1:0).filter(Boolean))),stsc(vc.map(x=>x.length)),full("stsz",0,u4(0,got.length),u4(...got.map(x=>x.d.length))),full("stco",0,u4(vo.length),u4(...vo)));
+        const esds=full("esds",0,u1(3,25,0,2,0,4,17,0x40,0x15,0,0,0),u4(64000,0),u1(5,2,0x12,0x08,6,1,2)),mp4a=box("mp4a",u4(0),u2(0,1),u4(0,0),u2(1,16,0,0),u4(44100*65536),esds);
+        const used=ac.map((x,i)=>[x,ao[i]]).filter(x=>x[0]),as=box("stbl",full("stsd",0,u4(1),mp4a),full("stts",0,u4(1,AN,1024)),stsc(used.map(x=>x[0])),full("stsz",0,u4(quiet.length,AN)),full("stco",0,u4(used.length),u4(...used.map(x=>x[1]))));
+        return box("moov",full("mvhd",0,u4(0,0,1000,mvd,65536),u2(256,0),u4(0,0),M,u4(0,0,0,0,0,0,3)),track(1,mvd,W,H,0,media(TS,end,"vide","Video",full("vmhd",1,u2(0,0,0,0)),vs)),track(2,mvd,0,0,256,media(44100,AN*1024,"soun","Sound",full("smhd",0,u2(0,0)),as)));
+      };
+      const ftyp=box("ftyp",tx("isom"),u4(512),tx("isomiso2avc1mp41")),zero=vc.map(()=>0);let o=ftyp.length+make(zero,zero).length+8;const vo=[],ao=[],body=[];
+      vc.forEach((v,i)=>{vo.push(o);for(const x of v){body.push(x);o+=x.length;}ao.push(o);for(let k=0;k<ac[i];k++)body.push(quiet);o+=ac[i]*quiet.length;});
+      const data=join(body);return new Blob([ftyp,make(vo,ao),u4(data.length+8),tx("mdat"),data],{type:"video/mp4"});
+    }
+  };
+}
 // Joins silent clips in her browser, muted, so no tap is needed. Free, and it can be done again.
-async function lcJoin(clips,say){
-  const W=720,H=1280,made=[],fail=t=>new Error(t),mime=vdMime();if(!mime)throw fail("This browser can't join videos. Open Dream Cast Studio in Google Chrome on a computer.");
+async function lcJoin(clips,say,noMp4){
+  const W=720,H=1280,made=[],fail=t=>new Error(t),film=noMp4?null:await lcMp4(W,H).catch(()=>null);
+  // Only without a video encoder: the browser's recorder, asked for a silent MP4 first. WebM is the last resort, and she is told.
+  const mime=film?"":["video/mp4;codecs=avc1.4D401F","video/mp4;codecs=avc1.42E01F","video/mp4;codecs=avc1.42E01E"].find(m=>window.MediaRecorder&&MediaRecorder.isTypeSupported(m))||vdMime();
+  if(!film&&!mime)throw fail("This browser can't join videos. Open Dream Cast Studio in Google Chrome on a computer.");
   let clock,wurl,rec,stream,timer,bad;const limit=new Promise((_,no)=>{bad=no;});limit.catch(()=>{});const wait=p=>Promise.race([p,limit]),arm=ms=>{clearTimeout(timer);timer=setTimeout(()=>bad(fail("Joining took too long. Try again, it's free.")),ms);};
   const hid=()=>{if(document.hidden)bad(fail("Keep this page open and in front while it joins."));};
   try{
@@ -5464,6 +5510,14 @@ async function lcJoin(clips,say){
       ctx.drawImage(v,(W-w)/2,(H-h)*.4,w,h);ctx.font="600 20px system-ui,sans-serif";ctx.fillStyle="rgba(255,255,255,.8)";ctx.fillText("AI-generated",22,40);};
     if(document.hidden)throw fail("Keep this page open and in front while it joins.");
     document.addEventListener("visibilitychange",hid);
+    if(film){
+      arm(total*1000+60000);draw(0);say("Joining your clips. Keep this page in front for about "+Math.ceil(total)+" seconds…");const t0=performance.now();
+      wurl=URL.createObjectURL(new Blob(["setInterval(()=>postMessage(0),12);"],{type:"text/javascript"}));clock=new Worker(wurl);let ok=true;
+      await wait(new Promise((done,no)=>{clock.onmessage=()=>{try{const t=(performance.now()-t0)/1000;if(t>=total)return done();draw(t);film.frame(cv,t);}catch(e){ok=false;no(e);}};})).catch(e=>{if(ok)throw e;});
+      const blob=ok&&await wait(film.finish(total)).catch(()=>null);
+      if(blob)return {blob,ext:"mp4"};
+      return null; // its encoder gave up: join once more with the recorder
+    }
     draw(0);stream=cv.captureStream(30);rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:9000000});const chunks=[];rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data);};
     const stopped=new Promise((ok,no)=>{rec.onstop=ok;rec.onerror=()=>no(fail("Recording failed. Try again, it's free."));});stopped.catch(()=>{});
     arm(total*1000+45000);rec.start(250);say("Joining your clips. Keep this page in front for about "+Math.ceil(total)+" seconds…");const t0=performance.now();
@@ -5471,7 +5525,7 @@ async function lcJoin(clips,say){
     await wait(new Promise(ok=>{clock.onmessage=()=>{const t=(performance.now()-t0)/1000;draw(t);if(t>=total)ok();};}));
     rec.stop();await wait(stopped);if(!chunks.length)throw fail("No video was recorded. Try again, it's free.");
     const type=(rec.mimeType||mime).split(";")[0];return {blob:new Blob(chunks,{type}),ext:type==="video/mp4"?"mp4":"webm"};
-  }finally{clearTimeout(timer);document.removeEventListener("visibilitychange",hid);try{clock?.terminate();if(wurl)URL.revokeObjectURL(wurl);}catch{}try{if(rec&&rec.state!=="inactive")rec.stop();}catch{}stream?.getTracks().forEach(t=>t.stop());made.forEach(u=>URL.revokeObjectURL(u));}
+  }finally{clearTimeout(timer);document.removeEventListener("visibilitychange",hid);try{clock?.terminate();if(wurl)URL.revokeObjectURL(wurl);}catch{}try{if(rec&&rec.state!=="inactive")rec.stop();}catch{}stream?.getTracks().forEach(t=>t.stop());film?.close();made.forEach(u=>URL.revokeObjectURL(u));}
 }
 // Everything is filmed and paid. Joining and saving are free, and can be tried again without filming anything.
 async function lcFinish(r){
@@ -5479,7 +5533,7 @@ async function lcFinish(r){
   const live=()=>ccBg===r&&me?.id===r.uid,say=t=>{r.message=t;if(live())ccBgShow();};
   try{
     const q=await ccRunRequest(r.uid,{action:"director_clips",run_id:r.runId});if(!q.ok)throw Error(q.error||"Couldn't open your clips.");
-    const v=await lcJoin(q.clips,say);if(!live())return;
+    const v=await lcJoin(q.clips,say)||await lcJoin(q.clips,say,true);if(!live())return;
     say("Saving your video…");const ref="combo-"+r.runId,path=r.uid+"/reels/"+ref+"."+v.ext;
     const up=await sb.storage.from(EP_BUCKET).upload(path,v.blob,{upsert:true,contentType:v.blob.type||"video/mp4"});if(up.error)throw Error("Couldn't save your video. Try again, it's free.");
     if(!live())return;
@@ -5490,6 +5544,7 @@ async function lcFinish(r){
     const receipt=await ccRunRequest(r.uid,{action:"director_joined",run_id:r.runId});
     if(!receipt.ok)throw Error(receipt.error||"Couldn't verify your saved video. Try again, it's free.");
     ccRunRemember(r.uid,null);
+    if(v.ext==="mp4")sb.storage.from(EP_BUCKET).remove([r.uid+"/reels/"+ref+".webm"]).catch(()=>{}); // an earlier copy phones can't open
     r.state="done";r.joined=true;r.ext=v.ext;const seen=curPane==="scenes"&&ccFlow?.run===r;
     if(!seen)mkOk("Your lip combo is ready ✓","Watch it →",()=>goTo("#creations","#myFinished"));if(curPane==="creations")loadCreations();
   }catch(e){r.state="unjoined";r.message=e.message||"Couldn't join your clips. Try again, it's free.";}
@@ -6063,22 +6118,34 @@ async function pvAccountCall(d,more={}){
 async function pvAccountList(){try{const x=await pvAccountCall(null,{list:true});return x?.ok?x.drafts||[]:[];}catch{return [];}}
 function pvCloudStatus(d){const c=pvCloud.get(d);const e=$("draftStatus");if(d===ugc&&e)e.textContent=c?.error?"Account draft needs attention. Reload it before paying.":c?.ready?"Draft saved to your account when connected.":"Loading your account draft…";}
 function pvSlotKey(r,slot){return JSON.stringify([r.signature,slot]);}
+// What the account and this device last agreed on. Anything different on the device after that is an edit the account hasn't got yet, so an
+// older account copy must not replace it (Dec 23 2026: a script edit was lost when she switched products and came back quickly).
+const pvMark=t=>{let h=5381;for(let i=0;i<t.length;i++)h=((h*33)^t.charCodeAt(i))>>>0;return t.length+":"+h;};
+function pvAgreed(d,revision,raw){try{localStorage.setItem(d.key+":agreed",JSON.stringify({revision,mark:pvMark(raw)}));}catch{}}
+function pvUnsent(d,revision){try{const a=JSON.parse(localStorage.getItem(d.key+":agreed"));return !!a&&a.revision===revision&&a.mark!==pvMark(pvDraftJSON(d));}catch{return false;}}
+const pvLeaving=new Map(); // drafts still being sent to the account after she moved to another product
+function pvLeave(d){
+  const c=pvCloud.get(d);if(!c?.ready||c.error||d.busy||!d.key)return;
+  clearTimeout(c.timer);const sent=pvAccountFlush(d).finally(()=>{if(pvLeaving.get(d.key)===sent)pvLeaving.delete(d.key);});pvLeaving.set(d.key,sent);
+}
 async function pvAccountLoad(d){
   if(!pvAccountIds(d))return;
   const c={ready:false,revision:0,slots:new Map(),queue:Promise.resolve(),last:null,error:""};pvCloud.set(d,c);pvCloudStatus(d);
   try{
+    await pvLeaving.get(d.key);if(pvCloud.get(d)!==c)return;
     const x=await pvAccountCall(d);if(!x?.ok||pvCloud.get(d)!==c)throw Error("load");
     c.revision=x.draft?.revision||0;
     for(const j of x.slots||[])c.slots.set(JSON.stringify([j.signature,j.slot]),j);
-    if(x.draft?.state){
+    if(x.draft?.state&&x.draft.state.photo===d.photo&&pvUnsent(d,c.revision))c.unsent=true; // hers is newer: keep it and send it below
+    else if(x.draft?.state){
       const state=x.draft.state;
       if(state.photo===d.photo){
         const identity={key:d.key,owner:d.owner,pid:d.pid,photo:d.photo,pname:d.pname};
         Object.assign(d,newProductDraft(),state,identity);
-        c.last=pvDraftJSON(d);
+        c.last=pvDraftJSON(d);pvAgreed(d,c.revision,c.last);
       }else if((x.slots||[]).some(j=>j.state==="reserved"))throw Error("A paid project uses the previous product photo.");
     }
-    c.ready=true;refreshDraftPictures(d);
+    c.ready=true;if(c.unsent)pvAccountQueue(d);refreshDraftPictures(d);
   }catch(e){c.error=e?.message||"load";}
   if(d===ugc&&sbS.mode==="ugc"){sbDraw();pvCloudStatus(d);}
 }
@@ -6103,7 +6170,7 @@ async function pvAccountFlush(d){
     try{
       const x=await pvAccountCall(d,{save:true,revision:c.revision,state:JSON.parse(raw)});
       if(!x?.ok){if(x?.error==="pending")return false;throw Error(x?.error||"save");}
-      c.revision=x.revision;c.last=raw;return true;
+      c.revision=x.revision;c.last=raw;pvAgreed(d,x.revision,raw);return true;
     }catch(e){c.error=e?.message||"save";pvCloudStatus(d);if(d===ugc&&!d.busy&&sbS.mode==="ugc")sbDraw();return false;}
   };
   c.queue=c.queue.then(work,work);return c.queue;
@@ -6141,7 +6208,7 @@ async function refreshDraftPictures(d){
 function copyProductIntent(target,source){for(const k of ["purpose","vision","ideaTurn","brief","format","place","words","wear","what","kind","talk","accent","brand","openBrief","openMore","advancedUnlocked","advancedRequested","formatOverride"]) if(k in source) target[k]=source[k];}
 function ugcPick(p){
   if(p && ugc.key===draftKey(p.id) && ugc.photo===p.image_path) return;
-  saveProductDraft();
+  saveProductDraft();pvLeave(ugc);
   const briefFirst=!ugc.pid && ugc.openBrief, purpose=!ugc.pid?ugc.purpose:"";
   ugc=newProductDraft(); ugc.purpose=purpose||"";
   if(!p) return;

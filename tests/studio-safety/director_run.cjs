@@ -41,7 +41,7 @@ function fake(){
  {const h=fake(),q=await director({action:"director_quote",...plan,refs},h.ctx);await director({action:"director_approve",run_id:q.run_id,max:q.max},h.ctx);const next=()=>director({action:"director_next",run_id:q.run_id},h.ctx),finish=()=>{const j=h.records.make_jobs.at(-1);j.status="done";j.result_path=uid+"/p"+h.records.make_jobs.length;};
   let bad=true;const seen=[];h.ctx.look=async o=>{seen.push(o);return bad?{ok:true,match:false,sure:true,note:"Six fingers",fix:"Show five fingers"}:{ok:true,match:true,sure:true,note:"",fix:""};};
   await next();finish();h.ctx.enabled=false;assert.equal((await next()).status,"off");assert.equal(h.calls.length,1);assert.equal(seen.length,0);h.ctx.enabled=true;
-  const re=await next();assert.equal(re.status,"retry");assert.equal(re.remade,true);assert(seen[0].start.includes("Bare lips"));assert.equal(seen[0].goods.length,3);
+  const re=await next();assert.equal(re.status,"retry");assert.equal(re.remade,true);assert.equal(seen[0].index,0);assert(seen[0].start.includes("bare lips"));assert.equal(seen[0].goods.length,3);
   await next();assert.equal(h.calls.length,2);assert(h.calls[1].input.prompt.includes("Show five fingers"));assert(h.calls[1].input.prompt.startsWith("Edit Picture 1"));assert(h.calls[1].input.input_urls[0].endsWith("/p1"));assert(!editable("Crop to a tight close-up"));assert(editable("Make the lipstick caramel"));finish();
   const rev=await next();assert.equal(rev.status,"review");assert.equal(rev.note,"Six fingers");assert.equal(h.calls.length,2);
   assert.equal((await director({action:"director_decide",run_id:q.run_id,job_id:rev.job_id},h.ctx)).http,400);

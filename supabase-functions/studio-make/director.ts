@@ -219,9 +219,9 @@ export async function director(a:any,ctx:any){
           const goods:{name:string,url:string}[]=[];
           for(const x of stillRefs(p,j.index!))if(productRole(x.role)){const u=await signed(x.bucket,x.path);if(u)goods.push({name:x.role,url:u});}
           for(const x of shadeRefs(p,j.index!).slice(-1)){const u=await signed(x.bucket,x.path);if(u)goods.push({name:x.role.replace("the real ",""),url:u});}
-          got=await look({who,pic,goods,type:p.type,start:startState(p,j.index!),camera:p.shots[j.index!].camera,lips:lipOnly(p,j.index!),tool:["","lip liner pencil","lipstick","gloss tube",""][lipOnly(p,j.index!)?j.index!:0]}).catch(()=>null);
+          got=await look({who,pic,goods,type:p.type,index:p.type==="lip"&&p.shots.length===5?j.index:undefined,start:p.shots[j.index!].action,camera:p.shots[j.index!].camera,lips:lipOnly(p,j.index!),tool:["","lip liner pencil","lipstick","gloss tube",""][lipOnly(p,j.index!)?j.index!:0]}).catch(()=>null);
         }
-        const result:Check=got?.ok&&got.sure===true?{match:got.match,sure:got.sure,note:got.note,fix:got.fix}:{match:false,sure:true,manual:true,note:"The automatic check could not confirm this picture. Please check it yourself."};
+        const result:Check=got?.ok&&got.sure===true?{match:got.match,sure:got.sure,note:got.note,fix:got.fix}:{match:false,sure:true,manual:true,note:got?.ok&&got.note?"Dramatina isn't sure about this one. "+got.note:"The automatic check could not confirm this picture. Please check it yourself."};
         c=await read(db.rpc("director_check_complete",{p_user:uid,p_run:r.id,p_job:j.id,p_token:c.token,p_result:result}));
         if(!c)return out({ok:true,status:"retry",run_id:r.id});
       }

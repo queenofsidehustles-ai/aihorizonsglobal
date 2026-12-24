@@ -28,21 +28,22 @@ pre{white-space:pre-wrap;word-break:break-word;background:#f6eff3;border-radius:
 </main>
 <script>
 const $=id=>document.getElementById(id), el=(t,c,x)=>{ const e=document.createElement(t); if(c) e.className=c; if(x!=null) e.textContent=x; return e; };
-const LIVE=!/^(deploy-preview-331--celebrated-pika-89ca04\.netlify\.app|codex-product-video-dramatin\.aihorizonsglobal\.pages\.dev|localhost|127\.0\.0\.1)$/.test(location.hostname), R={};
+const LIVE=!/^(deploy-preview-331--celebrated-pika-89ca04\.netlify\.app|codex-product-video-dramatin\.aihorizonsglobal\.pages\.dev|claude-director-combined\.aihorizonsglobal\.pages\.dev|localhost|127\.0\.0\.1)$/.test(location.hostname), R={};
 const warn=t=>{ $("warn").hidden=false; $("warn").textContent=t; };
 const TESTS=[
  { id:"three", name:"Test 1: three talking clips", about:"A voice counts from 1 to 24. It takes about 30 seconds.", tap:3, urls:["talk1.mp4","talk2.mp4","talk3.mp4"], secs:24,
    colors:[[4,"red"],[12,"blue"],[20,"green"]], voice:[1,5,9,13,17,21], q:"Did you hear every number from 1 to 24, matching the numbers on screen?" },
  { id:"show", name:"Test 2: talking, with two close-ups", about:"A voice counts from 1 to 15. Two close-ups cover the numbers, but the voice keeps counting. About 20 seconds.", tap:1, urls:["long.mp4"], secs:15,
    over:[{url:"close1.mp4",at:4,dur:3.4},{url:"close2.mp4",at:8.6,dur:3.4}], colors:[[2,"red"],[5.7,"blue"],[8,"red"],[10.3,"green"],[13.5,"red"]], voice:[1,3,5,7,9,11,13], q:"Did the voice keep counting to 15 without stopping, even during the close-ups?" },
- {id:"silent", name:"Test 3: silent product reel",about:"A red sample product photo, blue close-up and green demonstration, then the red product photo again. Two short on-screen captions. About 20 seconds.",silent:true,urls:["talk2.mp4","talk3.mp4"],secs:15,colors:[[1,"red"],[4,"blue"],[9,"green"],[13,"red"]],voice:[],q:"Was the video silent, with the opening and closing words visible?"} ];
+ {id:"silent", name:"Test 3: silent product reel",about:"A red sample product photo, blue close-up and green demonstration, then the red product photo again. Two short on-screen captions. About 20 seconds.",silent:true,urls:["talk2.mp4","talk3.mp4"],secs:15,colors:[[1,"red"],[4,"blue"],[9,"green"],[13,"red"]],voice:[],q:"Was the video silent, with the opening and closing words visible?"},
+ {id:"combo", name:"Test 4: lip combo joining",about:"Six short pieces in green, red, blue, red and green, with no sound. This is how a lip combo is put together. About 20 seconds.",combo:true,silent:true,secs:16,colors:[[.5,"green"],[3,"red"],[8,"blue"],[11,"red"],[15,"green"]],voice:[],q:"Was the video silent, and did the colors change in order: green, red, blue, red, green?"} ];
 
 // The studio's own functions, taken from the studio page itself. Nothing about joining or saving is rewritten here.
 const cut=(s,a,b)=>{ const i=s.indexOf(a), j=s.indexOf(b,i); if(i<0||j<0) throw new Error("The studio code moved: "+a); return s.slice(i,j); };
 let kit=null;
 async function load(){ const r=await fetch("../index.html",{cache:"no-store"}); if(!r.ok) throw new Error("Couldn't load the studio."); const s=await r.text();
-  const code=cut(s,"function vdMime(){","function vdStory(")+cut(s,"function pvSilentMime(){","function pvSilentDraw(")+cut(s,"async function saveFile(","let mcSeq=")+cut(s,"const onPhone =","\n")+"\n"+cut(s,"const inApp =","\n");
-  return new Function("VD_CLIP_S","saveGot","toast","mkErr","inAppHelp","window","document","navigator",code+"\nreturn {vdMime,vdTapPlayers,vdJoin,pvSilentMime,pvSilentJoin,saveFile,onPhone,inApp};")(5,{},t=>note(t),t=>note(t),()=>warn("Open this page in Safari or Chrome first. Saving doesn't work inside this app."),window,document,navigator); }
+  const code=cut(s,"function vdMime(){","function vdStory(")+cut(s,"function pvSilentMime(){","function pvSilentDraw(")+cut(s,"const LC_CUTS=","// Everything is filmed and paid.")+cut(s,"async function saveFile(","let mcSeq=")+cut(s,"const onPhone =","\n")+"\n"+cut(s,"const inApp =","\n");
+  return new Function("VD_CLIP_S","saveGot","toast","mkErr","inAppHelp","window","document","navigator",code+"\nreturn {vdMime,vdTapPlayers,vdJoin,pvSilentMime,pvSilentJoin,lcJoin,saveFile,onPhone,inApp};")(5,{},t=>note(t),t=>note(t),()=>warn("Open this page in Safari or Chrome first. Saving doesn't work inside this app."),window,document,navigator); }
 let note=()=>{};
 
 // What the phone really saved: length, size, picture and sound.
@@ -72,7 +73,7 @@ for(const t of TESTS){ const s=el("section"), go=el("button",null,"Start "+t.nam
     // Exactly what "Finish my video" does inside the tap.
     const players=t.silent?[]:kit.vdTapPlayers(t.tap), AC=window.AudioContext||window.webkitAudioContext; let audio; if(AC&&!t.silent){ audio=new AC(); audio.resume().catch(()=>{}); }
     const r=R[t.id]={}, t0=Date.now(), gone=()=>{ if(document.hidden) r.away=(r.away||0)+1; }; document.addEventListener("visibilitychange",gone);
-    try{ let v;if(t.silent){const c=document.createElement("canvas");c.width=720;c.height=1280;const g=c.getContext("2d");g.fillStyle="#d21010";g.fillRect(0,0,720,1280);const photo=URL.createObjectURL(await new Promise(ok=>c.toBlob(ok,"image/png")));try{v=await kit.pvSilentJoin(photo,t.urls,["Sample product","See details"],x=>say.textContent=x);}finally{URL.revokeObjectURL(photo);}}else v=await kit.vdJoin([...t.urls],x=>{ say.textContent=x; },{audioContext:audio,videos:players,requireSound:true,...(t.over?{over:t.over}:{})});
+    try{ let v;if(t.combo){const go={look:"talk3.mp4",liner:"talk1.mp4",color:"talk2.mp4",gloss:"talk1.mp4"},say2=x=>say.textContent=x,q=await kit.lcJoin(go,say2)||await kit.lcJoin(go,say2,true);v={url:URL.createObjectURL(q.blob),ext:q.ext,phone:q.ext==="mp4"};}else if(t.silent){const c=document.createElement("canvas");c.width=720;c.height=1280;const g=c.getContext("2d");g.fillStyle="#d21010";g.fillRect(0,0,720,1280);const photo=URL.createObjectURL(await new Promise(ok=>c.toBlob(ok,"image/png")));try{v=await kit.pvSilentJoin(photo,t.urls,["Sample product","See details"],x=>say.textContent=x);}finally{URL.revokeObjectURL(photo);}}else v=await kit.vdJoin([...t.urls],x=>{ say.textContent=x; },{audioContext:audio,videos:players,requireSound:true,...(t.over?{over:t.over}:{})});
       r.took=Math.round((Date.now()-t0)/100)/10; r.ext=v.ext; r.phone=v.phone; const vd=el("video"); vd.controls=true; vd.playsInline=true; vd.src=v.url; res.append(vd); say.textContent="Joined. Checking it…"; report();
       try{ r.check=await inspect(v.url,t); }catch(e){ r.check={problem:e.message}; }
       say.textContent=t.silent?"✓ Joined. Play it and check the silent reel.":"✓ Joined. Now play it with the sound on.";
