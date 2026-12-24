@@ -18,8 +18,30 @@ Needs Python, Playwright and Chrome at /usr/bin/google-chrome. Set SITE to test 
     python3 sbfix.py      # fix scene words, remove/add a scene, plan again, sample picture first, quick start
     python3 postit.py     # 📲 Post it: video to the share menu or Downloads, caption copied and kept (desktop and phone)
     python3 docu.py       # Story Room Documentary: facts box, locked choices, no supporting characters, facts saved in full (desktop and phone)
-    python3 guide.py      # guided first experience: how-to video once, who sees it, 4 steps to the finish, free pictures and keys, bar, failures, two members (desktop and phone)
+    python3 guide.py      # the four-step guide: opens only when she asks (Home or Classroom), the tour never opens by itself, 4 steps to the finish, free pictures and keys, bar, failures, two members (desktop and phone)
     python3 lockin.py     # product read-back (My Products and ideas), TikTok-safe switch sent and remembered, concept card before Create (desktop and phone)
     python3 trailers.py   # Movie Trailers: stories, shuffle, with/without a product, words and sound added after filming, changing the words, coming back later (desktop and phone)
     python3 castdel.py    # My cast: tick and delete many, older sheets (desktop and phone)
     python3 podcast.py    # UGC starts with the product, talk + show (a real joined video is checked), scenes with or without a product, Podcast Reel from a topic or her own words (desktop and phone)
+    python3 home_journeys.py # Home for every kind of member: one suggestion shared with Dramatina, credits vs own key, picture-only and product makers, finished talking ads, first visit, Make this one move, Profile, dismissing, podcast reuse, lists that can't load, layout at 9 widths (desktop and phone)
+    python3 mp4_export.py    # the finished lip combo is a real MP4 (checked by its bytes), with and without a video encoder
+    python3 joining.py       # every joined video on a slowed-down phone: no freezes, right voices, right length
+    python3 phone_sound.py   # joined talking clips play one voice at a time, and the phone test page can tell
+    python3 product_keep_edit.py # a script edit is never replaced by an older account copy
+    node lip_combo.cjs       # the lip combo recipe on the real SQL (needs PGLITE)
+    node shot_check.cjs      # the rules behind the automatic picture check
+    python3 repairs.py       # Phase 1 repairs: products with no picture, product facts to the writer, prices in credits, viral feed put away
+    node writer_facts.cjs    # what the script writer is told about a product, no browser
+    node product_finish.cjs  # product video: paid clips are kept, only missing ones are made again, no double charge
+    node product_guided.cjs  # the four steps, three ideas, plan approval
+    node product_flow.cjs    # drafts per product, character and member
+    node product_writer.cjs  # the planner's limits, backup and spoken length
+    node home_next.cjs      # the rules behind that suggestion (hq/home-next.js), no browser
+
+- `joining_hard.py`: joining on the slowest phones, a first try that dies halfway, and a backup recording that must be refused. `ONLY=skip|die|refuse` runs one part.
+- `product_two_devices.py`: one Product Video changed on two devices. Unsent edits and paid records are both kept.
+- `shot_check_seen.json`: the picture check's real answers on 26 existing test pictures (Dec 23 2026), re-scored by `shot_check.cjs` at no cost.
+- `safari_sound.py`: talking clips with a sound encoder that copies Safari's wrong label, checked in the saved file second by second, then damaged sound that must be refused.
+- `podcast_retry.py`: Podcast Reel takes are never paid for twice: a join that fails, a refresh, a page closed while filming, no connection, one failed take.
+- `trim_talk.py`: the three-clip Product Video leaves out the quiet before and after her words and the flash at the end of a clip. Her words are never cut, and every other video joins as before.
+- `product_reopen.py`: paid Product Video clips are never charged twice after a refresh or on another device. The pretend account in `t.py` now gives drafts back in another order, as the real one does.

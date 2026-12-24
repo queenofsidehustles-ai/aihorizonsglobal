@@ -11,19 +11,30 @@ with sync_playwright() as pw:
         tag='phone ' if phone else 'desk '
         # 1 Home: the original text cards stay (the photo tiles were tried Dec 19 and taken back out)
         x=P(b,phone,db()); p=x.p; x.ev("location.hash='#home'"); W(1.5); x.ev("document.getElementById('homeDc').classList.remove('first-active')")
-        hrefs=x.ev("[...document.querySelectorAll('#homeDc .doors a')].map(a=>a.getAttribute('href'))")
-        ok(tag+'Home: the original cards, same 8 places',hrefs==['#builder','#ready','#ready/style','#scenes','#creations','#story','#myproducts','#dckit'] and not p.locator('.tile').count(),hrefs)
-        ok(tag+'Home: cards still say what each one does','Browse outfits, pick a look' in p.inner_text('#homeDc'))
+        hrefs=x.ev("[...document.querySelectorAll('#homeMain a,#homeMore a')].map(a=>a.getAttribute('href'))")
+        ok(tag+'Home: the original 8 places are all still there',{'#builder','#ready','#ready/style','#scenes','#creations','#story','#myproducts','#dckit'}<=set(hrefs) and not p.locator('.tile').count(),hrefs)
+        p.locator('#homeMore>summary').click(); W(.2)
+        ok(tag+'Home: cards still say what each one does','Browse outfits and put your avatar in one' in p.inner_text('#homeDc'))
         # 2 TikTok-safe: on by default, nothing extra sent; off sends tiktok_safe:false and is remembered
-        ok(tag+'safe: on by default and shown on Home','TikTok-safe is on' in p.inner_text('#homeDc'))
+        ok(tag+'safe: shown on Home too',p.locator('#homeDc .safe-row').count()==1); x.ev("location.hash='#scenes'"); W(1); ok(tag+'safe: on by default and shown where pictures are made','TikTok-safe is on' in p.inner_text('[data-pane=scenes]'))
         x.calls.clear(); x.ev("mkCall({action:'check',job_id:'z1'})"); W(.6)
         sent=[bb for f,bb in x.calls if 'studio-make' in f]; ok(tag+'safe on: no switch-off sent',sent and 'tiktok_safe' not in sent[-1],sent[-1:] )
-        p.locator('#homeDc .safe-row input').click(); W(.4); ok(tag+'safe off: says so','TikTok-safe is off' in p.inner_text('#homeDc'))
+        p.locator('[data-pane=scenes] .safe-row input').click(); W(.4); ok(tag+'safe off: says so','TikTok-safe is off' in p.inner_text('[data-pane=scenes]'))
         x.calls.clear(); x.ev("mkCall({action:'check',job_id:'z2'})"); W(.6)
         sent=[bb for f,bb in x.calls if 'studio-make' in f]; ok(tag+'safe off: tiktok_safe false sent',sent and sent[-1].get('tiktok_safe') is False,sent[-1:])
         x.ev("location.hash='#scenes'"); W(1); ok(tag+'safe: same switch on Make pictures','TikTok-safe is off' in p.inner_text('[data-pane=scenes]'))
         x.ev("location.hash='#ready'"); W(1); ok(tag+'safe: same switch on Tap & Go','TikTok-safe is off' in p.inner_text('[data-pane=ready]'))
-        p.locator('[data-pane=ready] .safe-row input').click(); W(.3); x.ev("location.hash='#home'"); W(.8); ok(tag+'safe back on everywhere',x.ev("safeOn()") and 'TikTok-safe is on' in x.ev("document.querySelector('#homeDc .safe-row').textContent"))
+        p.locator('[data-pane=ready] .safe-row input').click(); W(.3); x.ev("location.hash='#home'"); W(.8); ok(tag+'safe back on everywhere',x.ev("safeOn()") and x.ev("document.querySelector('#homeDc .safe-row input').checked"))
+        shown=lambda pane:(p.locator(f'[data-pane={pane}] .safe-row').is_visible() and p.locator(f'[data-pane={pane}] .safe-row input').is_enabled(), p.locator(f'[data-pane={pane}] .safe-row input').is_checked(), 'TikTok-safe is on' in p.inner_text(f'[data-pane={pane}] .safe-row'))
+        for pane in ('scenes','ready'): x.ev(f"location.hash='#{pane}'"); W(1); ok(tag+f'safe back on: the control itself shows it on {pane}',shown(pane)==(True,True,True),shown(pane))
+        # what is really sent when she makes something
+        def made():
+            x.calls.clear(); x.ev("(async()=>{ window.R=await mkRun({mode:'scene',character_id:'c1',scene:'A cafe',title:'T',category:'Scene Builder',held:true,quiet:true},()=>{}).catch(e=>String(e)); })()"); W(1.2); return [bb for f,bb in x.calls if 'studio-make' in f and bb.get('action')=='start']
+        m=made(); ok(tag+'safe on: a real picture request carries no switch-off',len(m)==1 and 'tiktok_safe' not in m[0],m)
+        p.locator('[data-pane=ready] .safe-row input').click(); W(.4); p.reload(); p.wait_for_selector('#app:not([hidden])'); W(1.2)
+        for pane in ('scenes','ready'): x.ev(f"location.hash='#{pane}'"); W(1); ok(tag+f'safe off is remembered after a refresh, shown on {pane}',shown(pane)==(True,False,False),shown(pane))
+        m=made(); ok(tag+'safe off: a real picture request says so',len(m)==1 and m[0].get('tiktok_safe') is False,m)
+        p.locator('[data-pane=ready] .safe-row input').click(); W(.4); p.reload(); p.wait_for_selector('#app:not([hidden])'); W(1.2); x.ev("location.hash='#scenes'"); W(1); ok(tag+'safe back on is remembered too',shown('scenes')==(True,True,True) and x.ev('safeOn()'),shown('scenes')); x.ev("location.hash='#home'"); W(.6)
         # 3 The product read-back on My Products
         x.calls.clear(); x.ev("location.hash='#myproducts'"); p.wait_for_selector('#mpList .keep-box',timeout=20000)
         t=p.inner_text('#mpList'); ok(tag+'read-back on the product card',"I'll keep exact" in t,t[:300])

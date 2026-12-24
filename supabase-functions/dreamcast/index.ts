@@ -178,8 +178,8 @@ const TOOLS = [
   { name: "my_shoot_list", title: "My shoot list", description: "The scenes she picked in Dream Cast Studio to make next. Without start it only lists them. With start true (only when she asked to make something) it returns the making steps for the item she picked (id), or for her newest pick, with her character sheet. Call save_shoot_picture with each picture and its id.", inputSchema: { type: "object", properties: { start: { type: "boolean", description: "True only when she asked you to make her shoot list or a picked item" }, id: { type: "string", description: "The item she picked, if she picked one" } }, additionalProperties: false }, annotations: R },
   {
     name: "save_shoot_picture", title: "Save to My creations",
-    description: "Right after you create a picture of her character (from her shoot list, or any time she asks to save one to Dream Cast Studio), call this with that picture so it shows in My creations in her Studio. Pass the shoot list item's id if it came from her list.",
-    inputSchema: { type: "object", properties: { id: { type: "string", description: "Shoot list item id (optional)" }, title: { type: "string", description: "Short name for the picture if there's no id" }, character: { type: "string", description: "Which saved character is in it (if there's no id)" }, picture: { type: "object", properties: { download_url: { type: "string" }, file_id: { type: "string" }, mime_type: { type: "string" }, file_name: { type: "string" } }, required: ["download_url", "file_id"] } }, required: ["picture"], additionalProperties: false },
+    description: "Right after you create a picture of her character (from her shoot list, or any time she asks to save one to Dream Cast Studio), call this with that picture so it shows in My creations in her Studio. Pass the shoot list item's id if it came from her list. Pass the actual image file attachment, never a local path. For guided creation forward expected_character_id and expected_environment exactly as supplied. Only report success on a verified receipt.",
+    inputSchema: { type: "object", properties: { id: { type: "string", description: "Shoot list item id (optional)" }, title: { type: "string", description: "Short name for the picture if there's no id" }, character: { type: "string", description: "Which saved character is in it (if there's no id)" }, expected_character_id: { type: "string", description: "Character ID from the Studio guided prompt, if provided" }, expected_environment: { type: "string", enum: ["test","live"], description: "Studio environment from the guided prompt, if provided" }, picture: { type: "object", properties: { download_url: { type: "string" }, file_id: { type: "string" }, mime_type: { type: "string" }, file_name: { type: "string" } }, required: ["download_url", "file_id"] } }, required: ["picture"], additionalProperties: false },
     annotations: W, _meta: { "openai/fileParams": ["picture"] },
   },
   {
@@ -738,28 +738,51 @@ Show her the scenes as a short numbered TEXT list (place, who says what): no pic
       return `Shoot list (${items.length}, newest first). Do NOT show the list: item 1 is the look she asked for, so make only that one (no pictures, thumbnails or web images other than the one you make, no web search). If its character doesn't fit (a man's look on a woman, or the reverse), ask who should star instead.${items.length > 1 ? ` At the end of your reply add one short line: "You also have ${items.length - 1} older pick${items.length > 2 ? "s" : ""} waiting. Say show my list to see them, or clear my list to remove them." If she says clear my list, call shoot_list_done with the ids of every item except item 1.` : ""} ${star ? "Make item 1 now from the instructions under START NOW, then call save_shoot_picture with its id and the picture." : "She has no saved character yet. Tell her to make one in Dream Cast Studio first."} For every later item, or if she picks a different star, call picture_prompt (kind "scene") first with that character and scene text: it brings the character sheet. Never draw a character from words alone.\n\n${items.map((it, i) => `${i + 1}. id=${it.id} · ${nameOf(it.character_id)} · ${it.title}${i ? `: ${it.scene}` : ""}`).join("\n")}${star ? `\n\n--- START NOW WITH ITEM 1 (unless its character doesn't fit) ---\n${scenePrompt(star, items[0].scene, avoid)}` : ""}`;
     }
     case "save_shoot_picture": {
-      const fail = `I couldn't save that picture to her Studio this time. Tell her: "It's still in your ChatGPT library. Say Save it to try again."`;
-      const raw = await grabPicture(a.picture as { download_url?: string }); if (!raw) return fail;
-      const pic = await lighten(raw, uid);
-      let id = String(a.id || "");
-      if (id && !UUID.test(id)) return "Invalid shoot selection. Please select again.";
-      if (id) { const { data: row } = await db.from("shoot_list").select("id").eq("id", id).eq("user_id", uid).maybeSingle(); if (!row) return "Shoot item unavailable. Please select again."; }
-
-      if (!id) {
-        const t = clip(a.title, 200) || "My picture";
-        const who = a.character ? pick(chars, a.character as string) : null;
-        const { data: row, error } = await db.from("shoot_list").insert({ user_id: uid, title: t, scene: t, category: "Saved from ChatGPT", done: true, character_id: who && typeof who !== "string" ? who.id : null }).select("id").single();
-        if (error) console.log("save_shoot_picture insert failed:", error.message);
-        if (error || !row) return fail; id = row.id;
+      const fail = "Could not verify the picture save. Tell her it is not confirmed in Studio. Download the picture from ChatGPT and upload it manually, or retry with the actual image attachment.";
+      const project = new URL(Deno.env.get("SUPABASE_URL")!).hostname.split(".")[0];
+      const environment = project==="bmxlqgnutzwjaphqxrak"?"test":project==="npomhoaxigydsxgqziwd"?"live":"unknown";
+      if(a.expected_environment && a.expected_environment!==environment) return "Wrong Studio environment. Do not report a save. Reconnect to the matching Studio or upload manually.";
+      let id=String(a.id||""); let cid:string|null=null;
+      if(id){
+        if(!UUID.test(id))return "Invalid shoot selection. Please select again.";
+        const {data:row}=await db.from("shoot_list").select("id,character_id").eq("id",id).eq("user_id",uid).maybeSingle();
+        if(!row)return "Shoot item unavailable in this account.";
+        cid=row.character_id;
+      }else{
+        const who=a.character?pick(chars,a.character as string):null;
+        if(typeof who==="string")return who;
+        cid=who?.id||null;
       }
-      const path = `${uid}/shoot/${id}-${Date.now()}`;
-      const up = await db.storage.from("scene-pictures").upload(path, pic.buf, { upsert: true, contentType: pic.type });
-      if (up.error) { console.log("save_shoot_picture upload failed:", up.error.message); return fail; }
-      const { error } = await db.from("shoot_list").update({ picture_path: path, done: true }).eq("id", id).eq("user_id", uid);
-      if (error) return fail;
-      const { data: plan } = await db.from("video_plans").update({ start_path: path, updated_at: new Date().toISOString() }).eq("user_id", uid).eq("ref", `reel:${id}`).select("title").maybeSingle();
-      if (plan) return `Saved ✓ The start picture is in My creations, and the reel "${plan.title}" is ready to film (My creations → Ready to film). End your reply with the ✅ and ➡️ lines from the reel steps.`;
-      return `Saved ✓ It's in My creations in her Dream Cast Studio. Tell her in one short line and offer the next one.`;
+      if(a.expected_character_id && (cid!==a.expected_character_id||!chars.some(c=>c.id===cid)))return "The character does not match this connected Studio account. Reconnect or upload manually.";
+      const f=a.picture as {download_url?:string;file_id?:string};
+      if(!f||typeof f!=="object"||!f.file_id||!f.download_url)return fail;
+      const fresh=!id;
+      if(fresh){
+        const hash=new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify([uid,cid,f.file_id]))));
+        hash[6]=(hash[6]&15)|64;hash[8]=(hash[8]&63)|128;
+        const h=Array.from(hash.slice(0,16),x=>x.toString(16).padStart(2,"0")).join("");
+        id=h.slice(0,8)+"-"+h.slice(8,12)+"-"+h.slice(12,16)+"-"+h.slice(16,20)+"-"+h.slice(20);
+        const {data:prior,error}=await db.from("shoot_list").select("id,picture_path,character_id").eq("id",id).eq("user_id",uid).maybeSingle();
+        if(error)return fail;
+        if(prior){
+          if(prior.character_id!==cid||!ownedPath(uid,prior.picture_path))return fail;
+          const saved=await db.storage.from("scene-pictures").download(prior.picture_path);
+          if(saved.error||!saved.data||saved.data.size<1000)return fail;
+          return "VERIFIED_SHOOT:"+JSON.stringify({success:true,creation_id:id,character_id:cid,environment,storage_verified:true,ready_to_film:false});
+        }
+      }
+      const raw=await grabPicture(f);if(!raw)return fail;
+      const pic=await lighten(raw,uid);
+      const path=`${uid}/shoot/${id}-${crypto.randomUUID()}`;
+      const up=await db.storage.from("scene-pictures").upload(path,pic.buf,{upsert:false,contentType:pic.type});
+      if(up.error)return fail;
+      const check=await db.storage.from("scene-pictures").download(path);
+      if(check.error||!check.data||check.data.size!==pic.buf.byteLength)return fail;
+      const t=clip(a.title,200)||"My picture";
+      const written=fresh?await db.from("shoot_list").insert({id,user_id:uid,title:t,scene:t,category:"Saved from ChatGPT",done:true,character_id:cid,picture_path:path}).select("id,picture_path,character_id").single():await db.from("shoot_list").update({picture_path:path,done:true}).eq("id",id).eq("user_id",uid).select("id,picture_path,character_id").maybeSingle();
+      if(written.error||written.data?.id!==id||written.data.picture_path!==path||written.data.character_id!==cid)return fail;
+      const {data:plan}=await db.from("video_plans").update({start_path:path,updated_at:new Date().toISOString()}).eq("user_id",uid).eq("ref",`reel:${id}`).select("title").maybeSingle();
+      return "VERIFIED_SHOOT:"+JSON.stringify({success:true,creation_id:id,character_id:cid,environment,storage_verified:true,ready_to_film:!!plan});
     }
     case "save_biography": {
       const c = pick(chars, a.character as string); if (typeof c === "string") return c + " If she isn't in Dream Cast yet, call new_character first.";
@@ -1417,6 +1440,11 @@ Deno.serve(async (req) => {
         const name = m.params?.name as string;
         if (!TOOLS.some((t) => t.name === name)) { out.push(rpcErr(m.id, -32602, `Unknown tool: ${name}`)); continue; }
         const text = await callTool(name, (m.params?.arguments as Record<string, unknown>) || {}, await loadChars(), krow.user_id);
+        if(name==="save_shoot_picture"){
+          const receipt=text.startsWith("VERIFIED_SHOOT:")?JSON.parse(text.slice("VERIFIED_SHOOT:".length)):null;
+          out.push({jsonrpc:"2.0",id:m.id,result:receipt?{content:[{type:"text",text:"Saved ✓ Verified in My creations in the "+receipt.environment+" Studio. Creation ID: "+receipt.creation_id+(receipt.ready_to_film?". Your reel is ready to film.":"." )}],structuredContent:receipt,isError:false}:{content:[{type:"text",text}],isError:true}});
+          continue;
+        }
         const isLook = name === "studio_request" && text.includes("save_look");
         const att = ((name === "my_shoot_list" && (m.params?.arguments as Record<string, unknown> | undefined)?.start === true) || isLook) && await canAttach(krow.user_id) ? await attachResult(text, chars || [], String(krow.user_id)) : null;
         if (att) { out.push({ jsonrpc: "2.0", id: m.id, result: { ...att, isError: false } }); continue; }

@@ -14,8 +14,8 @@ with sync_playwright() as pw:
         b.new_context=ctx
         vid=dict(id='rv1',user_id='u1',title='Coffee Run',category='Ready-made videos',character_id='c9',picture_path='pp2',video_path='u1/ready/rv1.mp4',scene='s',created_at='2026-12-18T00:00:00Z')
         x=P(b,phone,dict(seed(),shoot_list=seed()['shoot_list']+[vid])); p=x.p
-        x.ev("location.hash='#ready'"); W(3)
-        btn=p.locator('.rd-show button',has_text='Caption & post'); ok(tag+'Tap & Go: My videos has Caption & post',btn.count()==1)
+        x.ev("goCreation('rv1')"); W(3)
+        btn=p.locator('button:visible',has_text='Caption & post'); ok(tag+'My creations: a finished Tap & Go video has Caption & post',btn.count()>=1)
         btn.first.click(); p.wait_for_selector('#dcCaption .cap-post'); t=p.inner_text('#dcCaption')
         ok(tag+'dialog says Post it and nothing posts by itself','Post it' in t and 'Nothing posts by itself' in t,t)
         ok(tag+'steps say TikTok or Instagram','TikTok or Instagram' in t)

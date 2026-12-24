@@ -1,0 +1,50 @@
+"use strict";
+// Focused regressions: the actual Studio functions, with no network, account, or paid jobs.
+const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path"),vm=require("node:vm");
+const source=fs.readFileSync(process.env.HQ_SOURCE||path.join(__dirname,"../../hq/index.html"),"utf8");
+const section=(a,b)=>{const i=source.indexOf(a),j=source.indexOf(b,i);assert(i>=0&&j>i,a);return source.slice(i,j);};
+const store=new Map(),localStorage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)};
+const context={localStorage,console,setTimeout,clearTimeout,Uint8Array,DataView};
+vm.createContext(context);
+vm.runInContext(section("const newProductDraft=","async function pvAccountCall(")+section("const pvMark=","// Her answer when both copies changed.")+"\nthis.pv={pvCompare,pvTake,pvRestored,pvDraftJSON,pvAgreed,pvMark,pvCanon,newProductDraft};",context);
+const {pvCompare,pvTake,pvRestored,pvDraftJSON,pvAgreed,newProductDraft}=context.pv;
+const device=()=>Object.assign(newProductDraft(),{key:"draft",owner:"member",pid:"product",photo:"same-photo",pname:"Product"});
+const local=device(); local.plan={hero:"My unsent script"};pvRestored.add(local);
+const other=Object.assign(device(),{plan:{hero:"Older account script"}}),cloud={revision:7,state:JSON.parse(pvDraftJSON(other))};
+assert.equal(pvCompare(local,cloud),"ask","legacy saved edit without a baseline is preserved");
+assert.equal(pvCompare(device(),cloud),"account","a new device with no edits loads the account");
+const restored=device();pvRestored.add(restored);restored.plan=other.plan;
+assert.equal(pvCompare(restored,cloud),"account","identical old copies need no question");
+const vision=device();vision.vision="A new idea";
+assert.equal(pvCompare(vision,cloud),"ask","an unsent first idea is preserved");
+pvAgreed(local,6,pvDraftJSON(local));assert.equal(pvCompare(local,cloud),"account");
+local.plan={hero:"newer device edit"};assert.equal(pvCompare(local,cloud),"ask");
+assert.equal(pvCompare(local,{...cloud,revision:6}),"mine");
+const c={};pvTake(local,c,cloud);assert.equal(JSON.parse(store.get(local.key)).plan.hero,"Older account script");
+assert.equal(pvCompare(local,cloud),"account","account snapshot and agreement are persisted together");
+console.log("PASS: 8 draft conflict/recovery checks");
+
+vm.runInContext(section("async function lcMp4(","// Called inside her tap:")+"\nthis.dcFilm=dcFilm;",context);
+const dcFilm=context.dcFilm;
+context.HTMLVideoElement=class{};context.HTMLVideoElement.prototype.requestVideoFrameCallback=()=>{};
+context.AudioData=class{};context.VideoFrame=class{};
+const never=()=>new Promise(()=>{});
+const buf={sampleRate:48000,numberOfChannels:2,length:0};
+async function deadline(fn,ms=15){let timer;const stop=new Promise((_,no)=>{timer=setTimeout(()=>no(Error("deadline")),ms);});stop.catch(()=>{});try{return await fn(p=>Promise.race([p,stop]));}finally{clearTimeout(timer);}}
+(async()=>{
+  context.AudioEncoder=class{static isConfigSupported(){return never();}};
+  await assert.rejects(deadline(wait=>dcFilm(720,1280,[],buf,wait)),/deadline/,"stuck audio support probe must time out");
+  let audioClosed=0;
+  context.AudioEncoder=class{static async isConfigSupported(){return{supported:true};}configure(){this.state="configured";}flush(){return never();}close(){audioClosed++;this.state="closed";}};
+  await assert.rejects(deadline(wait=>dcFilm(720,1280,[],buf,wait)),/deadline/,"stuck audio flush must time out");
+  await new Promise(ok=>setTimeout(ok,0));assert.equal(audioClosed,1,"timed-out AAC encoder must close");
+  context.VideoEncoder=class{static isConfigSupported(){return never();}};
+  await assert.rejects(deadline(wait=>dcFilm(720,1280,[],null,wait)),/deadline/,"stuck video support probe must time out");
+  let videoClosed=0;
+  context.VideoEncoder=class{static async isConfigSupported(){await new Promise(ok=>setTimeout(ok,40));return{supported:true};}configure(){this.state="configured";}close(){videoClosed++;this.state="closed";}};
+  await assert.rejects(deadline(wait=>dcFilm(720,1280,[],null,wait)),/deadline/);
+  await new Promise(ok=>setTimeout(ok,60));assert.equal(videoClosed,1,"a late video encoder must close without starting frames");
+  context.VideoEncoder=class{static async isConfigSupported(){return{supported:false};}};
+  assert.equal(await deadline(wait=>dcFilm(720,1280,[],null,wait),100),null,"unsupported encoder still permits free fallback");
+  console.log("PASS: 5 encoder deadline/fallback checks");
+})().catch(e=>{console.error(e);process.exitCode=1;});

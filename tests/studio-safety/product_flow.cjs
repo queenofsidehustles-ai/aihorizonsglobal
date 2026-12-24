@@ -1,0 +1,25 @@
+// Phase 2 product draft rules. Executes the actual functions from hq/index.html, without any paid services.
+const fs=require("node:fs"), vm=require("node:vm"), assert=require("node:assert/strict");
+const html=fs.readFileSync(require("node:path").join(__dirname,"../../hq/index.html"),"utf8");
+const code=html.slice(html.indexOf("const newProductDraft="),html.indexOf("function productStudio("));
+const kv=new Map();
+const ctx={$:()=>null,setTimeout:()=>0,clearTimeout(){},WeakMap,AbortSignal,sb:{auth:{getSession:async()=>({data:null})}},MK_URL:"",SB_KEY:"",fetch:async()=>{throw Error("no network")},sbDraw(){},toast(){},me:{id:"member1"},scWho:{id:"ann"},sbS:{mode:"ugc"},curPane:"scenes",localStorage:{getItem:k=>kv.get(k)||null,setItem:(k,v)=>kv.set(k,v)},document:{addEventListener(){}},window:{addEventListener(){}},rememberProject(){},prodWears:p=>p.title.includes("dress"),ugcGuess:(t,w)=>w?"outfit":"other",console};
+vm.createContext(ctx);vm.runInContext(code,ctx);const run=c=>vm.runInContext(c,ctx);
+assert.equal(run('ugc.kind'),"talk");
+assert.equal(run('ugc.talk'),"one");
+run('ugc.purpose="affiliate";ugcPick({id:"p1",title:"Perfume",image_path:"photo"});ugc.vision="A demo";ugc.plan={hero:"old"};ugc.hero={shoot_id:"s1",url:"temporary"};saveProductDraft()');
+assert.equal(run('ugc.purpose'),"affiliate");assert.equal(run('ugc.vision'),"A demo");
+assert.equal(run('readDraft("p1").hero.url'),undefined);
+run('let old=ugc;scWho={id:"anthony"};ugcPick({id:"p1",title:"Perfume",image_path:"photo"});copyProductIntent(ugc,old);saveProductDraft()');
+assert.equal(run('ugc.vision'),"A demo");assert.equal(run('ugc.purpose'),"affiliate");
+assert.equal(run('ugc.hero'),null);assert.equal(run('ugc.plan'),null);
+run('scWho={id:"ann"};ugcPick({id:"p1",title:"Perfume",image_path:"photo"})');
+assert.equal(run('ugc.plan.hero'),"old");assert.equal(run('ugc.hero.shoot_id'),"s1");
+run('ugcPick({id:"p1",title:"Perfume",image_path:"replacement"})');
+assert.equal(run('ugc.hero'),null);assert.equal(run('ugc.plan'),null);
+run('me={id:"member2"};ugcPick({id:"p1",title:"Perfume",image_path:"photo"})');
+assert.equal(run('ugc.vision'),"");assert.equal(run('ugc.plan'),null);
+assert.ok(html.includes('explicit?{...pay,ask:true}:pay)'));
+assert.ok(html.includes('workflow:"product-v2"'));
+assert.ok(html.includes('if(ugc.planStale) box.append'));
+console.log("PASS 17 product workflow rule checks");

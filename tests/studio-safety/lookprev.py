@@ -14,7 +14,7 @@ with sync_playwright() as p:
     back=q.locator('button',has_text='Use this look').count() or q.locator('button',has_text='Use it').count()
     if back: (q.locator('button',has_text='Use this look').first if q.locator('button',has_text='Use this look').count() else q.locator('button',has_text='Use it').first).click(); q.wait_for_timeout(800)
     ok('look card: no pasted-face preview',q.locator('.rd-look em',has_text='Free preview').count()==0, q.locator('.rd-look').first.text_content()[:200])
-    q.locator('.rd-look button',has_text='Make this look free in ChatGPT').first.click(); q.wait_for_selector('.vc-box textarea'); q.wait_for_timeout(600)
+    q.locator('.tg-chat').first.click(); q.wait_for_selector('.vc-box textarea',state='attached'); q.wait_for_timeout(600)
     t=q.locator('.vc-box').text_content()
     ok('ChatGPT steps: save the outfit picture',q.locator('.vc-box a',has_text='Save outfit picture').count()==1)
     ok('ChatGPT steps: say where each picture comes from',('Add photos & files' in t) and ('Add Space files' not in t) and q.locator('.vc-box a',has_text="sheet").count()==1 and ('Save it to Dream Cast' in t),t[:300])

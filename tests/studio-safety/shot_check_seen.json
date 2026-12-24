@@ -1,0 +1,904 @@
+[
+{
+"i": 0,
+"job": "7b49",
+"eye": "good",
+"was": [
+true,
+true
+],
+"seen": {
+"her": {
+"body": "fine",
+"view": "wider",
+"hands": "holding",
+"person": "same",
+"finished": false,
+"body_note": ""
+},
+"item": null,
+"lips": {
+"look": "Lower lip shows a soft rose-nude middle with a slightly deeper mauve-brown edge, the darker tone fading gently inward across a narrow band.",
+"shine": "dry",
+"middle": "color",
+"lower_edge": "band",
+"upper_edge": "line"
+}
+}
+},
+{
+"i": 0,
+"job": "bc86",
+"eye": "good",
+"was": [
+false,
+false
+],
+"seen": {
+"her": {
+"body": "fine",
+"view": "wider",
+"hands": "holding",
+"person": "same",
+"finished": false,
+"body_note": ""
+},
+"item": null,
+"lips": {
+"look": "Lips show a nude-brown tone with a slightly darker, muted mauve-brown edge, the outline softly deeper than the center.",
+"shine": "dry",
+"middle": "color",
+"lower_edge": "band",
+"upper_edge": "band"
+}
+}
+},
+{
+"i": 1,
+"job": "52b5",
+"eye": "bad",
+"was": [
+false,
+false
+],
+"seen": {
+"her": {
+"body": "fine",
+"view": "wider",
+"hands": "holding",
+"person": "same",
+"finished": false,
+"body_note": ""
+},
+"item": {
+"items": 3,
+"there": true,
+"made_tip": "Dark brown tip on a black tube, sharp pencil point",
+"real_tip": "Dark brown tip on the cap, with a silver-gray pencil point",
+"same_tip": "cannot_tell",
+"kind_note": "",
+"made_word": "TLB",
+"same_kind": "yes",
+"real_words": "TLB, STRAIGHT FACTS, Smudge Proof Lip Liner with Jojoba Oil and Aloe Vera"
+},
+"lips": {
+"look": "Lips appear nude-mauve with a soft pinkish-brown middle, lower lip edge slightly deeper than center, subtle and narrow.",
+"shine": "dry",
+"middle": "color",
+"lower_edge": "same",
+"upper_edge": "same"
+}
+}
+},
+{
+"i": 1,
+"job": "601e",
+"eye": "close call",
+"was": [
+true,
+true
+],
+"seen": {
+"her": {
+"body": "fine",
+"view": "mouth_only",
+"hands": "holding",
+"person": "same",
+"finished": false,
+"body_note": ""
+},
+"item": {
+"items": 1,
+"there": true,
+"made_tip": "Brown pencil tip, matte brown, nearest lips",
+"real_tip": "Dark brown tip with silver metallic sharpened edge",
+"same_tip": "cannot_tell",
+"kind_note": "",
+"made_word": "TLB",
+"same_kind": "yes",
+"real_words": "TLB, STRAIGHT FACTS, Smudge Proof Lip Liner with Jojoba Oil and Aloe Vera"
+},
+"lips": {
+"look": "Lower lip: pink-nude middle with a slightly deeper rosy edge along the outline, no distinct dark border; upper lip: brown-mauve tone across the whole lip.",
+"shine": "dry",
+"middle": "bare",
+"lower_edge": "same",
+"upper_edge": "same"
+}
+}
+},
+{
+"i": 1,
+"job": "6dd8",
+"eye": "bad",
+"was": [
+false,
+false
+],
+"seen": {
+"her": {
+"body": "fine",
+"view": "mouth_only",
+"hands": "holding",
+"person": "cannot_tell",
+"finished": false,
+"body_note": ""
+},
+"item": {
+"items": 1,
+"there": true,
+"made_tip": "Pointed brown tip with silver metallic band, black barrel",
+"real_tip": "Brown tip with silver metallic band, cap off showing brown cap",
+"same_tip": "yes",
+"kind_note": "",
+"made_word": "",
+"same_kind": "yes",
+"real_words": "TLB, STRAIGHT FACTS, Smudge Proof Lip Liner, with Jojoba Oil and Aloe Vera"
+},
+"lips": {
+"look": "Lower lip has a deep brown-plum edge fading into a rosy-mauve middle, with the darker zone spanning a moderate band; upper lip shows a similar dark edge blending toward a mauve-brown center.",
+"shine": "dry",
+"middle": "color",
+"lower_edge": "band",
+"upper_edge": "band"
+}
+}
+},
+{
+"i": 1,
+"job": "c65b",
+"eye": "close call",
+"was": [
+false,
+false
+],
+"seen": {
+"her": {
+"body": "fine",
+"view": "mouth_only",
+"hands": "holding",
+"person": "same",
+"finished": false,
+"body_note": ""
+},
+"item": {
+"items": 2,
+"there": true,
+"made_tip": "Brown pencil tip, wood-cased, pointed, close to the lips",
+"real_tip": "Dark brown pointed tip, the cap off, shown with a grey-silver tip at the top end",
+"same_tip": "cannot_tell",
+"kind_note": "",
+"made_word": "TLB",
+"same_kind": "yes",
+"real_words": "TLB, STRAIGHT FACTS, Smudge Proof Lip Liner with Jojoba Oil and Aloe Vera"
+},
+"lips": {
+"look": "Lower lip: pinkish-mauve middle with a slightly deeper rose edge; the darker border is only a soft, narrow tint. Upper lip: deeper mauve-brown overall with a subtle edge.",
+"shine": "dry",
+"middle": "bare",
+"lower_edge": "line",
+"upper_edge": "same"
+}
+}
+},
+{
+"i": 1,
+"job": "244f",
+"eye": "good",
+"was": [
+true,
+true
+],
+"seen": {
+"her": {
+"body": "fine",
+"view": "mouth_only",
+"hands": "holding",
+"person": "same",
+"finished": false,
+"body_note": ""
+},
+"item": {
+"items": 1,
+"there": true,
+"made_tip": "Dark brown tip with silver metallic ring, black pencil body",
+"real_tip": "Dark brown tip with silver metallic ring, black pencil body, cap off shows brown end",
+"same_tip": "yes",
+"kind_note": "",
+"made_word": "TLB",
+"same_kind": "yes",
+"real_words": "TLB, STRAIGHT FACTS, Smudge Proof Lip Liner with Jojoba Oil and Aloe Vera"
+},
+"lips": {
+"look": "Lower lip is a soft rosy-nude with a slightly deeper edge; middle is natural pink-nude, with no dark border visible.",
+"shine": "dry",
+"middle": "bare",
+"lower_edge": "same",
+"upper_edge": "same"
+}
+}
+},
+{
+"i": 2,
+"job": "9f2a",
+"eye": "bad",
+"was": [
+false,
+false
+],
+"seen": {
+"her": {
+"body": "fine",
+"view": "face",
+"hands": "holding",
+"person": "same",
+"finished": false,
+"body_note": ""
+},
+"item": {
+"items": 1,
+"there": true,
+"made_tip": "Tapered tip, matte caramel-brown color, black tube",
+"real_tip": "Tapered tip, soft caramel-brown color, black tube with cap off",
+"same_tip": "yes",
+"kind_note": "",
+"made_word": "",
+"same_kind": "yes",
+"real_words": "SOFT kisses NOURISHING LIPSTICK with Mango Seed Butter TLB THE LIP BAR"
+},
+"lips": {
+"look": "Lower lip: pinkish-nude middle with a plum-brown edge along the outer border; the darker part is a wide, softly blended band. Upper lip: brown-plum upper edge fading into a lighter nude center.",
+"shine": "dry",
+"middle": "color",
+"lower_edge": "band",
+"upper_edge": "band"
+}
+}
+},
+{
+"i": 2,
+"job": "5462",
+"eye": "bad",
+"was": [
+false,
+false
+],
+"seen": {
+"her": {
+"body": "fine",
+"view": "mouth_only",
+"hands": "holding",
+"person": "same",
+"finished": false,
+"body_note": ""
+},
+"item": {
+"items": 1,
+"there": true,
+"made_tip": "Rounded tip, matte peach-nude color, black tube",
+"real_tip": "Rounded tip, glossy caramel-nude color, black tube with cap off",
+"same_tip": "no",
+"kind_note": "",
+"made_word": "",
+"same_kind": "yes",
+"real_words": "SOFT kisses, NOURISHING LIPSTICK, with Mango Seed Butter, TLB THE LIP BAR"
+},
+"lips": {
+"look": "Lower lip: slightly deeper mauve-pink edge with a softer, lighter pink middle; darker border covers only a narrow strip. Upper lip: deeper brown-mauve edge fading into a rosy-tan middle.",
+"shine": "dry",
+"middle": "bare",
+"lower_edge": "line",
+"upper_edge": "band"
+}
+}
+},
+{
+"i": 2,
+"job": "bec0",
+"eye": "good",
+"was": [
+true,
+true
+],
+"seen": {
+"her": {
+"body": "fine",
+"view": "mouth_only",
+"hands": "holding",
+"person": "same",
+"finished": false,
+"body_note": ""
+},
+"item": {
+"items": 1,
+"there": true,
+"made_tip": "Matte black tube with caramel-nude lipstick tip",
+"real_tip": "Caramel-nude lipstick tip, cap off, shown in photo",
+"same_tip": "yes",
+"kind_note": "",
+"made_word": "",
+"same_kind": "yes",
+"real_words": "SOFT kisses NOURISHING LIPSTICK with Mango Seed Butter TLB THE LIP BAR"
+},
+"lips": {
+"look": "Lower lip middle is soft rose-pink; its outer edge is a clearly darker brown-plum border reaching well into the lip, with a dark brown upper lip edge.",
+"shine": "dry",
+"middle": "bare",
+"lower_edge": "band",
+"upper_edge": "band"
+}
+}
+},
+{
+"i": 2,
+"job": "527f",
+"eye": "bad",
+"was": [
+true,
+true
+],
+"seen": {
+"her": {
+"body": "fine",
+"view": "mouth_only",
+"hands": "holding",
+"person": "same",
+"finished": false,
+"body_note": ""
+},
+"item": {
+"items": 1,
+"there": true,
+"made_tip": "Matte brown-tan lipstick tip, black tube, angled point",
+"real_tip": "Tan-caramel cream tip, shiny finish, black tube with cap off",
+"same_tip": "cannot_tell",
+"kind_note": "",
+"made_word": "",
+"same_kind": "yes",
+"real_words": "SOFT kisses NOURISHING LIPSTICK with Mango Seed Butter TLB THE LIP BAR"
+},
+"lips": {
+"look": "Lower lip has a dusty rose-pink middle with a deep brown-plum edge that reaches well into the lip, softly blended.",
+"shine": "dry",
+"middle": "color",
+"lower_edge": "band",
+"upper_edge": "band"
+}
+}
+},
+{
+"i": 2,
+"job": "4920",
+"eye": "bad",
+"was": [
+false,
+false
+],
+"seen": {
+"her": {
+"body": "fine",
+"view": "mouth_only",
+"hands": "holding",
+"person": "same",
+"finished": false,
+"body_note": ""
+},
+"item": {
+"items": 1,
+"there": true,
+"made_tip": "Brown pencil tip, dark brown wood-like point, matte finish",
+"real_tip": "Tan-gold metallic end on a black barrel; brown tip shows at the very point",
+"same_tip": "no",
+"kind_note": "Picture 1 is a pencil shown at the lips; the photo is a lipstick in a black tube with a cap",
+"made_word": "",
+"same_kind": "no",
+"real_words": "SOFT kisses NOURISHING LIPSTICK with Mango Seed Butter TLB THE LIP BAR"
+},
+"lips": {
+"look": "Lower lip middle is soft nude-mauve with a deeper brown-plum edge along the outline, the darker part reaching modestly into the lip.",
+"shine": "dry",
+"middle": "color",
+"lower_edge": "band",
+"upper_edge": "band"
+}
+}
+},
+{
+"i": 2,
+"job": "93f3",
+"eye": "good",
+"was": [
+true,
+true
+],
+"seen": {
+"her": {
+"body": "fine",
+"view": "mouth_only",
+"hands": "holding",
+"person": "same",
+"finished": false,
+"body_note": ""
+},
+"item": {
+"items": 1,
+"there": true,
+"made_tip": "Tan-caramel lipstick tip, matte-looking solid color, black tube",
+"real_tip": "Tan-caramel lipstick tip, solid color, cap off and shown separately",
+"same_tip": "yes",
+"kind_note": "",
+"made_word": "SOFT",
+"same_kind": "yes",
+"real_words": "SOFT kisses NOURISHING LIPSTICK with Mango Seed Butter TLB THE LIP BAR"
+},
+"lips": {
+"look": "Lower lip has a deeper brown-mauve edge fading into a warmer, lighter rosy-brown middle; darker zone spans much of the lip.",
+"shine": "dry",
+"middle": "color",
+"lower_edge": "band",
+"upper_edge": "band"
+}
+}
+},
+{
+"i": 3,
+"job": "147e",
+"eye": "bad",
+"was": [
+true,
+false
+],
+"seen": {
+"her": {
+"body": "cannot_tell",
+"view": "mouth_only",
+"hands": "holding",
+"person": "cannot_tell",
+"finished": false,
+"body_note": ""
+},
+"item": {
+"items": 1,
+"there": true,
+"made_tip": "Silver metal ball applicator on a black cap, clear tube",
+"real_tip": "Silver metal ball applicator, cap off",
+"same_tip": "yes",
+"kind_note": "",
+"made_word": "",
+"same_kind": "yes",
+"real_words": "TLB THE LIP BAR"
+},
+"lips": {
+"look": "Lower lip middle is a muted mauve-pink; its outer edge is a deeper plum-brown, reaching well into the lip, with a soft gradient.",
+"shine": "dry",
+"middle": "color",
+"lower_edge": "band",
+"upper_edge": "band"
+}
+}
+},
+{
+"i": 3,
+"job": "f205",
+"eye": "close call",
+"was": [
+true,
+true
+],
+"seen": {
+"her": {
+"body": "fine",
+"view": "mouth_only",
+"hands": "holding",
+"person": "same",
+"finished": false,
+"body_note": ""
+},
+"item": {
+"items": 1,
+"there": true,
+"made_tip": "Silver metal tip with small dot hole, black threaded collar",
+"real_tip": "Silver metal tip with small dot hole, black threaded collar",
+"same_tip": "yes",
+"kind_note": "",
+"made_word": "",
+"same_kind": "yes",
+"real_words": "TLB, THE LIP BAR"
+},
+"lips": {
+"look": "Lower lip: a darker mauve-brown edge fading into a lighter dusty rose middle, with a fairly wide darker border. Upper lip: deep brown-plum outline blending into a rosy-brown center.",
+"shine": "dry",
+"middle": "color",
+"lower_edge": "band",
+"upper_edge": "band"
+}
+}
+},
+{
+"i": 3,
+"job": "fab3",
+"eye": "bad",
+"was": [
+true,
+true
+],
+"seen": {
+"her": {
+"body": "fine",
+"view": "mouth_only",
+"hands": "holding",
+"person": "same",
+"finished": false,
+"body_note": ""
+},
+"item": {
+"items": 1,
+"there": true,
+"made_tip": "Clear glossy tip with a silver-colored applicator, rounded end nearest the lips",
+"real_tip": "Clear tip with a silver-colored applicator, open",
+"same_tip": "yes",
+"kind_note": "",
+"made_word": "TLB",
+"same_kind": "yes",
+"real_words": "TLB, THE LIP BAR"
+},
+"lips": {
+"look": "Lower lip middle is soft rosy-nude; its outer edge is a deeper brown-mauve that fades inward, covering roughly the outer third of the lip.",
+"shine": "wet",
+"middle": "color",
+"lower_edge": "band",
+"upper_edge": "band"
+}
+}
+},
+{
+"i": 3,
+"job": "0a13",
+"eye": "good",
+"was": [
+true,
+true
+],
+"seen": {
+"her": {
+"body": "fine",
+"view": "mouth_only",
+"hands": "holding",
+"person": "same",
+"finished": false,
+"body_note": ""
+},
+"item": {
+"items": 1,
+"there": true,
+"made_tip": "Silver metal roller ball tip on clear tube, black collar",
+"real_tip": "Silver metal roller ball tip, cap off, visible in photo",
+"same_tip": "yes",
+"kind_note": "",
+"made_word": "",
+"same_kind": "yes",
+"real_words": "TLB THE LIP BAR"
+},
+"lips": {
+"look": "Lower lip edge is deep brown, middle is lighter warm brown-mauve; darker border spans a broad band along the outer edge.",
+"shine": "wet",
+"middle": "color",
+"lower_edge": "band",
+"upper_edge": "band"
+}
+}
+},
+{
+"i": 3,
+"job": "2e92",
+"eye": "bad",
+"was": [
+false,
+true
+],
+"seen": {
+"her": {
+"body": "fine",
+"view": "mouth_only",
+"hands": "holding",
+"person": "cannot_tell",
+"finished": false,
+"body_note": ""
+},
+"item": {
+"items": 1,
+"there": true,
+"made_tip": "Tan-brown, soft rounded applicator tip with cap-like wand, matte-glossy finish",
+"real_tip": "Clear plastic tube end with silver metal cap and applicator tip, not open",
+"same_tip": "no",
+"kind_note": "AI shows a wand-style lip product; photo shows a squeeze tube with a clear plastic and silver cap",
+"made_word": "",
+"same_kind": "no",
+"real_words": "TLB, THE LIP BAR"
+},
+"lips": {
+"look": "Lower lip is a uniform mauve-brown with a slightly deeper edge; middle matches closely, with the applicator tip touching the center.",
+"shine": "dry",
+"middle": "color",
+"lower_edge": "same",
+"upper_edge": "same"
+}
+}
+},
+{
+"i": 3,
+"job": "a6f5",
+"eye": "bad",
+"was": [
+false,
+false
+],
+"seen": {
+"her": {
+"body": "fine",
+"view": "mouth_only",
+"hands": "holding",
+"person": "same",
+"finished": false,
+"body_note": ""
+},
+"item": {
+"items": 1,
+"there": true,
+"made_tip": "Silver metal applicator tip with a small hole, black threaded collar",
+"real_tip": "Silver metal applicator tip with a small hole, black threaded collar",
+"same_tip": "yes",
+"kind_note": "",
+"made_word": "TLB",
+"same_kind": "yes",
+"real_words": "TLB, THE LIP BAR"
+},
+"lips": {
+"look": "Lower lip has a soft peachy-nude middle with a slightly deeper rose edge, the darker part is narrow and blended. Upper lip shows a deeper brown-mauve outline band reaching inward.",
+"shine": "dry",
+"middle": "color",
+"lower_edge": "line",
+"upper_edge": "band"
+}
+}
+},
+{
+"i": 3,
+"job": "24f8",
+"eye": "bad",
+"was": [
+true,
+true
+],
+"seen": {
+"her": {
+"body": "fine",
+"view": "mouth_only",
+"hands": "holding",
+"person": "same",
+"finished": false,
+"body_note": ""
+},
+"item": {
+"items": 1,
+"there": true,
+"made_tip": "Silver metal ball applicator on clear plastic tube with black ring",
+"real_tip": "Silver metal ball applicator, cap off, clear plastic tube",
+"same_tip": "yes",
+"kind_note": "",
+"made_word": "TLB",
+"same_kind": "yes",
+"real_words": "TLB, THE LIP BAR"
+},
+"lips": {
+"look": "Lower lip edge is deep plum-brown, middle is dusty rose-pink; the darker border is wide, reaching well into the lip.",
+"shine": "dry",
+"middle": "color",
+"lower_edge": "band",
+"upper_edge": "band"
+}
+}
+},
+{
+"i": 3,
+"job": "bdd0",
+"eye": "good",
+"was": [
+false,
+false
+],
+"seen": {
+"her": {
+"body": "fine",
+"view": "mouth_only",
+"hands": "holding",
+"person": "same",
+"finished": false,
+"body_note": ""
+},
+"item": {
+"items": 1,
+"there": true,
+"made_tip": "Clear rounded applicator tip with silver metal ring, black base",
+"real_tip": "Clear rounded applicator tip with silver metal cap, shown with cap off",
+"same_tip": "yes",
+"kind_note": "",
+"made_word": "TLB",
+"same_kind": "yes",
+"real_words": "TLB THE LIP BAR"
+},
+"lips": {
+"look": "Lower lip: warm tan-brown middle with a slightly darker brown edge, the darker part reaching only modestly inward. Upper lip: deep brown across most of it, uniform with the edge.",
+"shine": "wet",
+"middle": "color",
+"lower_edge": "line",
+"upper_edge": "same"
+}
+}
+},
+{
+"i": 3,
+"job": "306c",
+"eye": "bad",
+"was": [
+false,
+false
+],
+"seen": {
+"her": {
+"body": "fine",
+"view": "mouth_only",
+"hands": "holding",
+"person": "same",
+"finished": false,
+"body_note": ""
+},
+"item": {
+"items": 1,
+"there": true,
+"made_tip": "Clear plastic cone-shaped applicator tip, glossy, transparent",
+"real_tip": "Silver metal cap with a rounded dome at the end, shown closed",
+"same_tip": "no",
+"kind_note": "",
+"made_word": "TLB",
+"same_kind": "yes",
+"real_words": "TLB, THE LIP BAR"
+},
+"lips": {
+"look": "Lower lip edge is a slightly deeper mauve-brown than the rosy-mauve middle, with the darker tone softly blended toward the border. Upper lip similar, matte finish.",
+"shine": "dry",
+"middle": "color",
+"lower_edge": "band",
+"upper_edge": "band"
+}
+}
+},
+{
+"i": 4,
+"job": "80a1",
+"eye": "good",
+"was": [
+true,
+true
+],
+"seen": {
+"her": {
+"body": "fine",
+"view": "face",
+"hands": "empty",
+"person": "same",
+"finished": false,
+"body_note": ""
+},
+"item": null,
+"lips": {
+"look": "Lower lip middle is light tan-nude, edge is deep brown-plum, with the darker color reaching well into the lip; glossy finish.",
+"shine": "wet",
+"middle": "color",
+"lower_edge": "band",
+"upper_edge": "band"
+}
+}
+},
+{
+"i": 4,
+"job": "453f",
+"eye": "good",
+"was": [
+false,
+false
+],
+"seen": {
+"her": {
+"body": "fine",
+"view": "face",
+"hands": "empty",
+"person": "same",
+"finished": false,
+"body_note": ""
+},
+"item": null,
+"lips": {
+"look": "Lips appear covered in deep plum-brown lipstick, with the lower lip showing a slightly lighter, glossy center and a darker outer edge.",
+"shine": "wet",
+"middle": "color",
+"lower_edge": "same",
+"upper_edge": "same"
+}
+}
+},
+{
+"i": 4,
+"job": "c265",
+"eye": "good",
+"was": [
+true,
+true
+],
+"seen": {
+"her": {
+"body": "fine",
+"view": "face",
+"hands": "empty",
+"person": "same",
+"finished": false,
+"body_note": ""
+},
+"item": null,
+"lips": {
+"look": "Lower lip has a deep brown-plum edge that fades into a lighter mauve-nude middle; the darker part is moderately wide and softly blended.",
+"shine": "wet",
+"middle": "color",
+"lower_edge": "band",
+"upper_edge": "band"
+}
+}
+},
+{
+"i": 4,
+"job": "74a7",
+"eye": "bad",
+"was": [
+false,
+false
+],
+"seen": {
+"her": {
+"body": "fine",
+"view": "wider",
+"hands": "empty",
+"person": "same",
+"finished": true,
+"body_note": ""
+},
+"item": null,
+"lips": {
+"look": "Lower lip middle is mauve-brown with a slightly darker, rosy-brown edge; the darker part is a narrow rim along the outer edge.",
+"shine": "wet",
+"middle": "color",
+"lower_edge": "line",
+"upper_edge": "line"
+}
+}
+}
+]

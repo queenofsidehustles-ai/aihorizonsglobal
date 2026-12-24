@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
+<title>Phone test · Dream Cast Studio</title>
+<!-- TEST ONLY (Dec 22 2026). Joins free sample clips with the studio's own joining code, read live from ../index.html, so a pass here is a pass there.
+     No sign-in, no database, no credits. Refuses to run on the live site. -->
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:#faf6f2;color:#2a1438;font:17px/1.5 system-ui,-apple-system,sans-serif}
+main{max-width:560px;margin:0 auto;padding:22px 16px 60px}
+h1{font-size:26px;line-height:1.2;margin:0 0 6px}h2{font-size:20px;margin:0 0 4px}p{margin:6px 0}
+section{background:#fff;border:1px solid #e4d8df;border-radius:18px;padding:16px;margin-top:16px}
+button{font:inherit;font-weight:700;min-height:50px;padding:10px 18px;border-radius:14px;border:2px solid #850b57;background:#850b57;color:#fff;width:100%;margin-top:10px;cursor:pointer}
+button.lite{background:#fff;color:#850b57}button:disabled{opacity:.6}
+.pair{display:flex;gap:10px}.pair button[aria-pressed=true]{background:#850b57;color:#fff}
+.say{font-weight:600;min-height:1.5em}.small{font-size:15px;color:#5d4a63}
+.warn{background:#fff1d6;border:1px solid #e0b253;border-radius:14px;padding:12px;margin-top:14px}
+video{display:block;width:100%;max-width:260px;margin:12px auto 0;border-radius:14px;background:#000}
+fieldset{border:0;padding:0;margin:14px 0 0}legend{font-weight:700;padding:0}
+pre{white-space:pre-wrap;word-break:break-word;background:#f6eff3;border-radius:12px;padding:12px;font:14px/1.45 ui-monospace,Menlo,monospace;margin:10px 0 0}
+</style></head><body><main>
+<h1>Phone test</h1>
+<p>This checks that your phone can join video clips. It uses free sample clips. No credits, no sign-in.</p>
+<p class="small"><b>Version 5.</b> For tests 1 and 2, turn your sound up and switch off silent mode. Keep this page open while each test runs. On a slower phone, a test can take a few minutes. That is fine.</p>
+<div class="warn" id="warn" hidden></div>
+<div id="tests"></div>
+<section><h2>Send me the results</h2><p>When the tests are done, tap the button and paste the results in our chat.</p>
+<button type="button" id="copy">Copy my results</button><p class="say" id="copySay" aria-live="polite"></p><pre id="out"></pre></section>
+</main>
+<script>
+const $=id=>document.getElementById(id), el=(t,c,x)=>{ const e=document.createElement(t); if(c) e.className=c; if(x!=null) e.textContent=x; return e; };
+const LIVE=!/^(deploy-preview-331--celebrated-pika-89ca04\.netlify\.app|codex-product-video-dramatin\.aihorizonsglobal\.pages\.dev|claude-director-combined\.aihorizonsglobal\.pages\.dev|localhost|127\.0\.0\.1)$/.test(location.hostname), R={};
+const warn=t=>{ $("warn").hidden=false; $("warn").textContent=t; };
+const TESTS=[
+ { id:"three", name:"Test 1: three talking clips", about:"A voice counts from 1 to 24. It takes about 30 seconds.", tap:3, urls:["talk1.mp4","talk2.mp4","talk3.mp4"], secs:24,
+   colors:[[4,"red"],[12,"blue"],[20,"green"]], voice:[1,5,9,13,17,21], q:"Did you hear every number from 1 to 24, matching the numbers on screen?" },
+ { id:"show", name:"Test 2: talking, with two close-ups", about:"A voice counts from 1 to 15. Two close-ups cover the numbers, but the voice keeps counting. About 20 seconds.", tap:1, urls:["long.mp4"], secs:15,
+   over:[{url:"close1.mp4",at:4,dur:3.4},{url:"close2.mp4",at:8.6,dur:3.4}], colors:[[2,"red"],[5.7,"blue"],[8,"red"],[10.3,"green"],[13.5,"red"]], voice:[1,3,5,7,9,11,13], q:"Did the voice keep counting to 15 without stopping, even during the close-ups?" },
+ {id:"silent", name:"Test 3: silent product reel",about:"A red sample product photo, blue close-up and green demonstration, then the red product photo again. Two short on-screen captions. About 20 seconds.",silent:true,urls:["talk2.mp4","talk3.mp4"],secs:15,colors:[[1,"red"],[4,"blue"],[9,"green"],[13,"red"]],voice:[],q:"Was the video silent, with the opening and closing words visible?"},
+ {id:"combo", name:"Test 4: lip combo joining",about:"Six short pieces in green, red, blue, red and green, with no sound. This is how a lip combo is put together. About 20 seconds.",combo:true,silent:true,secs:16,colors:[[.5,"green"],[3,"red"],[8,"blue"],[11,"red"],[15,"green"]],voice:[],q:"Was the video silent, and did the colors change in order: green, red, blue, red, green?"} ];
+
+// The studio's own functions, taken from the studio page itself. Nothing about joining or saving is rewritten here.
+const cut=(s,a,b)=>{ const i=s.indexOf(a), j=s.indexOf(b,i); if(i<0||j<0) throw new Error("The studio code moved: "+a); return s.slice(i,j); };
+let kit=null;
+async function load(){ const r=await fetch("../index.html",{cache:"no-store"}); if(!r.ok) throw new Error("Couldn't load the studio."); const s=await r.text();
+  const code=cut(s,"function vdMime(){","function vdStory(")+cut(s,"function pvSilentMime(){","function pvSilentDraw(")+cut(s,"const LC_CUTS=","// Everything is filmed and paid.")+cut(s,"async function saveFile(","let mcSeq=")+cut(s,"const onPhone =","\n")+"\n"+cut(s,"const inApp =","\n");
+  return new Function("VD_CLIP_S","saveGot","toast","mkErr","inAppHelp","window","document","navigator",code+"\nreturn {vdMime,vdTapPlayers,vdJoin,pvSilentMime,pvSilentJoin,lcJoin,saveFile,onPhone,inApp};")(5,{},t=>note(t),t=>note(t),()=>warn("Open this page in Safari or Chrome first. Saving doesn't work inside this app."),window,document,navigator); }
+let note=()=>{};
+
+// What the phone really saved: length, size, picture and sound.
+const why=e=>e?String(e.message||e.name||e):"the phone gave no reason"; // Safari can fail with an empty error
+const until=(p,ms,w)=>Promise.race([p,new Promise((_,n)=>setTimeout(()=>n(new Error(w+" took too long")),ms))]);
+async function inspect(url,t){ const out={}, v=document.createElement("video"); v.muted=true; v.playsInline=true; v.preload="auto"; v.src=url; v.load();
+  await until(new Promise((y,n)=>{ v.onloadedmetadata=y; v.onerror=()=>n(new Error("the saved video won't open")); }),15000,"opening");
+  if(!isFinite(v.duration)){ const s=new Promise(y=>v.ondurationchange=()=>isFinite(v.duration)&&y()); v.currentTime=1e6; await until(s,8000,"length").catch(()=>{}); }
+  out.seconds=Math.round(v.duration*10)/10; out.size=v.videoWidth+"x"+v.videoHeight;
+  const c=document.createElement("canvas"); c.width=9; c.height=16; const g=c.getContext("2d",{willReadFrequently:true}), got=[];
+  for(const [at,want] of t.colors){ try{ const s=new Promise(y=>v.onseeked=y); v.currentTime=at; await until(s,6000,"moving"); await new Promise(y=>setTimeout(y,200)); g.drawImage(v,0,0,9,16); const [r,gg,b]=g.getImageData(1,13,1,1).data; const is=r>gg&&r>b?"red":gg>r&&gg>b?"green":b>r&&b>gg?"blue":"black"; got.push(is===want?"ok":"at "+at+"s "+is+" not "+want); }catch(e){ got.push("at "+at+"s "+why(e)); } }
+  out.picture=got.every(x=>x==="ok")?"ok":got.filter(x=>x!=="ok").join(", ");
+  if(t.silent){const b=await (await fetch(url)).blob();out.mb=Math.round(b.size/1e5)/10;out.sound="silent expected (listen to confirm)";}else try{ const ab=await (await fetch(url)).arrayBuffer(); out.mb=Math.round(ab.byteLength/1e5)/10; const AC=window.AudioContext||window.webkitAudioContext, ac=new AC(), au=await until(new Promise((y,n)=>{ const p=ac.decodeAudioData(ab,y,n); if(p&&p.then) p.then(y,n); }),15000,"sound"), D=au.getChannelData(0), sr=au.sampleRate; ac.close();
+    const loud=s=>{ let q=0; const a=Math.floor(s*sr), z=Math.min(D.length,a+sr); for(let i=a;i<z;i++) q+=D[i]*D[i]; return z>a?Math.sqrt(q/(z-a)):0; }, quiet=t.voice.filter(s=>loud(s)<.005); out.sound=quiet.length?"missing at "+quiet.join(", ")+"s":await rightVoice(t,D,sr)?"ok":"WRONG: other voices are playing at the same time"; }catch(e){ out.sound="BROKEN: the phone can't open the finished video's sound ("+why(e)+")"; }
+  v.removeAttribute("src"); v.load(); return out; }
+
+// Loud isn't enough: the rise and fall of the sound must match the clip that is on screen. Two voices at once don't.
+async function rightVoice(t,D,sr){ const env=(x,rate,a,n)=>Array.from({length:n},(_,i)=>{ const s=Math.floor((a+i*.05)*rate), z=Math.min(x.length,s+Math.floor(rate*.05)); let q=0; for(let k=Math.max(0,s);k<z;k++) q+=x[k]*x[k]; return Math.sqrt(q/Math.max(1,z-s)); });
+  const like=(a,b)=>{ const m=x=>x.reduce((p,c)=>p+c,0)/x.length, A=m(a), B=m(b); let p=0,q=0,r=0; a.forEach((x,i)=>{ p+=(x-A)*(b[i]-B); q+=(x-A)**2; r+=(b[i]-B)**2; }); return p/Math.sqrt(q*r||1); };
+  const AC=window.AudioContext||window.webkitAudioContext, ac=new AC(); let at=0, good=true;
+  for(const u of t.urls){ const b=await (await fetch(u)).arrayBuffer(), c=await new Promise((y,n)=>{ const p=ac.decodeAudioData(b,y,n); if(p&&p.then) p.then(y,n); }), n=Math.floor((c.duration-1.2)/.05), want=env(c.getChannelData(0),c.sampleRate,.5,n); let top=-1,late=0; for(let l=-.5;l<=1.5;l+=.025){ const q=like(want,env(D,sr,at+.5+l,n)); if(q>top){ top=q; late=l; } } (R[t.id].match=R[t.id].match||[]).push(Math.round(top*100)+"% at "+Math.round(late*1000)+"ms"); if(top<.8) good=false; at+=c.duration; }
+  ac.close(); return good; }
+function report(){ const ua=navigator.userAgent, L=["PHONE TEST version 5, "+new Date().toLocaleString(),"Phone: "+ua,"Records: "+(kit?kit.vdMime()||"nothing":"studio not loaded")];
+  for(const t of TESTS){ const r=R[t.id]; L.push("",t.name); if(!r){ L.push("Not run yet"); continue; }
+    if(r.error) L.push("DIDN'T WORK: "+r.error); else L.push("Joined in "+r.took+"s as ."+r.ext+", "+r.how+(r.phone?"":" (NOT phone-ready)")); if(r.why) L.push("Why not frame by frame: "+r.why); if(r.away) L.push("Left the page "+r.away+" time(s) during the test");
+    if(r.check) L.push("Check: "+Object.entries(r.check).map(([k,v])=>k+" "+v).join(" · ")+(r.match?" · voice match "+r.match.join(", "):"")); L.push("Heard and matched: "+(r.heard||"not answered"),"Smooth picture: "+(r.smooth||"not answered"),"Saved and plays in Photos: "+(r.saved||"not answered")); }
+  $("out").textContent=L.join("\n"); return L.join("\n"); }
+
+function ask(host,r,key,q){ const f=el("fieldset"), p=el("div","pair"); f.append(el("legend",null,q),p); for(const a of ["Yes","No"]){ const b=el("button","lite",a); b.type="button"; b.setAttribute("aria-pressed","false"); b.onclick=()=>{ r[key]=a; [...p.children].forEach(c=>c.setAttribute("aria-pressed",String(c===b))); report(); }; p.append(b); } host.append(f); }
+
+let running=false;
+for(const t of TESTS){ const s=el("section"), go=el("button",null,"Start "+t.name.split(":")[0].toLowerCase()), say=el("p","say"), res=el("div"); go.type="button"; go.id="go-"+t.id; go.disabled=true; say.setAttribute("aria-live","polite"); s.append(el("h2",null,t.name),el("p",null,t.about),go,say,res); $("tests").append(s);
+  go.onclick=async()=>{ if(running||!kit) return; running=true; document.querySelectorAll("[id^=go-]").forEach(b=>b.disabled=true); res.replaceChildren(); note=x=>{ say.textContent=x; };
+    // Exactly what "Finish my video" does inside the tap.
+    const players=t.silent?[]:kit.vdTapPlayers(t.tap), AC=window.AudioContext||window.webkitAudioContext; let audio; if(AC&&!t.silent){ audio=new AC(); audio.resume().catch(()=>{}); }
+    const r=R[t.id]={}, t0=Date.now(), gone=()=>{ if(document.hidden) r.away=(r.away||0)+1; }; document.addEventListener("visibilitychange",gone);
+    try{ let v;if(t.combo){const go={look:"talk3.mp4",liner:"talk1.mp4",color:"talk2.mp4",gloss:"talk1.mp4"},say2=x=>say.textContent=x,q=await kit.lcJoin(go,say2)||await kit.lcJoin(go,say2,true);v={url:URL.createObjectURL(q.blob),ext:q.ext,phone:q.ext==="mp4",how:q.how};}else if(t.silent){const c=document.createElement("canvas");c.width=720;c.height=1280;const g=c.getContext("2d");g.fillStyle="#d21010";g.fillRect(0,0,720,1280);const photo=URL.createObjectURL(await new Promise(ok=>c.toBlob(ok,"image/png")));try{v=await kit.pvSilentJoin(photo,t.urls,["Sample product","See details"],x=>say.textContent=x);}finally{URL.revokeObjectURL(photo);}}else v=await kit.vdJoin([...t.urls],x=>{ say.textContent=x; },{audioContext:audio,videos:players,requireSound:true,...(t.over?{over:t.over}:{})});
+      r.took=Math.round((Date.now()-t0)/100)/10; r.how=v.how||"recorded live"; r.why=v.why; r.ext=v.ext; r.phone=v.phone; const vd=el("video"); vd.controls=true; vd.playsInline=true; vd.src=v.url; res.append(vd); say.textContent="Joined. Checking it…"; report();
+      try{ r.check=await inspect(v.url,t); }catch(e){ r.check={problem:why(e)}; }
+      say.textContent=t.silent?"✓ Joined. Play it and check the silent reel.":"✓ Joined. Now play it with the sound on.";
+      ask(res,r,"heard",t.q); ask(res,r,"smooth","Did the picture move smoothly, with no freezing or black screen?");
+      const sv=el("button","lite","⬇ Save video"); sv.type="button"; sv.onclick=()=>kit.saveFile("t:"+v.url,async()=>v.url,"Phone "+t.id,true,sv); res.append(sv,el("p","small","On iPhone, choose Save Video. On Android, choose Photos, or look in Downloads."));
+      ask(res,r,"saved","Did it save, and does it play from your Photos or Downloads?");
+    }catch(e){ r.took=Math.round((Date.now()-t0)/100)/10; if(e&&e.why) r.why=e.why; r.error=why(e)+" (after "+r.took+"s)"; say.textContent="That didn't work: "+(e&&e.message||e)+" You can try again."; }
+    finally{ document.removeEventListener("visibilitychange",gone); if(audio&&audio.state!=="closed") audio.close().catch(()=>{}); running=false; go.textContent="Run it again"; document.querySelectorAll("[id^=go-]").forEach(b=>b.disabled=false); report(); } }; }
+$("copy").onclick=async()=>{ const x=report(); try{ await navigator.clipboard.writeText(x); $("copySay").textContent="Copied ✓ Paste it in our chat."; }catch(e){ const g=getSelection(), q=document.createRange(); q.selectNodeContents($("out")); g.removeAllRanges(); g.addRange(q); $("copySay").textContent="Press and hold the results below, then tap Copy."; } };
+if(LIVE) warn("This test only runs on the preview.");
+else load().then(k=>{ kit=k; document.querySelectorAll("[id^=go-]").forEach(b=>b.disabled=false); if(k.inApp) warn("You're inside "+k.inApp+". Open this page in Safari or Chrome so the test is fair."); report(); }).catch(e=>{ warn(e.message+" Refresh to try again."); report(); });
+</script></body></html>

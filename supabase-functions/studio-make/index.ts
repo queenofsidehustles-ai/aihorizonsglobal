@@ -25,12 +25,14 @@
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { askKie, WHY } from "../_shared/kie_ai.ts";
 import { cast } from "./cast.ts";
+import { director } from "./director.ts";
 import { film } from "./film.ts";
-import { AGENT_PRICE_DEFAULT, check as agentCheck, plan as agentPlan, type Plan as AgentPlan } from "./agent.ts";
+import { sameClothes, sameMoment, productClip, tryAgain, wornProduct } from "./product.ts";
+import { AGENT_PRICE_DEFAULT, check as agentCheck, plan as agentPlan, productCheck, productClipCheck, type Plan as AgentPlan, shotCheck } from "./agent.ts";
 import { cleanShots, FACE_ASK, faceBox, outfitPrompt, READY_CAT, READY_EXTEND_KIE, READY_MODEL, READY_VEO, readyClipPrompt, readyExtendPrompt, readyPrompt, shootPrompt } from "./ready.ts";
 import { dayStart, LIMITS, mayGo, pocket, PRICE } from "./pocket.ts";
 import { finishWords, readFinish, wantsOriginal } from "../_shared/styling.ts";
-import { balance as walletBalance, readyPrice, charEngine, charPrices, clipKie, packBack, packUse, hold, holdFor, KIE_EST, NOCREDITS, picKie, POOL_LOW, price as creditPrice, prices as creditPrices, release, settings as creditSettings, settle, watchPool } from "../_shared/wallet.ts";
+import { balance as walletBalance, readyPrice, charEngine, charPrices, clipKie, packBack, packUse, hold, holdFor, KIE_EST, NOCREDITS, picKie, POOL_LOW, price as creditPrice, prices as creditPrices, productPrice, release, settings as creditSettings, settle, watchPool } from "../_shared/wallet.ts";
 import { isKid, kidChange, kidMove, kidProblem, KIDS_WHY, kidScene, kidSheet, kidsOpen, kidTryOn } from "../_shared/kids.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
@@ -49,7 +51,7 @@ const MAX_WORKING = 4;
 
 const ORIGINS = ["https://aihorizonsglobal.com", "https://www.aihorizonsglobal.com", "https://mydreamcaststudio.com", "https://www.mydreamcaststudio.com"];
 // On the test database only, the test site's addresses are allowed too.
-const TEST_OK = (o: string) => !URL_.includes("npomhoaxigydsxgqziwd") && /^https:\/\/([a-z0-9-]+\.)?aihorizonsglobal\.pages\.dev$/.test(o);
+const TEST_OK = (o: string) => !URL_.includes("npomhoaxigydsxgqziwd") && (/^https:\/\/([a-z0-9-]+\.)?aihorizonsglobal\.pages\.dev$/.test(o) || o === "https://deploy-preview-331--celebrated-pika-89ca04.netlify.app");
 const cors = (req: Request) => {
   const o = req.headers.get("origin") || "";
   return {
@@ -190,6 +192,13 @@ const twinMoreWords = (name: string, n: number) => n ? `\nThe ${n === 1 ? "next 
 
 // TALKING CLIP (Dec 20 2026, the UGC masterclass method): WHAT she says, HOW she says it, WHAT her face and body do,
 // on a timeline matched to the words, with a locked camera. Built here from the writer's fields so it is never thin.
+function productClaimProblem(value: unknown) {
+  const s=String(value||"").normalize("NFKC").replace(/[’‘]/g,"'").replace(/\s+/g," ").toLowerCase();
+  if (/\b(?:i|we)\s+(?:(?:have|had|really|personally|always|usually|just|finally|absolutely|honestly)\s+)*(?:use[ds]?|using|tried|try|bought|purchased|ordered|owned|wear|wore|worn|love[ds]?|prefer|recommend|rely|reach|swear|noticed|experienced|tested|chose|choose|keep|kept|found|felt|saw|switched|started)\b|\b(?:i|we)'(?:ve|d|m|re)\s+(?:(?:been|really|personally|always|just|finally|absolutely|honestly)\s+)*(?:us(?:e[ds]?|ing)|tried|trying|bought|purchased|owned|wearing|worn|lov(?:e[ds]?|ing)|relying|noticed|experienced|tested|chosen|found|felt|seen|switched|started)\b|\b(?:my|our)\s+(?:go[- ]to|favou?rite|daily routine|secret weapon|holy grail|skin|hair|results)\b|\b(?:works? for me|changed my life|every morning i|can't live without)\b/.test(s)) return "The AI avatar cannot claim personal use, preference or results. Describe the product instead.";
+  if (/\b(?:cures?|treats?|heals?)\s+(?:acne|eczema|diabetes|cancer|depression|arthritis|disease)|\b(?:guaranteed results|miracle cure|risk[- ]free results)\b/.test(s)) return "Remove medical or guaranteed-results claims.";
+  return "";
+}
+
 type Talk = { line: string; voice: { accent?: string; tone?: string; pace?: string; emotion?: string }; beats: { t: string; do: string }[]; hold?: string; cta?: boolean; pod?: boolean };
 function talkOf(v: unknown): Talk | null {
   const t = v as Record<string, unknown> | null; if (!t || typeof t !== "object") return null;
@@ -299,6 +308,122 @@ Deno.serve(async (req) => {
     uid = user.id;
   }
 
+  // Product Video account state is independent of device-local storage and needs no generation key.
+  if(a.action==="pv_account"){
+    if(cronKey)return out({error:"Not allowed."},403);
+    if(a.list===true){
+      const {data,error}=await db.from("product_video_drafts").select("product_id,character_id,state,updated_at").eq("user_id",uid).order("updated_at",{ascending:false}).limit(50);
+      if(error)return out({error:"Couldn't load account drafts."},503);
+      return out({ok:true,drafts:(data||[]).filter(d=>!d.state?.done).map(d=>({pid:d.product_id,star:d.character_id,photo:d.state?.photo}))});
+    }
+    const product=String(a.product_id||""),character=String(a.character_id||"");
+    if(!UUID.test(product)||!UUID.test(character))return out({error:"Choose a product and avatar."},400);
+    const [p,c]=await Promise.all([db.from("my_products").select("id").eq("id",product).eq("user_id",uid).maybeSingle(),db.from("characters").select("id").eq("id",character).eq("user_id",uid).maybeSingle()]);
+    if(p.error||c.error)return out({error:"Couldn't reach the account."},503);
+    if(!p.data||!c.data)return out({error:"Not your project."},403);
+    if(a.save===true){
+      const revision=Number(a.revision);
+      if(!Number.isSafeInteger(revision)||revision<0||!a.state||typeof a.state!=="object"||Array.isArray(a.state)||JSON.stringify(a.state).length>200000)return out({error:"Invalid draft."},400);
+      const {data,error}=await db.rpc("pv_account_save",{p_user:uid,p_product:product,p_character:character,p_revision:revision,p_state:a.state});
+      if(error)return out({error:"Couldn't save the account draft."},503);
+      return data?.revision?out({ok:true,revision:data.revision}):out({error:data?.error||"conflict"},409);
+    }
+    const [draft,slots]=await Promise.all([db.from("product_video_drafts").select("revision,state").eq("user_id",uid).eq("product_id",product).eq("character_id",character).maybeSingle(),db.from("product_video_slots").select("signature,slot,job_id,state,shoot_id").eq("user_id",uid).eq("product_id",product).eq("character_id",character)]);
+    if(draft.error||slots.error)return out({error:"Couldn't load your account draft."},503);
+    return out({ok:true,draft:draft.data,slots:slots.data||[]});
+  }
+
+  // Product Video: compare one finished picture with the real product photo. Once per picture, on the studio's own key, free to her.
+  if(a.action==="pv_check"){
+    if(cronKey)return out({error:"Not allowed."},403);
+    const product=String(a.product_id||""),character=String(a.character_id||""),slot=String(a.slot||""),sig=String(a.signature||"");
+    if(!UUID.test(product)||!UUID.test(character)||!["hero","picture0","picture1"].includes(slot)||!sig||sig.length>65536)return out({error:"Choose a picture."},400);
+    const hash=[...new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(sig)))].map(b=>b.toString(16).padStart(2,"0")).join("");
+    // deno-lint-ignore no-explicit-any
+    const at=(q:any)=>q.eq("user_id",uid).eq("product_id",product).eq("character_id",character).eq("slot",slot).eq("signature_hash",hash);
+    const {data:s,error:se}=await at(db.from("product_video_slots").select("job_id,state,remade,check_result")).maybeSingle();
+    if(se||!s||s.state!=="done")return out({ok:true,skipped:true});
+    const tell=(c:Record<string,unknown>)=>out({ok:true,job_id:s.job_id,match:c.match,sure:c.sure,note:c.note||"",remade:s.remade===true,remake:c.match===false&&c.sure===true&&s.remade!==true});
+    if(s.check_result?.job===s.job_id)return tell(s.check_result);
+    const CK=(Deno.env.get("DREAMCAST_STYLIST_KEY")||Deno.env.get("ANTHROPIC_API_KEY")||"").trim();
+    if(!CK)return out({ok:true,skipped:true});
+    const [j,p]=await Promise.all([db.from("make_jobs").select("result_path,source_path").eq("id",s.job_id).eq("user_id",uid).eq("mode","scene").eq("status","done").maybeSingle(),db.from("my_products").select("title,image_path").eq("id",product).eq("user_id",uid).maybeSingle()]);
+    if(!j.data?.result_path||!p.data?.image_path)return out({ok:true,skipped:true});
+    const [pic,real]=await Promise.all([signed("scene-pictures",j.data.result_path,900),signed("scene-pictures",p.data.image_path,900)]);
+    if(!pic||!real)return out({ok:true,skipped:true});
+    // The close-up is cut together with the full look, so its clothes have to match too.
+    let wide:string|null=null;
+    if(a.close===true){
+      // New pictures record their exact source, for both Try-on and Talk + Show.
+      if(j.data.source_path)wide=await signed("scene-pictures",j.data.source_path,900);
+      else {
+        // Older drafts: distinguish silent reels (picture1 is wide) from Talk + Show
+        // (both numbered pictures are close-ups; the hero shoot is the wide reference).
+        let parts:unknown[]=[];
+        try { const v=JSON.parse(sig); if(Array.isArray(v))parts=v; } catch { /* legacy signature */ }
+        if(parts[0]==="silent-reel-v2"&&slot==="picture0"){
+          const {data:w}=await db.from("product_video_slots").select("job_id").eq("user_id",uid).eq("product_id",product).eq("character_id",character).eq("slot","picture1").eq("signature_hash",hash).eq("state","done").maybeSingle();
+          const {data:wj}=w?await db.from("make_jobs").select("result_path").eq("id",w.job_id).eq("user_id",uid).eq("status","done").maybeSingle():{data:null};
+          if(wj?.result_path)wide=await signed("scene-pictures",wj.result_path,900);
+        } else if(parts[0]===product&&UUID.test(String(parts[1]||""))&&slot!=="hero"){
+          const {data:w}=await db.from("shoot_list").select("picture_path").eq("id",parts[1]).eq("user_id",uid).eq("character_id",character).maybeSingle();
+          if(w?.picture_path)wide=await signed("scene-pictures",w.picture_path,900);
+        }
+      }
+      // Never report a full comparison when the reference cannot be loaded.
+      if(!wide)return out({ok:true,skipped:true});
+    }
+    const r=await productCheck(CK,real,pic,{wide,worn:a.worn===true,carry:a.carry===true,close:a.close===true,title:String(p.data.title||"")});
+    if(!r.ok)return out({ok:true,skipped:true});
+    const {error:ue}=await db.from("studio_ai_usage").insert({user_id:uid,kind:"pv_check",tokens_in:r.usage?.input_tokens||0,tokens_out:r.usage?.output_tokens||0});
+    if(ue)console.log("pv_check usage",ue.message); // only for the cost report, but never lost silently again
+    const c={job:s.job_id,match:r.match,sure:r.sure,note:r.note,fix:r.fix,at:new Date().toISOString()};
+    const {error:ce}=await at(db.from("product_video_slots").update({check_result:c})).eq("job_id",s.job_id);
+    if(ce)return out({ok:true,skipped:true});
+    return tell(c);
+  }
+
+  // Silent Product Video: sampled-frame quality review. Browser-supplied frames are advisory only.
+  if(a.action==="pv_clip_check"){
+    if(cronKey)return out({error:"Not allowed."},403);
+    const product=String(a.product_id||""),character=String(a.character_id||""),slot=String(a.slot||""),sig=String(a.signature||""),jid=String(a.job_id||"");
+    if(!UUID.test(product)||!UUID.test(character)||!UUID.test(jid)||!["clip0","clip1"].includes(slot)||sig.length>65536)return out({error:"Choose a saved silent product clip."},400);
+    let parts:unknown[]=[];try{const v=JSON.parse(sig);if(Array.isArray(v))parts=v;}catch{}
+    if(parts[0]!=="silent-reel-v2"||parts[2]!==product)return out({error:"Choose a saved silent product clip."},400);
+    const hash=[...new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(sig)))].map(b=>b.toString(16).padStart(2,"0")).join("");
+    // deno-lint-ignore no-explicit-any
+    const at=(q:any)=>q.eq("user_id",uid).eq("product_id",product).eq("character_id",character).eq("signature_hash",hash).eq("slot",slot).eq("job_id",jid).eq("state","done");
+    const {data:s,error:se}=await at(db.from("product_video_slots").select("job_id,check_result")).maybeSingle();
+    if(se||!s)return out({ok:true,skipped:true});
+    const report=(c:Record<string,unknown>)=>out({ok:true,job_id:jid,...(c.pending?{pending:Date.now()-Date.parse(String(c.at))<120000,skipped:Date.now()-Date.parse(String(c.at))>=120000}:c.skipped?{skipped:true}:{match:c.match,sure:c.sure,note:c.note||""})});
+    if(s.check_result?.job===jid)return report(s.check_result);
+    if(a.status_only===true)return out({ok:true,job_id:jid,needed:true});
+    const frames=Array.isArray(a.frames)?a.frames:[];
+    if(frames.length!==3||frames.some(f=>typeof f!=="string"||f.length<2000||f.length>500000||!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(f)))return out({error:"Three valid video frames are needed."},400);
+    const key=(Deno.env.get("DREAMCAST_STYLIST_KEY")||Deno.env.get("ANTHROPIC_API_KEY")||"").trim();
+    if(!key)return out({ok:true,skipped:true});
+    const [j,p]=await Promise.all([db.from("make_jobs").select("source_path,result_path").eq("id",jid).eq("user_id",uid).eq("character_id",character).eq("mode","move").eq("status","done").maybeSingle(),db.from("my_products").select("image_path").eq("id",product).eq("user_id",uid).maybeSingle()]);
+    if(!j.data?.result_path||!j.data?.source_path||!p.data?.image_path||p.data.image_path!==parts[3])return out({ok:true,skipped:true});
+    const [approved,real]=await Promise.all([signed("scene-pictures",j.data.source_path,900),signed("scene-pictures",p.data.image_path,900)]);
+    if(!approved||!real)return out({ok:true,skipped:true});
+    const started={job:jid,pending:true,at:new Date().toISOString()};
+    // Claim the once-per-job advisory check before AI. No extra schema or generation calls.
+    const {data:claimed,error:ce}=await at(db.from("product_video_slots").update({check_result:started})).is("check_result",null).select("job_id").maybeSingle();
+    if(ce||!claimed)return out({ok:true,job_id:jid,pending:true});
+    const r=await productClipCheck(key,real,approved,frames as string[],slot==="clip0");
+    if(r.ok){const {error:ue}=await db.from("studio_ai_usage").insert({user_id:uid,kind:"pv_check",tokens_in:r.usage.input_tokens||0,tokens_out:r.usage.output_tokens||0});if(ue)console.log("pv_clip_check usage",ue.message);}
+    const c={job:jid,at:new Date().toISOString(),...(r.ok?{match:r.match,sure:r.sure,note:r.note}:{skipped:true})};
+    const {error:save}=await at(db.from("product_video_slots").update({check_result:c}));
+    return save?out({ok:true,skipped:true}):report(c);
+  }
+
+  // Read-only capability check: never send a look to a legacy backend that cannot verify a receipt.
+  if(a.action==="import_status"){
+    const project=new URL(URL_).hostname.split(".")[0];
+    const environment=project==="bmxlqgnutzwjaphqxrak"?"test":project==="npomhoaxigydsxgqziwd"?"live":"unknown";
+    return out({ok:true,import_version:2,environment});
+  }
+
   // ---- Dream Cast credits (see _shared/wallet.ts). A member who pays with credits needs no kie.ai key of her own:
   // her jobs run on the studio's key and her credits pay for them. Her own key (if she has one) is kept for her older jobs.
   const HOST_KIE = (Deno.env.get("HOST_KIE_KEY") ?? "").trim();
@@ -310,9 +435,21 @@ Deno.serve(async (req) => {
   const payCredits = credOn && !cronKey && (a.pay === "credits" || !ownKeyOk);
   if (payCredits) a.key = HOST_KIE;
 
+  // The Director is isolated from normal pictures and Tap & Go. Production is always blocked.
+  if (typeof a.action === "string" && a.action.startsWith("director_")) {
+    if (cronKey || new URL(URL_).hostname !== "bmxlqgnutzwjaphqxrak.supabase.co") return out({ error: "Director is test only." }, 403);
+    return await director(a, { db, uid, CS, credOn, enabled: Deno.env.get("DIRECTOR_RUN_TEST") === "true" || (globalThis as Record<string, unknown>).DIRECTOR_RUN_TEST === true, out, signed, kie, host: HOST_KIE, safeAdd, kidChar, look: async (o: Parameters<typeof shotCheck>[1]) => {
+      const CK = (Deno.env.get("DREAMCAST_STYLIST_KEY") || Deno.env.get("ANTHROPIC_API_KEY") || "").trim(); if (!CK) return null;
+      const c = await shotCheck(CK, o); if (c.ok) { const { error: ue } = await db.from("studio_ai_usage").insert({ user_id: uid, kind: "pv_check", tokens_in: c.usage.input_tokens, tokens_out: c.usage.output_tokens }); if (ue) console.log("director check usage", ue.message); }
+      return c;
+    } });
+  }
+
   // ---- wallet: her credit balance, the packs and the price of everything. Costs nothing. Gives the welcome credits once. ----
   if (a.action === "wallet") {
     if (!CS || !credOn) return out({ ok: true, on: false });
+    // A Director video left unfinished for days gives its credits back before the balance is read. Test only, like the Director.
+    if (new URL(URL_).hostname === "bmxlqgnutzwjaphqxrak.supabase.co") { const { error: se } = await db.rpc("director_sweep", { p_user: uid }); if (se) console.log("director_sweep", se.message); }
     const { data: w, error } = await db.rpc("credits_wallet", { p_user: uid });
     if (error) return out({ ok: true, on: false, note: "Couldn't open your credits just now." });
     const { data: led } = await db.from("credit_ledger").select("kind,credits,what,created_at,note").eq("user_id", uid).neq("kind", "hold").order("created_at", { ascending: false }).limit(15);
@@ -399,12 +536,12 @@ Deno.serve(async (req) => {
   // target "scene": goes on a Story Room scene card. The picture is her upload, or one already in My creations (shoot_id).
   if (a.action === "import_pic") {
     const target = String(a.target || "");
-    if (!["look", "scene", "ref"].includes(target)) return out({ error: "Unknown place for this picture." }, 400);
+    if (!["look", "scene", "ref", "director"].includes(target) || (target === "director" && new URL(URL_).hostname !== "bmxlqgnutzwjaphqxrak.supabase.co")) return out({ error: "Unknown place for this picture." }, 400);
     let buf: Uint8Array, type: string;
     if (a.shoot_id) {
       if (!UUID.test(String(a.shoot_id))) return out({ error: "Pick a picture first." }, 400);
-      const { data: sh } = await db.from("shoot_list").select("picture_path").eq("id", String(a.shoot_id)).eq("user_id", uid).maybeSingle();
-      if (!sh?.picture_path) return out({ error: "That picture isn't in My creations anymore." }, 404);
+      const { data: sh } = await db.from("shoot_list").select("picture_path,character_id").eq("id", String(a.shoot_id)).eq("user_id", uid).maybeSingle();
+      if (!sh?.picture_path || !sh.picture_path.startsWith(uid+"/") || (target==="look" && sh.character_id!==a.character_id)) return out({ error: "That picture is not in this character’s creations in this Studio." }, 404);
       const dl = await db.storage.from("scene-pictures").download(sh.picture_path);
       if (dl.error || !dl.data) return out({ error: "Couldn't open that picture. Tap again." });
       buf = new Uint8Array(await dl.data.arrayBuffer()); type = dl.data.type || "image/jpeg";
@@ -415,17 +552,47 @@ Deno.serve(async (req) => {
       const up = await db.storage.from("scene-pictures").upload(path, buf, { upsert: true, contentType: type });
       return out(up.error ? { error: "Couldn't send the outfit picture. Tap again." } : { ok: true, path });
     }
+    // "director": a reference picture from her phone or computer. Members can't write to this storage themselves, so the server saves it.
+    if (target === "director") {
+      if (!["image/jpeg", "image/png", "image/webp"].includes(type)) return out({ error: "Use a JPG, PNG or WebP picture." }, 400);
+      const path = `${uid}/director/${crypto.randomUUID()}`;
+      const up = await db.storage.from("scene-pictures").upload(path, buf, { upsert: false, contentType: type });
+      return out(up.error ? { error: "Couldn't save your picture. Tap again." } : { ok: true, path });
+    }
     if (target === "look") {
       const cid = String(a.character_id || ""); if (!UUID.test(cid)) return out({ error: "Pick who's starring first." }, 400);
       const { data: c } = await db.from("characters").select("id,lock").eq("id", cid).eq("user_id", uid).maybeSingle();
       if (!c) return out({ error: "I couldn't find that character." }, 404);
       if (await kidChar(uid, c)) return out({ error: KIDS_WHY.photo }, 400);
-      const path = `${uid}/looks/${cid}-gpt-${Date.now()}`;
-      const up = await db.storage.from("scene-pictures").upload(path, buf, { upsert: true, contentType: type });
-      if (up.error) return out({ error: "Couldn't save your picture. Tap again." });
-      const { data: row, error } = await db.from("make_jobs").insert({ user_id: uid, character_id: cid, mode: "outfit", status: "done", result_path: path, title: "My ChatGPT picture", scene: clip(a.outfit, 300) || "Made in ChatGPT" }).select("id").single();
-      if (error || !row) { await db.storage.from("scene-pictures").remove([path]); console.log("import look", error?.message); return out({ error: "Couldn't save your picture. Tap again." }); }
-      return out({ ok: true, job_id: row.id, url: await signed("scene-pictures", path) });
+      const id = String(a.import_id || crypto.randomUUID());
+      if (!UUID.test(id)) return out({error:"Invalid picture retry. Choose the picture again."},400);
+      const path = `${uid}/looks/${cid}-gpt-${id}`;
+      const fail = () => out({error:"Could not verify your picture in this Studio. Retry the same picture."},503);
+      const {data:existing,error:lookupError}=await db.from("make_jobs").select("id,result_path,shoot_id").eq("id",id).eq("user_id",uid).eq("character_id",cid).eq("mode","outfit").eq("status","done").maybeSingle();
+      if(lookupError) return fail();
+      if(existing && existing.result_path!==path) return fail();
+      const creation = String(a.shoot_id || id);
+      if(!existing){
+        const up=await db.storage.from("scene-pictures").upload(path,buf,{upsert:true,contentType:type});
+        if(up.error) return fail();
+      }
+      const check=await db.storage.from("scene-pictures").download(path);
+      if(check.error||!check.data||check.data.size!==buf.byteLength) return fail();
+      const url=await signed("scene-pictures",path); if(!url) return fail();
+      if(!a.shoot_id){
+        const {error:albumError}=await db.from("shoot_list").upsert({id:creation,user_id:uid,character_id:cid,title:"My ChatGPT picture",scene:clip(a.outfit,300)||"Made in ChatGPT",category:"Saved from ChatGPT",done:true,picture_path:path},{onConflict:"id",ignoreDuplicates:true});
+        if(albumError) return fail();
+      }
+      const {data:album,error:albumCheck}=await db.from("shoot_list").select("id,picture_path").eq("id",creation).eq("user_id",uid).eq("character_id",cid).maybeSingle();
+      if(albumCheck||!album?.picture_path||(!a.shoot_id&&album.picture_path!==path)) return fail();
+      if(!existing){
+        const {error}=await db.from("make_jobs").upsert({id,user_id:uid,character_id:cid,mode:"outfit",status:"done",result_path:path,shoot_id:creation,title:"My ChatGPT picture",scene:clip(a.outfit,300)||"Made in ChatGPT"},{onConflict:"id",ignoreDuplicates:true});
+        if(error) return fail();
+      }
+      const {data:row,error}=await db.from("make_jobs").select("id,result_path,shoot_id").eq("id",id).eq("user_id",uid).eq("character_id",cid).eq("mode","outfit").eq("status","done").maybeSingle();
+      if(error||!row||row.result_path!==path||row.shoot_id!==creation) return fail();
+      return out({ok:true,job_id:row.id,creation_id:album.id,url,storage_verified:true});
+
     }
     const sid = String(a.series_id || ""), epn = parseInt(String(a.episode), 10) || 0, n = parseInt(String(a.scene), 10) || 0;
     if (!UUID.test(sid) || !epn || !n) return out({ error: "Pick a scene first." }, 400);
@@ -540,9 +707,9 @@ Deno.serve(async (req) => {
       const ready = (mine || []).filter((c) => c.sheet_path && !isKid(c.lock || ""));
       const chars = ready.map((c) => ({ id: c.id, name: c.name, man: isMan(c.lock || "") }));
       const { data: prods } = await db.from("my_products").select("id,title,image_path").eq("user_id", uid).not("image_path", "is", null).order("created_at", { ascending: false }).limit(20);
-      const { data: hot } = await db.from("hot_products").select("id,category,rank,title,growth_pct,image_url").not("image_url", "is", null).lte("rank", 10).order("category").order("rank").limit(130);
+      const { data: hot } = await db.from("hot_products").select("id,category,rank,title,growth_pct,image_url").lte("rank", 10).order("category").order("rank").limit(130);
       const catalog = { characters: chars, tap_and_go: Array.isArray(cat.templates) ? cat.templates.slice(0, 200) : [], closet: Array.isArray(cat.closet) ? cat.closet.slice(0, 200) : [],
-        my_products: (prods || []).map((p) => ({ id: p.id, title: clip(p.title, 80) })), hot_products: (hot || []).map((h) => ({ id: String(h.id), category: h.category, rank: h.rank, title: clip(h.title, 90), growth_pct: h.growth_pct })) };
+        my_products: (prods || []).map((p) => ({ id: p.id, title: clip(p.title, 80) })), hot_products: (hot || []).map((h) => ({ id: String(h.id), category: h.category, rank: h.rank, title: clip(h.title, 90), growth_pct: h.growth_pct, ...(h.image_url ? {} : { no_photo: true }) })) };
       if (!chars.length) return out({ ok: true, plan: { kind: "ask", say: "Let's make your first character together. Once they have a character sheet, I can make whole videos for you." }, no_chars: true });
       // The name she says is matched here, so Dramatina can't swap in a look-alike (Anthony became Kojo, Nia Brooks became Nia Boateng).
       const named = namedIn(command, chars, (mine || []).filter((c) => !c.sheet_path && !isKid(c.lock || "")));
@@ -559,6 +726,11 @@ Deno.serve(async (req) => {
       if (p.kind !== "ask" && !chars.some((c) => c.id === p.character_id)) { p.kind = "ask"; p.character_id = ""; p.say = "Which character should star? Say their name just as it's written in My cast."; }
       if (p.product_source === "mine" && !(prods || []).some((x) => x.id === p.product_id)) { p.product_source = "none"; p.product_id = ""; }
       if (p.product_source === "hot" && !(hot || []).some((x) => String(x.id) === p.product_id)) { p.product_source = "none"; p.product_id = ""; }
+      // The best-seller list often comes without pictures (Dec 22 2026). Name the product and ask for its photo, instead of acting like there was no match.
+      if (p.kind === "reel" && p.product_source === "hot") {
+        const h = (hot || []).find((x) => String(x.id) === p.product_id);
+        if (h && !h.image_url) { p.kind = "ask"; p.product_source = "none"; p.product_id = ""; p.say = `I found a best seller for this: "${clip(h.title, 90)}". I don't have its picture yet. Find it in Trends, take a screenshot, tap 📎 to add it, then ask me again.`; }
+      }
       if (fresh && p.kind === "reel" && p.product_source === "none") { p.product_source = "mine"; p.product_id = fresh.id; }
       if (p.product_source === "none") p.wear = false; else p.mode = "product";
       const star = chars.find((c) => c.id === p.character_id) || null;
@@ -775,9 +947,20 @@ ${JSON.stringify(PICKS)}`}`;
     // The page picks this job's id before it asks. Asking twice with the same id can never make (or pay for) two.
     const once = UUID.test(String(a.job_id || "")) ? String(a.job_id) : "";
     if (once) {
+      // Director owns its package ID and component IDs. Ordinary jobs must never consume those holds.
+      if(new URL(URL_).hostname === "bmxlqgnutzwjaphqxrak.supabase.co"){
+        const {data:reserved,error:re}=await db.rpc("director_reserved_id",{p_id:once});
+        if(re||reserved!==false)return out({error:"This request ID cannot start an ordinary Studio job. Start a new request."},409);
+      }
       const { data: had, error: he } = await db.from("make_jobs").select("id").eq("id", once).eq("user_id", uid).maybeSingle();
       if (he) return out({ error: "We couldn't reach your Studio's records, so we didn't start anything. Tap again." });
       if (had) return out({ ok: true, job_id: had.id, resumed: true });
+    }
+    if(a.product_job===true && mode==="move" && a.talk && typeof a.talk==="object"){
+      const t=a.talk as Record<string,unknown>;
+      const beats=Array.isArray(t.beats)?t.beats:[];
+      const problem=[t.line,...beats.map(b=>b?.do)].map(productClaimProblem).find(Boolean);
+      if(problem)return out({error:problem},400);
     }
     const { count } = await db.from("make_jobs").select("id", { count: "exact", head: true }).eq("user_id", uid).eq("status", "working").gt("created_at", new Date(Date.now() - 15 * 60000).toISOString());
     if ((count || 0) >= MAX_WORKING) return out({ error: `You have ${count} pictures cooking. Wait for one to finish, then tap again.` });
@@ -787,6 +970,16 @@ ${JSON.stringify(PICKS)}`}`;
     // Dramatina's one-sentence video: this job is covered by the price already held under her run (looks up to 3, the video and one redo).
     let runId = "", runPlan: AgentPlan | null = null;
     let keepNotes: string[] = []; // the product read-back she was shown (spot-ideas), added to the prompt
+    const pvJob = a.product_job === true, remakeOf = pvJob && UUID.test(String(a.remake_of || "")) ? String(a.remake_of) : "";
+    let remakeFix = ""; // what the picture check said was wrong
+    if (remakeOf) {
+      if (!payCredits) return out({ error: "The free remake is part of videos paid with credits." }, 400);
+      const account = a.product_account as Record<string, unknown> | undefined;
+      // A free picture correction must never authorize filming or a different product.
+      if (mode !== "scene" || !account || !["hero","picture0","picture1"].includes(String(account.slot)) || !UUID.test(String(a.product_id || "")) || String(account.product) !== String(a.product_id) || String(account.character) !== String(a.character_id) || a.product_image || a.product_url || a.outfit_image || a.co_id || a.shoot_id || a.fix || a.source_job) return out({ error: "A free remake must correct the same product picture." }, 400);
+      const { data: was } = await db.from("product_video_slots").select("check_result").eq("user_id", uid).eq("job_id", remakeOf).eq("product_id", account.product).eq("character_id", account.character).eq("slot", account.slot).maybeSingle();
+      remakeFix = clip(was?.check_result?.fix || was?.check_result?.note, 260);
+    }
     let twinNote = ""; // a twin's extra photos, explained in the scene prompt
     if (a.run_id) {
       if (!UUID.test(String(a.run_id)) || !["outfit", "ready"].includes(mode) || !payCredits) return out({ error: "That Dramatina plan can't make this. Ask her again." }, 400);
@@ -871,6 +1064,13 @@ ${JSON.stringify(PICKS)}`}`;
           prompt = `${refs} ${base}`;
           input = { prompt, reference_image_urls: [u, ...faces], aspect_ratio: "9:16", resolution: "720p", duration: secs, generate_audio: talk };
         }
+      }
+      // PRODUCT VIDEO: one small move, filmed from her approved picture. The normal clip words ask to keep her face in view,
+      // which is what pulled product close-ups up to the face. First and last frame are both the approved picture.
+      if (pvJob && !veo && !talk && !kid && (a.pv_shot === "close" || a.pv_shot === "full")) {
+        const loop = a.free_end !== true;
+        prompt = productClip({ shot: a.pv_shot, move: clip(a.motion, 260) || "the light moves softly across the product", man: isMan(c.lock), worn: a.wear === true, carry: a.carry === true, face: a.pv_shot === "full" && !noChar ? faceWords(c.lock) : "", loop });
+        input = { prompt, first_frame_url: u, ...(loop ? { last_frame_url: u } : {}), aspect_ratio: "9:16", resolution: "720p", duration: secs, generate_audio: false };
       }
       job.shoot_id = shoot.id; job.title = shoot.title; job.source_path = shoot.picture_path; job.changes = clip(a.motion, 600) || null; job.category = veo ? "veo" : talk ? "seedance_sound" : "lite";
     } else if (mode === "outfit") {
@@ -981,12 +1181,21 @@ ${JSON.stringify(PICKS)}`}`;
       } else if (a.product_id) {
         if (!UUID.test(String(a.product_id))) return out({ error: "Pick a product first." }, 400);
         const { data: mine } = await db.from("my_products").select("image_path,ideas").eq("id", String(a.product_id)).eq("user_id", uid).maybeSingle();
+        if (pvJob && mine?.ideas && mine.ideas.img !== mine.image_path) mine.ideas = null; // details read from an older photo
         if (!mine?.image_path) return out({ error: "Add a photo of this product first." });
         keepNotes = keepOf(mine);
         prod = await signed("scene-pictures", mine.image_path);
         if (!prod) return out({ error: "Couldn't reach the product photo. Tap again." });
       } else if (/^https:\/\/[^\s]+$/.test(String(a.product_url || ""))) prod = String(a.product_url).slice(0, 2000);
       if (noChar && !prod) return out({ error: "Add a photo of this product first." });
+      // Product Video: the close-up follows the wide picture she already has, so the clothes, place and light match.
+      let matched = false;
+      if (pvJob && prod && !noChar && UUID.test(String(a.match_shoot || ""))) {
+        const { data: w } = await db.from("shoot_list").select("picture_path").eq("id", String(a.match_shoot)).eq("user_id", uid).eq("character_id", c.id).maybeSingle();
+        const wu = w?.picture_path ? await signed("scene-pictures", w.picture_path) : null;
+        if (!wu) return out({ error: "I couldn't reach your other picture. Tap again." });
+        images.push(wu); matched = true; job.source_path = w.picture_path; // the actual wide reference used for this picture
+      }
       if (prod) images.push(prod);
       // wear: the product is clothing (an outfit from My Products). She wears it instead of holding it.
       const wearIt = a.wear === true && !!prod && !noChar;
@@ -1015,6 +1224,8 @@ ${JSON.stringify(PICKS)}`}`;
       }
       if (a.quality === "pro") model = trial ? GPT_MODEL : PRO_MODEL; // free pictures stay on the everyday engines
       if (a.quality === "gpt") model = GPT_MODEL;
+      const pvWorn = pvJob && wearIt;
+      if (pvWorn) model = GPT_MODEL; // the cheaper engine copied the body of whoever wears the product in the photo
       const scene = shoot ? shoot.scene : clip(a.scene, 4000);
       if (!scene) return out({ error: "Pick a scene first." }, 400);
       job.scene = scene; job.title = shoot ? shoot.title : (clip(a.title, 200) || "My picture");
@@ -1024,9 +1235,12 @@ ${JSON.stringify(PICKS)}`}`;
       prompt = noChar ? `Make a realistic photo starring this product.\n\nSCENE: ${scene}. Fill in natural, believable details (surface, setting, light) that fit this product. Show the product at its true size.\n\nTHE PRODUCT: the attached picture is the real product. Show this exact product: same shape, colors, label, logo and packaging. Do not change, redesign or invent the product or the words on it. Use the picture only for the product, not for its background.\n\nReal, unretouched look with natural light. If hands show, they have five natural fingers. Never show a face. Vertical 9:16. No added text, captions or watermarks.`
         : kid ? kidScene(c, scene, !!f)
         : `${refLock(c, !!f)}\n\nSCENE: ${scene}. Fill in natural, believable details (setting, light, pose, expression) that fit this scene.${model === GPT_MODEL ? `\n\nThe attached pictures of ${c.name} are the truth. If the written description disagrees with them (face shape, skin tone, age, hair), follow the pictures.` : ""}${fixWords ? "" : `\n\n${finishWords(look.fin, c.name, pron(c).his, isMan(c.lock), false)}`}${prod ? "\n\nTHE PRODUCT: the last attached picture is the real product. Show this exact product: same shape, colors, label, logo and packaging. Do not change, redesign or invent the product or the words on it. Show exactly ONE of it, in her hand or hands: never a second copy anywhere in the picture. The only words in the picture are the ones printed on the real product: no captions, titles, stickers, TikTok-style text boxes or overlays, even if the scene mentions TikTok or a review." : ""}\n\n${await avoidText()}`;
-      if (outfit) prompt += `\n\nTHE OUTFIT: the LAST attached picture shows clothes ${c.name} should wear. Dress ${c.name} in exactly this outfit: same pieces, style, colors, pattern, fabric and fit, and the same shoes and accessories if they show. Use that picture ONLY for the clothes. Never copy the face, hair, skin, body or identity of anyone in it, and never copy its background or pose. ${c.name}'s face and body come only from ${c.name}'s own pictures. Leave out any logos, brand names, text or watermarks from it.`;
+      if (matched) prompt += sameMoment;
+      if (pvWorn) prompt += wornProduct(c.name, a.brand_deal === true, a.carry === true);
+      else if (outfit) prompt += `\n\nTHE OUTFIT: the LAST attached picture shows clothes ${c.name} should wear. Dress ${c.name} in exactly this outfit: same pieces, style, colors, pattern, fabric and fit, and the same shoes and accessories if they show. Use that picture ONLY for the clothes. Never copy the face, hair, skin, body or identity of anyone in it, and never copy its background or pose. ${c.name}'s face and body come only from ${c.name}'s own pictures. Leave out any logos, brand names, text or watermarks from it.`;
+      if (matched) prompt += sameClothes;
       // With a fix, the picture being fixed is last, so the product or outfit picture is the one before it.
-      if (fixOf && (prod || outfit)) prompt = prompt.replace("the last attached picture is the real product", "the second-to-last attached picture is the real product").replace("THE OUTFIT: the LAST attached picture", "THE OUTFIT: the second-to-last attached picture");
+      if (fixOf && (prod || outfit)) prompt = prompt.replace("the last attached picture is the real product", "the second-to-last attached picture is the real product").replace("THE OUTFIT: the LAST attached picture", "THE OUTFIT: the second-to-last attached picture").replace("THE PRODUCT, WORN: the LAST attached picture", "THE PRODUCT, WORN: the second-to-last attached picture").replace("THE PRODUCT, CARRIED: the LAST attached picture", "THE PRODUCT, CARRIED: the second-to-last attached picture");
       // Brand deal (Dec 20 2026): a paid brand deal may show the brand's own logo from their outfit photo. Off by default (TikTok Shop).
       if (outfit && a.brand_deal === true) prompt = prompt.replace("Leave out any logos, brand names, text or watermarks from it.", "This is a paid brand deal: keep the brand's own logo exactly as it appears on these clothes. No other brands, text or watermarks.");
       prompt += fixOf + twinNote;
@@ -1051,6 +1265,7 @@ ${JSON.stringify(PICKS)}`}`;
 
     // The product read-back (spot-ideas "keep"): the exact details she was shown, so the product can't drift.
     if (keepNotes.length) { const kp = `\n\nPRODUCT DETAILS TO KEEP EXACTLY (read from the real product photo): ${keepNotes.join("; ")}.`; if (input && typeof (input as { prompt?: unknown }).prompt === "string") (input as { prompt: string }).prompt += kp; else prompt += kp; }
+    if (remakeFix && mode === "scene") prompt += tryAgain(remakeFix);
     // TikTok-safe (on unless she switched it off): keeps outfits and moves inside TikTok's rules. Bold, fitted and cut-out clothes stay allowed.
     if (!kid && a.tiktok_safe !== false && mode !== "sheet") {
       const vid = mode === "move" || mode === "ready";
@@ -1061,6 +1276,30 @@ ${JSON.stringify(PICKS)}`}`;
     if (!input) input = model === PRO_MODEL
       ? { prompt: prompt.slice(0, 5000), image_input: images, aspect_ratio: ratio, resolution: "1K", output_format: "png" }
       : { prompt: prompt.slice(0, 5000), ...(images.length ? { image_urls: images } : {}), output_format: "png", aspect_ratio: ratio };
+    // A server-side claim serializes the same approved slot across all devices, before any hold.
+    let accountSlot=false;
+    if(a.product_job===true){
+      const p=a.product_account as Record<string,unknown>|undefined;
+      if(!p||!once||!UUID.test(String(p.product||""))||!UUID.test(String(p.character||""))||String(p.character)!==String(job.character_id)||!["scene","move"].includes(mode)||!Number.isSafeInteger(p.revision)||typeof p.signature!=="string"||p.signature.length>65536)return out({error:"Reload your account draft before starting paid work."},409);
+      const {data,error}=remakeOf
+        ? await db.rpc("pv_account_remake",{p_user:uid,p_product:p.product,p_character:p.character,p_signature:p.signature,p_slot:p.slot,p_old:remakeOf,p_new:once})
+        : await db.rpc("pv_account_claim",{p_user:uid,p_product:p.product,p_character:p.character,p_revision:p.revision,p_signature:p.signature,p_slot:p.slot,p_job:once});
+      if(error)return out({error:"Couldn't verify the saved paid slot. Nothing new was started.",unsure:true},503);
+      if(remakeOf&&!data?.job_id)return out({error:"The free remake for this part isn't available."},409);
+      if(!data?.job_id)return out({error:"This project changed on another device. Reload it before making anything.",account_conflict:true},409);
+      if(!data.claimed)return out({ok:true,job_id:data.job_id,resumed:true});
+      accountSlot=true;
+    }
+    // Only explicit, verified no-start/refund outcomes unlock a slot for another approval.
+    const slotRetry=async()=>{
+      if(!accountSlot)return true;
+      if(remakeOf){const {data:back,error:be}=await db.rpc("pv_account_unremake",{p_user:uid,p_job:once});return !be&&back===true;} // nothing was charged: her first picture comes back
+      const {data:led,error:le}=await db.from("credit_ledger").select("kind,credits").eq("job_id",once).eq("user_id",uid);
+      if(le||!led)return false;
+      if(led.some(x=>x.kind==="hold")&&(!led.some(x=>x.kind==="release")||led.reduce((n,x)=>n+Number(x.credits),0)!==0))return false;
+      const {error}=await db.from("product_video_slots").update({state:"retry"}).eq("user_id",uid).eq("job_id",once).eq("state","reserved");
+      return !error;
+    };
     // Paying with credits: hold enough for this job before anything is asked of kie.ai.
     let held = 0;
     const kindOf = mode === "move" || mode === "ready" ? "video" as const : "picture" as const;
@@ -1072,7 +1311,7 @@ ${JSON.stringify(PICKS)}`}`;
     }
     if (payCredits && CS && !runId) {
       const est = mode === "ready" ? KIE_EST.ready : model === MOVE_VEO ? KIE_EST.veo : model === MOVE_LITE ? clipKie("lite", Number((input as { duration?: number })?.duration) || 5)
-        : model === PRO_MODEL ? picKie("pro") : model === GPT_MODEL || model === GPT_TEXT ? picKie("gpt") : picKie("budget");
+        : model === PRO_MODEL ? picKie("pro") : model === GPT_MODEL || model === GPT_TEXT ? (pvJob ? KIE_EST.productGpt : picKie("gpt")) : picKie("budget");
       let need = holdFor(CS, kindOf, est);
       job.id = once || crypto.randomUUID(); job.paid_with = "credits";
       let what = mode === "move" ? `Clip · ${model === MOVE_VEO ? "Veo, with sound" : `${Number((input as { duration?: number })?.duration) || 5} sec`}` : mode === "ready" ? "Tap & Go video" : mode === "sheet" ? "Character sheet" : "Picture";
@@ -1085,11 +1324,15 @@ ${JSON.stringify(PICKS)}`}`;
         else if (part === "redo" || part === "sheet") need = 0; // included in her character's price
       }
       if (mode === "ready") { job.credit_flat = readyPrice(CS, est); need = Math.ceil(job.credit_flat as number * 1.5); } // Tap & Go: its own markup, fixed price
+      // Product Video: its own markup, one fixed price per part. The remake after a failed check is free.
+      const flat = pvJob ? productPrice(CS, est) : null;
+      if (flat) { job.credit_flat = flat; need = flat; }
+      if (remakeOf) { need = 0; job.credit_flat = null; what = "Free remake"; }
       if (need > 0) {
         const left = await hold(db, uid, String(job.id), need, what);
         if (left < 0) await packBack(db, uid, (job.character_id as string) ?? null, (job.credit_part as string) ?? null, String(job.id));
-        if (left === -2) return out({ error: "We couldn't reach your credits, so we didn't start anything. Tap again." });
-        if (left < 0) return out({ error: NOCREDITS, need, price: job.credit_flat || creditPrice(CS, kindOf, est), balance: await walletBalance(db, uid) }, 402);
+        if (left === -2) return out({ error: "We couldn't reach your credits, so we didn't start anything. Tap again.", ...(accountSlot?{unsure:true}: {}) });
+        if (left < 0) return out({ error: NOCREDITS, need, price: job.credit_flat || creditPrice(CS, kindOf, est), balance: await walletBalance(db, uid), ...(accountSlot?{unsure:!await slotRetry()}: {}) }, 402);
         held = need;
       }
     }
@@ -1097,7 +1340,7 @@ ${JSON.stringify(PICKS)}`}`;
     let claim = "";
     if (trial) {
       const { data: got } = await db.rpc("claim_free_picture", { p_user: uid, p_each: FREE_EACH, p_day: FREE_DAY });
-      if (!got) return out({ error: "nokey", free_done: true }, 400);
+      if (!got) { await slotRetry(); return out({ error: "nokey", free_done: true }, 400); }
       claim = String(got); job.trial = true;
     }
     // Saved BEFORE kie.ai is asked, so a closed page or a dropped connection can't lose a paid job.
@@ -1108,21 +1351,23 @@ ${JSON.stringify(PICKS)}`}`;
       if (once && error?.code === "23505" && held) return out({ ok: true, job_id: once, resumed: true });
       await giveBack("It didn't start, so every credit came back");
       if (once && error?.code === "23505") { const { data: had } = await db.from("make_jobs").select("id").eq("id", once).eq("user_id", uid).maybeSingle(); if (had) return out({ ok: true, job_id: had.id, resumed: true }); }
-      console.log("job insert failed", error?.message); return out({ error: "We couldn't reach your Studio's records, so we didn't start anything. Tap again." });
+      console.log("job insert failed", error?.message); return out({ error: "We couldn't reach your Studio's records, so we didn't start anything. Tap again.", ...(accountSlot?{unsure:!await slotRetry()}: {}) });
     }
     if (trial) await db.from("free_pictures").update({ job_id: row.id }).eq("id", claim);
     const r = await kie(key, "/jobs/createTask", { model, input });
     if (r.code !== 200 || !r.data?.taskId) { console.log("createTask failed", trial ? "FREE" : "", model, r.code, r.msg, r.sure ? "" : "(no clear answer)");
       if (!r.sure || r.code === 200) return out({ error: held ? UNSURE_CREDITS : UNSURE, unsure: true, job_id: row.id }); // the job stays on file; check says what is known
-      await db.from("make_jobs").delete().eq("id", row.id).is("task_id", null); // kie.ai said no, so there is nothing to follow
+      const removed=await db.from("make_jobs").delete().eq("id", row.id).is("task_id", null); // kie.ai said no, so there is nothing to follow
       if (held) {
         await giveBack("It didn't start, so every credit came back");
+        if(accountSlot&&(removed.error||!await slotRetry()))return out({error:"The studio is verifying the refund. Check progress.",unsure:true,job_id:row.id});
         if (r.code === 401 || r.code === 402 || /credit|balance|insufficient/i.test(r.msg)) {
           await watchPool(db, CS, 0);
           return out({ error: POOL_LOW, pool: true, balance: await walletBalance(db, uid) });
         }
         return out({ error: kieWhy(r.code, r.msg).replace(/ Add credits on kie\.ai, then tap again\./, ""), balance: await walletBalance(db, uid) });
       }
+      if(accountSlot&&(removed.error||!await slotRetry()))return out({error:"The studio is verifying the job. Check progress.",unsure:true,job_id:row.id});
       if (trial) { await freeBack("id", claim); if (r.code === 401 || r.code === 402) return out({ error: "nokey", free_off: true }, 400); }
       return out({ error: kieWhy(r.code, r.msg), detail: `kie.ai said: ${r.code} ${r.msg}`.slice(0, 200) }); }
     const keep = () => db.from("make_jobs").update({ task_id: String(r.data.taskId), updated_at: new Date().toISOString() }).eq("id", row.id);
@@ -1146,16 +1391,28 @@ ${JSON.stringify(PICKS)}`}`;
       const bucket = j.mode === "sheet" ? "character-sheets" : j.mode === "move" || j.mode === "ready" ? "my-videos" : "scene-pictures";
       const { data: k } = await db.from("make_jobs").select("status,result_path,shoot_id,error").eq("id", jid).single();
       const paid = j.paid_with === "credits";
-      if (paid && k!.status === "failed") { await release(db, jid); await packBack(db, uid, j.character_id, j.credit_part, jid); }
+      if (k!.status === "failed" && j.mode !== "ready") { const { data: back } = await db.rpc("pv_account_unremake", { p_user: uid, p_job: jid }); if (back === true) return out({ status: "failed", remake_failed: true, error: "The free remake didn't finish, so your first picture is kept. Nothing was charged." }); }
+      if (paid && k!.status === "failed" && !j.director_run_id) { await release(db, jid); await packBack(db, uid, j.character_id, j.credit_part, jid); }
+      const charge=paid?await charged(jid):null;
+      const uncertain=k!.error===UNSURE||k!.error===UNSURE_CREDITS;
+      const slotState=k!.status==="done"&&k!.result_path?"done":k!.status==="failed"&&!uncertain&&paid&&charge===0?"retry":null;
+      let slotRetryVerified=false;
+      if(slotState){
+        const {data,error}=await db.from("product_video_slots").update({state:slotState,shoot_id:k!.shoot_id}).eq("user_id",uid).eq("job_id",jid).select("job_id");
+        slotRetryVerified=!error&&!!data?.length&&slotState==="retry";
+      }
+      if (j.director_run_id && ["done", "failed"].includes(k!.status)) await db.rpc("director_finish", { p_user: uid, p_run: j.director_run_id, p_abort: false });
       return out({ status: k!.status, error: k!.error, ...(k!.status === "failed" && (k!.error === UNSURE || k!.error === UNSURE_CREDITS) ? { unsure: true } : {}), shoot_id: k!.shoot_id, credits: used,
-        ...(paid ? { paid_credits: true, balance: await walletBalance(db, uid), charged: await charged(jid) } : {}), url: k!.result_path ? await signed(bucket, k!.result_path) : null });
+        ...(paid ? { paid_credits: true, balance: await walletBalance(db, uid), charged: charge } : {}), account_retry:slotRetryVerified, url: k!.result_path ? await signed(bucket, k!.result_path) : null });
     };
     if (j.status !== "working") return done();
     if (!j.task_id) { // its spot was saved, but kie.ai's answer never came back
       if (Date.now() - new Date(j.created_at).getTime() < 180000) return out({ status: "working", note: "Just starting." });
       const why = j.paid_with === "credits" ? UNSURE_CREDITS : UNSURE;
       await db.from("make_jobs").update({ status: "failed", error: why, updated_at: new Date().toISOString() }).eq("id", jid).eq("status", "working").is("task_id", null);
-      if (j.paid_with === "credits") { await release(db, jid, "The connection dropped while it started, so every credit came back"); await packBack(db, uid, j.character_id, j.credit_part, jid); }
+      if (j.director_run_id) await db.rpc("director_finish", { p_user: uid, p_run: j.director_run_id, p_abort: false });
+      else if (j.paid_with === "credits") { await release(db, jid, "The connection dropped while it started, so every credit came back"); await packBack(db, uid, j.character_id, j.credit_part, jid); }
+      const { data: back } = await db.rpc("pv_account_unremake", { p_user: uid, p_job: jid }); if (back === true) return out({ status: "failed", remake_failed: true, error: "The free remake didn't start, so your first picture is kept. Nothing was charged." });
       return out({ status: "failed", error: why, unsure: true });
     }
 
@@ -1211,12 +1468,12 @@ ${JSON.stringify(PICKS)}`}`;
     if (state === "fail") {
       console.log("task failed", j.mode, j.category, r.data?.failCode, r.data?.failMsg);
       const why = kieWhy(0, String(r.data?.failMsg || "")) + (r.data?.failMsg ? ` (kie.ai: ${String(r.data.failMsg).slice(0, 120)})` : "") + (j.paid_with === "credits" ? " Your credits for it came back." : costOf(r.data));
-      await db.from("make_jobs").update({ status: "failed", error: why, credits: Number(r.data?.creditsConsumed) || null, updated_at: new Date().toISOString() }).eq("id", jid).eq("status", "working");
+      await db.from("make_jobs").update({ status: "failed", error: why, credits: j.director_run_id&&r.data?.creditsConsumed!=null&&Number.isFinite(Number(r.data.creditsConsumed))?Number(r.data.creditsConsumed):Number(r.data?.creditsConsumed)||null, updated_at: new Date().toISOString() }).eq("id", jid).eq("status", "working");
       if (j.trial) await freeBack("job_id", jid); // it didn't work, so she gets that free one back
       return done();
     }
     if (state !== "success") return out({ status: "working", progress: r.data?.progress ?? null });
-    used = Number(r.data?.creditsConsumed) || null;
+    used = j.director_run_id&&r.data?.creditsConsumed!=null&&Number.isFinite(Number(r.data.creditsConsumed))?Number(r.data.creditsConsumed):Number(r.data?.creditsConsumed)||null;
 
     // One save at a time, so two checks at once don't save it twice. The job stays "working" until everything is saved:
     // if a step breaks, the next check repeats only the saving. It is never made (or paid for) again.
@@ -1255,7 +1512,7 @@ ${JSON.stringify(PICKS)}`}`;
         const cu = f ? await db.storage.from("scene-pictures").upload(cover, f, { upsert: true, contentType: f.type || "image/png" }) : { error: { message: "no look picture" } };
         if (cu.error) cover = j.source_path; // the outfit picture itself still works as the cover
       }
-      const { error: re } = await db.from("shoot_list").upsert({ id: jid, user_id: uid, title: j.title, scene: j.scene, category: READY_CAT, character_id: j.character_id, done: true, picture_path: cover, video_path: path }); if (re) return later("card", re.message);
+      const { error: re } = await db.from("shoot_list").upsert({ id: jid, user_id: uid, title: j.title, scene: j.scene, category: j.category === "Director" ? "Director" : READY_CAT, character_id: j.character_id, done: true, picture_path: cover, video_path: path }); if (re) return later("card", re.message);
       shootId = jid;
     } else if (j.mode === "sheet") {
       path = `${uid}/${j.character_id}`;
@@ -1283,7 +1540,7 @@ ${JSON.stringify(PICKS)}`}`;
     const { error: fe } = await db.from("make_jobs").update({ status: "done", error: null, claimed_at: null, result_path: path, shoot_id: shootId, credits: used, updated_at: new Date().toISOString() }).eq("id", jid);
     if (fe) return later("record", fe.message);
     if (j.paid_with === "credits") {
-      await settle(db, CS, jid, j.mode === "move" || j.mode === "ready" ? "video" : "picture", used, j.mode === "ready" && CS && used ? readyPrice(CS, used) : j.credit_flat);
+      if (!j.director_run_id) await settle(db, CS, jid, j.mode === "move" || j.mode === "ready" ? "video" : "picture", used, j.mode === "ready" && CS && used ? readyPrice(CS, used) : j.credit_flat);
       const bal = await kie(HOST_KEY, "/chat/credit"); if (bal.code === 200) await watchPool(db, CS, Number(bal.data));
     }
     return done();
@@ -1291,3 +1548,4 @@ ${JSON.stringify(PICKS)}`}`;
 
   return out({ error: "Unknown action." }, 400);
 });
+
