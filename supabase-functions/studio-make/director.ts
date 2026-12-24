@@ -216,10 +216,10 @@ export async function director(a:any,ctx:any){
         const path=found(j.id)?.result_path,pic=path?await signed("scene-pictures",path):null,id=p.face||p.identity,who=await signed(id.bucket,id.path);
         let got:any=null;
         if(look&&pic&&who){
-          const goods:{name:string,url:string}[]=[];
-          for(const x of stillRefs(p,j.index!))if(productRole(x.role)){const u=await signed(x.bucket,x.path);if(u)goods.push({name:x.role,url:u});}
-          for(const x of shadeRefs(p,j.index!).slice(-1)){const u=await signed(x.bucket,x.path);if(u)goods.push({name:x.role.replace("the real ",""),url:u});}
-          got=await look({who,pic,goods,type:p.type,index:p.type==="lip"&&p.shots.length===5?j.index:undefined,start:p.shots[j.index!].action,camera:p.shots[j.index!].camera,lips:lipOnly(p,j.index!),tool:["","lip liner pencil","lipstick","gloss tube",""][lipOnly(p,j.index!)?j.index!:0]}).catch(()=>null);
+          const goods:{name:string,url:string}[]=[];let lost=false; // a product photo that can't be opened means the product can't be confirmed
+          for(const x of stillRefs(p,j.index!))if(productRole(x.role)){const u=await signed(x.bucket,x.path);if(u)goods.push({name:x.role,url:u});else lost=true;}
+          for(const x of shadeRefs(p,j.index!).slice(-1)){const u=await signed(x.bucket,x.path);if(u)goods.push({name:x.role.replace("the real ",""),url:u});else lost=true;}
+          if(!lost)got=await look({who,pic,goods,type:p.type,index:p.type==="lip"&&p.shots.length===5?j.index:undefined,start:p.shots[j.index!].action,camera:p.shots[j.index!].camera,lips:lipOnly(p,j.index!),tool:["","lip liner pencil","lipstick","gloss tube",""][lipOnly(p,j.index!)?j.index!:0]}).catch(()=>null);
         }
         const result:Check=got?.ok&&got.sure===true?{match:got.match,sure:got.sure,note:got.note,fix:got.fix}:{match:false,sure:true,manual:true,note:got?.ok&&got.note?"Dramatina isn't sure about this one. "+got.note:"The automatic check could not confirm this picture. Please check it yourself."};
         c=await read(db.rpc("director_check_complete",{p_user:uid,p_run:r.id,p_job:j.id,p_token:c.token,p_result:result}));

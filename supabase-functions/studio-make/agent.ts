@@ -228,7 +228,7 @@ export function shotVerdict(o: { type: string; lips?: boolean; index?: number; g
   } else if (i < 0 && her.finished) return bad("her", "The picture already shows the finished result, not the start.", "Show the moment just before the action, not its result.");
   // No plain fault, but a pass means every part that matters was really seen. Anything else goes to her, and is never remade by itself.
   const ask = (note: string) => ({ match: true, sure: false, note, fix: "", about: "" });
-  if (her.person === "cannot_tell" && !o.lips) return ask("Check that she looks like your character.");
+  if (her.person === "cannot_tell") return ask(o.lips ? "Check that her skin tone matches your character." : "Check that she looks like your character.");
   if (her.body === "cannot_tell") return ask("Check her hands and mouth.");
   if (i === 0) return ask("Check the products in this picture. They are too small here to compare with their photos.");
   if (o.goods && !item && i !== 4) return ask("Check the product. It wasn't compared with its photo.");
@@ -240,6 +240,8 @@ export function shotVerdict(o: { type: string; lips?: boolean; index?: number; g
   if (i >= 0 && !lips) return ask("Check the makeup on her lips.");
   if (i === 1 && lips && lips.lower_edge !== "same") return ask("Check that her lips are still bare here.");
   if (i > 1 && lips && lips.upper_edge !== "band") return ask("Check the liner on her upper lip.");
+  // No look compares the shade of the makeup already on her lips with its product photo, so a shot that shows some is never passed by itself.
+  if (i === 2) return ask("Check that the liner on her lips matches your liner's color.");
   // On real test pictures the AI twice called a wrong gloss tip right, guessing at a tip its photo hides under the cap. So this one is always hers.
   if (i === 3) return ask("Check the gloss: its tip and its name should match your product.");
   if (i === 4) return ask("Check that the finished lips match your products' colors.");

@@ -1,7 +1,7 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict'),path=require('node:path');
 const h=fs.readFileSync(path.join(__dirname,'../../hq/index.html'),'utf8');
 const source=h.slice(h.indexOf('function pvJournalKey('),h.indexOf('function pvShowControls('));
-const account=h.slice(h.indexOf('const pvCloud=new WeakMap();'),h.indexOf('function saveProductDraft('));
+const account=h.slice(h.indexOf('const pvCloud=new WeakMap()'),h.indexOf('function saveProductDraft('));
 const server=new Map();let calls=0,charged=0,seq=0;
 function tab(){
  const cache=new Map(), c={ready:true,error:"",revision:1,slots:new Map()};
