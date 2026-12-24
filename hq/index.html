@@ -9289,6 +9289,8 @@ function initBuilder(){
   $("cbSurprise").onclick = () => { if(cb.mode==="kid"){ ["kidwho","kidage","depth","under","eyecolor","kidhair","kidoutfit","kidcolor","kidvibe"].forEach(k=>cb[k]=cbRand(CB[k])); cb.hcolor=cbRand(CB.hcolor.slice(0,3)); cbDraw(); toast("New cartoon kid rolled 🎲"); return; } ["shot","age","face","depth","under","eyes","eyecolor","nose","lips","brows","hair","hlen","hstyle","hcolor","body","makeup","outfit","bg","light","mcut","fhair"].forEach(k=>cb[k]=cbRand(CB[k])); if(cb.gender==="Man"){ cb.makeup="Bare"; cb.body="Athletic"; } if(cb.hair==="Bald") cb.hair="Wavy"; cb.mode="avatar"; cbDraw(); toast("New character rolled 🎲"); };
   $("cbCreate").onclick = () => $("cbSave").click();
   $("cbSave").onclick = async () => {
+    // The ChatGPT choice belongs to this tap, however long she reads her concept card. It used to be forgotten after 15 seconds, and the paid countdown started (Dec 24 2026).
+    const gpt = cbGptOnly; cbGptOnly = false;
     const name = ($("cbName").value||"").trim(); if(!name){ toast("Give your character a name first (part A)"); $("cbName").scrollIntoView({behavior:"smooth",block:"center"}); $("cbName").focus({preventScroll:true}); return; }
     if(cb.mode==="avatar"){ const sig=name+"|"+cbLock(); if(cbLockedSig!==sig){ if(await cbConcept(name)!=="lock") return; cbLockedSig=name+"|"+cbLock(); } } // her concept card first: free, nothing is made until she locks her in (once per look)
     const twin = cb.mode==="twin";
@@ -9315,11 +9317,11 @@ function initBuilder(){
     if(mkCb.cid!==(cbWho&&cbWho.id)){ $("cbMakeOut").hidden = true; mkCb.job = null; }
     $("cbMakeGo").textContent = mkCb.job ? "✨ Start over" : "✨ Make the picture"; $("cbTryBox").hidden = false; accOpen($("cbTryBox").closest(".panel")); srCastSaved(name); if(!cbWho) return;
     walCharDraw();
-    if(cbGptOnly){ cbGptOnly=false; freeGptGo(); return; } // free in ChatGPT: the look is saved, nothing is made here
+    if(gpt){ freeGptGo(); return; } // free in ChatGPT: the look is saved, nothing is made here
     if(!kieKeyGet() && !(freeP.on && freeP.left>0)){ $("cbTryBox").scrollIntoView({behavior:"smooth",block:"nearest"}); mkNoKey(); return; } // the look is saved; the key box is next
     mkCbFirst();
   };
-  $("cbSaveGpt").onclick = $("cbCreateGpt").onclick = () => { cbGptOnly=true; $("cbSave").click(); setTimeout(()=>{ cbGptOnly=false; }, 15000); };
+  $("cbSaveGpt").onclick = $("cbCreateGpt").onclick = () => { cbGptOnly=true; $("cbSave").click(); cbGptOnly=false; };
   $("cbTryCopy").onclick = e => copyText($("cbTryLine").textContent, e.currentTarget);
   $("cbMakeGo").onclick = mkCbFirst; $("cbMakeAgain").onclick = mkCbFirst; $("cbMakeApply").onclick = mkCbChange; $("cbMakeSheet").onclick = mkCbSheet;
   $("cbMakeChange").addEventListener("keydown", e=>{ if(e.key==="Enter"){ e.preventDefault(); mkCbChange(); } });
