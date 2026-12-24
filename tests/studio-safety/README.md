@@ -25,6 +25,7 @@ Needs Python, Playwright and Chrome at /usr/bin/google-chrome. Set SITE to test 
     python3 podcast.py    # UGC starts with the product, talk + show (a real joined video is checked), scenes with or without a product, Podcast Reel from a topic or her own words (desktop and phone)
     python3 home_journeys.py # Home for every kind of member: one suggestion shared with Dramatina, credits vs own key, picture-only and product makers, finished talking ads, first visit, Make this one move, Profile, dismissing, podcast reuse, lists that can't load, layout at 9 widths (desktop and phone)
     python3 mp4_export.py    # the finished lip combo is a real MP4 (checked by its bytes), with and without a video encoder
+    python3 joining.py       # every joined video on a slowed-down phone: no freezes, right voices, right length
     python3 phone_sound.py   # joined talking clips play one voice at a time, and the phone test page can tell
     python3 product_keep_edit.py # a script edit is never replaced by an older account copy
     node lip_combo.cjs       # the lip combo recipe on the real SQL (needs PGLITE)

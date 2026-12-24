@@ -31,7 +31,7 @@ with sync_playwright() as pw:
             p.locator('#dmHint .dm-go').click()
             p.wait_for_timeout(850)
         p.screenshot(path='/tmp/hint'+str(phone)+'.png')
-        p.wait_for_selector('#dmHint[data-arrow]')
+        p.wait_for_selector('#dmHint:visible') # the guide sits in its own space now, clear of the highlighted control
         assert x.ev("(()=>{const a=$('dmHint').getBoundingClientRect(),b=$('dmRing').getBoundingClientRect();return a.bottom<=b.top||a.top>=b.bottom})()")
         p.locator('#dmHint .dm-k button').click()
         assert p.locator('#dmHint.mini').is_visible()

@@ -16,7 +16,7 @@ with sync_playwright() as pw:
         p.locator('#homeMore>summary').click(); W(.2)
         ok(tag+'Home: cards still say what each one does','Browse outfits and put your avatar in one' in p.inner_text('#homeDc'))
         # 2 TikTok-safe: on by default, nothing extra sent; off sends tiktok_safe:false and is remembered
-        ok(tag+'safe: not on Home',p.locator('#homeDc [data-safe]').count()==0); x.ev("location.hash='#scenes'"); W(1); ok(tag+'safe: on by default and shown where pictures are made','TikTok-safe is on' in p.inner_text('[data-pane=scenes]'))
+        ok(tag+'safe: shown on Home too',p.locator('#homeDc .safe-row').count()==1); x.ev("location.hash='#scenes'"); W(1); ok(tag+'safe: on by default and shown where pictures are made','TikTok-safe is on' in p.inner_text('[data-pane=scenes]'))
         x.calls.clear(); x.ev("mkCall({action:'check',job_id:'z1'})"); W(.6)
         sent=[bb for f,bb in x.calls if 'studio-make' in f]; ok(tag+'safe on: no switch-off sent',sent and 'tiktok_safe' not in sent[-1],sent[-1:] )
         p.locator('[data-pane=scenes] .safe-row input').click(); W(.4); ok(tag+'safe off: says so','TikTok-safe is off' in p.inner_text('[data-pane=scenes]'))
@@ -24,7 +24,7 @@ with sync_playwright() as pw:
         sent=[bb for f,bb in x.calls if 'studio-make' in f]; ok(tag+'safe off: tiktok_safe false sent',sent and sent[-1].get('tiktok_safe') is False,sent[-1:])
         x.ev("location.hash='#scenes'"); W(1); ok(tag+'safe: same switch on Make pictures','TikTok-safe is off' in p.inner_text('[data-pane=scenes]'))
         x.ev("location.hash='#ready'"); W(1); ok(tag+'safe: same switch on Tap & Go','TikTok-safe is off' in p.inner_text('[data-pane=ready]'))
-        p.locator('[data-pane=ready] .safe-row input').click(); W(.3); x.ev("location.hash='#home'"); W(.8); ok(tag+'safe back on everywhere',x.ev("safeOn()") and not x.ev("document.querySelector('#homeDc .safe-row')"))
+        p.locator('[data-pane=ready] .safe-row input').click(); W(.3); x.ev("location.hash='#home'"); W(.8); ok(tag+'safe back on everywhere',x.ev("safeOn()") and x.ev("document.querySelector('#homeDc .safe-row input').checked"))
         shown=lambda pane:(p.locator(f'[data-pane={pane}] .safe-row').is_visible() and p.locator(f'[data-pane={pane}] .safe-row input').is_enabled(), p.locator(f'[data-pane={pane}] .safe-row input').is_checked(), 'TikTok-safe is on' in p.inner_text(f'[data-pane={pane}] .safe-row'))
         for pane in ('scenes','ready'): x.ev(f"location.hash='#{pane}'"); W(1); ok(tag+f'safe back on: the control itself shows it on {pane}',shown(pane)==(True,True,True),shown(pane))
         # what is really sent when she makes something

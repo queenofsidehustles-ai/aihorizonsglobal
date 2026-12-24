@@ -80,7 +80,7 @@ with sync_playwright() as pw:
         assert 'Image 2 is the outfit reference only' in prompt
         assert 'Do not use the clothes from image 1' in prompt
         assert 'The scene must not change the outfit' in prompt
-        assert 'Classic red lips' in prompt
+        assert 'Nude gloss' in prompt and 'Classic red lips' not in prompt # her last choice, not the one before
         assert p.locator('.gpt-files a').nth(1).get_attribute('href')==p.locator('.rd-look img[src^="data:"]').get_attribute('src')
         assert not x.starts()
         assert 'priority over the reference' in prompt

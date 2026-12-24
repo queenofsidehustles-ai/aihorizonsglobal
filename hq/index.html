@@ -4792,12 +4792,120 @@ async function vdWholeCheck(){
 // that when asked for a plain MP4, and iPhones can't open it, so there we save an honest .webm and tell her (Dec 22 2026).
 function vdMime(){ const R=window.MediaRecorder, ok=m=>!!R&&R.isTypeSupported(m);
   return ["video/mp4;codecs=avc1.42E01E,mp4a.40.2","video/mp4;codecs=avc1.4D401F,mp4a.40.2",...(ok("video/mp4;codecs=vp9")?[]:["video/mp4"]),"video/webm;codecs=vp9,opus","video/webm"].find(ok); }
+// A real MP4 for iPhone, Android, TikTok and Instagram: H.264 picture made by the browser's own video encoder, plus a silent AAC track,
+// because some apps refuse a video with no sound track. The recorder built into browsers can't be relied on for this: a Chrome that has no AAC
+// encoder saved WebM instead (Dec 23 2026). Returns null where the browser has no H.264 encoder.
+async function lcMp4(W,H){
+  if(typeof VideoEncoder!=="function"||typeof VideoFrame!=="function")return null;
+  let config=null;
+  for(const codec of ["avc1.4D4028","avc1.640028","avc1.42E028","avc1.42001F"]){const c={codec,width:W,height:H,bitrate:10000000,framerate:30,avc:{format:"avc"}};try{const q=await VideoEncoder.isConfigSupported(c);if(q.supported){config=c;break;}}catch{}}
+  if(!config)return null;
+  const got=[];let avcC=null,broke=null,n=0,last=-1e6;
+  const enc=new VideoEncoder({output:(k,m)=>{const d=new Uint8Array(k.byteLength);k.copyTo(d);const c=m?.decoderConfig?.description;if(c&&!avcC)avcC=ArrayBuffer.isView(c)?new Uint8Array(c.buffer,c.byteOffset,c.byteLength).slice():new Uint8Array(c).slice();got.push({d,t:k.timestamp,key:k.type==="key"});},error:e=>{broke=e;}});
+  enc.configure(config);
+  const join=l=>{const o=new Uint8Array(l.reduce((a,x)=>a+x.length,0));let i=0;for(const x of l){o.set(x,i);i+=x.length;}return o;},
+    b=(size,...v)=>{const o=new Uint8Array(v.length*size),d=new DataView(o.buffer);v.forEach((x,i)=>size===4?d.setUint32(i*4,x):size===2?d.setUint16(i*2,x):d.setUint8(i,x));return o;},
+    u4=(...v)=>b(4,...v),u2=(...v)=>b(2,...v),u1=(...v)=>b(1,...v),tx=t=>u1(...[...t].map(c=>c.charCodeAt(0))),
+    box=(t,...p)=>{const x=join(p);return join([u4(x.length+8),tx(t),x]);},full=(t,f,...p)=>box(t,u4(f),...p),M=u4(65536,0,0,0,65536,0,0,0,0x40000000);
+  return {
+    // One picture of the film, at its real moment.
+    frame(cv,t){if(broke)throw broke;const i=Math.round(t*1e6);if(i<last+4000)return;last=i;const f=new VideoFrame(cv,{timestamp:i});enc.encode(f,{keyFrame:n%30===0});n++;f.close();},
+    behind(){return enc.encodeQueueSize;},
+    // Wait here when the encoder is behind, so a slow phone takes longer instead of losing pictures.
+    async room(){while(!broke&&enc.state==='configured'&&enc.encodeQueueSize>8)await new Promise(ok=>setTimeout(ok,8));if(broke)throw broke;},
+    close(){try{if(enc.state!=="closed")enc.close();}catch{}},
+    async finish(total,aac){
+      await enc.flush();enc.close();if(broke)throw broke;
+      if(!avcC||got.length<2||!got[0].key||got.some((x,i)=>i&&x.t<=got[i-1].t))throw Error("mp4");
+      const TS=90000,at=got.map(x=>Math.round((x.t-got[0].t)*TS/1e6)),end=Math.max(Math.round(total*TS),at[at.length-1]+TS/30),dur=at.map((x,i)=>(i+1<at.length?at[i+1]:end)-x);
+      const quiet=u1(0,0xc8,0,0x80,0x23,0x80),AR=aac?aac.rate:44100,AC=aac?aac.channels:1,AN=aac?aac.list.length:Math.ceil(end/TS*AR/1024),sound=k=>aac?aac.list[k]:quiet,mvd=Math.round(end/TS*1000);
+      // Picture and sound in turns of about one second, so it can start playing before it is fully downloaded.
+      const vc=[],ac=[];for(let i=0,a=0;i<got.length;i+=30){const v=got.slice(i,i+30),lastOne=i+30>=got.length,upto=lastOne?AN:Math.min(AN,Math.round(at[i+30]/TS*AR/1024));vc.push(v.map(x=>x.d));ac.push(Math.max(0,upto-a));a=upto;}
+      const runs=l=>{const o=[];l.forEach(x=>{const z=o[o.length-1];if(z&&z[1]===x)z[0]++;else o.push([1,x]);});return o;};
+      const stsc=l=>{const o=[];l.forEach((x,i)=>{if(!o.length||o[o.length-1][1]!==x)o.push([i+1,x,1]);});return full("stsc",0,u4(o.length),u4(...o.flat()));};
+      const make=(vo,ao)=>{
+        const track=(id,d,w,h,vol,mdia)=>box("trak",full("tkhd",3,u4(0,0,id,0,d,0,0),u2(0,0,vol,0),M,u4(w*65536,h*65536)),mdia);
+        const media=(scale,d,kind,name,head,stbl)=>box("mdia",full("mdhd",0,u4(0,0,scale,d),u2(0x55c4,0)),full("hdlr",0,u4(0),tx(kind),u4(0,0,0),tx(name),u1(0)),box("minf",head,box("dinf",full("dref",0,u4(1),full("url ",1))),stbl));
+        const avc1=box("avc1",u4(0),u2(0,1),u4(0,0,0,0),u2(W,H),u4(0x480000,0x480000,0),u2(1),new Uint8Array(32),u2(24,65535),box("avcC",avcC));
+        const vst=runs(dur),vs=box("stbl",full("stsd",0,u4(1),avc1),full("stts",0,u4(vst.length),u4(...vst.flat())),full("stss",0,u4(got.filter(x=>x.key).length),u4(...got.map((x,i)=>x.key?i+1:0).filter(Boolean))),stsc(vc.map(x=>x.length)),full("stsz",0,u4(0,got.length),u4(...got.map(x=>x.d.length))),full("stco",0,u4(vo.length),u4(...vo)));
+        const asc=aac?aac.asc:u1(0x12,0x08),esds=full("esds",0,u1(3,23+asc.length,0,2,0,4,15+asc.length,0x40,0x15,0,0,0),u4(aac?160000:64000,0),u1(5,asc.length),asc,u1(6,1,2)),mp4a=box("mp4a",u4(0),u2(0,1),u4(0,0),u2(AC,16,0,0),u4(AR*65536),esds);
+        const used=ac.map((x,i)=>[x,ao[i]]).filter(x=>x[0]),as=box("stbl",full("stsd",0,u4(1),mp4a),full("stts",0,u4(1,AN,1024)),stsc(used.map(x=>x[0])),aac?full("stsz",0,u4(0,AN),u4(...aac.list.map(x=>x.length))):full("stsz",0,u4(quiet.length,AN)),full("stco",0,u4(used.length),u4(...used.map(x=>x[1]))));
+        return box("moov",full("mvhd",0,u4(0,0,1000,mvd,65536),u2(256,0),u4(0,0),M,u4(0,0,0,0,0,0,3)),track(1,mvd,W,H,0,media(TS,end,"vide","Video",full("vmhd",1,u2(0,0,0,0)),vs)),track(2,mvd,0,0,256,media(AR,AN*1024,"soun","Sound",full("smhd",0,u2(0,0)),as)));
+      };
+      const ftyp=box("ftyp",tx("isom"),u4(512),tx("isomiso2avc1mp41")),zero=vc.map(()=>0);let o=ftyp.length+make(zero,zero).length+8;const vo=[],ao=[],body=[];
+      let sk=0;vc.forEach((v,i)=>{vo.push(o);for(const x of v){body.push(x);o+=x.length;}ao.push(o);for(let k=0;k<ac[i];k++){const q=sound(sk++);body.push(q);o+=q.length;}});
+      const data=join(body);return new Blob([ftyp,make(vo,ao),u4(data.length+8),tx("mdat"),data],{type:"video/mp4"});
+    }
+  };
+}
+// Builds the film from each clip's own pictures and their own times, not by recording the screen live. Live recording put every hiccup of a busy
+// phone into her video: freezes, and a late ending (real Android phone, Dec 23 2026). When the phone falls behind, the clip goes back and plays slower.
+// parts: [{v,from,dur,draw}] for clips, [{dur,draw(p)}] for a still. sound: an AudioBuffer, or null for a silent film. Returns null where a browser can't do it.
+async function dcFilm(W,H,parts,sound,wait){
+  if(typeof HTMLVideoElement==="undefined"||!HTMLVideoElement.prototype.requestVideoFrameCallback)return null;
+  const aac=sound?await dcAac(sound):null;if(sound&&!aac)return null;
+  const film=await lcMp4(W,H);if(!film)return null;
+  const cv=document.createElement("canvas");cv.width=W;cv.height=H;const ctx=cv.getContext("2d",{alpha:false});let start=0;
+  try{
+    for(const p of parts){
+      if(!p.v){for(let t=0;t<p.dur-1e-3;t+=1/24){p.draw(ctx,t/p.dur);film.frame(cv,start+t);await wait(film.room());}start+=p.dur;continue;}
+      const v=p.v;v.muted=true;v.pause();
+      const seek=t=>wait(new Promise((ok,no)=>{const k=setTimeout(()=>no(Error("seek")),12000);v.onseeked=()=>{clearTimeout(k);v.onseeked=null;ok();};v.currentTime=t;}));
+      await seek(p.from);p.draw(ctx,0);film.frame(cv,start);await wait(film.room());
+      await wait(new Promise((ok,no)=>{
+        let last=0,rate=1,over=false,dog;const done=e=>{if(over)return;over=true;clearTimeout(dog);v.onended=null;v.pause();v.playbackRate=1;e?no(e):ok();},feed=()=>{clearTimeout(dog);dog=setTimeout(()=>done(Error("A clip stopped playing. Try again, it's free.")),12000);};
+        const run=()=>{const q=v.play();if(q&&q.catch)q.catch(e=>{if(!over&&e.name!=="AbortError")done(e);});};
+        const step=async(_,m)=>{if(over)return;feed();try{
+          const t=m.mediaTime-p.from;if(t>=p.dur-1e-3)return done();
+          if(t-last>.1&&rate>.26){rate=Math.max(.25,rate*.6);v.pause();v.playbackRate=rate;await seek(p.from+last);if(over)return;v.requestVideoFrameCallback(step);run();return;}
+          if(t>last+.004){p.draw(ctx,t/p.dur);film.frame(cv,start+t);last=t;}
+          if(film.behind()>8){v.pause();await film.room();if(over)return;v.requestVideoFrameCallback(step);run();}else v.requestVideoFrameCallback(step);
+        }catch(e){done(e);}};
+        v.onended=()=>done();feed();v.requestVideoFrameCallback(step);run();
+      }));
+      start+=p.dur;
+    }
+    return await wait(film.finish(start,aac));
+  }finally{film.close();}
+}
+// The film's sound as AAC, made by the browser's own encoder.
+async function dcAac(buf){
+  if(typeof AudioEncoder!=="function"||typeof AudioData!=="function")return null;
+  const rate=buf.sampleRate,channels=buf.numberOfChannels,config={codec:"mp4a.40.2",sampleRate:rate,numberOfChannels:channels,bitrate:160000,aac:{format:"aac"}};
+  try{
+    if(!(await AudioEncoder.isConfigSupported(config)).supported)return null;
+    const list=[];let asc=null,broke=null;const enc=new AudioEncoder({output:(k,m)=>{const d=new Uint8Array(k.byteLength);k.copyTo(d);const c=m?.decoderConfig?.description;if(c&&!asc)asc=ArrayBuffer.isView(c)?new Uint8Array(c.buffer,c.byteOffset,c.byteLength).slice():new Uint8Array(c).slice();list.push(d);},error:e=>{broke=e;}});
+    enc.configure(config);const N=4096;
+    for(let i=0;i<buf.length;i+=N){const n=Math.min(N,buf.length-i),d=new Float32Array(n*channels);for(let c=0;c<channels;c++)d.set(buf.getChannelData(c).subarray(i,i+n),c*n);const a=new AudioData({format:"f32-planar",sampleRate:rate,numberOfFrames:n,numberOfChannels:channels,timestamp:Math.round(i/rate*1e6),data:d});enc.encode(a);a.close();}
+    await enc.flush();enc.close();if(broke||!list.length)return null;
+    if(!asc){const f=[96000,88200,64000,48000,44100,32000,24000,22050,16000].indexOf(rate);if(f<0)return null;asc=new Uint8Array([16|(f>>1),((f&1)<<7)|(channels<<3)]);}
+    return {list,asc,rate,channels};
+  }catch{return null;}
+}
 // Called inside her tap: players started by a tap are allowed to play sound a little later, after the clips have downloaded.
 function vdTapPlayers(n){ return Array.from({length:n},()=>{ const v=document.createElement("video"); v.playsInline=true; try{ v.load(); const p=v.play(); if(p&&p.catch) p.catch(()=>{}); }catch(e){} return v; }); }
+// The frame-by-frame way for clips with sound. null: this browser can't, or it failed, so vdJoin records them the older way.
+async function vdFilm(W,H,vids,over,blobs,segs,total,ac,o,wait,arm,say,fail){
+  if(o.live||document.hidden)return null; let mix;
+  try{
+    const OC=window.OfflineAudioContext||window.webkitOfflineAudioContext; if(!OC)return null;
+    const oc=new OC(2,Math.ceil(total*48000),48000), quiet=[];
+    for(const g of segs){ const a=await wait(blobs[g.i].arrayBuffer().then(b=>ac.decodeAudioData(b))).catch(()=>null); let top=0; if(a){ const d=a.getChannelData(0); for(let i=0;i<d.length;i+=7) top=Math.max(top,Math.abs(d[i])); const n=oc.createBufferSource(); n.buffer=a; n.connect(oc.destination); n.start(g.start,0,g.dur); } if(top<.0005) quiet.push(g.i); }
+    if(o.requireSound&&quiet.length) return null; // the older way says what is wrong with the sound
+    mix=await wait(oc.startRendering());
+  }catch(e){ return null; }
+  const cover=(ctx,v,z=1)=>{ const iw=v.videoWidth, ih=v.videoHeight; if(!iw||!ih) return; const k=Math.max(W/iw,H/ih)*z, w=iw*k, h=ih*k; ctx.fillStyle="#000"; ctx.fillRect(0,0,W,H); ctx.drawImage(v,(W-w)/2,(H-h)/2,w,h); ctx.textAlign="left"; ctx.font="600 20px system-ui,sans-serif"; ctx.fillStyle="rgba(255,255,255,.8)"; ctx.fillText("AI-generated",22,40); };
+  const parts=[], edges=[...new Set([0,total,...segs.map(g=>g.start),...over.flatMap(q=>[q.at,q.end])].map(t=>Math.round(t*1e4)/1e4))].filter(t=>t>=0&&t<=total+1e-3).sort((a,b)=>a-b);
+  for(let i=0;i<edges.length-1;i++){ const t=edges[i], dur=edges[i+1]-t; if(dur<.02) continue; const mid=t+dur/2, cut=over.find(q=>mid>=q.at&&mid<q.end), g=segs.find(q=>mid>=q.start&&mid<q.start+q.dur)||segs[segs.length-1], v=cut?cut.v:vids[g.i], z=!cut&&o.punch&&g.i%2?1.12:1; parts.push({v,from:Math.max(0,t-(cut?cut.at:g.start)),dur,draw:c=>cover(c,v,z)}); }
+  let left; const gone=new Promise((_,no)=>{ left=()=>{ if(document.hidden) no(fail("Keep this page open and in front while it joins, then try again. It's free.")); }; }); gone.catch(()=>{}); document.addEventListener("visibilitychange",left);
+  try{ arm(total*5000+60000); say("Joining your scenes… keep this page open and in front."); const b=await dcFilm(W,H,parts,mix,p=>wait(Promise.race([p,gone]))); return b?{url:URL.createObjectURL(b),ext:"mp4",phone:true}:null; }
+  catch(e){ if(document.hidden||/in front/.test(e?.message||"")) throw e; console.log("film",e); vids.forEach(v=>{ v.pause(); try{ v.currentTime=0; v.playbackRate=1; }catch(x){} }); return null; }
+  finally{ document.removeEventListener("visibilitychange",left); }
+}
 // Plays the clips one after another into one video, with their own sound. Same way the Story Room joins episodes.
 // o.over: [{url,at,dur}] silent clips shown over the main video while its sound keeps going. o.punch: every second clip is framed a little closer.
 async function vdJoin(urls, say, o={}){
-  const W=720, H=1280, fail=t=>new Error(t), AC=window.AudioContext||window.webkitAudioContext, ac=o.audioContext||new AC(), vids=[], over=[]; let stream,rec,clock,wurl; const urlsMade=[]; let timer, bad; const limit=new Promise((_,no)=>{ bad=no; }); limit.catch(()=>{}); const wait=p=>Promise.race([p,limit]);
+  const W=720, H=1280, fail=t=>new Error(t), AC=window.AudioContext||window.webkitAudioContext, ac=o.audioContext||new AC(), vids=[], over=[], blobs=[]; let stream,rec,clock,wurl; const urlsMade=[]; let timer, bad; const limit=new Promise((_,no)=>{ bad=no; }); limit.catch(()=>{}); const wait=p=>Promise.race([p,limit]);
   // One clock for each part, so a long video gets the time it needs and a stuck one still ends.
   const arm=ms=>{ clearTimeout(timer); timer=setTimeout(()=>bad(fail("Joining timed out. Try again without filming new clips.")),ms); };
   // Phones only let a video with sound start from a tap. Say so, instead of saving a frozen or silent reel.
@@ -4805,12 +4913,13 @@ async function vdJoin(urls, say, o={}){
   const made=()=>(o.videos&&o.videos.shift())||document.createElement("video");
   try{
   arm(10000); await wait(ac.resume()).catch(()=>{ throw fail(NOTAP); }); arm(120000);
-  for(let i=0;i<urls.length;i++){ say("Getting your clips: "+(i+1)+" of "+urls.length+"…"); const b=await wait(fetch(urls[i]).then(r=>{if(!r.ok)throw fail("A clip could not be downloaded.");return r.blob();})); const v=made(); v.src=URL.createObjectURL(b); urlsMade.push(v.src); v.playsInline=true; v.preload="auto";
+  for(let i=0;i<urls.length;i++){ say("Getting your clips: "+(i+1)+" of "+urls.length+"…"); const b=await wait(fetch(urls[i]).then(r=>{if(!r.ok)throw fail("A clip could not be downloaded.");return r.blob();})); blobs.push(b); const v=made(); v.src=URL.createObjectURL(b); urlsMade.push(v.src); v.playsInline=true; v.preload="auto";
     await wait(new Promise((ok,no)=>{ if(v.readyState>=2)ok(); else {v.onloadeddata=ok; v.onerror=()=>no(fail("Scene "+(i+1)+"'s clip won't open."));} }));
     // A player started by her tap begins playing by itself the moment its clip arrives. Left alone, every clip talks at once (found on a real Android phone, Dec 23 2026).
     v.pause(); try{ v.currentTime=0; }catch(e){} vids.push(v); }
   for(const q of o.over||[]){ const b=await wait(fetch(q.url).then(r=>{if(!r.ok)throw fail("A close-up could not be downloaded.");return r.blob();})), v=made(); v.src=URL.createObjectURL(b); urlsMade.push(v.src); v.muted=true; v.playsInline=true; v.preload="auto"; await wait(new Promise((ok,no)=>{if(v.readyState>=2)ok();else{v.onloadeddata=ok; v.onerror=()=>no(fail("A close-up won't open."));}})); over.push({ v, at:q.at, end:q.at+Math.min(q.dur,(v.duration||q.dur)-.05), on:false }); }
   const segs=[]; let t=0; vids.forEach((v,i)=>{ const d=v.duration||VD_CLIP_S; segs.push({i,start:t,dur:d}); t+=d; }); const total=t;
+  const film=await vdFilm(W,H,vids,over,blobs,segs,total,ac,o,wait,ms=>arm(ms),say,fail); if(film) return film;
   const cv=document.createElement("canvas"); cv.width=W; cv.height=H; const ctx=cv.getContext("2d");
   const cover=(v,z=1)=>{ const iw=v.videoWidth, ih=v.videoHeight; if(!iw||!ih) return; const k=Math.max(W/iw,H/ih)*z, w2=iw*k, h2=ih*k; ctx.drawImage(v,(W-w2)/2,(H-h2)/2,w2,h2); };
   let playing=null; const taps=[];
@@ -5443,52 +5552,9 @@ async function ccComboFix(r,job,words){
 // The joined video: what plays, from which clip, from and to which second. hold: the last moment of a clip, slowly moving closer.
 // Each gloss clip is left before its second half, where gloss tends to drip, and its last moment is the finished shine.
 const LC_CUTS=[["look",1.4,2.5],["liner",.12,4.85],["color",.12,3.92],["gloss",.12,2.5],["gloss","end",.95,true],["look",.7,4]];
-// A real MP4 for iPhone, Android, TikTok and Instagram: H.264 picture made by the browser's own video encoder, plus a silent AAC track,
-// because some apps refuse a video with no sound track. The recorder built into browsers can't be relied on for this: a Chrome that has no AAC
-// encoder saved WebM instead (Dec 23 2026). Returns null where the browser has no H.264 encoder.
-async function lcMp4(W,H){
-  if(typeof VideoEncoder!=="function"||typeof VideoFrame!=="function")return null;
-  let config=null;
-  for(const codec of ["avc1.4D4028","avc1.640028","avc1.42E028","avc1.42001F"]){const c={codec,width:W,height:H,bitrate:10000000,framerate:30,avc:{format:"avc"}};try{const q=await VideoEncoder.isConfigSupported(c);if(q.supported){config=c;break;}}catch{}}
-  if(!config)return null;
-  const got=[];let avcC=null,broke=null,n=0,last=-1;
-  const enc=new VideoEncoder({output:(k,m)=>{const d=new Uint8Array(k.byteLength);k.copyTo(d);const c=m?.decoderConfig?.description;if(c&&!avcC)avcC=ArrayBuffer.isView(c)?new Uint8Array(c.buffer,c.byteOffset,c.byteLength).slice():new Uint8Array(c).slice();got.push({d,t:k.timestamp,key:k.type==="key"});},error:e=>{broke=e;}});
-  enc.configure(config);
-  const join=l=>{const o=new Uint8Array(l.reduce((a,x)=>a+x.length,0));let i=0;for(const x of l){o.set(x,i);i+=x.length;}return o;},
-    b=(size,...v)=>{const o=new Uint8Array(v.length*size),d=new DataView(o.buffer);v.forEach((x,i)=>size===4?d.setUint32(i*4,x):size===2?d.setUint16(i*2,x):d.setUint8(i,x));return o;},
-    u4=(...v)=>b(4,...v),u2=(...v)=>b(2,...v),u1=(...v)=>b(1,...v),tx=t=>u1(...[...t].map(c=>c.charCodeAt(0))),
-    box=(t,...p)=>{const x=join(p);return join([u4(x.length+8),tx(t),x]);},full=(t,f,...p)=>box(t,u4(f),...p),M=u4(65536,0,0,0,65536,0,0,0,0x40000000);
-  return {
-    // One picture of the film, at its real moment. A slow phone may skip some; the times stay right.
-    frame(cv,t){if(broke)throw broke;const i=Math.floor(t*30+1e-6);if(i<=last||enc.encodeQueueSize>45)return;last=i;const f=new VideoFrame(cv,{timestamp:Math.round(i*1e6/30)});enc.encode(f,{keyFrame:n%30===0});n++;f.close();},
-    close(){try{if(enc.state!=="closed")enc.close();}catch{}},
-    async finish(total){
-      await enc.flush();enc.close();if(broke)throw broke;
-      if(!avcC||got.length<2||!got[0].key||got.some((x,i)=>i&&x.t<=got[i-1].t))throw Error("mp4");
-      const TS=90000,at=got.map(x=>Math.round((x.t-got[0].t)*TS/1e6)),end=Math.max(Math.round(total*TS),at[at.length-1]+TS/30),dur=at.map((x,i)=>(i+1<at.length?at[i+1]:end)-x);
-      const quiet=u1(0,0xc8,0,0x80,0x23,0x80),AN=Math.ceil(end/TS*44100/1024),mvd=Math.round(end/TS*1000);
-      // Picture and sound in turns of about one second, so it can start playing before it is fully downloaded.
-      const vc=[],ac=[];for(let i=0,a=0;i<got.length;i+=30){const v=got.slice(i,i+30),lastOne=i+30>=got.length,upto=lastOne?AN:Math.min(AN,Math.round(at[i+30]/TS*44100/1024));vc.push(v.map(x=>x.d));ac.push(Math.max(0,upto-a));a=upto;}
-      const runs=l=>{const o=[];l.forEach(x=>{const z=o[o.length-1];if(z&&z[1]===x)z[0]++;else o.push([1,x]);});return o;};
-      const stsc=l=>{const o=[];l.forEach((x,i)=>{if(!o.length||o[o.length-1][1]!==x)o.push([i+1,x,1]);});return full("stsc",0,u4(o.length),u4(...o.flat()));};
-      const make=(vo,ao)=>{
-        const track=(id,d,w,h,vol,mdia)=>box("trak",full("tkhd",3,u4(0,0,id,0,d,0,0),u2(0,0,vol,0),M,u4(w*65536,h*65536)),mdia);
-        const media=(scale,d,kind,name,head,stbl)=>box("mdia",full("mdhd",0,u4(0,0,scale,d),u2(0x55c4,0)),full("hdlr",0,u4(0),tx(kind),u4(0,0,0),tx(name),u1(0)),box("minf",head,box("dinf",full("dref",0,u4(1),full("url ",1))),stbl));
-        const avc1=box("avc1",u4(0),u2(0,1),u4(0,0,0,0),u2(W,H),u4(0x480000,0x480000,0),u2(1),new Uint8Array(32),u2(24,65535),box("avcC",avcC));
-        const vst=runs(dur),vs=box("stbl",full("stsd",0,u4(1),avc1),full("stts",0,u4(vst.length),u4(...vst.flat())),full("stss",0,u4(got.filter(x=>x.key).length),u4(...got.map((x,i)=>x.key?i+1:0).filter(Boolean))),stsc(vc.map(x=>x.length)),full("stsz",0,u4(0,got.length),u4(...got.map(x=>x.d.length))),full("stco",0,u4(vo.length),u4(...vo)));
-        const esds=full("esds",0,u1(3,25,0,2,0,4,17,0x40,0x15,0,0,0),u4(64000,0),u1(5,2,0x12,0x08,6,1,2)),mp4a=box("mp4a",u4(0),u2(0,1),u4(0,0),u2(1,16,0,0),u4(44100*65536),esds);
-        const used=ac.map((x,i)=>[x,ao[i]]).filter(x=>x[0]),as=box("stbl",full("stsd",0,u4(1),mp4a),full("stts",0,u4(1,AN,1024)),stsc(used.map(x=>x[0])),full("stsz",0,u4(quiet.length,AN)),full("stco",0,u4(used.length),u4(...used.map(x=>x[1]))));
-        return box("moov",full("mvhd",0,u4(0,0,1000,mvd,65536),u2(256,0),u4(0,0),M,u4(0,0,0,0,0,0,3)),track(1,mvd,W,H,0,media(TS,end,"vide","Video",full("vmhd",1,u2(0,0,0,0)),vs)),track(2,mvd,0,0,256,media(44100,AN*1024,"soun","Sound",full("smhd",0,u2(0,0)),as)));
-      };
-      const ftyp=box("ftyp",tx("isom"),u4(512),tx("isomiso2avc1mp41")),zero=vc.map(()=>0);let o=ftyp.length+make(zero,zero).length+8;const vo=[],ao=[],body=[];
-      vc.forEach((v,i)=>{vo.push(o);for(const x of v){body.push(x);o+=x.length;}ao.push(o);for(let k=0;k<ac[i];k++)body.push(quiet);o+=ac[i]*quiet.length;});
-      const data=join(body);return new Blob([ftyp,make(vo,ao),u4(data.length+8),tx("mdat"),data],{type:"video/mp4"});
-    }
-  };
-}
 // Joins silent clips in her browser, muted, so no tap is needed. Free, and it can be done again.
 async function lcJoin(clips,say,noMp4){
-  const W=720,H=1280,made=[],fail=t=>new Error(t),film=noMp4?null:await lcMp4(W,H).catch(()=>null);
+  const W=720,H=1280,made=[],fail=t=>new Error(t),film=!noMp4;
   // Only without a video encoder: the browser's recorder, asked for a silent MP4 first. WebM is the last resort, and she is told.
   const mime=film?"":["video/mp4;codecs=avc1.4D401F","video/mp4;codecs=avc1.42E01F","video/mp4;codecs=avc1.42E01E"].find(m=>window.MediaRecorder&&MediaRecorder.isTypeSupported(m))||vdMime();
   if(!film&&!mime)throw fail("This browser can't join videos. Open Dream Cast Studio in Google Chrome on a computer.");
@@ -5504,7 +5570,7 @@ async function lcJoin(clips,say,noMp4){
       await wait(new Promise((ok,no)=>{if(v.readyState>=2)ok();else{v.onloadeddata=ok;v.onerror=()=>no(fail("A clip won't open."));}}));
       const len=Number.isFinite(v.duration)&&v.duration>0?v.duration:4,at=hold?Math.max(0,len-.06):Math.min(from,Math.max(0,len-.5)),dur=hold?to:Math.max(.3,Math.min(to,len-.04)-at);
       await wait(new Promise(ok=>{v.onseeked=ok;v.currentTime=at;}));
-      segs.push({v,start:total,dur,hold});total+=dur;
+      segs.push({v,at,start:total,dur,hold});total+=dur;
     }
     const cv=document.createElement("canvas");cv.width=W;cv.height=H;const ctx=cv.getContext("2d");let now=null;
     const draw=t=>{const g=segs.find(q=>t<q.start+q.dur)||segs[segs.length-1],v=g.v;
@@ -5513,13 +5579,12 @@ async function lcJoin(clips,say,noMp4){
       ctx.drawImage(v,(W-w)/2,(H-h)*.4,w,h);ctx.font="600 20px system-ui,sans-serif";ctx.fillStyle="rgba(255,255,255,.8)";ctx.fillText("AI-generated",22,40);};
     if(document.hidden)throw fail("Keep this page open and in front while it joins.");
     document.addEventListener("visibilitychange",hid);
-    if(film){
-      arm(total*1000+60000);draw(0);say("Joining your clips. Keep this page in front for about "+Math.ceil(total)+" seconds…");const t0=performance.now();
-      wurl=URL.createObjectURL(new Blob(["setInterval(()=>postMessage(0),12);"],{type:"text/javascript"}));clock=new Worker(wurl);let ok=true;
-      await wait(new Promise((done,no)=>{clock.onmessage=()=>{try{const t=(performance.now()-t0)/1000;if(t>=total)return done();draw(t);film.frame(cv,t);}catch(e){ok=false;no(e);}};})).catch(e=>{if(ok)throw e;});
-      const blob=ok&&await wait(film.finish(total)).catch(()=>null);
+    if(!noMp4){
+      arm(total*5000+60000);say("Joining your clips. Keep this page in front for about "+Math.ceil(total)+" seconds…");
+      const frame=(g,z)=>(c)=>{const v=g.v,k=Math.max(W/v.videoWidth,H/v.videoHeight)*z,w=v.videoWidth*k,h=v.videoHeight*k;c.drawImage(v,(W-w)/2,(H-h)*.4,w,h);c.font="600 20px system-ui,sans-serif";c.fillStyle="rgba(255,255,255,.8)";c.fillText("AI-generated",22,40);};
+      const blob=await wait(dcFilm(W,H,segs.map(g=>g.hold?{dur:g.dur,draw:(c,p)=>frame(g,1+.05*p)(c)}:{v:g.v,from:g.at,dur:g.dur,draw:frame(g,1)}),null,wait)).catch(e=>{if(document.hidden||/in front/.test(e?.message||""))throw e;console.log("film",e);return null;});
       if(blob)return {blob,ext:"mp4"};
-      return null; // its encoder gave up: join once more with the recorder
+      return null; // this browser can't: join once more with the recorder
     }
     draw(0);stream=cv.captureStream(30);rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:9000000});const chunks=[];rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data);};
     const stopped=new Promise((ok,no)=>{rec.onstop=ok;rec.onerror=()=>no(fail("Recording failed. Try again, it's free."));});stopped.catch(()=>{});
@@ -5528,7 +5593,7 @@ async function lcJoin(clips,say,noMp4){
     await wait(new Promise(ok=>{clock.onmessage=()=>{const t=(performance.now()-t0)/1000;draw(t);if(t>=total)ok();};}));
     rec.stop();await wait(stopped);if(!chunks.length)throw fail("No video was recorded. Try again, it's free.");
     const type=(rec.mimeType||mime).split(";")[0];return {blob:new Blob(chunks,{type}),ext:type==="video/mp4"?"mp4":"webm"};
-  }finally{clearTimeout(timer);document.removeEventListener("visibilitychange",hid);try{clock?.terminate();if(wurl)URL.revokeObjectURL(wurl);}catch{}try{if(rec&&rec.state!=="inactive")rec.stop();}catch{}stream?.getTracks().forEach(t=>t.stop());film?.close();made.forEach(u=>URL.revokeObjectURL(u));}
+  }finally{clearTimeout(timer);document.removeEventListener("visibilitychange",hid);try{clock?.terminate();if(wurl)URL.revokeObjectURL(wurl);}catch{}try{if(rec&&rec.state!=="inactive")rec.stop();}catch{}stream?.getTracks().forEach(t=>t.stop());made.forEach(u=>URL.revokeObjectURL(u));}
 }
 // Everything is filmed and paid. Joining and saving are free, and can be tried again without filming anything.
 async function lcFinish(r){
@@ -6992,7 +7057,7 @@ function pvSilentMime(){
 // Each still is 2.5 seconds, each paid clip is trimmed to at most 5 seconds.
 // Product-only stills + close-up take 10 of approximately 15 seconds.
 async function pvSilentJoin(photo,urls,words,say){
-  const mime=pvSilentMime();if(!mime)throw Error("This browser cannot export a compatible MP4. Open your saved project in a browser that supports H.264 MP4.");
+  const mime=pvSilentMime();if(!mime&&typeof VideoEncoder!=="function")throw Error("This browser cannot export a compatible MP4. Open your saved project in a browser that supports H.264 MP4.");
   if(!photo||urls.length!==2||urls.some(u=>!u))throw Error("Two saved clips and your original photo are needed.");
   const made=[],videos=[];let stream,rec,timer,interval;const cv=document.createElement("canvas");cv.width=720;cv.height=1280;const ctx=cv.getContext("2d");
   if(!ctx||!cv.captureStream)throw Error("This browser cannot finish the video.");
@@ -7013,6 +7078,12 @@ async function pvSilentJoin(photo,urls,words,say){
     const img=new Image(), ir=ready(img,"load");ir.catch(()=>{});img.src=await loadBlob(photo);await ir;
     for(const url of urls){const v=document.createElement("video");videos.push(v);v.muted=true;v.playsInline=true;v.preload="auto";const vr=ready(v,"loadeddata");vr.catch(()=>{});v.src=await loadBlob(url);await vr;if(!Number.isFinite(v.duration)||v.duration<4.5)throw Error("A saved clip is too short. Your clips have been kept.");}
     if(document.hidden)throw Error("Keep this page open while finishing your video.");
+    // Frame by frame first; the live recorder below is only for browsers that can't.
+    {let left,limit;const gone=new Promise((_,no)=>{left=()=>{if(document.hidden)no(Error("Keep this page open while finishing your video."));};limit=setTimeout(()=>no(Error("Finishing timed out. Your paid clips are saved.")),120000);});gone.catch(()=>{});document.addEventListener("visibilitychange",left);
+      const on=(still,img2,word)=>(c,p)=>{draw(img2,still,p,word);c.drawImage(cv,0,0);};
+      try{say("Joining your reel… keep this page open and in front.");const b=await dcFilm(W,H,[{dur:2.5,draw:on(true,img,words[0])},...videos.map(v=>({v,from:0,dur:Math.min(5,v.duration),draw:on(false,v,"")})),{dur:2.5,draw:on(true,img,words[1])}],null,p=>Promise.race([p,gone]));if(b)return {url:URL.createObjectURL(b),ext:"mp4",phone:true};}
+      catch(e){if(document.hidden||/Keep this page/.test(e?.message||""))throw e;console.log("film",e);videos.forEach(v=>{v.pause();try{v.currentTime=0;v.playbackRate=1;}catch{}});}
+      finally{clearTimeout(limit);document.removeEventListener("visibilitychange",left);}}
     stream=cv.captureStream(30);rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:3000000});const chunks=[];rec.ondataavailable=e=>{if(e.data?.size)chunks.push(e.data);};
     const stopped=new Promise((ok,no)=>{rec.onstop=ok;rec.onerror=()=>no(Error("MP4 recording failed."));});stopped.catch(()=>{});
     const bounded=(promise,ms)=>Promise.race([promise,new Promise((_,no)=>{timer=setTimeout(()=>no(Error("Finishing timed out. Your paid clips are saved.")),ms);})]).finally(()=>clearTimeout(timer));

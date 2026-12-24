@@ -46,15 +46,15 @@ with sync_playwright() as pw:
         p.wait_for_timeout(650)
         click('Cherry lip gloss')
         x.offline=True
-        prepare('Prepare Talk + show · free')
-        p.wait_for_selector('#mkErrBar')
+        prepare('Prepare my product plan · free')
+        p.get_by_text('couldn’t finish your plan. Your idea is saved').wait_for()
         assert x.ev('!ugc.busy && !ugc.plan && ugc.pname==="Cherry lip gloss"')
         assert p.locator('#pvPrepare').is_enabled()
         x.offline=False
         open_host()
+        panel.get_by_text('Something went wrong?',exact=True).click()
         assert panel.get_by_text('Check My creations',exact=True).is_visible()
         choice('I’ll do it myself')
-        p.locator('#mkErrBar button').click()
         prepare('Prepare my product plan · free')
         p.wait_for_selector('#ugcPlan')
         assert p.locator('.pv-price').is_visible()

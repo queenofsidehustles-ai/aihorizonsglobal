@@ -1,7 +1,7 @@
-// Pure simulation of the actual browser join function. Nothing leaves this process.
+// Pure simulation of the older live recorder, still used where a browser can't build the film frame by frame (joining.py tests that way). Nothing leaves this process.
 const fs=require("node:fs"),vm=require("node:vm"),assert=require("node:assert/strict");
 const h=fs.readFileSync(require("node:path").join(__dirname,"../../hq/index.html"),"utf8");
-const code=h.slice(h.indexOf("async function vdJoin("),h.indexOf("function vdStory("));
+const code="async function vdFilm(){return null}\n"+h.slice(h.indexOf("async function vdJoin("),h.indexOf("function vdStory("));
 async function run({requireSound=true,quiet=false,broken=false}={}){
   let currentTime=0,playing=-1,closed=false,next=0;const track={stop(){}};
   const ac={resume:async()=>{},close:async()=>{closed=true;},get currentTime(){return currentTime;},

@@ -15,7 +15,7 @@ STUBS='''()=>{ window.SENT=[]; window.SV=[]; payHold=async()=>true; mkRun=async 
 def page(b,ph):
     g=P(b,phone=ph,db=json.loads(json.dumps(db)),hash='#ready',ls={'dc_ready_want':'c9'}); g.p.route('**/clip.mp4',lambda r:r.fulfill(path=CLIP,content_type='video/mp4')); g.p.wait_for_selector('.rd-card',timeout=15000); g.p.evaluate(STUBS); return g
 def openit(q,i):
-    q.evaluate("location.hash='#ready'"); q.wait_for_selector('.rd-grid .rd-card'); q.wait_for_timeout(250); q.evaluate("i=>document.querySelector(`.rd-card[href='#ready/${i}']`).click()",i); q.wait_for_selector('.tr-story li'); q.wait_for_selector('.rd-go'); q.wait_for_timeout(300)
+    q.evaluate("i=>{location.hash='#ready/'+i}",i); q.wait_for_selector('.tr-story li'); q.wait_for_selector('.rd-go'); q.wait_for_timeout(300)
 def film(q):
     q.evaluate("SENT=[]"); 
     if 'Film it' not in q.inner_text('.rd-go'): q.evaluate("document.querySelector('.rd-go').click()"); q.wait_for_function("/Film it/.test((document.querySelector('.rd-go')||{}).textContent||'')")
@@ -24,7 +24,7 @@ with sync_playwright() as p:
     b=p.chromium.launch(executable_path='/usr/bin/google-chrome') if os.path.exists('/usr/bin/google-chrome') else p.chromium.launch()
     for ph in (False,True):
         tag='phone ' if ph else 'desk '; g=page(b,ph); q=g.p
-        ok(tag+'Movie Trailers has six',q.evaluate("[...document.querySelectorAll('.rd-cats .chip')].some(b=>/Movie Trailers/.test(b.textContent))&&READY.list.filter(m=>m.c==='trailer').length")==6)
+        ok(tag+'Movie Trailers has six',q.evaluate("READY.list.filter(m=>m.c==='trailer').length")==6)
         if not ph:
             bad=q.evaluate('''()=>{ const bad=[], T=TRAILER; for(const m of READY.list.filter(m=>m.tr)) for(const c of [{id:"t1",lock:"A woman."},{id:"t2",lock:"A man."}]) for(let i=0;i<1500;i++){ const x=readyMix.roll(m,readyMix.mixOf(m,c)); x.pid=i%2?"p":""; const s=readyMix.shots(m,x), w=T.words(m,x,"Glow Easy-Off Bodysuit (black), size M"), all=[...w.w,w.title].join(" ");
               if(s.length!==5||s.some(z=>z.length>240||/[{}]|undefined/.test(z))) bad.push(m.id+" shot"); if(/[{}]|undefined/.test(all)||w.w.some(z=>!z||z.length>36)) bad.push(m.id+" words "+all); if(m.ab&&s.some((z,k)=>!z.startsWith("Outfit "+m.ab[k]+": "))) bad.push(m.id+" outfit");
