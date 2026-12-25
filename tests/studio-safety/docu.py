@@ -16,7 +16,7 @@ with sync_playwright() as pw:
         ok(tag+'starts realistic, from my facts', x.ev("sr.ch.look")=='Realistic' and x.ev("sr.ch.place")=='From my facts')
         p.fill('#srIdea', FACTS); W(.2)
         p.locator('.sr-o',has_text='Romance').click(); W(.3)
-        ok(tag+'another genre undoes it', x.ev("JSON.stringify(sr.ch.genre)")=='["Romance"]' and x.ev("sr.ch.support")=='Yes' and x.ev("sr.ch.place")=='Atlanta' and x.ev("srIdeaMax()")==600 and p.locator('#srIdea').count()==0)
+        ok(tag+'another genre undoes it', x.ev("JSON.stringify(sr.ch.genre)")=='["Romance"]' and x.ev("sr.ch.support")=='Yes' and x.ev("sr.ch.place")=='Atlanta' and x.ev("srIdeaMax()")==6000 and p.locator('#srIdea').count()==0)
         p.locator('.sr-pickrow button').first.click(); W(.2)
         p.locator('.sr-o',has_text='Documentary').click(); W(.3)
         p.fill('#srIdea', FACTS); W(.2)

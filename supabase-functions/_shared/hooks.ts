@@ -71,6 +71,27 @@ export const HOOK_SCENES = `HOW THE SCENES GRIP (craft, in the feeling of this s
 - Change the place, the distance or the energy from scene to scene. If two people carry a second story line, cut to them once.
 - The last scene stops one breath before the answer. End on the face, the thing or the half-said line, not on an explanation.`;
 
+// How one scene leads into the next: what people feel, and where we look from. Drama and comedy only.
+export const HOOK_FLOW = `HOW THE SCENES JOIN
+- FEELINGS CARRY OVER. Before each scene, know what every person in it felt when the last one ended, and start from there. Someone who was crying still has wet eyes and an unsteady voice. Someone who was slapped, soaked or out of breath still looks it. Nobody resets between scenes. A feeling changes only because we saw what changed it, or because time clearly passed (say so in place). If they hide it from somebody, show the hiding: a wiped cheek, a smile that comes too fast. The first scene of an episode picks up the feeling the last episode ended on.
+- Put that into picture_prompt as things a camera can see (eyes, mouth, hands, shoulders, clothes), never only as a feeling word, and let film_prompt start from it.
+- WHERE WE LOOK FROM. Start every picture_prompt with "SHOT:" and one of these: wide, medium, over the shoulder, close-up, extreme close-up, detail. Never the same one twice in a row. People watch on a phone, so at least half the scenes are close on a face. Use wide once or twice, so we know where we are. Use detail (a hand, a door, a plate) once at most. In an over the shoulder shot the listener is the soft shoulder in front; in a close-up the listener may be out of the picture, and the speaker looks just past the camera at them.
+- At least one scene is on the person who is LISTENING, taking it in, with no line.
+- In film_prompt give one clear camera move that shows us something new by the end: it moves in close as the line lands, slides from the hands up to the face, or pulls back to show who else heard. Never bring in a face that isn't in the picture.`;
+
+// She can type one sentence or tell the whole story. A whole story is hers: the writer shapes it and never swaps it for another.
+export const STORY_MAX = 6000; // letters, about five or six minutes of talking
+const REWRITE = /^Rewrite this story with one change\b/i, OWN = "HER OWN WORDS:";
+export const toldInFull = (idea?: string | null): boolean => { const t = String(idea || "").trim(); return REWRITE.test(t) ? t.includes(OWN) : t.length > 450; };
+export const HOOK_TOLD = `SHE TOLD YOU THE WHOLE STORY. It is not a seed this time. These rules win over every craft rule in this brief:
+- Keep every person, tie, place and event she gave, in her order, with her beginning and her ending. Who did what to whom never changes.
+- Lines she wrote for somebody to say stay word for word, said by the same person at the same moment. Put the strongest ones in the hooks and endings.
+- Never add a bigger wrong, a new secret, a new twist or a new person that changes what she told you. Use the craft only for how it is told: where it starts, what we see, what is held back, where each episode stops.
+- If what she told is one episode, it is episode 1 and it ends where she ended it. The next episodes grow out of it. If she told more, spread it over the episodes in her order.
+- Fill only the gaps she left, with the smallest thing that fits.
+- "The story" field may be up to 250 words, so her main events are all in it.`;
+export const HOOK_TOLD_SCENES = `SHE TOLD THIS STORY HERSELF (above). If the series, the cast or this episode now says something different, she changed it later: the newer version wins, names too. Otherwise, for the part that belongs to this episode, follow her events in her order and use the lines she wrote word for word, said by the same person. If one of her lines is too long for a scene, let it run over two scenes, or keep its strongest part in her own words. Don't use what belongs to a later episode.`;
+
 // Children's shows: curiosity and care instead of danger.
 export const HOOK_KIDS = `WHAT KEEPS CHILDREN WATCHING: start with the funny or surprising problem already happening. The child wants one simple thing very much. They try, it goes wrong in a funny way, they try again, it goes more wrong, then they notice something small we saw at the beginning and it helps. The children solve it themselves; grown-ups don't fix it. One phrase or little song-like line comes back in every episode so children can say it along. The lesson is shown by what they do, never told as a speech. Every ending is warm and happy, with one small wonder for next time. Nobody is mean for no reason; nothing scary.`;
 
