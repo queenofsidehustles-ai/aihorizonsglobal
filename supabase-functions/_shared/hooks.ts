@@ -2,7 +2,12 @@
 // (inside the studio and in ChatGPT). It is craft, not a style: it works for a romance, a comedy, a thriller, a faith story or a slice of life, anywhere in the world.
 // Her idea, her place and her genre always come first. Nothing here is copied from any show.
 
-export const HOOK_STORY = `WHAT MAKES PEOPLE UNABLE TO STOP WATCHING. People stay for a feeling in the stomach, not for a clever plot. Build on these, in the kind of story and the feeling she picked:
+// Members come from everywhere. The world of the story is only what she picked, never what we guess about her.
+const WORLD = `WHOSE WORLD IT IS: the food, names, music, faith, slang and customs come ONLY from her idea, the place she picked and her own characters. If the place is an American city, it is everyday life there, which is many kinds of people. Never bring in African, Caribbean, Latin, Asian or any other culture she didn't mention, and never guess who she is or where her family is from. If she did pick or mention one, honor it truly and specifically. Characters you make up: different names, looks, ages and skin tones from story to story, whatever truly fits the place.`;
+
+export const HOOK_STORY = `${WORLD}
+
+WHAT MAKES PEOPLE UNABLE TO STOP WATCHING. People stay for a feeling in the stomach, not for a clever plot. Build on these, in the kind of story and the feeling she picked:
 1. ONE LINE THAT GRABS. A friend repeats it in one breath and the other person says "wait, WHAT?" Simple enough for a tired person with the sound off.
 2. A FEELING EVERYBODY HAS LIVED: being chosen second, loving the wrong person, being lied to by someone you'd die for, a parent who loved the other child more, envy of a friend, shame about where you come from, wanting to go home, wanting to be seen. Pick ONE and press on it in every episode.
 3. IT HAPPENS BETWEEN PEOPLE WHO LOVE EACH OTHER. The one who hurts them sits at the same table. The person in the way has a face, a good reason, and is winning.
@@ -87,7 +92,9 @@ export const HOOK_EDITOR = `YOU ARE NOW THE STORY EDITOR. Somebody else wrote th
 // Comedy runs on a different engine than drama, so it has its own rules, its own second reader and its own plan.
 export const isFunny = (choices?: Record<string, unknown> | null): boolean => { const l = (v: unknown) => (Array.isArray(v) ? v : [v]).map(String); const feel = l(choices?.feel); return l(choices?.genre).includes("Comedy") || (feel.includes("Funny") && feel.every((f) => /^(Funny|Lighthearted|Real and relatable)$/.test(f))); };
 
-export const HOOK_COMEDY = `WHAT MAKES PEOPLE LAUGH AND SEND IT TO A FRIEND. This is a COMEDY. Nobody is broken-hearted in it. People laugh because they recognise somebody.
+export const HOOK_COMEDY = `${WORLD}
+
+WHAT MAKES PEOPLE LAUGH AND SEND IT TO A FRIEND. This is a COMEDY. Nobody is broken-hearted in it. People laugh because they recognise somebody.
 1. ONE PERSON WHO IS WRONG ABOUT THEMSELVES, and very sure. The cheapest man alive who thinks he's generous. The aunt who "never gets involved". Everybody sees it but them. This one habit causes every problem in the series.
 2. ONE SMALL, SILLY, HUMAN START: a proud lie, a brag, a thing they were too embarrassed to correct, a shortcut. The size of a pebble. It can be said in one line and you already smile, because you can see the trouble coming.
 3. IT GROWS BECAUSE THEY WON'T JUST SAY IT. One honest sentence would end it at any moment. Instead they do something worse to protect it. Each step makes sense to them and looks crazy to us. Three steps: awkward, then ridiculous, then in front of everybody, with the one person who must never find out.
@@ -95,7 +102,7 @@ export const HOOK_COMEDY = `WHAT MAKES PEOPLE LAUGH AND SEND IT TO A FRIEND. Thi
 5. THE CALM ONE: somebody who sees everything, says very little, and enjoys it.
 6. EVERYBODY WANTS SOMETHING SMALL AND WANTS IT VERY MUCH, and it crashes into the lie at the worst moment.
 7. SEE IT, DON'T EXPLAIN IT. The laugh is in what they do, hide, carry, wear, eat or can't get out of. It must work with the sound off. Nobody says something is funny, nobody makes a joke on purpose, no puns, no speeches, no lesson.
-8. EXACT IS FUNNY. Not "a big dish": "forty plates of jollof she has never cooked in her life".
+8. EXACT IS FUNNY. Give the number, the brand of thing, the exact place. Not "a lot of" anything. Make up your own details.
 9. THE LAUGH IS ON PRIDE, never on how somebody looks, speaks, prays, where they're from, how much money they have or a disability. We like these people.
 10. IT COMES BACK. One thing from episode 1 returns in each episode, bigger, and pays off at the end.
 Her idea, her place and her people always come first. If her idea is one plain sentence, keep every fact and bring the silly human start yourself. No villains, business rivals, stolen credit, betrayal, contracts or big hurt feelings. A parent is at least 20 years older than their child. All adults.

@@ -3396,15 +3396,18 @@ function srDrawPics(box){
   const d=el("div"); d.append(el("div","sr-k","SCENE "+s.n+" OF "+all), el("div","sr-q",s.place||"")); srLine(d, s); const pn=url&&pcNote(x, e.n, s); if(pn) d.append(pn); const jn=srJobNote(x, e, s); if(jn) d.append(jn);
   const r=el("div","sr-row"); r.style.marginTop="12px"; if(url && !busy){ const again=srMakeHereBtn(x, e.n, s, url); again.firstChild.textContent="↻ Make a new one · "+eng.cents+"¢"; r.append(again); } if(!busy) r.append(srBtn("✏️ Change this scene","line sm",()=>srEditScene(x, e.n, s, d))); d.append(r);
   { const m=el("details","sr-more"); m.append(el("summary",null,"More options for this scene"), srSceneCard(x, e, s, true, false, true)); d.append(m); } c.append(d); box.append(c); if(sr.editN===s.n){ sr.editN=null; srEditScene(x, e.n, s, d); }
+  // The picture quality is her choice, so it sits in plain sight: open before the first picture, one tap away after it.
+  if(!srRun && all){ const q=el("details","sr-card"); q.id="srQuality"; q.style.marginTop="12px"; q.open=!made.length||!!sr.qOpen; q.append(Object.assign(el("summary","sr-q",made.length?"🎨 Not the quality you like? Now: "+eng.name:"🎨 Pick your picture quality"),{style:"cursor:pointer"}), srEngCard(x, todo)); q.ontoggle=()=>{ sr.qOpen=q.open; }; box.append(q); }
   box.append(srStrip(s));
-  { const m=srMore("More options for this episode"); m.append(srEngCard(x, todo)); srSetsCard(m, x); const r=el("div","sr-row"); r.style.marginTop="12px"; r.append(srBtn("+ Add a scene","line sm",()=>srAddScene(x, e.n)), srBtn("↻ Plan this episode again","line sm",()=>srRedoBoard(x, e.n)), srBtn("See every tool on one page","line sm",()=>srGo("board"))); m.append(r); box.append(m); }
+  { const m=srMore("More options for this episode"); srSetsCard(m, x); const r=el("div","sr-row"); r.style.marginTop="12px"; r.append(srBtn("+ Add a scene","line sm",()=>srAddScene(x, e.n)), srBtn("↻ Plan this episode again","line sm",()=>srRedoBoard(x, e.n)), srBtn("See every tool on one page","line sm",()=>srGo("board"))); m.append(r); box.append(m); }
   if(ready) srFoot(box, srBtn("Next: Film it", null, ()=>srGo("film")));
   else if(!made.length && todo.length){ const one=srMakeHereBtn(x, e.n, todo[0], null), f=srFoot(box, one); one.style.cssText="display:grid;gap:4px;text-align:center"; one.firstChild.className="sr-btn"; one.firstChild.textContent="Make scene "+todo[0].n+"'s picture · "+eng.cents+"¢"; f.id="srNext"; if(todo.length>1){ const skip=srBtn("Skip the check: make all "+todo.length,"line", ()=>srMakeAll(x, e, todo, skip)); skip.style.cssText="min-height:44px;margin-top:6px;font-size:14px"; f.append(skip); } }
   else if(todo.length){ const go=srBtn("Yes! Make the other "+todo.length+" · "+engMoney(eng.cents*todo.length), null, ()=>srMakeAll(x, e, todo, go)); srFoot(box, go).id="srNext"; }
   srWatch();
 }
-function srEngCard(x, todo){ const ec=el("div"); ec.append(el("div","sr-q","🎨 Picture engine: "+ENG[srEngine(x)].name), Object.assign(el("p","sr-hint","Use the one you built your characters with, so everyone keeps the same look. Paid to kie.ai, never to us."),{style:"margin-top:4px"})); const n=todo.length||sr.scenes.length;
-  ec.append(engPick(srEngine(x), n, n+(n>1?" scenes":" scene"), async k=>{ await srSetEngine(x,k); })); return ec; }
+function srEngCard(x, todo){ const ec=el("div"), n=todo.length||1; ec.style.marginTop="8px";
+  ec.append(engPick(srEngine(x), n, n+(n>1?" pictures":" picture"), async k=>{ await srSetEngine(x,k); sr.qOpen=true; if(!srRun){ const y=window.scrollY; srDraw(); window.scrollTo(0,y); } }), Object.assign(el("p","sr-hint","Your choice is used for the next pictures you make in this series. Pictures you already have stay the same until you tap Make a new one."),{style:"margin-top:8px"}));
+  return ec; }
 // No scenes yet: plan them (the same card on both pages).
 function srNoBoard(box, x, e){
   const say=`Storyboard episode ${e.n} of ${x.title}`;
