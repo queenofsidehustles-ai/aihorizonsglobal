@@ -1364,7 +1364,7 @@ async function studioWrite(req: Request): Promise<Response> {
   let args = r.args as Record<string, unknown>, cost = r.credits ?? null;
   if (!kids && !docu) {
     const e = await askKie(a.key, { prompt: `${WRITER}\n\n${HOOK_EDITOR}\n\nTHE BRIEF THE STORY WAS WRITTEN FROM:\n${brief}\n\nTHE DRAFT:\n${JSON.stringify(args)}\n\nFix the draft and save the whole finished series with the tool.`,
-      tool: { name: spec.name, description: spec.description, parameters: editForm(spec.inputSchema) }, ms: Math.max(0, 135000 - (Date.now() - t0)), effort: "low" });
+      tool: { name: spec.name, description: spec.description, parameters: editForm(spec.inputSchema) }, ms: Math.max(0, 135000 - (Date.now() - t0)), effort: "medium" });
     if (e.ok) { if (cost != null && e.credits != null) cost += e.credits; const x = e.args as Record<string, unknown> | null, n = (v: unknown) => Array.isArray(v) ? v.length : 0;
       if (x && x.title && x.logline && x.story && n(x.cast) >= n(args.cast) - 1 && n(x.cast) > 0 && n(x.episodes) === n(args.episodes)) args = x; }
   }

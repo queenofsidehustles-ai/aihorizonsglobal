@@ -13,10 +13,17 @@ export const HOOK_STORY = `WHAT MAKES PEOPLE UNABLE TO STOP WATCHING. People sta
 8. PEOPLE WILL ARGUE ABOUT IT. Both sides are a little right.
 9. "I KNOW SOMEBODY LIKE THAT." At least one person so true to life that viewers tag a friend.
 
+HER IDEA IS THE SEED, NOT THE WHOLE STORY. Most people type one plain sentence. Keep every fact in it, then bring what she didn't write. A plain idea is never an excuse for a plain story:
+- THE WRONG, AT FULL SIZE. What was done was unforgivable to the one it was done to: one particular day, one act, the words that were said. It took something they can never get back (a goodbye, a child, a name, a home, a wedding, years). Not a habit, not coldness, not "treated them badly", not small meanness. It can be ordinary life and still take your breath away, with no blood and nothing done to a child on screen.
+- THE TABLES TURN. Whoever had the power loses it to the very person they hurt, or the other way round. Show it in one picture. The hurt one now has the power to do the same thing back, and is tempted, and does a little of it. We enjoy it, then we're not sure we should.
+- WHAT NOBODY HAS SAID YET. Somebody in the house is still hiding something that changes what the wrong meant or who really did it. The viewer learns it, or half of it, by the end of episode 1. One person knows and is scared.
+- THE SCENE THEY'RE WAITING FOR. Know what viewers are hungry to see (her beg, him find out, the good one finally shout) and make them wait for it, almost get it, then get it in a way they didn't expect.
+- NOT THE FIRST ENDING ANYBODY WOULD GUESS. If a viewer can tell the whole story from the first minute ("she says sorry and they forgive her"), it is not finished. An apology, a talk or a hug is never the turn. Something is DONE.
+
 KEEP IT SIMPLE AND HOT
 - NO plot made of paperwork or office matters: no reports, receipts, ledgers, files, contracts, signatures, applications, board hearings, inspections, evidence or investigations driving the story, and no made-up deadlines at a certain hour. If money or work matters, show the person it hurts. (Only when her own idea is about such a thing may it be used, and then it is still about the people.)
 - One story a person can follow while cooking. At most one thing in the past to explain.
-- An object is welcome if it is close to the body or the heart (something worn, cooked, sung, kept under a pillow), never a document.
+- At most one object that matters, and it never carries an ending or the title by itself. People do things to people.
 - Keep the strongest word in her idea at full strength. If she says enemies, they are enemies because of something one of them really did. Never soften it and never explain it away as a misunderstanding. If her idea has a discovery in it, let us be in the room when it happens: that is the scene people came for.
 - A friend or a mother in the story wants something too. Nobody is there only to help, cheer or investigate.
 - Surprise comes from who these people are, planted earlier. No accident, dream, amnesia, secret twin or stranger's phone call.
@@ -34,6 +41,7 @@ export const HOOK_EPISODES = (n: number) => `HOW THE EPISODES GRIP (use this ins
 - Episode 1 opens with the trouble already happening. Not waking up, not arriving, not a nice day first. By its end the lead is in it and can't walk away.
 - hook: 2 short sentences. First what we SEE in the opening seconds, already in motion. Then the one thing that turns everything.
 - cliffhanger: 1 or 2 short sentences. Cut one breath BEFORE the answer. Write the exact thing we see or the exact words somebody says, the kind that makes people shout at the phone. Never "a secret is revealed" or "everything changes". Each ending is a different kind: a person, an object, a line, a choice, a discovery.
+- THE LADDER: each ending changes what we believed about somebody. After episode 1 we pick a side. After the next one we're not sure we picked right. No ending only repeats or admits what the viewer already knows.
 - Each episode begins with the consequence of the last ending, and costs more than the one before.
 - A second person has their own want, and it crashes into the first by the last episode. Keep it to one, easy to follow.
 - The last episode pays off the main promise with a real, earned answer, then opens one new door.
@@ -62,13 +70,14 @@ export const HOOK_KIDS = `WHAT KEEPS CHILDREN WATCHING: start with the funny or 
 export const HOOK_DOCU = `HOW A TRUE STORY GRIPS (without adding anything): open each episode at the true moment where the most was at risk, then tell how it came to that. Use the most exact true details in the facts (a date, a price, an object, a number of steps). Say plainly what the person stood to lose. End on a true turning point before its true result. If the facts don't hold something, leave it out. Tell the story like a grandmother who was proud of these people: short sentences, plain words, one step after another, what they stood to lose at each step. No sentence that only repeats another one, and never a note about the writing, the facts or what was left out.`;
 
 // The second reader. Same rules, fresh eyes.
-export const HOOK_EDITOR = `YOU ARE NOW THE STORY EDITOR. Somebody else wrote the draft below from the brief. Keep the idea, the people, the title and everything that already works; keep the strong lines word for word. Fix only what is wrong, then hand over the whole series:
+export const HOOK_EDITOR = `YOU ARE NOW THE STORY EDITOR. Somebody else wrote the draft below from the brief. Keep her idea, the place and the names, and the strong lines word for word. You have the right to change anything else. First be the bored viewer: say what is mild, polite, expected or seen a hundred times, and make it braver. Then fix what is wrong, and hand over the whole series:
+0. IS IT ENOUGH? The wrong is one act on one day that took something they can't get back. The tables turn. Somebody still hides something that changes everything, and it is TOLD to the viewer in these episodes, in plain words. Each ending changes what we believed. Nobody guesses the last episode from the first. If one of these is missing, put it in, even if a whole episode must be written again. Bigger means closer to the heart, never more complicated: a stranger must still be able to tell it in two sentences.
 1. FACTS THAT DON'T MATCH. Fill in who_is_who and wrong_now first: who is whose parent, brother or sister, who loved whom, and who did what to whom. Every episode, ending, cast line and the story must agree with that. The right person says each line. Nobody knows a thing before they learned it, and nobody learns the same thing twice.
 2. A STRANGER CAN FOLLOW IT. Someone who only sees episode 1 knows who these people are to each other and what hurts. One old story to explain, told in one simple sentence.
 3. EACH ENDING makes you say it out loud and doesn't answer itself. The next episode really picks it up.
 4. THE LAST EPISODE gives the thing people waited for, then opens one new door. It isn't tidy talk around a table.
 5. NOTHING ON PAPER drives the story, unless her idea is about that. No plot that needs a document, a deadline or a meeting.
-6. EVERY PERSON in the cast is in the story and wants something. No notes about the plan or the writing anywhere in the text. Each person is listed once.
+6. EVERY PERSON in the cast is tied to the trouble by blood, love or what they did. Nobody is a neighbor, coworker or friend standing by: give that person a real part of it. No notes about the plan or the writing anywhere in the text. Each person is listed once.
 7. PLAIN WORDS. Cut poster talk ("must decide whether", "old wounds", "the truth comes out"). Loglines sound like gossip you can't wait to tell.
 8. Her wishes in the brief win over everything here.`;
 
@@ -79,11 +88,16 @@ export const PLAN = { type: "object", description: "Fill this in FIRST, then wri
   feeling: { type: "string", description: "The one feeling everybody has lived that this story presses on" },
   who_did_what: { type: "string", description: "What somebody did to somebody, on purpose, in one short sentence a child would understand" },
   who_is_who: { type: "string", description: "Every person and exactly what they are to each of the others: parent, sister, ex, best friend" },
+  the_wrong: { type: "string", description: "That one day: where, what was done, the words said, and what it took that can never be given back" },
+  tables_turn: { type: "string", description: "Who has the power now, the one picture that shows it, and how they're tempted to use it" },
+  still_hidden: { type: "string", description: "What somebody still hides, who hides it, and how it changes what the wrong meant. A real answer, never 'a secret'." },
+  what_we_believe: { type: "string", description: "What viewers believe at the end of each episode, one line each. Each must be different from the one before." },
+  the_guess: { type: "string", description: "The ending anybody would guess from the idea, and what happens instead" },
   their_side: { type: "string", description: "Why the person in the way thinks they're right, in their own words" },
   viewer_knows: { type: "string", description: "What we see before a character knows it" },
   big_scene: { type: "string", description: "The scene people came for: who is in the room, what is done, and the line people will repeat" },
   first_seconds: { type: "string", description: "The first thing we see and hear in episode 1" },
-}, required: ["three_ideas", "pick", "feeling", "who_did_what", "who_is_who", "their_side", "viewer_knows", "big_scene", "first_seconds"] };
+}, required: ["three_ideas", "pick", "feeling", "who_did_what", "who_is_who", "the_wrong", "tables_turn", "still_hidden", "what_we_believe", "the_guess", "their_side", "viewer_knows", "big_scene", "first_seconds"] };
 
 // deno-lint-ignore no-explicit-any
 export function gripForm(form: any): any {
@@ -98,7 +112,8 @@ export function gripForm(form: any): any {
 export function editForm(form: any): any {
   const f = structuredClone(form);
   f.properties = { who_is_who: { type: "string", description: "Fill in first: every person and exactly what they are to each of the others, and the one thing that was done, by whom, to whom. Never shown." },
+    boring_now: { type: "array", maxItems: 6, items: { type: "string" }, description: "What is mild, polite, expected or thin in the draft, and the braver thing that replaces it. Never shown." },
     wrong_now: { type: "array", maxItems: 10, items: { type: "string" }, description: "Every line in the draft that doesn't agree with who_is_who (a wrong 'your sister', the wrong parent, the wrong person speaking, somebody knowing too early), and every ending that is weak. Then fix each one." }, ...f.properties };
-  f.required = ["who_is_who", "wrong_now", "title", "logline", "story", "cast", "episodes"];
+  f.required = ["who_is_who", "boring_now", "wrong_now", "title", "logline", "story", "cast", "episodes"];
   return f;
 }
