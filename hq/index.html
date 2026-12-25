@@ -4421,7 +4421,7 @@ const MK_MOVE_GROUPS={
 const MK_MOVES=Object.values(MK_MOVE_GROUPS).flat();
 const MK_LINE_GROUPS={
  "Hooks":["Okay, wait. You need to see this.","Be honest, would you wear this?","I almost didn't post this.","Nobody talks about this enough.","POV: you finally treat yourself.","Stop scrolling for a second.","This is your sign.","Let me show you something."],
- "Reviews":["Okay, this changed my whole routine.","Okay, this one is my favorite.","I've been using this for a week.","Here's my honest review.","Worth every penny.","I'm actually obsessed.","Would I buy it again? Yes."],
+ "Product details":["Let's take a closer look.","Here's how it works.","Look at the details.","Here's what's included.","Check the product details before you decide.","Here's what to look for.","Would this fit your routine?"],
  "Outfits":["Okay, so this is today's outfit.","There's something about a dress that makes you feel expensive.","The fit, the colour… I'm obsessed.","Brunch or date night? You tell me."],
  "Travel":["Welcome to my dream trip.","Okay, this view is unreal.","Pack your bags, we're going.","I could get used to this.","Good morning from paradise."],
  "Everyday":["Hey you guys, good morning!","Saturday mornings are mine.","Ready to go have some fun!","Wait for it…","Soft life, every day.","Grateful for today."],
@@ -4470,6 +4470,24 @@ function mkRiskNote(t){ const r=mkMotionRisk(t); if(!r) return null;
   const n=el("div","tiny"); n.style.cssText="margin:8px 0 2px;padding:8px 10px;border-radius:10px;background:#fff4e0;border:1px solid #f0c27a;color:#6b4300";
   n.append(el("b",null,"⚠️ Heads up: this may change her face. "), "It asks for "+r+". Big moves make the video maker redraw her. For the safest face, keep it to one or two small moves (a smile, a small half-turn, a sip, a hand on the outfit), or use Tap & Go.");
   return n; }
+// Estimate a relaxed reading pace, not a guarantee of the video model's audio.
+// Keep existing engine lengths. Never shorten a member's actual words.
+function mkSpeechPlan(line, choices){
+  const t=String(line||"").trim(), words=t?t.split(/\s+/u).length:0;
+  const seconds=words?Math.ceil(Math.max(words/2.3,Array.from(t).length/15)+0.75):0;
+  return {words,seconds,recommended:words?(choices.find(n=>n>=seconds)||null):null};
+}
+function mkSpeechPrompt(line, kind, voice=""){
+  const t=String(line||"").trim(); if(!t) return "";
+  const style=voice?" Voice style: "+voice+".":"";
+  if(kind==="Voice-over") return "One voice-over only, exact words once: \u201C"+t+"\u201D."+style+" Speak naturally near the start. After the line ends, only natural room sound; no repeats, ad-libs or extra voices. Keep the character's lips still throughout.";
+  return "The person looks at the camera and says \u201C"+t+"\u201D exactly once."+style+" Speak naturally near the start, with precise lip-sync. After the line ends, mouth relaxed and quiet; no repeats, ad-libs or extra voices. Only natural room sound.";
+}
+function mkSpokenMotion(line, kind, voice, actions){
+  const speech=mkSpeechPrompt(line,kind,voice), rest=String(actions||"").trim();
+  // Speech comes first so a long action cannot cut off the line or quiet-tail instruction.
+  return speech?(speech+(rest?" Visual action only: "+rest:"")).slice(0,600):rest.slice(0,600);
+}
 function mkMoveBox(x, opt){
   const d=el("details","mv"); d.style.marginTop="4px"; d.append(el("summary","tiny",(x.video_path?"🎬 Make another clip":"🎬 Make it move")+" · "+MK_MOVE_RANGE));
   d.addEventListener("toggle",()=>{ const f=d.closest("figure"); if(f){ f.style.gridColumn = d.open ? "1 / -1" : ""; f.style.maxWidth = d.open ? "420px" : ""; } });
@@ -4482,7 +4500,7 @@ function mkMoveBox(x, opt){
     [...first.filter(g=>groups[g]), ...Object.keys(groups).filter(g=>!first.includes(g))].forEach(g=>{ const og=document.createElement("optgroup"); og.label=g; groups[g].forEach(t=>{ const o=el("option",null,t); o.value=t; og.append(o); }); sl.append(og); });
     const ot=el("option",null,tail); ot.value=tail; sl.append(ot); sl.value=keep; };
   if(!prod && !isAsmr){ regroup(act, MK_MOVE_GROUPS, fit, "✏️ Type my own…"); act.value=MK_MOVE_GROUPS[fit[0]]?MK_MOVE_GROUPS[fit[0]][0]:MK_MOVES[0]; }
-  if(!prod) regroup(line, MK_LINE_GROUPS, fit.includes("Product")?["Hooks","Reviews"]:fit.includes("Car")||fit.includes("Arriving")?["Travel","Hooks"]:["Hooks","Outfits"], "✏️ Type my own line…");
+  if(!prod) regroup(line, MK_LINE_GROUPS, fit.includes("Product")?["Hooks","Product details"]:fit.includes("Car")||fit.includes("Arriving")?["Travel","Hooks"]:["Hooks","Outfits"], "✏️ Type my own line…");
   const [sw,snd]=pick("Background sound (with sound only)",["Natural",...MK_ASMR.map(z=>"🎧 ASMR · "+z[0])]); if(isAsmr) snd.value="🎧 ASMR · "+MK_ASMR[0][0];
   const asmr=()=>{ const z=MK_ASMR.find(q=>"🎧 ASMR · "+q[0]===snd.value); return z?z[1]:""; };
   const box=ph=>{ const i=el("input"); i.type="text"; i.placeholder=ph; i.hidden=true; i.style.cssText="width:100%;margin:4px 0 2px;font-size:13px"; return i; };
@@ -4490,15 +4508,21 @@ function mkMoveBox(x, opt){
   aw.append(actIn); lw.append(inp);
   let qRisk=null; const qWarn=()=>{ if(qRisk) qRisk.remove(); const t=act.value.startsWith("✏️")?actIn.value:act.value; qRisk=mkRiskNote(t); if(qRisk) aw.append(qRisk); };
   act.onchange=()=>{ actIn.hidden=!act.value.startsWith("✏️"); if(!actIn.hidden) actIn.focus(); qWarn(); if(/\b\d+-8s\b/.test(act.value) && typeof len!=="undefined"){ len.value="8"; len.dispatchEvent(new Event("change")); } }; actIn.oninput=qWarn; // fashion moves are timed for 8 seconds
-  line.onchange=()=>{ inp.hidden=!line.value.startsWith("✏️"); if(!inp.hidden) inp.focus(); };
-  const motion=()=>{ const own=inp.value.trim(), ln=line.value.startsWith("✏️")?own:line.value, a=act.value.startsWith("✏️")?actIn.value.trim():act.value;
-    if(ln) return `The person looks at the camera and says "${ln.replace(/"/g,"'")}" in the first seconds${a?", then "+a.charAt(0).toLowerCase()+a.slice(1):""}.`;
-    return a; };
+  const lineText=()=>line.value.startsWith("✏️")?inp.value.trim():line.value.trim();
+  line.onchange=()=>{ inp.hidden=!line.value.startsWith("✏️"); if(!inp.hidden) inp.focus(); quickSpeechLength(); };
+  inp.onchange=()=>quickSpeechLength();
+  const motion=()=>{ const a=act.value.startsWith("✏️")?actIn.value.trim():act.value;
+    return mkSpokenMotion(lineText(),"Talking to camera","",a); };
   const [nw,len]=pick("How long",["5","8","10","15"]); [...len.options].forEach(o=>o.textContent=o.value+" seconds"); len.value="5";
+  function quickSpeechLength(){ const p=mkSpeechPlan(lineText(),[5,8,10,15]); if(p.recommended){ len.value=String(p.recommended); len.dispatchEvent(new Event("change")); } }
   const cents=n=>Math.round(n*4.1); // what kie.ai charged in our tests: about 8.2 credits a second, with or without sound
   const say=el("span","tiny");
   const go=(engine,label)=>{ const b=el("button","btn"+(engine==="veo"?" ghost":""),label); b.type="button"; b.style.cssText="padding:4px 8px;font-size:12px;margin:0 4px 4px 0";
-    b.onclick=async()=>{ d.querySelectorAll("button").forEach(z=>z.disabled=true);
+    b.onclick=async()=>{ const ln=lineText(), seconds=engine==="veo"?8:Number(len.value), plan=mkSpeechPlan(ln,[seconds]);
+      if(line.value.startsWith("✏️")&&!ln){ say.textContent="Write the line or choose (none)."; return; }
+      if(ln&&!plan.recommended){ say.textContent="This line is too long for "+seconds+" seconds. Shorten it or choose a longer clip."; return; }
+      if(ln&&fit.includes("Product")){ const problem=productClaimProblem(ln); if(problem){ say.textContent=problem; return; } }
+      d.querySelectorAll("button").forEach(z=>z.disabled=true);
       if(engine==="lite" && asmr()){ say.textContent="ASMR needs With sound. Tap one of those, or set Background sound to Natural."; d.querySelectorAll("button").forEach(z=>z.disabled=false); return; }
       if(engine==="lite" && line.value){ say.textContent="A spoken line needs With sound. Tap one of those, or set What they say to (none)."; d.querySelectorAll("button").forEach(z=>z.disabled=false); return; }
       const r=await mkRun({ mode:"move", shoot_id:x.id, engine, motion:motion(), asmr:asmr(), seconds: engine==="veo"?8:Number(len.value) }, t=>{ say.textContent=t||""; });
@@ -4535,7 +4559,7 @@ const MK_DIRECT={
  audio:[["Natural sounds","natural sounds of the place, no music"],["Talking to camera","she talks to the camera, lips in sync"],["Voice-over","a voice-over in her voice while her lips don't move"],["No audio","silent, so I can add a trending sound later"]],
  voices:["Warm and confident","Bubbly and playful","Soft and calm","Deep and sultry","British accent","American accent","Ghanaian accent","Nigerian accent","South African accent","Caribbean accent"],
  lines:{ "Fashion showcase":["Okay, so this is today's outfit.","There's something about a dress that makes you feel expensive.","Be honest, would you wear this to brunch or save it for date night?","The fit, the colour, the way it hugs my waist… obsessed."],
-  "TikTok Shop promo":["Okay, wait. You need to see this.","I've been using this for a week, here's my honest take.","This is the one thing I'd buy again.","The link is in my bio, trust me."],
+  "TikTok Shop promo":["Okay, wait. You need to see this.","Let's take a closer look at the details.","Here's how it works.","Check the product details before you decide."],
   "Get ready with me":["Get ready with me for tonight.","Okay, the final touch.","Five minutes, and I'm out the door.","Earrings make the outfit, period."],
   "Lifestyle vlog":["Slow mornings like this are my favourite.","Come spend the day with me.","Soft life, every day.","Grateful for today."],
   "Cinematic campaign":["Some moments you just want to keep.","This is how it feels.","Effortless.","Made for this."],
@@ -4543,7 +4567,7 @@ const MK_DIRECT={
   "Travel moment":["Okay, this view is unreal.","Welcome to my dream trip.","I could get used to this.","Good morning from paradise."] } };
 function mkDirect(x, opt, buttons){
   const w=el("div","mk-dir"); w.style.cssText="border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin:6px 0";
-  const st={ goal:null, plays:"", secs:10, audio:"Natural sounds", line:"", voice:"" };
+  const st={ goal:null, plays:"", secs:10, durationPicked:false, audio:"Natural sounds", line:"", voice:"" };
   const draw=()=>{ w.innerHTML=""; const h=(t)=>{ const b=el("b",null,t); b.style.cssText="display:block;font-size:13px;margin:8px 0 4px"; w.append(b); };
     const chips=(list,cur,on)=>{ const c=el("div","chips sb-chips"); list.forEach(v=>{ const b=el("button","chip",v); b.type="button"; b.style.fontSize="12px"; b.setAttribute("aria-pressed",String(v===cur)); b.onclick=()=>{ on(v); draw(); }; c.append(b); }); w.append(c); return c; };
     w.append(el("div","tag","🎬 Direct your video"));
@@ -4551,27 +4575,31 @@ function mkDirect(x, opt, buttons){
     if(!st.goal){ return; }
     h("2. How does it play out?"); chips(MK_DIRECT.goals[st.goal], st.plays, v=>{ st.plays=v; });
     const own=el("input"); own.type="text"; own.placeholder="✏️ Or describe what she does"; own.maxLength=240; own.style.cssText="width:100%;font-size:13px;margin-top:4px"; own.value=MK_DIRECT.goals[st.goal].includes(st.plays)?"":st.plays; own.onchange=()=>{ st.plays=own.value.trim(); draw(); }; w.append(own);
-    h("3. How long?"); const lenL=n=>n+" seconds · about "+Math.round(n*4.1)+"¢"; chips([5,10,15].map(lenL), lenL(st.secs), v=>{ st.secs=parseInt(v); });
+    const talks=st.audio==="Talking to camera"||st.audio==="Voice-over", speech=mkSpeechPlan(talks?st.line:"",[5,10,15]);
+    if(talks&&speech.recommended&&!st.durationPicked) st.secs=speech.recommended;
+    h("3. How long?"); const lenL=n=>n+" seconds · about "+Math.round(n*4.1)+"¢"; chips([5,10,15].map(lenL), lenL(st.secs), v=>{ st.secs=parseInt(v); st.durationPicked=true; });
     h("4. Audio"); chips(MK_DIRECT.audio.map(a=>a[0]), st.audio, v=>{ st.audio=v; });
-    const talks=st.audio==="Talking to camera"||st.audio==="Voice-over";
     if(talks){ h("5. What does she say?"); chips(MK_DIRECT.lines[st.goal], st.line, v=>{ st.line=v; });
       const li=el("input"); li.type="text"; li.placeholder="✏️ Or write her own line"; li.maxLength=200; li.style.cssText="width:100%;font-size:13px;margin-top:4px"; li.value=MK_DIRECT.lines[st.goal].includes(st.line)?"":st.line; li.onchange=()=>{ st.line=li.value.trim(); draw(); }; w.append(li);
+      if(st.line){ const hint=!speech.recommended?"This line is too long for 15 seconds. Shorten it.":speech.seconds>st.secs?"Choose at least "+speech.recommended+" seconds, or shorten the line.":speech.recommended<st.secs?"A "+speech.recommended+"-second clip should fit and cost less.":"This line should fit in "+st.secs+" seconds.";
+        w.append(el("p","tiny",hint+" She says it once, then stays quiet.")); }
       h("6. Her voice"); chips(MK_DIRECT.voices, st.voice, v=>{ st.voice=st.voice===v?"":v; }); }
     if(!st.plays){ w.append(el("p","tiny","Pick how it plays out to see your shot card.")); return; }
     // The director's shot card: the beats spread over the length.
     const mine=!MK_DIRECT.goals[st.goal].includes(st.plays);
     const beats=(mine ? [st.plays] : st.plays.split(/,\s*(?:then\s+)?|\s+then\s+/i)).map(b=>b.trim().replace(/\s+(and|so|then|but)[.!?]*$/i,"").replace(/[.!?]+$/,"")).filter(Boolean).slice(0,4); const n=Math.max(beats.length,1), step=st.secs/n;
-    const timing=beats.map((b,i)=>Math.round(i*step)+"–"+Math.round((i+1)*step)+"s: "+b.replace(/^./,c=>c.toUpperCase())+(i===0&&talks&&st.line?" while she says her line":""));
+    const timing=beats.map((b,i)=>Math.round(i*step)+"–"+Math.round((i+1)*step)+"s: "+b.replace(/^./,c=>c.toUpperCase()));
     const card=el("div","sb-card"); card.style.marginTop="10px"; const row=(k,v)=>{ const r=el("div","sb-line"); r.append(el("b",null,k)); r.append(el("span","tiny",v)); card.append(r); };
-    row("GOAL",st.goal); row("ACTION",st.plays); row("CAMERA","Vertical 9:16, steady, following her"); row("AUDIO",st.audio+(st.voice?" · "+st.voice+" voice":"")); if(talks&&st.line) row("LINE","\u201C"+st.line+"\u201D"); row("LENGTH",st.secs+" seconds · about "+Math.round(st.secs*4.1)+"¢"); row("TIMING",timing.join(" · "));
+    row("GOAL",st.goal); row("ACTION",st.plays); row("CAMERA",st.audio==="Talking to camera"?"Vertical 9:16, steady, same framing":"Vertical 9:16, steady, following her"); row("AUDIO",st.audio+(talks&&st.voice?" · "+st.voice+" voice":"")); if(talks&&st.line) row("LINE","\u201C"+st.line+"\u201D · once, then quiet"); row("LENGTH",st.secs+" seconds · about "+Math.round(st.secs*4.1)+"¢"); row("TIMING",timing.join(" · "));
     w.append(el("b",null,"Director's shot card"), card); const risk=mkRiskNote(st.plays); if(risk) w.append(risk);
     const say=el("span","tiny"); const ok=el("button","btn","✓ Approve and make it · about "+Math.round(st.secs*4.1)+"¢"); ok.type="button"; ok.style.marginTop="8px";
     ok.onclick=async()=>{ if(talks && !st.line){ toast("Pick or write her line (step 5)."); return; }
-      const voice=st.voice?` Her voice: ${st.voice}.`:"", said=st.line.replace(/"/g,"'").replace(/[.!?…]+$/,"")+(/[?!]$/.test(st.line)?st.line.slice(-1):".");
-      const speak=st.audio==="Talking to camera"&&st.line?` She looks at the camera and says "${said}"${voice}`:st.audio==="Voice-over"&&st.line?` A voice-over in her voice says "${said}" while her lips stay closed.${voice}`:"";
+      if(talks&&(!speech.recommended||speech.seconds>st.secs)){ toast("Choose a longer clip or shorten her line."); return; }
+      if(talks&&(st.goal==="TikTok Shop promo"||mkFitGroups(x).includes("Product"))){ const problem=productClaimProblem(st.line); if(problem){ toast(problem); return; } }
       const sheSays=b=>/^(she|he|they|the (person|woman|man|character))\b/i.test(b) ? b : "she "+b.charAt(0).toLowerCase()+b.slice(1);
-      const beatsSay=mine ? [`Over ${st.secs} seconds: ${sheSays(beats[0]||st.plays)}${talks&&st.line?", and she says her line":""}`] : beats.map((b,i)=>Math.round(i*step)+"–"+Math.round((i+1)*step)+"s: "+sheSays(b)+(i===0&&talks&&st.line?" while she says her line":""));
-      const motion=(`${beatsSay.join(". ")}.${speak}`).slice(0,600), engine=st.audio==="No audio"?"lite":"seedance_sound";
+      const actions=mine?"Over "+st.secs+" seconds: "+sheSays(beats[0]||st.plays):beats.map((b,i)=>Math.round(i*step)+"–"+Math.round((i+1)*step)+"s: "+sheSays(b)).join(". ");
+      const motion=talks?mkSpokenMotion(st.line,st.audio,st.voice,actions):((st.audio==="Natural sounds"?"Natural background sounds only; no speech or extra voices. ":"")+actions).slice(0,600);
+      const engine=st.audio==="No audio"?"lite":"seedance_sound";
       [...buttons()].forEach(b=>b.disabled=true); ok.disabled=true;
       const r=await mkRun({ mode:"move", shoot_id:x.id, engine, motion, asmr:"", seconds:st.secs }, t=>{ say.textContent=t||""; });
       [...buttons()].forEach(b=>b.disabled=false); ok.disabled=false;
