@@ -4,7 +4,6 @@
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { askKie, cleanKey, WHY } from "../_shared/kie_ai.ts";
 import { balance as creditBalance, hold as creditHold, release as creditRelease, settings as creditSettings, settle as creditSettle } from "../_shared/wallet.ts";
-import { askClaude, claudeWriter } from "../_shared/claude_ai.ts";
 import { isKid, isKidsShow, kidLook, KIDS_WHY, KIDS_WRITER, kidsOpen, kidUnsafe } from "../_shared/kids.ts";
 import { COMEDY_CHECK, COMEDY_EDITOR, COMEDY_EPISODES, COMEDY_SCENES, HOOK_COMEDY, isFunny, editForm, gripForm, HOOK_CHECK, HOOK_DOCU, HOOK_EDITOR, HOOK_EPISODES, HOOK_FLOW, HOOK_KIDS, HOOK_LEAN, HOOK_SCENES, HOOK_STORY, HOOK_TOLD, HOOK_TOLD_SCENES, STORY_MAX, toldEpisodes, toldInFull } from "../_shared/hooks.ts";
 import { DOCU_BOARD, DOCU_FACTS_MAX, DOCU_WRITER, docuForm, docuSeriesRules, isDocu } from "../_shared/docu.ts";
@@ -596,10 +595,10 @@ async function callTool(name: string, a: Record<string, unknown>, chars: Char[],
 ${docu ? docuSeriesRules(mains, n) + "\n" + HOOK_DOCU : `WRITE THE SERIES NOW. Don't ask her to repeat anything above.
 1. A title (2 to 5 words) and a logline (1 or 2 sentences).
 2. The story in about 120 words.
-${kids ? HOOK_KIDS : isFunny(ch) ? HOOK_COMEDY : a.lean === true ? HOOK_LEAN(n) : HOOK_STORY}
+${kids ? HOOK_KIDS : isFunny(ch) ? HOOK_COMEDY : a.lean !== false ? HOOK_LEAN(n) : HOOK_STORY}
 ${kids ? `3. The cast: ${mains} main characters${support ? " plus 2 supporting" : ""}. Most main characters are children. For each: name, role (Lead, Best friend, Classmate, Teacher, Mom...), one line about them, gender (girl, boy, woman or man), and a look. A child's look is one paragraph that starts "An animated cartoon girl, about 7 years old." or "An animated cartoon boy, about 6 years old." (ages 4 to 10), then skin tone, eyes, hair, and the everyday outfit they always wear. Never describe a child's body. A grown-up's look starts "A woman in her 30s" or "A man in his 40s". Names and details should fit the setting.
 4. Season 1: exactly ${n} episodes, numbered. Each: a short title, a hook (the small everyday problem, one sentence) and a cliffhanger field that holds how it ends: the problem is solved, the children learn one clear, kind lesson, and it closes warm and happy (one sentence).` : `3. The cast: ${mains} main characters${support ? " plus 2 supporting" : ""}. For each: name, role (Lead, Love interest, Rival, Ally...), one line about them, gender (woman or man), and a look (one paragraph that starts "A woman in her early 30s" or "A man in his late 40s", then skin tone, hair, build, style). Names and details should fit the setting. All characters are adults. Original made-up people: never a real person, celebrity or famous character.
-4. Season 1: exactly ${n} episodes, numbered. Each: a short title, a hook, a cliffhanger and an ask.${a.lean === true && !isFunny(ch) ? "" : `
+4. Season 1: exactly ${n} episodes, numbered. Each: a short title, a hook, a cliffhanger and an ask.${a.lean !== false && !isFunny(ch) ? "" : `
 ${isFunny(ch) ? COMEDY_EPISODES(n) : HOOK_EPISODES(n)}
 ${isFunny(ch) ? COMEDY_CHECK : HOOK_CHECK}`}`}${toldInFull(sr.idea) ? `\n${HOOK_TOLD(toldEpisodes(sr.idea, n), n)}` : ""}
 Keep it clean enough for TikTok, Instagram and Facebook.`}
@@ -1353,7 +1352,7 @@ async function studioWrite(req: Request): Promise<Response> {
   }
   // series
   if (UUID.test(sid)) { const { data: own } = await db.from("story_series").select("id,status").eq("id", sid).eq("user_id", uid).maybeSingle(); if (!own) return json({ error: "I couldn't find those choices. Tap Write my series again." }); if (own.status !== "brief") return json({ error: "Tap Write my series again so your choices are saved first." }); await db.from("story_series").update({ updated_at: new Date().toISOString() }).eq("id", sid).eq("user_id", uid); }
-  const cw = claudeWriter(a.writer), brief = await callTool("my_story_brief", { write: true, ...(cw ? { lean: true } : {}), ...(UUID.test(sid) ? { series_id: sid } : {}) }, chars, uid);
+  const brief = await callTool("my_story_brief", { write: true, ...(UUID.test(sid) ? { series_id: sid } : {}) }, chars, uid);
   if (brief === KIDS_WHY.closed || brief === KIDS_WHY.words) return json({ error: brief });
   const m = /series_id ([0-9a-f-]{36})/.exec(brief); if (!m) return json({ error: "Tap Write my series again so your choices are saved first." }); sid = m[1];
   const spec = TOOLS.find((t) => t.name === "save_series")!;
@@ -1361,14 +1360,12 @@ async function studioWrite(req: Request): Promise<Response> {
   const kids = isKidsShow(show?.choices), docu = !kids && isDocu(show?.choices), funny = !kids && !docu && isFunny(show?.choices);
   const t0 = Date.now(), job = pay ? await payHold(pay, "Write series") : null;
   if (job && !job.ok) return json({ error: job.error, why: job.why, left });
-  const cr = cw ? await askClaude(cw, { prompt: (kids ? KIDS_WRITER : docu ? DOCU_WRITER : WRITER) + "\n\n" + brief + "\n\nWrite the series now and save it with the tool.",
-    tool: { name: spec.name, description: spec.description, parameters: kids ? kidsForm(spec.inputSchema) : docu ? docuForm(spec.inputSchema) : spec.inputSchema }, ms: 135000 }) : null;
-  const r = cr && (cr.ok || Date.now() - t0 > 40000) ? cr : await askKie(a.key, { prompt: (kids ? KIDS_WRITER : docu ? DOCU_WRITER : WRITER) + "\n\n" + brief + "\n\nWrite the series now and save it with the tool.",
-    tool: { name: spec.name, description: spec.description, parameters: kids ? kidsForm(spec.inputSchema) : docu ? docuForm(spec.inputSchema) : gripForm(spec.inputSchema, funny) }, ms: 100000, effort: "medium" });
+  const r = await askKie(a.key, { prompt: (kids ? KIDS_WRITER : docu ? DOCU_WRITER : WRITER) + "\n\n" + brief + "\n\nWrite the series now and save it with the tool.",
+    tool: { name: spec.name, description: spec.description, parameters: kids ? kidsForm(spec.inputSchema) : docu ? docuForm(spec.inputSchema) : funny ? gripForm(spec.inputSchema, funny) : spec.inputSchema }, ms: 138000, each: 120000, effort: "medium", models: [STORY_WRITER, "gpt-6-1-terra"] });
   if (!r.ok) { if (job?.id) await creditRelease(db, job.id, "writer didn't finish"); return json({ error: r.why === "down" ? "The writer didn't finish this time. Wait a minute, then tap again." : WHY[r.why], why: r.why, left }); }
   // A second reader checks the draft before she sees it: who did what to whom, weak spots, endings. If that doesn't come back in time, the draft is used as it is.
   let args = r.args as Record<string, unknown>, cost = r.credits ?? null;
-  if (!kids && !docu && !r.model.startsWith("claude-")) {
+  if (!kids && !docu && !r.model.startsWith("claude-") && Date.now() - t0 < 90000) {
     const e = await askKie(a.key, { prompt: `${WRITER}\n\n${funny ? COMEDY_EDITOR : HOOK_EDITOR}\n\nTHE BRIEF THE STORY WAS WRITTEN FROM:\n${brief}\n\nTHE DRAFT:\n${JSON.stringify(args)}\n\nFix the draft and save the whole finished series with the tool.`,
       tool: { name: spec.name, description: spec.description, parameters: editForm(spec.inputSchema) }, ms: Math.max(0, 135000 - (Date.now() - t0)), effort: "medium" });
     if (e.ok) { if (cost != null && e.credits != null) cost += e.credits; const x = e.args as Record<string, unknown> | null, n = (v: unknown) => Array.isArray(v) ? v.length : 0;
@@ -1376,15 +1373,20 @@ async function studioWrite(req: Request): Promise<Response> {
   }
   const saved = await callTool("save_series", { ...args, series_id: sid }, chars, uid);
   if (!saved.startsWith("Saved")) { if (job?.id) await creditRelease(db, job.id, "couldn't save"); return json({ error: "Couldn't save it just now. Tap again." }); }
-  if (job?.id) await creditSettle(db, pay!.s, job.id, "picture", cost, cost == null ? 2 : null);
+  if (job?.id) await creditSettle(db, pay!.s, job.id, "picture", cost, writeCharge(r.model, cost, STORY_PRICE));
   await db.from("studio_ai_usage").insert({ user_id: uid, kind, tokens_in: r.usage?.input_tokens ?? null, tokens_out: r.usage?.output_tokens ?? null });
-  return json({ ok: true, series_id: sid, left, ...(cw ? { writer: r.model, seconds: Math.round((Date.now() - t0) / 1000), usage: r.usage } : {}) });
+  console.log("story writer", r.model, Math.round((Date.now() - t0) / 1000) + "s", "kie", cost);
+  return json({ ok: true, series_id: sid, left });
 }
 
 type BoardResult = { ok?: boolean; error?: string; why?: string; have?: number };
 // deno-lint-ignore no-explicit-any
 type Pay = { uid: string; s: any } | null;
-const WRITE_HOLD = 10; // credits (cents) held for one write; she's charged the real cost (usually 1 to 3) and the rest goes back
+const WRITE_HOLD = 14; // credits (cents) held for one write; what isn't used goes back
+// Who writes, and what it costs. The story is written once for the whole series, so it gets the strongest writer.
+const STORY_WRITER = "claude-opus-5-6", SCENE_WRITER = "claude-sonnet-5-6", STORY_PRICE = 8, SCENE_PRICE = 3;
+// The set price, or kie.ai's own cost when a long series really cost more. The backup writer is cheaper, so it charges the old way (null).
+const writeCharge = (model: string, kie: number | null, set: number): number | null => model.startsWith("claude-") ? Math.max(set, Math.ceil((kie ?? 0) * 0.5 - 1e-9)) : kie == null ? 2 : null;
 async function payHold(pay: NonNullable<Pay>, what: string): Promise<{ ok: true; id: string } | { ok: false; error: string; why: string }> {
   const id = crypto.randomUUID(), b = await creditHold(db, pay.uid, id, WRITE_HOLD, what);
   if (b === -1) return { ok: false, error: "nocredits", why: "nocredits" };
@@ -1397,7 +1399,7 @@ async function boardOne(uid: string, sid: string, epn: number, key: unknown, cha
   const there = await boardOf(uid, sid, epn);
   if (!there) return { error: "We couldn't check what's already saved for this episode, so we didn't start anything. Tap again in a minute." };
   if (there.scenes) return { error: `${boardSaid(epn, there)} Nothing was changed.`, have: there.scenes };
-  const cw = claudeWriter(), brief = await callTool("plan_episode", { series: sid, episode: epn, ...(cw ? { lean: true } : {}) }, chars, uid);
+  const brief = await callTool("plan_episode", { series: sid, episode: epn, lean: true }, chars, uid);
   if (brief === KIDS_WHY.closed) return { error: brief };
   if (!brief.startsWith("Storyboard for")) return { error: brief.split(".")[0] + "." };
   const spec = TOOLS.find((t) => t.name === "save_storyboard")!;
@@ -1405,14 +1407,14 @@ async function boardOne(uid: string, sid: string, epn: number, key: unknown, cha
   const kids = isKidsShow(show?.choices), docu = !kids && isDocu(show?.choices);
   const job = pay ? await payHold(pay, `Storyboard episode ${epn}`) : null;
   if (job && !job.ok) return { error: job.error, why: job.why };
-  const b0 = Date.now(), cr = cw ? await askClaude(cw, { prompt: (kids ? KIDS_WRITER : docu ? DOCU_WRITER : WRITER) + "\n\n" + brief + "\n\nWrite the scenes now and save them with the tool.", tool: { name: spec.name, description: spec.description, parameters: spec.inputSchema }, ms: 138000 }) : null;
-  const add = cw ? (q: unknown) => { const o = q as Record<string, unknown>, t = String(o?.film_prompt || ""); return /STRICT RULES/.test(t) || !t ? q : { ...o, film_prompt: t.trim() + "\n" + filmStrict(kids) }; } : (q: unknown) => q;
-  const r = cr && (cr.ok || Date.now() - b0 > 40000) ? cr : await askKie(key, { prompt: (kids ? KIDS_WRITER : docu ? DOCU_WRITER : WRITER) + "\n\n" + brief + "\n\nWrite the scenes now and save them with the tool.",
-    tool: { name: spec.name, description: spec.description, parameters: spec.inputSchema }, ms: 135000, ...(kids || docu ? {} : { effort: "medium" as const }) });
+  const add = (q: unknown) => { const o = q as Record<string, unknown>, t = String(o?.film_prompt || ""); return /STRICT RULES/.test(t) || !t ? q : { ...o, film_prompt: t.trim() + "\n" + filmStrict(kids) }; };
+  const r = await askKie(key, { prompt: (kids ? KIDS_WRITER : docu ? DOCU_WRITER : WRITER) + "\n\n" + brief + "\n\nWrite the scenes now and save them with the tool.",
+    tool: { name: spec.name, description: spec.description, parameters: spec.inputSchema }, ms: 138000, each: 110000, effort: "medium", models: [SCENE_WRITER, "gpt-6-1-terra"] });
   if (!r.ok) { if (job?.id) await creditRelease(db, job.id, "writer didn't finish"); return { error: r.why === "down" ? "The writer didn't finish this time. Wait a minute, then tap again." : WHY[r.why], why: r.why }; }
   const saved = await callTool("save_storyboard", { ...r.args, ...(Array.isArray(r.args?.scenes) ? { scenes: (r.args!.scenes as unknown[]).map(add) } : {}), series_id: sid, episode: epn }, chars, uid);
   if (!saved.startsWith("Saved")) { if (job?.id) await creditRelease(db, job.id, "couldn't save"); return /already has|just got/.test(saved) ? { error: saved.split(" Ask her")[0], have: 1 } : { error: "Couldn't save it just now. Tap again." }; }
-  if (job?.id) await creditSettle(db, pay!.s, job.id, "picture", r.credits ?? null, r.credits == null ? 2 : null);
+  if (job?.id) await creditSettle(db, pay!.s, job.id, "picture", r.credits ?? null, writeCharge(r.model, r.credits ?? null, SCENE_PRICE));
+  console.log("scene writer", r.model, "kie", r.credits);
   await db.from("studio_ai_usage").insert({ user_id: uid, kind: "board", tokens_in: r.usage?.input_tokens ?? null, tokens_out: r.usage?.output_tokens ?? null });
   return { ok: true };
 }

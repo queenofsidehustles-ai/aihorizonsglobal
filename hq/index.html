@@ -2736,7 +2736,7 @@ function swOpenGpt(c){ setTimeout(()=>{ const d=c.parentElement&&c.parentElement
 function swCard(kind, title, onDone){
   const c=el("div","sr-card hot"), q=el("div","sr-q",title), say=el("p","sr-hint",""); say.style.marginTop="6px";
   const b=srBtn(kind==="series"?"✨ Write my story":"✨ Plan my scenes", null); const r=el("div","sr-row"); r.style.marginTop="10px"; r.append(b);
-  c.append(q, Object.assign(el("p","sr-hint",kind==="series"?"Takes 1 to 2 minutes. No ChatGPT needed. It costs "+srStoryPrice()+" "+swPayWord()+".":"We decide what happens in each scene: where, who talks and what they say. About a minute, about 1¢ "+swPayWord()+". You can leave the page while it works."),{style:"margin-top:4px"}), r, say);
+  c.append(q, Object.assign(el("p","sr-hint",kind==="series"?"Takes 1 to 2 minutes. No ChatGPT needed. It costs "+srStoryPrice()+" "+swPayWord()+".":"We decide what happens in each scene: where, who talks and what they say. About a minute, "+srScenePrice()+" "+swPayWord()+". You can leave the page while it works."),{style:"margin-top:4px"}), r, say);
   let samp=null; if(kind==="board" && sr.cur && srPlan(sr.cur).by==="studio"){ samp=el("input"); samp.type="checkbox"; samp.checked=true; samp.id="swSample"; const l=el("label","sr-check"); l.style.marginTop="10px"; l.append(samp, " Then make the first picture, so I can check the faces ("+ENG[srEngine(sr.cur)].cents+"¢)"); c.append(l); }
   b.disabled=true; swStatus().then(i=>{ if(!i.on){ c.hidden=true; return; } b.disabled=false; if(kind==="series" && sr.autoWrite){ sr.autoWrite=false; b.click(); } });
   b.onclick=async()=>{
@@ -2877,12 +2877,14 @@ box.append(t);
 
 function srDrawWait(box){
   box.append(srHead("Your story", srSummary(sr.ch)));
-  box.append(swCard("series", "Write my story", async()=>{ await srCheck(true); if(sr.view==="wait"){ await srCheck(false); } }));
-  const c=el("details","sr-card"); c.style.marginTop="12px"; c.append(Object.assign(el("summary","sr-q","Prefer to create with ChatGPT?"),{style:"cursor:pointer"})); if(sr.gptOpen){ c.open=true; sr.gptOpen=false; }
+  const mine=!!sr.gptOpen, here=swCard("series", "Write my story", async()=>{ await srCheck(true); if(sr.view==="wait"){ await srCheck(false); } }); if(!mine) box.append(here);
+  const c=el("details","sr-card"); c.style.marginTop="12px"; c.append(Object.assign(el("summary","sr-q","Prefer to create with ChatGPT?"),{style:"cursor:pointer"})); if(mine){ c.open=true; sr.gptOpen=false; }
+  if(sr.connected===false){ const f=el("div","sr-row sr-between"); f.id="srGptFirst"; f.style.cssText="margin-top:10px;padding:10px;border:2px dashed #e3b75a;border-radius:12px"; const q=el("div"); q.style.flex="1 1 220px"; q.append(el("div","sr-q","First time? Connect it once"), el("p","sr-hint","About 2 minutes. After that, ChatGPT can save your stories here.")); f.append(q, srBtn("Show me how","line sm",()=>{ location.hash="#dckit"; })); c.append(f); }
   const ol=el("ol"); const l1=el("li"); l1.append("Open ChatGPT and start a new chat. Type ", el("b",null,"@Dream"), ", pick ", el("b",null,"Dream Cast"), "."); const l2=el("li"); l2.append("Say: "); l2.append(el("span","sr-say","Write my series")); const l3=el("li",null,"Read it. Ask for changes if you want. Then come back here. Your series will be waiting.");
   ol.append(l1,l2,l3); c.append(ol);
   const r=el("div","sr-row"); r.style.marginTop="14px"; r.append(srGpt(), srCopyBtn("Copy: Write my series","Write my series","sm"), srBtn("I'm back. Check now","line sm",()=>srCheck(false))); c.append(r);
   c.append(Object.assign(el("p","sr-hint","Type @Dream and pick Dream Cast first, or nothing saves here. If ChatGPT writes it but it doesn't show here, say in that chat: @Dream save that. This page checks by itself while it's open."),{style:"margin-top:10px"})); box.append(c);
+  if(mine){ here.style.marginTop="12px"; here.querySelector(".sr-q").textContent="Changed your mind? We can write it here"; box.append(here); }
   const r2=el("div","sr-row"); r2.style.marginTop="12px"; const b=el("button","sr-back","Change my choices"); b.type="button"; b.onclick=()=>srGo("idea"); const b2=el("button","sr-back","All my series"); b2.type="button"; b2.onclick=()=>srGo("list"); r2.append(b,b2); box.append(r2);
   srWatch();
 }
@@ -3029,13 +3031,14 @@ function srMakeBar(x, e){ const all=sr.scenes.length, pics=sr.scenes.filter(srPi
   add(pan?"Moving pictures":"Film",!all||pan?"":clips+" of "+all,all>0&&(vid||clips===all),sr.view==="film"&&!(clips===all&&all),pics?()=>srGo("film"):null); add("Put together","",vid,sr.view==="film"&&all>0&&clips===all&&!vid,vid?()=>srGo("watch"):null); return g; }
 // ---- What one episode costs, before anything is spent ----
 const SR_SCENES=len=>/under/i.test(len||"")?5:/3 to 10/i.test(len||"")?12:8;
-const srStoryPrice=()=>walPays()?"about 4 credits":"about 2¢"; // what the writer really costs
+const srStoryPrice=()=>walPays()?"about 8 credits":"about 8¢"; // what the writer really costs. Matches STORY_PRICE in dreamcast
+const srScenePrice=()=>walPays()?"about 3 credits":"about 3¢"; // SCENE_PRICE
 function srPlan(x){ const p=(x?(x.choices||{}).plan:sr.ch.plan)||{}; return x ? { eng:srEngine(x), film:x.film_tool||"Film here", by:p.by||"studio" } : { eng:p.eng||"budget", film:p.film||"Film here", by:p.by||"studio" }; }
 function srCost(x){
   const ch=x?(x.choices||{}):sr.ch, p=srPlan(x), cr=walPays(), pr=wal.prices||{}, n=x&&sr.scenesOf===x.id+":"+sr.ep&&sr.scenes.length||SR_SCENES(ch.len), money=(a,b)=>{ const f=v=>cr?walFmt(v)+" credits":v<100?v+"¢":"$"+(v/100).toFixed(2); return b&&b>a?"about "+f(a)+", up to "+f(b):"about "+f(a); }, cell=(a,b)=>money(a,b).replace(/about /g,"").replace(/ credits, up to /," to ");
   const news=x&&x.status==="written" ? srCastTodo(x).length : Math.max(0,(srDocu(ch)?0:parseInt(ch.mains,10)||2)-(/my dream cast/i.test(ch.cast||"")?srMine().length:0))+(/^y/i.test(ch.support||"")&&!srDocu(ch)?2:0);
   const pic=cr?Number(pr[p.eng])||(p.eng==="gpt"?8:3):ENG[p.eng].cents, face=cr?Number((pr.character||{})[p.eng])||(p.eng==="gpt"?20:10):ENG[p.eng].cents*2, gpt=p.by==="chatgpt", f=x?srFilmPrefs(x):{ engine:cr?"veo":"lite", secs:5 }, real=p.film==="Film here", fc=srFilmCents(f.engine,f.engine==="veo"?8:f.secs), mk=Number(pr.video_markup)||1.5, one=cr?Math.ceil(fc*mk-1e-9):fc, top=f.engine==="veo"?(cr?Math.ceil(30*mk-1e-9):30):one;
-  const story=x&&x.status==="written"?0:cr?4:2, plan=cr?2:1, once=[], each=[], out=[]; let a=0, b=0, o=0;
+  const story=x&&x.status==="written"?0:8, plan=3, once=[], each=[], out=[]; let a=0, b=0, o=0;
   if(!x||x.status!=="written"){ once.push(["Writing the story, all episodes",cell(story)]); o+=story; }
   if(news){ once.push([news+" new character"+(news>1?"s":"")+" (yours cost nothing here)",cell(news*face)]); o+=news*face; }
   each.push(["Planning "+n+" scenes",cell(plan)]); a+=plan; b+=plan;
@@ -3087,7 +3090,7 @@ function srDrawSeries(box){
   { const r=el("div","sr-row"); r.style.marginTop="12px"; r.append(srBtn("📖 My story and cast"+(miss?" · "+miss+" to build":" ✓"),miss?"sm":"line sm",()=>srGo(miss?"cast":"story"))); box.append(r); }
   box.append(Object.assign(el("div","sr-q","Your episodes"),{id:"srEps",style:"margin-top:18px;scroll-margin-top:90px"}));
   { const c=el("div","sr-card hot"); c.id="srAllBoards"; c.hidden=true; const say=el("p","sr-hint",""); const r=el("div","sr-row"); r.style.marginTop="8px";
-    const b=srBtn("✨ Plan all episodes","sm"); b.onclick=()=>srAllBoards(x,b,t=>{ say.textContent=t; }); r.append(b, el("span","sr-hint","About a minute and 1¢ each, "+swPayWord()+". You can leave the page while it works."));
+    const b=srBtn("✨ Plan all episodes","sm"); b.onclick=()=>srAllBoards(x,b,t=>{ say.textContent=t; }); r.append(b, el("span","sr-hint","About a minute and "+srScenePrice().replace("about ","")+" each, "+swPayWord()+". You can leave the page while it works."));
     c.append(el("div","sr-q","Plan every episode in one tap"), r, say); box.append(c);
     const g=sbBgGet()[x.id]; if(g && g.eps.length){ c.hidden=false; srAllBg(x, g.eps, b, t=>{ say.textContent=t; }); } }
   (x.episodes||[]).forEach(e=>{ const c=el("div","sr-card sr-ep"); c.append(el("div","n","EP "+e.n)); const t=el("div","t"); t.append(el("div","sr-q",e.title)); t.append(el("p","sr-hint",e.hook||"")); const cl=el("p","sr-pink"); cl.style.fontSize="14px"; cl.textContent=(srKids(x.choices)?"How it ends: ":srDocu(x.choices)?"How it really ends: ":"Cliffhanger: ")+(e.cliffhanger||""); t.append(cl, el("span","sr-st","Checking…"));
