@@ -2326,7 +2326,7 @@ const finLoad=()=>finP||(finP=addJs("ready/finish.js").catch(()=>{ finP=null; th
 // Its box on Make pictures. If it can't load, the page works as before.
 function finBox(host,o){ finLoad().then(()=>{ if(host.isConnected) FIN.panel(host,o); },()=>{}); }
 const finSend=async(c,key)=>window.FIN?FIN.send(c,key,"photo"):{};
-const readyAdd=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.async=false; t.src=f+"?v=20261224takes1"; t.onload=ok; t.onerror=no; document.head.append(t); });
+const readyAdd=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.async=false; t.src=f+"?v=20261225dram1"; t.onload=ok; t.onerror=no; document.head.append(t); });
 function readyLoad(){
   // Download together, execute in dependency order.
   if(!readyP) readyP=Promise.all([finLoad(),...["data","trailers","trailer","closet","looks","sketch","stylist","ready"].map(name=>readyAdd("ready/"+name+".js"))]);
@@ -2494,8 +2494,8 @@ function srPickGenre(o, on){ // returns true when the other questions need redra
 const SR_TOOLS = ["Flow","Higgsfield","Another tool"]; // Director Mode tools. "Story Panels" is the free, made-here option.
 const SR_LOOK_HINT = { "Realistic":"📷 Looks like real people, like a TV drama.", "3D animated":"🧸 Cartoon-movie look: big eyes, soft and warm.", "Comic":"💥 Drawn like a comic book, bold colors." };
 // Four stages. Approve is the story and the cast on one page ("cast" opens it at the cast). Create is pictures and filming. "board" is the full page with every tool for one episode; "finish" is the do-it-yourself page for Google Flow.
-const SR_STEPS=["Imagine","Approve","Create","Watch"], SR_AT={ idea:1, quick:1, wait:1, story:2, cast:2, pics:3, board:3, film:3, finish:3, watch:4 };
-const SR_EPV=["board","pics","film","watch","finish"], SR_KEEP=["series","story","cast",...SR_EPV]; // pages about one episode; pages a refresh reopens
+const SR_STEPS=["Imagine","Approve","Create","Watch"], SR_AT={ idea:1, quick:1, wait:1, dram:0, story:2, cast:2, pics:3, board:3, film:3, finish:3, watch:4 };
+const SR_EPV=["board","pics","film","watch","finish"], SR_KEEP=["dram","series","story","cast",...SR_EPV]; // pages about one episode; pages a refresh reopens
 const SR_COLS = "id,status,choices,idea,title,logline,story,cast_list,episodes,film_tool,picture_engine,updated_at";
 const SR_BUCKET = "scene-pictures";
 let sr = { view:"list", live:false, sel:0, list:[], cur:null, ch:SR_DEF(), idea:"", ep:1, scenes:[], urls:{}, timer:null, ready:false, missing:false, chars:[] };
@@ -2509,13 +2509,13 @@ function srStop(){ if(sr.timer){ clearInterval(sr.timer); sr.timer=null; } }
 function srGo(view, swap){ srStop(); sr.view=view; sr.push=!swap; srDraw(); const box=$("sr"); if(box && box.scrollIntoView && box.getBoundingClientRect().top<0) box.scrollIntoView({block:"start"}); if(view==="cast") setTimeout(()=>{ const c=$("srCastSec"); if(c && sr.view==="cast") c.scrollIntoView({block:"start"}); },60); }
 const srStay=()=>{ const y=window.scrollY; srDraw(); window.scrollTo(0,y); };
 // The phone's Back button goes back one step in here, not out to Home.
-function srHist(){ const push=sr.push; sr.push=false; if(location.hash!=="#story") return; const now={ id:sr.cur&&sr.cur.id||null, view:sr.view, ep:SR_EPV.includes(sr.view)?sr.ep:0 }, was=history.state&&history.state.sr;
+function srHist(){ const push=sr.push; sr.push=false; if(location.hash!=="#story") return; const now={ id:sr.cur&&sr.cur.id||null, view:sr.view, ep:SR_EPV.includes(sr.view)||sr.view==="dram"?sr.ep:0 }, was=history.state&&history.state.sr;
   if(was && was.id===now.id && was.view===now.view && was.ep===now.ep) return; try{ history[push&&was?"pushState":"replaceState"]({ sr:now }, "", location.href); }catch(e){} }
 addEventListener("popstate", async ev=>{ const q=ev.state&&ev.state.sr; if(!q || !sr.ready || location.hash!=="#story") return;
   const x=q.id&&sr.list.find(y=>y.id===q.id)||null, done=!!x&&x.status==="written";
   // A step that's over (the choices of a story that is already written, a deleted series) is skipped.
   if(SR_KEEP.includes(q.view) ? !done : q.view==="wait" ? !x||done : q.view!=="list" && !sr.live){ history.back(); return; }
-  srStop(); if(x) sr.cur=x; if(SR_EPV.includes(q.view)){ const same=sr.ep===q.ep && sr.scenesOf===q.id+":"+q.ep; sr.ep=q.ep||1; if(!same){ sr.scenes=[]; await srLoadScenes(); } }
+  srStop(); if(x) sr.cur=x; if(SR_EPV.includes(q.view)||q.view==="dram"){ const same=sr.ep===q.ep && sr.scenesOf===q.id+":"+q.ep; sr.ep=q.ep||1; if(!same){ sr.scenes=[]; await srLoadScenes(); } }
   sr.view=q.view; if(curPane==="story") srDraw(); });
 
 // Speak your idea instead of typing it (free, uses the browser's own speech-to-text).
@@ -2603,7 +2603,7 @@ function srDraftOpen(q){ sr.cur=q.id&&sr.list.find(x=>x.id===q.id)||null; sr.ch=
 function srPlaceSave(){ try{ if(sr.cur && SR_KEEP.includes(sr.view)) sessionStorage.setItem("sos_story_place", JSON.stringify({ id:sr.cur.id, view:sr.view, ep:sr.ep })); else sessionStorage.removeItem("sos_story_place"); }catch(e){} }
 async function srReopen(){
   const p=srBack; if(!p || srCast) return; const hit=sr.list.find(x=>x.id===p.id && x.status==="written"); if(!hit) return;
-  sr.cur=hit; sr.ep=p.ep||1; if(SR_EPV.includes(p.view)) await srLoadScenes(); sr.view=SR_KEEP.includes(p.view)?p.view:"series";
+  sr.cur=hit; sr.ep=p.ep||1; if(SR_EPV.includes(p.view)||p.view==="dram") await srLoadScenes(); sr.view=SR_KEEP.includes(p.view)?p.view:"series";
 }
 async function srInit(){
   if(!sr.ready){ sr.ready=true; document.addEventListener("visibilitychange", ()=>{ if(!document.hidden && location.hash==="#story" && ["wait","board","pics","film"].includes(sr.view)) srCheck(true); }); }
@@ -2721,11 +2721,14 @@ function sbBgWatch(sid, eps, onEach){ const t0=Date.now(); let busy=false;
   const h=setInterval(tick, 7000); setTimeout(tick, 2500); return ()=>clearInterval(h); }
 function sbBgDrop(sid){ try{ const o=sbBgGet(); delete o[sid]; localStorage.setItem(SB_BG, JSON.stringify(o)); }catch(e){} }
 // Writes a story and waits for it. The writer works on the server, so a slow answer isn't lost: we look for the finished story ourselves.
-async function swWrite(sid){ const led=await sbLed(), t0=Date.now(), res=await swCall({ action:"write_series", series_id:sid, background:true }); if(!res.started) return res;
+// Left the page while it was writing? Coming back waits for that same story. It never pays for a second one.
+async function swWrite(sid){ const K="dc_sw_"+sid; let led=0, t0=Date.now(), old=null; try{ old=JSON.parse(localStorage.getItem(K)||"null"); }catch(e){}
+  if(old && Date.now()-old.at<SB_LIMIT){ led=old.led; t0=old.at; } else { led=await sbLed(); const res=await swCall({ action:"write_series", series_id:sid, background:true }); if(!res.started) return res; try{ localStorage.setItem(K, JSON.stringify({ at:t0, led })); }catch(e){} }
+  const over=()=>{ try{ localStorage.removeItem(K); }catch(e){} };
   while(Date.now()-t0<SB_LIMIT){ await mkSleep(5000);
-    try{ const { data }=await sb.from("story_series").select("status").eq("id",sid).maybeSingle(); if(data&&data.status==="written") return { ok:true, series_id:sid }; }catch(e){}
+    try{ const { data }=await sb.from("story_series").select("status").eq("id",sid).maybeSingle(); if(data&&data.status==="written"){ over(); return { ok:true, series_id:sid }; } }catch(e){}
     if(led && await sbFailed(["series"], led, t0)) break; }
-  return { error:SB_SORRY() }; }
+  over(); return { error:SB_SORRY() }; }
 // Did the writer give up on one of these? Her own credit history says so the moment the credits go back. No sign after about 7 minutes means the same.
 const SB_LIMIT=420000;
 async function sbLed(){ if(!walPays()||!me) return 0; try{ const { data }=await sb.from("credit_ledger").select("id").eq("user_id",me.id).order("id",{ascending:false}).limit(1); return data&&data[0]&&Number(data[0].id)||0; }catch(e){ return 0; } }
@@ -2781,7 +2784,7 @@ function srHead(title, sub){
 function srNav(box, label, fn, home){ const r=el("nav","sr-navln"); r.setAttribute("aria-label","Story Room navigation"); const b=el("button","sr-back","← "+label); b.type="button"; b.onclick=fn; r.append(b); if(home){ const h=el("button","sr-back","All my series"); h.type="button"; h.onclick=()=>srGo("list"); r.append(h); } box.append(r); }
 function srFoot(box, btn, note){ const f=el("div","sr-foot"); f.append(btn); if(note) f.append(el("p","sr-hint",note)); box.append(f); return f; }
 function srMore(title){ const d=el("details","sr-card sr-more"); d.append(el("summary",null,title)); return d; }
-const SR_DRAW=()=>({ list:srDrawList, idea:srDrawIdea, quick:srDrawQuick, wait:srDrawWait, story:srDrawStory, series:srDrawSeries, cast:srDrawStory, pics:srDrawPics, board:srDrawBoard, film:srDrawFilm, watch:srDrawWatch, finish:srDrawFinish });
+const SR_DRAW=()=>({ list:srDrawList, dram:srDrawDram, idea:srDrawIdea, quick:srDrawQuick, wait:srDrawWait, story:srDrawStory, series:srDrawSeries, cast:srDrawStory, pics:srDrawPics, board:srDrawBoard, film:srDrawFilm, watch:srDrawWatch, finish:srDrawFinish });
 function srDraw(){
   const box=$("sr"); if(!box) return; if(sr.view==="s1") sr.view="idea"; if(sr.view==="s2") sr.view="quick"; // older links and drafts
   if(!SR_DRAW()[sr.view]) sr.view="list"; if(sr.view==="idea"||sr.view==="quick") sr.live=true;
@@ -2799,6 +2802,7 @@ function srDrawList(box){
   const dr=srDraftGet(); if(dr){ const c=el("div","sr-card hot sr-row sr-between"), w=el("div"); c.id="srDraft"; c.style.borderColor="#e3b75a"; w.style.flex="1 1 300px"; w.append(el("div","sr-q","📝 You have an unfinished idea"), el("p","sr-hint",(dr.idea?"\u201C"+dr.idea.slice(0,140)+(dr.idea.length>140?"…":"")+"\u201D · ":"")+srSummary(Object.assign(SR_DEF(),dr.ch))+" · "+ago(dr.at)));
     const r=el("div","sr-row"); r.append(srBtn("Resume draft","sm",()=>srDraftOpen(dr)), srBtn("Discard draft","line sm",()=>{ if(!confirm("Throw away this unfinished idea? This can't be undone.")) return; srDraftClear(); srDraw(); })); c.append(w,r); box.append(c); }
   start.append(t, srBtn("Start a new series", null, ()=>{ if(srDraftGet() && !confirm("You have an unfinished idea. Start fresh and throw it away?")) return; srDraftClear(); sr.cur=null; sr.ch=srChNew(); sr.idea=""; srGo("idea"); })); box.append(start);
+  if(drHost()) box.append(srDramCard());
   if(!sr.list.length) return;
   box.append(Object.assign(el("div","sr-q","Your series"),{style:"margin-top:18px"}));
   sr.list.forEach(x=>{ const c=el("div","sr-card sr-row sr-between"); const d=el("div"); d.style.flex="1 1 300px";
@@ -2809,6 +2813,84 @@ function srDrawList(box){
       const r=el("div","sr-row"); r.append(srBtn("Continue", "sm", ()=>{ sr.cur=x; sr.ch=Object.assign(SR_DEF(), x.choices||{}); sr.idea=x.idea||""; srGo("wait"); }), srDelBtn(x)); c.append(d, r); }
     box.append(c); });
 }
+
+// ---- Dramatina runs the story (host accounts only for now). The same steps as the pages after this, one after another. She stops for a yes at the story, at the price, and at the faces.
+const drS={ busy:"", err:"" };
+const drHost=()=>typeof isHost!=="undefined" && isHost;
+function drSay(t){ const c=el("div","sr-card hot"), b=el("b",null,"Dramatina: "), p=el("p",null,""); c.id="drSay"; p.style.cssText="font-size:17px;line-height:1.5;margin:0"; p.append(b, t); c.append(p); return c; }
+function srDramCard(){ const c=el("div","sr-card hot sr-row sr-between"), t=el("div"); c.id="srDram"; c.style.borderColor="#e3b75a"; t.style.flex="1 1 280px"; t.append(el("div","sr-q","✨ Let Dramatina run it"), el("p","sr-hint","Tell her your story. She writes it, finds who still needs a face, plans the scenes and makes the places. She stops and asks before anything is made."));
+  c.append(t, srBtn("Tell Dramatina my story",null,()=>drNew(""))); return c; }
+function drNew(idea){ sr.cur=null; sr.ch=srChNew(); sr.ch.place="Wherever the story says"; sr.idea=idea||""; sr.ep=1; sr.scenes=[]; sr.sets=[]; drS.busy=drS.err=""; srGo("dram"); }
+// A place earns its own picture when we go back to it. One we see once is drawn right in its scene.
+function drPlaces(){ const n=new Map(); sr.scenes.forEach(s=>{ const k=srPlaceKey(s.place); if(k) n.set(k,{ place:(n.get(k)||{place:s.place}).place, n:(n.get(k)||{n:0}).n+1 }); }); return [...n.values()].filter(p=>p.n>1).map(p=>p.place); }
+const drPic=x=>walPays()&&wal.prices ? Number(wal.prices[srEngine(x)])||ENG[srEngine(x)].cents : ENG[srEngine(x)].cents;
+const drCost=n=>walPays()?walFmt(n)+" credits":payMoney(n).replace("about ","");
+async function drPlan(x){ await srLoadSets(); const cast=await srCastPlan(x); if(!cast) return null; const sets=drPlaces().filter(p=>{ const t=srSetOf(p); return !(t&&t.picture_path); }), who=cast.todo.filter(t=>t.need);
+  const faces=walPays()?who.length*walCharCost(null,"picture",srEngine(x)).n:cast.cents; return { todo:cast.todo, who, sets:sr.setsOff?[]:sets, faces, places:(sr.setsOff?0:sets.length)*drPic(x) }; }
+function srDrawDram(box){
+  if(!drHost()){ srGo("list"); return; }
+  const x=sr.cur, here=()=>sr.view==="dram" && box.isConnected; box.append(srHead(x&&x.title||"Tell Dramatina your story", x&&x.status==="written"?"Episode "+srEp().n:"")); srNav(box, x?"My episodes":"All my series", ()=>srGo(x&&x.status==="written"?"series":"list"), !!x);
+  const line=el("p","sr-hint",drS.err); line.id="drLine"; line.setAttribute("aria-live","polite"); line.style.cssText="margin-top:10px;font-weight:700"+(drS.err?";color:#a11919":""); const say=t=>{ line.style.color=""; line.textContent=t; };
+  const oops=t=>{ drS.err=t; drS.busy=""; if(sr.view==="dram") srDraw(); };
+  if(drS.busy){ box.append(drSay(drS.busy), line); return; }
+  // 1. Her story, in her words, and who is in it.
+  if(!x){
+    box.append(drSay("Tell me your story. Say it or type it, as long or short as you like. Then tap who's in it."));
+    const c=el("div","sr-card"); c.append(srIdeaBox(5)); box.append(c); if(srMine().length) box.append(srStarCard(()=>{}));
+    const go=srBtn("Write my story · "+srStoryPrice(), null, async()=>{ const idea=(sr.idea||"").trim(); if(idea.length<8){ say("Tell me a little about the story first."); const t=$("srIdea"); if(t) t.focus(); return; } if(!kieKeyGet()){ mkNoKey(); return; } go.disabled=true; drS.err="";
+      const { data, error }=await sb.from("story_series").insert({ film_tool:"Film here", status:"brief", choices:sr.ch, idea:idea.slice(0,srIdeaMax()), updated_at:new Date().toISOString() }).select(SR_COLS).maybeSingle();
+      if(error||!data){ go.disabled=false; say("I couldn't save that. Your words are still here. Check your internet and tap again."); return; }
+      srDraftClear(); drS.busy="I'm writing it now. It takes 2 to 5 minutes. Keep this page open."; srDraw(); await drWrite(data, oops); });
+    srFoot(box, go, "I write 3 episodes and show you before anything else happens."); box.append(line); return; }
+  if(x.status!=="written"){ box.append(drSay("This story isn't written yet. Your words are saved."), line); srFoot(box, srBtn("Write my story · "+srStoryPrice(), null, async()=>{ drS.err=""; drS.busy="I'm writing it now. It takes 2 to 5 minutes. Keep this page open."; srDraw(); await drWrite(x, oops); })); return; }
+  if(sr.scenesErr){ srEpErr(box); return; }
+  const e=srEp();
+  // 2. The story. Nothing goes on until she loves it.
+  if(!sr.scenes.length){
+    box.append(drSay(e.n>1?"Here's what happens next. Want me to plan the scenes for episode "+e.n+"?":"Here's your story. Read it, or let me read it to you. Do you love it?"));
+    const c=el("div","sr-card"); c.append(Object.assign(el("p",null,x.story||x.logline||""),{style:"line-height:1.6;font-size:16px;white-space:pre-line"}), Object.assign(el("p","sr-hint","In it: "+srAnd((x.cast_list||[]).map(m=>m.name))),{style:"font-weight:700;margin-top:8px"}), srRdCard(x)); box.append(c); setTimeout(srRdUi,0);
+    const d=srMore("Change something"), ta=el("textarea"), b=srBtn("Change it · "+srStoryPrice(),"line sm"); ta.rows=3; ta.maxLength=400; ta.setAttribute("aria-label","What should change?"); ta.placeholder="Like: make the ending happier, or give her a sister";
+    b.onclick=async()=>{ const q=ta.value.trim(); if(!q){ say("Tell me what to change."); return; } b.disabled=go.disabled=true; srRdStop(); const w=await srChange(x,q,say); if(!here()) return; drS.err=w||""; srDraw(); }; srMic(d,ta); d.prepend(ta); d.prepend(d.querySelector("summary")); d.append(b, Object.assign(srBtn("Edit the words myself · free","line sm",()=>srStoryEdit(x,c)),{style:"margin-left:8px"})); box.append(d);
+    const go=srBtn("Yes, plan episode "+e.n+" · "+srScenePrice(), null, async()=>{ if(!kieKeyGet()){ mkNoKey(); return; } go.disabled=b.disabled=true; srRdStop(); const led=await sbLed(), res=await swCall({ action:"storyboard", series_id:x.id, episode:e.n, background:true }); swInfo=null;
+      if(res.started){ sbBgSet(x.id,[e.n],led); swBgWait(x.id,e.n,line,done,go); return; } if(res.ok||res.have){ await done(); return; } go.disabled=b.disabled=false; say(swSay(res)); });
+    const done=async()=>{ await srLoadScenes(); if(here()) srDraw(); };
+    { const g=sbBgGet()[x.id]; if(g&&g.eps.includes(e.n)){ go.disabled=b.disabled=true; swBgWait(x.id,e.n,line,done,go); } }
+    srFoot(box, go); box.append(line); return; }
+  // 3. What's missing, with one total. Then she looks at the faces.
+  const hold=el("div"); box.append(hold); hold.append(drSay("Let me see what we still need…"));
+  drPlan(x).then(p=>{ if(!here()||!hold.isConnected) return; hold.innerHTML="";
+    if(!p){ hold.append(drSay(SR_CANTLOOK), srBtn("Try again","sm",()=>srDraw())); return; }
+    const list=el("div","sr-card"), wait=p.todo.filter(t=>!t.need);
+    list.append(el("div","sr-q",sr.scenes.length+" scenes planned ✓"));
+    const ol=el("ol"); sr.scenes.forEach(s=>ol.append(el("li",null,(s.place?s.place+": ":"")+(s.line?s.who+" says \u201C"+s.line+"\u201D":s.action||"")))); const more=el("details","sr-more"); more.append(el("summary",null,"See every scene"), ol); list.append(more);
+    if(p.who.length||p.sets.length||wait.length){
+      const total=p.faces+p.places; hold.append(drSay(total?"Your scenes are ready. Here's what I need to make so everybody and every place stays the same.":"Somebody's picture is still being made. I'll wait for it."), list);
+      const c=el("div","sr-card"); c.id="drNeed"; const add=(a,b2)=>{ const r=el("div","sr-row sr-between"); r.style.marginTop="8px"; r.append(el("span",null,a), el("b",null,b2)); c.append(r); };
+      if(p.who.length) add("Faces: "+srAnd(p.who.map(t=>t.m.name)), "up to "+drCost(p.faces)); if(p.sets.length) add("Places: "+srAnd(p.sets), drCost(p.places)); if(p.sets.length) c.append(Object.assign(el("p","sr-hint","Only places we go back to. One we see once is drawn right in its scene."),{style:"margin-top:8px"}));
+      if(p.who.length) c.append(Object.assign(srBtn("Use one of my own characters instead","line sm",()=>srGo("cast")),{style:"margin-top:12px"})); hold.append(c, line);
+      const go=srBtn(total?"Yes, make them · up to "+drCost(total):"Check again", null, async()=>{ if(!kieKeyGet()){ mkNoKey(); return; } go.disabled=true;
+        // Looked at again right before paying. If it costs more than the button said, she sees the new total first.
+        const q=await drPlan(x); if(!q){ go.disabled=false; say(SR_CANTLOOK); return; } if(q.faces+q.places>total){ srDraw(); return; }
+        if(total && !await payHold({ bulk:true, who:x.title, what:[q.who.length?"Faces: "+srAnd(q.who.map(t=>t.m.name)):"", q.sets.length?"Places: "+srAnd(q.sets):""].filter(Boolean).join(". "), cents:q.faces+q.places, ...(walPays()?{ price:"up to "+walFmt(q.faces+q.places)+" credits" }:{}) })){ go.disabled=false; return; }
+        await drMake(x, q, go, say); });
+      srFoot(hold, go); return; }
+    // 4. Everything is there: her eyes decide.
+    hold.append(drSay("Everybody has a face and your places are ready. Do they look right to you?"));
+    const g=el("div","sr-card"); g.id="drFaces"; g.style.cssText="display:flex;flex-wrap:wrap;gap:14px"; const pic=(node,name)=>{ const w=el("div"); w.style.cssText="width:110px;text-align:center;font-weight:700;font-size:14px"; w.append(node, el("div",null,name)); g.append(w); };
+    srEpPeople(x).map(q=>srKept(q.name)).filter(Boolean).forEach(q=>pic(castFace(q,104),q.name));
+    drPlaces().forEach(q=>{ const u=srSetUrl((srSetOf(q)||{}).picture_path); if(!u) return; const im=el("img"); im.src=u; im.alt=q; im.style.cssText="width:104px;height:150px;object-fit:cover;border-radius:12px;cursor:zoom-in"; im.onclick=()=>zoomOpen(u); pic(im,q); });
+    hold.append(g, list, line); const r=el("div","sr-row"); r.style.marginTop="12px"; r.append(srBtn("Fix a face","line sm",()=>srGo("cast"))); if(g.querySelector("img")) r.append(srBtn("Fix a place","line sm",()=>srGo("board"))); hold.append(r);
+    srFoot(hold, srBtn("Yes, they look right", null, ()=>srGo("pics")), "Next is one scene picture for you to check. Nothing is made until you tap it."); });
+}
+async function drWrite(x, oops){ let res; try{ res=await swWrite(x.id); }catch(e){ res={ error:"The connection dropped. Your words are saved." }; }
+  const { data }=await sb.from("story_series").select(SR_COLS).eq("id", x.id).maybeSingle(); drS.busy=""; sr.cur=data||x; sr.ep=1; sr.scenes=[]; await srLoad(); // look at what is really saved before saying anything
+  if(data&&data.status==="written"){ drS.err=""; if(sr.view==="dram") srDraw(); else toast("Your story is ready 🎬"); return; } oops((res&&res.error?swSay(res):"The story didn't finish.")+" Tap to try again."); }
+// Faces first, then places. If one stops, nothing after it starts, and trying again never buys the same thing twice.
+async function drMake(x, p, go, say){ const mine=()=>sr.cur&&sr.cur.id===x.id&&sr.view==="dram", eng=drPic(x);
+  if(p.todo.length){ await srWholeCast(x, go, say, true); const left=await srCastPlan(x); if(!left||left.todo.length){ drS.err=left?"I stopped at the faces. "+srAnd(left.todo.map(t=>t.m.name))+" still need"+(left.todo.length>1?"":"s")+" one. What's made is saved.":SR_CANTLOOK; if(mine()) srDraw(); return; } }
+  if(p.sets.length){ const run=srRunStart("Making your places…"); if(!run) return; let made=0; try{ for(const q of p.sets){ if(run.stop) break; run.say("Making "+q+" · "+made+" of "+p.sets.length+" done"); if(!await srBuildSet(x, q, "wide", "", t=>{ const l=$("drLine"); if(l) l.textContent=t; })) break; made++; } } finally { run.end(); }
+    if(made<p.sets.length){ drS.err=made+" of "+p.sets.length+" places are done and saved. Tap again for the rest."; if(mine()) srDraw(); return; } }
+  drS.err=""; if(mine()){ srDraw(); window.scrollTo(0,0); } else toast("Dramatina has your cast and places ready ✓"); }
 
 // Delete a series she won't finish: the story, its storyboards, scene pictures and filming in Story Room all go (the database removes them with it).
 function srDelBtn(x){ const name=x.title||"this unfinished series";
@@ -3124,7 +3206,7 @@ function srClipUp(x, e, s, text){ const up=el("label","sr-btn line sm",text||"�
 function srDrawSeries(box){
   const x=sr.cur; if(!x){ srGo("list"); return; } const miss=srCastTodo(x).length;
   box.append(srHead(x.title||"Your series", x.logline||"")); srNav(box,"All my series",()=>srGo("list"));
-  { const r=el("div","sr-row"); r.style.marginTop="12px"; r.append(srBtn("📖 My story and cast"+(miss?" · "+miss+" to build":" ✓"),miss?"sm":"line sm",()=>srGo(miss?"cast":"story"))); box.append(r); }
+  { const r=el("div","sr-row"); r.style.marginTop="12px"; r.append(srBtn("📖 My story and cast"+(miss?" · "+miss+" to build":" ✓"),miss?"sm":"line sm",()=>srGo(miss?"cast":"story"))); if(drHost()&&!srKids(x.choices)&&!srDocu(x.choices)) r.append(srBtn("✨ Let Dramatina carry on with episode "+srEp().n,"line sm",async()=>{ await srLoadScenes(); drS.err=drS.busy=""; srGo("dram"); })); box.append(r); }
   box.append(Object.assign(el("div","sr-q","Your episodes"),{id:"srEps",style:"margin-top:18px;scroll-margin-top:90px"}));
   { const c=el("div","sr-card hot"); c.id="srAllBoards"; c.hidden=true; const say=el("p","sr-hint",""); const r=el("div","sr-row"); r.style.marginTop="8px";
     const b=srBtn("✨ Plan all episodes","sm"); b.onclick=()=>srAllBoards(x,b,t=>{ say.textContent=t; }); r.append(b, el("span","sr-hint","2 to 5 minutes and "+srScenePrice().replace("about ","")+" each, "+swPayWord()+". You can leave the page while it works."));
@@ -3202,13 +3284,13 @@ async function srCastPlan(x){
 function srCastSay(p){ const by=f=>p.todo.filter(f).map(t=>t.m.name).join(", "), out=[], n=by(t=>t.need===2), h=by(t=>t.need===1&&!t.work), w=by(t=>t.need===1&&t.work), s=by(t=>!t.need);
   if(n) out.push(n+": a picture and a sheet."); if(h) out.push(h+": already has a picture, so just the sheet."); if(w) out.push(w+": the picture is being made now, then the sheet."); if(s) out.push(s+": the sheet is being made now, nothing new to pay."); return out.join(" "); }
 const SR_CANTLOOK="We couldn't check which pictures you already have, so nothing was started and nothing was spent. Check your internet, then try again.";
-async function srWholeCast(x, b, say){
+async function srWholeCast(x, b, say, paid){ // paid: she already said yes to a total that covers this
   if(!kieKeyGet() && !freeP.on){ mkNoKey(); return; }
   b.disabled=true; say("Checking what you already have…"); const plan=await srCastPlan(x);
   if(!plan){ b.disabled=false; say(SR_CANTLOOK); mkErr(SR_CANTLOOK); return; }
   const todo=plan.todo; if(!todo.length){ b.disabled=false; toast("Your whole cast is kept ✓"); srDraw(); return; }
   const quality=srEngine(x); say("");
-  if(plan.pics && !await payHold({ bulk:true, who:todo.map(t=>t.m.name).join(", "), what:"Make "+plan.pics+" picture"+(plan.pics>1?"s":"")+" to finish your cast", cents:plan.cents, ...(walPays()?{ price:"up to "+walFmt(todo.filter(t=>t.need).length*walCharCost(null,"picture",quality).n)+" credits" }:{}), note:srCastSay(plan)+(walPays()?" One price per character covers the picture, a free redo and the sheet.":"") })){ b.disabled=false; return; }
+  if(plan.pics && !paid && !await payHold({ bulk:true, who:todo.map(t=>t.m.name).join(", "), what:"Make "+plan.pics+" picture"+(plan.pics>1?"s":"")+" to finish your cast", cents:plan.cents, ...(walPays()?{ price:"up to "+walFmt(todo.filter(t=>t.need).length*walCharCost(null,"picture",quality).n)+" credits" }:{}), note:srCastSay(plan)+(walPays()?" One price per character covers the picture, a free redo and the sheet.":"") })){ b.disabled=false; return; }
   const run=srRunStart("Making your cast…"); if(!run){ b.disabled=false; return; } let ok=0, why="";
   try{
   for(const [i,t] of todo.entries()){ if(run.stop) break;

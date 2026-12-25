@@ -57,8 +57,8 @@ function draw(){
   if(S.step==="plan"){
     const p=S.plan; c.append(sayBox(p.say));
     if(p.kind==="series"){
-      const d=mk("dl","ag-plan"); d.append(mk("dt",null,"Series"), mk("dd",null,p.series_idea)); c.append(d, mk("p","ag-tiny","Story Room writes it with you. The writing is free; you see the price of each scene before it's made."));
-      c.append(row(btn("📖 Open it in Story Room",series), btn("Change something",again,true))); return;
+      const d=mk("dl","ag-plan"); d.append(mk("dt",null,"Series"), mk("dd",null,p.series_idea)); c.append(d, mk("p","ag-tiny","I'll take it to Story Room and run it with you there. You see every price before anything is made."));
+      c.append(row(btn("📖 Yes, take it to Story Room",series), btn("Change something",again,true))); return;
     }
     const m=(window.READY.list||[]).find(x=>x.id===p.template_id), q=p.closet_id&&window.readyMix.closetOf(p.closet_id), d=mk("dl","ag-plan");
     const add=(k,v)=>{ if(!v) return; d.append(mk("dt",null,k)); const dd=mk("dd"); if(v instanceof Node) dd.append(v); else dd.textContent=v; d.append(dd); };
@@ -122,7 +122,7 @@ async function send(){
   if(r.plan.kind==="ask"){ S.step="ask"; S.say=r.plan.say; S.text=""; if(r.no_chars){ draw(); const b=btn("🎭 Make a character",()=>{ location.hash="#builder"; }); box.querySelector(".ag-card").append(row(b)); return; } draw(); return; }
   S.step="plan"; draw();
 }
-function series(){ const idea=S.plan.series_idea; try{ if(typeof sr!=="undefined"){ sr.cur=null; sr.idea=idea; if(typeof srDraftSave==="function") srDraftSave(); } }catch(e){} reset(); location.hash="#story"; setTimeout(()=>{ const ta=document.getElementById("srIdea"); if(ta&&!ta.value){ ta.value=idea; ta.dispatchEvent(new Event("input")); } },900); }
+function series(){ const idea=S.plan.series_idea; try{ if(typeof sr!=="undefined"){ if(typeof drNew==="function"){ sr.view="list"; drNew(idea); reset(); location.hash="#story"; return; } sr.cur=null; sr.idea=idea; if(typeof srDraftSave==="function") srDraftSave(); } }catch(e){} reset(); location.hash="#story"; setTimeout(()=>{ const ta=document.getElementById("srIdea"); if(ta&&!ta.value){ ta.value=idea; ta.dispatchEvent(new Event("input")); } },900); }
 
 const step=(i,say)=>{ S.stepAt=i; if(say) S.say=say; if(box&&box.isConnected&&curPane==="home") draw(); };
 async function go(){
