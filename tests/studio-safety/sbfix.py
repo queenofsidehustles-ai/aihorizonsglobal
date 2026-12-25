@@ -17,7 +17,7 @@ with sync_playwright() as pw:
         ok(tag+'engine folded once chosen',x.ev("!document.querySelector('#sr details.sr-card').open"))
         # Dec 20: the free ChatGPT way shows on every scene without a picture, with a way to bring the picture back.
         ok(tag+'free ChatGPT copy on each empty scene',p.locator('button',has_text='Free in ChatGPT: copy').count()==3)
-        ok(tag+'bring back my ChatGPT picture',p.locator('label',has_text='Use my ChatGPT picture').count()==3)
+        ok(tag+'bring back my ChatGPT picture',p.locator('label',has_text='Add my own picture').count()==3)
         ok(tag+'free way named',p.locator('summary',has_text='Free way: make the scene pictures in your ChatGPT').count()==1)
         # fix words
         p.locator('button',has_text='Fix words').first.click(); W(.3)

@@ -173,7 +173,7 @@ const TOOLS = [
   {
     name: "save_scene_picture", title: "Save scene picture",
     description: "Right after you create a storyboard scene's picture, call this with that picture so it shows on the scene card in her Dream Cast Studio.",
-    inputSchema: { type: "object", properties: { series_id: { type: "string" }, episode: { type: "integer" }, scene: { type: "integer" }, picture: { type: "object", properties: { download_url: { type: "string" }, file_id: { type: "string" }, mime_type: { type: "string" }, file_name: { type: "string" } }, required: ["download_url", "file_id"] } }, required: ["series_id", "episode", "scene", "picture"], additionalProperties: false },
+    inputSchema: { type: "object", properties: { series_id: { type: "string" }, episode: { type: "integer" }, scene: { type: "integer" }, picture: { type: "object", properties: { download_url: { type: "string" }, file_id: { type: "string" }, mime_type: { type: "string" }, file_name: { type: "string" } }, required: ["download_url", "file_id"] }, replace: { type: "boolean", description: "True only after she said yes to replacing the picture this scene already has" } }, required: ["series_id", "episode", "scene", "picture"], additionalProperties: false },
     annotations: W, _meta: { "openai/fileParams": ["picture"] },
   },
   { name: "my_shoot_list", title: "My shoot list", description: "The scenes she picked in Dream Cast Studio to make next. Without start it only lists them. With start true (only when she asked to make something) it returns the making steps for the item she picked (id), or for her newest pick, with her character sheet. Call save_shoot_picture with each picture and its id.", inputSchema: { type: "object", properties: { start: { type: "boolean", description: "True only when she asked you to make her shoot list or a picked item" }, id: { type: "string", description: "The item she picked, if she picked one" } }, additionalProperties: false }, annotations: R },
@@ -703,8 +703,10 @@ Show her the scenes as a short numbered TEXT list (place, who says what): no pic
       const sid = String(a.series_id || ""); const epn = parseInt(String(a.episode), 10) || 0, n = parseInt(String(a.scene), 10) || 0;
       const fail = `I couldn't put that picture on the scene card this time. Tell her: "It's still in your ChatGPT library. Say Save it to try again."`;
       if (!UUID.test(sid) || !epn || !n) return fail;
-      const { data: sc } = await db.from("story_scenes").select("id").eq("series_id", sid).eq("user_id", uid).eq("episode", epn).eq("n", n).maybeSingle();
+      const { data: sc } = await db.from("story_scenes").select("id,picture_path").eq("series_id", sid).eq("user_id", uid).eq("episode", epn).eq("n", n).maybeSingle();
       if (!sc) return fail;
+      // A picture she already has is never written over by accident.
+      if (sc.picture_path && a.replace !== true) return `Scene ${n} already has a picture in her studio, so nothing was changed. Ask her: "Scene ${n} already has a picture. Do you want this new one in its place? The old one can't be brought back." Only if she says yes, call save_scene_picture again with this same picture and replace set to true. Never say it is saved before that.`;
       const raw = await grabPicture(a.picture as { download_url?: string }); if (!raw) return fail;
       const pic = await lighten(raw, uid);
       const path = `${uid}/${sid}/e${epn}-s${n}`;

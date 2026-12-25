@@ -25,7 +25,7 @@ with sync_playwright() as p:
         # --- Story Room: free ChatGPT copy and upload on an empty scene
         g.ev("location.hash='#story'"); q.wait_for_function('sr.list.length>0'); g.ev("(async()=>{sr.cur=sr.list.find(x=>x.id==='s1');sr.ep=2;await srLoadScenes();srGo('board')})()"); q.wait_for_timeout(1500)
         ok(tag+'Story Room: free ChatGPT copy',q.locator('button',has_text='Free in ChatGPT: copy').count()>=1)
-        up=q.locator('label',has_text='Use my ChatGPT picture'); ok(tag+'Story Room: bring back my ChatGPT picture',up.count()>=1)
+        up=q.locator('label',has_text='Add my own picture'); ok(tag+'Story Room: bring back my ChatGPT picture',up.count()>=1)
         n0=len(g.calls); up.first.locator('input').set_input_files(PNG); q.wait_for_timeout(1500)
         imp=[x for f,x in g.calls[n0:] if x.get('action')=='import_pic']; ok(tag+'Story Room: picture goes to its scene',imp and imp[-1].get('target')=='scene' and imp[-1].get('series_id')=='s1' and imp[-1].get('scene'),str(imp)[:160])
         # --- repeated names: warning while typing
