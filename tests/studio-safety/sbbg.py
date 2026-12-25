@@ -22,7 +22,7 @@ with sync_playwright() as pw:
         x.ev("DB.story_scenes.push(Object.assign({},DB.story_scenes[0],{id:'e3',episode:3,n:1,picture_path:null}));0"); W(9)
         t=p.inner_text('#srAllBoards'); ok(tag+'counts one done','1 of 2' in t,t)
         x.ev("DB.story_scenes.push(Object.assign({},DB.story_scenes[0],{id:'e4',episode:4,n:1,picture_path:null}));0"); W(9)
-        st=p.locator('.sr-ep .sr-st').all_inner_texts(); ok(tag+'episode 3 shows its storyboard',any('Storyboard ready' in s or 'Make the pictures' in s for s in st[2:3]) or 'Awaiting storyboard' not in ' '.join(st),st)
+        st=p.locator('.sr-ep .sr-st').all_inner_texts(); ok(tag+'episode 3 shows its storyboard',any('Storyboard ready' in s or 'Make the pictures' in s for s in st[2:3]) or 'Not planned yet' not in ' '.join(st),st)
         ok(tag+'forgotten once done',x.ev("!sbBgGet()['s1']"))
         # single episode card
         x.ev("DB.story_scenes=DB.story_scenes.filter(r=>r.episode<3);localStorage.removeItem('dc_sb_bg');0")

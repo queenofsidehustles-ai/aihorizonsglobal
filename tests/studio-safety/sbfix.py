@@ -54,7 +54,7 @@ with sync_playwright() as pw:
         x.ev("DB.story_scenes.find(r=>r.id==='sc3').picture_path=null;0"); board(x,1)
         ok(tag+'after a sample: make the other',p.locator('#srNext',has_text='Faces look right').count()==1)
         # quick start
-        x.ev("srGo('s1')"); W(.8); p.locator('button',has_text='Quick start').click(); W(.6)
+        x.ev("srGo('s2')"); W(.8); p.locator('summary',has_text='More choices').click(); W(.2); p.locator('button',has_text='Quick start').click(); W(.6)
         ok(tag+'quick start sets the recipe',x.ev("sr.ch.mains==='3' && sr.ch.support==='No' && sr.idea.includes('one place, with three people')"))
         ok(tag+'no page errors',not x.errs,x.errs); x.ctx.close()
     b.close()
