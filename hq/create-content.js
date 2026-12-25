@@ -119,7 +119,7 @@
   const directorTypes=Object.keys(directorRecipes).map(id=>Object.freeze({id,title:directorRecipes[id].title}));
   function directorPlan({type="custom",vision="",sound="silent"}={}){
     if(!Object.hasOwn(directorRecipes,type)||!clean(vision,600))return null;
-    const r=directorRecipes[type], continuity="Keep the same face, hair, clothing, lighting, place and exact product size. Items intended to be worn stay worn. "+(type==="lip"?"Only the lip makeup changes, in order; keep all other makeup unchanged.":"Preserve the chosen details and change only what the action requires.");
+    const r=directorRecipes[type], continuity="Keep the same face, hair, clothing, lighting, place and exact product size. Items intended to be worn stay worn. "+(type==="lip"?"Only the lip makeup changes, in order; keep all other makeup unchanged.":"Only change what the action requires. Finished steps stay finished; carry forward hand and object positions and physical progress even when the camera angle changes.");
     return {type,vision:clean(vision,600),sound:sound==="natural"?"natural":"silent",references:["Saved character sheet","Exact outfit reference","Same place or saved Set Card",...r.refs],continuity,shots:r.shots.map(([seconds,camera,action,ending])=>({seconds,camera,action,ending}))};
   }
   // Reads the kind of video from her own words, so she doesn't have to pick it. She can still change it.
@@ -133,7 +133,7 @@
     return "custom";
   }
   function directorRemote(shots,settings){
-    const base=directorPlan(settings);if(!base||!Array.isArray(shots)||shots.length<3||shots.length>6)return null;
+    const base=directorPlan(settings);if(!base||!Array.isArray(shots)||shots.length<3||shots.length>6||(base.type==="lip"&&shots.length!==5))return null;
     const result=[];
     for(const shot of shots){
       if(!shot||!Number.isInteger(shot.seconds)||shot.seconds<1||shot.seconds>8)return null;

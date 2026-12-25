@@ -15,6 +15,9 @@ function fake(){
 }
 (async()=>{
  assert(validatePlan(plan));assert.equal(validatePlan({...plan,shots:plan.shots.slice(1)}),null);
+ const four=[3,4,4,4].map(seconds=>({...plan.shots[0],seconds}));assert.equal(validatePlan({...plan,shots:four}),null);assert(validatePlan({...plan,type:"cooking",shots:four}));
+ const cooking={...plan,type:"cooking",sound:"natural",shots:four.map((s,i)=>({...s,action:["Pour pasta","Stir pasta","Plate pasta","Lift fork"][i],ending:["Pasta in pot","Pasta mixed","Pasta on plate","Fork lifted"][i]}))};
+ const still=stillPrompt(cooking,2,[]),movie=moviePrompt(cooking,[]);assert(still.includes("Previous shot end: Pasta mixed"));assert(still.includes("without resetting a finished step"));assert(movie.includes("Finished steps stay finished"));assert(movie.includes("carry each end to the next start"));assert(movie.includes("synchronized with each action"));assert(movie.includes("0–3 seconds")&&movie.includes("11–15 seconds"));
  const parts=makeParts(plan.shots,{},1.5,1.5,()=>crypto.randomUUID());assert.equal(parts.max,153);assert.equal(parts.jobs.length,6);assert.equal(makeParts(plan.shots,{shot0:{}},1.5,1.5,()=>crypto.randomUUID()).max,141);
  assert(stillPrompt(plan,0,[]).includes("Bare lips"));assert([2,3,4].every(i=>startState(plan,i).length<=220&&/deep.*band/.test(startState(plan,i))));
  // First live test: a close-up came back as another Shot 1 because it was told about her pose, the other products and the whole story.

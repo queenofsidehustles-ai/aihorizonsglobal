@@ -11,7 +11,7 @@ tests.push(["seed retained in every direction",()=>{const seed="Ann sipping coff
 tests.push(["new round changes actual vision",()=>{let a=cc.ideas({seed:"Coffee",turn:0}),b=cc.ideas({seed:"Coffee",turn:1});assert(b.every((x,i)=>x.vision!==a[i].vision))}]);
 tests.push(["empty plans rejected and bounded",()=>{assert.equal(cc.plan({vision:"  "}),null);assert.equal(cc.plan({title:"t".repeat(100),vision:"x".repeat(700)}).vision.length,600);assert.equal(cc.plan({title:"t".repeat(100),vision:"x"}).title.length,80)}]);
 tests.push(["fallback concepts no network or payment",()=>{const src=fs.readFileSync(path.join(root,"hq/create-content.js"),"utf8");assert(!/\b(fetch|mkRun|walSpend|createSignedUrl)\s*\(/.test(src))}]);
-tests.push(["new name in Home, rail and Create menu, old route retained",()=>{assert(html.includes('<b>Create Content</b>'));assert(html.includes('Create Content<small>Develop an original idea'));assert(html.includes('data-view="scenes"'));assert(html.includes('["scenes","✨","Create Content"'));assert(html.includes('src="create-content.js?v=10"'))}]);
+tests.push(["new name in Home, rail and Create menu, old route retained",()=>{assert(html.includes('<b>Create Content</b>'));assert(html.includes('Create Content<small>Develop an original idea'));assert(html.includes('data-view="scenes"'));assert(html.includes('["scenes","✨","Create Content"'));assert(html.includes('src="create-content.js?v=11"'))}]);
 class E{constructor(tag,cls,text){this.tag=tag;this.cls=cls;this.text=text||"";this.children=[];this.value="";this.attrs={};}append(...x){this.children.push(...x)}setAttribute(k,v){this.attrs[k]=v}focus(){this.focused=true}scrollIntoView(){}}
 function harness(api,generate,storage=new Map()){
   let tree=new E("root"),body=new E("body"), paid=0;
@@ -127,7 +127,7 @@ tests.push(["all six Director starter plans have 15 seconds, continuity and refe
 }]);
 tests.push(["Director validates AI duration and bounded fields",()=>{
  const settings={type:"lip",vision:"My red lip combo"},p=cc.directorPlan(settings);
- assert(cc.directorRemote(p.shots,settings));assert.equal(cc.directorRemote([{...p.shots[0],seconds:7},...p.shots.slice(1)],settings),null);
+ assert(cc.directorRemote(p.shots,settings)); const four=[3,4,4,4].map(seconds=>({...p.shots[0],seconds}));assert.equal(cc.directorRemote(four,settings),null);assert(cc.directorRemote(four,{...settings,type:"cooking"}));assert.equal(cc.directorRemote([{...p.shots[0],seconds:7},...p.shots.slice(1)],settings),null);
  assert.equal(cc.directorRemote(p.shots.map(x=>({...x,action:"x".repeat(281)})),settings),null);assert.equal(cc.directorPlan({type:"__proto__",vision:"idea"}),null);
 }]);
 tests.push(["free Director shows fallback, hides paid controls and restores edited shots",async()=>{

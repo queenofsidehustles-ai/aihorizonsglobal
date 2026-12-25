@@ -47,9 +47,10 @@ Plan 3 to 6 shots that add up to exactly 15 seconds. For each shot:
 - seconds: a whole number from 1 to 8. Vary them. Quick shots of 1 to 2 seconds for showing things, longer ones of 3 to 5 for application, texture or the final look. Never make them all the same.
 - camera: framing plus at most one slow camera move, at most 90 characters. Change the framing from shot to shot: face, tight close-up, extreme close-up, wider look.
 - action: one clear physical action that can really be filmed in that time, at most 260 characters. Say what the hand does, where it starts and ends, and what the light or texture does.
-- ending: the exact picture this shot ends on, at most 160 characters. The next shot starts from it, so it must be precise.
+- ending: the visible state this shot leaves behind, at most 160 characters: what is finished, what remains, where the relevant hands and objects are. The next shot starts from that state.
 
 Always keep the same person, hair, outfit, jewelry, nails, place and light. Products keep their real look and size. Worn things are worn, bags are carried. No other people, no text, no talking, no music.
+Only the intended thing changes. Keep finished steps finished; a new angle never resets hands, objects or their progress. If real time must pass (food cooking, for example), use an obvious cut to the later state, never an instant transformation. For natural sound, name the one real sound tied to the action if useful; for silent, omit sound. No speech or music.
 Keep it filmable, because AI video breaks when a shot is crowded: one movement per shot, and a shot of 1 or 2 seconds is a single small gesture that is already under way. At most one item in each hand; anything else rests on the table in view. Never mention a mirror, a reflection, a phone or a screen, even if there is a vanity. She looks at the camera or slightly past it. Never invent claims, results or testimonials.
 
 By type:
@@ -121,7 +122,7 @@ Deno.serve(async(req)=>{
     if(!response.ok)return out({error:"Planning unavailable"},503);
     const json=await response.json();
     const answer=json?.candidates?.[0]?.content?.parts?.filter((x:{thought?:boolean})=>!x.thought).map((x:{text?:string})=>x.text||"").join("")||"";
-    if(director){let shots;try{shots=safeShots(tidyShots(JSON.parse(answer)));}catch{return out({error:"Planning unavailable"},503);}return shots&&!(body.type==="lip"&&shots.length>5)?out({shots}):out({error:"Planning unavailable"},503);}
+    if(director){let shots;try{shots=safeShots(tidyShots(JSON.parse(answer)));}catch{return out({error:"Planning unavailable"},503);}return shots&&!(body.type==="lip"&&shots.length!==5)?out({shots}):out({error:"Planning unavailable"},503);}
     let ideas;try{ideas=safeIdeas(JSON.parse(answer));}catch{return out({error:"Planning unavailable"},503);}
     return ideas?out({ideas}):out({error:"Planning unavailable"},503);
   }catch{return out({error:"Planning unavailable"},503);}

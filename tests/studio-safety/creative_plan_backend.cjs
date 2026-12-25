@@ -17,17 +17,21 @@ async function run({auth=true,member=true,allowed=true,secret=true,claude=null,b
   const good=await run();assert.equal(good.status,200);assert.equal(good.providerCalls,1);assert.equal(good.reservations,1);assert.equal(good.data.ideas.length,3);
   const bad=await run({answer:[sample[0]]});assert.equal(bad.status,503);assert.equal(bad.providerCalls,1);
   const body={mode:"director",type:"lip",seed:"My idea",sound:"silent"};
-  const shots=[3,4,4,4].map(seconds=>({seconds,camera:"Close-up",action:"Apply",ending:"Done"}));
-  const director=await run({body,answer:shots});assert.equal(director.status,200);assert.equal(director.reservations,1);assert.equal(director.data.shots.length,4);
+  const shots=[2,3,3,3,4].map(seconds=>({seconds,camera:"Close-up",action:"Apply",ending:"Done"}));
+  const director=await run({body,answer:shots});assert.equal(director.status,200);assert.equal(director.reservations,1);assert.equal(director.data.shots.length,5);
+  const four=[3,4,4,4].map(seconds=>({seconds,camera:"Close-up",action:"Apply",ending:"Done"}));
+  assert.equal((await run({body,answer:four})).status,503);
+  assert.equal((await run({body:{...body,type:"cooking"},answer:four})).status,200);
+  assert.equal((await run({body,claude:"down",answer:four})).status,503);
   const malformed=await run({body,answer:shots.slice(2)});assert.equal(malformed.status,503);
   const wrongType=await run({body:{...body,type:"unknown"},answer:shots});assert.equal(wrongType.status,400);assert.equal(wrongType.providerCalls,0);
   const blocked=await run({body,allowed:false,answer:shots});assert.equal(blocked.status,429);assert.equal(blocked.providerCalls,0);
   // The studio's Claude key: small slips are tidied, bad plans never reach her, and one plan is one request.
   const five=[2,2,4,4,5].map((seconds,i)=>({seconds,camera:"Close-up",action:i===1?"word ".repeat(80):"Apply caramel color",ending:"Caramel lips"}));
-  const smart=await run({body,claude:{shots:five},secret:false});assert.equal(smart.status,200);assert.equal(smart.providerCalls,1);assert.equal(smart.data.shots.reduce((a,x)=>a+x.seconds,0),15);assert(smart.data.shots.every(x=>x.action.length<=280));assert.equal(smart.used[0].kind,"agent_plan");assert(smart.sent[0].system.includes("exactly 5 shots"));assert(smart.sent[0].messages[0].content.includes("My idea"));
+  const smart=await run({body,claude:{shots:five},secret:false});assert.equal(smart.status,200);assert.equal(smart.providerCalls,1);assert.equal(smart.data.shots.reduce((a,x)=>a+x.seconds,0),15);assert(smart.data.shots.every(x=>x.action.length<=280));assert.equal(smart.used[0].kind,"agent_plan");assert(smart.sent[0].system.includes("exactly 5 shots"));assert(smart.sent[0].system.includes("Finished steps stay finished")||smart.sent[0].system.includes("Keep finished steps finished"));assert(smart.sent[0].messages[0].content.includes("My idea"));
   assert.equal((await run({body,claude:{shots:five.slice(1)},secret:false})).status,503);assert.equal((await run({body,claude:"down",secret:false})).status,503);
   const spare=await run({body,claude:"down",answer:shots});assert.equal(spare.status,200);assert.equal(spare.providerCalls,2);
   const nobody=await run({body,claude:{shots:five},allowed:false});assert.equal(nobody.status,429);assert.equal(nobody.providerCalls,0);
   const thought=await run({claude:{ideas:sample},secret:false});assert.equal(thought.status,200);assert.equal(thought.data.ideas.length,3);
-  console.log("18 creative-plan backend checks passed (mock provider, no paid requests)");
+  console.log("Creative-plan backend checks passed (mock provider, no paid requests)");
 })().catch(e=>{console.error(e);process.exitCode=1});
