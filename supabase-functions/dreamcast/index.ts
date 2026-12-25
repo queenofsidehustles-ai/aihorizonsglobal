@@ -716,7 +716,7 @@ Show her the scenes as a short numbered TEXT list (place, who says what): no pic
       const { error } = await db.from("story_scenes").update({ picture_path: path, updated_at: new Date().toISOString() }).eq("id", sc.id).eq("user_id", uid);
       if (error) return fail;
       const { data: nx } = await db.from("story_scenes").select("n").eq("series_id", sid).eq("user_id", uid).eq("episode", epn).is("picture_path", null).order("n").limit(1);
-      if (!nx || !nx.length) return `Saved ✓ The picture is on scene ${n}'s card. Every scene of episode ${epn} now has a picture. Tell her in one happy line, then END with: "➡️ Next step: in your studio, open Episode ${epn}, scroll to Step B and tap Story Panels (or Director Mode) to make it move."`;
+      if (!nx || !nx.length) return `Saved ✓ The picture is on scene ${n}'s card. Every scene of episode ${epn} now has a picture. Tell her in one happy line, then END with: "➡️ Next step: go back to your studio, open Episode ${epn} in Story Room, check the faces, then film it. Or say **Storyboard episode ${epn + 1}** to keep going here."`;
       const nn = nx[0].n;
       const nextPrompt = await callTool("scene_picture", { series: sid, episode: epn, scene: nn }, chars, uid);
       return `Saved ✓ The picture is on scene ${n}'s card. Tell her in one short line, then END with: "➡️ Next step: say **next** for scene ${nn}, then **Please create the picture now with your image tool.**"\n\nWhen she says next (or yes), draw scene ${nn} straight away from this prompt with the same character sheets, then call save_scene_picture for scene ${nn}. Do not call scene_picture again first.\n\n--- SCENE ${nn} ---\n${nextPrompt}`;
