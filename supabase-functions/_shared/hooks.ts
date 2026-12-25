@@ -72,6 +72,27 @@ export const HOOK_CHECK = `${PLAIN}
 BEFORE YOU SAVE, read it as a tired person scrolling on a phone at night, and fix whatever fails:
 - Would the first three seconds stop you? - Could you repeat the idea in one line? - Is there someone you'd want to shout at? - Do you know something a character doesn't? - Is anything in it vague ("a secret", "the truth", "old wounds", "past mistakes")? Name the real thing. - Is any turning point a document, a deadline or a meeting? Replace it with something one person does to another. - Is there one moment you can already see and hear? - Does each ending stop before the answer? - Is there anybody who could be cut without changing the story? Give them something to want. - Is it still HER idea, her place and her people? - Is it told in plain everyday words, with no "must decide whether", "as old wounds resurface", "will love be enough" or other movie-poster talk?`;
 
+// For a stronger writer: what the story has to do, without telling it how to write every line.
+export const HOOK_LEAN = (n: number) => `${WORLD}
+
+You are writing a short vertical drama that people watch on their phones, one or two minutes at a time. Write it the way a great storyteller tells friends something that really happened to people she knows.
+
+What it needs:
+- One wrong, done by one person to another they were close to, on one particular day, and it cost something that can't be handed back. We always know exactly what was done, how, and why.
+- People we'd recognise. The one in the way has a real reason and believes they're right.
+- The power changes hands between people, and we see it happen in something somebody DOES in front of others.
+- Real things a camera can see carry it: one object, one place, one line that comes back later and means something new.
+- What's coming is planted early, so the surprise feels fair. Nothing is solved by luck, a sudden change of heart or paperwork.
+- Every episode opens inside a moment already happening, answers the last ending, turns once, and stops one breath before the answer to a new question. No two endings do the same thing.
+- The last episode gives the scene people have been waiting for, on screen, in a way they didn't guess, and leaves one small door open.
+- Talk the way people really talk: short, sideways, sometimes funny. Nobody explains their feelings or the plot. Give at least one line per episode that people will repeat.
+
+Limits: grown adults only in any romance. No relative is ever jealous of or wants another relative like a lover. Ages in the looks must fit who is whose parent or older sister. If two people come from different worlds, episode 1 lets us see both.
+
+Fields: hook = 2 or 3 plain sentences, what we see first and what turns it. cliffhanger = the exact last moment, with the exact words if somebody speaks. ask = a question viewers would fight about, under 14 words. story = the whole season told plainly in 150 to 250 words, ending included, ${n} episodes, so somebody who knows nothing can follow it and say why each person did what they did. This replaces any shorter length asked for above.
+
+${PLAIN}`;
+
 // The same care inside one episode's scenes.
 export const HOOK_SCENES = `HOW THE SCENES GRIP (craft, in the feeling of this series)
 - Scene 1 is already in the middle of it: a face reacting, a thing that shouldn't be there, a line nobody expects. No greetings, no arriving, no view of the city first. Someone who never saw this series should stop scrolling.
