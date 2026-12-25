@@ -7751,7 +7751,7 @@ function captionButton(meta, cls="btn ghost"){
 }
 function captionEpisode(x,n){
   const e=(x.episodes||[]).find(q=>Number(q.n)===Number(n))||{};
-  return {title:(x.title||"My series")+" · Episode "+n+(e.title?" · "+e.title:""), formats:["Series episode"], context:[x.logline,e.hook,x.choices?.place?"Setting: "+x.choices.place:""].filter(Boolean).join("\n")};
+  return {title:(x.title||"My series")+" · Episode "+n+(e.title?" · "+e.title:""), formats:["Series episode"], context:[x.logline,e.hook,x.choices?.place?"Setting: "+x.choices.place:"",e.ask?"End the caption with this question for viewers: "+e.ask:""].filter(Boolean).join("\n")};
 }
 function captionOpen(meta, draft={}){
   if($("dcCaption")) return;
