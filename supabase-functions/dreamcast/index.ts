@@ -58,7 +58,10 @@ Her journey (follow it):
 - "Write my series" (or yes to writing it) → call my_story_brief with write true (and the series_id if she picked one) and follow it: write the whole series from her Story Room choices, show it, then call save_series so it appears in her HQ. Never ask her to retype choices she already tapped.
 - She wants changes to her series ("more drama", "make the sister the villain") → rewrite it and call save_series again with the same series_id.
 - "Storyboard episode 2" → call plan_episode, write the scenes, then call save_storyboard so the scene cards appear in her HQ.
-- "Make scene 3" (or "make the scene pictures", or "make all the scene pictures") → do ONE scene per reply: call scene_picture for that scene, make the picture, then RIGHT AWAY call save_scene_picture with that picture, and only then say "Scene N is saved on its card ✓ Next scene?". Never make a second picture before the first one is saved. If she asked for all of them, start with the first scene that has no picture and keep going one per reply when she says yes or next. If she says a picture shows in ChatGPT but not on its card, call save_scene_picture with that picture (no new picture).
+- "Make my locations" (or "make my places", "the kitchen at night", "the other side of the room") → call make_locations and follow it. Do this BEFORE the scene pictures, so every scene shows the same rooms.
+- "Make my pictures" (or "make all the scene pictures", "make episode 2's pictures") → call episode_pictures and follow it: the pictures are made together as one matching set and saved with save_episode_pictures. If you can only make one picture in a reply, do it the "Make scene 3" way below.
+- One picture with several people in it, each with a name beside them, is her CAST PAGE. It replaces the character sheets: each named person on it is that saved character. She attaches it once per chat.
+- "Make scene 3" → do ONE scene per reply: call scene_picture for that scene, make the picture, then RIGHT AWAY call save_scene_picture with that picture, and only then say "Scene N is saved on its card ✓ Next scene?". Never make a second picture before the first one is saved. If she asked for all of them, start with the first scene that has no picture and keep going one per reply when she says yes or next. If she says a picture shows in ChatGPT but not on its card, call save_scene_picture with that picture (no new picture).
 - A character who already has a sheet is NEVER replaced without asking. If keep_character or save_sheet says NOTHING IS SAVED YET, ask her its question word for word (save as a new character, or replace) and wait.
 - She made a brand new character here in ChatGPT, or says "save it as [new name]" → call new_character with that name and the look, then make the sheet and call save_sheet. She never has to start in the Studio.
 - Later she wants to change who her character is for good ("change her look and keep it") → change_look, then keep_character.
@@ -175,6 +178,18 @@ const TOOLS = [
     description: "Right after you create a storyboard scene's picture, call this with that picture so it shows on the scene card in her Dream Cast Studio.",
     inputSchema: { type: "object", properties: { series_id: { type: "string" }, episode: { type: "integer" }, scene: { type: "integer" }, picture: { type: "object", properties: { download_url: { type: "string" }, file_id: { type: "string" }, mime_type: { type: "string" }, file_name: { type: "string" } }, required: ["download_url", "file_id"] }, replace: { type: "boolean", description: "True only after she said yes to replacing the picture this scene already has" } }, required: ["series_id", "episode", "scene", "picture"], additionalProperties: false },
     annotations: W, _meta: { "openai/fileParams": ["picture"] },
+  },
+  { name: "make_locations", title: "Make my locations", description: "The Scene Architect: get what's needed to design the places of her series so each room looks the same in every scene. Use for 'make my locations', 'make my places', a night version, the other side of the room, or a small fix to one place. Make the pictures, then call save_locations.", inputSchema: { type: "object", properties: { series: { type: "string", description: "Series title (optional if she has one series)" }, episode: { type: "integer", minimum: 1, maximum: 60, description: "Only this episode's places (optional)" }, place: { type: "string", description: "Only this place (optional)" }, view: { type: "string", enum: ["wide", "night", "reverse", "fix"], description: "wide is the place itself. The others change a place she already has." }, change: { type: "string", description: "For fix: the one thing to change" } }, additionalProperties: false }, annotations: R },
+  {
+    name: "save_locations", title: "Save my locations", description: "Right after you make the pictures of her places, call this with the pictures and their Set Cards, in the same order, so they are saved in her Story Room. Up to 4 at a time.",
+    inputSchema: { type: "object", properties: { series_id: { type: "string" }, places: { type: "array", minItems: 1, maxItems: 4, items: { type: "object", properties: { place: { type: "string", description: "The place's name exactly as Dream Cast wrote it" }, view: { type: "string", enum: ["wide", "night", "reverse"] }, layout: { type: "string" }, landmarks: { type: "array", items: { type: "string" }, maxItems: 5 }, materials: { type: "string" }, lighting: { type: "string" }, props: { type: "array", items: { type: "string" }, maxItems: 6 }, camera: { type: "string" } }, required: ["place"] } }, pictures: { type: "array", minItems: 1, maxItems: 4, items: { type: "object", properties: { download_url: { type: "string" }, file_id: { type: "string" }, mime_type: { type: "string" }, file_name: { type: "string" } }, required: ["download_url", "file_id"] }, description: "One picture for each place, in the same order as places" }, replace: { type: "boolean", description: "True only after she said yes to replacing a place she already has" } }, required: ["series_id", "places", "pictures"], additionalProperties: false },
+    annotations: W, _meta: { "openai/fileParams": ["pictures"] },
+  },
+  { name: "episode_pictures", title: "Make my episode pictures", description: "Get everything needed to make the scene pictures of one episode together, as one matching set. Use for 'make my pictures', 'make all the scene pictures' or 'make episode 2's pictures'. Make them, then call save_episode_pictures.", inputSchema: { type: "object", properties: { series: { type: "string", description: "Series title (optional if she has one series)" }, episode: { type: "integer", minimum: 1, maximum: 60 } }, required: ["episode"], additionalProperties: false }, annotations: R },
+  {
+    name: "save_episode_pictures", title: "Save my episode pictures", description: "Right after you make several scene pictures of one episode, call this with the scene numbers and the pictures in the same order, so each one lands on its own scene card. Up to 4 at a time: call it again for the rest.",
+    inputSchema: { type: "object", properties: { series_id: { type: "string" }, episode: { type: "integer" }, scenes: { type: "array", minItems: 1, maxItems: 4, items: { type: "integer" }, description: "Scene numbers, in the same order as pictures" }, pictures: { type: "array", minItems: 1, maxItems: 4, items: { type: "object", properties: { download_url: { type: "string" }, file_id: { type: "string" }, mime_type: { type: "string" }, file_name: { type: "string" } }, required: ["download_url", "file_id"] } }, replace: { type: "boolean", description: "True only after she said yes to replacing pictures these scenes already have" } }, required: ["series_id", "episode", "scenes", "pictures"], additionalProperties: false },
+    annotations: W, _meta: { "openai/fileParams": ["pictures"] },
   },
   { name: "my_shoot_list", title: "My shoot list", description: "The scenes she picked in Dream Cast Studio to make next. Without start it only lists them. With start true (only when she asked to make something) it returns the making steps for the item she picked (id), or for her newest pick, with her character sheet. Call save_shoot_picture with each picture and its id.", inputSchema: { type: "object", properties: { start: { type: "boolean", description: "True only when she asked you to make her shoot list or a picked item" }, id: { type: "string", description: "The item she picked, if she picked one" } }, additionalProperties: false }, annotations: R },
   {
@@ -379,6 +394,12 @@ function sceneCast<T extends { name: string }>(cast: T[], sc: { picture_prompt?:
 const CLOTHES_RULE = "CLOTHES: the sheets and the descriptions decide the face, hair and body. The scene decides the clothes: if it names an outfit, uniform or hat, draw exactly that and ignore any clothes in the sheets or descriptions. If it names no clothes, keep what they wore earlier in the same place.";
 // What went wrong most in real scenes: floating props, invented props, and background people who look like the cast.
 const SCENE_RULES = "Every object someone uses is held properly in a hand or resting on a surface; nothing floats, and any tool the action names is in the picture. Add no story objects nobody mentioned: no cake, candles, balloons, gifts, rings or signs unless the scene says so. Background people stay soft, out of focus or turned away, so no one could mistake them for a main character. People who are talking to each other face each other (three-quarter view or over one person's shoulder), looking at each other, never both turned to the camera.";
+const CAST_PAGE = "CAST PAGE: if she attached one picture that shows several people with their names, that is her cast page. Find each person by the name beside them and copy that person's face, skin tone, hair and build exactly. Never copy the page itself: no names, no boxes, no plain background, and nobody the scene doesn't name. A picture on it marked PLACE is that room: show that exact room.";
+// Same place, however it was typed (studio-story and the page do the same).
+const placeKey = (v: unknown) => String(v || "").replace(/[\u2018\u2019\u02bc`]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/\s+/g, " ").trim().slice(0, 200).replace(/\([^)]*\)/g, " ").replace(/\s+/g, " ").trim().toLowerCase();
+type SetRow = { id: string; place: string; place_key: string; card_text: string | null; picture_path: string | null; night_path: string | null; reverse_path: string | null };
+const setsOf = async (uid: string, sid: string): Promise<SetRow[]> => ((await db.from("story_sets").select("id,place,place_key,card_text,picture_path,night_path,reverse_path").eq("series_id", sid).eq("user_id", uid)).data || []) as SetRow[];
+const samePlace = (sets: SetRow[], place: unknown) => { const hits = sets.filter((t) => placeKey(t.place_key) === placeKey(place)); return hits.find((t) => t.picture_path) || hits[0]; };
 function castLooks(sr: Series, chars: Char[], sc: { picture_prompt?: string | null; who?: string | null; action?: string | null }): string {
   return sceneCast(sr.cast_list, sc).map((c) => {
     const saved = chars.find((x) => x.name.toLowerCase() === c.name.toLowerCase());
@@ -567,10 +588,10 @@ async function callTool(name: string, a: Record<string, unknown>, chars: Char[],
       if (kids && !kidsOpen(uid)) return KIDS_WHY.closed;
       if (kids && kidUnsafe(sr.idea)) return KIDS_WHY.words;
       if (a.write !== true) return `Her Story Room choices (series_id ${sr.id}): ${listOf(ch.genre) || "her choice of genre"}, feeling ${listOf(ch.feel) || "her choice"}, set in ${clip(ch.place, 60) || "anywhere that fits"}, ${n} episodes, ${mains} main characters${sr.idea ? `, her idea: "${clip(sr.idea, 200)}"` : ""}.\n\nShow her these choices in a short friendly list and ask: "Want me to write this series now?" Write NOTHING until she says yes. When she does, call my_story_brief with series_id "${sr.id}" and write true.`;
-      const kept = chars.filter((c) => c.status !== "draft" && (kids || !isKid(c.lock))), saved = kept.map((c) => c.name);
+      const stars = new Set((Array.isArray(ch.stars) ? ch.stars : []).map((x) => String(x).toLowerCase())), all = chars.filter((c) => c.status !== "draft" && (kids || !isKid(c.lock))), hit = all.filter((c) => stars.has(c.name.toLowerCase())), kept = hit.length ? hit : all, saved = kept.map((c) => c.name);
       // Who each one is, so nobody changes from a woman to a man or gains ten years on the way into the story.
       const whoIs = (c: Char) => `${c.name} (${kids ? "" : isMan(c.lock) ? "man, " : "woman, "}${clip(String(c.lock || "").split(/[.;,]/)[0], 90) || "her own design"})`;
-      const castLine = /saved|my dream cast/i.test(castPick) && saved.length
+      const castLine = hit.length ? `She picked who stars in this one. Use every one of these people, with these exact names, as the main people of the story: ${hit.map(whoIs).join("; ")}. Keep each one a woman or a man and the same age as written here. Add a made-up person only when the story can't work without them.` : /saved|my dream cast/i.test(castPick) && saved.length
         ? `Use her saved Dream Cast characters as main characters, with these exact names: ${kept.map(whoIs).join("; ")}. ${kept.length > 2 ? "Pick the ones who fit the story best; you don't need all of them. " : ""}Keep each one a woman or a man and the same age as written here. Add made-up characters only if the story needs more people (someone who stands in the way usually does).`
         : /describe/i.test(castPick) ? "She wants to describe her own characters. If her idea below doesn't describe them, ask ONE short question: \"Tell me about your main characters.\" Then write."
         : "Make up original characters.";
@@ -664,7 +685,7 @@ ${filmStrict(kids)}`}
 When a character in the cast list has a Voice line, every film_prompt where they speak describes their voice with those same words, right after their line (the video app makes its own voices, so this is how the accent and tone stay the same). Everyone else keeps the same natural accent in every scene.
 ${kids ? "The last scene shows the lesson and ends happy." : isDocu(sr.choices) ? "The last scene lands the true ending of this episode. Nothing in it is made up." : "The last scene lands the cliffhanger."}
 
-Show her the scenes as a short numbered TEXT list (place, who says what): no pictures, thumbnails or web images, and no web search. Then right away call save_storyboard with series_id "${sr.id}", episode ${n} and all the scenes, so the scene cards show in her HQ. After it saves, say: "Episode ${n}'s storyboard is in your Story Room ✓ Want the scene pictures? Attach your character sheets and say 'Make scene 1'."`;
+Show her the scenes as a short numbered TEXT list (place, who says what): no pictures, thumbnails or web images, and no web search. Then right away call save_storyboard with series_id "${sr.id}", episode ${n} and all the scenes, so the scene cards show in her HQ. After it saves, say: "Episode ${n}'s storyboard is in your Story Room ✓ Next, say **Make my locations**."`;
     }
     case "save_storyboard": {
       const sid = String(a.series_id || ""); if (!UUID.test(sid)) return "Call plan_episode first to get the series_id.";
@@ -682,7 +703,7 @@ Show her the scenes as a short numbered TEXT list (place, who says what): no pic
       if (error?.code === "23505") return `Episode ${epn} just got its storyboard from another page. Nothing was changed.`;
       if (error) return "Couldn't save the storyboard to HQ just now. It's safe in this chat; try save_storyboard again in a minute.";
       await db.from("story_scenes").delete().eq("series_id", sid).eq("user_id", uid).eq("episode", epn).gt("n", rows.length);
-      return `Saved ✓ ${rows.length} scenes for episode ${epn} of "${own.title}" are in her Story Room. Tell her in one happy line, then offer: "Want the scene pictures? Attach your character sheets and say 'Make scene 1'."`;
+      return `Saved ✓ ${rows.length} scenes for episode ${epn} of "${own.title}" are in her Story Room. Tell her in one happy line, then offer: "➡️ Next step: say **Make my locations**, then **Make my pictures**." (If her cast page isn't in this chat yet, ask her to attach it.)`;
     }
     case "scene_picture": {
       const sr = await findSeries(uid, a.series as string); if (typeof sr === "string") return sr;
@@ -697,7 +718,117 @@ Show her the scenes as a short numbered TEXT list (place, who says what): no pic
       const { data: sets } = pk ? await db.from("story_sets").select("card_text,place_key").eq("series_id", sr.id).eq("user_id", uid) : { data: null };
       const set = (sets || []).find((t: { place_key: string }) => String(t.place_key || "").replace(/[\u2018\u2019\u02bc`]/g, "'").replace(/[\u201c\u201d]/g, '"') === pk);
       const setCard = set?.card_text ? `\n\nSET CARD (this place never changes, keep this exact room): ${String(set.card_text).slice(0, 1500)}` : "";
-      return `ATTACH: the character sheet of each person in this scene (if she has them).\n\nPROMPT:\n${sc.picture_prompt}${setCard}\n\nWHAT IS HAPPENING: ${String(sc.action || "").replace(/^\s*ATTACH:[^\u2014\n]*\u2014\s*/, "")}\n\nRULES: ${SCENE_RULES}\n\nSTYLE (every picture in this series): ${STYLE[lk]}${lk === "Realistic" ? "" : " Use the sheet for each person's face shape, skin tone, hair and build, drawn in this style."}\n\nWho is in it (keep each person exactly like this, and like their attached sheet if there is one):\n${looks}\n\n${CLOTHES_RULE}\n\nShow each person only once. No extra people. ${scAvoid}\n\nLIKENESS CHECK before you save it: compare each person with their attached sheet (face shape, skin tone, hair length and texture, build), then check the objects: nothing floats, hands hold what the action says, and nothing was added that the scene never mentioned. If anything is off, say what in one line and remake the picture right away. Hair and body always come from the sheet, never from the scene.\n\nAfter the picture is made, call save_scene_picture with series_id "${sr.id}", episode ${epn}, scene ${n} and that picture, so it shows on the scene card in her HQ. Then say: "Scene ${n} is on its card in HQ ✓ Next scene?"`;
+      return `ATTACH: her cast page, or the character sheet of each person in this scene (if she has them).\n\nPROMPT:\n${sc.picture_prompt}${setCard}${setCard ? "\nIf the approved picture of this place is in this chat, show that exact room." : ""}\n\nWHAT IS HAPPENING: ${String(sc.action || "").replace(/^\s*ATTACH:[^\u2014\n]*\u2014\s*/, "")}\n\nRULES: ${SCENE_RULES}\n\nSTYLE (every picture in this series): ${STYLE[lk]}${lk === "Realistic" ? "" : " Use the sheet for each person's face shape, skin tone, hair and build, drawn in this style."}\n\nWho is in it (keep each person exactly like this, and like their attached sheet if there is one):\n${looks}\n${CAST_PAGE}\n\n${CLOTHES_RULE}\n\nShow each person only once. No extra people. ${scAvoid}\n\nLIKENESS CHECK before you save it: compare each person with their attached sheet (face shape, skin tone, hair length and texture, build), then check the objects: nothing floats, hands hold what the action says, and nothing was added that the scene never mentioned. If anything is off, say what in one line and remake the picture right away. Hair and body always come from the sheet, never from the scene.\n\nAfter the picture is made, call save_scene_picture with series_id "${sr.id}", episode ${epn}, scene ${n} and that picture, so it shows on the scene card in her HQ. Then say: "Scene ${n} is on its card in HQ ✓ Next scene?"`;
+    }
+    // The Scene Architect: each place is designed once, written on a Set Card, and never redesigned by accident.
+    case "make_locations": {
+      const sr = await findSeries(uid, a.series as string); if (typeof sr === "string") return sr;
+      if (isKidsShow(sr.choices)) return KIDS_WHY.chatgpt;
+      let q = db.from("story_scenes").select("episode,n,place,action,picture_prompt").eq("series_id", sr.id).eq("user_id", uid);
+      const epn = parseInt(String(a.episode), 10) || 0; if (epn) q = q.eq("episode", epn);
+      const { data: sc } = await q.order("episode").order("n"), sets = await setsOf(uid, sr.id);
+      if (!sc || !sc.length) return `"${sr.title}" has no scenes yet, so there are no places to make. Offer: "Shall I storyboard episode ${epn || 1} first?" If yes, call plan_episode.`;
+      const view = ["night", "reverse", "fix"].includes(String(a.view)) ? String(a.view) : "wide", want = placeKey(a.place), lk = lookOf(sr);
+      const tail = (lk === "Realistic" ? avoid : "Vertical 9:16. No text, speech bubbles, logos or watermarks.") + " No real brand names, logos or writing on signs or products.";
+      if (view !== "wide") {
+        const t = sets.find((x) => x.picture_path && (!want || placeKey(x.place).includes(want) || want.includes(placeKey(x.place)))); if (!t) return "That place has no picture yet. Make the place itself first: call make_locations with view wide.";
+        const ask = view === "night" ? "the SAME room, same camera, same layout, landmarks and materials. Only the light changes: it is night, lamps on, windows dark, warmer light."
+          : view === "reverse" ? "the SAME room seen from the opposite side: the camera stands by the back wall and looks toward where the first camera stood. Every landmark stays where it really is in the room."
+          : `the same picture, changing only this: ${clip(a.change, 300) || "the one thing she asked for"}. Everything else stays exactly the same.`;
+        return `THE SCENE ARCHITECT: a new view of "${t.place}" in "${sr.title}" (series_id ${sr.id}).\nUse the approved picture of this place in this chat as the reference. If it isn't in this chat, ask her to attach it (it is on her cast page or in Story Room, Your sets).\n\nPROMPT:\nMake ${ask}\nSET CARD: ${clip(t.card_text || t.place, 1500)}\nNo people: an empty set.\nSTYLE: ${STYLE[lk]}\n${tail}\n\nThen call save_locations with series_id "${sr.id}", place "${t.place}", view "${view === "fix" ? "wide" : view}"${view === "fix" ? " and replace true (she asked for this change)" : ""}, and the picture.`;
+      }
+      const by = new Map<string, { place: string; notes: string[] }>();
+      for (const s of sc as { place: string; action: string; picture_prompt: string }[]) { const k = placeKey(s.place); if (!k || want && !k.includes(want) && !want.includes(k)) continue; const g = by.get(k) || { place: s.place, notes: [] }; if (g.notes.length < 5) g.notes.push(clip(s.picture_prompt || s.action, 260)); by.set(k, g); }
+      const todo = [...by.values()].filter((g) => !samePlace(sets, g.place)?.picture_path);
+      if (!by.size) return "I don't see that place in her scenes. Call make_locations without a place to list them all.";
+      if (!todo.length) return `Every place in ${epn ? `episode ${epn} of ` : ""}"${sr.title}" already has its picture (${[...by.values()].map((g) => g.place).join("; ")}). Tell her, then END with: "➡️ Next step: say **Make my pictures**." If she wants to change one, call make_locations with that place and view night, reverse or fix.`;
+      const now = todo.slice(0, 4);
+      return `THE SCENE ARCHITECT: ${now.length} place${now.length > 1 ? "s" : ""} for "${sr.title}" (series_id ${sr.id}). Setting: ${clip(sr.choices?.place, 60) || "as in the story"}.
+
+For EACH place, first design ONE fixed set that works for every scene listed under it, and write its Set Card (don't show the cards unless she asks):
+- layout: where the door, windows, main furniture and open floor are (left, right, back wall, center)
+- landmarks: 3 to 5 things that never move and make this place easy to recognise
+- materials: floors, walls, counters, fabrics and their colors
+- lighting: where the light comes from, its color, the time of day
+- props: things that may move between scenes (cups, bags, papers)
+- camera: which wall the camera usually faces
+Make each place look like somebody really lives or works there: worn edges, personal things, a view out of the window that fits the city. Two places in one story should never look alike.
+
+${now.map((g, i) => `PLACE ${i + 1}: ${g.place}\nWhat happens here:\n${g.notes.map((t) => `- ${t}`).join("\n")}`).join("\n\n")}
+
+PROMPT: For each place make its own vertical 9:16 picture: an establishing wide shot at eye level, the whole room in view, clear layout, ready for scenes to be filmed here, exactly as its Set Card says. No people at all: empty sets. STYLE: ${STYLE[lk]} ${tail}
+Make ${now.length > 1 ? `all ${now.length} in this reply as ${now.length} separate pictures, never one collage. If you can only make one, make place 1, save it, and go on to the next when she says next.` : "it now."}
+
+RIGHT AWAY after the pictures, call save_locations with series_id "${sr.id}", the places (names exactly as above, with their Set Cards) and the pictures in the same order. Then tell her in one line and END with: "➡️ Next step: ${todo.length > now.length ? "say **next** for the other places." : "want a change in one of them? Tell me. If you love them, say **Make my pictures**."}"`;
+    }
+    case "save_locations": {
+      const sid = String(a.series_id || ""), places = (Array.isArray(a.places) ? a.places : []) as Record<string, unknown>[], pics = (Array.isArray(a.pictures) ? a.pictures : []) as { download_url?: string }[];
+      if (!UUID.test(sid)) return "Call make_locations first to get the series_id.";
+      const { data: own } = await db.from("story_series").select("id,title,choices").eq("id", sid).eq("user_id", uid).maybeSingle(); if (!own) return "That series isn't in her Story Room. Call my_series to get the right series_id.";
+      if (isKidsShow(own.choices)) return KIDS_WHY.chatgpt;
+      if (!places.length || places.length !== pics.length || places.length > 4) return `NOTHING IS SAVED. I need one picture for each place, in the same order, 4 at most (I got ${places.length} places and ${pics.length} pictures). Call save_locations again.`;
+      const sets = await setsOf(uid, sid), { data: sc } = await db.from("story_scenes").select("place").eq("series_id", sid).eq("user_id", uid), known = [...new Set(((sc || []) as { place: string }[]).map((s) => s.place).filter(Boolean))], done: string[] = [], not: string[] = [];
+      for (let i = 0; i < places.length; i++) {
+        const p = places[i], view = p.view === "night" ? "night" : p.view === "reverse" ? "reverse" : "wide", name = known.find((k) => placeKey(k) === placeKey(p.place)); if (!name) { not.push(`${clip(p.place, 60) || `place ${i + 1}`} (no scene happens there: use the place's name exactly as Dream Cast wrote it)`); continue; }
+        const have = samePlace(sets, name), col = view === "night" ? "night_path" : view === "reverse" ? "reverse_path" : "picture_path";
+        if (view !== "wide" && !have?.picture_path) { not.push(`${name} (make the place itself first)`); continue; }
+        if (have?.[col as "picture_path"] && a.replace !== true) { not.push(`${name} (she already has a picture of it: ask her "Do you want this new one in its place?" and call again with replace true only if she says yes)`); continue; }
+        const raw = await grabPicture(pics[i]); if (!raw) { not.push(`${name} (the picture didn't come through)`); continue; }
+        const pic = await lighten(raw, uid), l = (v: unknown) => (Array.isArray(v) ? v : []).map((x) => clip(x, 120)).filter(Boolean).slice(0, 6);
+        const c = { layout: clip(p.layout, 400), landmarks: l(p.landmarks), materials: clip(p.materials, 300), lighting: clip(p.lighting, 300), props: l(p.props), camera: clip(p.camera, 200) };
+        const text = c.layout ? clip(`${name}. Layout: ${c.layout} Landmarks that never move: ${c.landmarks.join("; ")}. Materials and colors: ${c.materials} Lighting: ${c.lighting} Things that can move: ${c.props.join("; ") || "none"}.${c.camera ? ` The camera usually faces: ${c.camera}.` : ""}`, 1500) : have?.card_text || name;
+        const id = have?.id || crypto.randomUUID(), path = `${uid}/${sid}/set-${id}-${view}-${Date.now()}`;
+        const up = await db.storage.from("scene-pictures").upload(path, pic.buf, { upsert: true, contentType: pic.type }); if (up.error) { not.push(name); continue; }
+        // A new picture of the place means its old night and other-side views no longer match it.
+        const row = { [col]: path, ...(view === "wide" ? { night_path: null, reverse_path: null, ...(c.layout || !have?.card_text ? { card: c, card_text: text } : {}) } : {}), updated_at: new Date().toISOString() };
+        const { error } = have ? await db.from("story_sets").update(row).eq("id", have.id).eq("user_id", uid) : await db.from("story_sets").insert({ id, series_id: sid, user_id: uid, place: name, place_key: placeKey(name), card: c, card_text: text, ...row });
+        if (error) { console.log("save_locations", error.message); not.push(name); await db.storage.from("scene-pictures").remove([path]); continue; }
+        done.push(view === "wide" ? name : `${name} (${view === "night" ? "at night" : "the other side"})`);
+      }
+      return `${done.length ? `Saved ✓ In her Story Room: ${done.join("; ")}.` : "NOTHING IS SAVED."}${not.length ? ` NOT saved: ${not.join("; ")}.` : ""} Tell her exactly what was saved${not.length ? " and what wasn't" : ""}, never more. Every scene picture of these places must show these rooms.`;
+    }
+    case "episode_pictures": {
+      const sr = await findSeries(uid, a.series as string); if (typeof sr === "string") return sr;
+      if (isKidsShow(sr.choices)) return KIDS_WHY.chatgpt;
+      const epn = parseInt(String(a.episode), 10) || 1;
+      const { data } = await db.from("story_scenes").select("n,place,who,line,action,picture_prompt,picture_path").eq("series_id", sr.id).eq("user_id", uid).eq("episode", epn).order("n"), all = (data || []) as { n: number; place: string; who: string; line: string; action: string; picture_prompt: string; picture_path: string | null }[];
+      if (!all.length) return `Episode ${epn} of "${sr.title}" has no scenes yet. Call plan_episode first.`;
+      const left = all.filter((s) => !s.picture_path); if (!left.length) return `Every scene of episode ${epn} already has a picture. Tell her, and that she can say "Make scene 3 again" to change one.`;
+      const sets = await setsOf(uid, sr.id), places = [...new Map(left.map((s) => [placeKey(s.place), s.place])).values()].filter(Boolean), none = places.filter((p) => !samePlace(sets, p)?.picture_path), lk = lookOf(sr), scAvoid = lk === "Realistic" ? avoid : "Vertical 9:16. No text, speech bubbles, logos or watermarks.";
+      if (none.length && a.anyway !== true && !sets.some((t) => t.picture_path)) return `Before the scenes, her places need their pictures, so the rooms don't change from scene to scene (${none.join("; ")}). Call make_locations with episode ${epn} now and follow it. If she says she wants to skip that, use the "Make scene 1" way.`;
+      const now = left.slice(0, 8), looks = [...new Set(now.flatMap((s) => castLooks(sr, chars, s).split("\n")).filter(Boolean))], cards = places.map((p) => samePlace(sets, p)).filter((t) => t?.card_text).map((t) => `- ${t!.place}: ${clip(t!.card_text, 900)}`);
+      return `ATTACH: her cast page (or the character sheets) must be in this chat. If you can't see one, ask for it once and stop.
+
+${now.length} scene picture${now.length > 1 ? "s" : ""} for "${sr.title}", episode ${epn} (series_id ${sr.id}).
+
+PROMPT: Make ${now.length > 1 ? `these ${now.length} as one matching set of ${now.length} SEPARATE vertical 9:16 pictures, in this order. Never a collage, a grid or a storyboard page.` : "this vertical 9:16 picture."}
+${now.map((s) => `SCENE ${s.n} (${s.place}): ${clip(s.picture_prompt, 900)}${s.action ? ` What is happening: ${clip(s.action, 240)}` : ""}`).join("\n")}
+
+THE PLACES (these rooms never change; use the approved pictures of them in this chat):
+${cards.join("\n") || "- Keep each place the same in every scene."}
+
+WHO IS IN IT:
+${looks.join("\n")}
+${CAST_PAGE}
+
+THE SAME ACROSS THE SET: each person's face, hair and body; their clothes until the story changes them; what they carry; the light in the same place. Feelings run on from one scene to the next.
+RULES: ${SCENE_RULES}
+STYLE (every picture): ${STYLE[lk]}
+${CLOTHES_RULE}
+Show each person only once in a picture. No extra people. ${scAvoid}
+
+CHECK each picture against the cast page before saving: right person, right face, right room. Remake any that is off.
+
+If you can only make one picture in a reply, make scene ${now[0].n}, call save_scene_picture for it, and go on when she says next.
+Otherwise, RIGHT AWAY after the pictures, call save_episode_pictures with series_id "${sr.id}", episode ${epn}, the scene numbers and the pictures in the same order. 4 at most in one call, so call it ${now.length > 4 ? "twice" : "once"}. Then END with: "➡️ Next step: ${left.length > now.length ? "say **next** for the other scenes." : "look at each one in your studio. To change one, say **Make scene 3 again**. If you love them, film it there."}"`;
+    }
+    case "save_episode_pictures": {
+      const ns = (Array.isArray(a.scenes) ? a.scenes : []).map((n) => parseInt(String(n), 10) || 0), pics = (Array.isArray(a.pictures) ? a.pictures : []) as unknown[];
+      if (!ns.length || ns.length !== pics.length || ns.length > 4 || new Set(ns).size !== ns.length) return `NOTHING IS SAVED. I need one picture for each scene number, in the same order, 4 at most (I got ${ns.length} scenes and ${pics.length} pictures). Call save_episode_pictures again.`;
+      const done: number[] = [], had: number[] = [], not: number[] = [];
+      for (let i = 0; i < ns.length; i++) { const t = await callTool("save_scene_picture", { series_id: a.series_id, episode: a.episode, scene: ns[i], picture: pics[i], replace: a.replace === true, quiet: true }, chars, uid); if (t === KIDS_WHY.chatgpt) return t; if (t.startsWith("Saved")) done.push(ns[i]); else if (/already has a picture/.test(t)) had.push(ns[i]); else not.push(ns[i]); }
+      const L = (x: number[]) => `scene${x.length > 1 ? "s" : ""} ${x.join(", ")}`;
+      return `${done.length ? `Saved ✓ ${L(done)}.` : "NOTHING IS SAVED."}${had.length ? ` Already had a picture, so not changed: ${L(had)}. Ask her if she wants the new one in its place, and only then call again for ${had.length > 1 ? "those" : "that one"} with replace true.` : ""}${not.length ? ` Did NOT come through: ${L(not)}. Call save_episode_pictures again for ${not.length > 1 ? "those" : "that one"} only.` : ""} Tell her exactly which scenes were saved, never more.`;
     }
     case "save_scene_picture": {
       if (UUID.test(String(a.series_id || ""))) { const { data: show } = await db.from("story_series").select("choices").eq("id", String(a.series_id)).eq("user_id", uid).maybeSingle(); if (isKidsShow(show?.choices)) return KIDS_WHY.chatgpt; }
@@ -715,6 +846,7 @@ Show her the scenes as a short numbered TEXT list (place, who says what): no pic
       if (up.error) return fail;
       const { error } = await db.from("story_scenes").update({ picture_path: path, updated_at: new Date().toISOString() }).eq("id", sc.id).eq("user_id", uid);
       if (error) return fail;
+      if (a.quiet === true) return "Saved";
       const { data: nx } = await db.from("story_scenes").select("n").eq("series_id", sid).eq("user_id", uid).eq("episode", epn).is("picture_path", null).order("n").limit(1);
       if (!nx || !nx.length) return `Saved ✓ The picture is on scene ${n}'s card. Every scene of episode ${epn} now has a picture. Tell her in one happy line, then END with: "➡️ Next step: go back to your studio, open Episode ${epn} in Story Room, check the faces, then film it. Or say **Storyboard episode ${epn + 1}** to keep going here."`;
       const nn = nx[0].n;
@@ -1333,7 +1465,7 @@ async function studioWrite(req: Request): Promise<Response> {
       const auth = req.headers.get("authorization") || "", key = a.key;
       const work = (async () => {
         let r: BoardResult;
-        try { r = await boardOne(uid, sid, epn, key, chars, pay); } catch (e) { console.log("bg board", e); r = { error: "crashed" }; }
+        try { r = await boardOne(uid, sid, epn, key, chars, pay, true); } catch (e) { console.log("bg board", e); r = { error: "crashed" }; }
         if (r.error) console.log("bg board ep", epn, r.error);
         // Do not continue spending after a failed episode.
         if (rest.length && r.ok && !r.error && !r.why) {
@@ -1352,6 +1484,9 @@ async function studioWrite(req: Request): Promise<Response> {
   }
   // series
   if (UUID.test(sid)) { const { data: own } = await db.from("story_series").select("id,status").eq("id", sid).eq("user_id", uid).maybeSingle(); if (!own) return json({ error: "I couldn't find those choices. Tap Write my series again." }); if (own.status !== "brief") return json({ error: "Tap Write my series again so your choices are saved first." }); await db.from("story_series").update({ updated_at: new Date().toISOString() }).eq("id", sid).eq("user_id", uid); }
+  // The strongest writer can take a few minutes. With background, the page gets its answer right away and looks for the finished story itself.
+  const LONG = a.background === true;
+  const run = async (): Promise<Response> => {
   const brief = await callTool("my_story_brief", { write: true, ...(UUID.test(sid) ? { series_id: sid } : {}) }, chars, uid);
   if (brief === KIDS_WHY.closed || brief === KIDS_WHY.words) return json({ error: brief });
   const m = /series_id ([0-9a-f-]{36})/.exec(brief); if (!m) return json({ error: "Tap Write my series again so your choices are saved first." }); sid = m[1];
@@ -1361,7 +1496,7 @@ async function studioWrite(req: Request): Promise<Response> {
   const t0 = Date.now(), job = pay ? await payHold(pay, "Write series") : null;
   if (job && !job.ok) return json({ error: job.error, why: job.why, left });
   const r = await askKie(a.key, { prompt: (kids ? KIDS_WRITER : docu ? DOCU_WRITER : WRITER) + "\n\n" + brief + "\n\nWrite the series now and save it with the tool.",
-    tool: { name: spec.name, description: spec.description, parameters: kids ? kidsForm(spec.inputSchema) : docu ? docuForm(spec.inputSchema) : funny ? gripForm(spec.inputSchema, funny) : spec.inputSchema }, ms: 138000, each: 120000, effort: "medium", models: [STORY_WRITER, "gpt-6-1-terra"] });
+    tool: { name: spec.name, description: spec.description, parameters: kids ? kidsForm(spec.inputSchema) : docu ? docuForm(spec.inputSchema) : funny ? gripForm(spec.inputSchema, funny) : spec.inputSchema }, ms: LONG ? 370000 : 138000, each: LONG ? 270000 : 100000, effort: "medium", models: [STORY_WRITER, "gpt-6-1-terra"] });
   if (!r.ok) { if (job?.id) await creditRelease(db, job.id, "writer didn't finish"); return json({ error: r.why === "down" ? "The writer didn't finish this time. Wait a minute, then tap again." : WHY[r.why], why: r.why, left }); }
   // A second reader checks the draft before she sees it: who did what to whom, weak spots, endings. If that doesn't come back in time, the draft is used as it is.
   let args = r.args as Record<string, unknown>, cost = r.credits ?? null;
@@ -1377,6 +1512,14 @@ async function studioWrite(req: Request): Promise<Response> {
   await db.from("studio_ai_usage").insert({ user_id: uid, kind, tokens_in: r.usage?.input_tokens ?? null, tokens_out: r.usage?.output_tokens ?? null });
   console.log("story writer", r.model, Math.round((Date.now() - t0) / 1000) + "s", "kie", cost);
   return json({ ok: true, series_id: sid, left });
+  };
+  // deno-lint-ignore no-explicit-any
+  const rt = (globalThis as any).EdgeRuntime;
+  if (LONG && UUID.test(sid) && rt && typeof rt.waitUntil === "function") {
+    if (pay && await creditBalance(db, uid) < WRITE_HOLD) return json({ error: "nocredits", why: "nocredits", left });
+    rt.waitUntil(run().catch((e) => console.log("bg series", e))); return json({ ok: true, started: true, series_id: sid, left });
+  }
+  return run();
 }
 
 type BoardResult = { ok?: boolean; error?: string; why?: string; have?: number };
@@ -1394,7 +1537,7 @@ async function payHold(pay: NonNullable<Pay>, what: string): Promise<{ ok: true;
   return { ok: true, id };
 }
 // One episode's storyboard: checks what's there, writes it on her kie.ai key, saves it. Same steps whether she waits on the page or not.
-async function boardOne(uid: string, sid: string, epn: number, key: unknown, chars: Char[], pay: Pay = null): Promise<BoardResult> {
+async function boardOne(uid: string, sid: string, epn: number, key: unknown, chars: Char[], pay: Pay = null, long = false): Promise<BoardResult> {
   // Looked at before the writer is asked, so nothing is spent on an episode that is already planned.
   const there = await boardOf(uid, sid, epn);
   if (!there) return { error: "We couldn't check what's already saved for this episode, so we didn't start anything. Tap again in a minute." };
@@ -1407,14 +1550,14 @@ async function boardOne(uid: string, sid: string, epn: number, key: unknown, cha
   const kids = isKidsShow(show?.choices), docu = !kids && isDocu(show?.choices);
   const job = pay ? await payHold(pay, `Storyboard episode ${epn}`) : null;
   if (job && !job.ok) return { error: job.error, why: job.why };
-  const add = (q: unknown) => { const o = q as Record<string, unknown>, t = String(o?.film_prompt || ""); return /STRICT RULES/.test(t) || !t ? q : { ...o, film_prompt: t.trim() + "\n" + filmStrict(kids) }; };
+  const began = Date.now(), add = (q: unknown) => { const o = q as Record<string, unknown>, t = String(o?.film_prompt || ""); return /STRICT RULES/.test(t) || !t ? q : { ...o, film_prompt: t.trim() + "\n" + filmStrict(kids) }; };
   const r = await askKie(key, { prompt: (kids ? KIDS_WRITER : docu ? DOCU_WRITER : WRITER) + "\n\n" + brief + "\n\nWrite the scenes now and save them with the tool.",
-    tool: { name: spec.name, description: spec.description, parameters: spec.inputSchema }, ms: 138000, each: 110000, effort: "medium", models: [SCENE_WRITER, "gpt-6-1-terra"] });
+    tool: { name: spec.name, description: spec.description, parameters: spec.inputSchema }, ms: long ? 370000 : 138000, each: long ? 270000 : 95000, effort: "medium", models: [SCENE_WRITER, "gpt-6-1-terra"] });
   if (!r.ok) { if (job?.id) await creditRelease(db, job.id, "writer didn't finish"); return { error: r.why === "down" ? "The writer didn't finish this time. Wait a minute, then tap again." : WHY[r.why], why: r.why }; }
   const saved = await callTool("save_storyboard", { ...r.args, ...(Array.isArray(r.args?.scenes) ? { scenes: (r.args!.scenes as unknown[]).map(add) } : {}), series_id: sid, episode: epn }, chars, uid);
   if (!saved.startsWith("Saved")) { if (job?.id) await creditRelease(db, job.id, "couldn't save"); return /already has|just got/.test(saved) ? { error: saved.split(" Ask her")[0], have: 1 } : { error: "Couldn't save it just now. Tap again." }; }
   if (job?.id) await creditSettle(db, pay!.s, job.id, "picture", r.credits ?? null, writeCharge(r.model, r.credits ?? null, SCENE_PRICE));
-  console.log("scene writer", r.model, "kie", r.credits);
+  console.log("scene writer", r.model, Math.round((Date.now() - began) / 1000) + "s", "kie", r.credits);
   await db.from("studio_ai_usage").insert({ user_id: uid, kind: "board", tokens_in: r.usage?.input_tokens ?? null, tokens_out: r.usage?.output_tokens ?? null });
   return { ok: true };
 }

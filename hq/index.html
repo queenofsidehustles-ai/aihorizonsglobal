@@ -2720,11 +2720,17 @@ function sbBgWatch(sid, eps, onEach){ const t0=Date.now(); let busy=false;
     try{ const { data, error } = await sb.from("story_scenes").select("episode").eq("series_id", sid).in("episode", eps); if(!error && data){ const have=new Set(data.map(r=>r.episode)); sbBgDone(sid, have); onEach(have); if(eps.every(n=>have.has(n))) clearInterval(h); } }catch(e){} busy=false; };
   const h=setInterval(tick, 7000); setTimeout(tick, 2500); return ()=>clearInterval(h); }
 function sbBgDrop(sid){ try{ const o=sbBgGet(); delete o[sid]; localStorage.setItem(SB_BG, JSON.stringify(o)); }catch(e){} }
-// Did the writer give up on one of these? Her own credit history says so the moment the credits go back. No sign after about 3 minutes means the same.
-const SB_LIMIT=200000;
+// Writes a story and waits for it. The writer works on the server, so a slow answer isn't lost: we look for the finished story ourselves.
+async function swWrite(sid){ const led=await sbLed(), t0=Date.now(), res=await swCall({ action:"write_series", series_id:sid, background:true }); if(!res.started) return res;
+  while(Date.now()-t0<SB_LIMIT){ await mkSleep(5000);
+    try{ const { data }=await sb.from("story_series").select("status").eq("id",sid).maybeSingle(); if(data&&data.status==="written") return { ok:true, series_id:sid }; }catch(e){}
+    if(led && await sbFailed(["series"], led, t0)) break; }
+  return { error:SB_SORRY() }; }
+// Did the writer give up on one of these? Her own credit history says so the moment the credits go back. No sign after about 7 minutes means the same.
+const SB_LIMIT=420000;
 async function sbLed(){ if(!walPays()||!me) return 0; try{ const { data }=await sb.from("credit_ledger").select("id").eq("user_id",me.id).order("id",{ascending:false}).limit(1); return data&&data[0]&&Number(data[0].id)||0; }catch(e){ return 0; } }
 async function sbFailed(eps, led, since){ if(Date.now()-since>SB_LIMIT) return true; if(!led) return false;
-  try{ const { data }=await sb.from("credit_ledger").select("id,what").eq("user_id",me.id).eq("kind","release").gt("id",led).order("id",{ascending:false}).limit(20); return (data||[]).some(r=>Number(r.id)>led && eps.some(n=>r.what==="Storyboard episode "+n)); }catch(e){ return false; } }
+  try{ const { data }=await sb.from("credit_ledger").select("id,what").eq("user_id",me.id).eq("kind","release").gt("id",led).order("id",{ascending:false}).limit(20); return (data||[]).some(r=>Number(r.id)>led && eps.some(n=>r.what===(n==="series"?"Write series":"Storyboard episode "+n))); }catch(e){ return false; } }
 const SB_SORRY=()=>"This one didn't finish. "+(walPays()?"The credits for it come back to you. ":"")+"Tap the button to try again.";
 const SW_NOKEY="Writing here uses your kie.ai key. Add it, then tap again. Or use ChatGPT below.";
 const swPayWord=()=>walPays() ? "from your Dream Cast credits" : "on your kie.ai key";
@@ -2736,14 +2742,14 @@ function swOpenGpt(c){ setTimeout(()=>{ const d=c.parentElement&&c.parentElement
 function swCard(kind, title, onDone){
   const c=el("div","sr-card hot"), q=el("div","sr-q",title), say=el("p","sr-hint",""); say.style.marginTop="6px";
   const b=srBtn(kind==="series"?"✨ Write my story":"✨ Plan my scenes", null); const r=el("div","sr-row"); r.style.marginTop="10px"; r.append(b);
-  c.append(q, Object.assign(el("p","sr-hint",kind==="series"?"Takes 1 to 2 minutes. No ChatGPT needed. It costs "+srStoryPrice()+" "+swPayWord()+".":"We decide what happens in each scene: where, who talks and what they say. About a minute, "+srScenePrice()+" "+swPayWord()+". You can leave the page while it works."),{style:"margin-top:4px"}), r, say);
+  c.append(q, Object.assign(el("p","sr-hint",kind==="series"?"Takes 2 to 5 minutes. No ChatGPT needed. It costs "+srStoryPrice()+" "+swPayWord()+".":"We decide what happens in each scene: where, who talks and what they say. It takes 2 to 5 minutes, "+srScenePrice()+" "+swPayWord()+". You can leave the page while it works."),{style:"margin-top:4px"}), r, say);
   let samp=null; if(kind==="board" && sr.cur && srPlan(sr.cur).by==="studio"){ samp=el("input"); samp.type="checkbox"; samp.checked=true; samp.id="swSample"; const l=el("label","sr-check"); l.style.marginTop="10px"; l.append(samp, " Then make the first picture, so I can check the faces ("+ENG[srEngine(sr.cur)].cents+"¢)"); c.append(l); }
   b.disabled=true; swStatus().then(i=>{ if(!i.on){ c.hidden=true; return; } b.disabled=false; if(kind==="series" && sr.autoWrite){ sr.autoWrite=false; b.click(); } });
   b.onclick=async()=>{
     if(!kieKeyGet()){ say.textContent=SW_NOKEY; swOpenGpt(c); mkNoKey(); return; }
     if(samp && samp.checked){ b.disabled=true; const ok=await payHold({ who:sr.cur.title, what:"Episode "+srEp().n+": storyboard, then scene 1's picture as a sample", cents:ENG[srEngine(sr.cur)].cents }); b.disabled=false; if(!ok) return; sr.sample={ sid:sr.cur.id, epn:srEp().n }; } else sr.sample=null;
     b.disabled=true; srStop(); const t0=Date.now(); const tick=setInterval(()=>{ say.textContent=(kind==="series"?"Writing your story… "+Math.round((Date.now()-t0)/1000)+"s. Keep this page open.":"Starting…"); }, 1000);
-    const x=sr.cur, epn=srEp().n, led=kind==="board"?await sbLed():0, res=await swCall(kind==="series" ? { action:"write_series", series_id:x&&x.id } : { action:"storyboard", series_id:x&&x.id, episode:epn, background:true });
+    const x=sr.cur, epn=srEp().n, led=kind==="board"?await sbLed():0, res=kind==="series" ? await swWrite(x&&x.id) : await swCall({ action:"storyboard", series_id:x&&x.id, episode:epn, background:true });
     if(kind==="board" && res.started){ clearInterval(tick); swInfo=null; sbBgSet(x.id,[epn],led); swBgWait(x.id, epn, say, onDone, b); return; }
     clearInterval(tick); swInfo=null;
     if(res.ok || res.have){ say.textContent="Done ✓"; await onDone(); return; } // have: it was already storyboarded, so show that one
@@ -2847,16 +2853,21 @@ function srQCard(key, redraw, changed){ const [k,multi,title,all]=SR_Q.find(q=>q
       if(k==="look"){ const h=el("p","sr-hint",SR_LOOK_HINT[sr.ch.look]||""); h.style.marginTop="8px"; row.append(Object.assign(el("div"),{style:"flex-basis:100%"}), h); }
       if(k==="kind"){ const h=el("p","sr-hint",srDocu(sr.ch)?(/narrat/i.test(sr.ch.kind||"")?"🎙 The Narrator tells most of it. The real people speak only their famous recorded words.":"🎭 The real people speak their recorded words in scenes. A Narrator voice-over explains the rest."):/narrat/i.test(sr.ch.kind||"")?"🎙 One voice tells the story, like a voice note or a diary. Quick and cheap to make.":"🎭 Characters talk to each other in scenes, like a TV drama."); h.style.marginTop="8px"; row.append(Object.assign(el("div"),{style:"flex-basis:100%"}), h); } };
     redraw.push(draw); draw(); return c; }
+// Who's in it: she taps the faces she wants before anything is written.
+function srStarCard(done){ const c=el("div","sr-card"), row=el("div","sr-opts"); c.id="srStars"; c.append(el("div","sr-q","Who's in it?"), Object.assign(el("p","sr-hint","Tap the people you want in this story, up to 6. Tap nobody and the writer picks from your cast."),{style:"margin:4px 0 8px"}), row);
+  const draw=()=>{ row.innerHTML=""; srMine().slice().sort(byName).forEach(q=>{ const on=srStarsOf(sr.ch).includes(q), b=el("button","sr-o"); b.type="button"; b.style.cssText="display:inline-flex;align-items:center;gap:8px"; b.setAttribute("aria-pressed",on); b.append(castFace(q,36), q.name);
+    b.onclick=()=>{ const l=srStarsOf(sr.ch).map(z=>z.name); if(!on && l.length>=6){ toast("Six people is the most for one story"); return; } sr.ch.stars=on?l.filter(n=>n!==q.name):l.concat([q.name]); if(sr.ch.stars.length) sr.ch.cast="Use my Dream Cast characters"; draw(); srDraftSave(); done(); }; row.append(b); }); };
+  draw(); return c; }
 function srDrawQuick(box){
   const redraw=[], open=new Set(), docu0=srDocu(sr.ch); box.append(srHead("Four quick choices")); srNav(box,"My idea",()=>{ srGo("idea"); srDraftSave(); }, !!sr.list.length);
   const c=el("div","sr-card"); c.append(el("p","sr-hint","We picked what works best for a first series. Change only what you want."));
   const mine=srMine().map(q=>q.name), J=v=>[].concat(v).join(" + ");
   const rows=[["Kind of story",["genre"],()=>J(sr.ch.genre)||"Anything"],["Where it happens",["place"],()=>sr.ch.place],
-    ["Who plays them",["cast","mains"],()=>/my dream cast/i.test(sr.ch.cast) ? (mine.length?(mine.length<=3?mine.join(", ")+", from My cast":"Your characters in My cast"):"Your characters in My cast") : sr.ch.cast+(srDocu(sr.ch)?"":" · "+sr.ch.mains)],
+    ["Who plays them",["cast","mains"],()=>/my dream cast/i.test(sr.ch.cast) ? srStarsOf(sr.ch).length ? srAnd(srStarsOf(sr.ch).map(q=>q.name)) : (mine.length?(mine.length<=3?mine.join(", ")+", from My cast":"Your characters in My cast"):"Your characters in My cast") : sr.ch.cast+(srDocu(sr.ch)?"":" · "+sr.ch.mains)],
     ["How big",["eps","len"],()=>sr.ch.eps+" episodes, "+sr.ch.len.replace(/^U/,"u")+" each"]];
   let cost=()=>{}; const changed=()=>{ cost(); if(srDocu(sr.ch)!==docu0){ const y=window.scrollY; srDraw(); window.scrollTo(0,y); return; } rows.forEach(r=>{ r.v.textContent=r[2](); }); };
   rows.forEach(r=>{ const [t,keys]=r, w=el("div","sr-pickrow"), d=el("div"), b=srBtn("Change","line sm"), slot=el("div"); r.v=el("div","sr-q",r[2]()); r.v.style.fontSize="16px"; d.append(el("div","sr-hint",t), r.v); b.setAttribute("aria-label","Change: "+t); b.setAttribute("aria-expanded","false");
-    b.onclick=()=>{ const on=!slot.childNodes.length; slot.innerHTML=""; b.textContent=on?"Done":"Change"; b.setAttribute("aria-expanded",String(on)); if(on) keys.forEach(k=>slot.append(srQCard(k, redraw, changed))); };
+    b.onclick=()=>{ const on=!slot.childNodes.length; slot.innerHTML=""; b.textContent=on?"Done":"Change"; b.setAttribute("aria-expanded",String(on)); if(on){ if(keys[0]==="cast" && mine.length && !srDocu(sr.ch) && !srKids(sr.ch)) slot.append(srStarCard(()=>{ redraw.forEach(f=>f()); changed(); })); keys.forEach(k=>slot.append(srQCard(k, redraw, changed))); } };
     w.append(d,b); c.append(w,slot); });
   box.append(c);
   if(docu0){ const f=el("div","sr-card"); f.style.borderColor="#7559d4"; f.append(Object.assign(el("div","sr-q","📜 Paste your facts"),{style:"margin-bottom:8px"}), srIdeaBox(7)); box.append(f); }
@@ -2880,8 +2891,8 @@ function srDrawWait(box){
   const mine=!!sr.gptOpen, here=swCard("series", "Write my story", async()=>{ await srCheck(true); if(sr.view==="wait"){ await srCheck(false); } }); if(!mine) box.append(here);
   const c=el("details","sr-card"); c.style.marginTop="12px"; c.append(Object.assign(el("summary","sr-q","Prefer to create with ChatGPT?"),{style:"cursor:pointer"})); if(mine){ c.open=true; sr.gptOpen=false; }
   if(sr.connected===false){ const f=el("div","sr-row sr-between"); f.id="srGptFirst"; f.style.cssText="margin-top:10px;padding:10px;border:2px dashed #e3b75a;border-radius:12px"; const q=el("div"); q.style.flex="1 1 220px"; q.append(el("div","sr-q","First time? Connect it once"), el("p","sr-hint","About 2 minutes. After that, ChatGPT can save your stories here.")); f.append(q, srBtn("Show me how","line sm",()=>{ location.hash="#dckit"; })); c.append(f); }
-  const ol=el("ol"); const l1=el("li"); l1.append("Open ChatGPT and start a new chat. Type ", el("b",null,"@Dream"), ", pick ", el("b",null,"Dream Cast"), "."); const l2=el("li"); l2.append("Say: "); l2.append(el("span","sr-say","Write my series")); l2.append(" Read it, and ask for changes until you love it."); const l3=el("li"); l3.append("Stay in that same chat. Say: "); l3.append(el("span","sr-say","Storyboard episode 1")); const l4=el("li"); l4.append("Attach your character sheets and say: "); l4.append(el("span","sr-say","Make scene 1")); l4.append(" Then say next until every scene has its picture."); const l5=el("li",null,"Come back here to film it.");
-  ol.append(l1,l2,l3,l4,l5); c.append(ol, Object.assign(el("p","sr-hint","One trip. Everything saves here by itself as you go, so you can stop after any step and finish it here."),{style:"margin-top:8px;font-weight:700"}));
+  const ol=el("ol"); const l1=el("li"); l1.append("Open ChatGPT and start a new chat. Type ", el("b",null,"@Dream"), ", pick ", el("b",null,"Dream Cast"), "."); const l2=el("li"); l2.append("Say: "); l2.append(el("span","sr-say","Write my series")); l2.append(" Read it, and ask for changes until you love it."); const l3=el("li"); l3.append("Stay in that same chat. Say: "); l3.append(el("span","sr-say","Storyboard episode 1")); const l4=el("li"); l4.append("Say: ", el("span","sr-say","Make my locations"), " It draws each place once. Then say: ", el("span","sr-say","Make my pictures")); const l5=el("li",null,"Come back here to film it."), l0=el("li",null,"Save your cast page and add it to the chat. Once is enough."); l0.append(srCastPageBtn(sr.cur&&sr.cur.status==="brief"?{ choices:sr.ch }:sr.cur));
+  ol.append(l1,l0,l2,l3,l4,l5); c.append(ol, Object.assign(el("p","sr-hint","One trip. Everything saves here by itself as you go, so you can stop after any step and finish it here."),{style:"margin-top:8px;font-weight:700"}));
   const r=el("div","sr-row"); r.style.marginTop="14px"; r.append(srGpt(), srCopyBtn("Copy: Write my series","Write my series","sm"), srBtn("I'm back. Check now","line sm",()=>srCheck(false))); c.append(r);
   c.append(Object.assign(el("p","sr-hint","Type @Dream and pick Dream Cast first, or nothing saves here. If ChatGPT writes it but it doesn't show here, say in that chat: @Dream save that. This page checks by itself while it's open."),{style:"margin-top:10px"})); box.append(c);
   if(mine){ here.style.marginTop="12px"; here.querySelector(".sr-q").textContent="Changed your mind? We can write it here"; box.append(here); }
@@ -2893,14 +2904,14 @@ function srDrawWait(box){
 async function srPutBack(x){ const ch=Object.assign({}, x.choices||{}), was=ch.changing; if(!was) return true; delete ch.changing;
   const { data, error }=await sb.from("story_series").update({ status:"written", idea:was.idea||null, choices:ch }).eq("id", x.id).select(SR_COLS).maybeSingle(); if(error||!data) return false; Object.assign(x, data); return true; }
 // She closed the page while a story was being changed: tidy up. A new story keeps its new words; one that never came goes back to the old one.
-async function srUnchange(){ for(const x of sr.list||[]){ const w=(x.choices||{}).changing; if(w && (x.status==="written" || Date.now()-w.at>200000)) try{ await srPutBack(x); }catch(e){} } }
+async function srUnchange(){ for(const x of sr.list||[]){ const w=(x.choices||{}).changing; if(w && (x.status==="written" || Date.now()-w.at>420000)) try{ await srPutBack(x); }catch(e){} } }
 async function srChange(x, ask, say){
   const docu=srDocu(x.choices), orig=x.idea||"", people=(x.cast_list||[]).map(m=>m.name).join(", ");
   const idea=(docu ? orig.slice(0,SR_FACTS_MAX-420)+"\nChange she wants: "+ask : "Rewrite this story with one change. THE CHANGE: "+ask+" KEEP: the people ("+people+"). STORY NOW: "+x.title+". "+(x.logline||"")+" "+(x.story||"")).slice(0, docu?SR_FACTS_MAX:600)+(!docu && orig.length>SR_TOLD ? " HER OWN WORDS: "+orig.slice(0,SR_STORY_MAX-620) : "");
   const choices=Object.assign({}, x.choices||{}, { changing:{ idea:orig||null, at:Date.now() } });
   const { error }=await sb.from("story_series").update({ status:"brief", idea, choices, updated_at:new Date().toISOString() }).eq("id", x.id); if(error) return "Couldn't start just now. Your story is not changed. Tap again.";
   x.choices=choices; const t0=Date.now(), tick=setInterval(()=>say("Changing your story… "+Math.round((Date.now()-t0)/1000)+"s. Keep this page open."),1000); let res;
-  try{ res=await swCall({ action:"write_series", series_id:x.id }); } finally { clearInterval(tick); swInfo=null; }
+  try{ res=await swWrite(x.id); } finally { clearInterval(tick); swInfo=null; }
   // Look at what is really saved before saying anything: the answer can get lost on the way.
   const { data }=await sb.from("story_series").select(SR_COLS).eq("id", x.id).maybeSingle(), fresh=data||x, ok=!!data&&data.status==="written"; Object.assign(x, fresh); await srPutBack(x);
   return ok ? "" : (res.error?swSay(res)+" ":"")+"Your story is not changed.";
@@ -3064,10 +3075,36 @@ function srCostCard(box, x){
   draw(); box.append(d); return draw;
 }
 // ---- ChatGPT, for people who would rather create there. It saves into this same series, and she can switch any time ----
+// ---- Her cast page: one free picture with everybody's face, body and name, and the places already made. She attaches it once per ChatGPT chat. ----
+const srStarsOf=ch=>{ const w=[].concat(ch&&ch.stars||[]).map(n=>String(n).toLowerCase()); return srMine().filter(c=>w.includes(c.name.toLowerCase())); };
+function srPageCast(x){ const names=x && x.status==="written" ? (x.cast_list||[]).map(m=>String(m.name||"").trim().toLowerCase()) : null;
+  const l=names ? (sr.chars||[]).filter(c=>c.status!=="draft" && names.includes(c.name.trim().toLowerCase())) : srStarsOf(x&&x.choices||sr.ch); return l.filter(c=>c.face_path||c.sheet_path).slice(0,6); }
+const srImg=u=>new Promise((y,n)=>{ if(!u) return n(Error("no picture")); const i=new Image(); i.crossOrigin="anonymous"; i.onload=()=>y(i); i.onerror=()=>n(Error("picture")); i.src=u; });
+async function srCastPage(x, cast){
+  await srLoadSetsSafe(x); const places=(sr.sets||[]).filter(t=>srSetUrl(t.picture_path)).slice(0,4), cols=cast.length>2?2:1, cw=cols===2?1000:1400, ch=760, pad=24, rows=Math.ceil(cast.length/cols), ph=places.length?560:0, W=cols*cw+(cols+1)*pad, H=rows*(ch+pad)+pad+(ph?ph+pad:0);
+  const cv=document.createElement("canvas"); cv.width=W; cv.height=H; const g=cv.getContext("2d"); g.fillStyle="#fff"; g.fillRect(0,0,W,H); g.imageSmoothingQuality="high";
+  const fit=(im,a,b,w,h)=>{ const k=Math.min(w/im.naturalWidth,h/im.naturalHeight), dw=im.naturalWidth*k, dh=im.naturalHeight*k; g.drawImage(im,a+(w-dw)/2,b+(h-dh)/2,dw,dh); };
+  const tag=(t,a,b,w)=>{ let z=44; g.fillStyle="#1a1a1a"; g.textBaseline="top"; do{ g.font="700 "+z+"px Arial, sans-serif"; z-=2; } while(z>18 && g.measureText(t).width>w); g.fillText(t,a,b,w); };
+  for(let i=0;i<cast.length;i++){ const c=cast[i], a=pad+(i%cols)*(cw+pad), b=pad+Math.floor(i/cols)*(ch+pad), top=b+64, h=ch-72; g.strokeStyle="#ddd"; g.lineWidth=2; g.strokeRect(a,b,cw,ch); tag(c.name,a+16,b+12,cw-32);
+    const face=c.face_path ? await srImg(await shootUrl(c.face_path)) : null, sheet=c.sheet_path ? await srImg(await shUrlFor(c)) : null, fw=face&&sheet?Math.round(cw*.4):cw-24;
+    if(face) fit(face,a+12,top,fw,h); if(sheet) fit(sheet,face?a+fw+20:a+12,top,face?cw-fw-32:cw-24,h); }
+  if(ph){ const b=pad+rows*(ch+pad), w=(W-pad*(places.length+1))/places.length; for(let i=0;i<places.length;i++){ const a=pad+i*(w+pad); tag("PLACE: "+places[i].place,a,b,w); fit(await srImg(srSetUrl(places[i].picture_path)),a,b+58,w,ph-62); } }
+  return new Promise((y,n)=>cv.toBlob(o=>o?y(o):n(Error("page")),"image/jpeg",.93)); }
+async function srLoadSetsSafe(x){ const cur=sr.cur; if(x && cur && x.id===cur.id) await srLoadSets(); else sr.sets=[]; }
+function srCastPageBtn(x){
+  const w=el("div"), cast=srPageCast(x), said=x&&x.status==="written"; w.className="srCastPg"; w.style.marginTop="12px";
+  if(!cast.length){ w.append(el("p","sr-hint",said?"Nobody in this story has a picture yet. Give them a face first, then your cast page shows up here.":"No cast page yet: you haven't picked who's in it. Tap Change my choices, then Who plays them.")); return w; }
+  const gone=said?(x.cast_list||[]).filter(m=>!cast.some(c=>c.name.trim().toLowerCase()===String(m.name||"").trim().toLowerCase())).map(m=>m.name):[];
+  const b=srBtn("⬇ Save my cast page · free","sm"); b.onclick=async()=>{ let u=null; await saveFile("castpage:"+Date.now(), async()=>{ u=URL.createObjectURL(await srCastPage(x,cast)); return u; }, "My cast page", false, b); if(u) URL.revokeObjectURL(u); };
+  w.append(b, Object.assign(el("p","sr-hint","One picture with "+srAnd(cast.map(c=>c.name))+(said?", and the places you've made":"")+". Add it to your ChatGPT chat once. No separate character sheets."),{style:"margin-top:6px"}));
+  if(gone.length) w.append(Object.assign(el("p","sr-hint",srAnd(gone)+(gone.length>1?" aren't":" isn't")+" on it yet: no picture in My cast."),{style:"font-weight:700"}));
+  return w; }
 function srGptPics(x, e, s){
   const d=el("details","sr-card"); d.id="srGptPics"; d.open=srPlan(x).by==="chatgpt"; const say="Make scene "+s.n+" of episode "+e.n+" of "+x.title; d.append(Object.assign(el("summary","sr-q","Prefer to create with ChatGPT?"),{style:"cursor:pointer"}), Object.assign(el("p","sr-hint","Make this picture on your own ChatGPT plan. No studio credits. It saves right back into this episode."),{style:"margin-top:4px"}));
-  const ol=el("ol"), l2=el("li"); l2.append("Type ", el("b",null,"@Dream"), ", pick ", el("b",null,"Dream Cast"), ", and say: ", el("span","sr-say",say)); ol.append(el("li",null,"Open ChatGPT. Attach the character sheet of everybody in the scene (type @ and their name)."), l2, el("li",null,"Then say next for each scene. Come back here and the pictures are on their cards.")); d.append(ol);
-  const r=el("div","sr-row"); r.style.marginTop="12px"; r.append(srGpt(), srCopyBtn("Copy what to say", say, "sm"), srBtn("I'm back. Check now","line sm",()=>srCheck(false)), srPicUp(x,e,s)); d.append(r); return d;
+  const all="Make my pictures for episode "+e.n+" of "+x.title, loc="Make my locations for episode "+e.n+" of "+x.title, L=(a,t,z)=>{ const l=el("li"); l.append(a, el("span","sr-say",t), z||""); return l; };
+  const ol=el("ol"), l1=el("li","","Save your cast page, then add it to a ChatGPT chat."), l2=el("li"); l1.append(srCastPageBtn(x)); l2.append("Type ", el("b",null,"@Dream"), ", pick ", el("b",null,"Dream Cast"), ", and say: ", el("span","sr-say",loc), " It draws each place once, so the rooms stay the same.");
+  ol.append(l1, l2, L("Then say: ",all," The pictures save onto their scenes here."), L("Only want this one? Say: ",say)); d.append(ol);
+  const r=el("div","sr-row"); r.style.marginTop="12px"; r.append(srGpt(), srCopyBtn("Copy: make my locations", loc, "sm"), srCopyBtn("Copy: make my pictures", all, "line sm"), srBtn("I'm back. Check now","line sm",()=>srCheck(false)), srPicUp(x,e,s)); d.append(r); return d;
 }
 // Bring in a picture made somewhere else. A scene that already has one is never replaced without asking.
 function srPicUp(x, e, s){ const up=el("label","sr-btn line sm","📥 Add my own picture"), fi=el("input"); fi.type="file"; fi.accept="image/*"; fi.hidden=true; up.append(fi);
@@ -10929,7 +10966,7 @@ body:has(.vc-ov) :is(#dmRing,#dmHint){display:none!important}
         {find:()=>r.querySelector(".sr-pickrow"), text:"These are picked for you. Tap Change on anything you want different."},
         {find:foot, text:"Happy with it? Tap Write my story."}];
       if(v==="wait") return [
-        busy("Write my story","Your story is being written right here, then checked. Keep this page open. About 1 to 2 minutes.","Tap ✨ Write my story. It takes 1 to 2 minutes."),
+        busy("Write my story","Your story is being written right here, then checked. Keep this page open. About 2 to 5 minutes.","Tap ✨ Write my story. It takes 1 to 2 minutes."),
         gptBox,
         {find:T("Copy: Write my series"), text:"Tap this to copy what to say, then paste it in ChatGPT."},
         {find:T("I'm back"), text:"When ChatGPT is done, come back and tap I'm back. Check now."}];
@@ -10943,7 +10980,7 @@ body:has(.vc-ov) :is(#dmRing,#dmHint){display:none!important}
         busy("Plan all episodes","Planning your episodes in the background, about a minute each. You can leave this page.","Want every episode planned in one go? Tap ✨ Plan all episodes. Or just start with Episode 1."),
         {find:()=>(r&&[...r.querySelectorAll("button[data-ep]")].find(vis))||null, text:"Tap the button on an episode. It opens at the step it needs next."}];
       if(v==="pics") return [
-        busy("Plan my scenes","Planning every scene in the background. About a minute. You can leave this page.","First we plan the scenes. Tap ✨ Plan my scenes. About a minute."),
+        busy("Plan my scenes","Planning every scene in the background. About 2 to 5 minutes. You can leave this page.","First we plan the scenes. Tap ✨ Plan my scenes. About a minute."),
         {stay:true, find:foot, text:()=>{ const b=foot(); return b&&b.disabled?"Making your pictures. Keep this page open. Changed your mind? Tap ⏹ Stop.":/^Give/.test(b&&b.textContent||"")?"Somebody in this episode has no face yet. Tap here to fix that first.":/film it$/i.test(b&&b.textContent||"")?"All your pictures are ready. Do the faces look right? Tap here to film.":/^Yes! Now/.test(b&&b.textContent||"")?"Looks right? Tap here to check the next faces before you pay for the rest.":/^Yes/.test(b&&b.textContent||"")?"Check the face first. Looks right? Tap here and we make the rest.":"Tap here to make one picture first, so you can check the face."; }}];
       if(v==="film") return [
         {find:()=>r.querySelector(".mv-choice"), text:"Pick how your episode moves. Real video is already picked for you."},
@@ -10952,7 +10989,7 @@ body:has(.vc-ov) :is(#dmRing,#dmHint){display:none!important}
         {find:T("Download my video"), text:"Watch it with the sound on, then tap here to save it to your phone."},
         {find:foot, text:"Ready for the next one? Tap here."}];
       if(v==="board") return [
-        busy("Plan my scenes","Planning every scene in the background. About a minute. You can leave this page.","This episode needs its storyboard first. Tap ✨ Plan my scenes. About a minute."),
+        busy("Plan my scenes","Planning every scene in the background. About 2 to 5 minutes. You can leave this page.","This episode needs its storyboard first. Tap ✨ Plan my scenes. About a minute."),
         busy("Make all","Making your scene pictures. Keep this page open. Changed your mind? Tap ⏹ Stop.","Tap ✨ Make all here to make every scene picture. The total is on the card, paid to kie.ai."),
         {stay:true, find:()=>byText(r,"Making scene"), text:"Making your scene pictures one by one. Keep this page open. Changed your mind? Tap ⏹ Stop."},
         {find:T("Make the rest here"), text:"A few pictures are still missing. Tap ✨ Make the rest here."},
