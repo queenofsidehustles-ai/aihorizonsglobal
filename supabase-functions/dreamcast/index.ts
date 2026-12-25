@@ -1358,7 +1358,7 @@ async function studioWrite(req: Request): Promise<Response> {
   const job = pay ? await payHold(pay, "Write series") : null;
   if (job && !job.ok) return json({ error: job.error, why: job.why, left });
   const r = await askKie(a.key, { prompt: (kids ? KIDS_WRITER : docu ? DOCU_WRITER : WRITER) + "\n\n" + brief + "\n\nWrite the series now and save it with the tool.",
-    tool: { name: spec.name, description: spec.description, parameters: kids ? kidsForm(spec.inputSchema) : docu ? docuForm(spec.inputSchema) : gripForm(spec.inputSchema) }, ms: 135000, effort: "medium" });
+    tool: { name: spec.name, description: spec.description, parameters: kids ? kidsForm(spec.inputSchema) : docu ? docuForm(spec.inputSchema) : gripForm(spec.inputSchema) }, ms: 135000, ...STORYTELLER });
   if (!r.ok) { if (job?.id) await creditRelease(db, job.id, "writer didn't finish"); return json({ error: r.why === "down" ? "The writer didn't finish this time. Wait a minute, then tap again." : WHY[r.why], why: r.why, left }); }
   const saved = await callTool("save_series", { ...r.args, series_id: sid }, chars, uid);
   if (!saved.startsWith("Saved")) { if (job?.id) await creditRelease(db, job.id, "couldn't save"); return json({ error: "Couldn't save it just now. Tap again." }); }
@@ -1367,6 +1367,8 @@ async function studioWrite(req: Request): Promise<Response> {
   return json({ ok: true, series_id: sid, left });
 }
 
+// The engine with the best feel for people writes first; the usual one takes over if it is down.
+const STORYTELLER = { models: ["claude-sonnet-5-5", "gpt-6-1-terra"], each: 95000, max: 9000, effort: "medium" as const };
 type BoardResult = { ok?: boolean; error?: string; why?: string; have?: number };
 // deno-lint-ignore no-explicit-any
 type Pay = { uid: string; s: any } | null;
@@ -1392,7 +1394,7 @@ async function boardOne(uid: string, sid: string, epn: number, key: unknown, cha
   const job = pay ? await payHold(pay, `Storyboard episode ${epn}`) : null;
   if (job && !job.ok) return { error: job.error, why: job.why };
   const r = await askKie(key, { prompt: (kids ? KIDS_WRITER : docu ? DOCU_WRITER : WRITER) + "\n\n" + brief + "\n\nWrite the scenes now and save them with the tool.",
-    tool: { name: spec.name, description: spec.description, parameters: spec.inputSchema }, ms: 135000 });
+    tool: { name: spec.name, description: spec.description, parameters: spec.inputSchema }, ms: 135000, ...(kids || docu ? {} : STORYTELLER) });
   if (!r.ok) { if (job?.id) await creditRelease(db, job.id, "writer didn't finish"); return { error: r.why === "down" ? "The writer didn't finish this time. Wait a minute, then tap again." : WHY[r.why], why: r.why }; }
   const saved = await callTool("save_storyboard", { ...r.args, series_id: sid, episode: epn }, chars, uid);
   if (!saved.startsWith("Saved")) { if (job?.id) await creditRelease(db, job.id, "couldn't save"); return /already has|just got/.test(saved) ? { error: saved.split(" Ask her")[0], have: 1 } : { error: "Couldn't save it just now. Tap again." }; }
