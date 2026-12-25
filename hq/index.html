@@ -2460,7 +2460,7 @@ const SR_Q = [
   ["feel", true, "How should it feel?", ["Emotional","Funny","Dramatic","Suspenseful","Romantic","Inspiring","Dark","Lighthearted","Real and relatable"]],
   ["kind", false, "What kind of story?", ["Drama: people talk to each other","Narrated: one person tells the story"]],
   ["look", false, "What should it look like?", ["Realistic","3D animated","Comic"]],
-  ["place", false, "Where does it happen?", ["Atlanta","Chicago","New York","California","Florida","Houston","Toronto","London","Paris","Jamaica","Accra","Lagos","Nairobi","Johannesburg","Dubai","China","Somewhere else"]],
+  ["place", false, "Where does it happen?", ["Wherever the story says","Atlanta","Chicago","New York","California","Florida","Houston","Toronto","London","Paris","Jamaica","Accra","Lagos","Nairobi","Johannesburg","Dubai","China","Somewhere else"]],
   ["who", false, "Who is it for?", ["Women","Men","Teens","Families","General audience"]],
   ["watch", false, "Where will people watch it?", ["TikTok","Instagram","Facebook","YouTube","All of them"]],
   ["len", false, "How long is each episode?", ["Under 1 minute","1 to 3 minutes","3 to 10 minutes"]],
@@ -2469,7 +2469,7 @@ const SR_Q = [
   ["support", false, "Add supporting characters?", ["Yes","No"]],
   ["cast", false, "Who plays them?", ["Use my Dream Cast characters","I will describe them","Create new characters"]],
 ];
-const SR_DEF = () => ({ genre:["Family soap"], feel:["Emotional"], kind:"Drama: people talk to each other", look:"Realistic", place:"Atlanta", who:"General audience", watch:"TikTok", len:"1 to 3 minutes", eps:"3", mains:"2", support:"Yes", cast:"Create new characters" });
+const SR_DEF = () => ({ genre:["Family soap"], feel:["Emotional"], kind:"Drama: people talk to each other", look:"Realistic", place:"Wherever the story says", who:"General audience", watch:"TikTok", len:"1 to 3 minutes", eps:"3", mains:"2", support:"Yes", cast:"Create new characters" });
 // Kids show: a gentle cartoon for young children. It stands alone (never mixed with Romance or Thriller) and is always 3D animated.
 const SR_KIDS="Kids show", srKids = ch => ((ch&&ch.genre)||[]).includes(SR_KIDS);
 const SR_KID_OPTS = { feel:["Funny","Lighthearted","Inspiring","Emotional"], look:["3D animated"], who:["Families"] };

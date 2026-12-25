@@ -5,7 +5,7 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 import { askKie, cleanKey, WHY } from "../_shared/kie_ai.ts";
 import { balance as creditBalance, hold as creditHold, release as creditRelease, settings as creditSettings, settle as creditSettle } from "../_shared/wallet.ts";
 import { isKid, isKidsShow, kidLook, KIDS_WHY, KIDS_WRITER, kidsOpen, kidUnsafe } from "../_shared/kids.ts";
-import { COMEDY_CHECK, COMEDY_EDITOR, COMEDY_EPISODES, COMEDY_SCENES, HOOK_COMEDY, isFunny, editForm, gripForm, HOOK_CHECK, HOOK_DOCU, HOOK_EDITOR, HOOK_EPISODES, HOOK_FLOW, HOOK_KIDS, HOOK_LEAN, HOOK_SCENES, HOOK_STORY, HOOK_TOLD, HOOK_TOLD_SCENES, STORY_MAX, toldEpisodes, toldInFull } from "../_shared/hooks.ts";
+import { COMEDY_CHECK, COMEDY_EDITOR, COMEDY_EPISODES, COMEDY_SCENES, HOOK_COMEDY, isFunny, editForm, gripForm, storyReviewForm, storyReviewPassed, sceneReviewForm, sceneReviewPassed, storySceneCount, HOOK_CHECK, HOOK_DOCU, HOOK_EDITOR, HOOK_EPISODES, HOOK_FLOW, HOOK_KIDS, HOOK_LEAN, HOOK_SCENES, HOOK_STORY, HOOK_TOLD, HOOK_TOLD_SCENES, STORY_MAX, toldEpisodes, toldInFull } from "../_shared/hooks.ts";
 import { DOCU_BOARD, DOCU_FACTS_MAX, DOCU_WRITER, docuForm, docuSeriesRules, isDocu } from "../_shared/docu.ts";
 import { decode as decodePng } from "npm:fast-png@6.2.0";
 import jpeg from "npm:jpeg-js@0.4.4";
@@ -149,7 +149,7 @@ const TOOLS = [
         logline: { type: "string", description: "One or two sentences" },
         story: { type: "string", description: "The story in about 120 words" },
         cast: { type: "array", minItems: 1, maxItems: 10, items: { type: "object", properties: { name: { type: "string" }, role: { type: "string", description: "Lead, Love interest, Rival, Ally..." }, about: { type: "string", description: "One line about them" }, gender: { type: "string", enum: ["woman", "man"] }, look: { type: "string", description: "One paragraph that starts 'A woman in her...' or 'A man in his...', then skin tone, hair, build, style. Adults only." } }, required: ["name", "role", "about", "gender"] } },
-        episodes: { type: "array", minItems: 1, maxItems: 30, items: { type: "object", properties: { n: { type: "integer" }, title: { type: "string" }, hook: { type: "string", description: "What we see in the opening seconds, then the one thing that turns everything. 2 short sentences." }, cliffhanger: { type: "string", description: "How it ends: the exact thing we see or hear, one breath before the answer" }, ask: { type: "string", description: "A question for viewers where people honestly disagree, under 14 words" } }, required: ["n", "title", "hook", "cliffhanger"] } },
+        episodes: { type: "array", minItems: 1, maxItems: 30, items: { type: "object", properties: { n: { type: "integer" }, title: { type: "string" }, hook: { type: "string", description: "The opening visual disturbance and immediate problem or consequential development. 2 short sentences." }, cliffhanger: { type: "string", description: "How it ends: the exact thing we see or hear, an earned next problem or the final resolution" }, ask: { type: "string", description: "A question for viewers where people honestly disagree, under 14 words" } }, required: ["n", "title", "hook", "cliffhanger"] } },
       },
       required: ["title", "logline", "cast", "episodes"], additionalProperties: false,
     },
@@ -678,7 +678,7 @@ Show it to her in a warm, easy-to-read way (title, logline, cast, then the episo
       const n = parseInt(String(a.episode), 10) || 1;
       const ep = sr.episodes.find((e) => e.n === n); if (!ep) return `"${sr.title}" has episodes 1 to ${sr.episodes.length}. Ask which episode she means.`;
       const len = clip(sr.choices?.len, 40) || "1 to 3 minutes";
-      const count = /under/i.test(len) ? 5 : /3 to 10/i.test(len) ? 12 : 8;
+      const count = storySceneCount(len);
       const tool = panels(sr) ? "a video app" : (sr.film_tool || "her video app");
       const prev = sr.episodes.find((e) => e.n === n - 1);
       const kids = isKidsShow(sr.choices); if (kids && !kidsOpen(uid)) return KIDS_WHY.closed;
@@ -695,11 +695,11 @@ ${narrated(sr) && !isDocu(sr.choices) ? `NARRATED STORY: ${sr.cast_list[0]?.name
 - who: the ONE character who speaks (or "No one")
 - line: what they say, ${panels(sr) ? "25" : "14"} words or fewer, natural spoken words
 - action: what we see happen, one sentence
-- picture_prompt: the ${panels(sr) ? "panel picture" : "starting still for the clip"}. Vertical 9:16. Style: ${STYLE[lookOf(sr)]} Name who is in it, what they wear, where they are and the moment, with a clear emotion on the speaker's face. One or two people at most. Say what each person holds and in which hand (a glass in one hand, a fork in the other), and what is on the table or around them, so nothing is left to guess. Describe the same place with the same words in every scene. When two people face each other across a counter, table or desk, say which side each one is on and what is behind them (the customer has the street behind her, the shopkeeper has his shelves), so the two shots cut together. Whoever speaks is talking TO someone: put that listener in the picture, the two facing each other (over the listener's shoulder or three-quarter view), never side by side facing the camera. If the listener is not in this place, the line is a phone call, a text read aloud or the speaker thinking out loud, and the action says so; never a line spoken to an empty room. A scene with no listener can be silent (who: "No one"). If the moment could be mistaken for something else, rule it out (a pregnancy announcement at dinner: no cake, no candles). Family, staff or crowds are background only: soft focus or turned away. No text, speech bubbles, logos or watermarks.
+- picture_prompt: the ${panels(sr) ? "panel picture" : "starting still for the clip"}. Vertical 9:16. Style: ${STYLE[lookOf(sr)]} Name who is in it, what they wear, where they are and the moment, with a clear emotion on the speaker's face. One or two people at most. Describe only the important objects, where they are, what each person holds and the current state of the decisive action. Do not force complex hand movements. Describe the same place with the same words in every scene. When two people face each other across a counter, table or desk, say which side each one is on and what is behind them (the customer has the street behind her, the shopkeeper has his shelves), so the two shots cut together. Whoever speaks is addressing someone or deliberately speaking to the viewer. When the listener is present, show them or frame the speaker looking just off camera toward their established position. If they are elsewhere, make the call, narration or spoken thought clear; never an unexplained line to an empty room. A scene with no listener can be silent (who: "No one"). If the moment could be mistaken for something else, rule it out (a pregnancy announcement at dinner: no cake, no candles). Family, staff or crowds are background only: soft focus or turned away. No text, speech bubbles, logos or watermarks.
 - film_prompt: ${panels(sr) ? "(Story Panels: still write it, in case she films it later) " : ""}for ${panels(sr) ? "a video app" : tool}, starting from that picture: vertical 9:16, 8 seconds, the small real movements that happen, ${kids || isDocu(sr.choices) ? "a slow camera move" : "the one camera move"}, and who says the line in quotes. Natural background sound, no music, no text on screen. Under 70 words${a.lean === true ? ". The safety lines are added for you, so leave them out." : `, then end it with these STRICT RULES lines word for word (they don't count toward the 70):
 ${filmStrict(kids)}`}
 When a character in the cast list has a Voice line, every film_prompt where they speak describes their voice with those same words, right after their line (the video app makes its own voices, so this is how the accent and tone stay the same). Everyone else keeps the same natural accent in every scene.
-${kids ? "The last scene shows the lesson and ends happy." : isDocu(sr.choices) ? "The last scene lands the true ending of this episode. Nothing in it is made up." : "The last scene lands the cliffhanger."}
+${kids ? "The last scene shows the lesson and ends happy." : isDocu(sr.choices) ? "The last scene lands the true ending of this episode. Nothing in it is made up." : "The last scene delivers this approved ending, including the final resolution if it is the last episode."}
 
 Show her the scenes as a short numbered TEXT list (place, who says what): no pictures, thumbnails or web images, and no web search. Then right away call save_storyboard with series_id "${sr.id}", episode ${n} and all the scenes, so the scene cards show in her HQ. After it saves, say: "Episode ${n}'s storyboard is in your Story Room ✓ Next, say **Make my locations**."`;
     }
@@ -1516,16 +1516,18 @@ async function studioWrite(req: Request): Promise<Response> {
   const t0 = Date.now(), job = pay ? await payHold(pay, "Write series") : null;
   if (job && !job.ok) return json({ error: job.error, why: job.why, left });
   const r = await askKie(a.key, { prompt: (kids ? KIDS_WRITER : docu ? DOCU_WRITER : WRITER) + "\n\n" + brief + "\n\nWrite the series now and save it with the tool.",
-    tool: { name: spec.name, description: spec.description, parameters: kids ? kidsForm(spec.inputSchema) : docu ? docuForm(spec.inputSchema) : funny ? gripForm(spec.inputSchema, funny) : spec.inputSchema }, ms: LONG ? 370000 : 138000, each: LONG ? 310000 : 100000, effort: "medium", max: 24000, models: [STORY_WRITER, "gpt-6-1-terra"] });
+    tool: { name: spec.name, description: spec.description, parameters: kids ? kidsForm(spec.inputSchema) : docu ? docuForm(spec.inputSchema) : storyReviewForm(gripForm(spec.inputSchema, funny)) }, ms: LONG ? 370000 : 138000, each: LONG ? 310000 : 100000, effort: "medium", max: 24000, models: [STORY_WRITER, "gpt-6-1-terra"] });
   if (!r.ok) { if (job?.id) await creditRelease(db, job.id, "writer didn't finish"); return json({ error: r.why === "down" ? "The writer didn't finish this time. Wait a minute, then tap again." : WHY[r.why], why: r.why, left }); }
-  // A second reader checks the draft before she sees it: who did what to whom, weak spots, endings. If that doesn't come back in time, the draft is used as it is.
+  // Keep the existing, time-bounded optional second reader. The fiction draft must pass its private structured review even when a second request is skipped. Do not add another paid call.
   let args = r.args as Record<string, unknown>, cost = r.credits ?? null;
+   const episodesWanted = Math.min(Math.max(parseInt(String(show?.choices?.eps || "8"), 10) || 8, 3), 30);
   if (!kids && !docu && !r.model.startsWith("claude-") && Date.now() - t0 < 90000) {
     const e = await askKie(a.key, { prompt: `${WRITER}\n\n${funny ? COMEDY_EDITOR : HOOK_EDITOR}\n\nTHE BRIEF THE STORY WAS WRITTEN FROM:\n${brief}\n\nTHE DRAFT:\n${JSON.stringify(args)}\n\nFix the draft and save the whole finished series with the tool.`,
-      tool: { name: spec.name, description: spec.description, parameters: editForm(spec.inputSchema) }, ms: Math.max(0, 135000 - (Date.now() - t0)), effort: "medium" });
+      tool: { name: spec.name, description: spec.description, parameters: storyReviewForm(editForm(spec.inputSchema)) }, ms: Math.max(0, 135000 - (Date.now() - t0)), effort: "medium" });
     if (e.ok) { if (cost != null && e.credits != null) cost += e.credits; const x = e.args as Record<string, unknown> | null, n = (v: unknown) => Array.isArray(v) ? v.length : 0;
-      if (x && x.title && x.logline && x.story && n(x.cast) >= n(args.cast) - 1 && n(x.cast) > 0 && n(x.episodes) === n(args.episodes)) args = x; }
+      if (x && storyReviewPassed(x, episodesWanted) && n(x.cast) >= n(args.cast) - 1 && n(x.cast) > 0 && n(x.episodes) === n(args.episodes)) args = x; }
   }
+  if (!kids && !docu && !storyReviewPassed(args, episodesWanted)) { if (job?.id) await creditRelease(db, job.id, "story quality check failed"); return json({ error: "The story draft didn’t pass its checks, so nothing new was saved. Your idea is safe. You can try again.", left }); }
   const saved = await callTool("save_series", { ...args, series_id: sid }, chars, uid);
   if (!saved.startsWith("Saved")) { if (job?.id) await creditRelease(db, job.id, "couldn't save"); return json({ error: "Couldn't save it just now. Tap again." }); }
   if (job?.id) await creditSettle(db, pay!.s, job.id, "picture", cost, writeCharge(r.model, cost, STORY_PRICE));
@@ -1572,8 +1574,9 @@ async function boardOne(uid: string, sid: string, epn: number, key: unknown, cha
   if (job && !job.ok) return { error: job.error, why: job.why };
   const began = Date.now(), add = (q: unknown) => { const o = q as Record<string, unknown>, t = String(o?.film_prompt || ""); return /STRICT RULES/.test(t) || !t ? q : { ...o, film_prompt: t.trim() + "\n" + filmStrict(kids) }; };
   const r = await askKie(key, { prompt: (kids ? KIDS_WRITER : docu ? DOCU_WRITER : WRITER) + "\n\n" + brief + "\n\nWrite the scenes now and save them with the tool.",
-    tool: { name: spec.name, description: spec.description, parameters: spec.inputSchema }, ms: long ? 370000 : 138000, each: long ? 310000 : 95000, effort: "low", max: 24000, models: [SCENE_WRITER, "gpt-6-1-terra"] });
+    tool: { name: spec.name, description: spec.description, parameters: kids || docu ? spec.inputSchema : sceneReviewForm(spec.inputSchema, storySceneCount(show?.choices?.len)) }, ms: long ? 370000 : 138000, each: long ? 310000 : 95000, effort: "low", max: 24000, models: [SCENE_WRITER, "gpt-6-1-terra"] });
   if (!r.ok) { if (job?.id) await creditRelease(db, job.id, "writer didn't finish"); return { error: r.why === "down" ? "The writer didn't finish this time. Wait a minute, then tap again." : WHY[r.why], why: r.why }; }
+  if (!kids && !docu && !sceneReviewPassed(r.args, storySceneCount(show?.choices?.len))) { if (job?.id) await creditRelease(db, job.id, "storyboard quality check failed"); return { error: "The storyboard draft didn’t pass its checks, so no scenes were saved. Your story is safe. You can try again." }; }
   const saved = await callTool("save_storyboard", { ...r.args, ...(Array.isArray(r.args?.scenes) ? { scenes: (r.args!.scenes as unknown[]).map(add) } : {}), series_id: sid, episode: epn }, chars, uid);
   if (!saved.startsWith("Saved")) { if (job?.id) await creditRelease(db, job.id, "couldn't save"); return /already has|just got/.test(saved) ? { error: saved.split(" Ask her")[0], have: 1 } : { error: "Couldn't save it just now. Tap again." }; }
   if (job?.id) await creditSettle(db, pay!.s, job.id, "picture", r.credits ?? null, writeCharge(r.model, r.credits ?? null, SCENE_PRICE));

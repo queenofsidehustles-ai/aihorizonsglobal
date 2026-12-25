@@ -1,0 +1,72 @@
+// No AI, database or paid services: checks the actual shared writer forms and save-before-review guard.
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const { pathToFileURL } = require("node:url");
+const root = path.join(__dirname, "../..");
+const file = p => fs.readFileSync(path.join(root, p), "utf8");
+
+(async () => {
+  const h = await import(pathToFileURL(path.join(root, "supabase-functions/_shared/hooks.ts")).href);
+  const yes = keys => Object.fromEntries(keys.map(k => [k, true]));
+  const schema = { type: "object", properties: { story: { type: "string" }, title: { type: "string" } }, required: ["title"], additionalProperties: false };
+  const original = structuredClone(schema);
+  const seriesForm = h.storyReviewForm(h.gripForm(schema));
+  assert.deepEqual(schema, original, "Do not mutate the public save schema");
+  assert(seriesForm.required.includes("plan"));
+  assert(seriesForm.required.includes("quality_review"));
+  assert.equal(seriesForm.properties.plan.properties.three_ideas.minItems, 3);
+  assert(h.storyReviewForm(h.gripForm(schema, true)).properties.plan.properties.three_ideas);
+  assert(seriesForm.properties.story.description.includes("including the ending"));
+  assert.deepEqual(seriesForm.properties.quality_review.required, [...h.STORY_REVIEW_KEYS]);
+  const draft = { title: "T", logline: "L", story: "S", cast: [{ name: "Rose" }], episodes: [1, 2, 3].map(i => ({ n: i, title: "T", hook: "H", cliffhanger: "C" })), quality_review: yes(h.STORY_REVIEW_KEYS) };
+  assert(h.storyReviewPassed(draft, 3));
+  assert(!h.storyReviewPassed({ ...draft, quality_review: undefined }, 3));
+  assert(!h.storyReviewPassed({ ...draft, quality_review: { ...draft.quality_review, visible_opening: false } }, 3));
+  assert(!h.storyReviewPassed({ ...draft, quality_review: { ...draft.quality_review, visible_opening: "yes" } }, 3));
+  assert(!h.storyReviewPassed({ ...draft, episodes: draft.episodes.slice(0, 2) }, 3));
+  assert(!h.storyReviewPassed({ ...draft, story: "" }, 3));
+  assert(!h.storyReviewPassed({ ...draft, episodes: draft.episodes.map(e => ({ ...e, n: 1 })) }, 3));
+
+  for (const [len, count] of [["Under 1 minute", 5], ["1 to 3 minutes", 8], ["3 to 10 minutes", 12]]) {
+    assert.equal(h.storySceneCount(len), count);
+    const form = h.sceneReviewForm(schema, count);
+    assert.deepEqual(schema, original);
+    assert.equal(form.properties.quality_review.properties.scenes.minItems, count);
+    const scenes = Array.from({ length: count }, (_, i) => ({ n: i + 1, place: "Room", action: "Hands over a key", picture_prompt: "Still", film_prompt: "Clip" }));
+    const board = { scenes, quality_review: { episode: yes(h.EPISODE_REVIEW_KEYS), scenes: scenes.map((s) => ({ n: s.n, ...yes(h.SCENE_REVIEW_KEYS) })) } };
+    assert(h.sceneReviewPassed(board, count));
+    assert(!h.sceneReviewPassed({ ...board, quality_review: null }, count));
+    assert(!h.sceneReviewPassed({ ...board, scenes: scenes.slice(1) }, count));
+    const repeated = structuredClone(board); repeated.scenes[0].action = "";
+    assert(!h.sceneReviewPassed(repeated, count));
+    const bad = structuredClone(board); bad.quality_review.scenes[1].necessary_and_distinct = false;
+    assert(!h.sceneReviewPassed(bad, count));
+    const duplicate = structuredClone(board); duplicate.quality_review.scenes[1].n = 1;
+    assert(!h.sceneReviewPassed(duplicate, count));
+    const badEnd = structuredClone(board); badEnd.quality_review.episode.earned_ending = false;
+    assert(!h.sceneReviewPassed(badEnd, count));
+  }
+  const brief = h.HOOK_LEAN(3);
+  assert(brief.includes("three distinct situations") && brief.includes("two seconds"));
+  assert(brief.includes("never a formula") && brief.includes("satisfying resolution"));
+  assert(h.HOOK_SCENES.includes("By scene 2") && h.HOOK_SCENES.includes("viewer waiting"));
+  assert(h.HOOK_FLOW.includes("Completed actions stay completed") && h.HOOK_FLOW.includes("No fixed close-up quota"));
+  assert(h.HOOK_COMEDY.includes("not the only kind of comedy"));
+  assert(h.HOOK_TOLD(1, 3).includes("stay word for word"));
+  assert(h.HOOK_DOCU.includes("without adding anything"));
+  const w = file("supabase-functions/dreamcast/index.ts");
+  const route = w.slice(w.indexOf("const run = async (): Promise<Response>"), w.indexOf("type BoardResult"));
+  const board = w.slice(w.indexOf("async function boardOne"), w.indexOf("Deno.serve"));
+  assert(route.includes("kids ? kidsForm(spec.inputSchema) : docu ? docuForm(spec.inputSchema) : storyReviewForm(gripForm(spec.inputSchema, funny))"));
+  assert(route.includes('!kids && !docu && !storyReviewPassed(args, episodesWanted)'));
+  assert(route.indexOf('!storyReviewPassed(args, episodesWanted)') < route.indexOf('await callTool("save_series"'));
+  assert(board.includes("kids || docu ? spec.inputSchema : sceneReviewForm"));
+  assert(board.indexOf("!sceneReviewPassed(r.args") < board.indexOf('await callTool("save_storyboard"'));
+  assert(route.includes('creditRelease(db, job.id, "story quality check failed")'));
+  assert(board.includes('creditRelease(db, job.id, "storyboard quality check failed")'));
+  assert.equal((route.match(/await askKie\(/g) || []).length, 2, "Existing optional editor only; no extra generation");
+  assert.equal((board.match(/await askKie\(/g) || []).length, 1);
+  assert(file("hq/index.html").includes('place:"Wherever the story says", who:"General audience"'));
+  console.log("story_quality: all checks passed (no API calls)");
+})().catch(e => { console.error(e); process.exitCode = 1; });
