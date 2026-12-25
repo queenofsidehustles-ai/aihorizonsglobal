@@ -407,6 +407,20 @@ function castLooks(sr: Series, chars: Char[], sc: { picture_prompt?: string | nu
   }).join("\n");
 }
 
+// Faces drift when a scene only says "her ponytail" (Ann, Dec 25): every scene carries each person's own face and hair, and whose hair it is not.
+const WEAR = /\b(shirts?|chinos|loafers|suits?|slacks|outfits?|dresses|jackets?|coats?|robe|nightgown|shoes|style of)\b/i;
+const HAIRS: [string, RegExp][] = [["braids", /\bbraid(s|ed)?\b|\bcornrows?\b/i], ["locs", /\b(dread)?locs\b/i], ["a ponytail", /\bponytail\b/i], ["a bun", /\bbun\b/i]];
+const faceOnly = (lock: string) => bodyOnly(lock).split(/(?<=[.;])\s+/).map((x) => x.split(/,\s*/).filter((p) => !WEAR.test(p)).join(", ")).filter((x) => x.replace(/[.;\s]/g, "")).join(" ").replace(/([^.;])$/, "$1.");
+function sceneFaces(sr: Series, chars: Char[], sc: { picture_prompt?: string | null; who?: string | null; action?: string | null }): string {
+  const lookFor = (c: { name: string; look?: string; about?: string }) => chars.find((x) => x.name.toLowerCase() === c.name.toLowerCase())?.lock || c.look || c.about || "", cast = sr.cast_list || [];
+  return sceneCast(cast, sc).map((c) => {
+    const mine = lookFor(c), not = HAIRS.filter(([, re]) => !re.test(mine) && cast.some((o) => o.name !== c.name && re.test(lookFor(o)))).map(([w]) => w);
+    return `- ${c.name}: ${clip(faceOnly(mine), 700)}${not.length ? ` ${c.name} never has ${not.join(" or ")}: that is someone else's hair.` : ""}`;
+  }).join("\n");
+}
+const FACE_LOCK = "FACES: before drawing a scene, look again at each person's face on the cast page, and at the clearest picture of them already approved in this chat. It must be that same face, at the same age. Only the feeling, the light and the angle change. If you can work from a picture, use that clear picture of them, not only words.";
+const FACE_CHECK = "FACE CHECK, one picture and one person at a time, before saving: put the face beside the cast page. Same age? Same eyes, nose, lips and jaw? Same skin tone? Same hair, with nobody else's hairstyle on them? Any no: remake that picture. After two remakes that still don't match, save the closest one. Never tell her every face matches. End by naming the scenes she should look at closely, and why, in plain words.";
+
 // Buyers' saved pictures become a high-quality JPEG at the same size (about 5x smaller). The owner's stay untouched.
 const OWNER_EMAILS = ["queenofsidehustles@gmail.com"];
 const ownerCache = new Map<string, boolean>();
@@ -718,7 +732,7 @@ Show her the scenes as a short numbered TEXT list (place, who says what): no pic
       const { data: sets } = pk ? await db.from("story_sets").select("card_text,place_key").eq("series_id", sr.id).eq("user_id", uid) : { data: null };
       const set = (sets || []).find((t: { place_key: string }) => String(t.place_key || "").replace(/[\u2018\u2019\u02bc`]/g, "'").replace(/[\u201c\u201d]/g, '"') === pk);
       const setCard = set?.card_text ? `\n\nSET CARD (this place never changes, keep this exact room): ${String(set.card_text).slice(0, 1500)}` : "";
-      return `ATTACH: her cast page, or the character sheet of each person in this scene (if she has them).\n\nPROMPT:\n${sc.picture_prompt}${setCard}${setCard ? "\nIf the approved picture of this place is in this chat, show that exact room." : ""}\n\nWHAT IS HAPPENING: ${String(sc.action || "").replace(/^\s*ATTACH:[^\u2014\n]*\u2014\s*/, "")}\n\nRULES: ${SCENE_RULES}\n\nSTYLE (every picture in this series): ${STYLE[lk]}${lk === "Realistic" ? "" : " Use the sheet for each person's face shape, skin tone, hair and build, drawn in this style."}\n\nWho is in it (keep each person exactly like this, and like their attached sheet if there is one):\n${looks}\n${CAST_PAGE}\n\n${CLOTHES_RULE}\n\nShow each person only once. No extra people. ${scAvoid}\n\nLIKENESS CHECK before you save it: compare each person with their attached sheet (face shape, skin tone, hair length and texture, build), then check the objects: nothing floats, hands hold what the action says, and nothing was added that the scene never mentioned. If anything is off, say what in one line and remake the picture right away. Hair and body always come from the sheet, never from the scene.\n\nAfter the picture is made, call save_scene_picture with series_id "${sr.id}", episode ${epn}, scene ${n} and that picture, so it shows on the scene card in her HQ. Then say: "Scene ${n} is on its card in HQ ✓ Next scene?"`;
+      return `ATTACH: her cast page, or the character sheet of each person in this scene (if she has them).\n\nPROMPT:\n${sc.picture_prompt}${setCard}${setCard ? "\nIf the approved picture of this place is in this chat, show that exact room." : ""}\n\nTHEIR FACES AND HAIR (only the people this scene shows):\n${sceneFaces(sr, chars, sc)}\n${FACE_LOCK}\n\nWHAT IS HAPPENING: ${String(sc.action || "").replace(/^\s*ATTACH:[^\u2014\n]*\u2014\s*/, "")}\n\nRULES: ${SCENE_RULES}\n\nSTYLE (every picture in this series): ${STYLE[lk]}${lk === "Realistic" ? "" : " Use the sheet for each person's face shape, skin tone, hair and build, drawn in this style."}\n\nWho is in it (keep each person exactly like this, and like their attached sheet if there is one):\n${looks}\n${CAST_PAGE}\n\n${CLOTHES_RULE}\n\nShow each person only once. No extra people. ${scAvoid}\n\nLIKENESS CHECK before you save it: compare each person with their attached sheet (face shape, skin tone, hair length and texture, build), then check the objects: nothing floats, hands hold what the action says, and nothing was added that the scene never mentioned. If anything is off, say what in one line and remake the picture right away. Hair and body always come from the sheet, never from the scene.\n${FACE_CHECK}\n\nAfter the picture is made, call save_scene_picture with series_id "${sr.id}", episode ${epn}, scene ${n} and that picture, so it shows on the scene card in her HQ. Then say: "Scene ${n} is on its card in HQ ✓ Next scene?"`;
     }
     // The Scene Architect: each place is designed once, written on a Set Card, and never redesigned by accident.
     case "make_locations": {
@@ -804,7 +818,7 @@ RIGHT AWAY after the pictures, call save_locations with series_id "${sr.id}", th
 ${now.length} scene picture${now.length > 1 ? "s" : ""} for "${sr.title}", episode ${epn} (series_id ${sr.id}).
 
 PROMPT: Make ${now.length > 1 ? `these ${now.length} as one matching set of ${now.length} SEPARATE vertical 9:16 pictures, in this order. Never a collage, a grid or a storyboard page.` : "this vertical 9:16 picture."}
-${now.map((s) => `SCENE ${s.n} (${s.place}): ${clip(s.picture_prompt, 1600)}${s.action ? ` What is happening: ${clip(s.action, 240)}` : ""}`).join("\n")}
+${now.map((s) => `SCENE ${s.n} (${s.place}): ${clip(s.picture_prompt, 1600)}${s.action ? ` What is happening: ${clip(s.action, 240)}` : ""}${sceneFaces(sr, chars, s) ? `\nTheir faces and hair in scene ${s.n} (only the people this scene shows):\n${sceneFaces(sr, chars, s)}` : ""}`).join("\n\n")}
 
 THE PLACES (these rooms never change; use the approved pictures of them in this chat):
 ${cards.join("\n") || "- Keep each place the same in every scene."}
@@ -812,6 +826,7 @@ ${cards.join("\n") || "- Keep each place the same in every scene."}
 WHO IS IN IT:
 ${looks.join("\n")}
 ${CAST_PAGE}
+${FACE_LOCK}
 
 THE SAME ACROSS THE SET: each person's face, hair and body; their clothes until the story changes them; what they carry; the light in the same place. Feelings run on from one scene to the next.
 RULES: ${SCENE_RULES}
@@ -819,7 +834,8 @@ STYLE (every picture): ${STYLE[lk]}
 ${CLOTHES_RULE}
 Show each person only once in a picture. No extra people. ${scAvoid}
 
-CHECK each picture against the cast page before saving: right person, right face, right room. Remake any that is off.
+${FACE_CHECK}
+Then check the room is the right one.
 
 If you can only make one picture in a reply, make scene ${now[0].n}, call save_scene_picture for it, and go on when she says next.
 Otherwise, RIGHT AWAY after the pictures, call save_episode_pictures with series_id "${sr.id}", episode ${epn}, the scene numbers and the pictures in the same order. 4 at most in one call, so call it ${now.length > 4 ? "twice" : "once"}. Then END with: "➡️ Next step: ${left.length > now.length ? "say **next** for the other scenes." : "look at each one in your studio. To change one, say **Make scene 3 again**. If you love them, film it there."}"`;
