@@ -5,7 +5,7 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 import { askKie, cleanKey, WHY } from "../_shared/kie_ai.ts";
 import { balance as creditBalance, hold as creditHold, release as creditRelease, settings as creditSettings, settle as creditSettle } from "../_shared/wallet.ts";
 import { isKid, isKidsShow, kidLook, KIDS_WHY, KIDS_WRITER, kidsOpen, kidUnsafe } from "../_shared/kids.ts";
-import { gripForm, HOOK_CHECK, HOOK_DOCU, HOOK_EDITOR, HOOK_EPISODES, HOOK_KIDS, HOOK_SCENES, HOOK_STORY } from "../_shared/hooks.ts";
+import { editForm, gripForm, HOOK_CHECK, HOOK_DOCU, HOOK_EDITOR, HOOK_EPISODES, HOOK_KIDS, HOOK_SCENES, HOOK_STORY } from "../_shared/hooks.ts";
 import { DOCU_BOARD, DOCU_FACTS_MAX, DOCU_WRITER, docuForm, docuSeriesRules, isDocu } from "../_shared/docu.ts";
 import { decode as decodePng } from "npm:fast-png@6.2.0";
 import jpeg from "npm:jpeg-js@0.4.4";
@@ -1364,7 +1364,7 @@ async function studioWrite(req: Request): Promise<Response> {
   let args = r.args as Record<string, unknown>, cost = r.credits ?? null;
   if (!kids && !docu) {
     const e = await askKie(a.key, { prompt: `${WRITER}\n\n${HOOK_EDITOR}\n\nTHE BRIEF THE STORY WAS WRITTEN FROM:\n${brief}\n\nTHE DRAFT:\n${JSON.stringify(args)}\n\nFix the draft and save the whole finished series with the tool.`,
-      tool: { name: spec.name, description: spec.description, parameters: { ...spec.inputSchema, required: ["title", "logline", "story", "cast", "episodes"] } }, ms: Math.max(0, 135000 - (Date.now() - t0)), effort: "low" });
+      tool: { name: spec.name, description: spec.description, parameters: editForm(spec.inputSchema) }, ms: Math.max(0, 135000 - (Date.now() - t0)), effort: "low" });
     if (e.ok) { if (cost != null && e.credits != null) cost += e.credits; const x = e.args as Record<string, unknown> | null, n = (v: unknown) => Array.isArray(v) ? v.length : 0;
       if (x && x.title && x.logline && x.story && n(x.cast) >= n(args.cast) - 1 && n(x.cast) > 0 && n(x.episodes) === n(args.episodes)) args = x; }
   }

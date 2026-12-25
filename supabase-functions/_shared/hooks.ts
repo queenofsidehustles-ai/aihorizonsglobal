@@ -62,7 +62,7 @@ export const HOOK_DOCU = `HOW A TRUE STORY GRIPS (without adding anything): open
 
 // The second reader. Same rules, fresh eyes.
 export const HOOK_EDITOR = `YOU ARE NOW THE STORY EDITOR. Somebody else wrote the draft below from the brief. Keep the idea, the people, the title and everything that already works; keep the strong lines word for word. Fix only what is wrong, then hand over the whole series:
-1. FACTS THAT DON'T MATCH. Write down for yourself who is whose parent, who loved whom, and who did what to whom. Every episode, ending, cast line and the story must agree with that. The right person says each line. Nobody knows a thing before they learned it, and nobody learns the same thing twice.
+1. FACTS THAT DON'T MATCH. Fill in who_is_who and wrong_now first: who is whose parent, brother or sister, who loved whom, and who did what to whom. Every episode, ending, cast line and the story must agree with that. The right person says each line. Nobody knows a thing before they learned it, and nobody learns the same thing twice.
 2. A STRANGER CAN FOLLOW IT. Someone who only sees episode 1 knows who these people are to each other and what hurts. One old story to explain, told in one simple sentence.
 3. EACH ENDING makes you say it out loud and doesn't answer itself. The next episode really picks it up.
 4. THE LAST EPISODE gives the thing people waited for, then opens one new door. It isn't tidy talk around a table.
@@ -77,11 +77,12 @@ export const PLAN = { type: "object", description: "Fill this in FIRST, then wri
   pick: { type: "string", description: "The one that hits the stomach hardest, and why. Not the safest one." },
   feeling: { type: "string", description: "The one feeling everybody has lived that this story presses on" },
   who_did_what: { type: "string", description: "What somebody did to somebody, on purpose, in one short sentence a child would understand" },
+  who_is_who: { type: "string", description: "Every person and exactly what they are to each of the others: parent, sister, ex, best friend" },
   their_side: { type: "string", description: "Why the person in the way thinks they're right, in their own words" },
   viewer_knows: { type: "string", description: "What we see before a character knows it" },
   big_scene: { type: "string", description: "The scene people came for: who is in the room, what is done, and the line people will repeat" },
   first_seconds: { type: "string", description: "The first thing we see and hear in episode 1" },
-}, required: ["three_ideas", "pick", "feeling", "who_did_what", "their_side", "viewer_knows", "big_scene", "first_seconds"] };
+}, required: ["three_ideas", "pick", "feeling", "who_did_what", "who_is_who", "their_side", "viewer_knows", "big_scene", "first_seconds"] };
 
 // deno-lint-ignore no-explicit-any
 export function gripForm(form: any): any {
@@ -89,5 +90,14 @@ export function gripForm(form: any): any {
   f.properties = { plan: PLAN, ...f.properties };
   f.required = ["plan", "story", ...f.required.filter((r: string) => r !== "story")];
   f.properties.story.description = "The story in about 120 words, told the way you would tell a friend about people you know: warm, simple, in order, with the moment it all goes wrong. No list of facts. Do not give away the last answer.";
+  return f;
+}
+
+// deno-lint-ignore no-explicit-any
+export function editForm(form: any): any {
+  const f = structuredClone(form);
+  f.properties = { who_is_who: { type: "string", description: "Fill in first: every person and exactly what they are to each of the others, and the one thing that was done, by whom, to whom. Never shown." },
+    wrong_now: { type: "array", maxItems: 10, items: { type: "string" }, description: "Every line in the draft that doesn't agree with who_is_who (a wrong 'your sister', the wrong parent, the wrong person speaking, somebody knowing too early), and every ending that is weak. Then fix each one." }, ...f.properties };
+  f.required = ["who_is_who", "wrong_now", "title", "logline", "story", "cast", "episodes"];
   return f;
 }
