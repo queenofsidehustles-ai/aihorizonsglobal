@@ -5,6 +5,16 @@
 // Members come from everywhere. The world of the story is only what she picked, never what we guess about her.
 const WORLD = `WHOSE WORLD IT IS: the food, names, music, faith, slang and customs come ONLY from her idea, the place she picked and her own characters. If the place is an American city, it is everyday life there, which is many kinds of people. Never bring in African, Caribbean, Latin, Asian or any other culture she didn't mention, and never guess who she is or where her family is from. If she did pick or mention one, honor it truly and specifically. Characters you make up: different names, looks, ages and skin tones from story to story, whatever truly fits the place.`;
 
+// She reads this before anything is made. If she has to work it out, it isn't ready.
+export const PLAIN = `MAKE SENSE TO SOMEBODY WHO KNOWS NOTHING (check this last, it wins over style):
+- The first time a person is named, say who they are to somebody we already know ("Marjorie, his mother").
+- Anything that happened before is told in one plain sentence with who, what, and HOW they could do it ("Ann's mother borrowed money from Marjorie, and when she was one week late, Marjorie changed the locks"). Never leave it at "took the house", "put her out" or "stayed quiet".
+- Every big thing has a reason we can see. If somebody proud gives in, confesses or hands something back, something just happened that made them. No one changes their mind because the episode is ending.
+- Who knew what, and since when, is clear. If two people should have recognised each other or known a fact, say why they didn't.
+- Hooks, endings and the logline are whole thoughts in everyday words. No riddles, no clever half-sentences ("being chosen late", "where he stood").
+- Things stay true from line to line: what somebody carries, saved for, left behind or wears, and the weather and place.
+- Test: a twelve-year-old reads the story once and can tell it back, and answer "why did they do that?" for every person.`;
+
 export const HOOK_STORY = `${WORLD}
 
 WHAT MAKES PEOPLE UNABLE TO STOP WATCHING. People stay for a feeling in the stomach, not for a clever plot. Build on these, in the kind of story and the feeling she picked:
@@ -57,7 +67,9 @@ export const HOOK_EPISODES = (n: number) => `HOW THE EPISODES GRIP (use this ins
 - The last episode pays off the main promise with a real, earned answer, then opens one new door.
 - ask: a question for the viewers of that episode, under 14 words, in everyday talk, where people honestly disagree.`;
 
-export const HOOK_CHECK = `BEFORE YOU SAVE, read it as a tired person scrolling on a phone at night, and fix whatever fails:
+export const HOOK_CHECK = `${PLAIN}
+
+BEFORE YOU SAVE, read it as a tired person scrolling on a phone at night, and fix whatever fails:
 - Would the first three seconds stop you? - Could you repeat the idea in one line? - Is there someone you'd want to shout at? - Do you know something a character doesn't? - Is anything in it vague ("a secret", "the truth", "old wounds", "past mistakes")? Name the real thing. - Is any turning point a document, a deadline or a meeting? Replace it with something one person does to another. - Is there one moment you can already see and hear? - Does each ending stop before the answer? - Is there anybody who could be cut without changing the story? Give them something to want. - Is it still HER idea, her place and her people? - Is it told in plain everyday words, with no "must decide whether", "as old wounds resurface", "will love be enough" or other movie-poster talk?`;
 
 // The same care inside one episode's scenes.
@@ -113,7 +125,8 @@ export const HOOK_EDITOR = `YOU ARE NOW THE STORY EDITOR. Somebody else wrote th
 5. NOTHING ON PAPER drives the story, unless her idea is about that. No plot that needs a document, a deadline or a meeting.
 6. EVERY PERSON in the cast is tied to the trouble by blood, love or what they did. Nobody is a neighbor, coworker or friend standing by: give that person a real part of it. No notes about the plan or the writing anywhere in the text. Each person is listed once.
 7. PLAIN WORDS. Cut poster talk ("must decide whether", "old wounds", "the truth comes out"). Loglines sound like gossip you can't wait to tell.
-8. Her wishes in the brief win over everything here.`;
+8. Her wishes in the brief win over everything here.
+9. ${PLAIN}`;
 
 // Comedy runs on a different engine than drama, so it has its own rules, its own second reader and its own plan.
 export const isFunny = (choices?: Record<string, unknown> | null): boolean => { const l = (v: unknown) => (Array.isArray(v) ? v : [v]).map(String); const feel = l(choices?.feel); return l(choices?.genre).includes("Comedy") || (feel.includes("Funny") && feel.every((f) => /^(Funny|Lighthearted|Real and relatable)$/.test(f))); };
@@ -166,7 +179,8 @@ export const COMEDY_EDITOR = `YOU ARE NOW THE COMEDY EDITOR. Somebody else wrote
 5. EVERY PERSON makes it worse by wanting something small. Two people have ONE tie to each other, the same everywhere. Each person is listed once.
 6. It makes sense: who knows what, and since when. Nobody finds out the same thing twice.
 7. Plain words, exact details, no notes about the plan or the writing. Never laugh at looks, accents, faith, money or a disability.
-8. Her wishes in the brief win over everything here.`;
+8. Her wishes in the brief win over everything here.
+9. ${PLAIN}`;
 
 export const COMEDY_PLAN = { type: "object", description: "Fill this in FIRST, then write everything else from it. Short, concrete answers. Never shown to anyone.", properties: {
   three_ideas: { type: "array", minItems: 3, maxItems: 3, items: { type: "string" }, description: "Three very different funny ways to tell HER idea, each one line that makes a friend laugh, under 25 words" },
@@ -205,7 +219,7 @@ export function gripForm(form: any, funny = false): any {
   const f = structuredClone(form);
   f.properties = { plan: funny ? COMEDY_PLAN : PLAN, ...f.properties };
   f.required = ["plan", "story", ...f.required.filter((r: string) => r !== "story")];
-  f.properties.story.description = funny ? "The story in about 120 words, told the way you would tell a friend something ridiculous that happened to people you know. Start with the silly thing they said. Short sentences, exact details, in order. Stop before how it ends." : "The story in about 120 words, told the way you would tell a friend about people you know: start with what was done that day, then who needs whom now. Short sentences, simple, in order. Make her lean in. No list of facts. Stop before the hidden thing and the last answer: do not give either away here, only make her ache to know.";
+  f.properties.story.description = funny ? "The story in about 120 words, told the way you would tell a friend something ridiculous that happened to people you know. Start with the silly thing they said. Short sentences, exact details, in order. Stop before how it ends." : "The story in about 120 words, told the way you would tell a friend about people you know: start with what was done that day, then who needs whom now. Short sentences, simple, in order. Make her lean in. No list of facts. Stop before the hidden thing and the last answer: do not give either away here, only make her ache to know. If the brief says SHE TOLD YOU HER STORY, follow its rule for this field instead: the whole season, up to 250 words, ending included, in plain sentences.";
   return f;
 }
 

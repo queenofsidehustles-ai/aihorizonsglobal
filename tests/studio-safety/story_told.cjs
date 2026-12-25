@@ -26,6 +26,7 @@ let n=0; const t=(name,ok,info)=>{ assert(ok,name+(info?"\n"+String(info).slice(
   b=await brief(mk("Rewrite this story with one change. THE CHANGE: funnier STORY NOW: abc HER OWN WORDS: "+told)); t("a rewrite of a told story keeps her words",b.includes("SHE TOLD YOU")&&b.includes(LINE));
   b=await brief(mk("z".repeat(9000))); t("a very long story is cut at the limit",!b.includes("z".repeat(6001))&&b.includes("z".repeat(6000)));
   t("family love stays family love, ages fit, both worlds are seen",b.length&&(b=await brief(mk("Two people.")),b.includes("Family love stays family love")&&b.includes("really older than her brother")&&b.includes("SHOW both in episode 1")));
+  t("it has to make sense to a stranger",b.includes("MAKE SENSE TO SOMEBODY WHO KNOWS NOTHING")&&b.includes("Every big thing has a reason we can see"));
   let p=await plan(mk(told));
   t("the scenes get her words too",p.includes(LINE)&&p.includes("SHE TOLD THIS STORY HERSELF")&&p.includes("the newer version wins"));
   t("feelings carry over",p.includes("FEELINGS CARRY OVER")&&p.includes("Nobody resets"));
