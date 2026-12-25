@@ -178,9 +178,14 @@ const reviewObject = (keys: readonly string[]) => ({
 });
 const STORY_REVIEW = { ...reviewObject(STORY_REVIEW_KEYS), description: "AFTER writing, answer each question Yes (true) or No (false): is the opening a visual disturbance; is there an active conflict or unexpected action beyond an ordinary arrival/discovery, or is that opening exactly supplied by the member; is the goal resisted; do active choices create consequences and meaningful stakes appropriate to her genre; does the story deliver distinctive visual moments and real payoffs; is every change of mind and resolution caused by an event we see rather than an off-screen conversation; are endings earned and final resolution delivered; is it clear and faithful to the member and genre? Repair every No before returning the final story. Never claim Yes just to pass. Private, never saved." };
 const boardReview = (count: number) => ({
-  type: "object", additionalProperties: false, required: ["episode", "scenes"],
+  type: "object", additionalProperties: false, required: [...EPISODE_REVIEW_KEYS, "scenes"],
+  description: "Private review of the finished episode, not the episode number. Return all five episode-wide booleans directly inside quality_review, then the numbered scenes array. Answer truthfully and repair any No before returning.",
   properties: {
-    episode: { ...reviewObject(EPISODE_REVIEW_KEYS), description: "Write the finished scenes first, then return exactly the same number of private scene checks in the same order, with matching integer n and actual booleans. After writing: opening and goal clear by scene 2? Changes cause the next? Costs or meaningful consequences develop in the chosen genre and payoff lands? Ending earned? Faithful, clear and within production limits? Repair any No." },
+    opening_and_goal: {type:"boolean",description:"Opening and goal clear by scene 2?"},
+    causal_changes: {type:"boolean",description:"Does each change cause the next?"},
+    escalation_and_payoff: {type:"boolean",description:"Do meaningful consequences develop and is there a payoff?"},
+    earned_ending: {type:"boolean",description:"Is the ending earned?"},
+    faithful_and_clear: {type:"boolean",description:"Faithful, clear and within production limits?"},
     scenes: { type: "array", minItems: count, maxItems: count, items: { type: "object", additionalProperties: false,
       properties: { n: { type: "integer" }, ...reviewObject(SCENE_REVIEW_KEYS).properties },
       required: ["n", ...SCENE_REVIEW_KEYS],
@@ -219,7 +224,7 @@ export function storySceneCount(len: unknown): number {
 }
 export function sceneReviewPassed(args: unknown, count: number): boolean {
   const a = record(args), r = record(a.quality_review);
-  if (!allYes(r.episode, EPISODE_REVIEW_KEYS) || !Array.isArray(a.scenes) || !Array.isArray(r.scenes) || a.scenes.length !== count || r.scenes.length !== count) return false;
+  if (!allYes(r, EPISODE_REVIEW_KEYS) || !Array.isArray(a.scenes) || !Array.isArray(r.scenes) || a.scenes.length !== count || r.scenes.length !== count) return false;
   const checks = r.scenes;
   return a.scenes.every((v, i) => {
     const scene = record(v), check = record(checks[i]);
@@ -232,7 +237,7 @@ export function sceneReviewPassed(args: unknown, count: number): boolean {
 // Diagnostic contains field names and counts only; never member text or prompts.
 export function sceneReviewIssues(args: unknown, count: number): string[] {
   const a=record(args), r=record(a.quality_review), issues:string[]=[];
-  for(const k of EPISODE_REVIEW_KEYS) if(record(r.episode)[k]!==true) issues.push("episode."+k);
+  for(const k of EPISODE_REVIEW_KEYS) if(r[k]!==true) issues.push("episode."+k+(r[k]===false?".no":".missing_or_invalid"));
   if(!Array.isArray(a.scenes)||a.scenes.length!==count) issues.push("scene_count");
   if(!Array.isArray(r.scenes)||r.scenes.length!==count) issues.push("review_count");
   for(let i=0;i<count;i++){
