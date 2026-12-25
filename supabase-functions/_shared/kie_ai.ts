@@ -37,14 +37,14 @@ export async function askKie(rawKey: unknown, a: Ask): Promise<Got> {
       ? { model, stream: false, reasoning: { effort }, ...(a.tool ? { tools: [{ type: "function", ...a.tool }], tool_choice: "auto" } : {}),
           input: [{ role: "user", content: [...(a.image ? [{ type: "input_image", image_url: a.image }] : []), { type: "input_text", text: a.prompt }] }] }
       : claude
-      ? { model, stream: false, ...(NEW_CLAUDE.test(model) ? { max_tokens: a.max ?? 16000, output_config: { effort: effort === "none" ? "low" : effort } } : { thinkingFlag: false, max_tokens: 2000 }), ...(a.tool ? { tools: [{ name: a.tool.name, description: a.tool.description, input_schema: a.tool.parameters }] } : {}),
+      ? { model, stream: NEW_CLAUDE.test(model), ...(NEW_CLAUDE.test(model) ? { max_tokens: a.max ?? 16000, output_config: { effort: effort === "none" ? "low" : effort } } : { thinkingFlag: false, max_tokens: 2000 }), ...(a.tool ? { tools: [{ name: a.tool.name, description: a.tool.description, input_schema: a.tool.parameters }] } : {}),
           messages: [{ role: "user", content: a.prompt }] } // words only: pictures go to the other engines
       : { stream: false, include_thoughts: false, reasoning_effort: effort === "none" ? "low" : effort, ...(a.tool ? { tools: [{ type: "function", function: a.tool }] } : {}),
           messages: [{ role: "user", content: [...(a.image ? [{ type: "image_url", image_url: { url: a.image } }] : []), { type: "text", text: a.prompt }] }] };
     let j: any = null;
     try {
       const r = await fetch(gpt ? URL_GPT : claude ? URL_CLAUDE : `https://api.kie.ai/${model}/v1/chat/completions`, { method: "POST", signal: AbortSignal.timeout(Math.min(left, a.each ?? left)), headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" }, body: JSON.stringify(body) });
-      j = await r.json().catch(() => ({ code: r.status, msg: "no answer" }));
+      j = r.ok && r.body && /event-stream/i.test(r.headers.get("content-type") || "") ? await readStream(r.body) : await r.json().catch(() => ({ code: r.status, msg: "no answer" }));
       if (j && j.code == null && !r.ok) j.code = r.status;
     } catch (e) { j = { code: 503, msg: String(e).slice(0, 80) }; }
     const items: any[] = Array.isArray(j?.output) ? j.output : [];
@@ -59,6 +59,25 @@ export async function askKie(rawKey: unknown, a: Ask): Promise<Got> {
     if (why !== "down") break; // her key, credits or speed limit: another model won't help
   }
   return { ok: false, why };
+}
+
+// Claude thinks for minutes, and kie.ai drops a connection that stays silent that long. Streaming keeps it talking; this puts the pieces back into one answer.
+async function readStream(body: ReadableStream<Uint8Array>): Promise<any> {
+  const out: any = { content: [], usage: {} }, dec = new TextDecoder(), rd = body.getReader(); let buf = "", ended = false;
+  const take = (line: string) => {
+    if (!line.startsWith("data:")) return; let d: any; try { d = JSON.parse(line.slice(5)); } catch { return; }
+    if (d.credits_consumed != null) out.credits_consumed = d.credits_consumed;
+    if (d.type === "message_start") Object.assign(out.usage, d.message?.usage || {});
+    else if (d.type === "content_block_start") out.content[d.index] = { ...d.content_block, text: d.content_block?.text || "", json: "" };
+    else if (d.type === "content_block_delta") { const b = out.content[d.index] ??= { type: "text", text: "", json: "" }; if (d.delta?.type === "text_delta") b.text += d.delta.text; else if (d.delta?.type === "input_json_delta") b.json += d.delta.partial_json; }
+    else if (d.type === "message_delta") { Object.assign(out.usage, d.usage || {}); out.stop_reason = d.delta?.stop_reason; }
+    else if (d.type === "message_stop") ended = true;
+    else if (d.type === "error" || Number(d.code) >= 400) { out.code = Number(d.code) || 500; out.msg = String(d.msg || d.error?.message || "stream error"); }
+  };
+  while (true) { const { done, value } = await rd.read(); if (value) buf += dec.decode(value, { stream: true }); const L = buf.split(/\r?\n/); buf = done ? "" : L.pop() || ""; L.forEach(take); if (done) break; }
+  out.content = out.content.filter(Boolean).map((b: any) => b.type === "tool_use" && b.json ? { ...b, input: b.json } : b);
+  // A cut-off answer is not an answer: half a story must never be saved.
+  return out.code || !ended || out.stop_reason === "max_tokens" ? { code: out.code || 500, msg: out.msg || (ended ? "answer too long" : "cut off") } : out;
 }
 
 function parse(v: unknown): Record<string, unknown> | null {

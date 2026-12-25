@@ -3076,7 +3076,7 @@ function srCostCard(box, x){
 }
 // ---- ChatGPT, for people who would rather create there. It saves into this same series, and she can switch any time ----
 // ---- Her cast page: one free picture with everybody's face, body and name, and the places already made. She attaches it once per ChatGPT chat. ----
-const srStarsOf=ch=>{ const w=[].concat(ch&&ch.stars||[]).map(n=>String(n).toLowerCase()); return srMine().filter(c=>w.includes(c.name.toLowerCase())); };
+const srStarsOf=ch=>{ const mine=srMine(); return [].concat(ch&&ch.stars||[]).map(n=>mine.find(c=>c.name.toLowerCase()===String(n).toLowerCase())).filter(Boolean); };
 function srPageCast(x){ const names=x && x.status==="written" ? (x.cast_list||[]).map(m=>String(m.name||"").trim().toLowerCase()) : null;
   const l=names ? (sr.chars||[]).filter(c=>c.status!=="draft" && names.includes(c.name.trim().toLowerCase())) : srStarsOf(x&&x.choices||sr.ch); return l.filter(c=>c.face_path||c.sheet_path).slice(0,6); }
 const srImg=u=>new Promise((y,n)=>{ if(!u) return n(Error("no picture")); const i=new Image(); i.crossOrigin="anonymous"; i.onload=()=>y(i); i.onerror=()=>n(Error("picture")); i.src=u; });
@@ -3127,7 +3127,7 @@ function srDrawSeries(box){
   { const r=el("div","sr-row"); r.style.marginTop="12px"; r.append(srBtn("📖 My story and cast"+(miss?" · "+miss+" to build":" ✓"),miss?"sm":"line sm",()=>srGo(miss?"cast":"story"))); box.append(r); }
   box.append(Object.assign(el("div","sr-q","Your episodes"),{id:"srEps",style:"margin-top:18px;scroll-margin-top:90px"}));
   { const c=el("div","sr-card hot"); c.id="srAllBoards"; c.hidden=true; const say=el("p","sr-hint",""); const r=el("div","sr-row"); r.style.marginTop="8px";
-    const b=srBtn("✨ Plan all episodes","sm"); b.onclick=()=>srAllBoards(x,b,t=>{ say.textContent=t; }); r.append(b, el("span","sr-hint","About a minute and "+srScenePrice().replace("about ","")+" each, "+swPayWord()+". You can leave the page while it works."));
+    const b=srBtn("✨ Plan all episodes","sm"); b.onclick=()=>srAllBoards(x,b,t=>{ say.textContent=t; }); r.append(b, el("span","sr-hint","2 to 5 minutes and "+srScenePrice().replace("about ","")+" each, "+swPayWord()+". You can leave the page while it works."));
     c.append(el("div","sr-q","Plan every episode in one tap"), r, say); box.append(c);
     const g=sbBgGet()[x.id]; if(g && g.eps.length){ c.hidden=false; srAllBg(x, g.eps, b, t=>{ say.textContent=t; }); } }
   (x.episodes||[]).forEach(e=>{ const c=el("div","sr-card sr-ep"); c.append(el("div","n","EP "+e.n)); const t=el("div","t"); t.append(el("div","sr-q",e.title)); t.append(el("p","sr-hint",e.hook||"")); const cl=el("p","sr-pink"); cl.style.fontSize="14px"; cl.textContent=(srKids(x.choices)?"How it ends: ":srDocu(x.choices)?"How it really ends: ":"Cliffhanger: ")+(e.cliffhanger||""); t.append(cl, el("span","sr-st","Checking…"));
