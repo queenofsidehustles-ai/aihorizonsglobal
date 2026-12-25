@@ -5,7 +5,7 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 import { askKie, cleanKey, WHY } from "../_shared/kie_ai.ts";
 import { balance as creditBalance, hold as creditHold, release as creditRelease, settings as creditSettings, settle as creditSettle } from "../_shared/wallet.ts";
 import { isKid, isKidsShow, kidLook, KIDS_WHY, KIDS_WRITER, kidsOpen, kidUnsafe } from "../_shared/kids.ts";
-import { COMEDY_CHECK, COMEDY_EDITOR, COMEDY_EPISODES, COMEDY_SCENES, HOOK_COMEDY, isFunny, editForm, gripForm, storyReviewForm, storyReviewPassed, sceneReviewForm, sceneReviewPassed, storySceneCount, HOOK_CHECK, HOOK_DOCU, HOOK_EDITOR, HOOK_EPISODES, HOOK_FLOW, HOOK_KIDS, HOOK_LEAN, HOOK_SCENES, HOOK_STORY, HOOK_TOLD, HOOK_TOLD_SCENES, STORY_MAX, toldEpisodes, toldInFull } from "../_shared/hooks.ts";
+import { COMEDY_CHECK, COMEDY_EDITOR, COMEDY_EPISODES, COMEDY_SCENES, HOOK_COMEDY, isFunny, editForm, gripForm, storyReviewForm, storyReviewPassed, sceneReviewForm, sceneReviewPassed, sceneReviewIssues, storySceneCount, HOOK_CHECK, HOOK_DOCU, HOOK_EDITOR, HOOK_EPISODES, HOOK_FLOW, HOOK_KIDS, HOOK_LEAN, HOOK_SCENES, HOOK_STORY, HOOK_TOLD, HOOK_TOLD_SCENES, STORY_MAX, toldEpisodes, toldInFull } from "../_shared/hooks.ts";
 import { DOCU_BOARD, DOCU_FACTS_MAX, DOCU_WRITER, docuForm, docuSeriesRules, isDocu } from "../_shared/docu.ts";
 import { decode as decodePng } from "npm:fast-png@6.2.0";
 import jpeg from "npm:jpeg-js@0.4.4";
@@ -1576,7 +1576,7 @@ async function boardOne(uid: string, sid: string, epn: number, key: unknown, cha
   const r = await askKie(key, { prompt: (kids ? KIDS_WRITER : docu ? DOCU_WRITER : WRITER) + "\n\n" + brief + "\n\nWrite the scenes now and save them with the tool.",
     tool: { name: spec.name, description: spec.description, parameters: kids || docu ? spec.inputSchema : sceneReviewForm(spec.inputSchema, storySceneCount(show?.choices?.len)) }, ms: long ? 370000 : 138000, each: long ? 310000 : 95000, effort: "low", max: 24000, models: [SCENE_WRITER, "gpt-6-1-terra"] });
   if (!r.ok) { if (job?.id) await creditRelease(db, job.id, "writer didn't finish"); return { error: r.why === "down" ? "The writer didn't finish this time. Wait a minute, then tap again." : WHY[r.why], why: r.why }; }
-  if (!kids && !docu && !sceneReviewPassed(r.args, storySceneCount(show?.choices?.len))) { if (job?.id) await creditRelease(db, job.id, "storyboard quality check failed"); return { error: "The storyboard draft didn’t pass its checks, so no scenes were saved. Your story is safe. You can try again." }; }
+  if (!kids && !docu && !sceneReviewPassed(r.args, storySceneCount(show?.choices?.len))) { console.log("storyboard review rejected", sceneReviewIssues(r.args, storySceneCount(show?.choices?.len)).join(",")); if (job?.id) await creditRelease(db, job.id, "storyboard quality check failed"); return { error: "The storyboard draft didn’t pass its checks, so no scenes were saved. Your story is safe. You can try again." }; }
   const saved = await callTool("save_storyboard", { ...r.args, ...(Array.isArray(r.args?.scenes) ? { scenes: (r.args!.scenes as unknown[]).map(add) } : {}), series_id: sid, episode: epn }, chars, uid);
   if (!saved.startsWith("Saved")) { if (job?.id) await creditRelease(db, job.id, "couldn't save"); return /already has|just got/.test(saved) ? { error: saved.split(" Ask her")[0], have: 1 } : { error: "Couldn't save it just now. Tap again." }; }
   if (job?.id) await creditSettle(db, pay!.s, job.id, "picture", r.credits ?? null, writeCharge(r.model, r.credits ?? null, SCENE_PRICE));

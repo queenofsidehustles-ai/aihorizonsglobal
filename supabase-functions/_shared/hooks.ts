@@ -18,8 +18,8 @@ export const PLAIN = `MAKE SENSE TO SOMEBODY WHO KNOWS NOTHING (check this last,
 // A flexible engine, not a required betrayal-and-secret formula. These rules are shared by both writer routes.
 const STORY_ENGINE = `HER IDEA IS THE SEED. Keep the member's facts, people, wishes and ending if she supplied one. For a short idea, find three distinct situations internally, then choose the clearest, most entertaining one. Do not show the alternatives or ask for more input.
 - Give the lead a specific immediate goal, a believable reason, and active resistance. Give the other person a goal and a reason of their own. Nobody exists only to be cruel or to react.
-- Start inside the most interesting problem, not its backstory. Within two seconds, an unusual action, obstacle or visible contradiction creates curiosity. Establish the goal and obstacle early.
-- The lead attempts a solution; the result makes the next choice harder. Escalate the cost, change the advantage and give the viewer a meaningful payoff. Surprise comes from planted facts and choices, not coincidence or a late unrelated secret.
+- Start inside the most interesting problem, not its backstory. Within two seconds, show a person doing, stopping or facing something visibly unexpected. Make us want to see the immediate outcome even without sound. A normal arrival, a key that doesn't fit, an empty chair/room, a worried face or a phone message alone is only setup, not a hook. Skip to the moment someone actively makes the situation harder, unless the member explicitly supplied that opening. Establish the goal and obstacle early.
+- In each episode the lead attempts something we can see, someone or something actively opposes it, and the result changes what the lead can do. At least two different developments, not the same object, departure, argument or memory repeated. Escalate a concrete cost or lost option; pay off something before the end. Surprise comes from planted facts and choices, not coincidence or a late unrelated secret. A rival who reverses course must see or experience the action that changes their mind on screen. Do not resolve the conflict with an off-screen conversation.
 - Plan one memorable image or action per episode. It can be intimate or funny; it need not be a public humiliation, a lie, an irreversible wrong or a violent act. A recurring object, secret, reversal or dramatic reveal is optional, never a formula.
 - Show the chosen feeling through decisions and consequences. Romance: mutual desire, earned connection and freely chosen boundaries; never reward coercion. Family: competing needs and obligations. Faith: a belief tested through a meaningful choice, without preaching or inventing a religion. Thriller: a clear threat and attempts to respond. Cozy: small, meaningful stakes. Do not confuse louder conflict with stronger stakes.
 - Keep the cast and threads small; respect her named characters, count and setting. No unrelated subplot, complicated paperwork, invented deadline, lucky rescue, amnesia or sudden change of heart. Use ordinary, readable details if money or work is relevant.
@@ -27,7 +27,7 @@ const STORY_ENGINE = `HER IDEA IS THE SEED. Keep the member's facts, people, wis
 - If she didn't identify a culture, religion or country, do not assume one. Never replace a member's own events or exact lines just to add drama.`;
 
 export const HOOK_EPISODES = (n: number) => `HOW THE ${n} EPISODES GRIP
-- Each opening shows the immediate disturbance in a picture; the first words increase curiosity. The lead wants something concrete and acts on it.
+- Each opening shows the immediate disturbance in a picture; the first words increase curiosity. Without the title or backstory, the picture must show a live problem, not a neutral arrival or someone simply discovering an absence. The lead wants something concrete and acts on it.
 - Across the episode, choices cause several meaningful developments. A failed attempt, cost or change of advantage keeps the story moving. Do not repeat the same reaction.
 - hook: two short sentences: the opening visual and immediate problem or consequential development. Include an anticipated payoff, not just a vague mood.
 - cliffhanger: the exact last action, choice or line. Answer at least one promised question first; then leave an earned next problem, caused by this episode. No arbitrary withheld answer, new unrelated secret or repeated ending.
@@ -51,7 +51,7 @@ ${HOOK_CHECK}`;
 // The same care inside one episode's scenes.
 export const HOOK_SCENES = `HOW THE SCENES GRIP (craft, in the feeling of this series)
 - Scene 1 is already in the disturbance: an unusual action, discovery, visible contradiction or active obstacle. The decisive first picture should be interesting before the words; the first words increase curiosity within two seconds. No unexplained reacting face or ordinary arrival.
-- By scene 2, make the immediate goal and problem clear. Each scene shows a new action, choice or visible consequence; the result leads to the next scene. If removing it changes nothing, replace it. Quiet actions count; repetitive looks and suffering do not.
+- By scene 2, make the immediate goal and problem clear. In a short episode, spend at most one scene on discovering an absence or arrival; immediately move to a choice that meets resistance. Each scene shows a new action, choice or visible consequence; the result leads to the next scene. If removing it changes nothing, replace it. Quiet actions count; repetitive looks and suffering do not.
 - A solution meets resistance, costs something or changes the advantage. Include a believable surprise, a memorable visual event and a payoff; do not wait for a single big turn or add an unrelated twist.
 - For each scene privately ask: what is different now, what is the viewer waiting to see next, and can one still or one small movement show it? If there is no useful answer, rewrite. A final scene delivers an earned result or next question.
 - Keep lines natural, useful and short. Aim for 5 to 10 words; one speaker only, within the brief's word limit. Plain information is allowed when needed. Silence is optional only if the visual action delivers information or a consequence.
@@ -92,7 +92,7 @@ export const HOOK_EDITOR = `YOU ARE NOW THE STORY EDITOR. Review this draft as a
 - Reject an ordinary opening, unclear goal, passive lead, repeated emotional beat, easy escape with no believable obstacle, predictable sequence of actions, or an unrelated cliffhanger. Replace weak events with choices, consequences and real resistance. Quiet stories need meaningful stakes, not aggression.
 - Each episode needs an immediate visible problem, causal changes, a distinctive image or action, a payoff, and an earned next question or final resolution. Ask what the viewer is waiting to see. If the answer is vague, fix it. Do not force a secret or betrayal into every story.
 - Check who did what, why, and who knows what when; all ages, names, roles, relationships and episodes agree. Nobody learns the same thing twice. Family love stays family love; adults only in romance.
-- Check every promised payoff has a visible event rather than an explanation, and the next episode actually follows from the preceding ending. No invented unrelated crisis.
+- Reject a first image that is just ordinary arrival, a key failing, an empty room, a message or a reaction without a live conflict, unless the member supplied that opening. Cut to an active attempt meeting resistance, or an unmistakably surprising action. Check every promised payoff and change of mind has an on-screen cause rather than an off-screen explanation. The next episode follows from the preceding ending. No invented unrelated crisis.
 - Fix any failed private Yes/No quality check; return only the full repaired story and its internal checks. Never lower the standard simply to finish. Keep the story clear, original, practical to film and safe for TikTok. Member wishes win.
 ${PLAIN}`;
 
@@ -169,18 +169,18 @@ export function editForm(form: any): any {
 
 // A compact private checklist in the existing response, not another model request.
 // Strict booleans avoid treating a missing answer or a string like "no" as a pass.
-export const STORY_REVIEW_KEYS = ["visible_opening", "goal_and_resistance", "active_choices_and_cost", "distinctive_payoff", "earned_endings", "faithful_and_clear"] as const;
+export const STORY_REVIEW_KEYS = ["visible_opening", "opening_beyond_setup", "goal_and_resistance", "active_choices_and_cost", "distinctive_payoff", "on_screen_causes", "earned_endings", "faithful_and_clear"] as const;
 export const EPISODE_REVIEW_KEYS = ["opening_and_goal", "causal_changes", "escalation_and_payoff", "earned_ending", "faithful_and_clear"] as const;
 export const SCENE_REVIEW_KEYS = ["new_action_or_consequence", "necessary_and_distinct", "one_readable_picture_or_clip", "reason_to_watch_or_final_payoff"] as const;
 const reviewObject = (keys: readonly string[]) => ({
   type: "object", properties: Object.fromEntries(keys.map(k => [k, { type: "boolean" }])),
   required: [...keys], additionalProperties: false,
 });
-const STORY_REVIEW = { ...reviewObject(STORY_REVIEW_KEYS), description: "AFTER writing, answer each question Yes (true) or No (false): is the opening a visual disturbance; is the goal resisted; do active choices create consequences and meaningful stakes appropriate to her genre; does the story deliver distinctive visual moments and real payoffs; are endings earned and final resolution delivered; is it clear and faithful to the member and genre? Repair every No before returning the final story. Never claim Yes just to pass. Private, never saved." };
+const STORY_REVIEW = { ...reviewObject(STORY_REVIEW_KEYS), description: "AFTER writing, answer each question Yes (true) or No (false): is the opening a visual disturbance; is there an active conflict or unexpected action beyond an ordinary arrival/discovery, or is that opening exactly supplied by the member; is the goal resisted; do active choices create consequences and meaningful stakes appropriate to her genre; does the story deliver distinctive visual moments and real payoffs; is every change of mind and resolution caused by an event we see rather than an off-screen conversation; are endings earned and final resolution delivered; is it clear and faithful to the member and genre? Repair every No before returning the final story. Never claim Yes just to pass. Private, never saved." };
 const boardReview = (count: number) => ({
   type: "object", additionalProperties: false, required: ["episode", "scenes"],
   properties: {
-    episode: { ...reviewObject(EPISODE_REVIEW_KEYS), description: "After writing: opening and goal clear by scene 2? Changes cause the next? Costs or meaningful consequences develop in the chosen genre and payoff lands? Ending earned? Faithful, clear and within production limits? Repair any No." },
+    episode: { ...reviewObject(EPISODE_REVIEW_KEYS), description: "Write the finished scenes first, then return exactly the same number of private scene checks in the same order, with matching integer n and actual booleans. After writing: opening and goal clear by scene 2? Changes cause the next? Costs or meaningful consequences develop in the chosen genre and payoff lands? Ending earned? Faithful, clear and within production limits? Repair any No." },
     scenes: { type: "array", minItems: count, maxItems: count, items: { type: "object", additionalProperties: false,
       properties: { n: { type: "integer" }, ...reviewObject(SCENE_REVIEW_KEYS).properties },
       required: ["n", ...SCENE_REVIEW_KEYS],
@@ -227,4 +227,20 @@ export function sceneReviewPassed(args: unknown, count: number): boolean {
       ["place", "action", "picture_prompt", "film_prompt"].every(k => typeof scene[k] === "string" && String(scene[k]).trim().length > 0) &&
       allYes(check, SCENE_REVIEW_KEYS);
   });
+}
+
+// Diagnostic contains field names and counts only; never member text or prompts.
+export function sceneReviewIssues(args: unknown, count: number): string[] {
+  const a=record(args), r=record(a.quality_review), issues:string[]=[];
+  for(const k of EPISODE_REVIEW_KEYS) if(record(r.episode)[k]!==true) issues.push("episode."+k);
+  if(!Array.isArray(a.scenes)||a.scenes.length!==count) issues.push("scene_count");
+  if(!Array.isArray(r.scenes)||r.scenes.length!==count) issues.push("review_count");
+  for(let i=0;i<count;i++){
+    const scene=record(Array.isArray(a.scenes)?a.scenes[i]:undefined), check=record(Array.isArray(r.scenes)?r.scenes[i]:undefined);
+    if(scene.n!==i+1) issues.push("scene"+(i+1)+".number");
+    if(check.n!==i+1) issues.push("review"+(i+1)+".number");
+    for(const k of ["place","action","picture_prompt","film_prompt"]) if(typeof scene[k]!=="string"||!String(scene[k]).trim()) issues.push("scene"+(i+1)+"."+k);
+    for(const k of SCENE_REVIEW_KEYS) if(check[k]!==true) issues.push("review"+(i+1)+"."+k);
+  }
+  return issues;
 }

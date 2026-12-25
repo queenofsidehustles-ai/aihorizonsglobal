@@ -3138,20 +3138,20 @@ function srCost(x){
   const ch=x?(x.choices||{}):sr.ch, p=srPlan(x), cr=walPays(), pr=wal.prices||{}, n=x&&sr.scenesOf===x.id+":"+sr.ep&&sr.scenes.length||SR_SCENES(ch.len), money=(a,b)=>{ const f=v=>cr?walFmt(v)+" credits":v<100?v+"¢":"$"+(v/100).toFixed(2); return b&&b>a?"about "+f(a)+", up to "+f(b):"about "+f(a); }, cell=(a,b)=>money(a,b).replace(/about /g,"").replace(/ credits, up to /," to ");
   const news=x&&x.status==="written" ? srCastTodo(x).length : Math.max(0,(srDocu(ch)?0:parseInt(ch.mains,10)||2)-(/my dream cast/i.test(ch.cast||"")?srMine().length:0))+(/^y/i.test(ch.support||"")&&!srDocu(ch)?2:0);
   const pic=cr?Number(pr[p.eng])||(p.eng==="gpt"?8:3):ENG[p.eng].cents, face=cr?Number((pr.character||{})[p.eng])||(p.eng==="gpt"?20:10):ENG[p.eng].cents*2, gpt=p.by==="chatgpt", f=x?srFilmPrefs(x):{ engine:cr?"veo":"lite", secs:5 }, real=p.film==="Film here", fc=srFilmCents(f.engine,f.engine==="veo"?8:f.secs), mk=Number(pr.video_markup)||1.5, one=cr?Math.ceil(fc*mk-1e-9):fc, top=f.engine==="veo"?(cr?Math.ceil(30*mk-1e-9):30):one;
-  const story=x&&x.status==="written"?0:8, plan=3, once=[], each=[], out=[]; let a=0, b=0, o=0;
-  if(!x||x.status!=="written"){ once.push(["Writing the story, all episodes",cell(story)]); o+=story; }
-  if(news){ once.push([news+" new character"+(news>1?"s":"")+" (yours cost nothing here)",cell(news*face)]); o+=news*face; }
-  each.push(["Planning "+n+" scenes",cell(plan)]); a+=plan; b+=plan;
+  const story=x&&x.status==="written"?0:8, plan=3, storyMax=cr&&story?SR_WRITE_HOLD:story, planMax=cr?SR_WRITE_HOLD:plan, once=[], each=[], out=[]; let a=0, b=0, o=0, hiSetup=0;
+  if(!x||x.status!=="written"){ once.push(["Writing the story, all episodes",cell(story,storyMax)]); o+=story; hiSetup+=storyMax; }
+  if(news){ once.push([news+" new character"+(news>1?"s":"")+" (yours cost nothing here)",cell(news*face)]); o+=news*face; hiSetup+=news*face; }
+  each.push(["Planning "+n+" scenes",cell(plan,planMax)]); a+=plan; b+=planMax;
   if(gpt){ each.push([n+" pictures, made in ChatGPT","0"]); out.push("ChatGPT pictures use your own ChatGPT plan and its limits, not studio credits."); } else { each.push([n+" pictures, "+ENG[p.eng].name.split(" (")[0],cell(n*pic)]); a+=n*pic; b+=n*pic; }
   if(real){ each.push(["Filming "+n+" scenes",cell(n*one,n*top)]); a+=n*one; b+=n*top; if(!cr&&f.engine==="lite") out.push("Silent clips get their voices from your own voice key (Google or ElevenLabs), not from us."); }
   else if(p.film==="Story Panels"){ each.push(["Moving pictures","0"]); out.push("The voices use your own voice key. A free Google key has a daily limit. An ElevenLabs voice uses your ElevenLabs plan."); }
   else { each.push(["Filming in "+(p.film==="Flow"?"Google Flow":"your own app"),"0"]); out.push((p.film==="Flow"?"Google Flow":"Your video app")+" charges you on your own account, not in studio credits."); }
   each.push(["Putting it together","free"]);
-  return { n, once, each, out, setup:o, low:a, high:b, money, cell, p };
+  return { n, once, each, out, setup:o, setupHigh:hiSetup, low:a, high:b, money, cell, p };
 }
 function srCostCard(box, x){
   const d=el("details","sr-card sr-cost"); d.id="srCost"; d.open=!!sr.costOpen; d.addEventListener("click",ev=>{ if(ev.target.closest("summary")) setTimeout(()=>{ sr.costOpen=d.open; },0); });
-  const draw=()=>{ const c=srCost(x), p=c.p; d.innerHTML=""; d.append(Object.assign(el("summary","sr-q",(x&&x.status==="written"&&!c.setup?"💰 One whole episode: ":"💰 Your first episode: ")+c.money(c.setup+c.low,c.setup+c.high)),{style:"cursor:pointer"}), el("p","sr-hint","This is an estimate. Nothing is spent yet, and you see the price again before every step."));
+  const draw=()=>{ const c=srCost(x), p=c.p; d.innerHTML=""; d.append(Object.assign(el("summary","sr-q",(x&&x.status==="written"&&!c.setup?"💰 One whole episode: ":"💰 Your first episode: ")+c.money(c.setup+c.low,c.setupHigh+c.high)),{style:"cursor:pointer"}), el("p","sr-hint","This is an estimate. Nothing is spent yet, and you see the price again before every step."));
     const t=el("table"), row=(k,v,cls)=>{ const r=el("tr",cls||""); r.append(el("td",null,k),el("td",null,v)); t.append(r); }, head=k=>{ const r=el("tr"), q=el("td","sr-hint",k); q.colSpan=2; q.style.cssText="font-weight:700;padding-top:12px"; r.append(q); t.append(r); };
     if(c.once.length){ head("One time, for the whole series"); c.once.forEach(q=>row(...q)); } head("Every episode"); c.each.forEach(q=>row(...q)); row(x&&x.status==="written"&&!c.setup?"The whole episode":"Each episode after the first",c.cell(c.low,c.high),"sum"); d.append(t);
     c.out.forEach(q=>d.append(el("p","sr-hint","ℹ️ "+q)));

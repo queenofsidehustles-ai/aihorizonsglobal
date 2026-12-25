@@ -7,6 +7,6 @@ let useCredits=true;const result=vm.runInNewContext(src+"\n({hold:SR_WRITE_HOLD,
 assert.equal(result.hold,hold);assert.equal(result.series(),"about 8 credits (up to 14)");assert.equal(result.scene(),"about 3 credits (up to 14)");assert.match(result.note(),/14 credits available.*Unused credits are returned/);
 useCredits=false;assert.equal(result.series(),"about 8¢");assert.equal(result.scene(),"about 3¢");assert.equal(result.note(),"");
 assert(html.includes('You need at least "+SR_WRITE_HOLD+" Dream Cast credits'));
-assert(html.includes('(SR_WRITE_HOLD*n)+" total)'));assert(html.includes('reserve:walPays()?SR_WRITE_HOLD:undefined'));
+assert(html.includes('(SR_WRITE_HOLD*n)+" total)'));assert(html.includes("b+=planMax"));assert(html.includes("c.setupHigh+c.high"));assert(html.includes('reserve:walPays()?SR_WRITE_HOLD:undefined'));
 for(const m of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)){if(m[1].trim())new vm.Script(m[1]);}
 console.log("PASS: story and storyboard quotes disclose actual hold, bulk cap, accurate low-credit message; inline scripts parse.");
