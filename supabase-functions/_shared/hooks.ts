@@ -85,13 +85,16 @@ export const HOOK_FLOW = `HOW THE SCENES JOIN
 export const STORY_MAX = 6000; // letters, about five or six minutes of talking
 const REWRITE = /^Rewrite this story with one change\b/i, OWN = "HER OWN WORDS:";
 export const toldInFull = (idea?: string | null): boolean => { const t = String(idea || "").trim(); return REWRITE.test(t) ? t.includes(OWN) : t.length > 450; };
-export const HOOK_TOLD = `SHE TOLD YOU THE WHOLE STORY. It is not a seed this time. These rules win over every craft rule in this brief:
+// How many episodes her telling fills: about 2,500 letters is one full episode, and one evening told in a short paragraph is only the first one.
+export const toldEpisodes = (idea: string | null | undefined, n: number): number => { const t = String(idea || ""), own = REWRITE.test(t.trim()) && t.includes(OWN) ? t.slice(t.indexOf(OWN) + OWN.length) : t; return Math.max(1, Math.min(n, Math.ceil(own.trim().length / 2500))); };
+export const HOOK_TOLD = (k: number, n: number) => `SHE TOLD YOU HER STORY. It is not a seed this time. These rules win over every craft rule in this brief:
 - Keep every person, tie, place and event she gave, in her order, with her beginning and her ending. Who did what to whom never changes.
-- Lines she wrote for somebody to say stay word for word, said by the same person at the same moment. Put the strongest ones in the hooks and endings.
-- Never add a bigger wrong, a new secret, a new twist or a new person that changes what she told you. Use the craft only for how it is told: where it starts, what we see, what is held back, where each episode stops.
-- If what she told is one episode, it is episode 1 and it ends where she ended it. The next episodes grow out of it. If she told more, spread it over the episodes in her order.
-- Fill only the gaps she left, with the smallest thing that fits.
-- "The story" field may be up to 250 words, so her main events are all in it.`;
+- Lines she wrote for somebody to say stay word for word, said by the same person at the same moment.
+- HOW FAR IT GOES: what she told is ${k === 1 ? "EPISODE 1, ALL OF IT, in one episode" : `episodes 1 to ${k}`}${k < n ? ` (unless she says how many episodes it covers). The last thing she told is how episode ${k} ends. Never stretch it over more episodes, never tell the same moment twice, and never hold one of her lines back for later.` : ". Spread it in her order, and never tell the same moment twice."}${k < n ? `
+- EPISODE${n - k > 1 ? "S" : ""} ${k + 1}${n - k > 1 ? ` TO ${n}` : ""}: YOU WRITE WHAT HAPPENS NEXT. She is counting on you for this part. Begin with the question her ending leaves open and answer it on screen: what was done, to whom, on which day. Bring the people she made face to face. Now use all the craft above, full strength, with new scenes and new lines. It must fit everything she told, and it never undoes it.` : ""}
+- Fill the gaps inside her part with the smallest thing that fits.
+- hook and cliffhanger of her episodes use her own moments. If a small thing doesn't add up (someone reads a card that was left behind), fix it quietly without changing what happens.
+- "The story" field tells the WHOLE season in up to 250 words: her part in two or three sentences, then everything that comes after it. Never hand her own paragraph back to her.`;
 export const HOOK_TOLD_SCENES = `SHE TOLD THIS STORY HERSELF (above). If the series, the cast or this episode now says something different, she changed it later: the newer version wins, names too. Otherwise, for the part that belongs to this episode, follow her events in her order and use the lines she wrote word for word, said by the same person. If one of her lines is too long for a scene, let it run over two scenes, or keep its strongest part in her own words. Don't use what belongs to a later episode.`;
 
 // Children's shows: curiosity and care instead of danger.

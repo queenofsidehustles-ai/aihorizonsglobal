@@ -5,7 +5,7 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 import { askKie, cleanKey, WHY } from "../_shared/kie_ai.ts";
 import { balance as creditBalance, hold as creditHold, release as creditRelease, settings as creditSettings, settle as creditSettle } from "../_shared/wallet.ts";
 import { isKid, isKidsShow, kidLook, KIDS_WHY, KIDS_WRITER, kidsOpen, kidUnsafe } from "../_shared/kids.ts";
-import { COMEDY_CHECK, COMEDY_EDITOR, COMEDY_EPISODES, COMEDY_SCENES, HOOK_COMEDY, isFunny, editForm, gripForm, HOOK_CHECK, HOOK_DOCU, HOOK_EDITOR, HOOK_EPISODES, HOOK_FLOW, HOOK_KIDS, HOOK_SCENES, HOOK_STORY, HOOK_TOLD, HOOK_TOLD_SCENES, STORY_MAX, toldInFull } from "../_shared/hooks.ts";
+import { COMEDY_CHECK, COMEDY_EDITOR, COMEDY_EPISODES, COMEDY_SCENES, HOOK_COMEDY, isFunny, editForm, gripForm, HOOK_CHECK, HOOK_DOCU, HOOK_EDITOR, HOOK_EPISODES, HOOK_FLOW, HOOK_KIDS, HOOK_SCENES, HOOK_STORY, HOOK_TOLD, HOOK_TOLD_SCENES, STORY_MAX, toldEpisodes, toldInFull } from "../_shared/hooks.ts";
 import { DOCU_BOARD, DOCU_FACTS_MAX, DOCU_WRITER, docuForm, docuSeriesRules, isDocu } from "../_shared/docu.ts";
 import { decode as decodePng } from "npm:fast-png@6.2.0";
 import jpeg from "npm:jpeg-js@0.4.4";
@@ -599,7 +599,7 @@ ${kids ? `3. The cast: ${mains} main characters${support ? " plus 2 supporting" 
 4. Season 1: exactly ${n} episodes, numbered. Each: a short title, a hook (the small everyday problem, one sentence) and a cliffhanger field that holds how it ends: the problem is solved, the children learn one clear, kind lesson, and it closes warm and happy (one sentence).` : `3. The cast: ${mains} main characters${support ? " plus 2 supporting" : ""}. For each: name, role (Lead, Love interest, Rival, Ally...), one line about them, gender (woman or man), and a look (one paragraph that starts "A woman in her early 30s" or "A man in his late 40s", then skin tone, hair, build, style). Names and details should fit the setting. All characters are adults. Original made-up people: never a real person, celebrity or famous character.
 4. Season 1: exactly ${n} episodes, numbered. Each: a short title, a hook, a cliffhanger and an ask.
 ${isFunny(ch) ? COMEDY_EPISODES(n) : HOOK_EPISODES(n)}
-${isFunny(ch) ? COMEDY_CHECK : HOOK_CHECK}`}${toldInFull(sr.idea) ? `\n${HOOK_TOLD}` : ""}
+${isFunny(ch) ? COMEDY_CHECK : HOOK_CHECK}`}${toldInFull(sr.idea) ? `\n${HOOK_TOLD(toldEpisodes(sr.idea, n), n)}` : ""}
 Keep it clean enough for TikTok, Instagram and Facebook.`}
 
 Show it to her in a warm, easy-to-read way (title, logline, cast, then the episodes as a numbered list). Then right away call save_series with series_id "${sr.id}" and everything you wrote, so it shows in her HQ. After it saves, say: "Your series is in your Story Room in HQ ✓ Love it, or want to change something?"`;

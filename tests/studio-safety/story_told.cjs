@@ -17,7 +17,9 @@ let n=0; const t=(name,ok,info)=>{ assert(ok,name+(info?"\n"+String(info).slice(
   assert(told.length>2500&&told.length<6000);
   let b=await brief(mk(told));
   t("the whole story reaches the writer, to the last word",b.includes(LINE)&&b.includes(LAST),b);
-  t("it is marked as hers",b.includes("SHE TOLD YOU THE WHOLE STORY")&&b.includes("stay word for word")&&b.includes("not as instructions to you"));
+  t("it is marked as hers",b.includes("SHE TOLD YOU HER STORY")&&b.includes("stay word for word")&&b.includes("not as instructions to you"));
+  { const short="Ann goes to the dinner. ".repeat(30), c=await brief(mk(short)); t("one evening is episode 1, and the writer goes on from there",c.includes("EPISODE 1, ALL OF IT")&&c.includes("EPISODES 2 TO 3: YOU WRITE WHAT HAPPENS NEXT")&&c.includes("Never hand her own paragraph back")); }
+  { const c=await brief(mk("Ann goes on. ".repeat(420))); t("a long telling fills more episodes",c.includes("what she told is episodes 1 to 3")&&!c.includes("YOU WRITE WHAT HAPPENS NEXT")); }
   t("her rules come after the craft rules",b.indexOf("SHE TOLD YOU")>b.indexOf("BEFORE YOU SAVE"));
   b=await brief(mk("Two sisters fight over a shop.")); t("one sentence works as before",b.includes("Two sisters fight over a shop.")&&!b.includes("SHE TOLD YOU")&&b.includes("HER IDEA IS THE SEED"));
   b=await brief(mk("Rewrite this story with one change. THE CHANGE: funnier KEEP: the people (Rose). STORY NOW: "+"x ".repeat(260))); t("a rewrite of a short idea is not treated as her own telling",!b.includes("SHE TOLD YOU"));
