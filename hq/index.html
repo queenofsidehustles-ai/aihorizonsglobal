@@ -2730,7 +2730,7 @@ function swOpenGpt(c){ setTimeout(()=>{ const d=c.parentElement&&c.parentElement
 function swCard(kind, title, onDone){
   const c=el("div","sr-card hot"), q=el("div","sr-q",title), say=el("p","sr-hint",""); say.style.marginTop="6px";
   const b=srBtn(kind==="series"?"✨ Write my story":"✨ Plan my scenes", null); const r=el("div","sr-row"); r.style.marginTop="10px"; r.append(b);
-  c.append(q, Object.assign(el("p","sr-hint",kind==="series"?"Takes 1 to 2 minutes. No ChatGPT needed. About 3¢ "+swPayWord()+".":"We decide what happens in each scene: where, who talks and what they say. About a minute, about 1¢ "+swPayWord()+". You can leave the page while it works."),{style:"margin-top:4px"}), r, say);
+  c.append(q, Object.assign(el("p","sr-hint",kind==="series"?"Takes 1 to 2 minutes. No ChatGPT needed. About 2¢ "+swPayWord()+".":"We decide what happens in each scene: where, who talks and what they say. About a minute, about 1¢ "+swPayWord()+". You can leave the page while it works."),{style:"margin-top:4px"}), r, say);
   let samp=null; if(kind==="board" && sr.cur){ samp=el("input"); samp.type="checkbox"; samp.checked=true; samp.id="swSample"; const l=el("label","sr-check"); l.style.marginTop="10px"; l.append(samp, " Then make the first picture, so I can check the faces ("+ENG[srEngine(sr.cur)].cents+"¢)"); c.append(l); }
   b.disabled=true; swStatus().then(i=>{ if(!i.on){ c.hidden=true; return; } b.disabled=false; if(kind==="series" && sr.autoWrite){ sr.autoWrite=false; b.click(); } });
   b.onclick=async()=>{
@@ -2860,7 +2860,7 @@ function srDrawQuick(box){
   const t=el("div"); if(srDocu(sr.ch) && (sr.idea||"").trim().length<80){ const w=el("div","sr-hint","📜 Tip: you haven't pasted many facts. Paste your sources or timeline for the most accurate documentary. Without them, the writer sticks to well-known, well-documented history."); w.style.cssText="margin-top:8px;font-weight:700"; t.append(w); }
 box.append(t);
   const no=el("p","sr-hint"); no.id="srSaveErr"; no.hidden=true; no.setAttribute("role","alert"); no.style.cssText="margin-top:10px;font-weight:700;color:#a11919"; box.append(no);
-  const go=srBtn("Write my story · about 3¢", null, async()=>{ go.disabled=true; no.hidden=true; const row={ status:"brief", choices:sr.ch, idea:(sr.idea||"").trim().slice(0,srIdeaMax())||null, updated_at:new Date().toISOString() };
+  const go=srBtn("Write my story · about 2¢", null, async()=>{ go.disabled=true; no.hidden=true; const row={ status:"brief", choices:sr.ch, idea:(sr.idea||"").trim().slice(0,srIdeaMax())||null, updated_at:new Date().toISOString() };
       const q = sr.cur ? sb.from("story_series").update(row).eq("id", sr.cur.id).select(SR_COLS).maybeSingle() : sb.from("story_series").insert(Object.assign({ film_tool:"Film here" }, row)).select(SR_COLS).maybeSingle();
       const { data, error } = await q; go.disabled=false; if(error||!data){ const kept=srDraftSave(); no.hidden=false; no.textContent=("We couldn't save your series to your studio."+(kept?" Your idea is still kept on this device.":" Stay on this page so you don't lose it.")+" Check your internet, then tap Write my story again."); no.scrollIntoView({block:"center"}); return; } srDraftClear(); sr.live=false; sr.cur=data; sr.ep=1; sr.autoWrite=true; await srLoad(); srGo("wait"); });
   srFoot(box, go);
@@ -2906,7 +2906,7 @@ function srDrawStory(box){
   box.append(srHead(x.title||"Your series", x.logline||"")); srNav(box,"My episodes",()=>srGo("series"), true);
   const c=el("div","sr-card"); c.append(Object.assign(el("p",null,x.story||x.logline||""),{style:"line-height:1.6;font-size:16px;white-space:pre-line"}));
   const rd=srRdCard(x); rd.append(srBtn("✏️ Edit it myself","line sm",()=>srStoryEdit(x,c))); c.append(rd); box.append(c); setTimeout(srRdUi,0);
-  { const d=el("div","sr-card"), ta=el("textarea"), say=el("p","sr-hint"), warn=el("p","sr-hint"), b=srBtn("Rewrite my story · about 3¢","line"); ta.id="srChange"; ta.rows=2; ta.maxLength=240; ta.placeholder="Example: Make Grace the one who wrote the letter."; ta.setAttribute("aria-label","What should change?"); ta.style.margin="8px 0"; say.setAttribute("aria-live","polite"); say.style.fontWeight="700"; warn.hidden=true;
+  { const d=el("div","sr-card"), ta=el("textarea"), say=el("p","sr-hint"), warn=el("p","sr-hint"), b=srBtn("Rewrite my story · about 2¢","line"); ta.id="srChange"; ta.rows=2; ta.maxLength=240; ta.placeholder="Example: Make Grace the one who wrote the letter."; ta.setAttribute("aria-label","What should change?"); ta.style.margin="8px 0"; say.setAttribute("aria-live","polite"); say.style.fontWeight="700"; warn.hidden=true;
     b.onclick=async()=>{ const ask=ta.value.trim(); if(ask.length<4){ say.textContent="Tell us what to change first."; ta.focus(); return; } if(!kieKeyGet()){ mkNoKey(); return; } b.disabled=ta.disabled=true; srRdStop(); say.textContent="Starting…";
       let why; try{ why=await srChange(x, ask, t=>{ say.textContent=t; }); }catch(e){ why="We lost the connection. Check your internet. Your story is safe."; await srLoad(); }
       if(sr.view!=="story"||!sr.cur||sr.cur.id!==x.id){ toast(why||"Your story is changed ✓"); return; } if(!why){ toast("Your story is changed ✓"); srDraw(); window.scrollTo(0,0); return; } b.disabled=ta.disabled=false; say.textContent=why; };
