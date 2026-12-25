@@ -68,7 +68,7 @@ with sync_playwright() as p:
     box=g.ev("(()=>{ const d=mkMoveBox({ id:'sh1', title:'Coffee shop', category:'x', character_id:'c9', picture_path:'pp', scene:'s' }); document.body.append(d); d.open=true; const f=[...d.querySelectorAll('details > summary')].find(s=>/Practice free in Google Flow/.test(s.textContent)); return f ? (f.parentElement.closest('details.mv-quick') ? 'inside quick' : 'visible') : 'missing'; })()")
     ok('flow: Make it move has Practice free in Google Flow, not tucked away',box=='visible',box)
     g.ev("location.hash='#story'"); q.wait_for_function('sr.list.length>0'); g.ev("(async()=>{sr.cur=sr.list.find(x=>x.id==='s1');sr.ep=1;await srLoadScenes();srGo('board')})()"); q.wait_for_timeout(1500)
-    fl=q.locator('button',has_text='Practice free in Google Flow').count(); ad=q.locator('label',has_text='Add my Flow clip').count()
+    fl=q.locator('button',has_text='Practice free in Google Flow').count(); ad=q.locator('label',has_text='Add my clip').count()
     ok('flow: Story Room scenes with a picture offer Flow and a way back',fl>0 and fl==ad,(fl,ad))
     ok('flow: no page errors',not g.errs,g.errs[:3])
     # --- 👗 Fashion moves in Make it move: first for outfit pictures, timed for 8 seconds, no false face warning, and in the Flow words
