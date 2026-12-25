@@ -2,36 +2,44 @@
 // (inside the studio and in ChatGPT). It is craft, not a style: it works for a romance, a comedy, a thriller, a faith story or a slice of life, anywhere in the world.
 // Her idea, her place and her genre always come first. Nothing here is copied from any show.
 
-export const HOOK_STORY = `WHAT MAKES PEOPLE UNABLE TO STOP WATCHING. Build the story on all of these, in the kind of story and the feeling she picked:
-1. ONE LINE THAT GRABS. A friend could repeat the whole idea in one breath and the other person would say "wait, what?" It holds a person, what they want, and the worst possible thing in the way.
-2. SOMEBODY WANTS SOMETHING BADLY, right now, for a reason anyone can feel: love, home, money, pride, a child, a second chance, being believed. Give the lead a flaw that makes the trouble worse. People follow someone who makes a choice, not someone things happen to.
-3. SOMEBODY REAL STANDS IN THE WAY, and it is personal: someone close, with a good reason of their own, who is winning at the start. In a gentle story it can be a tempting wrong choice, a proud parent or the lead's own fear, but it always has a face. Never "a misunderstanding", "society" or "fate".
-4. A SECRET THE VIEWER HOLDS. Early on, let the viewer learn something one of the characters doesn't know. The fun is waiting for it to blow up.
-5. SOMETHING TO LOSE AND A CLOCK. Say exactly what is lost and by when: tonight, before the wedding, by Friday.
-6. ONE THING YOU CAN HOLD that carries the secret: a ring, a receipt, a voice note, a key, a recipe card. It comes back and means something new each time. Pick one that belongs to this world, not the first one everybody uses.
-7. EVERY EPISODE TURNS ONCE. One big change that can't be undone. Each answer opens a worse question. No episode that only talks, meets, plans or investigates.
-8. A CHOICE PEOPLE WILL ARGUE ABOUT. Two sides that both make sense, so viewers take sides in the comments.
-9. TRUE TO LIFE. At least one moment where viewers say "I know somebody exactly like that". Small real details of the place, the work, the food, the family.
+export const HOOK_STORY = `WHAT MAKES PEOPLE UNABLE TO STOP WATCHING. People stay for a feeling in the stomach, not for a clever plot. Build on these, in the kind of story and the feeling she picked:
+1. ONE LINE THAT GRABS. A friend repeats it in one breath and the other person says "wait, WHAT?" Simple enough for a tired person with the sound off.
+2. A FEELING EVERYBODY HAS LIVED: being chosen second, loving the wrong person, being lied to by someone you'd die for, a parent who loved the other child more, envy of a friend, shame about where you come from, wanting to go home, wanting to be seen. Pick ONE and press on it in every episode.
+3. IT HAPPENS BETWEEN PEOPLE WHO LOVE EACH OTHER. The one who hurts them sits at the same table. The person in the way has a face, a good reason, and is winning.
+4. SOMEBODY DID SOMETHING, to a person, on purpose, and it can be said in one short sentence a child would understand ("She married him while her best friend was still wearing his ring"). It is about hearts and family, never about paperwork.
+5. THE VIEWER KNOWS FIRST. Early on we see something one of them doesn't know, and every sweet moment after that hurts or makes us laugh.
+6. A FLAW THAT IS HUMAN: she can't stay quiet, he always runs, she keeps score, he lies to keep the peace. Their own flaw makes it worse.
+7. EVERY EPISODE TURNS ONCE and it can't be undone: a slap, a kiss, a ring given back, a door closed, a name said out loud.
+8. PEOPLE WILL ARGUE ABOUT IT. Both sides are a little right.
+9. "I KNOW SOMEBODY LIKE THAT." At least one person so true to life that viewers tag a friend.
 
-HOW TO KEEP IT STRONG
-- Keep the strongest word in her idea at full strength. If she says enemies, they are enemies because of something one of them really did. If she says betrayal, it was on purpose. Never soften it, never explain it away at the end.
-- Give people ordinary goodness and ordinary badness in the same body. Nobody is only there to cheer, listen or help: a friend wants something too.
-- Surprise comes from who these people are, planted earlier, never from an accident, a dream, amnesia, a lost twin or a stranger's phone call.
-- Skip the first idea that comes to mind for the secret, the object and the ending; it is everybody's first idea. Use the second or third.
-- The feeling she picked rules. Funny: the trouble is embarrassing and keeps growing. Romantic: two people who want each other and a real reason they can't. Inspiring or faith: the right choice costs something real, and nobody preaches. Cozy: small stakes that feel enormous to them. No violence, crime or cheating unless her choices call for it.
-- Grown adults only in any romance. Say it so no one could wonder about their age.`;
+KEEP IT SIMPLE AND HOT
+- NO plot made of paperwork or office matters: no reports, receipts, ledgers, files, contracts, signatures, applications, board hearings, inspections, evidence or investigations driving the story, and no made-up deadlines at a certain hour. If money or work matters, show the person it hurts. (Only when her own idea is about such a thing may it be used, and then it is still about the people.)
+- One story a person can follow while cooking. At most one thing in the past to explain.
+- An object is welcome if it is close to the body or the heart (something worn, cooked, sung, kept under a pillow), never a document.
+- Keep the strongest word in her idea at full strength. If she says enemies, they are enemies because of something one of them really did. Never soften it and never explain it away as a misunderstanding. If her idea has a discovery in it, let us be in the room when it happens: that is the scene people came for.
+- A friend or a mother in the story wants something too. Nobody is there only to help, cheer or investigate.
+- Surprise comes from who these people are, planted earlier. No accident, dream, amnesia, secret twin or stranger's phone call.
+- The feeling she picked rules. Funny: a proud person, a small lie, and it keeps growing in front of more and more people. Romantic: two people who want each other and a real reason they can't. Inspiring or faith: doing right costs them the thing they prayed for, and nobody preaches. Cozy: small things that feel enormous to them. No violence, crime or cheating unless her choices call for it.
+- People must fit their part: a parent is at least 20 years older than their child. If her saved characters are too young to be the parents, make up the parents.
+- Grown adults only in any romance, and no one could wonder about their age.
+
+THE LEVEL TO REACH (only to show the difference; never use these ideas):
+- Weak: "Two chefs must work together as an old rivalry resurfaces." Strong: "She trained the man who is about to marry her sister, and he still wears the apron she gave him."
+- Weak: "A family secret comes to light at a reunion." Strong: "Her aunt calls her 'my daughter' by mistake, and the whole table stops eating."
+- Weak: "A man learns the value of honesty." Strong: "He told his mother he was a doctor. She just invited the whole church to his clinic."`;
 
 export const HOOK_EPISODES = (n: number) => `HOW THE EPISODES GRIP (use this inside the ${n} episodes)
 - Episode 1 opens with the trouble already happening. Not waking up, not arriving, not a nice day first. By its end the lead is in it and can't walk away.
 - hook: 2 short sentences. First what we SEE in the opening seconds, already in motion. Then the one thing that turns everything.
-- cliffhanger: 1 or 2 short sentences. Cut one breath BEFORE the answer: the door opens, the message lands, the wrong person heard. Write the exact thing we see or hear, never "a secret is revealed" or "everything changes". Each ending is a different kind: a person, an object, a line, a choice, a discovery.
+- cliffhanger: 1 or 2 short sentences. Cut one breath BEFORE the answer. Write the exact thing we see or the exact words somebody says, the kind that makes people shout at the phone. Never "a secret is revealed" or "everything changes". Each ending is a different kind: a person, an object, a line, a choice, a discovery.
 - Each episode begins with the consequence of the last ending, and costs more than the one before.
-- Weave a second story line that crosses the first one (someone else who wants something) and let the two collide by the last episode.
+- A second person has their own want, and it crashes into the first by the last episode. Keep it to one, easy to follow.
 - The last episode pays off the main promise with a real, earned answer, then opens one new door.
 - ask: a question for the viewers of that episode, under 14 words, in everyday talk, where people honestly disagree.`;
 
 export const HOOK_CHECK = `BEFORE YOU SAVE, read it as a tired person scrolling on a phone at night, and fix whatever fails:
-- Would the first three seconds stop you? - Could you repeat the idea in one line? - Is there someone you'd want to shout at? - Do you know something a character doesn't? - Is anything in it vague ("a secret", "the truth", "old wounds", "past mistakes")? Name the real thing. - Does each ending stop before the answer? - Is there anybody who could be cut without changing the story? Give them something to want. - Is it still HER idea, her place and her people? - Is it told in plain everyday words, with no "must decide whether", "as old wounds resurface", "will love be enough" or other movie-poster talk?`;
+- Would the first three seconds stop you? - Could you repeat the idea in one line? - Is there someone you'd want to shout at? - Do you know something a character doesn't? - Is anything in it vague ("a secret", "the truth", "old wounds", "past mistakes")? Name the real thing. - Is any turning point a document, a deadline or a meeting? Replace it with something one person does to another. - Is there one moment you can already see and hear? - Does each ending stop before the answer? - Is there anybody who could be cut without changing the story? Give them something to want. - Is it still HER idea, her place and her people? - Is it told in plain everyday words, with no "must decide whether", "as old wounds resurface", "will love be enough" or other movie-poster talk?`;
 
 // The same care inside one episode's scenes.
 export const HOOK_SCENES = `HOW THE SCENES GRIP (craft, in the feeling of this series)
@@ -39,7 +47,7 @@ export const HOOK_SCENES = `HOW THE SCENES GRIP (craft, in the feeling of this s
 - Scenes 1 to 3 make clear who wants what and what goes wrong. The big turn lands about two thirds in. After it nobody can go back.
 - Every scene changes something: somebody learns, hides, refuses, takes or loses. If a scene could be cut without missing it, replace it.
 - Let the viewer see something a character misses: a hand hiding a thing, a look, a name on a screen described in the action.
-- Show the thing that carries the secret up close at least once.
+- Let hands, food, clothes and doors tell the story: what they touch, put down, take back.
 - People don't say what they feel. They dodge, tease, change the subject, answer a question with a question, say the small thing instead of the big one. No line that only explains the story, no line that names a feeling, no full names or "as you know".
 - Lines sound like this person, from this place, with this history: short, with contractions, their own way of saying things. Two people should never sound the same. Aim for one line people will repeat. Respectful, never a cartoon of how a place or people talk.
 - Use silence: one or two scenes with no words, just a face taking it in.
@@ -54,23 +62,21 @@ export const HOOK_DOCU = `HOW A TRUE STORY GRIPS (without adding anything): open
 
 // The writer plans the bones first and then writes from them. The plan is never saved or shown.
 export const PLAN = { type: "object", description: "Fill this in FIRST, then write everything else from it. Short, concrete answers. Never shown to anyone.", properties: {
-  one_line: { type: "string", description: "The idea a friend would repeat, under 20 words" },
-  wants: { type: "string", description: "Who wants what, why now, and the flaw that makes it worse" },
-  in_the_way: { type: "string", description: "The person in the way, what they want, and why they think they're right" },
-  what_really_happened: { type: "string", description: "The exact thing somebody did: who, what, when. No vague words." },
-  viewer_knows: { type: "string", description: "What the viewer learns before a character does, and in which episode" },
-  lose_by_when: { type: "string", description: "What is lost and the deadline" },
-  object: { type: "string", description: "The thing you can hold, and what it means the first time and the last time" },
-  second_line: { type: "string", description: "The second story line and where it collides with the first" },
+  three_ideas: { type: "array", minItems: 3, maxItems: 3, items: { type: "string" }, description: "Three very different ways to tell HER idea, each one line a friend would repeat, under 25 words, each about something a person does to someone they love" },
+  pick: { type: "string", description: "The one that hits the stomach hardest, and why. Not the safest one." },
+  feeling: { type: "string", description: "The one feeling everybody has lived that this story presses on" },
+  who_did_what: { type: "string", description: "What somebody did to somebody, on purpose, in one short sentence a child would understand" },
+  their_side: { type: "string", description: "Why the person in the way thinks they're right, in their own words" },
+  viewer_knows: { type: "string", description: "What we see before a character knows it" },
+  big_scene: { type: "string", description: "The scene people came for: who is in the room, what is done, and the line people will repeat" },
   first_seconds: { type: "string", description: "The first thing we see and hear in episode 1" },
-  weak_spot: { type: "string", description: "The most ordinary part of this plan, and what you are doing instead" },
-}, required: ["one_line", "wants", "in_the_way", "what_really_happened", "viewer_knows", "lose_by_when", "object", "second_line", "first_seconds", "weak_spot"] };
+}, required: ["three_ideas", "pick", "feeling", "who_did_what", "their_side", "viewer_knows", "big_scene", "first_seconds"] };
 
 // deno-lint-ignore no-explicit-any
 export function gripForm(form: any): any {
   const f = structuredClone(form);
   f.properties = { plan: PLAN, ...f.properties };
   f.required = ["plan", "story", ...f.required.filter((r: string) => r !== "story")];
-  f.properties.story.description = "The story in about 120 words, in plain everyday words: who, what they want, who is in the way, what somebody really did, what is at stake. Do not give away the last answer.";
+  f.properties.story.description = "The story in about 120 words, told the way you would tell a friend about people you know: warm, simple, in order, with the moment it all goes wrong. No list of facts. Do not give away the last answer.";
   return f;
 }
