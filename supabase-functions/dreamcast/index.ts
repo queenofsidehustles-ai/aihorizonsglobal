@@ -1496,7 +1496,7 @@ async function studioWrite(req: Request): Promise<Response> {
   const t0 = Date.now(), job = pay ? await payHold(pay, "Write series") : null;
   if (job && !job.ok) return json({ error: job.error, why: job.why, left });
   const r = await askKie(a.key, { prompt: (kids ? KIDS_WRITER : docu ? DOCU_WRITER : WRITER) + "\n\n" + brief + "\n\nWrite the series now and save it with the tool.",
-    tool: { name: spec.name, description: spec.description, parameters: kids ? kidsForm(spec.inputSchema) : docu ? docuForm(spec.inputSchema) : funny ? gripForm(spec.inputSchema, funny) : spec.inputSchema }, ms: LONG ? 370000 : 138000, each: LONG ? 270000 : 100000, effort: "medium", models: [STORY_WRITER, "gpt-6-1-terra"] });
+    tool: { name: spec.name, description: spec.description, parameters: kids ? kidsForm(spec.inputSchema) : docu ? docuForm(spec.inputSchema) : funny ? gripForm(spec.inputSchema, funny) : spec.inputSchema }, ms: LONG ? 370000 : 138000, each: LONG ? 270000 : 100000, effort: "medium", max: 24000, models: [STORY_WRITER, "gpt-6-1-terra"] });
   if (!r.ok) { if (job?.id) await creditRelease(db, job.id, "writer didn't finish"); return json({ error: r.why === "down" ? "The writer didn't finish this time. Wait a minute, then tap again." : WHY[r.why], why: r.why, left }); }
   // A second reader checks the draft before she sees it: who did what to whom, weak spots, endings. If that doesn't come back in time, the draft is used as it is.
   let args = r.args as Record<string, unknown>, cost = r.credits ?? null;
@@ -1552,7 +1552,7 @@ async function boardOne(uid: string, sid: string, epn: number, key: unknown, cha
   if (job && !job.ok) return { error: job.error, why: job.why };
   const began = Date.now(), add = (q: unknown) => { const o = q as Record<string, unknown>, t = String(o?.film_prompt || ""); return /STRICT RULES/.test(t) || !t ? q : { ...o, film_prompt: t.trim() + "\n" + filmStrict(kids) }; };
   const r = await askKie(key, { prompt: (kids ? KIDS_WRITER : docu ? DOCU_WRITER : WRITER) + "\n\n" + brief + "\n\nWrite the scenes now and save them with the tool.",
-    tool: { name: spec.name, description: spec.description, parameters: spec.inputSchema }, ms: long ? 370000 : 138000, each: long ? 270000 : 95000, effort: "medium", models: [SCENE_WRITER, "gpt-6-1-terra"] });
+    tool: { name: spec.name, description: spec.description, parameters: spec.inputSchema }, ms: long ? 370000 : 138000, each: long ? 270000 : 95000, effort: "low", max: 24000, models: [SCENE_WRITER, "gpt-6-1-terra"] });
   if (!r.ok) { if (job?.id) await creditRelease(db, job.id, "writer didn't finish"); return { error: r.why === "down" ? "The writer didn't finish this time. Wait a minute, then tap again." : WHY[r.why], why: r.why }; }
   const saved = await callTool("save_storyboard", { ...r.args, ...(Array.isArray(r.args?.scenes) ? { scenes: (r.args!.scenes as unknown[]).map(add) } : {}), series_id: sid, episode: epn }, chars, uid);
   if (!saved.startsWith("Saved")) { if (job?.id) await creditRelease(db, job.id, "couldn't save"); return /already has|just got/.test(saved) ? { error: saved.split(" Ask her")[0], have: 1 } : { error: "Couldn't save it just now. Tap again." }; }
