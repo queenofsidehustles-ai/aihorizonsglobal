@@ -5,7 +5,7 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 import { askKie, cleanKey, WHY } from "../_shared/kie_ai.ts";
 import { balance as creditBalance, hold as creditHold, release as creditRelease, settings as creditSettings, settle as creditSettle } from "../_shared/wallet.ts";
 import { isKid, isKidsShow, kidLook, KIDS_WHY, KIDS_WRITER, kidsOpen, kidUnsafe } from "../_shared/kids.ts";
-import { editForm, gripForm, HOOK_CHECK, HOOK_DOCU, HOOK_EDITOR, HOOK_EPISODES, HOOK_KIDS, HOOK_SCENES, HOOK_STORY } from "../_shared/hooks.ts";
+import { COMEDY_CHECK, COMEDY_EDITOR, COMEDY_EPISODES, COMEDY_SCENES, HOOK_COMEDY, isFunny, editForm, gripForm, HOOK_CHECK, HOOK_DOCU, HOOK_EDITOR, HOOK_EPISODES, HOOK_KIDS, HOOK_SCENES, HOOK_STORY } from "../_shared/hooks.ts";
 import { DOCU_BOARD, DOCU_FACTS_MAX, DOCU_WRITER, docuForm, docuSeriesRules, isDocu } from "../_shared/docu.ts";
 import { decode as decodePng } from "npm:fast-png@6.2.0";
 import jpeg from "npm:jpeg-js@0.4.4";
@@ -594,12 +594,12 @@ async function callTool(name: string, a: Record<string, unknown>, chars: Char[],
 ${docu ? docuSeriesRules(mains, n) + "\n" + HOOK_DOCU : `WRITE THE SERIES NOW. Don't ask her to repeat anything above.
 1. A title (2 to 5 words) and a logline (1 or 2 sentences).
 2. The story in about 120 words.
-${kids ? HOOK_KIDS : HOOK_STORY}
+${kids ? HOOK_KIDS : isFunny(ch) ? HOOK_COMEDY : HOOK_STORY}
 ${kids ? `3. The cast: ${mains} main characters${support ? " plus 2 supporting" : ""}. Most main characters are children. For each: name, role (Lead, Best friend, Classmate, Teacher, Mom...), one line about them, gender (girl, boy, woman or man), and a look. A child's look is one paragraph that starts "An animated cartoon girl, about 7 years old." or "An animated cartoon boy, about 6 years old." (ages 4 to 10), then skin tone, eyes, hair, and the everyday outfit they always wear. Never describe a child's body. A grown-up's look starts "A woman in her 30s" or "A man in his 40s". Names and details should fit the setting.
 4. Season 1: exactly ${n} episodes, numbered. Each: a short title, a hook (the small everyday problem, one sentence) and a cliffhanger field that holds how it ends: the problem is solved, the children learn one clear, kind lesson, and it closes warm and happy (one sentence).` : `3. The cast: ${mains} main characters${support ? " plus 2 supporting" : ""}. For each: name, role (Lead, Love interest, Rival, Ally...), one line about them, gender (woman or man), and a look (one paragraph that starts "A woman in her early 30s" or "A man in his late 40s", then skin tone, hair, build, style). Names and details should fit the setting. All characters are adults. Original made-up people: never a real person, celebrity or famous character.
 4. Season 1: exactly ${n} episodes, numbered. Each: a short title, a hook, a cliffhanger and an ask.
-${HOOK_EPISODES(n)}
-${HOOK_CHECK}`}
+${isFunny(ch) ? COMEDY_EPISODES(n) : HOOK_EPISODES(n)}
+${isFunny(ch) ? COMEDY_CHECK : HOOK_CHECK}`}
 Keep it clean enough for TikTok, Instagram and Facebook.`}
 
 Show it to her in a warm, easy-to-read way (title, logline, cast, then the episodes as a numbered list). Then right away call save_series with series_id "${sr.id}" and everything you wrote, so it shows in her HQ. After it saves, say: "Your series is in your Story Room in HQ ✓ Love it, or want to change something?"`;
@@ -649,7 +649,7 @@ Series: ${sr.logline}${sr.story ? `\nThe whole story (so you know where it is go
 Setting: ${clip(sr.choices?.place, 60) || "as in the story"}. Feel: ${listOf(sr.choices?.feel) || "as in the story"}.
 Cast:\n${sr.cast_list.map((c) => { const saved = chars.find((x) => x.name.toLowerCase() === c.name.toLowerCase()); const look = saved ? saved.lock : c.look; const vw = voiceWords(saved); return `- ${c.name} (${c.role}): ${c.about}${look ? ` Look${saved ? " (she designed this one, use it exactly)" : ""}: ${look}` : ""}${vw ? ` Voice: ${vw}` : ""}`; }).join("\n")}
 ${prev ? `Last episode ended: ${prev.cliffhanger}\n` : ""}This episode: ${ep.hook}
-It must end on: ${ep.cliffhanger}${!kids && !isDocu(sr.choices) ? `\n${HOOK_SCENES}` : kids ? `\n${HOOK_KIDS}` : `\n${HOOK_DOCU}`}${kids ? `
+It must end on: ${ep.cliffhanger}${!kids && !isDocu(sr.choices) ? `\n${isFunny(sr.choices) ? COMEDY_SCENES : HOOK_SCENES}` : kids ? `\n${HOOK_KIDS}` : `\n${HOOK_DOCU}`}${kids ? `
 THIS IS A CARTOON SHOW FOR YOUNG CHILDREN: gentle, kind, funny, simple words. No violence, scary moments, romance or bathroom scenes. Children are always cartoons, fully dressed in their everyday outfits. Say "cartoon girl" or "cartoon boy" in every picture_prompt and film_prompt that shows a child.` : ""}${!kids && isDocu(sr.choices) ? `\n${DOCU_BOARD}${sr.idea ? `\nHER FACTS (the only material you may use): """${clip(sr.idea, DOCU_FACTS_MAX)}"""` : "\nShe pasted no facts: use only well-documented, widely accepted history."}` : ""}
 
 ${narrated(sr) && !isDocu(sr.choices) ? `NARRATED STORY: ${sr.cast_list[0]?.name || "the lead"} tells this episode in her own voice. In most scenes "who" is ${sr.cast_list[0]?.name || "the lead"}; another character speaks only when it really matters.\n` : ""}WRITE THE STORYBOARD NOW: exactly ${count} scenes, numbered. Each scene is one ${panels(sr) ? "picture panel shown while its line is spoken" : "8-second vertical clip"}. For each scene give:
@@ -1354,16 +1354,16 @@ async function studioWrite(req: Request): Promise<Response> {
   const m = /series_id ([0-9a-f-]{36})/.exec(brief); if (!m) return json({ error: "Tap Write my series again so your choices are saved first." }); sid = m[1];
   const spec = TOOLS.find((t) => t.name === "save_series")!;
   const { data: show } = await db.from("story_series").select("choices").eq("id", sid).eq("user_id", uid).maybeSingle();
-  const kids = isKidsShow(show?.choices), docu = !kids && isDocu(show?.choices);
+  const kids = isKidsShow(show?.choices), docu = !kids && isDocu(show?.choices), funny = !kids && !docu && isFunny(show?.choices);
   const t0 = Date.now(), job = pay ? await payHold(pay, "Write series") : null;
   if (job && !job.ok) return json({ error: job.error, why: job.why, left });
   const r = await askKie(a.key, { prompt: (kids ? KIDS_WRITER : docu ? DOCU_WRITER : WRITER) + "\n\n" + brief + "\n\nWrite the series now and save it with the tool.",
-    tool: { name: spec.name, description: spec.description, parameters: kids ? kidsForm(spec.inputSchema) : docu ? docuForm(spec.inputSchema) : gripForm(spec.inputSchema) }, ms: 100000, effort: "medium" });
+    tool: { name: spec.name, description: spec.description, parameters: kids ? kidsForm(spec.inputSchema) : docu ? docuForm(spec.inputSchema) : gripForm(spec.inputSchema, funny) }, ms: 100000, effort: "medium" });
   if (!r.ok) { if (job?.id) await creditRelease(db, job.id, "writer didn't finish"); return json({ error: r.why === "down" ? "The writer didn't finish this time. Wait a minute, then tap again." : WHY[r.why], why: r.why, left }); }
   // A second reader checks the draft before she sees it: who did what to whom, weak spots, endings. If that doesn't come back in time, the draft is used as it is.
   let args = r.args as Record<string, unknown>, cost = r.credits ?? null;
   if (!kids && !docu) {
-    const e = await askKie(a.key, { prompt: `${WRITER}\n\n${HOOK_EDITOR}\n\nTHE BRIEF THE STORY WAS WRITTEN FROM:\n${brief}\n\nTHE DRAFT:\n${JSON.stringify(args)}\n\nFix the draft and save the whole finished series with the tool.`,
+    const e = await askKie(a.key, { prompt: `${WRITER}\n\n${funny ? COMEDY_EDITOR : HOOK_EDITOR}\n\nTHE BRIEF THE STORY WAS WRITTEN FROM:\n${brief}\n\nTHE DRAFT:\n${JSON.stringify(args)}\n\nFix the draft and save the whole finished series with the tool.`,
       tool: { name: spec.name, description: spec.description, parameters: editForm(spec.inputSchema) }, ms: Math.max(0, 135000 - (Date.now() - t0)), effort: "medium" });
     if (e.ok) { if (cost != null && e.credits != null) cost += e.credits; const x = e.args as Record<string, unknown> | null, n = (v: unknown) => Array.isArray(v) ? v.length : 0;
       if (x && x.title && x.logline && x.story && n(x.cast) >= n(args.cast) - 1 && n(x.cast) > 0 && n(x.episodes) === n(args.episodes)) args = x; }

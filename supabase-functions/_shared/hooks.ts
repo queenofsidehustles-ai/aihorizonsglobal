@@ -21,7 +21,6 @@ HER IDEA IS THE SEED, NOT THE WHOLE STORY. Most people type one plain sentence. 
 - NOT THE FIRST ENDING ANYBODY WOULD GUESS. If a viewer can tell the whole story from the first minute ("she says sorry and they forgive her"), it is not finished. An apology, a talk or a hug is never the turn. Something is DONE.
 
 - ONE wrong and ONE hidden thing, no more. Depth, not more twists: never add a second lie, a second plotter or a business deal. Every episode digs into the same wound. Told aloud to a tired friend it takes three sentences and she never asks "wait, who?"
-- IN A COMEDY the wrong is small to us and enormous to them: one proud lie told in front of people, and to keep it alive they must do something sillier each time, in front of more people. The hidden thing is that somebody already knows and is enjoying it. Funny happens in what they do. No crushed feelings, no speeches, no betrayal.
 - IN A ROMANCE we must want the two of them together, so let us see the want in what they do before we learn what stands between them.
 
 KEEP IT SIMPLE AND HOT
@@ -75,8 +74,8 @@ export const HOOK_DOCU = `HOW A TRUE STORY GRIPS (without adding anything): open
 
 // The second reader. Same rules, fresh eyes.
 export const HOOK_EDITOR = `YOU ARE NOW THE STORY EDITOR. Somebody else wrote the draft below from the brief. Keep her idea, the place and the names, and the strong lines word for word. You have the right to change anything else. First be the bored viewer: say what is mild, polite, expected or seen a hundred times, and make it braver. Then fix what is wrong, and hand over the whole series:
-0. IS IT ENOUGH? The wrong is one act on one day that took something they can't get back. The tables turn. Somebody still hides something that changes everything, and it is TOLD to the viewer in these episodes, in plain words. Each ending changes what we believed. Nobody guesses the last episode from the first. If one of these is missing, put it in, even if a whole episode must be written again. Bigger means closer to the heart, never more complicated. Then cut: one wrong, one hidden thing, nothing else to explain. Take out every extra lie, plan and deal. Read each hook and ending alone: if a stranger would ask what it means, say it plainer. A comedy must make somebody laugh in every episode.
-1. FACTS THAT DON'T MATCH. Fill in who_is_who and wrong_now first: who is whose parent, brother or sister, who loved whom, and who did what to whom. Every episode, ending, cast line and the story must agree with that. The right person says each line. Nobody knows a thing before they learned it, and nobody learns the same thing twice.
+0. IS IT ENOUGH? The wrong is one act on one day that took something they can't get back. The tables turn. Somebody still hides something that changes everything, and it is TOLD to the viewer in these episodes, in plain words. Each ending changes what we believed. Nobody guesses the last episode from the first. If one of these is missing, put it in, even if a whole episode must be written again. Bigger means closer to the heart, never more complicated. Then cut: one wrong, one hidden thing, nothing else to explain. Take out every extra lie, plan and deal. Read each hook and ending alone: if a stranger would ask what it means, say it plainer.
+1. FACTS THAT DON'T MATCH. Fill in who_is_who and wrong_now first: who is whose parent, brother or sister, who loved whom, and who did what to whom. Two people have ONE tie, not two (never a cousin who is also a stepdaughter), and the cast lines, the story and the episodes all use that same tie. Every episode, ending, cast line and the story must agree with that. The right person says each line. Nobody knows a thing before they learned it, and nobody learns the same thing twice.
 2. A STRANGER CAN FOLLOW IT. Someone who only sees episode 1 knows who these people are to each other and what hurts. One old story to explain, told in one simple sentence.
 3. EACH ENDING makes you say it out loud and doesn't answer itself. The next episode really picks it up.
 4. THE LAST EPISODE gives the thing people waited for, then opens one new door. It isn't tidy talk around a table.
@@ -84,6 +83,71 @@ export const HOOK_EDITOR = `YOU ARE NOW THE STORY EDITOR. Somebody else wrote th
 6. EVERY PERSON in the cast is tied to the trouble by blood, love or what they did. Nobody is a neighbor, coworker or friend standing by: give that person a real part of it. No notes about the plan or the writing anywhere in the text. Each person is listed once.
 7. PLAIN WORDS. Cut poster talk ("must decide whether", "old wounds", "the truth comes out"). Loglines sound like gossip you can't wait to tell.
 8. Her wishes in the brief win over everything here.`;
+
+// Comedy runs on a different engine than drama, so it has its own rules, its own second reader and its own plan.
+export const isFunny = (choices?: Record<string, unknown> | null): boolean => { const l = (v: unknown) => (Array.isArray(v) ? v : [v]).map(String); const feel = l(choices?.feel); return l(choices?.genre).includes("Comedy") || (feel.includes("Funny") && feel.every((f) => /^(Funny|Lighthearted|Real and relatable)$/.test(f))); };
+
+export const HOOK_COMEDY = `WHAT MAKES PEOPLE LAUGH AND SEND IT TO A FRIEND. This is a COMEDY. Nobody is broken-hearted in it. People laugh because they recognise somebody.
+1. ONE PERSON WHO IS WRONG ABOUT THEMSELVES, and very sure. The cheapest man alive who thinks he's generous. The aunt who "never gets involved". Everybody sees it but them. This one habit causes every problem in the series.
+2. ONE SMALL, SILLY, HUMAN START: a proud lie, a brag, a thing they were too embarrassed to correct, a shortcut. The size of a pebble. It can be said in one line and you already smile, because you can see the trouble coming.
+3. IT GROWS BECAUSE THEY WON'T JUST SAY IT. One honest sentence would end it at any moment. Instead they do something worse to protect it. Each step makes sense to them and looks crazy to us. Three steps: awkward, then ridiculous, then in front of everybody, with the one person who must never find out.
+4. THE VIEWER IS IN ON IT from the first scene. We know what's really going on, so every innocent question is torture for them and fun for us.
+5. THE CALM ONE: somebody who sees everything, says very little, and enjoys it.
+6. EVERYBODY WANTS SOMETHING SMALL AND WANTS IT VERY MUCH, and it crashes into the lie at the worst moment.
+7. SEE IT, DON'T EXPLAIN IT. The laugh is in what they do, hide, carry, wear, eat or can't get out of. It must work with the sound off. Nobody says something is funny, nobody makes a joke on purpose, no puns, no speeches, no lesson.
+8. EXACT IS FUNNY. Not "a big dish": "forty plates of jollof she has never cooked in her life".
+9. THE LAUGH IS ON PRIDE, never on how somebody looks, speaks, prays, where they're from, how much money they have or a disability. We like these people.
+10. IT COMES BACK. One thing from episode 1 returns in each episode, bigger, and pays off at the end.
+Her idea, her place and her people always come first. If her idea is one plain sentence, keep every fact and bring the silly human start yourself. No villains, business rivals, stolen credit, betrayal, contracts or big hurt feelings. A parent is at least 20 years older than their child. All adults.
+
+THE LEVEL TO REACH (only to show the difference; never use these ideas):
+- Weak: "Two friends start a gym and learn to work together." Strong: "He told his mother-in-law he's a doctor. She just fainted, and everybody is looking at him."
+- Weak: "A family dinner goes wrong in funny ways." Strong: "She said the store-bought cake was hers. Now the bride wants one with five layers by hand, while she watches."`;
+
+export const COMEDY_EPISODES = (n: number) => `HOW THE ${n} EPISODES WORK
+- Episode 1 opens in the middle of the embarrassing moment. The small lie or brag is out of their mouth in the first seconds, and by the end it's too late to take back.
+- hook: 2 short sentences. First the funny picture we SEE. Then what makes it worse.
+- cliffhanger: 1 or 2 short sentences: the worst possible person walks in, asks the worst possible question or says yes to the thing they were bluffing about. Stop on the face, before the answer. Someone reading only this line should already smile.
+- Every episode is a new, bigger mess made by how they fixed the last one. Never the same joke twice.
+- The last episode: it all comes out in front of everybody, in the silliest way, and not by a confession. Then the calm one turns out to have known something funnier all along. They learn almost nothing, and the last line shows it.
+- ask: a playful question viewers answer by tagging somebody, under 14 words.`;
+
+export const COMEDY_CHECK = `BEFORE YOU SAVE, read it out loud: - Did you smile at the logline? - Can you see one funny picture in every episode with the sound off? - Would one honest sentence end it, and is it clear why they won't say it? - Is each step sillier than the last? - Could any line sit in a sad drama ("stole her moment", "always second", "finally chosen", "takes the spotlight")? Throw it out. - Is there somebody everybody has in their own family? - Is it in plain everyday words?`;
+
+export const COMEDY_SCENES = `HOW THE SCENES GET THE LAUGH
+- Scene 1 is already in the embarrassing moment. No greetings, no arriving.
+- One simple problem in the episode. Each scene they try to get out of it and get in deeper. The biggest laugh is about two thirds in, then one more, smaller, at the very end.
+- In every scene there is something funny to SEE: what they hide behind their back, carry, wear, chew, pretend to know how to do.
+- Say the straight thing with a straight face. They're serious; that's why it's funny. Nobody laughs at their own line and nobody explains.
+- After a big moment, hold on somebody's silent face for a beat, often the calm one.
+- Lines are short, quick and dodge the question. Two people never sound the same. One line people will repeat.
+- Plant a small thing early and bring it back at the worst time.
+- Stop one breath before the answer, on the face.
+- Kind to everybody: the laugh is on pride, never on looks, accents, faith, money or a disability.`;
+
+export const COMEDY_EDITOR = `YOU ARE NOW THE COMEDY EDITOR. Somebody else wrote the draft below from the brief. Keep her idea, the place and the names, and whatever already makes you laugh, word for word. Change anything else.
+1. IS IT FUNNY? Go line by line. Where it is sad, polite, businesslike or only "nice", put a funny thing that is DONE. A drama wearing a funny hat gets written again.
+2. ONE silly start, ONE person who won't admit it, growing in three steps to the most public place possible. Cut every other plan, rival and lesson.
+3. A STRANGER GETS THE JOKE from the logline alone. If it needs explaining, make it simpler.
+4. EVERY ENDING lands on the worst person, the worst question or the worst yes, and stops before the answer. The next episode picks it up.
+5. EVERY PERSON makes it worse by wanting something small. Two people have ONE tie to each other, the same everywhere. Each person is listed once.
+6. It makes sense: who knows what, and since when. Nobody finds out the same thing twice.
+7. Plain words, exact details, no notes about the plan or the writing. Never laugh at looks, accents, faith, money or a disability.
+8. Her wishes in the brief win over everything here.`;
+
+export const COMEDY_PLAN = { type: "object", description: "Fill this in FIRST, then write everything else from it. Short, concrete answers. Never shown to anyone.", properties: {
+  three_ideas: { type: "array", minItems: 3, maxItems: 3, items: { type: "string" }, description: "Three very different funny ways to tell HER idea, each one line that makes a friend laugh, under 25 words" },
+  pick: { type: "string", description: "The one you laughed at, and why. Not the safest one." },
+  wrong_about_themselves: { type: "string", description: "Who, and what they believe about themselves that everybody else knows isn't so" },
+  silly_start: { type: "string", description: "The small lie, brag or shortcut, in the exact words they say" },
+  why_not_just_say_it: { type: "string", description: "Why they'd rather suffer than say the one honest sentence" },
+  three_steps: { type: "array", minItems: 3, maxItems: 3, items: { type: "string" }, description: "Awkward, ridiculous, in front of everybody: what they DO each time, as a picture we can see" },
+  worst_person: { type: "string", description: "The one person who must never find out" },
+  calm_one: { type: "string", description: "Who saw it all from the start, and the funnier thing they were keeping to themselves" },
+  comes_back: { type: "string", description: "The small thing from episode 1 that returns bigger each time" },
+  who_is_who: { type: "string", description: "Every person and the one thing they are to each of the others" },
+  line: { type: "string", description: "The line people will repeat" },
+}, required: ["three_ideas", "pick", "wrong_about_themselves", "silly_start", "why_not_just_say_it", "three_steps", "worst_person", "calm_one", "comes_back", "who_is_who", "line"] };
 
 // The writer plans the bones first and then writes from them. The plan is never saved or shown.
 export const PLAN = { type: "object", description: "Fill this in FIRST, then write everything else from it. Short, concrete answers. Never shown to anyone.", properties: {
@@ -104,11 +168,11 @@ export const PLAN = { type: "object", description: "Fill this in FIRST, then wri
 }, required: ["three_ideas", "pick", "feeling", "who_did_what", "who_is_who", "the_wrong", "tables_turn", "still_hidden", "what_we_believe", "the_guess", "their_side", "viewer_knows", "big_scene", "first_seconds"] };
 
 // deno-lint-ignore no-explicit-any
-export function gripForm(form: any): any {
+export function gripForm(form: any, funny = false): any {
   const f = structuredClone(form);
-  f.properties = { plan: PLAN, ...f.properties };
+  f.properties = { plan: funny ? COMEDY_PLAN : PLAN, ...f.properties };
   f.required = ["plan", "story", ...f.required.filter((r: string) => r !== "story")];
-  f.properties.story.description = "The story in about 120 words, told the way you would tell a friend about people you know: start with what was done that day, then who needs whom now. Short sentences, simple, in order. Make her lean in. No list of facts. Stop before the hidden thing and the last answer: do not give either away here, only make her ache to know.";
+  f.properties.story.description = funny ? "The story in about 120 words, told the way you would tell a friend something ridiculous that happened to people you know. Start with the silly thing they said. Short sentences, exact details, in order. Stop before how it ends." : "The story in about 120 words, told the way you would tell a friend about people you know: start with what was done that day, then who needs whom now. Short sentences, simple, in order. Make her lean in. No list of facts. Stop before the hidden thing and the last answer: do not give either away here, only make her ache to know.";
   return f;
 }
 
