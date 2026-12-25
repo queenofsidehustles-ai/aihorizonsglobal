@@ -4878,7 +4878,7 @@ async function srRender(x, e, ui, opt){
       if(url) ui.status(`Line ${k} of ${spoken} already recorded ✓`);
       for(let t=0;t<10 && !url;t++){ try{ url=await wait(vcSpeak(s.line, v.voice, v.direction)); SR_VOICED.set(ck,url); }
         catch(err){ if(err.user) throw err; if(err.message==="slow" && t<9){ slowMode=true; ui.status(`Free voice key: Google lets free keys go slowly. Waiting 30 seconds, then trying again… (line ${k} of ${spoken})`); await wait(sleep(30000)); } else throw fail(vcErr(err)); } }
-      auds.push(await wait(ac.decodeAudioData(await (await fetch(url)).arrayBuffer())));
+      auds.push(vdEven(await wait(ac.decodeAudioData(await (await fetch(url)).arrayBuffer()))));
       if(k<spoken && !SR_VOICED.has(srVoiceKeyNext(sc,s))) await wait(sleep(slowMode?21000:500));
     }
     // A talking scene whose clip has no sound: say so once, before it ends up in her episode.
@@ -5413,6 +5413,10 @@ const VD_SOUND="The sound didn't come out right, so this video wasn't saved as f
 const vdDecode=(blob,ac,wait)=>wait(blob.arrayBuffer().then(b=>ac.decodeAudioData(b))).catch(()=>null);
 // How loud it is, fifty times a second.
 function vdLoud(a,secs=a.duration,from=0){const d=a.getChannelData(0),k=a.sampleRate/50,f=Math.round(from*a.sampleRate),n=Math.max(0,Math.floor(Math.min(secs,a.duration-from)*50)),o=new Float32Array(n);for(let i=0;i<n;i++){const s=f+Math.floor(i*k),z=Math.min(d.length,f+Math.floor((i+1)*k));let q=0;for(let j=s;j<z;j++)q+=d[j]*d[j];o[i]=Math.sqrt(q/Math.max(1,z-s));}return o;}
+// Every spoken line comes out equally loud (Dec 25 2026: a soft voice was less than half as loud as a stern one). Only the parts with talking are measured, and nothing is pushed into crackling.
+function vdEven(a){const l=vdLoud(a);if(!l.length)return a;const on=[...l].sort((x,y)=>x-y)[Math.floor(l.length*.9)]*.22,t=[...l].filter(v=>v>on);if(!t.length||on<.0005)return a;
+  const rms=Math.sqrt(t.reduce((q,v)=>q+v*v,0)/t.length);let peak=0;for(let c=0;c<a.numberOfChannels;c++){const d=a.getChannelData(c);for(let i=0;i<d.length;i++){const v=Math.abs(d[i]);if(v>peak)peak=v;}}
+  const g=Math.min(.12/rms,.93/(peak||1),8);if(!(g>0))return a;for(let c=0;c<a.numberOfChannels;c++){const d=a.getChannelData(c);for(let i=0;i<d.length;i++)d[i]*=g;}return a;}
 // Which part of a talking clip to keep. The video maker always films 8 seconds, so she often stops talking early, and its last moments can flash
 // (Dec 24 2026). words: how many she says. Her words are never cut: when it isn't clear where they start and end, the whole clip stays.
 function vdTalk(loud,dur,words,last){
@@ -9076,8 +9080,13 @@ async function elSpeak(text, id){ const key=elKeyGet(); if(!key) throw new Error
     body:JSON.stringify({ text, model_id:"eleven_multilingual_v2" }) });
   if(!r.ok){ const j=await r.json().catch(()=>({})), d=j&&j.detail, st=d&&d.status||""; const e=new Error(r.status===429?"slow":(r.status===401||r.status===403)?(/quota|credit/i.test(st+(d&&d.message||""))?"nocredit":"badkey"):/quota/i.test(st)?"nocredit":"fail"); e.detail=d&&(d.message||d); e.eleven=true; throw e; }
   return URL.createObjectURL(await r.blob()); }
+// Google sometimes drops one line (Dec 25 2026) and the next try works. So a dropped line is asked for again, twice at most, before she sees an error.
+// A bad key, no credits or "slow down" is told right away. ElevenLabs bills her, so it is never asked again by itself.
 async function vcSpeak(text, voice, direction){
   if(String(voice||"").startsWith("el:")) return elSpeak(text, String(voice).slice(3));
+  for(let n=0;;n++){ try{ return await vcSpeakOnce(text, voice, direction); }catch(e){ if(n>=2 || ["nokey","slow","badkey","nocredit"].includes(e.message)) throw e; await new Promise(r=>setTimeout(r,1500*(n+1))); } }
+}
+async function vcSpeakOnce(text, voice, direction){
   const key=vcKeyGet(); if(!key) throw new Error("nokey");
   // Each Gemini voice model has its own daily allowance on free keys, so try the backup model when the main one is used up.
   let r, j;

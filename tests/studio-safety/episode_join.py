@@ -17,8 +17,8 @@ def clip(i,secs=8,sound=True):
         a+=['-f','lavfi','-i',f"aevalsrc='{'0.4*sin(2*PI*%d*t)*between(mod(t,0.5),0,0.35)*between(t,0.6,%s)'%(FQ[i],secs-1) if sound else '0'}':s=48000:d={secs}",'-shortest','-c:v','libx264','-preset','ultrafast','-pix_fmt','yuv420p','-c:a','aac',f]
         ff(*a)
     return open(f,'rb').read()
-def voice(i,secs):
-    f=f'{D}/v{i}.wav'; ff('-f','lavfi','-i',f"aevalsrc='0.4*sin(2*PI*{FQ[i]}*t)*between(mod(t,0.5),0,0.35)':s=24000:d={secs}",f); return base64.b64encode(open(f,'rb').read()).decode()
+def voice(i,secs): # scene 2's voice is four times quieter, and has to come out as loud as the others
+    f=f'{D}/v{i}.wav'; ff('-f','lavfi','-i',f"aevalsrc='{0.1 if i==1 else 0.4}*sin(2*PI*{FQ[i]}*t)*between(mod(t,0.5),0,0.35)':s=24000:d={secs}",f); return base64.b64encode(open(f,'rb').read()).decode()
 def pcm(f): return np.frombuffer(subprocess.run(['ffmpeg','-v','error','-i',f,'-ac','1','-ar','8000','-f','f32le','-'],capture_output=True).stdout,dtype=np.float32)
 def loud(a,fq,t0,t1):
     s=a[int(t0*8000):int(t1*8000)]; n=len(s); k=np.arange(n)/8000; return abs((s*np.exp(-2j*np.pi*fq*k)).sum())*2/n
@@ -50,7 +50,7 @@ def main():
             a=pcm(f); lo=[]; ex=[]
             for i in range(n):
                 s=at(i); on=min(loud(a,FQ[i],s+w,s+w+.3) for w in (1.02,2.02,3.02,int(v1)-.98)); lo.append(on); ex.append(max(loud(a,FQ[j],s+.6,s+v1) for j in range(n) if j!=i))
-            ok(tag+': every voice is whole and in its own scene',min(lo)>.2,[round(q,2) for q in lo]); ok(tag+': no voice over another',max(ex)<.03,[round(q,3) for q in ex])
+            ok(tag+': every voice is whole and in its own scene',(min(lo)>.1 and max(lo)/min(lo)<1.08) if tag=='moving pictures' else min(lo)>.2,[round(q,2) for q in lo]); ok(tag+': no voice over another',max(ex)<.03,[round(q,3) for q in ex])
             ok(tag+': quiet title and ending',np.abs(a[:int((start)*8000)]).max(initial=0)<.02 and np.abs(a[int((total-end+.1)*8000):]).max(initial=0)<.02)
             px=lambda t:frame(f,t)[90:95,5:10].reshape(-1,3).mean(0); rgb=dict(red=(254,0,0),green=(0,128,0),blue=(0,0,254),yellow=(254,254,0),purple=(128,0,128),orange=(254,165,0),cyan=(0,254,254),magenta=(254,0,254),white=(254,254,254),gray=(128,128,128),brown=(165,42,42),pink=(254,192,203))
             bad=[i for i in range(n) for t in (.5,clip_s/2,clip_s-.2) if np.abs(px(at(i)+t)-np.array(rgb[COL[i]])).max()>45]; ok(tag+': pictures in the right order, start, middle and end of each scene',not bad,(bad,[px(at(i)+1).round().tolist() for i in bad[:2]]))
