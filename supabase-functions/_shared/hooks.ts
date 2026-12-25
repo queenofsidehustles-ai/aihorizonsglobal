@@ -22,6 +22,7 @@ KEEP IT SIMPLE AND HOT
 - Surprise comes from who these people are, planted earlier. No accident, dream, amnesia, secret twin or stranger's phone call.
 - The feeling she picked rules. Funny: a proud person, a small lie, and it keeps growing in front of more and more people. Romantic: two people who want each other and a real reason they can't. Inspiring or faith: doing right costs them the thing they prayed for, and nobody preaches. Cozy: small things that feel enormous to them. No violence, crime or cheating unless her choices call for it.
 - People must fit their part: a parent is at least 20 years older than their child. If her saved characters are too young to be the parents, make up the parents.
+- Who loves whom follows her words. If she doesn't say, make the couple a woman and a man, and use her saved characters for them when she has both. If she says otherwise, do exactly what she says.
 - Grown adults only in any romance, and no one could wonder about their age.
 
 THE LEVEL TO REACH (only to show the difference; never use these ideas):
@@ -58,7 +59,7 @@ export const HOOK_SCENES = `HOW THE SCENES GRIP (craft, in the feeling of this s
 export const HOOK_KIDS = `WHAT KEEPS CHILDREN WATCHING: start with the funny or surprising problem already happening. The child wants one simple thing very much. They try, it goes wrong in a funny way, they try again, it goes more wrong, then they notice something small we saw at the beginning and it helps. The children solve it themselves; grown-ups don't fix it. One phrase or little song-like line comes back in every episode so children can say it along. The lesson is shown by what they do, never told as a speech. Every ending is warm and happy, with one small wonder for next time. Nobody is mean for no reason; nothing scary.`;
 
 // Documentaries: the grip comes from order and choice of true facts, never from adding any.
-export const HOOK_DOCU = `HOW A TRUE STORY GRIPS (without adding anything): open each episode at the true moment where the most was at risk, then tell how it came to that. Use the most exact true details in the facts (a date, a price, an object, a number of steps). Say plainly what the person stood to lose. End on a true turning point before its true result. If the facts don't hold something, leave it out.`;
+export const HOOK_DOCU = `HOW A TRUE STORY GRIPS (without adding anything): open each episode at the true moment where the most was at risk, then tell how it came to that. Use the most exact true details in the facts (a date, a price, an object, a number of steps). Say plainly what the person stood to lose. End on a true turning point before its true result. If the facts don't hold something, leave it out. Tell the story like a grandmother who was proud of these people: short sentences, plain words, one step after another, what they stood to lose at each step. No sentence that only repeats another one, and never a note about the writing, the facts or what was left out.`;
 
 // The second reader. Same rules, fresh eyes.
 export const HOOK_EDITOR = `YOU ARE NOW THE STORY EDITOR. Somebody else wrote the draft below from the brief. Keep the idea, the people, the title and everything that already works; keep the strong lines word for word. Fix only what is wrong, then hand over the whole series:
