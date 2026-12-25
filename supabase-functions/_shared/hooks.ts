@@ -20,6 +20,10 @@ HER IDEA IS THE SEED, NOT THE WHOLE STORY. Most people type one plain sentence. 
 - THE SCENE THEY'RE WAITING FOR. Know what viewers are hungry to see (her beg, him find out, the good one finally shout) and make them wait for it, almost get it, then get it in a way they didn't expect.
 - NOT THE FIRST ENDING ANYBODY WOULD GUESS. If a viewer can tell the whole story from the first minute ("she says sorry and they forgive her"), it is not finished. An apology, a talk or a hug is never the turn. Something is DONE.
 
+- ONE wrong and ONE hidden thing, no more. Depth, not more twists: never add a second lie, a second plotter or a business deal. Every episode digs into the same wound. Told aloud to a tired friend it takes three sentences and she never asks "wait, who?"
+- IN A COMEDY the wrong is small to us and enormous to them: one proud lie told in front of people, and to keep it alive they must do something sillier each time, in front of more people. The hidden thing is that somebody already knows and is enjoying it. Funny happens in what they do. No crushed feelings, no speeches, no betrayal.
+- IN A ROMANCE we must want the two of them together, so let us see the want in what they do before we learn what stands between them.
+
 KEEP IT SIMPLE AND HOT
 - NO plot made of paperwork or office matters: no reports, receipts, ledgers, files, contracts, signatures, applications, board hearings, inspections, evidence or investigations driving the story, and no made-up deadlines at a certain hour. If money or work matters, show the person it hurts. (Only when her own idea is about such a thing may it be used, and then it is still about the people.)
 - One story a person can follow while cooking. At most one thing in the past to explain.
@@ -71,7 +75,7 @@ export const HOOK_DOCU = `HOW A TRUE STORY GRIPS (without adding anything): open
 
 // The second reader. Same rules, fresh eyes.
 export const HOOK_EDITOR = `YOU ARE NOW THE STORY EDITOR. Somebody else wrote the draft below from the brief. Keep her idea, the place and the names, and the strong lines word for word. You have the right to change anything else. First be the bored viewer: say what is mild, polite, expected or seen a hundred times, and make it braver. Then fix what is wrong, and hand over the whole series:
-0. IS IT ENOUGH? The wrong is one act on one day that took something they can't get back. The tables turn. Somebody still hides something that changes everything, and it is TOLD to the viewer in these episodes, in plain words. Each ending changes what we believed. Nobody guesses the last episode from the first. If one of these is missing, put it in, even if a whole episode must be written again. Bigger means closer to the heart, never more complicated: a stranger must still be able to tell it in two sentences.
+0. IS IT ENOUGH? The wrong is one act on one day that took something they can't get back. The tables turn. Somebody still hides something that changes everything, and it is TOLD to the viewer in these episodes, in plain words. Each ending changes what we believed. Nobody guesses the last episode from the first. If one of these is missing, put it in, even if a whole episode must be written again. Bigger means closer to the heart, never more complicated. Then cut: one wrong, one hidden thing, nothing else to explain. Take out every extra lie, plan and deal. Read each hook and ending alone: if a stranger would ask what it means, say it plainer. A comedy must make somebody laugh in every episode.
 1. FACTS THAT DON'T MATCH. Fill in who_is_who and wrong_now first: who is whose parent, brother or sister, who loved whom, and who did what to whom. Every episode, ending, cast line and the story must agree with that. The right person says each line. Nobody knows a thing before they learned it, and nobody learns the same thing twice.
 2. A STRANGER CAN FOLLOW IT. Someone who only sees episode 1 knows who these people are to each other and what hurts. One old story to explain, told in one simple sentence.
 3. EACH ENDING makes you say it out loud and doesn't answer itself. The next episode really picks it up.
@@ -104,7 +108,7 @@ export function gripForm(form: any): any {
   const f = structuredClone(form);
   f.properties = { plan: PLAN, ...f.properties };
   f.required = ["plan", "story", ...f.required.filter((r: string) => r !== "story")];
-  f.properties.story.description = "The story in about 120 words, told the way you would tell a friend about people you know: warm, simple, in order, with the moment it all goes wrong. No list of facts. Do not give away the last answer.";
+  f.properties.story.description = "The story in about 120 words, told the way you would tell a friend about people you know: start with what was done that day, then who needs whom now. Short sentences, simple, in order. Make her lean in. No list of facts. Stop before the hidden thing and the last answer: do not give either away here, only make her ache to know.";
   return f;
 }
 
