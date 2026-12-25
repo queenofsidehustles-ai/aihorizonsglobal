@@ -60,6 +60,17 @@ export const HOOK_KIDS = `WHAT KEEPS CHILDREN WATCHING: start with the funny or 
 // Documentaries: the grip comes from order and choice of true facts, never from adding any.
 export const HOOK_DOCU = `HOW A TRUE STORY GRIPS (without adding anything): open each episode at the true moment where the most was at risk, then tell how it came to that. Use the most exact true details in the facts (a date, a price, an object, a number of steps). Say plainly what the person stood to lose. End on a true turning point before its true result. If the facts don't hold something, leave it out.`;
 
+// The second reader. Same rules, fresh eyes.
+export const HOOK_EDITOR = `YOU ARE NOW THE STORY EDITOR. Somebody else wrote the draft below from the brief. Keep the idea, the people, the title and everything that already works; keep the strong lines word for word. Fix only what is wrong, then hand over the whole series:
+1. FACTS THAT DON'T MATCH. Write down for yourself who is whose parent, who loved whom, and who did what to whom. Every episode, ending, cast line and the story must agree with that. The right person says each line. Nobody knows a thing before they learned it, and nobody learns the same thing twice.
+2. A STRANGER CAN FOLLOW IT. Someone who only sees episode 1 knows who these people are to each other and what hurts. One old story to explain, told in one simple sentence.
+3. EACH ENDING makes you say it out loud and doesn't answer itself. The next episode really picks it up.
+4. THE LAST EPISODE gives the thing people waited for, then opens one new door. It isn't tidy talk around a table.
+5. NOTHING ON PAPER drives the story, unless her idea is about that. No plot that needs a document, a deadline or a meeting.
+6. EVERY PERSON in the cast is in the story and wants something. No notes about the plan or the writing anywhere in the text. Each person is listed once.
+7. PLAIN WORDS. Cut poster talk ("must decide whether", "old wounds", "the truth comes out"). Loglines sound like gossip you can't wait to tell.
+8. Her wishes in the brief win over everything here.`;
+
 // The writer plans the bones first and then writes from them. The plan is never saved or shown.
 export const PLAN = { type: "object", description: "Fill this in FIRST, then write everything else from it. Short, concrete answers. Never shown to anyone.", properties: {
   three_ideas: { type: "array", minItems: 3, maxItems: 3, items: { type: "string" }, description: "Three very different ways to tell HER idea, each one line a friend would repeat, under 25 words, each about something a person does to someone they love" },

@@ -5,7 +5,7 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 import { askKie, cleanKey, WHY } from "../_shared/kie_ai.ts";
 import { balance as creditBalance, hold as creditHold, release as creditRelease, settings as creditSettings, settle as creditSettle } from "../_shared/wallet.ts";
 import { isKid, isKidsShow, kidLook, KIDS_WHY, KIDS_WRITER, kidsOpen, kidUnsafe } from "../_shared/kids.ts";
-import { gripForm, HOOK_CHECK, HOOK_DOCU, HOOK_EPISODES, HOOK_KIDS, HOOK_SCENES, HOOK_STORY } from "../_shared/hooks.ts";
+import { gripForm, HOOK_CHECK, HOOK_DOCU, HOOK_EDITOR, HOOK_EPISODES, HOOK_KIDS, HOOK_SCENES, HOOK_STORY } from "../_shared/hooks.ts";
 import { DOCU_BOARD, DOCU_FACTS_MAX, DOCU_WRITER, docuForm, docuSeriesRules, isDocu } from "../_shared/docu.ts";
 import { decode as decodePng } from "npm:fast-png@6.2.0";
 import jpeg from "npm:jpeg-js@0.4.4";
@@ -610,7 +610,7 @@ Show it to her in a warm, easy-to-read way (title, logline, cast, then the episo
       const mineRow = (await own.maybeSingle()).data;
       const kidsShow = kidsOpen(uid) && isKidsShow(mineRow?.choices);
       if (kidsShow && kidUnsafe(title, logline, a.story, JSON.stringify(a.cast || []), JSON.stringify(a.episodes || []))) return "Something in it isn't right for young children. Rewrite it gentler, then call save_series again.";
-      const cast = (Array.isArray(a.cast) ? a.cast : []).slice(0, 10).map((c) => { const o = c as Record<string, unknown>; const kg = kidsShow ? /^(girl|boy|woman|man)$/i.exec(String(o.gender || "").trim())?.[1].toLowerCase() || "girl" : ""; if (kg) return { name: clip(o.name, 60), role: clip(o.role, 60), about: clip(o.about, 300), gender: kg, look: kidLook(kg, clip(o.look, 900)) }; const g = /^m/i.test(String(o.gender || "")) ? "man" : /^w|^f/i.test(String(o.gender || "")) ? "woman" : /^a man\b/i.test(String(o.look || "").trim()) ? "man" : "woman"; const lk = clip(o.look, 900); return { name: clip(o.name, 60), role: clip(o.role, 60), about: clip(o.about, 300), gender: g, look: lk && !/^a (wo)?man\b/i.test(lk) ? `${g === "man" ? "A man" : "A woman"}. ${lk}` : lk }; }).filter((c) => c.name);
+      const cast = (Array.isArray(a.cast) ? a.cast : []).slice(0, 10).map((c) => { const o = c as Record<string, unknown>; const kg = kidsShow ? /^(girl|boy|woman|man)$/i.exec(String(o.gender || "").trim())?.[1].toLowerCase() || "girl" : ""; if (kg) return { name: clip(o.name, 60), role: clip(o.role, 60), about: clip(o.about, 300), gender: kg, look: kidLook(kg, clip(o.look, 900)) }; const g = /^m/i.test(String(o.gender || "")) ? "man" : /^w|^f/i.test(String(o.gender || "")) ? "woman" : /^a man\b/i.test(String(o.look || "").trim()) ? "man" : "woman"; const lk = clip(o.look, 900); return { name: clip(o.name, 60), role: clip(o.role, 60), about: clip(o.about, 300), gender: g, look: lk && !/^a (wo)?man\b/i.test(lk) ? `${g === "man" ? "A man" : "A woman"}. ${lk}` : lk }; }).filter((c, i, all) => c.name && all.findIndex((x) => x.name.toLowerCase() === c.name.toLowerCase()) === i);
       const eps = (Array.isArray(a.episodes) ? a.episodes : []).slice(0, 30).map((e, i) => { const o = e as Record<string, unknown>; return { n: Math.min(Math.max(parseInt(String(o.n), 10) || i + 1, 1), 60), title: clip(o.title, 120), hook: clip(o.hook, 500), cliffhanger: clip(o.cliffhanger, 500), ...(clip(o.ask, 140) ? { ask: clip(o.ask, 140) } : {}) }; }).filter((e) => e.title);
       if (!title || !cast.length || !eps.length) return "The series needs a title, a cast and episodes before it can be saved. Finish writing it, then call save_series again.";
       const fixName = isDocu(mineRow?.choices) ? (t: string) => t : keepMine(namedIn(mineRow?.idea, chars.filter((c) => c.lock && (kidsShow || !isKid(c.lock)))), cast, isMan);
@@ -1355,20 +1355,26 @@ async function studioWrite(req: Request): Promise<Response> {
   const spec = TOOLS.find((t) => t.name === "save_series")!;
   const { data: show } = await db.from("story_series").select("choices").eq("id", sid).eq("user_id", uid).maybeSingle();
   const kids = isKidsShow(show?.choices), docu = !kids && isDocu(show?.choices);
-  const job = pay ? await payHold(pay, "Write series") : null;
+  const t0 = Date.now(), job = pay ? await payHold(pay, "Write series") : null;
   if (job && !job.ok) return json({ error: job.error, why: job.why, left });
   const r = await askKie(a.key, { prompt: (kids ? KIDS_WRITER : docu ? DOCU_WRITER : WRITER) + "\n\n" + brief + "\n\nWrite the series now and save it with the tool.",
-    tool: { name: spec.name, description: spec.description, parameters: kids ? kidsForm(spec.inputSchema) : docu ? docuForm(spec.inputSchema) : gripForm(spec.inputSchema) }, ms: 135000, ...STORYTELLER });
+    tool: { name: spec.name, description: spec.description, parameters: kids ? kidsForm(spec.inputSchema) : docu ? docuForm(spec.inputSchema) : gripForm(spec.inputSchema) }, ms: 100000, effort: "medium" });
   if (!r.ok) { if (job?.id) await creditRelease(db, job.id, "writer didn't finish"); return json({ error: r.why === "down" ? "The writer didn't finish this time. Wait a minute, then tap again." : WHY[r.why], why: r.why, left }); }
-  const saved = await callTool("save_series", { ...r.args, series_id: sid }, chars, uid);
+  // A second reader checks the draft before she sees it: who did what to whom, weak spots, endings. If that doesn't come back in time, the draft is used as it is.
+  let args = r.args as Record<string, unknown>, cost = r.credits ?? null;
+  if (!kids && !docu) {
+    const e = await askKie(a.key, { prompt: `${WRITER}\n\n${HOOK_EDITOR}\n\nTHE BRIEF THE STORY WAS WRITTEN FROM:\n${brief}\n\nTHE DRAFT:\n${JSON.stringify(args)}\n\nFix the draft and save the whole finished series with the tool.`,
+      tool: { name: spec.name, description: spec.description, parameters: { ...spec.inputSchema, required: ["title", "logline", "story", "cast", "episodes"] } }, ms: Math.max(0, 135000 - (Date.now() - t0)), effort: "low" });
+    if (e.ok) { if (cost != null && e.credits != null) cost += e.credits; const x = e.args as Record<string, unknown> | null, n = (v: unknown) => Array.isArray(v) ? v.length : 0;
+      if (x && x.title && x.logline && x.story && n(x.cast) >= n(args.cast) - 1 && n(x.cast) > 0 && n(x.episodes) === n(args.episodes)) args = x; }
+  }
+  const saved = await callTool("save_series", { ...args, series_id: sid }, chars, uid);
   if (!saved.startsWith("Saved")) { if (job?.id) await creditRelease(db, job.id, "couldn't save"); return json({ error: "Couldn't save it just now. Tap again." }); }
-  if (job?.id) await creditSettle(db, pay!.s, job.id, "picture", r.credits ?? null, r.credits == null ? 2 : null);
+  if (job?.id) await creditSettle(db, pay!.s, job.id, "picture", cost, cost == null ? 2 : null);
   await db.from("studio_ai_usage").insert({ user_id: uid, kind, tokens_in: r.usage?.input_tokens ?? null, tokens_out: r.usage?.output_tokens ?? null });
   return json({ ok: true, series_id: sid, left });
 }
 
-// The engine with the best feel for people writes first; the usual one takes over if it is down.
-const STORYTELLER = { models: ["claude-sonnet-5-5", "gpt-6-1-terra"], each: 95000, max: 9000, effort: "medium" as const };
 type BoardResult = { ok?: boolean; error?: string; why?: string; have?: number };
 // deno-lint-ignore no-explicit-any
 type Pay = { uid: string; s: any } | null;
@@ -1394,7 +1400,7 @@ async function boardOne(uid: string, sid: string, epn: number, key: unknown, cha
   const job = pay ? await payHold(pay, `Storyboard episode ${epn}`) : null;
   if (job && !job.ok) return { error: job.error, why: job.why };
   const r = await askKie(key, { prompt: (kids ? KIDS_WRITER : docu ? DOCU_WRITER : WRITER) + "\n\n" + brief + "\n\nWrite the scenes now and save them with the tool.",
-    tool: { name: spec.name, description: spec.description, parameters: spec.inputSchema }, ms: 135000, ...(kids || docu ? {} : STORYTELLER) });
+    tool: { name: spec.name, description: spec.description, parameters: spec.inputSchema }, ms: 135000, ...(kids || docu ? {} : { effort: "medium" as const }) });
   if (!r.ok) { if (job?.id) await creditRelease(db, job.id, "writer didn't finish"); return { error: r.why === "down" ? "The writer didn't finish this time. Wait a minute, then tap again." : WHY[r.why], why: r.why }; }
   const saved = await callTool("save_storyboard", { ...r.args, series_id: sid, episode: epn }, chars, uid);
   if (!saved.startsWith("Saved")) { if (job?.id) await creditRelease(db, job.id, "couldn't save"); return /already has|just got/.test(saved) ? { error: saved.split(" Ask her")[0], have: 1 } : { error: "Couldn't save it just now. Tap again." }; }

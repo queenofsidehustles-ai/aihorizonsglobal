@@ -6,7 +6,7 @@ const URL_CLAUDE = "https://api.kie.ai/claude/v1/messages";
 const WORDS = ["gpt-6-1-terra", "gemini-3-6-flash-openai", "gemini-4-hydrogen-openai"];
 const FORMS = ["gpt-6-1-terra", "gpt-5-6-terra"];
 
-export type Ask = { prompt: string; image?: string; tool?: { name: string; description: string; parameters: unknown }; effort?: "none" | "low" | "medium"; ms?: number; models?: string[] /* tried in this order instead of the usual ones */; max?: number /* longest answer for a claude engine, in tokens */; each?: number /* longest to wait for one engine before trying the next */ };
+export type Ask = { prompt: string; image?: string; tool?: { name: string; description: string; parameters: unknown }; effort?: "none" | "low" | "medium"; ms?: number; models?: string[] /* tried in this order instead of the usual ones */; each?: number /* longest to wait for one engine before trying the next */ };
 export type Got = { ok: true; text: string; args: Record<string, unknown> | null; credits: number | null; usage: { input_tokens?: number; output_tokens?: number } | null; model: string } | { ok: false; why: "nokey" | "badkey" | "nocredit" | "slow" | "down" };
 
 export const cleanKey = (v: unknown) => { const k = String(v ?? "").trim(); return k.length >= 16 && k.length <= 300 && !/\s/.test(k) ? k : ""; };
@@ -36,7 +36,7 @@ export async function askKie(rawKey: unknown, a: Ask): Promise<Got> {
       ? { model, stream: false, reasoning: { effort }, ...(a.tool ? { tools: [{ type: "function", ...a.tool }], tool_choice: "auto" } : {}),
           input: [{ role: "user", content: [...(a.image ? [{ type: "input_image", image_url: a.image }] : []), { type: "input_text", text: a.prompt }] }] }
       : claude
-      ? { model, stream: false, thinkingFlag: false, max_tokens: a.max ?? 2000, ...(a.tool ? { tools: [{ name: a.tool.name, description: a.tool.description, input_schema: a.tool.parameters }] } : {}),
+      ? { model, stream: false, thinkingFlag: false, max_tokens: 2000, ...(a.tool ? { tools: [{ name: a.tool.name, description: a.tool.description, input_schema: a.tool.parameters }] } : {}),
           messages: [{ role: "user", content: a.prompt }] } // words only: pictures go to the other engines
       : { stream: false, include_thoughts: false, reasoning_effort: effort === "none" ? "low" : effort, ...(a.tool ? { tools: [{ type: "function", function: a.tool }] } : {}),
           messages: [{ role: "user", content: [...(a.image ? [{ type: "image_url", image_url: { url: a.image } }] : []), { type: "text", text: a.prompt }] }] };
