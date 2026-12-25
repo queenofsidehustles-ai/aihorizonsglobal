@@ -2,7 +2,7 @@
 import sys,os
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from t import *
-FAKE="""()=>{isHost=true;window.LOG=[];window.CAST=null;
+FAKE="""()=>{isHost=true;DB.characters.forEach(c=>{c.engine=null});(sr.chars||[]).forEach(c=>{c.engine=null});window.LOG=[];window.CAST=null;
  swCall=async b=>{LOG.push(b.action+(b.background?':bg':''));if(window.DOWN)return{error:"The writer didn't finish this time."};
   if(b.action==='write_series'){const r=DB.story_series.find(z=>z.id===b.series_id);window.ROW=JSON.parse(JSON.stringify(r));Object.assign(r,{status:'written',title:'The Shop',logline:'L',story:'Rose finds the letter.',cast_list:[{name:'Ama',role:'Lead',look:'A woman',gender:'woman'},{name:'Zed',role:'Rival',look:'A man',gender:'man'}],episodes:[{n:1,title:'One',hook:'h',cliffhanger:'c'},{n:2,title:'Two',hook:'h',cliffhanger:'c'}]});return{ok:true}}
   if(b.action==='storyboard'){[['The Kitchen','Ama'],['The Kitchen','Zed'],['A bus stop','Ama']].forEach(([place,who],i)=>DB.story_scenes.push({id:'d'+i,series_id:b.series_id,episode:b.episode,n:i+1,place,who,line:'Hello '+i,action:who+' talks',picture_prompt:who,film_prompt:'f',picture_path:null,clip_path:null,film_fix:[]}));return{ok:true}}
