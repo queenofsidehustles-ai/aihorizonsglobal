@@ -2547,34 +2547,40 @@ function srRdParts(x){
   const chunks=[]; let cur=""; out.forEach(p=>{ if(cur && (cur+" "+p).length>900){ chunks.push(cur); cur=p; } else cur=cur?cur+"\n\n"+p:p; }); if(cur) chunks.push(cur);
   return chunks;
 }
-function srRdUi(){ const b=$("srListen"), on=!!srRd.id && sr.cur && srRd.id===sr.cur.id; if(b){ b.textContent=on?"⏹ Stop reading":"🔊 Dramatina, read it to me"; b.classList.toggle("line",on); } }
+function srRdUi(){ const b=$("srListen"), on=!!srRd.id && sr.cur && srRd.id===sr.cur.id; if(b){ b.textContent=on?(srRd.live?"⏹ Stop reading":"⏳ Getting ready…"):"🔊 Read it to me"; b.classList.toggle("line",on); } }
+// Sound has really started / nothing came out of the speaker.
+function srRdLive(gen){ if(gen!==srRd.gen) return; clearTimeout(srRd.wait); if(!srRd.live){ srRd.live=true; srRdUi(); } srRdSay(""); }
+function srRdMute(){ srRdStop(); srRdSay("No sound came out. Turn your volume up, check your phone isn't on silent, then tap Read it to me again."); }
 function srRdSay(t){ const s=$("srListenSay"); if(s) s.textContent=t||""; }
-function srRdStop(){ srRd.gen++; srRd.id=null; try{ if(srRd.audio) srRd.audio.pause(); }catch(e){} try{ speechSynthesis.cancel(); }catch(e){} srRdUi(); srRdSay(""); }
+function srRdStop(){ srRd.gen++; srRd.id=null; srRd.live=false; clearTimeout(srRd.wait); try{ if(srRd.audio) srRd.audio.pause(); }catch(e){} try{ if(speechSynthesis.speaking||speechSynthesis.pending) speechSynthesis.cancel(); }catch(e){} srRdUi(); srRdSay(""); }
 function srRdVoice(){ const vs=(window.speechSynthesis&&speechSynthesis.getVoices())||[], en=vs.filter(v=>/^en/i.test(v.lang));
   return en.find(v=>/natural|neural/i.test(v.name)&&/aria|jenny|ava|emma|female|samantha/i.test(v.name)) || en.find(v=>/natural|neural/i.test(v.name)) || en.find(v=>/samantha|google us english|aria|jenny|ava|zira/i.test(v.name)) || en[0] || null; }
 function srRdDevice(text, gen){ return new Promise(res=>{
   if(!window.speechSynthesis){ res(false); return; }
   const bits=text.match(/[^.!?\n]+[.!?]*["”']?\s*/g)||[text], v=srRdVoice(); let i=0; // a sentence at a time: long ones stall in some browsers
   const next=()=>{ if(gen!==srRd.gen){ res(false); return; } if(i>=bits.length){ res(true); return; }
-    const u=new SpeechSynthesisUtterance(bits[i++].trim()); if(v){ u.voice=v; u.lang=v.lang; } u.rate=0.97; u.onend=next; u.onerror=()=>res(false); speechSynthesis.speak(u); };
+    const u=new SpeechSynthesisUtterance(bits[i++].trim()); if(v){ u.voice=v; u.lang=v.lang; } u.rate=0.97; u.onstart=()=>srRdLive(gen); u.onend=next; u.onerror=()=>res(false); speechSynthesis.speak(u); };
   next(); }); }
-function srRdPlay(url, gen){ return new Promise(res=>{ if(gen!==srRd.gen){ res(false); return; } const a=new Audio(url); srRd.audio=a; a.onended=()=>res(true); a.onerror=()=>res(false);
-  const p=a.play(); if(p) p.catch(()=>{ srRdStop(); srRdSay("Tap 🔊 to hear Dramatina read your story."); res(false); }); }); }
+function srRdPlay(url, gen){ return new Promise(res=>{ if(gen!==srRd.gen){ res(false); return; } const a=srRd.audio||(srRd.audio=new Audio()); a.muted=false; a.src=url; a.onplaying=()=>srRdLive(gen); a.onended=()=>res(true); a.onerror=()=>res(false);
+  const p=a.play(); if(p) p.catch(()=>{ srRdStop(); srRdMute(); res(false); }); }); }
 async function srRdStart(x){
   srRdStop(); const gen=srRd.gen, chunks=srRdParts(x); if(!chunks.length) return; srRd.id=x.id; srRdUi();
+  const watch=ms=>{ clearTimeout(srRd.wait); srRd.wait=setTimeout(()=>{ if(gen===srRd.gen && !srRd.live) srRdMute(); }, ms); }; watch(vcKeyGet()?40000:6000);
+  // Phones only allow sound that starts with her tap, so the player is opened now, while the voice is still being made.
+  if(vcKeyGet()){ try{ const a=srRd.audio||(srRd.audio=new Audio()); a.src="data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA="; const q=a.play(); if(q) q.catch(()=>{}); }catch(e){} }
   let gem=!!vcKeyGet(); const get=i=>{ const k=x.id+"|"+i+"|"+chunks[i]; if(!srRd.cache[k]) srRd.cache[k]=vcSpeak(chunks[i], DRAM_VOICE, DRAM_DIR).catch(e=>{ delete srRd.cache[k]; throw e; }); return srRd.cache[k]; };
-  srRdSay(gem?"Dramatina is getting ready to read…":"Dramatina is reading your story…");
+  srRdSay(gem?"Dramatina is getting ready to read…":"");
   for(let i=0;i<chunks.length;i++){
     if(gen!==srRd.gen) return;
-    if(gem){ try{ const url=await get(i); if(gen!==srRd.gen) return; if(i+1<chunks.length) get(i+1).catch(()=>{}); srRdSay("Dramatina is reading your story…"); if(!(await srRdPlay(url,gen))) return; continue; }
-      catch(e){ gem=false; if(e.message==="badkey") toast(vcErr(e)); } }
-    srRdSay("Dramatina is reading your story…"); if(!(await srRdDevice(chunks[i],gen))) return;
+    if(gem){ try{ const url=await get(i); if(gen!==srRd.gen) return; if(i+1<chunks.length) get(i+1).catch(()=>{}); if(!(await srRdPlay(url,gen))) return; continue; }
+      catch(e){ gem=false; watch(6000); if(e.message==="badkey") toast(vcErr(e)); } }
+    if(!(await srRdDevice(chunks[i],gen))){ if(gen===srRd.gen) srRdMute(); return; }
   }
-  if(gen===srRd.gen){ srRd.id=null; srRdUi(); srRdSay("That's your story."); }
+  if(gen===srRd.gen){ srRd.id=null; srRd.live=false; srRdUi(); srRdSay("That's your story."); }
 }
 function srRdCard(x){
   const r=el("div","sr-row"); r.style.cssText="margin-top:10px;align-items:center";
-  const b=srBtn("🔊 Dramatina, read it to me","sm",()=>{ if(srRd.id===x.id) srRdStop(); else srRdStart(x); }); b.id="srListen";
+  const b=srBtn("🔊 Read it to me","sm",()=>{ if(srRd.id===x.id) srRdStop(); else srRdStart(x); }); b.id="srListen";
   const s=el("span","sr-hint",""); s.id="srListenSay"; r.append(b,s); return r;
 }
 addEventListener("hashchange",()=>{ if(location.hash!=="#story") srRdStop(); });
@@ -2682,7 +2688,7 @@ function srJobNote(x, e, s){
 async function srCheck(quiet){
   if(sr.view==="wait" && sr.cur){
     const { data } = await sb.from("story_series").select(SR_COLS).eq("id", sr.cur.id).maybeSingle();
-    if(data && data.status==="written"){ sr.cur=data; sr.autoRead=data.id; toast("Your story is here 🎬"); await srLoad(); srGo("story", true); return; }
+    if(data && data.status==="written"){ sr.cur=data; toast("Your story is here 🎬"); await srLoad(); srGo("story", true); return; }
     if(!quiet) toast("Not here yet. Give it a minute, then check again.");
   } else if(["board","pics","film"].includes(sr.view) && sr.cur){
     const before=JSON.stringify(sr.scenes.map(s=>[s.n,s.picture_path,s.line])); await srLoadScenes();
@@ -2723,9 +2729,9 @@ function swSay(res){ if(res.error==="nocredits"){ try{ walNeed({ nocredits:true 
 function swOpenGpt(c){ setTimeout(()=>{ const d=c.parentElement&&c.parentElement.querySelector("details.sr-card"); if(d) d.open=true; }, 50); }
 function swCard(kind, title, onDone){
   const c=el("div","sr-card hot"), q=el("div","sr-q",title), say=el("p","sr-hint",""); say.style.marginTop="6px";
-  const b=srBtn(kind==="series"?"✨ Write my story":"✨ Storyboard it here", null); const r=el("div","sr-row"); r.style.marginTop="10px"; r.append(b);
-  c.append(q, Object.assign(el("p","sr-hint",kind==="series"?"Takes about 30 seconds. No ChatGPT needed. About 1¢ "+swPayWord()+".":"Takes about a minute. Every scene comes back as a card. About 1¢ "+swPayWord()+". You can leave the page while it works."),{style:"margin-top:4px"}), r, say);
-  let samp=null; if(kind==="board" && sr.cur){ samp=el("input"); samp.type="checkbox"; samp.checked=true; samp.id="swSample"; const l=el("label","sr-check"); l.style.marginTop="10px"; l.append(samp, " When it's ready, also make scene 1's picture so I can check the faces ("+ENG[srEngine(sr.cur)].cents+"¢)"); c.append(l); }
+  const b=srBtn(kind==="series"?"✨ Write my story":"✨ Plan my scenes", null); const r=el("div","sr-row"); r.style.marginTop="10px"; r.append(b);
+  c.append(q, Object.assign(el("p","sr-hint",kind==="series"?"Takes about 30 seconds. No ChatGPT needed. About 1¢ "+swPayWord()+".":"We decide what happens in each scene: where, who talks and what they say. About a minute, about 1¢ "+swPayWord()+". You can leave the page while it works."),{style:"margin-top:4px"}), r, say);
+  let samp=null; if(kind==="board" && sr.cur){ samp=el("input"); samp.type="checkbox"; samp.checked=true; samp.id="swSample"; const l=el("label","sr-check"); l.style.marginTop="10px"; l.append(samp, " Then make the first picture, so I can check the faces ("+ENG[srEngine(sr.cur)].cents+"¢)"); c.append(l); }
   b.disabled=true; swStatus().then(i=>{ if(!i.on){ c.hidden=true; return; } b.disabled=false; if(kind==="series" && sr.autoWrite){ sr.autoWrite=false; b.click(); } });
   b.onclick=async()=>{
     if(!kieKeyGet()){ say.textContent=SW_NOKEY; swOpenGpt(c); mkNoKey(); return; }
@@ -2891,7 +2897,7 @@ async function srChange(x, ask, say){
 function srStoryEdit(x, card){
   if(card.querySelector(".sr-edit")) return; const f=el("div","sr-edit"); f.style.cssText="margin-top:12px;display:grid;gap:8px;padding:10px;border:2px dashed #e3b75a;border-radius:12px";
   const fld=(lab,val,rows,max)=>{ const l=el("label","sr-hint",lab), t=el("textarea"); l.style.fontWeight="700"; t.rows=rows; t.value=val||""; t.maxLength=max; t.style.cssText="display:block;width:100%;margin-top:4px;font-weight:400"; l.append(t); f.append(l); return t; };
-  const a=fld("Title",x.title,1,120), b=fld("In one line",x.logline,2,500), c=fld("The story",x.story,8,2500), say=el("span","sr-hint"), sv=srBtn("Save","sm"), r=el("div","sr-row"); r.append(sv, srBtn("Cancel","line sm",()=>f.remove()), say); f.append(r); card.append(f); a.focus();
+  const f0=f.append(el("p","sr-hint","Type over anything you like, then tap Save. This is free. Nothing else changes.")), a=fld("Title",x.title,1,120), b=fld("In one line",x.logline,2,500), c=fld("The story",x.story,8,2500), say=el("span","sr-hint"), sv=srBtn("Save","sm"), r=el("div","sr-row"); r.append(sv, srBtn("Cancel","line sm",()=>f.remove()), say); f.append(r); card.append(f); a.focus();
   sv.onclick=async()=>{ const row={ title:a.value.trim(), logline:b.value.trim(), story:c.value.trim() }; if(!row.title||!row.story){ say.textContent="It needs a title and a story."; return; } sv.disabled=true; say.textContent="Saving…";
     const { error }=await sb.from("story_series").update({ ...row, updated_at:new Date().toISOString() }).eq("id", x.id); if(error){ sv.disabled=false; say.textContent="Couldn't save just now. Nothing changed. Tap Save again."; return; } Object.assign(x,row); toast("Saved ✓"); srDraw(); };
 }
@@ -2899,22 +2905,21 @@ function srDrawStory(box){
   const x=sr.cur; if(!x){ srGo("list"); return; }
   box.append(srHead(x.title||"Your series", x.logline||"")); srNav(box,"My episodes",()=>srGo("series"), true);
   const c=el("div","sr-card"); c.append(Object.assign(el("p",null,x.story||x.logline||""),{style:"line-height:1.6;font-size:16px;white-space:pre-line"}));
-  const rd=srRdCard(x); rd.append(srBtn("✏️ Fix the words","line sm",()=>srStoryEdit(x,c))); c.append(rd); box.append(c); setTimeout(srRdUi,0);
-  if(sr.autoRead===x.id){ sr.autoRead=null; let off=false; try{ off=localStorage.getItem("dc_cast_mute")==="1"; }catch(e){} if(!off) setTimeout(()=>{ if(sr.view==="story" && sr.cur && sr.cur.id===x.id) srRdStart(x); },400); }
-  { const d=el("div","sr-card"), ta=el("textarea"), say=el("p","sr-hint"), warn=el("p","sr-hint"), b=srBtn("Change my story · about 1¢","line"); ta.id="srChange"; ta.rows=2; ta.maxLength=240; ta.placeholder="Example: Make Grace the one who wrote the letter."; ta.setAttribute("aria-label","What should change?"); ta.style.margin="8px 0"; say.setAttribute("aria-live","polite"); say.style.fontWeight="700"; warn.hidden=true;
+  const rd=srRdCard(x); rd.append(srBtn("✏️ Edit it myself","line sm",()=>srStoryEdit(x,c))); c.append(rd); box.append(c); setTimeout(srRdUi,0);
+  { const d=el("div","sr-card"), ta=el("textarea"), say=el("p","sr-hint"), warn=el("p","sr-hint"), b=srBtn("Rewrite my story · about 1¢","line"); ta.id="srChange"; ta.rows=2; ta.maxLength=240; ta.placeholder="Example: Make Grace the one who wrote the letter."; ta.setAttribute("aria-label","What should change?"); ta.style.margin="8px 0"; say.setAttribute("aria-live","polite"); say.style.fontWeight="700"; warn.hidden=true;
     b.onclick=async()=>{ const ask=ta.value.trim(); if(ask.length<4){ say.textContent="Tell us what to change first."; ta.focus(); return; } if(!kieKeyGet()){ mkNoKey(); return; } b.disabled=ta.disabled=true; srRdStop(); say.textContent="Starting…";
       let why; try{ why=await srChange(x, ask, t=>{ say.textContent=t; }); }catch(e){ why="We lost the connection. Check your internet. Your story is safe."; await srLoad(); }
       if(sr.view!=="story"||!sr.cur||sr.cur.id!==x.id){ toast(why||"Your story is changed ✓"); return; } if(!why){ toast("Your story is changed ✓"); srDraw(); window.scrollTo(0,0); return; } b.disabled=ta.disabled=false; say.textContent=why; };
-    d.append(el("div","sr-q","Want something different?"), el("p","sr-hint","Tell us in your own words, right here."), ta, b, say, warn); box.append(d);
+    d.append(el("div","sr-q","Want us to change it for you?"), el("p","sr-hint","Tell us what you want different. We write the whole story again with that in it, and the episodes too. We're told to keep your characters."), ta, b, say, warn); box.append(d);
     sb.from("story_scenes").select("episode").eq("series_id", x.id).then(({data})=>{ const n=new Set((data||[]).map(q=>q.episode)).size; if(n && warn.isConnected){ warn.hidden=false; warn.textContent="You already planned "+n+" episode"+(n>1?"s":"")+". "+(n>1?"Those keep":"It keeps")+" the old scenes and pictures. To match a new story, open the episode, tap More options, then Plan this episode again."; } },()=>{}); }
-  if((x.episodes||[]).length){ const d=srMore(x.episodes.length+" episode"+(x.episodes.length>1?"s are":" is")+" planned: see them"); x.episodes.forEach(e=>{ const p=el("p","sr-hint"); p.style.cssText="margin-top:8px;font-size:15px"; p.append(el("b",null,e.n+". "+e.title+". "), e.hook||""); d.append(p); }); box.append(d); }
-  { const d=srMore("More options"), r=el("div","sr-row"); r.append(srBtn("Start this series over","line sm", async()=>{ if(!confirm("Start this series over with new choices? The current story will be replaced when the new one is written.")) return; sr.ch=Object.assign(SR_DEF(), x.choices||{}); delete sr.ch.changing; sr.idea=x.idea||""; srGo("idea"); }), srCopyBtn("Change it in ChatGPT: copy", ()=>`Change my series "${x.title}": `, "line sm")); d.append(r, Object.assign(el("p","sr-hint","In ChatGPT: paste it in your Dream Cast chat and add what you want, like \"more drama\"."),{style:"margin-top:8px"})); box.append(d); }
+  if((x.episodes||[]).length){ const d=srMore("See what happens in "+(x.episodes.length>1?"all "+x.episodes.length+" episodes":"the episode")); x.episodes.forEach(e=>{ const p=el("p","sr-hint"); p.style.cssText="margin-top:8px;font-size:15px"; p.append(el("b",null,e.n+". "+e.title+". "), e.hook||""); d.append(p); }); box.append(d); }
+  { const d=srMore("Not the story you wanted?"); d.append(Object.assign(el("p","sr-hint","Go back to your idea and your choices, and get a brand-new story in place of this one."),{style:"margin-bottom:10px"}), srBtn("Start this series over","line sm", async()=>{ if(!confirm("Start this series over with new choices? The current story will be replaced when the new one is written.")) return; sr.ch=Object.assign(SR_DEF(), x.choices||{}); delete sr.ch.changing; sr.idea=x.idea||""; srGo("idea"); })); box.append(d); }
   srFoot(box, srBtn("I love it. Meet my cast", null, ()=>srGo("cast")));
 }
 function srDrawCast(box){
   const x=sr.cur; if(!x){ srGo("list"); return; } const list=x.cast_list||[], find=m=>(sr.chars||[]).find(c=>c.name.toLowerCase()===String(m.name).toLowerCase()), miss=srCastTodo(x).length, mute=list.filter(m=>{ const h=find(m); return h&&h.status!=="draft"&&!h.voice; });
   box.append(srHead(miss?"Meet your cast":"Your cast is ready", x.title||"")); srNav(box,"My story",()=>srGo("story"), true);
-  if(!miss) box.append(Object.assign(el("p","sr-hint","Everybody has a face, so there is nothing to make or pay for."+(mute.length?" Give them voices now, so they sound the same in every episode.":"")),{style:"margin-top:12px;font-size:15px"}));
+  if(!miss) box.append(Object.assign(el("p","sr-hint",(mute.length?"Everybody has a face. Pick the missing voice"+(mute.length>1?"s":"")+" now, so they sound the same in every episode.":"Nothing to do here. Everybody has a face and a voice. Tap the button below.")),{style:"margin-top:12px;font-size:15px"}));
   { const n0=srCastTodo(x).length; if(n0){ const c=el("div","sr-card hot"), info=el("p","sr-hint","Checking what you already have…"), pk=el("div"), say=el("p","sr-hint",""); c.id="srCastAll"; c.style.marginTop="10px"; info.id="srCastInfo"; info.style.marginTop="4px"; info.setAttribute("aria-live","polite"); pk.style.marginTop="8px";
       const b=srBtn("✨ Make my whole cast","sm"), again=srBtn("Try again","line sm"), r=el("div","sr-row"); r.style.marginTop="10px"; b.disabled=true; again.hidden=true; r.append(b, again);
       // The price counts only what's missing. If we can't look, the button stays off.
@@ -2929,10 +2934,13 @@ function srDrawCast(box){
   list.forEach(m=>{ const have=find(m), kept=have&&have.status!=="draft", c=el("div","sr-card"), p=el("div","sr-person"), d=el("div"); d.style.cssText="flex:1;min-width:0";
     p.append(have?castFace(have,84):el("div","sr-face",(m.name||"?").slice(0,1).toUpperCase()), d); d.append(el("div","sr-q",m.name), el("div","sr-pink",m.role||"")); if(m.about) d.append(el("p","sr-hint",m.about));
     const st=el("p",kept?"sr-ok":"sr-hint"); st.style.marginTop="4px"; if(!kept){ st.dataset.caststate=m.name; st.style.fontWeight="700"; } st.textContent=kept?(have.voice?"✓ Face and voice ready":"✓ Face ready · no voice yet"):have?"✎ Started, not finished":"Not built yet"; d.append(st); c.append(p);
-    const r=el("div","sr-row"); r.style.marginTop="10px";
-    if(have) r.append(srBtn(have.voice?"🎙 "+vcLabel(have.voice):"🎙 Give "+(srIsMan(m)?"him":"her")+" a voice", have.voice?"line sm":"sm", ()=>vcOpen(have, async()=>{ await srCharsLoad(); srDraw(); })));
-    r.append(srBtn(kept?"Change the look":have?"Design again":"Build character","line sm", ()=>{ srCast={ name:String(m.name).slice(0,40), look:String(m.look||m.about||""), title:x.title||"your series", man:srIsMan(m) }; location.hash="#builder"; })); c.append(r); box.append(c); });
-  { const al=el("a","sr-btn line sm","See this cast's sheets"), r=el("div","sr-row"); al.href="#cast"; al.onclick=()=>{ castSer=x.id; castKind="all"; castQ=""; $("castBox").dataset.mode=""; }; r.style.marginTop="12px"; r.append(al); box.append(r); }
+    const man=srIsMan(m), her=man?"his":"her", voice=(t,cls)=>srBtn(t,cls,()=>vcOpen(have, async()=>{ await srCharsLoad(); srDraw(); })), look=t=>srBtn(t,"line sm", ()=>{ srCast={ name:String(m.name).slice(0,40), look:String(m.look||m.about||""), title:x.title||"your series", man }; location.hash="#builder"; });
+    if(kept){ if(!have.voice) c.append(Object.assign(voice("🎙 Pick "+her+" voice","sm"),{style:"margin-top:10px"}));
+      const o=el("details","sr-more"); o.append(el("summary",null,have.voice?"Change "+her+" look or voice":"Change "+her+" look"));
+      if(have.voice) o.append(voice("🎙 Hear or change "+her+" voice","line sm"), Object.assign(el("p","sr-hint","Now: "+vcLabel(have.voice)),{style:"margin:6px 0 12px"}));
+      o.append(look("✏️ Change how "+(man?"he":"she")+" looks"), Object.assign(el("p","sr-hint","Opens the character maker. "+(man?"His":"Her")+" new look is used everywhere from then on, not only in this series. Pictures you already made stay the same."),{style:"margin-top:6px"})); c.append(o); }
+    else { const r=el("div","sr-row"); r.style.marginTop="10px"; r.append(look(have?"Finish "+(man?"him":"her")+" myself":"Make "+(man?"him":"her")+" myself")); if(have) r.append(voice(have.voice?"🎙 Change "+her+" voice":"🎙 Pick "+her+" voice","line sm")); c.append(r); }
+    box.append(c); });
   const n=sr.ep||1, nx=srBtn(miss?"Skip for now: episode "+n+" pictures":"Next: Episode "+n+" pictures", miss?"line":null, async()=>{ nx.disabled=true; nx.textContent="Opening…"; sr.scenes=[]; await srLoadScenes(); srGo("pics"); });
   { const f=srFoot(box, nx, miss?"Faces can come out different if you skip.":""); if(miss) f.classList.add("rest"); }
 }
@@ -2943,7 +2951,7 @@ function srDrawSeries(box){
   { const r=el("div","sr-row"); r.style.marginTop="12px"; r.append(srBtn("📖 My story","line sm",()=>srGo("story")), srBtn("🎭 My cast"+(miss?" · "+miss+" to build":" ✓"),miss?"sm":"line sm",()=>srGo("cast"))); box.append(r); }
   box.append(Object.assign(el("div","sr-q","Your episodes"),{id:"srEps",style:"margin-top:18px;scroll-margin-top:90px"}));
   { const c=el("div","sr-card hot"); c.id="srAllBoards"; c.hidden=true; const say=el("p","sr-hint",""); const r=el("div","sr-row"); r.style.marginTop="8px";
-    const b=srBtn("✨ Storyboard all episodes","sm"); b.onclick=()=>srAllBoards(x,b,t=>{ say.textContent=t; }); r.append(b, el("span","sr-hint","About a minute and 1¢ each, "+swPayWord()+". You can leave the page while it works."));
+    const b=srBtn("✨ Plan all episodes","sm"); b.onclick=()=>srAllBoards(x,b,t=>{ say.textContent=t; }); r.append(b, el("span","sr-hint","About a minute and 1¢ each, "+swPayWord()+". You can leave the page while it works."));
     c.append(el("div","sr-q","Plan every episode in one tap"), r, say); box.append(c);
     const g=sbBgGet()[x.id]; if(g && g.eps.length){ c.hidden=false; srAllBg(x, g.eps, b, t=>{ say.textContent=t; }); } }
   (x.episodes||[]).forEach(e=>{ const c=el("div","sr-card sr-ep"); c.append(el("div","n","EP "+e.n)); const t=el("div","t"); t.append(el("div","sr-q",e.title)); t.append(el("p","sr-hint",e.hook||"")); const cl=el("p","sr-pink"); cl.style.fontSize="14px"; cl.textContent=(srKids(x.choices)?"How it ends: ":srDocu(x.choices)?"How it really ends: ":"Cliffhanger: ")+(e.cliffhanger||""); t.append(cl, el("span","sr-st","Checking…"));
@@ -3255,7 +3263,7 @@ function pcNote(x, epn, s){
   const b=el("div"); b.dataset.pc=s.n; b.setAttribute("role","status"); b.style.cssText="margin-top:8px;padding:10px 12px;border-radius:12px;font-size:14px;line-height:1.45;border:1px solid "+(r.error?"#d9cfe0;background:#faf7fb":r.good?"#bfe3cd;background:#f0faf4":"#f0cf8a;background:#fff8e8");
   if(r.error) b.append(r.error);
   else if(r.good) b.append(Object.assign(el("b",null,"✓ Looks good. "),{style:"color:#1d7a46"}), r.checked.people.length?"Faces"+(r.checked.room?" and room":"")+" match.":r.checked.room?"The room matches.":"It fits the scene.");
-  else { b.append(el("b",null,"Take a look before you move on:")); const u=el("ul"); u.style.cssText="margin:4px 0 0;padding-left:18px"; r.problems.forEach(p=>u.append(el("li",null,p.text))); b.append(u, Object.assign(el("div","sr-hint","Like it anyway? Keep it. Want to fix it? Tap Make it again here."),{style:"margin-top:4px"})); }
+  else { b.append(el("b",null,"Take a look before you move on:")); const u=el("ul"); u.style.cssText="margin:4px 0 0;padding-left:18px"; r.problems.forEach(p=>u.append(el("li",null,p.text))); b.append(u, Object.assign(el("div","sr-hint","Like it anyway? Keep it. Want to fix it? Make a new one."),{style:"margin-top:4px"})); }
   return b;
 }
 function pcBtn(x, epn, s){
@@ -3277,7 +3285,7 @@ function srEditScene(x, epn, s, holder){
   const had=holder.querySelector(".sr-edit"); if(had){ had.remove(); return; }
   const f=el("div","sr-edit"); f.style.cssText="margin-top:10px;display:grid;gap:8px;padding:10px;border:2px dashed #e3b75a;border-radius:12px";
   const fld=(lab, val, rows)=>{ const l=el("label","sr-hint",lab); l.style.fontWeight="700"; const t=el("textarea"); t.rows=rows||1; t.value=val||""; t.maxLength=1500; t.style.cssText="display:block;width:100%;margin-top:4px;font-weight:400"; l.append(t); f.append(l); return t; };
-  const pl=fld("Where it happens", s.place), wh=fld("Who talks", s.who), ln=fld("What they say", s.line, 2), ac=fld("What happens", s.action, 2), pp=fld("What the picture shows (the picture is made from these words)", s.picture_prompt, 4);
+  f.append(el("p","sr-hint","Type over anything, then tap Save. Saving is free."+(s.picture_path?" The picture stays the same until you make a new one.":""))); const pl=fld("Where it happens", s.place), wh=fld("Who talks", s.who), ln=fld("What they say", s.line, 2), ac=fld("What happens", s.action, 2), pp=fld("What the picture shows (the picture is made from these words)", s.picture_prompt, 4);
   const say=el("span","sr-hint"), sv=srBtn("Save","sm"), r=el("div","sr-row"); r.append(sv, srBtn("Cancel","line sm",()=>f.remove()), say); f.append(r);
   sv.onclick=async()=>{
     const v={ place:pl.value.trim(), who:wh.value.trim(), line:ln.value.trim(), action:ac.value.trim() };
@@ -3292,7 +3300,7 @@ function srEditScene(x, epn, s, holder){
     sv.disabled=true; say.textContent="Saving…"; const row={ ...v, picture_prompt:pic, film_prompt:film };
     const { error } = await sb.from("story_scenes").update(row).eq("id", s.id);
     if(error){ sv.disabled=false; say.textContent="Couldn't save just now. Nothing changed. Tap Save again."; return; }
-    Object.assign(s,row); toast("Scene "+s.n+" saved ✓"+(s.picture_path?" Tap ↻ Make it again to see the change.":"")); const y=window.scrollY; srDraw(); window.scrollTo(0,y); };
+    Object.assign(s,row); toast("Scene "+s.n+" saved ✓"+(s.picture_path?" Make a new picture to see the change.":"")); const y=window.scrollY; srDraw(); window.scrollTo(0,y); };
   holder.append(f); pl.focus();
 }
 async function srDropScene(x, epn, s){
@@ -3386,7 +3394,7 @@ function srDrawPics(box){
   box.append(Object.assign(el("p","sr-hint",!made.length?"We make one picture first, so you never pay for "+all+" wrong ones.":ready?"Tap any picture to fix just that one.":"Check this one before you pay for the rest."),{style:"margin-top:12px;font-size:15px"}));
   const c=el("div","sr-card"), big=el("div","sr-big"+(url?"":" none")); c.id="srPic"; if(url){ const im=el("img"); im.src=url; im.alt="Scene "+s.n+" picture"; im.style.cursor="zoom-in"; im.onclick=()=>zoomOpen(url); big.append(im); } else big.textContent=busy?"⏳ Being made":"Scene "+s.n; c.className="sr-card sr-side"; c.append(big);
   const d=el("div"); d.append(el("div","sr-k","SCENE "+s.n+" OF "+all), el("div","sr-q",s.place||"")); srLine(d, s); const pn=url&&pcNote(x, e.n, s); if(pn) d.append(pn); const jn=srJobNote(x, e, s); if(jn) d.append(jn);
-  const r=el("div","sr-row"); r.style.marginTop="12px"; if(url && !busy){ const again=srMakeHereBtn(x, e.n, s, url); again.firstChild.textContent="↻ Try again · "+eng.cents+"¢"; r.append(again); } if(!busy) r.append(srBtn("✏️ Fix the words","line sm",()=>srEditScene(x, e.n, s, d))); d.append(r);
+  const r=el("div","sr-row"); r.style.marginTop="12px"; if(url && !busy){ const again=srMakeHereBtn(x, e.n, s, url); again.firstChild.textContent="↻ Make a new one · "+eng.cents+"¢"; r.append(again); } if(!busy) r.append(srBtn("✏️ Change this scene","line sm",()=>srEditScene(x, e.n, s, d))); d.append(r);
   { const m=el("details","sr-more"); m.append(el("summary",null,"More options for this scene"), srSceneCard(x, e, s, true, false, true)); d.append(m); } c.append(d); box.append(c); if(sr.editN===s.n){ sr.editN=null; srEditScene(x, e.n, s, d); }
   box.append(srStrip(s));
   { const m=srMore("More options for this episode"); m.append(srEngCard(x, todo)); srSetsCard(m, x); const r=el("div","sr-row"); r.style.marginTop="12px"; r.append(srBtn("+ Add a scene","line sm",()=>srAddScene(x, e.n)), srBtn("↻ Plan this episode again","line sm",()=>srRedoBoard(x, e.n)), srBtn("See every tool on one page","line sm",()=>srGo("board"))); m.append(r); box.append(m); }
@@ -3400,8 +3408,8 @@ function srEngCard(x, todo){ const ec=el("div"); ec.append(el("div","sr-q","🎨
 // No scenes yet: plan them (the same card on both pages).
 function srNoBoard(box, x, e){
   const say=`Storyboard episode ${e.n} of ${x.title}`;
-  box.append(swCard("board", "This episode needs its scenes", async()=>{ await srLoadScenes(); toast("Episode "+e.n+" is planned 🎬"); srDraw(); window.scrollTo(0,0); srSampleGo(); }));
-  const c=el("details","sr-card"); c.style.marginTop="12px"; c.append(Object.assign(el("summary","sr-q","Prefer ChatGPT? Storyboard it there"),{style:"cursor:pointer"})); const ol=el("ol"); const l1=el("li"); l1.append("In your Dream Cast chat in ChatGPT, type @Dream, pick Dream Cast, then say: "); l1.append(el("span","sr-say",say)); ol.append(l1, el("li",null,"It plans every scene and saves them here as cards.")); c.append(ol);
+  box.append(swCard("board", "First, we plan your scenes", async()=>{ await srLoadScenes(); toast("Episode "+e.n+" is planned 🎬"); srDraw(); window.scrollTo(0,0); srSampleGo(); }));
+  const c=el("details","sr-card"); c.style.marginTop="12px"; c.append(Object.assign(el("summary","sr-q","Plan it in ChatGPT instead (no credits)"),{style:"cursor:pointer"})); const ol=el("ol"); const l1=el("li"); l1.append("In your Dream Cast chat in ChatGPT, type @Dream, pick Dream Cast, then say: "); l1.append(el("span","sr-say",say)); ol.append(l1, el("li",null,"It plans every scene and saves them here as cards.")); c.append(ol);
   const rr=el("div","sr-row"); rr.style.marginTop="14px"; rr.append(srGpt(), srCopyBtn("Copy what to say", say, "sm"), srBtn("I'm back. Check now","line sm",()=>srCheck(false))); c.append(rr);
   c.append(Object.assign(el("p","sr-hint","Type @Dream and pick Dream Cast first, or nothing saves here. You can do every episode in the same chat: storyboard episode 2, episode 3… If ChatGPT writes it but it doesn't show here, say in that chat: @Dream save that"),{style:"margin-top:10px;font-weight:700"})); box.append(c); srWatch();
 }
@@ -10750,18 +10758,18 @@ body:has(.vc-ov) :is(#dmRing,#dmHint){display:none!important}
         {find:T("Copy: Write my series"), text:"Tap this to copy what to say, then paste it in ChatGPT."},
         {find:T("I'm back"), text:"When ChatGPT is done, come back and tap I'm back. Check now."}];
       if(v==="story") return [
-        {find:()=>$("srListen"), text:"Read your story, or tap here and I'll read it to you."},
-        {find:()=>$("srChange"), text:"Want something different? Say it here, then tap Change my story."},
+        {find:()=>$("srListen"), text:"Read your story, or tap here to hear it."},
+        {find:()=>$("srChange"), text:"Want something different? Say it here and we write it again."},
         {find:foot, text:"Love it? Tap here to meet your cast."}];
       if(v==="cast") return [
         busy("Make my whole cast","Making your cast. Keep this page open, about a minute per person.","Tap ✨ Make my whole cast. Everyone gets their picture from your story, and their face is locked."),
-        {find:T("🎙 Give"), text:"Tap here to pick a voice, so they sound the same in every episode."},
+        {find:T("🎙 Pick"), text:"Tap here to pick a voice, so they sound the same in every episode."},
         {find:foot, text:"Cast ready? Tap here for your pictures."}];
       if(v==="series") return [
-        busy("Storyboard all episodes","Planning your episodes in the background, about a minute each. You can leave this page.","Want every episode planned in one go? Tap ✨ Storyboard all episodes. Or just start with Episode 1."),
+        busy("Plan all episodes","Planning your episodes in the background, about a minute each. You can leave this page.","Want every episode planned in one go? Tap ✨ Plan all episodes. Or just start with Episode 1."),
         {find:()=>(r&&[...r.querySelectorAll("button[data-ep]")].find(vis))||null, text:"Tap the button on an episode. It opens at the step it needs next."}];
       if(v==="pics") return [
-        busy("Storyboard it here","Planning every scene in the background. About a minute. You can leave this page.","First we plan the scenes. Tap ✨ Storyboard it here. About a minute."),
+        busy("Plan my scenes","Planning every scene in the background. About a minute. You can leave this page.","First we plan the scenes. Tap ✨ Plan my scenes. About a minute."),
         {stay:true, find:foot, text:()=>{ const b=foot(); return b&&b.disabled?"Making your pictures. Keep this page open. Changed your mind? Tap ⏹ Stop.":/^Next/.test(b&&b.textContent||"")?"All your pictures are ready. Tap here to film.":/^Yes/.test(b&&b.textContent||"")?"Check the face first. Looks right? Tap here and we make the rest.":"Tap here to make one picture first, so you can check the face."; }}];
       if(v==="film") return [
         {find:()=>r.querySelector(".mv-choice"), text:"Pick how your episode moves. Real video is already picked for you."},
@@ -10770,7 +10778,7 @@ body:has(.vc-ov) :is(#dmRing,#dmHint){display:none!important}
         {find:T("Download my video"), text:"Watch it with the sound on, then tap here to save it to your phone."},
         {find:foot, text:"Ready for the next one? Tap here."}];
       if(v==="board") return [
-        busy("Storyboard it here","Planning every scene in the background. About a minute. You can leave this page.","This episode needs its storyboard first. Tap ✨ Storyboard it here. About a minute."),
+        busy("Plan my scenes","Planning every scene in the background. About a minute. You can leave this page.","This episode needs its storyboard first. Tap ✨ Plan my scenes. About a minute."),
         busy("Make all","Making your scene pictures. Keep this page open. Changed your mind? Tap ⏹ Stop.","Tap ✨ Make all here to make every scene picture. The total is on the card, paid to kie.ai."),
         {stay:true, find:()=>byText(r,"Making scene"), text:"Making your scene pictures one by one. Keep this page open. Changed your mind? Tap ⏹ Stop."},
         {find:T("Make the rest here"), text:"A few pictures are still missing. Tap ✨ Make the rest here."},

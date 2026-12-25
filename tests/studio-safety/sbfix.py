@@ -39,10 +39,10 @@ with sync_playwright() as pw:
         # plan again
         p.once('dialog',lambda d:d.accept()); p.locator('button',has_text='Plan this episode again').click(); W(1.2)
         ok(tag+'plan again clears the episode',x.ev("DB.story_scenes.filter(r=>r.episode===2).length")==0)
-        ok(tag+'storyboard card back',p.locator('button',has_text='Storyboard it here').count()>0)
+        ok(tag+'storyboard card back',p.locator('button',has_text='Plan my scenes').count()>0)
         ok(tag+'sample offered with storyboard',x.ev("!!(document.querySelector('#swSample')||{}).checked"))
         # storyboard + sample
-        x.calls.clear(); p.locator('button',has_text='Storyboard it here').first.click(); W(1)
+        x.calls.clear(); p.locator('button',has_text='Plan my scenes').first.click(); W(1)
         if p.locator('#payGo').count() and p.locator('#payGo').is_visible(): p.click('#payGo')
         W(1.5); x.ev("DB.story_scenes.push(Object.assign({},DB.story_scenes[0],{id:'n1',episode:2,n:1,picture_path:null}),Object.assign({},DB.story_scenes[0],{id:'n2',episode:2,n:2,picture_path:null}));0"); W(10)
         for _ in range(20):
