@@ -798,13 +798,13 @@ RIGHT AWAY after the pictures, call save_locations with series_id "${sr.id}", th
       const left = all.filter((s) => !s.picture_path); if (!left.length) return `Every scene of episode ${epn} already has a picture. Tell her, and that she can say "Make scene 3 again" to change one.`;
       const sets = await setsOf(uid, sr.id), places = [...new Map(left.map((s) => [placeKey(s.place), s.place])).values()].filter(Boolean), none = places.filter((p) => !samePlace(sets, p)?.picture_path), lk = lookOf(sr), scAvoid = lk === "Realistic" ? avoid : "Vertical 9:16. No text, speech bubbles, logos or watermarks.";
       if (none.length && a.anyway !== true && !sets.some((t) => t.picture_path)) return `Before the scenes, her places need their pictures, so the rooms don't change from scene to scene (${none.join("; ")}). Call make_locations with episode ${epn} now and follow it. If she says she wants to skip that, use the "Make scene 1" way.`;
-      const now = left.slice(0, 8), looks = [...new Set(now.flatMap((s) => castLooks(sr, chars, s).split("\n")).filter(Boolean))], cards = places.map((p) => samePlace(sets, p)).filter((t) => t?.card_text).map((t) => `- ${t!.place}: ${clip(t!.card_text, 900)}`);
+      const now = left.slice(0, 8), looks = [...new Set(now.flatMap((s) => castLooks(sr, chars, s).split("\n")).filter(Boolean))], cards = places.map((p) => samePlace(sets, p)).filter((t) => t?.card_text).map((t) => `- ${t!.place}: ${clip(t!.card_text, 1500)}`);
       return `ATTACH: her cast page (or the character sheets) must be in this chat. If you can't see one, ask for it once and stop.
 
 ${now.length} scene picture${now.length > 1 ? "s" : ""} for "${sr.title}", episode ${epn} (series_id ${sr.id}).
 
 PROMPT: Make ${now.length > 1 ? `these ${now.length} as one matching set of ${now.length} SEPARATE vertical 9:16 pictures, in this order. Never a collage, a grid or a storyboard page.` : "this vertical 9:16 picture."}
-${now.map((s) => `SCENE ${s.n} (${s.place}): ${clip(s.picture_prompt, 900)}${s.action ? ` What is happening: ${clip(s.action, 240)}` : ""}`).join("\n")}
+${now.map((s) => `SCENE ${s.n} (${s.place}): ${clip(s.picture_prompt, 1600)}${s.action ? ` What is happening: ${clip(s.action, 240)}` : ""}`).join("\n")}
 
 THE PLACES (these rooms never change; use the approved pictures of them in this chat):
 ${cards.join("\n") || "- Keep each place the same in every scene."}
