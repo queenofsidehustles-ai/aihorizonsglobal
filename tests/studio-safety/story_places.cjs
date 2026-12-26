@@ -12,6 +12,7 @@ const file=path.join(__dirname,"../../supabase-functions/studio-story/places.ts"
   is("Open-plan office, night","Marjorie's office, next night",""); is("Ann's front porch","Marjorie's front porch",""); is("Hospital hallway","Hospital room",""); is("Kitchen","Bedroom",""); is("","Kitchen","");
   is("Ann's kitchen","Ann's bedroom",""); is("Church steps","Beach walk","");
   assert.equal(unlabel("a box marked MALIK, and Malik waits").includes("MALIK"),false); assert(unlabel("a box marked MALIK, and Malik waits").includes("Malik waits"));
+  assert(!/Ann/.test(m.offCamera("Sale papers rest on the table. Ann remains offscreen beside the aisle. Natural skin."))&&!/Ann/.test(m.offCamera("cloth left on counter. Ann offscreen. Natural skin."))&&!/Malik|June/.test(m.offCamera("Face visible. Malik remains offscreen opposite June. Natural."))&&/^Ann stands looking off camera/.test(m.offCamera("Ann stands looking off camera, eyes wet.")));
   assert(!/EFUA/.test(m.offCamera("Ann stands looking off camera toward EFUA left of the table, eyes wet."))&&!/Malik/.test(m.offCamera("EFUA holds the page, looking toward Malik off camera right."))&&/Malik faces EFUA/.test(m.offCamera("Malik faces EFUA, anxious.")));
   assert(/waist/.test(m.closeness("SHOT: medium. x"))&&/waist/.test(m.closeness("SHOT: over the shoulder. x"))&&/shoulders/.test(m.closeness("SHOT: close-up. x"))&&m.closeness("SHOT: wide. x")===""&&m.closeness("no shot")==="");
   // The real Dec 25 episode: one porch, three names.

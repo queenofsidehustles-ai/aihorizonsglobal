@@ -45,7 +45,7 @@ export function pickRefs(all: Shot[], epn: number, n: number, now: Shot, whoIn: 
     wear: wear?.picture_path || "", wearFrom: wear ? `${wear.episode}-${wear.n}` : "", wearWho: wear ? whoIn(wear).filter((m) => left.includes(m)) : [] };
 }
 // "Ann looks off camera toward EFUA": Efua is named, but she is not in the picture. (dreamcast has the same rule.)
-export const offCamera = (t: string) => t.replace(/\b(?:toward|towards|at|to|facing)\s+[^,.;]{1,40}?\s+(?:who is )?off[- ](?:camera|screen)\b[^,.;]*/gi, "off camera").replace(/\boff[- ](?:camera|screen)\s+(?:toward|towards|at|to|facing)\s+[^,.;]*/gi, "off camera");
+export const offCamera = (t: string) => t.replace(/\b(?:toward|towards|at|to|facing)\s+[^,.;]{1,40}?\s+(?:who is )?off[- ](?:camera|screen)\b[^,.;]*/gi, "off camera").replace(/\boff[- ](?:camera|screen)\s+(?:toward|towards|at|to|facing)\s+[^,.;]*/gi, "off camera").replace(/(^|[.;]\s*)(?:\p{Lu}[\p{L}'-]*\s+){1,3}(?:remains |stays |is )?off[- ]?(?:camera|screen)\b[^.;]*/gu, "$1off camera"); // "Ann remains offscreen beside the aisle": she is not in the picture
 // How close we are, in plain words. An empty wide shot of the room as a reference made everybody small and far away.
 export function closeness(prompt: unknown): string {
   const k = (/^\s*SHOT:\s*([a-z][a-z -]*)/i.exec(String(prompt || "")) || [])[1]?.trim().toLowerCase() || "";

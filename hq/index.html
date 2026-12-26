@@ -3252,12 +3252,12 @@ async function cfWhere(im, box){ const W=im.naturalWidth, H=im.naturalHeight, b=
   if(n<400) return null; const w=Math.max(r-l,d-t)/k, q=sq(a.x+(l+r)/2/k, a.y+(t+d)/2/k, Math.max(w*1.45,m*1.7)); return { ...q, box:rel(q) }; }
 // Put back only the hair, the face or both. Returns null when the new head doesn't sit where the old one was.
 async function cfBlend(im, fresh, q, part){ const N=CF_N, S=q.s, a=cfSquare(im,q,N), b0=cfCanvas(N,N); b0[1].drawImage(fresh,0,0,N,N); const pa=await cfParts(a), pb=await cfParts(b0[0]), A=cfPix(a).data, B=cfPix(b0[0]).data;
-  const head=p=>cfOwn(i=>p.hair[i]>.5||p.face[i]>.5,q.box), ha=head(pa), hb=head(pb); let inter=0, uni=0; for(let i=0;i<N*N;i++){ if(ha[i]&&hb[i])inter++; if(ha[i]||hb[i])uni++; } if(!uni) return null;
+  const head=p=>cfOwn(i=>p.hair[i]>.5||p.face[i]>.5,q.box), ha=head(pa), hb=head(pb); let inter=0, uni=0; for(let i=0;i<N*N;i++){ const p=ha[i]&&pa.face[i]>.5, r=hb[i]&&pb.face[i]>.5; if(p&&r)inter++; if(p||r)uni++; } if(uni<800) return null; // the face says whether the head stayed put: hair may really get shorter or longer
   const near=cfBlur(Float32Array.from(ha,(v,i)=>v||hb[i]?1:0),14), out=i=>near[i]<.002;
   // The background shows how far the new picture moved, and how its light changed.
   const L=(D,i)=>D[i*4]*.3+D[i*4+1]*.59+D[i*4+2]*.11; let best=1e9,dx=0,dy=0; for(let v=-9;v<=9;v+=1)for(let u=-9;u<=9;u+=1){ let s=0,n=0; for(let y=12;y<N-12;y+=5)for(let x=12;x<N-12;x+=5){ const i=y*N+x; if(!out(i))continue; s+=Math.abs(L(A,i)-L(B,(y+v)*N+x+u)); n++; } if(n>60){ s/=n; if(s<best-.02){ best=s; dx=u; dy=v; } } }
   const gain=[0,1,2].map(c=>{ let x=0,y=0; for(let i=0;i<N*N;i+=3) if(near[i]>=.002&&near[i]<.3&&!ha[i]&&!hb[i]){ x+=A[i*4+c]; y+=B[i*4+c]; } return y?Math.max(.85,Math.min(1.15,x/y)):1; });
-  const fit=inter/uni; if(fit<.8||best>26) return null;
+  const fit=inter/uni; if(fit<.75||best>26) return null;
   const m=new Float32Array(N*N), sh=(p,i)=>{ const x=i%N+dx, y=((i/N)|0)+dy; return x<0||y<0||x>=N||y>=N?0:p[y*N+x]; };
   for(let i=0;i<N*N;i++){ const own=ha[i]||sh(hb,i); if(!own) continue; const hair=Math.max(pa.hair[i],sh(pb.hair,i)), face=Math.max(pa.face[i],sh(pb.face,i)); m[i]=part==="hair"?(hair>.45?1:0):part==="face"?(face>.5&&pa.hair[i]<.5?1:0):(hair>.45||face>.5?1:0); }
   const wide=cfBlur(m,2), soft=cfBlur(Float32Array.from(wide,v=>v>.12?1:0),2);
