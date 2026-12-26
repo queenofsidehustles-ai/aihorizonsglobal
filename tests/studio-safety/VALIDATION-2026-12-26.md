@@ -46,3 +46,11 @@ Merged `a08af7f` into `claude/director-combined`. `studio-story` v60 on test run
 - One new picture, scene 2, HD: 12 credits, 149 to 137. Malik's hair is short and neat again. Old picture kept at `e3-s2`. **Waiting for Monica's eyes. No clip made.**
 - Known cost of the change: earlier scenes with people in them no longer set the place. In the new scene 2 the porch, the season and Malik's coat differ from the other scenes. Needs an empty picture of the place (Sets) or another answer before a whole episode.
 - Not tested: a clip with the new angles, the other four scenes, a real phone.
+
+## One clip with the approved angles
+- Monica looked at the new scene 2 picture and said Malik looks better.
+- First two tries refused before starting: `422 Images size exceeds limit`, 0 credits. The file was no bigger than before; the link was longer (629 characters, 543 for pictures that filmed). The face-hold branch had given new pictures a long name. New pictures now get a short unique name (`<user>/s/<job>`). `studio-story` v61, commit `2ceb2b8`. Filmed on the next try.
+- Clip `e3-s2-deb67b18…`: 23 credits, 137 to 114. The earlier clip is kept.
+- Malik holds from 0 to 3.5 seconds: hair, gray, face, age. The checker passes everyone in both frames.
+- At about 3.75 seconds the clip cuts to Ann and June alone, although the prompt says no cuts. The episode keeps 1.76 to 3.43, so the cut is trimmed out. Early in that part Malik's head is partly past the edge of the frame.
+- Not checked: the spoken words by ear, the clip inside a joined episode, a new picture made with the short name.
