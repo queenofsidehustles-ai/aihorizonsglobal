@@ -88,3 +88,8 @@ Code `e6fd98a` on `claude/character-fix`, also on the test site branch `claude/d
 - Filming: anybody the check called wrong, wasn't sure about or never looked at needs a yes by name, on the page and on the server. All five Table Nine pictures are unchecked right now. The refusal was not tried live with a real film request, to avoid paying if it failed.
 - Tests: face_review 64/64, story_faces, story_places, story_price, story_studio_handoff pass. These fail the same way on `9936e61` without this work: chatgpt_trip, story_talk, story_told, story4, drama, story_face_step.
 - Not tested: saving a fix and putting the old picture back on the live test server, Face and Both with a real picture, a real phone, a clip made from a fixed picture.
+
+### Later: saved, and scene 5
+- Monica said yes to scene 3. Saved through the button. The check scored Malik 96, a match.
+- FAILED, then fixed (`c9106bd`, `studio-story` v65): the way back to the older picture was lost, because the database clears picture_check when the picture changes. It is now written in a second step. For scene 3 the missing note was added by hand in the test database. Back and forward again both work live.
+- Scene 5, Malik, hair: 10 credits, 50 to 40. 0.8% of the picture changed. Not saved. **Waiting for Monica's yes.**
