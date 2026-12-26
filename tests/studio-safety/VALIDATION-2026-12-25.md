@@ -73,7 +73,7 @@ Not done: places and pictures from the new ChatGPT script, filming short back-an
 - HD, scenes 2 and 6 (10 and 11 credits): close, real emotion, right clothes and faces, no problems found by the check. HD is the one to use for drama. Not changed yet: the default is still Standard, and the page still quotes an episode with Standard pictures.
 - Scenes 1, 3, 4 and 8 still need HD pictures. Credits for pictures: 57 (179 to 122).
 - Filmed scenes 5 and 6 together on Veo, clean cut: both ready in 80 seconds, 46 credits (122 to 76). Transcript word for word: "It's already done. You can't change anything." and "That's not my signature! You forged it!" The trim keeps 0.6 to 3.67s and 0.3 to 3.25s. Faces and clothes hold.
-- Scene 5: Veo dissolved to another shot from about 3.8s, near where the trim ends. The film words should ask for one unbroken shot. Efua's knit is cream in 5 and a beige cardigan in 6 (one picture from ChatGPT, one from the studio).
+- Scene 5: Veo dissolved to another shot from about 3.3s, so the last third of a second the trim keeps shows it. Not fixed yet. The film words should ask for one unbroken shot. Efua's knit is cream in 5 and a beige cardigan in 6 (one picture from ChatGPT, one from the studio).
 - Smooth cuts, not fixed: scene 6 to 7 has the same speaker and shot name, so the page would glide into a picture where Ann suddenly appears. Turned off by hand for this test.
 
 ## Still open
