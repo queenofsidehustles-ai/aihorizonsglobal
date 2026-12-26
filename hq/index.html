@@ -5553,20 +5553,23 @@ function vdEven(a){const l=vdLoud(a);if(!l.length)return a;const on=[...l].sort(
   const g=Math.min(.12/rms,.93/(peak||1),8);if(!(g>0))return a;for(let c=0;c<a.numberOfChannels;c++){const d=a.getChannelData(c);for(let i=0;i<d.length;i++)d[i]*=g;}return a;}
 // Which part of a talking clip to keep. The video maker always films 8 seconds, so she often stops talking early, and its last moments can flash
 // (Dec 24 2026). words: how many she says. Her words are never cut: when it isn't clear where they start and end, the whole clip stays.
-function vdTalk(loud,dur,words,last){
+// A 5-word line fills only a sliver of 8 seconds, so measured on the whole clip her voice looked soft and room noise passed for talking (Dec 26 2026:
+// 8 seconds were kept for "I should've come home anyway"). When the usual way finds nothing to cut, it is measured on as much sound as her line can fill.
+function vdTalk(loud,dur,words,last){const a=vdTalkAt(loud,dur,words,last,Math.floor(loud.length*.1));return a.from===0&&a.to===dur&&words*5<loud.length*.1?vdTalkAt(loud,dur,words,last,Math.max(12,words*5)):a;}
+function vdTalkAt(loud,dur,words,last,at){
   const whole={from:0,to:dur},n=loud.length;if(n<100||!(words>0))return whole;
-  const top=[...loud].sort((a,b)=>a-b)[Math.floor(n*.9)],on=top*.22;if(top<.01)return whole;
+  const top=[...loud].sort((a,b)=>b-a)[at],on=top*.22;if(top<.01)return whole;
   let bits=[],runs=[],a=-1;for(let i=0;i<=n;i++){const v=i<n&&loud[i]>on;if(v&&a<0)a=i;if(!v&&a>=0){bits.push([a,i]);a=-1;}}
   bits=bits.filter((x,i)=>x[1]-x[0]>4||i>0&&x[0]-bits[i-1][1]<10||i+1<bits.length&&bits[i+1][0]-x[1]<10); // a click on its own
-  for(const x of bits){const z=runs[runs.length-1];if(z&&x[0]-z[1]<=18)z[1]=x[1];else runs.push([...x]);}
-  runs=runs.filter(x=>x[1]-x[0]>=9); // a pop is shorter than any word
+  for(const x of bits){const z=runs[runs.length-1];if(z&&x[0]-z[1]<=18){z[1]=x[1];z[2]+=x[1]-x[0];}else runs.push([...x,x[1]-x[0]]);}
+  runs=runs.filter(x=>x[1]-x[0]>=9&&x[2]>=7); // a pop is shorter than any word, and a few pops in a row are still not one
   // Room sound can be nearly as loud as a soft word. A soft part counts when it sits right beside clear talking; on its own it's the room.
   const peak=x=>{const l=[...loud.slice(x[0],x[1])].sort((p,q)=>q-p);return l[Math.floor(l.length*.1)]/top;},near=(x,y)=>Math.max(x[0]-y[1],y[0]-x[1])<=20;
   runs=runs.map(x=>({x,p:peak(x)}));const clear=runs.filter(r=>r.p>=.6);if(!clear.length)return whole;
   const alone=runs.filter(r=>r.p<.6&&!clear.some(c=>near(r.x,c.x)));if(alone.some(r=>r.p>.45))return whole; // could be her: keep it all
   runs=runs.filter(r=>!alone.includes(r)).map(r=>r.x);
   const first=runs[0][0]/50,end=runs[runs.length-1][1]/50;
-  if(end-first<Math.max(.8,words/4.6))return whole; // too short for all her words: something was missed
+  if(end-first<Math.max(.8,words/5.2))return whole; // too short for all her words: something was missed
   const from=first>.3?first-.14:0,to=end+(last?.9:.35)>dur-.3?Math.max(Math.min(end+.12,dur),dur-.3):end+(last?.9:.35);
   return {from,to};
 }
