@@ -78,3 +78,13 @@ Live, series `64d4245f`, 0 credits so far:
 - "Please create the picture now" drew a diner scene instead of Ann's side views. The go-ahead line now names the picture.
 - Asked by name: Ann first came with four angles, right on the second try (left panel is front facing, both profiles there); June right first time (pearls instead of a plain T-shirt). `dreamcast` v152. 0 credits. Waiting for the owner's yes on both faces.
 - Honest cost: four extra messages to get two people's side views. Too many for a member. Watch it with the new wording in a fresh chat.
+
+## Fix character appearance (test site only)
+Code `e6fd98a` on `claude/character-fix`, also on the test site branch `claude/director-combined` (this brought ChatGPT's `9936e61` page changes onto the test site too). `studio-story` v64. `dreamcast` and `studio-make` were changed in code but NOT put on the test server.
+- Cause found: Malik's saved side views have almost none of the gray in his approved close-up. Table Nine scenes 3 and 5 look like the side views. The checker compared turned heads with those same side views. Side views are still not compared with the close-up when they are saved.
+- The fix sends only the cut-out head and the approved close-up, never the side views. Hair and face are traced on the member's device (Google MediaPipe, no charge). Only the picked part goes back in.
+- Tracing by eye: Malik (scenes 3 and 5), June, Ann's ponytail: right. Not tried: braids, hats, hair touching a hand.
+- Live, once, scene 3, Malik, hair: 10 credits, 60 to 50. Only 0.9% of the picture changed, all of it in his hair. Scene 3 still shows the old picture. **Waiting for Monica's yes.**
+- Filming: anybody the check called wrong, wasn't sure about or never looked at needs a yes by name, on the page and on the server. All five Table Nine pictures are unchecked right now. The refusal was not tried live with a real film request, to avoid paying if it failed.
+- Tests: face_review 64/64, story_faces, story_places, story_price, story_studio_handoff pass. These fail the same way on `9936e61` without this work: chatgpt_trip, story_talk, story_told, story4, drama, story_face_step.
+- Not tested: saving a fix and putting the old picture back on the live test server, Face and Both with a real picture, a real phone, a clip made from a fixed picture.
