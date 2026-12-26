@@ -37,3 +37,12 @@ Not proved: a brand-new 8-scene story end to end, Standard with one person, the 
 
 ## Correction: Malik drifts in episode 3
 The faces did not hold. Compared with his approved close-up, Malik's hair is longer and curlier in scenes 1 and 2, his hair changes during clip 3, and he is grayer and looks older in scenes 4 and 5. The check passed or skipped him because it does not score hair, treats a little and a lot of gray as equal, and skips side views. **Faces: failed.** Not ready for release. See `HANDOVER-CHATGPT-FACES.md`. No credits spent on this look.
+
+## ChatGPT's face-hold branch, reviewed and on the test site
+Merged `a08af7f` into `claude/director-combined`. `studio-story` v60 on test runs commit `67ecc54`. Not on live.
+- Malik's three approved angles are saved through the new button.
+- Fixed in review: the yes button in the new windows was white on white; old tests now go through the look-first step; new `face_review.py` 28/28 (desktop and phone sizes, pretend service).
+- New checker, as delivered: caught every wrong Malik, but also flagged Ann and June in nearly every picture. Tuned from 20 pairs read twice. After: pictures 1, 4 and 5 and all five clips flagged on Malik; Ann and June 0 flags; picture 3 (the closest one) passes. One frame of a bad clip can still pass by itself, so both frames count.
+- One new picture, scene 2, HD: 12 credits, 149 to 137. Malik's hair is short and neat again. Old picture kept at `e3-s2`. **Waiting for Monica's eyes. No clip made.**
+- Known cost of the change: earlier scenes with people in them no longer set the place. In the new scene 2 the porch, the season and Malik's coat differ from the other scenes. Needs an empty picture of the place (Sets) or another answer before a whole episode.
+- Not tested: a clip with the new angles, the other four scenes, a real phone.
