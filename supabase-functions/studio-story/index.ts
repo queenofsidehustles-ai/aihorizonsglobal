@@ -740,8 +740,13 @@ Reply with ONLY this JSON: {"people":[{"name":"","picture":"","sheet":"","match"
     const list = pairs.filter(q => clip(q.name, 80) && pictureOf(q.image));
     const sid = String(a.series_id || ""), epn = parseInt(String(a.episode), 10) || 0, n = parseInt(String(a.scene), 10) || 0;
     const isClip = a.of === "clip", col = isClip ? "clip_path" : "picture_path";
-    const sc = UUID.test(sid) && epn && n ? (await db.from("story_scenes").select("id,clip_path,picture_path,picture_check,updated_at").eq("series_id", sid).eq("user_id", uid).eq("episode", epn).eq("n", n).maybeSingle()).data : null;
+    const sc = UUID.test(sid) && epn && n ? (await db.from("story_scenes").select("id,clip_path,picture_path,picture_check,updated_at,who,action,picture_prompt").eq("series_id", sid).eq("user_id", uid).eq("episode", epn).eq("n", n).maybeSingle()).data : null;
     if (sid && (!sc || !sc[col] || sc[col] !== a.asset_path || sc.updated_at !== a.asset_version)) return out({ error: "The scene changed. Check the new version.", stale: true });
+    // Count every expected cast member and every requested clip frame, even if the browser
+    // could not find a head or supply a crop. Never mistake a partial comparison for a pass.
+    const { data: sr } = sc ? await db.from("story_series").select("cast_list").eq("id", sid).eq("user_id", uid).maybeSingle() : { data:null };
+    if (sc && !sr) return out({ error:"Couldn't check the saved cast. Try again." });
+    const expected = sc ? sceneCast((sr?.cast_list || []) as CastMember[], sc).slice(0,3).map(c=>c.name) : [];
     const once = (q: { image?: string }) => lookAt(key, [{ url: String(q.image) }, { text: COMPARE }], "medium");
     const said = await Promise.all(list.map(async q => {
       const g = await once(q);
@@ -752,11 +757,12 @@ Reply with ONLY this JSON: {"people":[{"name":"","picture":"","sheet":"","match"
       const v = "said" in g ? compared(g.said, name) : { name, match: "unseen", text: "" };
       return { ...v, ok: v.match !== "unseen", ...(v.match === "yes" && list[i].angle_match !== true ? { match: "ask", text: `Look closely at ${name}: no approved reference from this angle.` } : {}) };
     });
-    const unseen = [...new Set([...(Array.isArray(a.unseen) ? a.unseen : []).map(x => clip(x,80)), ...people.filter(q => !q.ok || q.match === "unseen").map(q => q.name)])].filter(Boolean).slice(0,3);
+    const missing = expected.filter(name => people.filter(q => q.name.toLowerCase()===name.toLowerCase() && q.ok).length < (isClip?2:1));
+    const unseen = [...new Set([...missing,...(Array.isArray(a.unseen) ? a.unseen : []).map(x => clip(x,80)), ...people.filter(q => !q.ok || q.match === "unseen").map(q => q.name)])].filter(Boolean).slice(0,3);
     const problems = people.filter(q=>q.match==="no" || q.match==="ask").sort((a,b)=>Number(b.match==="no")-Number(a.match==="no")).filter((q,i,l)=>l.findIndex(z=>z.name===q.name)===i).map(q=>({kind:"face",text:q.text}));
     let check: Record<string, any> | null = null;
     if (sc) {
-      const had = (sc.picture_check || {}) as Record<string, any>, complete = people.length > 0 && !unseen.length && people.every(q=>q.match==="yes");
+      const had = (sc.picture_check || {}) as Record<string, any>, complete = expected.length > 0 && people.length > 0 && !unseen.length && people.every(q=>q.match==="yes");
       check = isClip ? { ...had, clip: { path: sc.clip_path, good: complete, problems, unseen, at: now(), samples: people } } :
         { ...had, path: sc.picture_path, problems: [...problems, ...(had.problems || []).filter((p: { kind: string; text: string }) => p.kind !== "face" || /isn't in this picture\.$/.test(p.text))], checked: { ...(had.checked || { room:false }), people:[...new Set(people.map(q=>q.name))], faces:complete, unseen }, at:now(), samples:people };
       if (!isClip) check.good = complete && !check.problems.length;
