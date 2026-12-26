@@ -69,7 +69,9 @@ Not done: places and pictures from the new ChatGPT script, filming short back-an
 - After the fix scenes 5, 6 and 7 came out right in the story's clothes (6 had a silly FORGED stamp; Ann's top in 7 is not her story outfit). Asked for three at once without the tool's words: wide, wrong people, not saved. Scene 8 drew Efua instead of Ann three times: the long chat had too much Efua in it.
 - ChatGPT Plus ran into its picture limit once (a wait of a few minutes).
 - Studio, Standard, 6 pictures at the same time in about a minute, 18 credits (179 to 161): faces small and far away, scene 3 has two SOLD signs, scene 2 kept the old jeans because the old picture was used for clothes. Not as good as ChatGPT's.
-- Open: `studio-story` still counts people who are off camera as in the scene (false "Malik is not visible").
+- Studio fixed (`studio-story` v49 at `fc1ddc6`): people off camera are not counted, medium shots are cut at the waist, each object only once. Second Standard round: clothes match, one sign, no false alarms, but people are still small and far away.
+- HD, scenes 2 and 6 (10 and 11 credits): close, real emotion, right clothes and faces, no problems found by the check. HD is the one to use for drama. Not changed yet: the default is still Standard, and the page still quotes an episode with Standard pictures.
+- Scenes 1, 3, 4 and 8 still need HD pictures. Nothing filmed yet. Credits this round: 57 (179 to 122).
 
 ## Still open
 - One Director film. Filming is still off (`DIRECTOR_RUN_TEST`) and needs the owner's yes.
