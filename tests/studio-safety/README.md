@@ -37,6 +37,7 @@ Needs Python, Playwright and Chrome at /usr/bin/google-chrome. Set SITE to test 
     node product_guided.cjs  # the four steps, three ideas, plan approval
     node product_flow.cjs    # drafts per product, character and member
     node product_writer.cjs  # the planner's limits, backup and spoken length
+    node story_places.cjs    # Story Room: which scenes share a place, whose clothes carry over
     node home_next.cjs      # the rules behind that suggestion (hq/home-next.js), no browser
 
 - `joining_hard.py`: joining on the slowest phones, a first try that dies halfway, and a backup recording that must be refused. `ONLY=skip|die|refuse` runs one part.
