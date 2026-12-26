@@ -3,6 +3,8 @@ from t import *
 from datetime import datetime, timedelta, timezone
 SH=os.environ.get('SHOTS','/tmp/')
 def ago(d=0,h=0,m=0): return (datetime.now(timezone.utc)-timedelta(days=d,hours=h,minutes=m)).isoformat().replace('+00:00','Z')
+# The real server always sends its price list with the balance; a paid button refuses to start without it.
+PRICES=dict(budget=3,gpt=12,pro=14,veo=23,ready=93,ready_markup=1.5,picture_markup=1.5,video_markup=1.5,per_second={str(n):round(n*8.2*.75+.5) for n in range(4,16)},character=dict(budget=10,gpt=20,pro=35),char_redos=1)
 class M(P):
     """pay: 'credits' (no key), 'key' (her own kie.ai key), 'down' (the wallet can't be reached)."""
     def __init__(s,b,phone,db,pay='credits',**k): s.pay=pay; super().__init__(b,phone,db,key=pay=='key',**k); s.p.wait_for_timeout(900)
@@ -11,7 +13,7 @@ class M(P):
             a=json.loads(r.request.post_data or '{}').get('action')
             if a=='wallet':
                 if s.pay=='down': return r.abort()
-                return r.fulfill(status=200,content_type='application/json',body=json.dumps(dict(ok=True,on=True,balance=250,packs=[],history=[],own_key_ok=False) if s.pay=='credits' else dict(ok=True,on=False)))
+                return r.fulfill(status=200,content_type='application/json',body=json.dumps(dict(ok=True,on=True,balance=250,packs=[],history=[],own_key_ok=False,prices=PRICES) if s.pay=='credits' else dict(ok=True,on=False)))
             if a=='free_left': return r.fulfill(status=200,content_type='application/json',body=json.dumps(dict(ok=True,on=False,left=0,total=3)))
         return super().rt(r)
 def pic(i,d=1,**k): return dict(dict(id=i,user_id='u1',title='Beach',category='Scene Builder',character_id='c1',picture_path='pp',video_path=None,created_at=ago(d)),**k)
