@@ -3792,7 +3792,7 @@ async function srPutTogether(x, e, opt, ui){
     if(saved){ if(r.ext!=="mp4") mkErr("This browser made a .webm video. Some phones and apps can't open it. For a video that plays everywhere, open the studio in Chrome or Safari and tap Put my episode together again. It's free.");
       if(location.hash==="#story" && sr.view==="film" && sr.cur&&sr.cur.id===x.id && sr.ep===e.n) srGo("watch"); else mkOk("Episode "+e.n+" is ready 🎬", "See my episodes →", ()=>goTo("#creations","#myEpisodes")); return; }
     say("Your video is made, but it couldn't be saved in your studio. Save it to this device now, before you leave this page."); const v=el("video"); v.controls=true; v.playsInline=true; v.src=r.url; v.style.cssText="width:100%;max-width:260px;border-radius:14px;display:block;margin:0 auto 10px;background:#000"; const a=el("a","sr-btn","⬇ Save my video"); a.href=r.url; a.download=epName(x, e.n, r.ext); ui.out.append(v, a);
-  }catch(err){ say(err && err.user ? err.user : "Something stopped it. Your clips are safe. Tap the button to try again."); console.log(err); } finally { sr.joining=false; ui.btn.disabled=false; }
+  }catch(err){ const why=err && err.user ? err.user : "Something stopped it. Your clips are safe. Tap the button to try again."; say(why); mkErr(why); console.log(err); } finally { sr.joining=false; ui.btn.disabled=false; }
 }
 function srDrawFilm(box){
   const x=sr.cur; if(!x){ srGo("list"); return; } const e=srEp(), tool=srTool(), real=tool==="Film here", pan=tool==="Story Panels", f=srFilmPrefs(x), all=sr.scenes.length, pics=sr.scenes.filter(srPicUrl).length;
