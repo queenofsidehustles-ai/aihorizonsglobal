@@ -43,13 +43,17 @@ def main():
             t0=time.time(); x.p.evaluate(RUN,o); x.p.wait_for_function('window.R',timeout=wait); r=x.p.evaluate('R'); r['took']=round(time.time()-t0); f=None
             if r.get('data'): f=f'{D}/out.mp4'; open(f,'wb').write(base64.b64decode(r.pop('data')))
             return r,f
-        def film(tag,r,f,n,clip_s=8,at=lambda i:2.2+i*8,v0=.6,v1=7.0,end=2.6,start=2.2):
+        def film(tag,r,f,n,clip_s=None,at=None,v0=.6,v1=7.0,end=2.6,start=2.2):
             if r.get('err'): ok(tag+': finished',False,r); return
-            q=json.loads(subprocess.run(['ffprobe','-v','error','-show_streams','-show_format','-of','json',f],capture_output=True).stdout); V=next(s for s in q['streams'] if s['codec_type']=='video'); A=next(s for s in q['streams'] if s['codec_type']=='audio'); total=start+n*clip_s+end
+            # Real clips: the quiet before the first word and after the last is cut (Dec 26). Beeps run from 0.6 to 6.85 of 8 seconds, so 0.46 to 7.2 stays; the last scene holds a little longer.
+            cut,more=0,0
+            if clip_s is None: cut,more,clip_s=.46,.55,6.74; ok(tag+': the quiet around the words is left out',abs(r['seconds']-(start+n*clip_s+more+end))<.25,r['seconds'])
+            at=at or (lambda i:start+i*clip_s)
+            q=json.loads(subprocess.run(['ffprobe','-v','error','-show_streams','-show_format','-of','json',f],capture_output=True).stdout); V=next(s for s in q['streams'] if s['codec_type']=='video'); A=next(s for s in q['streams'] if s['codec_type']=='audio'); total=start+n*clip_s+more+end
             ok(tag+f': {r["how"]}, {float(q["format"]["duration"]):.1f}s, {r["size"]/1e6:.0f} MB, took {r["took"]}s',r['how']=='frame by frame' and abs(float(q['format']['duration'])-total)<.4 and V['codec_name']=='h264' and (V['width'],V['height'])==(720,1280) and A['codec_name']=='aac',(r,total,q['format']))
             a=pcm(f); lo=[]; ex=[]
             for i in range(n):
-                s=at(i); on=min(loud(a,FQ[i],s+w,s+w+.3) for w in (1.02,2.02,3.02,int(v1)-.98)); lo.append(on); ex.append(max(loud(a,FQ[j],s+.6,s+v1) for j in range(n) if j!=i))
+                s=at(i)-cut; on=min(loud(a,FQ[i],s+w,s+w+.3) for w in (1.02,2.02,3.02,int(v1)-.98)); lo.append(on); ex.append(max(loud(a,FQ[j],s+.6,s+v1) for j in range(n) if j!=i))
             ok(tag+': every voice is whole and in its own scene',(min(lo)>.1 and max(lo)/min(lo)<1.08) if tag=='moving pictures' else min(lo)>.2,[round(q,2) for q in lo]); ok(tag+': no voice over another',max(ex)<.03,[round(q,3) for q in ex])
             ok(tag+': quiet title and ending',np.abs(a[:int((start)*8000)]).max(initial=0)<.02 and np.abs(a[int((total-end+.1)*8000):]).max(initial=0)<.02)
             px=lambda t:frame(f,t)[90:95,5:10].reshape(-1,3).mean(0); rgb=dict(red=(254,0,0),green=(0,128,0),blue=(0,0,254),yellow=(254,254,0),purple=(128,0,128),orange=(254,165,0),cyan=(0,254,254),magenta=(254,0,254),white=(254,254,254),gray=(128,128,128),brown=(165,42,42),pink=(254,192,203))
@@ -58,7 +62,7 @@ def main():
             for i in range(n): z=frame(f,at(i)+clip_s/2,360,640)[440:580,30:330]; cap.append((int((z.min(2)>225).sum()),int((z.max(2)<40).sum())))
             ok(tag+': words on screen in every scene',all(q[0]>300 and q[1]>300 for q in cap),cap)
             t=frame(f,1).astype(int); e=frame(f,total-1).astype(int); ok(tag+': title card and ending card',all(q[:40,30:40].mean((0,1))[0]<90 and q[:40,30:40].mean((0,1))[1]<40 for q in (t,e)) and (t[50:90].min(2)>180).sum()>20 and (e[50:90].min(2)>180).sum()>20,(t[:40,30:40].mean((0,1)),e[:40,30:40].mean((0,1))))
-            fz=subprocess.run(['ffmpeg','-hide_banner','-ss',str(start),'-t',str(n*clip_s),'-i',f,'-vf','freezedetect=n=0.0005:d=0.5','-map','0:v','-f','null','-'],capture_output=True).stderr.decode(); return re.findall(r'freeze_duration: ([\d.]+)',fz)
+            fz=subprocess.run(['ffmpeg','-hide_banner','-ss',str(start),'-t',str(n*clip_s+more),'-i',f,'-vf','freezedetect=n=0.0005:d=0.5','-map','0:v','-f','null','-'],capture_output=True).stderr.decode(); return re.findall(r'freeze_duration: ([\d.]+)',fz)
         # 1. eight scenes on a normal phone, twelve on a very slow one
         for n,slow in ((8,1),(12,6)):
             x=ep(n); r,f=go(x,{'clips':True},slow); fz=film(f'{n} scenes, {"slow phone" if slow>1 else "good phone"}',r,f,n); ok(f'{n} scenes: nothing frozen',fz==[],fz); ok(f'{n} scenes: progress moves, no page errors',x.ev('PG[PG.length-1]>.9') and not x.errs,x.errs)

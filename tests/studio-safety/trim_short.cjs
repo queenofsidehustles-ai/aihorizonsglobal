@@ -6,7 +6,7 @@ const mk=(...p)=>{const l=new Float32Array(400).fill(.005);for(const [a,b,v] of 
 near(vdTalk(mk([2.74,3.95,.25],[6.95,8,.05]),8,5),2.6,4.3,"5 words, then room noise at the end");
 near(vdTalk(mk([.8,.82,.05],[.86,.9,.05],[1.02,1.04,.05],[1.06,1.08,.05],[1.56,3,.28]),8,7),1.42,3.35,"four clicks in a row are not a word, and she talks fast");
 near(vdTalk(mk([.5,5.4,.25]),8,15),.36,5.75,"a longer line, as before");
-whole(vdTalk(mk([2,3,.25],[5,6,.14]),8,12),"a softer part that could be her words: keep it all");
+near(vdTalk(mk([2,3,.25],[5,6,.14]),8,12),1.86,6.35,"a softer part that could be her words is kept");
 whole(vdTalk(mk([2,2.9,.25]),8,20),"far too short for her words: keep it all");
 whole(vdTalk(mk(),8,5),"no voice found: keep it all");
 console.log("trim_short: 6 lines passed");

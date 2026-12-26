@@ -5019,7 +5019,9 @@ async function srRender(x, e, ui, opt){
     if(opt.clips && !opt.voices){ const mute=sc.filter((s,i)=>talks(s) && !(own[i] && vdLoud(own[i]).some(q=>q>.004))).map(s=>s.n), key=x.id+":"+e.n+":"+sc.map(s=>s.clip_path).join("|");
       if(mute.length && !srQuietOk.has(key)){ srQuietOk.add(key); throw fail("We can't hear any talking in scene"+(mute.length>1?"s ":" ")+mute.join(", ")+". Tap "+(mute.length>1?"each one":"it")+" and listen. Not right? Tap Fix this clip. If it's fine, tap the button again and we'll use it as it is."); } }
     const ad=srAdCard(x), START=ad?0:2.2, END=ad?4:2.6, segs=[]; let t=START; // ads open straight on the hook
-    sc.forEach((s,i)=>{ const clip=opt.clips?(vids[i].duration||5):0, d=opt.clips ? Math.max(clip,(auds[i]?auds[i].duration+0.8:0)) : Math.max(2.8,(auds[i]?auds[i].duration:0)+0.8); segs.push({i,s,start:t,dur:d,clip}); t+=d; });
+    // The video maker always films 8 seconds. In a conversation the next person answers when the line is over, so the quiet before and after it is left out
+    // (Dec 26 2026: a 5-word line stood still for 6 seconds). Words are never cut: when it isn't clear where they are, the whole clip stays.
+    sc.forEach((s,i)=>{ const all=opt.clips?(vids[i].duration||5):0, k=opt.clips&&!ad&&own[i]&&talks(s)?vdTalk(vdLoud(own[i],all),all,String(s.line).trim().split(/\s+/).length,i===sc.length-1):null, from=k?k.from:0, clip=k?k.to-k.from:all, d=opt.clips ? Math.max(clip,(auds[i]?auds[i].duration+0.8:0)) : Math.max(2.8,(auds[i]?auds[i].duration:0)+0.8); segs.push({i,s,start:t,dur:d,clip,from}); t+=d; });
     const total=t+END;
     const cover=(ctx,img,z,px,alpha)=>{ const iw=img.videoWidth||img.width, ih=img.videoHeight||img.height; if(!iw||!ih) return; const sc0=Math.max(W/iw,H/ih)*z, w=iw*sc0, h=ih*sc0; ctx.globalAlpha=alpha; ctx.drawImage(img,(W-w)/2+px,(H-h)/2,w,h); ctx.globalAlpha=1; };
     const wrap=(ctx,text,maxW)=>{ const words=String(text).split(/\s+/), lines=[]; let ln=""; words.forEach(w=>{ const tryL=ln?ln+" "+w:w; if(ctx.measureText(tryL).width>maxW && ln){ lines.push(ln); ln=w; } else ln=tryL; }); if(ln) lines.push(ln); return lines; };
@@ -5051,19 +5053,19 @@ async function srRender(x, e, ui, opt){
     // The sound of the whole episode, mixed once: each voice in its own scene, never two at a time.
     const want=[]; let mix=null, why="";
     try{ const OC=window.OfflineAudioContext||window.webkitOfflineAudioContext, oc=new OC(2,Math.ceil(total*48000),48000);
-      const put=(a,at,secs)=>{ const n=oc.createBufferSource(); n.buffer=a; n.connect(oc.destination); n.start(at,0,secs); want.push({start:at,loud:vdLoud(a,secs)}); };
-      for(const g of segs){ if(own[g.i]) put(own[g.i],g.start,Math.min(own[g.i].duration,g.dur)); if(auds[g.i]) put(auds[g.i],g.start+0.3,auds[g.i].duration); }
+      const put=(a,at,secs,from=0)=>{ const n=oc.createBufferSource(); n.buffer=a; n.connect(oc.destination); n.start(at,from,secs); want.push({start:at,loud:vdLoud(a,secs,from)}); };
+      for(const g of segs){ if(own[g.i]) put(own[g.i],g.start,Math.min(own[g.i].duration-g.from,g.clip),g.from); if(auds[g.i]) put(auds[g.i],g.start+0.3,auds[g.i].duration); }
       arm(120000); mix=await wait(oc.startRendering());
     }catch(er){ if(er.user) throw er; why="mixing the sound: "+vdErr(er); }
     const check=async(b,exact)=>{ ui.status("Checking the picture and the sound…"); arm(90000); if(!await wait(vdWhole(b,total))) return "the video is cut short"; if(!want.length) return ""; const a=await vdDecode(b,ac,wait); return a?vdSame(want,vdLoud(a),total,exact):"its sound can't be opened"; };
     const rate=Math.round(Math.min(6000000,110*1024*1024*8/total)); // a clear picture, and a file a phone can still send
     if(mix){ const parts=[], still=(at,dur)=>{ if(dur>.02) parts.push({dur,draw:(c,p)=>draw(c,at+p*dur)}); };
-      still(0,START); segs.forEach(g=>{ if(!opt.clips){ still(g.start,g.dur); return; } parts.push({v:vids[g.i],from:0,dur:g.clip,draw:(c,p)=>draw(c,g.start+Math.min(p,.9999)*g.clip)}); still(g.start+g.clip,g.dur-g.clip); }); still(total-END,END);
+      still(0,START); segs.forEach(g=>{ if(!opt.clips){ still(g.start,g.dur); return; } parts.push({v:vids[g.i],from:g.from,dur:g.clip,draw:(c,p)=>draw(c,g.start+Math.min(p,.9999)*g.clip)}); still(g.start+g.clip,g.dur-g.clip); }); still(total-END,END);
       ui.status("Putting your episode together… keep this page open and in front."); arm(total*12000+90000);
       try{ const b=await dcFilm(W,H,parts,mix,wait,q=>{ why=q; },rate); if(b){ const wrong=await check(b,true); if(!wrong) return { url:URL.createObjectURL(b), ext:"mp4", how:"frame by frame", seconds:total }; why="the finished file was refused: "+wrong; } }
       catch(er){ if(er.user) throw er; if(document.hidden) throw fail(SR_FRONT); why=why||vdErr(er); } }
     // The older way records it live. Only for a browser that can't do the first way, and nothing short, frozen or silent is ever saved as finished.
-    console.log("episode, first way:",why); arm(60000); await wait(vdRewind(vids)); await wait(ac.resume());
+    console.log("episode, first way:",why); arm(60000); await wait(vdRewind(vids)); for(const g of segs) if(opt.clips&&g.from>0) await wait(new Promise(ok=>{ const v=vids[g.i]; v.addEventListener("seeked",ok,{ once:true }); v.currentTime=g.from; setTimeout(ok,5000); })); await wait(ac.resume());
     const cv=document.createElement("canvas"); cv.width=W; cv.height=H; const ctx=cv.getContext("2d"), dest=ac.createMediaStreamDestination(), pace=vdPace(), taps=[];
     if(!opt.voices) vids.forEach((v,i)=>{ v.muted=false; const q=ac.createGain(); q.gain.value=0; ac.createMediaElementSource(v).connect(q); q.connect(dest); taps[i]=q; });
     const stream=new MediaStream([...cv.captureStream(30).getVideoTracks(), ...dest.stream.getAudioTracks()]), mime=vdMime(); if(!mime) throw fail("This browser can't make videos. Open the studio in Google Chrome on a computer and try again.");
@@ -5074,7 +5076,7 @@ async function srRender(x, e, ui, opt){
       wurl=URL.createObjectURL(new Blob(["let t=setInterval(()=>postMessage(0),33); onmessage=()=>clearInterval(t);"],{type:"text/javascript"})); clock=new Worker(wurl);
       await wait(new Promise(res=>{ clock.onmessage=()=>{ const now=Math.max(0,ac.currentTime-t0), g=segs.find(q=>now>=q.start && now<q.start+q.dur), v=opt.clips&&g?vids[g.i]:null;
           if(opt.clips && v!==playing){ if(playing) playing.pause(); playing=v; taps.forEach((q,i)=>{ if(q) q.gain.value=vids[i]===v?1:0; }); if(v){ const pl=v.play(); if(pl&&pl.catch) pl.catch(er=>{ if(er&&er.name==="NotAllowedError") bad(fail("This browser needs one more tap. Tap the button again.")); }); } }
-          draw(ctx,now); pace.tick(v&&now-g.start<g.clip-.2?now-g.start-v.currentTime:0); if(now>=total) res(); }; }));
+          draw(ctx,now); pace.tick(v&&now-g.start<g.clip-.2?now-g.start+g.from-v.currentTime:0); if(now>=total) res(); }; }));
       rec.stop(); await wait(done); } finally { try{ if(clock) clock.terminate(); if(wurl) URL.revokeObjectURL(wurl); if(rec.state!=="inactive") rec.stop(); }catch(er){} stream.getTracks().forEach(tr=>tr.stop()); }
     const type=(rec.mimeType||mime).split(";")[0], blob=new Blob(chunks,{type}); if(!chunks.length || !pace.ok()) throw fail(VD_BUSY); const wrong=await check(blob,false); if(wrong){ console.log("episode, live:",wrong); throw fail(/short/.test(wrong)?VD_BUSY:VD_SOUND); }
     return { url:URL.createObjectURL(blob), ext: type==="video/mp4"?"mp4":"webm", how:"recorded live", seconds:total };
