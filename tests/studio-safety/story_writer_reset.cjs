@@ -1,0 +1,68 @@
+// Story writer reset: run locally with Node 24. Reads only local files, fake DB, no network.
+// Optional argument: path to the original live dreamcast/index.ts for exact regression comparison.
+"use strict";
+const assert=require("node:assert/strict"),fs=require("node:fs"),os=require("node:os"),path=require("node:path"),{pathToFileURL}=require("node:url"),{stripTypeScriptTypes}=require("node:module");
+const root=path.resolve(__dirname,"../.."), fn=path.join(root,"supabase-functions/dreamcast/index.ts");
+const temp=fs.mkdtempSync(path.join(os.tmpdir(),"writer-reset-"));
+const fail=()=>{throw Error("Paid calls or writes are forbidden in this test");};
+globalThis.faux={rows:[],from(name){
+ const filters=[]; const run=()=>name==="story_series"?this.rows.filter(r=>filters.every(([k,v])=>r[k]===v)):[];
+ const q={select(){return q},eq(k,v){filters.push([k,v]);return q},order(){return q},limit(){return q},maybeSingle:async()=>({data:run()[0]||null,error:null}),then(resolve){return Promise.resolve({data:run(),error:null}).then(resolve)},insert:fail,update:fail,delete:fail};return q;
+}};
+globalThis.fetch=fail; globalThis.Deno={env:{get:()=>""},serve:()=>{}};
+async function load(file,label){
+ let src=fs.readFileSync(file,"utf8");
+ src=src.replace(/^import .*;$/gm,line=>{
+  if(line.includes('jsr:@supabase')) return 'const createClient=()=>globalThis.faux;';
+  if(line.includes("_shared/kids.ts")||line.includes("_shared/docu.ts")) return line.replace(/\.\.\/_shared\/(kids|docu)\.ts/,(_,n)=>pathToFileURL(path.join(root,"supabase-functions/_shared",n+".ts")).href);
+  if(line.includes("_shared/kie_ai.ts"))return 'const askKie=()=>{throw Error("Paid call");},cleanKey=()=>false,WHY={};';
+  if(line.includes("_shared/wallet.ts"))return 'const creditBalance=()=>{throw Error("Wallet call");},creditHold=creditBalance,creditRelease=creditBalance,creditSettings=creditBalance,creditSettle=creditBalance;';
+  if(line.includes("fast-png"))return 'const decodePng=()=>{throw Error("Image decoding");};';
+  if(line.includes("jpeg-js"))return 'const jpeg={};';
+  throw Error("Unmocked import: "+line);
+ });
+ const out=path.join(temp,label+".mjs");fs.writeFileSync(out,stripTypeScriptTypes(src,{mode:"strip"})+"\nexport {callTool};\n");
+ return (await import(pathToFileURL(out).href)).callTool;
+}
+const ID="11111111-1111-4111-8111-111111111111",uid="sample-member";
+const chars=[{name:"Ruth",status:"kept",lock:"A woman in her mid 40s."},{name:"Daniel",status:"kept",lock:"A man in his early 40s."}];
+function row(genre,kind="Drama: characters talk",len="Under 1 minute",film_tool="Film here"){
+ return {id:ID,user_id:uid,status:"brief",title:"Sample story",logline:"Ruth must make a hard choice.",story:"Ruth discovers an old promise and Daniel must keep it.",idea:"Two people face a choice.",choices:{genre:[genre],kind,len,look:"Realistic",eps:"3",mains:"2",cast:"Use my Dream Cast characters"},cast_list:[{name:"Ruth",role:"Lead",about:"A woman with a promise."},{name:"Daniel",role:"Lead",about:"Her friend."}],episodes:[{n:1,title:"First",hook:"The letter arrives.",cliffhanger:"Ruth discovers the missing letter."},{n:2,title:"Second",hook:"Ruth confronts Daniel.",cliffhanger:"Daniel chooses to tell her."}],film_tool};
+}
+async function prompts(call,r,episode=2){
+ globalThis.faux.rows=[{...r,status:"brief"}];
+ const peek=await call("my_story_brief",{series_id:ID},chars,uid),series=await call("my_story_brief",{series_id:ID,write:true},chars,uid);
+ globalThis.faux.rows=[{...r,status:"written"}];
+ const board=await call("plan_episode",{series:ID,episode},chars,uid);
+ return {peek,series,board};
+}
+(async()=>{
+ const updated=await load(fn,"updated"),baseline=process.argv[2]?await load(path.resolve(process.argv[2]),"baseline"):null;
+ let n=0; const ok=(condition,description)=>{assert(condition,description);n++;};
+ for(const genre of ["Family soap","Romance","Faith"]){
+  const r=row(genre),x=await prompts(updated,r);
+  ok(x.series.includes("STORY CRAFT")&&x.series.includes("exactly 3 episodes"),genre+" receives story craft without changing season size");
+  ok(x.board.includes("DIALOGUE AND STORY BEATS")&&x.board.includes("exactly 5 scenes"),genre+" receives scene craft without extra shots");
+  ok(x.board.includes(r.story)&&x.board.includes(r.episodes[0].cliffhanger)&&x.board.includes(r.episodes[1].cliffhanger),genre+" preserves story and both episode ends");
+  ok(x.board.includes("only one spoken line from one speaker")&&x.board.includes("14 words or fewer"),genre+" keeps the old one-line filming contract");
+  ok(x.peek.includes("Write NOTHING until she says yes")&&!x.peek.includes("STORY CRAFT"),genre+" preview stays read-only");
+  if(baseline){
+   const b=await prompts(baseline,r);
+   ok(b.peek===x.peek,genre+" preview exact match");
+   for(const line of ["- place:","- who:","- line:","- action:","- picture_prompt:","- film_prompt:"]) ok(x.board.split("\n").find(s=>s.startsWith(line))===b.board.split("\n").find(s=>s.startsWith(line)),genre+" unchanged "+line);
+  }
+ }
+ for(const [genre,kind] of [["Kids show","Drama: characters talk"],["Documentary","Drama: characters talk"],["Family soap","Narrated: one voice tells it"]]){
+  const r=row(genre,kind),x=await prompts(updated,r);
+  ok(!x.series.includes("STORY CRAFT")&&!x.board.includes("DIALOGUE AND STORY BEATS"),genre+" / "+kind+" excluded");
+  if(baseline)assert.deepEqual(x,await prompts(baseline,r),genre+" prompts identical to live");
+ }
+ for(const [len,count] of [["Under 1 minute",5],["1 to 3 minutes",8],["3 to 10 minutes",12]]){
+  for(const tool of ["Film here","Story Panels"]){
+   const r=row("Family soap","Drama: characters talk",len,tool),x=await prompts(updated,r,1);
+   ok(x.board.includes("exactly "+count+" scenes")&&x.board.includes(tool==="Story Panels"?"25 words or fewer":"14 words or fewer"),tool+" "+len+" count and dialogue limit");
+   if(baseline){const b=await prompts(baseline,r,1);ok(x.board.split("\n").find(s=>s.startsWith("- picture_prompt:"))===b.board.split("\n").find(s=>s.startsWith("- picture_prompt:")),tool+" "+len+" production instructions unchanged");}
+  }
+ }
+ console.log("story_writer_reset: "+n+" offline checks passed"+(baseline?" (against original live file).":"."));
+})().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>fs.rmSync(temp,{recursive:true,force:true}));
