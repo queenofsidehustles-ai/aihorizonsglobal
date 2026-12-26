@@ -593,8 +593,8 @@ Reply with ONLY this JSON: {"people":[{"name":"","picture":"","sheet":"","match"
     const sid = String(a.series_id || ""), epn = parseInt(String(a.episode), 10) || 0, n = parseInt(String(a.scene), 10) || 0;
     if (!UUID.test(sid) || !epn || !n) return out({ error: "Pick a scene first." }, 400);
     const one = (cols: string) => db.from("story_scenes").select(cols).eq("series_id", sid).eq("user_id", uid).eq("episode", epn).eq("n", n).maybeSingle();
-    let got: any = await one("id,place,who,line,action,film_prompt,picture_path,film_fix");
-    if (got.error) got = await one("id,place,who,line,action,film_prompt,picture_path"); // before sets.sql is run
+    let got: any = await one("id,place,who,line,action,picture_prompt,film_prompt,picture_path,film_fix");
+    if (got.error) got = await one("id,place,who,line,action,picture_prompt,film_prompt,picture_path"); // before sets.sql is run
     const sc: any = got.data;
     if (!sc) return out({ error: "That scene isn't saved yet. Refresh and try again." }, 404);
     if (!sc.picture_path) return out({ error: `Scene ${n} needs its picture first.` });
@@ -619,8 +619,10 @@ Reply with ONLY this JSON: {"people":[{"name":"","picture":"","sheet":"","match"
     // Smooth cuts: when the next scene is in the same place and has its picture, this clip ends right on it.
     let last: string | null = null;
     if (a.link !== false && sc.place) {
-      const { data: nx } = await db.from("story_scenes").select("place,picture_path").eq("series_id", sid).eq("user_id", uid).eq("episode", epn).eq("n", n + 1).maybeSingle();
-      if (nx?.picture_path && here(nx.place) === here(sc.place)) last = await signed("scene-pictures", nx.picture_path);
+      const { data: nx } = await db.from("story_scenes").select("place,who,action,picture_prompt,picture_path").eq("series_id", sid).eq("user_id", uid).eq("episode", epn).eq("n", n + 1).maybeSingle();
+      // Only with the same people in both: gliding into a scene with somebody else in it turns one person into another.
+      const list = (sr?.cast_list || []) as CastMember[], who = (q: any) => sceneCast(list, q).map((m) => m.name).sort().join("|");
+      if (nx?.picture_path && here(nx.place) === here(sc.place) && who(nx) === who(sc)) last = await signed("scene-pictures", nx.picture_path);
     }
     const ending = last ? "The clip ends exactly on the second picture: move naturally from the first picture into it." : "In the last second everyone settles and the camera holds still.";
     const what = clip(sc.film_prompt || sc.action, sound ? 1200 : Math.max(120, 300 - fixes.length));
