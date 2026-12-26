@@ -7,7 +7,7 @@ with sync_playwright() as pw:
         x=P(b,phone); p=x.p
         # 1 hold
         x.ev("window.R=0;mkRun({mode:'scene',character_id:'c9',title:'Coffee shop',quality:'gpt',scene:'s'},()=>{}).then(r=>{window.R=r===null?'null':r});0"); p.wait_for_selector('.pay-ov')
-        t=p.inner_text('.pay-box'); ok(tag+'hold shows who, what, cost','Nova' in t and 'Coffee shop' in t and 'about 5¢' in t,t); p.screenshot(path=SH+tag.strip()+'-hold.png')
+        t=p.inner_text('.pay-box'); ok(tag+'hold shows who, what, cost','Nova' in t and 'Coffee shop' in t and 'about 8¢' in t,t); p.screenshot(path=SH+tag.strip()+'-hold.png')
         x.ev("mkRun({mode:'scene',character_id:'c9',title:'Second'},null).then(r=>window.R2=r===null);0"); p.wait_for_timeout(.4*1000); ok(tag+'second request ignored while open',x.ev('window.R2')==True)
         p.click('#payNo'); p.wait_for_timeout(.3*1000); ok(tag+'cancel sends nothing',not x.starts() and x.ev('window.R')=='null')
         x.ev("window.R=0;mkRun({mode:'scene',character_id:'c9',title:'Coffee shop',scene:'s'},()=>{}).then(r=>window.R=r);0"); p.wait_for_selector('#payGo'); p.click('#payGo'); p.wait_for_timeout(.1*1000); ok(tag+'double tap does not count as start',p.locator('.pay-ov').count()==1)

@@ -27,7 +27,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { isKid, isKidsShow, KID_FILM, KID_STYLE, KIDS_WHY, kidsOpen, kidUnsafe } from "../_shared/kids.ts";
 import { isNarrator } from "../_shared/docu.ts";
 import { faceLine, pickRefs, placeMatch, spotOf, unlabel, type Pick as Refs, type Shot } from "./places.ts";
-import { balance as walletBalance, clipKie, hold, holdFor, NOCREDITS, picKie, POOL_LOW, price as creditPrice, release, settings as creditSettings, settle as creditSettle, watchPool } from "../_shared/wallet.ts";
+import { balance as walletBalance, clipKie, hold, holdFor, holdHd, NOCREDITS, picKie, POOL_LOW, price as creditPrice, release, settings as creditSettings, settle as creditSettle, watchPool } from "../_shared/wallet.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
 const db = createClient(URL_, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
@@ -301,7 +301,7 @@ async function launch(key: string, uid: string, kind: Kind, slot: string, about:
   if (CS) {
     const vid = kind === "film", dur = Number((task.input as { duration?: number })?.duration) || 5;
     const est = vid ? clipKie(task.model === MOVE_VEO ? "veo" : "lite", dur) : picKie(task.model === GPT_EDIT || task.model === GPT_TEXT ? "gpt" : "budget");
-    const need = holdFor(CS, vid ? "video" : "picture", est);
+    const need = !vid && (task.model === GPT_EDIT || task.model === GPT_TEXT) ? holdHd(CS) : holdFor(CS, vid ? "video" : "picture", est);
     const what = kind === "film" ? `Scene clip · ${task.model === MOVE_VEO ? "Veo, with sound" : dur + " sec"}` : kind === "set" ? "Set picture" : kind === "pack" ? "Expression picture" : "Scene picture";
     const left = await hold(db, uid, row.id, need, what);
     if (left < 0) {

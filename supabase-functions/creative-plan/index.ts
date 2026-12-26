@@ -45,7 +45,8 @@ const stateText=(s:ShotState,max:number)=>{
   return hands+"; "+short(s.objects,Math.max(20,room))+"; "+progress;
 };
 // The writer gives the opening and how each shot ends. Every next shot starts where the last one ended, because we carry it over: it never has to copy it.
-function safeShots(plan:unknown,type:string,issues:string[]=[]){
+// soft: slips worth one more try, but better than no plan at all (a hand that ends up with another item across a cut).
+function safeShots(plan:unknown,type:string,issues:string[]=[],soft:string[]=[]){
   const p=plan&&typeof plan==="object"?plan as Record<string,unknown>:{}, value=p.shots;
   if(!Array.isArray(value)||value.length<3||value.length>6||(type==="lip"&&value.length!==5)){issues.push(type==="lip"?"exactly 5 shots are needed":"3 to 6 shots are needed");return null;}
   const opening=safeState(p.opening,"opening",issues), result:{seconds:number;camera:string;action:string;ending:string}[]=[];
@@ -60,7 +61,7 @@ function safeShots(plan:unknown,type:string,issues:string[]=[]){
     if(/\b(?:then|afterwards?|subsequently)\b/i.test(action))issues.push(at+": one movement only, no \"then\"");
     if(start&&end)for(const hand of ["left","right"] as const){
       const a=start[hand].toLowerCase(),b=end[hand].toLowerCase();
-      if(a!=="free"&&b!=="free"&&!a.startsWith("both:")&&!b.startsWith("both:")&&!sameItem(a,b))issues.push(at+": the "+hand+" hand starts with \""+a+"\" and ends with \""+b+"\". Give that change its own shot, or keep the same item and name");
+      if(a!=="free"&&b!=="free"&&!a.startsWith("both:")&&!b.startsWith("both:")&&!sameItem(a,b))soft.push(at+": the "+hand+" hand starts with \""+a+"\" and ends with \""+b+"\". Keep the same item in that hand, or use the other hand");
     }
     // Shot 1 says how things stand. Later shots are filmed from the last ending, so her page shows only the movement.
     if(end)result.push({seconds:x.seconds,camera,action:i===0&&opening?"Start: "+stateText(opening,150)+". Move: "+action:action,ending:stateText(end,180)});
@@ -140,7 +141,7 @@ Deno.serve(async(req)=>{
     const ask=director?JSON.stringify({idea:body.seed.trim(),type:body.type,sound:body.sound}):data;
     const t0=Date.now();
     if(claudeKey){
-      const messages:{role:string;content:string}[]=[{role:"user",content:ask}];
+      const messages:{role:string;content:string}[]=[{role:"user",content:ask}];let nearly:ReturnType<typeof safeShots>=null;
       // A plan that breaks a rule goes back once, with what was wrong. Two tries fit inside the page's 23 seconds.
       for(let turn=0;turn<(director?2:1);turn++){
         const left=20000-(Date.now()-t0);if(left<6000)break;
@@ -152,12 +153,14 @@ Deno.serve(async(req)=>{
         const text=(cj.content||[]).filter((b:{type:string})=>b.type==="text").map((b:{text:string})=>b.text).join("");
         let got;try{got=JSON.parse(text);}catch{got=null;}
         if(!director){const ideas=safeIdeas((got?.ideas||[]).map((x:Record<string,unknown>)=>({title:cut(x.title,80),description:cut(x.description,240),format:cut(x.format,60),direction:cut(x.direction,190)})));if(ideas)return out({ideas});console.log("creative-plan answer not usable ideas");break;}
-        const issues:string[]=[],shots=safeShots(got,body.type,issues);if(shots)return out({shots});
+        const issues:string[]=[],soft:string[]=[],shots=safeShots(got,body.type,issues,soft);if(shots&&!soft.length)return out({shots});
+        if(shots)nearly=shots;issues.push(...soft);
         // Which rule, never her idea or the plan's words.
         console.log("creative-plan answer not usable plan, try "+(turn+1)+": "+issues.map(x=>x.replace(/"[^"]*"/g,"…")).join(" | ").slice(0,600));
         if(!text)break;
-        messages.push({role:"assistant",content:text},{role:"user",content:"That plan can't be used yet. Fix only this and return the whole plan again: "+issues.join("; ")});
+        messages.push({role:"assistant",content:text},{role:"user",content:"That plan can't be used yet. Fix only this and return the whole plan again, still "+(body.type==="lip"?"exactly 5":"3 to 6")+" shots adding up to 15 seconds, without adding a shot: "+issues.join("; ")});
       }
+      if(nearly)return out({shots:nearly});
       if(!key||Date.now()-t0>14000)return out({error:"Planning unavailable"},503);
     }
     const response=await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent",{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":key},signal:AbortSignal.timeout(Math.max(6000,18000-(Date.now()-t0))),body:JSON.stringify({systemInstruction:{parts:[{text:director?directorInstructions+" Return ONLY a JSON object with opening and shots. Each shot has seconds, camera, action, end_state. opening and end_state have left, right, objects, progress.":instructions}]},contents:[{role:"user",parts:[{text:ask}]}],generationConfig:{responseMimeType:"application/json",maxOutputTokens:director?1700:900,temperature:director?0.6:0.9}})});

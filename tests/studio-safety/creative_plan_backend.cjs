@@ -38,7 +38,6 @@ async function run({auth=true,member=true,allowed=true,secret=true,claude=null,b
   const invalid={
     duplicate:change(p=>{p.opening.left=p.opening.right="bottle";}), twoItems:change(p=>{p.opening.left="cap and bottle";}),
     hidden:change(p=>{p.shots[1].action="Pour serum, then set the bottle down";}),
-    swap:change(p=>{p.opening.right="bottle";p.shots[0].end_state.right="cap";}),
     wrongTime:change(p=>{p.shots[0].seconds=8;}), longAction:change(p=>{p.shots[0].action="word ".repeat(40);}),
     noOpening:change(p=>{delete p.opening;}), oldShape:{shots:five.shots.map(x=>({seconds:x.seconds,camera:x.camera,action:x.action,ending:"Done"}))} };
   for(const [name,p] of Object.entries(invalid)){
@@ -53,6 +52,9 @@ async function run({auth=true,member=true,allowed=true,secret=true,claude=null,b
     renamed:change(p=>{p.opening.right="cream jar";p.shots[0].end_state.right="open cream jar";p.shots[1].end_state.right="free";}),
     oneShort:change(p=>{p.shots[4].seconds=2;}), twoOver:change(p=>{p.shots[4].seconds=6;}) };
   for(const [name,p] of Object.entries(ok)){const r=await asClaude(p);assert.equal(r.status,200,name);assert.equal(r.providerCalls,1);assert.equal(r.data.shots.reduce((n,x)=>n+x.seconds,0),15,name);assert(r.data.shots.every(x=>x.seconds>0&&x.action.length<=280&&x.ending.length<=180&&!/[,;:]\s*;/.test(x.ending)),name);}
+  // A hand that ends up holding something else gets one more try. If that is no better, she still gets her own plan, not the starter one.
+  const swap=change(p=>{p.opening.right="bottle";p.shots[0].end_state.right="cap";p.shots[1].end_state.right="free";});
+  let k=0;for(const [next,calls] of [[five,2],[swap,2],[{opening:five.opening,shots:[...five.shots,...five.shots]},2]]){k=0;const r=await run({body:{...body,type:"cooking"},secret:false,claude:{toJSON:()=>k++?next:swap}});assert.equal(r.status,200);assert.equal(r.providerCalls,calls);assert(r.sent[1].messages[2].content.includes("without adding a shot"));}
   // The second try can save it.
   let n=0;const second=await run({body,secret:false,claude:{toJSON:()=>n++?five:invalid.hidden}});assert.equal(second.status,200);assert.equal(second.providerCalls,2);
   const nobody=await run({body,claude:five,allowed:false});assert.equal(nobody.status,429);assert.equal(nobody.providerCalls,0);

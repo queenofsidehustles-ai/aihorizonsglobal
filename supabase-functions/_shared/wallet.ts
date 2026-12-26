@@ -11,7 +11,7 @@ export type Pack = { id: string; name: string; price_cents: number; credits: num
 // Only used for the price shown before a tap and for how much to hold; the member is charged the real cost.
 export const KIE_EST = {
   budget: 4,          // Nano Banana picture, about 2 cents
-  gpt: 10,            // Normal ChatGPT engine estimate (other studio flows unchanged)
+  gpt: 15,            // HD (ChatGPT engine) picture: 9 to 16.7 seen on Dec 2026 jobs. Quoted at 12 credits, and that quote is the most she pays (holdHd)
   productGpt: 15,     // Product Video high-quality edit: observed 11–15 Kie credits; quote the upper observed cost
   pro: 18,            // Nano Banana Pro, about 9 cents
   perSecond: 8.2,     // Seedance 2 Mini clip, silent or with sound, per second
@@ -37,6 +37,9 @@ export async function settings(db: DB): Promise<Settings | null> {
 export const price = (s: Settings, kind: Kind, kie: number) => Math.max(1, Math.ceil(kie * 0.5 * (kind === "video" ? s.video_markup : s.picture_markup) - 1e-9));
 // How much to hold: room for kie.ai charging more than usual. She's never charged more than this.
 export const holdFor = (s: Settings, kind: Kind, kie: number) => { const p = price(s, kind, kie); return kind === "video" ? p * 2 : Math.max(p * 2, p + 4); };
+
+// An HD picture varies a lot, so what she saw is the most she can be charged. A cheaper one still gives the rest back.
+export const holdHd = (s: Settings) => price(s, "picture", KIE_EST.gpt);
 
 // The estimated kie.ai cost of a picture engine or a clip.
 export const picKie = (q: unknown) => q === "pro" ? KIE_EST.pro : q === "gpt" ? KIE_EST.gpt : KIE_EST.budget;

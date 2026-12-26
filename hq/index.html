@@ -2738,14 +2738,14 @@ const SB_SORRY=()=>"This one didn't finish. "+(walPays()?"The credits for it com
 const SW_NOKEY="Writing here uses your kie.ai key. Add it, then tap again. Or use ChatGPT below.";
 const swPayWord=()=>walPays() ? "from your Dream Cast credits" : "on your kie.ai key";
 // What to say when the writer answers with an error. Out of credits opens the packs.
-function swSay(res){ if(res.error==="nocredits"){ try{ walNeed({ nocredits:true }); }catch(e){} return "You need at least "+SR_WRITE_HOLD+" Dream Cast credits available to start writing. Pick a pack, then tap again. Nothing was taken."; }
+function swSay(res, story){ if(res.error==="nocredits"){ try{ walNeed({ nocredits:true }); }catch(e){} return "You need at least "+(story?SR_STORY_HOLD:SR_WRITE_HOLD)+" Dream Cast credits available to start writing. Pick a pack, then tap again. Nothing was taken."; }
   return res.error==="nokey" ? SW_NOKEY : res.error==="off" ? "Writing here is paused. Use ChatGPT below." : (res.error||"That didn't work. Tap again."); }
 // Big button that writes right here. kind: "series" or "board".
 function swOpenGpt(c){ setTimeout(()=>{ const d=c.parentElement&&c.parentElement.querySelector("details.sr-card"); if(d) d.open=true; }, 50); }
 function swCard(kind, title, onDone){
   const c=el("div","sr-card hot"), q=el("div","sr-q",title), say=el("p","sr-hint",""); say.style.marginTop="6px";
   const b=srBtn(kind==="series"?"✨ Write my story":"✨ Plan my scenes", null); const r=el("div","sr-row"); r.style.marginTop="10px"; r.append(b);
-  c.append(q, Object.assign(el("p","sr-hint",kind==="series"?"Takes 2 to 5 minutes. No ChatGPT needed. It costs "+srStoryPrice()+" "+swPayWord()+"."+srWriteHoldNote():"We decide what happens in each scene: where, who talks and what they say. It takes 2 to 5 minutes, "+srScenePrice()+" "+swPayWord()+"."+srWriteHoldNote()+" You can leave the page while it works."),{style:"margin-top:4px"}), r, say);
+  c.append(q, Object.assign(el("p","sr-hint",kind==="series"?"Takes 2 to 5 minutes. No ChatGPT needed. It costs "+srStoryPrice()+" "+swPayWord()+"."+srWriteHoldNote(true):"We decide what happens in each scene: where, who talks and what they say. It takes 2 to 5 minutes, "+srScenePrice()+" "+swPayWord()+"."+srWriteHoldNote()+" You can leave the page while it works."),{style:"margin-top:4px"}), r, say);
   let samp=null; if(kind==="board" && sr.cur && srPlan(sr.cur).by==="studio"){ samp=el("input"); samp.type="checkbox"; samp.checked=true; samp.id="swSample"; const l=el("label","sr-check"); l.style.marginTop="10px"; l.append(samp, " Then make the first picture, so I can check the faces ("+ENG[srEngine(sr.cur)].cents+"¢)"); c.append(l); }
   b.disabled=true; swStatus().then(i=>{ if(!i.on){ c.hidden=true; return; } b.disabled=false; if(kind==="series" && sr.autoWrite){ sr.autoWrite=false; b.click(); } });
   b.onclick=async()=>{
@@ -2758,7 +2758,7 @@ function swCard(kind, title, onDone){
     if(res.ok || res.have){ say.textContent="Done ✓"; await onDone(); return; } // have: it was already storyboarded, so show that one
     b.disabled=false; srWatch();
     if(res.why||res.error==="nokey") swOpenGpt(c);
-    say.textContent = swSay(res);
+    say.textContent = swSay(res, kind==="series");
   };
   if(kind==="board" && sr.cur){ const g=sbBgGet()[sr.cur.id], epn=srEp().n; if(g && g.eps.includes(epn)){ b.disabled=true; swBgWait(sr.cur.id, epn, say, onDone, b); } }
   return c;
@@ -2888,7 +2888,7 @@ function srDrawDram(box){
 }
 async function drWrite(x, oops){ let res; try{ res=await swWrite(x.id); }catch(e){ res={ error:"The connection dropped. Your words are saved." }; }
   const { data }=await sb.from("story_series").select(SR_COLS).eq("id", x.id).maybeSingle(); drS.busy=""; sr.cur=data||x; sr.ep=1; sr.scenes=[]; await srLoad(); // look at what is really saved before saying anything
-  if(data&&data.status==="written"){ drS.err=""; if(sr.view==="dram") srDraw(); else toast("Your story is ready 🎬"); return; } oops((res&&res.error?swSay(res):"The story didn't finish.")+" Tap to try again."); }
+  if(data&&data.status==="written"){ drS.err=""; if(sr.view==="dram") srDraw(); else toast("Your story is ready 🎬"); return; } oops((res&&res.error?swSay(res,true):"The story didn't finish.")+" Tap to try again."); }
 // Faces first, then places. If one stops, nothing after it starts, and trying again never buys the same thing twice.
 async function drMake(x, p, go, say){ const mine=()=>sr.cur&&sr.cur.id===x.id&&sr.view==="dram", eng=drPic(x);
   if(p.todo.length){ await srWholeCast(x, go, say, true); const left=await srCastPlan(x); if(!left||left.todo.length){ drS.err=left?"I stopped at the faces. "+srAnd(left.todo.map(t=>t.m.name))+" still need"+(left.todo.length>1?"":"s")+" one. What's made is saved.":SR_CANTLOOK; if(mine()) srDraw(); return; } }
@@ -3000,7 +3000,7 @@ async function srChange(x, ask, say){
   try{ res=await swWrite(x.id); } finally { clearInterval(tick); swInfo=null; }
   // Look at what is really saved before saying anything: the answer can get lost on the way.
   const { data }=await sb.from("story_series").select(SR_COLS).eq("id", x.id).maybeSingle(), fresh=data||x, ok=!!data&&data.status==="written"; Object.assign(x, fresh); await srPutBack(x);
-  return ok ? "" : (res.error?swSay(res)+" ":"")+"Your story is not changed.";
+  return ok ? "" : (res.error?swSay(res,true)+" ":"")+"Your story is not changed.";
 }
 function srStoryEdit(x, card){
   if(card.querySelector(".sr-edit")) return; const f=el("div","sr-edit"); f.style.cssText="margin-top:12px;display:grid;gap:8px;padding:10px;border:2px dashed #e3b75a;border-radius:12px";
@@ -3128,17 +3128,17 @@ function srMakeBar(x, e){ const all=sr.scenes.length, pics=sr.scenes.filter(srPi
   add(pan?"Moving pictures":"Film",!all||pan?"":clips+" of "+all,all>0&&(vid||clips===all),sr.view==="film"&&!(clips===all&&all),pics?()=>srGo("film"):null); add("Put together","",vid,sr.view==="film"&&all>0&&clips===all&&!vid,vid?()=>srGo("watch"):null); return g; }
 // ---- What one episode costs, before anything is spent ----
 const SR_SCENES=len=>/under/i.test(len||"")?5:/3 to 10/i.test(len||"")?12:8;
-// Match WRITE_HOLD, STORY_PRICE and SCENE_PRICE in dreamcast. The hold is the maximum member charge.
-const SR_WRITE_HOLD=14;
-const srStoryPrice=()=>walPays()?"about 8 credits (up to "+SR_WRITE_HOLD+")":"about 8¢";
+// Match WRITE_HOLD, STORY_HOLD, STORY_PRICE and SCENE_PRICE in dreamcast. The hold is the maximum member charge.
+const SR_WRITE_HOLD=14, SR_STORY_HOLD=20;
+const srStoryPrice=()=>walPays()?"8 to "+SR_STORY_HOLD+" credits":"8 to "+SR_STORY_HOLD+"¢";
 const srScenePrice=()=>walPays()?"about 3 credits (up to "+SR_WRITE_HOLD+")":"about 3¢";
-const srWriteHoldNote=()=>walPays()? " You need "+SR_WRITE_HOLD+" credits available to start. Unused credits are returned.":"";
+const srWriteHoldNote=story=>walPays()? " You need "+(story?SR_STORY_HOLD:SR_WRITE_HOLD)+" credits available to start. Unused credits are returned.":"";
 function srPlan(x){ const p=(x?(x.choices||{}).plan:sr.ch.plan)||{}; return x ? { eng:srEngine(x), film:x.film_tool||"Film here", by:p.by||"studio" } : { eng:p.eng||"budget", film:p.film||"Film here", by:p.by||"studio" }; }
 function srCost(x){
   const ch=x?(x.choices||{}):sr.ch, p=srPlan(x), cr=walPays(), pr=wal.prices||{}, n=x&&sr.scenesOf===x.id+":"+sr.ep&&sr.scenes.length||SR_SCENES(ch.len), money=(a,b)=>{ const f=v=>cr?walFmt(v)+" credits":v<100?v+"¢":"$"+(v/100).toFixed(2); return b&&b>a?"about "+f(a)+", up to "+f(b):"about "+f(a); }, cell=(a,b)=>money(a,b).replace(/about /g,"").replace(/ credits, up to /," to ");
   const news=x&&x.status==="written" ? srCastTodo(x).length : Math.max(0,(srDocu(ch)?0:parseInt(ch.mains,10)||2)-(/my dream cast/i.test(ch.cast||"")?srMine().length:0))+(/^y/i.test(ch.support||"")&&!srDocu(ch)?2:0);
-  const pic=cr?Number(pr[p.eng])||(p.eng==="gpt"?8:3):ENG[p.eng].cents, face=cr?Number((pr.character||{})[p.eng])||(p.eng==="gpt"?20:10):ENG[p.eng].cents*2, gpt=p.by==="chatgpt", f=x?srFilmPrefs(x):{ engine:cr?"veo":"lite", secs:5 }, real=p.film==="Film here", fc=srFilmCents(f.engine,f.engine==="veo"?8:f.secs), mk=Number(pr.video_markup)||1.5, one=cr?Math.ceil(fc*mk-1e-9):fc, top=f.engine==="veo"?(cr?Math.ceil(30*mk-1e-9):30):one;
-  const story=x&&x.status==="written"?0:8, plan=3, storyMax=cr&&story?SR_WRITE_HOLD:story, planMax=cr?SR_WRITE_HOLD:plan, once=[], each=[], out=[]; let a=0, b=0, o=0, hiSetup=0;
+  const pic=cr?Number(pr[p.eng])||(p.eng==="gpt"?12:3):ENG[p.eng].cents, face=cr?Number((pr.character||{})[p.eng])||(p.eng==="gpt"?20:10):ENG[p.eng].cents*2, gpt=p.by==="chatgpt", f=x?srFilmPrefs(x):{ engine:cr?"veo":"lite", secs:5 }, real=p.film==="Film here", fc=srFilmCents(f.engine,f.engine==="veo"?8:f.secs), mk=Number(pr.video_markup)||1.5, one=cr?Math.ceil(fc*mk-1e-9):fc, top=f.engine==="veo"?(cr?Math.ceil(30*mk-1e-9):30):one;
+  const story=x&&x.status==="written"?0:8, plan=3, storyMax=story?SR_STORY_HOLD:0, planMax=cr?SR_WRITE_HOLD:plan, once=[], each=[], out=[]; let a=0, b=0, o=0, hiSetup=0;
   if(!x||x.status!=="written"){ once.push(["Writing the story, all episodes",cell(story,storyMax)]); o+=story; hiSetup+=storyMax; }
   if(news){ once.push([news+" new character"+(news>1?"s":"")+" (yours cost nothing here)",cell(news*face)]); o+=news*face; hiSetup+=news*face; }
   each.push(["Planning "+n+" scenes",cell(plan,planMax)]); a+=plan; b+=planMax;
@@ -3246,7 +3246,7 @@ function srEpState(x, n, sc, jobs){
 const srCastState=t=>t.sheet?"⏳ Sheet being made":t.work?"⏳ Picture being made":t.have?"🖼 Picture ready. One step left: keep "+(srIsMan(t.m)?"him":"her"):t.ch?"✎ Started, no picture yet":"Not built yet";
 function srCastTodo(x){ return (x.cast_list||[]).filter(m=>{ const h=(sr.chars||[]).find(c=>c.name.toLowerCase()===String(m.name).toLowerCase()); return !h || h.status==="draft"; }); }
 // Picture engine: picked when she builds a character, then Story Room scenes start on the same one. She can switch any time.
-const ENG = { budget:{ icon:"💰", name:"Standard", cents:2, line:"Google Nano Banana engine. Cheapest. Faces can change a little from picture to picture." }, gpt:{ icon:"✨", name:"HD (ChatGPT engine)", cents:5, line:"Same picture engine as ChatGPT. Closest match to the same face." } };
+const ENG = { budget:{ icon:"💰", name:"Standard", cents:2, line:"Google Nano Banana engine. Cheapest. Faces can change a little from picture to picture." }, gpt:{ icon:"✨", name:"HD (ChatGPT engine)", cents:8, line:"Same picture engine as ChatGPT. Closest match to the same face." } };
 const engMoney = c => c<100 ? "about "+c+"¢" : "about $"+(c/100).toFixed(2);
 function engPick(cur, count, unit, onPick, price){
   const g=el("div","mv-choice"); g.setAttribute("role","group"); g.setAttribute("aria-label","Picture engine");
@@ -3543,7 +3543,7 @@ function srMakeHereBtn(x, epn, s, url){
   b.onclick=async()=>{ if(!url && srFaceStop(x,[s])) return; if(!kieKeyGet()){ mkNoKey(); return; } b.disabled=true; if(!await payHold({ who:srWho(s), what:(url?"Make scene "+s.n+"'s picture again":"Make scene "+s.n+"'s picture")+" · episode "+epn, cents:ENG[srEngine(x)].cents })){ b.disabled=false; return; } const ok=await srMakeScene(x, epn, s, t=>{ say.textContent=t; }); b.disabled=false; if(ok){ toast("Scene "+s.n+" picture is on its card ✓"); await srLoadScenes(); const y=window.scrollY; srDraw(); window.scrollTo(0,y); } };
   w.append(b, say); return w;
 }
-async function srMakeAll(x, e, todo, all){ if(srFaceStop(x,todo)) return false; if(!kieKeyGet()){ mkNoKey(); return false; } if(!await payHold({ bulk:true, who:x.title, what:"Make "+todo.length+" scene picture"+(todo.length>1?"s":"")+" for episode "+e.n, cents:(ENG[srEngine(x)].cents+.5)*todo.length, note:"This includes the automatic check of each picture (less than 1¢ each)." })) return false; const run=srRunStart("Making your scene pictures…"); if(!run) return false; srFaceYes(x,e.n,[...new Set(sr.scenes.filter(srPicUrl).flatMap(q=>srInScene(x,q)))]); all.disabled=true; let made=0; const eng=srEngine(x), cks=[]; try{ for(const s of todo){ if(run.stop) break; all.textContent="Making scene "+s.n+"…"; run.say("Making scene "+s.n+" · "+made+" of "+todo.length+" done"); const ok=await srMakeScene(x, e.n, s, null, eng, cks); if(!ok) break; made++; } if(cks.length){ run.say("Checking the last pictures…"); await Promise.all(cks); } } finally { run.end(); } if(run.stop) toast("Stopped ✓ "+made+" of "+todo.length+" made"); else { const off=todo.filter(s=>{ const r=pcSeen[pcKey(x, e.n, s.n)]; return r && r.ok && !r.good; }).map(s=>s.n); if(off.length) toast("Take a look at scene"+(off.length>1?"s ":" ")+off.join(", ")); } all.disabled=false; all.textContent="✨ Make the rest here"; await srLoadScenes(); const y=window.scrollY; srDraw(); window.scrollTo(0,y); }
+async function srMakeAll(x, e, todo, all){ if(srFaceStop(x,todo)) return false; if(!kieKeyGet()){ mkNoKey(); return false; } if(!await payHold({ bulk:true, who:x.title, what:"Make "+todo.length+" scene picture"+(todo.length>1?"s":"")+" for episode "+e.n, cents:(ENG[srEngine(x)].cents+(walPays()?0:.5))*todo.length, note:walPays()?"The automatic check of each picture is included.":"This includes the automatic check of each picture (less than 1¢ each)." })) return false; const run=srRunStart("Making your scene pictures…"); if(!run) return false; srFaceYes(x,e.n,[...new Set(sr.scenes.filter(srPicUrl).flatMap(q=>srInScene(x,q)))]); all.disabled=true; let made=0; const eng=srEngine(x), cks=[]; try{ for(const s of todo){ if(run.stop) break; all.textContent="Making scene "+s.n+"…"; run.say("Making scene "+s.n+" · "+made+" of "+todo.length+" done"); const ok=await srMakeScene(x, e.n, s, null, eng, cks); if(!ok) break; made++; } if(cks.length){ run.say("Checking the last pictures…"); await Promise.all(cks); } } finally { run.end(); } if(run.stop) toast("Stopped ✓ "+made+" of "+todo.length+" made"); else { const off=todo.filter(s=>{ const r=pcSeen[pcKey(x, e.n, s.n)]; return r && r.ok && !r.good; }).map(s=>s.n); if(off.length) toast("Take a look at scene"+(off.length>1?"s ":" ")+off.join(", ")); } all.disabled=false; all.textContent="✨ Make the rest here"; await srLoadScenes(); const y=window.scrollY; srDraw(); window.scrollTo(0,y); }
 const GPT_TIP="Attach the character sheets once at the start of the chat (type @ and the name). Clothes changed? Add: same outfit as her sheet. A picture showed in ChatGPT but not here? Say: @Dream Save that picture to scene 3 (use the right number), then tap I'm back. Check now.";
 // ---- Fix the storyboard before paying for pictures ----
 const srSwap = (t, a, b) => (t && a && b && a!==b && t.includes(a)) ? t.split(a).join(b) : t;
@@ -3979,7 +3979,7 @@ function keysOpen(onDone, only, purpose){
         const inp=el("input"); inp.type="password"; inp.placeholder="Paste your key here"; inp.autocomplete="off"; const sv=el("button","btn","Save"); sv.type="button"; sv.style.marginTop="6px";
         sv.onclick=()=>{ const v=inp.value.trim(); if(v.length<20){ toast("That looks too short. Copy the whole key."); return; } set(v); toast("Key saved ✓"); draw(); }; k.append(inp, sv); }
       box.append(k); };
-    if(only!=="voice") card("🎨 Picture and video key (kie.ai)", "Runs everything the studio makes for you: pictures and character sheets (about 2¢ to 5¢ each), clips, and story writing, reading your photos and full help answers (about 1¢ or less). You add credits on kie.ai and pay kie.ai directly, never us.", ["", "On the left side, tap Billing. Add $5. That makes a lot of pictures.", "Tap the button below: Open my kie.ai key page. Tap the blue Create New Key button.", "Name it Dream Cast. Under Expiration, tap Never.", "Under IP Access, tap Allow any IP. (The studio needs this, or your key won't work.)", "Tick the pink box: I understand the risk. Then tap Create.", "Tap Copy next to your new key. kie.ai only shows it once, so paste it in your Notes app too.", "Come back here. Paste it in the box below and tap Save. Wait for: Key works ✓"], ["kie.ai","https://kie.ai"], kieOwnKey, v=>{ keySet(KIE_KEY,v); if(v) mkCheckKey(); keysState(); }, ["🔑 Open my kie.ai key page","https://kie.ai/api-key"]);
+    if(only!=="voice") card("🎨 Picture and video key (kie.ai)", "Runs everything the studio makes for you: pictures and character sheets (about 2¢ to 8¢ each), clips, and story writing, reading your photos and full help answers (about 1¢ or less). You add credits on kie.ai and pay kie.ai directly, never us.", ["", "On the left side, tap Billing. Add $5. That makes a lot of pictures.", "Tap the button below: Open my kie.ai key page. Tap the blue Create New Key button.", "Name it Dream Cast. Under Expiration, tap Never.", "Under IP Access, tap Allow any IP. (The studio needs this, or your key won't work.)", "Tick the pink box: I understand the risk. Then tap Create.", "Tap Copy next to your new key. kie.ai only shows it once, so paste it in your Notes app too.", "Come back here. Paste it in the box below and tap Save. Wait for: Key works ✓"], ["kie.ai","https://kie.ai"], kieOwnKey, v=>{ keySet(KIE_KEY,v); if(v) mkCheckKey(); keysState(); }, ["🔑 Open my kie.ai key page","https://kie.ai/api-key"]);
     if(only!=="kie") card("🎙 Voice key (Google, free)", "Gives your characters their voices.", ["", "Tap Create API key (top right). Name it Dream Cast voice. Leave the project as it is and tap Create key.", "Tap the copy button next to your new key.", "Paste it below and tap Save. It's saved on this device only: on a new phone or browser, paste it again."], ["Google AI Studio","https://aistudio.google.com/apikey"], vcKeyGet, v=>{ vcKeySet(v); keysState(); });
     const done=el("button","btn","Done"); done.type="button"; done.style.marginTop="10px"; done.onclick=close; box.append(done); };
   draw();
@@ -8320,7 +8320,7 @@ function mcFilter(box){ const q=mcQ.trim().toLowerCase(); let n=0;
 function drawWays(){
   document.querySelectorAll("[data-ways]").forEach(w=>{
     w.innerHTML = `<h2>3 ways to make your picture</h2><div class="ways-g">
-      <div class="top1"><b>✨ Make it here</b><div class="amt">About 5¢ · one tap</div><p>Same picture engine as ChatGPT. We send her close-up, her sheet and the scene for you, so there's nothing to upload.</p></div>
+      <div class="top1"><b>✨ Make it here</b><div class="amt">About 8¢ · one tap</div><p>Same picture engine as ChatGPT. We send her close-up, her sheet and the scene for you, so there's nothing to upload.</p></div>
       <div><b>💰 Budget version</b><div class="amt">About 2¢ · one tap</div><p>Uses Google's Nano Banana engine. Nothing to upload. Good for trying ideas before you pick a favorite.</p></div>
       <div><b>💬 Make it in ChatGPT</b><div class="amt">No extra charge · more steps</div><p>Uses your own ChatGPT account and its picture limits. You upload her close-up and sheet, then ask for the scene. Her face may need a fix or two.</p><a href="#scenes" data-gptway>Show me the steps →</a></div>
     </div><p class="tiny" style="margin:10px 0 0"><b>Want it to move after?</b> Open the picture in My creations and tap 🎬 Make it move. You can make the clip right there or with Google Flow.</p><p class="tiny" style="margin:6px 0 0">The 5¢ and 2¢ prices are paid to kie.ai with your own key, never to us. Prices can change a little.</p>`; });
@@ -8330,7 +8330,7 @@ document.addEventListener("click", e=>{ if(!e.target.closest("[data-gptway]")) r
 function sceneCard(s){
   const c = el("div","card"); c.append(el("div","tag",s[0]), el("h4",null,s[1]), el("p",null,s[2]));
   const start = s[0]==="Start here";
-  if(!start){ const mk = el("button","btn","✨ Make it here "); mk.type="button"; mk.append(el("small","cost","Same engine as ChatGPT · about 5¢")); mk.onclick=()=>mkScene(s, c, mk, "gpt"); c.append(mk);
+  if(!start){ const mk = el("button","btn","✨ Make it here "); mk.type="button"; mk.append(el("small","cost","Same engine as ChatGPT · about 8¢")); mk.onclick=()=>mkScene(s, c, mk, "gpt"); c.append(mk);
     const bud = el("button","btn ghost","💰 Budget version "); bud.type="button"; bud.append(el("small","cost","Google Nano Banana · about 2¢")); bud.style.marginTop="8px"; bud.onclick=()=>mkScene(s, c, bud); c.append(bud); }
   const more = el("details","sc-more"); more.append(el("summary","tiny",start?"Copy the words":"More options")); c.append(more);
   const box = el("div","sc-more-b"); more.append(box);
@@ -10251,7 +10251,7 @@ function picsOutfit(box){
 }
 function picOwnOpen(){ return picsOwn==="outfit" && (curPane==="scenes"||curPane==="drops") && !(document.activeElement && document.activeElement.id==="picsFitWhere"); }
 function picsBtns(card, get){ const b=(t,s,q,gh)=>{ const z=el("button","btn"+(gh?" ghost":""),t+" "); z.type="button"; z.append(el("small","cost",s)); z.onclick=()=>{ const x=get(); if(x) mkScene(x,card,z,q); }; card.append(z); };
-  b("✨ Make it here","Same engine as ChatGPT · about 5¢","gpt"); b("💰 Budget version","Google Nano Banana · about 2¢","",1); }
+  b("✨ Make it here","Same engine as ChatGPT · about 8¢","gpt"); b("💰 Budget version","Google Nano Banana · about 2¢","",1); }
 // The new picture pops up big with what to do next. If she has left Make pictures, the green bar tells her instead.
 function picReady(r, c){
   if(!r || !r.url || !c || (curPane!=="drops" && curPane!=="scenes")) return; const bar=$("mkOkBar"); if(bar) bar.remove();

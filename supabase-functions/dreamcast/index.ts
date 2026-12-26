@@ -1513,7 +1513,7 @@ async function studioWrite(req: Request): Promise<Response> {
   const spec = TOOLS.find((t) => t.name === "save_series")!;
   const { data: show } = await db.from("story_series").select("choices").eq("id", sid).eq("user_id", uid).maybeSingle();
   const kids = isKidsShow(show?.choices), docu = !kids && isDocu(show?.choices), funny = !kids && !docu && isFunny(show?.choices);
-  const t0 = Date.now(), job = pay ? await payHold(pay, "Write series") : null;
+  const t0 = Date.now(), job = pay ? await payHold(pay, "Write series", STORY_HOLD) : null;
   if (job && !job.ok) return json({ error: job.error, why: job.why, left });
   const r = await askKie(a.key, { prompt: (kids ? KIDS_WRITER : docu ? DOCU_WRITER : WRITER) + "\n\n" + brief + "\n\nWrite the series now and save it with the tool.",
     tool: { name: spec.name, description: spec.description, parameters: kids ? kidsForm(spec.inputSchema) : docu ? docuForm(spec.inputSchema) : storyReviewForm(gripForm(spec.inputSchema, funny)) }, ms: LONG ? 370000 : 138000, each: LONG ? 310000 : 100000, effort: "medium", max: 24000, models: [STORY_WRITER, "gpt-6-1-terra"] });
@@ -1538,7 +1538,7 @@ async function studioWrite(req: Request): Promise<Response> {
   // deno-lint-ignore no-explicit-any
   const rt = (globalThis as any).EdgeRuntime;
   if (LONG && UUID.test(sid) && rt && typeof rt.waitUntil === "function") {
-    if (pay && await creditBalance(db, uid) < WRITE_HOLD) return json({ error: "nocredits", why: "nocredits", left });
+    if (pay && await creditBalance(db, uid) < STORY_HOLD) return json({ error: "nocredits", why: "nocredits", left });
     rt.waitUntil(run().catch((e) => console.log("bg series", e))); return json({ ok: true, started: true, series_id: sid, left });
   }
   return run();
@@ -1547,13 +1547,13 @@ async function studioWrite(req: Request): Promise<Response> {
 type BoardResult = { ok?: boolean; error?: string; why?: string; have?: number };
 // deno-lint-ignore no-explicit-any
 type Pay = { uid: string; s: any } | null;
-const WRITE_HOLD = 14; // credits (cents) held for one write; what isn't used goes back
+const WRITE_HOLD = 14, STORY_HOLD = 20; // credits (cents) held for one storyboard, and for a whole story; what isn't used goes back
 // Who writes, and what it costs. The story is written once for the whole series, so it gets the strongest writer.
 const STORY_WRITER = "claude-opus-5-6", SCENE_WRITER = "claude-sonnet-5-6", STORY_PRICE = 8, SCENE_PRICE = 3;
 // The set price, or kie.ai's own cost when a long series really cost more. The backup writer is cheaper, so it charges the old way (null).
 const writeCharge = (model: string, kie: number | null, set: number): number | null => model.startsWith("claude-") ? Math.max(set, Math.ceil((kie ?? 0) * 0.5 - 1e-9)) : kie == null ? 2 : null;
-async function payHold(pay: NonNullable<Pay>, what: string): Promise<{ ok: true; id: string } | { ok: false; error: string; why: string }> {
-  const id = crypto.randomUUID(), b = await creditHold(db, pay.uid, id, WRITE_HOLD, what);
+async function payHold(pay: NonNullable<Pay>, what: string, most = WRITE_HOLD): Promise<{ ok: true; id: string } | { ok: false; error: string; why: string }> {
+  const id = crypto.randomUUID(), b = await creditHold(db, pay.uid, id, most, what);
   if (b === -1) return { ok: false, error: "nocredits", why: "nocredits" };
   if (b < 0) return { ok: false, error: "Couldn't use your credits just now. Nothing was taken. Tap again in a minute.", why: "down" };
   return { ok: true, id };

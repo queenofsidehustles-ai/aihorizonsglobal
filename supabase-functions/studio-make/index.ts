@@ -32,7 +32,7 @@ import { AGENT_PRICE_DEFAULT, check as agentCheck, plan as agentPlan, productChe
 import { cleanShots, FACE_ASK, faceBox, outfitPrompt, READY_CAT, READY_EXTEND_KIE, READY_MODEL, READY_VEO, readyClipPrompt, readyExtendPrompt, readyPrompt, shootPrompt } from "./ready.ts";
 import { dayStart, LIMITS, mayGo, pocket, PRICE } from "./pocket.ts";
 import { finishWords, readFinish, wantsOriginal } from "../_shared/styling.ts";
-import { balance as walletBalance, readyPrice, charEngine, charPrices, clipKie, packBack, packUse, hold, holdFor, KIE_EST, NOCREDITS, picKie, POOL_LOW, price as creditPrice, prices as creditPrices, productPrice, release, settings as creditSettings, settle, watchPool } from "../_shared/wallet.ts";
+import { balance as walletBalance, readyPrice, charEngine, charPrices, clipKie, packBack, packUse, hold, holdFor, holdHd, KIE_EST, NOCREDITS, picKie, POOL_LOW, price as creditPrice, prices as creditPrices, productPrice, release, settings as creditSettings, settle, watchPool } from "../_shared/wallet.ts";
 import { isKid, kidChange, kidMove, kidProblem, KIDS_WHY, kidScene, kidSheet, kidsOpen, kidTryOn } from "../_shared/kids.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
@@ -1312,7 +1312,7 @@ ${JSON.stringify(PICKS)}`}`;
     if (payCredits && CS && !runId) {
       const est = mode === "ready" ? KIE_EST.ready : model === MOVE_VEO ? KIE_EST.veo : model === MOVE_LITE ? clipKie("lite", Number((input as { duration?: number })?.duration) || 5)
         : model === PRO_MODEL ? picKie("pro") : model === GPT_MODEL || model === GPT_TEXT ? (pvJob ? KIE_EST.productGpt : picKie("gpt")) : picKie("budget");
-      let need = holdFor(CS, kindOf, est);
+      let need = !pvJob && (model === GPT_MODEL || model === GPT_TEXT) ? holdHd(CS) : holdFor(CS, kindOf, est);
       job.id = once || crypto.randomUUID(); job.paid_with = "credits";
       let what = mode === "move" ? `Clip · ${model === MOVE_VEO ? "Veo, with sound" : `${Number((input as { duration?: number })?.duration) || 5} sec`}` : mode === "ready" ? "Tap & Go video" : mode === "sheet" ? "Character sheet" : "Picture";
       // Making a character: one price covers the first picture, the free redo(s) and the sheet.

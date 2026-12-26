@@ -4,7 +4,7 @@ class M(P):
     def rt(s,r):
         if '/functions/v1/studio-make' in r.request.url:
             b=json.loads(r.request.post_data or '{}')
-            if b.get('action')=='wallet': return r.fulfill(json=dict(ok=True,on=True,balance=200,packs=[],history=[],own_key_ok=False,prices=dict(budget=3,gpt=8,pro=14,veo=23,ready=93,per_second={},character=dict(budget=10,gpt=20,pro=35),picture_markup=1.5,video_markup=1.5)))
+            if b.get('action')=='wallet': return r.fulfill(json=dict(ok=True,on=True,balance=200,packs=[],history=[],own_key_ok=False,prices=dict(budget=3,gpt=12,pro=14,veo=23,ready=93,per_second={},character=dict(budget=10,gpt=20,pro=35),picture_markup=1.5,video_markup=1.5)))
         return super().rt(r)
 def lock(p): p.locator('.pay-box button',has_text='Lock').first.click(); p.wait_for_timeout(9000)
 with sync_playwright() as pw:
