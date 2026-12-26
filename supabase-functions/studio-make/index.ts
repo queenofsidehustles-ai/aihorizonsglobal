@@ -148,6 +148,8 @@ async function kie(key: string, path: string, body?: unknown): Promise<{ code: n
 }
 const UNSURE = "The connection dropped while this was starting, so we can't tell if kie.ai began it. Look at your kie.ai log before you make it again.";
 const UNSURE_CREDITS = "The connection dropped while this was starting. Your credits for it came back, so you can make it again.";
+// A lost start response is not proof that a hold was returned. Reserve the refund wording for a verified failed job.
+const CREDIT_START_PENDING = "We couldn’t confirm whether this started. Your credits may still be reserved. Check your progress or refresh your credits in a few minutes before trying again.";
 async function charged(job: string): Promise<number | null> {
   const { data } = await db.from("credit_ledger").select("kind,credits").eq("job_id", job);
   if (!data?.length) return null;
@@ -1351,7 +1353,7 @@ ${JSON.stringify(PICKS)}`}`;
     if (trial) await db.from("free_pictures").update({ job_id: row.id }).eq("id", claim);
     const r = await kie(key, "/jobs/createTask", { model, input });
     if (r.code !== 200 || !r.data?.taskId) { console.log("createTask failed", trial ? "FREE" : "", model, r.code, r.msg, r.sure ? "" : "(no clear answer)");
-      if (!r.sure || r.code === 200) return out({ error: payCredits ? UNSURE_CREDITS : UNSURE, unsure:true,job_id:row.id });
+      if (!r.sure || r.code === 200) return out({ error: payCredits ? CREDIT_START_PENDING : UNSURE, unsure:true,job_id:row.id });
       const why=kieWhy(r.code,r.msg).replace(/ Add credits on kie\.ai, then tap again\./,"");
       if (payCredits) {
         // Keep the failed record; its return marker makes repeated checks safe.
@@ -1368,7 +1370,7 @@ ${JSON.stringify(PICKS)}`}`;
       return out({ error: kieWhy(r.code, r.msg), detail: `kie.ai said: ${r.code} ${r.msg}`.slice(0, 200) }); }
     const keep = () => db.from("make_jobs").update({ task_id: String(r.data.taskId), updated_at: new Date().toISOString() }).eq("id", row!.id).eq("status","working").select("id");
     let kept = await keep(); if (kept.error) kept = await keep();
-    if (kept.error || !kept.data?.length) { console.log("task not saved",row.id,r.data.taskId,kept.error?.message); return out({error:payCredits?UNSURE_CREDITS:UNSURE,unsure:true,job_id:row.id}); }
+    if (kept.error || !kept.data?.length) { console.log("task not saved",row.id,r.data.taskId,kept.error?.message); return out({error:payCredits?CREDIT_START_PENDING:UNSURE,unsure:true,job_id:row.id}); }
     // Remember the engine she built this character with, so Story Room scenes start on the same one.
     if ((mode === "try_on" || mode === "sheet") && a.from_face !== true && (a.quality === "gpt" || a.quality === "budget")) await db.from("characters").update({ engine: a.quality }).eq("id", c.id).eq("user_id", uid);
     if (trial) return out({ ok: true, job_id: row.id, trial: true, free_left: await freeLeft() });
