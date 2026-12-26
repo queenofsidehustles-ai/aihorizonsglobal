@@ -98,3 +98,12 @@ Code `e6fd98a` on `claude/character-fix`, also on the test site branch `claude/d
 - Monica said yes to scene 5. Saved. The check passes Malik (92) and June (92).
 - Filming stop, live: the page keeps the yes off until June and Malik are ticked; the server refuses a film request without their names and charges nothing.
 - NOT FILMED: the price window said "about 23, sometimes up to 45" and "about 17 left after", then the server refused with 40 credits, because it sets aside the full 45 first. Nothing was made or charged, balance 40. A member with 23 to 44 credits hits the same wall: the window must say 45 are needed to start.
+
+### Scene 3 filmed (test site)
+- 100 test credits added (ledger note says test only, approved by Monica). Clip 23 credits, 140 to 117. Clip `e1-s3-492e3561…`.
+- **Malik: holds** in the nine frames looked at, 0 to 7.9 seconds: gray, hair length, face, age. The checker matches him in both of its frames.
+- **June: FAILED.** The picture shows her from behind. From about 2 to 5 seconds she turns and has a different face (older, darker, curly hair). The film prompt told her not to turn. The checker flagged her, after the money was spent.
+- Cause: anybody seen from behind in a talking picture can be given an invented face. The filming stop does not say so; it only asks "is this June?".
+- Idea, not built: when somebody's back is to us, say so before the price and offer a closer shot without them. Free trial on scene 3: a crop at x335 y95 581x1033 leaves Malik alone. Not saved.
+- Price window fixed (`4d5eba9`): says how many credits must be free (one clip 46, five clips 184) before her yes. face_review 74/74, and seen live.
+- Not checked: the words and voice by ear.
