@@ -601,7 +601,7 @@ Deno.serve(async (req) => {
     if (!UUID.test(sid) || !epn || !n) return out({ error: "Pick a scene first." }, 400);
     const { data: sc } = await db.from("story_scenes").select("id").eq("series_id", sid).eq("user_id", uid).eq("episode", epn).eq("n", n).maybeSingle();
     if (!sc) return out({ error: "I couldn't find that scene." }, 404);
-    const path = `${uid}/${sid}/e${epn}-s${n}`;
+    const path = `${uid}/s/${crypto.randomUUID()}`; // a new, short name each time (see studio-story)
     const up = await db.storage.from("scene-pictures").upload(path, buf, { upsert: true, contentType: type, cacheControl: "0" });
     if (up.error) return out({ error: "Couldn't save your picture. Tap again." });
     const { error } = await db.from("story_scenes").update({ picture_path: path, updated_at: new Date().toISOString() }).eq("id", sc.id).eq("user_id", uid);

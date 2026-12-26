@@ -21,6 +21,7 @@ Needs Python, Playwright and Chrome at /usr/bin/google-chrome. Set SITE to test 
     node trim_short.cjs      # short lines: the quiet is cut, words never are
     node story_faces.cjs     # who must show a face first, and when a lookalike is refused
     python3 story_face_step.py # the face step before any picture: cut from the sheet, a sharp new one, her yes (desktop and phone)
+    python3 place_first.py # a place the story goes back to is made first and is in the price; side views on the cast page (desktop and phone)
     python3 face_review.py # every scene picture is looked at before a clip is paid for, and three approved angles (desktop and phone)
     python3 docu.py       # Story Room Documentary: facts box, locked choices, no supporting characters, facts saved in full (desktop and phone)
     python3 guide.py      # the four-step guide: opens only when she asks (Home or Classroom), the tour never opens by itself, 4 steps to the finish, free pictures and keys, bar, failures, two members (desktop and phone)

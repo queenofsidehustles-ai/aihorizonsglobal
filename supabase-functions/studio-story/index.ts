@@ -444,7 +444,7 @@ Deno.serve(async (req) => {
     if (!UUID.test(cid) || !p || a.approved !== true) return out({ error: "Choose and approve the three-angle picture first." }, 400);
     const { data: ch } = await db.from("characters").select("id,lock,face_path,pack,updated_at").eq("id", cid).eq("user_id", uid).maybeSingle();
     if (!ch || isKid(ch.lock) || !clearFace(ch.face_path) || a.face_path !== ch.face_path) return out({ error: "The saved face has changed. Open it again before approving angles." });
-    const to = ch.face_path + "-angles-" + crypto.randomUUID(), B = db.storage.from("scene-pictures");
+    const to = ch.face_path + "-angles-" + crypto.randomUUID().slice(0, 8), B = db.storage.from("scene-pictures");
     if ((await B.upload(to, p.buf, { upsert: false, contentType: p.type })).error) return out({ error: "Couldn't save the angles. Tap again." });
     const { data: saved, error } = await db.from("characters").update({ pack: { ...(ch.pack || {}), facehold_board: to }, updated_at: now() }).eq("id", cid).eq("user_id", uid).eq("face_path", ch.face_path).eq("updated_at", ch.updated_at).select("id").maybeSingle();
     if (error || !saved) { await B.remove([to]); return out({ error: "The saved character changed. Open it again." }); }

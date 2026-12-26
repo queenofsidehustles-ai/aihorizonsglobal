@@ -8,7 +8,7 @@ import { isKid, isKidsShow, kidLook, KIDS_WHY, KIDS_WRITER, kidsOpen, kidUnsafe 
 import { COMEDY_CHECK, COMEDY_EDITOR, COMEDY_EPISODES, COMEDY_SCENES, HOOK_COMEDY, isFunny, editForm, gripForm, storyReviewForm, storyReviewPassed, sceneReviewForm, sceneReviewPassed, sceneReviewIssues, storySceneCount, storyClarity, HOOK_CHECK, HOOK_DOCU, HOOK_EDITOR, HOOK_EPISODES, HOOK_FLOW, HOOK_KIDS, HOOK_LEAN, HOOK_SCENES, HOOK_STORY, HOOK_TOLD, HOOK_TOLD_SCENES, STORY_MAX, toldEpisodes, toldInFull } from "../_shared/hooks.ts";
 import { talkIssues } from "../_shared/talk.ts";
 import { ageIssues, saysTie, TIES_FIELD, fitLine, missingStars, PLAN_READER, planView, PROOF, PROOF_FORM, proofIssues, readTies, stiffIssue, STRANGER, STRANGER_FORM, strangerIssues, strangerView, type Scene } from "../_shared/ties.ts";
-import { names as andNames, noCloseUp } from "../_shared/faces.ts";
+import { angleBoard, clearFace, HOLD_LOOK, names as andNames, noCloseUp } from "../_shared/faces.ts";
 import { DOCU_BOARD, DOCU_FACTS_MAX, DOCU_WRITER, docuForm, docuSeriesRules, isDocu } from "../_shared/docu.ts";
 import { decode as decodePng } from "npm:fast-png@6.2.0";
 import jpeg from "npm:jpeg-js@0.4.4";
@@ -122,7 +122,7 @@ const FIXES: [string, string][] = [
   ["Two of her", "Show only ONE of her. My reference is a character sheet of the same person from several angles, not several people."],
 ];
 
-type Char = { id: string; name: string; lock: string; status?: string; start_prompt?: string | null; sheet_path?: string | null; face_path?: string | null; voice?: { direction?: string } | null; bio?: string | null };
+type Char = { id: string; name: string; lock: string; status?: string; start_prompt?: string | null; sheet_path?: string | null; face_path?: string | null; pack?: Record<string, string> | null; voice?: { direction?: string } | null; bio?: string | null };
 // A saved voice as words a video app can follow (Flow and others make their own voices; this keeps the accent and tone the same).
 function voiceWords(c?: Char | null): string { const d = String(c?.voice?.direction || "").replace(/^Say this (in the voice of|as) /i, "").replace(/\s+/g, " ").trim(); return d.slice(0, 300); }
 const R = { readOnlyHint: true, destructiveHint: false, openWorldHint: false };
@@ -328,7 +328,8 @@ async function scenes() {
 // Her characters, with the biography when the database has that column (Dec 20).
 async function charRows(uid: string): Promise<Char[] | null> {
   const cols = "id,name,lock,status,start_prompt,sheet_path,face_path,voice";
-  let r = await db.from("characters").select(cols + ",bio").eq("user_id", uid).order("created_at");
+  let r = await db.from("characters").select(cols + ",bio,pack").eq("user_id", uid).order("created_at");
+  if (r.error) r = await db.from("characters").select(cols + ",bio").eq("user_id", uid).order("created_at");
   if (r.error) r = await db.from("characters").select(cols).eq("user_id", uid).order("created_at");
   return (r.data || null) as Char[] | null;
 }
@@ -400,7 +401,7 @@ function sceneCast<T extends { name: string }>(cast: T[], sc: { picture_prompt?:
 const CLOTHES_RULE = "CLOTHES: the sheets and the descriptions decide the face, hair and body. The scene decides the clothes: if it names an outfit, uniform or hat, draw exactly that and ignore any clothes in the sheets or descriptions. If it names no clothes, keep what they wore earlier in the same place.";
 // What went wrong most in real scenes: floating props, invented props, and background people who look like the cast.
 const SCENE_RULES = "Every object someone uses is held properly in a hand or resting on a surface; nothing floats, and any tool the action names is in the picture. Add no story objects nobody mentioned: no cake, candles, balloons, gifts, rings or signs unless the scene says so. Background people stay soft, out of focus or turned away, so no one could mistake them for a main character. People who are talking to each other face each other (three-quarter view or over one person's shoulder), looking at each other, never both turned to the camera.";
-const CAST_PAGE = "CAST PAGE: if she attached one picture that shows several people with their names, that is her cast page. Find each person by the name beside them. The big close-up is the real face; copy that person's face, skin tone, hair and build exactly. Never copy the page itself: no names, no boxes, no plain background, and nobody the scene doesn't name. A picture on it marked PLACE is that room: show that exact room.";
+const CAST_PAGE = "CAST PAGE: if she attached one picture that shows several people with their names, that is her cast page. Find each person by the name beside them. The big close-up is the real face; copy that person's face, skin tone, hair and build exactly. Never copy the page itself: no names, no boxes, no plain background, and nobody the scene doesn't name. Three heads in a row beside a close-up are that ONE person from the side: use them whenever the person is turned. A picture on it marked PLACE is that room: show that exact room.";
 // Same place, however it was typed (studio-story and the page do the same).
 const placeKey = (v: unknown) => String(v || "").replace(/[\u2018\u2019\u02bc`]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/\s+/g, " ").trim().slice(0, 200).replace(/\([^)]*\)/g, " ").replace(/\s+/g, " ").trim().toLowerCase();
 type SetRow = { id: string; place: string; place_key: string; card_text: string | null; picture_path: string | null; night_path: string | null; reverse_path: string | null };
@@ -424,6 +425,21 @@ function faceFirst(sr: Series, chars: Char[], sc: { picture_prompt?: string | nu
   const bare = lookOf(sr) === "Realistic" ? noCloseUp(sceneCast(sr.cast_list || [], seen(sc)), chars) : []; if (!bare.length) return "";
   return `NOT YET, make no picture: ${andNames(bare)} ${bare.length > 1 ? "have" : "has"} no clear close-up saved, so the face would change from scene to scene. Tell her in one or two short lines: open this episode's pictures in Dream Cast Studio, tap ${andNames(bare)}'s face on the sheet and say yes to it. Then save the cast page again, add it to this chat and say **next**.`;
 }
+// Dec 26: from the front only, Malik's hair changed in every scene where he was turned. With three approved angles it held. ChatGPT draws them on her own plan, once per person.
+// Saved with save_character_picture under "<name> side views", so members who connected before today don't need to connect again.
+const SIDE_VIEWS = /[\s,:-]+(?:side|face) (?:views?|angles?)\s*$/i;
+function anglesFirst(sr: Series, chars: Char[], scenes: { picture_prompt?: string | null; who?: string | null; action?: string | null }[]): string {
+  if (lookOf(sr) !== "Realistic") return "";
+  const who = [...new Set(scenes.flatMap((q) => sceneCast(sr.cast_list || [], seen(q)).map((m) => m.name.trim().toLowerCase())))];
+  const bare = chars.filter((c) => c.status !== "draft" && who.includes(c.name.trim().toLowerCase()) && clearFace(c.face_path) && !angleBoard(c) && !isKid(c.lock)).slice(0, 4); if (!bare.length) return "";
+  return `BEFORE THE SCENES, one time only: side views for ${andNames(bare.map((c) => c.name))}, so nobody's hair or face changes when they turn their head. The cast page must be in this chat: if you can't see it, ask for it once and stop.
+
+PROMPT: Make ${bare.length > 1 ? `${bare.length} separate pictures, one for each person. If you can only make one in a reply, make the first, and go on when she says next` : "one picture"}. Each is one WIDE picture (wider than tall) of ONE person in three equal panels side by side: left panel, head turned three-quarter to the RIGHT of the picture; middle panel, full side view facing RIGHT; right panel, full side view facing LEFT. Head and shoulders, big and sharp, calm face, plain light gray background, plain black T-shirt, soft even light. No words. Work from that person's big close-up on the cast page.
+${HOLD_LOOK}
+${bare.map((c) => `- ${c.name}: ${clip(faceOnly(c.lock), 500)}`).join("\n")}
+
+Then ask her: "Is this ${bare[0].name}, from every side? Look at the hair, the gray and the age." Remake any she says no to. ONLY after her yes, call save_character_picture for each person, with character "<their name> side views" (for example "${bare[0].name} side views") and that picture. When they are saved, call episode_pictures again and go on with the scenes. If she wants to skip this, use the "Make scene 1" way.`;
+}
 function sceneFaces(sr: Series, chars: Char[], sc: { picture_prompt?: string | null; who?: string | null; action?: string | null }): string {
   const lookFor = (c: { name: string; look?: string; about?: string }) => chars.find((x) => x.name.toLowerCase() === c.name.toLowerCase())?.lock || c.look || c.about || "", cast = sr.cast_list || [];
   return sceneCast(cast, seen(sc)).map((c) => {
@@ -438,9 +454,9 @@ function sceneCard(sr: Series, sc: { picture_prompt?: string | null; who?: strin
   return [cast.length ? `ONLY THESE PEOPLE: ${cast.map((c) => c.name).join(", ")}. Nobody else from the cast page, not even in the background.` : "", wear ? `CLOTHES IN THIS PICTURE (never the ones on the cast page): ${clip(wear, 700)}` : "",
     talks && String(sc.line || "").trim() ? `SPEAKING: ${talks.name}. We see ${talks.name}'s whole face, front or three-quarter, both eyes, never a side view.${cast.length > 1 ? " Put the camera behind the shoulder of the person listening." : ""}` : ""].filter(Boolean).join("\n");
 }
-const FACE_LOCK = "FACES: before drawing a scene, look again at each person's face on the cast page, and at the clearest picture of them already approved in this chat. It must be that same face, at the same age. Only the feeling, the light and the angle change. If you can work from a picture, use that clear picture of them, not only words.";
+const FACE_LOCK = "FACES: before drawing a scene, look again at each person's close-up and side views, on the cast page or approved in this chat. Never take a face or hair from an earlier scene picture: a small mistake there grows in every scene after it. It must be that same face, at the same age. Only the feeling, the light and the angle change. If you can work from a picture, use the close-up and side views, not only words. " + HOLD_LOOK;
 // Scene 6, Dec 25: the remake was drawn from the old picture, so the wrong face came back.
-const REMAKE = "THIS IS A REMAKE: draw a brand-new picture. Do not edit, copy or start from the old picture of this scene, because its face may be the wrong one. Take the face only from the cast page and from a different scene where it is right.";
+const REMAKE = "THIS IS A REMAKE: draw a brand-new picture. Do not edit, copy or start from the old picture of this scene, because its face may be the wrong one. Take the face and hair only from the cast page and the approved side views.";
 const FACE_CHECK = "FACE CHECK, one picture and one person at a time, before saving: put the face beside the cast page. Same age, with the same gray hair or none? Same length and width of face? Same jaw, cheeks and neck, not heavier and not more muscular? Same eyes, nose and lips? Same skin tone? Same hair, with nobody else's hairstyle on them? Any no: remake that picture. After two remakes that still don't match, save the closest one. Never tell her every face matches. End by naming the scenes she should look at closely, and why, in plain words.";
 
 // Buyers' saved pictures become a high-quality JPEG at the same size (about 5x smaller). The owner's stay untouched.
@@ -849,8 +865,8 @@ RIGHT AWAY after the pictures, call save_locations with series_id "${sr.id}", th
       if (!all.length) return `Episode ${epn} of "${sr.title}" has no scenes yet. Call plan_episode first.`;
       const left = all.filter((s) => !s.picture_path); if (!left.length) return `Every scene of episode ${epn} already has a picture. Tell her, and that she can say "Make scene 3 again" to change one.`;
       const sets = await setsOf(uid, sr.id), places = [...new Map(left.map((s) => [placeKey(s.place), s.place])).values()].filter(Boolean), none = places.filter((p) => !samePlace(sets, p)?.picture_path), lk = lookOf(sr), scAvoid = lk === "Realistic" ? avoid : "Vertical 9:16. No text, speech bubbles, logos or watermarks.";
-      if (none.length && a.anyway !== true && !sets.some((t) => t.picture_path)) return `Before the scenes, her places need their pictures, so the rooms don't change from scene to scene (${none.join("; ")}). Call make_locations with episode ${epn} now and follow it. If she says she wants to skip that, use the "Make scene 1" way.`;
-      const wait = faceFirst(sr, chars, left[0]); if (wait) return wait;
+      if (none.length) return `Before the scenes, her places need their pictures, so the rooms don't change from scene to scene (${none.join("; ")}). Call make_locations with episode ${epn} now and follow it. If she says she wants to skip that, use the "Make scene 1" way.`;
+      const wait = faceFirst(sr, chars, left[0]) || anglesFirst(sr, chars, left); if (wait) return wait;
       const now = left.slice(0, 1), cards = places.map((p) => samePlace(sets, p)).filter((t) => t?.card_text).map((t) => `- ${t!.place}: ${clip(t!.card_text, 1500)}`);
       return `ATTACH: her cast page (or the character sheets) must be in this chat. If you can't see one, ask for it once and stop.
 
@@ -897,7 +913,7 @@ Otherwise, RIGHT AWAY after the pictures, call save_episode_pictures with series
       if (sc.picture_path && a.replace !== true) return `Scene ${n} already has a picture in her studio, so nothing was changed. Ask her: "Scene ${n} already has a picture. Do you want this new one in its place? The old one can't be brought back." Only if she says yes, call save_scene_picture again with this same picture and replace set to true. Never say it is saved before that.`;
       const raw = await grabPicture(a.picture as { download_url?: string }); if (!raw) return fail;
       const pic = await lighten(raw, uid);
-      const path = `${uid}/${sid}/e${epn}-s${n}`;
+      const path = `${uid}/s/${crypto.randomUUID()}`; // a new, short name each time: nothing is written over, and the video maker turns away long links
       const up = await db.storage.from("scene-pictures").upload(path, pic.buf, { upsert: true, contentType: pic.type });
       if (up.error) return fail;
       const { error } = await db.from("story_scenes").update({ picture_path: path, updated_at: new Date().toISOString() }).eq("id", sc.id).eq("user_id", uid);
@@ -1059,8 +1075,17 @@ Otherwise, RIGHT AWAY after the pictures, call save_episode_pictures with series
       return req ? await link() : `Saved ✓ ${c.name}'s look is in Closet → My Looks.`;
     }
     case "save_character_picture": {
-      const p0 = pick(chars, a.character as string); if (typeof p0 === "string") return p0; const c = p0;
+      const sides = SIDE_VIEWS.test(String(a.character || "")), p0 = pick(chars, String(a.character || "").replace(SIDE_VIEWS, "")); if (typeof p0 === "string") return p0; const c = p0;
       if (isKid(c.lock)) return KIDS_WHY.chatgpt;
+      if (sides) {
+        if (!clearFace(c.face_path)) return `NOT SAVED: ${c.name} needs a clear close-up first. Tell her: open this episode's pictures in Dream Cast Studio and say yes to ${c.name}'s face.`;
+        const raw = await grabPicture(a.picture as { download_url?: string }); if (!raw) return `I couldn't save ${c.name}'s side views this time. Tell her: "It's still in your ChatGPT library. Say Save it to try again."`;
+        const pic = await lighten(raw, uid), to = `${c.face_path}-angles-${crypto.randomUUID().slice(0, 8)}`, B = db.storage.from("scene-pictures");
+        if ((await B.upload(to, pic.buf, { upsert: false, contentType: pic.type })).error) return `${c.name}'s side views didn't save. Try save_character_picture again.`;
+        const { data: ok, error } = await db.from("characters").update({ pack: { ...(c.pack || {}), facehold_board: to }, updated_at: new Date().toISOString() }).eq("id", c.id).eq("user_id", uid).eq("face_path", c.face_path).select("id").maybeSingle();
+        if (error || !ok) { await B.remove([to]); return `NOT SAVED: ${c.name}'s face changed in the Studio while you were drawing. Ask her to save the cast page again and add it to this chat.`; }
+        return `Saved ✓ ${c.name}'s side views are in her Studio. Any others left? Save those too, then call episode_pictures again.`;
+      }
       const fail = `I couldn't save ${c.name}'s picture to her Studio this time. Tell her: "It's still in your ChatGPT library. Say Save it to try again."`;
       const raw = await grabPicture(a.picture as { download_url?: string }); if (!raw) return fail;
       const pic = await lighten(raw, uid);

@@ -49,7 +49,7 @@ with sync_playwright() as pw:
             st=[bb for f,bb in x.calls if bb.get('action')=='start']
             if st: break
             p.wait_for_timeout(500)
-        ok(tag+'sample picture started for scene 1',st and st[0].get('scene')==1 and st[0].get('episode')==2,[bb for f,bb in x.calls][-6:])
+        ok(tag+'sample started with its place, and no scene is paid for until that is done',[bb.get('place') for f,bb in x.calls if bb.get('action')=='set_start']==['Kitchen'] and not st,[bb for f,bb in x.calls][-6:])
         # some made: the card says check and make the rest
         x.ev("DB.story_scenes.find(r=>r.id==='sc3').picture_path=null;0"); board(x,1)
         ok(tag+'after a sample: make the other',p.locator('#srNext',has_text='Faces look right').count()==1)
