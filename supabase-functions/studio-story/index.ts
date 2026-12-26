@@ -32,7 +32,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { isKid, isKidsShow, KID_FILM, KID_STYLE, KIDS_WHY, kidsOpen, kidUnsafe } from "../_shared/kids.ts";
 import { isNarrator } from "../_shared/docu.ts";
 import { closeness, faceLine, offCamera, pickRefs, placeMatch, spotOf, unlabel, type Pick as Refs, type Shot } from "./places.ts";
-import { FACE_FORM, FACE_HOW, FACE_RULES, faceVerdict, names as andNames, noCloseUp } from "../_shared/faces.ts";
+import { FACE_FORM, FACE_HOW, FACE_RULES, COMPARE, compared, faceVerdict, findAsk, readFaces, names as andNames, noCloseUp } from "../_shared/faces.ts";
 import { balance as walletBalance, clipKie, hold, holdFor, holdHd, NOCREDITS, picKie, POOL_LOW, price as creditPrice, release, settings as creditSettings, settle as creditSettle, watchPool } from "../_shared/wallet.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
@@ -51,15 +51,15 @@ const MOVE_VEO = "veo-3-1";
 // Tried in order: kie.ai pauses models without notice (on 2026-12-12 every low-cost Gemini was down), so one going down must not stop the check.
 const EYES = ["gpt-6-1-terra", "gemini-3-6-flash-openai", "gemini-4-hydrogen-openai"];
 type Part = { text?: string; url?: string };
-async function lookAt(key: string, parts: Part[]): Promise<{ said: string; credits: number | null; model: string } | { code: number; msg: string }> {
+async function lookAt(key: string, parts: Part[], effort = "low"): Promise<{ said: string; credits: number | null; model: string } | { code: number; msg: string }> {
   const end = Date.now() + 130000; let bad = { code: 503, msg: "no answer" };
   for (const model of EYES) {
     const left = end - Date.now(); if (left < 10000) break;
     const gpt = model.startsWith("gpt-");
     const url = gpt ? "https://api.kie.ai/codex/v1/responses" : `https://api.kie.ai/${model}/v1/chat/completions`;
     const body = gpt
-      ? { model, stream: false, reasoning: { effort: "low" }, input: [{ role: "user", content: parts.map((q) => q.url ? { type: "input_image", image_url: q.url } : { type: "input_text", text: q.text }) }] }
-      : { stream: false, include_thoughts: false, reasoning_effort: "low", messages: [{ role: "user", content: parts.map((q) => q.url ? { type: "image_url", image_url: { url: q.url } } : { type: "text", text: q.text }) }] };
+      ? { model, stream: false, reasoning: { effort }, input: [{ role: "user", content: parts.map((q) => q.url ? { type: "input_image", image_url: q.url } : { type: "input_text", text: q.text }) }] }
+      : { stream: false, include_thoughts: false, reasoning_effort: effort, messages: [{ role: "user", content: parts.map((q) => q.url ? { type: "image_url", image_url: { url: q.url } } : { type: "text", text: q.text }) }] };
     let j: any = null;
     try {
       const r = await fetch(url, { method: "POST", signal: AbortSignal.timeout(Math.min(left, 60000)), headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -698,6 +698,22 @@ Reply with ONLY this JSON (one form per person): {"people":[${FACE_FORM}],"room"
     await db.from("story_scenes").update({ picture_check: { ...(sc.picture_check || {}), clip: clip_ } }).eq("id", sc.id).eq("user_id", uid).eq("clip_path", sc.clip_path);
     console.log("clip_check", epn, n, names.length, "people", problems.length, "problems", got.credits, "credits");
     return out({ ok: true, ...clip_, seen, credits: got.credits });
+  }
+
+  // ---- faces_find: where is each person's face? The page cuts the faces out, so the next look is at faces only. ----
+  if (a.action === "faces_find") {
+    const p = pictureOf(a.image), who = (Array.isArray(a.people) ? a.people : []).map((x) => clip(x, 80)).filter(Boolean).slice(0, 3); if (!p || !who.length) return out({ error: "Nothing to look at." }, 400);
+    const { data: chars } = await db.from("characters").select("id,name,lock,sheet_path,face_path").eq("user_id", uid) as { data: Char[] | null };
+    const got = await lookAt(key, [{ url: String(a.image) }, { text: findAsk(who.map((n) => ({ name: n, look: clip((chars || []).find((x) => x.name.toLowerCase() === n.toLowerCase())?.lock, 400) }))) }]);
+    const faces = "said" in got ? readFaces(got.said, who) : null; if (!faces || !("said" in got)) return out({ error: "The face check isn't answering right now." });
+    return out({ ok: true, faces, credits: got.credits });
+  }
+  // ---- faces_compare: two faces, same size, side by side. LEFT is always the real one. One look per person. ----
+  if (a.action === "faces_compare") {
+    const pairs = (Array.isArray(a.pairs) ? a.pairs : []).slice(0, 3) as { name?: string; image?: string }[], list = pairs.filter((q) => clip(q.name, 80) && pictureOf(q.image)); if (!list.length) return out({ error: "Nothing to compare." }, 400);
+    const said = await Promise.all(list.map((q) => lookAt(key, [{ url: String(q.image) }, { text: COMPARE }], "medium")));
+    const people = said.map((g, i) => ({ name: clip(list[i].name, 80), ...("said" in g ? { ok: true, ...compared(g.said, clip(list[i].name, 80)), credits: g.credits } : { ok: false, match: "unseen", text: "" }) }));
+    return out({ ok: people.some((q) => q.ok), people, credits: said.reduce((n, g) => n + ("said" in g ? g.credits || 0 : 0), 0) });
   }
 
   // ---- One real face per character. Nothing becomes the face without her yes. ----

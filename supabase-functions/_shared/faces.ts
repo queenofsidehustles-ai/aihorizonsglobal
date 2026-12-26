@@ -32,3 +32,22 @@ export function faceVerdict(q: Row, name: string): Verdict {
   const list = [aged && `looks ${aged}`, gray && `has ${gray}`, (off.length ? off : bit).length && `has ${names((off.length ? off : bit).slice(0, 2).map(([, w]) => w))}`].filter(Boolean) as string[];
   return { name, match: "no", text: t(q.why) || `${name} ${names(list)}.` };
 }
+
+// ---------- Two faces side by side (Dec 26, later) ----------
+// Asked about a whole scene, the model copied the same words into both halves of the form and passed three wrong Maliks. So the faces are cut out and compared on their own.
+export const findAsk = (who: { name: string; look: string }[]) => `Find these people in the picture:\n${who.map((w) => `- ${w.name}: ${w.look || "no description"}`).join("\n")}\nFor each one, give the box around the HEAD (top of the hair to under the chin, ear to ear) as whole numbers from 0 to 1000, where 0,0 is the top left corner and 1000,1000 the bottom right corner of the picture. If the picture is a row of frames, give the head in EVERY frame where the face can be seen. "view": "front", "turned" (both eyes or most of the face), "side" or "back".\nReply with ONLY this JSON: {"faces":[{"name":"","view":"","box":[left,top,right,bottom]}]}`;
+export type Found = { name: string; view: string; box: number[] };
+function parse(text: string): Row | null { const i = text.indexOf("{"), j = text.lastIndexOf("}"); try { return i < 0 ? null : JSON.parse(text.slice(i, j + 1)); } catch { return null; } }
+export function readFaces(text: string, who: string[]): Found[] | null {
+  const o = parse(text); if (!o || !Array.isArray(o.faces)) return null;
+  return (o.faces as Row[]).map((f) => ({ name: who.find((n) => n.toLowerCase() === t(f.name).toLowerCase()) || "", view: t(f.view, 10).toLowerCase(), box: (Array.isArray(f.box) ? f.box : []).map(Number) }))
+    .filter((f) => f.name && f.box.length === 4 && f.box.every((v) => v >= 0 && v <= 1000) && f.box[2] - f.box[0] > 8 && f.box[3] - f.box[1] > 8).slice(0, 15);
+}
+export const COMPARE = `Two photographs of a head, LEFT and RIGHT, shown at the same size. A casting office needs to know if an audience would believe this is one person, or a lookalike who was swapped in. In most of these pairs someone WAS swapped in for a lookalike with the same skin tone and haircut, so matching skin and hair proves nothing.
+First describe LEFT alone, then RIGHT alone, from what you really see, without copying words from one to the other. Then compare. Ignore light, color, sharpness, feeling, an open mouth, clothes and how the head is turned.
+Reply with ONLY this JSON: {"left":{"age":0,"gray":"none | a little | a lot","face":"length, width, cheeks","jaw_and_neck":"","brow_and_eyes":"","nose_and_lips":"","weight":"slim | medium | heavy or muscular"},"right":{"age":0,"gray":"none | a little | a lot","face":"length, width, cheeks","jaw_and_neck":"","brow_and_eyes":"","nose_and_lips":"","weight":"slim | medium | heavy or muscular"},"differences":["the clearest first, each under 10 words, about RIGHT compared with LEFT"],"same_person":0,"why":"one plain sentence under 14 words about what changed on RIGHT, like: his face is wider and the gray hair is gone"}
+"same_person" is 0 to 100: how sure you are that it is one person at the same age and weight. 50 means you can't tell.`;
+export function compared(text: string, name: string): Verdict & { score: number; raw: Row | null } {
+  const o = parse(text); if (!o) return { name, match: "unseen", text: "", score: -1, raw: null };
+  return { name, match: "yes", text: t(o.why), score: Number(o.same_person), raw: o };
+}
