@@ -33,6 +33,7 @@ import { cleanShots, FACE_ASK, faceBox, outfitPrompt, READY_CAT, READY_EXTEND_KI
 import { dayStart, LIMITS, mayGo, pocket, PRICE } from "./pocket.ts";
 import { finishWords, readFinish, wantsOriginal } from "../_shared/styling.ts";
 import { balance as walletBalance, readyPrice, charEngine, charPrices, clipKie, packBack, packUse, hold, holdFor, holdHd, KIE_EST, NOCREDITS, picKie, POOL_LOW, price as creditPrice, prices as creditPrices, productPrice, release, settings as creditSettings, settle, watchPool } from "../_shared/wallet.ts";
+import { providerCredits, reconcileSavedCredits } from "./ordinary-credit.ts";
 import { isKid, kidChange, kidMove, kidProblem, KIDS_WHY, kidScene, kidSheet, kidsOpen, kidTryOn } from "../_shared/kids.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
@@ -956,6 +957,10 @@ ${JSON.stringify(PICKS)}`}`;
       if (he) return out({ error: "We couldn't reach your Studio's records, so we didn't start anything. Tap again." });
       if (had) return out({ ok: true, job_id: had.id, resumed: true });
     }
+    // New Tap & Go pages send the maximum approved by the member (0 for her own key).
+    const approvedMax = ["ready", "outfit"].includes(mode) && a.max_credits !== undefined ? a.max_credits : null;
+    if (approvedMax !== null && (typeof approvedMax !== "number" || !Number.isSafeInteger(approvedMax) || approvedMax < 0 || (approvedMax > 0) !== payCredits))
+      return out({ error: "Your payment option changed. Review the price and approve again." }, 409);
     if(a.product_job===true && mode==="move" && a.talk && typeof a.talk==="object"){
       const t=a.talk as Record<string,unknown>;
       const beats=Array.isArray(t.beats)?t.beats:[];
@@ -1323,11 +1328,13 @@ ${JSON.stringify(PICKS)}`}`;
         if (part === "pack") { need = cp; job.credit_flat = cp; what = `New character: ${c.name}`; }
         else if (part === "redo" || part === "sheet") need = 0; // included in her character's price
       }
-      if (mode === "ready") { job.credit_flat = readyPrice(CS, est); need = Math.ceil(job.credit_flat as number * 1.5); } // Tap & Go: its own markup, fixed price
+      if (mode === "ready") { job.credit_flat = readyPrice(CS, est); need = job.credit_flat as number; } // Tap & Go: its own markup, fixed price
       // Product Video: its own markup, one fixed price per part. The remake after a failed check is free.
       const flat = pvJob ? productPrice(CS, est) : null;
       if (flat) { job.credit_flat = flat; need = flat; }
       if (remakeOf) { need = 0; job.credit_flat = null; what = "Free remake"; }
+      if (typeof approvedMax === "number" && need > approvedMax)
+        return out({ error: "The price changed. Review the new price and approve again." }, 409);
       if (need > 0) {
         const left = await hold(db, uid, String(job.id), need, what);
         if (left < 0) await packBack(db, uid, (job.character_id as string) ?? null, (job.credit_part as string) ?? null, String(job.id));
@@ -1387,13 +1394,21 @@ ${JSON.stringify(PICKS)}`}`;
     if (je) return out({ status: "working", note: "We couldn't check just now. Trying again." });
     if (!j) return out({ error: "Unknown picture.", missing: true }, 404);
     let used: number | null = null;
+    const creditPending = () => out({ status: "working", made: true, note: "Your creation is saved. We're still checking your credits. You don't need to make it again." });
     const done = async () => {
       const bucket = j.mode === "sheet" ? "character-sheets" : j.mode === "move" || j.mode === "ready" ? "my-videos" : "scene-pictures";
-      const { data: k } = await db.from("make_jobs").select("status,result_path,shoot_id,error").eq("id", jid).single();
+      const { data: k, error: ke } = await db.from("make_jobs").select("status,result_path,shoot_id,error,credits").eq("id", jid).eq("user_id", uid).single();
+      if (ke || !k) return out({ status: "working", note: "We couldn't check just now. Trying again." });
       const paid = j.paid_with === "credits";
+      let recoveredCharge: number | null = null;
+      if (paid && !j.director_run_id && k.status === "done" && k.result_path) {
+        const settled = await reconcileSavedCredits(db, CS, { ...j, credits: k.credits });
+        if (!settled.ok) return creditPending();
+        recoveredCharge = settled.charged;
+      }
       if (k!.status === "failed" && j.mode !== "ready") { const { data: back } = await db.rpc("pv_account_unremake", { p_user: uid, p_job: jid }); if (back === true) return out({ status: "failed", remake_failed: true, error: "The free remake didn't finish, so your first picture is kept. Nothing was charged." }); }
       if (paid && k!.status === "failed" && !j.director_run_id) { await release(db, jid); await packBack(db, uid, j.character_id, j.credit_part, jid); }
-      const charge=paid?await charged(jid):null;
+      const charge=paid?(k.status==="done"&&!j.director_run_id?recoveredCharge:await charged(jid)):null;
       const uncertain=k!.error===UNSURE||k!.error===UNSURE_CREDITS;
       const slotState=k!.status==="done"&&k!.result_path?"done":k!.status==="failed"&&!uncertain&&paid&&charge===0?"retry":null;
       let slotRetryVerified=false;
@@ -1402,10 +1417,22 @@ ${JSON.stringify(PICKS)}`}`;
         slotRetryVerified=!error&&!!data?.length&&slotState==="retry";
       }
       if (j.director_run_id && ["done", "failed"].includes(k!.status)) await db.rpc("director_finish", { p_user: uid, p_run: j.director_run_id, p_abort: false });
-      return out({ status: k!.status, error: k!.error, ...(k!.status === "failed" && (k!.error === UNSURE || k!.error === UNSURE_CREDITS) ? { unsure: true } : {}), shoot_id: k!.shoot_id, credits: used,
+      return out({ status: k!.status, error: k!.error, ...(k!.status === "failed" && (k!.error === UNSURE || k!.error === UNSURE_CREDITS) ? { unsure: true } : {}), shoot_id: k!.shoot_id, credits: k.credits ?? used,
         ...(paid ? { paid_credits: true, balance: await walletBalance(db, uid), charged: charge } : {}), account_retry:slotRetryVerified, url: k!.result_path ? await signed(bucket, k!.result_path) : null });
     };
+    const finishSaved = async (saved: typeof j) => {
+      const settled = await reconcileSavedCredits(db, CS, saved);
+      if (!settled.ok) return creditPending();
+      const { data: marked, error } = await db.from("make_jobs").update({ status: "done", error: null, claimed_at: null, updated_at: new Date().toISOString() }).eq("id", jid).eq("user_id", uid).eq("status", "working").eq("result_path", saved.result_path).select("id");
+      if (error) return creditPending();
+      if (marked?.length) {
+        try { const bal = await kie(HOST_KEY, "/chat/credit"); if (bal.code === 200) await watchPool(db, CS, Number(bal.data)); } catch (e) { console.log("pool check", String(e)); }
+      }
+      return done();
+    };
     if (j.status !== "working") return done();
+    // Saving succeeded on an earlier check. Finish only the credits and record, not the media.
+    if (j.paid_with === "credits" && !j.director_run_id && j.made_at && j.result_path) return finishSaved(j);
     if (!j.task_id) { // its spot was saved, but kie.ai's answer never came back
       if (Date.now() - new Date(j.created_at).getTime() < 180000) return out({ status: "working", note: "Just starting." });
       const why = j.paid_with === "credits" ? UNSURE_CREDITS : UNSURE;
@@ -1473,7 +1500,7 @@ ${JSON.stringify(PICKS)}`}`;
       return done();
     }
     if (state !== "success") return out({ status: "working", progress: r.data?.progress ?? null });
-    used = j.director_run_id&&r.data?.creditsConsumed!=null&&Number.isFinite(Number(r.data.creditsConsumed))?Number(r.data.creditsConsumed):Number(r.data?.creditsConsumed)||null;
+    used = providerCredits(r.data?.creditsConsumed);
 
     // One save at a time, so two checks at once don't save it twice. The job stays "working" until everything is saved:
     // if a step breaks, the next check repeats only the saving. It is never made (or paid for) again.
@@ -1537,10 +1564,15 @@ ${JSON.stringify(PICKS)}`}`;
       const up = await db.storage.from("scene-pictures").upload(path, pic.buf, { upsert: true, contentType: pic.type });
       if (up.error) return later("storage", up.error.message);
     }
+    if (j.paid_with === "credits" && !j.director_run_id) {
+      const { data: saved, error } = await db.from("make_jobs").update({ result_path: path, shoot_id: shootId, credits: used, claimed_at: null, updated_at: new Date().toISOString() }).eq("id", jid).eq("user_id", uid).eq("status", "working").select("*").maybeSingle();
+      if (error) return later("record", error.message);
+      if (!saved) return done();
+      return finishSaved(saved);
+    }
     const { error: fe } = await db.from("make_jobs").update({ status: "done", error: null, claimed_at: null, result_path: path, shoot_id: shootId, credits: used, updated_at: new Date().toISOString() }).eq("id", jid);
     if (fe) return later("record", fe.message);
     if (j.paid_with === "credits") {
-      if (!j.director_run_id) await settle(db, CS, jid, j.mode === "move" || j.mode === "ready" ? "video" : "picture", used, j.mode === "ready" && CS && used ? readyPrice(CS, used) : j.credit_flat);
       const bal = await kie(HOST_KEY, "/chat/credit"); if (bal.code === 200) await watchPool(db, CS, Number(bal.data));
     }
     return done();

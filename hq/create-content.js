@@ -195,11 +195,10 @@
     const film=pricing.per_second?.[15],pic=pricing.gpt;
     if(!Number.isSafeInteger(film)||film<=0||!Number.isSafeInteger(pic)||pic<=0)return null;
     const total=film+n*pic;
-    const reserve=film*2+n*Math.max(pic*2,pic+4);
-    if(!Number.isSafeInteger(total)||!Number.isSafeInteger(reserve))return null;
-    // What the server can approve at most: a picture's real cost moves, so its ceiling is half again its usual price.
-    const pictureMax=n*Math.ceil(pic*1.5);
-    return {max:film+pictureMax,pictureMax,newPictures:n,reusedPictures:plan.shots.length-n,film,pictureTotal:n*pic,total,reserve};
+    // Same caps as the server quote: the studio absorbs any cost above the approved maximum.
+    if(!Number.isSafeInteger(total))return null;
+    const pictureMax=n*pic;
+    return {max:total,pictureMax,newPictures:n,reusedPictures:plan.shots.length-n,film,pictureTotal:pictureMax,total,reserve:total};
   }
   // Lip combos follow one tested recipe: eight pictures she approves, then four short clips joined into one video.
   const comboSteps=["Finished look first, to pull people in","Liner drawn on, thick and rich around the edges","Lip color in the middle","Gloss on top","Close-up of the shiny lips","Your character shows off the finished look"];
