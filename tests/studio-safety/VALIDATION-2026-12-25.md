@@ -48,6 +48,22 @@ Our own checks had passed that episode. Now an outside reader does the judging (
 The story writer's own wording rule (no roll call in the hooks) is tested with pretend data only. The saved story still has two such lines in its hooks; the scenes reword them. No pictures made: waiting for the owner to read it.
 Credits: 45 (balance 257 to 212). Test project: `dreamcast` v137 at `47bbf13`.
 
+## Fourth round: people who answer each other, and ChatGPT as the main place to create (owner's yes, Dec 25)
+Compared scripts with another creator's ChatGPT plugin on the same idea and cast: theirs was better. Ours had one speaker telling us things in each scene, and rules that steered away from secrets and open endings. New rules, in our own words: `_shared/talk.ts`.
+- Drama episodes are a conversation cut into shots: 8 / 10 / 12 scenes (cartoons, documentaries and one-voice stories stay 5 / 8 / 12). A new speaker is always a clean cut.
+- ChatGPT: three story ideas, she picks or mixes, read-through, changes, and only then `save_series`. The script is approved before `save_storyboard`. Both saves run our free rules once (NOT SAVED YET).
+
+| Live test, same idea and cast | Result |
+| --- | --- |
+| ChatGPT, whole trip to saved scenes ("Sold Behind My Back") | Worked first time. Three different ideas, mixed two, saved after approval, 8 scenes in the Studio. The check asked for one fix and it was made. 0 credits |
+| Studio writer, story ("Sold Without Her") | Good opening and ending, but 333s and 52 kie credits (26c) for a 20 credit charge. Second paid repair now skipped for one small thing; that saving is not yet proven live |
+| Studio, episode 1 | Real back and forth. The main scene writer ran out of room, the backup finished. Limit raised, picture words shortened |
+| Studio, episode 2 after the fix | Main writer finished, both readers clean, but 298s |
+
+Price of an episode under 1 minute on the test page, Standard pictures: 211 to 398 credits with 8 scenes. By the same prices 5 scenes would be about 133 at the low end.
+Credits: 33 (balance 212 to 179). Test project: `dreamcast` v140 at `27e64d0`, `studio-story` v48 at `fdc6023`.
+Not done: places and pictures from the new ChatGPT script, filming short back-and-forth scenes. `docu.py` "another genre undoes it" fails, and failed before this round too.
+
 ## Still open
 - One Director film. Filming is still off (`DIRECTOR_RUN_TEST`) and needs the owner's yes.
 - The 20-credit story cap is tested in code, not yet by a real story that reached it.
