@@ -30,7 +30,7 @@ with sync_playwright() as pw:
         p.screenshot(path=SH+tag.strip()+'-guide-new.png',full_page=True)
         x.ev("location.hash='#builder'"); W(.8); bar=p.locator('#firstBar')
         ok(tag+'builder: guided bar with a way back',bar.is_visible() and 'Step 1 of 4' in bar.inner_text() and bar.locator('button',has_text='Back to my guide').is_visible(),bar.inner_text() if bar.is_visible() else 'hidden')
-        x.ev("DB.characters.push({id:'n1',user_id:'u1',name:'Zara',lock:'A woman.',status:'kept',sheet_path:'s/n1',face_path:'f/n1',created_at:'2026-12-17',updated_at:'2026-12-17T00:00:00Z'});keepDB()")
+        x.ev("DB.characters.push({id:'n1',user_id:'u1',name:'Zara',lock:'A woman.',status:'kept',sheet_path:'s/n1',face_path:'f/face/n1',created_at:'2026-12-17',updated_at:'2026-12-17T00:00:00Z'});keepDB()")
         x.ev("firstBar()"); W(.6)
         ok(tag+'builder: bar says the step is done and what is next','Step done' in bar.inner_text() and 'first scene' in bar.inner_text(),bar.inner_text())
         W(3.5); ok(tag+'builder: old hint does not send her to Tap & Go',not p.locator('#dmHint').is_visible() or 'Tap & Go' not in p.inner_text('#dmHint'))

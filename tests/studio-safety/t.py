@@ -6,7 +6,7 @@ class Hd(http.server.SimpleHTTPRequestHandler):
 srv=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Hd,directory=ROOT)); threading.Thread(target=srv.serve_forever,daemon=True).start()
 U=f'http://127.0.0.1:{srv.server_port}/hq/'
 STUB=open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'stub.js')).read()
-def C(i,n,**k): return dict(dict(id=i,user_id='u1',name=n,lock='A woman. Warm brown skin.',status='kept',sheet_path='s/'+i,face_path='f/'+i,engine='budget',created_at='2026-12-01',updated_at='2026-12-01T00:00:00Z'),**k)
+def C(i,n,**k): return dict(dict(id=i,user_id='u1',name=n,lock='A woman. Warm brown skin.',status='kept',sheet_path='s/'+i,face_path='u1/closeup/'+i,engine='budget',created_at='2026-12-01',updated_at='2026-12-01T00:00:00Z'),**k)
 def seed():
     cast=[dict(name=n,role='Lead',about='x',look='A woman with braids',gender='woman') for n in ('Ama','Bea','Cee','Dee')]
     sc=[dict(id=f'sc{i}',series_id='s1',episode=1,n=i,place='Kitchen',who='Ama',line='Hi',action='talks',picture_prompt='p',film_prompt='f',picture_path=f'p{i}',filmed=False,clip_path=None,picture_check=None,film_fix=[]) for i in (1,2,3)]

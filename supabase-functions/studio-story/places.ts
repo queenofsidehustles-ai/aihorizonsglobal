@@ -67,3 +67,15 @@ export function faceLine(name: string, look: string): string {
   const man = /\b(man|male|he|his)\b/i.test(look) && !/\bwoman\b/i.test(look), hairy = /\b(beard|bearded|mustache|moustache|stubble|goatee|facial hair)\b/i.test(look);
   return `${name}: ${got.join(", ")}${man && !hairy ? ", clean-shaven, no beard or mustache" : ""}.`;
 }
+
+// What somebody wears, in the scene's own words. If this scene forgot to say it, the last scene here that did still counts: same day, same clothes.
+const GARMENT = /\b(shirt|blouse|top|tee|sweater|cardigan|hoodie|jacket|coat|blazer|suit|dress|gown|skirt|trousers|pants|chinos|jeans|leggings|shorts|outfit|uniform|scrubs|robe|apron|scarf|hat|kente|kaftan|vest|shoes|loafers|heels|boots|sneakers|sandals)\b/i;
+export function dress(name: string, prompts: (string | null | undefined)[]): string {
+  const f = String(name).trim().split(/\s+/)[0].replace(/[^\p{L}\p{N}'-]/gu, ""); if (!f) return "";
+  for (const p of prompts) for (const re of [`\\b${f}\\b[^.;]{0,60}?\\b(?:wears?|wearing|is dressed in|dressed in)\\b([^.;]+)`, `\\b${f}\\b,? in ((?:a|an|her|his|the)\\b[^.;]+)`]) {
+    const m = new RegExp(re, "iu").exec(String(p || "")); if (!m) continue;
+    const w = m[1].split(/,?\s+(?:and\s+)?(?:stands?|standing|sits?|sitting|seated|holds?|holding|watch(?:es|ing)|fac(?:es|ing)|looks?|looking|speaks?|speaking|leans?|leaning|kneels?|kneeling|walks?|walking|turns?|turning|reach(?:es|ing)|near|beside|inside|behind|by the|at the|on the)\b/i)[0].replace(/^[\s,:]+|[\s,:]+$/g, "");
+    if (GARMENT.test(w)) return w.slice(0, 260);
+  }
+  return "";
+}

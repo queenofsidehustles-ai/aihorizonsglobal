@@ -5,14 +5,14 @@ from story4 import db,scenes
 PNG='data:image/svg+xml;utf8,'
 def sheet(w,h): return "data:image/svg+xml;utf8,"+f"<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%22{w}%22 height=%22{h}%22><rect width=%22{w}%22 height=%22{h}%22 fill=%22%23ddd%22/><circle cx=%22{w//4}%22 cy=%22{h//2}%22 r=%22{h//8}%22 fill=%22%23854%22/></svg>"
 class F(W):
-    state='none'; box=None
+    state='none'; box=None; frm=None
     def rt(s,r):
         if '/functions/v1/studio-story' in r.request.url:
             b=json.loads(r.request.post_data or '{}'); a=b.get('action')
             if a in('face_make','face_check','face_use','faces_find','faces_compare'):
                 s.calls.append(('studio-story',b))
                 if a=='face_make': s.state='done'; return r.fulfill(json=dict(ok=True,job_id=b.get('job_id'),task_id='t'))
-                if a=='face_check': return r.fulfill(json=dict(status=s.state,url=sheet(400,400) if s.state=='done' else None))
+                if a=='face_check': return r.fulfill(json=dict(status=s.state,url=sheet(400,400) if s.state=='done' else None,**({'from':s.frm} if s.frm else {})))
                 if a=='face_use': s.state='none'; return r.fulfill(json=dict(ok=True,face_path='u1/closeup/c1-9'))
                 if a=='faces_find': return r.fulfill(json=dict(ok=True,faces=[dict(name=n,view='front',box=s.box) for n in b['people']] if s.box else []))
                 pr=[dict(kind='face',text="Kofi Mensah doesn't look like the real one: the gray hair is gone.")]; return r.fulfill(json=dict(ok=True,people=[],problems=pr,check=dict(good=False,problems=pr,checked=dict(people=['Kofi Mensah'],faces=True,room=False))))
@@ -55,6 +55,15 @@ with sync_playwright() as pw:
         # every new picture has its faces compared, cut out, beside the real one
         x,p=start(bare(who=())); x.box=[100,100,400,400]; r=x.ev("(async()=>{const r=await pcCheck(sr.cur,1,sr.scenes.find(s=>s.who==='Kofi Mensah'));return [r,pcNote(sr.cur,1,sr.scenes.find(s=>s.who==='Kofi Mensah')).textContent]})()"); c=x.did('faces_compare'); ok(tag+'the faces get their own look, and what it says is on the picture',len(c)==1 and c[0]['of']=='picture' and [q['name'] for q in c[0]['pairs']]==['Kofi Mensah'] and 'the gray hair is gone' in r[1],[r,len(c)])
         x.box=None; n=len(x.did('faces_compare')); r=x.ev("(async()=>{const s=sr.scenes.find(s=>s.who==='Kofi Mensah');await pcCheck(sr.cur,1,s);pcSeen[pcKey(sr.cur,1,s.n)].checked.people=['Kofi Mensah'];return pcNote(sr.cur,1,s).textContent})()"); ok(tag+'faces nobody compared are never called a match',len(x.did('faces_compare'))==n and 'Faces' not in r,r)
+        # one answer to "who is here": the finder's. The other check is told, and the card says it is working, then fills itself in
+        x,p=start(bare(who=(),sc=scenes(4,4))); x.box=[100,100,400,400]; r=x.ev("""(async()=>{ const s=sr.scenes.find(s=>s.who==='Kofi Mensah'); sr.sel=s.n; srDraw(); const p=pcCheck(sr.cur,1,s); const a=(document.querySelector('[data-pc="'+s.n+'"]')||{}).textContent; srDraw(); const b=(document.querySelector('[data-pc="'+s.n+'"]')||{}).textContent; await p; return [a,b,document.querySelector('[data-pc="'+s.n+'"]').textContent] })()"""); q=x.did('inspect')[-1]
+        ok(tag+'it says it is checking, then the warning appears by itself, no refresh','Checking the faces' in (r[1] or '') and 'the gray hair is gone' in r[2],r); ok(tag+'the second check is told who is there','Kofi Mensah' in q['found'] and q['absent']==[],q)
+        x.box=None; x.ev("pcCheck(sr.cur,1,sr.scenes.find(s=>s.who==='Kofi Mensah')).then(()=>1)"); p.wait_for_timeout(400); q=x.did('inspect')[-1]; ok(tag+'and who is not','Kofi Mensah' in q['absent'] and not q['found'],q)
+        # HD for people together, and the price says so before she taps
+        r=x.ev("""(()=>{ const x=sr.cur; x.picture_engine='budget'; const one=sr.scenes.map(s=>srInScene(x,s).length); return [one, sr.scenes.map(s=>srEngFor(x,s)), srCents(x,sr.scenes), sr.scenes.reduce((n,s)=>n+(srInScene(x,s).length>1?ENG.gpt.cents:ENG.budget.cents),0), srCents({...x,choices:{...x.choices,look:'Comic'}},sr.scenes), ENG.budget.cents*sr.scenes.length] })()"""); ok(tag+'two or more people are made in HD, alone stays Standard',all((e=='gpt')==(n>1) for n,e in zip(r[0],r[1])) and r[2]==r[3],r); ok(tag+'drawn styles keep Standard',r[4]==r[5],r)
+        # the face she approves is the face that was sent
+        x,p=start(bare(),1344,500); x.frm=sheet(90,90); im=p.locator('#rfSheet'); im.scroll_into_view_if_needed(); bx=im.bounding_box(); im.click(position=dict(x=bx['width']*.25,y=bx['height']*.5)); p.wait_for_timeout(200); y=x.ev('window.scrollY'); im.click(position=dict(x=bx['width']*.25,y=bx['height']*.5)); p.wait_for_timeout(500); ok(tag+'tapping the face does not move the page',abs(x.ev('window.scrollY')-y)<3)
+        p.locator('#rfCard button',has_text='sharp close-up').click(); p.wait_for_timeout(9000); im=p.locator('#rfCard img'); ok(tag+'the left picture is the one that was really sent',im.count()==2 and '90' in im.first.get_attribute('src')[:140] and 'The face we copied' in p.inner_text('#rfCard'),p.inner_text('#rfCard'))
         # an episode she already started waits too, one that is being filmed doesn't
         x,p=start(bare(sc=scenes(4,2))); ok(tag+'half-made episode waits too',p.locator('#rfCard').count()==1 and 'show us' in p.inner_text('#srNext')); x.ev("(()=>{srMakeScene=async()=>{window.BAD=1}})()"); x.ev("srMakeAll(sr.cur,srEp(),sr.scenes.slice(2),document.createElement('button'))"); p.wait_for_timeout(200); ok(tag+'and pays for nothing',not x.ev('window.BAD'))
         sc=scenes(4,4); sc[0].update(clip_path='c/1',filmed=True); x,p=start(bare(sc=sc)); ok(tag+'already filming: left alone until she makes a picture again',p.locator('#rfCard').count()==0)
