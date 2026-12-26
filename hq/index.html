@@ -2623,7 +2623,7 @@ async function srLoad(){
   const { data, error } = await sb.from("story_series").select(SR_COLS).order("updated_at",{ascending:false}).limit(30);
   sr.missing = !!error; sr.list = data || [];
   await srUnchange();
-  try{ let r = await sb.from("characters").select("id,name,status,lock,voice,engine,sheet_path,face_path,updated_at").order("created_at"); if(r.error) r = await sb.from("characters").select("id,name,status").order("created_at"); if(!r.error) sr.chars = r.data || []; }catch(e){}
+  try{ let r = await sb.from("characters").select("id,name,status,lock,voice,engine,sheet_path,face_path,pack,updated_at").order("created_at"); if(r.error) r=await sb.from("characters").select("id,name,status,lock,voice,engine,sheet_path,face_path,updated_at").order("created_at"); if(r.error) r = await sb.from("characters").select("id,name,status").order("created_at"); if(!r.error) sr.chars = r.data || []; }catch(e){}
   if(sr.cur){ const hit=sr.list.find(x=>x.id===sr.cur.id); if(hit) sr.cur=hit; }
   try{ const k=await sb.from("dreamcast_keys").select("last_used_at").maybeSingle(); sr.connected = !k.error && !!(k.data && k.data.last_used_at); }catch(e){ sr.connected=true; }
 }
@@ -3177,28 +3177,73 @@ const fcShrink=(im,m)=>{ const W=im.naturalWidth||im.width, H=im.naturalHeight||
 const fcSpot=(im,b)=>{ const W=im.naturalWidth||im.width, H=im.naturalHeight||im.height, bw=(b[2]-b[0])/1000*W, bh=(b[3]-b[1])/1000*H; return { x:(b[0]+b[2])/2000*W, y:(b[1]+b[3])/2000*H+bh*.1, size:Math.max(bw,bh)*1.5 }; };
 function fcCut(im, b){ const q=b?fcSpot(im,b):{ x:(im.naturalWidth||im.width)/2, y:(im.naturalHeight||im.height)/2, size:Math.max(im.naturalWidth||im.width,im.naturalHeight||im.height) }, c=document.createElement("canvas"), g=c.getContext("2d"); c.width=c.height=640; g.imageSmoothingQuality="high"; g.fillStyle="#ccc"; g.fillRect(0,0,640,640); g.drawImage(im,q.x-q.size/2,q.y-q.size/2,q.size,q.size,0,0,640,640); return c; }
 const fcDuo=(a,b)=>{ const c=document.createElement("canvas"), g=c.getContext("2d"); c.width=1300; c.height=640; g.fillStyle="#fff"; g.fillRect(0,0,1300,640); g.drawImage(a,0,0); g.drawImage(b,660,0); return c.toDataURL("image/jpeg",.92); };
-const fcSee=f=>/^(front|turned)/.test(f.view);
+const fcSee=f=>/^(front|turned|side)$/.test(f.view);
+const fcBoard=c=>c&&clearFace(c)&&c.pack&&typeof c.pack.facehold_board==="string"&&c.pack.facehold_board.startsWith(c.face_path+"-angles-")?c.pack.facehold_board:null;
+async function fcRef(c,f){
+  const board=fcBoard(c), slot=f.view==="side"?(f.facing==="right"?1:f.facing==="left"?2:-1):f.view==="turned"&&f.facing==="right"?0:-1;
+  if(board&&slot>=0){ const im=await srImg(await shootUrl(board)), q=document.createElement("canvas"), w=im.naturalWidth/3; q.width=Math.round(w); q.height=im.naturalHeight; q.getContext("2d").drawImage(im,w*slot,0,w,im.naturalHeight,0,0,q.width,q.height); return {im:fcCut(q),exact:true}; }
+  return {im:fcCut(await srImg(await shootUrl(c.face_path))),exact:f.view==="front"};
+}
+async function fcPair(c,im,f){ const r=await fcRef(c,f);return {name:c.name,image:fcDuo(r.im,fcCut(im,f.box)),angle_match:r.exact}; }
+async function fcAsset(s){const {data,error}=await sb.from("story_scenes").select("picture_path,clip_path,updated_at").eq("id",s.id).maybeSingle();return error?null:data;}
 const fcReal=x=>!srKids(x.choices)&&!/3d|animat|comic/i.test(String((x.choices||{}).look||""));
 const fcPeople=(x,s)=>!fcReal(x)?[]:srInScene(x,s).map(srKept).filter(c=>c&&clearFace(c)&&!isToon(c.lock)).slice(0,3);
 async function fcFind(x, s, im, of){ const who=fcPeople(x,s); if(!who.length) return null; const f=await ssCall({ action:"faces_find", one:true, of, image:fcShrink(im,1400), people:who.map(c=>c.name) }); return f.ok?{ who, faces:f.faces }:null; }
-async function fcCheck(x, epn, s, im, of, got){ const g=got||await fcFind(x,s,im,of); if(!g) return null; const { who, faces }=g, H=im.naturalHeight||im.height, unseen=[];
-  const pairs=[]; for(const c of who){ const all=faces.filter(q=>q.name===c.name), seen=all.filter(q=>fcSee(q)&&(q.box[3]-q.box[1])/1000*H>=90); if(!seen.length){ if(all.length) unseen.push(c.name); continue; } const real=fcCut(await srImg(await shootUrl(c.face_path)));
-    pairs.push({ name:c.name, image:fcDuo(real,fcCut(im,seen[0].box)) }); }
-  return pairs.length ? await ssCall({ action:"faces_compare", of, unseen, series_id:x.id, episode:epn, scene:s.n, pairs:pairs.slice(0,3) }) : { ok:false, unseen }; }
+async function fcCheck(x,epn,s,im,of,got,asset){
+ const g=got||await fcFind(x,s,im,of);if(!g||!asset)return null;const {who,faces}=g,H=im.naturalHeight||im.height,pairs=[],unseen=[];
+ for(const c of who){const f=faces.find(q=>q.name===c.name&&fcSee(q)&&(q.box[3]-q.box[1])/1000*H>=90);if(!f){unseen.push(c.name);continue;}try{pairs.push(await fcPair(c,im,f));}catch(e){unseen.push(c.name);}}
+ return ssCall({action:"faces_compare",of,unseen,series_id:x.id,episode:epn,scene:s.n,asset_path:asset.picture_path,asset_version:asset.updated_at,pairs});
+}
 // Only the part of the clip that is kept in the episode, one frame at a time: in a row of frames it once swapped Ann and June and called both of them wrong.
 async function vcFrames(url, s){ const blob=await fetch(url).then(q=>q.blob()), u=URL.createObjectURL(blob), v=document.createElement("video"); v.muted=true; v.playsInline=true; v.preload="auto"; const got=(ev,fn)=>new Promise((y,n)=>{ const t=setTimeout(()=>n(Error("slow")),15000); v.addEventListener(ev,()=>{ clearTimeout(t); y(); },{ once:true }); v.onerror=()=>n(Error("video")); fn(); });
   try{ await got("loadeddata",()=>{ v.src=u; v.load(); }); let from=0, to=v.duration; const words=String(s.line||"").trim().split(/\s+/).filter(Boolean).length;
     try{ const C=window.AudioContext||window.webkitAudioContext, ac=new C(); try{ const a=await ac.decodeAudioData(await blob.arrayBuffer()), k=vdTalk(vdLoud(a,v.duration),v.duration,words,false); from=k.from; to=k.to; } finally { ac.close(); } }catch(e){}
     const out=[]; for(const t of [Math.max(from,to-.25),(from+to)/2]){ await got("seeked",()=>{ v.currentTime=Math.min(t,v.duration-.1); }); const c=document.createElement("canvas"); c.width=v.videoWidth; c.height=v.videoHeight; c.getContext("2d").drawImage(v,0,0); out.push(c); } return out;
   } finally { URL.revokeObjectURL(u); v.removeAttribute("src"); } }
-async function vcCheck(x, epn, s, url){ try{ const who=fcPeople(x,s); if(!who.length) return null; const frames=await vcFrames(url,s), pairs=[], unseen=[], found=await Promise.all(frames.map(f=>fcFind(x,s,f,"picture")));
-    // The end of the kept part first: that is where a face has had time to change. Turned away there? Then the middle.
-    for(const c of who){ let q=null; for(let i=0;i<frames.length&&!q;i++){ const f=found[i]&&found[i].faces.find(z=>z.name===c.name&&fcSee(z)&&(z.box[3]-z.box[1])/1000*frames[i].height>=90); if(f) q=[frames[i],f.box]; } if(q) pairs.push({ name:c.name, image:fcDuo(fcCut(await srImg(await shootUrl(c.face_path))),fcCut(...q)) }); else unseen.push(c.name); }
-    return pairs.length?await ssCall({ action:"faces_compare", of:"clip", unseen, series_id:x.id, episode:epn, scene:s.n, pairs }):null; }catch(e){ console.log("clip check skipped", e); return null; } }
-function vcNote(s){ const r=(s.picture_check||{}).clip, un=r&&r.unseen||[]; if(!r || r.path!==s.clip_path || r.good&&!un.length) return null; const b=el("div"); b.dataset.vc=s.n; b.setAttribute("role","status"); b.style.cssText="margin-top:8px;padding:10px 12px;border-radius:12px;font-size:14px;line-height:1.45;border:1px solid "+(r.good?"#d9cfe0;background:#faf7fb":"#f0cf8a;background:#fff8e8");
-  if(!r.good){ const u=el("ul"); u.style.cssText="margin:4px 0 0;padding-left:18px"; r.problems.forEach(p=>u.append(el("li",null,p.text))); b.append(el("b",null,"A face may have changed in this clip:"), u, Object.assign(el("div","sr-hint","Watch it closely. Like it anyway? Keep it. To fix it, tap Fix this clip and pick the face."),{style:"margin-top:4px"})); }
+async function vcCheck(x,epn,s,url){try{
+ const who=fcPeople(x,s),asset=await fcAsset(s);if(!who.length||!asset||!asset.clip_path)return null;
+ const {data:u}=await sb.storage.from("my-videos").createSignedUrl(asset.clip_path,600);if(!u||!u.signedUrl)return null;
+ const frames=await vcFrames(u.signedUrl,s),pairs=[],unseen=[],found=await Promise.all(frames.map(f=>fcFind(x,s,f,"clip")));
+ for(const c of who)for(let i=0;i<frames.length;i++){
+  const f=found[i]&&found[i].faces.find(z=>z.name===c.name&&fcSee(z)&&(z.box[3]-z.box[1])/1000*frames[i].height>=90);
+  if(!f){unseen.push(c.name);continue;}try{pairs.push(await fcPair(c,frames[i],f));}catch(e){unseen.push(c.name);}
+ }
+ return ssCall({action:"faces_compare",of:"clip",unseen,series_id:x.id,episode:epn,scene:s.n,asset_path:asset.clip_path,asset_version:asset.updated_at,pairs});
+}catch(e){console.log("clip check unavailable",e);return null;}}
+function vcNote(s){ const r=(s.picture_check||{}).clip, un=r&&r.unseen||[]; if(!r || r.path!==s.clip_path) return Object.assign(el("div","sr-hint","Faces not checked in this clip. Watch it closely before keeping it."),{style:"margin-top:8px"}); if(r.good&&!un.length) return null; const b=el("div"); b.dataset.vc=s.n; b.setAttribute("role","status"); b.style.cssText="margin-top:8px;padding:10px 12px;border-radius:12px;font-size:14px;line-height:1.45;border:1px solid "+(r.good?"#d9cfe0;background:#faf7fb":"#f0cf8a;background:#fff8e8");
+  if(!r.good&&r.problems.length){ const u=el("ul"); u.style.cssText="margin:4px 0 0;padding-left:18px"; r.problems.forEach(p=>u.append(el("li",null,p.text))); b.append(el("b",null,"A face may have changed in this clip:"), u, Object.assign(el("div","sr-hint","Watch it closely. Like it anyway? Keep it. To fix it, tap Fix this clip and pick the face."),{style:"margin-top:4px"})); }
   if(un.length) b.append(el("div","sr-hint","We couldn't check "+srAnd(un)+"'s face in this clip. Watch it before you use it.")); return b; }
 // Everybody in this episode whose face she hasn't said yes to. Nothing to ask once filming has started.
+// A fresh review of each exact scene picture before its film charge.
+function fcDialog(title,body,yes){return new Promise(resolve=>{
+ const d=el("dialog");d.style.cssText="max-width:min(94vw,620px);max-height:90vh;overflow:auto;border:1px solid #d9cfe0;border-radius:16px;padding:18px;color:#292333;background:#fff";
+ let answered=false;const done=v=>{if(answered)return;answered=true;d.close();d.remove();resolve(v);};
+ d.setAttribute("aria-label",title);d.append(el("h2",null,title),body);const row=el("div","sr-row");row.style.marginTop="12px";row.append(srBtn("Go back","line sm",()=>done(false)),srBtn(yes,null,()=>done(true)));d.append(row);d.addEventListener("cancel",e=>{e.preventDefault();done(false);});d.addEventListener("close",()=>done(false));document.body.append(d);try{d.showModal();}catch(e){d.remove();resolve(false);}
+});}
+async function fcFilmReview(x,todo){
+ const reviews={};if(!fcReal(x))return reviews;
+ for(const s of todo){if(!(x.cast_list||[]).length)continue;const a=await fcAsset(s);if(!a||!a.picture_path)return null;
+  const {data:u}=await sb.storage.from("scene-pictures").createSignedUrl(a.picture_path,600);if(!u||!u.signedUrl)return null;
+  const b=el("div"),big=el("img");b.append(el("p","sr-hint","Compare hair length, curl pattern, amount and location of gray, face shape and age. Nothing is charged yet."));
+  big.src=u.signedUrl;big.alt="Current scene "+s.n;big.style.cssText="display:block;max-width:100%;max-height:45vh;margin:0 auto;object-fit:contain";b.append(big);
+  const refs=el("div","sr-faces"),ready=[srImg(u.signedUrl)];for(const name of srInScene(x,s)){const c=srKept(name);if(!c||!clearFace(c)){refs.append(el("p","sr-hint",name+": no saved close-up"));continue;}
+   const p=el("figure"),im=el("img");im.alt=name+" approved close-up";im.src=await shootUrl(c.face_path);ready.push(srImg(im.src));p.append(im,el("figcaption",null,name));refs.append(p);
+   const board=fcBoard(c);if(board){const ang=el("img");ang.src=await shootUrl(board);ang.alt=name+" approved angles";ang.style.cssText="width:100%;height:auto;object-fit:contain";ready.push(srImg(ang.src));b.append(ang);}
+  }b.append(refs);try{await Promise.all(ready);}catch(e){mkErr("Couldn't open all the saved pictures. Try again.");return null;}
+  if(!await fcDialog("Scene "+s.n+": do these faces look right?",b,"Yes, use this picture"))return null;
+  reviews[s.n]={path:a.picture_path,version:a.updated_at,approved:true};
+ }return reviews;
+}
+async function rfBoard(c){const input=el("input");input.type="file";input.accept="image/*";input.onchange=async()=>{
+ if(!input.files[0])return;const url=URL.createObjectURL(input.files[0]);try{
+  const im=await srImg(url);if(im.naturalWidth/im.naturalHeight<2.5||im.naturalWidth/im.naturalHeight>3.5){mkErr("Use a wide picture with three equal panels, one head in each.");return;}
+  const b=el("div"),front=el("img"),board=el("img");front.src=await shootUrl(c.face_path);front.alt=c.name+" approved close-up";front.style.cssText="display:block;max-width:160px;margin:0 auto";board.src=url;board.alt="Three-quarter right, right profile, left profile";board.style.cssText="width:100%;height:auto";await srImg(front.src);
+  b.append(front,el("p","sr-hint","Left to right: three-quarter facing right, right profile, left profile. Verify the same hair, gray and age in all three."),board);
+  if(!await fcDialog("Approve "+c.name+"'s three angles",b,"Yes, save these angles"))return;
+  const result=await ssCall({action:"face_angle_use",character_id:c.id,face_path:c.face_path,image:fcShrink(im,2200),approved:true});if(!result.ok){mkErr(result.error||"Couldn't save the angles.");return;}
+  c.pack={...(c.pack||{}),facehold_board:result.path};toast("Approved angles saved.");srDraw();
+ }catch(e){mkErr("Couldn't save the angles. Try again.");}finally{URL.revokeObjectURL(url);}
+};input.click();}
 function srFacesLeft(x, e){ if(epVid(x,e.n) || sr.scenes.some(s=>s.clip_path||srJob("film",s.n))) return 0; const ok=srFaceOk(x,e.n); return srEpPeople(x).filter(p=>!ok.includes(p.name)).length; }
 function srFaceCheck(x, e){ const ok=srFaceOk(x,e.n), left=srEpPeople(x).filter(p=>!ok.includes(p.name)), c=el("div","sr-card hot"), g=el("div","sr-faces"); c.id="srFaceCheck"; c.append(el("div","sr-q","Check the faces before you pay for filming"), el("p","sr-hint","Your clips copy these pictures. Tap one to see it big."));
   left.forEach(p=>{ const s=sr.scenes.find(q=>srPicUrl(q)&&srInScene(x,q).includes(p.name))||p.s, u=srPicUrl(s), b=el("button"); b.type="button"; if(u){ const im=el("img"); im.src=u; im.alt=p.name+" in scene "+s.n; b.append(im); b.onclick=()=>zoomOpen(u); } b.append(p.name+" · scene "+s.n+(srKept(p.name)?"":" (no saved face)")); g.append(b); });
@@ -3368,7 +3413,7 @@ function srRunStart(text){
 }
 // What the whole cast still needs, looked up fresh. null = we couldn't look, so nothing may start.
 async function srCastPlan(x){
-  let r; try{ r=await sb.from("characters").select("id,name,status,lock,voice,engine,sheet_path,face_path,updated_at").order("created_at"); }catch(e){ return null; }
+  let r; try{ r=await sb.from("characters").select("id,name,status,lock,voice,engine,sheet_path,face_path,pack,updated_at").order("created_at"); if(r.error)r=await sb.from("characters").select("id,name,status,lock,voice,engine,sheet_path,face_path,updated_at").order("created_at"); }catch(e){ return null; }
   if(!r || r.error || !r.data) return null; sr.chars=r.data;
   const todo=srCastTodo(x).map(m=>({ m, ch:r.data.find(c=>c.name.toLowerCase()===String(m.name).toLowerCase())||null }));
   if(!await pendLoad(todo.filter(t=>t.ch).map(t=>t.ch.id))) return null;
@@ -3614,20 +3659,20 @@ async function pcCheck(x, epn, s){
   const k=pcKey(x, epn, s.n); let r; pcBusy.add(k); pcDraw(x, epn, s);
   try{
     // 1. Who is in it, from the faces. 2. Everything else, which has to agree with that. 3. Each face next to the real one.
-    let im=null, got=null; try{ if(fcPeople(x,s).length){ const { data:q }=await sb.from("story_scenes").select("picture_path").eq("id",s.id).maybeSingle(), { data:u }=await sb.storage.from("scene-pictures").createSignedUrl(q.picture_path,600); im=await srImg(u.signedUrl+(u.signedUrl.startsWith("http")?"&t="+Date.now():"")); got=await fcFind(x, s, im, "picture"); } }catch(e){ if(e&&e.message==="nokey") throw e; console.log("face check skipped", e); }
+    let im=null, got=null, asset=null; try{ if(fcPeople(x,s).length){ asset=await fcAsset(s); const { data:u }=await sb.storage.from("scene-pictures").createSignedUrl(asset.picture_path,600); im=await srImg(u.signedUrl+(u.signedUrl.startsWith("http")?"&t="+Date.now():"")); got=await fcFind(x, s, im, "picture"); } }catch(e){ if(e&&e.message==="nokey") throw e; console.log("face check skipped", e); }
     const here=got?[...new Set(got.faces.map(f=>f.name))]:null;
     r=await ssCall({ action:"inspect", series_id:x.id, episode:epn, scene:s.n, ...(here?{ found:here, absent:got.who.map(c=>c.name).filter(n=>!here.includes(n)) }:{}) });
-    if(got) try{ const f=await fcCheck(x, epn, s, im, "picture", got); if(f&&f.ok&&f.check) r={ ok:true, ...f.check }; else if(f&&f.unseen&&r.checked) r.checked.unseen=f.unseen; }catch(e){ console.log("face check skipped", e); }
+    if(got) try{ const latest=await fcAsset(s); const f=latest&&asset&&latest.picture_path===asset.picture_path&&latest.updated_at===asset.updated_at?await fcCheck(x, epn, s, im, "picture", got, latest):null; if(f&&f.ok&&f.check) r={ ok:true, ...f.check }; else if(f&&f.unseen&&r.checked) r.checked.unseen=f.unseen; }catch(e){ console.log("face check skipped", e); }
   }catch(e){ if(e && e.message==="nokey"){ pcBusy.delete(k); pcDraw(x, epn, s); mkNoKey(); return null; } r={ error:"The picture check isn't answering right now. Your picture is saved." }; }
   pcSeen[k]=r; pcBusy.delete(k); pcDraw(x, epn, s); return r;
 }
 function pcNote(x, epn, s){
   if(pcBusy.has(pcKey(x, epn, s.n))){ const w=el("div"); w.dataset.pc=s.n; w.setAttribute("role","status"); w.style.cssText="margin-top:8px;padding:10px 12px;border-radius:12px;font-size:14px;line-height:1.45;border:1px solid #d9cfe0;background:#faf7fb"; w.append("🔍 Checking the faces, clothes and room. About a minute."); return w; }
-  const r=pcSeen[pcKey(x, epn, s.n)] || s.picture_check; if(!r || !r.error && !r.problems) return null;
-  const un=(r.checked&&r.checked.unseen)||[], b=el("div"); b.dataset.pc=s.n; b.setAttribute("role","status"); b.style.cssText="margin-top:8px;padding:10px 12px;border-radius:12px;font-size:14px;line-height:1.45;border:1px solid "+(r.error?"#d9cfe0;background:#faf7fb":r.good?"#bfe3cd;background:#f0faf4":"#f0cf8a;background:#fff8e8");
+  const r=pcSeen[pcKey(x, epn, s.n)] || s.picture_check; if(!r || !r.error && !r.problems) return fcPeople(x,s).length?Object.assign(el("div","sr-hint","Faces not checked yet. Review this picture before paying for its clip."),{style:"margin-top:8px"}):null;
+  const un=(r.checked&&r.checked.unseen)||[], passed=r.good&&(!fcReal(x)||r.path===s.picture_path&&r.checked&&r.checked.faces&&!un.length), b=el("div"); b.dataset.pc=s.n; b.setAttribute("role","status"); b.style.cssText="margin-top:8px;padding:10px 12px;border-radius:12px;font-size:14px;line-height:1.45;border:1px solid "+(r.error?"#d9cfe0;background:#faf7fb":passed?"#bfe3cd;background:#f0faf4":"#f0cf8a;background:#fff8e8");
   if(r.error) b.append(r.error);
-  else if(r.good) b.append(Object.assign(el("b",null,"✓ Looks good. "),{style:"color:#1d7a46"}), r.checked.people.length&&!un.length&&(r.checked.faces||!fcReal(x))?"Faces"+(r.checked.room?" and room":"")+" match.":r.checked.room?"The room matches.":"It fits the scene.");
-  else { b.append(el("b",null,"Take a look before you move on:")); const u=el("ul"); u.style.cssText="margin:4px 0 0;padding-left:18px"; r.problems.forEach(p=>u.append(el("li",null,p.text))); b.append(u, Object.assign(el("div","sr-hint","Like it anyway? Keep it. Want to fix it? Make a new one."),{style:"margin-top:4px"})); }
+  else if(passed) b.append(Object.assign(el("b",null,"✓ Looks good. "),{style:"color:#1d7a46"}),"The picture check found no changes. Look at it yourself before filming.");
+  else { b.append(el("b",null,"Take a look before you move on:")); const u=el("ul"); u.style.cssText="margin:4px 0 0;padding-left:18px"; (r.problems||[]).forEach(p=>u.append(el("li",null,p.text))); if(!u.firstChild)u.append(el("li",null,"Not all faces could be checked.")); b.append(u, Object.assign(el("div","sr-hint","Like it anyway? Keep it. Want to fix it? Make a new one."),{style:"margin-top:4px"})); }
   if(un.length && !r.error) b.append(Object.assign(el("div","sr-hint","We couldn't check "+srAnd(un)+"'s face here: it's turned away or too small. Look for yourself."),{style:"margin-top:4px"}));
   return b;
 }
@@ -3760,7 +3805,7 @@ function srDrawPics(box){
   const real=srNoClose(x).sort((a,b)=>(b.id===sr.rfAsk)-(a.id===sr.rfAsk)), redo=(sr.chars||[]).find(q=>q.id===sr.rfRedo), rf=redo?rfCard(x,[redo]):real.length&&(!moved||sr.rfAsk)?rfCard(x,real):null; if(rf) box.insertBefore(rf, c);
   if(!made.length && none.length) box.append(srFaceNeed(none)); else if(none.length && !moved) box.append(Object.assign(srFaceNeed(none),{id:"srFaceWarn"}));
   if(!srKids(x.choices)) box.append(srGptPics(x, e, todo[0]&&!url?s:todo[0]||s)); srCostCard(box, x);
-  { const m=srMore("More options for this episode"); srSetsCard(m, x); if(fcReal(x)){ const fr=el("div","sr-row"); fr.style.marginTop="12px"; people.map(q=>srKept(q.name)).filter(c=>c&&clearFace(c)&&!isToon(c.lock)).forEach(c=>fr.append(srBtn("👤 Change "+c.name+"'s face","line sm",()=>{ sr.rfRedo=c.id; srDraw(); const q=$("rfCard"); if(q) q.scrollIntoView({block:"start"}); }))); if(fr.firstChild) m.append(fr); } const r=el("div","sr-row"); r.style.marginTop="12px"; r.append(srBtn("+ Add a scene","line sm",()=>srAddScene(x, e.n)), srBtn("↻ Plan this episode again","line sm",()=>srRedoBoard(x, e.n)), srBtn("See every tool on one page","line sm",()=>srGo("board"))); m.append(r); box.append(m); }
+  { const m=srMore("More options for this episode"); srSetsCard(m, x); if(fcReal(x)){ const fr=el("div","sr-row"); fr.style.marginTop="12px"; people.map(q=>srKept(q.name)).filter(c=>c&&clearFace(c)&&!isToon(c.lock)).forEach(c=>fr.append(srBtn("👤 Change "+c.name+"'s face","line sm",()=>{ sr.rfRedo=c.id; srDraw(); const q=$("rfCard"); if(q) q.scrollIntoView({block:"start"}); }),srBtn((fcBoard(c)?"Change ":"Add ")+c.name+"'s approved angles","line sm",()=>rfBoard(c)))); if(fr.firstChild) m.append(fr); } const r=el("div","sr-row"); r.style.marginTop="12px"; r.append(srBtn("+ Add a scene","line sm",()=>srAddScene(x, e.n)), srBtn("↻ Plan this episode again","line sm",()=>srRedoBoard(x, e.n)), srBtn("See every tool on one page","line sm",()=>srGo("board"))); m.append(r); box.append(m); }
   if(ready){ const ask=!moved&&fresh.length>0, go=srBtn(ask?"Yes, the faces look right. Next: film it":"Next: Film it", null, async()=>{ if(ask){ go.disabled=true; await srFaceYes(x,e.n,fresh); } srGo("film"); }); srFoot(box, go); }
   else if(!made.length && none.length) srFoot(box, srBtn("Give "+srAnd(none)+" a face first", null, ()=>srGo("cast")), "Then we make one picture for you to check.").id="srNext";
   else if(rf && !redo && todo.length) srFoot(box, srBtn("First: show us "+real[0].name+"'s face", null, ()=>rf.scrollIntoView({behavior:"smooth",block:"start"})), "Then every picture copies the same person.").id="srNext";
@@ -3817,7 +3862,7 @@ function srDrawFilm(box){
   if(real||done){
     if(filmed||open.length){ const s=sr.scenes.find(q=>q.n===sr.sel)||sr.scenes[0], cu=srClipUrl(s), c=el("div","sr-card"); sr.sel=s.n; c.id="srClip"; const big=el("div","sr-big"+(cu||srPicUrl(s)?"":" none")); if(cu){ const v=el("video"); v.src=cu; v.controls=true; v.playsInline=true; v.preload="metadata"; big.append(v); } else if(srPicUrl(s)){ const im=el("img"); im.src=srPicUrl(s); im.alt="Scene "+s.n; big.append(im); }
       c.append(big, Object.assign(el("div","sr-k","SCENE "+s.n+" OF "+all+(cu?" · CLIP READY ✓":"")),{style:"margin-top:12px"})); srLine(c, s); const jn=srJobNote(x, e, s); if(jn) c.append(jn);
-      const vn=cu&&vcNote(s); if(vn) c.append(vn); if(cu && !srJob("film", s.n)) c.append(srFixBox(x, e, s)); if(!srJob("film", s.n)){ const m=el("details","sr-more"); m.append(el("summary",null,"More options for this scene"), srSceneCard(x, e, s, false, true, true)); c.append(m); } box.append(c, srStrip(s, true)); }
+      const vn=cu&&fcPeople(x,s).length&&vcNote(s); if(vn) c.append(vn); if(cu && !srJob("film", s.n)) c.append(srFixBox(x, e, s)); if(!srJob("film", s.n)){ const m=el("details","sr-more"); m.append(el("summary",null,"More options for this scene"), srSceneCard(x, e, s, false, true, true)); c.append(m); } box.append(c, srStrip(s, true)); }
     if(lost.length) box.append(Object.assign(el("p","sr-hint","⚠️ We can't tell if scene"+(lost.length>1?"s ":" ")+lost.map(s=>s.n).join(", ")+" started. Tap "+(lost.length>1?"each one":"it")+" above to see what to do."),{id:"srLost",style:"font-weight:700;margin-top:10px"}));
     if(silent) voices(); if(face) box.append(face.c);
     if(done){ btn=srBtn("▶ Put my episode together · free", null, ()=>srPutTogether(x, e, { clips:true, voices:silent }, ui(btn))); if(silent&&voiceStop){ btn.disabled=true; note=voiceStop; } else note="It takes a few minutes. Keep this page open and in front until it says it's ready. If you leave, it stops, but nothing is lost and trying again is free."; }
@@ -3915,7 +3960,7 @@ function srDrawBoard(box){
 
 // ---------- Step 6: how the episode moves (Story Panels made here, a video key, or Director Mode) ----------
 const KIE_KEY="dc_kie_key";
-async function srCharsLoad(){ try{ let r = await sb.from("characters").select("id,name,status,lock,voice,engine,sheet_path,face_path,updated_at").order("created_at"); if(r.error) r = await sb.from("characters").select("id,name,status").order("created_at"); if(!r.error) sr.chars = r.data || []; }catch(e){} }
+async function srCharsLoad(){ try{ let r = await sb.from("characters").select("id,name,status,lock,voice,engine,sheet_path,face_path,pack,updated_at").order("created_at"); if(r.error) r=await sb.from("characters").select("id,name,status,lock,voice,engine,sheet_path,face_path,updated_at").order("created_at"); if(r.error) r = await sb.from("characters").select("id,name,status").order("created_at"); if(!r.error) sr.chars = r.data || []; }catch(e){} }
 // Unscoped legacy keys have no verifiable owner. Never assign them on login.
 function keyName(base){ return me && me.id ? base+"_"+me.id : ""; }
 function keyGet(base){
@@ -4927,6 +4972,7 @@ function srNewAngle(s, x, e){ const shot=q=>(/^\s*SHOT:\s*([a-z][a-z -]*)/i.exec
 async function srFilmAll(x, e, todo, f, btn, say, again){
   if(!kieKeyGet()){ mkNoKey(); return; }
   if(srRun){ srRunStart(""); return; }
+  btn.disabled=true; let reviews; try{reviews=await fcFilmReview(x,todo);}catch(e){mkErr("Couldn\'t review the pictures. Try again.");}if(!reviews){btn.disabled=false;return;}
   { const each=srFilmCents(f.engine, f.engine==="veo"?8:f.secs), veo=f.engine==="veo", many=todo.length>1, secs=veo?8:f.secs, price=srFilmPrice(todo.length, f); btn.disabled=true;
     const yes=await payHold(again ? payAgain("scene "+todo[0].n+"'s clip", each, price) : { bulk:many, who:many?x.title:srWho(todo[0]), what:many?"Film "+todo.length+" scenes, "+secs+" seconds each":"Film scene "+todo[0].n+" · "+secs+" seconds", cents:each*todo.length, price });
     if(!yes){ btn.disabled=false; return; } }
@@ -4935,7 +4981,7 @@ async function srFilmAll(x, e, todo, f, btn, say, again){
   const one=async s=>{ const base={ series_id:x.id, episode:e.n, scene:s.n, job_id:mkId() }, k=srJobKey(x, e.n, "film", s.n); let st;
     if(srWatching.has(k)){ n.making.push(s.n); return; } srWatching.add(k);
     try{
-      try{ st=await ssCall({ action:"film", engine:f.engine, seconds:f.secs, link:f.link!==false && !srNewAngle(s,x,e), ...(again?{ again:true }:{}), ...base }); }
+      try{ st=await ssCall({ action:"film", face_review:reviews[s.n], engine:f.engine, seconds:f.secs, link:f.link!==false && !srNewAngle(s,x,e), ...(again?{ again:true }:{}), ...base }); }
       catch(er){ if(er.message==="nokey"){ stop=true; mkNoKey(); n.no.push(s.n); return; } st=await srFind("film_check", base); if(!st){ n.unsure.push(s.n); return; } }
       if(!st.ok && st.error===MK_DOWN) st=(await srFind("film_check", base))||{ unsure:true };
       if(!st.ok){ if(st.unsure||st.status==="unsure") n.unsure.push(s.n); else if(st.busy) n.making.push(s.n); else { n.no.push(s.n); why[s.n]=st.error; } if(/credits|key/i.test(st.error||"") && !st.unsure && st.status!=="unsure"){ stop=true; mkErr(st.error); } return; }
