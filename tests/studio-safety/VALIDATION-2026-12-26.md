@@ -54,3 +54,12 @@ Merged `a08af7f` into `claude/director-combined`. `studio-story` v60 on test run
 - Malik holds from 0 to 3.5 seconds: hair, gray, face, age. The checker passes everyone in both frames.
 - At about 3.75 seconds the clip cuts to Ann and June alone, although the prompt says no cuts. The episode keeps 1.76 to 3.43, so the cut is trimmed out. Early in that part Malik's head is partly past the edge of the frame.
 - Not checked: the spoken words by ear, the clip inside a joined episode, a new picture made with the short name.
+
+## All five pictures with the approved angles and one porch picture
+Monica watched the new scene 2 clip: looks right and sounds right.
+- Empty porch made with "Your sets": 3 credits, one fix 3. Its words were edited to match the new scene 2.
+- Scenes 1, 3, 4, 5 made again, HD, 12 each. All worked first time. Balance 114 to 60. Old pictures kept.
+- By eye: Malik, Ann and June hold in all five; Malik's tan coat and everybody's clothes hold; same porch in 1, 3, 4, 5. Scene 2 was made before the porch picture: its door handle is on the other side and the light is cooler.
+- Checker: 1, 2, 3 and 5 pass. Scene 4 says look closely at Ann, because she is in side view and has no approved angles.
+- For members: nothing makes them build the place first, and without it each scene draws its own porch. Has to be solved before release.
+- Waiting for Monica's yes on the pictures, and credits for four clips (about 92).
