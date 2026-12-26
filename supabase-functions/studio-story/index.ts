@@ -655,18 +655,23 @@ Reply with ONLY this JSON: {"people":[{"name":"","picture":"","sheet":"","match"
     const B = db.storage.from("scene-pictures"), CHANGED = { error: "This scene's picture changed. Refresh and look again. Nothing was charged.", stale: true };
     const current = !!sc.picture_path && sc.picture_path === a.picture_path;
     // Only this scene moves to the new picture. Neither file is ever written over or removed.
-    const point = (path: string, check: unknown) => db.from("story_scenes").update({ picture_path: path, picture_check: check, updated_at: now() }).eq("id", sc.id).eq("user_id", uid).eq("picture_path", sc.picture_path).eq("updated_at", sc.updated_at).select("picture_path,updated_at").maybeSingle();
+    // The way back is written in a second step: the database clears picture_check whenever the picture changes (picture_check.sql).
+    const point = async (path: string, before: string) => {
+      const q = await db.from("story_scenes").update({ picture_path: path, updated_at: now() }).eq("id", sc.id).eq("user_id", uid).eq("picture_path", sc.picture_path).eq("updated_at", sc.updated_at).select("picture_path,updated_at").maybeSingle();
+      if (q.data) { const note = () => db.from("story_scenes").update({ picture_check: { before } }).eq("id", sc.id).eq("user_id", uid).eq("picture_path", path).is("picture_check", null); let e = (await note()).error; if (e) e = (await note()).error; if (e) console.log("way back not saved", sc.id, e.message); }
+      return q;
+    };
     if (a.action === "fix_undo") {
       const back = String((sc.picture_check as { before?: string } | null)?.before || "");
       if (!current) return out(CHANGED); if (!back.startsWith(`${uid}/`)) return out({ error: "There is no older picture to go back to." });
       if (!(await signed("scene-pictures", back))) return out({ error: "I couldn't open the older picture. Nothing was changed." });
-      const { data, error } = await point(back, { before: sc.picture_path }); return out(error || !data ? CHANGED : { ok: true, ...data });
+      const { data, error } = await point(back, sc.picture_path); return out(error || !data ? CHANGED : { ok: true, ...data });
     }
     if (a.action === "fix_use") {
       if (!current) return out(CHANGED);
       const p = pictureOf(a.image); if (!p) return out({ error: "Couldn't read the fixed picture. Tap again." }, 400);
       const to = `${uid}/s/${crypto.randomUUID()}`; if ((await B.upload(to, p.buf, { upsert: false, contentType: p.type })).error) return out({ error: "Couldn't save it. Your old picture is still there. Tap again." });
-      const { data, error } = await point(to, { before: sc.picture_path });
+      const { data, error } = await point(to, sc.picture_path);
       if (error || !data) { await B.remove([to]); return out(CHANGED); }
       return out({ ok: true, before: sc.picture_path, ...data });
     }
@@ -815,7 +820,7 @@ Reply with ONLY this JSON: {"people":[{"name":"","picture":"","sheet":"","match"
       return { ...v, ok: v.match !== "unseen", ...(v.match === "yes" && list[i].angle_match !== true ? { match: "ask", text: `Look closely at ${name}: no approved reference from this angle.` } : {}) };
     });
     const missing = expected.filter(name => people.filter(q => q.name.toLowerCase()===name.toLowerCase() && q.ok).length < (isClip?2:1));
-    const unseen = [...new Set([...missing,...(Array.isArray(a.unseen) ? a.unseen : []).map(x => clip(x,80)), ...people.filter(q => !q.ok || q.match === "unseen").map(q => q.name)])].filter(Boolean).slice(0,3);
+    const unseen = [...new Set([...missing,...(Array.isArray(a.unseen) ? a.unseen : []).map(x => clip(x,80)).filter(x => !sc || expected.some(q => q.toLowerCase() === x.toLowerCase())), ...people.filter(q => !q.ok || q.match === "unseen").map(q => q.name)])].filter(Boolean).slice(0,3);
     const problems = people.filter(q=>q.match==="no" || q.match==="ask").sort((a,b)=>Number(b.match==="no")-Number(a.match==="no")).filter((q,i,l)=>l.findIndex(z=>z.name===q.name)===i).map(q=>({kind:"face",text:q.text}));
     let check: Record<string, any> | null = null;
     if (sc) {
