@@ -35,7 +35,7 @@ with sync_playwright() as pw:
         # another character in the part: her own story follows, a short idea is left alone
         d=db(); d['story_series'][0]['idea']=TOLD; start(d); x.ev("(async()=>{sr.cur=sr.list[0];await srSwapCast(sr.cur,sr.cur.cast_list[0],sr.chars.find(c=>c.name==='Nova Price'))})()"); T(.8); i=x.ev('DB.story_series[0].idea'); ok(tag+'swap follows into her own story',i.startswith('Nova Price comes home') and 'Ama' not in i and LINE in i,i[:90]); x.ctx.close()
         # a new angle is a clean cut; the same angle, and older episodes, stay as they were
-        sc=scenes(5,5); [s.update(picture_prompt=a+s['picture_prompt']) for s,a in zip(sc,['SHOT: close-up. ','SHOT: over the shoulder. ','SHOT: Over the shoulder, night. ','',''])]
+        sc=scenes(5,5); [s.update(picture_prompt=a+s['picture_prompt'],who='Ama') for s,a in zip(sc,['SHOT: close-up. ','SHOT: over the shoulder. ','SHOT: Over the shoulder, night. ','',''])]
         start(db(sc=sc)); x.ev("(async()=>{sr.cur=sr.list[0];sr.ep=1;await srLoadScenes()})()"); T(.4); r=x.ev("sr.scenes.map(s=>srNewAngle(s,sr.cur,{n:1}))"); ok(tag+'clean cut only when the angle changes',r==[True,False,False,False,False],r); ok(tag+'no page errors, angles',not x.errs,x.errs); x.ctx.close()
     b.close()
 print(sum(res),'of',len(res))

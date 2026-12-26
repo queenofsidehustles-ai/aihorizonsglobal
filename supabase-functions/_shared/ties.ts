@@ -117,6 +117,8 @@ export const PLAN_READER = `You compare one episode's scenes with the plan they 
 - the ending of this episode is already shown or told before the last scene, so the last scene is no surprise
 - the last scene doesn't land on the ending the plan gives
 - a viewer never sees or hears something this episode's part of the plan depends on, like WHY somebody did the thing everybody is upset about
+- a scene tells the viewer nothing new: it only repeats, explains or reacts to what the scene before already gave us
+- a line doesn't answer or push against the line before it, though the two people are talking to each other
 - somebody or something is in two places, or an action happens twice
 Say each one in one plain sentence with the scene number and what to do instead. Set certain to true only when you are sure. An empty list is a good answer.`;
 export function planView(story: unknown, episodes: unknown, ep: number, scenes: Scene[]): string {

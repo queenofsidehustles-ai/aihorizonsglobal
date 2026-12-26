@@ -1,4 +1,5 @@
 import { ageIssues, readTies, saysTie, stiffIssue, TIE_RULES, TIES_FIELD } from "./ties.ts";
+import { PULL, TALK } from "./talk.ts";
 // What makes people unable to stop watching. One place for the storytelling craft, used by dreamcast when it writes a series and its scenes
 // (inside the studio and in ChatGPT). It is craft, not a style: it works for a romance, a comedy, a thriller, a faith story or a slice of life, anywhere in the world.
 // Her idea, her place and her genre always come first. Nothing here is copied from any show.
@@ -23,7 +24,7 @@ const STORY_ENGINE = `HER IDEA IS THE SEED. Keep the member's facts, people, wis
 - In each episode the lead attempts something we can see, someone or something actively opposes it, and the result changes what the lead can do. At least two different developments, not the same object, departure, argument or memory repeated. Escalate a concrete cost or lost option; pay off something before the end. Surprise comes from planted facts and choices, not coincidence or a late unrelated secret. A rival who reverses course must see or experience the action that changes their mind on screen. Do not resolve the conflict with an off-screen conversation.
 - Plan one memorable image or action per episode. It can be intimate or funny; it need not be a public humiliation, a lie, an irreversible wrong or a violent act. A recurring object, secret, reversal or dramatic reveal is optional, never a formula.
 - Show the chosen feeling through decisions and consequences. Romance: mutual desire, earned connection and freely chosen boundaries; never reward coercion. Family: competing needs and obligations. Faith: a belief tested through a meaningful choice, without preaching or inventing a religion. Thriller: a clear threat and attempts to respond. Cozy: small, meaningful stakes. Do not confuse louder conflict with stronger stakes.
-- Keep the cast and threads small; respect her named characters, count and setting. No unrelated subplot, complicated paperwork, invented deadline, lucky rescue, amnesia or sudden change of heart. Use ordinary, readable details if money or work is relevant.
+- Keep the cast and threads small; respect her named characters, count and setting. No unrelated subplot, paperwork that needs explaining, invented deadline, lucky rescue, amnesia or sudden change of heart. Use ordinary, readable details if money or work is relevant.
 - Family love stays family love; no relative wants another relative like a lover. Adults only in romance. A parent is at least 20 years older than their child; an older sister is really older than her brother. If two people come from different worlds, SHOW both in episode 1 through everyday details.
 - If she didn't identify a culture, religion or country, do not assume one. Never replace a member's own events or exact lines just to add drama.`;
 
@@ -31,7 +32,7 @@ export const HOOK_EPISODES = (n: number) => `HOW THE ${n} EPISODES GRIP
 - Each opening shows the immediate disturbance in a picture; the first words increase curiosity. Without the title or backstory, the picture must show a live problem, not a neutral arrival or someone simply discovering an absence. The lead wants something concrete and acts on it.
 - Across the episode, choices cause several meaningful developments. A failed attempt, cost or change of advantage keeps the story moving. Do not repeat the same reaction.
 - hook: two short sentences: the opening visual and immediate problem or consequential development. Include an anticipated payoff, not just a vague mood.
-- cliffhanger: the exact last action, choice or line. Answer at least one promised question first; then leave an earned next problem, caused by this episode. No arbitrary withheld answer, new unrelated secret or repeated ending.
+- cliffhanger: the exact last action, choice or line. The episode answers the question it opened with, and that answer opens a bigger one. Stop right on the new question, the second it lands. It must grow out of what we just saw: no arbitrary withheld answer, new unrelated secret or repeated ending. No apology, explanation, hug or decision to wait until tomorrow ends an episode before the last one.
 - The next episode picks up the previous consequence. The final episode delivers the central promise and a satisfying resolution in the chosen feeling. Only leave an ongoing thread if the member wants more episodes.
 - ask: a natural viewer question, under 14 words, about the actual conflict.`;
 
@@ -40,12 +41,14 @@ BEFORE YOU SAVE: answer these with Yes or No privately. Would the first image ma
 
 export const HOOK_STORY = `${WORLD}
 ${STORY_ENGINE}
+${PULL}
 ${TIE_RULES}`;
 
 // The lean writer uses the same engine, without adding a competing set of story rules.
 export const HOOK_LEAN = (n: number) => `${WORLD}
 Write for a phone, as a great storyteller tells friends about something that happened to people they know.
 ${STORY_ENGINE}
+${PULL}
 ${TIE_RULES}
 Put the exact spoken words that tell a stranger who the two main people are to each other, and what one did to the other, inside the hook of episode 1.
 ${HOOK_EPISODES(n)}
@@ -53,12 +56,13 @@ Fields: title, logline, cast and exactly ${n} episodes. story = the whole season
 ${HOOK_CHECK}`;
 
 // The same care inside one episode's scenes.
-export const HOOK_SCENES = `HOW THE SCENES GRIP (craft, in the feeling of this series)
+export const HOOK_SCENES = `${TALK}
+HOW THE SCENES GRIP (craft, in the feeling of this series)
 - Scene 1 is already in the disturbance: an unusual action, discovery, visible contradiction or active obstacle. The decisive first picture should be interesting before the words; the first words increase curiosity within two seconds. No unexplained reacting face or ordinary arrival.
 - By scene 2, make the immediate goal and problem clear. In a short episode, spend at most one scene on discovering an absence or arrival; immediately move to a choice that meets resistance. Each scene shows a new action, choice or visible consequence; the result leads to the next scene. If removing it changes nothing, replace it. Quiet actions count; repetitive looks and suffering do not.
 - A solution meets resistance, costs something or changes the advantage. Include a believable surprise, a memorable visual event and a payoff; do not wait for a single big turn or add an unrelated twist.
 - For each scene privately ask: what is different now, what is the viewer waiting to see next, and can one still or one small movement show it? If there is no useful answer, rewrite. A final scene delivers an earned result or next question.
-- Keep lines natural, useful and short. Aim for 5 to 10 words; one speaker only, within the brief's word limit. Plain information is allowed when needed. Silence is optional only if the visual action delivers information or a consequence.
+- Keep lines natural, useful and short. Aim for 3 to 10 words; one speaker in each scene, within the brief's word limit. Plain information is allowed when needed. Silence is optional only if the visual action delivers information or a consequence.
 - Show one decisive pose or visible result, not a chain of hard-to-film actions. Prefer readable objects, positions and faces. Never rely on tiny readable text, a crowd or a camera move to invent an event.
 - Pay off something before the final scene; end on the earned beat specified in the episode. For the final episode, deliver the result instead of manufacturing a new cliffhanger. Preserve member-provided material and approved story beats.`;
 
@@ -149,10 +153,11 @@ export const PLAN = { type: "object", description: "Private planning only. Fill 
   feeling: { type: "string", description: "The member's chosen feeling shown through actions, not mood alone." },
   who_is_who: { type: "string", description: "Every person's relationship and what they know; preserve supplied names and facts." },
   distinctive_moments: { type: "string", description: "Each episode's memorable visual event and the meaningful payoff viewers anticipate." },
+  question_ladder: { type: "string", description: "For each episode in order: the one question a viewer carries, the thing somebody finds, sees or lets slip that answers it, and the bigger question that answer opens. Every step must follow from the one before." },
   the_guess: { type: "string", description: "The obvious outcome and a believable, earned alternative if her supplied story permits it." },
   first_seconds: { type: "string", description: "The visible opening disturbance and short first words, understandable in the first two seconds." },
   endings: { type: "string", description: "Each episode's earned next problem, or the final resolution, arising from earlier choices." },
-}, required: ["three_ideas", "pick", "goal_and_resistance", "actions_and_costs", "feeling", "who_is_who", "distinctive_moments", "the_guess", "first_seconds", "endings"] };
+}, required: ["three_ideas", "pick", "goal_and_resistance", "actions_and_costs", "feeling", "who_is_who", "distinctive_moments", "question_ladder", "the_guess", "first_seconds", "endings"] };
 
 // deno-lint-ignore no-explicit-any
 export function gripForm(form: any, funny = false): any {
@@ -232,10 +237,11 @@ export function storyClarity(args: unknown, cast: { name: string; look?: string 
   out.push(...stiffIssue((Array.isArray(a.episodes) ? a.episodes : []).flatMap((e) => [record(e).hook, record(e).cliffhanger])));
   return out;
 }
-// Keep old length selections and clip lengths; changing these would also change filming cost.
-export function storySceneCount(len: unknown): number {
-  const l = String(len || "1 to 3 minutes");
-  return /under/i.test(l) ? 5 : /3 to 10/i.test(l) ? 12 : 8;
+// Dec 25 2026: a drama is a conversation cut into short shots, so it needs more of them (each clip is trimmed to its line).
+// talk false = children's shows, documentaries and one-voice stories: they keep the old counts and the old filming cost.
+export function storySceneCount(len: unknown, talk = true): number {
+  const l = String(len || "1 to 3 minutes"), k = /under/i.test(l) ? 0 : /3 to 10/i.test(l) ? 2 : 1;
+  return (talk ? [8, 10, 12] : [5, 8, 12])[k];
 }
 export function sceneReviewPassed(args: unknown, count: number): boolean {
   const a = record(args), r = record(a.quality_review);

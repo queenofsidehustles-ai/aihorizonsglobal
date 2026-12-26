@@ -30,7 +30,7 @@ const file = p => fs.readFileSync(path.join(root, p), "utf8");
   assert(!h.storyReviewPassed({ ...draft, story: "" }, 3));
   assert(!h.storyReviewPassed({ ...draft, episodes: draft.episodes.map(e => ({ ...e, n: 1 })) }, 3));
 
-  for (const [len, count] of [["Under 1 minute", 5], ["1 to 3 minutes", 8], ["3 to 10 minutes", 12]]) {
+  for (const [len, count] of [["Under 1 minute", 8], ["1 to 3 minutes", 10], ["3 to 10 minutes", 12]]) {
     assert.equal(h.storySceneCount(len), count);
     const form = h.sceneReviewForm(schema, count);
     assert.deepEqual(schema, original);
@@ -54,6 +54,7 @@ const file = p => fs.readFileSync(path.join(root, p), "utf8");
     const flatMissing=structuredClone(board);delete flatMissing.quality_review.opening_and_goal;
     assert(!h.sceneReviewPassed(flatMissing,count));assert(h.sceneReviewIssues(flatMissing,count).includes("episode.opening_and_goal.missing_or_invalid"));
   }
+  assert.deepEqual(["Under 1 minute","1 to 3 minutes","3 to 10 minutes"].map(l=>h.storySceneCount(l,false)),[5,8,12],"cartoons, documentaries and one-voice stories keep their old size and cost");
   const brief = h.HOOK_LEAN(3);
   assert(brief.includes("three distinct situations") && brief.includes("two seconds"));
   assert(brief.includes("never a formula") && brief.includes("satisfying resolution"));

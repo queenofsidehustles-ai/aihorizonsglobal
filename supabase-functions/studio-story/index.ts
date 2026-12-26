@@ -622,7 +622,7 @@ Reply with ONLY this JSON: {"people":[{"name":"","picture":"","sheet":"","match"
       const { data: nx } = await db.from("story_scenes").select("place,who,action,picture_prompt,picture_path").eq("series_id", sid).eq("user_id", uid).eq("episode", epn).eq("n", n + 1).maybeSingle();
       // Only with the same people in both: gliding into a scene with somebody else in it turns one person into another.
       const list = (sr?.cast_list || []) as CastMember[], who = (q: any) => sceneCast(list, q).map((m) => m.name).sort().join("|");
-      if (nx?.picture_path && here(nx.place) === here(sc.place) && who(nx) === who(sc)) last = await signed("scene-pictures", nx.picture_path);
+      if (nx?.picture_path && here(nx.place) === here(sc.place) && who(nx) === who(sc) && String(nx.who || "").trim().toLowerCase() === String(sc.who || "").trim().toLowerCase()) last = await signed("scene-pictures", nx.picture_path);
     }
     const ending = last ? "The clip ends exactly on the second picture: move naturally from the first picture into it." : "In the last second everyone settles and the camera holds still.";
     // Who they are, so a face stays that face when the camera comes closer.
