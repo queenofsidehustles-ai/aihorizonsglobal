@@ -54,6 +54,8 @@ with sync_playwright() as pw:
         x.box=None; n=len(x.did('faces_compare')); r=x.ev("(async()=>{const s=sr.scenes.find(s=>s.who==='Kofi Mensah');await pcCheck(sr.cur,1,s);pcSeen[pcKey(sr.cur,1,s.n)].checked.people=['Kofi Mensah'];return pcNote(sr.cur,1,s).textContent})()"); ok(tag+'faces nobody compared are never called a match',len(x.did('faces_compare'))==n and 'Faces' not in r,r)
         # an episode she already started waits too, one that is being filmed doesn't
         x,p=start(bare(sc=scenes(4,2))); ok(tag+'half-made episode waits too',p.locator('#rfCard').count()==1 and 'show us' in p.inner_text('#srNext')); x.ev("(()=>{srMakeScene=async()=>{window.BAD=1}})()"); x.ev("srMakeAll(sr.cur,srEp(),sr.scenes.slice(2),document.createElement('button'))"); p.wait_for_timeout(200); ok(tag+'and pays for nothing',not x.ev('window.BAD'))
+        sc=scenes(4,4); sc[0].update(clip_path='c/1',filmed=True); x,p=start(bare(sc=sc)); ok(tag+'already filming: left alone until she makes a picture again',p.locator('#rfCard').count()==0)
+        x.ev("(()=>{sr.sel=2;srDraw()})()") if sc[1]['who'].startswith('Kofi') else x.ev("(()=>{sr.sel=sr.scenes.find(s=>s.who==='Kofi Mensah').n;srDraw()})()"); p.wait_for_timeout(300); p.locator('#srPic button',has_text='Make a new one').click(); p.wait_for_timeout(700); ok(tag+'then the face step opens, and nothing is paid',p.locator('#rfCard').count()==1 and not x.did('start'))
         x,p=start(bare(look='Comic')); ok(tag+'drawn styles are left alone',p.locator('#rfCard').count()==0)
         x,p=start(bare(who=())); ok(tag+'everybody has a face: nothing new on the page',p.locator('#rfCard').count()==0 and "Make scene 1's picture" in p.inner_text('#srNext'))
         # what the clip check says is on the clip
