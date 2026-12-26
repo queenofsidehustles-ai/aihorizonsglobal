@@ -34,3 +34,6 @@ Found by doing it, and fixed:
 
 Limits: the clip check caught last night's two bad clips, but the Efua one because of Malik, not Efua. Putting an episode together only works with the page in front. Two old scene scripts (4 and 5) were corrected by hand before filming: they were written before the new script rules.
 Not proved: a brand-new 8-scene story end to end, Standard with one person, the ChatGPT wait message, a real iPhone and Android.
+
+## Correction: Malik drifts in episode 3
+The faces did not hold. Compared with his approved close-up, Malik's hair is longer and curlier in scenes 1 and 2, his hair changes during clip 3, and he is grayer and looks older in scenes 4 and 5. The check passed or skipped him because it does not score hair, treats a little and a lot of gray as equal, and skips side views. **Faces: failed.** Not ready for release. See `HANDOVER-CHATGPT-FACES.md`. No credits spent on this look.
