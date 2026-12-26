@@ -14,12 +14,12 @@ export function noCloseUp(people: { name: string }[], chars: { name: string; fac
 
 // ---------- Two faces side by side (Dec 26, later) ----------
 // Asked about a whole scene, the model copied the same words into both halves of the form and passed three wrong Maliks. So the faces are cut out and compared on their own.
-export const findAsk = (who: { name: string; look: string }[], one = false, shown = false) => `Find these people in the picture:\n${who.map((w) => `- ${w.name}: ${w.look || "no description"}`).join("\n")}\nFor each one, give the box around the HEAD (top of the hair to under the chin, ear to ear, or the back of the head) as whole numbers from 0 to 1000, where 0,0 is the top left corner and 1000,1000 the bottom right corner of the picture. ${shown ? "The close-ups show who is who. Go by the face, age and hair, NEVER by the clothes: people are sometimes drawn in somebody else's clothes. " : ""}${one ? "One head belongs to ONE person: never give the same head to two names. Somebody who is not in the picture at all is left out." : "If the picture is a row of frames, give the head in EVERY frame where the face can be seen."} "view": "front", "turned" (both eyes or most of the face), "side" or "back".\nReply with ONLY this JSON: {"faces":[{"name":"","view":"","box":[left,top,right,bottom]}]}`;
-export type Found = { name: string; view: string; box: number[] };
+export const findAsk = (who: { name: string; look: string }[], one = false, shown = false) => `Find these people in the picture:\n${who.map((w) => `- ${w.name}: ${w.look || "no description"}`).join("\n")}\nFor each one, give the box around the HEAD (top of the hair to under the chin, ear to ear, or the back of the head) as whole numbers from 0 to 1000, where 0,0 is the top left corner and 1000,1000 the bottom right corner of the picture. ${shown ? "The close-ups show who is who. Go by the face, age and hair, NEVER by the clothes: people are sometimes drawn in somebody else's clothes. " : ""}${one ? "One head belongs to ONE person: never give the same head to two names. Somebody who is not in the picture at all is left out." : "If the picture is a row of frames, give the head in EVERY frame where the face can be seen."} "view": "front", "turned" (both eyes or most of the face), "side" or "back". "facing": "left", "right" (nose points toward that side of the image), "center" or "unknown".\nReply with ONLY this JSON: {"faces":[{"name":"","view":"","facing":"","box":[left,top,right,bottom]}]}`;
+export type Found = { name: string; view: string; facing?: string; box: number[] };
 function parse(text: string): Row | null { const i = text.indexOf("{"), j = text.lastIndexOf("}"); try { return i < 0 ? null : JSON.parse(text.slice(i, j + 1)); } catch { return null; } }
 export function readFaces(text: string, who: string[], one = false): Found[] | null {
   const o = parse(text); if (!o || !Array.isArray(o.faces)) return null;
-  const list = (o.faces as Row[]).map((f) => ({ name: who.find((n) => n.toLowerCase() === t(f.name).toLowerCase()) || "", view: t(f.view, 10).toLowerCase(), box: (Array.isArray(f.box) ? f.box : []).map(Number) }))
+  const list = (o.faces as Row[]).map((f) => ({ name: who.find((n) => n.toLowerCase() === t(f.name).toLowerCase()) || "", view: t(f.view, 10).toLowerCase(), ...(/^(left|right|center|unknown)$/.test(t(f.facing)) ? { facing: t(f.facing) } : {}), box: (Array.isArray(f.box) ? f.box : []).map(Number) }))
     .filter((f) => f.name && f.box.length === 4 && f.box.every((v) => v >= 0 && v <= 1000) && f.box[2] - f.box[0] > 8 && f.box[3] - f.box[1] > 8).slice(0, 15);
   if (!one) return list;
   // One picture: one head per person and one person per head. Two names on one head means we only know the first.
@@ -36,19 +36,51 @@ export function faceIn(text: string): boolean | null {
 // Said about somebody whose face we already found: it can't be right, so it is never shown. (It said Ann looked older AND that she wasn't there.)
 const GONE = /\b(absent|missing|not (?:there|visible|present|shown|in (?:the|this|it))|isn't (?:there|visible|present|shown|in)|nowhere|doesn't appear)\b/i;
 export const contradicts = (text: string, found: string[]) => GONE.test(text) && found.some((n) => { const f = n.trim().split(/\s+/)[0]; return new RegExp(`\\b${f.replace(/[^\p{L}\p{N}]/gu, "")}\\b(?:\\s+\\w+)?\\s+(?:is|isn't|was|does|doesn't|are|and)\\b[^.;]{0,30}${GONE.source}|\\b(?:no|without)\\s+${f.replace(/[^\p{L}\p{N}]/gu, "")}\\b`, "iu").test(text); });
-export const COMPARE = `Two photographs of a head, LEFT and RIGHT, shown at the same size. A casting office needs to know if an audience would believe this is one person, or a lookalike who was swapped in. In most of these pairs someone WAS swapped in for a lookalike with the same skin tone and haircut, so matching skin and hair proves nothing.
-First describe LEFT alone, then RIGHT alone, from what you really see, without copying words from one to the other. Then compare. Ignore light, color, sharpness, feeling, an open mouth, clothes and how the head is turned.
-Reply with ONLY this JSON: {"left":{"age":0,"gray":"none | a little | a lot","face":"length, width, cheeks","jaw_and_neck":"","brow_and_eyes":"","nose_and_lips":"","weight":"slim | medium | heavy or muscular"},"right":{"age":0,"gray":"none | a little | a lot","face":"length, width, cheeks","jaw_and_neck":"","brow_and_eyes":"","nose_and_lips":"","weight":"slim | medium | heavy or muscular"},"differences":["the clearest first, each under 10 words, about RIGHT compared with LEFT"],"same_person":0,"why":"one plain sentence under 14 words about what changed on RIGHT, like: his face is wider and the gray hair is gone"}
-"same_person" is 0 to 100: how sure you are that it is one person at the same age and weight. 50 means you can't tell.`;
-// Tried live on 9 pictures and 3 true matches, twice. Its overall score jumps around (the same pair got 25, then 78), but "gray hair" and "how heavy the face is"
-// were right every time: they flagged all four wrong Maliks both times and never a true match. So those facts count most, and one weak sign alone says nothing.
+// A board belongs to the specific approved close-up, never the previous version of a character.
+// Three panels in order: three-quarter right, profile right, profile left.
+export function angleBoard(c?: { face_path?: string | null; pack?: Record<string,string> | null } | null): string | null {
+  const p = c?.pack?.facehold_board;
+  return clearFace(c?.face_path) && typeof p === "string" && p.startsWith(c!.face_path + "-angles-") ? p : null;
+}
+export const HOLD_LOOK = "Preserve the approved head exactly: face shape and age, hairline, hair length (top, sides and back), density, curl/coil texture, and both amount and placement of gray. Never add length, volume, curls, gray or signs of age. The approved reference wins over earlier scene images and generic descriptions.";
+export const COMPARE = `Two photographs of a head, LEFT is the approved person and RIGHT is the new picture. Describe each independently before comparing. A lookalike with a similar face but different hair is NOT a continuity match. Compare the visible hairline, length on top/sides/back, texture and gray distribution, not just presence of gray. Account for lighting, expression, perspective and angle; never guess concealed features. Use unknown if unclear.
+Reply with ONLY JSON: {"left":{"age":0,"gray":"none | a little | a lot | unknown","gray_location":"none | temples only | sides | widespread | unknown","hair_length":"bald | shaved | close cropped | short | medium | long | unknown","hair_texture":"none | straight | wavy | loose curls | tight curls | tight coils | unknown","face":"length, width, cheeks","weight":"slim | medium | heavy or muscular | unknown"},"right":{"age":0,"gray":"none | a little | a lot | unknown","gray_location":"none | temples only | sides | widespread | unknown","hair_length":"bald | shaved | close cropped | short | medium | long | unknown","hair_texture":"none | straight | wavy | loose curls | tight curls | tight coils | unknown","face":"","weight":"slim | medium | heavy or muscular | unknown"},"same_person":0,"why":"one plain sentence about visible changes on RIGHT"}
+"same_person" is 0 to 100: confidence of the same person at the same age and weight; 50 when unsure. Matching hair alone is not enough. Use the exact listed categories.`;
 export type Verdict = { name: string; match: "yes" | "ask" | "no" | "unseen"; text: string; points: number; score: number };
 export function compared(text: string, name: string): Verdict {
-  const o = parse(text), l = (o?.left || {}) as Row, r = (o?.right || {}) as Row, score = Number(o?.same_person); if (!o || !o.left || !o.right || !Number.isFinite(score)) return { name, match: "unseen", text: "", points: 0, score: -1 };
-  const gray = (q: Row) => /^none/i.test(t(q.gray)) ? 0 : /^a (little|lot)/i.test(t(q.gray)) ? 1 : -1, heavy = (q: Row) => { const w = t(q.weight).toLowerCase(); return !w ? 0 : /heavy|muscular/.test(w) ? 3 : /slim/.test(w) ? 1 : 2; }, age = (q: Row) => Number(q.age) || 0;
-  const g = gray(l) >= 0 && gray(r) >= 0 && gray(l) !== gray(r), w = heavy(l) > 0 && heavy(r) > 0 && heavy(l) !== heavy(r), y = age(l) && age(r) && Math.abs(age(l) - age(r)) >= 8;
-  const points = (g ? 2 : 0) + (w ? 2 : 0) + (y ? 2 : 0) + (score < 50 ? 2 : score < 70 ? 1 : 0);
-  const says = [w && (heavy(r) > heavy(l) ? "the face looks heavier or wider" : "the face looks slimmer"), g && (gray(r) ? "there is gray hair that isn't on the real one" : "the gray hair is gone"), y && (age(r) < age(l) ? "looks younger" : "looks older")].filter(Boolean) as string[];
-  const why = says.length ? `${names(says)}.` : t(o.why).replace(/\b(on|in) (the )?RIGHT\b/gi, "here").replace(/\b(the )?RIGHT\b/gi, "this one").replace(/\b(the )?LEFT\b/gi, "the real one");
-  return points >= 3 ? { name, match: "no", text: `${name} doesn't look like the real one: ${why}`, points, score } : points === 2 ? { name, match: "ask", text: `Look closely at ${name}: ${why}`, points, score } : { name, match: "yes", text: "", points, score };
+  const o = parse(text), l = (o?.left || {}) as Row, r = (o?.right || {}) as Row, score = Number(o?.same_person);
+  if (!o || !o.left || !o.right || o.same_person == null || !Number.isFinite(score) || score < 0 || score > 100) return { name, match: "unseen", text: "", points: 0, score: -1 };
+  const cat = (q: Row, k: string, allowed: string[]) => { const v = t(q[k]).toLowerCase(); return allowed.includes(v) ? v : ""; };
+  const fields: [string, string[], string][] = [
+    ["gray", ["none","a little","a lot"], "amount of gray hair changed"],
+    ["gray_location", ["none","temples only","sides","widespread"], "gray hair is in a different area"],
+    ["hair_length", ["bald","shaved","close cropped","short","medium","long"], "hair length changed"],
+    ["hair_texture", ["none","straight","wavy","loose curls","tight curls","tight coils"], "hair texture changed"],
+  ];
+  let unknown = false;
+  const changes: string[] = [];
+  for (const [k, allowed, why] of fields) {
+    const a = cat(l,k,allowed), b = cat(r,k,allowed);
+    if (!a || !b) unknown = true;
+    else if (a !== b) changes.push(why);
+  }
+  const w = (q: Row) => cat(q,"weight",["slim","medium","heavy or muscular"]), age = (q: Row) => Number(q.age);
+  const ages = age(l)>0 && age(r)>0 && age(l)<120 && age(r)<120;
+  const weightChanged = !!w(l) && !!w(r) && w(l)!==w(r), ageChanged = ages && Math.abs(age(l)-age(r))>=8;
+  if (weightChanged) changes.push("face or build changed");
+  if (ageChanged) changes.push(age(r)<age(l)?"looks younger":"looks older");
+  unknown ||= !ages || !w(l) || !w(r) || !t(l.face) || !t(r.face);
+  const points = changes.length*3 + (score<70?1:0);
+  const why = changes.length ? names(changes) : unknown ? "some features are not clear enough to compare" : "the face match is uncertain";
+  return changes.length ? { name, match:"no", text:`${name}: ${why}.`, points, score } :
+    unknown || score<70 ? { name, match:"ask", text:`Look closely at ${name}: ${why}.`, points, score } :
+    { name, match:"yes", text:"", points, score };
+}
+// Never allow a later, more optimistic sample to erase an earlier mismatch.
+export function worstMatch(a: Verdict["match"], b: Verdict["match"]): Verdict["match"] {
+  const rank = { yes:0, unseen:1, ask:2, no:3 }; return rank[a]>=rank[b]?a:b;
+}
+export function reviewCurrent(path: unknown, version: unknown, review: unknown): boolean {
+  const r = review as Row | null;
+  return typeof path==="string" && !!path && typeof version==="string" && !!version && r?.path===path && r?.version===version && r?.approved===true;
 }
