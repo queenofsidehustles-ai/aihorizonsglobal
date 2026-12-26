@@ -4604,7 +4604,7 @@ function mkDirect(x, opt, buttons){
       const motion=talks?mkSpokenMotion(st.line,st.audio,st.voice,actions):((st.audio==="Natural sounds"?"Natural background sounds only; no speech or extra voices. ":"")+actions).slice(0,600);
       const engine=st.audio==="No audio"?"lite":"seedance_sound";
       [...buttons()].forEach(b=>b.disabled=true); ok.disabled=true;
-      const r=await mkRun({ mode:"move", shoot_id:x.id, engine, motion, asmr:"", seconds:st.secs }, t=>{ say.textContent=t||""; });
+      const r=await mkRun({ mode:"move", shoot_id:x.id, engine, motion, asmr:"", seconds:st.secs, confirm:true }, t=>{ say.textContent=t||""; });
       [...buttons()].forEach(b=>b.disabled=false); ok.disabled=false;
       if(r){ mkRefresh(); if(opt&&opt.onclip) opt.onclip(r); } };
     w.append(ok, say); };
