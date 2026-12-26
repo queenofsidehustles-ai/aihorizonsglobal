@@ -2326,7 +2326,7 @@ const finLoad=()=>finP||(finP=addJs("ready/finish.js").catch(()=>{ finP=null; th
 // Its box on Make pictures. If it can't load, the page works as before.
 function finBox(host,o){ finLoad().then(()=>{ if(host.isConnected) FIN.panel(host,o); },()=>{}); }
 const finSend=async(c,key)=>window.FIN?FIN.send(c,key,"photo"):{};
-const readyAdd=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.async=false; t.src=f+"?v="+(f==="ready/data.js"?"20261225pilot2":f==="ready/ready.js"?"20261225credit1":"20261225dram1"); t.onload=ok; t.onerror=no; document.head.append(t); });
+const readyAdd=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.async=false; t.src=f+"?v="+(f==="ready/data.js"?"20261225pilot2":f==="ready/ready.js"?"20261225credit1":f==="agent.js"?"20261225credit2":"20261225dram1"); t.onload=ok; t.onerror=no; document.head.append(t); });
 function readyLoad(){
   // Download together, execute in dependency order.
   if(!readyP) readyP=Promise.all([finLoad(),...["data","trailers","trailer","closet","looks","sketch","stylist","ready"].map(name=>readyAdd("ready/"+name+".js"))]);
@@ -2430,12 +2430,12 @@ function payHold(o){
     const end=(v,quiet)=>{ if(over) return; over=true; clearInterval(timer); document.removeEventListener("keydown",key,true); ov.remove(); payOpen=false; if(back&&back.isConnected&&back.focus) back.focus({preventScroll:true}); if(!v&&!quiet) toast("Canceled ✓ Nothing was spent."); done(v); };
     const key=e=>{ if(e.key==="Escape"){ e.preventDefault(); e.stopPropagation(); end(false); } else if(e.key==="Tab"){ const F=[ok,no,go].filter(b=>b&&!b.disabled); e.preventDefault(); e.stopPropagation(); F[(F.indexOf(document.activeElement)+(e.shiftKey?-1:1)+F.length)%F.length].focus(); } };
     document.addEventListener("keydown",key,true);
-    const shortReserve=!!o.reserve&&wal.balance<o.reserve;
+    const shortReserve=(!!o.reserve&&wal.balance<o.reserve)||(walPays()&&Number(o.maxCredits)>wal.balance);
     no.onclick=()=>end(false); go.onclick=()=>{ if(shortReserve||Date.now()-born<600) return; end(true); }; // the second half of a double tap doesn't count as yes
     if(ok){ go.disabled=true; ok.onchange=()=>{ go.disabled=shortReserve||!ok.checked; }; }
     if(shortReserve){go.disabled=true;box.append(el("p","pay-note","Not enough credits for the temporary reserve. Cancel to keep your choices."));}
     document.body.append(ov); (ok||no).focus({preventScroll:true});
-    if(!ask){ let ms=PAY_SECS*1000, at=Date.now(); timer=setInterval(()=>{ const now=Date.now(); if(!document.hidden) ms-=Math.min(now-at,500); at=now; // looking at another tab or a locked phone: the clock waits for her
+    if(!ask&&!shortReserve){ let ms=PAY_SECS*1000, at=Date.now(); timer=setInterval(()=>{ const now=Date.now(); if(!document.hidden) ms-=Math.min(now-at,500); at=now; // looking at another tab or a locked phone: the clock waits for her
       t.textContent="Starting in "+Math.max(1,Math.ceil(ms/1000))+"…"; fill.style.width=Math.max(0,100-ms/PAY_SECS/10)+"%"; if(ms<=0) end(true); },100); }
   });
 }
@@ -2445,13 +2445,20 @@ async function payFor(b){
   let who=payName(b.character_id), title=b.title||"";
   if(b.shoot_id && !(who&&title)){ try{ const { data }=await sb.from("shoot_list").select("title,character_id").eq("id",b.shoot_id).maybeSingle(); if(data){ who=who||payName(data.character_id); title=title||data.title||""; } }catch(e){} }
   if(!who && b.character_id){ try{ const { data }=await sb.from("characters").select("name").eq("id",b.character_id).maybeSingle(); if(data) who=data.name; }catch(e){} }
-  const q=s=>String(s||"").replace(/\s+/g," ").trim().slice(0,90), gpt=b.quality==="gpt", secs=Number(b.seconds)||5;
+  const q=s=>String(s||"").replace(/\s+/g," ").trim().slice(0,90), gpt=b.quality==="gpt"||(b.mode==="outfit"&&!!(b.outfit_image||b.outfit_product_id)), secs=Number(b.seconds)>0?Math.max(4,Math.min(15,Math.round(Number(b.seconds)))):b.engine==="seedance_sound"?8:5;
   const what={ try_on:"Make a first picture", change:"Change the picture: "+q(b.changes), sheet:"Make the character sheet", scene:(b.fix?"Fix the picture: "+q(b.fix):"Make a picture"+(title?": "+q(title):"")), move:"Make a "+secs+"-second clip"+(title?" from: "+q(title):""), outfit:"Try on an outfit", ready:"Film the video"+(title?": "+q(title):"") }[b.mode]||"Make a picture";
   const cents=b.cents||(b.mode==="move"?(b.engine==="veo"?15:Math.round(secs*4.1)):b.mode==="ready"?62:b.mode==="outfit"?2:gpt?ENG.gpt.cents:ENG.budget.cents);
-  const cc = walPays() && b.character_id && ["try_on","change","sheet"].includes(b.mode) ? await walCharFor(b) : null;
-  const quote=b.confirm&&walPays()&&wal.prices?(b.mode==="move"?(b.engine==="veo"?wal.prices.veo:wal.prices.per_second?.[secs]):wal.prices[gpt?"gpt":"budget"]):null;
+  const paying=!!walPays(), pr=paying?wal.prices:null;
+  const cc = paying && pr && b.character_id && ["try_on","change","sheet"].includes(b.mode) ? await walCharFor(b) : null;
   const what2 = cc && cc.pack && b.mode==="try_on" ? "Set up your character (one time). The face is saved for every picture and video after this." : what;
-  return { who:who||(b.product_only?"No character, just the product":"Your character"), what:what2, cents, ...(b.mode==="move"&&b.engine==="veo"?{ price:"about 15¢, sometimes up to 30¢" }:{}), ...(cc?{ price:cc.text }:{}), ...(Number(quote)>0?{price:"about "+walFmt(quote)+" credits",...(["scene","move"].includes(b.mode)?{reserve:b.mode==="move"?Number(quote)*2:Math.max(Number(quote)*2,Number(quote)+4)}:{})}:{}), ...(cc&&cc.incl?{ note:cc.incl }:{}), free:!kieKeyGet() };
+  const base={who:who||(b.product_only?"No character, just the product":"Your character"),what:what2,cents,...(b.mode==="move"&&b.engine==="veo"?{price:"about 15¢, sometimes up to 30¢"}:{}),free:!kieKeyGet()};
+  if(!paying)return {...base,approvedPay:"own",maxCredits:0};
+  if(!pr)return {...base,priceUnavailable:true};
+  const included=cc&&(cc.pack||cc.n===0), fixed=!!included||gpt||b.mode==="ready";
+  const quote=Number(included?cc.n:b.mode==="ready"?pr.ready:b.mode==="move"?(b.engine==="veo"?pr.veo:pr.per_second?.[secs]):pr[gpt?"gpt":b.quality==="pro"&&b.mode==="scene"?"pro":"budget"]);
+  if(!Number.isSafeInteger(quote)||quote<0||(!included&&quote===0))return {...base,priceUnavailable:true};
+  const max=fixed?quote:b.mode==="move"?quote*2:Math.max(quote*2,quote+4);
+  return {...base,price:included?cc.text:(fixed?"up to ":"about ")+walFmt(quote)+" credits",...(!fixed?{reserve:max}:{}),...(cc?.incl?{note:cc.incl}:{}),ask:true,approvedPay:"credits",maxCredits:max};
 }
 
 // ---------- Story Room (mini series: tap choices → ChatGPT writes it → cards here → storyboard → film → put together) ----------
@@ -4269,7 +4276,7 @@ async function mkRun(body, say, retried){
   if(!kieKeyGet()){ await freeLoad(); if(!freeOk({ ...body, action:"start" })){ mkNoKey(); return null; } }
   const { held, cents, onjob, explicit, confirm, ...send }=body, pay=await payFor(body); mkRun.canceled=false;
   // held: she already said yes to the total. auto: Dramatina's "Just go", which has its own daily limit. A second try of the same request isn't a new one.
-  if(!held && !retried && body.auto!==true){ if(say) say("Waiting for your OK…"); if(!await payHold(confirm?{...pay,bulk:true,title:"Review and approve",note:pay.note||"Nothing starts until you approve."}:explicit?{...pay,ask:true}:pay)){ mkRun.canceled=true; if(say) say(""); return null; } }
+  if(!held && !retried && body.auto!==true){ if(pay.priceUnavailable){mkErr("Couldn’t check your credit price. Try again.");return null;} if(say) say("Waiting for your OK…"); if(!await payHold(confirm?{...pay,bulk:true,title:"Review and approve",note:pay.note||"Nothing starts until you approve."}:explicit?{...pay,ask:true}:pay)){ mkRun.canceled=true; if(say) say(""); return null; } if(pay.approvedPay&&!pay.free){send.approved_pay=pay.approvedPay;send.max_credits=pay.maxCredits;} }
   if(say) say(retried ? "Trying again…" : "Starting…");
   // This job's id is picked here first. If the answer gets lost we look for that same job. We never start (or pay for) a second one to find out.
   const job_id = mkId(); if(onjob) onjob(job_id); // the page can remember it, so a refresh finds it again
@@ -4277,11 +4284,11 @@ async function mkRun(body, say, retried){
   if(s.lost){ if(say) say("We lost the connection. Checking whether it started…"); s=await mkFind(job_id); if(!s){ if(say) say(""); mkErr("We lost the connection and can't tell yet if this started. If it did, it will show up by itself. Wait a few minutes before you try again."); return null; } }
   const again = async () => { if(say) say("kie.ai is busy. Trying again in 20s…"); await mkSleep(20000); return mkRun(body, say, true); };
   // Only tried again by itself when kie.ai clearly said it didn't start.
-  if(!s.ok){ if(say) say(""); if(s.unsure){ mkErr(s.error); return null; } const busy=mkBusy(s.error+" "+(s.detail||"")); if(!confirm && !retried && busy) return again(); mkErr(busy ? MK_DOWN : (s.error||"Couldn't start. Tap again.")); return null; }
+  if(!s.ok){ if(say) say(""); if(s.unsure){ mkErr(s.error); return null; } const busy=mkBusy(s.error+" "+(s.detail||"")); if(!confirm && !retried && busy && send.approved_pay!=="credits") return again(); mkErr(busy ? MK_DOWN : (s.error||"Couldn't start. Tap again.")); return null; }
   if(say) say("Making it… about a minute");
   const r = await mkWait(s.job_id, say, true);
   if(r && r.later){ mkErr(r.error||"It's made, but it isn't saved here yet. We'll keep trying. You don't need to make it again."); return null; }
-  if(r && r.failed){ const busy=mkBusy(r.error); if(!confirm && !retried && busy && !r.unsure) return again(); mkErr(r.error||"kie.ai couldn't make that one. Tap again."); return null; }
+  if(r && r.failed){ const busy=mkBusy(r.error); if(!confirm && !retried && busy && !r.unsure && send.approved_pay!=="credits") return again(); mkErr(r.error||"kie.ai couldn't make that one. Tap again."); return null; }
   if(r && r.url && body.mode==="move" && !body.quiet && (curPane==="creations"||curPane==="cast")) zoomOpen(r.url,{video:true}); // pop the new clip open, so it can't be missed
   if(r && (body.mode==="scene" || body.mode==="move") && !body.quiet) mkOk(pay.who+": your "+(body.mode==="move"?"clip":"picture")+(body.title?" \u201C"+String(body.title).slice(0,60)+"\u201D":"")+" is ready ✓", "Take me to it →", ()=>goCreation(r.shoot_id));
   return r;
@@ -7381,7 +7388,9 @@ function ugcTalkDraw(box,ugc){
         if(!await pvAccountFlush(d)){toast("Reload your account draft before paying.");return;}
         const pay=await payFor(body);
         const q=pvShowQuote([pvPicPart(d)],payWithCredits?wal.prices:null);
-        if(!active()||!await payHold({...pay,cents:q.cents,...(q.estimate?{price:(q.fixed?"":"About ")+q.estimate+" credits",note:pvPriceNote(q)}:{}),ask:true})||!active()||walPays()!==payWithCredits)return;
+        if(payWithCredits&&(!Number.isSafeInteger(q.max)||q.max<=0)){toast("Couldn’t check your credit price. Try again.");return;}
+        if(!active()||!await payHold({...pay,cents:q.cents,reserve:!q.fixed&&q.max?q.max:undefined,maxCredits:q.max,...(q.estimate?{price:(q.fixed?"":"About ")+q.estimate+" credits",note:pvPriceNote(q)}:{}),ask:true})||!active()||walPays()!==payWithCredits)return;
+        Object.assign(body,{approved_pay:payWithCredits?"credits":"own",max_credits:payWithCredits?q.max:0});
       }
       const result=await pvPictureJob(d,r,"hero",body,x=>{if(x)button.textContent=x;},active,!checking);
       if(!active()||!result?.shoot_id||!result.url){if(r.jobs.hero?.state==="uncertain")toast("We cannot confirm this paid picture yet. Check progress or contact Help desk. No new charge.");return;}
@@ -7582,7 +7591,7 @@ async function pvPicCheck(d,r,slot,say){
 async function pvFreeRemake(d,r,slot,old,body,say){
   const c=pvCloud.get(d),ids=pvAccountIds(d);if(!c?.ready||c.error||!ids||!walPays()||!body?.mode)return null;
   const job={id:mkId(),state:"pending",at:Date.now()};let s=null;
-  try{s=await mkCall({action:"start",job_id:job.id,...body,product_job:true,remake_of:old,product_account:{product:ids.product_id,character:ids.character_id,revision:c.revision,signature:r.signature,slot}});}catch{}
+  try{s=await mkCall({action:"start",job_id:job.id,...body,approved_pay:"credits",max_credits:0,product_job:true,remake_of:old,product_account:{product:ids.product_id,character:ids.character_id,revision:c.revision,signature:r.signature,slot}});}catch{}
   if(!s?.ok){
     if(s&&!s.lost&&!s.unsure)return null; // it didn't start, and the first picture is still there
     return await pvAccountRefreshSlots(d)&&pvCloudSlot(d,r,slot)?.job_id===old?null:"pending";
@@ -7657,15 +7666,15 @@ function pvShowControls(host,d,star,makeTake,heroSend){
       syncJobs();
       const finish=allClips(), checking=pending();
       if(finish&&!tappedFinish&&kind!=="one"){fs.textContent="Your clips are ready. Tap Finish my video to join them with sound, free.";return;}
-      const q=quote();
+      const approvedPrices=payWithCredits&&wal.prices?{...wal.prices}:null, q=pvShowQuote(pvShowParts(d,r),approvedPrices);
       if(!finish&&!checking&&q.cents){
         if(!await pvAccountFlush(d)){fs.textContent="Reload your account draft before paying.";return;}
-        if(payWithCredits&&!wal.prices){fs.textContent="Checking your credit prices. Try again in a moment.";await walLoad(true);return;}
-        const ok=await payHold({bulk:true,who:star.name,what:kind==="show"?"Make "+[pvShowParts(d,r).filter(p=>p===0||p==="hd").length&&pvShowParts(d,r).filter(p=>p===0||p==="hd").length+" close-up picture(s)",pvShowParts(d,r).filter(p=>p!==0&&p!=="hd").length+" clip(s)"].filter(Boolean).join(" and ")+" for your 15-second video":kind==="one"?"Film your 15-second video":"Film "+pvShowParts(d,r).length+" of 3 talking clips (8 seconds each)",cents:q.cents,...(q.estimate?{price:(q.fixed?"":"About ")+q.estimate+" credits",note:pvPriceNote(q)+" If your balance runs low, the studio pauses and keeps the finished parts."}:{note:"Estimated provider cost; actual charges may vary."})});
+        if(payWithCredits&&(!approvedPrices||!Number.isSafeInteger(q.max)||q.max<=0)){fs.textContent="Checking your credit prices. Try again in a moment.";await walLoad(true);return;}
+        const ok=await payHold({bulk:true,who:star.name,what:kind==="show"?"Make "+[pvShowParts(d,r).filter(p=>p===0||p==="hd").length&&pvShowParts(d,r).filter(p=>p===0||p==="hd").length+" close-up picture(s)",pvShowParts(d,r).filter(p=>p!==0&&p!=="hd").length+" clip(s)"].filter(Boolean).join(" and ")+" for your 15-second video":kind==="one"?"Film your 15-second video":"Film "+pvShowParts(d,r).length+" of 3 talking clips (8 seconds each)",cents:q.cents,maxCredits:q.max,reserve:!q.fixed&&q.max?q.max:undefined,...(q.estimate?{price:(q.fixed?"":"About ")+q.estimate+" credits",note:pvPriceNote(q)+" If your balance runs low, the studio pauses and keeps the finished parts."}:{note:"Estimated provider cost; actual charges may vary."})});
         if(!ok||!still())return;
       }
       const say=t=>{if(t)fs.textContent=t;};
-      const runSlot=async(slot,body)=>{if(!still())return null;if((checking||finish)&&!r.jobs[slot])return null;return (slot.startsWith("picture")?pvPictureJob:pvShowJob)(d,r,slot,body,say,still,!checking&&!finish);};
+      const runSlot=async(slot,body)=>{if(!still())return null;if((checking||finish)&&!r.jobs[slot])return null;const picture=slot.startsWith("picture"), cap=pvShowQuote([picture?pvPicPart(d):body.engine==="veo"?"veo":Number(body.seconds)||5],approvedPrices).max;return (picture?pvPictureJob:pvShowJob)(d,r,slot,{...body,approved_pay:payWithCredits?"credits":"own",max_credits:payWithCredits?cap:0},say,still,!checking&&!finish);};
       if(!finish&&kind==="show"){
         let send=null;
         for(let i=0;i<2;i++){
@@ -7888,14 +7897,15 @@ function pvSilentDraw(box,d){
     const sayFailure=()=>say(pvSilentStage(r)==="check"?"A paid part is still being checked. Check progress for free; don't pay again.":"A part didn't finish. Try again for only the missing part.");
     try{
       if(!await pvAccountRefreshSlots(d)){say("Reload your saved account draft before continuing.");return;}
-      sync();const stage=pvSilentStage(r);
+      sync();const stage=pvSilentStage(r), approvedPrices=payWithCredits&&wal.prices?{...wal.prices}:null;
+      const approvedPart=part=>({approved_pay:payWithCredits?"credits":"own",max_credits:payWithCredits?pvShowQuote([part],approvedPrices).max:0});
       if(stage==="video"&&(!verified.checked||d.shows.some(p=>!p?.url))){say("Review both saved pictures first.");return;}
       if(stage==="pictures"||stage==="video"){
         if(!kieKeyGet()){mkNoKey();return;}
         if(!await pvAccountFlush(d)){say("Reload your account draft before paying.");return;}
-        const q=quote(stage);if(payWithCredits&&!wal.prices){await walLoad(true);say("Prices are ready. Tap again.");return;}
+        const q=pvShowQuote(pvSilentParts(r,stage,pvPicPart(d)),approvedPrices);if(payWithCredits&&(!approvedPrices||!Number.isSafeInteger(q.max)||q.max<=0)){await walLoad(true);say("Prices are ready. Tap again.");return;}
         const n=pvSilentParts(r,stage).length;
-        if(!n||!await payHold({bulk:true,who:star.name,what:stage==="pictures"?"Make "+n+" product picture(s)":"Film "+n+" short silent clip(s)",cents:q.cents,...(q.estimate?{price:(q.fixed?"":"About ")+q.estimate+" credits",note:pvPriceNote(q)}:{note:"Estimated provider cost; actual charges may vary."})})||!still())return;
+        if(!n||!await payHold({bulk:true,who:star.name,what:stage==="pictures"?"Make "+n+" product picture(s)":"Film "+n+" short silent clip(s)",cents:q.cents,maxCredits:q.max,reserve:!q.fixed&&q.max?q.max:undefined,...(q.estimate?{price:(q.fixed?"":"About ")+q.estimate+" credits",note:pvPriceNote(q)}:{note:"Estimated provider cost; actual charges may vary."})})||!still())return;
       }
       if(stage==="finish"){
         const words=fields.map(f=>f.value.trim()),problem=pvSilentWordsProblem(words);if(problem||!truth.checked){say(problem||"Confirm that your on-screen words are accurate first.");return;}
@@ -7918,14 +7928,14 @@ function pvSilentDraw(box,d){
       if(!existing&&stage==="pictures"){await pvReadProduct(d,say);readsDraw();}
       for(const i of [1,0]){
         const slot="picture"+i;if(existing&&!r.jobs[slot]||!existing&&stage!=="pictures"||r.jobs[slot]?.state==="done"&&d.shows[i]?.url)continue;
-        const x=await pvPictureJob(d,r,slot,{mode:"scene",character_id:star.id,...send,...(i===0&&d.shows[1]?.shoot_id?{match_shoot:d.shows[1].shoot_id}:{}),title:"Product reel · "+specs[i].title,scene:"SCENE: "+(P.place||"Clean, naturally lit product setting")+"\nACTION: "+specs[i].picture,category:"UGC Brief",quiet:true},say,still,!existing);
+        const x=await pvPictureJob(d,r,slot,{mode:"scene",character_id:star.id,...send,...approvedPart(pvPicPart(d)),...(i===0&&d.shows[1]?.shoot_id?{match_shoot:d.shows[1].shoot_id}:{}),title:"Product reel · "+specs[i].title,scene:"SCENE: "+(P.place||"Clean, naturally lit product setting")+"\nACTION: "+specs[i].picture,category:"UGC Brief",quiet:true},say,still,!existing);
         if(x?.shoot_id&&x.url){d.shows[i]={shoot_id:x.shoot_id,url:x.url};saveProductDraft(d);picturesDraw();}else if(!existing){sayFailure();return;}
       }
       if(existing||stage==="video"){
         for(let i=0;i<2;i++){
           const slot="clip"+i;if(existing&&!r.jobs[slot]||r.jobs[slot]?.state==="done")continue;
           if(!existing&&!d.shows[i]?.shoot_id){say("Reload your saved pictures first.");return;}
-          const x=await pvShowJob(d,r,slot,{mode:"move",character_id:star.id,shoot_id:d.shows[i]?.shoot_id,title:"Product reel · "+specs[i].title,engine:"lite",seconds:5,motion:specs[i].motion,pv_shot:i?"full":"close",wear:worn,carry:pvCarry(d),face_refs:false,quiet:true},say,still,!existing);
+          const x=await pvShowJob(d,r,slot,{mode:"move",...approvedPart(5),character_id:star.id,shoot_id:d.shows[i]?.shoot_id,title:"Product reel · "+specs[i].title,engine:"lite",seconds:5,motion:specs[i].motion,pv_shot:i?"full":"close",wear:worn,carry:pvCarry(d),face_refs:false,quiet:true},say,still,!existing);
           if(!x?.url&&!existing){sayFailure();return;}if(x?.url)await reviewClip(i,x);
         }
       }

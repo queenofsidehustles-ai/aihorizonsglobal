@@ -45,7 +45,8 @@ function fake(initial=[{kind:"hold",credits:-140}]){
   check("multiple looks add their individual maximums",ui.api.needIn(15)+2*ui.api.needIn(4)===holdHd(settings)+2*holdFor(settings,"picture",4));
   ui.walPays=()=>false;check("own-key mode stays in provider units and is not a credits approval",ui.api.needIn(15)===15&&ui.api.filmIn()===123&&!ui.api.approval(123).ask&&!ui.api.samePay(true));
   const server=read("supabase-functions/studio-make/index.ts");
-  check("price/payment mismatch is rejected before the hold",server.indexOf("need > approvedMax")<server.indexOf("const left = await hold(db, uid, String(job.id)")&&server.includes("(approvedMax > 0) !== payCredits"));
+  const sql=read("supabase-functions/sql/studio_credit_atomic_dec26.sql");
+  check("price/payment mismatch is rejected before the hold",sql.indexOf("need>p_max")<sql.indexOf("public.credits_hold(p_user,j.id")&&server.includes('(approvedPay === "credits") !== payCredits'));
   check("saved working result is retried before any media provider check",server.indexOf("return finishSaved(j);")<server.indexOf("let r = await kie(jobKey,")&&server.includes("if (!settled.ok) return creditPending();"));
   check("all three Tap & Go entry points carry the approved maximum",(ready.match(/confirm:paid, max_credits:paid\?/g)||[]).length===3);
   for(const t of tests)console.log("PASS",t);

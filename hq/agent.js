@@ -127,10 +127,12 @@ function series(){ const idea=S.plan.series_idea; try{ if(typeof sr!=="undefined
 const step=(i,say)=>{ S.stepAt=i; if(say) S.say=say; if(box&&box.isConnected&&curPane==="home") draw(); };
 async function go(){
   if(busy()) return; const p=S.plan, run=S.run;
-  let g=null; try{ g=await mkCall({ action:"agent_go", run_id:run }); }catch(e){ g={ error:"Couldn't reach the studio. Tap again." }; }
-  if(g&&g.nocredits){ walOpen("Dramatina's video is "+walFmt(S.price)+" credits."); return; }
-  if(!g||!g.ok){ mkErr((g&&g.error)||"Something went wrong. Tap again."); return; }
-  S.step="make"; S.say="I'm on it. You can leave this page; I'll tell you when it's ready."; keep(); step(0);
+  try{const pending=JSON.parse(localStorage.getItem("dc_agent_"+me.id));if(pending?.run){await tidy();if(localStorage.getItem("dc_agent_"+me.id)){mkErr("Your earlier video and credits are still being checked. Please wait before starting another one.");return;}}}catch{}
+  S.step="make"; S.say="Checking your approved price…"; keep(); draw();
+  let g=null; try{ g=await mkCall({ action:"agent_go", run_id:run, max_credits:S.price }); }catch(e){ g={error:"Couldn't confirm your saved plan. Check again later.",unsure:true}; }
+  if(!g||!g.ok){ S.step="plan"; if(g&&!g.unsure&&!g.lost)forget(); draw(); if(g?.nocredits||g?.need)walOpen("Dramatina's video is "+walFmt(S.price)+" credits.");else mkErr(g?.error||"Couldn't confirm this plan. Check again later."); return; }
+  if(g.resumed){S.step="plan";draw();mkErr("This payment was already approved. Check the saved result before starting another video.");return;}
+  S.say="I'm on it. You can leave this page; I'll tell you when it's ready."; step(0);
   try{
     await readyLoad(); const R=window.READY, X=window.readyMix, m=R.list.find(x=>x.id===p.template_id);
     if(!m) throw new Error("I couldn't find that video. Ask me again.");
@@ -146,24 +148,24 @@ async function go(){
       else if(q&&i===0){ const pic=await X.closetClothes(q.id); outfit=pic?{ outfit_image:pic, outfit:q.w, ...X.placeOf(q) }:{ outfit:K[i][x.looks[i].n] }; }
       else outfit={ outfit:K[i][x.looks[i].n] };
       const r=await mkRun({ held:true, mode:"outfit", character_id:star.id, faces:h, quiet:true, run_id:run, by:"dramatina", color:"", ...outfit }, null);
-      if(!r||!r.url) throw new Error("The look didn't come out. Your credits are safe.");
+      if(!r||!r.url) throw new Error("The look didn't come out.");
       looks.push(r.job_id);
     }
     const film=async()=>mkRun({ held:true, mode:"ready", character_id:star.id, quiet:true, looks, faces:h, place:X.scene(m,x), shots:p.mode==="product"?SHOTS[p.wear?"worn":"held"]:X.shots(m,x), sounds:m.s, title:p.title||m.t, moment:m.id, run_id:run, by:"dramatina", ...(m.product&&g.product_id&&!p.wear?{ product_id:g.product_id }:{}) },
       t=>{ const s=/(\d+)s/.exec(t||""); if(s){ S.say="Filming… "+Math.floor(s[1]/60)+":"+String(s[1]%60).padStart(2,"0"); if(box&&box.isConnected&&curPane==="home") draw(); } });
     step(2,"Filming "+m.t+" with "+star.name+".");
-    let v=await film(); if(!v||!v.url) throw new Error("The video didn't come out. Your credits are safe.");
+    let v=await film(); if(!v||!v.url) throw new Error("The video didn't come out.");
     step(3,"Checking that it's really "+star.name+".");
     let ck=await check(run,v); let note="";
     if(ck&&ck.sure&&ck.same===false&&ck.redo_left){ step(2,star.name+"'s face drifted a little ("+(ck.note||"it changed")+"). I'm filming it again for free."); const v2=await film(); if(v2&&v2.url){ v=v2; step(3); ck=await check(run,v); } }
     if(ck&&ck.sure&&ck.same===false) note=" Her face still looks a little different. Take a look before you post it.";
     step(4); const d=await mkCall({ action:"agent_done", run_id:run }).catch(()=>null);
     if(window.readyCover) window.readyCover(v);
-    S.video=v; S.step="done"; S.say="And cut! Here's "+star.name+"'s video."+note+(d&&d.ok?"":" (Your credits will settle by themselves.)"); forget();
+    S.video=v; S.step="done"; S.say="And cut! Here's "+star.name+"'s video."+note+(d&&d.ok?"":" (The studio is still checking your credits.)"); if(d?.ok)forget();
     if(box&&box.isConnected&&curPane==="home") draw(); else mkOk("Dramatina finished your video ✓","Watch it →",()=>{ location.hash="#home"; });
   }catch(e){
     const f=await mkCall({ action:"agent_fail", run_id:run }).catch(()=>null);
-    S.step="ask"; S.say=""; S.err=String(e&&e.message||e)+(f&&f.released?" Every credit came back.":""); forget(); draw();
+    S.step="ask"; S.say=""; S.err=String(e&&e.message||e)+(f&&f.released?" Every credit came back.":f?.ok?"":" The studio is still checking your credits. Do not start another video yet."); if(f?.ok)forget(); draw();
   }
 }
 // Three frames from the finished video go to the face check.
@@ -194,7 +196,7 @@ async function addPhoto(f){
 async function tidy(){
   let k=null; try{ k=JSON.parse(localStorage.getItem("dc_agent_"+me.id)); }catch(e){} if(!k||!k.run||busy()) return;
   const d=await mkCall({ action:"agent_done", run_id:k.run }).catch(()=>null);
-  if(d&&(d.ok||d.already)){ forget(); if(d.ok) toast("Your last Dramatina video is in My creations"); return; }
+  if(d&&(d.ok||d.already)){ forget(); if(d.ok) toast(d.released?"Your last Dramatina payment was returned.":"Your last Dramatina video is in My creations"); return; }
   if(Date.now()-k.at>45*60000){ const f=await mkCall({ action:"agent_fail", run_id:k.run }).catch(()=>null); if(f&&(f.ok||f.already)) forget(); }
 }
 

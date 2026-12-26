@@ -98,12 +98,15 @@ tests.push(["My Creations tip is accurate even when saved albums exist",()=>{ass
 tests.push(["Create Content approval discloses estimate and temporary wallet reserve",async()=>{
  const context={payName:()=>"Nova",walPays:()=>true,wal:{prices:{budget:3,gpt:8,veo:23,per_second:{5:16}}},walFmt:String,kieKeyGet:()=>"key",ENG:{budget:{cents:2},gpt:{cents:5}}};
  vm.createContext(context);vm.runInContext(html.slice(html.indexOf("async function payFor("),html.indexOf("// ---------- Story Room",html.indexOf("async function payFor("))),context);
- for(const [body,price,reserve] of [[{mode:"scene"},3,7],[{mode:"scene",quality:"gpt"},8,16],[{mode:"move",engine:"veo",seconds:8},23,46]]){
-  const q=await context.payFor({...body,confirm:true});assert.equal(q.price,"about "+price+" credits");assert.equal(q.reserve,reserve);
+ for(const [body,price,reserve,max] of [[{mode:"scene"},"about 3 credits",7,7],[{mode:"scene",quality:"gpt"},"up to 8 credits",undefined,8],[{mode:"move",engine:"veo",seconds:8},"about 23 credits",46,46]]){
+  const q=await context.payFor({...body,confirm:true});assert.equal(q.price,price);assert.equal(q.reserve,reserve);assert.equal(q.maxCredits,max);assert.equal(q.approvedPay,"credits");assert(q.ask);
  }
- assert.equal((await context.payFor({mode:"scene"})).reserve,undefined);
+ assert.equal((await context.payFor({mode:"scene"})).reserve,7);
+ assert.equal((await context.payFor({mode:"outfit",outfit_image:"photo"})).maxCredits,8);
+ context.walCharFor=async()=>({n:0,text:"Included (0 credits)"});assert.equal((await context.payFor({mode:"sheet",character_id:"char"})).maxCredits,0);
  const directed=html.slice(html.indexOf("function mkDirect("),html.indexOf("function mkFillBlanks("));assert(directed.includes("seconds:st.secs, confirm:true"),"Make it move Director must show the credit reserve and require explicit approval");
  const speech=await context.payFor({mode:"move",engine:"seedance_sound",seconds:5,confirm:true});assert.equal(speech.price,"about 16 credits");assert.equal(speech.reserve,32);
+ context.wal.prices=null;assert((await context.payFor({mode:"scene"})).priceUnavailable);context.walPays=()=>false;assert.equal((await context.payFor({mode:"scene"})).approvedPay,"own");
  assert(html.includes('row("Temporarily reserved"'));assert(html.includes('if(shortReserve){go.disabled=true'));assert(html.includes("Unused credits come back"));
 }]);
 tests.push(["free plan is restored after refresh, scoped to the member, and retained until approval",()=>{
