@@ -63,3 +63,13 @@ Monica watched the new scene 2 clip: looks right and sounds right.
 - Checker: 1, 2, 3 and 5 pass. Scene 4 says look closely at Ann, because she is in side view and has no approved angles.
 - For members: nothing makes them build the place first, and without it each scene draws its own porch. Has to be solved before release.
 - Waiting for Monica's yes on the pictures, and credits for four clips (about 92).
+
+## New story, start to finish through ChatGPT: "Table Nine" (no fixing by hand)
+Fixes first: a place the story goes back to is made before its first scene picture, in the Studio (in the price) and in ChatGPT (every place, later episodes too); ChatGPT draws side views for everybody without them, saved after a yes; the cast page carries them; new scene pictures get short unique names from every door. `studio-story` v62, `dreamcast` v149, `studio-make` v142.
+Live, series `64d4245f`, 0 credits so far:
+- Story written in one go, clear, the three saved people in it. Saved.
+- FAILED, then fixed: two or three spoken lines in one scene. The Studio kept one and the rest would have been lost. Now nothing is saved and the member is asked: a scene for every line, or trim. ChatGPT asked exactly that, she picks, five lines, saved right.
+- "Make my pictures" with no place yet: the diner came first by itself.
+- STOPPED: ChatGPT asks permission before saving the place and shows "Suspicious Instruction", because our tool descriptions told it when to call them. Descriptions reworded to say only what each tool does. An app that is already connected may need a refresh in ChatGPT to see them. Waiting for the owner's tap.
+- Seen, not fixed: a story saved without a series id took over an old unfinished set of choices (genre Faith). `dram.py` "HD changes the total" fails, and failed before today.
+- Not tested yet: side views in ChatGPT, scene pictures, filming.
