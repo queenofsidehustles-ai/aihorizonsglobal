@@ -3231,15 +3231,94 @@ async function vcCheck(x,epn,s,url){try{
 function vcNote(s){ const r=(s.picture_check||{}).clip, un=r&&r.unseen||[]; if(!r || r.path!==s.clip_path) return Object.assign(el("div","sr-hint","Faces not checked in this clip. Watch it closely before keeping it."),{style:"margin-top:8px"}); if(r.good&&!un.length) return null; const b=el("div"); b.dataset.vc=s.n; b.setAttribute("role","status"); b.style.cssText="margin-top:8px;padding:10px 12px;border-radius:12px;font-size:14px;line-height:1.45;border:1px solid "+(r.good?"#d9cfe0;background:#faf7fb":"#f0cf8a;background:#fff8e8");
   if(!r.good&&r.problems.length){ const u=el("ul"); u.style.cssText="margin:4px 0 0;padding-left:18px"; r.problems.forEach(p=>u.append(el("li",null,p.text))); b.append(el("b",null,"A face may have changed in this clip:"), u, Object.assign(el("div","sr-hint","Watch it closely. Like it anyway? Keep it. To fix it, tap Fix this clip and pick the face."),{style:"margin-top:4px"})); }
   if(un.length) b.append(el("div","sr-hint","We couldn't check "+srAnd(un)+"'s face in this clip. Watch it before you use it.")); return b; }
+// ---------- Fix character appearance (Dec 26): one person's hair, face or both. Only that part of the picture changes; the old picture is kept. ----------
+// Finding the hair and face is free and happens on her own device (Google MediaPipe). It loads before anything is paid, and without it nothing starts.
+const CF_CDN="https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14", CF_MODEL="https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_multiclass_256x256/float32/latest/selfie_multiclass_256x256.tflite", CF_N=512;
+let cfSeg=null;
+const cfTool=()=>cfSeg||(cfSeg=(async()=>{ const M=await import(CF_CDN+"/vision_bundle.mjs"), fs=await M.FilesetResolver.forVisionTasks(CF_CDN+"/wasm"); return M.ImageSegmenter.createFromOptions(fs,{ baseOptions:{ modelAssetPath:CF_MODEL, delegate:"CPU" }, runningMode:"IMAGE", outputCategoryMask:false, outputConfidenceMasks:true }); })().catch(e=>{ cfSeg=null; throw e; }));
+const cfCanvas=(w,h)=>{ const c=document.createElement("canvas"); c.width=w; c.height=h; const g=c.getContext("2d",{willReadFrequently:true}); g.imageSmoothingQuality="high"; return [c,g]; };
+const cfSquare=(im,q,n)=>{ const [c,g]=cfCanvas(n,n); g.drawImage(im,q.x,q.y,q.s,q.s,0,0,n,n); return c; };
+// hair and face as two maps, CF_N wide, 0 to 1
+async function cfParts(c){ const seg=await cfTool(), r=seg.segment(c.width===CF_N?c:cfSquare(c,{x:0,y:0,s:c.width},CF_N)), m=r.confidenceMasks, one=i=>{ const a=m[i].getAsFloat32Array(), w=m[i].width; if(w===CF_N) return Float32Array.from(a); const o=new Float32Array(CF_N*CF_N); for(let y=0;y<CF_N;y++)for(let x=0;x<CF_N;x++) o[y*CF_N+x]=a[Math.floor(y*w/CF_N)*w+Math.floor(x*w/CF_N)]; return o; }; const out={ hair:one(1), face:one(3) }; if(r.close) r.close(); return out; }
+// Only the head she picked: start inside its box and follow what touches it, so a neighbour's hair is never changed.
+function cfOwn(on, box){ const N=CF_N, ok=new Uint8Array(N*N), q=[]; const [l,t,r,b]=box.map(v=>Math.max(0,Math.min(N-1,Math.round(v)))); for(let y=t;y<=b;y++)for(let x=l;x<=r;x++){ const i=y*N+x; if(on(i)){ ok[i]=1; q.push(i); } }
+  while(q.length){ const i=q.pop(), x=i%N; for(const j of [x>0?i-1:-1,x<N-1?i+1:-1,i-N,i+N]) if(j>=0&&j<N*N&&!ok[j]&&on(j)){ ok[j]=1; q.push(j); } } return ok; }
+const cfBlur=(a,r)=>{ const N=CF_N; let s=Float32Array.from(a), o=new Float32Array(N*N); for(const [d,e] of [[1,N],[N,1]]){ for(let k=0;k<N;k++){ let sum=0; const at=i=>s[k*e+Math.max(0,Math.min(N-1,i))*d]; for(let i=-r;i<=r;i++) sum+=at(i); for(let i=0;i<N;i++){ o[k*e+i*d]=sum/(2*r+1); sum+=at(i+r+1)-at(i-r); } } [s,o]=[o,s]; } return s; };
+const cfPix=c=>c.getContext("2d").getImageData(0,0,c.width,c.height);
+// Where to cut: the face box the studio found, widened until all of that person's hair is inside.
+async function cfWhere(im, box){ const W=im.naturalWidth, H=im.naturalHeight, b=[box[0]/1000*W,box[1]/1000*H,box[2]/1000*W,box[3]/1000*H], m=Math.max(b[2]-b[0],b[3]-b[1]), lim=Math.min(W,H), sq=(cx,cy,s)=>{ s=Math.round(Math.min(lim,s)); return { s, x:Math.round(Math.max(0,Math.min(W-s,cx-s/2))), y:Math.round(Math.max(0,Math.min(H-s,cy-s/2))) }; };
+  const a=sq((b[0]+b[2])/2,(b[1]+b[3])/2,m*2.8), k=CF_N/a.s, p=await cfParts(cfSquare(im,a,CF_N)), rel=q=>[(b[0]-q.x)*CF_N/q.s,(b[1]-q.y)*CF_N/q.s,(b[2]-q.x)*CF_N/q.s,(b[3]-q.y)*CF_N/q.s];
+  const own=cfOwn(i=>p.hair[i]>.5||p.face[i]>.5, rel(a)); let l=CF_N,t=CF_N,r=0,d=0,n=0; for(let i=0;i<own.length;i++) if(own[i]){ const x=i%CF_N,y=(i/CF_N)|0; if(x<l)l=x; if(x>r)r=x; if(y<t)t=y; if(y>d)d=y; n++; }
+  if(n<400) return null; const w=Math.max(r-l,d-t)/k, q=sq(a.x+(l+r)/2/k, a.y+(t+d)/2/k, Math.max(w*1.45,m*1.7)); return { ...q, box:rel(q) }; }
+// Put back only the hair, the face or both. Returns null when the new head doesn't sit where the old one was.
+async function cfBlend(im, fresh, q, part){ const N=CF_N, S=q.s, a=cfSquare(im,q,N), b0=cfCanvas(N,N); b0[1].drawImage(fresh,0,0,N,N); const pa=await cfParts(a), pb=await cfParts(b0[0]), A=cfPix(a).data, B=cfPix(b0[0]).data;
+  const head=p=>cfOwn(i=>p.hair[i]>.5||p.face[i]>.5,q.box), ha=head(pa), hb=head(pb); let inter=0, uni=0; for(let i=0;i<N*N;i++){ if(ha[i]&&hb[i])inter++; if(ha[i]||hb[i])uni++; } if(!uni) return null;
+  const near=cfBlur(Float32Array.from(ha,(v,i)=>v||hb[i]?1:0),14), out=i=>near[i]<.002;
+  // The background shows how far the new picture moved, and how its light changed.
+  const L=(D,i)=>D[i*4]*.3+D[i*4+1]*.59+D[i*4+2]*.11; let best=1e9,dx=0,dy=0; for(let v=-9;v<=9;v+=1)for(let u=-9;u<=9;u+=1){ let s=0,n=0; for(let y=12;y<N-12;y+=5)for(let x=12;x<N-12;x+=5){ const i=y*N+x; if(!out(i))continue; s+=Math.abs(L(A,i)-L(B,(y+v)*N+x+u)); n++; } if(n>60){ s/=n; if(s<best-.02){ best=s; dx=u; dy=v; } } }
+  const gain=[0,1,2].map(c=>{ let x=0,y=0; for(let i=0;i<N*N;i+=3) if(near[i]>=.002&&near[i]<.3&&!ha[i]&&!hb[i]){ x+=A[i*4+c]; y+=B[i*4+c]; } return y?Math.max(.85,Math.min(1.15,x/y)):1; });
+  const fit=inter/uni; if(fit<.8||best>26) return null;
+  const m=new Float32Array(N*N), sh=(p,i)=>{ const x=i%N+dx, y=((i/N)|0)+dy; return x<0||y<0||x>=N||y>=N?0:p[y*N+x]; };
+  for(let i=0;i<N*N;i++){ const own=ha[i]||sh(hb,i); if(!own) continue; const hair=Math.max(pa.hair[i],sh(pb.hair,i)), face=Math.max(pa.face[i],sh(pb.face,i)); m[i]=part==="hair"?(hair>.45?1:0):part==="face"?(face>.5&&pa.hair[i]<.5?1:0):(hair>.45||face>.5?1:0); }
+  const wide=cfBlur(m,2), soft=cfBlur(Float32Array.from(wide,v=>v>.12?1:0),2);
+  const W=im.naturalWidth, H=im.naturalHeight, [c,g]=cfCanvas(W,H); g.drawImage(im,0,0); const base=g.getImageData(q.x,q.y,S,S), [n,ng]=cfCanvas(S,S); ng.drawImage(fresh,-dx*S/N,-dy*S/N,S,S); const F=ng.getImageData(0,0,S,S).data, D=base.data; let changed=0;
+  for(let y=0;y<S;y++)for(let x=0;x<S;x++){ const u=Math.min(N-1.001,Math.max(0,(x+.5)*N/S-.5)), v=Math.min(N-1.001,Math.max(0,(y+.5)*N/S-.5)), i=(v|0)*N+(u|0), fx=u%1, fy=v%1, k=(soft[i]*(1-fx)+soft[i+1]*fx)*(1-fy)+(soft[i+N]*(1-fx)+soft[i+N+1]*fx)*fy; if(k<.004) continue; const o=(y*S+x)*4; if(!F[o+3]) continue; changed++; for(let ch=0;ch<3;ch++) D[o+ch]=Math.max(0,Math.min(255,F[o+ch]*gain[ch]))*k+D[o+ch]*(1-k); }
+  g.putImageData(base,q.x,q.y); return { canvas:c, fit, moved:[dx,dy], gain, share:changed/(W*H) }; }
+const cfKey=(x,epn,s,c)=>"cf:"+x.id+":"+epn+":"+s.n+":"+c.id, cfMem=(k,v)=>{ try{ if(v===undefined) return JSON.parse(localStorage.getItem(k)||"null"); if(v) localStorage.setItem(k,JSON.stringify(v)); else localStorage.removeItem(k); }catch(e){} return null; };
+const cfPrice=()=>walPays()?"up to "+walFmt(Number(wal.prices&&wal.prices.gpt)||ENG.gpt.cents)+" credits":ENG.gpt.cents+"¢";
+function cfBtns(x,epn,s){ const l=[]; if(fcPeople(x,s).length) l.push(srBtn("🛠 Fix character appearance","line sm",()=>cfOpen(x,epn,s)));
+  if(s.picture_check&&s.picture_check.before) l.push(srBtn("↩ Put the older picture back · free","line sm",async e=>{ const b=e.currentTarget; b.disabled=true; const j=await ssCall({action:"fix_undo",series_id:x.id,episode:epn,scene:s.n,picture_path:s.picture_path}).catch(()=>({})); if(j.ok){ await cfAfter(x,epn,s); toast("The older picture is back ✓"); } else { mkErr(j.error||"Couldn't change it. Tap again."); b.disabled=false; } })); return l; }
+async function cfAfter(x,epn,s){ delete pcSeen[pcKey(x,epn,s.n)]; if(sr.cur&&sr.cur.id===x.id&&sr.ep===epn){ sr.sel=s.n; await srLoadScenes(); const y=window.scrollY; srDraw(); window.scrollTo(0,y); } }
+function cfOpen(x,epn,s,first){
+  const people=fcPeople(x,s); if(!people.length) return; let who=people.find(c=>c.name===first)||(people.length===1?people[0]:null), part="hair", busy=false;
+  const d=el("dialog"), body=el("div"); d.id="cfBox"; d.setAttribute("aria-label","Fix character appearance"); d.style.cssText="--p1:#4a1650;--p2:#a81f6e;--plum:#2a1438;--soft:#5f5563;--ln:#e6e0e4;width:min(94vw,760px);max-height:92vh;overflow:auto;border:1px solid #d9cfe0;border-radius:16px;padding:18px;color:#292333;background:#fff";
+  const close=()=>{ if(busy) return toast("It's being made. It's kept, even if you leave this page."); d.close(); d.remove(); }; d.addEventListener("cancel",e=>{ e.preventDefault(); close(); }); d.append(el("h2",null,"🛠 Fix character appearance"),body); document.body.append(d); d.showModal();
+  const row=(...k)=>{ const r=el("div","sr-row"); r.style.marginTop="12px"; r.append(...k); return r; }, hint=(t,b)=>Object.assign(el("p","sr-hint",t),{style:"margin:10px 0"+(b?";font-weight:700":"")}), fig=(src,cap,id)=>{ const f=el("figure"), im=typeof src==="string"?el("img"):src; f.style.cssText="margin:0;flex:1 1 200px;min-width:0"; if(typeof src==="string"){ im.src=src; im.alt=cap; } if(id) im.id=id; im.style.cssText="display:block;width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px"; f.append(im,Object.assign(el("figcaption","sr-hint",cap),{style:"text-align:center;margin-top:4px;font-weight:700"})); return f; };
+  const load=async()=>{ const a=await fcAsset(s); if(!a||a.picture_path!==s.picture_path) throw Object.assign(Error("x"),{user:"This scene's picture changed. Refresh and look again. Nothing was charged."}); const {data:u}=await sb.storage.from(SR_BUCKET).createSignedUrl(a.picture_path,3600); return srImg(u.signedUrl+(u.signedUrl.startsWith("http")?"&f="+Date.now():"")); };
+  const pick=(opts,cur,set)=>{ const r=row(); r.setAttribute("role","radiogroup"); opts.forEach(([v,t])=>{ const b=srBtn((cur===v?"✓ ":"")+t,cur===v?"sm":"line sm",()=>{ set(v); draw(); }); b.setAttribute("role","radio"); b.setAttribute("aria-checked",cur===v); r.append(b); }); return r; };
+  function draw(msg){ body.innerHTML=""; if(msg){ const m=hint(msg,true); m.setAttribute("role","alert"); m.style.cssText+=";padding:10px 12px;border-radius:12px;border:1px solid #f0cf8a;background:#fff8e8"; body.append(m); }
+    if(people.length>1) body.append(hint("Who needs fixing?",true),pick(people.map(c=>[c,c.name]),who,v=>{ who=v; }));
+    if(!who){ body.append(row(srBtn("Close","line sm",close))); return; }
+    const kept=cfMem(cfKey(x,epn,s,who)); if(kept&&kept.path===s.picture_path){ body.append(hint("You already have a fix for "+who.name+" waiting.",true),row(srBtn("See it · free","sm",()=>follow(kept)),srBtn("Forget it","line sm",()=>{ cfMem(cfKey(x,epn,s,who),null); draw(); }))); return; }
+    body.append(hint("What looks wrong?",true),pick([["hair","Hair"],["face","Face"],["both","Both"]],part,v=>{ part=v; }),hint("Only "+(part==="both"?"the hair and face":"the "+part)+" will change. The pose, clothes and place stay the same, and your old picture is kept."));
+    const c=s.picture_check, m=c&&c.path===s.picture_path&&(c.samples||[]).find(q=>q.name===who.name); if(m&&m.match==="yes") body.append(hint("The check says "+who.name+" already matches. If your eyes agree, you don't need this."));
+    body.append(row(srBtn("Close","line sm",close),srBtn("Fix "+who.name+" · "+cfPrice(),"sm",e=>start(e.currentTarget)))); }
+  async function start(b){ if(!kieKeyGet()){ mkNoKey(); return; } b.disabled=true; const say=hint("Finding "+who.name+"…",true); say.setAttribute("role","status"); body.append(say); busy=true; let paid=false;
+    try{ const im=await load(), H=im.naturalHeight; try{ await cfTool(); }catch(e){ throw Object.assign(e,{user:"The hair finder couldn't load on this device. Nothing was charged. Check your internet and try again."}); }
+      const f=await fcFind(x,s,im,"picture"), hit=f&&f.faces.find(q=>q.name===who.name); if(!hit) throw Object.assign(Error("x"),{user:"I couldn't find "+who.name+" in this picture. Nothing was charged."});
+      if(hit.view==="back"||(hit.box[3]-hit.box[1])/1000*H<90) throw Object.assign(Error("x"),{user:who.name+(hit.view==="back"?" is facing away":" is too small")+" here, so a fix wouldn't be reliable. Nothing was charged."});
+      const q=await cfWhere(im,hit.box); if(!q) throw Object.assign(Error("x"),{user:"I couldn't trace "+who.name+"'s hair clearly here. Nothing was charged."});
+      busy=false; if(!await payHold({ bulk:true, title:"Fix "+who.name+"'s "+(part==="both"?"hair and face":part)+"?", who:who.name, what:"Scene "+s.n+": only this part changes", cents:ENG.gpt.cents, ...(walPays()?{price:cfPrice()}:{}) })){ draw(); return; } busy=true;
+      const base={ series_id:x.id, episode:epn, scene:s.n, character_id:who.id, job_id:mkId() }, keep={ base, q, part, path:s.picture_path }, k=cfKey(x,epn,s,who); cfMem(k,keep); paid=true; say.textContent="Starting…";
+      let st; try{ st=await ssCall({ action:"fix_start", ...base, part, picture_path:s.picture_path, crop:cfSquare(im,q,1024).toDataURL("image/jpeg",.95) }); }catch(e){ if(e.message==="nokey") throw e; st={ ok:true }; } // no answer: the check below finds out
+      if(!st.ok&&!st.unsure&&!st.busy){ cfMem(k,null); throw Object.assign(Error("x"),{user:st.error||"It didn't start. Nothing was charged."}); }
+      if(st.job_id&&st.job_id!==base.job_id){ keep.base.job_id=st.job_id; cfMem(k,keep); }
+      await follow(keep);
+    }catch(e){ console.log("fix",e); if(e&&e.message==="nokey") mkNoKey(); draw(e&&e.user||(paid?"Something stopped it. Your fix is kept. Tap See it.":"Something stopped it. Nothing was charged. Tap again.")); } finally{ busy=false; } }
+  async function follow(keep){ busy=true; const k=cfKey(x,epn,s,who); body.innerHTML=""; const say=hint("Making it… about a minute",true); say.setAttribute("role","status"); body.append(say);
+    try{ let j=null; for(let i=0;i<90;i++){ await mkSleep(i?4000:1200); if(!d.isConnected) return; try{ j=await ssCall({ action:"fix_check", ...keep.base }); }catch(e){ if(e.message==="nokey") throw e; continue; } if(["done","failed","unsure","none"].includes(j.status)||j.error&&!j.status) break; }
+      if(!j||j.status==="working"){ draw("It's still being made. It's kept. Come back in a few minutes."); return; }
+      if(j.status!=="done"||!j.url){ if(j.status!=="unsure") cfMem(k,null); draw(j.error||"It couldn't be made this time."); return; }
+      say.textContent="Putting it into your picture…"; const im=await load(), fresh=await srImg(j.url), r=await cfBlend(im,fresh,keep.q,keep.part); if(!r){ show(im,fresh,keep,null); return; } show(im,fresh,keep,r);
+    }catch(e){ console.log("fix",e); if(e&&e.message==="nokey") mkNoKey(); draw(e&&e.user||"Something stopped it. Your fix is kept. Tap See it."); } finally{ busy=false; } }
+  async function show(im,fresh,keep,r){ const k=cfKey(x,epn,s,who); body.innerHTML="";
+    if(!r){ body.append(hint("The new "+(keep.part==="both"?"head":keep.part)+" didn't line up with your picture, so it wasn't used. Your picture is unchanged.",true),row(srBtn("Close","line sm",()=>{ cfMem(k,null); close(); }),srBtn("Try again · "+cfPrice(),"sm",()=>{ cfMem(k,null); draw(); }))); return; }
+    d.cf=r; const g=el("div"); g.style.cssText="display:flex;gap:10px;flex-wrap:wrap"; g.append(fig(await shootUrl(who.face_path),"Approved "+who.name),fig(cfSquare(im,keep.q,640),"Before","cfBefore"),fig(cfSquare(Object.assign(r.canvas,{naturalWidth:r.canvas.width}),keep.q,640),"After","cfAfter"));
+    body.append(hint("Look closely. Is it really "+who.name+"? Same hair, same gray, same age?",true),g); const full=srBtn("See the whole picture","line sm",()=>window.open(URL.createObjectURL(blob),"_blank")); let blob; r.canvas.toBlob(b=>{ blob=b; },"image/jpeg",.96);
+    const act=row(srBtn("Use this one","sm",async e=>{ const b=e.currentTarget; b.disabled=true; b.textContent="Saving…"; const u=await ssCall({ action:"fix_use", series_id:x.id, episode:epn, scene:s.n, picture_path:s.picture_path, image:r.canvas.toDataURL("image/jpeg",.96) }).catch(()=>({})); if(!u.ok){ b.disabled=false; b.textContent="Use this one"; mkErr(u.error||"Couldn't save it. Your old picture is still there. Tap again."); return; }
+        cfMem(k,null); close(); await cfAfter(x,epn,s); toast("Saved ✓ Your older picture is kept."); const now=sr.scenes.find(q=>q.n===s.n); if(now) pcCheck(x,epn,now); }), srBtn("Keep the old one","line sm",()=>{ cfMem(k,null); close(); }), full); body.append(act); }
+  draw(); }
 // Everybody in this episode whose face she hasn't said yes to. Nothing to ask once filming has started.
 // A fresh review of each exact scene picture before its film charge.
-function fcDialog(title,body,yes){return new Promise(resolve=>{
+function fcDialog(title,body,yes,ready){return new Promise(resolve=>{
  const d=el("dialog");d.style.cssText="--p1:#4a1650;--p2:#a81f6e;--plum:#2a1438;--soft:#5f5563;--ln:#e6e0e4;max-width:min(94vw,620px);max-height:90vh;overflow:auto;border:1px solid #d9cfe0;border-radius:16px;padding:18px;color:#292333;background:#fff";
  let answered=false;const done=v=>{if(answered)return;answered=true;d.close();d.remove();resolve(v);};
- d.setAttribute("aria-label",title);d.append(el("h2",null,title),body);const row=el("div","sr-row");row.style.marginTop="12px";row.append(srBtn("Go back","line sm",()=>done(false)),srBtn(yes,null,()=>done(true)));d.append(row);d.addEventListener("cancel",e=>{e.preventDefault();done(false);});d.addEventListener("close",()=>done(false));document.body.append(d);try{d.showModal();}catch(e){d.remove();resolve(false);}
+ d.setAttribute("aria-label",title);d.append(el("h2",null,title),body);const row=el("div","sr-row");row.style.marginTop="12px";row.append(srBtn("Go back","line sm",()=>done(false)),srBtn(yes,null,()=>{if(!ready||ready())done(true);}));d.append(row);if(ready){const y=row.lastChild,on=()=>{y.disabled=!ready();};d.addEventListener("change",on);on();}d.addEventListener("cancel",e=>{e.preventDefault();done(false);});d.addEventListener("close",()=>done(false));document.body.append(d);try{d.showModal();}catch(e){d.remove();resolve(false);}
 });}
 async function fcFilmReview(x,todo){
  const reviews={};if(!fcReal(x)||!(x.cast_list||[]).length)return reviews;
+ const rd=await ssCall({action:"film_ready",series_id:x.id,episode:sr.ep,scenes:todo.map(s=>s.n)});if(!rd.ok||!rd.scenes){mkErr(rd.error||"Couldn't check the pictures just now. Nothing was charged. Tap again.");return null;}
+ const ticks=[];
  const body=el("div"),refs=el("div","sr-faces"),seen=new Set(),ready=[];
  body.append(el("p","sr-hint","Look through every picture and compare it with your approved cast. Check hair length, curl pattern, gray, age, clothes and the place. Nothing is charged yet."),refs);
  for(const s of todo){
@@ -3251,6 +3330,13 @@ async function fcFilmReview(x,todo){
   if(names.length)card.append(el("p","sr-hint","Cast: "+srAnd(names)));
   srLine(card,s);const r=pcSeen[pcKey(x,sr.ep,s.n)]||s.picture_check;
   if(r&&r.problems&&r.problems.length){const warn=el("ul","sr-hint");r.problems.forEach(q=>warn.append(el("li",null,q.text)));card.append(el("p","sr-pink","Check these details:"),warn);}
+  const ask=(rd.scenes.find(q=>q.n===s.n)||{}).people||[],yes=[];
+  for(const q of ask){const b=el("div"),l=el("label"),t=el("input"),no=q.why==="no";b.dataset.look=q.why;b.style.cssText="margin-top:10px;padding:10px 12px;border-radius:12px;border:1px solid "+(no?"#e3a29d;background:#fdf1f0":"#f0cf8a;background:#fff8e8");
+   b.append(el("b",null,no?"⛔ "+q.text:q.why==="unsure"?"⚠️ "+q.text:"👀 "+q.text));
+   t.type="checkbox";t.style.cssText="width:22px;height:22px;flex:none";t.onchange=()=>{const i=yes.indexOf(q.name);if(t.checked&&i<0)yes.push(q.name);if(!t.checked&&i>=0)yes.splice(i,1);};ticks.push(t);
+   l.style.cssText="display:flex;gap:10px;align-items:center;margin-top:8px;cursor:pointer;font-weight:700";l.append(t,el("span",null,no?"Use "+q.name+" anyway. I looked, and it's right.":"I looked. This is "+q.name+"."));b.append(l);
+   const who=srKept(q.name);if(who&&clearFace(who)&&!isToon(who.lock)){const f=srBtn("🛠 Fix "+q.name,"line sm",()=>{const d=f.closest("dialog");d&&d.dispatchEvent(new Event("close"));if(d)d.remove();cfOpen(x,sr.ep,s,q.name);});f.style.marginTop="8px";b.append(f);}
+   card.append(b);}
   body.append(card);
   for(const name of names){
    if(seen.has(name))continue;seen.add(name);const c=srKept(name);
@@ -3258,10 +3344,10 @@ async function fcFilmReview(x,todo){
    const f=el("figure"),im=el("img");im.alt=name+" approved close-up";im.src=await shootUrl(c.face_path);ready.push(srImg(im.src));f.append(im,el("figcaption",null,name));refs.append(f);
    const board=fcBoard(c);if(board){const ang=el("img");ang.src=await shootUrl(board);ang.alt=name+" approved angles";ang.style.cssText="width:100%;height:auto;object-fit:contain";ready.push(srImg(ang.src));refs.append(ang);}
   }
-  reviews[s.n]={path:a.picture_path,version:a.updated_at,approved:true};
+  reviews[s.n]={path:a.picture_path,version:a.updated_at,approved:true,people:yes};
  }
  try{await Promise.all(ready);}catch(e){mkErr("Couldn't open all the saved pictures. Try again.");return null;}
- if(!await fcDialog("Review "+todo.length+" scene picture"+(todo.length>1?"s":""),body,"Yes, use these pictures"))return null;
+ if(!await fcDialog("Review "+todo.length+" scene picture"+(todo.length>1?"s":""),body,"Yes, use these pictures",ticks.length?()=>ticks.every(t=>t.checked):null))return null;
  return reviews;
 }
 async function rfBoard(c){const input=el("input");input.type="file";input.accept="image/*";input.onchange=async()=>{
@@ -3837,7 +3923,7 @@ function srDrawPics(box){
   box.append(Object.assign(el("p","sr-hint",ready?"Look through all the pictures. Check the faces, clothes and places. Tap any scene to fix just that one.":!made.length?"The Studio makes matching places automatically when needed, then makes your scene pictures. Make all, or try one picture first.":"Finish the missing pictures, then review them together."),{style:"margin-top:12px;font-size:15px"}));
   const c=el("div","sr-card"), big=el("div","sr-big"+(url?"":" none")); c.id="srPic"; if(url){ const im=el("img"); im.src=url; im.alt="Scene "+s.n+" picture"; im.style.cursor="zoom-in"; im.onclick=()=>zoomOpen(url); big.append(im); } else big.textContent=busy?"⏳ Being made":"Scene "+s.n; c.className="sr-card sr-side"; c.append(big);
   const d=el("div"); d.append(el("div","sr-k","SCENE "+s.n+" OF "+all), el("div","sr-q",s.place||"")); srLine(d, s); const pn=url&&pcNote(x, e.n, s); if(pn) d.append(pn); const jn=srJobNote(x, e, s); if(jn) d.append(jn);
-  const r=el("div","sr-row"); r.style.marginTop="12px"; if(url && !busy){ const again=srMakeHereBtn(x, e.n, s, url); again.firstChild.textContent="↻ Make a new one · "+srCents(x,[s])+"¢"; r.append(again); } if(!busy) r.append(srBtn("✏️ Change this scene","line sm",()=>srEditScene(x, e.n, s, d))); d.append(r);
+  const r=el("div","sr-row"); r.style.marginTop="12px"; if(url && !busy){ const again=srMakeHereBtn(x, e.n, s, url); again.firstChild.textContent="↻ Make a new one · "+srCents(x,[s])+"¢"; r.append(again); } if(!busy) r.append(srBtn("✏️ Change this scene","line sm",()=>srEditScene(x, e.n, s, d))); if(url&&!busy) r.append(...cfBtns(x,e.n,s)); d.append(r);
   { const m=el("details","sr-more"); m.append(el("summary",null,"More options for this scene"), srSceneCard(x, e, s, true, false, true)); d.append(m); } c.append(d); box.append(c); if(sr.editN===s.n){ sr.editN=null; srEditScene(x, e.n, s, d); }
   // The picture quality is her choice, so it sits in plain sight: open before the first picture, one tap away after it.
   if(!srRun && all){ const q=el("details","sr-card"); q.id="srQuality"; q.style.marginTop="12px"; q.open=!!sr.qOpen; q.append(Object.assign(el("summary","sr-q",made.length?"🎨 Not the quality you like? Now: "+eng.name:"🎨 Pick your picture quality"),{style:"cursor:pointer"}), srEngCard(x, todo)); q.ontoggle=()=>{ sr.qOpen=q.open; }; box.append(q); }

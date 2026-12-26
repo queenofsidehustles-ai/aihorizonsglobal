@@ -33,7 +33,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { isKid, isKidsShow, KID_FILM, KID_STYLE, KIDS_WHY, kidsOpen, kidUnsafe } from "../_shared/kids.ts";
 import { isNarrator } from "../_shared/docu.ts";
 import { closeness, dress, faceLine, NEW_CLOTHES, offCamera, pickRefs, placeMatch, spotOf, unlabel, type Pick as Refs, type Shot } from "./places.ts";
-import { angleBoard, HOLD_LOOK, reviewCurrent, clearFace, COMPARE, compared, contradicts, FACE_IN, faceIn, findAsk, names as andNames, noCloseUp, readFaces } from "../_shared/faces.ts";
+import { angleBoard, HOLD_LOOK, reviewCurrent, clearFace, COMPARE, compared, contradicts, FACE_IN, faceIn, findAsk, names as andNames, noCloseUp, readFaces, needsLook, lookedAt, fixPrompt } from "../_shared/faces.ts";
 import { balance as walletBalance, clipKie, hold, holdFor, holdHd, NOCREDITS, picKie, POOL_LOW, price as creditPrice, release, settings as creditSettings, settle as creditSettle, watchPool } from "../_shared/wallet.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
@@ -576,7 +576,7 @@ Deno.serve(async (req) => {
     const sid = String(a.series_id || ""), epn = parseInt(String(a.episode), 10) || 0, n = parseInt(String(a.scene), 10) || 0, as = parseInt(String(a.as), 10) || n;
     if (!UUID.test(sid) || !epn || !n) return out({ error: "Pick a scene first." }, 400);
     const { data: sr } = await db.from("story_series").select("choices,cast_list").eq("id", sid).eq("user_id", uid).maybeSingle();
-    const { data: rows } = await db.from("story_scenes").select("id,n,place,who,line,action,picture_prompt,picture_path,updated_at").eq("series_id", sid).eq("user_id", uid).eq("episode", epn).in("n", [n, as]);
+    const { data: rows } = await db.from("story_scenes").select("id,n,place,who,line,action,picture_prompt,picture_path,picture_check,updated_at").eq("series_id", sid).eq("user_id", uid).eq("episode", epn).in("n", [n, as]);
     const sc = (rows || []).find((q) => q.n === n), shot = (rows || []).find((q) => q.n === as);
     if (!sr || !sc) return out({ error: "I couldn't find that scene. Refresh and try again." }, 404);
     const pic = shot?.picture_path ? await signed("scene-pictures", shot.picture_path) : null;
@@ -640,10 +640,60 @@ Reply with ONLY this JSON: {"people":[{"name":"","picture":"","sheet":"","match"
     if (!seen) return out({ error: "The picture check gave an answer I couldn't read. Your picture is saved. Tap to check again.", credits });
     if (settled) seen.people = [];
     const problems = [...absent.map((x) => ({ kind: "face", text: `${x} isn't in this picture.` })), ...problemsOf(seen, names).filter((p) => !contradicts(p.text, found))];
-    const result = { good: !problems.length, problems, checked: { people: settled ? found : names, room: !!ru, clothes: !!wu || wear.length > 0 }, at: new Date().toISOString() };
+    const older = (sc.picture_check as { before?: string } | null)?.before; const result = { ...(older ? { before: older } : {}), good: !problems.length, problems, checked: { people: settled ? found : names, room: !!ru, clothes: !!wu || wear.length > 0 }, at: new Date().toISOString() };
     // Keep it on the scene card. If the scene changed while we were looking (a new picture), this answer is about the old one: don't save it.
     if (as === n) { const { error } = await db.from("story_scenes").update({ picture_check: result }).eq("id", sc.id).eq("user_id", uid).eq("updated_at", sc.updated_at); if (error) console.log("inspect: couldn't save", error.message); }
     return out({ ok: true, ...result, seen, credits, model });
+  }
+
+  // ---- Fix character appearance (Dec 26): one person's hair, face or both, everything else stays. The old picture is always kept. ----
+  if (a.action === "fix_start" || a.action === "fix_check" || a.action === "fix_use" || a.action === "fix_undo") {
+    const sid = String(a.series_id || ""), epn = parseInt(String(a.episode), 10) || 0, n = parseInt(String(a.scene), 10) || 0, cid = String(a.character_id || "");
+    if (!UUID.test(sid) || !epn || !n) return out({ error: "Pick a scene first." }, 400);
+    const { data: sc } = await db.from("story_scenes").select("id,picture_path,picture_check,updated_at").eq("series_id", sid).eq("user_id", uid).eq("episode", epn).eq("n", n).maybeSingle();
+    if (!sc) return out({ error: "That scene isn't saved yet. Refresh and try again." }, 404);
+    const B = db.storage.from("scene-pictures"), CHANGED = { error: "This scene's picture changed. Refresh and look again. Nothing was charged.", stale: true };
+    const current = !!sc.picture_path && sc.picture_path === a.picture_path;
+    // Only this scene moves to the new picture. Neither file is ever written over or removed.
+    const point = (path: string, check: unknown) => db.from("story_scenes").update({ picture_path: path, picture_check: check, updated_at: now() }).eq("id", sc.id).eq("user_id", uid).eq("picture_path", sc.picture_path).eq("updated_at", sc.updated_at).select("picture_path,updated_at").maybeSingle();
+    if (a.action === "fix_undo") {
+      const back = String((sc.picture_check as { before?: string } | null)?.before || "");
+      if (!current) return out(CHANGED); if (!back.startsWith(`${uid}/`)) return out({ error: "There is no older picture to go back to." });
+      if (!(await signed("scene-pictures", back))) return out({ error: "I couldn't open the older picture. Nothing was changed." });
+      const { data, error } = await point(back, { before: sc.picture_path }); return out(error || !data ? CHANGED : { ok: true, ...data });
+    }
+    if (a.action === "fix_use") {
+      if (!current) return out(CHANGED);
+      const p = pictureOf(a.image); if (!p) return out({ error: "Couldn't read the fixed picture. Tap again." }, 400);
+      const to = `${uid}/s/${crypto.randomUUID()}`; if ((await B.upload(to, p.buf, { upsert: false, contentType: p.type })).error) return out({ error: "Couldn't save it. Your old picture is still there. Tap again." });
+      const { data, error } = await point(to, { before: sc.picture_path });
+      if (error || !data) { await B.remove([to]); return out(CHANGED); }
+      return out({ ok: true, before: sc.picture_path, ...data });
+    }
+    if (!UUID.test(cid)) return out({ error: "Pick who to fix first." }, 400);
+    const spot = `${sid}:e${epn}:s${n}:fix:${cid}`;
+    if (a.action === "fix_check") { const jid = String(a.job_id || ""); if (!UUID.test(jid)) return out({ error: "Unknown picture." }, 400);
+      return out(await settle(key, uid, "pack", spot, { ...a, task_id: undefined }, { character_id: cid }, { bucket: "scene-pictures", path: (job) => `${uid}/fix/${job}`, url: () => signed("scene-pictures", `${uid}/fix/${jid}`), link: () => Promise.resolve({ error: null }) })); }
+    const open = await going(uid, "pack", spot, a.again === true); if (open) return out(open);
+    if (!current) return out(CHANGED);
+    const { data: ch } = await db.from("characters").select("id,name,lock,face_path").eq("id", cid).eq("user_id", uid).maybeSingle();
+    if (!ch) return out({ error: "I couldn't find that character. Refresh and try again." }, 404);
+    if (isKid(ch.lock)) return out({ error: "This is for grown-up characters." }, 400);
+    if (!clearFace(ch.face_path)) return out({ error: `${ch.name} needs an approved close-up first. Nothing was charged.` });
+    const part = a.part === "hair" || a.part === "face" ? a.part : "both", p = pictureOf(a.crop); if (!p) return out({ error: "Couldn't read that part of the picture. Nothing was charged." }, 400);
+    const cut = `${uid}/fix/${crypto.randomUUID().slice(0, 13)}-cut`; if ((await B.upload(cut, p.buf, { upsert: false, contentType: p.type })).error) return out({ error: NORECORD });
+    const cu = await signed("scene-pictures", cut), fu = await signed("scene-pictures", ch.face_path!); if (!cu || !fu) return out({ error: `I couldn't open ${ch.name}'s approved close-up just now. Nothing was charged. Tap again.` });
+    return out(await launch(key, uid, "pack", spot, { character_id: cid, engine: "gpt" }, { model: GPT_EDIT, input: { prompt: fixPrompt(ch.name, part), input_urls: [cu, fu], aspect_ratio: "1:1", resolution: "1K", quality: "high", output_format: "png" } }, a.job_id, PAY));
+  }
+
+  // ---- film_ready: before the price, who still needs her own look? The film step below asks the same question again. ----
+  if (a.action === "film_ready") {
+    const sid = String(a.series_id || ""), epn = parseInt(String(a.episode), 10) || 0, ns = (Array.isArray(a.scenes) ? a.scenes : []).map((x) => parseInt(String(x), 10)).filter(Boolean).slice(0, 40);
+    if (!UUID.test(sid) || !epn || !ns.length) return out({ error: "Pick a scene first." }, 400);
+    const { data: sr } = await db.from("story_series").select("cast_list").eq("id", sid).eq("user_id", uid).maybeSingle();
+    const { data: rows, error } = await db.from("story_scenes").select("n,who,action,picture_prompt,picture_path,picture_check,updated_at").eq("series_id", sid).eq("user_id", uid).eq("episode", epn).in("n", ns);
+    if (error || !sr || !rows) return out({ error: "Couldn't check the pictures just now. Nothing was charged. Tap again." });
+    return out({ ok: true, scenes: rows.map((q) => ({ n: q.n, path: q.picture_path, version: q.updated_at, people: needsLook(q.picture_check, q.picture_path, sceneCast((sr.cast_list || []) as CastMember[], q).slice(0, 3).map((c) => c.name)) })) });
   }
 
   // ---- film: this scene's picture becomes a moving clip, on her own kie.ai key ----
@@ -651,7 +701,7 @@ Reply with ONLY this JSON: {"people":[{"name":"","picture":"","sheet":"","match"
     const sid = String(a.series_id || ""), epn = parseInt(String(a.episode), 10) || 0, n = parseInt(String(a.scene), 10) || 0;
     if (!UUID.test(sid) || !epn || !n) return out({ error: "Pick a scene first." }, 400);
     const one = (cols: string) => db.from("story_scenes").select(cols).eq("series_id", sid).eq("user_id", uid).eq("episode", epn).eq("n", n).maybeSingle();
-    let got: any = await one("id,place,who,line,action,picture_prompt,film_prompt,picture_path,film_fix,updated_at");
+    let got: any = await one("id,place,who,line,action,picture_prompt,film_prompt,picture_path,picture_check,film_fix,updated_at");
     if (got.error) got = await one("id,place,who,line,action,picture_prompt,film_prompt,picture_path,updated_at"); // before sets.sql is run
     const sc: any = got.data;
     if (!sc) return out({ error: "That scene isn't saved yet. Refresh and try again." }, 404);
@@ -666,6 +716,9 @@ Reply with ONLY this JSON: {"people":[{"name":"","picture":"","sheet":"","match"
     // Every new realistic clip needs her explicit review of the exact current picture, even if the model passed it.
     // Existing jobs returned by going() above stay recoverable.
     if (realFaces && !reviewCurrent(sc.picture_path, sc.updated_at, a.face_review)) return out({ error: "Look at this scene's current picture and confirm the faces before filming. Nothing was charged.", need_face_review: true });
+    // A person the check called wrong, wasn't sure about or never looked at needs her yes by name. "Yes to all the pictures" is not enough.
+    const lookFor = (check: unknown, path: unknown) => lookedAt(needsLook(check, path, sceneCast((sr?.cast_list || []) as CastMember[], sc).slice(0, 3).map((c) => c.name)), a.face_review);
+    if (realFaces) { const need = lookFor(sc.picture_check, sc.picture_path); if (need.length) return out({ error: `Scene ${n}: look at ${andNames(need.map((q) => q.name))} first and fix it or say yes. Nothing was charged.`, need_face_review: true, need_people: need }); }
     const stop = kidStop(uid, choices, kids, [sc.action, sc.line, sc.film_prompt]);
     if (stop) return out({ error: stop });
     // Pictures saved under a long name (one morning, Dec 26) get a short one for the video maker.
@@ -703,8 +756,8 @@ Reply with ONLY this JSON: {"people":[{"name":"","picture":"","sheet":"","match"
       ? { prompt, image_urls: last ? [u, last] : [u], aspect_ratio: "9:16", generation_type: "FIRST_AND_LAST_FRAMES_2_VIDEO", enable_translation: false }
       : { prompt, first_frame_url: u, ...(last ? { last_frame_url: last } : {}), aspect_ratio: "9:16", resolution: "720p", duration: secs, generate_audio: sound };
     if (realFaces) {
-      const { data: latest } = await one("picture_path,updated_at");
-      if (!reviewCurrent(latest?.picture_path, latest?.updated_at, a.face_review)) return out({ error: "This scene changed while you were preparing to film. Review the new picture first. Nothing was charged.", need_face_review: true });
+      const { data: latest } = await one("picture_path,picture_check,updated_at");
+      if (!reviewCurrent(latest?.picture_path, latest?.updated_at, a.face_review) || lookFor((latest as { picture_check?: unknown } | null)?.picture_check, latest?.picture_path).length) return out({ error: "This scene changed while you were preparing to film. Review the new picture first. Nothing was charged.", need_face_review: true });
     }
     console.log("film", epn, n, engine, fixes ? "fixes" : "", last ? "smooth cut" : "");
     return out(await launch(key, uid, "film", spot, { series_id: sid, episode: epn, scene: n, engine }, { model: engine === "veo" ? MOVE_VEO : MOVE_LITE, input }, a.job_id, PAY));

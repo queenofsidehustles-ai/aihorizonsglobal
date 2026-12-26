@@ -73,3 +73,27 @@ export function reviewCurrent(path: unknown, version: unknown, review: unknown):
   const r = review as Row | null;
   return typeof path==="string" && !!path && typeof version==="string" && !!version && r?.path===path && r?.version===version && r?.approved===true;
 }
+
+// Who still needs her own look before a clip is paid for (Dec 26). Only a check of THIS picture that said yes to that very person lets her skip the extra tick.
+export type Look = { name: string; why: "unchecked" | "unsure" | "no"; text: string };
+export function needsLook(check: unknown, path: unknown, people: string[]): Look[] {
+  const c = (check || {}) as Row, same = (a: unknown, b: string) => t(a).toLowerCase() === t(b).toLowerCase();
+  const fresh = !!path && c.path === path, seen = fresh && Array.isArray(c.samples) ? c.samples as Row[] : [], said = fresh && Array.isArray(c.problems) ? c.problems as Row[] : [];
+  return people.flatMap((name): Look[] => {
+    const mine = seen.filter((q) => same(q.name, name)), gone = said.find((q) => t(q.text).toLowerCase() === `${name} isn't in this picture.`.toLowerCase()), bad = mine.find((q) => q.match === "no");
+    if (gone || bad) return [{ name, why: "no", text: t((gone || bad)!.text) }];
+    if (!mine.length || mine.every((q) => q.match === "unseen" || q.ok === false)) return [{ name, why: "unchecked", text: `${name} hasn't been checked in this picture.` }];
+    const ask = mine.find((q) => q.match !== "yes" || q.ok === false);
+    return ask ? [{ name, why: "unsure", text: t(ask.text) || `The check isn't sure about ${name}.` }] : [];
+  });
+}
+export const lookedAt = (need: Look[], review: unknown): Look[] => { const l = (review as Row | null)?.people, yes = (Array.isArray(l) ? l : []).map((x) => t(x).toLowerCase()); return need.filter((q) => !yes.includes(t(q.name).toLowerCase())); };
+// Fix character appearance: one head, cut out and enlarged, with the approved close-up beside it. The page puts back only the part she picked.
+// The saved side views are NOT sent: Malik's had almost none of his gray, and the scenes copied them.
+export const fixPrompt = (name: string, part: "hair" | "face" | "both") => `Edit the FIRST picture. The SECOND picture is the approved close-up of ${name} and is the final word on how ${name} looks.
+
+Change only ${name}'s ${part === "hair" ? "hair" : part === "face" ? "face" : "hair and face"} so it clearly matches the approved close-up: ${part === "face" ? "same face shape, jaw, cheeks, eyes, brows, nose, lips, skin tone, lines and marks, same age and build" : "same hairline, same length on top, sides and back, same texture, same color, and the same amount of gray in the same places (none if there is none)"}${part === "both" ? ", and the same face shape, eyes, nose, lips, skin tone, lines and age" : ""}. The camera sees ${name} from another angle here, so carry the same look around the head naturally.${part === "face" ? "" : " Any gray must still show in this light. Do not make the hair fuller, longer or neater than in the close-up."} Light it with the light that is already in the first picture. Do not beautify, smooth the skin or make anyone younger.
+
+Keep everything else exactly as it is: head size and position, the way ${name} is turned, where ${name} looks, expression, mouth, ${part === "hair" ? "face, " : part === "face" ? "hair, " : ""}jewelry, clothes, other people, background and lighting. Never copy the clothes, pose or background of the close-up. Do not zoom, crop or move anything.
+
+One square picture framed exactly like the first. No text, logos or watermarks.`;

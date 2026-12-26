@@ -69,6 +69,7 @@ class P:
             if a=='status': o={'ok':True,'on':True,'left':{'series':9,'board':9}}
             if 'studio-write' in f and getattr(s,'sw_nocredits',False) and a!='status': o={'error':'nocredits','why':'nocredits'}
             elif a=='storyboard' and b.get('background'): o={'ok':True,'started':True,'episode':b.get('episode'),'queued':len(b.get('rest') or [])}
+            if a=='film_ready': o={'ok':True,'scenes':[{'n':n,'path':'p','version':'v','people':getattr(s,'looks',{}).get(n,[])} for n in b.get('scenes',[])]}
             if a=='inspect': o={'ok':True,'good':True,'checked':{'people':[],'room':False},'problems':[]}
             return r.fulfill(status=200,content_type='application/json',body=json.dumps(o))
         return r.abort()

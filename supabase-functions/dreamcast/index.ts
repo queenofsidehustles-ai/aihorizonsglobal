@@ -923,7 +923,7 @@ Otherwise, RIGHT AWAY after the pictures, call save_episode_pictures with series
       const path = `${uid}/s/${crypto.randomUUID()}`; // a new, short name each time: nothing is written over, and the video maker turns away long links
       const up = await db.storage.from("scene-pictures").upload(path, pic.buf, { upsert: true, contentType: pic.type });
       if (up.error) return fail;
-      const { error } = await db.from("story_scenes").update({ picture_path: path, updated_at: new Date().toISOString() }).eq("id", sc.id).eq("user_id", uid);
+      const { error } = await db.from("story_scenes").update({ picture_path: path, picture_check: null, updated_at: new Date().toISOString() }).eq("id", sc.id).eq("user_id", uid);
       if (error) return fail;
       if (a.quiet === true) return "Saved";
       const { data: nx } = await db.from("story_scenes").select("n").eq("series_id", sid).eq("user_id", uid).eq("episode", epn).is("picture_path", null).order("n").limit(1);

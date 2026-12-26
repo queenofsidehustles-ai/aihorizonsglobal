@@ -604,7 +604,7 @@ Deno.serve(async (req) => {
     const path = `${uid}/s/${crypto.randomUUID()}`; // a new, short name each time (see studio-story)
     const up = await db.storage.from("scene-pictures").upload(path, buf, { upsert: true, contentType: type, cacheControl: "0" });
     if (up.error) return out({ error: "Couldn't save your picture. Tap again." });
-    const { error } = await db.from("story_scenes").update({ picture_path: path, updated_at: new Date().toISOString() }).eq("id", sc.id).eq("user_id", uid);
+    const { error } = await db.from("story_scenes").update({ picture_path: path, picture_check: null, updated_at: new Date().toISOString() }).eq("id", sc.id).eq("user_id", uid);
     return out(error ? { error: "Couldn't save your picture. Tap again." } : { ok: true, path });
   }
 
