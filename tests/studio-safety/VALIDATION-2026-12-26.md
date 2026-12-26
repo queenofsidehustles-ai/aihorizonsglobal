@@ -93,3 +93,8 @@ Code `e6fd98a` on `claude/character-fix`, also on the test site branch `claude/d
 - Monica said yes to scene 3. Saved through the button. The check scored Malik 96, a match.
 - FAILED, then fixed (`c9106bd`, `studio-story` v65): the way back to the older picture was lost, because the database clears picture_check when the picture changes. It is now written in a second step. For scene 3 the missing note was added by hand in the test database. Back and forward again both work live.
 - Scene 5, Malik, hair: 10 credits, 50 to 40. 0.8% of the picture changed. Not saved. **Waiting for Monica's yes.**
+
+### Scene 5 saved, filming scene 3 did not start
+- Monica said yes to scene 5. Saved. The check passes Malik (92) and June (92).
+- Filming stop, live: the page keeps the yes off until June and Malik are ticked; the server refuses a film request without their names and charges nothing.
+- NOT FILMED: the price window said "about 23, sometimes up to 45" and "about 17 left after", then the server refused with 40 credits, because it sets aside the full 45 first. Nothing was made or charged, balance 40. A member with 23 to 44 credits hits the same wall: the window must say 45 are needed to start.

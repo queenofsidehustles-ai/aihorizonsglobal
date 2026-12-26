@@ -16,7 +16,7 @@ Malik's saved side views have almost none of the gray in his approved close-up. 
 |---|---|
 | Scene 3, Malik, hair | 10 credits. Monica said yes. Saved. The check scored him 96 |
 | Put the older picture back, and forward again | Works live (first version lost it; fixed in `c9106bd`) |
-| Scene 5, Malik, hair | 10 credits. Waiting for Monica's yes. Not saved |
+| Scene 5, Malik, hair | 10 credits. Monica said yes. Saved. The check passes Malik and June at 92 |
 | Test credits | 60 to 40 |
 
 ## Please look hardest at
@@ -30,4 +30,5 @@ Malik's saved side views have almost none of the gray in his approved close-up. 
 - New side views are still not compared with the close-up when they are saved. New scene pictures still use them.
 - `dreamcast` and `studio-make` have a one-line change each that is not on the test server.
 - Not tried: Face or Both on a real picture, braids, hats, hair touching a hand, a real phone, a clip made from a fixed picture.
-- The filming stop was not tried with a real film request.
+- The filming stop refused a real film request without names (page and server). No clip has been made from a fixed picture yet.
+- The Veo price window says about 23 credits, but 45 must be free to start. Members with 23 to 44 are refused after saying yes.
