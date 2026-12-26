@@ -13,9 +13,10 @@ const crOn=()=>typeof walPays==="function" && walPays() && wal.prices && wal.pri
 const picCr=k=>Number(wal.prices[k===OWN_CR?"gpt":"budget"])||Math.ceil(k*0.5*(Number(wal.prices.picture_markup)||2)-1e-9);
 const needIn=k=>{ if(!crOn()) return k; const p=picCr(k); return k===OWN_CR?p:Math.max(p*2,p+4); };
 const filmIn=()=>crOn() ? wal.prices.ready : FILM_CR, costTxt=k=>crOn() ? walFmt(k)+" credits" : cents(k);
-const priceLabel=k=>(crOn()?"up to ":"about ")+costTxt(k), filmCost=()=>priceLabel(filmIn());
+const lookEstimate=k=>crOn()?picCr(k):k;
+const priceLabel=(max,estimate=max)=>crOn()?(estimate<max?"Usually "+costTxt(estimate)+" · max "+costTxt(max):"up to "+costTxt(max)):"about "+costTxt(max), filmCost=()=>priceLabel(filmIn());
 // Keep exactly the maximum the member approved, even if the price list refreshes while the job starts.
-const approval=k=>crOn()?{ask:true,price:priceLabel(k),note:"Unused credits come back when it finishes."}:{};
+const approval=(max,estimate=max)=>crOn()?{ask:true,maxCredits:max,...(estimate<max?{price:"about "+costTxt(estimate),reserve:max,note:"Maximum charge: "+costTxt(max)+"."}:{price:priceLabel(max),note:"Unused credits come back when it finishes."})}:{};
 const samePay=was=>!!crOn()===was;
 const ls={ get(k,d){ try{ return JSON.parse(localStorage.getItem(k))||d; }catch(e){ return d; } }, set(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); return true; }catch(e){return false;} } };
 const pick=n=>Math.floor(Math.random()*n), other=(n,now)=>n<2?0:(now+1+pick(n-1))%n;
@@ -370,7 +371,7 @@ async function one(m){
       shelf:shelfOf(m,star), onPhoto:id=>{ fresh(l); l.own=1; l.cl=id; done(); }, onPick:q=>{ fresh(l); l.st=q; done(); }, onJob:j=>{ fresh(l); l.st={ t:"A look you already made", w:"" }; l.job=j.id; l.url=j.url; done(); } });
     C.scrollIntoView({behavior:"smooth",block:"start"}); };
   const todo=()=>x.looks.filter(l=>!l.url);
-  const foot=()=>{ if(!here()) return; F.innerHTML=""; const n=todo().length, total=todo().reduce((a,l)=>a+needIn(costOf(l)),0); const b=el("button","btn rd-go"); b.type="button";
+  const foot=()=>{ if(!here()) return; F.innerHTML=""; const pending=todo(), n=pending.length, total=pending.reduce((a,l)=>a+needIn(costOf(l)),0), estimate=pending.reduce((a,l)=>a+lookEstimate(costOf(l)),0); const b=el("button","btn rd-go"); b.type="button";
     const st=busy[key], checkingPay=typeof wal!=="undefined"&&wal.loading&&!kieKeyGet(), selectedProduct=m.product?prod?.title:(m.opt||m.tr)?prodName():"";
     p.dataset.readyStage=st?"busy":m.product&&!prod?"product":x.looks.some(l=>l.hold)?"recover":made&&!n?"finished":n?(x.looks.some(l=>l.importPending)?"pending":"picture"):checkingPay?"payment-check":kieKeyGet()?"film":"video-key";
     review.replaceChildren(el("h2",null,"5 · Review your choices"));
@@ -435,7 +436,7 @@ async function one(m){
       (methods||F).prepend(b,el("p","tiny",n?"A kie.ai key is needed to create here. You can create your picture in ChatGPT or choose a saved picture without it.":"The same kie.ai key works for pictures and videos. Your picture is already saved. Connect the key on this device to film; you’ll confirm the cost before filming."));
       return;
     }
-    if(n){ b.textContent=(n>1?"Make these looks":"Make this look")+" · "+priceLabel(total); b.onclick=()=>looks(); } else { b.textContent="🎬 Film it · "+filmCost(); b.onclick=()=>film(); }
+    if(n){ b.textContent=(n>1?"Make these looks":"Make this look")+" · "+priceLabel(total,estimate); b.onclick=()=>looks(); } else { b.textContent="🎬 Film it · "+filmCost(); b.onclick=()=>film(); }
 
     if(methods) methods.prepend(b,el("p","tiny","Choosing outfits is free. A new picture costs credits only after you approve the price. Your earlier pictures stay in My Looks.")); else F.append(b);
     const low=credits!=null && credits<(n?total:filmIn()), msg=el("p","tiny"); msg.textContent=n?"":"Love the look? Film it."; if(credits!=null) msg.textContent+=" You have "+Math.floor(credits).toLocaleString()+" credits."; F.append(msg);
@@ -445,8 +446,8 @@ async function one(m){
   // She may leave and come back while it works. Then this page was drawn again, so the new one is told.
   const work=t=>{ if(t) busy[key]=t; else delete busy[key]; if(here()){ lock(); foot(); } else if(cur===key && curPane==="ready" && openId===m.id){ const g=$r().querySelector(".rd-go"); if(t){ if(g) g.textContent=t; } else one(m); } };
   async function looks(){
-    if(busy[key]) return; if(!kieKeyGet()){ mkNoKey(); return; } const L=todo(), sum=L.reduce((a,l)=>a+costOf(l),0), paid=!!crOn(), caps=new Map(L.map(l=>[l,needIn(costOf(l))])), maximum=[...caps.values()].reduce((a,b)=>a+b,0);
-    if(!await payHold({ bulk:L.length>1, who:star.name, what:(L.length>1?"Make "+L.length+" outfits":"Make the outfit")+" for "+m.t, cents:sum/2, ...approval(maximum) }) || busy[key] || !samePay(paid)) return; made=null; doneBox.innerHTML=""; work("Making the look…"); drawLooks(); const h=await faces(star), fin=await FIN.send(star,fk,kind);
+    if(busy[key]) return; if(!kieKeyGet()){ mkNoKey(); return; } const L=todo(), sum=L.reduce((a,l)=>a+costOf(l),0), paid=!!crOn(), caps=new Map(L.map(l=>[l,needIn(costOf(l))])), maximum=[...caps.values()].reduce((a,b)=>a+b,0), estimate=L.reduce((a,l)=>a+lookEstimate(costOf(l)),0);
+    if(!await payHold({ bulk:L.length>1, who:star.name, what:(L.length>1?"Make "+L.length+" outfits":"Make the outfit")+" for "+m.t, cents:sum/2, ...approval(maximum,estimate) }) || busy[key] || !samePay(paid)) return; made=null; doneBox.innerHTML=""; work("Making the look…"); drawLooks(); const h=await faces(star), fin=await FIN.send(star,fk,kind);
     C.hidden=true; await Promise.all(L.map(async l=>{ if(l.url||l.hold) return; const q=closetOf(l.cl), pic=q?await closetClothes(q.id):l.file; if(q&&!pic){ mkErr("Couldn't get that outfit. Check your internet and tap again."); return; }
       const r=await mkRun({ held:true, mode:"outfit", confirm:paid, max_credits:paid?caps.get(l):0, character_id:star.id, faces:h, quiet:true, ...(l.own?{ outfit_image:pic, ...(q?{ outfit:q.w, ...placeOf(q) }:l.parts===2?{ outfit:"the two clothing items shown side by side in the outfit picture (a top and a bottom), worn together as one outfit" }:{}) }:{ outfit:l.st?l.st.w:kinds(m,star)[x.looks.indexOf(l)][l.n], ...best(l.st) }), color:l.color||"", ...fin, onjob:id=>{ l.job=id; save(); } }, t=>{ l.say=t; });
       if(r&&r.url){ l.url=r.url; l.job=r.job_id; if(!paid && credits!=null) credits-=costOf(l); } else if(l.job) await settle(l,await recs([l.job])); l.say=""; save(); drawLooks(); }));
@@ -510,7 +511,7 @@ async function stage(){
   const videos=()=>{ const cq=closetOf(S.cl), t=cq&&cq.m?cq.m.split("|")[1].split(","):S.l&&S.l.o||[], fit=R.list.filter(m=>fits(m)&&kinds(m,star).length===1&&!m.product), good=fit.filter(m=>STY.tagsFor(m,0).some(x=>t.includes(x))), L=[...good,...fit.filter(m=>!good.includes(m)&&["style","life","lux","travel"].includes(m.c))].slice(0,8);
     const w=el("div","st-vids"); w.append(el("h3","st-h","Now pick the video")); const g=el("div","rd-grid"); L.forEach(m=>{ const b=el("button","rd-card"), top=el("div","rd-top"), s=cardPic(m); b.type="button"; if(s){ const im=el("img"); im.src=s; im.alt=""; top.append(im); } else { top.classList.add("no"); top.append(el("span",null,m.e)); } const d=el("div","rd-txt"); d.append(el("b",null,m.t)); b.append(top,d);
       b.onclick=()=>{ const x=mixOf(m,star); x.looks[0]={ n:x.looks[0].n, st:S.l, cl:S.cl, own:S.cl?1:0, job:S.job }; ls.set(mixKey(m,star),keep(x)); if(S.job) ls.set("dc_last_"+me.id,{ c:star.id, n:star.name, m:m.id, t:m.t, at:Date.now() }); location.hash="#ready/"+m.id; tapped=m.id; }; g.append(b); }); w.append(g); return w; };
-  async function make(){ if(busy[key]||!(S.l||S.cl)||S.job) return; if(!kieKeyGet()){ keysOpen(()=>{ keysState(); tell(); },"kie"); return; } const pq=closetOf(S.cl), paid=!!crOn(), cost=costOf({ own:!!pq, st:S.l }), maximum=needIn(cost); if(!await payHold({ who:star.name, what:"Make a picture in this look: "+(pq?pq.t:S.l.t), cents:cost/2, ...approval(maximum) }) || busy[key] || !samePay(paid)) return; busy[key]="Making the look…"; draw(); const h=await faces(star), q=closetOf(S.cl), pic=q?await closetClothes(q.id):"";
+  async function make(){ if(busy[key]||!(S.l||S.cl)||S.job) return; if(!kieKeyGet()){ keysOpen(()=>{ keysState(); tell(); },"kie"); return; } const pq=closetOf(S.cl), paid=!!crOn(), cost=costOf({ own:!!pq, st:S.l }), maximum=needIn(cost); if(!await payHold({ who:star.name, what:"Make a picture in this look: "+(pq?pq.t:S.l.t), cents:cost/2, ...approval(maximum,lookEstimate(cost)) }) || busy[key] || !samePay(paid)) return; busy[key]="Making the look…"; draw(); const h=await faces(star), q=closetOf(S.cl), pic=q?await closetClothes(q.id):"";
     if(q&&!pic){ delete busy[key]; mkErr("Couldn't get that outfit. Check your internet and tap again."); tell(); return; }
     const r=await mkRun({ held:true, mode:"outfit", confirm:paid, max_credits:paid?maximum:0, character_id:star.id, faces:h, quiet:true, ...(q?{ outfit_image:pic, outfit:q.w, ...placeOf(q) }:{ outfit:S.l.w, ...best(S.l) }), color:"", ...await FIN.send(star,"stage:"+star.id,"worn"), onjob:id=>{ S.job=id; save(); } }, t=>{ if(t){ busy[key]=t; const e=T.querySelector(".st-busy"); if(e) e.textContent=t; } });
     delete busy[key]; if(r&&r.url){ S.url=r.url; S.job=r.job_id; save(); } else if(S.job) await settle(); tell(); }
@@ -523,8 +524,8 @@ async function stage(){
     d.append(el("span","door-k",S.url?star.name+" is wearing":"You picked"), el("h2",null,q?q.t:S.l.t)); if(S.l&&S.l.w) d.append(el("p",null,cap(S.l.w)+"."));
     const b=el("button","btn rd-go"), fb=el("div"), again=!!(q||S.l&&S.l.w); b.type="button"; if(!st&&!S.hold&&!S.url) d.append(fb); if(st){ b.disabled=true; b.textContent=st; b.classList.add("st-busy"); d.append(b, el("p","tiny",(q||designed(S.l)?"1 to 3 minutes":"About a minute")+". You can keep looking while you wait.")); }
     else if(S.hold){ b.textContent="↻ Get my look back"; b.onclick=async()=>{ b.disabled=true; await settle(); tell(); }; d.append(b, el("p","tiny","We couldn't load your look just now. It's kept, and getting it back doesn't cost anything.")); }
-    else if(S.url){ d.append(el("p","tiny","Saved in My Looks. Pick a video below and "+(mn?"he":"she")+" wears this.")); if(again){ const z=el("button","btn ghost","💄 Change the styling"); z.type="button"; z.onclick=()=>{ S.url=""; S.job=null; save(); draw(); }; d.append(z, el("p","tiny","A new picture is about "+costTxt(needIn(costOf({ own:!!q, st:S.l })))+". This one stays in My Looks.")); } }
-    else { b.textContent="Make this look · "+priceLabel(needIn(costOf({ own:!!q, st:S.l }))); b.onclick=make; d.append(b, el("p","tiny","Choosing outfits is free. A picture costs credits only after you approve the price."));
+    else if(S.url){ d.append(el("p","tiny","Saved in My Looks. Pick a video below and "+(mn?"he":"she")+" wears this.")); if(again){ const z=el("button","btn ghost","💄 Change the styling"); z.type="button"; z.onclick=()=>{ S.url=""; S.job=null; save(); draw(); }; const cost=costOf({ own:!!q, st:S.l }); d.append(z, el("p","tiny","A new picture: "+priceLabel(needIn(cost),lookEstimate(cost))+". This one stays in My Looks.")); } }
+    else { const cost=costOf({ own:!!q, st:S.l }); b.textContent="Make this look · "+priceLabel(needIn(cost),lookEstimate(cost)); b.onclick=make; d.append(b, el("p","tiny","Choosing outfits is free. A picture costs credits only after you approve the price."));
       if(typeof gptPic==="function"){ const fg=el("button","btn ghost","Create in ChatGPT"); fg.type="button"; fg.style.marginTop="6px";
         fg.onclick=async()=>{ if(busy[key]) return; const words=q?q.w:(S.l&&(S.l.w||S.l.t))||"this outfit";
           const oimg=q?await closetClothes(q.id).catch(()=>null):null; if(q&&!oimg) return toast("Could not load the outfit. Please try again.");
