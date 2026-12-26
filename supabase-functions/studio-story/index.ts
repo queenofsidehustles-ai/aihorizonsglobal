@@ -563,7 +563,8 @@ Deno.serve(async (req) => {
     const { data: sc, error: se } = await db.from("story_scenes").select("id,picture_path").eq("series_id", sid).eq("user_id", uid).eq("episode", epn).eq("n", n).maybeSingle();
     if (se) return out({ status: "working", note: "We couldn't check just now. Trying again." });
     if (!sc) return out({ error: "That scene isn't saved anymore." }, 404);
-    const path = (job: string) => `${uid}/${sid}/e${epn}-s${n}-${job}`;
+    // A new name every time, so an older picture is never written over. Short on purpose: the video maker turns away long links ("Images size exceeds limit", Dec 26).
+    const path = (job: string) => `${uid}/s/${job}`;
     return out(await settle(key, uid, "picture", `${sid}:e${epn}:s${n}`, a, { series_id: sid, episode: epn, scene: n }, {
       bucket: "scene-pictures", path, url: async () => { const { data } = await db.from("story_scenes").select("picture_path").eq("id", sc.id).eq("user_id", uid).maybeSingle(); return data?.picture_path ? await signed("scene-pictures", data.picture_path) : null; },
       link: (p) => db.from("story_scenes").update({ picture_path: p, picture_check: null, updated_at: now() }).eq("id", sc.id).eq("user_id", uid),
@@ -667,7 +668,10 @@ Reply with ONLY this JSON: {"people":[{"name":"","picture":"","sheet":"","match"
     if (realFaces && !reviewCurrent(sc.picture_path, sc.updated_at, a.face_review)) return out({ error: "Look at this scene's current picture and confirm the faces before filming. Nothing was charged.", need_face_review: true });
     const stop = kidStop(uid, choices, kids, [sc.action, sc.line, sc.film_prompt]);
     if (stop) return out({ error: stop });
-    const u = await signed("scene-pictures", sc.picture_path); if (!u) return out({ error: "Couldn't reach the scene picture. Tap again." });
+    // Pictures saved under a long name (one morning, Dec 26) get a short one for the video maker.
+    let shot = String(sc.picture_path);
+    if (shot.length > 90) { const to = `${uid}/s/${shot.slice(-36)}`, { error } = await db.storage.from("scene-pictures").copy(shot, to); if (!error || /exist|duplicate/i.test(error.message)) shot = to; }
+    const u = await signed("scene-pictures", shot); if (!u) return out({ error: "Couldn't reach the scene picture. Tap again." });
     const engine = a.engine === "veo" ? "veo" : a.engine === "sound" ? "sound" : "lite", sound = engine !== "lite";
     const want = Number(a.seconds); const secs = Number.isFinite(want) && want > 0 ? Math.max(4, Math.min(15, Math.round(want))) : 5;
     const speaks = sc.who && sc.line && !/^no one$/i.test(String(sc.who));

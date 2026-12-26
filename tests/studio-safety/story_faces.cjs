@@ -56,5 +56,6 @@ const root=path.join(__dirname,"../../supabase-functions/"),read=f=>fs.readFileS
   assert((await ctx.ref(c,{view:"side",facing:"left"})).exact);assert.equal(calls.at(-1)[1],200);
   assert((await ctx.ref(c,{view:"turned",facing:"right"})).exact);assert.equal(calls.at(-1)[1],0);
   assert((await ctx.ref(c,{view:"turned",facing:"left"})).exact);assert(!(await ctx.ref({face_path:refPath+"new",pack:c.pack},{view:"side",facing:"left"})).exact);
+  { const m=/const path = \(job: string\) => `([^`]+)`/.exec(st); assert(m,"a new picture gets its own name"); const name=m[1].replace("${uid}","u".repeat(36)).replace("${job}","j".repeat(36)); assert(m[1].includes("${job}")&&name.length<=80,"a picture's name stays short enough for the video maker"); assert(st.includes("if (shot.length > 90)")); }
   console.log("story_faces: "+n+" face verdicts and the wiring passed");
 })().catch(e=>{console.error(e);process.exitCode=1});
