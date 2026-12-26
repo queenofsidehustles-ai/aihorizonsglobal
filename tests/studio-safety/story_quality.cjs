@@ -76,5 +76,7 @@ const file = p => fs.readFileSync(path.join(root, p), "utf8");
   assert.equal((route.match(/await askKie\(/g) || []).length, 2, "Existing optional editor only; no extra generation");
   assert.equal((board.match(/await askKie\(/g) || []).length, 1);
   assert(file("hq/index.html").includes('place:"Wherever the story says", who:"General audience"'));
-  console.log("story_quality: all checks passed (no API calls)");
+  { const b=fs.readFileSync(require("node:path").join(__dirname,"../../supabase-functions/dreamcast/index.ts"),"utf8");
+  assert(!/tan coat|olive chinos|white wooden railing/.test(b),"sample clothes and houses end up in every story"); assert(b.includes("a line was too long to film")&&b.includes("CLOTHES FIRST")); }
+console.log("story_quality: all checks passed (no API calls)");
 })().catch(e => { console.error(e); process.exitCode = 1; });
