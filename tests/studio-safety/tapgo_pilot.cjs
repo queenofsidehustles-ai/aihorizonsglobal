@@ -27,11 +27,12 @@ for(const id of pilot){
 const shower=w.READY.list.find(m=>m.id==="everything-shower");
 assert.ok(/Fully dressed/.test(shower.d));
 assert.ok(!/\brobe\b|\bshower\b/i.test([...shower.shots,...shower.ends].join(" ")));
-assert.ok(/product/.test(shower.shots[0]));
+assert.ok(/product/.test(shower.shots[0]));assert.ok(/the one product/.test(shower.shots[3])); // two bottles showed up here on Dec 25
+assert.ok(/Exactly ONE of the product exists/.test(read("supabase-functions/studio-make/ready.ts")));
 const pasta=w.READY.list.find(m=>m.id==="pasta-night");
 assert.ok(/already made/.test(pasta.shots[0])&&/same spaghetti/.test(pasta.shots[1])&&/waiting plate/.test(pasta.shots[2]));
 assert.ok(ready.includes("st=shots(m,x)")&&ready.includes("shots:st"));
 assert.ok(ready.includes("await payHold({ who:star.name, what:\"Film the video:"));
 assert.ok(ready.includes("FILM_CR=123"));
-assert.ok(read("hq/index.html").includes("20261225pilot1"));
+assert.ok(read("hq/index.html").includes("20261225pilot2"));
 console.log("3 templates, 12 ending/product combinations: timing, continuity, sound and existing payment path passed.");
