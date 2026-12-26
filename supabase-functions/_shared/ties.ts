@@ -1,0 +1,77 @@
+// Can a stranger tell who these people are to each other? No network and no database, so it can be tested alone.
+// Dec 25: "The Box on the Step" passed every check, and its first real viewer took the wife (mid 20s) for the husband's (early 40s) daughter.
+// Nobody in it ever said "wife", "husband" or "Mama", and the writer had graded its own clarity.
+export const TIES = ["couple", "ex couple", "parent and child", "siblings", "grandparent and grandchild", "other family", "friends", "boss and worker", "neighbors", "strangers", "other"] as const;
+export type Tie = { a: string; b: string; tie: string };
+type Person = { name: string; look?: string };
+
+export const TIE_RULES = `WHO THEY ARE TO EACH OTHER (a stranger scrolling by must know this from the picture and the talk alone; they never see the cast list, the logline or a name on a page)
+- In scene 1 or 2 of EVERY episode somebody says out loud what they are to each other, inside a line that also does something: "I'm your wife, and you never called", "Mama, he's back", "You're my brother. Act like it". Calling somebody by their first name tells a viewer nothing. The same goes for each new person, the first time we see them.
+- A couple must look like a couple: at most 12 years between them, unless her idea is about an age gap. A parent is 20 or more years older than their child. Read the ages in the looks first. If two saved people's ages don't fit a love story, make them family, friends or rivals, and give the lead a partner who fits.
+- What is wrong between them is said in plain words by scene 2: who did what to whom ("You sold our house and didn't tell me"). A mood, a look or an object with a name on it is not enough.`;
+
+// "in her mid 20s" → 25, "early 40s" → 42, "is 34" → 34. Null when the look doesn't say.
+export function ageOf(look: unknown): number | null {
+  const t = String(look ?? "").toLowerCase(), m = /\b(early|mid|middle|late)?[\s-]*(\d)0s\b/.exec(t);
+  if (m) return Number(m[2]) * 10 + ({ early: 2, mid: 5, middle: 5, late: 8 } as Record<string, number>)[m[1] || "mid"];
+  const w = /\b(?:aged?|is|about|around)\s+(\d\d)\b|\b(\d\d)[\s-]years?[\s-]old\b/.exec(t); return w ? Number(w[1] || w[2]) : null;
+}
+const low = (v: unknown) => String(v ?? "").trim().toLowerCase();
+const person = <T extends { name: string }>(cast: T[], name: unknown): T | undefined => { const n = low(name); if (!n) return undefined; const f = cast.filter((c) => low(c.name).split(/\s+/)[0] === n.split(/\s+/)[0]); return cast.find((c) => low(c.name) === n) || (f.length === 1 ? f[0] : undefined); };
+export const readTies = (v: unknown): Tie[] => (Array.isArray(v) ? v : []).filter((t) => t && typeof t === "object").map((t) => ({ a: String(t.a || ""), b: String(t.b || ""), tie: low(t.tie) })).filter((t) => t.a && t.b && (TIES as readonly string[]).includes(t.tie));
+
+// Do the ages in the looks fit what they are to each other? Her own idea about an age gap always wins.
+export function ageIssues(ties: Tie[], cast: Person[], idea = ""): string[] {
+  const out: string[] = [], gapWanted = /\b(age gap|years? (older|younger)|older (man|woman|lover|husband|wife|boyfriend|girlfriend)|younger (man|woman|lover|husband|wife|boyfriend|girlfriend)|half (his|her) age)\b/i.test(idea);
+  for (const t of ties) {
+    const a = person(cast, t.a), b = person(cast, t.b), x = ageOf(a?.look), y = ageOf(b?.look); if (!a || !b || x == null || y == null) continue;
+    const gap = Math.abs(x - y);
+    if (/couple/.test(t.tie) && gap > 12 && !gapWanted) out.push(`${a.name} looks about ${x} and ${b.name} about ${y}: as a couple they look like parent and child. Make them something else to each other, or give the lead a partner close in age`);
+    if (t.tie === "parent and child" && gap < 17) out.push(`${a.name} (about ${x}) and ${b.name} (about ${y}) are too close in age to be parent and child`);
+    if (t.tie === "siblings" && gap > 16) out.push(`${a.name} (about ${x}) and ${b.name} (about ${y}) look like parent and child, not siblings`);
+  }
+  return out;
+}
+const KIN = /\b(husband|wife|hubby|wifey|married|marry|fianc[eé]e?|boyfriend|girlfriend|ex|mother|mom|mommy|mama|mum|father|dad|daddy|papa|parents?|son|daughter|child|children|kids?|sister|brother|sis|bro|siblings?|twin|cousin|aunt|auntie|uncle|niece|nephew|grandma|grandmother|granny|nana|grandpa|grandfather|in-law|family|boss|best friend|friends?|neighbou?r|roommate|coworker|employee|landlord|teacher|coach|pastor|partner|widow)\b/i;
+export const saysTie = (t: unknown) => KIN.test(String(t ?? ""));
+
+const TIE_ITEM = { type: "object", additionalProperties: false, required: ["a", "b", "tie"], properties: { a: { type: "string" }, b: { type: "string" }, tie: { type: "string", enum: [...TIES] } } };
+export const TIES_FIELD = { type: "array", minItems: 1, maxItems: 12, items: TIE_ITEM, description: "What the people really are to each other, one row for every pair that matters, with their names exactly as in the cast. Used to check that a stranger sees the same thing. Private." };
+
+// ---- The stranger ---- gets what a viewer gets: how people look, what they do and the spoken words. No names, no cast list, no plan.
+export type Scene = { n?: number; place?: string; who?: string; line?: string; action?: string; picture_prompt?: string };
+const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+export function strangerView(scenes: Scene[], cast: Person[]): { text: string; label: Record<string, string> } {
+  const label: Record<string, string> = {}, seen: Person[] = [], first = (c: Person) => c.name.trim().split(/\s+/)[0];
+  const inText = (c: Person, t: string) => new RegExp(`(^|[^\\p{L}])(${esc(c.name.trim())}|${esc(first(c))})(?![\\p{L}])`, "iu").test(t);
+  for (const s of scenes) for (const c of cast) if (!seen.includes(c) && inText(c, `${s.who || ""} . ${s.action || ""} . ${s.picture_prompt || ""}`)) seen.push(c);
+  seen.forEach((c, i) => { label[c.name] = `Person ${i + 1}`; });
+  const hide = (t: string) => {
+    let o = t; for (const c of seen) for (const n of [c.name.trim(), first(c)]) o = o.replace(new RegExp(`(^|[^\\p{L}])${esc(n)}(?![\\p{L}])`, "giu"), `$1${label[c.name]}`);
+    return o.replace(/\b(his|her|their) (?:own |ex-?|late |older |younger |estranged )?(husband|wife|mother|mama|mom|father|dad|son|daughter|sister|brother|boyfriend|girlfriend|fianc[eé]e?|mother-in-law|father-in-law|aunt|uncle|cousin|boss|best friend)\b/gi, "the other person");
+  };
+  const who = seen.map((c) => { const a = ageOf(c.look), l = String(c.look || ""), w = /\b(woman|girl|lady)\b/i.test(l) ? "a woman" : /\b(man|boy|guy)\b/i.test(l) ? "a man" : "a person"; return `${label[c.name]}: ${w}${a != null ? `, looks about ${a}` : ""}`; });
+  const rows = scenes.map((s, i) => { const sp = person(cast, s.who), words = String(s.line || "").trim(); return `Scene ${i + 1}. We see: ${hide(String(s.action || ""))}\n  We hear: ${words && !/^(no one|nobody|none)?$/i.test(String(s.who || "").trim()) ? `${sp && label[sp.name] || "a voice"}: "${words}"` : "(no words)"}`; });
+  return { text: `THE PEOPLE, by how they look:\n${who.join("\n")}\n\nTHE VIDEO:\n${rows.join("\n")}`, label };
+}
+export const STRANGER = `You are an ordinary person scrolling on your phone. You just watched this short video once. You know nothing else: no title, no names except those you hear, nothing about the series.
+Answer honestly from what you saw and heard. When nobody said it, go by how they look and act, the way people do: a woman of 25 and a man of 42 who argue at a house look like a daughter and her father. Do not be generous and do not work it out like a puzzle. If you would be guessing, set sure to false.
+In "problem", say in one plain sentence what is wrong between them, or "I don't know". In "lost", list what confused you, in everyday words.`;
+export const STRANGER_FORM = { type: "object", additionalProperties: false, required: ["ties", "problem", "knows_problem", "lost"], properties: {
+  ties: { type: "array", maxItems: 12, items: { type: "object", additionalProperties: false, required: ["a", "b", "tie", "sure"], properties: { a: { type: "string", description: "Person 1" }, b: { type: "string", description: "Person 2" }, tie: { type: "string", enum: [...TIES] }, sure: { type: "boolean" } } } },
+  problem: { type: "string" }, knows_problem: { type: "boolean" }, lost: { type: "array", maxItems: 4, items: { type: "string" } } } };
+
+const group = (t: string) => /couple/.test(t) ? "couple" : t, CLOSE = ["couple", "parent and child", "siblings", "grandparent and grandchild"];
+// Every close tie on screen has to be read right. Returns what to fix, in words the writer can use. Empty: a stranger gets it.
+export function strangerIssues(truth: Tie[], said: unknown, label: Record<string, string>, cast: Person[]): string[] {
+  const o = said && typeof said === "object" ? said as Record<string, unknown> : {}, out: string[] = [];
+  const got = (Array.isArray(o.ties) ? o.ties : []) as { a?: string; b?: string; tie?: string; sure?: boolean }[], key = (a: unknown, b: unknown) => [low(a), low(b)].sort().join("|");
+  for (const t of truth) {
+    const a = person(cast, t.a), b = person(cast, t.b), la = a && label[a.name], lb = b && label[b.name]; if (!a || !b || !la || !lb) continue;
+    const r = got.find((g) => key(g.a, g.b) === key(la, lb)), want = group(t.tie), saw = r ? group(low(r.tie)) : "";
+    if (CLOSE.includes(want)) { if (saw !== want || r?.sure !== true) out.push(`${a.name} and ${b.name} are ${t.tie}, but a stranger ${saw && saw !== want ? `took them for ${low(r!.tie)}` : "could only guess"}. Say it out loud by scene 2 (or the first time they are both there)`); }
+    else if (CLOSE.includes(saw) && r?.sure === true) out.push(`${a.name} and ${b.name} are ${t.tie}, but a stranger took them for ${low(r.tie)}. Make it plain in what somebody says`);
+  }
+  if (o.knows_problem === false) out.push(`a stranger couldn't say what is wrong between them${Array.isArray(o.lost) && o.lost.length ? ` (${o.lost.slice(0, 2).map((x) => String(x).slice(0, 140)).join("; ")})` : ""}. Say who did what to whom in plain words by scene 2`);
+  return out;
+}

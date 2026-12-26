@@ -1,3 +1,4 @@
+import { ageIssues, readTies, saysTie, TIE_RULES, TIES_FIELD } from "./ties.ts";
 // What makes people unable to stop watching. One place for the storytelling craft, used by dreamcast when it writes a series and its scenes
 // (inside the studio and in ChatGPT). It is craft, not a style: it works for a romance, a comedy, a thriller, a faith story or a slice of life, anywhere in the world.
 // Her idea, her place and her genre always come first. Nothing here is copied from any show.
@@ -38,12 +39,15 @@ export const HOOK_CHECK = `${PLAIN}
 BEFORE YOU SAVE: answer these with Yes or No privately. Would the first image make a stranger curious? Are the immediate goal and obstacle clear? Does a character take meaningful action? Do choices create rising costs or new options? Is there a distinctive, believable development? Does the viewer receive a payoff? Does each ending follow from what happened? Can a stranger follow it? Is the story faithful to her wishes and genre? Fix every No before returning the finished story. Do not add an unrelated twist to manufacture a Yes.`;
 
 export const HOOK_STORY = `${WORLD}
-${STORY_ENGINE}`;
+${STORY_ENGINE}
+${TIE_RULES}`;
 
 // The lean writer uses the same engine, without adding a competing set of story rules.
 export const HOOK_LEAN = (n: number) => `${WORLD}
 Write for a phone, as a great storyteller tells friends about something that happened to people they know.
 ${STORY_ENGINE}
+${TIE_RULES}
+Put the exact spoken words that tell a stranger who the two main people are to each other, and what one did to the other, inside the hook of episode 1.
 ${HOOK_EPISODES(n)}
 Fields: title, logline, cast and exactly ${n} episodes. story = the whole season in 150 to 250 words, including the ending, so the member can approve it before paying for pictures. The episode descriptions must preserve the central developments.
 ${HOOK_CHECK}`;
@@ -59,7 +63,8 @@ export const HOOK_SCENES = `HOW THE SCENES GRIP (craft, in the feeling of this s
 - Pay off something before the final scene; end on the earned beat specified in the episode. For the final episode, deliver the result instead of manufacturing a new cliffhanger. Preserve member-provided material and approved story beats.`;
 
 // One continuing state: the scene changes something, but everything else remains consistent.
-export const HOOK_FLOW = `HOW THE SCENES JOIN
+export const HOOK_FLOW = `${TIE_RULES}
+HOW THE SCENES JOIN
 - FEELINGS CARRY OVER. Nobody resets between scenes. Start from the last visible emotion, physical state and consequence. Changes must follow a shown action or clearly stated time jump. Carry the previous episode's ending into the next.
 - Track who knows what, what they hold, what was moved, damaged, returned or finished, wardrobe, locations, time and positions. Completed actions stay completed. Only the intended story development changes; no accidental reset or duplicate action. Describe the visible state in picture_prompt, and start film_prompt from it.
 - Start every picture_prompt with "SHOT:" and one of: wide, medium, over the shoulder, close-up, extreme close-up, detail. Choose framing to make the decisive action readable; a face close-up only when that face tells the story. No fixed close-up quota or mandatory silent reaction. Maintain room and screen-direction continuity and vary framing when it helps.
@@ -203,9 +208,9 @@ function withReview(form: any, review: Record<string, unknown>): any {
   return f;
 }
 // deno-lint-ignore no-explicit-any
-export const storyReviewForm = (form: any): any => withReview(form, STORY_REVIEW);
+export const storyReviewForm = (form: any): any => withReview(form, { ...STORY_REVIEW, properties: { ...STORY_REVIEW.properties, ties: TIES_FIELD }, required: [...STORY_REVIEW.required, "ties"] });
 // deno-lint-ignore no-explicit-any
-export const sceneReviewForm = (form: any, count: number): any => withReview(form, boardReview(count));
+export const sceneReviewForm = (form: any, count: number): any => { const r = boardReview(count); return withReview(form, { ...r, required: [...r.required, "ties"], properties: { ...r.properties, ties: TIES_FIELD } }); };
 const record = (v: unknown): Record<string, unknown> => v && typeof v === "object" && !Array.isArray(v) ? v as Record<string, unknown> : {};
 const allYes = (v: unknown, keys: readonly string[]): boolean => keys.every(k => record(v)[k] === true);
 export function storyReviewPassed(args: unknown, count: number): boolean {
@@ -217,6 +222,14 @@ export function storyReviewPassed(args: unknown, count: number): boolean {
     const e = record(v);
     return e.n === i + 1 && ["title", "hook", "cliffhanger"].every(k => typeof e[k] === "string" && String(e[k]).trim().length > 0);
   });
+}
+// What a stranger would get wrong about a finished story: ages that don't fit, or nobody saying who they are. Words the editor can act on.
+export function storyClarity(args: unknown, cast: { name: string; look?: string }[], idea = ""): string[] {
+  const a = record(args), ties = readTies(record(a.quality_review).ties), first = record(Array.isArray(a.episodes) ? a.episodes[0] : null);
+  const out = ageIssues(ties, cast, idea);
+  if (!ties.length) out.push("say in quality_review.ties what the people are to each other");
+  if (!saysTie(first.hook)) out.push("the hook of episode 1 never says what the people are to each other. Put it in somebody's spoken words there");
+  return out;
 }
 // Keep old length selections and clip lengths; changing these would also change filming cost.
 export function storySceneCount(len: unknown): number {

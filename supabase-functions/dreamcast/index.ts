@@ -5,7 +5,8 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 import { askKie, cleanKey, WHY } from "../_shared/kie_ai.ts";
 import { balance as creditBalance, hold as creditHold, release as creditRelease, settings as creditSettings, settle as creditSettle } from "../_shared/wallet.ts";
 import { isKid, isKidsShow, kidLook, KIDS_WHY, KIDS_WRITER, kidsOpen, kidUnsafe } from "../_shared/kids.ts";
-import { COMEDY_CHECK, COMEDY_EDITOR, COMEDY_EPISODES, COMEDY_SCENES, HOOK_COMEDY, isFunny, editForm, gripForm, storyReviewForm, storyReviewPassed, sceneReviewForm, sceneReviewPassed, sceneReviewIssues, storySceneCount, HOOK_CHECK, HOOK_DOCU, HOOK_EDITOR, HOOK_EPISODES, HOOK_FLOW, HOOK_KIDS, HOOK_LEAN, HOOK_SCENES, HOOK_STORY, HOOK_TOLD, HOOK_TOLD_SCENES, STORY_MAX, toldEpisodes, toldInFull } from "../_shared/hooks.ts";
+import { COMEDY_CHECK, COMEDY_EDITOR, COMEDY_EPISODES, COMEDY_SCENES, HOOK_COMEDY, isFunny, editForm, gripForm, storyReviewForm, storyReviewPassed, sceneReviewForm, sceneReviewPassed, sceneReviewIssues, storySceneCount, storyClarity, HOOK_CHECK, HOOK_DOCU, HOOK_EDITOR, HOOK_EPISODES, HOOK_FLOW, HOOK_KIDS, HOOK_LEAN, HOOK_SCENES, HOOK_STORY, HOOK_TOLD, HOOK_TOLD_SCENES, STORY_MAX, toldEpisodes, toldInFull } from "../_shared/hooks.ts";
+import { readTies, STRANGER, STRANGER_FORM, strangerIssues, strangerView, type Scene } from "../_shared/ties.ts";
 import { DOCU_BOARD, DOCU_FACTS_MAX, DOCU_WRITER, docuForm, docuSeriesRules, isDocu } from "../_shared/docu.ts";
 import { decode as decodePng } from "npm:fast-png@6.2.0";
 import jpeg from "npm:jpeg-js@0.4.4";
@@ -607,7 +608,7 @@ async function callTool(name: string, a: Record<string, unknown>, chars: Char[],
       const stars = new Set((Array.isArray(ch.stars) ? ch.stars : []).map((x) => String(x).toLowerCase())), all = chars.filter((c) => c.status !== "draft" && (kids || !isKid(c.lock))), hit = all.filter((c) => stars.has(c.name.toLowerCase())), kept = hit.length ? hit : all, saved = kept.map((c) => c.name);
       // Who each one is, so nobody changes from a woman to a man or gains ten years on the way into the story.
       const whoIs = (c: Char) => `${c.name} (${kids ? "" : isMan(c.lock) ? "man, " : "woman, "}${clip(String(c.lock || "").split(/[.;,]/)[0], 90) || "her own design"})`;
-      const castLine = hit.length ? `She picked who stars in this one. Use every one of these people, with these exact names, as the main people of the story: ${hit.map(whoIs).join("; ")}. Keep each one a woman or a man and the same age as written here. Add a made-up person only when the story can't work without them.` : /saved|my dream cast/i.test(castPick) && saved.length
+      const castLine = hit.length ? `She picked who stars in this one. Use every one of these people, with these exact names, as the main people of the story: ${hit.map(whoIs).join("; ")}. Keep each one a woman or a man and the same age as written here. Choose what they are to each other by those ages: people more than 12 years apart are family, friends or rivals, never a couple, unless her idea says they are (then somebody says "my husband" or "my wife" in the very first line). Add a made-up person only when the story can't work without them.` : /saved|my dream cast/i.test(castPick) && saved.length
         ? `Use her saved Dream Cast characters as main characters, with these exact names: ${kept.map(whoIs).join("; ")}. ${kept.length > 2 ? "Pick the ones who fit the story best; you don't need all of them. " : ""}Keep each one a woman or a man and the same age as written here. Add made-up characters only if the story needs more people (someone who stands in the way usually does).`
         : /describe/i.test(castPick) ? "She wants to describe her own characters. If her idea below doesn't describe them, ask ONE short question: \"Tell me about your main characters.\" Then write."
         : "Make up original characters.";
@@ -1515,7 +1516,7 @@ async function studioWrite(req: Request): Promise<Response> {
   if (brief === KIDS_WHY.closed || brief === KIDS_WHY.words) return json({ error: brief });
   const m = /series_id ([0-9a-f-]{36})/.exec(brief); if (!m) return json({ error: "Tap Write my series again so your choices are saved first." }); sid = m[1];
   const spec = TOOLS.find((t) => t.name === "save_series")!;
-  const { data: show } = await db.from("story_series").select("choices").eq("id", sid).eq("user_id", uid).maybeSingle();
+  const { data: show } = await db.from("story_series").select("choices,idea").eq("id", sid).eq("user_id", uid).maybeSingle();
   const kids = isKidsShow(show?.choices), docu = !kids && isDocu(show?.choices), funny = !kids && !docu && isFunny(show?.choices);
   const t0 = Date.now(), job = pay ? await payHold(pay, "Write series", STORY_HOLD) : null;
   if (job && !job.ok) return json({ error: job.error, why: job.why, left });
@@ -1525,12 +1526,18 @@ async function studioWrite(req: Request): Promise<Response> {
   // Keep the existing, time-bounded optional second reader. The fiction draft must pass its private structured review even when a second request is skipped. Do not add another paid call.
   let args = r.args as Record<string, unknown>, cost = r.credits ?? null;
    const episodesWanted = Math.min(Math.max(parseInt(String(show?.choices?.eps || "8"), 10) || 8, 3), 30);
-  if (!kids && !docu && !r.model.startsWith("claude-") && Date.now() - t0 < 90000) {
-    const e = await askKie(a.key, { prompt: `${WRITER}\n\n${funny ? COMEDY_EDITOR : HOOK_EDITOR}\n\nTHE BRIEF THE STORY WAS WRITTEN FROM:\n${brief}\n\nTHE DRAFT:\n${JSON.stringify(args)}\n\nFix the draft and save the whole finished series with the tool.`,
-      tool: { name: spec.name, description: spec.description, parameters: storyReviewForm(editForm(spec.inputSchema)) }, ms: Math.max(0, 135000 - (Date.now() - t0)), effort: "medium" });
+  // Saved people keep their own ages, whatever the draft says about them.
+  const looksIn = (x: Record<string, unknown>) => (Array.isArray(x.cast) ? x.cast as { name?: string; look?: string }[] : []).map((c) => ({ name: String(c?.name || ""), look: chars.find((q) => q.name.toLowerCase() === String(c?.name || "").toLowerCase())?.lock || c?.look || "" }));
+  const unclear = (x: Record<string, unknown>) => kids || docu ? [] : storyClarity(x, looksIn(x), String(show?.idea || ""));
+  const fix = unclear(args), claude = r.model.startsWith("claude-"), room = (LONG ? 360000 : 135000) - (Date.now() - t0);
+  if (!kids && !docu && (fix.length ? room > 30000 : !claude && Date.now() - t0 < 90000)) {
+    if (fix.length) console.log("story unclear to a stranger", fix.length);
+    const e = await askKie(a.key, { prompt: `${WRITER}\n\n${fix.length ? `A stranger could not tell who these people are to each other. Fix ONLY these things, and whatever they touch in the logline, story, cast and episodes. Keep every other word, event, name and line of the draft:\n- ${fix.join("\n- ")}${claude ? "" : `\n\n${funny ? COMEDY_EDITOR : HOOK_EDITOR}`}` : funny ? COMEDY_EDITOR : HOOK_EDITOR}\n\nTHE BRIEF THE STORY WAS WRITTEN FROM:\n${brief}\n\nTHE DRAFT:\n${JSON.stringify(args)}\n\nFix the draft and save the whole finished series with the tool.`,
+      tool: { name: spec.name, description: spec.description, parameters: storyReviewForm(editForm(spec.inputSchema)) }, ms: Math.max(0, room), effort: "medium" });
     if (e.ok) { if (cost != null && e.credits != null) cost += e.credits; const x = e.args as Record<string, unknown> | null, n = (v: unknown) => Array.isArray(v) ? v.length : 0;
-      if (x && storyReviewPassed(x, episodesWanted) && n(x.cast) >= n(args.cast) - 1 && n(x.cast) > 0 && n(x.episodes) === n(args.episodes)) args = x; }
+      if (x && storyReviewPassed(x, episodesWanted) && n(x.cast) >= n(args.cast) - 1 && n(x.cast) > 0 && n(x.episodes) === n(args.episodes) && unclear(x).length <= fix.length) args = x; }
   }
+  { const still = unclear(args); if (still.length) { console.log("story still unclear", still.length); if (job?.id) await creditRelease(db, job.id, "story quality check failed"); return json({ error: "People wouldn’t be able to tell who is who in this draft, so nothing was saved and your credits came back. Your idea is safe. You can try again.", left }); } }
   if (!kids && !docu && !storyReviewPassed(args, episodesWanted)) { if (job?.id) await creditRelease(db, job.id, "story quality check failed"); return json({ error: "The story draft didn’t pass its checks, so nothing new was saved. Your idea is safe. You can try again.", left }); }
   const saved = await callTool("save_series", { ...args, series_id: sid }, chars, uid);
   if (!saved.startsWith("Saved")) { if (job?.id) await creditRelease(db, job.id, "couldn't save"); return json({ error: "Couldn't save it just now. Tap again." }); }
@@ -1563,6 +1570,7 @@ async function payHold(pay: NonNullable<Pay>, what: string, most = WRITE_HOLD): 
   return { ok: true, id };
 }
 // One episode's storyboard: checks what's there, writes it on her kie.ai key, saves it. Same steps whether she waits on the page or not.
+const narratedShow = (ch: unknown) => /narrat/i.test(String((ch as Record<string, unknown> | null)?.kind || ""));
 async function boardOne(uid: string, sid: string, epn: number, key: unknown, chars: Char[], pay: Pay = null, long = false): Promise<BoardResult> {
   // Looked at before the writer is asked, so nothing is spent on an episode that is already planned.
   const there = await boardOf(uid, sid, epn);
@@ -1572,16 +1580,36 @@ async function boardOne(uid: string, sid: string, epn: number, key: unknown, cha
   if (brief === KIDS_WHY.closed) return { error: brief };
   if (!brief.startsWith("Storyboard for")) return { error: brief.split(".")[0] + "." };
   const spec = TOOLS.find((t) => t.name === "save_storyboard")!;
-  const { data: show } = await db.from("story_series").select("choices,film_tool").eq("id", sid).eq("user_id", uid).maybeSingle();
+  const { data: show } = await db.from("story_series").select("choices,film_tool,cast_list").eq("id", sid).eq("user_id", uid).maybeSingle();
   const kids = isKidsShow(show?.choices), docu = !kids && isDocu(show?.choices);
   const filmTool = show?.film_tool || "";
   const job = pay ? await payHold(pay, `Storyboard episode ${epn}`) : null;
   if (job && !job.ok) return { error: job.error, why: job.why };
   const began = Date.now(), add = (q: unknown) => { const o = q as Record<string, unknown>, t = String(o?.film_prompt || ""); return /STRICT RULES/.test(t) || !t ? q : { ...o, film_prompt: t.trim() + "\n" + filmStrict(kids) }; };
-  const r = await askKie(key, { prompt: (kids ? KIDS_WRITER : docu ? DOCU_WRITER : WRITER) + "\n\n" + brief + "\n\nWrite the scenes now and save them with the tool.",
-    tool: { name: spec.name, description: spec.description, parameters: kids || docu ? spec.inputSchema : sceneReviewForm(spec.inputSchema, storySceneCount(show?.choices?.len)) }, ms: long ? 370000 : 138000, each: long ? 310000 : 95000, effort: "low", max: 24000, models: [SCENE_WRITER, "gpt-6-1-terra"] });
+  const write = (more: string, ms: number, each: number) => askKie(key, { prompt: (kids ? KIDS_WRITER : docu ? DOCU_WRITER : WRITER) + "\n\n" + brief + more + "\n\nWrite the scenes now and save them with the tool.",
+    tool: { name: spec.name, description: spec.description, parameters: kids || docu ? spec.inputSchema : sceneReviewForm(spec.inputSchema, storySceneCount(show?.choices?.len)) }, ms, each, effort: "low", max: 24000, models: [SCENE_WRITER, "gpt-6-1-terra"] });
+  const r = await write("", long ? 370000 : 138000, long ? 310000 : 95000);
   if (!r.ok) { if (job?.id) await creditRelease(db, job.id, "writer didn't finish"); return { error: r.why === "down" ? "The writer didn't finish this time. Wait a minute, then tap again." : WHY[r.why], why: r.why }; }
   if (!kids && !docu && !sceneReviewPassed(r.args, storySceneCount(show?.choices?.len))) { console.log("storyboard review rejected", sceneReviewIssues(r.args, storySceneCount(show?.choices?.len)).join(",")); if (job?.id) await creditRelease(db, job.id, "storyboard quality check failed"); return { error: "The storyboard draft didn’t pass its checks, so no scenes were saved. Your story is safe. You can try again." }; }
+  // A stranger watches it: only the looks, the actions and the spoken words. If they can't tell who is who, or what is wrong, it's written once more with exactly what was missed.
+  if (!kids && !docu && !narratedShow(show?.choices)) {
+    const cast = (Array.isArray(show?.cast_list) ? show!.cast_list as { name: string; look?: string }[] : []).map((c) => ({ name: c.name, look: chars.find((q) => q.name.toLowerCase() === String(c.name).toLowerCase())?.lock || c.look || "" }));
+    const watch = async (args: Record<string, unknown> | null): Promise<string[] | null> => {
+      const truth = readTies((args?.quality_review as Record<string, unknown> | undefined)?.ties), v = strangerView((Array.isArray(args?.scenes) ? args!.scenes : []) as Scene[], cast);
+      if (!truth.length || Object.keys(v.label).length < 2) return null;
+      const s = await askKie(key, { prompt: `${STRANGER}\n\n${v.text}\n\nGive your answer with the tool.`, tool: { name: "what_i_saw", description: "What an ordinary viewer understood", parameters: STRANGER_FORM }, ms: 45000, effort: "low" });
+      if (!s.ok || !s.args) return null; // no answer: never hold up her scenes for it
+      if (r.ok && s.credits != null) r.credits = (r.credits ?? 0) + s.credits;
+      return strangerIssues(truth, s.args, v.label, cast);
+    };
+    let lost = await watch(r.args); const room = (long ? 365000 : 138000) - (Date.now() - began);
+    if (lost?.length) console.log("a stranger was lost", lost.length, room > 60000 ? "writing it again" : "no time to write it again");
+    if (lost?.length && room > 60000) {
+      const again = await write(`\n\nYOUR LAST VERSION: ${JSON.stringify((r.args as Record<string, unknown>).scenes).slice(0, 14000)}\nA stranger watched it and was lost. Keep the events, places, clothes and the good lines. Change only what fixes this:\n- ${lost.join("\n- ")}`, room - 40000, room - 40000);
+      if (again.ok && sceneReviewPassed(again.args, storySceneCount(show?.choices?.len))) { r.credits = (r.credits ?? 0) + (again.credits ?? 0); r.args = again.args; lost = await watch(r.args); if (lost?.length) console.log("a stranger is still lost", lost.length); }
+    }
+    if (lost?.length) { if (job?.id) await creditRelease(db, job.id, "storyboard quality check failed"); return { error: "Somebody new wouldn’t be able to tell who is who in these scenes, so nothing was saved and your credits came back. Tap to try again." }; }
+  }
   // An 8-second clip can't hold more than about 22 spoken words: the video maker rushes or cuts them. A picture panel can.
   const most = /Story Panels/.test(String(filmTool)) ? 34 : 22, long_ = (Array.isArray(r.args?.scenes) ? r.args!.scenes as { n?: number; line?: string }[] : []).filter((q) => String(q?.line || "").trim().split(/\s+/).length > most);
   if (long_.length) { console.log("storyboard line too long", long_.map((q) => q.n).join(",")); if (job?.id) await creditRelease(db, job.id, "a line was too long to film"); return { error: "One line was too long to say in a clip, so nothing was saved and your credits came back. Tap to try again." }; }

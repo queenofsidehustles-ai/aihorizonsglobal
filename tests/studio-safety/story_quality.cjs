@@ -18,7 +18,7 @@ const file = p => fs.readFileSync(path.join(root, p), "utf8");
   assert.equal(seriesForm.properties.plan.properties.three_ideas.minItems, 3);
   assert(h.storyReviewForm(h.gripForm(schema, true)).properties.plan.properties.three_ideas);
   assert(seriesForm.properties.story.description.includes("including the ending"));
-  assert.deepEqual(seriesForm.properties.quality_review.required, [...h.STORY_REVIEW_KEYS]);
+  assert.deepEqual(seriesForm.properties.quality_review.required, [...h.STORY_REVIEW_KEYS, "ties"]);
   const draft = { title: "T", logline: "L", story: "S", cast: [{ name: "Rose" }], episodes: [1, 2, 3].map(i => ({ n: i, title: "T", hook: "H", cliffhanger: "C" })), quality_review: yes(h.STORY_REVIEW_KEYS) };
   assert(h.storyReviewPassed(draft, 3));
   assert(!h.storyReviewPassed({ ...draft, quality_review: undefined }, 3));
@@ -74,7 +74,7 @@ const file = p => fs.readFileSync(path.join(root, p), "utf8");
   assert(route.includes('creditRelease(db, job.id, "story quality check failed")'));
   assert(board.includes('creditRelease(db, job.id, "storyboard quality check failed")'));
   assert.equal((route.match(/await askKie\(/g) || []).length, 2, "Existing optional editor only; no extra generation");
-  assert.equal((board.match(/await askKie\(/g) || []).length, 1);
+  assert.equal((board.match(/askKie\(/g) || []).length, 2, "the writer (once more at most) and the stranger"); assert(board.indexOf("strangerIssues") < board.indexOf('await callTool("save_storyboard"'));
   assert(file("hq/index.html").includes('place:"Wherever the story says", who:"General audience"'));
   { const b=fs.readFileSync(require("node:path").join(__dirname,"../../supabase-functions/dreamcast/index.ts"),"utf8");
   assert(!/tan coat|olive chinos|white wooden railing/.test(b),"sample clothes and houses end up in every story"); assert(b.includes("a line was too long to film")&&b.includes("CLOTHES FIRST")); }
