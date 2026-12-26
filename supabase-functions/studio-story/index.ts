@@ -712,22 +712,25 @@ Reply with ONLY this JSON: {"people":[{"name":"","picture":"","sheet":"","match"
   if (a.action === "faces_compare") {
     const pairs = (Array.isArray(a.pairs) ? a.pairs : []).slice(0, 3) as { name?: string; image?: string }[], list = pairs.filter((q) => clip(q.name, 80) && pictureOf(q.image)); if (!list.length) return out({ error: "Nothing to compare." }, 400);
     // A bad verdict gets a second look before she sees it: false alarms went away the second time (30, then 82), every real drift was caught both times (Dec 26).
-    const look = (q: { image?: string }) => lookAt(key, [{ url: String(q.image) }, { text: COMPARE }], "medium");
+    const once = (q: { image?: string }) => lookAt(key, [{ url: String(q.image) }, { text: COMPARE }], "medium");
+    // No answer, or one we can't read, is asked again. Still nothing: we say we couldn't check. It is never a pass (Efua's changed face got through that way).
+    const look = async (q: { image?: string }) => { const g = await once(q); return "said" in g && compared(g.said, "x").match !== "unseen" ? g : await once(q); };
     const said = await Promise.all(list.map(async (q) => { const g = await look(q); if (!("said" in g)) return g; const v = compared(g.said, clip(q.name, 80)); if (v.match !== "no" && v.match !== "ask") return g;
       const h = await look(q); if (!("said" in h)) return g; const w = compared(h.said, clip(q.name, 80)), kind = w.match === "yes" || (w.match === "ask" && v.match === "no") ? h : g; return { ...kind, credits: (g.credits || 0) + (h.credits || 0) }; }));
     const people = said.map((g, i) => ({ name: clip(list[i].name, 80), ...("said" in g ? { ok: true, ...compared(g.said, clip(list[i].name, 80)), credits: g.credits } : { ok: false, match: "unseen", text: "" }) }));
+    const blind = [...new Set(people.filter((q) => !q.ok || q.match === "unseen").map((q) => q.name))].filter((n) => !people.some((q) => q.name === n && q.ok && q.match !== "unseen")), unseen = [...new Set([...(Array.isArray(a.unseen) ? a.unseen : []).map((x) => clip(x, 80)), ...blind])].slice(0, 3);
     const problems = people.filter((q) => q.match === "no" || q.match === "ask").filter((q, i, l) => l.findIndex((z) => z.name === q.name) === i).map((q) => ({ kind: "face", text: q.text }));
     // Kept with what the rest of the check said. A picture or clip that changed while we were looking is left alone.
     const sid = String(a.series_id || ""), epn = parseInt(String(a.episode), 10) || 0, n = parseInt(String(a.scene), 10) || 0; let check: Record<string, unknown> | null = null;
     if (UUID.test(sid) && epn && n && people.some((q) => q.ok)) {
       const { data: sc } = await db.from("story_scenes").select("id,clip_path,picture_check,updated_at").eq("series_id", sid).eq("user_id", uid).eq("episode", epn).eq("n", n).maybeSingle(), had = (sc?.picture_check || {}) as Record<string, any>;
-      if (sc) { check = a.of === "clip" ? { ...had, clip: { path: sc.clip_path, good: !problems.length, problems, at: now() } }
-        : { ...had, problems: [...problems, ...(had.problems || []).filter((p: { kind: string; text: string }) => p.kind !== "face" || /isn't in this picture\.$/.test(p.text) || !people.some((q) => p.text.includes(q.name)))], checked: { ...(had.checked || { room: false }), people: [...new Set(people.filter((q) => q.ok).map((q) => q.name))], faces: true, unseen: (Array.isArray(a.unseen) ? a.unseen : []).map((x) => clip(x, 80)).slice(0, 3) }, at: now() };
+      if (sc) { check = a.of === "clip" ? { ...had, clip: { path: sc.clip_path, good: !problems.length, problems, unseen, at: now() } }
+        : { ...had, problems: [...problems, ...(had.problems || []).filter((p: { kind: string; text: string }) => p.kind !== "face" || /isn't in this picture\.$/.test(p.text) || !people.some((q) => p.text.includes(q.name)))], checked: { ...(had.checked || { room: false }), people: [...new Set(people.map((q) => q.name))].filter((n) => !blind.includes(n)), faces: true, unseen }, at: now() };
         if (a.of !== "clip") check.good = !(check.problems as unknown[]).length;
         const { error } = await db.from("story_scenes").update({ picture_check: check }).eq("id", sc.id).eq("user_id", uid).eq("updated_at", sc.updated_at); if (error) console.log("faces_compare: couldn't save", error.message); }
     }
     console.log("faces", a.of || "", epn, n, people.map((q) => `${q.match}:${(q as { points?: number }).points ?? "-"}`).join(" "));
-    return out({ ok: people.some((q) => q.ok), people, problems, check, credits: said.reduce((n, g) => n + ("said" in g ? g.credits || 0 : 0), 0) });
+    return out({ ok: people.some((q) => q.ok), people, problems, unseen, check, credits: said.reduce((n, g) => n + ("said" in g ? g.credits || 0 : 0), 0) });
   }
 
   // ---- One real face per character. Nothing becomes the face without her yes. ----
