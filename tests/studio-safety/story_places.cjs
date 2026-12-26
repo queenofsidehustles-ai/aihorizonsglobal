@@ -25,5 +25,8 @@ const file=path.join(__dirname,"../../supabase-functions/studio-story/places.ts"
   const next=pickRefs(ep,2,1,{...S(1,"Front porch step",["Ann"]),episode:2},whoIn); assert.equal(next.path,"p1"); assert.equal(next.newDay,true); assert.equal(next.wear,"");
   // The same spot always wins over one nearby.
   assert.equal(pickRefs([S(1,"Front walk",["Ann","Malik"]),S(2,"Front porch step",["June"])],1,3,S(3,"Front porch step",["Ann"]),whoIn).path,"p2");
+  const f=m.faceLine("Malik Grant","A man in his early 40s with medium-dark skin, short black hair with a touch of gray at the temples, a lean build, and an understated professional style of button-down shirts, chinos, a lightweight coat, and polished loafers.");
+  assert(/early 40s with medium-dark skin, short black hair/.test(f)&&/clean-shaven/.test(f)&&!/loafers|shirts|coat/.test(f),f);
+  const w=m.faceLine("June","A woman in her late 50s with light brown skin and short dark hair streaked with grey. She is sturdy, in a navy quilted jacket."); assert(/late 50s/.test(w)&&!/clean-shaven|jacket/.test(w),w); assert(!/clean-shaven/.test(m.faceLine("Kofi","A man in his 30s, full beard"))); assert.equal(m.faceLine("X",""),"");
   console.log("story_places: "+n+" place pairs and the Dec 25 episode passed");
 })().catch(e=>{console.error(e);process.exitCode=1});

@@ -46,3 +46,14 @@ export function pickRefs(all: Shot[], epn: number, n: number, now: Shot, whoIn: 
 }
 // A name written on a box or a door is not a person in the picture ("a taped box marked MALIK").
 export const unlabel = (t: string) => t.replace(/\b(marked|labell?ed|reading|that (?:says|reads)|addressed to|with the (?:name|word))\s+["'\u201c\u2018]?[\p{Lu}][\p{L}]*(?:\s+[\p{Lu}][\p{L}]*)?["'\u201d\u2019]?/gu, "$1");
+// What somebody looks like in one short line, for the video maker: age, skin, hair, beard. No clothes and no beauty words.
+// Without it, a camera moving in on a small face invented an older man with a gray mustache (Dec 25).
+export function faceLine(name: string, look: string): string {
+  const parts = String(look || "").replace(/\s+/g, " ").split(/(?<=[.;])\s+|,\s+/).map((x) => x.trim().replace(/[.;]+$/, "")).filter(Boolean);
+  const want = /\b(\d0s|\d\d|teen|age|aged|young|old(er)?|skin|hair|braids?|locs|curls?|afro|bald|ponytail|bun|beard|mustache|moustache|stubble|goatee|clean-shaven|freckles|glasses|gr[ae]y|face)\b/i, wear = /\b(shirt|jacket|coat|suit|dress|trousers|pants|chinos|shoes|loafers|heels|outfit|style of|cardigan|jewelry|wears?|wearing|camera|picture|expression|makeup|blush|lashes)\b/i;
+  const got: string[] = []; let n = 0;
+  for (const p of parts) { if (!want.test(p) || wear.test(p) || n + p.length > 230) continue; got.push(p); n += p.length + 2; }
+  if (!got.length) return "";
+  const man = /\b(man|male|he|his)\b/i.test(look) && !/\bwoman\b/i.test(look), hairy = /\b(beard|bearded|mustache|moustache|stubble|goatee|facial hair)\b/i.test(look);
+  return `${name}: ${got.join(", ")}${man && !hairy ? ", clean-shaven, no beard or mustache" : ""}.`;
+}

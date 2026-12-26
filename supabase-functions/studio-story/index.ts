@@ -26,7 +26,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { isKid, isKidsShow, KID_FILM, KID_STYLE, KIDS_WHY, kidsOpen, kidUnsafe } from "../_shared/kids.ts";
 import { isNarrator } from "../_shared/docu.ts";
-import { pickRefs, placeMatch, spotOf, unlabel, type Pick as Refs, type Shot } from "./places.ts";
+import { faceLine, pickRefs, placeMatch, spotOf, unlabel, type Pick as Refs, type Shot } from "./places.ts";
 import { balance as walletBalance, clipKie, hold, holdFor, NOCREDITS, picKie, POOL_LOW, price as creditPrice, release, settings as creditSettings, settle as creditSettle, watchPool } from "../_shared/wallet.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
@@ -625,10 +625,12 @@ Reply with ONLY this JSON: {"people":[{"name":"","picture":"","sheet":"","match"
       if (nx?.picture_path && here(nx.place) === here(sc.place) && who(nx) === who(sc)) last = await signed("scene-pictures", nx.picture_path);
     }
     const ending = last ? "The clip ends exactly on the second picture: move naturally from the first picture into it." : "In the last second everyone settles and the camera holds still.";
+    // Who they are, so a face stays that face when the camera comes closer.
+    const faces = sound && !kids ? sceneCast((sr?.cast_list || []) as CastMember[], sc).slice(0, 3).map((m) => faceLine(m.name, chars?.find((c) => c.name.toLowerCase() === m.name.toLowerCase())?.lock || m.look || "")).filter(Boolean).join(" ") : "";
     const what = clip(sc.film_prompt || sc.action, sound ? 1200 : Math.max(120, 300 - fixes.length));
     const keep = "Keep everyone exactly as in the picture: same faces, skin tone, hair, bodies and outfits. Same place and light. No extra people. Each hand has five fingers. Nothing warps. No text or captions on screen.";
     const prompt = sound
-      ? `${kids ? `${KID_FILM} ` : ""}${fixes ? `${fixes} ` : ""}Vertical 9:16 video starting from this exact picture. ${what}${speaks ? (isNarrator(sc.who) ? ` An off-screen narrator says, as a calm voice-over: "${clip(sc.line, 300).replace(/"/g, "'")}" No one on screen speaks or moves their lips.` : ` ${clip(sc.who, 60)} says: "${clip(sc.line, 300).replace(/"/g, "'")}" ${vw ? `Voice: ${vw}` : `in a ${kids ? "cheerful cartoon" : "natural"} voice.`} Lips in sync. Only ${clip(sc.who, 60)} speaks; everyone else keeps their lips still.`) : " No one speaks."} ${ending} ${keep} Natural room sound, no music.`
+      ? `${kids ? `${KID_FILM} ` : ""}${fixes ? `${fixes} ` : ""}Vertical 9:16 video starting from this exact picture. ${what}${speaks ? (isNarrator(sc.who) ? ` An off-screen narrator says, as a calm voice-over: "${clip(sc.line, 300).replace(/"/g, "'")}" No one on screen speaks or moves their lips.` : ` ${clip(sc.who, 60)} says: "${clip(sc.line, 300).replace(/"/g, "'")}" ${vw ? `Voice: ${vw}` : `in a ${kids ? "cheerful cartoon" : "natural"} voice.`} Lips in sync. Only ${clip(sc.who, 60)} speaks; everyone else keeps their lips still.`) : " No one speaks."} ${faces ? `THE PEOPLE (nobody gets older, younger, grayer or grows a beard when the camera moves closer): ${faces} ` : ""}${ending} ${keep} Natural room sound, no music.`
       : `${kids ? `${KID_FILM} ` : ""}${fixes ? `${fixes} ` : ""}${what} ${fixes.includes("tripod") ? "" : "Slow gentle camera movement. "}${ending} ${keep} No one talks.`.slice(0, 640);
     const input = engine === "veo"
       ? { prompt, image_urls: last ? [u, last] : [u], aspect_ratio: "9:16", generation_type: "FIRST_AND_LAST_FRAMES_2_VIDEO", enable_translation: false }
