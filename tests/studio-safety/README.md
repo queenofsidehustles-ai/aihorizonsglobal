@@ -54,3 +54,4 @@ Needs Python, Playwright and Chrome at /usr/bin/google-chrome. Set SITE to test 
 - `voice_keys.py`: ElevenLabs and Google voices with pretend keys: list, hear, save, use, plain errors. Her keys go only to the company they belong to.
 - `product_reopen.py`: paid Product Video clips are never charged twice after a refresh or on another device. The pretend account in `t.py` now gives drafts back in another order, as the real one does.
 - `story_told.cjs`, `story_told.py`: telling a whole story in Story Room (kept word for word, spoken, rewritten, swapped), feelings that carry over, camera angles and clean cuts. Checks instructions and screens, not how good a written story is.
+- `studio_credit_db.cjs`: really runs the Dec 26 credit SQL on a local database shaped like live and like test: many taps at once, refunds, free redos, Dramatina, dropped connections. Setup is at the top of the file.

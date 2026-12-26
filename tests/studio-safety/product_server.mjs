@@ -21,6 +21,11 @@ globalThis.__db={ from:q, auth:{getUser:async()=>({data:{user:{id:U}},error:null
   rpc:async(n,a)=>{ rpcs.push([n,a]); const s=T.product_video_slots;
     if(n==="director_reserved_id")return {data:directorReserved.has(a.p_id)};
     if(n==="credits_hold"){holds.push(a);T.credit_ledger.push({user_id:U,job_id:a.p_job,kind:"hold",credits:-a.p_amount});return {data:500};}
+    // Same answers as studio_credit_atomic_dec26.sql; the real SQL is tested in studio_credit_db.cjs.
+    if(n==="studio_credit_start"){const had=T.make_jobs.find(x=>x.id===a.p_job.id);if(had)return {data:{ok:true,started:false,job_id:had.id}};if(a.p_max!=null&&a.p_need>a.p_max)return {data:{ok:false,reason:"price_changed",need:a.p_need}};
+      if(a.p_need>0){holds.push({p_user:a.p_user,p_job:a.p_job.id,p_amount:a.p_need,p_what:a.p_what});T.credit_ledger.push({user_id:U,job_id:a.p_job.id,kind:"hold",credits:-a.p_need});}
+      T.make_jobs.push({created_at:new Date().toISOString(),status:"working",...a.p_job,studio_credit_guarded:true});return {data:{ok:true,started:true,job_id:a.p_job.id,held:a.p_need}};}
+    if(n==="studio_credit_return_failed"){const h=T.credit_ledger.find(x=>x.job_id===a.p_job&&x.kind==="hold"),j=T.make_jobs.find(x=>x.id===a.p_job);if(!j||j.status!=="failed")return {data:{ok:false}};if(h&&!T.credit_ledger.some(x=>x.job_id===a.p_job&&x.kind!=="hold"))T.credit_ledger.push({user_id:U,job_id:a.p_job,kind:"release",credits:-h.credits});return {data:{ok:true,legacy_pack_review:false}};}
     if(n==="credits_release"){const h=T.credit_ledger.find(x=>x.job_id===a.p_job);if(h)T.credit_ledger.push({user_id:U,job_id:a.p_job,kind:"release",credits:-h.credits});return {data:0};}
     if(n==="pv_account_claim"){s.push({user_id:U,product_id:P,character_id:C,slot:a.p_slot,signature_hash:hash(a.p_signature),job_id:a.p_job,state:"reserved",remade:false});return {data:{job_id:a.p_job,claimed:true}};}
     if(n==="pv_account_remake"){const r=s.find(x=>x.job_id===a.p_old);if(!r||r.remade||r.check_result?.match!==false)return {data:{error:"used"}};Object.assign(r,{prev_job:r.job_id,job_id:a.p_new,state:"reserved",remade:true});return {data:{job_id:a.p_new,claimed:true}};}

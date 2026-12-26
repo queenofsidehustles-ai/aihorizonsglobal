@@ -17,5 +17,5 @@ calls.length=reserves=0;keys.failClaude=true;assert.equal(await collect(async()=
 calls.length=reserves=0;assert.equal(await collect(async()=>{reserves++;return true;}),1);assert.equal(calls.length,2);assert.equal(reserves,2);n++;
 calls.length=reserves=0;assert.equal(await collect(async()=>false),0);assert.equal(calls.length,0);n++;
 calls.length=reserves=0;assert.equal(await collect(async()=>{reserves++;return false;},false,false),1);assert.equal(reserves,0);n++;
-assert.ok(make.indexOf('if(a.product_job===true')<make.indexOf('const left = await hold(db, uid, String(job.id)'));n++;
+assert.ok(make.indexOf('if(a.product_job===true')<make.indexOf('db.rpc("studio_credit_start"'));n++;
 console.log(n+' passed, 0 failed');})().catch(e=>{console.error(e);process.exit(1)});
