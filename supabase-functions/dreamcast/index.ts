@@ -801,7 +801,7 @@ Make each place look like somebody really lives or works there: worn edges, pers
 
 ${now.map((g, i) => `PLACE ${i + 1}: ${g.place}\nWhat happens here:\n${g.notes.map((t) => `- ${t}`).join("\n")}`).join("\n\n")}
 
-PROMPT: For each place make its own vertical 9:16 picture: an establishing wide shot at eye level, the whole room in view, clear layout, ready for scenes to be filmed here, exactly as its Set Card says. No people at all: empty sets. STYLE: ${STYLE[lk]} ${tail}
+PROMPT: For each place make its own vertical 9:16 picture: an establishing wide shot at eye level, the whole room in view, clear layout, ready for scenes to be filmed here, exactly as its Set Card says. No people at all: empty sets, before the story happens. Leave out anything the story moves, breaks or brings in (signs, boxes, papers, bags). STYLE: ${STYLE[lk]} ${tail}
 Make ${now.length > 1 ? `all ${now.length} in this reply as ${now.length} separate pictures, never one collage. If you can only make one, make place 1, save it, and go on to the next when she says next.` : "it now."}
 
 RIGHT AWAY after the pictures, call save_locations with series_id "${sr.id}", the places (names exactly as above, with their Set Cards) and the pictures in the same order. Then tell her in one line and END with: "➡️ Next step: ${todo.length > now.length ? "say **next** for the other places." : "want a change in one of them? Tell me. If you love them, say **Make my pictures**."}"`;

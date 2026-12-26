@@ -12,6 +12,8 @@ const file=path.join(__dirname,"../../supabase-functions/studio-story/places.ts"
   is("Open-plan office, night","Marjorie's office, next night",""); is("Ann's front porch","Marjorie's front porch",""); is("Hospital hallway","Hospital room",""); is("Kitchen","Bedroom",""); is("","Kitchen","");
   is("Ann's kitchen","Ann's bedroom",""); is("Church steps","Beach walk","");
   assert.equal(unlabel("a box marked MALIK, and Malik waits").includes("MALIK"),false); assert(unlabel("a box marked MALIK, and Malik waits").includes("Malik waits"));
+  assert(!/EFUA/.test(m.offCamera("Ann stands looking off camera toward EFUA left of the table, eyes wet."))&&!/Malik/.test(m.offCamera("EFUA holds the page, looking toward Malik off camera right."))&&/Malik faces EFUA/.test(m.offCamera("Malik faces EFUA, anxious.")));
+  assert(/waist/.test(m.closeness("SHOT: medium. x"))&&/waist/.test(m.closeness("SHOT: over the shoulder. x"))&&/shoulders/.test(m.closeness("SHOT: close-up. x"))&&m.closeness("SHOT: wide. x")===""&&m.closeness("no shot")==="");
   // The real Dec 25 episode: one porch, three names.
   const S=(k,place,who,extra={})=>({episode:1,n:k,place,who,picture_path:"p"+k,action:"",picture_prompt:"",...extra}), whoIn=s=>s.who;
   const ep=[S(1,"Front porch step, moving-day morning",["Ann","Malik"]),S(2,"Front porch step",["Ann","Malik"]),S(3,"Front walk, below the steps",["Malik","June"]),S(4,"Front porch step",["Ann","June"]),S(5,"Front porch step",["Ann","Malik"])];

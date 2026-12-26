@@ -44,6 +44,16 @@ export function pickRefs(all: Shot[], epn: number, n: number, now: Shot, whoIn: 
   return { path: got?.picture_path || "", from: got ? `${got.episode}-${got.n}` : "", shared: Math.max(best, 0), newDay, near: isNear,
     wear: wear?.picture_path || "", wearFrom: wear ? `${wear.episode}-${wear.n}` : "", wearWho: wear ? whoIn(wear).filter((m) => left.includes(m)) : [] };
 }
+// "Ann looks off camera toward EFUA": Efua is named, but she is not in the picture. (dreamcast has the same rule.)
+export const offCamera = (t: string) => t.replace(/\b(?:toward|towards|at|to|facing)\s+[^,.;]{1,40}?\s+(?:who is )?off[- ](?:camera|screen)\b[^,.;]*/gi, "off camera").replace(/\boff[- ](?:camera|screen)\s+(?:toward|towards|at|to|facing)\s+[^,.;]*/gi, "off camera");
+// How close we are, in plain words. An empty wide shot of the room as a reference made everybody small and far away.
+export function closeness(prompt: unknown): string {
+  const k = (/^\s*SHOT:\s*([a-z][a-z -]*)/i.exec(String(prompt || "")) || [])[1]?.trim().toLowerCase() || "";
+  if (/extreme/.test(k)) return "FRAMING: only the eyes and mouth, or the one thing named, fill the picture.";
+  if (/close/.test(k)) return "FRAMING: head and shoulders fill the picture.";
+  if (/medium|shoulder/.test(k)) return "FRAMING: the camera is near. People are cut at the waist or hips and their faces are large, never small full-length figures across a room.";
+  return "";
+}
 // A name written on a box or a door is not a person in the picture ("a taped box marked MALIK").
 export const unlabel = (t: string) => t.replace(/\b(marked|labell?ed|reading|that (?:says|reads)|addressed to|with the (?:name|word))\s+["'\u201c\u2018]?[\p{Lu}][\p{L}]*(?:\s+[\p{Lu}][\p{L}]*)?["'\u201d\u2019]?/gu, "$1");
 // What somebody looks like in one short line, for the video maker: age, skin, hair, beard. No clothes and no beauty words.

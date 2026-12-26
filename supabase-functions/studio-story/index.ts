@@ -26,7 +26,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { isKid, isKidsShow, KID_FILM, KID_STYLE, KIDS_WHY, kidsOpen, kidUnsafe } from "../_shared/kids.ts";
 import { isNarrator } from "../_shared/docu.ts";
-import { faceLine, pickRefs, placeMatch, spotOf, unlabel, type Pick as Refs, type Shot } from "./places.ts";
+import { closeness, faceLine, offCamera, pickRefs, placeMatch, spotOf, unlabel, type Pick as Refs, type Shot } from "./places.ts";
 import { balance as walletBalance, clipKie, hold, holdFor, holdHd, NOCREDITS, picKie, POOL_LOW, price as creditPrice, release, settings as creditSettings, settle as creditSettle, watchPool } from "../_shared/wallet.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
@@ -159,7 +159,7 @@ function peopleIn<T extends { name: string }>(cast: T[], text: string): T[] {
 }
 function sceneCast<T extends { name: string }>(cast: T[], sc: { picture_prompt?: string | null; who?: string | null; action?: string | null }): T[] {
   const attach = (/^\s*ATTACH:\s*([^\u2014\n]+)\u2014/.exec(sc.action || "") || [])[1] || "";
-  for (const t of [unlabel(`${sc.picture_prompt || ""} . ${attach}`), sc.who || "", unlabel(sc.action || "")]) { const hit = peopleIn(cast, t); if (hit.length) return hit; }
+  for (const t of [offCamera(unlabel(`${sc.picture_prompt || ""} . ${attach}`)), sc.who || "", unlabel(sc.action || "")]) { const hit = peopleIn(cast, t); if (hit.length) return hit; }
   return /^\s*(no one|nobody|none|narrator)?\s*$/i.test(sc.who || "") ? [] : cast.slice(0, 2); // a documentary's Narrator is never on camera
 }
 
@@ -496,7 +496,7 @@ Deno.serve(async (req) => {
     // The action and the spoken line carry details the picture words often leave out (the fork he taps with, why they're clapping).
     const act = deed(sc.action), said = /^\s*(no one|nobody|none)?\s*$/i.test(sc.who || "") ? "" : clip(sc.line, 240);
     const moment = (justBefore ? `\n\nJUST BEFORE THIS (already happened, do not draw it again or add its people): ${justBefore} Objects stay the way that left them (opened stays open, moved stays moved), even if an attached picture shows them differently, unless SCENE says otherwise.` : "") + (sc.picture_prompt && act ? `\n\nWHAT IS HAPPENING: ${act} ${inScene.length ? 'Anyone named here who is not listed under "Who is in it" is off camera.' : "No main characters are on camera."}` : "") + (said ? `\n\nTHE MOMENT, for mood only, never written in the picture: ${isNarrator(sc.who) ? "A narrator (off camera, never drawn) says" : `${clip(sc.who, 60)} says`} "${said}"` : "");
-    const prompt = `${refLine}SCENE: ${clip(sc.picture_prompt || sc.action, 3000)}${moment}${setLine}\n\nRULES: ${SCENE_RULES}\n\nSTYLE (every picture in this series): ${STYLE[lk]}${kids ? ` ${KID_STYLE} Every child is fully dressed in everyday clothes.` : ""}\n\n${who} ${tail}`.slice(0, 18000);
+    const prompt = `${refLine}SCENE: ${clip(sc.picture_prompt || sc.action, 3000)}${moment}${kids ? "" : `\n${closeness(sc.picture_prompt)}`}\nEvery object is there only once: if the scene uses something that is also in the picture of the place (a sign, a box, a chair), it is that same one.${setLine}\n\nRULES: ${SCENE_RULES}\n\nSTYLE (every picture in this series): ${STYLE[lk]}${kids ? ` ${KID_STYLE} Every child is fully dressed in everyday clothes.` : ""}\n\n${who} ${tail}`.slice(0, 18000);
 
     const model = engine === "gpt" ? (images.length ? GPT_EDIT : GPT_TEXT) : images.length ? EDIT_MODEL : TEXT_MODEL;
     const input = engine === "gpt"
@@ -705,7 +705,7 @@ Plain words. No people, no brand names, no writing on signs.`;
         : view === "reverse" ? "The SAME room as the attached picture, seen from the opposite side: the camera stands near the back wall and looks back toward where the first camera stood. Same materials, colors, style and light. Every landmark stays where it really is in the room."
         : view === "fix" ? `The same picture as the attached one. Change only this: ${fix}. Keep everything else exactly the same: camera, layout, landmarks, colors and light.`
         : "An establishing wide shot of this place: eye level, wide lens, the whole room in view, clear layout, ready for scenes to be filmed here.";
-      const prompt = `${ask}\n\n${card}\n\nNo people at all: an empty set.\n\nSTYLE (every picture in this series): ${STYLE[lk]}\n\n${tail}`.slice(0, 8000);
+      const prompt = `${ask}\n\n${card}\n\nNo people at all: an empty set, before the story happens. Leave out anything the story moves, breaks or brings in (signs, boxes, papers, bags).\n\nSTYLE (every picture in this series): ${STYLE[lk]}\n\n${tail}`.slice(0, 8000);
       const engine = a.engine === "gpt" ? "gpt" : "budget";
       const model = engine === "gpt" ? (base && view !== "wide" ? GPT_EDIT : GPT_TEXT) : base && view !== "wide" ? EDIT_MODEL : TEXT_MODEL;
       const imgs = base && view !== "wide" ? [base] : [];
