@@ -3118,8 +3118,52 @@ const srNoFace=(x,list)=>{ const out=[]; (list||sr.scenes).forEach(s=>srInScene(
 // The fewest pictures that show everybody once: scene 1, then the first scene of each person who isn't in it.
 function srSamples(x){ const seen=new Set(), out=[]; sr.scenes.forEach((s,i)=>{ const p=srInScene(x,s); if(i===0 || p.some(n=>!seen.has(n))){ out.push(s); p.forEach(n=>seen.add(n)); } }); return out; }
 // The first picture of an episode waits until everybody in it has a face. An episode she already started is never stopped here.
-function srFaceStop(x, list){ if(sr.scenes.some(q=>q.picture_path)) return false; const none=srNoFace(x,list); if(!none.length) return false; mkErr(srAnd(none)+" need"+(none.length>1?"":"s")+" a face first, so "+(none.length>1?"they look":"the look")+" stays the same in every scene. Open My story and cast."); return true; }
+function srFaceStop(x, list){ if(rfStop(x,list)) return true; if(sr.scenes.some(q=>q.picture_path)) return false; const none=srNoFace(x,list); if(!none.length) return false; mkErr(srAnd(none)+" need"+(none.length>1?"":"s")+" a face first, so "+(none.length>1?"they look":"the look")+" stays the same in every scene. Open My story and cast."); return true; }
 function srFaceNeed(none){ const c=el("div","sr-card hot"); c.id="srFaceNeed"; c.append(el("div","sr-q","👤 "+srAnd(none)+(none.length>1?" have":" has")+" no face yet"), Object.assign(el("p","sr-hint","Without one, "+(none.length>1?"their faces":"the face")+" can change from scene to scene."),{style:"margin:4px 0 10px"}), srBtn("Open my cast","line sm",()=>srGo("cast"))); return c; }
+// ---- One real face per person (Dec 26 2026) ----
+// A character from ChatGPT only has a sheet, where the face is tiny, so every picture guessed and the face drifted. Nobody goes into a realistic
+// scene without one clear close-up she said yes to: cut from the sheet (free), her own photo (free), or a sharp one made from the sheet.
+const RF_SMALL=230; // a cut-out smaller than this many pixels is a blur, not a face to copy
+const srNoClose=(x,list)=>{ if(!x || srKids(x.choices) || /3d|animat|comic/i.test(String((x.choices||{}).look||""))) return []; const out=[];
+  (list||sr.scenes).forEach(s=>srInScene(x,s).forEach(n=>{ const c=srKept(n); if(c && !c.face_path && !isToon(c.lock) && !out.some(q=>q.id===c.id)) out.push(c); })); return out; };
+function rfStop(x, list){ const l=srNoClose(x,list); if(!l.length) return false; const c=$("rfCard"); mkErr("First show us "+srAnd(l.map(q=>q.name))+"'s face, so every picture is the same person. It's free."); if(c) c.scrollIntoView({behavior:"smooth",block:"start"}); else srGo("pics"); return true; }
+async function rfUse(c, image){ const j=await ssCall({ action:"face_use", character_id:c.id, ...(image?{ image }:{}) }); if(!j.ok) throw Object.assign(Error("no"),{ user:j.error }); c.face_path=j.face_path; }
+function rfCard(x, list){
+  const c=list[0], him=isMan(c.lock||"")?"him":"her", d=el("div","sr-card hot"), body=el("div"); d.id="rfCard"; d.style.marginTop="12px";
+  d.append(el("div","sr-q","👤 Show us "+c.name+"'s real face"), Object.assign(el("p","sr-hint","Every picture will copy this face, so "+c.name+" stays the same person in every scene."+(list.length>1?" Then "+srAnd(list.slice(1).map(q=>q.name))+".":"")),{style:"margin:4px 0 10px"}), body);
+  const pic=(src,cap)=>{ const f=el("figure"), im=typeof src==="string"?el("img"):src; if(typeof src==="string"){ im.src=src; im.alt=cap; } f.style.margin="0"; im.style.cssText="width:140px;height:140px;object-fit:cover;border-radius:12px;display:block"; f.append(im, Object.assign(el("figcaption","sr-hint",cap),{style:"text-align:center;margin-top:4px"})); return f; };
+  const busy=async(b,t,fn)=>{ const was=b.textContent; b.disabled=true; b.textContent=t; try{ await fn(); }catch(e){ if(e&&e.message==="nokey") mkNoKey(); else mkErr(e&&e.user||"Something stopped it. Tap again."); } if(b.isConnected){ b.disabled=false; b.textContent=was; } };
+  const done=()=>{ toast(c.name+"'s face is saved ✓"); const y=window.scrollY; srDraw(); window.scrollTo(0,y); };
+  let cut=null, im=null, cx=0, cy=0, size=0, sharp=false;
+  const photo=()=>{ const f=el("input"), b=srBtn("Use a photo I have · free","line sm",()=>f.click()); f.type="file"; f.accept="image/*"; f.hidden=true; f.onchange=async()=>{ if(!f.files[0]) return; const u=URL.createObjectURL(f.files[0]); try{ im=await srImg(u); ask(); }catch(e){ toast("Couldn't open that picture. Try another one."); } }; const w=el("span"); w.append(b,f); return w; };
+  const draw=()=>{ const cv=el("canvas"); cv.width=cv.height=Math.min(1024,Math.max(512,Math.round(size))); const g=cv.getContext("2d"); g.imageSmoothingQuality="high"; g.fillStyle="#ddd"; g.fillRect(0,0,cv.width,cv.height); g.drawImage(im,cx-size/2,cy-size/2,size,size,0,0,cv.width,cv.height); cut=cv; sharp=size>=RF_SMALL; return cv; };
+  function ask(){ body.innerHTML=""; const W=im.naturalWidth, H=im.naturalHeight, v=el("img"), out=el("div"); v.src=im.src; v.alt="Tap "+c.name+"'s face"; v.id="rfSheet"; v.style.cssText="width:100%;max-width:560px;border-radius:12px;cursor:crosshair;display:block";
+    body.append(Object.assign(el("p","sr-hint","Tap "+him+" right on the nose, on the biggest picture that looks straight at you."),{style:"font-weight:700;margin-bottom:8px"}), v, out, Object.assign(el("div","sr-row"),{style:"margin-top:12px"})); body.lastChild.append(photo());
+    const show=()=>{ out.innerHTML=""; const r=el("div","sr-row"); r.style.cssText="margin-top:12px;align-items:center"; draw(); const z=(t,k)=>srBtn(t,"line sm",()=>{ size=Math.max(60,Math.min(Math.min(W,H)*1.2,size*k)); show(); }); r.append(pic(cut,"The face we'll copy"), z("－ Closer",.82), z("＋ Wider",1.22)); out.append(r);
+      out.append(Object.assign(el("p","sr-hint",sharp?"Can you see the whole face, from hair to chin, and nobody else?":"This face is very small on the picture, so a copy would be blurry. We can make one sharp close-up from it. You say yes before it's used."),{style:"margin:10px 0"}));
+      const g=el("div","sr-row"); if(sharp) g.append(srBtn("Yes, that's "+c.name+" · free","sm",e=>busy(e.currentTarget,"Saving…",async()=>{ await rfUse(c, cut.toDataURL("image/jpeg",.93)); done(); })));
+      const m=srBtn("✨ Make a sharp close-up · "+ENG.gpt.cents+"¢",sharp?"line sm":"sm",()=>busy(m,"Making it…",()=>make(m))); g.append(m); out.append(g); };
+    v.onclick=e=>{ e.stopPropagation(); const b=v.getBoundingClientRect(); cx=(e.clientX-b.left)/b.width*W; cy=(e.clientY-b.top)/b.height*H; if(!size) size=Math.min(W,H)*(W>H*1.2?.26:.6); show(); out.scrollIntoView({behavior:"smooth",block:"nearest"}); }; }
+  async function make(b){ if(!kieKeyGet()){ mkNoKey(); return; } const crop=cut.toDataURL("image/jpeg",.93); if(!await payHold({ who:c.name, what:"Make "+c.name+"'s close-up", cents:ENG.gpt.cents })) return;
+    const st=await ssCall({ action:"face_make", character_id:c.id, crop, job_id:mkId() }); if(!st.ok) throw Object.assign(Error("no"),{ user:st.error });
+    await wait({ task_id:st.task_id, job_id:st.job_id }, t=>{ if(b.isConnected) b.textContent=t; }); }
+  async function wait(base, say){ for(let i=0;i<75;i++){ await mkSleep(i?4000:1500); let j; try{ j=await ssCall({ action:"face_check", character_id:c.id, ...base }); }catch(e){ if(e.message==="nokey") throw e; continue; }
+      if(j.status==="done"&&j.url){ yes(j.url); return; } if(j.status==="failed"||j.status==="unsure") throw Object.assign(Error("no"),{ user:j.error }); say("Making it… about a minute"); }
+    throw Object.assign(Error("no"),{ user:"It's still being made. It's kept. Open this page again in a minute." }); }
+  function yes(url){ body.innerHTML=""; const r=el("div","sr-row"); if(cut) r.append(pic(cut,"From the sheet")); r.append(pic(url,"New close-up")); r.lastChild.onclick=()=>zoomOpen(url);
+    const g=el("div","sr-row"); g.style.marginTop="12px"; g.append(srBtn("Yes, that's "+c.name,"sm",e=>busy(e.currentTarget,"Saving…",async()=>{ await rfUse(c); done(); })), srBtn("No, try again","line sm",()=>sheet()));
+    body.append(r, Object.assign(el("p","sr-hint","Look closely. Same face shape? Same age? Same hair? If it isn't really "+c.name+", say no."),{style:"margin:10px 0;font-weight:700"}), g); }
+  async function sheet(){ body.innerHTML=""; body.append(el("p","sr-hint","Opening the sheet…")); try{ const u=await shUrlFor(c); im=u?await srImg(u):null; }catch(e){ im=null; } if(im) ask(); else { body.innerHTML=""; body.append(el("p","sr-hint","Add one clear photo of "+him+", looking straight at you."), photo()); } }
+  // One she made earlier and never answered comes back first.
+  (async()=>{ await sheet(); if(!kieKeyGet()) return; let j=null; try{ j=await ssCall({ action:"face_check", character_id:c.id }); }catch(e){} if(j && !cut && d.isConnected){ if(j.status==="done"&&j.url) yes(j.url); else if(j.status==="working"){ body.innerHTML=""; const p=el("p","sr-hint","Making "+c.name+"'s close-up…"); body.append(p); wait({},t=>{ p.textContent=t; }).catch(()=>sheet()); } } })();
+  return d; }
+// The finished clip gets looked at too: a face can change after the first frame. Frames are cut here, so it adds nothing to download twice.
+async function vcStrip(url){ const v=document.createElement("video"); v.muted=true; v.playsInline=true; v.preload="auto"; v.crossOrigin="anonymous"; const got=(ev,fn)=>new Promise((y,n)=>{ const t=setTimeout(()=>n(Error("slow")),15000); v.addEventListener(ev,()=>{ clearTimeout(t); y(); },{ once:true }); v.onerror=()=>n(Error("video")); fn(); });
+  const blob=await fetch(url).then(q=>q.blob()), u=URL.createObjectURL(blob); try{ await got("loadeddata",()=>{ v.src=u; v.load(); }); const k=5, h=960, w=Math.round(h*v.videoWidth/v.videoHeight), cv=document.createElement("canvas"); cv.width=w*k; cv.height=h; const g=cv.getContext("2d");
+    for(let i=0;i<k;i++){ await got("seeked",()=>{ v.currentTime=.05+(v.duration-.3)*i/(k-1); }); g.drawImage(v,w*i,0,w,h); } return cv.toDataURL("image/jpeg",.88); } finally { URL.revokeObjectURL(u); v.removeAttribute("src"); } }
+async function vcCheck(x, epn, n, url){ try{ const strip=await vcStrip(url); return await ssCall({ action:"clip_check", series_id:x.id, episode:epn, scene:n, strip }); }catch(e){ return { error:"skipped" }; } }
+function vcNote(s){ const r=(s.picture_check||{}).clip; if(!r || r.path!==s.clip_path || r.good) return null; const b=el("div"); b.dataset.vc=s.n; b.setAttribute("role","status"); b.style.cssText="margin-top:8px;padding:10px 12px;border-radius:12px;font-size:14px;line-height:1.45;border:1px solid #f0cf8a;background:#fff8e8"; const u=el("ul"); u.style.cssText="margin:4px 0 0;padding-left:18px"; r.problems.forEach(p=>u.append(el("li",null,p.text)));
+  b.append(el("b",null,"A face may have changed in this clip:"), u, Object.assign(el("div","sr-hint","Watch it closely. Like it anyway? Keep it. To fix it, tap Fix this clip and pick the face."),{style:"margin-top:4px"})); return b; }
 // Everybody in this episode whose face she hasn't said yes to. Nothing to ask once filming has started.
 function srFacesLeft(x, e){ if(epVid(x,e.n) || sr.scenes.some(s=>s.clip_path||srJob("film",s.n))) return 0; const ok=srFaceOk(x,e.n); return srEpPeople(x).filter(p=>!ok.includes(p.name)).length; }
 function srFaceCheck(x, e){ const ok=srFaceOk(x,e.n), left=srEpPeople(x).filter(p=>!ok.includes(p.name)), c=el("div","sr-card hot"), g=el("div","sr-faces"); c.id="srFaceCheck"; c.append(el("div","sr-q","Check the faces before you pay for filming"), el("p","sr-hint","Your clips copy these pictures. Tap one to see it big."));
@@ -3179,7 +3223,7 @@ async function srCastPage(x, cast){
   const fit=(im,a,b,w,h)=>{ const k=Math.min(w/im.naturalWidth,h/im.naturalHeight), dw=im.naturalWidth*k, dh=im.naturalHeight*k; g.drawImage(im,a+(w-dw)/2,b+(h-dh)/2,dw,dh); };
   const tag=(t,a,b,w)=>{ let z=44; g.fillStyle="#1a1a1a"; g.textBaseline="top"; do{ g.font="700 "+z+"px Arial, sans-serif"; z-=2; } while(z>18 && g.measureText(t).width>w); g.fillText(t,a,b,w); };
   for(let i=0;i<cast.length;i++){ const c=cast[i], a=pad+(i%cols)*(cw+pad), b=pad+Math.floor(i/cols)*(ch+pad), top=b+64, h=ch-72; g.strokeStyle="#ddd"; g.lineWidth=2; g.strokeRect(a,b,cw,ch); tag(c.name,a+16,b+12,cw-32);
-    const face=c.face_path ? await srImg(await shootUrl(c.face_path)) : null, sheet=c.sheet_path ? await srImg(await shUrlFor(c)) : null, fw=face&&sheet?Math.round(cw*.4):cw-24;
+    const face=c.face_path ? await srImg(await shootUrl(c.face_path)) : null, sheet=c.sheet_path ? await srImg(await shUrlFor(c)) : null, fw=face&&sheet?Math.round(cw*.5):cw-24;
     if(face) fit(face,a+12,top,fw,h); if(sheet) fit(sheet,face?a+fw+20:a+12,top,face?cw-fw-32:cw-24,h); }
   if(ph){ const b=pad+rows*(ch+pad), w=(W-pad*(places.length+1))/places.length; for(let i=0;i<places.length;i++){ const a=pad+i*(w+pad); tag("PLACE: "+places[i].place,a,b,w); fit(await srImg(srSetUrl(places[i].picture_path)),a,b+58,w,ph-62); } }
   return new Promise((y,n)=>cv.toBlob(o=>o?y(o):n(Error("page")),"image/jpeg",.93)); }
@@ -3529,7 +3573,7 @@ async function pcCheck(x, epn, s){
   return pcSeen[k];
 }
 function pcNote(x, epn, s){
-  const r=pcSeen[pcKey(x, epn, s.n)] || s.picture_check; if(!r) return null;
+  const r=pcSeen[pcKey(x, epn, s.n)] || s.picture_check; if(!r || !r.error && !r.problems) return null;
   const b=el("div"); b.dataset.pc=s.n; b.setAttribute("role","status"); b.style.cssText="margin-top:8px;padding:10px 12px;border-radius:12px;font-size:14px;line-height:1.45;border:1px solid "+(r.error?"#d9cfe0;background:#faf7fb":r.good?"#bfe3cd;background:#f0faf4":"#f0cf8a;background:#fff8e8");
   if(r.error) b.append(r.error);
   else if(r.good) b.append(Object.assign(el("b",null,"✓ Looks good. "),{style:"color:#1d7a46"}), r.checked.people.length?"Faces"+(r.checked.room?" and room":"")+" match.":r.checked.room?"The room matches.":"It fits the scene.");
@@ -3662,11 +3706,13 @@ function srDrawPics(box){
   // The picture quality is her choice, so it sits in plain sight: open before the first picture, one tap away after it.
   if(!srRun && all){ const q=el("details","sr-card"); q.id="srQuality"; q.style.marginTop="12px"; q.open=!made.length||!!sr.qOpen; q.append(Object.assign(el("summary","sr-q",made.length?"🎨 Not the quality you like? Now: "+eng.name:"🎨 Pick your picture quality"),{style:"cursor:pointer"}), srEngCard(x, todo)); q.ontoggle=()=>{ sr.qOpen=q.open; }; box.append(q); }
   box.append(srStrip(s));
+  const real=srNoClose(x), rf=!moved&&real.length?rfCard(x,real):null; if(rf) box.insertBefore(rf, c);
   if(!made.length && none.length) box.append(srFaceNeed(none)); else if(none.length && !moved) box.append(Object.assign(srFaceNeed(none),{id:"srFaceWarn"}));
   if(!srKids(x.choices)) box.append(srGptPics(x, e, todo[0]&&!url?s:todo[0]||s)); srCostCard(box, x);
   { const m=srMore("More options for this episode"); srSetsCard(m, x); const r=el("div","sr-row"); r.style.marginTop="12px"; r.append(srBtn("+ Add a scene","line sm",()=>srAddScene(x, e.n)), srBtn("↻ Plan this episode again","line sm",()=>srRedoBoard(x, e.n)), srBtn("See every tool on one page","line sm",()=>srGo("board"))); m.append(r); box.append(m); }
   if(ready){ const ask=!moved&&fresh.length>0, go=srBtn(ask?"Yes, the faces look right. Next: film it":"Next: Film it", null, async()=>{ if(ask){ go.disabled=true; await srFaceYes(x,e.n,fresh); } srGo("film"); }); srFoot(box, go); }
   else if(!made.length && none.length) srFoot(box, srBtn("Give "+srAnd(none)+" a face first", null, ()=>srGo("cast")), "Then we make one picture for you to check.").id="srNext";
+  else if(rf && todo.length) srFoot(box, srBtn("First: show us "+real[0].name+"'s face", null, ()=>rf.scrollIntoView({behavior:"smooth",block:"start"})), "It's free, and then every picture copies the same person.").id="srNext";
   else if(!made.length && todo.length){ const one=srMakeHereBtn(x, e.n, todo[0], null), f=srFoot(box, one); one.style.cssText="display:grid;gap:4px;text-align:center"; one.firstChild.className="sr-btn"; one.firstChild.textContent="Make scene "+todo[0].n+"'s picture · "+eng.cents+"¢"; f.id="srNext"; if(todo.length>1){ const skip=srBtn("Skip the check: make all "+todo.length,"line", ()=>srMakeAll(x, e, todo, skip)); skip.style.cssText="min-height:44px;margin-top:6px;font-size:14px"; f.append(skip); } }
   else if(todo.length){ const batch=pair||todo, who=pair?[...new Set(pair.flatMap(q=>srInScene(x,q)))].filter(n=>!seen.includes(n)):[];
     const go=srBtn((pair?"Yes! Now check "+srAnd(who)+" · "+pair.length+" picture"+(pair.length>1?"s":""):"Yes! Make the other "+todo.length)+" · "+engMoney(eng.cents*batch.length), null, ()=>srMakeAll(x, e, batch, go));
@@ -3719,7 +3765,7 @@ function srDrawFilm(box){
   if(real||done){
     if(filmed||open.length){ const s=sr.scenes.find(q=>q.n===sr.sel)||sr.scenes[0], cu=srClipUrl(s), c=el("div","sr-card"); sr.sel=s.n; c.id="srClip"; const big=el("div","sr-big"+(cu||srPicUrl(s)?"":" none")); if(cu){ const v=el("video"); v.src=cu; v.controls=true; v.playsInline=true; v.preload="metadata"; big.append(v); } else if(srPicUrl(s)){ const im=el("img"); im.src=srPicUrl(s); im.alt="Scene "+s.n; big.append(im); }
       c.append(big, Object.assign(el("div","sr-k","SCENE "+s.n+" OF "+all+(cu?" · CLIP READY ✓":"")),{style:"margin-top:12px"})); srLine(c, s); const jn=srJobNote(x, e, s); if(jn) c.append(jn);
-      if(cu && !srJob("film", s.n)) c.append(srFixBox(x, e, s)); if(!srJob("film", s.n)){ const m=el("details","sr-more"); m.append(el("summary",null,"More options for this scene"), srSceneCard(x, e, s, false, true, true)); c.append(m); } box.append(c, srStrip(s, true)); }
+      const vn=cu&&vcNote(s); if(vn) c.append(vn); if(cu && !srJob("film", s.n)) c.append(srFixBox(x, e, s)); if(!srJob("film", s.n)){ const m=el("details","sr-more"); m.append(el("summary",null,"More options for this scene"), srSceneCard(x, e, s, false, true, true)); c.append(m); } box.append(c, srStrip(s, true)); }
     if(lost.length) box.append(Object.assign(el("p","sr-hint","⚠️ We can't tell if scene"+(lost.length>1?"s ":" ")+lost.map(s=>s.n).join(", ")+" started. Tap "+(lost.length>1?"each one":"it")+" above to see what to do."),{id:"srLost",style:"font-weight:700;margin-top:10px"}));
     if(silent) voices(); if(face) box.append(face.c);
     if(done){ btn=srBtn("▶ Put my episode together · free", null, ()=>srPutTogether(x, e, { clips:true, voices:silent }, ui(btn))); if(silent&&voiceStop){ btn.disabled=true; note=voiceStop; } else note="It takes a few minutes. Keep this page open and in front until it says it's ready. If you leave, it stops, but nothing is lost and trying again is free."; }
@@ -4833,7 +4879,7 @@ async function srFilmAll(x, e, todo, f, btn, say, again){
     const yes=await payHold(again ? payAgain("scene "+todo[0].n+"'s clip", each, price) : { bulk:many, who:many?x.title:srWho(todo[0]), what:many?"Film "+todo.length+" scenes, "+secs+" seconds each":"Film scene "+todo[0].n+" · "+secs+" seconds", cents:each*todo.length, price });
     if(!yes){ btn.disabled=false; return; } }
   const run=srRunStart("Filming your scenes…"); if(!run){ btn.disabled=false; return; }
-  btn.disabled=true; srStop(); let stop=false; const q=todo.slice(), n={ done:[], failed:[], making:[], made:[], unsure:[], no:[] }, why={}; // no = didn't start
+  btn.disabled=true; srStop(); let stop=false; const q=todo.slice(), n={ done:[], failed:[], making:[], made:[], unsure:[], no:[] }, why={}, looks=[]; // no = didn't start
   const one=async s=>{ const base={ series_id:x.id, episode:e.n, scene:s.n, job_id:mkId() }, k=srJobKey(x, e.n, "film", s.n); let st;
     if(srWatching.has(k)){ n.making.push(s.n); return; } srWatching.add(k);
     try{
@@ -4843,11 +4889,12 @@ async function srFilmAll(x, e, todo, f, btn, say, again){
       if(!st.ok){ if(st.unsure||st.status==="unsure") n.unsure.push(s.n); else if(st.busy) n.making.push(s.n); else { n.no.push(s.n); why[s.n]=st.error; } if(/credits|key/i.test(st.error||"") && !st.unsure && st.status!=="unsure"){ stop=true; mkErr(st.error); } return; }
       // One scene's problem stops new ones from starting, but everything already paid for is followed to the end.
       const c=st.now&&st.now.status!=="working" ? st.now : await srFollow("film", { ...base, ...(st.job_id?{ task_id:st.task_id, job_id:st.job_id }:{}) });
-      if(c.status==="done") n.done.push(s.n); else if(c.status==="failed"){ n.failed.push(s.n); why[s.n]=c.error; } else if(c.status==="unsure"||c.status==="none") n.unsure.push(s.n); else if(c.made) n.made.push(s.n); else n.making.push(s.n);
+      if(c.status==="done"){ n.done.push(s.n); if(c.url) looks.push(vcCheck(x, e.n, s.n, c.url)); } else if(c.status==="failed"){ n.failed.push(s.n); why[s.n]=c.error; } else if(c.status==="unsure"||c.status==="none") n.unsure.push(s.n); else if(c.made) n.made.push(s.n); else n.making.push(s.n);
     } finally { srWatching.delete(k); } };
   const tell=()=>{ run.say("Filming · "+n.done.length+" of "+todo.length+" done"); say("Filming your scenes… "+n.done.length+" of "+todo.length+" done. Keep this page open."); };
   tell(); const tick=setInterval(tell, 3000);
   await Promise.all([0,1,2].map(async()=>{ while(q.length && !stop && !run.stop){ await one(q.shift()); tell(); } })).finally(()=>{ clearInterval(tick); run.end(); });
+  if(looks.length){ say("Checking the faces in your clips…"); await Promise.race([Promise.all(looks), mkSleep(90000)]); }
   btn.disabled=false;
   const L=a=>"Scene"+(a.length>1?"s ":" ")+a.sort((p,r)=>p-r).join(", "), is=a=>a.length>1?" are":" is", out=[];
   if(n.failed.length) out.push(L(n.failed)+": "+(n.failed.length===1&&why[n.failed[0]] ? why[n.failed[0]] : "kie.ai says "+(n.failed.length>1?"these":"this one")+" failed. kie.ai normally refunds clips that fail. Your kie.ai log shows for sure."));

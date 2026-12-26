@@ -1,0 +1,55 @@
+# One real face per person: a character with only a sheet has to show a face before any picture is paid for (desktop and phone). Nothing here reaches a paid service.
+from t import *
+from drama_w import W
+from story4 import db,scenes
+PNG='data:image/svg+xml;utf8,'
+def sheet(w,h): return "data:image/svg+xml;utf8,"+f"<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%22{w}%22 height=%22{h}%22><rect width=%22{w}%22 height=%22{h}%22 fill=%22%23ddd%22/><circle cx=%22{w//4}%22 cy=%22{h//2}%22 r=%22{h//8}%22 fill=%22%23854%22/></svg>"
+class F(W):
+    state='none'; tries=0
+    def rt(s,r):
+        if '/functions/v1/studio-story' in r.request.url:
+            b=json.loads(r.request.post_data or '{}'); a=b.get('action')
+            if a in('face_make','face_check','face_use','clip_check'):
+                s.calls.append(('studio-story',b))
+                if a=='face_make': s.state='done'; return r.fulfill(json=dict(ok=True,job_id=b.get('job_id'),task_id='t'))
+                if a=='face_check': return r.fulfill(json=dict(status=s.state,url=sheet(400,400) if s.state=='done' else None))
+                if a=='face_use': s.state='none'; return r.fulfill(json=dict(ok=True,face_path='u1/closeup/c1-9'))
+                return r.fulfill(json=dict(ok=True,good=False,problems=[dict(kind='face',text="Kofi's face is wider.")]))
+        return super().rt(r)
+    def did(s,a): return [b for f,b in s.calls if b.get('action')==a]
+with sync_playwright() as pw:
+    b=pw.chromium.launch(executable_path=os.environ.get('CHROME','/usr/bin/google-chrome'),args=['--no-sandbox'])
+    for phone in (False,True):
+        tag='phone ' if phone else 'desktop '
+        def start(d,w=2400,h=1400):
+            x=F(b,phone,d,key=False,hash='#story'); p=x.p; p.on('dialog',lambda q:q.accept()); p.wait_for_timeout(900)
+            x.ev("u=>{shUrlFor=async()=>u}",) if 0 else p.evaluate("u=>{shUrlFor=async()=>u}",sheet(w,h))
+            x.ev("(async()=>{sr.cur=sr.list[0];sr.ep=1;await srLoadScenes();srGo('pics')})()"); p.wait_for_timeout(1200); return x,p
+        def bare(who=('Kofi Mensah',),sc=None,**k):
+            d=db(sc=sc or scenes()); [c.update(face_path=None) for c in d['characters'] if c['name'] in who]; d['story_series'][0]['choices'].update(k); return d
+        x,p=start(bare())
+        ok(tag+"asks for the one face that's missing",'Show us Kofi Mensah' in p.inner_text('#rfCard') and 'Ama' not in p.inner_text('#rfCard'),p.inner_text('#rfCard'))
+        foot=p.inner_text('#srNext'); ok(tag+'the next step is the face, not a payment',"First: show us Kofi Mensah's face" in foot and '¢' not in foot,foot)
+        x.ev("(()=>{srMakeAll(sr.cur,srEp(),sr.scenes,document.createElement('button'))})()"); p.wait_for_timeout(300); ok(tag+'no way around it',not x.did('start') and not p.locator('.pay-ov:visible').count())
+        ok(tag+'nothing to approve before she taps a face',p.locator('#rfCard button',has_text='Yes').count()==0)
+        im=p.locator('#rfSheet'); im.scroll_into_view_if_needed(); bx=im.bounding_box(); im.click(position=dict(x=bx['width']*.25,y=bx['height']*.5)); p.wait_for_timeout(300)
+        px=x.ev("(()=>{const c=document.querySelector('#rfCard canvas'),q=c.getContext('2d').getImageData(c.width/2,c.height/2,1,1).data;return [q[0],q[1],q[2]]})()"); ok(tag+'the cut-out is what she tapped',px[0]>px[2]+40 and px[0]<170,px)
+        p.locator('#rfCard button',has_text="Yes, that's Kofi").click(); p.wait_for_timeout(700)
+        ok(tag+'a big clear face is free: saved, nothing made',len(x.did('face_use'))==1 and x.did('face_use')[0].get('image','').startswith('data:image/jpeg') and not x.did('face_make'))
+        ok(tag+'then the pictures open up',p.locator('#rfCard').count()==0 and "Make scene 1's picture" in p.inner_text('#srNext'),p.inner_text('#srNext'))
+        # a tiny face is never copied as a blur
+        x,p=start(bare(),1344,500); im=p.locator('#rfSheet'); im.scroll_into_view_if_needed(); bx=im.bounding_box(); im.click(position=dict(x=bx['width']*.25,y=bx['height']*.5)); p.wait_for_timeout(300); t=p.inner_text('#rfCard')
+        ok(tag+'a tiny face: only a sharp new one is offered, with its price','very small' in t and 'free' not in t.split('very small')[1].split('Use a photo')[0] and 'Make a sharp close-up · 12 credits' in t,t)
+        p.locator('#rfCard button',has_text='sharp close-up').click(); p.wait_for_timeout(500); pay=p.locator('button:visible',has_text=re.compile('^(Yes|Make it|Continue|OK)')); 
+        if pay.count(): pay.last.click()
+        p.wait_for_timeout(10000); ok(tag+'it waits for her yes',len(x.did('face_make'))==1 and not x.did('face_use') and "Yes, that's Kofi Mensah" in p.inner_text('#rfCard'),p.inner_text('#rfCard'))
+        p.locator('#rfCard button',has_text='No, try again').click(); p.wait_for_timeout(400); ok(tag+'no means no',not x.did('face_use') and p.locator('#rfSheet').count()==1)
+        # one she never answered comes back
+        x,p=start(bare()); x.state='done'; x.ev("srDraw()"); p.wait_for_timeout(900); p.locator('#rfCard button',has_text="Yes, that's Kofi").click(); p.wait_for_timeout(500); u=x.did('face_use'); ok(tag+'an unanswered one comes back, and her yes keeps it',len(u)==1 and 'image' not in u[0])
+        # an episode she already started waits too, one that is being filmed doesn't
+        x,p=start(bare(sc=scenes(4,2))); ok(tag+'half-made episode waits too',p.locator('#rfCard').count()==1 and 'show us' in p.inner_text('#srNext')); x.ev("(()=>{srMakeScene=async()=>{window.BAD=1}})()"); x.ev("srMakeAll(sr.cur,srEp(),sr.scenes.slice(2),document.createElement('button'))"); p.wait_for_timeout(200); ok(tag+'and pays for nothing',not x.ev('window.BAD'))
+        x,p=start(bare(look='Comic')); ok(tag+'drawn styles are left alone',p.locator('#rfCard').count()==0)
+        x,p=start(bare(who=())); ok(tag+'everybody has a face: nothing new on the page',p.locator('#rfCard').count()==0 and "Make scene 1's picture" in p.inner_text('#srNext'))
+        # what the clip check says is on the clip
+        r=x.ev("""(()=>{const s={n:1,clip_path:'c1',picture_check:{good:true,problems:[],checked:{people:[]},clip:{path:'c1',good:false,problems:[{text:"Kofi's face is wider."}]}}};return [vcNote(s).textContent,vcNote({...s,clip_path:'c2'}),vcNote({...s,picture_check:null}),pcNote(sr.cur,1,{n:9,picture_check:{clip:{}}})]})()"""); ok(tag+'clip note: shown for this clip only',"Kofi's face is wider." in r[0] and r[1:]==[None]*3,r)
+        ok(tag+'no page errors',not x.errs,x.errs)

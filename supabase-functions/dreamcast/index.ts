@@ -8,6 +8,7 @@ import { isKid, isKidsShow, kidLook, KIDS_WHY, KIDS_WRITER, kidsOpen, kidUnsafe 
 import { COMEDY_CHECK, COMEDY_EDITOR, COMEDY_EPISODES, COMEDY_SCENES, HOOK_COMEDY, isFunny, editForm, gripForm, storyReviewForm, storyReviewPassed, sceneReviewForm, sceneReviewPassed, sceneReviewIssues, storySceneCount, storyClarity, HOOK_CHECK, HOOK_DOCU, HOOK_EDITOR, HOOK_EPISODES, HOOK_FLOW, HOOK_KIDS, HOOK_LEAN, HOOK_SCENES, HOOK_STORY, HOOK_TOLD, HOOK_TOLD_SCENES, STORY_MAX, toldEpisodes, toldInFull } from "../_shared/hooks.ts";
 import { talkIssues } from "../_shared/talk.ts";
 import { ageIssues, saysTie, TIES_FIELD, fitLine, missingStars, PLAN_READER, planView, PROOF, PROOF_FORM, proofIssues, readTies, stiffIssue, STRANGER, STRANGER_FORM, strangerIssues, strangerView, type Scene } from "../_shared/ties.ts";
+import { names as andNames, noCloseUp } from "../_shared/faces.ts";
 import { DOCU_BOARD, DOCU_FACTS_MAX, DOCU_WRITER, docuForm, docuSeriesRules, isDocu } from "../_shared/docu.ts";
 import { decode as decodePng } from "npm:fast-png@6.2.0";
 import jpeg from "npm:jpeg-js@0.4.4";
@@ -399,7 +400,7 @@ function sceneCast<T extends { name: string }>(cast: T[], sc: { picture_prompt?:
 const CLOTHES_RULE = "CLOTHES: the sheets and the descriptions decide the face, hair and body. The scene decides the clothes: if it names an outfit, uniform or hat, draw exactly that and ignore any clothes in the sheets or descriptions. If it names no clothes, keep what they wore earlier in the same place.";
 // What went wrong most in real scenes: floating props, invented props, and background people who look like the cast.
 const SCENE_RULES = "Every object someone uses is held properly in a hand or resting on a surface; nothing floats, and any tool the action names is in the picture. Add no story objects nobody mentioned: no cake, candles, balloons, gifts, rings or signs unless the scene says so. Background people stay soft, out of focus or turned away, so no one could mistake them for a main character. People who are talking to each other face each other (three-quarter view or over one person's shoulder), looking at each other, never both turned to the camera.";
-const CAST_PAGE = "CAST PAGE: if she attached one picture that shows several people with their names, that is her cast page. Find each person by the name beside them and copy that person's face, skin tone, hair and build exactly. Never copy the page itself: no names, no boxes, no plain background, and nobody the scene doesn't name. A picture on it marked PLACE is that room: show that exact room.";
+const CAST_PAGE = "CAST PAGE: if she attached one picture that shows several people with their names, that is her cast page. Find each person by the name beside them. The big close-up is the real face; copy that person's face, skin tone, hair and build exactly. Never copy the page itself: no names, no boxes, no plain background, and nobody the scene doesn't name. A picture on it marked PLACE is that room: show that exact room.";
 // Same place, however it was typed (studio-story and the page do the same).
 const placeKey = (v: unknown) => String(v || "").replace(/[\u2018\u2019\u02bc`]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/\s+/g, " ").trim().slice(0, 200).replace(/\([^)]*\)/g, " ").replace(/\s+/g, " ").trim().toLowerCase();
 type SetRow = { id: string; place: string; place_key: string; card_text: string | null; picture_path: string | null; night_path: string | null; reverse_path: string | null };
@@ -418,6 +419,11 @@ const HAIRS: [string, RegExp][] = [["braids", /\bbraid(s|ed)?\b|\bcornrows?\b/i]
 const faceOnly = (lock: string) => bodyOnly(lock).split(/(?<=[.;])\s+/).map((x) => x.split(/,\s*/).filter((p) => !WEAR.test(p)).join(", ")).filter((x) => x.replace(/[.;\s]/g, "")).join(" ").replace(/([^.;])$/, "$1.");
 // "Ann looks off camera toward EFUA": Efua is named, but she is not in the picture.
 const seen = <T extends { picture_prompt?: string | null; action?: string | null }>(sc: T): T => { const cut = (t?: string | null) => String(t || "").replace(/\b(?:toward|towards|at|to|facing)\s+[^,.;]{1,40}?\s+(?:who is )?off[- ](?:camera|screen)\b[^,.;]*/gi, "off camera").replace(/\boff[- ](?:camera|screen)\s+(?:toward|towards|at|to|facing)\s+[^,.;]*/gi, "off camera"); return /off[- ](camera|screen)/i.test(String(sc.picture_prompt || "")) ? { ...sc, picture_prompt: cut(sc.picture_prompt), action: "" } : sc; };
+// A realistic scene waits until everybody in it has one clear close-up she said yes to (Dec 26). The cast page she attaches shows it big.
+function faceFirst(sr: Series, chars: Char[], sc: { picture_prompt?: string | null; who?: string | null; action?: string | null }): string {
+  const bare = lookOf(sr) === "Realistic" ? noCloseUp(sceneCast(sr.cast_list || [], seen(sc)), chars) : []; if (!bare.length) return "";
+  return `NOT YET, make no picture: ${andNames(bare)} ${bare.length > 1 ? "have" : "has"} no clear close-up saved, so the face would change from scene to scene. Tell her in one or two short lines: open this episode's pictures in Dream Cast Studio, tap ${andNames(bare)}'s face on the sheet and say yes to it (it's free). Then save the cast page again, add it to this chat and say **next**.`;
+}
 function sceneFaces(sr: Series, chars: Char[], sc: { picture_prompt?: string | null; who?: string | null; action?: string | null }): string {
   const lookFor = (c: { name: string; look?: string; about?: string }) => chars.find((x) => x.name.toLowerCase() === c.name.toLowerCase())?.lock || c.look || c.about || "", cast = sr.cast_list || [];
   return sceneCast(cast, seen(sc)).map((c) => {
@@ -435,7 +441,7 @@ function sceneCard(sr: Series, sc: { picture_prompt?: string | null; who?: strin
 const FACE_LOCK = "FACES: before drawing a scene, look again at each person's face on the cast page, and at the clearest picture of them already approved in this chat. It must be that same face, at the same age. Only the feeling, the light and the angle change. If you can work from a picture, use that clear picture of them, not only words.";
 // Scene 6, Dec 25: the remake was drawn from the old picture, so the wrong face came back.
 const REMAKE = "THIS IS A REMAKE: draw a brand-new picture. Do not edit, copy or start from the old picture of this scene, because its face may be the wrong one. Take the face only from the cast page and from a different scene where it is right.";
-const FACE_CHECK = "FACE CHECK, one picture and one person at a time, before saving: put the face beside the cast page. Same age? Same eyes, nose, lips and jaw? Same skin tone? Same hair, with nobody else's hairstyle on them? Any no: remake that picture. After two remakes that still don't match, save the closest one. Never tell her every face matches. End by naming the scenes she should look at closely, and why, in plain words.";
+const FACE_CHECK = "FACE CHECK, one picture and one person at a time, before saving: put the face beside the cast page. Same age, with the same gray hair or none? Same length and width of face? Same jaw, cheeks and neck, not heavier and not more muscular? Same eyes, nose and lips? Same skin tone? Same hair, with nobody else's hairstyle on them? Any no: remake that picture. After two remakes that still don't match, save the closest one. Never tell her every face matches. End by naming the scenes she should look at closely, and why, in plain words.";
 
 // Buyers' saved pictures become a high-quality JPEG at the same size (about 5x smaller). The owner's stay untouched.
 const OWNER_EMAILS = ["queenofsidehustles@gmail.com"];
@@ -756,6 +762,7 @@ ${kids || isDocu(sr.choices) || narrated(sr) ? `Show her the scenes as a short n
       const epn = parseInt(String(a.episode), 10) || 1, n = parseInt(String(a.scene), 10) || 1;
       const { data: sc } = await db.from("story_scenes").select("n,place,who,line,action,picture_prompt,picture_path").eq("series_id", sr.id).eq("user_id", uid).eq("episode", epn).eq("n", n).maybeSingle();
       if (!sc) return `Episode ${epn} of "${sr.title}" has no scene ${n} yet. If the episode has no storyboard, call plan_episode first.`;
+      const wait = faceFirst(sr, chars, sc); if (wait) return wait;
       const looks = castLooks(sr, chars, sc);
       const lk = lookOf(sr), scAvoid = lk === "Realistic" ? avoid : "Vertical 9:16. No text, speech bubbles, logos or watermarks.";
       // Sets (built in the Studio): the Set Card keeps the room the same here too, at no cost. Skipped quietly if there's no set.
@@ -843,6 +850,7 @@ RIGHT AWAY after the pictures, call save_locations with series_id "${sr.id}", th
       const left = all.filter((s) => !s.picture_path); if (!left.length) return `Every scene of episode ${epn} already has a picture. Tell her, and that she can say "Make scene 3 again" to change one.`;
       const sets = await setsOf(uid, sr.id), places = [...new Map(left.map((s) => [placeKey(s.place), s.place])).values()].filter(Boolean), none = places.filter((p) => !samePlace(sets, p)?.picture_path), lk = lookOf(sr), scAvoid = lk === "Realistic" ? avoid : "Vertical 9:16. No text, speech bubbles, logos or watermarks.";
       if (none.length && a.anyway !== true && !sets.some((t) => t.picture_path)) return `Before the scenes, her places need their pictures, so the rooms don't change from scene to scene (${none.join("; ")}). Call make_locations with episode ${epn} now and follow it. If she says she wants to skip that, use the "Make scene 1" way.`;
+      const wait = faceFirst(sr, chars, left[0]); if (wait) return wait;
       const now = left.slice(0, 1), cards = places.map((p) => samePlace(sets, p)).filter((t) => t?.card_text).map((t) => `- ${t!.place}: ${clip(t!.card_text, 1500)}`);
       return `ATTACH: her cast page (or the character sheets) must be in this chat. If you can't see one, ask for it once and stop.
 
