@@ -102,6 +102,8 @@ tests.push(["Create Content approval discloses estimate and temporary wallet res
   const q=await context.payFor({...body,confirm:true});assert.equal(q.price,"about "+price+" credits");assert.equal(q.reserve,reserve);
  }
  assert.equal((await context.payFor({mode:"scene"})).reserve,undefined);
+ const directed=html.slice(html.indexOf("function mkDirect("),html.indexOf("function mkFillBlanks("));assert(directed.includes("seconds:st.secs, confirm:true"),"Make it move Director must show the credit reserve and require explicit approval");
+ const speech=await context.payFor({mode:"move",engine:"seedance_sound",seconds:5,confirm:true});assert.equal(speech.price,"about 16 credits");assert.equal(speech.reserve,32);
  assert(html.includes('row("Temporarily reserved"'));assert(html.includes('if(shortReserve){go.disabled=true'));assert(html.includes("Unused credits come back"));
 }]);
 tests.push(["free plan is restored after refresh, scoped to the member, and retained until approval",()=>{
