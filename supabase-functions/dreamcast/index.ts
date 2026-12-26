@@ -431,14 +431,16 @@ const SIDE_VIEWS = /[\s,:-]+(?:side|face) (?:views?|angles?)\s*$/i;
 function anglesFirst(sr: Series, chars: Char[], scenes: { picture_prompt?: string | null; who?: string | null; action?: string | null }[]): string {
   if (lookOf(sr) !== "Realistic") return "";
   const who = [...new Set(scenes.flatMap((q) => sceneCast(sr.cast_list || [], seen(q)).map((m) => m.name.trim().toLowerCase())))];
-  const bare = chars.filter((c) => c.status !== "draft" && who.includes(c.name.trim().toLowerCase()) && clearFace(c.face_path) && !angleBoard(c) && !isKid(c.lock)).slice(0, 4); if (!bare.length) return "";
-  return `BEFORE THE SCENES, one time only: side views for ${andNames(bare.map((c) => c.name))}, so nobody's hair or face changes when they turn their head. The cast page must be in this chat: if you can't see it, ask for it once and stop.
+  const bare = chars.filter((c) => c.status !== "draft" && who.includes(c.name.trim().toLowerCase()) && clearFace(c.face_path) && !angleBoard(c) && !isKid(c.lock)); if (!bare.length) return "";
+  // One person at a time: asked for two, ChatGPT stacked both women in one picture (Dec 26), and a face would have been read from the wrong row.
+  const c = bare[0], more = bare.slice(1).map((q) => q.name);
+  return `BEFORE THE SCENES, one time only: side views for ${c.name}, so the hair and face don't change when the head turns. The cast page must be in this chat: if you can't see it, ask for it once and stop.
 
-PROMPT: Make ${bare.length > 1 ? `${bare.length} separate pictures, one for each person. If you can only make one in a reply, make the first, and go on when she says next` : "one picture"}. Each is one WIDE picture (wider than tall) of ONE person in three equal panels side by side: left panel, head turned three-quarter to the RIGHT of the picture; middle panel, full side view facing RIGHT; right panel, full side view facing LEFT. Head and shoulders, big and sharp, calm face, plain light gray background, plain black T-shirt, soft even light. No words. Work from that person's big close-up on the cast page.
+PROMPT: Make ONE picture of ${c.name} ALONE. Nobody else is in it. One WIDE picture, three times as wide as it is tall, a single row of three equal panels side by side: left panel, head turned three-quarter to the RIGHT of the picture; middle panel, full side view facing RIGHT; right panel, full side view facing LEFT. Never a second row, a grid or another person. Head and shoulders, the whole head in view, big and sharp, calm face, plain light gray background, plain black T-shirt, soft even light. No words. Work from ${c.name}'s big close-up on the cast page.
 ${HOLD_LOOK}
-${bare.map((c) => `- ${c.name}: ${clip(faceOnly(c.lock), 500)}`).join("\n")}
+${c.name}: ${clip(faceOnly(c.lock), 500)}
 
-Then ask her: "Is this ${bare[0].name}, from every side? Look at the hair, the gray and the age." Remake any she says no to. ONLY after her yes, call save_character_picture for each person, with character "<their name> side views" (for example "${bare[0].name} side views") and that picture. When they are saved, call episode_pictures again and go on with the scenes. If she wants to skip this, use the "Make scene 1" way.`;
+Then ask her: "Is this ${c.name}, from every side? Look at the hair, the gray and the age." If she says no, make it again. ONLY after her yes, call save_character_picture with character "${c.name} side views" and that one picture. Then call episode_pictures again${more.length ? `: it gives you ${more[0]} next` : " and go on with the scenes"}. If she wants to skip this, use the "Make scene 1" way.`;
 }
 function sceneFaces(sr: Series, chars: Char[], sc: { picture_prompt?: string | null; who?: string | null; action?: string | null }): string {
   const lookFor = (c: { name: string; look?: string; about?: string }) => chars.find((x) => x.name.toLowerCase() === c.name.toLowerCase())?.lock || c.look || c.about || "", cast = sr.cast_list || [];
@@ -857,7 +859,7 @@ RIGHT AWAY after the pictures, call save_locations with series_id "${sr.id}", th
         if (error) { console.log("save_locations", error.message); not.push(name); await db.storage.from("scene-pictures").remove([path]); continue; }
         done.push(view === "wide" ? name : `${name} (${view === "night" ? "at night" : "the other side"})`);
       }
-      return `${done.length ? `Saved ✓ In her Story Room: ${done.join("; ")}.` : "NOTHING IS SAVED."}${not.length ? ` NOT saved: ${not.join("; ")}.` : ""} Tell her exactly what was saved${not.length ? " and what wasn't" : ""}, never more. Every scene picture of these places must show these rooms.`;
+      return `${done.length ? `Saved ✓ In her Story Room: ${done.join("; ")}.` : "NOTHING IS SAVED."}${not.length ? ` NOT saved: ${not.join("; ")}.` : ""} Tell her exactly what was saved${not.length ? " and what wasn't" : ""}, never more. Every scene picture of these places must show these rooms.${done.length && !not.length ? ` Then, if she asked for her pictures, go on: call episode_pictures. If you can't go on in this reply, END with: "➡️ Next step: say **next**."` : ""}`;
     }
     case "episode_pictures": {
       const sr = await findSeries(uid, a.series as string); if (typeof sr === "string") return sr;
@@ -1082,6 +1084,9 @@ Otherwise, RIGHT AWAY after the pictures, call save_episode_pictures with series
       if (sides) {
         if (!clearFace(c.face_path)) return `NOT SAVED: ${c.name} needs a clear close-up first. Tell her: open this episode's pictures in Dream Cast Studio and say yes to ${c.name}'s face.`;
         const raw = await grabPicture(a.picture as { download_url?: string }); if (!raw) return `I couldn't save ${c.name}'s side views this time. Tell her: "It's still in your ChatGPT library. Say Save it to try again."`;
+        // Three panels in one row are at least one and a half times as wide as tall. Two rows of people come out squarer than that, or exactly twice as wide.
+        const wide = raw.type === "image/png" && raw.buf.length > 24 ? (() => { const v = new DataView(raw.buf.buffer, raw.buf.byteOffset), w = v.getUint32(16), h = v.getUint32(20); return w && h ? w / h : 0; })() : 0;
+        if (wide && (wide < 1.45 || wide > 1.9 && wide < 2.2)) return `NOT SAVED: that picture isn't one row of three panels of ${c.name} alone. Make it again: ${c.name} only, one row, three equal panels, three times as wide as tall. Show it to her and ask again before you save it.`;
         const pic = await lighten(raw, uid), to = `${c.face_path}-angles-${crypto.randomUUID().slice(0, 8)}`, B = db.storage.from("scene-pictures");
         if ((await B.upload(to, pic.buf, { upsert: false, contentType: pic.type })).error) return `${c.name}'s side views didn't save. Try save_character_picture again.`;
         const { data: ok, error } = await db.from("characters").update({ pack: { ...(c.pack || {}), facehold_board: to }, updated_at: new Date().toISOString() }).eq("id", c.id).eq("user_id", uid).eq("face_path", c.face_path).select("id").maybeSingle();
