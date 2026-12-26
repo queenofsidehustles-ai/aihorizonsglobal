@@ -2433,7 +2433,7 @@ function payHold(o){
     const shortReserve=(!!o.reserve&&wal.balance<o.reserve)||(walPays()&&Number(o.maxCredits)>wal.balance);
     no.onclick=()=>end(false); go.onclick=()=>{ if(shortReserve||Date.now()-born<600) return; end(true); }; // the second half of a double tap doesn't count as yes
     if(ok){ go.disabled=true; ok.onchange=()=>{ go.disabled=shortReserve||!ok.checked; }; }
-    if(shortReserve){go.disabled=true;box.append(el("p","pay-note","Not enough credits for the temporary reserve. Cancel to keep your choices."));}
+    if(shortReserve){go.disabled=true;{const w=el("p","pay-note","You have "+walFmt(wal.balance)+" credits, and "+walFmt(Math.max(Number(o.reserve)||0,Number(o.maxCredits)||0))+" must be free before this can start. Nothing was charged. Cancel to keep your choices"+(o.bulk?", or do fewer at a time.":"."));w.id="payReserveShort";box.append(w);}}
     document.body.append(ov); (ok||no).focus({preventScroll:true});
     if(!ask&&!shortReserve){ let ms=PAY_SECS*1000, at=Date.now(); timer=setInterval(()=>{ const now=Date.now(); if(!document.hidden) ms-=Math.min(now-at,500); at=now; // looking at another tab or a locked phone: the clock waits for her
       t.textContent="Starting in "+Math.max(1,Math.ceil(ms/1000))+"…"; fill.style.width=Math.max(0,100-ms/PAY_SECS/10)+"%"; if(ms<=0) end(true); },100); }
@@ -5043,6 +5043,8 @@ const SR_ENGINES=[
 const srFilmCents=(engine,secs)=> engine==="veo" ? 15 : Math.round(secs*4.1); // what kie.ai charged in our tests (Veo: 15¢ five times, 30¢ once, so the page also says "up to 30¢"); the exact cost shows on kie.ai
 // "about 135 credits, sometimes up to 270 credits": never credits and dollars in one line.
 const srCr=c=>walFmt(Math.ceil(c*(Number(wal.prices&&wal.prices.video_markup)||1.5)-1e-9))+" credits";
+// The studio holds twice the usual price of each clip while it's being made (wallet.ts holdFor), up to 3 at a time. She needs that much free, or a scene is refused after she said yes.
+function srFilmHold(n, f){ if(!walPays()||!wal.prices) return 0; const each=f.engine==="veo"?Number(wal.prices.veo):Number((wal.prices.per_second||{})[Math.max(4,Math.min(15,f.secs||5))]); return each ? each*(n+Math.min(n,3)) : 0; }
 function srFilmPrice(n, f){ const veo=f.engine==="veo", c=srFilmCents(f.engine, veo?8:f.secs)*n; return walPays() ? "about "+srCr(c)+(veo?", sometimes up to "+srCr(30*n):"") : payMoney(c)+(veo?", sometimes up to "+payMoney(30*n).replace("about ",""):""); }
 function srFilmPrefs(x){ const f=Object.assign({ engine:"lite", secs:5 }, (x.choices||{}).film||{}); if(walPays()) f.engine="veo"; return f; } // credits: Veo only (Seedance drifted in the Dec 18 test)
 async function srFilmSave(x, f){ const ch=Object.assign({}, x.choices||{}, { film:f }); x.choices=ch; try{ await sb.from("story_series").update({ choices:ch }).eq("id", x.id); }catch(e){} }
@@ -5103,7 +5105,7 @@ async function srFilmAll(x, e, todo, f, btn, say, again){
   if(srRun){ srRunStart(""); return; }
   btn.disabled=true; let reviews; try{reviews=await fcFilmReview(x,todo);}catch(e){mkErr("Couldn\'t review the pictures. Try again.");}if(!reviews){btn.disabled=false;return;}
   { const each=srFilmCents(f.engine, f.engine==="veo"?8:f.secs), veo=f.engine==="veo", many=todo.length>1, secs=veo?8:f.secs, price=srFilmPrice(todo.length, f); btn.disabled=true;
-    const yes=await payHold(again ? payAgain("scene "+todo[0].n+"'s clip", each, price) : { bulk:many, who:many?x.title:srWho(todo[0]), what:many?"Film "+todo.length+" scenes, "+secs+" seconds each":"Film scene "+todo[0].n+" · "+secs+" seconds", cents:each*todo.length, price });
+    const reserve=srFilmHold(todo.length, f), yes=await payHold({ ...(reserve?{reserve}:{}), ...(again ? payAgain("scene "+todo[0].n+"'s clip", each, price) : { bulk:many, who:many?x.title:srWho(todo[0]), what:many?"Film "+todo.length+" scenes, "+secs+" seconds each":"Film scene "+todo[0].n+" · "+secs+" seconds", cents:each*todo.length, price }) });
     if(!yes){ btn.disabled=false; return; } }
   const run=srRunStart("Filming your scenes…"); if(!run){ btn.disabled=false; return; }
   btn.disabled=true; srStop(); let stop=false; const q=todo.slice(), n={ done:[], failed:[], making:[], made:[], unsure:[], no:[] }, why={}, looks=[]; // no = didn't start
