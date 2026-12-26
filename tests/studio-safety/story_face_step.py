@@ -38,6 +38,9 @@ with sync_playwright() as pw:
         p.locator('#rfCard button',has_text="Yes, that's Kofi").click(); p.wait_for_timeout(700)
         ok(tag+'a big clear face is free: saved, nothing made',len(x.did('face_use'))==1 and x.did('face_use')[0].get('image','').startswith('data:image/jpeg') and not x.did('face_make'))
         ok(tag+'then the pictures open up',p.locator('#rfCard').count()==0 and "Make scene 1's picture" in p.inner_text('#srNext'),p.inner_text('#srNext'))
+        # the one she needs right now is asked for first, and an old check never says the faces match
+        x,p=start(bare(('Ama Boateng','Kofi Mensah'))); x.ev("rfStop(sr.cur,sr.scenes.filter(s=>s.who==='Kofi Mensah'&&!s.line.includes('Ama')))"); p.wait_for_timeout(500); ok(tag+'asks for the person this picture needs','Show us Kofi Mensah' in p.inner_text('#rfCard') and 'Then Ama Boateng' in p.inner_text('#rfCard'),p.inner_text('#rfCard')[:120])
+        r=x.ev("pcNote(sr.cur,1,{n:9,picture_check:{good:true,problems:[],checked:{people:['Kofi Mensah'],room:true}}}).textContent"); ok(tag+'an old check never says faces match','Faces' not in r and 'room' in r,r)
         # a tiny face is never copied as a blur
         x,p=start(bare(),1344,500); im=p.locator('#rfSheet'); im.scroll_into_view_if_needed(); bx=im.bounding_box(); im.click(position=dict(x=bx['width']*.25,y=bx['height']*.5)); p.wait_for_timeout(300); t=p.inner_text('#rfCard')
         ok(tag+'a tiny face: only a sharp new one is offered, with its price','very small' in t and 'free' not in t.split('very small')[1].split('Use a photo')[0] and 'Make a sharp close-up · 12 credits' in t,t)

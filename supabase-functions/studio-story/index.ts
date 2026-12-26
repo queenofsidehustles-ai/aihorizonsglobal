@@ -464,7 +464,7 @@ Deno.serve(async (req) => {
     const stop = kidStop(uid, sr.choices as Record<string, unknown> | null, kids, [sc.action, sc.line, sc.picture_prompt]);
     if (stop) return out({ error: stop });
     const bare = lk === "Realistic" && !kids ? noCloseUp(inScene, chars) : [];
-    if (bare.length) return out({ error: `${andNames(bare)} need${bare.length > 1 ? "" : "s"} a clear face first, so every picture shows the same person. Nothing was made and nothing was charged. Refresh this page and it will show you how. It's free.`, need_face: bare });
+    if (bare.length) return out({ error: `${andNames(bare)} need${bare.length > 1 ? "" : "s"} a clear face first, so every picture shows the same person. Nothing was made and nothing was charged. Refresh this page and it will show you how.`, need_face: bare });
     const images: string[] = [], refs: string[] = [], looks: string[] = [];
     for (const c of inScene) {
       const saved = (chars || []).find((x) => x.name.toLowerCase() === String(c.name).toLowerCase());

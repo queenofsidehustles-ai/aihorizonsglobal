@@ -3133,10 +3133,10 @@ function srFaceNeed(none){ const c=el("div","sr-card hot"); c.id="srFaceNeed"; c
 const RF_SMALL=230; // a cut-out smaller than this many pixels is a blur, not a face to copy
 const srNoClose=(x,list)=>{ if(!x || srKids(x.choices) || /3d|animat|comic/i.test(String((x.choices||{}).look||""))) return []; const out=[];
   (list||sr.scenes).forEach(s=>srInScene(x,s).forEach(n=>{ const c=srKept(n); if(c && !c.face_path && !isToon(c.lock) && !out.some(q=>q.id===c.id)) out.push(c); })); return out; };
-function rfStop(x, list){ const l=srNoClose(x,list); if(!l.length) return false; const c=$("rfCard"); mkErr("First show us "+srAnd(l.map(q=>q.name))+"'s face, so every picture is the same person. It's free."); sr.rfAsk=true; if(c) c.scrollIntoView({behavior:"smooth",block:"start"}); else { srGo("pics"); setTimeout(()=>{ const q=$("rfCard"); if(q) q.scrollIntoView({block:"start"}); },60); } return true; }
+function rfStop(x, list){ const l=srNoClose(x,list); if(!l.length) return false; const c=$("rfCard"); mkErr("First show us "+srAnd(l.map(q=>q.name))+"'s face, so every picture is the same person."); const was=sr.rfAsk; sr.rfAsk=l[0].id; if(c && (was===l[0].id || c.dataset.who===l[0].id)) c.scrollIntoView({behavior:"smooth",block:"start"}); else { if(sr.view==="pics") srDraw(); else srGo("pics"); setTimeout(()=>{ const q=$("rfCard"); if(q) q.scrollIntoView({block:"start"}); },60); } return true; }
 async function rfUse(c, image){ const j=await ssCall({ action:"face_use", character_id:c.id, ...(image?{ image }:{}) }); if(!j.ok) throw Object.assign(Error("no"),{ user:j.error }); c.face_path=j.face_path; }
 function rfCard(x, list){
-  const c=list[0], him=isMan(c.lock||"")?"him":"her", d=el("div","sr-card hot"), body=el("div"); d.id="rfCard"; d.style.marginTop="12px";
+  const c=list[0], him=isMan(c.lock||"")?"him":"her", d=el("div","sr-card hot"), body=el("div"); d.id="rfCard"; d.dataset.who=c.id; d.style.marginTop="12px";
   d.append(el("div","sr-q","👤 Show us "+c.name+"'s real face"), Object.assign(el("p","sr-hint","Every picture will copy this face, so "+c.name+" stays the same person in every scene."+(list.length>1?" Then "+srAnd(list.slice(1).map(q=>q.name))+".":"")),{style:"margin:4px 0 10px"}), body);
   const pic=(src,cap)=>{ const f=el("figure"), im=typeof src==="string"?el("img"):src; if(typeof src==="string"){ im.src=src; im.alt=cap; } f.style.margin="0"; im.style.cssText="width:140px;height:140px;object-fit:cover;border-radius:12px;display:block"; f.append(im, Object.assign(el("figcaption","sr-hint",cap),{style:"text-align:center;margin-top:4px"})); return f; };
   const busy=async(b,t,fn)=>{ const was=b.textContent; b.disabled=true; b.textContent=t; try{ await fn(); }catch(e){ if(e&&e.message==="nokey") mkNoKey(); else mkErr(e&&e.user||"Something stopped it. Tap again."); } if(b.isConnected){ b.disabled=false; b.textContent=was; } };
@@ -3176,7 +3176,8 @@ const fcSpot=(im,b)=>{ const W=im.naturalWidth||im.width, H=im.naturalHeight||im
 function fcCut(im, b){ const q=b?fcSpot(im,b):{ x:(im.naturalWidth||im.width)/2, y:(im.naturalHeight||im.height)/2, size:Math.max(im.naturalWidth||im.width,im.naturalHeight||im.height) }, c=document.createElement("canvas"), g=c.getContext("2d"); c.width=c.height=640; g.imageSmoothingQuality="high"; g.fillStyle="#ccc"; g.fillRect(0,0,640,640); g.drawImage(im,q.x-q.size/2,q.y-q.size/2,q.size,q.size,0,0,640,640); return c; }
 const fcDuo=(a,b)=>{ const c=document.createElement("canvas"), g=c.getContext("2d"); c.width=1300; c.height=640; g.fillStyle="#fff"; g.fillRect(0,0,1300,640); g.drawImage(a,0,0); g.drawImage(b,660,0); return c.toDataURL("image/jpeg",.92); };
 const fcSee=f=>/^(front|turned)/.test(f.view);
-const fcPeople=(x,s)=>srKids(x.choices)||/3d|animat|comic/i.test(String((x.choices||{}).look||""))?[]:srInScene(x,s).map(srKept).filter(c=>c&&c.face_path&&!isToon(c.lock)).slice(0,3);
+const fcReal=x=>!srKids(x.choices)&&!/3d|animat|comic/i.test(String((x.choices||{}).look||""));
+const fcPeople=(x,s)=>!fcReal(x)?[]:srInScene(x,s).map(srKept).filter(c=>c&&c.face_path&&!isToon(c.lock)).slice(0,3);
 async function fcCheck(x, epn, s, im, of){ const who=fcPeople(x,s); if(!who.length) return null; const f=await ssCall({ action:"faces_find", image:fcShrink(im,of==="clip"?2000:1400), people:who.map(c=>c.name) }); if(!f.ok) return null;
   const pairs=[]; for(const c of who){ const seen=f.faces.filter(q=>q.name===c.name&&fcSee(q)); if(!seen.length) continue; const real=fcCut(await srImg(await shootUrl(c.face_path)));
     // In a clip the face goes wrong after it starts, so the last one we can see counts, and with one person the middle one too.
@@ -3599,7 +3600,7 @@ function pcNote(x, epn, s){
   const r=pcSeen[pcKey(x, epn, s.n)] || s.picture_check; if(!r || !r.error && !r.problems) return null;
   const b=el("div"); b.dataset.pc=s.n; b.setAttribute("role","status"); b.style.cssText="margin-top:8px;padding:10px 12px;border-radius:12px;font-size:14px;line-height:1.45;border:1px solid "+(r.error?"#d9cfe0;background:#faf7fb":r.good?"#bfe3cd;background:#f0faf4":"#f0cf8a;background:#fff8e8");
   if(r.error) b.append(r.error);
-  else if(r.good) b.append(Object.assign(el("b",null,"✓ Looks good. "),{style:"color:#1d7a46"}), r.checked.people.length&&(r.checked.faces||!fcPeople(x,s).length)?"Faces"+(r.checked.room?" and room":"")+" match.":r.checked.room?"The room matches.":"It fits the scene.");
+  else if(r.good) b.append(Object.assign(el("b",null,"✓ Looks good. "),{style:"color:#1d7a46"}), r.checked.people.length&&(r.checked.faces||!fcReal(x))?"Faces"+(r.checked.room?" and room":"")+" match.":r.checked.room?"The room matches.":"It fits the scene.");
   else { b.append(el("b",null,"Take a look before you move on:")); const u=el("ul"); u.style.cssText="margin:4px 0 0;padding-left:18px"; r.problems.forEach(p=>u.append(el("li",null,p.text))); b.append(u, Object.assign(el("div","sr-hint","Like it anyway? Keep it. Want to fix it? Make a new one."),{style:"margin-top:4px"})); }
   return b;
 }
@@ -3729,13 +3730,13 @@ function srDrawPics(box){
   // The picture quality is her choice, so it sits in plain sight: open before the first picture, one tap away after it.
   if(!srRun && all){ const q=el("details","sr-card"); q.id="srQuality"; q.style.marginTop="12px"; q.open=!made.length||!!sr.qOpen; q.append(Object.assign(el("summary","sr-q",made.length?"🎨 Not the quality you like? Now: "+eng.name:"🎨 Pick your picture quality"),{style:"cursor:pointer"}), srEngCard(x, todo)); q.ontoggle=()=>{ sr.qOpen=q.open; }; box.append(q); }
   box.append(srStrip(s));
-  const real=srNoClose(x), rf=real.length&&(!moved||sr.rfAsk)?rfCard(x,real):null; if(rf) box.insertBefore(rf, c);
+  const real=srNoClose(x).sort((a,b)=>(b.id===sr.rfAsk)-(a.id===sr.rfAsk)), rf=real.length&&(!moved||sr.rfAsk)?rfCard(x,real):null; if(rf) box.insertBefore(rf, c);
   if(!made.length && none.length) box.append(srFaceNeed(none)); else if(none.length && !moved) box.append(Object.assign(srFaceNeed(none),{id:"srFaceWarn"}));
   if(!srKids(x.choices)) box.append(srGptPics(x, e, todo[0]&&!url?s:todo[0]||s)); srCostCard(box, x);
   { const m=srMore("More options for this episode"); srSetsCard(m, x); const r=el("div","sr-row"); r.style.marginTop="12px"; r.append(srBtn("+ Add a scene","line sm",()=>srAddScene(x, e.n)), srBtn("↻ Plan this episode again","line sm",()=>srRedoBoard(x, e.n)), srBtn("See every tool on one page","line sm",()=>srGo("board"))); m.append(r); box.append(m); }
   if(ready){ const ask=!moved&&fresh.length>0, go=srBtn(ask?"Yes, the faces look right. Next: film it":"Next: Film it", null, async()=>{ if(ask){ go.disabled=true; await srFaceYes(x,e.n,fresh); } srGo("film"); }); srFoot(box, go); }
   else if(!made.length && none.length) srFoot(box, srBtn("Give "+srAnd(none)+" a face first", null, ()=>srGo("cast")), "Then we make one picture for you to check.").id="srNext";
-  else if(rf && todo.length) srFoot(box, srBtn("First: show us "+real[0].name+"'s face", null, ()=>rf.scrollIntoView({behavior:"smooth",block:"start"})), "It's free, and then every picture copies the same person.").id="srNext";
+  else if(rf && todo.length) srFoot(box, srBtn("First: show us "+real[0].name+"'s face", null, ()=>rf.scrollIntoView({behavior:"smooth",block:"start"})), "Then every picture copies the same person.").id="srNext";
   else if(!made.length && todo.length){ const one=srMakeHereBtn(x, e.n, todo[0], null), f=srFoot(box, one); one.style.cssText="display:grid;gap:4px;text-align:center"; one.firstChild.className="sr-btn"; one.firstChild.textContent="Make scene "+todo[0].n+"'s picture · "+eng.cents+"¢"; f.id="srNext"; if(todo.length>1){ const skip=srBtn("Skip the check: make all "+todo.length,"line", ()=>srMakeAll(x, e, todo, skip)); skip.style.cssText="min-height:44px;margin-top:6px;font-size:14px"; f.append(skip); } }
   else if(todo.length){ const batch=pair||todo, who=pair?[...new Set(pair.flatMap(q=>srInScene(x,q)))].filter(n=>!seen.includes(n)):[];
     const go=srBtn((pair?"Yes! Now check "+srAnd(who)+" · "+pair.length+" picture"+(pair.length>1?"s":""):"Yes! Make the other "+todo.length)+" · "+engMoney(eng.cents*batch.length), null, ()=>srMakeAll(x, e, batch, go));

@@ -422,7 +422,7 @@ const seen = <T extends { picture_prompt?: string | null; action?: string | null
 // A realistic scene waits until everybody in it has one clear close-up she said yes to (Dec 26). The cast page she attaches shows it big.
 function faceFirst(sr: Series, chars: Char[], sc: { picture_prompt?: string | null; who?: string | null; action?: string | null }): string {
   const bare = lookOf(sr) === "Realistic" ? noCloseUp(sceneCast(sr.cast_list || [], seen(sc)), chars) : []; if (!bare.length) return "";
-  return `NOT YET, make no picture: ${andNames(bare)} ${bare.length > 1 ? "have" : "has"} no clear close-up saved, so the face would change from scene to scene. Tell her in one or two short lines: open this episode's pictures in Dream Cast Studio, tap ${andNames(bare)}'s face on the sheet and say yes to it (it's free). Then save the cast page again, add it to this chat and say **next**.`;
+  return `NOT YET, make no picture: ${andNames(bare)} ${bare.length > 1 ? "have" : "has"} no clear close-up saved, so the face would change from scene to scene. Tell her in one or two short lines: open this episode's pictures in Dream Cast Studio, tap ${andNames(bare)}'s face on the sheet and say yes to it. Then save the cast page again, add it to this chat and say **next**.`;
 }
 function sceneFaces(sr: Series, chars: Char[], sc: { picture_prompt?: string | null; who?: string | null; action?: string | null }): string {
   const lookFor = (c: { name: string; look?: string; about?: string }) => chars.find((x) => x.name.toLowerCase() === c.name.toLowerCase())?.lock || c.look || c.about || "", cast = sr.cast_list || [];
