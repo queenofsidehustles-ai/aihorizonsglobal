@@ -74,6 +74,8 @@ Not done: places and pictures from the new ChatGPT script, filming short back-an
 - Scenes 1, 3, 4 and 8 still need HD pictures. Credits for pictures: 57 (179 to 122).
 - Filmed scenes 5 and 6 together on Veo, clean cut: both ready in 80 seconds, 46 credits (122 to 76). Transcript word for word: "It's already done. You can't change anything." and "That's not my signature! You forged it!" The trim keeps 0.6 to 3.67s and 0.3 to 3.25s. Faces and clothes hold.
 - Scene 5: Veo dissolved to another shot from about 3.3s, so the last third of a second the trim keeps shows it. Not fixed yet. The film words should ask for one unbroken shot. Efua's knit is cream in 5 and a beige cardigan in 6 (one picture from ChatGPT, one from the studio).
+- The owner caught drift in scene 5's first clip: Efua's back was to us, she turned, and Veo invented her face. Redone with Malik alone: picture made in a fresh ChatGPT chat with a cast page of only him and the rooms (no credits, needed one extra "create it now"), filmed again as one unbroken shot (23 credits, 76 to 53). Same face, clothes and room, no fade, every word right. He looks a little older after about 6s, which the trim cuts (keeps 0.7 to 4.6s).
+- To build next, for every drama: a talking scene shows only the speaker; the film words ask for one unbroken shot; HD is the default; short episodes 6 to 8 scenes; "Filming in progress 2 of 8" becomes "2 of 8 scenes filmed"; filming a finished scene again should not ask about the kie.ai log.
 - Smooth cuts, not fixed: scene 6 to 7 has the same speaker and shot name, so the page would glide into a picture where Ann suddenly appears. Turned off by hand for this test.
 
 ## Still open
