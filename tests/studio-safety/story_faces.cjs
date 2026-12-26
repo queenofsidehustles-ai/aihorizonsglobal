@@ -3,13 +3,28 @@
 const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path"),{stripTypeScriptTypes}=require("node:module");
 const root=path.join(__dirname,"../../supabase-functions/"),read=f=>fs.readFileSync(root+f,"utf8");
 (async()=>{
-  const {compared,readFaces,noCloseUp,names,faceIn,contradicts}=await import("data:text/javascript;base64,"+Buffer.from(stripTypeScriptTypes(read("_shared/faces.ts"),{mode:"strip"})).toString("base64"));
-  let n=0; const side=(age,gray,weight)=>({age,gray,weight}), V=(l,r,score,why="Broader jaw on RIGHT.")=>compared("```json "+JSON.stringify({left:l,right:r,same_person:score,why})+"```","Malik"), is=(what,v,want,re)=>{ assert.equal(v.match,want,what+": "+JSON.stringify(v)); if(re) assert.match(v.text,re,what); if(want==="yes") assert.equal(v.text,""); n++; };
-  // What the live tries really answered (Dec 26): true matches first, then the wrong Maliks, both rounds.
-  is("same man, turned",V(side(35,"none","medium"),side(35,"none","medium"),88),"yes"); is("same man again",V(side(35,"none","medium"),side(35,"none","medium"),82),"yes"); is("Ann turned",V(side(25,"none","slim"),side(25,"none","slim"),94),"yes"); is("Ann in scene 7",V(side(25,"none","medium"),side(25,"none","medium"),68),"yes");
-  for(const [k,q] of Object.entries({1:[72,65],2:[68,35],5:[25,78]})) for(const z of q) is("wrong Malik, scene "+k,V(side(38,"a little","slim"),side(43,"none","medium or heavy or muscular"),z),"no",/heavier or wider and the gray hair is gone/);
-  is("scene 4",V(side(40,"a little","slim"),side(40,"none","slim"),35),"no",/gray hair is gone/); is("a low score alone only asks",V(side(40,"none","medium"),side(40,"none","medium"),30),"ask",/^Look closely at Malik: Broader jaw here\.$/); is("one sign alone only asks",V(side(40,"a little","slim"),side(40,"none","slim"),84),"ask");
-  is("much younger",V(side(45,"none","slim"),side(33,"none","slim"),60),"no",/looks younger/); is("a little against a lot of gray is fine",V(side(40,"a little","slim"),side(40,"a lot","slim"),80),"yes"); is("half an answer says nothing",compared('{"left":{}}',"Malik"),"unseen"); is("no answer says nothing",compared("sorry","Malik"),"unseen");
+  const {compared,readFaces,noCloseUp,names,faceIn,contradicts,angleBoard,reviewCurrent,worstMatch}=await import("data:text/javascript;base64,"+Buffer.from(stripTypeScriptTypes(read("_shared/faces.ts"),{mode:"strip"})).toString("base64"));
+  let n=0;
+  const base={age:42,gray:"a little",gray_location:"temples only",hair_length:"close cropped",hair_texture:"tight coils",face:"lean",weight:"slim"};
+  const V=(l,r,score=90)=>compared(JSON.stringify({left:l,right:r,same_person:score}),"Malik");
+  const is=(what,v,want,re)=>{assert.equal(v.match,want,what+": "+JSON.stringify(v));if(re)assert.match(v.text,re,what);n++;};
+  // Synthetic structured responses, not evaluations by the picture model.
+  is("match",V(base,base),"yes");
+  is("same face but longer hair",V(base,{...base,hair_length:"short"}),"no",/hair length/);
+  is("same face but changed texture",V(base,{...base,hair_texture:"tight curls"}),"no",/hair texture/);
+  is("little vs much gray",V(base,{...base,gray:"a lot"}),"no",/amount of gray/);
+  is("temples vs sides",V(base,{...base,gray_location:"sides"}),"no",/different area/);
+  is("older",V(base,{...base,age:52}),"no",/older/);
+  is("fuller face",V(base,{...base,weight:"medium"}),"no",/build changed/);
+  is("unknown hair",V(base,{...base,hair_length:"unknown"}),"ask");
+  is("missing fields",V(base,{age:42,weight:"slim"}),"ask");
+  is("low confidence",V(base,base,68),"ask");
+  is("no response",compared("sorry","Malik"),"unseen");
+  is("incomplete response",compared('{"left":{}}',"Malik"),"unseen");
+  assert.equal(worstMatch("no","yes"),"no");assert.equal(worstMatch("yes","unseen"),"unseen");
+  const refPath="u/closeup/a", board=refPath+"-angles-123";assert.equal(angleBoard({face_path:refPath,pack:{facehold_board:board}}),board);assert.equal(angleBoard({face_path:refPath+"2",pack:{facehold_board:board}}),null);
+  assert(reviewCurrent("pic","v1",{path:"pic",version:"v1",approved:true}));assert(!reviewCurrent("pic","v2",{path:"pic",version:"v1",approved:true}));assert(!reviewCurrent("pic2","v1",{path:"pic",version:"v1",approved:true}));assert(!reviewCurrent("pic","v1",null));
+  assert.deepEqual(readFaces('{"faces":[{"name":"Malik","view":"side","facing":"right","box":[10,20,200,300]}]}',["Malik"]),[{name:"Malik",view:"side",facing:"right",box:[10,20,200,300]}]);
   assert.deepEqual(readFaces('{"faces":[{"name":"malik","view":"Front","box":[10,20,200,300]},{"name":"Zed","view":"front","box":[1,1,99,99]},{"name":"Malik","view":"front","box":[5,5,6,6]},{"name":"Malik","box":[1,2]}]}',["Malik"]),[{name:"Malik",view:"front",box:[10,20,200,300]}]); assert.equal(readFaces("no",["Malik"]),null);
   const chars=[{name:"Malik Grant",face_path:null},{name:"June",face_path:"u/closeup/f"},{name:"Ruth",face_path:"u/tryon/r"}];
   assert.deepEqual(noCloseUp([{name:"malik grant "},{name:"June"},{name:"The mover"},{name:"Ruth"}],chars),["malik grant ","Ruth"]); assert.equal(names(["A","B","C"]),"A, B and C");
@@ -22,11 +37,21 @@ const root=path.join(__dirname,"../../supabase-functions/"),read=f=>fs.readFileS
   assert.deepEqual(readFaces('{"faces":[{"name":"Ann","view":"turned","box":[600,300,700,400]},{"name":"June","view":"turned","box":[602,301,699,402]},{"name":"Malik","view":"side","box":[300,200,400,300]},{"name":"Malik","view":"side","box":[10,20,100,100]}]}',["Ann","June","Malik"],true).map(f=>f.name),["Ann","Malik"],"one head is one person");
   assert.equal(faceIn('{"face":"yes","people":1,"box":[250,150,750,800]}'),true); assert.equal(faceIn('{"face":"no","people":0,"box":[],"why":"shoes"}'),false); assert.equal(faceIn('{"face":"yes","people":1,"box":[450,100,550,200]}'),false,"a tiny face is not a close-up"); assert.equal(faceIn('{"face":"yes","people":2,"box":[250,150,750,800]}'),false); assert.equal(faceIn("sorry"),null);
   { const st=read("studio-story/index.ts"), mk=st.slice(st.indexOf('if (a.action === "face_make") {')); assert(mk.indexOf("await notFace(a.crop")>0&&mk.indexOf("await notFace(a.crop")<mk.indexOf("await launch("),"the cut-out is looked at before it is paid for"); assert(st.indexOf("need_hd: true")>0&&st.indexOf("need_hd: true")<st.indexOf('launch(key, uid, "picture"')); assert(/saved\?\.face_path && !face\) return out/.test(st),"never drawn without the real face"); }
-  { const st=read("studio-story/index.ts"), c=st.slice(st.indexOf('if (a.action === "faces_compare") {'),st.indexOf("// ---- One real face per character. Nothing")); assert(/match !== "unseen" \? g : await once\(q\)/.test(c),"an unreadable answer is asked again"); assert(/!q\.ok \|\| q\.match === "unseen"/.test(c)&&/problems, unseen, at/.test(c),"and never counts as a pass"); }
+  { const st=read("studio-story/index.ts"), c=st.slice(st.indexOf('if (a.action === "faces_compare") {'),st.indexOf("// ---- One real face per character. Nothing")); assert(/match !== "unseen" \? g : await once\(q\)/.test(c),"an unreadable answer is asked again"); assert(/!unseen.length/.test(c)&&/people.every\(q=>q.match==="yes"\)/.test(c),"and never counts as a pass"); }
   // Wired in: the studio and ChatGPT both wait, and her yes is the only way in.
   const st=read("studio-story/index.ts"),dc=read("dreamcast/index.ts");
   assert(st.indexOf("need_face: bare")<st.indexOf('launch(key, uid, "picture"')&&st.indexOf("need_face: bare")>0); assert.equal((dc.match(/faceFirst\(sr, chars, /g)||[]).length,2);
   const make=st.slice(st.indexOf('if (a.action === "face_make") {'),st.indexOf('const c = await settle(key, uid, "pack", spot, a, { character_id: cid }, { bucket')); assert(!/update\(\{ face_path/.test(make),"making one never sets the face"); assert(/link: \(\) => Promise\.resolve/.test(st));
   assert(/One unbroken shot/.test(st)&&/they never turn to show their face/.test(st));
+  const film=st.slice(st.indexOf('if (a.action === "film")'),st.indexOf('if (a.action === "film_check")'));assert(film.indexOf("await going")<film.indexOf("reviewCurrent")&&film.indexOf("reviewCurrent")<film.indexOf("await launch"));assert(film.includes("!realFaces && a.link"));assert(st.includes("picture_check: null"));const page=fs.readFileSync(path.join(__dirname,"../../hq/index.html"),"utf8");assert(page.includes("for(let i=0;i<frames.length;i++)"));assert(page.includes("face_review:reviews[s.n]"));assert(page.includes("asset_version:asset.updated_at"));
+  // Execute the actual angle selection with fake canvases (no model or network).
+  const vm=require("node:vm"), a=page.indexOf("const fcSee="), b=page.indexOf("async function fcPair",a), calls=[];
+  const ctx={clearFace:c=>!!c.face_path,shootUrl:async p=>p,srImg:async p=>({naturalWidth:300,naturalHeight:100,path:p}),fcCut:im=>im,document:{createElement:()=>({getContext:()=>({drawImage:(...args)=>calls.push(args)})})}};
+  vm.createContext(ctx);vm.runInContext(page.slice(a,b)+";globalThis.ref=fcRef;globalThis.see=fcSee;",ctx);
+  assert(ctx.see({view:"side"}));assert(!ctx.see({view:"back"}));
+  const c={face_path:refPath,pack:{facehold_board:board}};assert((await ctx.ref(c,{view:"side",facing:"right"})).exact);assert.equal(calls.at(-1)[1],100);
+  assert((await ctx.ref(c,{view:"side",facing:"left"})).exact);assert.equal(calls.at(-1)[1],200);
+  assert((await ctx.ref(c,{view:"turned",facing:"right"})).exact);assert.equal(calls.at(-1)[1],0);
+  assert(!(await ctx.ref(c,{view:"turned",facing:"left"})).exact);assert(!(await ctx.ref({face_path:refPath+"new",pack:c.pack},{view:"side",facing:"left"})).exact);
   console.log("story_faces: "+n+" face verdicts and the wiring passed");
 })().catch(e=>{console.error(e);process.exitCode=1});
