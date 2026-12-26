@@ -6,7 +6,7 @@ import { askKie, cleanKey, WHY } from "../_shared/kie_ai.ts";
 import { balance as creditBalance, hold as creditHold, release as creditRelease, settings as creditSettings, settle as creditSettle } from "../_shared/wallet.ts";
 import { isKid, isKidsShow, kidLook, KIDS_WHY, KIDS_WRITER, kidsOpen, kidUnsafe } from "../_shared/kids.ts";
 import { COMEDY_CHECK, COMEDY_EDITOR, COMEDY_EPISODES, COMEDY_SCENES, HOOK_COMEDY, isFunny, editForm, gripForm, storyReviewForm, storyReviewPassed, sceneReviewForm, sceneReviewPassed, sceneReviewIssues, storySceneCount, storyClarity, HOOK_CHECK, HOOK_DOCU, HOOK_EDITOR, HOOK_EPISODES, HOOK_FLOW, HOOK_KIDS, HOOK_LEAN, HOOK_SCENES, HOOK_STORY, HOOK_TOLD, HOOK_TOLD_SCENES, STORY_MAX, toldEpisodes, toldInFull } from "../_shared/hooks.ts";
-import { fitLine, missingStars, PROOF, PROOF_FORM, proofIssues, readTies, stiffIssue, STRANGER, STRANGER_FORM, strangerIssues, strangerView, type Scene } from "../_shared/ties.ts";
+import { fitLine, missingStars, PLAN_READER, planView, PROOF, PROOF_FORM, proofIssues, readTies, stiffIssue, STRANGER, STRANGER_FORM, strangerIssues, strangerView, type Scene } from "../_shared/ties.ts";
 import { DOCU_BOARD, DOCU_FACTS_MAX, DOCU_WRITER, docuForm, docuSeriesRules, isDocu } from "../_shared/docu.ts";
 import { decode as decodePng } from "npm:fast-png@6.2.0";
 import jpeg from "npm:jpeg-js@0.4.4";
@@ -1594,7 +1594,7 @@ async function boardOne(uid: string, sid: string, epn: number, key: unknown, cha
   if (brief === KIDS_WHY.closed) return { error: brief };
   if (!brief.startsWith("Storyboard for")) return { error: brief.split(".")[0] + "." };
   const spec = TOOLS.find((t) => t.name === "save_storyboard")!;
-  const { data: show } = await db.from("story_series").select("choices,film_tool,cast_list").eq("id", sid).eq("user_id", uid).maybeSingle();
+  const { data: show } = await db.from("story_series").select("choices,film_tool,cast_list,story,episodes").eq("id", sid).eq("user_id", uid).maybeSingle();
   const kids = isKidsShow(show?.choices), docu = !kids && isDocu(show?.choices);
   const filmTool = show?.film_tool || "";
   const job = pay ? await payHold(pay, `Storyboard episode ${epn}`) : null;
@@ -1617,13 +1617,19 @@ async function boardOne(uid: string, sid: string, epn: number, key: unknown, cha
       const miss = strangerIssues(truth, s.args, v.label, cast); console.log("a stranger watched", Object.keys(v.label).length, "people,", miss.length, "missed"); return miss;
     };
     const stiffIn = (x: unknown) => stiffIssue((Array.isArray((x as Record<string, unknown>)?.scenes) ? (x as { scenes: Scene[] }).scenes : []).map((q) => q?.line));
-    let lost = await watch(r.args); const stiff = stiffIn(r.args), room = (long ? 365000 : 138000) - (Date.now() - began);
+    const scenesOf = (x: unknown) => (Array.isArray((x as Record<string, unknown>)?.scenes) ? (x as { scenes: Scene[] }).scenes : []);
+    const offPlan = async (x: unknown): Promise<string[]> => { // the ending kept for the end, the reason heard, nothing spent from later episodes
+      const p = await askKie(key, { prompt: `${PLAN_READER}\n\n${planView(show?.story, show?.episodes, epn, scenesOf(x))}\n\nGive your answer with the tool.`, tool: { name: "off_the_plan", description: "Where the scenes don't follow the plan", parameters: { type: "object", additionalProperties: false, required: ["mistakes"], properties: { mistakes: PROOF_FORM.properties.mistakes } } }, ms: 60000, effort: "medium" });
+      if (r.ok && p.ok && p.credits != null) r.credits = (r.credits ?? 0) + p.credits;
+      const out = p.ok ? proofIssues(p.args) : []; console.log("plan reader", p.ok ? out.length + " found" : "gave no answer"); return out;
+    };
+    let [lost, off] = await Promise.all([watch(r.args), offPlan(r.args)]); const stiff = stiffIn(r.args), room = (long ? 365000 : 138000) - (Date.now() - began);
     if (lost?.length) console.log("a stranger was lost", lost.length, room > 60000 ? "writing it again" : "no time to write it again");
     if (stiff.length) console.log("lines sound stiff");
-    const redo = [...(lost || []), ...stiff];
+    const redo = [...(lost || []), ...off, ...stiff];
     if (redo.length && room > 60000) {
       const again = await write(`\n\nYOUR LAST VERSION: ${JSON.stringify((r.args as Record<string, unknown>).scenes).slice(0, 14000)}\nA first viewer watched it. Keep the events, places, clothes and the good lines. Change only what fixes this (the spoken words in the story plan may be reworded too):\n- ${redo.join("\n- ")}`, room - 40000, room - 40000);
-      if (again.ok && sceneReviewPassed(again.args, storySceneCount(show?.choices?.len))) { r.credits = (r.credits ?? 0) + (again.credits ?? 0); const seen = await watch(again.args); if ((seen?.length || 0) <= (lost?.length || 0)) { r.args = again.args; lost = seen; } if (lost?.length) console.log("a stranger is still lost", lost.length); }
+      if (again.ok && sceneReviewPassed(again.args, storySceneCount(show?.choices?.len))) { r.credits = (r.credits ?? 0) + (again.credits ?? 0); const [seen, off2] = await Promise.all([watch(again.args), offPlan(again.args)]); if ((seen?.length || 0) + off2.length <= (lost?.length || 0) + off.length) { r.args = again.args; lost = seen; off = off2; } if (lost?.length) console.log("a stranger is still lost", lost.length); }
     }
     if (lost?.length) { if (job?.id) await creditRelease(db, job.id, "storyboard quality check failed"); return { error: "Somebody new wouldn’t be able to tell who is who in these scenes, so nothing was saved and your credits came back. Tap to try again." }; }
   }

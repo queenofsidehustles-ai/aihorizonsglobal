@@ -21,6 +21,7 @@ const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("n
   assert.equal(t.stiffIssue(["I'm your wife, Malik, and you sold our house.","I\u2019m your husband. I lost my job.","I'm your daughter. Daddy called me."]).length,1); assert.equal(t.stiffIssue(["I'm your wife, Malik.","Mama, Daddy called me last night.","I'm your ride. Get in."]).length,0);
   assert.equal(h.storyClarity({episodes:[{hook:"\"I'm your wife, Malik.\""},{hook:"\"I'm your wife. Why?\""}],quality_review:{ties:[{a:"EFUA",b:"Malik Grant",tie:"couple"}]}},cast).length,1);
   assert(!/sold our house|never called|he's back/.test(t.TIE_RULES),"no sample lines for the writer to copy");
+  const pv=t.planView("S",[{n:1,hook:"H1",cliffhanger:"C1"},{n:2,hook:"H2",cliffhanger:"C2"}],1,[{place:"Porch",who:"Ann",line:"Hi",action:"A"}]); assert(pv.indexOf("C1")<pv.indexOf("LATER")&&pv.indexOf("H2")>pv.indexOf("LATER")&&/Ann says: "Hi"/.test(pv)); assert(/LATER[^\n]*\nnone/.test(t.planView("S",[{n:1}],1,[])));
   // Told before it writes: who fits as whom.
   const fit=t.fitLine([{name:"EFUA",look:"A woman in her 40s.",man:false},{name:"Malik Grant",look:"A man in his early 40s",man:true},{name:"Ann",look:"Woman in her mid 20s",man:false}]);
   assert(/EFUA and Malik Grant fit as husband and wife/.test(fit)&&/Malik Grant fits as Ann's father, never as a husband/.test(fit)&&/EFUA fits as Ann's mother/.test(fit),fit); assert.equal(t.fitLine([{name:"A",look:"tall",man:true}]),"");

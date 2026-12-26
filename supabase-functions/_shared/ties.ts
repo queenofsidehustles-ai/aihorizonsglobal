@@ -110,3 +110,16 @@ Go through the people one by one, then the events in order. List each mistake on
 export const PROOF_FORM = { type: "object", additionalProperties: false, required: ["family", "mistakes"], properties: { family: { type: "string", description: "The whole family in one or two sentences, worked out from the text" },
   mistakes: { type: "array", maxItems: 6, items: { type: "object", additionalProperties: false, required: ["what", "certain"], properties: { what: { type: "string" }, certain: { type: "boolean" } } } } } };
 export const proofIssues = (said: unknown): string[] => { const m = said && typeof said === "object" ? (said as Record<string, unknown>).mistakes : null; return (Array.isArray(m) ? m : []).filter((x) => x && x.certain === true && String(x.what || "").trim()).map((x) => String(x.what).trim().slice(0, 300)); };
+
+// The same kind of reader for one episode's scenes: it knows the plan, and checks the scenes tell that episode, in order, without spending what comes later.
+export const PLAN_READER = `You compare one episode's scenes with the plan they were written from. Do not judge the style. Report only these:
+- a scene shows or tells something the plan saves for a LATER episode
+- the ending of this episode is already shown or told before the last scene, so the last scene is no surprise
+- the last scene doesn't land on the ending the plan gives
+- a viewer never sees or hears something this episode's part of the plan depends on, like WHY somebody did the thing everybody is upset about
+- somebody or something is in two places, or an action happens twice
+Say each one in one plain sentence with the scene number and what to do instead. Set certain to true only when you are sure. An empty list is a good answer.`;
+export function planView(story: unknown, episodes: unknown, ep: number, scenes: Scene[]): string {
+  const eps = (Array.isArray(episodes) ? episodes : []) as Record<string, unknown>[], tell = (e: Record<string, unknown>, i: number) => `Episode ${Number(e?.n) || i + 1}: starts with ${String(e?.hook || "")} Ends with ${String(e?.cliffhanger || "")}`, num = (e: Record<string, unknown>, i: number) => Number(e?.n) || i + 1;
+  return `THE WHOLE STORY:\n${String(story || "")}\n\nTHIS EPISODE:\n${eps.map((e, i) => num(e, i) === ep ? tell(e, i) : "").filter(Boolean).join("\n")}\n\nLATER EPISODES (nothing from here may be shown or told yet):\n${eps.map((e, i) => num(e, i) > ep ? tell(e, i) : "").filter(Boolean).join("\n") || "none"}\n\nTHE SCENES OF EPISODE ${ep}:\n${scenes.map((q, i) => `Scene ${i + 1} (${q.place || ""}). We see: ${q.action || ""} ${String(q.picture_prompt || "").slice(0, 500)}\n  ${q.who || "Nobody"} says: "${q.line || ""}"`).join("\n")}`;
+}
