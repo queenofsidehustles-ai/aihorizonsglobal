@@ -33,7 +33,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { isKid, isKidsShow, KID_FILM, KID_STYLE, KIDS_WHY, kidsOpen, kidUnsafe } from "../_shared/kids.ts";
 import { isNarrator } from "../_shared/docu.ts";
 import { closeness, dress, faceLine, NEW_CLOTHES, offCamera, pickRefs, placeMatch, spotOf, unlabel, type Pick as Refs, type Shot } from "./places.ts";
-import { clearFace, COMPARE, compared, contradicts, FACE_IN, faceIn, findAsk, names as andNames, noCloseUp, readFaces } from "../_shared/faces.ts";
+import { angleBoard, HOLD_LOOK, reviewCurrent, clearFace, COMPARE, compared, contradicts, FACE_IN, faceIn, findAsk, names as andNames, noCloseUp, readFaces } from "../_shared/faces.ts";
 import { balance as walletBalance, clipKie, hold, holdFor, holdHd, NOCREDITS, picKie, POOL_LOW, price as creditPrice, release, settings as creditSettings, settle as creditSettle, watchPool } from "../_shared/wallet.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
@@ -181,9 +181,9 @@ function kidStop(uid: string, choices: Record<string, unknown> | null, kid: bool
 const here = (v: unknown) => clip(v, 200).replace(/[\u2018\u2019\u02bc`]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/\([^)]*\)/g, " ").replace(/\s+/g, " ").trim().toLowerCase();
 const deed = (v: unknown) => clip(String(v || "").replace(/^\s*ATTACH:[^\u2014\n]*\u2014\s*/, ""), 400);
 // The earlier picture that sets the room for this scene. Making a picture and checking it must use the same one.
-async function roomPicture(uid: string, sid: string, epn: number, n: number, sc: { place?: string | null; who?: string | null; action?: string | null; picture_prompt?: string | null }, cast: CastMember[]): Promise<Refs> {
+async function roomPicture(uid: string, sid: string, epn: number, n: number, sc: { place?: string | null; who?: string | null; action?: string | null; picture_prompt?: string | null }, cast: CastMember[], emptyOnly = false): Promise<Refs> {
   const { data: prev } = await db.from("story_scenes").select("episode,n,place,who,action,picture_prompt,picture_path").eq("series_id", sid).eq("user_id", uid).lte("episode", epn).not("picture_path", "is", null).order("episode").order("n");
-  return pickRefs((prev || []) as Shot[], epn, n, { ...sc, episode: epn, n, picture_path: null }, (q) => sceneCast(cast, q).map((m) => m.name));
+  return pickRefs(((prev || []) as Shot[]).filter(q => !emptyOnly || sceneCast(cast, q).length === 0), epn, n, { ...sc, episode: epn, n, picture_path: null }, (q) => sceneCast(cast, q).map((m) => m.name));
 }
 
 // The set for a place in this series (story_sets). Null when the member hasn't built it, or before sets.sql is run.
@@ -438,6 +438,19 @@ Deno.serve(async (req) => {
   const uid = user.id;
 
   const a = await req.json().catch(() => ({})) as Record<string, unknown>;
+  // The member explicitly approves an angle board against the current close-up. No provider job.
+  if (a.action === "face_angle_use") {
+    const cid = String(a.character_id || ""), p = pictureOf(a.image);
+    if (!UUID.test(cid) || !p || a.approved !== true) return out({ error: "Choose and approve the three-angle picture first." }, 400);
+    const { data: ch } = await db.from("characters").select("id,lock,face_path,pack,updated_at").eq("id", cid).eq("user_id", uid).maybeSingle();
+    if (!ch || isKid(ch.lock) || !clearFace(ch.face_path) || a.face_path !== ch.face_path) return out({ error: "The saved face has changed. Open it again before approving angles." });
+    const to = ch.face_path + "-angles-" + crypto.randomUUID(), B = db.storage.from("scene-pictures");
+    if ((await B.upload(to, p.buf, { upsert: false, contentType: p.type })).error) return out({ error: "Couldn't save the angles. Tap again." });
+    const { data: saved, error } = await db.from("characters").update({ pack: { ...(ch.pack || {}), facehold_board: to }, updated_at: now() }).eq("id", cid).eq("user_id", uid).eq("face_path", ch.face_path).eq("updated_at", ch.updated_at).select("id").maybeSingle();
+    if (error || !saved) { await B.remove([to]); return out({ error: "The saved character changed. Open it again." }); }
+    return out({ ok: true, path: to });
+  }
+
   // Paying with Dream Cast credits: everything runs on the studio's kie.ai key and her credits pay for it (_shared/wallet.ts).
   const HOST_KIE = (Deno.env.get("HOST_KIE_KEY") ?? "").trim(), CS = await creditSettings(db);
   const credOn = !!CS?.enabled && HOST_KIE.length >= 16;
@@ -482,10 +495,13 @@ Deno.serve(async (req) => {
       // Never pay for a picture that would be drawn without somebody's real face.
       if (real && saved?.face_path && !face) return out({ error: `I couldn't open ${c.name}'s saved face just now. Nothing was made and nothing was charged. Tap again.` });
       if (face) { images.push(face); refs.push(`Picture ${images.length}: THE REAL ${c.name}, close up. This exact person: same length and width of face, same jaw, cheeks and neck, same eyes, nose and lips, same age, same gray hair or none.`); }
-      const sheet = saved?.sheet_path ? await signed("character-sheets", saved.sheet_path) : null;
+      const board = real ? angleBoard(saved) : null, bu = board ? await signed("scene-pictures", board) : null;
+      if (board && !bu) return out({ error: `Couldn't open ${c.name}'s approved angles. Nothing was charged. Tap again.` });
+      if (bu) { images.push(bu); refs.push(`Picture ${images.length}: ${c.name}'s APPROVED three-angle board: three-quarter right, right profile, left profile. One person, not three. Exact hair and age from these angles; do not copy their pose or clothing. ${HOLD_LOOK}`); }
+      const sheet = !bu && saved?.sheet_path ? await signed("character-sheets", saved.sheet_path) : null;
       if (sheet) { images.push(sheet); refs.push(`Picture ${images.length}: ${c.name}'s character sheet (ONE person from several angles).`); }
       // Expression pack: one more picture of this face, the one that fits the scene. Only with up to 2 people, so pictures stay under the limit.
-      const slot = feelOf(`${sc.picture_prompt || ""} ${sc.action || ""}`), pp = inScene.length <= 2 ? (saved?.pack?.[slot] || saved?.pack?.a_q_left) : null;
+      const slot = feelOf(`${sc.picture_prompt || ""} ${sc.action || ""}`), pp = !real && inScene.length <= 2 ? (saved?.pack?.[slot] || saved?.pack?.a_q_left) : null;
       const pu = pp ? await signed("scene-pictures", pp) : null;
       if (pu) { images.push(pu); refs.push(`Picture ${images.length}: ${c.name} again (same person), from ${c.name}'s photo set${slot.startsWith("e_") && saved?.pack?.[slot] ? `, showing this scene's feeling` : ""}.`); }
       const w = dress(c.name, [sc.picture_prompt, ...worn]); if (w) wears[c.name] = w;
@@ -510,20 +526,20 @@ Deno.serve(async (req) => {
       // What just happened here, so things stay as they were left (an opened box stays open) even when the copied picture is older.
       const last = past.filter((q) => placeMatch(q.place, sc.place)).sort((x, y) => y.n - x.n)[0];
       if (last) justBefore = deed(last.action);
-      const room = await roomPicture(uid, sid, epn, n, sc, cast);
+      const room = await roomPicture(uid, sid, epn, n, sc, cast, real && inScene.length > 0);
       // The words win over an older picture. A failed scene 1 put Malik in an olive coat, and scene 3 copied it although its own words said light tan.
       const allDressed = real && inScene.length > 0 && inScene.every((c) => wears[c.name]);
       const newDay = room.newDay; before = room.from; shared = room.shared;
-      const u = room.path ? await signed("scene-pictures", room.path) : null;
+      const u = room.path ? await signed("scene-pictures", room.path) : null; // For realistic cast scenes, only an empty room may be reused.
       if (u) { images.push(u); refs.push(`Picture ${images.length}: ${room.near ? "an earlier scene at the SAME house or building, seen from another spot. Keep the same building: wall material and color, door, steps, railings, windows, ground, plants and weather. SCENE decides where we stand" : "an earlier scene in this same place. Keep the same room or building: walls, door, steps, windows, furniture, lights and table setting"}. ${allDressed ? "Take ONLY the place from it. Do NOT copy anyone's clothes, face, hair or body from it, they may be wrong there: WHO IS WHO says what each person wears" : shared && newDay ? "It is from another day: do NOT copy anyone's clothes, face, hair or body from it" : shared ? "Also keep the clothes of the people who are in both scenes, unless SCENE names different clothes. Never copy a face, hair or body from it" : "The people in it are NOT in this scene: do not draw them or copy their faces, hair or clothes. If the person in this scene is facing them (across a counter, table or desk), show the OPPOSITE side of the room behind this person, in the same style, not the same window, street or wall"}, and do not repeat its pose, its camera angle or its passers-by. That moment is over: take a NEW photograph of the moment in SCENE, never a copy of that picture with someone added.`); } else before = "";
       // Somebody here wasn't in that picture: their clothes and bag come from the last scene that showed them.
-      const wu = room.wear && !room.wearWho.every((x) => wears[x]) ? await signed("scene-pictures", room.wear) : null;
+      const wu = !(real && inScene.length) && room.wear && !room.wearWho.every((x) => wears[x]) ? await signed("scene-pictures", room.wear) : null;
       if (wu) { images.push(wu); refs.push(`Picture ${images.length}: ONLY for what ${room.wearWho.join(" and ")} wear${room.wearWho.length > 1 ? "" : "s"} and carr${room.wearWho.length > 1 ? "y" : "ies"} today: same clothes, same colors, same shoes, same bag, unless SCENE clearly names a change. Never copy its place, pose, faces or hair.`); before += ` clothes ${room.wearFrom}`; }
     }
 
     const tail = (lk === "Realistic" ? await avoidText() : "Vertical 9:16. No text, speech bubbles, logos or watermarks.") + " Never show real brand names, logos or writing on clothes, boxes, signs or products.";
     const refLine = refs.length
-      ? `ATTACHED PICTURES, in order:\n${refs.join("\n")}\n${inScene.length ? `The close-up and the sheet are the truth for that person: copy the face shape, eyes, nose, lips, skin tone, hair length and texture, age and build exactly${lk === "Realistic" ? "" : ", drawn in the style below"}. If any written words disagree with them, follow the pictures. Do not beautify, lighten skin, slim, or change anyone's age. Sheets never set the clothes.` : "There are no main characters in this scene."}\n\n`
+      ? `ATTACHED PICTURES, in order:\n${refs.join("\n")}\n${inScene.length ? `The approved close-up and approved angles (or sheet if there are no approved angles) are the truth for that person: copy the face shape, eyes, nose, lips, skin tone, hair length and texture, age and build exactly${lk === "Realistic" ? "" : ", drawn in the style below"}. If any written words disagree with them, follow the pictures. Do not beautify, lighten skin, slim, or change anyone's age. ${HOLD_LOOK} Sheets never set the clothes.` : "There are no main characters in this scene."}\n\n`
       : "";
     const who = looks.length ? `Who is in it:\n${looks.join("\n")}\n\n${CLOTHES}\n\nExactly ${inScene.length === 1 ? "one main character" : `${inScene.length} main characters`} in the frame, each shown only once, in the pose SCENE gives them (an attached picture may show them in an older pose: do not draw that one too). Add other people only if SCENE mentions them, in the background, and never looking like the people above. Someone the people above are only facing, talking to or handing something to is OFF CAMERA: no shoulder, arm, hand or back of a head at the edge of the frame, unless SCENE asks to see that person or for an over-the-shoulder shot. Show the moment as it happens, not a posed photo: people look at the camera only if SCENE says so.` : "Show only what SCENE describes.";
     // The action and the spoken line carry details the picture words often leave out (the fork he taps with, why they're clapping).
@@ -547,10 +563,10 @@ Deno.serve(async (req) => {
     const { data: sc, error: se } = await db.from("story_scenes").select("id,picture_path").eq("series_id", sid).eq("user_id", uid).eq("episode", epn).eq("n", n).maybeSingle();
     if (se) return out({ status: "working", note: "We couldn't check just now. Trying again." });
     if (!sc) return out({ error: "That scene isn't saved anymore." }, 404);
-    const path = `${uid}/${sid}/e${epn}-s${n}`;
+    const path = (job: string) => `${uid}/${sid}/e${epn}-s${n}-${job}`;
     return out(await settle(key, uid, "picture", `${sid}:e${epn}:s${n}`, a, { series_id: sid, episode: epn, scene: n }, {
-      bucket: "scene-pictures", path: () => path, url: () => signed("scene-pictures", path),
-      link: (p) => db.from("story_scenes").update({ picture_path: p, updated_at: now() }).eq("id", sc.id).eq("user_id", uid),
+      bucket: "scene-pictures", path, url: async () => { const { data } = await db.from("story_scenes").select("picture_path").eq("id", sc.id).eq("user_id", uid).maybeSingle(); return data?.picture_path ? await signed("scene-pictures", data.picture_path) : null; },
+      link: (p) => db.from("story_scenes").update({ picture_path: p, picture_check: null, updated_at: now() }).eq("id", sc.id).eq("user_id", uid),
     }));
   }
 
@@ -634,8 +650,8 @@ Reply with ONLY this JSON: {"people":[{"name":"","picture":"","sheet":"","match"
     const sid = String(a.series_id || ""), epn = parseInt(String(a.episode), 10) || 0, n = parseInt(String(a.scene), 10) || 0;
     if (!UUID.test(sid) || !epn || !n) return out({ error: "Pick a scene first." }, 400);
     const one = (cols: string) => db.from("story_scenes").select(cols).eq("series_id", sid).eq("user_id", uid).eq("episode", epn).eq("n", n).maybeSingle();
-    let got: any = await one("id,place,who,line,action,picture_prompt,film_prompt,picture_path,film_fix");
-    if (got.error) got = await one("id,place,who,line,action,picture_prompt,film_prompt,picture_path"); // before sets.sql is run
+    let got: any = await one("id,place,who,line,action,picture_prompt,film_prompt,picture_path,film_fix,updated_at");
+    if (got.error) got = await one("id,place,who,line,action,picture_prompt,film_prompt,picture_path,updated_at"); // before sets.sql is run
     const sc: any = got.data;
     if (!sc) return out({ error: "That scene isn't saved yet. Refresh and try again." }, 404);
     if (!sc.picture_path) return out({ error: `Scene ${n} needs its picture first.` });
@@ -645,6 +661,10 @@ Reply with ONLY this JSON: {"people":[{"name":"","picture":"","sheet":"","match"
     if (cv.error) cv = await db.from("characters").select("name,lock").eq("user_id", uid); // before the voice column
     const chars = (cv.data || null) as { name: string; lock: string; voice?: { direction?: string } | null }[] | null;
     const choices = (sr?.choices || null) as Record<string, unknown> | null, kids = isKidsShow(choices) || kidIn(sceneCast((sr?.cast_list || []) as CastMember[], sc), chars);
+    const realFaces = lookOf(choices) === "Realistic" && !kids && sceneCast((sr?.cast_list || []) as CastMember[], sc).length > 0;
+    // Every new realistic clip needs her explicit review of the exact current picture, even if the model passed it.
+    // Existing jobs returned by going() above stay recoverable.
+    if (realFaces && !reviewCurrent(sc.picture_path, sc.updated_at, a.face_review)) return out({ error: "Look at this scene's current picture and confirm the faces before filming. Nothing was charged.", need_face_review: true });
     const stop = kidStop(uid, choices, kids, [sc.action, sc.line, sc.film_prompt]);
     if (stop) return out({ error: stop });
     const u = await signed("scene-pictures", sc.picture_path); if (!u) return out({ error: "Couldn't reach the scene picture. Tap again." });
@@ -659,7 +679,7 @@ Reply with ONLY this JSON: {"people":[{"name":"","picture":"","sheet":"","match"
     const fixes = (Array.isArray(sc.film_fix) ? sc.film_fix : []).map((k: string) => FIXES[k]).filter(Boolean).filter((t: string) => sound || t !== FIXES.words).join(" ");
     // Smooth cuts: when the next scene is in the same place and has its picture, this clip ends right on it.
     let last: string | null = null;
-    if (a.link !== false && sc.place) {
+    if (!realFaces && a.link !== false && sc.place) {
       const { data: nx } = await db.from("story_scenes").select("place,who,action,picture_prompt,picture_path").eq("series_id", sid).eq("user_id", uid).eq("episode", epn).eq("n", n + 1).maybeSingle();
       // Only with the same people in both: gliding into a scene with somebody else in it turns one person into another.
       const list = (sr?.cast_list || []) as CastMember[], who = (q: any) => sceneCast(list, q).map((m) => m.name).sort().join("|");
@@ -671,13 +691,17 @@ Reply with ONLY this JSON: {"people":[{"name":"","picture":"","sheet":"","match"
     // Dec 26: a woman with her back to us turned around, and the video maker gave her a new face. It can only copy a face the picture shows.
     const hold1 = sound && !kids ? "One unbroken shot, no cuts to another angle. A face we see at the start stays in view and stays that same face. Anyone whose back or side is to us at the start stays turned that way until the end: they never turn to show their face. " : "";
     const what = clip(sc.film_prompt || sc.action, sound ? 1200 : Math.max(120, 300 - fixes.length));
-    const keep = "Keep everyone exactly as in the picture: same faces, skin tone, hair, bodies and outfits. Same place and light. No extra people. Each hand has five fingers. Nothing warps. No text or captions on screen.";
+    const keep = `${realFaces ? HOLD_LOOK + " Keep the starting head angle; do not reveal an unseen side or turn the head. " : ""}Keep everyone exactly as in the picture: same faces, skin tone, hair, bodies and outfits. Same place and light. No extra people. Each hand has five fingers. Nothing warps. No text or captions on screen.`;
     const prompt = sound
       ? `${kids ? `${KID_FILM} ` : ""}${fixes ? `${fixes} ` : ""}Vertical 9:16 video starting from this exact picture. ${what}${speaks ? (isNarrator(sc.who) ? ` An off-screen narrator says, as a calm voice-over: "${clip(sc.line, 300).replace(/"/g, "'")}" No one on screen speaks or moves their lips.` : ` ${clip(sc.who, 60)} says: "${clip(sc.line, 300).replace(/"/g, "'")}" ${vw ? `Voice: ${vw}` : `in a ${kids ? "cheerful cartoon" : "natural"} voice.`} Lips in sync. Only ${clip(sc.who, 60)} speaks; everyone else keeps their lips still.`) : " No one speaks."} ${faces ? `THE PEOPLE (nobody gets older, younger, grayer or grows a beard when the camera moves closer): ${faces} ` : ""}${hold1}${ending} ${keep} Natural room sound, no music.`
-      : `${kids ? `${KID_FILM} ` : ""}${fixes ? `${fixes} ` : ""}${what} ${fixes.includes("tripod") ? "" : "Slow gentle camera movement. "}${ending} ${keep} No one talks.`.slice(0, 640);
+      : `${realFaces ? HOLD_LOOK + " Keep the starting head angle. " : ""}${kids ? `${KID_FILM} ` : ""}${fixes ? `${fixes} ` : ""}${what} ${fixes.includes("tripod") ? "" : "Slow gentle camera movement. "}${ending} ${keep} No one talks.`.slice(0, 640);
     const input = engine === "veo"
       ? { prompt, image_urls: last ? [u, last] : [u], aspect_ratio: "9:16", generation_type: "FIRST_AND_LAST_FRAMES_2_VIDEO", enable_translation: false }
       : { prompt, first_frame_url: u, ...(last ? { last_frame_url: last } : {}), aspect_ratio: "9:16", resolution: "720p", duration: secs, generate_audio: sound };
+    if (realFaces) {
+      const { data: latest } = await one("picture_path,updated_at");
+      if (!reviewCurrent(latest?.picture_path, latest?.updated_at, a.face_review)) return out({ error: "This scene changed while you were preparing to film. Review the new picture first. Nothing was charged.", need_face_review: true });
+    }
     console.log("film", epn, n, engine, fixes ? "fixes" : "", last ? "smooth cut" : "");
     return out(await launch(key, uid, "film", spot, { series_id: sid, episode: epn, scene: n, engine }, { model: engine === "veo" ? MOVE_VEO : MOVE_LITE, input }, a.job_id, PAY));
   }
@@ -700,37 +724,46 @@ Reply with ONLY this JSON: {"people":[{"name":"","picture":"","sheet":"","match"
   // ---- faces_find: where is each person's face? The page cuts the faces out, so the next look is at faces only. ----
   if (a.action === "faces_find") {
     const p = pictureOf(a.image), who = (Array.isArray(a.people) ? a.people : []).map((x) => clip(x, 80)).filter(Boolean).slice(0, 3); if (!p || !who.length) return out({ error: "Nothing to look at." }, 400);
-    const { data: chars } = await db.from("characters").select("id,name,lock,sheet_path,face_path").eq("user_id", uid) as { data: Char[] | null };
+    let cq: any = await db.from("characters").select("id,name,lock,sheet_path,face_path,pack").eq("user_id", uid);
+    if(cq.error) cq = await db.from("characters").select("id,name,lock,sheet_path,face_path").eq("user_id", uid);
+    const chars = cq.data as (Char & {pack?: Record<string,string>})[] | null;
     // "one": a finished scene picture, not a sheet or a strip of frames. Then the saved close-ups go along, so it goes by the face and not by the jacket.
     const one = a.one === true, parts: Part[] = [{ text: "THE PICTURE to search:" }, { url: String(a.image) }], of = (n: string) => (chars || []).find((x) => x.name.toLowerCase() === n.toLowerCase());
-    if (one || a.of === "clip") for (const n of who) { const c = of(n), u = clearFace(c?.face_path) ? await signed("scene-pictures", c!.face_path!) : null; if (u) parts.push({ text: `CLOSE-UP of ${n}, only to know who is who:` }, { url: u }); }
+    if (one || a.of === "clip") for (const n of who) { const c = of(n), u = clearFace(c?.face_path) ? await signed("scene-pictures", c!.face_path!) : null; if (u) parts.push({ text: `CLOSE-UP of ${n}, only to know who is who:` }, { url: u }); const board=angleBoard(c), b=board?await signed("scene-pictures",board):null; if(b) parts.push({text:`Approved angles of ${n}, same person:`},{url:b}); }
     const got = await lookAt(key, [...parts, { text: findAsk(who.map((n) => ({ name: n, look: clip(of(n)?.lock, 400) })), one, parts.length > 2) }]);
     const faces = "said" in got ? readFaces(got.said, who, one) : null; if (!faces || !("said" in got)) return out({ error: "The face check isn't answering right now." });
     return out({ ok: true, faces, credits: got.credits });
   }
   // ---- faces_compare: two faces, same size, side by side. LEFT is always the real one. One look per person. ----
   if (a.action === "faces_compare") {
-    const pairs = (Array.isArray(a.pairs) ? a.pairs : []).slice(0, 3) as { name?: string; image?: string }[], list = pairs.filter((q) => clip(q.name, 80) && pictureOf(q.image)); if (!list.length) return out({ error: "Nothing to compare." }, 400);
-    // A bad verdict gets a second look before she sees it: false alarms went away the second time (30, then 82), every real drift was caught both times (Dec 26).
+    const pairs = (Array.isArray(a.pairs) ? a.pairs : []).slice(0, 9) as { name?: string; image?: string; angle_match?: boolean }[];
+    const list = pairs.filter(q => clip(q.name, 80) && pictureOf(q.image));
+    const sid = String(a.series_id || ""), epn = parseInt(String(a.episode), 10) || 0, n = parseInt(String(a.scene), 10) || 0;
+    const isClip = a.of === "clip", col = isClip ? "clip_path" : "picture_path";
+    const sc = UUID.test(sid) && epn && n ? (await db.from("story_scenes").select("id,clip_path,picture_path,picture_check,updated_at").eq("series_id", sid).eq("user_id", uid).eq("episode", epn).eq("n", n).maybeSingle()).data : null;
+    if (sid && (!sc || !sc[col] || sc[col] !== a.asset_path || sc.updated_at !== a.asset_version)) return out({ error: "The scene changed. Check the new version.", stale: true });
     const once = (q: { image?: string }) => lookAt(key, [{ url: String(q.image) }, { text: COMPARE }], "medium");
-    // No answer, or one we can't read, is asked again. Still nothing: we say we couldn't check. It is never a pass (Efua's changed face got through that way).
-    const look = async (q: { image?: string }) => { const g = await once(q); return "said" in g && compared(g.said, "x").match !== "unseen" ? g : await once(q); };
-    const said = await Promise.all(list.map(async (q) => { const g = await look(q); if (!("said" in g)) return g; const v = compared(g.said, clip(q.name, 80)); if (v.match !== "no" && v.match !== "ask") return g;
-      const h = await look(q); if (!("said" in h)) return g; const w = compared(h.said, clip(q.name, 80)), kind = w.match === "yes" || (w.match === "ask" && v.match === "no") ? h : g; return { ...kind, credits: (g.credits || 0) + (h.credits || 0) }; }));
-    const people = said.map((g, i) => ({ name: clip(list[i].name, 80), ...("said" in g ? { ok: true, ...compared(g.said, clip(list[i].name, 80)), credits: g.credits } : { ok: false, match: "unseen", text: "" }) }));
-    const blind = [...new Set(people.filter((q) => !q.ok || q.match === "unseen").map((q) => q.name))].filter((n) => !people.some((q) => q.name === n && q.ok && q.match !== "unseen")), unseen = [...new Set([...(Array.isArray(a.unseen) ? a.unseen : []).map((x) => clip(x, 80)), ...blind])].slice(0, 3);
-    const problems = people.filter((q) => q.match === "no" || q.match === "ask").filter((q, i, l) => l.findIndex((z) => z.name === q.name) === i).map((q) => ({ kind: "face", text: q.text }));
-    // Kept with what the rest of the check said. A picture or clip that changed while we were looking is left alone.
-    const sid = String(a.series_id || ""), epn = parseInt(String(a.episode), 10) || 0, n = parseInt(String(a.scene), 10) || 0; let check: Record<string, unknown> | null = null;
-    if (UUID.test(sid) && epn && n && people.some((q) => q.ok)) {
-      const { data: sc } = await db.from("story_scenes").select("id,clip_path,picture_check,updated_at").eq("series_id", sid).eq("user_id", uid).eq("episode", epn).eq("n", n).maybeSingle(), had = (sc?.picture_check || {}) as Record<string, any>;
-      if (sc) { check = a.of === "clip" ? { ...had, clip: { path: sc.clip_path, good: !problems.length, problems, unseen, at: now() } }
-        : { ...had, problems: [...problems, ...(had.problems || []).filter((p: { kind: string; text: string }) => p.kind !== "face" || /isn't in this picture\.$/.test(p.text) || !people.some((q) => p.text.includes(q.name)))], checked: { ...(had.checked || { room: false }), people: [...new Set(people.map((q) => q.name))].filter((n) => !blind.includes(n)), faces: true, unseen }, at: now() };
-        if (a.of !== "clip") check.good = !(check.problems as unknown[]).length;
-        const { error } = await db.from("story_scenes").update({ picture_check: check }).eq("id", sc.id).eq("user_id", uid).eq("updated_at", sc.updated_at); if (error) console.log("faces_compare: couldn't save", error.message); }
+    const said = await Promise.all(list.map(async q => {
+      const g = await once(q);
+      return "said" in g && compared(g.said, "x").match !== "unseen" ? g : await once(q);
+    }));
+    const people = said.map((g, i) => {
+      const name = clip(list[i].name, 80);
+      const v = "said" in g ? compared(g.said, name) : { name, match: "unseen", text: "" };
+      return { ...v, ok: v.match !== "unseen", ...(v.match === "yes" && list[i].angle_match !== true ? { match: "ask", text: `Look closely at ${name}: no approved reference from this angle.` } : {}) };
+    });
+    const unseen = [...new Set([...(Array.isArray(a.unseen) ? a.unseen : []).map(x => clip(x,80)), ...people.filter(q => !q.ok || q.match === "unseen").map(q => q.name)])].filter(Boolean).slice(0,3);
+    const problems = people.filter(q=>q.match==="no" || q.match==="ask").sort((a,b)=>Number(b.match==="no")-Number(a.match==="no")).filter((q,i,l)=>l.findIndex(z=>z.name===q.name)===i).map(q=>({kind:"face",text:q.text}));
+    let check: Record<string, any> | null = null;
+    if (sc) {
+      const had = (sc.picture_check || {}) as Record<string, any>, complete = people.length > 0 && !unseen.length && people.every(q=>q.match==="yes");
+      check = isClip ? { ...had, clip: { path: sc.clip_path, good: complete, problems, unseen, at: now(), samples: people } } :
+        { ...had, path: sc.picture_path, problems: [...problems, ...(had.problems || []).filter((p: { kind: string; text: string }) => p.kind !== "face" || /isn't in this picture\.$/.test(p.text))], checked: { ...(had.checked || { room:false }), people:[...new Set(people.map(q=>q.name))], faces:complete, unseen }, at:now(), samples:people };
+      if (!isClip) check.good = complete && !check.problems.length;
+      const { data: saved, error } = await db.from("story_scenes").update({ picture_check: check }).eq("id", sc.id).eq("user_id", uid).eq(col, sc[col]).eq("updated_at",sc.updated_at).select("id").maybeSingle();
+      if (error || !saved) return out({ error:"This scene changed or the check could not be saved. Check again.", stale:true });
     }
-    console.log("faces", a.of || "", epn, n, people.map((q) => `${q.match}:${(q as { points?: number }).points ?? "-"}`).join(" "));
-    return out({ ok: people.some((q) => q.ok), people, problems, unseen, check, credits: said.reduce((n, g) => n + ("said" in g ? g.credits || 0 : 0), 0) });
+    return out({ ok: true, people, problems, unseen, check, credits: said.reduce((n,g)=>n+("said" in g ? g.credits || 0 : 0),0) });
   }
 
   // ---- One real face per character. Nothing becomes the face without her yes. ----
