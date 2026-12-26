@@ -5,16 +5,17 @@ from story4 import db,scenes
 PNG='data:image/svg+xml;utf8,'
 def sheet(w,h): return "data:image/svg+xml;utf8,"+f"<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%22{w}%22 height=%22{h}%22><rect width=%22{w}%22 height=%22{h}%22 fill=%22%23ddd%22/><circle cx=%22{w//4}%22 cy=%22{h//2}%22 r=%22{h//8}%22 fill=%22%23854%22/></svg>"
 class F(W):
-    state='none'; tries=0
+    state='none'; box=None
     def rt(s,r):
         if '/functions/v1/studio-story' in r.request.url:
             b=json.loads(r.request.post_data or '{}'); a=b.get('action')
-            if a in('face_make','face_check','face_use','clip_check'):
+            if a in('face_make','face_check','face_use','faces_find','faces_compare'):
                 s.calls.append(('studio-story',b))
                 if a=='face_make': s.state='done'; return r.fulfill(json=dict(ok=True,job_id=b.get('job_id'),task_id='t'))
                 if a=='face_check': return r.fulfill(json=dict(status=s.state,url=sheet(400,400) if s.state=='done' else None))
                 if a=='face_use': s.state='none'; return r.fulfill(json=dict(ok=True,face_path='u1/closeup/c1-9'))
-                return r.fulfill(json=dict(ok=True,good=False,problems=[dict(kind='face',text="Kofi's face is wider.")]))
+                if a=='faces_find': return r.fulfill(json=dict(ok=True,faces=[dict(name=n,view='front',box=s.box) for n in b['people']] if s.box else []))
+                pr=[dict(kind='face',text="Kofi Mensah doesn't look like the real one: the gray hair is gone.")]; return r.fulfill(json=dict(ok=True,people=[],problems=pr,check=dict(good=False,problems=pr,checked=dict(people=['Kofi Mensah'],faces=True,room=False))))
         return super().rt(r)
     def did(s,a): return [b for f,b in s.calls if b.get('action')==a]
 with sync_playwright() as pw:
@@ -46,6 +47,11 @@ with sync_playwright() as pw:
         p.locator('#rfCard button',has_text='No, try again').click(); p.wait_for_timeout(400); ok(tag+'no means no',not x.did('face_use') and p.locator('#rfSheet').count()==1)
         # one she never answered comes back
         x,p=start(bare()); x.state='done'; x.ev("srDraw()"); p.wait_for_timeout(900); p.locator('#rfCard button',has_text="Yes, that's Kofi").click(); p.wait_for_timeout(500); u=x.did('face_use'); ok(tag+'an unanswered one comes back, and her yes keeps it',len(u)==1 and 'image' not in u[0])
+        # the studio finds the face by itself: she only says yes
+        x,p=start(bare()); x.box=[200,350,300,650]; x.ev("srDraw()"); p.wait_for_timeout(1500); t=p.inner_text('#rfCard'); ok(tag+'the face is found for her','We found this face' in t and "Yes, that's Kofi Mensah · free" in t,t)
+        # every new picture has its faces compared, cut out, beside the real one
+        x,p=start(bare(who=())); x.box=[100,100,400,400]; r=x.ev("(async()=>{const r=await pcCheck(sr.cur,1,sr.scenes.find(s=>s.who==='Kofi Mensah'));return [r,pcNote(sr.cur,1,sr.scenes.find(s=>s.who==='Kofi Mensah')).textContent]})()"); c=x.did('faces_compare'); ok(tag+'the faces get their own look, and what it says is on the picture',len(c)==1 and c[0]['of']=='picture' and [q['name'] for q in c[0]['pairs']]==['Kofi Mensah'] and 'the gray hair is gone' in r[1],[r,len(c)])
+        x.box=None; n=len(x.did('faces_compare')); r=x.ev("(async()=>{const s=sr.scenes.find(s=>s.who==='Kofi Mensah');await pcCheck(sr.cur,1,s);pcSeen[pcKey(sr.cur,1,s.n)].checked.people=['Kofi Mensah'];return pcNote(sr.cur,1,s).textContent})()"); ok(tag+'faces nobody compared are never called a match',len(x.did('faces_compare'))==n and 'Faces' not in r,r)
         # an episode she already started waits too, one that is being filmed doesn't
         x,p=start(bare(sc=scenes(4,2))); ok(tag+'half-made episode waits too',p.locator('#rfCard').count()==1 and 'show us' in p.inner_text('#srNext')); x.ev("(()=>{srMakeScene=async()=>{window.BAD=1}})()"); x.ev("srMakeAll(sr.cur,srEp(),sr.scenes.slice(2),document.createElement('button'))"); p.wait_for_timeout(200); ok(tag+'and pays for nothing',not x.ev('window.BAD'))
         x,p=start(bare(look='Comic')); ok(tag+'drawn styles are left alone',p.locator('#rfCard').count()==0)
