@@ -6,9 +6,11 @@ export type Tie = { a: string; b: string; tie: string };
 type Person = { name: string; look?: string };
 
 export const TIE_RULES = `WHO THEY ARE TO EACH OTHER (a stranger scrolling by must know this from the picture and the talk alone; they never see the cast list, the logline or a name on a page)
-- In scene 1 or 2 of EVERY episode somebody says out loud what they are to each other, inside a line that also does something: "I'm your wife, and you never called", "Mama, he's back", "You're my brother. Act like it". Calling somebody by their first name tells a viewer nothing. The same goes for each new person, the first time we see them.
+- In scene 1 or 2 of EVERY episode what they are to each other is heard in the talk, and the same goes for each new person the first time we see them. Calling somebody by their first name tells a viewer nothing.
+- It has to sound like a real home. Nobody introduces themselves to their own family: never let a person tell their own husband, wife, parent, child, brother or sister "I'm your ..." and the word for what they are. They both know. It comes out sideways instead: a child calls a parent by the family word they grew up saying; a person tells somebody else (a worker, a neighbor, a friend, a voice on the phone) about their husband or wife; somebody throws the marriage, the wedding day or the years together into the argument; a parent talks about "your father" or "your mother" to the child. Pick a different way for each person, and write every line fresh for this story.
+- Read the lines aloud one after another. If two of them follow the same pattern, or a line only explains, write it again as something a hurt, proud or scared person would blurt out.
 - A couple must look like a couple: at most 12 years between them, unless her idea is about an age gap. A parent is 20 or more years older than their child. Read the ages in the looks first. If two saved people's ages don't fit a love story, make them family, friends or rivals, and give the lead a partner who fits.
-- What is wrong between them is said in plain words by scene 2: who did what to whom ("You sold our house and didn't tell me"). A mood, a look or an object with a name on it is not enough.`;
+- What is wrong between them is said in plain words by scene 2: who did what to whom. A mood, a look or an object with a name on it is not enough.`;
 
 // "in her mid 20s" → 25, "early 40s" → 42, "is 34" → 34. Null when the look doesn't say.
 export function ageOf(look: unknown): number | null {
@@ -34,6 +36,11 @@ export function ageIssues(ties: Tie[], cast: Person[], idea = ""): string[] {
 }
 const KIN = /\b(husband|wife|hubby|wifey|married|marry|fianc[eé]e?|boyfriend|girlfriend|ex|mother|mom|mommy|mama|mum|father|dad|daddy|papa|parents?|son|daughter|child|children|kids?|sister|brother|sis|bro|siblings?|twin|cousin|aunt|auntie|uncle|niece|nephew|grandma|grandmother|granny|nana|grandpa|grandfather|in-law|family|boss|best friend|friends?|neighbou?r|roommate|coworker|employee|landlord|teacher|coach|pastor|partner|widow)\b/i;
 export const saysTie = (t: unknown) => KIN.test(String(t ?? ""));
+
+// "I'm your husband," said to his own wife: clear, but nobody talks like that. Once in an episode can land; more is a roll call.
+const ROLL = /\bI(?:['\u2019]m| am) your (?:own |only |older |younger |big |little |baby )?(?:husband|wife|mother|mom|mama|father|dad|daddy|son|daughter|child|sister|brother|aunt|uncle|cousin|grandmother|grandfather)\b/i;
+export const stiffLines = (lines: unknown[]): string[] => lines.map((l) => String(l ?? "").trim()).filter((l) => ROLL.test(l));
+export const stiffIssue = (lines: unknown[]): string[] => { const s = stiffLines(lines); return s.length > 1 ? [`${s.length} lines have people introduce themselves to their own family (${s.slice(0, 3).map((l) => `"${l.slice(0, 90)}"`).join(", ")}). Nobody talks like that at home. Keep what each line tells us, and let it come out the way real family says it, a different way each time`] : []; };
 
 const TIE_ITEM = { type: "object", additionalProperties: false, required: ["a", "b", "tie"], properties: { a: { type: "string" }, b: { type: "string" }, tie: { type: "string", enum: [...TIES] } } };
 export const TIES_FIELD = { type: "array", minItems: 1, maxItems: 12, items: TIE_ITEM, description: "What the people really are to each other, one row for every pair that matters, with their names exactly as in the cast. Used to check that a stranger sees the same thing. Private." };

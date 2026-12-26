@@ -6,7 +6,7 @@ import { askKie, cleanKey, WHY } from "../_shared/kie_ai.ts";
 import { balance as creditBalance, hold as creditHold, release as creditRelease, settings as creditSettings, settle as creditSettle } from "../_shared/wallet.ts";
 import { isKid, isKidsShow, kidLook, KIDS_WHY, KIDS_WRITER, kidsOpen, kidUnsafe } from "../_shared/kids.ts";
 import { COMEDY_CHECK, COMEDY_EDITOR, COMEDY_EPISODES, COMEDY_SCENES, HOOK_COMEDY, isFunny, editForm, gripForm, storyReviewForm, storyReviewPassed, sceneReviewForm, sceneReviewPassed, sceneReviewIssues, storySceneCount, storyClarity, HOOK_CHECK, HOOK_DOCU, HOOK_EDITOR, HOOK_EPISODES, HOOK_FLOW, HOOK_KIDS, HOOK_LEAN, HOOK_SCENES, HOOK_STORY, HOOK_TOLD, HOOK_TOLD_SCENES, STORY_MAX, toldEpisodes, toldInFull } from "../_shared/hooks.ts";
-import { fitLine, missingStars, PROOF, PROOF_FORM, proofIssues, readTies, STRANGER, STRANGER_FORM, strangerIssues, strangerView, type Scene } from "../_shared/ties.ts";
+import { fitLine, missingStars, PROOF, PROOF_FORM, proofIssues, readTies, stiffIssue, STRANGER, STRANGER_FORM, strangerIssues, strangerView, type Scene } from "../_shared/ties.ts";
 import { DOCU_BOARD, DOCU_FACTS_MAX, DOCU_WRITER, docuForm, docuSeriesRules, isDocu } from "../_shared/docu.ts";
 import { decode as decodePng } from "npm:fast-png@6.2.0";
 import jpeg from "npm:jpeg-js@0.4.4";
@@ -1550,7 +1550,8 @@ async function studioWrite(req: Request): Promise<Response> {
     if (!x || !storyReviewPassed(x, episodesWanted) || !size(x.cast) || size(x.episodes) !== size(args.episodes)) continue;
     const now = await wrongs(x); if (now.hard.length < bad.hard.length || now.hard.length === bad.hard.length && now.seen.length <= bad.seen.length) { args = x; bad = now; }
   }
-  if (bad.hard.length || bad.seen.length > 1) { console.log("story still wrong", bad.hard.length, bad.seen.length); if (job?.id) await creditRelease(db, job.id, "story quality check failed"); return json({ error: "This draft mixed up who is who, so nothing was saved and your credits came back. Your idea is safe. You can try again.", left }); }
+  // Stiff wording is worth a rewrite, never worth throwing a whole story away.
+  if (bad.hard.some((q) => !/introduce themselves/.test(q)) || bad.seen.length > 1) { console.log("story still wrong", bad.hard.length, bad.seen.length); if (job?.id) await creditRelease(db, job.id, "story quality check failed"); return json({ error: "This draft mixed up who is who, so nothing was saved and your credits came back. Your idea is safe. You can try again.", left }); }
   if (!kids && !docu && !storyReviewPassed(args, episodesWanted)) { if (job?.id) await creditRelease(db, job.id, "story quality check failed"); return json({ error: "The story draft didn’t pass its checks, so nothing new was saved. Your idea is safe. You can try again.", left }); }
   const saved = await callTool("save_series", { ...args, series_id: sid }, chars, uid);
   if (!saved.startsWith("Saved")) { if (job?.id) await creditRelease(db, job.id, "couldn't save"); return json({ error: "Couldn't save it just now. Tap again." }); }
@@ -1609,17 +1610,20 @@ async function boardOne(uid: string, sid: string, epn: number, key: unknown, cha
     const cast = (Array.isArray(show?.cast_list) ? show!.cast_list as { name: string; look?: string }[] : []).map((c) => ({ name: c.name, look: chars.find((q) => q.name.toLowerCase() === String(c.name).toLowerCase())?.lock || c.look || "" }));
     const watch = async (args: Record<string, unknown> | null): Promise<string[] | null> => {
       const truth = readTies((args?.quality_review as Record<string, unknown> | undefined)?.ties), v = strangerView((Array.isArray(args?.scenes) ? args!.scenes : []) as Scene[], cast);
-      if (!truth.length || Object.keys(v.label).length < 2) return null;
+      if (!truth.length || Object.keys(v.label).length < 2) { console.log("no stranger needed", truth.length, "ties"); return null; }
       const s = await askKie(key, { prompt: `${STRANGER}\n\n${v.text}\n\nGive your answer with the tool.`, tool: { name: "what_i_saw", description: "What an ordinary viewer understood", parameters: STRANGER_FORM }, ms: 45000, effort: "low" });
-      if (!s.ok || !s.args) return null; // no answer: never hold up her scenes for it
+      if (!s.ok || !s.args) { console.log("the stranger gave no answer"); return null; } // no answer: never hold up her scenes for it
       if (r.ok && s.credits != null) r.credits = (r.credits ?? 0) + s.credits;
-      return strangerIssues(truth, s.args, v.label, cast);
+      const miss = strangerIssues(truth, s.args, v.label, cast); console.log("a stranger watched", Object.keys(v.label).length, "people,", miss.length, "missed"); return miss;
     };
-    let lost = await watch(r.args); const room = (long ? 365000 : 138000) - (Date.now() - began);
+    const stiffIn = (x: unknown) => stiffIssue((Array.isArray((x as Record<string, unknown>)?.scenes) ? (x as { scenes: Scene[] }).scenes : []).map((q) => q?.line));
+    let lost = await watch(r.args); const stiff = stiffIn(r.args), room = (long ? 365000 : 138000) - (Date.now() - began);
     if (lost?.length) console.log("a stranger was lost", lost.length, room > 60000 ? "writing it again" : "no time to write it again");
-    if (lost?.length && room > 60000) {
-      const again = await write(`\n\nYOUR LAST VERSION: ${JSON.stringify((r.args as Record<string, unknown>).scenes).slice(0, 14000)}\nA stranger watched it and was lost. Keep the events, places, clothes and the good lines. Change only what fixes this:\n- ${lost.join("\n- ")}`, room - 40000, room - 40000);
-      if (again.ok && sceneReviewPassed(again.args, storySceneCount(show?.choices?.len))) { r.credits = (r.credits ?? 0) + (again.credits ?? 0); r.args = again.args; lost = await watch(r.args); if (lost?.length) console.log("a stranger is still lost", lost.length); }
+    if (stiff.length) console.log("lines sound stiff");
+    const redo = [...(lost || []), ...stiff];
+    if (redo.length && room > 60000) {
+      const again = await write(`\n\nYOUR LAST VERSION: ${JSON.stringify((r.args as Record<string, unknown>).scenes).slice(0, 14000)}\nA first viewer watched it. Keep the events, places, clothes and the good lines. Change only what fixes this (the spoken words in the story plan may be reworded too):\n- ${redo.join("\n- ")}`, room - 40000, room - 40000);
+      if (again.ok && sceneReviewPassed(again.args, storySceneCount(show?.choices?.len))) { r.credits = (r.credits ?? 0) + (again.credits ?? 0); const seen = await watch(again.args); if ((seen?.length || 0) <= (lost?.length || 0)) { r.args = again.args; lost = seen; } if (lost?.length) console.log("a stranger is still lost", lost.length); }
     }
     if (lost?.length) { if (job?.id) await creditRelease(db, job.id, "storyboard quality check failed"); return { error: "Somebody new wouldn’t be able to tell who is who in these scenes, so nothing was saved and your credits came back. Tap to try again." }; }
   }

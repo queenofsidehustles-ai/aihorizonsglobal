@@ -17,6 +17,10 @@ const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("n
   assert.equal(t.strangerIssues([{a:"Ann",b:"June",tie:"friends"}],{ties:[{a:L.Ann,b:L.June,tie:"siblings",sure:true}],knows_problem:true},L,cast).length,1);
   const story=(hook,tie)=>({episodes:[{n:1,hook}],quality_review:{ties:[{a:"Ann",b:"Malik Grant",tie}]}});
   assert.equal(h.storyClarity(story('Ann says, "Five years, Malik."',"couple"),cast).length,2); assert.equal(h.storyClarity(story('Ann says, "Daddy, you sold our house."',"parent and child"),cast).length,0); assert.equal(h.storyClarity({episodes:[{hook:"Mama!"}]},cast).length,1);
+  // Clear is not enough: a family doesn't introduce itself.
+  assert.equal(t.stiffIssue(["I'm your wife, Malik, and you sold our house.","I\u2019m your husband. I lost my job.","I'm your daughter. Daddy called me."]).length,1); assert.equal(t.stiffIssue(["I'm your wife, Malik.","Mama, Daddy called me last night.","I'm your ride. Get in."]).length,0);
+  assert.equal(h.storyClarity({episodes:[{hook:"\"I'm your wife, Malik.\""},{hook:"\"I'm your wife. Why?\""}],quality_review:{ties:[{a:"EFUA",b:"Malik Grant",tie:"couple"}]}},cast).length,1);
+  assert(!/sold our house|never called|he's back/.test(t.TIE_RULES),"no sample lines for the writer to copy");
   // Told before it writes: who fits as whom.
   const fit=t.fitLine([{name:"EFUA",look:"A woman in her 40s.",man:false},{name:"Malik Grant",look:"A man in his early 40s",man:true},{name:"Ann",look:"Woman in her mid 20s",man:false}]);
   assert(/EFUA and Malik Grant fit as husband and wife/.test(fit)&&/Malik Grant fits as Ann's father, never as a husband/.test(fit)&&/EFUA fits as Ann's mother/.test(fit),fit); assert.equal(t.fitLine([{name:"A",look:"tall",man:true}]),"");

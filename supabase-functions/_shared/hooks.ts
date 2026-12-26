@@ -1,4 +1,4 @@
-import { ageIssues, readTies, saysTie, TIE_RULES, TIES_FIELD } from "./ties.ts";
+import { ageIssues, readTies, saysTie, stiffIssue, TIE_RULES, TIES_FIELD } from "./ties.ts";
 // What makes people unable to stop watching. One place for the storytelling craft, used by dreamcast when it writes a series and its scenes
 // (inside the studio and in ChatGPT). It is craft, not a style: it works for a romance, a comedy, a thriller, a faith story or a slice of life, anywhere in the world.
 // Her idea, her place and her genre always come first. Nothing here is copied from any show.
@@ -229,6 +229,7 @@ export function storyClarity(args: unknown, cast: { name: string; look?: string 
   const out = ageIssues(ties, cast, idea);
   if (!ties.length) out.push("say in quality_review.ties what the people are to each other");
   if (!saysTie(first.hook)) out.push("the hook of episode 1 never says what the people are to each other. Put it in somebody's spoken words there");
+  out.push(...stiffIssue((Array.isArray(a.episodes) ? a.episodes : []).flatMap((e) => [record(e).hook, record(e).cliffhanger])));
   return out;
 }
 // Keep old length selections and clip lengths; changing these would also change filming cost.
