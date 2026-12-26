@@ -1566,7 +1566,7 @@ async function studioWrite(req: Request): Promise<Response> {
   };
   let bad = await wrongs(args); const claude = r.model.startsWith("claude-");
   for (let pass = 0; pass < 2 && !kids && !docu; pass++) {
-    const fix = [...bad.hard, ...bad.seen], tidy = !pass && !claude && Date.now() - t0 < 90000; if (!(fix.length || tidy) || left_() < 45000) break;
+    const fix = [...bad.hard, ...bad.seen], tidy = !pass && !claude && Date.now() - t0 < 90000; if (!(fix.length || tidy) || left_() < 45000 || pass && !bad.hard.length && bad.seen.length < 2) break; // one small thing after a repair is not worth another paid pass
     if (fix.length) console.log("story fix", pass + 1, "rules", bad.hard.length, "reader", bad.seen.length);
     const e = await askKie(a.key, { prompt: `${WRITER}\n\n${tidy ? `${funny ? COMEDY_EDITOR : HOOK_EDITOR}\n\n` : ""}${fix.length ? `This draft has mistakes. Fix every one of these, everywhere it shows: the logline, the story, the cast lines and the episodes. Then read it all again from the start, so your fix doesn't make a new mistake: each person is in one place at a time, comes and goes once, and has one clear tie to each of the others. Keep the good lines and events that aren't touched.\n- ${fix.join("\n- ")}` : ""}\n\nTHE BRIEF THE STORY WAS WRITTEN FROM:\n${brief}\n\nTHE DRAFT:\n${JSON.stringify(args)}\n\nFix the draft and save the whole finished series with the tool.`,
       tool: { name: spec.name, description: spec.description, parameters: storyReviewForm(editForm(spec.inputSchema)) }, ms: left_() - 25000, each: Math.max(40000, left_() - 60000), effort: "medium", max: 24000, models: [SCENE_WRITER, "gpt-6-1-terra"] });
