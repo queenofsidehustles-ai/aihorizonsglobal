@@ -20,14 +20,24 @@ Started from `6f34aa4`. The test page matched that commit byte for byte, and all
 6. Smooth cuts glided between scenes with different people. Same people only now.
 7. Malik turned 15 years older when the camera moved in. Filming now says who each person is, and speakers face us in the starting picture. The words alone did not fix it; the clear starting face did.
 
+## Second round (same evening, owner approved the limit reset and both price changes)
+| Test | Result |
+| --- | --- |
+| Shot planner, 4 more live plans | First repair: 1 of 2 usable. After the second repair: 2 of 2, 7 to 9 seconds, her own idea in each |
+| HD pictures | Quoted 12, held 12, charged 10 and 10 |
+| Everything Shower with a real perfume bottle | Bottle true to the photo, but two bottles at 9 to 12s. Fixed, refilmed: one bottle in every sampled frame |
+| Easy Pasta Night | One continuous sequence, pan to plate. No reset |
+| Storyboards | "The Box on the Step" 3 copied the sample clothes from our own instruction and had a 30-word line. Both fixed. "The Key That Fits" 2: same room as episode 1, no sample outfit, every line under 10 words |
+
+Prices on the test site: HD picture 12 credits, also the most she can be charged. Story "8 to 20 credits". Storyboards unchanged (about 3, up to 14).
+
 ## Still open
-- Live proof of the shot planner, then one Director film (filming is still off).
-- Tap & Go pilots Everything Shower and Easy Pasta Night, and one with a real product.
-- HD pictures are quoted at 8 credits and charged 9 to 12. `KIE_EST.gpt` is 10; kie.ai charged 12 to 15.
-- A story is capped at 14 credits, but the two newest cost 27 and 40 kie credits (about 13 and 20 cents). At 40 the studio loses about 6 cents a story.
-- Front door changed from white to black in one retake. Clothes can still change between episodes when the next one follows directly.
+- One Director film. Filming is still off (`DIRECTOR_RUN_TEST`) and needs the owner's yes.
+- The 20-credit story cap is tested in code, not yet by a real story that reached it.
+- Clothes carrying over from an episode whose words name every color: built, not yet seen in finished pictures.
+- "The Box on the Step" episode 3 still holds the older scenes. Plan it again before making pictures.
 - "Just a Friend" episode 2, scenes 7 and 8: Malik's keys and watch change hands.
-- iPhone and Android retest of the new code.
+- iPhone and Android check of the new code. Then production needs the same functions, with the owner's yes.
 
 ## Credits
-383 test credits in this session, about $2.45 at kie.ai including picture checks. Balance 948 to 565.
+First round 383, second round 308. Balance 948 to 257. About $4.50 at kie.ai in all.
