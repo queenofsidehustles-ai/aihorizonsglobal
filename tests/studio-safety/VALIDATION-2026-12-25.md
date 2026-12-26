@@ -64,6 +64,13 @@ Price of an episode under 1 minute on the test page, Standard pictures: 211 to 3
 Credits: 33 (balance 212 to 179). Test project: `dreamcast` v140 at `27e64d0`, `studio-story` v48 at `fdc6023`.
 Not done: places and pictures from the new ChatGPT script, filming short back-and-forth scenes. `docu.py` "another genre undoes it" fails, and failed before this round too.
 
+## Fifth round: pictures for "Sold Behind My Back", episode 1
+- ChatGPT, 8 at once: first try returned nothing; second try faces good, but clothes copied from the cast page and Malik in profile while speaking. Fixed: each scene names its people, clothes and whose face we see (`sceneCard`), one scene at a time, nobody who is off camera.
+- After the fix scenes 5, 6 and 7 came out right in the story's clothes (6 had a silly FORGED stamp; Ann's top in 7 is not her story outfit). Asked for three at once without the tool's words: wide, wrong people, not saved. Scene 8 drew Efua instead of Ann three times: the long chat had too much Efua in it.
+- ChatGPT Plus ran into its picture limit once (a wait of a few minutes).
+- Studio, Standard, 6 pictures at the same time in about a minute, 18 credits (179 to 161): faces small and far away, scene 3 has two SOLD signs, scene 2 kept the old jeans because the old picture was used for clothes. Not as good as ChatGPT's.
+- Open: `studio-story` still counts people who are off camera as in the scene (false "Malik is not visible").
+
 ## Still open
 - One Director film. Filming is still off (`DIRECTOR_RUN_TEST`) and needs the owner's yes.
 - The 20-credit story cap is tested in code, not yet by a real story that reached it.
