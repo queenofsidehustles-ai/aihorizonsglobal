@@ -85,3 +85,11 @@ def pv_plan(p, wait=9000):
     p.locator('#pvReview button',has_text='I love it').click(); p.wait_for_selector('#ugcPlan')
     d=p.locator('#ugcPlan summary',has_text='Edit script and picture details')
     if d.count(): d.click()
+
+def faces_yes(p):
+    """Filming asks her to look at every scene picture first. Says yes to each one, returns how many there were."""
+    n=0
+    while True:
+        p.wait_for_selector('dialog[open], .pay-ov',timeout=8000)
+        if not p.locator('dialog[open]').count(): return n
+        p.locator('dialog[open] button',has_text='Yes, use this picture').click(); n+=1; p.wait_for_timeout(250)
