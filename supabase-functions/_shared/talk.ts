@@ -31,3 +31,10 @@ export function talkIssues(scenes: Line[], people = 2): string[] {
   const long = said.filter((s) => clean(s.line).split(/\s+/).length > 14); if (long.length) out.push(`too many words to feel like talking (scene ${long.map((s) => s.n).join(", ")}). Cut each to its strongest 10 words or fewer`);
   return out;
 }
+// One scene films one spoken line. Dec 26: a five-scene script came in with two or three lines inside some scenes; the Studio kept one and "You bought my diner?" would have been lost without a word.
+export function packedScenes(scenes: { n?: number; line?: string; film_prompt?: string }[]): { n: number; lost: string[] }[] {
+  const flat = (v: unknown) => clean(v).toLowerCase().replace(/[^\p{L}\p{N} ]+/gu, "").replace(/\s+/g, " ").trim();
+  return scenes.map((s, i) => { const line = flat(s.line), words = clean(s.film_prompt).split(/STRICT RULES/i)[0]; let rest = line;
+    const lost = [...words.matchAll(/["\u201c]([^"\u201c\u201d]{2,300})["\u201d]/g)].map((m) => clean(m[1])).filter((q) => { const f = flat(q); if (!f || !/ /.test(f)) return false; if (rest.includes(f)) { rest = rest.replace(f, " "); return false; } return !(line && f.includes(line)); });
+    return { n: Number(s.n) || i + 1, lost }; }).filter((x) => x.lost.length);
+}
