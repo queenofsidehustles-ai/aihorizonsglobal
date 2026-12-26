@@ -31,6 +31,23 @@ Started from `6f34aa4`. The test page matched that commit byte for byte, and all
 
 Prices on the test site: HD picture 12 credits, also the most she can be charged. Story "8 to 20 credits". Storyboards unchanged (about 3, up to 14).
 
+## Third round: who is who (the owner watched "The Box on the Step" and took the wife for the daughter)
+Our own checks had passed that episode. Now an outside reader does the judging (`_shared/ties.ts`, `dreamcast`):
+- Before writing: the writer is told who fits as whom by age. The page warns when the people picked look like parent and child.
+- The story: ages against ties, everybody picked has a part, a reader hunts for things that can't both be true, at most two repairs.
+- The scenes: a "stranger" who gets only looks, actions and spoken words says who is who; a second reader checks the scenes against the plan (ending kept for the end, the reason heard). One rewrite with what was missed.
+
+| Live test | Result |
+| --- | --- |
+| "Sold Without Me" | Not good enough: a man in two places, family ties that contradict, a made-up husband. Led to the fixes above |
+| "The House He Sold", story | Clean on the first try. Efua and Malik married, Ann their daughter |
+| Its episode 1, first plan | Clear but stiff: three "I'm your ..." lines, copied from a sample in our own rule. Sample removed |
+| Second plan | The stranger missed 1, rewrite, 0 missed. But scene 4 gave away the ending |
+| Third plan, "(final)" | Stranger 1 and plan reader 2 found, rewrite, 0 and 0. Five lines, 8 to 12 words |
+
+The story writer's own wording rule (no roll call in the hooks) is tested with pretend data only. The saved story still has two such lines in its hooks; the scenes reword them. No pictures made: waiting for the owner to read it.
+Credits: 45 (balance 257 to 212). Test project: `dreamcast` v137 at `47bbf13`.
+
 ## Still open
 - One Director film. Filming is still off (`DIRECTOR_RUN_TEST`) and needs the owner's yes.
 - The 20-credit story cap is tested in code, not yet by a real story that reached it.
