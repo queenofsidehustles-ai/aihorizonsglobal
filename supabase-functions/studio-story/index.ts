@@ -711,7 +711,10 @@ Reply with ONLY this JSON: {"people":[{"name":"","picture":"","sheet":"","match"
   // ---- faces_compare: two faces, same size, side by side. LEFT is always the real one. One look per person. ----
   if (a.action === "faces_compare") {
     const pairs = (Array.isArray(a.pairs) ? a.pairs : []).slice(0, 3) as { name?: string; image?: string }[], list = pairs.filter((q) => clip(q.name, 80) && pictureOf(q.image)); if (!list.length) return out({ error: "Nothing to compare." }, 400);
-    const said = await Promise.all(list.map((q) => lookAt(key, [{ url: String(q.image) }, { text: COMPARE }], "medium")));
+    // A bad verdict gets a second look before she sees it: false alarms went away the second time (30, then 82), every real drift was caught both times (Dec 26).
+    const look = (q: { image?: string }) => lookAt(key, [{ url: String(q.image) }, { text: COMPARE }], "medium");
+    const said = await Promise.all(list.map(async (q) => { const g = await look(q); if (!("said" in g)) return g; const v = compared(g.said, clip(q.name, 80)); if (v.match !== "no" && v.match !== "ask") return g;
+      const h = await look(q); if (!("said" in h)) return g; const w = compared(h.said, clip(q.name, 80)), kind = w.match === "yes" || (w.match === "ask" && v.match === "no") ? h : g; return { ...kind, credits: (g.credits || 0) + (h.credits || 0) }; }));
     const people = said.map((g, i) => ({ name: clip(list[i].name, 80), ...("said" in g ? { ok: true, ...compared(g.said, clip(list[i].name, 80)), credits: g.credits } : { ok: false, match: "unseen", text: "" }) }));
     const problems = people.filter((q) => q.match === "no" || q.match === "ask").filter((q, i, l) => l.findIndex((z) => z.name === q.name) === i).map((q) => ({ kind: "face", text: q.text }));
     // Kept with what the rest of the check said. A picture or clip that changed while we were looking is left alone.

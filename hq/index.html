@@ -3171,10 +3171,7 @@ function rfCard(x, list){
   // One she made earlier and never answered comes back first.
   (async()=>{ await sheet(); if(!kieKeyGet()) return; let j=null; try{ j=await ssCall({ action:"face_check", character_id:c.id }); }catch(e){} if(j && !cut && d.isConnected){ if(j.status==="done"&&j.url) yes(j.url, j.from); else if(j.status==="working"){ body.innerHTML=""; const p=el("p","sr-hint","Making "+c.name+"'s close-up…"); body.append(p); wait({},t=>{ p.textContent=t; }).catch(()=>sheet()); } } })();
   return d; }
-// The finished clip gets looked at too: a face can change after the first frame. Frames are cut here, so it adds nothing to download twice.
-async function vcStrip(url){ const v=document.createElement("video"); v.muted=true; v.playsInline=true; v.preload="auto"; v.crossOrigin="anonymous"; const got=(ev,fn)=>new Promise((y,n)=>{ const t=setTimeout(()=>n(Error("slow")),15000); v.addEventListener(ev,()=>{ clearTimeout(t); y(); },{ once:true }); v.onerror=()=>n(Error("video")); fn(); });
-  const blob=await fetch(url).then(q=>q.blob()), u=URL.createObjectURL(blob); try{ await got("loadeddata",()=>{ v.src=u; v.load(); }); const k=5, h=1100, w=Math.round(h*v.videoWidth/v.videoHeight), cv=document.createElement("canvas"); cv.width=w*k; cv.height=h; const g=cv.getContext("2d");
-    for(let i=0;i<k;i++){ await got("seeked",()=>{ v.currentTime=.05+(v.duration-.3)*i/(k-1); }); g.drawImage(v,w*i,0,w,h); } return cv.toDataURL("image/jpeg",.88); } finally { URL.revokeObjectURL(u); v.removeAttribute("src"); } }
+// The finished clip gets looked at too: a face can change after the first frame.
 // Faces are compared cut out and side by side, never inside a whole scene: there the checker glossed over three wrong Maliks (Dec 26).
 const fcShrink=(im,m)=>{ const W=im.naturalWidth||im.width, H=im.naturalHeight||im.height, k=Math.min(1,m/Math.max(W,H)), c=document.createElement("canvas"); c.width=Math.round(W*k); c.height=Math.round(H*k); c.getContext("2d").drawImage(im,0,0,c.width,c.height); return c.toDataURL("image/jpeg",.9); };
 const fcSpot=(im,b)=>{ const W=im.naturalWidth||im.width, H=im.naturalHeight||im.height, bw=(b[2]-b[0])/1000*W, bh=(b[3]-b[1])/1000*H; return { x:(b[0]+b[2])/2000*W, y:(b[1]+b[3])/2000*H+bh*.1, size:Math.max(bw,bh)*1.5 }; };
@@ -3183,13 +3180,21 @@ const fcDuo=(a,b)=>{ const c=document.createElement("canvas"), g=c.getContext("2
 const fcSee=f=>/^(front|turned)/.test(f.view);
 const fcReal=x=>!srKids(x.choices)&&!/3d|animat|comic/i.test(String((x.choices||{}).look||""));
 const fcPeople=(x,s)=>!fcReal(x)?[]:srInScene(x,s).map(srKept).filter(c=>c&&clearFace(c)&&!isToon(c.lock)).slice(0,3);
-async function fcFind(x, s, im, of){ const who=fcPeople(x,s); if(!who.length) return null; const f=await ssCall({ action:"faces_find", one:of!=="clip", of, image:fcShrink(im,of==="clip"?2000:1400), people:who.map(c=>c.name) }); return f.ok?{ who, faces:f.faces }:null; }
+async function fcFind(x, s, im, of){ const who=fcPeople(x,s); if(!who.length) return null; const f=await ssCall({ action:"faces_find", one:true, of, image:fcShrink(im,1400), people:who.map(c=>c.name) }); return f.ok?{ who, faces:f.faces }:null; }
 async function fcCheck(x, epn, s, im, of, got){ const g=got||await fcFind(x,s,im,of); if(!g) return null; const { who, faces }=g, H=im.naturalHeight||im.height, unseen=[];
   const pairs=[]; for(const c of who){ const all=faces.filter(q=>q.name===c.name), seen=all.filter(q=>fcSee(q)&&(q.box[3]-q.box[1])/1000*H>=90); if(!seen.length){ if(all.length) unseen.push(c.name); continue; } const real=fcCut(await srImg(await shootUrl(c.face_path)));
-    // In a clip the face goes wrong after it starts, so the last one we can see counts, and with one person the middle one too.
-    const by=seen.sort((a,b)=>a.box[0]-b.box[0]), pick=of!=="clip"?[by[0]]:who.length===1&&by.length>2?[by[by.length>>1],by[by.length-1]]:[by[by.length-1]]; pick.forEach(q=>pairs.push({ name:c.name, image:fcDuo(real,fcCut(im,q.box)) })); }
+    pairs.push({ name:c.name, image:fcDuo(real,fcCut(im,seen[0].box)) }); }
   return pairs.length ? await ssCall({ action:"faces_compare", of, unseen, series_id:x.id, episode:epn, scene:s.n, pairs:pairs.slice(0,3) }) : { ok:false, unseen }; }
-async function vcCheck(x, epn, s, url){ try{ return await fcCheck(x, epn, s, await srImg(await vcStrip(url)), "clip"); }catch(e){ console.log("clip check skipped", e); return null; } }
+// Only the part of the clip that is kept in the episode, one frame at a time: in a row of frames it once swapped Ann and June and called both of them wrong.
+async function vcFrames(url, s){ const blob=await fetch(url).then(q=>q.blob()), u=URL.createObjectURL(blob), v=document.createElement("video"); v.muted=true; v.playsInline=true; v.preload="auto"; const got=(ev,fn)=>new Promise((y,n)=>{ const t=setTimeout(()=>n(Error("slow")),15000); v.addEventListener(ev,()=>{ clearTimeout(t); y(); },{ once:true }); v.onerror=()=>n(Error("video")); fn(); });
+  try{ await got("loadeddata",()=>{ v.src=u; v.load(); }); let from=0, to=v.duration; const words=String(s.line||"").trim().split(/\s+/).filter(Boolean).length;
+    try{ const C=window.AudioContext||window.webkitAudioContext, ac=new C(); try{ const a=await ac.decodeAudioData(await blob.arrayBuffer()), k=vdTalk(vdLoud(a,v.duration),v.duration,words,false); from=k.from; to=k.to; } finally { ac.close(); } }catch(e){}
+    const out=[]; for(const t of [Math.max(from,to-.25),(from+to)/2]){ await got("seeked",()=>{ v.currentTime=Math.min(t,v.duration-.1); }); const c=document.createElement("canvas"); c.width=v.videoWidth; c.height=v.videoHeight; c.getContext("2d").drawImage(v,0,0); out.push(c); } return out;
+  } finally { URL.revokeObjectURL(u); v.removeAttribute("src"); } }
+async function vcCheck(x, epn, s, url){ try{ const who=fcPeople(x,s); if(!who.length) return null; const frames=await vcFrames(url,s), pairs=[], unseen=[], found=await Promise.all(frames.map(f=>fcFind(x,s,f,"picture")));
+    // The end of the kept part first: that is where a face has had time to change. Turned away there? Then the middle.
+    for(const c of who){ let q=null; for(let i=0;i<frames.length&&!q;i++){ const f=found[i]&&found[i].faces.find(z=>z.name===c.name&&fcSee(z)&&(z.box[3]-z.box[1])/1000*frames[i].height>=90); if(f) q=[frames[i],f.box]; } if(q) pairs.push({ name:c.name, image:fcDuo(fcCut(await srImg(await shootUrl(c.face_path))),fcCut(...q)) }); else unseen.push(c.name); }
+    return pairs.length?await ssCall({ action:"faces_compare", of:"clip", unseen, series_id:x.id, episode:epn, scene:s.n, pairs }):null; }catch(e){ console.log("clip check skipped", e); return null; } }
 function vcNote(s){ const r=(s.picture_check||{}).clip; if(!r || r.path!==s.clip_path || r.good) return null; const b=el("div"); b.dataset.vc=s.n; b.setAttribute("role","status"); b.style.cssText="margin-top:8px;padding:10px 12px;border-radius:12px;font-size:14px;line-height:1.45;border:1px solid #f0cf8a;background:#fff8e8"; const u=el("ul"); u.style.cssText="margin:4px 0 0;padding-left:18px"; r.problems.forEach(p=>u.append(el("li",null,p.text)));
   b.append(el("b",null,"A face may have changed in this clip:"), u, Object.assign(el("div","sr-hint","Watch it closely. Like it anyway? Keep it. To fix it, tap Fix this clip and pick the face."),{style:"margin-top:4px"})); return b; }
 // Everybody in this episode whose face she hasn't said yes to. Nothing to ask once filming has started.
@@ -3314,11 +3319,11 @@ function srEpState(x, n, sc, jobs){
   const all=sc.length, pics=sc.filter(s=>s.picture_path).length, clips=sc.filter(s=>s.clip_path).length;
   if(jobs.some(j=>j.status==="unsure")) return ["⚠️ Needs attention","bad","See what's wrong"];
   if(epVid(x, n)) return ["✓ Completed","ok","Watch it"];
-  if(jobs.some(j=>j.kind==="film")) return ["🎥 Filming in progress · "+clips+" of "+all,"go","See how it's going"];
+  if(jobs.some(j=>j.kind==="film")) return ["🎥 Filming now · "+clips+" of "+all+" scenes done","go","See how it's going"];
   if(pics<all) return pics||jobs.length ? ["🖼 Pictures in progress · "+pics+" of "+all,"go","Keep making pictures"] : ["Storyboard ready · "+all+" scene"+(all>1?"s":""),"","Make the pictures"];
   if(clips===all) return ["🎥 Every clip is saved","go","Put it together"];
   { const out=sc.filter(s=>s.filmed&&!s.clip_path).length; if(out) return ["🎬 Filmed in another app · "+clips+" of "+all+" clips saved here","go","Add my clips"]; }
-  return clips ? ["🎥 Filming in progress · "+clips+" of "+all,"go","Keep filming"] : ["🎬 Ready to film","go","Make it move"];
+  return clips ? ["🎬 "+clips+" of "+all+" scenes filmed. "+(all-clips)+" left","go","Film the rest"] : ["🎬 Ready to film","go","Make it move"];
 }
 // One tap: every main character not kept yet gets her picture from the story's look, then her sheet (face locked).
 const srCastState=t=>t.sheet?"⏳ Sheet being made":t.work?"⏳ Picture being made":t.have?"🖼 Picture ready. One step left: keep "+(srIsMan(t.m)?"him":"her"):t.ch?"✎ Started, no picture yet":"Not built yet";
@@ -4935,7 +4940,7 @@ async function srFilmAll(x, e, todo, f, btn, say, again){
       if(!st.ok){ if(st.unsure||st.status==="unsure") n.unsure.push(s.n); else if(st.busy) n.making.push(s.n); else { n.no.push(s.n); why[s.n]=st.error; } if(/credits|key/i.test(st.error||"") && !st.unsure && st.status!=="unsure"){ stop=true; mkErr(st.error); } return; }
       // One scene's problem stops new ones from starting, but everything already paid for is followed to the end.
       const c=st.now&&st.now.status!=="working" ? st.now : await srFollow("film", { ...base, ...(st.job_id?{ task_id:st.task_id, job_id:st.job_id }:{}) });
-      if(c.status==="done"){ n.done.push(s.n); if(c.url) looks.push(vcCheck(x, e.n, s, c.url)); } else if(c.status==="failed"){ n.failed.push(s.n); why[s.n]=c.error; } else if(c.status==="unsure"||c.status==="none") n.unsure.push(s.n); else if(c.made) n.made.push(s.n); else n.making.push(s.n);
+      if(c.status==="done"){ n.done.push(s.n); srLoadScenes().then(()=>{ const g=document.querySelector(".sr-make"); if(g&&sr.cur===x&&sr.view==="film") g.replaceWith(srMakeBar(x,e)); }).catch(()=>{}); if(c.url) looks.push(vcCheck(x, e.n, s, c.url)); } else if(c.status==="failed"){ n.failed.push(s.n); why[s.n]=c.error; } else if(c.status==="unsure"||c.status==="none") n.unsure.push(s.n); else if(c.made) n.made.push(s.n); else n.making.push(s.n);
     } finally { srWatching.delete(k); } };
   const tell=()=>{ run.say("Filming · "+n.done.length+" of "+todo.length+" done"); say("Filming your scenes… "+n.done.length+" of "+todo.length+" done. Keep this page open."); };
   tell(); const tick=setInterval(tell, 3000);
