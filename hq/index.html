@@ -3182,7 +3182,7 @@ const fcBoard=c=>c&&clearFace(c)&&c.pack&&typeof c.pack.facehold_board==="string
 async function fcRef(c,f){
   const board=fcBoard(c), slot=f.view==="side"?(f.facing==="right"?1:f.facing==="left"?2:-1):f.view==="turned"&&f.facing==="right"?0:-1;
   if(board&&slot>=0){ const im=await srImg(await shootUrl(board)), q=document.createElement("canvas"), w=im.naturalWidth/3; q.width=Math.round(w); q.height=im.naturalHeight; q.getContext("2d").drawImage(im,w*slot,0,w,im.naturalHeight,0,0,q.width,q.height); return {im:fcCut(q),exact:true}; }
-  return {im:fcCut(await srImg(await shootUrl(c.face_path))),exact:f.view==="front"};
+  return {im:fcCut(await srImg(await shootUrl(c.face_path))),exact:f.view!=="side"}; /* the front close-up is enough for a turned face, never for a side view */
 }
 async function fcPair(c,im,f){ const r=await fcRef(c,f);return {name:c.name,image:fcDuo(r.im,fcCut(im,f.box)),angle_match:r.exact}; }
 async function fcAsset(s){const {data,error}=await sb.from("story_scenes").select("picture_path,clip_path,updated_at").eq("id",s.id).maybeSingle();return error?null:data;}

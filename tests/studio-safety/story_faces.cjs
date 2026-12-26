@@ -10,13 +10,16 @@ const root=path.join(__dirname,"../../supabase-functions/"),read=f=>fs.readFileS
   const is=(what,v,want,re)=>{assert.equal(v.match,want,what+": "+JSON.stringify(v));if(re)assert.match(v.text,re,what);n++;};
   // Synthetic structured responses, not evaluations by the picture model.
   is("match",V(base,base),"yes");
-  is("same face but longer hair",V(base,{...base,hair_length:"short"}),"no",/hair length/);
-  is("same face but changed texture",V(base,{...base,hair_texture:"tight curls"}),"no",/hair texture/);
-  is("little vs much gray",V(base,{...base,gray:"a lot"}),"no",/amount of gray/);
-  is("temples vs sides",V(base,{...base,gray_location:"sides"}),"no",/different area/);
-  is("older",V(base,{...base,age:52}),"no",/older/);
-  is("fuller face",V(base,{...base,weight:"medium"}),"no",/build changed/);
-  is("unknown hair",V(base,{...base,hair_length:"unknown"}),"ask");
+  // What the live look really read on Dec 26, both rounds: gray/where/length/texture/build/age.
+  const R=x=>{const [gray,gray_location,hair_length,hair_texture,weight,age]=x.split("/");return {gray,gray_location,hair_length,hair_texture,weight,age:+age,face:"lean"}}, L=(w,a,b,want,sc=90)=>is(w,V(R(a),R(b),sc),want);
+  L("Malik s1","none/none/close cropped/tight coils/medium/37","a lot/sides/medium/tight curls/medium/40","no"); L("Malik s1 again","none/none/short/tight curls/medium/38","a little/sides/medium/tight curls/medium/43","no");
+  L("Malik s2 old","none/none/close cropped/tight coils/medium/35","a little/sides/short/tight curls/medium/40","no"); L("Malik s3","a little/sides/short/tight curls/medium/40","a lot/sides/medium/tight curls/medium/40","no");
+  L("Malik s4","none/none/close cropped/tight curls/medium/38","a little/sides/short/tight curls/medium/40","no"); L("Malik s5","none/none/close cropped/tight curls/slim/38","a little/sides/medium/tight curls/medium/50","no");
+  L("Malik s2 new","a little/sides/close cropped/tight curls/medium/40","a little/sides/short/tight curls/medium/40","yes"); L("his own angle","a little/sides/short/tight curls/medium/40","a little/sides/short/tight curls/medium/40","yes");
+  L("June","a lot/widespread/medium/straight/medium/52","a lot/widespread/medium/wavy/medium/53","yes",88); L("June, longer too","a lot/widespread/short/straight/medium/50","a lot/widespread/medium/wavy/medium/50","yes",88);
+  L("Ann","none/none/long/straight/slim/25","none/none/long/loose curls/slim/25","yes"); L("Ann, gray not clear","none/none/long/straight/slim/25","unknown/unknown/long/straight/slim/30","ask",85);
+  is("much longer hair",V(base,{...base,hair_length:"medium"}),"ask",/longer hair/); is("more gray",V(base,{...base,gray:"a lot"}),"ask",/more gray/); is("older",V(base,{...base,age:52}),"ask",/older/); is("older and grayer",V(base,{...base,age:52,gray:"a lot"}),"no",/doesn't look like the real one: more gray hair and looks older/);
+  is("straight against coils",V(base,{...base,hair_texture:"straight"}),"ask",/texture/); is("unknown hair",V(base,{...base,hair_length:"unknown"}),"ask");
   is("missing fields",V(base,{age:42,weight:"slim"}),"ask");
   is("low confidence",V(base,base,68),"ask");
   is("no response",compared("sorry","Malik"),"unseen");
@@ -52,6 +55,6 @@ const root=path.join(__dirname,"../../supabase-functions/"),read=f=>fs.readFileS
   const c={face_path:refPath,pack:{facehold_board:board}};assert((await ctx.ref(c,{view:"side",facing:"right"})).exact);assert.equal(calls.at(-1)[1],100);
   assert((await ctx.ref(c,{view:"side",facing:"left"})).exact);assert.equal(calls.at(-1)[1],200);
   assert((await ctx.ref(c,{view:"turned",facing:"right"})).exact);assert.equal(calls.at(-1)[1],0);
-  assert(!(await ctx.ref(c,{view:"turned",facing:"left"})).exact);assert(!(await ctx.ref({face_path:refPath+"new",pack:c.pack},{view:"side",facing:"left"})).exact);
+  assert((await ctx.ref(c,{view:"turned",facing:"left"})).exact);assert(!(await ctx.ref({face_path:refPath+"new",pack:c.pack},{view:"side",facing:"left"})).exact);
   console.log("story_faces: "+n+" face verdicts and the wiring passed");
 })().catch(e=>{console.error(e);process.exitCode=1});

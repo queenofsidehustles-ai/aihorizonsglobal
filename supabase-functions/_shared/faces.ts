@@ -50,32 +50,20 @@ export type Verdict = { name: string; match: "yes" | "ask" | "no" | "unseen"; te
 export function compared(text: string, name: string): Verdict {
   const o = parse(text), l = (o?.left || {}) as Row, r = (o?.right || {}) as Row, score = Number(o?.same_person);
   if (!o || !o.left || !o.right || o.same_person == null || !Number.isFinite(score) || score < 0 || score > 100) return { name, match: "unseen", text: "", points: 0, score: -1 };
-  const cat = (q: Row, k: string, allowed: string[]) => { const v = t(q[k]).toLowerCase(); return allowed.includes(v) ? v : ""; };
-  const fields: [string, string[], string][] = [
-    ["gray", ["none","a little","a lot"], "amount of gray hair changed"],
-    ["gray_location", ["none","temples only","sides","widespread"], "gray hair is in a different area"],
-    ["hair_length", ["bald","shaved","close cropped","short","medium","long"], "hair length changed"],
-    ["hair_texture", ["none","straight","wavy","loose curls","tight curls","tight coils"], "hair texture changed"],
-  ];
-  let unknown = false;
-  const changes: string[] = [];
-  for (const [k, allowed, why] of fields) {
-    const a = cat(l,k,allowed), b = cat(r,k,allowed);
-    if (!a || !b) unknown = true;
-    else if (a !== b) changes.push(why);
-  }
-  const w = (q: Row) => cat(q,"weight",["slim","medium","heavy or muscular"]), age = (q: Row) => Number(q.age);
-  const ages = age(l)>0 && age(r)>0 && age(l)<120 && age(r)<120;
-  const weightChanged = !!w(l) && !!w(r) && w(l)!==w(r), ageChanged = ages && Math.abs(age(l)-age(r))>=8;
-  if (weightChanged) changes.push("face or build changed");
-  if (ageChanged) changes.push(age(r)<age(l)?"looks younger":"looks older");
-  unknown ||= !ages || !w(l) || !w(r) || !t(l.face) || !t(r.face);
+  // Read live on 20 pairs, twice each (Dec 26). One step apart (straight/wavy, short/close cropped) is how the same person reads in another light: it flagged Ann and June in every picture.
+  // Real drift showed as gray that came or went or spread, hair two steps longer, or years added. Small steps count once, together.
+  const GRAY = ["none","a little","a lot"], LEN = ["bald","shaved","close cropped","short","medium","long"], TEX = ["straight","wavy","loose curls","tight curls","tight coils"], W = ["slim","medium","heavy or muscular"];
+  const at = (q: Row, k: string, list: string[]) => list.indexOf(t(q[k]).toLowerCase()), step = (k: string, list: string[]) => { const a = at(l,k,list), b = at(r,k,list); return a < 0 || b < 0 ? -1 : Math.abs(a-b); };
+  const gray = step("gray",GRAY), len = step("hair_length",LEN), tex = step("hair_texture",TEX), wt = step("weight",W), age = (q: Row) => Number(q.age), ages = age(l)>0 && age(r)>0 && age(l)<120 && age(r)<120;
+  const moved = gray === 0 && at(l,"gray",GRAY) > 0 && t(l.gray_location).toLowerCase() !== t(r.gray_location).toLowerCase() && /widespread/i.test(t(l.gray_location)+t(r.gray_location));
+  const older = ages && Math.abs(age(l)-age(r)) >= 8;
+  const big = [gray > 0 && (at(r,"gray",GRAY) > at(l,"gray",GRAY) ? "more gray hair" : "less gray hair"), len > 1 && (at(r,"hair_length",LEN) > at(l,"hair_length",LEN) ? "longer hair" : "shorter hair"), tex > 2 && "a different hair texture", wt > 1 && "a different build", older && (age(r) < age(l) ? "looks younger" : "looks older")].filter(Boolean) as string[];
+  const small = [len === 1 && "hair length", tex > 0 && tex < 3 && "hair texture", moved && "where the gray is", wt === 1 && "face or build"].filter(Boolean) as string[];
+  const unknown = gray < 0 || len < 0 || !ages;
   const row = (q: Row) => ["gray","gray_location","hair_length","hair_texture","weight","age"].map(k => t(q[k], 24)).join("/"), saw = `${row(l)} > ${row(r)}`;
-  const points = changes.length*3 + (score<70?1:0);
-  const why = changes.length ? names(changes) : unknown ? "some features are not clear enough to compare" : "the face match is uncertain";
-  return changes.length ? { name, match:"no", text:`${name}: ${why}.`, points, score, saw } :
-    unknown || score<70 ? { name, match:"ask", text:`Look closely at ${name}: ${why}.`, points, score, saw } :
-    { name, match:"yes", text:"", points, score, saw };
+  const points = big.length*2 + (small.length ? 1 : 0) + (score < 50 ? 2 : score < 70 ? 1 : 0), out = { name, points, score, saw };
+  const why = big.length ? names(big) : score < 70 ? "the face match is uncertain" : unknown ? "some features are not clear enough to compare" : `${names(small)} may have changed`;
+  return points >= 3 ? { ...out, match:"no", text:`${name} doesn't look like the real one: ${why}.` } : points === 2 || unknown || score < 70 ? { ...out, match:"ask", text:`Look closely at ${name}: ${why}.` } : { ...out, match:"yes", text:"" };
 }
 // Never allow a later, more optimistic sample to erase an earlier mismatch.
 export function worstMatch(a: Verdict["match"], b: Verdict["match"]): Verdict["match"] {
