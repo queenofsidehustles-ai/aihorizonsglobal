@@ -16,12 +16,16 @@ check("migration restricted to service role",sql.includes("from public,anon,auth
 check("wallet recovery only targets guarded no-task or failed jobs",sql.includes("studio_credit_guarded")&&sql.includes("task_id is null and made_at is null and result_path is null")&&sql.includes("studio_credit_returned_at is null"));
 check("Dramatina approval and finalization are separate locked transactions",sql.includes("function public.studio_agent_approve")&&sql.includes("function public.studio_agent_finish")&&sql.includes("where id=p_run and user_id=p_user for update")&&agent.includes("max_credits:S.price"));
 check("product free remake is zero-capped",html.includes('approved_pay:"credits",max_credits:0,product_job:true,remake_of:old'));
+check("unconfirmed starts do not claim that the hold was returned",server.includes("const CREDIT_START_PENDING =")&&server.includes("payCredits ? CREDIT_START_PENDING : UNSURE")&&server.includes("payCredits?CREDIT_START_PENDING:UNSURE")&&!server.includes("payCredits ? UNSURE_CREDITS : UNSURE, unsure:true,job_id:row.id"));
 (async()=>{
- const calls=[], ctx={kieKeyGet:()=>"key",payFor:async()=>({who:"Test",ask:true,approvedPay:"credits",maxCredits:7}),payHold:async()=>true,mkId:()=>"job",mkCall:async b=>{calls.push(b);return {ok:false,error:"busy"}},mkBusy:()=>true,mkErr:()=>{},MK_DOWN:"busy",mkSleep:()=>{throw Error("should not retry");}};
+ const calls=[], errors=[], ctx={kieKeyGet:()=>"key",payFor:async()=>({who:"Test",ask:true,approvedPay:"credits",maxCredits:7}),payHold:async()=>true,mkId:()=>"job",mkCall:async b=>{calls.push(b);return {ok:false,error:"busy"}},mkBusy:()=>true,mkErr:e=>errors.push(e),MK_DOWN:"busy",mkSleep:()=>{throw Error("should not retry");}};
  vm.createContext(ctx);vm.runInContext(between(html,"async function mkRun(","// Did it start?"),ctx);
  await ctx.mkRun({mode:"scene"});
  check("one approved paid tap sends exact maximum and never retries automatically",calls.length===1&&calls[0].max_credits===7&&calls[0].approved_pay==="credits");
  ctx.payFor=async()=>({priceUnavailable:true});await ctx.mkRun({mode:"scene"});
  check("unavailable quote starts nothing",calls.length===1);
+ ctx.payFor=async()=>({who:"Test",ask:true,approvedPay:"credits",maxCredits:7});ctx.mkCall=async b=>{calls.push(b);return {ok:false,unsure:true,error:"Credits may still be reserved. Check progress."}};
+ await ctx.mkRun({mode:"scene"});
+ check("an uncertain paid start gives the pending message and never retries",calls.length===2&&errors.at(-1)==="Credits may still be reserved. Check progress.");
  console.log(n+" atomic-credit contract checks passed (local only).");
 })().catch(e=>{console.error(e);process.exitCode=1});
