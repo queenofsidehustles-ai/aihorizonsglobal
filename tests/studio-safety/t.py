@@ -87,9 +87,9 @@ def pv_plan(p, wait=9000):
     if d.count(): d.click()
 
 def faces_yes(p):
-    """Filming asks her to look at every scene picture first. Says yes to each one, returns how many there were."""
+    """Filming shows the scene pictures together before the charge. Returns how many review dialogs appeared."""
     n=0
     while True:
         p.wait_for_selector('dialog[open], .pay-ov',timeout=8000)
         if not p.locator('dialog[open]').count(): return n
-        p.locator('dialog[open] button',has_text='Yes, use this picture').click(); n+=1; p.wait_for_timeout(250)
+        p.locator('dialog[open] button',has_text=re.compile('Yes, use (this picture|these pictures)')).click(); n+=1; p.wait_for_timeout(250)

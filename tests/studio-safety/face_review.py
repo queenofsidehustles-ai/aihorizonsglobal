@@ -28,7 +28,7 @@ with sync_playwright() as pw:
         ok(tag+'the yes can be read',x.ev("getComputedStyle([...document.querySelectorAll('dialog[open] button')].pop()).backgroundImage")!='none')
         p.locator('dialog[open] button',has_text='Go back').click(); T(500); ok(tag+'Go back: no price, nothing filmed',p.locator('.pay-ov').count()==0 and not x.did('film') and p.locator('dialog[open]').count()==0)
         x.ev(film); p.wait_for_selector('dialog[open]'); p.keyboard.press('Escape'); T(400); ok(tag+'Escape is a no too',p.locator('.pay-ov').count()==0 and not x.did('film'))
-        x.ev(film); n=faces_yes(p); ok(tag+'every scene is asked about, then the price',n==want,(n,want)); T(700); p.click('#payGo'); T(2500); f=x.did('film')
+        x.ev(film); n=faces_yes(p); ok(tag+'one review shows all scenes, then the price',n==1 and all('Scene '+str(i) in t for i in range(1,want+1)),(n,want)); T(700); p.click('#payGo'); T(2500); f=x.did('film')
         ok(tag+'her yes goes along with that exact picture',len(f)==want and all(q['face_review'].get('approved') is True and q['face_review'].get('path') and q['face_review'].get('version') for q in f),f[:1]); ok(tag+'no page errors, film',not x.errs,x.errs)
         x,p=start('pics')
         def pick(f):
