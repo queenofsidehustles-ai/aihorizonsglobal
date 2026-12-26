@@ -46,7 +46,7 @@ export const HOLD_LOOK = "Preserve the approved head exactly: face shape and age
 export const COMPARE = `Two photographs of a head, LEFT is the approved person and RIGHT is the new picture. Describe each independently before comparing. A lookalike with a similar face but different hair is NOT a continuity match. Compare the visible hairline, length on top/sides/back, texture and gray distribution, not just presence of gray. Account for lighting, expression, perspective and angle; never guess concealed features. Use unknown if unclear.
 Reply with ONLY JSON: {"left":{"age":0,"gray":"none | a little | a lot | unknown","gray_location":"none | temples only | sides | widespread | unknown","hair_length":"bald | shaved | close cropped | short | medium | long | unknown","hair_texture":"none | straight | wavy | loose curls | tight curls | tight coils | unknown","face":"length, width, cheeks","weight":"slim | medium | heavy or muscular | unknown"},"right":{"age":0,"gray":"none | a little | a lot | unknown","gray_location":"none | temples only | sides | widespread | unknown","hair_length":"bald | shaved | close cropped | short | medium | long | unknown","hair_texture":"none | straight | wavy | loose curls | tight curls | tight coils | unknown","face":"","weight":"slim | medium | heavy or muscular | unknown"},"same_person":0,"why":"one plain sentence about visible changes on RIGHT"}
 "same_person" is 0 to 100: confidence of the same person at the same age and weight; 50 when unsure. Matching hair alone is not enough. Use the exact listed categories.`;
-export type Verdict = { name: string; match: "yes" | "ask" | "no" | "unseen"; text: string; points: number; score: number };
+export type Verdict = { name: string; match: "yes" | "ask" | "no" | "unseen"; text: string; points: number; score: number; saw?: string };
 export function compared(text: string, name: string): Verdict {
   const o = parse(text), l = (o?.left || {}) as Row, r = (o?.right || {}) as Row, score = Number(o?.same_person);
   if (!o || !o.left || !o.right || o.same_person == null || !Number.isFinite(score) || score < 0 || score > 100) return { name, match: "unseen", text: "", points: 0, score: -1 };
@@ -70,11 +70,12 @@ export function compared(text: string, name: string): Verdict {
   if (weightChanged) changes.push("face or build changed");
   if (ageChanged) changes.push(age(r)<age(l)?"looks younger":"looks older");
   unknown ||= !ages || !w(l) || !w(r) || !t(l.face) || !t(r.face);
+  const row = (q: Row) => ["gray","gray_location","hair_length","hair_texture","weight","age"].map(k => t(q[k], 24)).join("/"), saw = `${row(l)} > ${row(r)}`;
   const points = changes.length*3 + (score<70?1:0);
   const why = changes.length ? names(changes) : unknown ? "some features are not clear enough to compare" : "the face match is uncertain";
-  return changes.length ? { name, match:"no", text:`${name}: ${why}.`, points, score } :
-    unknown || score<70 ? { name, match:"ask", text:`Look closely at ${name}: ${why}.`, points, score } :
-    { name, match:"yes", text:"", points, score };
+  return changes.length ? { name, match:"no", text:`${name}: ${why}.`, points, score, saw } :
+    unknown || score<70 ? { name, match:"ask", text:`Look closely at ${name}: ${why}.`, points, score, saw } :
+    { name, match:"yes", text:"", points, score, saw };
 }
 // Never allow a later, more optimistic sample to erase an earlier mismatch.
 export function worstMatch(a: Verdict["match"], b: Verdict["match"]): Verdict["match"] {
