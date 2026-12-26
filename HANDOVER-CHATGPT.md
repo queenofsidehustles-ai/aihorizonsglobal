@@ -23,3 +23,34 @@ See `tests/studio-safety/VALIDATION-2026-12-25.md`. Do not repeat it. The tests 
 
 ## What to hand back
 One report, most serious first. For each problem: what happens to the member, the file and line, how you know, and the smallest fix. End with one line: ready to release (apart from Story Room), or not, and why.
+
+---
+
+# Part 2: ideas to bring in from the Julieverse class (plan only)
+
+Start this after Part 1's money check. The owner bought this class. Its ChatGPT plugin, FACELESS INCOME HUB, is connected in her Nana Yaw Lewis ChatGPT account, so you can use it there the way a member would.
+**Learn how it works, never copy it.** No prompts, wording, names, or question lists from it go into our product or this repo. Everything we make is written fresh. Do not paste its files here.
+**Do not build any of this yet.** She approves a short list first.
+
+What Claude has seen so far: the micro drama tool in full (its lessons are already in Story Room), and only the opening pages and outline of the UGC, creator, transition and commercial tools. Check the rest yourself.
+
+| Idea, in our own words | Look at in Dream Cast | The question to answer |
+|---|---|---|
+| **UGC:** the member chooses face or no face, the kind of review, and what she wants viewers to do, before anything is made | UGC Brief, Product Video (`pv*` in `hq/index.html`) | Which of these do we already ask? What is the fewest number of taps? |
+| **UGC:** no product claim is ever made up | `product_claims` test, `studio-make` | Is it true everywhere, or only in Product Video? |
+| **Filming:** each clip is planned in timed beats, one action in each, with the words and sounds that go with it | `creative-plan/index.ts`, Tap & Go in `hq/ready/data.js` | Which templates have too much happening in one clip? |
+| **Filming:** the total time has to fit the actions. If not, make it longer or show less | `creative-plan` | Do we check this, and do we tell the member in plain words? |
+| **Transitions** (try-on, makeup): write down how things look at the start, what changes, how they look at the end, and what must not change | Lip combo, try-on, Closet | Would this fix the outfit that changed halfway in Dramatina's first reel? |
+| **Transitions:** count every product and every application, so none is skipped | Lip combo, Complete the look | Do we count them? |
+| **Approve first:** a small plan the member says yes to, then pictures, then film | Tap & Go, Product Video, Dramatina | Where do we spend credits before she has seen what she is getting? |
+| **Commercials:** one product, one promise, one feeling | Movie Trailers, My business | Worth adding, or already covered? |
+
+## Filming lessons from our own tests tonight (true for every tool, not only Story Room)
+- Start with the speaker's whole face clear. If someone's back is to us and they turn around, the video maker invents a face. That is where drift came from.
+- Best for talking: one person in the shot, then cut to the other person.
+- Ask for one unbroken shot. Otherwise it can fade to a new angle halfway through.
+- Clothes: say each piece and color for every scene. A character sheet's own outfit gets copied if we don't.
+- HD pictures held faces and feeling much better than Standard.
+
+## Hand back
+A list of no more than 8 ideas, best first. For each: what the member gets, whether we already have it, how big the work is (small, medium, large), whether it changes what a video costs, and the risk. Mark the three you would do first and say why. Leave out anything Dream Cast already does well.
