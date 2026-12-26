@@ -3216,7 +3216,7 @@ function vcNote(s){ const r=(s.picture_check||{}).clip, un=r&&r.unseen||[]; if(!
 // Everybody in this episode whose face she hasn't said yes to. Nothing to ask once filming has started.
 // A fresh review of each exact scene picture before its film charge.
 function fcDialog(title,body,yes){return new Promise(resolve=>{
- const d=el("dialog");d.style.cssText="max-width:min(94vw,620px);max-height:90vh;overflow:auto;border:1px solid #d9cfe0;border-radius:16px;padding:18px;color:#292333;background:#fff";
+ const d=el("dialog");d.style.cssText="--p1:#4a1650;--p2:#a81f6e;--plum:#2a1438;--soft:#5f5563;--ln:#e6e0e4;max-width:min(94vw,620px);max-height:90vh;overflow:auto;border:1px solid #d9cfe0;border-radius:16px;padding:18px;color:#292333;background:#fff";
  let answered=false;const done=v=>{if(answered)return;answered=true;d.close();d.remove();resolve(v);};
  d.setAttribute("aria-label",title);d.append(el("h2",null,title),body);const row=el("div","sr-row");row.style.marginTop="12px";row.append(srBtn("Go back","line sm",()=>done(false)),srBtn(yes,null,()=>done(true)));d.append(row);d.addEventListener("cancel",e=>{e.preventDefault();done(false);});d.addEventListener("close",()=>done(false));document.body.append(d);try{d.showModal();}catch(e){d.remove();resolve(false);}
 });}

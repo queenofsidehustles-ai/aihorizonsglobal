@@ -25,6 +25,7 @@ with sync_playwright() as pw:
         ok(tag+'the scene picture and the real faces are shown','Scene 1' in t and 'hair length' in t and n>=2 and 'Nothing is charged' in t,(t,n))
         g=x.ev("(()=>{const d=document.querySelector('dialog[open]').getBoundingClientRect(),y=[...document.querySelectorAll('dialog[open] button')].pop();y.scrollIntoView();const q=y.getBoundingClientRect();return [d.left,d.right,innerWidth,q.bottom,innerHeight,document.querySelector('dialog[open]').scrollWidth-document.querySelector('dialog[open]').clientWidth]})()")
         ok(tag+'it fits, and the yes can be reached',g[0]>=0 and g[1]<=g[2]+1 and g[3]<=g[4]+1 and g[5]<=1,g); p.screenshot(path='/tmp/review_%s.png'%tag.strip())
+        ok(tag+'the yes can be read',x.ev("getComputedStyle([...document.querySelectorAll('dialog[open] button')].pop()).backgroundImage")!='none')
         p.locator('dialog[open] button',has_text='Go back').click(); T(500); ok(tag+'Go back: no price, nothing filmed',p.locator('.pay-ov').count()==0 and not x.did('film') and p.locator('dialog[open]').count()==0)
         x.ev(film); p.wait_for_selector('dialog[open]'); p.keyboard.press('Escape'); T(400); ok(tag+'Escape is a no too',p.locator('.pay-ov').count()==0 and not x.did('film'))
         x.ev(film); n=faces_yes(p); ok(tag+'every scene is asked about, then the price',n==want,(n,want)); T(700); p.click('#payGo'); T(2500); f=x.did('film')
