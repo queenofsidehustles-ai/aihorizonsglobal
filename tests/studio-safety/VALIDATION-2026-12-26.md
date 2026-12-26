@@ -16,3 +16,21 @@ Not proved: Standard with one person using a clear close-up; a whole episode in 
 Known limits: the checker missed scene 3's olive coat on its second look. It is a helper, not a guarantee.
 Price: a scene with two or more people is now 12 credits instead of 3. Needs Monica's decision before release.
 Automated: story_faces, story_places, story_price, shot_check, chatgpt_trip 45; browser: face step 68, story4 114, drama 81, story_told 40, money 50, guide 92, trip 26. All pass.
+
+## Full episode, same day (Monica approved the new Malik, the HD price, and 300 test credits)
+
+*The Box on the Step*, episode 3, made start to finish on the test site through the member buttons. Page 48765c3, studio-story v57 (a270591), dreamcast v147. Live main still a6ac654.
+
+- Credits: 300 added through the test money page, 151 spent (3 HD pictures 36, 5 clips 115), 149 left. A 5-scene episode with three people from nothing: about 175.
+- Pictures: all five show the same three people, clothes and porch. Clips: every line word for word; faces hold in the parts that are used.
+- Finished file: 21.9 seconds, mp4, title, captions, ending. It was 44 seconds before the trim fix.
+
+Found by doing it, and fixed:
+1. Episodes never cut the quiet around a line (only product videos did). Now they do. episode_join 42/42, including a slow phone and the older recorder.
+2. Short lines kept all 8 seconds: room noise and clicks passed for talking.
+3. The clip check swapped Ann and June and raised a false alarm. It now looks at one frame at a time, in the part that is kept, and gives a warning a second look.
+4. A face comparison with no answer counted as a pass. It is asked again, then said out loud.
+5. "Film 0 of 5" with four clips done; "Filming in progress" when nothing was running; the message when joining stops was off screen.
+
+Limits: the clip check caught last night's two bad clips, but the Efua one because of Malik, not Efua. Putting an episode together only works with the page in front. Two old scene scripts (4 and 5) were corrected by hand before filming: they were written before the new script rules.
+Not proved: a brand-new 8-scene story end to end, Standard with one person, the ChatGPT wait message, a real iPhone and Android.
