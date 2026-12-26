@@ -73,3 +73,8 @@ Live, series `64d4245f`, 0 credits so far:
 - STOPPED: ChatGPT asks permission before saving the place and shows "Suspicious Instruction", because our tool descriptions told it when to call them. Descriptions reworded to say only what each tool does. An app that is already connected may need a refresh in ChatGPT to see them. Waiting for the owner's tap.
 - Seen, not fixed: a story saved without a series id took over an old unfinished set of choices (genre Faith). `dram.py` "HD changes the total" fails, and failed before today.
 - Not tested yet: side views in ChatGPT, scene pictures, filming.
+- Owner tapped Allow once; the diner saved.
+- Side views in ChatGPT: works, saves nothing before a yes. First try put Ann and June in one picture. Now one person at a time, and a two-row picture is refused.
+- "Please create the picture now" drew a diner scene instead of Ann's side views. The go-ahead line now names the picture.
+- Asked by name: Ann first came with four angles, right on the second try (left panel is front facing, both profiles there); June right first time (pearls instead of a plain T-shirt). `dreamcast` v152. 0 credits. Waiting for the owner's yes on both faces.
+- Honest cost: four extra messages to get two people's side views. Too many for a member. Watch it with the new wording in a fresh chat.
