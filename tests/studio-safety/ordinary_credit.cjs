@@ -38,16 +38,23 @@ function fake(initial=[{kind:"hold",credits:-140}]){
   // Evaluate the real Tap & Go page pricing helpers, without mounting the page or calling any service.
   const ready=read("hq/ready/ready.js"),start=ready.indexOf("const  cents="),end=ready.indexOf("const ls=",start);
   const ui={wal:{prices:prices(settings)},walPays:()=>true,walFmt:String};vm.createContext(ui);
-  vm.runInContext("const OWN_CR=15,FILM_CR=123;"+ready.slice(start,end)+"\nthis.api={needIn,filmIn,filmCost,approval,samePay};",ui);
+  vm.runInContext("const OWN_CR=15,FILM_CR=123;"+ready.slice(start,end)+"\nthis.api={needIn,lookEstimate,priceLabel,filmIn,filmCost,approval,samePay};",ui);
   check("Tap & Go HD look uses the server hold",ui.api.needIn(15)===holdHd(settings));
   check("Tap & Go budget look displays its full maximum",ui.api.needIn(4)===holdFor(settings,"picture",4));
+  const budget=ui.api.lookEstimate(4), budgetMax=ui.api.needIn(4), lookApproval=ui.api.approval(budgetMax,budget);
+  check("Standard outfit distinguishes the usual cost from maximum",budget===3&&budgetMax===7&&ui.api.priceLabel(budgetMax,budget)==="Usually 3 credits · max 7 credits");
+  check("Standard outfit approval sets the actual maximum and reservation",lookApproval.price==="about 3 credits"&&lookApproval.reserve===7&&lookApproval.maxCredits===7&&lookApproval.ask);
+  check("HD outfit does not invent a lower estimate",ui.api.lookEstimate(15)===ui.api.needIn(15)&&!ui.api.approval(ui.api.needIn(15),ui.api.lookEstimate(15)).reserve);
+  check("mixed outfits preserve the exact sum of estimates and caps",ui.api.priceLabel(ui.api.needIn(4)+ui.api.needIn(15),ui.api.lookEstimate(4)+ui.api.lookEstimate(15))==="Usually 15 credits · max 19 credits");
   check("Tap & Go film explicitly asks to approve the server maximum",ui.api.filmCost()==="up to 93 credits"&&ui.api.approval(93).ask);
   check("multiple looks add their individual maximums",ui.api.needIn(15)+2*ui.api.needIn(4)===holdHd(settings)+2*holdFor(settings,"picture",4));
-  ui.walPays=()=>false;check("own-key mode stays in provider units and is not a credits approval",ui.api.needIn(15)===15&&ui.api.filmIn()===123&&!ui.api.approval(123).ask&&!ui.api.samePay(true));
+  ui.walPays=()=>false;check("own-key mode stays in provider units and is not a credits approval",ui.api.needIn(15)===15&&ui.api.lookEstimate(15)===15&&ui.api.priceLabel(15,15)==="about 8¢"&&ui.api.filmIn()===123&&!ui.api.approval(123).ask&&!ui.api.samePay(true));
   const server=read("supabase-functions/studio-make/index.ts");
   const sql=read("supabase-functions/sql/studio_credit_atomic_dec26.sql");
   check("price/payment mismatch is rejected before the hold",sql.indexOf("need>p_max")<sql.indexOf("public.credits_hold(p_user,j.id")&&server.includes('(approvedPay === "credits") !== payCredits'));
   check("saved working result is retried before any media provider check",server.indexOf("return finishSaved(j);")<server.indexOf("let r = await kie(jobKey,")&&server.includes("if (!settled.ok) return creditPending();"));
+  const finalOnce=read("supabase-functions/sql/studio_credit_final_once_dec26.sql");
+  check("additional schema safeguard requires a single final outcome per job",/create unique index if not exists credit_ledger_final_once\s+on public.credit_ledger\(job_id\)\s+where job_id is not null and kind in \('settle','release'\)/i.test(finalOnce)&&finalOnce.includes("having count(*) > 1"));
   check("all three Tap & Go entry points carry the approved maximum",(ready.match(/confirm:paid, max_credits:paid\?/g)||[]).length===3);
   for(const t of tests)console.log("PASS",t);
   console.log(tests.length+" ordinary-credit checks passed with mocked data; no provider or database calls.");
