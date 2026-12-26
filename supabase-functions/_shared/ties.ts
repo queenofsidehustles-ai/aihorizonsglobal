@@ -34,7 +34,7 @@ export function ageIssues(ties: Tie[], cast: Person[], idea = ""): string[] {
   }
   return out;
 }
-const KIN = /\b(husband|wife|hubby|wifey|married|marry|fianc[eé]e?|boyfriend|girlfriend|ex|mother|mom|mommy|mama|mum|father|dad|daddy|papa|parents?|son|daughter|child|children|kids?|sister|brother|sis|bro|siblings?|twin|cousin|aunt|auntie|uncle|niece|nephew|grandma|grandmother|granny|nana|grandpa|grandfather|in-law|family|boss|best friend|friends?|neighbou?r|roommate|coworker|employee|landlord|teacher|coach|pastor|partner|widow)\b/i;
+const KIN = /\b(husband|wife|hubby|wifey|married|marry|marriage|wedding|anniversary|vows|divorce|fianc[eé]e?|boyfriend|girlfriend|ex|mother|mom|mommy|mama|mum|father|dad|daddy|papa|parents?|son|daughter|child|children|kids?|sister|brother|sis|bro|siblings?|twin|cousin|aunt|auntie|uncle|niece|nephew|grandma|grandmother|granny|nana|grandpa|grandfather|in-law|family|boss|best friend|friends?|neighbou?r|roommate|coworker|employee|landlord|teacher|coach|pastor|partner|widow)\b/i;
 export const saysTie = (t: unknown) => KIN.test(String(t ?? ""));
 
 // "I'm your husband," said to his own wife: clear, but nobody talks like that. Once in an episode can land; more is a roll call.

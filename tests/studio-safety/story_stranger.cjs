@@ -17,6 +17,7 @@ const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("n
   assert.equal(t.strangerIssues([{a:"Ann",b:"June",tie:"friends"}],{ties:[{a:L.Ann,b:L.June,tie:"siblings",sure:true}],knows_problem:true},L,cast).length,1);
   const story=(hook,tie)=>({episodes:[{n:1,hook}],quality_review:{ties:[{a:"Ann",b:"Malik Grant",tie}]}});
   assert.equal(h.storyClarity(story('Ann says, "Five years, Malik."',"couple"),cast).length,2); assert.equal(h.storyClarity(story('Ann says, "Daddy, you sold our house."',"parent and child"),cast).length,0); assert.equal(h.storyClarity({episodes:[{hook:"Mama!"}]},cast).length,1);
+  assert(t.saysTie("Twenty years of marriage, and you sold our house?")&&!t.saysTie("Put that down. I can explain."));
   // Clear is not enough: a family doesn't introduce itself.
   assert.equal(t.stiffIssue(["I'm your wife, Malik, and you sold our house.","I\u2019m your husband. I lost my job.","I'm your daughter. Daddy called me."]).length,1); assert.equal(t.stiffIssue(["I'm your wife, Malik.","Mama, Daddy called me last night.","I'm your ride. Get in."]).length,0);
   assert.equal(h.storyClarity({episodes:[{hook:"\"I'm your wife, Malik.\""},{hook:"\"I'm your wife. Why?\""}],quality_review:{ties:[{a:"EFUA",b:"Malik Grant",tie:"couple"}]}},cast).length,1);
