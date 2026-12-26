@@ -6,7 +6,7 @@ import { askKie, cleanKey, WHY } from "../_shared/kie_ai.ts";
 import { balance as creditBalance, hold as creditHold, release as creditRelease, settings as creditSettings, settle as creditSettle } from "../_shared/wallet.ts";
 import { isKid, isKidsShow, kidLook, KIDS_WHY, KIDS_WRITER, kidsOpen, kidUnsafe } from "../_shared/kids.ts";
 import { COMEDY_CHECK, COMEDY_EDITOR, COMEDY_EPISODES, COMEDY_SCENES, HOOK_COMEDY, isFunny, editForm, gripForm, storyReviewForm, storyReviewPassed, sceneReviewForm, sceneReviewPassed, sceneReviewIssues, storySceneCount, storyClarity, HOOK_CHECK, HOOK_DOCU, HOOK_EDITOR, HOOK_EPISODES, HOOK_FLOW, HOOK_KIDS, HOOK_LEAN, HOOK_SCENES, HOOK_STORY, HOOK_TOLD, HOOK_TOLD_SCENES, STORY_MAX, toldEpisodes, toldInFull } from "../_shared/hooks.ts";
-import { readTies, STRANGER, STRANGER_FORM, strangerIssues, strangerView, type Scene } from "../_shared/ties.ts";
+import { fitLine, missingStars, PROOF, PROOF_FORM, proofIssues, readTies, STRANGER, STRANGER_FORM, strangerIssues, strangerView, type Scene } from "../_shared/ties.ts";
 import { DOCU_BOARD, DOCU_FACTS_MAX, DOCU_WRITER, docuForm, docuSeriesRules, isDocu } from "../_shared/docu.ts";
 import { decode as decodePng } from "npm:fast-png@6.2.0";
 import jpeg from "npm:jpeg-js@0.4.4";
@@ -608,7 +608,7 @@ async function callTool(name: string, a: Record<string, unknown>, chars: Char[],
       const stars = new Set((Array.isArray(ch.stars) ? ch.stars : []).map((x) => String(x).toLowerCase())), all = chars.filter((c) => c.status !== "draft" && (kids || !isKid(c.lock))), hit = all.filter((c) => stars.has(c.name.toLowerCase())), kept = hit.length ? hit : all, saved = kept.map((c) => c.name);
       // Who each one is, so nobody changes from a woman to a man or gains ten years on the way into the story.
       const whoIs = (c: Char) => `${c.name} (${kids ? "" : isMan(c.lock) ? "man, " : "woman, "}${clip(String(c.lock || "").split(/[.;,]/)[0], 90) || "her own design"})`;
-      const castLine = hit.length ? `She picked who stars in this one. Use every one of these people, with these exact names, as the main people of the story: ${hit.map(whoIs).join("; ")}. Keep each one a woman or a man and the same age as written here. Choose what they are to each other by those ages: people more than 12 years apart are family, friends or rivals, never a couple, unless her idea says they are (then somebody says "my husband" or "my wife" in the very first line). Add a made-up person only when the story can't work without them.` : /saved|my dream cast/i.test(castPick) && saved.length
+      const castLine = hit.length ? `She picked who stars in this one. Use every one of these people, with these exact names, as the main people of the story: ${hit.map(whoIs).join("; ")}. Keep each one a woman or a man and the same age as written here. Choose what they are to each other by those ages: people more than 12 years apart are family, friends or rivals, never a couple, unless her idea says they are (then somebody says "my husband" or "my wife" in the very first line). Add a made-up person only when the story can't work without them.${kids ? "" : fitLine(hit.map((c) => ({ name: c.name, look: c.lock, man: isMan(c.lock) })))}` : /saved|my dream cast/i.test(castPick) && saved.length
         ? `Use her saved Dream Cast characters as main characters, with these exact names: ${kept.map(whoIs).join("; ")}. ${kept.length > 2 ? "Pick the ones who fit the story best; you don't need all of them. " : ""}Keep each one a woman or a man and the same age as written here. Add made-up characters only if the story needs more people (someone who stands in the way usually does).`
         : /describe/i.test(castPick) ? "She wants to describe her own characters. If her idea below doesn't describe them, ask ONE short question: \"Tell me about your main characters.\" Then write."
         : "Make up original characters.";
@@ -1529,15 +1529,28 @@ async function studioWrite(req: Request): Promise<Response> {
   // Saved people keep their own ages, whatever the draft says about them.
   const looksIn = (x: Record<string, unknown>) => (Array.isArray(x.cast) ? x.cast as { name?: string; look?: string }[] : []).map((c) => ({ name: String(c?.name || ""), look: chars.find((q) => q.name.toLowerCase() === String(c?.name || "").toLowerCase())?.lock || c?.look || "" }));
   const unclear = (x: Record<string, unknown>) => kids || docu ? [] : storyClarity(x, looksIn(x), String(show?.idea || ""));
-  const fix = unclear(args), claude = r.model.startsWith("claude-"), room = (LONG ? 360000 : 135000) - (Date.now() - t0);
-  if (!kids && !docu && (fix.length ? room > 30000 : !claude && Date.now() - t0 < 90000)) {
-    if (fix.length) console.log("story unclear to a stranger", fix.length);
-    const e = await askKie(a.key, { prompt: `${WRITER}\n\n${fix.length ? `A stranger could not tell who these people are to each other. Fix ONLY these things, and whatever they touch in the logline, story, cast and episodes. Keep every other word, event, name and line of the draft:\n- ${fix.join("\n- ")}${claude ? "" : `\n\n${funny ? COMEDY_EDITOR : HOOK_EDITOR}`}` : funny ? COMEDY_EDITOR : HOOK_EDITOR}\n\nTHE BRIEF THE STORY WAS WRITTEN FROM:\n${brief}\n\nTHE DRAFT:\n${JSON.stringify(args)}\n\nFix the draft and save the whole finished series with the tool.`,
-      tool: { name: spec.name, description: spec.description, parameters: storyReviewForm(editForm(spec.inputSchema)) }, ms: Math.max(0, room), effort: "medium" });
-    if (e.ok) { if (cost != null && e.credits != null) cost += e.credits; const x = e.args as Record<string, unknown> | null, n = (v: unknown) => Array.isArray(v) ? v.length : 0;
-      if (x && storyReviewPassed(x, episodesWanted) && n(x.cast) >= n(args.cast) - 1 && n(x.cast) > 0 && n(x.episodes) === n(args.episodes) && unclear(x).length <= fix.length) args = x; }
+  // Three looks at the finished draft: ages and spoken ties (our own rules), everybody she picked is in it, and a second reader who only hunts for things that can't both be true.
+  const picked = (Array.isArray(show?.choices?.stars) ? show!.choices.stars : []).map(String).filter((q: string) => chars.some((c) => c.name.toLowerCase() === q.toLowerCase()));
+  const left_ = () => (LONG ? 360000 : 135000) - (Date.now() - t0), size = (v: unknown) => Array.isArray(v) ? v.length : 0;
+  const wrongs = async (x: Record<string, unknown>): Promise<{ hard: string[]; seen: string[] }> => {
+    if (kids || docu) return { hard: [], seen: [] };
+    const hard = [...unclear(x), ...missingStars(x, picked)]; if (left_() < 20000) return { hard, seen: [] };
+    const { title, logline, story, cast, episodes } = x, p = await askKie(a.key, { prompt: `${PROOF}\n\nTHE STORY:\n${JSON.stringify({ title, logline, story, cast, episodes })}\n\nGive your answer with the tool.`, tool: { name: "mistakes_found", description: "Things that cannot both be true", parameters: PROOF_FORM }, ms: Math.min(60000, left_() - 5000), effort: "medium" });
+    if (p.ok && cost != null && p.credits != null) cost += p.credits;
+    return { hard, seen: p.ok ? proofIssues(p.args) : [] };
+  };
+  let bad = await wrongs(args); const claude = r.model.startsWith("claude-");
+  for (let pass = 0; pass < 2 && !kids && !docu; pass++) {
+    const fix = [...bad.hard, ...bad.seen], tidy = !pass && !claude && Date.now() - t0 < 90000; if (!(fix.length || tidy) || left_() < 45000) break;
+    if (fix.length) console.log("story fix", pass + 1, "rules", bad.hard.length, "reader", bad.seen.length);
+    const e = await askKie(a.key, { prompt: `${WRITER}\n\n${tidy ? `${funny ? COMEDY_EDITOR : HOOK_EDITOR}\n\n` : ""}${fix.length ? `This draft has mistakes. Fix every one of these, everywhere it shows: the logline, the story, the cast lines and the episodes. Then read it all again from the start, so your fix doesn't make a new mistake: each person is in one place at a time, comes and goes once, and has one clear tie to each of the others. Keep the good lines and events that aren't touched.\n- ${fix.join("\n- ")}` : ""}\n\nTHE BRIEF THE STORY WAS WRITTEN FROM:\n${brief}\n\nTHE DRAFT:\n${JSON.stringify(args)}\n\nFix the draft and save the whole finished series with the tool.`,
+      tool: { name: spec.name, description: spec.description, parameters: storyReviewForm(editForm(spec.inputSchema)) }, ms: left_() - 25000, each: Math.max(40000, left_() - 60000), effort: "medium", max: 24000, models: [SCENE_WRITER, "gpt-6-1-terra"] });
+    if (!e.ok) break; if (cost != null && e.credits != null) cost += e.credits;
+    const x = e.args as Record<string, unknown> | null;
+    if (!x || !storyReviewPassed(x, episodesWanted) || !size(x.cast) || size(x.episodes) !== size(args.episodes)) continue;
+    const now = await wrongs(x); if (now.hard.length < bad.hard.length || now.hard.length === bad.hard.length && now.seen.length <= bad.seen.length) { args = x; bad = now; }
   }
-  { const still = unclear(args); if (still.length) { console.log("story still unclear", still.length); if (job?.id) await creditRelease(db, job.id, "story quality check failed"); return json({ error: "People wouldn’t be able to tell who is who in this draft, so nothing was saved and your credits came back. Your idea is safe. You can try again.", left }); } }
+  if (bad.hard.length || bad.seen.length > 1) { console.log("story still wrong", bad.hard.length, bad.seen.length); if (job?.id) await creditRelease(db, job.id, "story quality check failed"); return json({ error: "This draft mixed up who is who, so nothing was saved and your credits came back. Your idea is safe. You can try again.", left }); }
   if (!kids && !docu && !storyReviewPassed(args, episodesWanted)) { if (job?.id) await creditRelease(db, job.id, "story quality check failed"); return json({ error: "The story draft didn’t pass its checks, so nothing new was saved. Your idea is safe. You can try again.", left }); }
   const saved = await callTool("save_series", { ...args, series_id: sid }, chars, uid);
   if (!saved.startsWith("Saved")) { if (job?.id) await creditRelease(db, job.id, "couldn't save"); return json({ error: "Couldn't save it just now. Tap again." }); }

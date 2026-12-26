@@ -17,6 +17,11 @@ const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("n
   assert.equal(t.strangerIssues([{a:"Ann",b:"June",tie:"friends"}],{ties:[{a:L.Ann,b:L.June,tie:"siblings",sure:true}],knows_problem:true},L,cast).length,1);
   const story=(hook,tie)=>({episodes:[{n:1,hook}],quality_review:{ties:[{a:"Ann",b:"Malik Grant",tie}]}});
   assert.equal(h.storyClarity(story('Ann says, "Five years, Malik."',"couple"),cast).length,2); assert.equal(h.storyClarity(story('Ann says, "Daddy, you sold our house."',"parent and child"),cast).length,0); assert.equal(h.storyClarity({episodes:[{hook:"Mama!"}]},cast).length,1);
+  // Told before it writes: who fits as whom.
+  const fit=t.fitLine([{name:"EFUA",look:"A woman in her 40s.",man:false},{name:"Malik Grant",look:"A man in his early 40s",man:true},{name:"Ann",look:"Woman in her mid 20s",man:false}]);
+  assert(/EFUA and Malik Grant fit as husband and wife/.test(fit)&&/Malik Grant fits as Ann's father, never as a husband/.test(fit)&&/EFUA fits as Ann's mother/.test(fit),fit); assert.equal(t.fitLine([{name:"A",look:"tall",man:true}]),"");
+  assert.equal(t.missingStars({episodes:[{hook:"Ann comes home.",cliffhanger:"EFUA says no."}]},["EFUA","Malik Grant","Ann"]).length,1);
+  assert.deepEqual(t.proofIssues({mistakes:[{what:"Drew is inside, then arrives.",certain:true},{what:"maybe",certain:false}]}),["Drew is inside, then arrives."]); assert.deepEqual(t.proofIssues(null),[]);
   for(const x of [h.HOOK_LEAN(3),h.HOOK_STORY,h.HOOK_FLOW]) assert(x.includes("WHO THEY ARE TO EACH OTHER"));
   // On the page: two people too far apart to look like a couple are pointed out while she picks, before anything is paid for.
   const html=fs.readFileSync(path.join(root,"hq/index.html"),"utf8"),f=html.match(/^const srAge=.*$/m)[0]+"\n"+html.match(/^function srGapNote\(.*$/m)[0],note=new Function("isMan",f+"\nreturn srGapNote;")(l=>/\bman\b/i.test(l)&&!/\bwoman\b/i.test(l));

@@ -75,3 +75,31 @@ export function strangerIssues(truth: Tie[], said: unknown, label: Record<string
   if (o.knows_problem === false) out.push(`a stranger couldn't say what is wrong between them${Array.isArray(o.lost) && o.lost.length ? ` (${o.lost.slice(0, 2).map((x) => String(x).slice(0, 140)).join("; ")})` : ""}. Say who did what to whom in plain words by scene 2`);
   return out;
 }
+
+// ---- Before the story is written: what the people she picked can believably be to each other, worked out from their looks.
+export function fitLine(people: { name: string; look?: string; man: boolean }[]): string {
+  const P = people.map((p) => ({ ...p, age: ageOf(p.look) })).filter((p) => p.age != null) as { name: string; man: boolean; age: number }[], out: string[] = [];
+  for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length; j++) {
+    const [old, young] = P[i].age >= P[j].age ? [P[i], P[j]] : [P[j], P[i]], gap = old.age - young.age;
+    if (gap <= 12 && old.man !== young.man) out.push(`${old.name} and ${young.name} fit as husband and wife (or a couple)`);
+    else if (gap >= 17) out.push(`${old.name} fits as ${young.name}'s ${old.man ? "father" : "mother"}, never as a husband, wife or lover`);
+    else if (gap <= 12) out.push(`${old.name} and ${young.name} fit as ${old.man ? "brothers" : "sisters"} or friends`);
+  }
+  return out.length ? `\n- HOW THESE PEOPLE FIT TOGETHER, BY AGE: ${out.join("; ")}. When her idea has a husband, wife, couple, parent or child in it, give those parts to the people here who fit, before making anybody up.` : "";
+}
+// Somebody she picked has to be in the episodes, not only in the cast list.
+export function missingStars(args: unknown, stars: string[]): string[] {
+  const a = args && typeof args === "object" ? args as Record<string, unknown> : {}, eps = (Array.isArray(a.episodes) ? a.episodes : []).map((e) => `${(e as Record<string, unknown>)?.hook || ""} ${(e as Record<string, unknown>)?.cliffhanger || ""}`).join(" ");
+  return stars.filter((n) => !new RegExp(`(^|[^\\p{L}])${esc(n.trim().split(/\s+/)[0])}(?![\\p{L}])`, "iu").test(eps)).map((n) => `${n} was picked for this story but does nothing in any episode. Give ${n} a real part in what happens`);
+}
+// A second pair of eyes that only looks for things that can't both be true.
+export const PROOF = `You check a finished story for mistakes. Do not judge the style and do not suggest improvements. Find only things that cannot both be true, or that a careful reader would call wrong:
+- somebody is in two places, arrives twice, or does something before they got there
+- family ties that can't all hold (work out the whole family from the cast lines: a man's aunt can't also be his brother's sister)
+- somebody knows, holds, wears or gives back a thing they couldn't have
+- an amount, a length of time or an age that changes
+- the logline, the story, the cast lines and the episodes say different things
+Go through the people one by one, then the events in order. List each mistake once, in one plain sentence that names the people. Set certain to true only when it is really impossible. An empty list is a good answer.`;
+export const PROOF_FORM = { type: "object", additionalProperties: false, required: ["family", "mistakes"], properties: { family: { type: "string", description: "The whole family in one or two sentences, worked out from the text" },
+  mistakes: { type: "array", maxItems: 6, items: { type: "object", additionalProperties: false, required: ["what", "certain"], properties: { what: { type: "string" }, certain: { type: "boolean" } } } } } };
+export const proofIssues = (said: unknown): string[] => { const m = said && typeof said === "object" ? (said as Record<string, unknown>).mistakes : null; return (Array.isArray(m) ? m : []).filter((x) => x && x.certain === true && String(x.what || "").trim()).map((x) => String(x.what).trim().slice(0, 300)); };
