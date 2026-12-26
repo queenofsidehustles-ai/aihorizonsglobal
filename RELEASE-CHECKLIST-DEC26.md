@@ -1,0 +1,70 @@
+# Dream Cast launch and safe rollback
+
+This checklist is for Claude and Monica. It does not authorize a merge, a deployment, database writes, or extra paid work. Use the test project first. Keep Director disabled and leave Story Room to Claude.
+
+## Confirm before changing live
+
+- The test site passed a real Standard picture on Dec 26: 53 starting credits, 7 reserved, 4 returned, 3 charged, 50 left. Saved in My Creations. Picture ID `68f7bc39-154d-493f-b05b-fb4d3086b3f6`. Match this to one guarded job, one hold and one settle entry in the TEST database. No repeat picture needed for that proof.
+- Finish the actual iPhone and Android Version 6 phone test, starting with test 5 (whole episode). Confirm Story Room face consistency with Claude. If either fails, keep this combined page off live. Do not enable Director.
+- Review the exact deployed credit function definitions on both projects before running any SQL. The local fixture used shortened copies; the repo's older settle and release functions do not lock the hold row.
+- Run the new `studio_credit_final_once_db.cjs` on the throwaway local Postgres ONLY. Confirm the two conflicting old calls can't create two final entries or over-credit a wallet. Also run the existing credit DB tests and free Studio/Story Room regression checks on the test build. Do not point the local test at Supabase.
+- Read-only preflight in both projects. The query below should return no rows:
+  
+  ```sql
+  select job_id, count(*) as final_entries
+  from public.credit_ledger
+  where job_id is not null and kind in ('settle','release')
+  group by job_id having count(*) > 1;
+  ```
+
+  Review any hits manually; do not delete or change historical money entries. Verify there is no unexplained hold or wallet/ledger mismatch. Compare the actual deployed routines, preserving ACLs:
+
+  ```sql
+  select p.oid::regprocedure as routine, pg_get_functiondef(p.oid)
+  from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+  where n.nspname='public' and p.proname in
+    ('credits_hold','credits_settle','credits_release','credits_pack_use','credits_pack_back',
+     'dramatina_take','dramatina_untake');
+  ```
+
+- Record the exact current live page commit (previously `a6ac654`), installer body, and the actual deployed versions of studio-make, studio-story, dreamcast, creative-plan, hq-help and credits. Retain the credit-safe version of studio-make as a recovery target. Do not rely on the old raw version of studio-make for rollback.
+- Arrange a short approved maintenance window using a verified way to stop **new paid starts, including old open tabs**, while leaving existing job checks and the wallet available. Coordinate Story Room separately. Do not switch credit payment off to simulate maintenance: that may switch a member to their own key. If there is no reliable pause, do not change the live backend yet.
+
+## Drain paid work before cutover
+
+- Record the open jobs, pending payment holds, paid Dramatina runs and Product Video reserved slots. Check Story Room with Claude. Do not use a wallet match alone as proof that every job is settled.
+- Let existing provider tasks finish and save. Continue checking the same job IDs; no automatic re-filming, no forced refund of an accepted provider task. Review any ambiguous start with support.
+- Count unresolved holds:
+  
+  ```sql
+  select l.user_id,l.job_id,-l.credits as held,l.created_at
+  from public.credit_ledger l
+  where l.kind='hold' and not exists (
+    select 1 from public.credit_ledger f
+    where f.job_id=l.job_id and f.kind in ('settle','release')
+  ) order by l.created_at;
+  ```
+
+  A held credit can be legitimate while a job is cooking. Wait for active jobs, reconcile failed jobs and verify amounts before cutover; no blind bulk refund.
+
+## Release (only after Monica's explicit live approval)
+
+1. While new paid starts are paused, run `studio_credit_atomic_dec26.sql` with Claude's Director-column fix (version at `c1c02f0` or identical later blob). Then run `studio_credit_final_once_dec26.sql`, only after the local/test race check passes and the duplicate-final preflight is clean. The added unique index prevents both a settle and a release on one non-null job ID. A competing transaction rejected by the index rolls back its own wallet update. Stop on any SQL error or lock timeout; do not improvise a repair. Verify the new RPC grants, index validity and balance matches.
+2. Deploy the approved versions of studio-make, studio-story, dreamcast, creative-plan, hq-help and credits. Do not copy the test Director flag to production. Verify status checks, wallet read, resume, ownership, and old jobs on the same IDs without starting anything new.
+3. Update the Installer using `story_director_return_dec25.sql` at the page cutover, not while members are using the old Story Room directions. If it already says "Bring the clips into her studio", verify both replacements before skipping. Check the saved text and retain the original for undo.
+4. Merge the approved page last. Check the live version and force a fresh load for new paid starts; old cached tabs may otherwise display older prices. Resume normal starts only after the verification gates pass.
+5. With Monica's separate approval, create just one Standard live picture (max seven credits) and confirm the exact job, final charge, history and saved result. This is not authorized by the earlier TEST credit approval.
+
+## If something breaks
+
+1. Pause new paid starts again, without disabling existing job checks. Record open job IDs, their provider IDs, wallet holds and saved results.
+2. For a page problem, restore the known-good page and restore the exact saved Installer body if it changed. Keep the additive SQL and credit-safe studio-make running so paid work begun after cutover can finish or be returned once.
+3. Do not restore the raw old studio-make: its prior repeated `credits_pack_back` can increase included redos/sheets again and its old saved-result path may miss a settlement. A drained queue alone does not make old polling tabs safe. If the new payment backend itself fails, keep new starts paused and prepare/rehearse a compatible recovery backend with the same guarded returns before replacing it. Restore other functions only if their old versions understand the in-progress records.
+4. Verify the same job IDs and no double final entries, compare wallet to ledger, and check that old and new tabs can safely recover. Keep the additive schema/index; never undo a payment by dropping a column or deleting a ledger entry.
+5. Report the incident and unresolved jobs to Monica. Only reopen once the responsible function and free regression checks pass.
+
+## Owner's short phone check
+
+On a real iPhone and real Android, open the test page:
+https://claude-director-combined.aihorizonsglobal.pages.dev/hq/phone-test/?v=6
+Start at test 5, the whole episode. Note whether each phone can play the result with sound, save it and reopen it. Send Claude the results. No new picture/video generation is needed for that phone test.
