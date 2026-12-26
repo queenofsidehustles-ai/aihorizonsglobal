@@ -186,12 +186,14 @@ const SETTINGS = {
   liveOn: ["aihorizonsglobal.com", "mydreamcaststudio.com"], // emails are saved only on these sites; anywhere else is a preview
   confirmEmail: true, // MailerLite asks people to confirm. Set to false if that is turned off there.
   ...(ENDI ? {
-    signupUrl: "https://assets.mailerlite.com/jsonp/1904004/forms/207921562330859149/subscribe", // list "2027 Vision Board"
+    signupUrl: "", askEmail: false, // Endi collects emails in her own Beacons funnel, so this door never asks for one
+    backLine: "Ask Endi for the link",  // swap for her Beacons link, so shared magazines lead back to her
     hosts: "Endi and Monica",
     party: { show: true, price: "", when: "", link: "" }, // price, date and ticket link stay blank until Endi and Monica decide
     schoolName: "The AI Architect Academy", schoolLink: "https://www.skool.com/the-ai-architect-academy-7007",
     studioLink: "https://mydreamcaststudio.com" // swap for Endi's partner link
   } : {
+    askEmail: true, backLine: "aihorizonsglobal.com/vision-board",
     signupUrl: "https://assets.mailerlite.com/jsonp/1904004/forms/207931457000178697/subscribe", // list "2027 Vision Board - Monica's lives"
     hosts: "Monica",
     party: { show: false, price: "$9.99", when: "", link: "" },
@@ -536,7 +538,7 @@ addEventListener("keydown",e=>{if(document.getElementById("book").hidden)return;
 function drawBack(cv){const c=cv.getContext("2d");c.drawImage(velvet(),0,0);c.strokeStyle=foil(c,0,0,1080,1620);c.lineWidth=2.5;c.strokeRect(28,28,1024,1564);c.textAlign="center";c.textBaseline="middle";
  const W=(S.word||"").toUpperCase(),sy=sayings(S),q=sy[sy.length-1]||"My year. My words.",ref=refOf(q);let z=210;do{z-=2;c.font=F(560,z,"Bod")}while(z>60&&c.measureText(W).width>860);const w=c.measureText(W).width/2;c.fillStyle=foil(c,540-w,0,540+w,0);c.fillText(W,540,560);
  const t=fit(c,q,760,4,54,32,z=>F(440,z,"Bod","italic"));c.fillStyle="#f6e4bd";c.font=F(440,t.z,"Bod","italic");t.l.forEach((s,k)=>c.fillText(s,540,790+k*t.z*1.25));if(ref){c.font=F(450,30);c.fillStyle="#fff6ee";c.fillText(ref,540,790+t.l.length*t.z*1.25+6)}
- c.fillStyle="#fff6ee";c.font=F(450,30);c.fillText("Make your own cover, free",540,1470);c.font=F(400,28);c.fillStyle="#ecd29a";c.fillText("aihorizonsglobal.com/vision-board"+(ENDI?"/endi":""),540,1514)}
+ c.fillStyle="#fff6ee";c.font=F(450,30);c.fillText("Make your own cover, free",540,1470);c.font=F(400,28);c.fillStyle="#ecd29a";c.fillText(SETTINGS.backLine,540,1514)}
 async function allPages(q=.9){const out=[],cv=el("canvas",{width:1080,height:1620}),add=async(label,fn)=>{fn();out.push({label,blob:await new Promise(k=>cv.toBlob(k,"image/jpeg",q))})};S.fit=place;
  await add("Cover",()=>drawCover(cv,S,photos.cover));for(const v of pages().slice(1)){const p=/2$/.test(v)?1:0;await add(PAGES[v].tab,()=>v.startsWith("col")?drawCollage(cv,S,photos,p):draw(cv,S,photos,p))}await add("Back cover",()=>drawBack(cv));return out}
 $("flip").onclick=async()=>{$("flip").disabled=true;$("s5").textContent="Putting your pages together...";await new Promise(z=>setTimeout(z,30));const p=await allPages();$("flip").disabled=false;$("s5").textContent="";openBook(p.map(x=>({label:x.label,src:URL.createObjectURL(x.blob)})),()=>$("flip").focus())};
@@ -551,10 +553,10 @@ $("whole").onclick=async()=>{const f=new File([await pdf(await allPages(.93))],"
 /* ---------- sign up ---------- */
 $("consent").textContent=`You'll get emails from ${SETTINGS.hosts} about your vision board, ${ENDI?"their":"her"} classes and ${ENDI?"their":"her"} tools. Unsubscribe any time.`;
 const LIVE=!!SETTINGS.signupUrl&&SETTINGS.liveOn.some(h=>location.hostname===h||location.hostname.endsWith("."+h));
-$("preview").hidden=LIVE;$("inapp").hidden=!/tiktok|musical_ly|bytedance|bytelocale|fban|fbav|fb_iab|instagram/i.test(navigator.userAgent);$("confirm").hidden=!(LIVE&&SETTINGS.confirmEmail);
+$("preview").hidden=LIVE||!SETTINGS.askEmail;if(!SETTINGS.askEmail){$("email").parentElement.hidden=true;$("consent").hidden=true}$("inapp").hidden=!/tiktok|musical_ly|bytedance|bytelocale|fban|fbav|fb_iab|instagram/i.test(navigator.userAgent);$("confirm").hidden=!(LIVE&&SETTINGS.confirmEmail);
 $("signup").onsubmit=async e=>{e.preventDefault();const n=$("name").value.trim(),m=$("email").value.trim(),err=$("e0");err.textContent="";
  if(!n){err.textContent="Type your first name.";$("name").focus();return}
- if(!/^\S+@\S+\.\S{2,}$/.test(m)){err.textContent="Check your email address. It should look like name@email.com.";$("email").focus();return}
+ if(SETTINGS.askEmail&&!/^\S+@\S+\.\S{2,}$/.test(m)){err.textContent="Check your email address. It should look like name@email.com.";$("email").focus();return}
  if(LIVE){$("go").disabled=true;$("go").textContent="Starting...";try{const f=new FormData();f.append("fields[email]",m);f.append("fields[name]",n);f.append("ml-submit","1");f.append("anticsrf","true");await fetch(SETTINGS.signupUrl,{method:"POST",body:f,mode:"no-cors"})}catch(_){err.textContent="That didn't go through. Check your internet and tap the button again.";return}finally{$("go").disabled=false;$("go").textContent="Start my cover"}}
  if(S.mag===S.name)S.mag="";S.name=n;S.at=0;ask()};
 const pt=$("party"),PT=SETTINGS.party;pt.hidden=!PT.show;pt.children[0].textContent="Want to make it with us?";
