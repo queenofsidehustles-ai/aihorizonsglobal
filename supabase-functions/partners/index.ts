@@ -11,6 +11,9 @@ const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE
 const OWNER_EMAILS = [...new Set(["queenofsidehustles@gmail.com", "sosaidemo@gmail.com", ...(Deno.env.get("PARTNER_OWNER_EMAILS") ?? "").toLowerCase().split(",").map((s) => s.trim()).filter(Boolean)])];
 const SITE = "https://aihorizonsglobal.com";
 const HOLD_DAYS = 3; // each sale's share is sent 3 days after the sale (fraud and dispute window)
+// Monica pays partners by hand for now (Dec 26): the hourly schedule, the Stripe webhook and finishing
+// Stripe setup no longer send money. The owner's "Pay" button still works. Set true to go back to automatic.
+const AUTO_PAYOUTS = false;
 // Bump this when partners/terms.html changes: every partner must accept the new version before their dashboard opens.
 const TERMS_VERSION = "2026-12-13.3";
 const CODE_RE = /^[a-z0-9][a-z0-9_-]{1,29}$/;
@@ -108,7 +111,7 @@ async function refreshStripe(p: any) {
     const ok = !!a.payouts_enabled && a.capabilities?.transfers === "active";
     if (ok) {
       await admin.from("partners").update({ payouts_enabled: true }).eq("id", p.id); p.payouts_enabled = true;
-      try { await payPartner(p.id); } catch (_) { /* Monica can pay from her dashboard */ }
+      if (AUTO_PAYOUTS) try { await payPartner(p.id); } catch (_) { /* Monica can pay from her dashboard */ }
     }
     p.stripe_needs = a.requirements?.currently_due?.length ? "more info" : null;
   } catch (_) { /* keep going without Stripe */ }
@@ -387,6 +390,7 @@ Deno.serve(async (req) => {
         ok = !!k?.cron_key && cronKey === k.cron_key;
       }
       if (!ok) return fail("Not allowed", 403);
+      if (!AUTO_PAYOUTS) return json({ ok: true, results: [], note: "Automatic payouts are off; Monica pays by hand" });
       return json({ ok: true, results: await payEveryone() });
     }
 
