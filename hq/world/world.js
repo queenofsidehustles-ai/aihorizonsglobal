@@ -1,4 +1,4 @@
-// Dream Cast: My World preview. No AI jobs or credit operations are started here.
+// Dream Cast: My World preview. Optional generation controller uses a separate gated server.
 (function(root){
 "use strict";
 const BUCKET="character-worlds";
@@ -69,7 +69,7 @@ async function normalize(file){
  }finally{URL.revokeObjectURL(url);}
 }
 function enabled(client){return client.rpc("dc_world_enabled").then(r=>!r.error&&r.data===true).catch(()=>false);}
-async function mount({host,character,client,userId,activeUser}){
+async function mount({host,character,client,userId,activeUser,getPayment}){
  if(!host||!character?.id||!userId||typeof activeUser!=="function")return;
  // Fail closed on an absent migration, non-enrolled account, or auth change.
  if(!await enabled(client)||!host.isConnected||activeUser()!==userId)return;
@@ -78,6 +78,7 @@ async function mount({host,character,client,userId,activeUser}){
  pane.append(summary,body);host.append(pane);
  let data=null,busy=false,started=false,editing=false,notice="";
  const still=()=>pane.isConnected&&activeUser()===userId;
+ const generation=root.DCWorldGeneration?.create({client,id,still,visible:()=>pane.open,getPayment,onWorldChanged:()=>load()});
  const call=async(name,args={})=>{
    if(!still())throw Error("World is not available");
    const r=await client.rpc("dc_world_"+name,{p_character:id,...args});
@@ -91,14 +92,14 @@ async function mount({host,character,client,userId,activeUser}){
    catch(e){body.replaceChildren(node("p","dw-status",message(e)),btn("Refresh world",load,true));}
    finally{busy=false;}
  }
- pane.addEventListener("toggle",()=>{if(pane.open&&!started){started=true;body.append(node("p","dw-note","Loading world…"));void load();}});
+ pane.addEventListener("toggle",()=>{if(!pane.open)generation?.pause();if(pane.open&&!started){started=true;body.append(node("p","dw-note","Loading world…"));void load();}});
  function render(){
    if(!still()||!data)return;
    const w=data.world, slots=data.slots||[];body.replaceChildren();
    summary.textContent="🏡 My World"+(w?" · "+slots.filter(s=>s.active&&s.approved&&s.slot!=="exterior").length+" of "+slots.filter(s=>s.active&&s.slot!=="exterior").length+" ready":"");
    const status=node("p","dw-status",notice);status.setAttribute("role","status");status.setAttribute("aria-live","polite");
    const fs=node("fieldset");fs.disabled=busy;
-   body.append(node("p","dw-note",w?"Your approved pictures are kept as this character’s location references. Automatic room generation and Tap & Go connection are not enabled in this preview.":"Choose a matching style for this character's world. In this preview you can add and approve room pictures you already have; automatic generation is not enabled."),status,fs);
+   body.append(node("p","dw-note",w?"Your approved pictures are kept as this character’s location references. Tap & Go connection is not enabled in this preview.":"Choose a matching style for this character's world. Add and approve pictures from your library, or generate missing locations if enabled."),status,fs);
    // Called from an awaited write. Do not redraw fields on failure, to keep the member's inputs.
    async function run(fn,success){
      if(busy||!still())return;busy=true;fs.disabled=true;status.textContent="Saving…";
@@ -132,6 +133,7 @@ async function mount({host,character,client,userId,activeUser}){
    }else{
      const head=node("div","dw-actions");head.append(node("strong",null,w.lifestyle+" · "+w.home_type+" · "+w.aesthetic),btn("Edit world choices",()=>{editing=true;notice="";render();},true));
      fs.append(head);
+     if(generation){const genHost=node("div");fs.append(genHost);queueMicrotask(()=>generation.mount(genHost));}
      const grid=node("div","dw-grid");fs.append(grid);
      const by=new Map(slots.filter(s=>s.active).map(s=>[s.slot,s]));
      for(const [key,label] of SLOTS){const s=by.get(key);if(!s)continue;const card=node("article","dw-card");card.dataset.slot=key;
