@@ -107,6 +107,7 @@ async function prompts(call,r,episode=2){
   ok(x.r.args.scenes[0].line==="Stop."&&x.r.args.scenes[0].film_prompt==='A says, "Stop." STRICT RULES: - one',"a changed line is put back, on the card and in the film directions");
   ok(x.r.args.scenes[1].who==="B"&&x.r.args.scenes[1].line==="No.","a changed speaker is put back");
   x=await run("board",[plan(L("Stop.")),got({scenes:[SC("Stop.","She turns away. STRICT RULES: - one")]})],B(1));ok(x.r.args.scenes[0].film_prompt==='She turns away. A says, "Stop." STRICT RULES: - one',"a line missing from the film directions is added before the rules");
+  x=await run("board",[plan(L("This one too,")),got({scenes:[SC("This one too,")]})],B(1));ok(x.r.args.scenes[0].line==="This one too."&&x.r.args.scenes[0].film_prompt.includes('"This one too."'),"a line never ends on a comma, on the card or in the film directions");
   x=await run("board",[plan(L("","No one")),got({scenes:[SC("Hello?","He waits. STRICT RULES: - one","No one")]})],B(1));ok(x.r.args.scenes[0].line==="","a silent scene stays silent");
   x=await run("board",[plan(L("Stop.")),got({scenes:[SC("Stop."),SC("No.")]})],B(2));ok(!x.asks[1].prompt.includes("THE LINES ARE APPROVED")&&x.r.ok&&x.r.reviewed===false,"wrong number of lines is not used, and it says first draft");
   x=await run("board",[plan(L("Stop."),L("No.")),got({scenes:[SC("Stop.")]})],B(2));ok(!x.r.ok,"wrong number of scenes is never saved");

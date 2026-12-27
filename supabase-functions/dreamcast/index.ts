@@ -1352,7 +1352,7 @@ const plain = (t: unknown) => String(t ?? "").replace(/[\u2018\u2019]/g, "'").re
 const silent = (sc: Row) => !plain(sc.line) || /^(no ?one|none|nobody)$/i.test(plain(sc.who));
 // The approved speaker and words always win, on the card and inside the film directions, so the clip says exactly what the card says.
 function lockLine(sc: Row, ok: Row | null): Row {
-  const who = plain(ok ? ok.who : sc.who), line = plain(ok ? ok.line : sc.line), was = plain(sc.line), out: Row = { ...sc, who, line };
+  const who = plain(ok ? ok.who : sc.who), line = plain(ok ? ok.line : sc.line).replace(/[,;:]$/, "."), was = plain(sc.line), out: Row = { ...sc, who, line };
   let film = plain(sc.film_prompt); if (silent(out)) return { ...out, line: "" };
   if (!film.includes(line)) {
     const cut = film.search(/STRICT RULES/i), rules = cut < 0 ? "" : film.slice(cut); let act = cut < 0 ? film : film.slice(0, cut).trim();
