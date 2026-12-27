@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {SPEAKING,LOCATIONS,portraitTask} from "../../supabase-functions/studio-influencer/portrait.mjs";
+import {SPEAKING,LOCATIONS,portraitTask,reframeTask} from "../../supabase-functions/studio-influencer/portrait.mjs";
 import {voiceProfile,wavDuration} from "../../supabase-functions/studio-voice/voice.mjs";
 import {WORLD_ACTIVITIES} from "../../supabase-functions/studio-make/world-activities.mjs";
 import {start} from "../../supabase-functions/studio-world/provider.mjs";
@@ -22,6 +22,14 @@ ok(portraitTask("world-poolside-office","pool","",refs).input.prompt.includes("n
 reject(()=>portraitTask("world-first-impressions","kitchen","",refs),"product claim unsupported in talking pilot");
 reject(()=>portraitTask("world-today-s-lesson","fake","",refs),"unknown location rejected");
 reject(()=>portraitTask("world-today-s-lesson","kitchen","",{sheet:refs.sheet}),"no missing room fallback");
+const prior="https://signed.test/prior";
+const closer=reframeTask("world-content-before-coffee","kitchen","closer",{...refs,prior});
+ok(closer.input.image_urls.join("|")===[prior,refs.face,refs.sheet].join("|")&&closer.input.prompt.includes("ZOOM IN")&&closer.input.prompt.includes("saved kitchen"),"closer retake edits prior exact room; no competing wide room reference");
+const wider=reframeTask("world-content-before-coffee","kitchen","wider",{...refs,prior});
+ok(wider.input.image_urls.join("|")===[prior,refs.face,refs.sheet,refs.room].join("|")&&wider.input.prompt.includes("ZOOM OUT"),"wider retake uses original location to reveal matching room");
+ok(closer.model===a.model&&closer.input.aspect_ratio===a.input.aspect_ratio&&closer.input.nsfw_checker,"same provider, price model and output safeguards");
+reject(()=>reframeTask("world-content-before-coffee","kitchen","invalid",{...refs,prior}),"unsupported reframe direction blocked");
+reject(()=>reframeTask("world-content-before-coffee","kitchen","closer",refs),"missing previously paid reference rejected");
 let calls=0;ok((await start("mock",a,async()=>{calls++;return new Response(JSON.stringify({code:500}),{status:500});})).kind==="uncertain"&&calls===1,"portrait provider ambiguous start never retried");
 const v={voice:"Kore",model:"gemini-3.8-flash-tts",age:"Adult",direction:"Warm and natural."},script="Save the character sheet before making the video.";
 ok(voiceProfile(v).model===v.model,"new explicitly saved Google model supported");
@@ -37,3 +45,12 @@ calls=0;await assert.rejects(()=>A.synthesize(v,script,"mock-google",async()=>{c
 await assert.rejects(()=>A.synthesize(v,script,"mock-google",async()=>new Response(JSON.stringify({status:"incomplete",steps:[]}))));ok(true,"partial interaction rejected");
 await assert.rejects(()=>A.synthesize(v,script,"mock-google",async()=>new Response(JSON.stringify({status:"completed",steps:[{type:"model_output",content:[{type:"audio",mime_type:"audio/l16",data:A.b64(pcm)},{type:"audio",mime_type:"audio/l16",data:A.b64(pcm)}]}]}))));ok(true,"extra audio block rejected");
 console.log(n+" connected activity/provider checks passed");
+const longPcm=new Uint8Array(40*48000);longPcm[0]=50;
+let legacyCalls=0;
+const legacyAudio=await A.legacyPlayback("Aoede","A longer story paragraph.","Natural speech.","mock-google",async(url,o)=>{
+ legacyCalls++;const p=JSON.parse(o.body);assert.ok(url.endsWith("/interactions")&&p.model==="gemini-3.8-flash-tts"&&p.generation_config.speech_config[0].voice==="Aoede");
+ return new Response(JSON.stringify({status:"completed",steps:[{type:"model_output",content:[{type:"audio",mime_type:"audio/l16",data:A.b64(longPcm)}]}]}));
+});
+ok(legacyCalls===1&&atob(legacyAudio).length===44+40*48000,"legacy reader uses one successor request and permits longer playback without weakening 30s talking limit");
+await assert.rejects(()=>A.synthesize(v,script,"mock-google",async()=>new Response(JSON.stringify({status:"completed",steps:[{type:"model_output",content:[{type:"audio",mime_type:"audio/l16",data:A.b64(longPcm)}]}]}))));
+ok(true,"talking generation still rejects audio over 30 seconds");

@@ -16,7 +16,7 @@ function keySetup(v,setKey,onSaved){
 function mount(o){
  const key=o.owner+":"+o.character.id+(o.lockedRunId?":"+o.lockedRunId:"");
  let s=controllers.get(key);if(s){s.o=o;s.draw();return;}
- s={o,run:null,busy:false,enabled:false,loaded:false,note:"",bytes:null,pictures:null,picked:null,retryScript:null,showKey:false};controllers.set(key,s);
+ s={o,run:null,busy:false,enabled:false,loaded:false,note:"",bytes:null,pictures:null,picked:null,retryScript:null,showKey:false,poll:null,pollId:null,pollUntil:0};controllers.set(key,s);
  const active=()=>s.o.host.isConnected&&s.o.still();
  const voiceKey=v=>s.o.getVoiceKey(v);
  const pay=()=>s.o.getPayment();
@@ -30,6 +30,21 @@ function mount(o){
  function update(q){s.enabled=q?.enabled===true;s.loaded=true;if(Object.prototype.hasOwnProperty.call(q||{},"character_voice"))s.o.character.voice=q.character_voice;if(s.o.lockedRunId&&q?.run?.id!==s.o.lockedRunId){s.run=null;s.note="Could not find the linked recording. Check project progress.";s.draw();return;}s.run=q?.run||null;s.note=q?.note||"";s.draw();}
  async function act(fn){if(s.busy||!active())return;s.busy=true;s.note="";s.draw();try{await fn();}catch(e){s.note=String(e?.message||"Check progress before trying again.");}finally{s.busy=false;s.draw();}}
  const btn=(t,fn)=>{const b=n("button","btn ghost",t);b.type="button";b.disabled=s.busy;b.onclick=()=>act(fn);return b;};
+ async function recordApproved(){
+   const r=s.run;if(!r||r.state!=="draft"||!r.picture_url)return;
+   const k=voiceKey(r.voice);if(!k)throw Error("Connect your voice key first. Your saved voice remains unchanged.");
+   const q=await call("tts_claim",{accept:true});update(q);if(!q.claimed)return;
+   s.bytes=await root.DCVoiceAudio.synthesize(q.run.voice,q.run.script,k);
+   update(await call("audio",{wav:s.bytes}));s.bytes=null;
+ }
+ function pollWorking(){
+   const r=s.run;
+   if(!r||r.state!=="working"){if(s.poll)clearTimeout(s.poll);s.poll=null;s.pollId=null;return;}
+   if(s.pollId!==r.id){s.pollId=r.id;s.pollUntil=Date.now()+300000;}
+   if(s.poll||s.busy||Date.now()>s.pollUntil||!active())return;
+   s.poll=setTimeout(()=>{s.poll=null;if(active()&&!s.busy&&s.run?.id===r.id&&s.run.state==="working")void act(async()=>update(await call("check",pay())));},12000);
+   s.poll?.unref?.();
+ }
  const refresh=async()=>{const id=s.run?.id;const q=await call("status");if(!q.run&&id&&s.run?.state==="working"){s.note="Check the album if the project has finished.";}update(q);};
  function draw(){
    if(!active())return;
@@ -37,7 +52,7 @@ function mount(o){
    h.append(n("h3",null,"🎙 My Voice · "+s.o.character.name),n("p","tiny","Use the saved character voice. Listen to the exact script before filming. Up to 30 seconds in this pilot. "+(s.o.lockedRunId?"":" The separate standard podcast filming button below uses the video model’s own voice, not this recording.")));
    if(s.busy)h.append(n("p","tiny","Working…"));
    if(s.note){const z=n("p","tiny",s.note);z.setAttribute("role","status");h.append(z);}
-   const r=s.run;
+   const r=s.run;pollWorking();
    const portrait=()=>s.picked?.id||s.o.getPortrait();
    if(!r){
      if(s.o.lockedRunId){h.append(btn("Check linked voice project",async()=>update(await call("view"))));return;}
@@ -64,29 +79,22 @@ function mount(o){
    if(r.state==="draft"&&r.picture_url&&!voiceKey(r.voice)&&s.o.setVoiceKey){
      h.append(keySetup(r.voice,s.o.setVoiceKey,()=>s.draw()));
    }
-   if(r.state==="draft"&&r.picture_url)h.append(btn("Make my voice recording",async()=>{
-     const k=voiceKey(r.voice);if(!k)throw Error("Connect your voice key first. Your saved voice remains unchanged.");
-     if(!root.confirm("Make this recording with your saved voice? Your Google or ElevenLabs account may charge. No Dream Cast filming credits are used yet."))return;
-     const q=await call("tts_claim",{accept:true});update(q);if(!q.claimed)return;
-     s.bytes=await root.DCVoiceAudio.synthesize(q.run.voice,q.run.script,k);
-     update(await call("audio",{wav:s.bytes}));s.bytes=null;
-   }));
+   if(r.state==="draft"&&r.picture_url&&voiceKey(r.voice))h.append(n("p","tiny","Your Google or ElevenLabs account may charge for the recording. No Dream Cast filming credits are used yet."),btn("Make my voice recording",recordApproved));
    if(r.state==="tts_starting")h.append(n("p","tiny","The recording may already have been requested. Do not generate another automatically. If it failed or was too long, check progress after three minutes to stop this attempt and keep the picture."),btn(s.bytes?"Save existing recording":"Recover saved recording",async()=>{update(await call("audio",s.bytes?{wav:s.bytes}:{}));s.bytes=null;}));
-   if(r.state==="audio_ready")h.append(btn("I listened — approve this voice and script",async()=>{if(root.confirm("Confirm that the recording says the right words in the right voice."))update(await call("approve",{accept:true}));}));
+   if(r.state==="audio_ready")h.append(btn("I listened — approve and get film price",async()=>{update(await call("approve",{accept:true}));if(s.run?.state==="audio_approved")update(await call("quote",pay()));}));
    if(r.state==="audio_approved"||r.state==="quoted"){
      h.append(btn("Get filming price",async()=>update(await call("quote",pay()))));
    }
    if(r.state==="quoted"){
      const cash=r.payment==="credits",p=pay();
      h.append(n("p",null,cash?"Estimated "+r.estimate+" Dream Cast credits · maximum "+r.cap+" credits":"Estimated "+r.estimate+" kie.ai credits on your own account (actual cost may differ)."));
-     h.append(btn("Film with this approved recording",async()=>{
+     h.append(btn(cash?"Film · reserve up to "+r.cap+" credits":"Film · about "+r.estimate+" kie.ai credits",async()=>{
        if(p.payment!==r.payment)throw Error("Payment changed. Get a new filming price.");
-       if(!root.confirm(cash?"Film this video? Reserve up to "+r.cap+" credits. Unused credits come back.":"Film on your kie.ai account? Estimated "+r.estimate+" kie.ai credits; actual amount may differ."))return;
        update(await call("film",{quote_id:r.quote_id,accept:true,...p}));
      }));
    }
    if(["starting","uncertain","working"].includes(r.state)){
-     h.append(n("p","tiny",r.state==="working"?"Filming or saving. Check progress without paying again.":"The start has not been confirmed. Do not film again automatically."));
+     h.append(n("p","tiny",r.state==="working"?"Filming or saving. We check progress while this page is open. If the job never completes, held Studio credits are returned automatically.":"The start has not been confirmed. Do not film again automatically."));
      h.append(btn("Check progress",async()=>update(await call("check",pay()))));
    }
    if(r.state==="done"){
@@ -116,7 +124,10 @@ function mount(o){
    }
  }
  s.draw=draw;
- void call(o.lockedRunId?"view":"status").then(update).catch(()=>{s.loaded=true;s.draw();});
+ // Only an explicit, same-run recording button in the picture review can request this.
+ // The intent is a one-use in-memory value; reloads/re-renders never start a paid request.
+ const recordConsent=o.recordConsentRunId===o.lockedRunId&&!!o.lockedRunId;
+ void call(o.lockedRunId?"view":"status").then(q=>{update(q);if(recordConsent&&active()&&s.run?.id===o.lockedRunId&&s.run.state==="draft"&&voiceKey(s.run.voice))void act(recordApproved);}).catch(()=>{s.loaded=true;s.draw();});
 }
 root.DCVoiceUI={mount,keySetup,supportsLinked:true,supportsRetry:true};
 })(globalThis);

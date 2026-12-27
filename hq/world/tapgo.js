@@ -11,10 +11,13 @@ function installCatalog(r,enabled){
  r.cats=r.cats.filter(([id])=>!addedCats.has(id));addedCats.clear();
  if(enabled)for(const cat of originalCats)if(!r.cats.some(([id])=>id===cat[0])){r.cats.push(cat);addedCats.add(cat[0]);}
 }
-async function sync(r,client){
+async function sync(r,client,still=()=>true){
  const seq=++syncSeq;let enabled=false;
+ // Always draw existing templates immediately, with no stale member-only cards.
+ installCatalog(r,false);
  try{const result=await client.functions.invoke("studio-make",{body:{action:"world_ready_status"}});enabled=!result.error&&result.data?.world_ready===true;}catch{}
- if(seq===syncSeq)installCatalog(r,enabled);
+ if(seq!==syncSeq||!still())return false;
+ installCatalog(r,enabled);
  return enabled;
 }
 function state(activity,world){

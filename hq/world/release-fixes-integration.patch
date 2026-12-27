@@ -1,0 +1,53 @@
+--- a/hq/ready/ready.js
++++ b/hq/ready/ready.js
+@@ -58,10 +58,13 @@
+     stills={}; V.forEach(x=>{ if(x.i) stills[low(x.t)]=x.i; }); } // a still only, until someone films it: adding the real video to the showcase takes its place by itself
+   let want=""; try{ want=localStorage.getItem("dc_ready_want")||""; localStorage.removeItem("dc_ready_want"); wantProd=localStorage.getItem("dc_ready_prod")||""; localStorage.removeItem("dc_ready_prod"); if(wantProd) prods=null; }catch(e){} // another page picked who's starring
+   const last=ls.get("dc_ready_who_"+me.id,""); const star=starPick.get(); who=chars.find(c=>c.id===want&&c.sheet_path)||chars.find(c=>c.id===star&&c.sheet_path)||chars.find(c=>who&&c.id===who.id)||chars.find(c=>c.id===last&&c.sheet_path)||chars.find(c=>c.sheet_path)||null;
+-  if(window.DCWorldTapGo&&window.DCWorldActivities)await window.DCWorldTapGo.sync(R,sb);
+-  if(my!==seq||curPane!=="ready"||me?.id!==account||openId!==(arg||null))return;
++  const still=()=>my===seq&&curPane==="ready"&&me?.id===account&&openId===(arg||null);
++  if(!still())return;
++  // Optional world status never holds up existing cards or an existing template.
++  const worldCheck=window.DCWorldTapGo&&window.DCWorldActivities?window.DCWorldTapGo.sync(R,sb,still):null;
+   const m=openId && R.list.find(z=>z.id===openId), ask=openId==="style", hero=document.querySelector('[data-pane="ready"] .hero'); hero.hidden=!!m||ask; if(m) one(m); else if(ask) stage(); else all();
+   const top=hero.hidden?box:hero.parentElement; if(top.getBoundingClientRect().top<0 || m || ask) top.scrollIntoView({ block:"start" });
++  if(worldCheck)void worldCheck.then(enabled=>{if(!enabled||!still()||m||ask)return;const found=openId&&R.list.find(z=>z.id===openId);if(found){hero.hidden=true;one(found);}else catalogRefresh?.();}).catch(()=>{});
+ }
+ function starring(after){ const w=el("div","rd-who"); w.append(el("b",null,"Who's starring?")); const h=el("div"); w.append(h);
+   if(!chars.length){ const a=el("a","btn","＋ Make my first character"); a.href="#builder"; a.onclick=()=>backTo.set(location.hash,backName()); const b=el("a","btn ghost","📥 I already have an influencer"); b.href="#builder/bring"; b.onclick=a.onclick; b.style.marginLeft="8px"; h.append(a,b); return w; }
+@@ -103,7 +106,7 @@
+   if(!L.length){status.textContent="Couldn’t load your videos. Close and reopen to retry.";return;}
+   status.textContent="Your latest videos, newest first. Only you see these.";
+   const row=el("div","rd-row"), vids=L.map(z=>({ src:z.v, alt:z.n?z.n+": "+z.t:z.t })); L.forEach((z,k)=>{ const f=el("figure"), b=playTile({ t:vids[k].alt, v:z.v, i:z.i },"rd-tile"), cap2=el("figcaption",null,z.t); b.onclick=()=>zoomOpen(z.v,{ video:true, alt:vids[k].alt, vids }); if(z.n) cap2.append(el("small",null,z.n)); const a=el("button","rd-own","⬇ Save video"); a.type="button"; a.onclick=()=>saveFile("own:"+z.id, async()=>z.v, z.t, true, a); f.append(b,cap2,a,captionButton({ title:z.t, formats:["Video clip"], shootId:z.id, videoPath:z.p, context:z.n?"Character: "+z.n:"" },"rd-own")); row.append(f); }); host.append(row); }; }
+-let expandedCount=6, searchCount=6;
++let expandedCount=6, searchCount=6, catalogRefresh=null;
+ function all(){
+   const box=$r(); box.innerHTML="";
+   const shelves=el("div","tg-shelves");
+@@ -136,7 +139,7 @@
+     if(c&&m&&!mixOf(m,c).filmed){const resume=el("button","btn ghost","Resume "+c.name+" · "+m.t); resume.type="button"; resume.onclick=()=>{who=c;starPick.set(c);ls.set("dc_ready_who_"+me.id,c.id);try{sessionStorage.setItem("dc_ready_resume_"+me.id,m.id);}catch(e){} location.hash="#ready/"+m.id;};p.append(resume);}
+   }
+   p.append(el("h2",null,"What would you like to create?"),el("p","tiny","Search by activity, place or category, or open a collection below."));
+-  const groups=[
++  const groups=()=>[
+     ["easy","⭐ Popular & Easy to Start"],
+     ["ugc shop","🛍️ Product Reviews & TikTok Shop"],
+     ["style","👗 Fashion & Outfits"],
+@@ -195,7 +198,7 @@
+       cards(list,results,searchCount,()=>{searchCount+=6; render();});
+       return;
+     }
+-    groups.forEach(([key,title])=>{
++    groups().forEach(([key,title])=>{
+       const items=key==="easy"?starters.map(id=>R.list.find(m=>m.id===id)).filter(Boolean):R.list.filter(m=>key==="all"||(key==="world"?!!m.worldActivity:key.split(" ").includes(m.c)));
+       const b=el("button","tg-group"), open=active===key;
+       b.type="button"; b.dataset.group=key;
+@@ -212,6 +215,7 @@
+       cards(list,items,expandedCount,()=>{expandedCount+=6; render();});
+     });
+   }
++  catalogRefresh=render;
+   q.oninput=()=>{ find=q.value; searchCount=6; render(); }; render();
+ }
+ 

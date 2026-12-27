@@ -106,7 +106,8 @@ Deno.serve(async(req:Request)=>{
    const got=await check(pay.key,j.provider_task);
    if(got.kind==="failed"){await step(id,"fail");return out(await view(id));}
    if(got.kind!=="success")return out(await view(id));
-   await step(id,"result",{cost:got.cost});
+   const resultState=await step(id,"result",{cost:got.cost});
+   if(resultState.state!=="working")return out(await view(id)); // recovery may already have returned the hold
    // No repeat of the paid task: only fetch and save the existing completed result.
    const b=await downloadVideo(got.url,hosts);if(!b)return out({...await view(id),note:"Filmed; still saving. Check progress again."});
    await db.storage.from("my-videos").upload(vid(id),b,{contentType:"video/mp4",upsert:false});

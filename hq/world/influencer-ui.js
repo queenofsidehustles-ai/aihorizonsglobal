@@ -17,13 +17,23 @@ const speaking={
  "world-effortlessly-expensive":["closet","Explain one styling principle."]
 };
 const labels={bedroom:"Bedroom",closet:"Closet",kitchen:"Kitchen",bathroom:"Bathroom",living_room:"Living room",podcast_room:"Podcast room",car:"Parked car",backyard:"Backyard",pool:"Poolside",exterior:"House exterior"};
+const AUDITION_LINE="Hi, I’m Ann. Today I’m sharing a simple tip for keeping your AI character consistent in every video.";
+// Only allow approval of an audible-length audition. The member must still verify the actual spoken words and sound.
+function checkAudition(bytes){
+ const raw=Uint8Array.from(atob(bytes),c=>c.charCodeAt(0));
+ if(raw.length<144044||raw.length>1440044)throw Error("Google returned an incomplete or unusually long voice sample. No automatic retry.");
+ const d=new DataView(raw.buffer,raw.byteOffset,raw.byteLength),n=(raw.length-44)/2;let signal=0,sum=0;
+ for(let i=44;i+1<raw.length;i+=2){const v=d.getInt16(i,true);if(Math.abs(v)>128)signal++;sum+=v*v;}
+ if(signal<n*.01||Math.sqrt(sum/n)<64)throw Error("Google returned a silent or very quiet voice sample. No automatic retry.");
+ return n/24000;
+}
 const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
 const n=(tag,cls,t)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(t!=null)e.textContent=t;return e;};
 async function status(client,character){const r=await client.functions.invoke("studio-influencer",{body:{action:"status",character_id:character.id,only_active:true}});if(r.error||r.data?.error)throw Error("Talking preview unavailable");return r.data?.enabled===true?r.data:null;}
 function mount(o){
  const spec=speaking[o.activity.id];if(!spec)return;
  if(Object.prototype.hasOwnProperty.call(o.initial||{},"character_voice"))o.character.voice=o.initial.character_voice;
- let project=o.initial?.project||null,slots=[],location="",script="",topic="",outfit="",busy=false,note="",ready=false,thumbSeq=0,voiceHost=null,audition=null;
+ let project=o.initial?.project||null,slots=[],location="",script="",topic="",outfit="",busy=false,note="",ready=false,thumbSeq=0,voiceHost=null,audition=null,recordConsentRunId=null,poll=null,pollId=null,pollUntil=0;
  const active=()=>o.host.isConnected&&o.still();
  const button=(t,fn)=>{const b=n("button","btn ghost",t);b.type="button";b.disabled=busy;b.onclick=()=>act(fn);return b;};
  async function call(action,extra={}){
@@ -36,6 +46,12 @@ function mount(o){
  }
  function update(q){project=q.project||null;note=q.note||"";if(Object.prototype.hasOwnProperty.call(q||{},"character_voice"))o.character.voice=q.character_voice;}
  const pay=()=>o.getPayment();
+ function pollWorking(){
+  if(project?.state!=="working"){if(poll)clearTimeout(poll);poll=null;pollId=null;return;}
+  if(pollId!==project.id){pollId=project.id;pollUntil=Date.now()+300000;}
+  if(poll||busy||Date.now()>pollUntil||!active())return;
+  const id=project.id;poll=setTimeout(()=>{poll=null;if(active()&&!busy&&project?.id===id&&project.state==="working")void act(async()=>update(await call("check",pay())));},12000);poll?.unref?.();
+ }
  async function act(fn){if(busy||!active())return;busy=true;note="";draw();try{await fn();}catch(e){note=String(e?.message||"Check progress before trying again.");}finally{busy=false;draw();}}
  async function rooms(){
   const r=await o.client.rpc("dc_world_read",{p_character:o.character.id});
@@ -47,7 +63,7 @@ function mount(o){
  const title=()=>project?.activity_label||o.activity.t;
  const textarea=(text,max,ph,on)=>{const x=n("textarea");x.value=text;x.maxLength=max;x.rows=4;x.placeholder=ph;x.disabled=busy;x.style.width="100%";x.oninput=()=>on(x.value);return x;};
  function draw(){
-  if(!active())return;const h=o.host;
+  if(!active())return;const h=o.host;pollWorking();
   // A linked recording is rendered into its own stable host rather than remounting during unrelated updates.
   if(voiceHost&&project?.voice_snapshot_ready&&["linked","complete"].includes(project.state)&&voiceHost.dataset.voiceId===project.voice_id&&voiceHost.isConnected)return;
   h.replaceChildren();voiceHost=null;
@@ -80,7 +96,17 @@ function mount(o){
    h.append(n("p",null,v.name||v.voice),button("Change saved voice",async()=>o.chooseVoice(()=>{audition=null;draw();})));
    if((!v.provider||v.provider==="google")&&v.model!=="gemini-3.8-flash-tts"){
      h.append(n("p","tiny","Google has a new voice engine. Keep the same voice and listen to a new sample before approving it."));
+     h.append(n("p","tiny","Listen for these exact words: "+AUDITION_LINE));
      if(!o.getVoiceKey(v)&&o.setVoiceKey&&root.DCVoiceUI?.keySetup){h.append(root.DCVoiceUI.keySetup(v,o.setVoiceKey,draw));return;}
+     // Test-only metadata check: no speech request, no model change, no API key logged.
+     h.append(button("Check Google voice connection (no recording)",async()=>{
+       const key=o.getVoiceKey(v);if(!key)throw Error("Connect your Google voice key first.");
+       const res=await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-tts",{method:"GET",headers:{"x-goog-api-key":key},signal:AbortSignal.timeout(15000)});
+       if(!res.ok)throw Error("Google model access check returned HTTP "+res.status+". No recording was requested.");
+       const j=await res.json();
+       if(j.name!=="models/gemini-3.8-flash-tts")throw Error("Google did not confirm the exact voice model. No recording was requested.");
+       note="Google confirmed the voice model is available to this key. This does not confirm generation quota. No recording was requested.";
+     }));
      if(audition&&JSON.stringify(audition.prior)===JSON.stringify(v)){
        const a=n("audio");a.controls=true;a.src="data:audio/wav;base64,"+audition.bytes;a.style.maxWidth="100%";h.append(a,button("I listened — keep this updated voice",async()=>{
          if(!root.confirm("Save the updated Google model for this same voice? Your existing voice identity and style stay saved."))return;
@@ -90,7 +116,12 @@ function mount(o){
        const k=o.getVoiceKey(v);if(!k)throw Error("Connect your Google voice key. Your saved voice remains unchanged.");
        if(!root.confirm("Make a short voice sample using the updated Google model? Your Google account may charge; no Dream Cast credits are used."))return;
        const next={...v,model:"gemini-3.8-flash-tts"};
-       const bytes=await root.DCVoiceAudio.synthesize(next,String(v.line||"Hi, I’m ready to share something helpful with you today.").slice(0,150),k);
+       const bytes=await root.DCVoiceAudio.synthesize(next,AUDITION_LINE,k,async(url,options)=>{
+         const res=await fetch(url,options);
+         if(!res.ok)throw Error("Google voice request returned HTTP "+res.status+". Your provider may have charged; no automatic retry.");
+         return res;
+       });
+       checkAudition(bytes);
        audition={prior:JSON.parse(JSON.stringify(v)),bytes};
      }));
      return;
@@ -107,18 +138,26 @@ function mount(o){
   const words=n("p",null,p.script);words.style.whiteSpace="pre-wrap";h.append(words);
   if(p.picture_url){const im=n("img","mk-img");im.src=p.picture_url;im.alt="Generated talking portrait in your saved location";im.style.cssText="max-width:230px;display:block;border-radius:10px";h.append(im);}
   if(p.state==="quoted"){
-   const cash=p.payment==="credits";h.append(n("p",null,cash?"Talking picture · estimated "+p.estimate+" credits, maximum "+p.cap+" credits.":"Talking picture · estimated "+p.estimate+" kie.ai credits. Actual cost may vary."));
-   h.append(n("p","tiny","Voice recording and filming are separate paid steps. You will review and approve each one."),button("Make the picture",async()=>{
+   const cash=p.payment==="credits";if(p.reframe_direction)h.append(n("p","tiny",(p.reframe_direction==="closer"?"Closer view":"Wider view")+" · Retake of the existing picture; the original is saved."));h.append(n("p",null,cash?"Talking picture · estimated "+p.estimate+" credits, maximum "+p.cap+" credits.":"Talking picture · estimated "+p.estimate+" kie.ai credits. Actual cost may vary."));
+   h.append(n("p","tiny","Voice recording and filming are separate paid steps. You will review and approve each one."),button(cash?"Make picture · reserve up to "+p.cap+" credits":"Make picture · about "+p.estimate+" kie.ai credits",async()=>{
      const mode=pay();if(mode.payment!==p.payment)throw Error("Payment changed. Cancel this quote and review a new price.");
-     if(!root.confirm(cash?"Make this picture? Reserve up to "+p.cap+" Dream Cast credits. Unused credits come back.":"Make this picture on your kie.ai account? Estimated "+p.estimate+" credits; actual cost may vary."))return;
      update(await call("start",{accept:true,quote_id:p.id,...mode}));
    }));
   }
   if(["starting","uncertain","working"].includes(p.state)){
-   h.append(n("p","tiny",p.state==="working"?"Making or saving your talking picture.":"The picture request may already have started. Do not start it again."),button("Check picture progress",async()=>update(await call("check",pay()))));
+   h.append(n("p","tiny",p.state==="working"?"Making or saving your talking picture. We check progress while this page is open.":"The picture request may already have started. Do not start it again."),button("Check picture progress",async()=>update(await call("check",pay()))));
   }
   if(p.state==="portrait_ready"){
-   h.append(n("p",null,"Is this the right character and room? Check before recording."),button("Yes — use this picture and voice",async()=>{if(root.confirm("Approve this exact picture, saved voice and script?"))update(await call("link",{accept:true}));}));
+   const canRecord=!!o.getVoiceKey(p.voice);
+   h.append(n("p",null,"Is this the right character and room? Check before recording."));
+   if(canRecord)h.append(n("p","tiny","The next button approves this exact picture, saved voice and script and requests the recording. Your Google or ElevenLabs account may charge; no Dream Cast filming credits are used yet."));
+   h.append(button(canRecord?"Use picture · make voice recording":"Use this picture and voice",async()=>{
+     update(await call("link",{accept:true}));
+     if(canRecord&&project?.voice_snapshot_ready&&project.voice_state==="draft")recordConsentRunId=project.voice_id;
+   }));
+   h.append(n("p","tiny","Need a different framing? A new picture price will be shown. Your original stays in your album."),
+     button("Bring camera closer",async()=>update(await call("reframe_quote",{direction:"closer",accept:true}))),
+     button("Show more of the room",async()=>update(await call("reframe_quote",{direction:"wider",accept:true}))));
   }
   if(["linked","complete"].includes(p.state)&&p.voice_id){
    if(!p.voice_snapshot_ready){
@@ -132,7 +171,8 @@ function mount(o){
    }
    voiceHost=n("div","rd-step");voiceHost.dataset.voiceId=p.voice_id;h.append(voiceHost);
    if(!root.DCVoiceUI?.supportsRetry){h.append(n("p","tiny","Refresh to load the updated voice tools."));return;}
-   root.DCVoiceUI.mount({host:voiceHost,owner:o.owner,character:o.character,client:o.client,still:()=>active()&&project?.voice_id===p.voice_id,
+   const consent=recordConsentRunId===p.voice_id?recordConsentRunId:null;recordConsentRunId=null;
+   root.DCVoiceUI.mount({host:voiceHost,recordConsentRunId:consent,owner:o.owner,character:o.character,client:o.client,still:()=>active()&&project?.voice_id===p.voice_id,
     lockedRunId:p.voice_id,getPortrait:()=>p.id,getScript:()=>p.script,chooseVoice:()=>o.chooseVoice(()=>{}),getVoiceKey:o.getVoiceKey,setVoiceKey:o.setVoiceKey,getPayment:o.getPayment,
     onRetry:async data=>{const q=await call("retry_voice",data);voiceHost=null;update(q);draw();},
     onTerminal:async()=>{const q=await call("finish",{accept:true});voiceHost=null;update(q);if(project?.state==="complete"){project=null;update(await call("status",{only_active:true}));await rooms();}draw();}});
@@ -147,5 +187,5 @@ function mount(o){
  }
  draw();if(!project)void act(rooms);
 }
-root.DCInfluencer={supports:id=>own(speaking,id),status,mount};
+root.DCInfluencer={supports:id=>own(speaking,id),status,mount,checkAudition};
 })(globalThis);

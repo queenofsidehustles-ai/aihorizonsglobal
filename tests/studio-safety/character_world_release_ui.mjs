@@ -1,0 +1,47 @@
+// Test UI contracts with a fake DOM and fake edge; no browser keys or provider calls.
+import assert from "node:assert/strict";
+import fs from "node:fs";
+class Node{
+ constructor(tag){this.tag=tag;this.children=[];this.style={};this.dataset={};this.attrs={};this.isConnected=true;this.textContent="";}
+ append(...xs){this.children.push(...xs);}
+ replaceChildren(...xs){this.children.forEach(x=>{if(x instanceof Node)x.isConnected=false});this.children=xs;}
+ setAttribute(k,v){this.attrs[k]=v;}
+}
+globalThis.window=globalThis;globalThis.document={createElement:t=>new Node(t)};globalThis.alert=()=>{};globalThis.confirm=()=>{throw Error("Unexpected redundant confirmation")};
+await import("../../hq/world/tapgo.js");await import("../../hq/world/voice-ui.js");await import("../../hq/world/influencer-ui.js");await import("../../hq/world/voice-audio.js");
+let n=0;const ok=(x,m)=>{assert.ok(x,m);console.log("PASS "+m);n++};
+const flush=()=>new Promise(r=>setTimeout(r,0));
+const nodes=h=>[h,...h.children.flatMap(x=>x instanceof Node?nodes(x):[])],find=(h,t)=>nodes(h).find(x=>x.textContent===t);
+const legacy={id:"legacy"},world={id:"world-content-before-coffee",worldActivity:true};globalThis.DCWorldActivities=[world];
+const R={list:[legacy,world],cats:[]};let resolve,active=true;const delayed=new Promise(r=>resolve=r);
+const pending=DCWorldTapGo.sync(R,{functions:{invoke:()=>delayed}},()=>active);
+ok(R.list.length===1&&R.list[0]===legacy,"legacy templates available synchronously during pending feature check");
+active=false;resolve({data:{world_ready:true}});await pending;
+ok(R.list.length===1,"late enabled response after account or page change cannot expose member cards");
+await DCWorldTapGo.sync(R,{functions:{invoke:async()=>({data:{world_ready:true}})}},()=>true);
+ok(R.list.includes(world)&&R.list.includes(legacy),"eligible member's cards appear without replacing legacy cards");
+let oldResolve;const old=DCWorldTapGo.sync(R,{functions:{invoke:()=>new Promise(r=>oldResolve=r)}},()=>true);
+await DCWorldTapGo.sync(R,{functions:{invoke:async()=>({data:{world_ready:false}})}},()=>true);
+oldResolve({data:{world_ready:true}});await old;ok(!R.list.includes(world),"out-of-order old account response cannot unlock cards");
+const patch=fs.readFileSync(new URL("../../hq/world/release-fixes-integration.patch",import.meta.url),"utf8");
+ok(patch.includes("const worldCheck=")&&patch.includes("worldCheck.then")&&patch.includes("-  if(window.DCWorldTapGo&&window.DCWorldActivities)await"),"actual integration removes the blocking await");
+const voice={voice:"Aoede",model:"gemini-3.8-flash-tts",age:"Adult"},script="Plan three posts before your coffee gets cold.",host=new Node("div");
+const person={id:"c1",name:"Ann",voice},calls=[];let run={id:"r1",state:"draft",voice,script,portrait_id:"pic1",picture_url:"fake-picture"},recorded=0;
+globalThis.DCVoiceAudio={...DCVoiceAudio,synthesize:async(v,s,k)=>{ok(v===voice&&s===script&&k==="mock-key","only explicitly approved saved voice and exact script are recorded");recorded++;return "fake-wav";}};
+const opts={host,owner:"owner1",character:person,still:()=>true,chooseVoice:()=>{},getVoiceKey:()=>"mock-key",getPayment:()=>({payment:"credits"}),getPortrait:()=>run.portrait_id,getScript:()=>script,lockedRunId:run.id,
+ client:{functions:{invoke:async(name,{body})=>{calls.push(body);switch(body.action){case "tts_claim":run={...run,state:"tts_starting"};return {data:{enabled:true,run,claimed:true}};case "audio":run={...run,state:"audio_ready",audio_url:"fake",duration_ms:16740};break;case "approve":run={...run,state:"audio_approved"};break;case "quote":run={...run,state:"quoted",payment:"credits",quote_id:"q1",estimate:151,cap:302};break;case "film":run={...run,state:"done",video_url:"fake"};break;}return {data:{enabled:true,run}};}}}};
+DCVoiceUI.mount(opts);await flush();ok(recorded===0&&!calls.some(x=>x.action==="tts_claim"),"opening a saved recording draft makes no paid request");
+await find(host,"Make my voice recording").onclick();ok(recorded===1&&run.state==="audio_ready","one explicit recording action produces one recording");
+await find(host,"I listened — approve and get film price").onclick();ok(run.state==="quoted"&&calls.at(-2).action==="approve"&&calls.at(-1).action==="quote","listening approval gets a free filming quote in one action");
+ok(!!find(host,"Estimated 151 Dream Cast credits · maximum 302 credits")&&!calls.some(x=>x.action==="film"),"visible actual quote and maximum before filming");
+await find(host,"Film · reserve up to 302 credits").onclick();const film=calls.filter(x=>x.action==="film");
+ok(film.length===1&&film[0].accept===true&&film[0].quote_id==="q1","one explicitly priced film action sends exact accepted quote once");
+// Combined reviewed picture and recording button: mount gets a one-use consent for its exact run.
+const otherHost=new Node("div");run={id:"r2",state:"draft",voice,script,portrait_id:"pic1",picture_url:"fake-picture"};
+DCVoiceUI.mount({...opts,host:otherHost,owner:"owner2",lockedRunId:run.id,recordConsentRunId:run.id});await flush();await flush();
+ok(recorded===2&&run.state==="audio_ready","combined picture/recording click records exact linked run once");
+DCVoiceUI.mount({...opts,host:otherHost,owner:"owner2",lockedRunId:run.id,recordConsentRunId:run.id});await flush();ok(recorded===2,"remount or replay cannot trigger another paid recording");
+// Old picker route migrated to tested Interactions helper, avoiding silent storage changes.
+const vp=fs.readFileSync(new URL("../../hq/world/voice-picker-successor.patch",import.meta.url),"utf8");
+ok(vp.includes('VC_MODEL="gemini-3.8-flash-tts"')&&vp.includes("legacyPlayback")&&vp.includes("updated Google voice engine before saving"),"legacy voice picker uses successor and explicitly reviewed save");
+console.log(n+" launch UI checks passed");
