@@ -33,3 +33,6 @@ The test-only saved-voice draft includes an audio-first podcast/educational work
 
 ## Milestone 5: connected influencer activities
 13 speaking-compatible activities now have a gated draft path from the saved character and approved room, editable script and voice through a generated talking portrait to the exact linked My Voice run and a separate finished-video album card. See [INFLUENCER-REVIEW.md](INFLUENCER-REVIEW.md) for the new migration, unapplied fourth patch, explicit Google model re-approval, 43 local database and 19 new mocked provider checks, regression tests and test-only release plan. Existing native and product activities remain distinct. No actual Deno/browser or paid-provider end-to-end test yet. No live changes.
+
+## Ann pilot: critical review follow-up
+See [CRITICAL-REVIEW-FIXES.md](CRITICAL-REVIEW-FIXES.md) for the saved voice and paid portrait recovery fixes, fifth unapplied patch, 62 connected database checks, 8 mocked UI checks, remaining gates and targeted independent review. No deployment or paid calls.
