@@ -3,7 +3,7 @@ const GOOGLE=new Set("Leda Aoede Zephyr Laomedeia Kore Sulafat Despina Achernar 
 export function voiceProfile(v){
  if(!v||v.age==="Kid")throw Error("Choose an adult saved voice");
  if(v.provider==="eleven"&&/^el:[A-Za-z0-9_-]{8,80}$/.test(v.voice))return {provider:"eleven",voice:v.voice,model:"eleven_multilingual_v2",label:String(v.name||"ElevenLabs").slice(0,100)};
- if((!v.provider||v.provider==="google")&&GOOGLE.has(v.voice)&&["gemini-3.1-flash-tts-preview","gemini-2.5-flash-preview-tts"].includes(v.model))return {provider:"google",voice:v.voice,model:v.model,direction:String(v.direction||"Speak naturally.").slice(0,1000),label:v.voice};
+ if((!v.provider||v.provider==="google")&&GOOGLE.has(v.voice)&&["gemini-3.8-flash-tts","gemini-3.1-flash-tts-preview","gemini-2.5-flash-preview-tts"].includes(v.model))return {provider:"google",voice:v.voice,model:v.model,direction:String(v.direction||"Speak naturally.").slice(0,1000),label:v.voice};
  throw Error("Choose a supported saved voice; no model substitution");
 }
 export function wavDuration(bytes){
