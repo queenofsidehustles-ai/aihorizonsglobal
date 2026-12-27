@@ -3,7 +3,7 @@
 // The member key comes from HQ (dreamcast_my_key). It only unlocks that member's own characters.
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { askKie, cleanKey, type Got, WHY } from "../_shared/kie_ai.ts";
-import { balance as creditBalance, hold as creditHold, release as creditRelease, settings as creditSettings, settle as creditSettle } from "../_shared/wallet.ts";
+import { balance as creditBalance, settings as creditSettings, price as creditPrice } from "../_shared/wallet.ts";
 import { isKid, isKidsShow, kidLook, KIDS_WHY, KIDS_WRITER, kidsOpen, kidUnsafe } from "../_shared/kids.ts";
 import { DOCU_BOARD, DOCU_FACTS_MAX, DOCU_WRITER, docuForm, docuSeriesRules, isDocu } from "../_shared/docu.ts";
 import { decode as decodePng } from "npm:fast-png@6.2.0";
@@ -537,7 +537,7 @@ async function grabPicture(f: { download_url?: string } | undefined, limit = 25 
   } catch { return why("attachment unavailable"); }
 }
 
-async function callTool(name: string, a: Record<string, unknown>, chars: Char[], uid: string): Promise<string> {
+async function callTool(name: string, a: Record<string, unknown>, chars: Char[], uid: string, writer?: WriterFinish): Promise<string> {
   const avoid = (await scenes()).avoid || AVOID_DEFAULT;
   switch (name) {
     case "my_characters": {
@@ -675,6 +675,11 @@ Show it to her in a warm, easy-to-read way (title, logline, cast, then the episo
       const row = { status: "written", title: fixName(title), logline: fixName(logline), story: fixName(clip(a.story, 2500)), cast_list: cast, episodes: eps, updated_at: new Date().toISOString() };
       const sid = String(a.series_id || "");
       let id = "";
+      if (writer) {
+        if (!UUID.test(sid) || writer.episode !== 0 || writer.series !== sid || eps.length !== writer.count ||
+          eps.some((e, i) => e.n !== i + 1 || !e.hook || !e.cliffhanger)) return "Incomplete series. Nothing was saved.";
+        return await finishWriter(uid, writer, row) ? `Saved ✓ "${title}" is in her Story Room (series_id ${sid}).` : "Couldn't save the series just now.";
+      }
       if (UUID.test(sid)) { const { data } = await db.from("story_series").update(row).eq("id", sid).eq("user_id", uid).select("id").maybeSingle(); id = data?.id || ""; }
       if (!id) { const { data: brief } = await db.from("story_series").select("id").eq("user_id", uid).eq("status", "brief").order("updated_at", { ascending: false }).limit(1).maybeSingle();
         if (brief) { const { data } = await db.from("story_series").update(row).eq("id", brief.id).eq("user_id", uid).select("id").maybeSingle(); id = data?.id || ""; } }
@@ -734,6 +739,10 @@ Show her the scenes as a short numbered TEXT list (place, who says what): no pic
       const there = await boardOf(uid, sid, epn); if (!there) return "Couldn't check what's already saved for this episode, so nothing was changed. It's safe in this chat; try save_storyboard again in a minute.";
       if (there.scenes && a.replace !== true) return `${boardSaid(epn, there)} Nothing was changed. Ask her: "Do you want me to replace it?" If she says yes (or she already asked you to change or redo it), call save_storyboard again with all the scenes and replace set to true.`;
       if (there.busy) return `A scene in episode ${epn} is still being made. Nothing was changed. Let it finish, then save again.`;
+      if (writer) {
+        if (writer.series !== sid || writer.episode !== epn || rows.length !== writer.count) return "Incomplete storyboard. Nothing was saved.";
+        return await finishWriter(uid, writer, rows) ? `Saved ✓ ${rows.length} scenes for episode ${epn} of "${own.title}" are in her Story Room.` : "Couldn't save the storyboard just now.";
+      }
       // insert (not upsert) for a new episode: if another tab saved it a moment ago, the database refuses instead of mixing the two.
       const { error } = there.scenes ? await db.from("story_scenes").upsert(rows, { onConflict: "series_id,episode,n" }) : await db.from("story_scenes").insert(rows);
       if (error?.code === "23505") return `Episode ${epn} just got its storyboard from another page. Nothing was changed.`;
@@ -1351,27 +1360,33 @@ const WRITE_MS = 135000;
 const plain = (t: unknown) => String(t ?? "").replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/\s+/g, " ").trim();
 const silent = (sc: Row) => !plain(sc.line) || /^(no ?one|none|nobody)$/i.test(plain(sc.who));
 // The approved speaker and words always win, on the card and inside the film directions, so the clip says exactly what the card says.
-function lockLine(sc: Row, ok: Row | null): Row {
-  const who = plain(ok ? ok.who : sc.who), line = plain(ok ? ok.line : sc.line).replace(/[,;:]$/, "."), was = plain(sc.line), out: Row = { ...sc, who, line };
-  let film = plain(sc.film_prompt); if (silent(out)) return { ...out, line: "" };
-  if (!film.includes(line)) {
-    const cut = film.search(/STRICT RULES/i), rules = cut < 0 ? "" : film.slice(cut); let act = cut < 0 ? film : film.slice(0, cut).trim();
-    const said = [...act.matchAll(/"([^"]{2,300})"/g)];
-    if (was && act.includes(was)) act = act.split(was).join(line);
-    else if (said.length === 1) act = act.replace(said[0][0], () => `"${line}"`);
-    else act = `${act} ${who} says, "${line}"`;
-    film = `${act.trim()} ${rules}`.trim();
-  }
-  return { ...out, film_prompt: film };
+function lockLine(sc: Row, ok: Row | null, brief = ""): Row {
+  const who = plain(ok ? ok.who : sc.who), line = plain(ok ? ok.line : sc.line).replace(/[,;:]$/, "."), out: Row = { ...sc, who, line };
+  const film = String(sc.film_prompt ?? "").trim(), cut = film.search(/STRICT RULES/i), rules = cut < 0 ? "" : film.slice(cut), act = cut < 0 ? film : film.slice(0, cut).trim();
+  const speech = [...plain(act).matchAll(/"([^"]*)"/g)];
+  const esc = reEsc;
+  // Any ambiguity (wrong speaker, extra speech, or a silent scene) is replaced by one explicit instruction.
+  const speaking = !silent(out), exact = speaking && film.length <= 1200 && speech.length === 1 && speech[0][1] === line &&
+    new RegExp(`(?:^|[.!?;]\\s*|\\s)${esc(who)}\\s+says,?\\s*"${esc(line)}"`, "i").test(plain(act)) &&
+    !/\b(?:whispers?|shouts?|replies?|asks?|answers?|speaks?|says?)\b/i.test(plain(act).replace(new RegExp(`${esc(who)}\\s+says,?\\s*"${esc(line)}"`, "i"), ""));
+  if (exact) return { ...out, film_prompt: film };
+  // The action is the reviewed scene action, not the discarded writer's dialogue. Strip quoted speech.
+  const action = clip(plain(ok?.action ?? sc.action).replace(/"[^"]*"/g, ""), 400);
+  const castLine = brief.split("\n").find((l) => l.startsWith(`- ${who} (`) && l.includes(" Voice: "));
+  const voice = clip(castLine?.split(" Voice: ").at(-1), 200);
+  const direction = speaking
+    ? `Only ${who} speaks, saying exactly: "${line}".${voice ? ` Voice: ${voice}.` : ""} Everyone else stays silent.`
+    : "No one speaks. No dialogue or narration.";
+  return { ...out, line: speaking ? line : "", film_prompt: [`Vertical 9:16, 8 seconds. ${direction} ${action} Slow camera move. Natural background sound, no music, no text on screen.`, rules].filter(Boolean).join("\n") };
 }
-async function writeTwice(key: unknown, kind: "series" | "board", brief: string, tool: Tool): Promise<Wrote> {
+async function writeTwice(key: unknown, kind: "series" | "board", brief: string, tool: Tool, expected?: number): Promise<Wrote> {
   const laugh = brief.includes(LAUGH_TEST) ? " Then go through THE LAUGH TEST letter by letter and name the exact laugh in each scene or episode; where there is none, invent a funnier event." : "";
   const end = Date.now() + WRITE_MS, base = WRITER + "\n\n" + brief + (brief.includes(STRANGER_READ) ? "" : "\n\n" + STRANGER_READ), left = () => end - Date.now();
   const sum = (a: Got, b: Got): Got => !b.ok ? a : !a.ok ? b : { ...b, credits: a.credits == null || b.credits == null ? null : a.credits + b.credits,
     usage: { input_tokens: (a.usage?.input_tokens || 0) + (b.usage?.input_tokens || 0), output_tokens: (a.usage?.output_tokens || 0) + (b.usage?.output_tokens || 0) } };
   const nope: Got = { ok: false, why: "down" };
   if (kind === "series") {
-    const want = Number(/season 1: exactly (\d+) episodes/i.exec(brief)?.[1]) || 0, long = want > 10;
+    const want = expected ?? (Number(/season 1: exactly (\d+) episodes/i.exec(brief)?.[1]) || 0), long = want > 10;
     // The right number of episodes, each one whole, numbered 1, 2, 3 in order.
     // What the second reader leaves out (the cast, the title, the story) is kept from the draft. A bad episode list is never kept.
     const fit = (g: Got, from?: Row): Got | null => { if (!g.ok) return null; const got = (g.args || {}) as Row, a: Row = { ...got }, no = (why: string) => { console.log("series check", from ? "second read" : "draft", why); return null; };
@@ -1394,53 +1409,53 @@ async function writeTwice(key: unknown, kind: "series" | "board", brief: string,
     const better = fit(again, (draft?.ok ? draft.args : first.args) as Row);
     return better ? { ...sum(first, better), reviewed: true } : draft ? { ...draft, reviewed: false } : nope;
   }
-  const count = Number(/exactly (\d+) scenes/.exec(brief)?.[1]) || 0, row = { type: "object", properties: { who: { type: "string" }, line: { type: "string" }, action: { type: "string", description: "What we see, one sentence" }, place: { type: "string", description: "Where we are, a few words. The same place always has the same words" } }, required: ["who", "line", "action", "place"] };
+  const count = expected ?? (Number(/exactly (\d+) scenes/.exec(brief)?.[1]) || 0), row = { type: "object", properties: { who: { type: "string" }, line: { type: "string" }, action: { type: "string", description: "What we see, one sentence" }, place: { type: "string", description: "Where we are, a few words. The same place always has the same words" } }, required: ["who", "line", "action", "place"] };
   const lines = await askKie(key, { prompt: `${base}\n\nDO ONLY THE FIRST STEP NOW: the spoken lines and what we see. No picture or film directions yet. Fill "draft" with all ${count} scenes. Then "problems": read the draft with THE STRANGER TEST, one number at a time, and be hard on it.${laugh} Then "final": all ${count} scenes again, repaired. Then "rooms": each place once, with the furniture, light and colors in it, and what each person wears. If the planned ending itself is confusing, keep what happens but say it in the plainest words.`,
     tool: { name: "work_out_lines", description: "Works out the spoken lines of one episode", parameters: { type: "object", properties: { draft: { type: "array", items: row }, problems: { type: "string" }, final: { type: "array", items: row }, rooms: { type: "string", description: "How each place looks and what each person wears, so every scene matches" } }, required: ["draft", "problems", "final", "rooms"] } }, effort: "medium", ms: 60000 });
   const fin = lines.ok && Array.isArray(lines.args?.final) ? lines.args!.final as Row[] : [];
-  const good = count && fin.length === count && fin.every((f) => plain(f?.action) || plain(f?.line)) ? fin : null;
+  const words = /25 words or fewer/.test(brief) ? 25 : 14;
+  const good = count && fin.length === count && fin.every((f) => f && plain(f.action) && plain(f.who) && (silent(f) || (plain(f.line).split(" ").length <= words))) ? fin : null;
   const say = good ? `\n\nTHE LINES ARE APPROVED. Use these scenes in this order, with the same speaker and the line word for word (in the film_prompt too). Build the place, pictures and film directions around them:\n${JSON.stringify(good.map((g, i) => ({ scene: i + 1, ...g })))}${plain(lines.ok && lines.args?.rooms) ? `\nROOMS AND CLOTHES (use these same words in every scene there):\n${clip(lines.ok && lines.args?.rooms, 2500)}` : ""}` : "";
-  const whole = (g: Got, n: number): Row[] | null => { const sc = g.ok && Array.isArray(g.args?.scenes) ? g.args!.scenes as Row[] : []; return sc.length && (!n || sc.length === n) && sc.every((x) => plain(x?.picture_prompt) && plain(x?.film_prompt)) ? sc : null; };
-  const done = (g: Got, sc: Row[]): Wrote => ({ ...(sum(lines, g) as Extract<Got, { ok: true }>), args: { scenes: sc.map((x, i) => lockLine(x, good ? good[i] : null)) }, reviewed: !!good });
+  const whole = (g: Got, n: number, first = 1): Row[] | null => {
+    const sc = g.ok && Array.isArray(g.args?.scenes) ? g.args!.scenes as Row[] : [];
+    if (!sc.length || (n && sc.length !== n) || !sc.every((x) => plain(x?.picture_prompt) && plain(x?.film_prompt))) return null;
+    const sorted = [...sc].sort((a, b) => Number(a.n) - Number(b.n));
+    return sorted.every((x, i) => Number(x.n) === first + i) ? sorted : null;
+  };
+  const done = (g: Got, sc: Row[]): Wrote => ({ ...(sum(lines, g) as Extract<Got, { ok: true }>), args: { scenes: sc.map((x, i) => lockLine(x, good ? good[i] : null, brief)) }, reviewed: !!good });
   // Eight scenes or more: both halves are built at the same time around the approved lines, so a long episode finishes in time.
   if (good && count >= 8) {
     const mid = Math.ceil(count / 2), part = (a: number, b: number) => askKie(key, { prompt: `${base}${say}\n\nANOTHER WRITER IS DOING THE OTHER SCENES. Write ONLY scenes ${a} to ${b} now (${b - a + 1} scenes) and save just those with the tool.`, tool, ms: Math.max(left(), 20000) });
-    const [x, y] = await Promise.all([part(1, mid), part(mid + 1, count)]), sx = whole(x, mid), sy = whole(y, count - mid);
+    const [x, y] = await Promise.all([part(1, mid), part(mid + 1, count)]), sx = whole(x, mid), sy = whole(y, count - mid, mid + 1);
     return sx && sy ? done(sum(x, y), [...sx, ...sy]) : nope;
   }
   const full = await askKie(key, { prompt: `${base}${say}\n\nWrite the scenes now and save them with the tool.`, tool, ms: Math.max(left(), 20000) });
   if (!full.ok) return full;
   const sc = whole(full, count); return sc ? done(full, sc) : nope;
 }
-// Remembers on the series whether the second read finished, so the page can tell her. Never stops a save.
-async function noteRead(uid: string, sid: string, epn: number | null, reviewed: boolean | undefined): Promise<void> {
-  if (reviewed == null) return;
-  const { data } = await db.from("story_series").select("choices").eq("id", sid).eq("user_id", uid).maybeSingle(); if (!data) return;
-  const ch = { ...(data.choices || {}) } as Row, eps = (Array.isArray(ch.first_draft_eps) ? ch.first_draft_eps as number[] : []).filter((e) => epn != null && e !== epn);
-  if (epn == null) { if (!reviewed === (ch.first_draft === true) && !ch.first_draft_eps) return; ch.first_draft = !reviewed; } else if (!reviewed) eps.push(epn);
-  if (epn != null && reviewed && !(ch.first_draft_eps as number[] | undefined)?.includes?.(epn)) return;
-  ch.first_draft_eps = eps;
-  const { error } = await db.from("story_series").update({ choices: ch }).eq("id", sid).eq("user_id", uid); if (error) console.log("noteRead", error.message);
-}
-
 // "Storyboard all" runs one episode after another and can outlast her sign-in (it ran out after 3 of 10 for a member on Dec 26 2026).
 // So the next run carries a pass the server signed itself: only for this member, this series, these exact episodes, and only for 10 minutes.
 const PASS_MS = 10 * 60000;
+const paysCredits = (a: Row) => a.key === "dream-cast-credits" || a.pay === "credits";
+const passParts = (uid: string, a: Row, exp: number) =>
+  ["storyboard-v2", uid, String(a.series_id || ""), a.episode, a.rest, paysCredits(a), String(a.key ?? ""), exp];
 async function passFor(parts: unknown[]): Promise<string> {
   const k = await crypto.subtle.importKey("raw", new TextEncoder().encode("storyboard-all:" + (Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "")), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   return [...new Uint8Array(await crypto.subtle.sign("HMAC", k, new TextEncoder().encode(JSON.stringify(parts))))].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 async function passOk(a: Record<string, unknown>): Promise<string> {
   const p = a.pass as Record<string, unknown> | undefined, exp = Number(p?.exp), uid = String(p?.uid || "");
-  if (!p || (Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "").length < 20 || !UUID.test(uid) || !(exp > Date.now()) || exp > Date.now() + PASS_MS || a.action !== "storyboard" || a.background !== true) return "";
-  const want = await passFor([uid, String(a.series_id || ""), a.episode, a.rest, a.key === "dream-cast-credits", exp]), got = String(p.sig || "");
+  if (!p || (Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "").length < 20 || !UUID.test(uid) || !(exp > Date.now()) || exp > Date.now() + PASS_MS || a.action !== "storyboard" || a.background !== true || a.preview === true) return "";
+  const want = await passFor(passParts(uid, a, exp)), got = String(p.sig || "");
   let diff = want.length ^ got.length; for (let i = 0; i < want.length; i++) diff |= want.charCodeAt(i) ^ (got.charCodeAt(i) || 0);
   return diff === 0 ? uid : "";
 }
 
 async function studioWrite(req: Request): Promise<Response> {
-  const a = await req.json().catch(() => ({})) as Record<string, unknown>;
+  const raw = await req.json().catch(() => null), a = raw && typeof raw === "object" && !Array.isArray(raw) ? raw as Row : {};
   const passed = await passOk(a);
+  if (a.pass && !passed) return json({ error: "This storyboard continuation expired or is invalid. Nothing was submitted." }, 401);
+  const continuation = passed ? { signature: String((a.pass as Row).sig), expires: new Date(Number((a.pass as Row).exp)).toISOString() } : null;
   const { data: { user } } = passed ? { data: { user: { id: passed } } } : await db.auth.getUser((req.headers.get("authorization") || "").replace(/^Bearer\s+/i, ""));
   if (!user) return json({ error: "Please sign in again." }, 401);
   const uid = user.id;
@@ -1448,7 +1463,11 @@ async function studioWrite(req: Request): Promise<Response> {
   if (mem !== true) return json({ error: "This is for Dream Cast Studio members." }, 403);
   const on = (Deno.env.get("STUDIO_WRITE") ?? "on") !== "off";
   const left = LEFT;
-  if (a.action === "status") return json({ on, left });
+  if (a.action === "status") {
+    // A status check never submits work; it may return expired holds from interrupted requests.
+    try { await db.rpc("story_writer_reap", { p_user: uid }); } catch (e) { console.log("writer reconcile", String(e)); }
+    return json({ on, left });
+  }
   if (!on) return json({ error: "off", left });
 
   const kind = a.action === "storyboard" ? "board" : a.action === "write_series" ? "series" : "";
@@ -1458,7 +1477,7 @@ async function studioWrite(req: Request): Promise<Response> {
   const HOST = (Deno.env.get("HOST_KIE_KEY") ?? "").trim(), CS = await creditSettings(db);
   const credOn = !!CS?.enabled && HOST.length >= 16;
   // Do not silently change payment methods if a member can't use their own key.
-  const PAY = a.key === "dream-cast-credits" || a.pay === "credits";
+  const PAY = paysCredits(a);
   if (a.preview === true) return json({ preview: true, kind, payment: PAY ? "credits" : "personal key", left });
   if (PAY && !credOn) return json({ error: "Credit payment is unavailable. Nothing was submitted.", left });
   if (!PAY && credOn) {
@@ -1467,7 +1486,7 @@ async function studioWrite(req: Request): Promise<Response> {
   }
   if (PAY) a.key = HOST;
 
-  const pay: Pay = PAY ? { uid, s: CS } : null;
+  const pay: Pay = PAY ? { uid, s: CS! } : null;
   if (!cleanKey(a.key)) return json({ error: "nokey", left });
   const cdata = await charRows(uid);
   const chars = ((cdata || []) as Char[]).map(c => ({ ...c, sheet_path: ownedPath(uid, c.sheet_path), face_path: ownedPath(uid, c.face_path) }));
@@ -1481,18 +1500,23 @@ async function studioWrite(req: Request): Promise<Response> {
       const { data: own } = await db.from("story_series").select("id").eq("id", sid).eq("user_id", uid).maybeSingle();
       if (!own) return json({ error: "I couldn't find that series." });
       // Out of credits: say so now, while she's still looking, instead of failing quietly in the background.
-      if (pay && await creditBalance(db, uid) < WRITE_HOLD) return json({ error: "nocredits", why: "nocredits", left });
+      if (pay && await creditBalance(db, uid) < WRITE_HOLD) {
+        const { data: pending, error } = await db.from("story_writer_runs").select("token").eq("series_id", sid).eq("user_id", uid).eq("episode", epn).maybeSingle();
+        if (error) return json({ error: "The writer is temporarily unavailable. Nothing was submitted.", left });
+        if (!pending) return json({ error: "nocredits", why: "nocredits", left });
+      }
       const rest = [...new Set((Array.isArray(a.rest) ? a.rest : []).map((n) => parseInt(String(n), 10)).filter((n) => n >= 1 && n <= 60 && n !== epn))].slice(0, 59);
       const key = a.key;
       const work = (async () => {
         let r: BoardResult;
-        try { r = await boardOne(uid, sid, epn, key, chars, pay); } catch (e) { console.log("bg board", e); r = { error: "crashed" }; }
+        try { r = await boardOne(uid, sid, epn, key, chars, pay, continuation); } catch (e) { console.log("bg board", e); r = { error: "crashed" }; }
         if (r.error) console.log("bg board ep", epn, r.error);
         // Do not continue spending after a failed episode.
         if (rest.length && r.ok && !r.error && !r.why) {
-          const exp = Date.now() + PASS_MS - 5000, sig = await passFor([uid, sid, rest[0], rest.slice(1), PAY, exp]);
+          const exp = Date.now() + PASS_MS - 5000, body = { action: "storyboard", series_id: sid, episode: rest[0], rest: rest.slice(1), background: true, key: PAY ? "dream-cast-credits" : key };
+          const sig = await passFor(passParts(uid, body, exp));
           try { const next = await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/dreamcast/studio-write`, { method: "POST", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ action: "storyboard", series_id: sid, episode: rest[0], rest: rest.slice(1), background: true, key: PAY ? "dream-cast-credits" : key, pass: { uid, exp, sig } }) }); if (!next.ok) console.log("bg chain", next.status); } catch (e) { console.log("bg chain", e); }
+            body: JSON.stringify({ ...body, pass: { uid, exp, sig } }) }); if (!next.ok) console.log("bg chain", next.status); } catch (e) { console.log("bg chain", e); }
         }
       })();
       // deno-lint-ignore no-explicit-any
@@ -1505,59 +1529,123 @@ async function studioWrite(req: Request): Promise<Response> {
     return json({ error: r.error, ...(r.why ? { why: r.why } : {}), ...(r.have ? { have: r.have, episode: epn } : {}), left });
   }
   // series
-  if (UUID.test(sid)) { const { data: own } = await db.from("story_series").select("id,status").eq("id", sid).eq("user_id", uid).maybeSingle(); if (!own) return json({ error: "I couldn't find those choices. Tap Write my series again." }); if (own.status !== "brief") return json({ error: "Tap Write my series again so your choices are saved first." }); await db.from("story_series").update({ updated_at: new Date().toISOString() }).eq("id", sid).eq("user_id", uid); }
+  if (UUID.test(sid)) { const { data: own } = await db.from("story_series").select("id,status").eq("id", sid).eq("user_id", uid).maybeSingle(); if (!own) return json({ error: "I couldn't find those choices. Tap Write my series again." }); if (own.status === "written") { const prior = await runStoryWriter(uid, sid, 0, a.key, chars, pay, "", null); return prior.ok ? json({ ok: true, series_id: sid, left }) : json({ error: prior.error, why: prior.why, left }); } if (own.status !== "brief") return json({ error: "Tap Write my series again so your choices are saved first." }); }
   const brief = await callTool("my_story_brief", { write: true, ...(UUID.test(sid) ? { series_id: sid } : {}) }, chars, uid);
   if (brief === KIDS_WHY.closed || brief === KIDS_WHY.words) return json({ error: brief });
   const m = /series_id ([0-9a-f-]{36})/.exec(brief); if (!m) return json({ error: "Tap Write my series again so your choices are saved first." }); sid = m[1];
-  const spec = TOOLS.find((t) => t.name === "save_series")!;
-  const { data: show } = await db.from("story_series").select("choices").eq("id", sid).eq("user_id", uid).maybeSingle();
-  const kids = isKidsShow(show?.choices), docu = !kids && isDocu(show?.choices);
-  const job = pay ? await payHold(pay, "Write series") : null;
-  if (job && !job.ok) return json({ error: job.error, why: job.why, left });
-  const r: Wrote = !kids && !docu ? await writeTwice(a.key, "series", brief, { name: spec.name, description: spec.description, parameters: spec.inputSchema }) : await askKie(a.key, { prompt: (kids ? KIDS_WRITER : docu ? DOCU_WRITER : WRITER) + "\n\n" + brief + "\n\nWrite the series now and save it with the tool.",
-    tool: { name: spec.name, description: spec.description, parameters: kids ? kidsForm(spec.inputSchema) : docu ? docuForm(spec.inputSchema) : spec.inputSchema }, ms: 135000 });
-  if (!r.ok) { if (job?.id) await creditRelease(db, job.id, "writer didn't finish"); return json({ error: r.why === "down" ? "The writer didn't finish this time. Wait a minute, then tap again." : WHY[r.why], why: r.why, left }); }
-  const saved = await callTool("save_series", { ...r.args, series_id: sid }, chars, uid);
-  if (!saved.startsWith("Saved")) { if (job?.id) await creditRelease(db, job.id, "couldn't save"); return json({ error: "Couldn't save it just now. Tap again." }); }
-  if (job?.id) await creditSettle(db, pay!.s, job.id, "picture", r.credits ?? null, r.credits == null ? 2 : null);
-  await db.from("studio_ai_usage").insert({ user_id: uid, kind, tokens_in: r.usage?.input_tokens ?? null, tokens_out: r.usage?.output_tokens ?? null });
-  await noteRead(uid, sid, null, r.reviewed);
-  return json({ ok: true, series_id: sid, left, ...(r.reviewed === false ? { first_draft: true } : {}) });
+  const r = await runStoryWriter(uid, sid, 0, a.key, chars, pay, brief, null);
+  return r.ok ? json({ ok: true, series_id: sid, left, ...(r.reviewed === false ? { first_draft: true } : {}) })
+    : json({ error: r.error, why: r.why, left });
 }
 
-type BoardResult = { ok?: boolean; error?: string; why?: string; have?: number };
-// deno-lint-ignore no-explicit-any
-type Pay = { uid: string; s: any } | null;
-const WRITE_HOLD = 10; // credits (cents) held for one write; she's charged the real cost (usually 2 to 6) and the rest goes back
-async function payHold(pay: NonNullable<Pay>, what: string): Promise<{ ok: true; id: string } | { ok: false; error: string; why: string }> {
-  const id = crypto.randomUUID(), b = await creditHold(db, pay.uid, id, WRITE_HOLD, what);
-  if (b === -1) return { ok: false, error: "nocredits", why: "nocredits" };
-  if (b < 0) return { ok: false, error: "Couldn't use your credits just now. Nothing was taken. Tap again in a minute.", why: "down" };
-  return { ok: true, id };
+type BoardResult = { ok?: boolean; error?: string; why?: string; have?: number; reviewed?: boolean };
+type Pay = { uid: string; s: NonNullable<Awaited<ReturnType<typeof creditSettings>>> } | null;
+type Continuation = { signature: string; expires: string } | null;
+type WriterFinish = { series: string; episode: number; count: number; token: string; charge: number | null; kie: number | null };
+const WRITE_HOLD = 10;
+const episodeCount = (ch: Row) => Math.min(Math.max(parseInt(String(ch.eps || "8"), 10) || 8, 3), 30);
+const sceneCount = (ch: Row) => /under/i.test(String(ch.len || "")) ? 5 : /3 to 10/i.test(String(ch.len || "")) ? 12 : 8;
+
+async function finishWriter(uid: string, writer: WriterFinish, data: unknown): Promise<boolean> {
+  const { data: ok, error } = await db.rpc("story_writer_finish", { p_user: uid, p_series: writer.series, p_episode: writer.episode,
+    p_token: writer.token, p_data: data, p_charge: writer.charge, p_kie: writer.kie });
+  if (error) console.log("writer finish", error.message);
+  return !error && ok === true;
 }
-// One episode's storyboard: checks what's there, writes it on her kie.ai key, saves it. Same steps whether she waits on the page or not.
-async function boardOne(uid: string, sid: string, epn: number, key: unknown, chars: Char[], pay: Pay = null): Promise<BoardResult> {
-  // Looked at before the writer is asked, so nothing is spent on an episode that is already planned.
+
+async function runStoryWriter(uid: string, sid: string, episode: number, key: unknown, chars: Char[], pay: Pay, brief: string, continuation: Continuation): Promise<BoardResult> {
+  const kind = episode === 0 ? "series" : "board", token = crypto.randomUUID();
+  const { data: show, error: readError } = await db.from("story_series").select("choices,film_tool").eq("id", sid).eq("user_id", uid).maybeSingle();
+  if (readError || !show) return { error: "Couldn't find your story. Nothing was submitted." };
+  const ch = (show.choices || {}) as Row, count = episode === 0 ? episodeCount(ch) : sceneCount(ch);
+  const kids = isKidsShow(ch), docu = !kids && isDocu(ch);
+  const spec = TOOLS.find((t) => t.name === (episode === 0 ? "save_series" : "save_storyboard"))!;
+  const tool = { name: spec.name, description: spec.description, parameters: kids && episode === 0 ? kidsForm(spec.inputSchema) : docu && episode === 0 ? docuForm(spec.inputSchema) : spec.inputSchema };
+  const { data: claim, error: claimError } = await db.rpc("story_writer_claim", { p_user: uid, p_series: sid, p_episode: episode,
+    p_token: token, p_pay: !!pay, p_hold: WRITE_HOLD, p_pass: continuation?.signature ?? null, p_exp: continuation?.expires ?? null });
+  if (claimError || !claim) return { error: "The writer is temporarily unavailable. Nothing was submitted." };
+  if (claim.status === "saved") return episode === 0 ? { ok: true } : { error: "This episode already has a storyboard. Nothing was charged.", have: 1 };
+  if (claim.status === "nocredits") return { error: "nocredits", why: "nocredits" };
+  if (claim.status === "busy") return { error: "Your writer is already working on this. Nothing new was submitted." };
+  if (claim.status === "uncertain") return { error: "The last request may have been charged by kie.ai. No new request was sent. Check your kie.ai log and contact support before trying again." };
+  if (claim.status === "payment_mismatch") return { error: "Your completed draft is waiting to be saved. Select the same payment method as before; it will not be written again." };
+  if (claim.status !== "write" && claim.status !== "ready") return { error: "This writing request is no longer valid. Nothing new was submitted." };
+  let uncertain = true, saved = false, staged = claim.status === "ready";
+  try {
+    let r: Wrote;
+    if (staged) {
+      r = claim.result as Wrote;
+    } else {
+      // Rebuild the brief after the claim. A story edited during generation cannot be overwritten at finish.
+      brief = episode === 0 ? await callTool("my_story_brief", { series_id: sid, write: true }, chars, uid)
+        : await callTool("plan_episode", { series: sid, episode }, chars, uid);
+      if (!brief.startsWith(episode === 0 ? "Her Story Room choices" : "Storyboard for")) {
+        uncertain = false; return { error: "Your story changed. Nothing was submitted." };
+      }
+      r = !kids && !docu ? await writeTwice(key, kind, brief, tool, count) : await askKie(key, {
+        prompt: (kids ? KIDS_WRITER : DOCU_WRITER) + "\n\n" + brief + (episode === 0 ? "\n\nWrite the series now and save it with the tool." : "\n\nWrite the scenes now and save them with the tool."),
+        tool, ms: 135000 });
+      if (!r.ok || !r.args) {
+        uncertain = r.ok || (!r.ok && (r.why === "down" || r.why === "slow"));
+        return { error: (r.ok ? "The writer didn't return a complete draft." : r.why === "down" ? "The writer didn't finish this time. Wait a minute, then tap again." : WHY[r.why]) +
+          (!pay ? " Your kie.ai account may have charged for the attempted writing; check its log." + (uncertain ? " Contact support before retrying." : "") : ""), why: r.ok ? "down" : r.why };
+      }
+      // A save retry reuses this result, including its original cost and review status. No key is stored.
+      // Retry the database write only, never the provider call.
+      for (let attempt = 0; attempt < 2 && !staged; attempt++) {
+        const { data, error } = await db.rpc("story_writer_stage", { p_user: uid, p_series: sid, p_episode: episode, p_token: token, p_result: { ...r, text: "" } });
+        staged = !error && data === true;
+      }
+      if (!staged) return { error: "The writer answered, but the connection failed before the draft could be kept. No new write was started. " +
+        (pay ? "Your held credits will be returned." : "Check your kie.ai log and contact support before retrying.") };
+    }
+    if (!r?.ok || !r.args) return { error: "The stored draft could not be read. Contact support before retrying." };
+    // Validate all paid modes, including children's and documentary shows that do not use writeTwice.
+    const args = r.args as Row, entries = (episode === 0 ? args.episodes : args.scenes);
+    if (!Array.isArray(entries) || entries.length !== count || entries.some((e) => !e || typeof e !== "object"))
+      return { error: "The writer returned an incomplete draft. Nothing was saved; contact support to recover it." };
+    let content: Row;
+    if (episode === 0) {
+      const eps = entries as Row[];
+      if (eps.some(e => !plain(e.title) || !plain(e.hook) || !plain(e.cliffhanger))) return { error: "The draft is missing episode details. Nothing was saved; contact support." };
+      content = { ...args, episodes: eps.map((e, i) => ({ ...e, n: i + 1 })), series_id: sid };
+    } else {
+      const sc = [...entries as Row[]].sort((a,b) => Number(a.n) - Number(b.n)), maxWords = panels(show) ? 25 : 14;
+      // Exact numbering, complete scene fields and the one-line contract. Never allow the model to request replace.
+      if (sc.some((e,i) => Number(e.n) !== i+1 || !plain(e.place) || !plain(e.action) || !plain(e.who) ||
+        !plain(e.picture_prompt) || !plain(e.film_prompt) || (!silent(e) && plain(e.line).split(" ").length > maxWords) || plain(e.line).length > 240))
+        return { error: "The draft is missing or has incorrect scene details. Nothing was saved; contact support." };
+      content = { series_id: sid, episode, scenes: sc };
+    }
+    const writer: WriterFinish = { series: sid, episode, count, token, charge: pay ? (r.credits == null ? 2 : creditPrice(pay.s, "picture", r.credits)) : null, kie: r.credits ?? null };
+    const result = await callTool(spec.name, content, chars, uid, writer);
+    saved = result.startsWith("Saved");
+    if (!saved) return { error: "Your draft is kept. Tap again to save it without writing or charging for a new draft." };
+    // Save/settlement already committed together. Tracking or a review-note failure cannot cause a retry.
+    try {
+      await db.from("studio_ai_usage").insert({ user_id: uid, kind, tokens_in: r.usage?.input_tokens ?? null, tokens_out: r.usage?.output_tokens ?? null });
+    } catch (e) { console.log("writer post-save", String(e)); }
+    return { ok: true, reviewed: r.reviewed };
+  } catch (e) {
+    console.log("writer stopped", String(e));
+    return { error: staged ? "Your draft is kept. Tap again to save it without a new writing request." : "Writing stopped unexpectedly. No new request was started; contact support if you used your own key." };
+  } finally {
+    if (!saved) {
+      try { await db.rpc("story_writer_abort", { p_user: uid, p_series: sid, p_episode: episode, p_token: token, p_uncertain: uncertain && !staged }); }
+      catch (e) { console.log("writer cleanup", String(e)); }
+    }
+  }
+}
+// One episode: look before spending, then claim the database job before calling the writer.
+async function boardOne(uid: string, sid: string, epn: number, key: unknown, chars: Char[], pay: Pay = null, continuation: Continuation = null): Promise<BoardResult> {
   const there = await boardOf(uid, sid, epn);
   if (!there) return { error: "We couldn't check what's already saved for this episode, so we didn't start anything. Tap again in a minute." };
-  if (there.scenes) return { error: `${boardSaid(epn, there)} Nothing was changed.`, have: there.scenes };
+  if (there.busy && !there.scenes) return { error: "A scene is still being made. Nothing was submitted." };
+  if (there.scenes) return runStoryWriter(uid, sid, epn, key, chars, pay, "", continuation);
   const brief = await callTool("plan_episode", { series: sid, episode: epn }, chars, uid);
   if (brief === KIDS_WHY.closed) return { error: brief };
   if (!brief.startsWith("Storyboard for")) return { error: brief.split(".")[0] + "." };
-  const spec = TOOLS.find((t) => t.name === "save_storyboard")!;
-  const { data: show } = await db.from("story_series").select("choices").eq("id", sid).eq("user_id", uid).maybeSingle();
-  const kids = isKidsShow(show?.choices), docu = !kids && isDocu(show?.choices);
-  const job = pay ? await payHold(pay, `Storyboard episode ${epn}`) : null;
-  if (job && !job.ok) return { error: job.error, why: job.why };
-  const r: Wrote = !kids && !docu ? await writeTwice(key, "board", brief, { name: spec.name, description: spec.description, parameters: spec.inputSchema }) : await askKie(key, { prompt: (kids ? KIDS_WRITER : docu ? DOCU_WRITER : WRITER) + "\n\n" + brief + "\n\nWrite the scenes now and save them with the tool.",
-    tool: { name: spec.name, description: spec.description, parameters: spec.inputSchema }, ms: 135000 });
-  if (!r.ok) { if (job?.id) await creditRelease(db, job.id, "writer didn't finish"); return { error: r.why === "down" ? "The writer didn't finish this time. Wait a minute, then tap again." : WHY[r.why], why: r.why }; }
-  const saved = await callTool("save_storyboard", { ...r.args, series_id: sid, episode: epn }, chars, uid);
-  if (!saved.startsWith("Saved")) { if (job?.id) await creditRelease(db, job.id, "couldn't save"); return /already has|just got/.test(saved) ? { error: saved.split(" Ask her")[0], have: 1 } : { error: "Couldn't save it just now. Tap again." }; }
-  if (job?.id) await creditSettle(db, pay!.s, job.id, "picture", r.credits ?? null, r.credits == null ? 2 : null);
-  await db.from("studio_ai_usage").insert({ user_id: uid, kind: "board", tokens_in: r.usage?.input_tokens ?? null, tokens_out: r.usage?.output_tokens ?? null });
-  await noteRead(uid, sid, epn, r.reviewed);
-  return { ok: true };
+  return runStoryWriter(uid, sid, epn, key, chars, pay, brief, continuation);
 }
 
 Deno.serve(async (req) => {
@@ -1639,3 +1727,4 @@ Deno.serve(async (req) => {
   if (!out.length) return new Response(null, { status: 202, headers: CORS });
   return json(Array.isArray(body) ? out : out[0]);
 });
+
