@@ -1373,10 +1373,15 @@ async function writeTwice(key: unknown, kind: "series" | "board", brief: string,
   if (kind === "series") {
     const want = Number(/season 1: exactly (\d+) episodes/i.exec(brief)?.[1]) || 0, long = want > 10;
     // The right number of episodes, each one whole, numbered 1, 2, 3 in order.
-    const fit = (g: Got): Got | null => { if (!g.ok || !plain(g.args?.title) || !Array.isArray(g.args?.cast) || !g.args.cast.length || !Array.isArray(g.args?.episodes)) return null;
-      const eps = g.args.episodes as Row[]; if ((want && eps.length !== want) || eps.some((e) => !plain(e?.title) || !plain(e?.hook) || !plain(e?.cliffhanger)) || new Set(eps.map((e) => plain(e.title).toLowerCase())).size !== eps.length) return null;
+    // What the second reader leaves out (the cast, the title, the story) is kept from the draft. A bad episode list is never kept.
+    const fit = (g: Got, from?: Row): Got | null => { if (!g.ok) return null; const got = (g.args || {}) as Row, a: Row = { ...got }, no = (why: string) => { console.log("series check", from ? "second read" : "draft", why); return null; };
+      if (from) { for (const k of ["title", "logline", "story"]) if (!plain(a[k])) a[k] = from[k]; if (!Array.isArray(a.cast) || !a.cast.length) a.cast = from.cast; }
+      if (!plain(a.title) || !Array.isArray(a.cast) || !a.cast.length) return no("no title or cast, has " + Object.keys(got).join(","));
+      const eps = (Array.isArray(a.episodes) ? a.episodes : []) as Row[]; if (!eps.length || (want && eps.length !== want)) return no(`${eps.length} episodes, wanted ${want}, has ${Object.keys(got).join(",")}`);
+      const thin = eps.find((e) => !plain(e?.title) || !plain(e?.hook) || !plain(e?.cliffhanger)); if (thin) return no("an episode has only " + Object.keys(thin || {}).filter((k) => plain(thin[k])).join(","));
+      if (new Set(eps.map((e) => plain(e.title).toLowerCase())).size !== eps.length) return no("two episodes with one title");
       const byN = [...eps].sort((x, y) => Number(x.n) - Number(y.n)), inOrder = byN.every((e, i) => Number(e.n) === i + 1);
-      return { ...g, args: { ...g.args, episodes: (inOrder ? byN : eps).map((e, i) => ({ ...e, n: i + 1 })) } }; };
+      return { ...g, args: { ...a, episodes: (inOrder ? byN : eps).map((e, i) => ({ ...e, n: i + 1 })) } }; };
     // Long seasons are drafted with light thinking, so there is time for the second read.
     const first = await askKie(key, { prompt: base + "\n\nWrite the series now and save it with the tool.", tool, effort: long ? "low" : "medium", ms: 105000 });
     if (!first.ok || !first.args) return first;
@@ -1386,7 +1391,7 @@ async function writeTwice(key: unknown, kind: "series" | "board", brief: string,
     const p = tool.parameters as any;
     const again = await askKie(key, { prompt: `${base}\n\nYOU ARE NOW THE SECOND READER, not the writer. Here is the draft:\n${JSON.stringify(first.args)}\n\nFirst fill "problems": go through THE STRANGER TEST one number at a time and name every weak, confusing, stiff or random spot. Be hard on it.${laugh} Then hand back the WHOLE repaired series with the tool, ${want ? `exactly ${want} episodes, numbered 1 to ${want}${have !== want ? ` (the draft has ${have}, which is wrong)` : ""}` : "same number of episodes"}, and the same main characters. Change the events themselves when the events are the problem, not only the words.`,
       tool: { ...tool, parameters: { ...p, properties: { problems: { type: "string", description: "What a stranger would find confusing, stiff, random or weak in the draft" }, ...p.properties }, required: ["problems", ...(p.required || [])] } }, effort: long ? "low" : "medium", ms: left() });
-    const better = fit(again);
+    const better = fit(again, (draft?.ok ? draft.args : first.args) as Row);
     return better ? { ...sum(first, better), reviewed: true } : draft ? { ...draft, reviewed: false } : nope;
   }
   const count = Number(/exactly (\d+) scenes/.exec(brief)?.[1]) || 0, row = { type: "object", properties: { who: { type: "string" }, line: { type: "string" }, action: { type: "string", description: "What we see, one sentence" }, place: { type: "string", description: "Where we are, a few words. The same place always has the same words" } }, required: ["who", "line", "action", "place"] };

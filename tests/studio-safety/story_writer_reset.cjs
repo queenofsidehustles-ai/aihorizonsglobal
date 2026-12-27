@@ -98,6 +98,7 @@ async function prompts(call,r,episode=2){
   x=await ser([got(S("one")),got(S("two",3,(e,i)=>({...e,n:1})))]);ok(x.r.args.episodes.map(e=>e.n).join()==="1,2,3","duplicate numbers are put in order");
   x=await ser([got(S("one")),got(S("two",3,(e,i)=>({...e,n:3-i})))]);ok(x.r.args.episodes[0].title==="E3"&&x.r.args.episodes[0].n===1,"episodes sent out of order are sorted by their number");
   x=await ser([got(S("one")),got(S("two",3,e=>({...e,title:"Same"})))]);ok(x.r.args.title==="one","the same episode twice is refused");
+  {const half=S("two");delete half.cast;delete half.title;x=await ser([got(S("one")),got(half)]);ok(x.r.reviewed===true&&x.r.args.title==="one"&&x.r.args.cast.length===1&&x.r.args.episodes.length===3,"a second read without the cast keeps the draft's cast");}
   x=await ser([bad]);ok(!x.r.ok&&x.asks.length===1,"no story: no second charge");
   const L=(line,who="A")=>({who,line,action:"x",place:"kitchen"}),SC=(line,film,who="A")=>({who,line,action:"x",place:"kitchen",picture_prompt:"p",film_prompt:film||`A says, "${line}" STRICT RULES: - one`}),B=n=>`exactly ${n} scenes`;
   const plan=(...l)=>got({draft:l,problems:"",final:l,rooms:"blue kitchen"});
