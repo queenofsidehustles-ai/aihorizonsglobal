@@ -9,6 +9,8 @@ create table if not exists public.dc_voice_runs(
  estimate int,cap int,markup numeric,provider_task text unique,result_ready boolean not null default false,used_kie numeric,charged int,
  started_at timestamptz,created_at timestamptz not null default clock_timestamp()
 );
+-- New retry attempts use distinct billing IDs. A non-null source is a server-authorized audio copy, never a paid TTS claim.
+alter table public.dc_voice_runs add column if not exists audio_retry_from uuid;
 create unique index if not exists dc_voice_active on public.dc_voice_runs(character_id) where state not in ('done','failed','cancelled');
 alter table public.dc_voice_runs enable row level security;
 revoke all on public.dc_voice_runs from public,anon,authenticated;
@@ -71,7 +73,7 @@ begin
    update public.dc_voice_runs set state='uncertain' where id=r; j.state:='uncertain';
  end if;
  if a='tts_claim' then
-   if j.state='draft' and p->'accept'='true'::jsonb and exists(select 1 from storage.objects where bucket_id='character-voice-portraits' and name=u::text||'/'||j.character_id||'/'||r) then
+   if j.state='draft' and j.audio_retry_from is null and p->'accept'='true'::jsonb and exists(select 1 from storage.objects where bucket_id='character-voice-portraits' and name=u::text||'/'||j.character_id||'/'||r) then
      update public.dc_voice_runs set state='tts_starting',started_at=clock_timestamp() where id=r;
      result:=jsonb_build_object('claimed',true,'voice',j.voice,'script',j.script);
    else result:=jsonb_build_object('claimed',false); end if;
@@ -79,6 +81,14 @@ begin
    if j.state='tts_starting' then
      n:=(p->>'duration_ms')::int;
      if n is null or n not between 1000 and 30000 or not exists(select 1 from storage.objects where bucket_id='character-voice-runs' and name=audio and metadata->>'mimetype'='audio/wav' and (metadata->>'size')::bigint between 48044 and 1440044) then raise exception 'Audio not saved'; end if;
+     update public.dc_voice_runs set state='audio_ready',duration_ms=n where id=r;
+   end if;
+ elsif a='reuse_audio' then
+   if j.state='draft' and j.audio_retry_from is not null then
+     select duration_ms into n from public.dc_voice_runs old where old.id=j.audio_retry_from and old.user_id=u and old.character_id=j.character_id
+       and old.portrait_id=j.portrait_id and old.voice=j.voice and old.script=j.script and old.state in ('failed','cancelled');
+     if n is null or n not between 1000 and 30000 or not exists(select 1 from storage.objects where bucket_id='character-voice-runs' and name=audio and metadata->>'mimetype'='audio/wav' and (metadata->>'size')::bigint between 48044 and 1440044)
+       or not exists(select 1 from storage.objects where bucket_id='character-voice-portraits' and name=u::text||'/'||j.character_id||'/'||r) then raise exception 'Audio not saved';end if;
      update public.dc_voice_runs set state='audio_ready',duration_ms=n where id=r;
    end if;
  elsif a='approve' then
