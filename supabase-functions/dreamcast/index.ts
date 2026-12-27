@@ -1418,14 +1418,30 @@ async function noteRead(uid: string, sid: string, epn: number | null, reviewed: 
   const { error } = await db.from("story_series").update({ choices: ch }).eq("id", sid).eq("user_id", uid); if (error) console.log("noteRead", error.message);
 }
 
+// "Storyboard all" runs one episode after another and can outlast her sign-in (it ran out after 3 of 10 for a member on Dec 26 2026).
+// So the next run carries a pass the server signed itself: only for this member, this series, these exact episodes, and only for 10 minutes.
+const PASS_MS = 10 * 60000;
+async function passFor(parts: unknown[]): Promise<string> {
+  const k = await crypto.subtle.importKey("raw", new TextEncoder().encode("storyboard-all:" + (Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "")), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return [...new Uint8Array(await crypto.subtle.sign("HMAC", k, new TextEncoder().encode(JSON.stringify(parts))))].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+async function passOk(a: Record<string, unknown>): Promise<string> {
+  const p = a.pass as Record<string, unknown> | undefined, exp = Number(p?.exp), uid = String(p?.uid || "");
+  if (!p || (Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "").length < 20 || !UUID.test(uid) || !(exp > Date.now()) || exp > Date.now() + PASS_MS || a.action !== "storyboard" || a.background !== true) return "";
+  const want = await passFor([uid, String(a.series_id || ""), a.episode, a.rest, a.key === "dream-cast-credits", exp]), got = String(p.sig || "");
+  let diff = want.length ^ got.length; for (let i = 0; i < want.length; i++) diff |= want.charCodeAt(i) ^ (got.charCodeAt(i) || 0);
+  return diff === 0 ? uid : "";
+}
+
 async function studioWrite(req: Request): Promise<Response> {
-  const { data: { user } } = await db.auth.getUser((req.headers.get("authorization") || "").replace(/^Bearer\s+/i, ""));
+  const a = await req.json().catch(() => ({})) as Record<string, unknown>;
+  const passed = await passOk(a);
+  const { data: { user } } = passed ? { data: { user: { id: passed } } } : await db.auth.getUser((req.headers.get("authorization") || "").replace(/^Bearer\s+/i, ""));
   if (!user) return json({ error: "Please sign in again." }, 401);
   const uid = user.id;
-  const { data: mem } = await createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: req.headers.get("authorization") || "" } }, auth: { persistSession: false } }).rpc("is_member");
+  const { data: mem } = passed ? { data: true } : await createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: req.headers.get("authorization") || "" } }, auth: { persistSession: false } }).rpc("is_member");
   if (mem !== true) return json({ error: "This is for Dream Cast Studio members." }, 403);
   const on = (Deno.env.get("STUDIO_WRITE") ?? "on") !== "off";
-  const a = await req.json().catch(() => ({})) as Record<string, unknown>;
   const left = LEFT;
   if (a.action === "status") return json({ on, left });
   if (!on) return json({ error: "off", left });
@@ -1462,15 +1478,16 @@ async function studioWrite(req: Request): Promise<Response> {
       // Out of credits: say so now, while she's still looking, instead of failing quietly in the background.
       if (pay && await creditBalance(db, uid) < WRITE_HOLD) return json({ error: "nocredits", why: "nocredits", left });
       const rest = [...new Set((Array.isArray(a.rest) ? a.rest : []).map((n) => parseInt(String(n), 10)).filter((n) => n >= 1 && n <= 60 && n !== epn))].slice(0, 59);
-      const auth = req.headers.get("authorization") || "", key = a.key;
+      const key = a.key;
       const work = (async () => {
         let r: BoardResult;
         try { r = await boardOne(uid, sid, epn, key, chars, pay); } catch (e) { console.log("bg board", e); r = { error: "crashed" }; }
         if (r.error) console.log("bg board ep", epn, r.error);
         // Do not continue spending after a failed episode.
         if (rest.length && r.ok && !r.error && !r.why) {
-          try { await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/dreamcast/studio-write`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: auth },
-            body: JSON.stringify({ action: "storyboard", series_id: sid, episode: rest[0], rest: rest.slice(1), background: true, key: PAY ? "dream-cast-credits" : key }) }); } catch (e) { console.log("bg chain", e); }
+          const exp = Date.now() + PASS_MS - 5000, sig = await passFor([uid, sid, rest[0], rest.slice(1), PAY, exp]);
+          try { const next = await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/dreamcast/studio-write`, { method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action: "storyboard", series_id: sid, episode: rest[0], rest: rest.slice(1), background: true, key: PAY ? "dream-cast-credits" : key, pass: { uid, exp, sig } }) }); if (!next.ok) console.log("bg chain", next.status); } catch (e) { console.log("bg chain", e); }
         }
       })();
       // deno-lint-ignore no-explicit-any

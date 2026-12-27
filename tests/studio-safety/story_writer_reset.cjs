@@ -21,8 +21,8 @@ async function load(file,label){
   if(line.includes("jpeg-js"))return 'const jpeg={};';
   throw Error("Unmocked import: "+line);
  });
- const out=path.join(temp,label+".mjs");fs.writeFileSync(out,stripTypeScriptTypes(src,{mode:"strip"})+"\nexport {callTool"+(src.includes("async function writeTwice")?",writeTwice":"")+"};\n");
- const m=await import(pathToFileURL(out).href);m.callTool.writeTwice=m.writeTwice;return m.callTool;
+ const out=path.join(temp,label+".mjs");fs.writeFileSync(out,stripTypeScriptTypes(src,{mode:"strip"})+"\nexport {callTool"+(src.includes("async function writeTwice")?",writeTwice,passFor,passOk":"")+"};\n");
+ const m=await import(pathToFileURL(out).href);Object.assign(m.callTool,{writeTwice:m.writeTwice,passFor:m.passFor,passOk:m.passOk});return m.callTool;
 }
 const ID="11111111-1111-4111-8111-111111111111",uid="sample-member";
 const chars=[{name:"Ruth",status:"kept",lock:"A woman in her mid 40s."},{name:"Daniel",status:"kept",lock:"A man in his early 40s."}];
@@ -114,6 +114,16 @@ async function prompts(call,r,episode=2){
    x=await run("board",[plan(...ls),got({scenes:sc.slice(0,h)}),got({scenes:sc.slice(h)})],B(n));
    ok(x.asks.length===3&&x.r.args.scenes.length===n&&x.r.args.scenes.every((q,i)=>q.line==="Line "+i+".")&&x.r.credits===3,n+" scenes: both halves join in order, all costs counted");
    x=await run("board",[plan(...ls),got({scenes:sc.slice(0,h)}),bad],B(n));ok(!x.r.ok,n+" scenes: half an episode is never saved");}
+ }
+ { // The pass that keeps "Storyboard all" going: exact, short-lived, and useless for anything else.
+  const env=globalThis.Deno.env.get;globalThis.Deno.env.get=k=>k==="SUPABASE_SERVICE_ROLE_KEY"?"x".repeat(40):"";
+  const U="22222222-2222-4222-8222-222222222222",{passFor,passOk}=updated,exp=Date.now()+300000;
+  const mk=async(o={},e=exp)=>{const b={action:"storyboard",series_id:ID,episode:4,rest:[5,6],background:true,key:"dream-cast-credits"};return{...b,pass:{uid:U,exp:e,sig:await passFor([U,ID,4,[5,6],true,e])},...o};};
+  ok(await passOk(await mk())===U,"a good pass works");
+  for(const [why,o] of [["another episode",{episode:7}],["more episodes",{rest:[5,6,7]}],["another series",{series_id:U}],["another way to pay",{key:"other-key-1234567890"}],["another action",{action:"write_series"}],["no pass",{pass:undefined}]]) ok(await passOk(await mk(o))==="",why+" is refused");
+  const b=await mk();b.pass.uid=ID;ok(await passOk(b)==="","another member is refused");
+  ok(await passOk(await mk({},Date.now()-1))===""&&await passOk(await mk({},Date.now()+3600000))==="","an old or long-dated pass is refused");
+  globalThis.Deno.env.get=()=>"";ok(await passOk(await mk())==="","no server key, no pass");globalThis.Deno.env.get=env;
  }
  { // Long seasons: every later secret is held back. The next episode knows how the last one really went.
   const r=row("Family soap");r.choices.eps="8";r.episodes=Array.from({length:8},(_,i)=>({n:i+1,title:"T"+i,hook:"Hook"+(i+1)+".",cliffhanger:"Secret"+(i+1)+"."}));
