@@ -15,14 +15,14 @@ async function load(file,label){
  src=src.replace(/^import .*;$/gm,line=>{
   if(line.includes('jsr:@supabase')) return 'const createClient=()=>globalThis.faux;';
   if(line.includes("_shared/kids.ts")||line.includes("_shared/docu.ts")) return line.replace(/\.\.\/_shared\/(kids|docu)\.ts/,(_,n)=>pathToFileURL(path.join(root,"supabase-functions/_shared",n+".ts")).href);
-  if(line.includes("_shared/kie_ai.ts"))return 'const askKie=()=>{throw Error("Paid call");},cleanKey=()=>false,WHY={};';
+  if(line.includes("_shared/kie_ai.ts"))return 'const askKie=(k,a)=>{if(!globalThis.fauxKie)throw Error("Paid call");return globalThis.fauxKie(a);},cleanKey=()=>false,WHY={};';
   if(line.includes("_shared/wallet.ts"))return 'const creditBalance=()=>{throw Error("Wallet call");},creditHold=creditBalance,creditRelease=creditBalance,creditSettings=creditBalance,creditSettle=creditBalance;';
   if(line.includes("fast-png"))return 'const decodePng=()=>{throw Error("Image decoding");};';
   if(line.includes("jpeg-js"))return 'const jpeg={};';
   throw Error("Unmocked import: "+line);
  });
- const out=path.join(temp,label+".mjs");fs.writeFileSync(out,stripTypeScriptTypes(src,{mode:"strip"})+"\nexport {callTool};\n");
- return (await import(pathToFileURL(out).href)).callTool;
+ const out=path.join(temp,label+".mjs");fs.writeFileSync(out,stripTypeScriptTypes(src,{mode:"strip"})+"\nexport {callTool"+(src.includes("async function writeTwice")?",writeTwice":"")+"};\n");
+ const m=await import(pathToFileURL(out).href);m.callTool.writeTwice=m.writeTwice;return m.callTool;
 }
 const ID="11111111-1111-4111-8111-111111111111",uid="sample-member";
 const chars=[{name:"Ruth",status:"kept",lock:"A woman in her mid 40s."},{name:"Daniel",status:"kept",lock:"A man in his early 40s."}];
@@ -81,6 +81,19 @@ async function prompts(call,r,episode=2){
    ok(x.board.includes("exactly "+count+" scenes")&&x.board.includes(tool==="Story Panels"?"25 words or fewer":"14 words or fewer"),tool+" "+len+" count and dialogue limit");
    if(baseline){const b=await prompts(baseline,r,1);ok(x.board.split("\n").find(s=>s.startsWith("- picture_prompt:"))===b.board.split("\n").find(s=>s.startsWith("- picture_prompt:")),tool+" "+len+" production instructions unchanged");}
   }
+ }
+ { // The second read, with a pretend writer: no network, no money.
+  const w=updated.writeTwice,tool={name:"save",description:"",parameters:{type:"object",properties:{title:{}},required:["title"]}},S=(title,n=3)=>({title,cast:[{name:"A"}],episodes:Array(n).fill({n:1})});
+  const got=(args,credits=1)=>({ok:true,text:"",args,credits,usage:{input_tokens:1,output_tokens:1},model:"m"}),bad={ok:false,why:"down"};
+  const run=async(kind,answers,brief="exactly 2 scenes")=>{const asks=[];globalThis.fauxKie=async a=>{asks.push(a);return answers[asks.length-1];};const r=await w("k",kind,brief,tool);delete globalThis.fauxKie;return{r,asks};};
+  let x=await run("series",[got(S("one")),got(S("two"))]);ok(x.r.args.title==="two"&&x.r.credits===2&&x.asks[1].prompt.includes('"one"'),"second reader sees the draft, its version is kept, both costs counted");
+  x=await run("series",[got(S("one")),bad]);ok(x.r.args.title==="one"&&x.asks.length===2,"second read fails: she keeps the first story");
+  x=await run("series",[got(S("one")),got(S("two",2))]);ok(x.r.args.title==="one","second reader may not drop an episode");
+  x=await run("series",[bad]);ok(!x.r.ok&&x.asks.length===1,"no story: no second charge");
+  const L={who:"A",line:"Stop.",action:"x"};
+  x=await run("board",[got({draft:[L,L],problems:"",final:[L,L]}),got({scenes:[1]})]);ok(x.asks[1].prompt.includes("THE LINES ARE APPROVED")&&x.r.credits===2&&x.r.args.scenes,"lines first, then full scenes");
+  x=await run("board",[got({final:[L]}),got({scenes:[1]})]);ok(!x.asks[1].prompt.includes("THE LINES ARE APPROVED")&&x.r.ok,"wrong number of lines is not used");
+  x=await run("board",[bad,got({scenes:[1]})]);ok(x.r.ok,"line step fails: scenes are still written");
  }
  console.log("story_writer_reset: "+n+" offline checks passed"+(baseline?" (against original live file).":"."));
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>fs.rmSync(temp,{recursive:true,force:true}));
