@@ -183,10 +183,32 @@ ok((await step(fresh,"view")).state==="failed"&&await bal()===oldBalance,"known 
 // Launch recovery regression: actual SQL; no provider or production requests.
 await db.query(read("character_world_recovery.sql"));await db.query(read("character_world_recovery.sql"));
 await db.query("set role authenticated");await denied(()=>rpc("dc_world_reap_stalled"),"members cannot invoke global credit recovery");await db.query("reset role");
-const kitchen=await quote(I(1),{slot:"kitchen",activity:"world-content-before-coffee"}),kb=U+"/"+C+"/"+kitchen;
+let kitchen=await quote(I(1),{slot:"kitchen",activity:"world-content-before-coffee"});const kb=U+"/"+C+"/"+kitchen;
 for(const k of ["room","sheet","face"])await store("character-influencer-refs",kb+"/"+k);
 const kp=await step(kitchen,"view");ok(kp.estimate===4&&kp.cap===8,"kitchen estimate and cap are exact");
 await step(kitchen,"claim",{accept:true,quote_id:kitchen,hash:""});await step(kitchen,"task",{task:"mock-kitchen-recovery"});await step(kitchen,"result",{cost:4});await store("character-influencer-refs",kb+"/result");await store("scene-pictures",U+"/shoot/"+kitchen);await step(kitchen,"publish");
+// Free crop reservation/commit: no credit hold or provider task; original stays active on failure.
+await db.query(read("character_influencer_crop.sql"));await db.query(read("character_influencer_crop.sql"));
+const original=kitchen,cropWallet=await bal();
+await denied(()=>rpc("dc_influencer_crop_prepare",V,original,300,64,52,true),"other member cannot crop Ann's picture");
+await denied(()=>rpc("dc_influencer_crop_prepare",U,original,300,64,52,false),"crop requires explicit save choice");
+await denied(()=>rpc("dc_influencer_crop_prepare",U,original,900,64,52,true),"out-of-bounds zoom rejected");
+const cropId=await rpc("dc_influencer_crop_prepare",U,original,300,64,52,true);
+ok(await rpc("dc_influencer_crop_prepare",U,original,300,64,52,true)===cropId&&await bal()===cropWallet,"same free crop reservation is idempotent and no debit");
+await denied(()=>rpc("dc_influencer_crop_finish",U,original,cropId),"cannot finalize without stored cropped picture");
+ok((await step(original,"view")).state==="portrait_ready","failed crop save does not cancel original");
+await db.query("set role authenticated");
+await denied(()=>store("scene-pictures",U+"/shoot/"+cropId),"member cannot forge reserved crop album object");
+await denied(()=>rpc("dc_influencer_crop_finish",U,original,cropId),"member cannot directly finalize crop");
+await db.query("reset role");
+await store("character-influencer-refs",U+"/"+C+"/"+cropId+"/result");await store("scene-pictures",U+"/shoot/"+cropId);
+ok(await rpc("dc_influencer_crop_finish",U,original,cropId)===cropId,"save creates a new owned portrait and project");
+ok(await rpc("dc_influencer_crop_finish",U,original,cropId)===cropId&&await bal()===cropWallet,"crop completion replay is free");
+const cropView=await step(cropId,"view");
+ok(cropView.state==="portrait_ready"&&cropView.charged===0&&cropView.script===script&&cropView.scope_slot==="kitchen"&&JSON.stringify(cropView.voice)===JSON.stringify(kp.voice),"crop retains identical room, voice and script without a paid job");
+ok((await db.query("select count(*)::int as n from public.shoot_list where id in ($1,$2)",[original,cropId])).rows[0].n===2,"both paid original and free crop remain in album");
+await denied(()=>rpc("dc_influencer_crop_prepare",U,original,310,64,52,true),"old source cannot create another active project after crop published");
+kitchen=cropId;
 const kr=(await step(kitchen,"link",{accept:true})).voice_id, kv=(a,p={})=>voiceStep(kr,a,p);
 await store("character-voice-portraits",U+"/"+C+"/"+kr);await kv("tts_claim",{accept:true});await store("character-voice-runs",U+"/"+C+"/"+kr+".wav","audio/wav",803564);await kv("audio_saved",{duration_ms:16740});await kv("approve",{accept:true});
 const kw=await bal(),kq=await kv("quote",{payment:"credits",hash:""});ok(kq.estimate===151&&kq.cap===302&&await bal()===kw,"kitchen film quote uses recording duration without any debit");

@@ -1,6 +1,7 @@
 // Phase 5 test-only. The existing studio-voice edge owns audio and video after handoff.
 import {createClient} from "npm:@supabase/supabase-js@2.45.4";
 import {portraitTask,reframeTask,SPEAKING,LOCATIONS} from "./portrait.mjs";
+import {cropPng} from "./crop.mjs";
 import {voiceProfile,wavDuration} from "../studio-voice/voice.mjs";
 import {start,check,downloadPicture} from "../studio-world/provider.mjs";
 const url=Deno.env.get("SUPABASE_URL")||"";
@@ -10,7 +11,7 @@ const hosts=(Deno.env.get("DC_WORLD_VOICE_OUTPUT_HOSTS")||"").split(",").map(x=>
 const origins=(Deno.env.get("DC_WORLD_VOICE_TEST_ORIGINS")||"").split(",").map(x=>x.trim()).filter(x=>/^https:\/\/[a-z0-9.-]+$/.test(x));
 const enabled=new URL(url).hostname==="bmxlqgnutzwjaphqxrak.supabase.co"&&Deno.env.get("DC_WORLD_TAPGO_ENABLED")==="true"&&Deno.env.get("DC_WORLD_VOICE_ENABLED")==="true"&&Deno.env.get("DC_WORLD_INFLUENCER_ENABLED")==="true"&&secret.length>=32&&hosts.length>0&&origins.length>0;
 const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i, bucket="character-influencer-refs",enc=new TextEncoder();
-const errors=["Influencer unavailable","Voice changed; review again","Character or voice changed; get a new quote","Character sheet unavailable","Character face unavailable","Location unavailable","Resume your existing project","Payment unavailable","Credits unavailable","Confirm the current quote","Approved sources unavailable","Not enough credits","Portrait not saved","Explicit confirmation required","Approve the generated portrait first","Check progress; cannot abandon yet","Choose an adult saved voice","Choose a supported saved voice; no model substitution","Choose an approved character and location","Re-approve the saved Google voice","Review the script","Recording unavailable; choose record again","Voice unavailable","Audio not saved"];
+const errors=["Influencer unavailable","Voice changed; review again","Character or voice changed; get a new quote","Character sheet unavailable","Character face unavailable","Location unavailable","Resume your existing project","Payment unavailable","Credits unavailable","Confirm the current quote","Approved sources unavailable","Not enough credits","Portrait not saved","Explicit confirmation required","Approve the generated portrait first","Check progress; cannot abandon yet","Choose an adult saved voice","Choose a supported saved voice; no model substitution","Choose an approved character and location","Re-approve the saved Google voice","Review the script","Recording unavailable; choose record again","Voice unavailable","Audio not saved","This picture cannot be cropped safely","Please resume an existing framing attempt","Refresh to use free framing"];
 async function rpc(name:string,args:Record<string,unknown>){const q=await db.rpc(name,args);if(q.error)throw Error(q.error.message);return q.data;}
 async function payment(mode:string,key:unknown){
  if(mode==="credits"&&hostKey.length>=16)return {key:hostKey,hash:""};
@@ -100,12 +101,36 @@ Deno.serve(async(req:Request)=>{
    }
    const id=String(a.project_id||"");if(!uuid.test(id))throw Error("Influencer unavailable");let j=await get(id);
    if(a.action==="view")return out(await view(id));
+   if(a.action==="crop"){
+     const z=a.zoom,px=a.x,py=a.y;
+     if(a.accept!==true||![z,px,py].every(Number.isInteger)||z<110||z>350||px<0||px>100||py<0||py>100)throw Error("Explicit confirmation required");
+     const dest=String(await rpc("dc_influencer_crop_prepare",{u,r:id,z,px,py,accept:true}));
+     if(!uuid.test(dest))throw Error("Influencer unavailable");
+     // Network replay after the commit returns the same saved project, not a second crop.
+     const reservation=await db.from("dc_influencer_crop_drafts").select("published_at").eq("id",dest).eq("user_id",u).eq("character_id",c).single();
+     if(reservation.error)throw Error("Influencer unavailable");
+     if(reservation.data.published_at)return out(await view(dest));
+     const destPath=base(dest)+"/result";
+     if(!await existing(bucket,destPath)){
+       const prior=await db.storage.from(bucket).download(base(id)+"/result");
+       if(prior.error||!prior.data||prior.data.size>20971520)throw Error("Portrait not saved");
+       if(prior.data.type!=="image/png")throw Error("This picture cannot be cropped safely. Your original is saved and no credits were used.");
+       const cropped=cropPng(new Uint8Array(await prior.data.arrayBuffer()),z,px,py);
+       const up=await db.storage.from(bucket).upload(destPath,cropped.bytes,{contentType:"image/png",upsert:false});
+       if(up.error&&!await existing(bucket,destPath))throw Error("Portrait not saved");
+     }
+     await copy(bucket,destPath,"scene-pictures",album(dest));
+     await rpc("dc_influencer_crop_finish",{u,r:id,dest});
+     return out(await view(dest));
+   }
    if(a.action==="reframe_quote"){
+     if(a.direction==="closer")throw Error("Refresh to use free framing. No picture request was started.");
      if(a.accept!==true||!["closer","wider"].includes(a.direction))throw Error("Explicit confirmation required");
      const next=await rpc("dc_influencer_reframe_quote",{u,r:id,d:a.direction,accept:true});
      return out(await view(next));
    }
    if(a.action==="start"){
+     if(j.state==="quoted"&&j.reframe_direction==="closer")throw Error("Refresh to use free framing. No picture request was started.");
      if(j.state!=="quoted")return out(await view(id));
      if(a.accept!==true||a.quote_id!==id||new Date(j.quote_until).getTime()<Date.now())throw Error("Confirm the current quote");
      const pay=await payment(j.payment,a.key);if(pay.hash!==j.key_hash)throw Error("Payment unavailable");

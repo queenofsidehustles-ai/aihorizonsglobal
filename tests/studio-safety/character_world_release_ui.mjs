@@ -44,4 +44,22 @@ DCVoiceUI.mount({...opts,host:otherHost,owner:"owner2",lockedRunId:run.id,record
 // Old picker route migrated to tested Interactions helper, avoiding silent storage changes.
 const vp=fs.readFileSync(new URL("../../hq/world/voice-picker-successor.patch",import.meta.url),"utf8");
 ok(vp.includes('VC_MODEL="gemini-3.8-flash-tts"')&&vp.includes("legacyPlayback")&&vp.includes("updated Google voice engine before saving"),"legacy voice picker uses successor and explicitly reviewed save");
+// Real free-crop control: local preview and sliders cannot start or quote a paid job.
+const kitchenHost=new Node("div"),cropCalls=[];
+const source={id:"kitchen-src",activity:"world-content-before-coffee",activity_label:"Content Before Coffee",state:"portrait_ready",scope_slot:"kitchen",voice,script,picture_url:"mock-png"};
+DCInfluencer.mount({host:kitchenHost,owner:"owner3",character:person,activity:{id:source.activity,t:source.activity_label},initial:{project:source},still:()=>true,getVoiceKey:()=>"mock-key",getPayment:()=>{throw Error("No payment needed for crop");},
+ client:{functions:{invoke:async(name,{body})=>{cropCalls.push(body);return {data:{enabled:true,project:{...source,id:"kitchen-crop",picture_url:"mock-cropped-png"}}};}}}});
+ok(!!find(kitchenHost,"Bring camera closer · free"),"saved portrait offers free closer framing");
+await find(kitchenHost,"Bring camera closer · free").onclick();
+const preview=nodes(kitchenHost).find(x=>x.alt==="Preview of the free closer framing");
+ok(preview&&cropCalls.length===0&&!find(kitchenHost,"Use picture · make voice recording"),"opening crop is local only and hides recording approval");
+const save=find(kitchenHost,"Save this framing · free");
+ok(save.disabled===true,"save disabled until preview has loaded");
+preview.naturalWidth=768;preview.naturalHeight=1344;preview.onload();
+ok(save.disabled===false&&parseFloat(preview.style.width)>290,"actual source dimensions enable exact closer preview");
+const pan=nodes(kitchenHost).find(x=>x.attrs["aria-label"]==="Move left / right");pan.value="61";pan.oninput();
+ok(cropCalls.length===0,"dragging free framing controls never invokes edge or payment");
+await save.onclick();
+ok(cropCalls.length===1&&cropCalls[0].action==="crop"&&cropCalls[0].project_id===source.id&&cropCalls[0].accept===true&&cropCalls[0].zoom===300&&cropCalls[0].x===61&&cropCalls[0].y===52,"only explicitly saved local framing invokes free crop with exact geometry");
+ok(nodes(kitchenHost).some(x=>x.src==="mock-cropped-png")&&!!find(kitchenHost,"Use picture · make voice recording"),"saved child picture becomes the reviewed picture without changing voice");
 console.log(n+" launch UI checks passed");

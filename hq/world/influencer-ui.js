@@ -27,13 +27,20 @@ function checkAudition(bytes){
  if(signal<n*.01||Math.sqrt(sum/n)<64)throw Error("Google returned a silent or very quiet voice sample. No automatic retry.");
  return n/24000;
 }
+function cropRect(w,h,zoom,x,y){
+ const valid=(n,min,max)=>Number.isInteger(n)&&n>=min&&n<=max;
+ if(!valid(w,240,4096)||!valid(h,426,4096)||w*h>6000000||!valid(zoom,110,350)||!valid(x,0,100)||!valid(y,0,100))throw Error("This picture cannot be cropped safely.");
+ const units=Math.floor(Math.min(w/9,h/16)),n=Math.floor(units*100/zoom),cw=n*9,ch=n*16;
+ if(cw<216||ch<384)throw Error("Choose a slightly wider framing to retain detail.");
+ return {x:Math.round((w-cw)*x/100),y:Math.round((h-ch)*y/100),w:cw,h:ch,outW:units*9,outH:units*16};
+}
 const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
 const n=(tag,cls,t)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(t!=null)e.textContent=t;return e;};
 async function status(client,character){const r=await client.functions.invoke("studio-influencer",{body:{action:"status",character_id:character.id,only_active:true}});if(r.error||r.data?.error)throw Error("Talking preview unavailable");return r.data?.enabled===true?r.data:null;}
 function mount(o){
  const spec=speaking[o.activity.id];if(!spec)return;
  if(Object.prototype.hasOwnProperty.call(o.initial||{},"character_voice"))o.character.voice=o.initial.character_voice;
- let project=o.initial?.project||null,slots=[],location="",script="",topic="",outfit="",busy=false,note="",ready=false,thumbSeq=0,voiceHost=null,audition=null,recordConsentRunId=null,poll=null,pollId=null,pollUntil=0;
+ let project=o.initial?.project||null,slots=[],location="",script="",topic="",outfit="",busy=false,note="",ready=false,thumbSeq=0,voiceHost=null,audition=null,recordConsentRunId=null,poll=null,pollId=null,pollUntil=0,cropMode=null;
  const active=()=>o.host.isConnected&&o.still();
  const button=(t,fn)=>{const b=n("button","btn ghost",t);b.type="button";b.disabled=busy;b.onclick=()=>act(fn);return b;};
  async function call(action,extra={}){
@@ -44,7 +51,7 @@ function mount(o){
   if(q.data?.enabled!==true)throw Error("This preview is unavailable.");
   return q.data;
  }
- function update(q){project=q.project||null;note=q.note||"";if(Object.prototype.hasOwnProperty.call(q||{},"character_voice"))o.character.voice=q.character_voice;}
+ function update(q){project=q.project||null;if(cropMode&&cropMode.id!==project?.id)cropMode=null;note=q.note||"";if(Object.prototype.hasOwnProperty.call(q||{},"character_voice"))o.character.voice=q.character_voice;}
  const pay=()=>o.getPayment();
  function pollWorking(){
   if(project?.state!=="working"){if(poll)clearTimeout(poll);poll=null;pollId=null;return;}
@@ -151,13 +158,38 @@ function mount(o){
    const canRecord=!!o.getVoiceKey(p.voice);
    h.append(n("p",null,"Is this the right character and room? Check before recording."));
    if(canRecord)h.append(n("p","tiny","The next button approves this exact picture, saved voice and script and requests the recording. Your Google or ElevenLabs account may charge; no Dream Cast filming credits are used yet."));
-   h.append(button(canRecord?"Use picture · make voice recording":"Use this picture and voice",async()=>{
+   if(!cropMode)h.append(button(canRecord?"Use picture · make voice recording":"Use this picture and voice",async()=>{
      update(await call("link",{accept:true}));
      if(canRecord&&project?.voice_snapshot_ready&&project.voice_state==="draft")recordConsentRunId=project.voice_id;
    }));
-   h.append(n("p","tiny","Need a different framing? A new picture price will be shown. Your original stays in your album."),
-     button("Bring camera closer",async()=>update(await call("reframe_quote",{direction:"closer",accept:true}))),
-     button("Show more of the room",async()=>update(await call("reframe_quote",{direction:"wider",accept:true}))));
+   if(cropMode&&cropMode.id===p.id){
+    const wrap=n("div","rd-step");wrap.append(n("h3",null,"Adjust the framing"),n("p","tiny","Preview the actual crop of this picture. It is free, keeps the same face and room, and leaves your original in the album."));
+    const preview=n("div");preview.style.cssText="position:relative;overflow:hidden;aspect-ratio:9/16;width:230px;max-width:100%;border-radius:10px;background:#eee";
+    const im=n("img");im.alt="Preview of the free closer framing";im.style.cssText="position:absolute;max-width:none;max-height:none;object-fit:fill";preview.append(im);wrap.append(preview);
+    const quality=n("p","tiny");quality.setAttribute("role","status");wrap.append(quality);
+    let valid=false;
+    const save=button("Save this framing · free",async()=>{
+      if(!valid)throw Error("Choose a valid framing first.");
+      const chosen={zoom:cropMode.zoom,x:cropMode.x,y:cropMode.y,accept:true};
+      update(await call("crop",chosen));cropMode=null;
+    });save.disabled=true;
+    const redraw=()=>{
+      try{
+       if(!im.naturalWidth||!im.naturalHeight)return;
+       const r=cropRect(im.naturalWidth,im.naturalHeight,cropMode.zoom,cropMode.x,cropMode.y);
+       im.style.width=(im.naturalWidth/r.w*100)+"%";im.style.height=(im.naturalHeight/r.h*100)+"%";im.style.left=(-r.x/r.w*100)+"%";im.style.top=(-r.y/r.h*100)+"%";
+       valid=true;quality.textContent=r.w<450?"This is a large zoom. It shows more of the face, but cannot add detail to a distant picture. Check the preview before saving.":"Check that the face, waist/upper body and recognizable room details are visible.";save.disabled=busy;
+      }catch(e){valid=false;quality.textContent=e.message;save.disabled=true;}
+    };
+    for(const [key,label,min,max] of [["zoom","Camera distance",110,350],["x","Move left / right",0,100],["y","Move up / down",0,100]]){
+      const row=n("label","tiny",label+" ");row.style.cssText="display:flex;align-items:center;gap:8px;margin:6px 0";const input=n("input");input.type="range";input.min=min;input.max=max;input.step=key==="zoom"?5:1;input.value=cropMode[key];input.disabled=busy;input.setAttribute("aria-label",label);input.oninput=()=>{cropMode[key]=Number(input.value);redraw();};row.append(input);wrap.append(row);
+    }
+    im.onload=redraw;im.onerror=()=>{quality.textContent="Couldn't load the picture. Refresh the project to retry.";save.disabled=true;};im.src=p.picture_url;wrap.append(save,button("Keep original",async()=>{cropMode=null;}));h.append(wrap);if(im.complete)redraw();
+   }else{
+    h.append(n("p","tiny","Need a different framing? A closer crop is free. Showing more of the room may require a new paid picture."));
+    if(p.picture_url)h.append(button("Bring camera closer · free",async()=>{cropMode={id:p.id,zoom:p.scope_slot==="kitchen"?300:150,x:p.scope_slot==="kitchen"?64:50,y:p.scope_slot==="kitchen"?52:50};}));
+    h.append(button("Show more of the room",async()=>update(await call("reframe_quote",{direction:"wider",accept:true}))));
+   }
   }
   if(["linked","complete"].includes(p.state)&&p.voice_id){
    if(!p.voice_snapshot_ready){
@@ -187,5 +219,5 @@ function mount(o){
  }
  draw();if(!project)void act(rooms);
 }
-root.DCInfluencer={supports:id=>own(speaking,id),status,mount,checkAudition};
+root.DCInfluencer={supports:id=>own(speaking,id),status,mount,checkAudition,cropRect};
 })(globalThis);
