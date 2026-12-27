@@ -6,7 +6,7 @@ const root=path.resolve(__dirname,"../.."), fn=path.join(root,"supabase-function
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),"writer-reset-"));
 const fail=()=>{throw Error("Paid calls or writes are forbidden in this test");};
 globalThis.faux={rows:[],from(name){
- const filters=[]; const run=()=>name==="story_series"?this.rows.filter(r=>filters.every(([k,v])=>r[k]===v)):[];
+ const filters=[]; const run=()=>(name==="story_series"?this.rows:name==="story_scenes"?this.scenes||[]:[]).filter(r=>filters.every(([k,v])=>r[k]===v));
  const q={select(){return q},eq(k,v){filters.push([k,v]);return q},order(){return q},limit(){return q},maybeSingle:async()=>({data:run()[0]||null,error:null}),then(resolve){return Promise.resolve({data:run(),error:null}).then(resolve)},insert:fail,update:fail,delete:fail};return q;
 }};
 globalThis.fetch=fail; globalThis.Deno={env:{get:()=>""},serve:()=>{}};
@@ -21,8 +21,8 @@ async function load(file,label){
   if(line.includes("jpeg-js"))return 'const jpeg={};';
   throw Error("Unmocked import: "+line);
  });
- const out=path.join(temp,label+".mjs");fs.writeFileSync(out,stripTypeScriptTypes(src,{mode:"strip"})+"\nexport {callTool"+(src.includes("async function writeTwice")?",writeTwice":"")+"};\n");
- const m=await import(pathToFileURL(out).href);m.callTool.writeTwice=m.writeTwice;return m.callTool;
+ const out=path.join(temp,label+".mjs");fs.writeFileSync(out,stripTypeScriptTypes(src,{mode:"strip"})+"\nexport {callTool"+(src.includes("async function writeTwice")?",writeTwice,passFor,passOk":"")+"};\n");
+ const m=await import(pathToFileURL(out).href);Object.assign(m.callTool,{writeTwice:m.writeTwice,passFor:m.passFor,passOk:m.passOk});return m.callTool;
 }
 const ID="11111111-1111-4111-8111-111111111111",uid="sample-member";
 const chars=[{name:"Ruth",status:"kept",lock:"A woman in her mid 40s."},{name:"Daniel",status:"kept",lock:"A man in his early 40s."}];
@@ -85,17 +85,58 @@ async function prompts(call,r,episode=2){
   }
  }
  { // The second read, with a pretend writer: no network, no money.
-  const w=updated.writeTwice,tool={name:"save",description:"",parameters:{type:"object",properties:{title:{}},required:["title"]}},S=(title,n=3)=>({title,cast:[{name:"A"}],episodes:Array(n).fill({n:1})});
+  const w=updated.writeTwice,tool={name:"save",description:"",parameters:{type:"object",properties:{title:{}},required:["title"]}};
+  const S=(title,n=3,fix=e=>e)=>({title,cast:[{name:"A"}],episodes:Array.from({length:n},(_,i)=>fix({n:i+1,title:"E"+(i+1),hook:"h",cliffhanger:"c"},i))});
   const got=(args,credits=1)=>({ok:true,text:"",args,credits,usage:{input_tokens:1,output_tokens:1},model:"m"}),bad={ok:false,why:"down"};
-  const run=async(kind,answers,brief="exactly 2 scenes")=>{const asks=[];globalThis.fauxKie=async a=>{asks.push(a);return answers[asks.length-1];};const r=await w("k",kind,brief,tool);delete globalThis.fauxKie;return{r,asks};};
-  let x=await run("series",[got(S("one")),got(S("two"))]);ok(x.r.args.title==="two"&&x.r.credits===2&&x.asks[1].prompt.includes('"one"'),"second reader sees the draft, its version is kept, both costs counted");
-  x=await run("series",[got(S("one")),bad]);ok(x.r.args.title==="one"&&x.asks.length===2,"second read fails: she keeps the first story");
-  x=await run("series",[got(S("one")),got(S("two",2))]);ok(x.r.args.title==="one","second reader may not drop an episode");
-  x=await run("series",[bad]);ok(!x.r.ok&&x.asks.length===1,"no story: no second charge");
-  const L={who:"A",line:"Stop.",action:"x"};
-  x=await run("board",[got({draft:[L,L],problems:"",final:[L,L]}),got({scenes:[1]})]);ok(x.asks[1].prompt.includes("THE LINES ARE APPROVED")&&x.r.credits===2&&x.r.args.scenes,"lines first, then full scenes");
-  x=await run("board",[got({final:[L]}),got({scenes:[1]})]);ok(!x.asks[1].prompt.includes("THE LINES ARE APPROVED")&&x.r.ok,"wrong number of lines is not used");
-  x=await run("board",[bad,got({scenes:[1]})]);ok(x.r.ok,"line step fails: scenes are still written");
+  const run=async(kind,answers,brief)=>{const asks=[];globalThis.fauxKie=async a=>{asks.push(a);return answers[asks.length-1];};const r=await w("k",kind,brief,tool);delete globalThis.fauxKie;return{r,asks};};
+  const B3="Season 1: exactly 3 episodes",ser=(a)=>run("series",a,B3);
+  let x=await ser([got(S("one")),got(S("two"))]);ok(x.r.args.title==="two"&&x.r.credits===2&&x.r.reviewed===true&&x.asks[1].prompt.includes('"one"'),"second reader sees the draft, its version is kept, both costs counted");
+  x=await ser([got(S("one")),bad]);ok(x.r.args.title==="one"&&x.r.reviewed===false&&x.asks.length===2,"second read fails: she keeps the first story, marked as a first draft");
+  x=await ser([got(S("one")),got(S("two",2))]);ok(x.r.args.title==="one"&&x.r.reviewed===false,"second reader may not drop an episode");
+  x=await ser([got(S("one",5)),got(S("two"))]);ok(x.r.args.title==="two"&&x.asks[1].prompt.includes("the draft has 5, which is wrong"),"wrong count in the draft is repaired by the second read");
+  x=await ser([got(S("one",5)),got(S("two",5))]);ok(!x.r.ok,"wrong count twice is never saved");
+  x=await ser([got(S("one")),got(S("two",3,(e,i)=>({...e,n:1})))]);ok(x.r.args.episodes.map(e=>e.n).join()==="1,2,3","duplicate numbers are put in order");
+  x=await ser([got(S("one")),got(S("two",3,(e,i)=>({...e,n:3-i})))]);ok(x.r.args.episodes[0].title==="E3"&&x.r.args.episodes[0].n===1,"episodes sent out of order are sorted by their number");
+  x=await ser([got(S("one")),got(S("two",3,e=>({...e,title:"Same"})))]);ok(x.r.args.title==="one","the same episode twice is refused");
+  {const half=S("two");delete half.cast;delete half.title;x=await ser([got(S("one")),got(half)]);ok(x.r.reviewed===true&&x.r.args.title==="one"&&x.r.args.cast.length===1&&x.r.args.episodes.length===3,"a second read without the cast keeps the draft's cast");}
+  x=await ser([bad]);ok(!x.r.ok&&x.asks.length===1,"no story: no second charge");
+  const L=(line,who="A")=>({who,line,action:"x",place:"kitchen"}),SC=(line,film,who="A")=>({who,line,action:"x",place:"kitchen",picture_prompt:"p",film_prompt:film||`A says, "${line}" STRICT RULES: - one`}),B=n=>`exactly ${n} scenes`;
+  const plan=(...l)=>got({draft:l,problems:"",final:l,rooms:"blue kitchen"});
+  x=await run("board",[plan(L("Stop."),L("No.")),got({scenes:[SC("Stop."),SC("No.")]})],B(2));ok(x.asks[1].prompt.includes("THE LINES ARE APPROVED")&&x.asks[1].prompt.includes("blue kitchen")&&x.r.credits===2&&x.r.reviewed===true,"lines first, then full scenes");
+  x=await run("board",[plan(L("Stop."),L("No.","B")),got({scenes:[SC("Please stop now."),SC("Never!")]})],B(2));
+  ok(x.r.args.scenes[0].line==="Stop."&&x.r.args.scenes[0].film_prompt==='A says, "Stop." STRICT RULES: - one',"a changed line is put back, on the card and in the film directions");
+  ok(x.r.args.scenes[1].who==="B"&&x.r.args.scenes[1].line==="No.","a changed speaker is put back");
+  x=await run("board",[plan(L("Stop.")),got({scenes:[SC("Stop.","She turns away. STRICT RULES: - one")]})],B(1));ok(x.r.args.scenes[0].film_prompt==='She turns away. A says, "Stop." STRICT RULES: - one',"a line missing from the film directions is added before the rules");
+  x=await run("board",[plan(L("This one too,")),got({scenes:[SC("This one too,")]})],B(1));ok(x.r.args.scenes[0].line==="This one too."&&x.r.args.scenes[0].film_prompt.includes('"This one too."'),"a line never ends on a comma, on the card or in the film directions");
+  x=await run("board",[plan(L("","No one")),got({scenes:[SC("Hello?","He waits. STRICT RULES: - one","No one")]})],B(1));ok(x.r.args.scenes[0].line==="","a silent scene stays silent");
+  x=await run("board",[plan(L("Stop.")),got({scenes:[SC("Stop."),SC("No.")]})],B(2));ok(!x.asks[1].prompt.includes("THE LINES ARE APPROVED")&&x.r.ok&&x.r.reviewed===false,"wrong number of lines is not used, and it says first draft");
+  x=await run("board",[plan(L("Stop."),L("No.")),got({scenes:[SC("Stop.")]})],B(2));ok(!x.r.ok,"wrong number of scenes is never saved");
+  x=await run("board",[bad,got({scenes:[SC("a"),SC("b")]})],B(2));ok(x.r.ok&&x.r.reviewed===false,"line step fails: scenes are still written");
+  for(const n of [8,12]){const ls=Array.from({length:n},(_,i)=>L("Line "+i+".")),h=Math.ceil(n/2),sc=ls.map(l=>SC(l.line));
+   x=await run("board",[plan(...ls),got({scenes:sc.slice(0,h)}),got({scenes:sc.slice(h)})],B(n));
+   ok(x.asks.length===3&&x.r.args.scenes.length===n&&x.r.args.scenes.every((q,i)=>q.line==="Line "+i+".")&&x.r.credits===3,n+" scenes: both halves join in order, all costs counted");
+   x=await run("board",[plan(...ls),got({scenes:sc.slice(0,h)}),bad],B(n));ok(!x.r.ok,n+" scenes: half an episode is never saved");}
+ }
+ { // The pass that keeps "Storyboard all" going: exact, short-lived, and useless for anything else.
+  const env=globalThis.Deno.env.get;globalThis.Deno.env.get=k=>k==="SUPABASE_SERVICE_ROLE_KEY"?"x".repeat(40):"";
+  const U="22222222-2222-4222-8222-222222222222",{passFor,passOk}=updated,exp=Date.now()+300000;
+  const mk=async(o={},e=exp)=>{const b={action:"storyboard",series_id:ID,episode:4,rest:[5,6],background:true,key:"dream-cast-credits"};return{...b,pass:{uid:U,exp:e,sig:await passFor([U,ID,4,[5,6],true,e])},...o};};
+  ok(await passOk(await mk())===U,"a good pass works");
+  for(const [why,o] of [["another episode",{episode:7}],["more episodes",{rest:[5,6,7]}],["another series",{series_id:U}],["another way to pay",{key:"other-key-1234567890"}],["another action",{action:"write_series"}],["no pass",{pass:undefined}]]) ok(await passOk(await mk(o))==="",why+" is refused");
+  const b=await mk();b.pass.uid=ID;ok(await passOk(b)==="","another member is refused");
+  ok(await passOk(await mk({},Date.now()-1))===""&&await passOk(await mk({},Date.now()+3600000))==="","an old or long-dated pass is refused");
+  globalThis.Deno.env.get=()=>"";ok(await passOk(await mk())==="","no server key, no pass");globalThis.Deno.env.get=env;
+ }
+ { // Long seasons: every later secret is held back. The next episode knows how the last one really went.
+  const r=row("Family soap");r.choices.eps="8";r.episodes=Array.from({length:8},(_,i)=>({n:i+1,title:"T"+i,hook:"Hook"+(i+1)+".",cliffhanger:"Secret"+(i+1)+"."}));
+  const x=await prompts(updated,r,1);ok([2,3,4,5,6,7,8].every(n=>x.board.includes("Secret"+n+".")),"all later secrets are named as not yet");
+  ok((await prompts(updated,r,8)).board.includes("KEEP FOR LATER")===false,"the finale holds nothing back");
+  globalThis.faux.scenes=[{series_id:ID,user_id:uid,episode:1,n:1,who:"Ruth",line:"You burned it?",action:"Ruth holds the ash."}];
+  ok((await prompts(updated,r,2)).board.includes('1. Ruth: "You burned it?"'),"episode 2 sees what was really said in episode 1");globalThis.faux.scenes=[];
+ }
+ for(const [genre,feel,funny,mix] of [[["Romance","Comedy"],["Funny","Romantic"],true,"Comedy with Romance"],[["Family soap","Comedy"],["Emotional","Funny"],false,"Family soap with Comedy"],[["Thriller","Comedy"],["Suspenseful"],false,"Thriller with Comedy"],[["Comedy","Something else"],["Emotional"],true,""],[["Drama","Thriller"],["Dark"],false,""]]){
+  const r=row("x");r.choices.genre=genre;r.choices.feel=feel;const x=await prompts(updated,r,1);
+  for(const k of ["series","board"]) ok(x[k].includes("THE LAUGH TEST")===funny&&(mix?x[k].includes("THE MIX SHE PICKED: "+mix):!x[k].includes("THE MIX")),genre+" "+feel+" mix kept in "+k);
  }
  console.log("story_writer_reset: "+n+" offline checks passed"+(baseline?" (against original live file).":"."));
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>fs.rmSync(temp,{recursive:true,force:true}));
