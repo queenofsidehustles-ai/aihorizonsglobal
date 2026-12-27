@@ -27,3 +27,6 @@ The planner requests coherence, not guaranteed matching geometry. Cross-room des
 
 ## Milestone 3: approved locations in Tap & Go
 The draft now includes the 50 original staged influencer activities and exact approved room resolution into the existing silent Seedance Tap & Go workflow, including a distinct environment reference and an immutable job-version snapshot. See [TAPGO-REVIEW.md](TAPGO-REVIEW.md) for the separate migration, flag, small unapplied patch, results (30 database/21 mocked catalog and resolver checks), paid-job review requirements and remaining limitations. Apply both integration patches in order on the test/review branch only. Actual browser/Deno/provider testing remains required. Next: consistent saved voice, exact approved educational script and talking video.
+
+## Milestone 4: My Voice
+The test-only saved-voice draft includes an audio-first podcast/educational workflow, existing character voice and private portrait/audio snapshots, reviewed exact script, recording approval, paid film quote and album save. See [VOICE-REVIEW.md](VOICE-REVIEW.md) for the separate migration and unapplied patch, 29 database and 19 mocked provider checks, upcoming Google voice model migration, and real integration gates. Full speaking activity-to-saved-room integration remains next. No merge or deployment.
