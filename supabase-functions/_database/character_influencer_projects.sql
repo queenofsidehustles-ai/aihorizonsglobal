@@ -81,7 +81,7 @@ begin
 end $$;
 create or replace function public.dc_influencer_step(u uuid,r uuid,a text,p jsonb default '{}'::jsonb)
 returns jsonb language plpgsql security definer set search_path='' as $$
-declare j public.dc_influencer_projects; ch public.characters; ref jsonb; base text; album text; n int; k numeric; result jsonb:='{}'; vs text;
+declare j public.dc_influencer_projects; ch public.characters; ref jsonb; base text; album text; n int; k numeric; result jsonb:='{}'; vs text; prev public.dc_voice_runs; child uuid; words text; reuse boolean;
 begin
  select * into j from public.dc_influencer_projects where id=r and user_id=u for update;
  if not found or not public.dc_voice_access(u,j.character_id) then raise exception 'Influencer unavailable';end if;
@@ -89,7 +89,7 @@ begin
  if j.state='starting' and j.started_at<clock_timestamp()-interval '3 minutes' then update public.dc_influencer_projects set state='uncertain' where id=r;j.state:='uncertain';end if;
  if j.state='linked' then
    select state into vs from public.dc_voice_runs where id=j.voice_id and user_id=u and character_id=j.character_id;
-   if vs in ('done','failed','cancelled') then update public.dc_influencer_projects set state='complete' where id=r;j.state:='complete';end if;
+   if vs='done' then update public.dc_influencer_projects set state='complete' where id=r;j.state:='complete';end if;
  end if;
  if a='claim' then
   if j.state='quoted' then
@@ -136,6 +136,31 @@ begin
     j.voice_id:=public.dc_voice_prepare(u,j.character_id,r,j.script,j.voice);
     update public.dc_influencer_projects set state='linked',voice_id=j.voice_id where id=r;
   elsif j.state<>'linked' then raise exception 'Approve the generated portrait first';end if;
+ elsif a='retry_voice' then
+  if p->'accept' is distinct from 'true'::jsonb then raise exception 'Explicit confirmation required';end if;
+  if j.state<>'linked' or j.voice_id is null then raise exception 'Approve the generated portrait first';end if;
+  -- Compare previous attempt ID under the project lock. A replay cannot create another run.
+  if p->>'previous_voice_id' is not null and p->>'previous_voice_id'<>j.voice_id::text then
+   if not exists(select 1 from public.dc_voice_runs where id::text=p->>'previous_voice_id' and user_id=u and character_id=j.character_id and portrait_id=r) then raise exception 'Voice unavailable';end if;
+   return public.dc_influencer_step(u,r,'view','{}'::jsonb);
+  end if;
+  if p->>'previous_voice_id' is distinct from j.voice_id::text then raise exception 'Voice unavailable';end if;
+  select * into prev from public.dc_voice_runs where id=j.voice_id and user_id=u and character_id=j.character_id and portrait_id=r for update;
+  if not found or prev.state not in ('failed','cancelled') then raise exception 'Check progress; cannot abandon yet';end if;
+  words:=btrim(coalesce(p->>'script',''));reuse:=p->'reuse_audio'='true'::jsonb;
+  if char_length(words) not between 3 and 1200 then raise exception 'Review the script';end if;
+  if not public.dc_influencer_image_exists('character-influencer-refs',base||'/result') or not exists(select 1 from public.shoot_list where id=r and user_id=u and character_id=j.character_id and picture_path=album) then raise exception 'Portrait not saved';end if;
+  if reuse and (words is distinct from prev.script or prev.duration_ms is null or not exists(select 1 from storage.objects where bucket_id='character-voice-runs' and name=u::text||'/'||j.character_id||'/'||prev.id||'.wav' and metadata->>'mimetype'='audio/wav' and (metadata->>'size')::bigint between 48044 and 1440044)) then raise exception 'Recording unavailable; choose record again';end if;
+  -- Preserve the original project voice and paid portrait. Do not call a provider or hold money here.
+  perform 1 from public.characters where id=j.character_id and user_id=u for update;
+  if not found or exists(select 1 from public.dc_voice_runs where character_id=j.character_id and state not in ('done','failed','cancelled')) then raise exception 'Resume your existing project';end if;
+  insert into public.dc_voice_runs(user_id,character_id,portrait_id,portrait_path,voice,script,audio_retry_from)
+   values(u,j.character_id,r,album,j.voice,words,case when reuse then prev.id else null end) returning id into child;
+  update public.dc_influencer_projects set voice_id=child,script=words where id=r;
+ elsif a='finish' then
+  if p->'accept' is distinct from 'true'::jsonb then raise exception 'Explicit confirmation required';end if;
+  if j.state='linked' and vs in ('done','failed','cancelled') then update public.dc_influencer_projects set state='complete' where id=r;
+  elsif j.state<>'complete' then raise exception 'Check progress; cannot abandon yet';end if;
  elsif a='cancel' then
   if p->'accept' is distinct from 'true'::jsonb then raise exception 'Explicit confirmation required';end if;
   if j.state in ('quoted','portrait_ready') or (j.state='uncertain' and j.started_at<clock_timestamp()-interval '3 minutes' and not j.result_ready) then
