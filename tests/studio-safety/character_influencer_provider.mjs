@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {SPEAKING,LOCATIONS,portraitTask} from "../../supabase-functions/studio-influencer/portrait.mjs";
+import {SPEAKING,LOCATIONS,portraitTask,reframeTask} from "../../supabase-functions/studio-influencer/portrait.mjs";
 import {voiceProfile,wavDuration} from "../../supabase-functions/studio-voice/voice.mjs";
 import {WORLD_ACTIVITIES} from "../../supabase-functions/studio-make/world-activities.mjs";
 import {start} from "../../supabase-functions/studio-world/provider.mjs";
@@ -22,6 +22,14 @@ ok(portraitTask("world-poolside-office","pool","",refs).input.prompt.includes("n
 reject(()=>portraitTask("world-first-impressions","kitchen","",refs),"product claim unsupported in talking pilot");
 reject(()=>portraitTask("world-today-s-lesson","fake","",refs),"unknown location rejected");
 reject(()=>portraitTask("world-today-s-lesson","kitchen","",{sheet:refs.sheet}),"no missing room fallback");
+const prior="https://signed.test/prior";
+const closer=reframeTask("world-content-before-coffee","kitchen","closer",{...refs,prior});
+ok(closer.input.image_urls.join("|")===[prior,refs.face,refs.sheet].join("|")&&closer.input.prompt.includes("ZOOM IN")&&closer.input.prompt.includes("saved kitchen"),"closer retake edits prior exact room; no competing wide room reference");
+const wider=reframeTask("world-content-before-coffee","kitchen","wider",{...refs,prior});
+ok(wider.input.image_urls.join("|")===[prior,refs.face,refs.sheet,refs.room].join("|")&&wider.input.prompt.includes("ZOOM OUT"),"wider retake uses original location to reveal matching room");
+ok(closer.model===a.model&&closer.input.aspect_ratio===a.input.aspect_ratio&&closer.input.nsfw_checker,"same provider, price model and output safeguards");
+reject(()=>reframeTask("world-content-before-coffee","kitchen","invalid",{...refs,prior}),"unsupported reframe direction blocked");
+reject(()=>reframeTask("world-content-before-coffee","kitchen","closer",refs),"missing previously paid reference rejected");
 let calls=0;ok((await start("mock",a,async()=>{calls++;return new Response(JSON.stringify({code:500}),{status:500});})).kind==="uncertain"&&calls===1,"portrait provider ambiguous start never retried");
 const v={voice:"Kore",model:"gemini-3.8-flash-tts",age:"Adult",direction:"Warm and natural."},script="Save the character sheet before making the video.";
 ok(voiceProfile(v).model===v.model,"new explicitly saved Google model supported");

@@ -1,6 +1,6 @@
 // Phase 5 test-only. The existing studio-voice edge owns audio and video after handoff.
 import {createClient} from "npm:@supabase/supabase-js@2.45.4";
-import {portraitTask,SPEAKING,LOCATIONS} from "./portrait.mjs";
+import {portraitTask,reframeTask,SPEAKING,LOCATIONS} from "./portrait.mjs";
 import {voiceProfile,wavDuration} from "../studio-voice/voice.mjs";
 import {start,check,downloadPicture} from "../studio-world/provider.mjs";
 const url=Deno.env.get("SUPABASE_URL")||"";
@@ -71,6 +71,7 @@ Deno.serve(async(req:Request)=>{
          j.voice_snapshot_ready=j.voice_id===voiceId;
        }catch{j.voice_snapshot_ready=false;}
      }else if(j.voice_id)j.voice_snapshot_ready=true;
+     if(row.reframe_direction)j.reframe_direction=row.reframe_direction;
      j.location_label=LOCATIONS[row.slot as keyof typeof LOCATIONS];j.activity_label=SPEAKING[row.activity as keyof typeof SPEAKING]?.[0];
      return {enabled:true,project:j};
    };
@@ -99,6 +100,11 @@ Deno.serve(async(req:Request)=>{
    }
    const id=String(a.project_id||"");if(!uuid.test(id))throw Error("Influencer unavailable");let j=await get(id);
    if(a.action==="view")return out(await view(id));
+   if(a.action==="reframe_quote"){
+     if(a.accept!==true||!["closer","wider"].includes(a.direction))throw Error("Explicit confirmation required");
+     const next=await rpc("dc_influencer_reframe_quote",{u,r:id,d:a.direction,accept:true});
+     return out(await view(next));
+   }
    if(a.action==="start"){
      if(j.state!=="quoted")return out(await view(id));
      if(a.accept!==true||a.quote_id!==id||new Date(j.quote_until).getTime()<Date.now())throw Error("Confirm the current quote");
@@ -107,7 +113,14 @@ Deno.serve(async(req:Request)=>{
      await copy("character-worlds",j.location_path,bucket,base(id)+"/room");
      await copy("character-sheets",j.sheet_path,bucket,base(id)+"/sheet");
      if(j.face_path)await copy("scene-pictures",j.face_path,bucket,base(id)+"/face");
-     const task=portraitTask(j.activity,j.slot,j.outfit,{room:await sign(bucket,base(id)+"/room"),sheet:await sign(bucket,base(id)+"/sheet"),face:j.face_path?await sign(bucket,base(id)+"/face"):null});
+     const refs={room:await sign(bucket,base(id)+"/room"),sheet:await sign(bucket,base(id)+"/sheet"),face:j.face_path?await sign(bucket,base(id)+"/face"):null};
+     let task;
+     if(j.reframe_from){
+       const prior=await get(String(j.reframe_from));
+       if(prior.state!=="cancelled"||!prior.result_ready||prior.activity!==j.activity||prior.slot!==j.slot||prior.location_version!==j.location_version||prior.location_path!==j.location_path||prior.sheet_path!==j.sheet_path||prior.face_path!==j.face_path||prior.script!==j.script||prior.outfit!==j.outfit)throw Error("Approved sources unavailable");
+       await copy(bucket,base(prior.id)+"/result",bucket,base(id)+"/reframe");
+       task=reframeTask(j.activity,j.slot,j.reframe_direction,{...refs,prior:await sign(bucket,base(id)+"/reframe")});
+     }else task=portraitTask(j.activity,j.slot,j.outfit,refs);
      const claim=await step(id,"claim",{accept:true,quote_id:id,hash:pay.hash});
      if(!claim.claimed)return out(await view(id));
      const result=await start(pay.key,task); // one paid POST only

@@ -132,7 +132,7 @@ function mount(o){
   const words=n("p",null,p.script);words.style.whiteSpace="pre-wrap";h.append(words);
   if(p.picture_url){const im=n("img","mk-img");im.src=p.picture_url;im.alt="Generated talking portrait in your saved location";im.style.cssText="max-width:230px;display:block;border-radius:10px";h.append(im);}
   if(p.state==="quoted"){
-   const cash=p.payment==="credits";h.append(n("p",null,cash?"Talking picture · estimated "+p.estimate+" credits, maximum "+p.cap+" credits.":"Talking picture · estimated "+p.estimate+" kie.ai credits. Actual cost may vary."));
+   const cash=p.payment==="credits";if(p.reframe_direction)h.append(n("p","tiny",(p.reframe_direction==="closer"?"Closer view":"Wider view")+" · Retake of the existing picture; the original is saved."));h.append(n("p",null,cash?"Talking picture · estimated "+p.estimate+" credits, maximum "+p.cap+" credits.":"Talking picture · estimated "+p.estimate+" kie.ai credits. Actual cost may vary."));
    h.append(n("p","tiny","Voice recording and filming are separate paid steps. You will review and approve each one."),button("Make the picture",async()=>{
      const mode=pay();if(mode.payment!==p.payment)throw Error("Payment changed. Cancel this quote and review a new price.");
      if(!root.confirm(cash?"Make this picture? Reserve up to "+p.cap+" Dream Cast credits. Unused credits come back.":"Make this picture on your kie.ai account? Estimated "+p.estimate+" credits; actual cost may vary."))return;
@@ -144,6 +144,9 @@ function mount(o){
   }
   if(p.state==="portrait_ready"){
    h.append(n("p",null,"Is this the right character and room? Check before recording."),button("Yes — use this picture and voice",async()=>{if(root.confirm("Approve this exact picture, saved voice and script?"))update(await call("link",{accept:true}));}));
+   h.append(n("p","tiny","Need a different framing? A new picture price will be shown. Your original stays in your album."),
+     button("Bring camera closer",async()=>update(await call("reframe_quote",{direction:"closer",accept:true}))),
+     button("Show more of the room",async()=>update(await call("reframe_quote",{direction:"wider",accept:true}))));
   }
   if(["linked","complete"].includes(p.state)&&p.voice_id){
    if(!p.voice_snapshot_ready){
