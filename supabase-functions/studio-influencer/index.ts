@@ -1,0 +1,116 @@
+// Phase 5 test-only. The existing studio-voice edge owns audio and video after handoff.
+import {createClient} from "npm:@supabase/supabase-js@2.45.4";
+import {portraitTask,SPEAKING,LOCATIONS} from "./portrait.mjs";
+import {voiceProfile} from "../studio-voice/voice.mjs";
+import {start,check,downloadPicture} from "../studio-world/provider.mjs";
+const url=Deno.env.get("SUPABASE_URL")||"";
+const db=createClient(url,Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,{auth:{persistSession:false}});
+const secret=Deno.env.get("DC_WORLD_VOICE_BINDING_SECRET")||"",hostKey=Deno.env.get("HOST_KIE_KEY")||"";
+const hosts=(Deno.env.get("DC_WORLD_VOICE_OUTPUT_HOSTS")||"").split(",").map(x=>x.trim()).filter(x=>/^[a-z0-9][a-z0-9.-]+$/.test(x));
+const origins=(Deno.env.get("DC_WORLD_VOICE_TEST_ORIGINS")||"").split(",").map(x=>x.trim()).filter(x=>/^https:\/\/[a-z0-9.-]+$/.test(x));
+const enabled=new URL(url).hostname==="bmxlqgnutzwjaphqxrak.supabase.co"&&Deno.env.get("DC_WORLD_TAPGO_ENABLED")==="true"&&Deno.env.get("DC_WORLD_VOICE_ENABLED")==="true"&&Deno.env.get("DC_WORLD_INFLUENCER_ENABLED")==="true"&&secret.length>=32&&hosts.length>0&&origins.length>0;
+const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i, bucket="character-influencer-refs",enc=new TextEncoder();
+const errors=["Influencer unavailable","Voice changed; review again","Character or voice changed; get a new quote","Character sheet unavailable","Character face unavailable","Location unavailable","Resume your existing project","Payment unavailable","Credits unavailable","Confirm the current quote","Approved sources unavailable","Not enough credits","Portrait not saved","Explicit confirmation required","Approve the generated portrait first","Check progress; cannot abandon yet","Choose an adult saved voice","Choose a supported saved voice; no model substitution","Choose an approved character and location","Re-approve the saved Google voice"];
+async function rpc(name:string,args:Record<string,unknown>){const q=await db.rpc(name,args);if(q.error)throw Error(q.error.message);return q.data;}
+async function payment(mode:string,key:unknown){
+ if(mode==="credits"&&hostKey.length>=16)return {key:hostKey,hash:""};
+ if(mode!=="key"||typeof key!=="string"||key.length<16||key.length>300)throw Error("Payment unavailable");
+ const k=await crypto.subtle.importKey("raw",enc.encode(secret),{name:"HMAC",hash:"SHA-256"},false,["sign"]);
+ return {key,hash:[...new Uint8Array(await crypto.subtle.sign("HMAC",k,enc.encode(key)))].map(v=>v.toString(16).padStart(2,"0")).join("")};
+}
+async function sign(b:string,p:string){const q=await db.storage.from(b).createSignedUrl(p,900);if(q.error||!q.data?.signedUrl)throw Error("Approved sources unavailable");return q.data.signedUrl;}
+async function existing(b:string,p:string){return await rpc("dc_influencer_image_exists",{b,n:p})===true;}
+async function copy(source:string,path:string,target:string,dest:string){
+ if(await existing(target,dest))return;
+ const q=await db.storage.from(source).download(path);
+ if(q.error||!q.data||q.data.size<1||q.data.size>20971520||!["image/png","image/jpeg","image/webp"].includes(q.data.type))throw Error("Approved sources unavailable");
+ // Deterministic write-once paths. A duplicate means another request may have completed the copy.
+ const up=await db.storage.from(target).upload(dest,q.data,{contentType:q.data.type,upsert:false});
+ if(up.error&&!await existing(target,dest))throw Error("Approved sources unavailable");
+}
+Deno.serve(async(req:Request)=>{
+ const origin=req.headers.get("origin")||"",headers={"Access-Control-Allow-Origin":origins.includes(origin)?origin:"null","Access-Control-Allow-Methods":"POST, OPTIONS","Access-Control-Allow-Headers":"authorization, apikey, x-client-info, content-type","Content-Type":"application/json","Vary":"Origin"};
+ const out=(data:unknown,status=200)=>new Response(JSON.stringify(data),{status,headers});
+ if(req.method==="OPTIONS")return new Response(null,{status:204,headers});
+ if(req.method!=="POST")return out({error:"POST only"},405);
+ if(!enabled||!origins.includes(origin))return out({enabled:false});
+ try{
+   const token=(req.headers.get("authorization")||"").replace(/^Bearer\s+/i,"");
+   const auth=await db.auth.getUser(token),u=auth.data?.user?.id;if(!u)return out({error:"Sign in again"},401);
+   const member=createClient(url,Deno.env.get("SUPABASE_ANON_KEY")!,{global:{headers:{Authorization:"Bearer "+token}},auth:{persistSession:false}});
+   const m=await member.rpc("dc_world_enabled");if(m.error||m.data!==true)return out({enabled:false},403);
+   const raw=await req.text();if(raw.length>12000)return out({error:"Request too large"},413);
+   const a=JSON.parse(raw),c=String(a.character_id||"");if(!uuid.test(c)||!await rpc("dc_voice_access",{u,c}))return out({enabled:false},403);
+   const get=async(id:string)=>{const q=await db.from("dc_influencer_projects").select("*").eq("id",id).eq("user_id",u).eq("character_id",c).maybeSingle();if(q.error||!q.data)throw Error("Influencer unavailable");return q.data;};
+   const step=(id:string,action:string,p:Record<string,unknown>={})=>rpc("dc_influencer_step",{u,r:id,a:action,p});
+   const base=(id:string)=>u+"/"+c+"/"+id,album=(id:string)=>u+"/shoot/"+id,voicePath=(id:string)=>u+"/"+c+"/"+id;
+   const view=async(id:string)=>{
+     const j=await step(id,"view"),row=await get(id);
+     if(["portrait_ready","linked","complete"].includes(j.state)){try{j.picture_url=await sign(bucket,base(id)+"/result");}catch{}}
+     if(j.state==="linked"&&j.voice_id&&j.voice_state==="draft"){
+       // A lost handoff response or failed snapshot upload can be recovered from the already paid picture.
+       try{await copy(bucket,base(id)+"/result","character-voice-portraits",voicePath(j.voice_id));j.voice_snapshot_ready=true;}catch{j.voice_snapshot_ready=false;}
+     }else if(j.voice_id)j.voice_snapshot_ready=true;
+     j.location_label=LOCATIONS[row.slot as keyof typeof LOCATIONS];j.activity_label=SPEAKING[row.activity as keyof typeof SPEAKING]?.[0];
+     return {enabled:true,project:j};
+   };
+   if(a.action==="status"){
+     const q=await db.from("dc_influencer_projects").select("id").eq("user_id",u).eq("character_id",c).not("state","in","(complete,failed,cancelled)").limit(1).maybeSingle();
+     if(q.error)throw Error("Influencer unavailable");
+     if(q.data)return out(await view(q.data.id));
+     if(a.only_active!==true){const last=await db.from("dc_influencer_projects").select("id").eq("user_id",u).eq("character_id",c).order("created_at",{ascending:false}).limit(1).maybeSingle();if(last.error)throw Error("Influencer unavailable");if(last.data)return out(await view(last.data.id));}
+     return out({enabled:true,project:null});
+   }
+   if(a.action==="update_voice"){
+     const profile=voiceProfile(a.old_voice);if(profile.provider!=="google"||a.accept!==true)throw Error("Explicit confirmation required");
+     const v=await rpc("dc_influencer_update_voice",{u,c,old_voice:a.old_voice,accept:true});
+     voiceProfile(v);return out({enabled:true,voice:v});
+   }
+   if(a.action==="quote"){
+     const activity=String(a.activity||""),slot=String(a.slot||""),version=String(a.version||""),script=String(a.script||"").trim(),outfit=String(a.outfit||"").trim();
+     if(!Object.hasOwn(SPEAKING,activity)||!Object.hasOwn(LOCATIONS,slot)||!uuid.test(version)||script.length<3||script.length>1200||outfit.length>160)throw Error("Choose an approved character and location");
+     const q=await db.from("characters").select("voice").eq("id",c).eq("user_id",u).single();if(q.error)throw Error("Influencer unavailable");voiceProfile(q.data.voice);
+     // Bind the price to the exact voice the member saw.
+     if(!a.voice||typeof a.voice!=="object"||Array.isArray(a.voice))throw Error("Voice changed; review again");
+     const pay=await payment(a.payment,a.key);
+     const id=await rpc("dc_influencer_quote",{u,c,m:activity,s:slot,v:version,words:script,wear:outfit,pay:a.payment,h:pay.hash,expected_voice:a.voice});
+     return out(await view(id));
+   }
+   const id=String(a.project_id||"");if(!uuid.test(id))throw Error("Influencer unavailable");let j=await get(id);
+   if(a.action==="view")return out(await view(id));
+   if(a.action==="start"){
+     if(j.state!=="quoted")return out(await view(id));
+     if(a.accept!==true||a.quote_id!==id||new Date(j.quote_until).getTime()<Date.now())throw Error("Confirm the current quote");
+     const pay=await payment(j.payment,a.key);if(pay.hash!==j.key_hash)throw Error("Payment unavailable");
+     // Lock reference bytes into private write-once objects prior to claiming spend.
+     await copy("character-worlds",j.location_path,bucket,base(id)+"/room");
+     await copy("character-sheets",j.sheet_path,bucket,base(id)+"/sheet");
+     if(j.face_path)await copy("scene-pictures",j.face_path,bucket,base(id)+"/face");
+     const task=portraitTask(j.activity,j.slot,j.outfit,{room:await sign(bucket,base(id)+"/room"),sheet:await sign(bucket,base(id)+"/sheet"),face:j.face_path?await sign(bucket,base(id)+"/face"):null});
+     const claim=await step(id,"claim",{accept:true,quote_id:id,hash:pay.hash});
+     if(!claim.claimed)return out(await view(id));
+     const result=await start(pay.key,task); // one paid POST only
+     if(result.kind==="working"){try{await step(id,"task",{task:result.task});}catch{await step(id,"task",{task:result.task});}}
+     else await step(id,result.kind==="rejected"?"fail":"uncertain");
+     return out(await view(id));
+   }
+   if(a.action==="check"){
+     await step(id,"view");j=await get(id);
+     if(j.state!=="working"||!j.provider_task)return out(await view(id));
+     const pay=await payment(j.payment,a.key);if(pay.hash!==j.key_hash)throw Error("Payment unavailable");
+     if(!j.result_ready||!await existing(bucket,base(id)+"/result")){
+       const got=await check(pay.key,j.provider_task);
+       if(got.kind==="failed"&&!j.result_ready){await step(id,"fail");return out(await view(id));}
+       if(got.kind!=="success")return out(await view(id));
+       await step(id,"result",{cost:got.cost});
+       const pic=await downloadPicture(got.url,hosts);if(!pic)return out({...await view(id),note:"Portrait made. Check progress to finish saving it."});
+       const up=await db.storage.from(bucket).upload(base(id)+"/result",pic.bytes,{contentType:pic.mime,upsert:false});
+       if(up.error&&!await existing(bucket,base(id)+"/result"))throw Error("Portrait not saved");
+     }
+     await copy(bucket,base(id)+"/result","scene-pictures",album(id));
+     await step(id,"publish");return out(await view(id));
+   }
+   if(a.action==="link"||a.action==="cancel"){await step(id,a.action,{accept:a.accept===true});return out(await view(id));}
+   return out({error:"Unknown action"},400);
+ }catch(e){const msg=String((e as Error)?.message||"");return out({error:errors.find(x=>msg.includes(x))||"Could not complete this step. Check progress before trying again."});}
+});
