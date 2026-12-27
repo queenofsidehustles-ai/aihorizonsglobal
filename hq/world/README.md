@@ -1,6 +1,6 @@
-# My World — isolated preview, generation draft
+# My World — isolated preview, generation and Tap & Go drafts
 
-**Not live; not ready to merge.** This is the second milestone of Build My World, separate from Story Writer PR #345. The included small integration patch is intentionally unapplied; it inserts two module scripts and one character-page mount in the current HQ baseline. No changes to existing Album, Closet, Tap & Go, My Products, character voice row, Story Room, or existing payment routes.
+**Not live; not ready to merge.** This is the second milestone of Build My World, separate from Story Writer PR #345. The included small integration patch is intentionally unapplied; it inserts two module scripts and one character-page mount in the current HQ baseline. The foundation/generation modules do not change existing Album, Closet, Tap & Go, My Products, character voice row, Story Room or payment routes. The separate milestone 3 patch is intentionally gated/unapplied and extends only Tap & Go for preview activities.
 
 ## Member workflow
 1. Open a character's My World. Choose lifestyle, home type, aesthetic, vehicle, details; nine locations are selected by default, with an optional house exterior. Save.
@@ -8,7 +8,7 @@
 3. Confirm once. The builder creates empty rooms one at a time. The member approves the living room (interior style anchor, or alternative selected interior) and backyard (outdoor anchor, optionally using exterior) before their dependent rooms run. The car is independent. Continue when prompted. Existing approved rooms are skipped.
 4. Review each new candidate and approve it. Current approved refs do not change implicitly; history is preserved. Closing the panel pauses browser orchestration. Explicit stop cancels unstarted jobs; an already-paid result remains recoverable. Reopen/check progress to resume without repeating an uncertain provider start.
 
-The planner requests coherence, not guaranteed matching geometry. Cross-room design quality must be visually tested with real examples. Actual generated images, reference persistence into Tap & Go and consistent character voice/script audio are later integration work.
+The planner requests coherence, not guaranteed matching geometry. Cross-room design quality must be visually tested with real examples. Actual generated images and consistent character voice/script audio are later work; the separate milestone 3 draft snapshots the approved location into Tap & Go jobs.
 
 ## Paid-job design and release gates
 - Apply `character_worlds.sql` then `character_world_generation.sql` after reviewed wallet functions in a fresh **test** Supabase project only. New tables and RPCs are separate, generation RPCs service-only. Owner/character/world and allowlisted member checks; private bucket. No paid job is launched by default. Existing world uploads and version history remain available independently.
@@ -25,4 +25,5 @@ The planner requests coherence, not guaranteed matching geometry. Cross-room des
 - `node tests/studio-safety/character_world_provider.mjs`: 26 deterministic prompt and mock HTTP checks passed, no external provider calls. JS syntax passes. Edge TypeScript syntax checked after stripping types, not a real Deno typecheck.
 - `python tests/studio-safety/character_worlds_ui.py`: authored previously; Playwright Chromium executable missing locally. Real browser and HTTP Storage/edge integration remain release gates; generation-specific browser execution has not been verified.
 
-Next milestone: resolve an approved location version by selected character and slot in Tap & Go. Use separate image-reference roles for identity, wardrobe, and location; never substitute an unrelated location when missing. Then reuse the character's saved voice and exact approved educational script for talking video. No new dashboard or duplicate character system.
+## Milestone 3: approved locations in Tap & Go
+The draft now includes the 50 original staged influencer activities and exact approved room resolution into the existing silent Seedance Tap & Go workflow, including a distinct environment reference and an immutable job-version snapshot. See [TAPGO-REVIEW.md](TAPGO-REVIEW.md) for the separate migration, flag, small unapplied patch, results (30 database/21 mocked catalog and resolver checks), paid-job review requirements and remaining limitations. Apply both integration patches in order on the test/review branch only. Actual browser/Deno/provider testing remains required. Next: consistent saved voice, exact approved educational script and talking video.
