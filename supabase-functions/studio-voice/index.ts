@@ -57,7 +57,8 @@ Deno.serve(async(req:Request)=>{
    const q=await db.from("dc_voice_runs").select("id").eq("user_id",u).eq("character_id",c).not("state","in","(done,failed,cancelled)").limit(1).maybeSingle();
    if(q.error)throw Error("Voice unavailable");if(q.data)return out(await view(q.data.id));
    if(a.only_active!==true){const last=await db.from("dc_voice_runs").select("id").eq("user_id",u).eq("character_id",c).order("created_at",{ascending:false}).limit(1).maybeSingle();if(last.error)throw Error("Voice unavailable");if(last.data)return out(await view(last.data.id));}
-   return out({enabled:true,run:null});
+   const ch=await db.from("characters").select("voice").eq("id",c).eq("user_id",u).single();if(ch.error)throw Error("Voice unavailable");
+   return out({enabled:true,run:null,character_voice:ch.data.voice});
  }
  if(a.action==="prepare"){
    const p=String(a.portrait_id||""),s=String(a.script||"").trim();if(a.accept!==true||!uuid.test(p)||s.length<3||s.length>1200)throw Error("Choose an approved picture");
