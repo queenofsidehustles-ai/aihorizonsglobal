@@ -1467,9 +1467,9 @@ async function boardOne(uid: string, sid: string, epn: number, key: unknown, cha
 }
 
 // ONE-TIME WRITER TEST (test project only). One made-up diner story, two writes, 10 credits held for each, never repeated. No pictures, no filming.
-const T_UID = "c42c2833-56f4-47b0-ad03-44282fbc266d", T_ID = "45c76923-a6f8-4822-abd5-ec6ca722a7da", T_JOBS: Record<string,string> = { series: "4f687299-f31c-4c13-b227-4eef0a4f5d2a", board: "63c9bf5d-4b20-457d-9829-4c12fd037e4d" }, T_HASH = "9c5321987dda71a44fc6e29bdf32c4e1cbe639bdc5ebd779430b2edb740d5cd9";
-const T_CHOICES = { genre: ["Family soap"], feel: ["Suspenseful"], place: "A family diner in the United States", who: "General audience", watch: "TikTok", len: "Under 1 minute", eps: "3", mains: "3", support: "No", kind: "Drama: people talk to each other", look: "Realistic", cast: "Create new characters" };
-const T_IDEA = "A woman who built a family diner finds her husband has secretly arranged to sell it. Their adult daughter is involved, but she does not know the real plan. Make a suspenseful three-episode family drama.";
+const T_UID = "c42c2833-56f4-47b0-ad03-44282fbc266d", T_ID = "00e46da6-e60d-4a56-8a12-2f15f9a3469c", T_JOBS: Record<string,string> = { series: "4eb7610e-f2a3-475a-bc35-f1b4eaff3d13", board: "b17b4465-0de9-4fd8-847e-220eb16cf8e9" }, T_HASH = "9c5321987dda71a44fc6e29bdf32c4e1cbe639bdc5ebd779430b2edb740d5cd9";
+const T_CHOICES = { genre: ["Comedy"], feel: ["Funny","Lighthearted"], place: "Atlanta", who: "General audience", watch: "TikTok", len: "Under 1 minute", eps: "3", mains: "2", support: "No", kind: "Drama: people talk to each other", look: "Realistic", cast: "Create new characters" };
+const T_IDEA = "A wife tells her husband she cooked the big Sunday dinner herself, but she really ordered it from a restaurant. Now his mother wants the recipe. At the end they all laugh about it and cook together.";
 async function tRun(stage: string) {
   const mark = (log: unknown) => db.from("story_series").update({ choices: { ...T_CHOICES, writer_test: log } }).eq("id", T_ID).eq("user_id", T_UID);
   const cs = await creditSettings(db), key = cleanKey(Deno.env.get("HOST_KIE_KEY")), isS = stage === "series", job = T_JOBS[stage];
@@ -1480,19 +1480,18 @@ async function tRun(stage: string) {
   const spec = TOOLS.find((t) => t.name === (isS ? "save_series" : "save_storyboard"))!;
   const r = await writeTwice(key, isS ? "series" : "board", brief, { name: spec.name, description: spec.description, parameters: spec.inputSchema });
   if (!r.ok) { await creditRelease(db, job, "writer didn't finish"); return mark({ stage, error: "writer: " + r.why }); }
-  const saved = await callTool(spec.name, { ...r.args, series_id: T_ID, ...(isS ? {} : { episode: 1, replace: true }) }, [], T_UID);
+  const saved = await callTool(spec.name, { ...r.args, series_id: T_ID, ...(isS ? {} : { episode: 1 }) }, [], T_UID);
   if (!saved.startsWith("Saved")) { await creditRelease(db, job, "couldn't save"); return mark({ stage, error: "save: " + saved.slice(0, 200) }); }
   await creditSettle(db, cs, job, "picture", r.credits ?? null, r.credits == null ? 2 : null);
-  return mark({ stage, done: true, round: 3, model: r.model, kie: r.credits, problems: r.args?.problems ?? null });
+  return mark({ stage, done: true, model: r.model, kie: r.credits, problems: r.args?.problems ?? null });
 }
 Deno.serve(async (req) => {
   if (Deno.env.get("SUPABASE_URL") !== "https://bmxlqgnutzwjaphqxrak.supabase.co") return json({ error: "test project only" }, 403);
   const t = req.headers.get("x-test-token") || "", d = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)))].map((b) => b.toString(16).padStart(2, "0")).join("");
   if (d !== T_HASH) return json({ error: "no" }, 403);
   const { stage } = await req.json().catch(() => ({})); if (!T_JOBS[stage]) return json({ error: "stage" }, 400);
-  if (stage === "series") return json({ error: "done" }, 409);
-  if (stage === "never") { const { error } = await db.from("story_series").insert({ id: T_ID, user_id: T_UID, status: "brief", choices: { ...T_CHOICES, writer_test: { stage: "series", running: true } }, idea: T_IDEA, film_tool: "Veo" }); if (error) return json({ error: "already started" }, 409); }
-  else { const { data } = await db.from("story_series").update({ choices: { ...T_CHOICES, writer_test: { stage: "board", running: true, round: 3 } } }).eq("id", T_ID).eq("status", "written").eq("choices->writer_test->>stage", "board").eq("choices->writer_test->>done", "true").is("choices->writer_test->>round", null).select("id").maybeSingle(); if (!data) return json({ error: "not ready or already started" }, 409); }
+  if (stage === "series") { const { error } = await db.from("story_series").insert({ id: T_ID, user_id: T_UID, status: "brief", choices: { ...T_CHOICES, writer_test: { stage: "series", running: true } }, idea: T_IDEA, film_tool: "Veo" }); if (error) return json({ error: "already started" }, 409); }
+  else { const { data } = await db.from("story_series").update({ choices: { ...T_CHOICES, writer_test: { stage: "board", running: true } } }).eq("id", T_ID).eq("status", "written").eq("choices->writer_test->>stage", "series").eq("choices->writer_test->>done", "true").select("id").maybeSingle(); if (!data) return json({ error: "not ready or already started" }, 409); }
   // deno-lint-ignore no-explicit-any
   (globalThis as any).EdgeRuntime.waitUntil(tRun(stage)); return json({ started: stage });
 });
