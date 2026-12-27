@@ -69,6 +69,7 @@ async function prompts(call,r,episode=2){
   const r=row(genre);r.choices.feel=feel;const x=await prompts(updated,r,1);
   ok(x.series.includes("COMEDY CRAFT")===funny&&x.board.includes("HOW THE SCENES GET THE LAUGH")===funny,genre+"/"+feel+" comedy rules "+funny);
   ok(x.series.includes("STORY CRAFT")===!funny&&x.board.includes("DIALOGUE AND STORY BEATS")===!funny,genre+"/"+feel+" drama rules "+!funny);
+  ok(x.series.includes("THE LAUGH TEST")===funny&&x.board.includes("THE LAUGH TEST")===funny,genre+"/"+feel+" laugh test "+funny);
   if(funny)ok(!/drama episode|shock factor|believable shock|lands the cliffhanger/.test(x.series+x.board),genre+" has no leftover drama rule");
  }
  for(const [genre,kind] of [["Kids show","Drama: characters talk"],["Documentary","Drama: characters talk"],["Family soap","Narrated: one voice tells it"]]){
