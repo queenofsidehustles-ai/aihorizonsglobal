@@ -4,7 +4,7 @@
 const n=(tag,cls,t)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(t!=null)e.textContent=t;return e;};
 const controllers=new Map();
 function mount(o){
- const key=o.owner+":"+o.character.id;
+ const key=o.owner+":"+o.character.id+(o.lockedRunId?":"+o.lockedRunId:"");
  let s=controllers.get(key);if(s){s.o=o;s.draw();return;}
  s={o,run:null,busy:false,enabled:false,loaded:false,note:"",bytes:null,pictures:null,picked:null};controllers.set(key,s);
  const active=()=>s.o.host.isConnected&&s.o.still();
@@ -12,24 +12,25 @@ function mount(o){
  const pay=()=>s.o.getPayment();
  async function call(action,x={}){
    if(!s.o.still())throw Error("Character changed. Reopen this project.");
-   const q=await s.o.client.functions.invoke("studio-voice",{body:{action,character_id:s.o.character.id,...(s.run?{run_id:s.run.id}:{}),...x}});
+   const q=await s.o.client.functions.invoke("studio-voice",{body:{action,character_id:s.o.character.id,...(s.run?{run_id:s.run.id}:{}),...x,...(s.o.lockedRunId?{run_id:s.o.lockedRunId}:{})}});
    if(q.error||q.data?.error)throw Error(q.data?.error||"Couldn't reach My Voice. Check progress.");
    if(!s.o.still())throw Error("Character changed. Reopen this project.");
    return q.data;
  }
- function update(q){s.enabled=q?.enabled===true;s.loaded=true;s.run=q?.run||null;s.note=q?.note||"";s.draw();}
+ function update(q){s.enabled=q?.enabled===true;s.loaded=true;if(s.o.lockedRunId&&q?.run?.id!==s.o.lockedRunId){s.run=null;s.note="Could not find the linked recording. Check project progress.";s.draw();return;}s.run=q?.run||null;s.note=q?.note||"";s.draw();}
  async function act(fn){if(s.busy||!active())return;s.busy=true;s.note="";s.draw();try{await fn();}catch(e){s.note=String(e?.message||"Check progress before trying again.");}finally{s.busy=false;s.draw();}}
  const btn=(t,fn)=>{const b=n("button","btn ghost",t);b.type="button";b.disabled=s.busy;b.onclick=()=>act(fn);return b;};
  const refresh=async()=>{const id=s.run?.id;const q=await call("status");if(!q.run&&id&&s.run?.state==="working"){s.note="Check the album if the project has finished.";}update(q);};
  function draw(){
    if(!active())return;
-   const h=s.o.host;h.replaceChildren();if(!s.enabled)return;
-   h.append(n("h3",null,"🎙 My Voice · "+s.o.character.name),n("p","tiny","Use the saved character voice. Listen to the exact script before filming. Up to 30 seconds in this pilot. The separate standard podcast filming button below uses the video model’s own voice, not this recording."));
+   const h=s.o.host;h.replaceChildren();if(!s.enabled){if(s.o.lockedRunId)h.append(n("p","tiny",s.loaded?"My Voice is unavailable. Reopen this project to check progress.":"Loading the linked voice project…"));return;}
+   h.append(n("h3",null,"🎙 My Voice · "+s.o.character.name),n("p","tiny","Use the saved character voice. Listen to the exact script before filming. Up to 30 seconds in this pilot. "+(s.o.lockedRunId?"":" The separate standard podcast filming button below uses the video model’s own voice, not this recording.")));
    if(s.busy)h.append(n("p","tiny","Working…"));
    if(s.note){const z=n("p","tiny",s.note);z.setAttribute("role","status");h.append(z);}
    const r=s.run;
    const portrait=()=>s.picked?.id||s.o.getPortrait();
    if(!r){
+     if(s.o.lockedRunId){h.append(btn("Check linked voice project",async()=>update(await call("view"))));return;}
      if(!s.o.character.voice){h.append(btn("Choose a voice",async()=>s.o.chooseVoice()));return;}
      h.append(n("p","tiny","Saved voice: "+(s.o.character.voice.name||s.o.character.voice.voice)));
      h.append(btn(s.pictures?"Refresh my album pictures":"Choose a picture from my album",async()=>{const q=await call("pictures");s.pictures=q.pictures||[];s.draw();}));
@@ -80,14 +81,14 @@ function mount(o){
    }
    if(["done","failed","cancelled"].includes(r.state)){
      if(r.state==="failed")h.append(n("p","tiny","Filming did not finish. Dream Cast filming credits were returned if held. Your own provider may have charged."));
-     h.append(btn("Start a new project",async()=>{s.run=null;s.bytes=null;update(await call("status",{only_active:true}));}));
+     if(s.o.lockedRunId)h.append(btn("Finish this activity",async()=>s.o.onTerminal?.()));else h.append(btn("Start a new project",async()=>{s.run=null;s.bytes=null;update(await call("status",{only_active:true}));}));
    }else{
      h.append(btn("Refresh project",async()=>{if(r.state==="working")update(await call("check",pay()));else if(r.state==="tts_starting"){try{update(await call("audio",s.bytes?{wav:s.bytes}:{}));s.bytes=null;}catch{update(await call("view"));}}else update(await call("view"));}));
      if(r.can_cancel)h.append(btn("Cancel this project",async()=>{if(!root.confirm("Cancel this project? Any external account may already have been charged. A new project requires fresh approval."))return;update(await call("cancel",{accept:true}));s.bytes=null;}));
    }
  }
  s.draw=draw;
- void call("status").then(update).catch(()=>{s.loaded=true;});
+ void call(o.lockedRunId?"view":"status").then(update).catch(()=>{s.loaded=true;s.draw();});
 }
-root.DCVoiceUI={mount};
+root.DCVoiceUI={mount,supportsLinked:true};
 })(globalThis);
