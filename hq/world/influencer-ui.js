@@ -22,6 +22,7 @@ const n=(tag,cls,t)=>{const e=document.createElement(tag);if(cls)e.className=cls
 async function status(client,character){const r=await client.functions.invoke("studio-influencer",{body:{action:"status",character_id:character.id,only_active:true}});if(r.error||r.data?.error)throw Error("Talking preview unavailable");return r.data?.enabled===true?r.data:null;}
 function mount(o){
  const spec=speaking[o.activity.id];if(!spec)return;
+ if(Object.prototype.hasOwnProperty.call(o.initial||{},"character_voice"))o.character.voice=o.initial.character_voice;
  let project=o.initial?.project||null,slots=[],location="",script="",topic="",outfit="",busy=false,note="",ready=false,thumbSeq=0,voiceHost=null,audition=null;
  const active=()=>o.host.isConnected&&o.still();
  const button=(t,fn)=>{const b=n("button","btn ghost",t);b.type="button";b.disabled=busy;b.onclick=()=>act(fn);return b;};
@@ -33,7 +34,7 @@ function mount(o){
   if(q.data?.enabled!==true)throw Error("This preview is unavailable.");
   return q.data;
  }
- function update(q){project=q.project||null;note=q.note||"";}
+ function update(q){project=q.project||null;note=q.note||"";if(Object.prototype.hasOwnProperty.call(q||{},"character_voice"))o.character.voice=q.character_voice;}
  const pay=()=>o.getPayment();
  async function act(fn){if(busy||!active())return;busy=true;note="";draw();try{await fn();}catch(e){note=String(e?.message||"Check progress before trying again.");}finally{busy=false;draw();}}
  async function rooms(){
@@ -73,18 +74,20 @@ function mount(o){
    }),textarea(script,1200,"Type or edit the exact words here",v=>{script=v;}));
    const opts=n("details");opts.append(n("summary",null,"Outfit (optional)"));const w=n("input");w.type="text";w.maxLength=160;w.value=outfit;w.placeholder="e.g. cream blazer and gold earrings";w.disabled=busy;w.oninput=()=>{outfit=w.value;};opts.append(w);h.append(opts);
    h.append(n("h3",null,"Voice"));
+   if(!Object.prototype.hasOwnProperty.call(o.character,"voice")){h.append(button("Check saved voice",async()=>update(await call("status",{only_active:true}))));return;}
    if(!o.character.voice){h.append(button("Choose "+o.character.name+"’s voice",async()=>o.chooseVoice(draw)),n("p","tiny","Save a voice once and use it for future talking videos."));return;}
    const v=o.character.voice;
    h.append(n("p",null,v.name||v.voice),button("Change saved voice",async()=>o.chooseVoice(()=>{audition=null;draw();})));
    if((!v.provider||v.provider==="google")&&v.model!=="gemini-3.8-flash-tts"){
      h.append(n("p","tiny","Google has a new voice engine. Keep the same voice and listen to a new sample before approving it."));
+     if(!o.getVoiceKey(v)&&o.setVoiceKey&&root.DCVoiceUI?.keySetup){h.append(root.DCVoiceUI.keySetup(v,o.setVoiceKey,draw));return;}
      if(audition&&JSON.stringify(audition.prior)===JSON.stringify(v)){
        const a=n("audio");a.controls=true;a.src="data:audio/wav;base64,"+audition.bytes;a.style.maxWidth="100%";h.append(a,button("I listened — keep this updated voice",async()=>{
          if(!root.confirm("Save the updated Google model for this same voice? Your existing voice identity and style stay saved."))return;
          const q=await call("update_voice",{old_voice:audition.prior,accept:true});o.character.voice=q.voice;audition=null;
        }));
      }else h.append(button("Hear the updated voice",async()=>{
-       const k=o.getVoiceKey(v);if(!k)throw Error("Add your Google voice key first through Change saved voice.");
+       const k=o.getVoiceKey(v);if(!k)throw Error("Connect your Google voice key. Your saved voice remains unchanged.");
        if(!root.confirm("Make a short voice sample using the updated Google model? Your Google account may charge; no Dream Cast credits are used."))return;
        const next={...v,model:"gemini-3.8-flash-tts"};
        const bytes=await root.DCVoiceAudio.synthesize(next,String(v.line||"Hi, I’m ready to share something helpful with you today.").slice(0,150),k);
@@ -118,12 +121,21 @@ function mount(o){
    h.append(n("p",null,"Is this the right character and room? Check before recording."),button("Yes — use this picture and voice",async()=>{if(root.confirm("Approve this exact picture, saved voice and script?"))update(await call("link",{accept:true}));}));
   }
   if(["linked","complete"].includes(p.state)&&p.voice_id){
-   if(!p.voice_snapshot_ready){h.append(n("p","tiny","Your paid picture is safe. Complete saving it for My Voice."),button("Recover the picture",async()=>update(await call("view"))));return;}
+   if(!p.voice_snapshot_ready){
+    h.append(n("p","tiny","Your paid picture is safe. Recover the saved picture and recording without a new charge."),button("Recover saved files",async()=>update(await call("view"))));
+    if(p.voice_state==="draft")h.append(button("Stop this attempt · keep picture",async()=>{
+      if(!root.confirm("Stop this draft? Your paid picture remains saved. You can prepare a fresh recording without buying the picture again."))return;
+      const q=await o.client.functions.invoke("studio-voice",{body:{action:"cancel",character_id:o.character.id,run_id:p.voice_id,accept:true}});
+      if(q.error||q.data?.error||q.data?.run?.state!=="cancelled")throw Error("Check project progress before trying again.");
+      update(await call("view"));
+    }));return;
+   }
    voiceHost=n("div","rd-step");voiceHost.dataset.voiceId=p.voice_id;h.append(voiceHost);
-   if(!root.DCVoiceUI?.supportsLinked){h.append(n("p","tiny","Refresh to load the updated voice tools."));return;}
+   if(!root.DCVoiceUI?.supportsRetry){h.append(n("p","tiny","Refresh to load the updated voice tools."));return;}
    root.DCVoiceUI.mount({host:voiceHost,owner:o.owner,character:o.character,client:o.client,still:()=>active()&&project?.voice_id===p.voice_id,
-    lockedRunId:p.voice_id,getPortrait:()=>p.id,getScript:()=>p.script,chooseVoice:()=>o.chooseVoice(()=>{}),getVoiceKey:o.getVoiceKey,getPayment:o.getPayment,
-    onTerminal:async()=>{voiceHost=null;update(await call("view"));if(project?.state==="complete"){project=null;update(await call("status",{only_active:true}));await rooms();}draw();}});
+    lockedRunId:p.voice_id,getPortrait:()=>p.id,getScript:()=>p.script,chooseVoice:()=>o.chooseVoice(()=>{}),getVoiceKey:o.getVoiceKey,setVoiceKey:o.setVoiceKey,getPayment:o.getPayment,
+    onRetry:async data=>{const q=await call("retry_voice",data);voiceHost=null;update(q);draw();},
+    onTerminal:async()=>{const q=await call("finish",{accept:true});voiceHost=null;update(q);if(project?.state==="complete"){project=null;update(await call("status",{only_active:true}));await rooms();}draw();}});
    return;
   }
   if(["failed","cancelled","complete"].includes(p.state)){
