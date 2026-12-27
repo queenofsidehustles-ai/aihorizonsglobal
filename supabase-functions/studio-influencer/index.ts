@@ -1,7 +1,7 @@
 // Phase 5 test-only. The existing studio-voice edge owns audio and video after handoff.
 import {createClient} from "npm:@supabase/supabase-js@2.45.4";
 import {portraitTask,SPEAKING,LOCATIONS} from "./portrait.mjs";
-import {voiceProfile} from "../studio-voice/voice.mjs";
+import {voiceProfile,wavDuration} from "../studio-voice/voice.mjs";
 import {start,check,downloadPicture} from "../studio-world/provider.mjs";
 const url=Deno.env.get("SUPABASE_URL")||"";
 const db=createClient(url,Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,{auth:{persistSession:false}});
@@ -10,7 +10,7 @@ const hosts=(Deno.env.get("DC_WORLD_VOICE_OUTPUT_HOSTS")||"").split(",").map(x=>
 const origins=(Deno.env.get("DC_WORLD_VOICE_TEST_ORIGINS")||"").split(",").map(x=>x.trim()).filter(x=>/^https:\/\/[a-z0-9.-]+$/.test(x));
 const enabled=new URL(url).hostname==="bmxlqgnutzwjaphqxrak.supabase.co"&&Deno.env.get("DC_WORLD_TAPGO_ENABLED")==="true"&&Deno.env.get("DC_WORLD_VOICE_ENABLED")==="true"&&Deno.env.get("DC_WORLD_INFLUENCER_ENABLED")==="true"&&secret.length>=32&&hosts.length>0&&origins.length>0;
 const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i, bucket="character-influencer-refs",enc=new TextEncoder();
-const errors=["Influencer unavailable","Voice changed; review again","Character or voice changed; get a new quote","Character sheet unavailable","Character face unavailable","Location unavailable","Resume your existing project","Payment unavailable","Credits unavailable","Confirm the current quote","Approved sources unavailable","Not enough credits","Portrait not saved","Explicit confirmation required","Approve the generated portrait first","Check progress; cannot abandon yet","Choose an adult saved voice","Choose a supported saved voice; no model substitution","Choose an approved character and location","Re-approve the saved Google voice"];
+const errors=["Influencer unavailable","Voice changed; review again","Character or voice changed; get a new quote","Character sheet unavailable","Character face unavailable","Location unavailable","Resume your existing project","Payment unavailable","Credits unavailable","Confirm the current quote","Approved sources unavailable","Not enough credits","Portrait not saved","Explicit confirmation required","Approve the generated portrait first","Check progress; cannot abandon yet","Choose an adult saved voice","Choose a supported saved voice; no model substitution","Choose an approved character and location","Re-approve the saved Google voice","Review the script","Recording unavailable; choose record again","Voice unavailable","Audio not saved"];
 async function rpc(name:string,args:Record<string,unknown>){const q=await db.rpc(name,args);if(q.error)throw Error(q.error.message);return q.data;}
 async function payment(mode:string,key:unknown){
  if(mode==="credits"&&hostKey.length>=16)return {key:hostKey,hash:""};
@@ -45,11 +45,31 @@ Deno.serve(async(req:Request)=>{
    const step=(id:string,action:string,p:Record<string,unknown>={})=>rpc("dc_influencer_step",{u,r:id,a:action,p});
    const base=(id:string)=>u+"/"+c+"/"+id,album=(id:string)=>u+"/shoot/"+id,voicePath=(id:string)=>u+"/"+c+"/"+id;
    const view=async(id:string)=>{
-     const j=await step(id,"view"),row=await get(id);
+     let j=await step(id,"view");const row=await get(id);
      if(["portrait_ready","linked","complete"].includes(j.state)){try{j.picture_url=await sign(bucket,base(id)+"/result");}catch{}}
      if(j.state==="linked"&&j.voice_id&&j.voice_state==="draft"){
        // A lost handoff response or failed snapshot upload can be recovered from the already paid picture.
-       try{await copy(bucket,base(id)+"/result","character-voice-portraits",voicePath(j.voice_id));j.voice_snapshot_ready=true;}catch{j.voice_snapshot_ready=false;}
+       try{
+         const voiceId=String(j.voice_id);
+         await copy(bucket,base(id)+"/result","character-voice-portraits",voicePath(voiceId));
+         const run=await db.from("dc_voice_runs").select("audio_retry_from").eq("id",voiceId).eq("user_id",u).eq("character_id",c).single();
+         if(run.error)throw Error("Voice unavailable");
+         if(run.data.audio_retry_from){
+           // Copy validated private WAV only. The SQL retry grant came from the exact previous terminal run.
+           const source=voicePath(run.data.audio_retry_from)+".wav",dest=voicePath(voiceId)+".wav";
+           const old=await db.storage.from("character-voice-runs").download(source);
+           if(old.error||!old.data||old.data.size<48044||old.data.size>1440044)throw Error("Audio not saved");
+           const bytes=new Uint8Array(await old.data.arrayBuffer());wavDuration(bytes);
+           await db.storage.from("character-voice-runs").upload(dest,bytes,{contentType:"audio/wav",upsert:false});
+           const saved=await db.storage.from("character-voice-runs").download(dest);
+           if(saved.error||!saved.data)throw Error("Audio not saved");
+           const savedBytes=new Uint8Array(await saved.data.arrayBuffer());
+           if(savedBytes.length!==bytes.length||!savedBytes.every((b,i)=>b===bytes[i]))throw Error("Audio not saved");
+           await rpc("dc_voice_step",{u,r:voiceId,a:"reuse_audio",p:{}});
+           j=await step(id,"view");
+         }
+         j.voice_snapshot_ready=j.voice_id===voiceId;
+       }catch{j.voice_snapshot_ready=false;}
      }else if(j.voice_id)j.voice_snapshot_ready=true;
      j.location_label=LOCATIONS[row.slot as keyof typeof LOCATIONS];j.activity_label=SPEAKING[row.activity as keyof typeof SPEAKING]?.[0];
      return {enabled:true,project:j};
@@ -59,7 +79,8 @@ Deno.serve(async(req:Request)=>{
      if(q.error)throw Error("Influencer unavailable");
      if(q.data)return out(await view(q.data.id));
      if(a.only_active!==true){const last=await db.from("dc_influencer_projects").select("id").eq("user_id",u).eq("character_id",c).order("created_at",{ascending:false}).limit(1).maybeSingle();if(last.error)throw Error("Influencer unavailable");if(last.data)return out(await view(last.data.id));}
-     return out({enabled:true,project:null});
+     const ch=await db.from("characters").select("voice").eq("id",c).eq("user_id",u).single();if(ch.error)throw Error("Voice unavailable");
+     return out({enabled:true,project:null,character_voice:ch.data.voice});
    }
    if(a.action==="update_voice"){
      const profile=voiceProfile(a.old_voice);if(profile.provider!=="google"||a.accept!==true)throw Error("Explicit confirmation required");
@@ -110,7 +131,12 @@ Deno.serve(async(req:Request)=>{
      await copy(bucket,base(id)+"/result","scene-pictures",album(id));
      await step(id,"publish");return out(await view(id));
    }
-   if(a.action==="link"||a.action==="cancel"){await step(id,a.action,{accept:a.accept===true});return out(await view(id));}
+   if(a.action==="retry_voice"){
+     const old=String(a.previous_voice_id||""),script=String(a.script||"").trim();
+     if(a.accept!==true||!uuid.test(old)||script.length<3||script.length>1200)throw Error("Explicit confirmation required");
+     await step(id,"retry_voice",{accept:true,previous_voice_id:old,script,reuse_audio:a.reuse_audio===true});return out(await view(id));
+   }
+   if(a.action==="link"||a.action==="cancel"||a.action==="finish"){await step(id,a.action,{accept:a.accept===true});return out(await view(id));}
    return out({error:"Unknown action"},400);
  }catch(e){const msg=String((e as Error)?.message||"");return out({error:errors.find(x=>msg.includes(x))||"Could not complete this step. Check progress before trying again."});}
 });
