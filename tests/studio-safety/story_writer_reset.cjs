@@ -62,6 +62,7 @@ async function prompts(call,r,episode=2){
   const x=await prompts(updated,row(genre),episode);
   ok(x.series.includes("WHOSE WORLD IT IS")&&x.board.includes("WHOSE WORLD IT IS")&&x.series.includes("WHO IS WHO")&&x.board.includes("WHO IS WHO"),genre+" keeps her world and says who is who");
   ok(x.board.includes("THIS IS THE SEASON FINALE.")===(episode===2),genre+" knows which episode is the finale");
+  ok(x.board.includes("KEEP FOR LATER")===(episode===1)&&(episode===2||x.board.includes("- Episode 2: Ruth confronts Daniel.")),genre+" holds back later secrets");
  }
  {const x=await prompts(updated,row("Romance"));ok(x.series.includes("THE FINALE: HER ENDING WINS")&&x.board.includes("if that ending closes the story, let it close"),"her requested ending wins in both writing steps");}
  for(const [genre,feel,funny] of [["Comedy",["Emotional"],true],["Romance",["Funny","Lighthearted"],true],["Family soap",["Funny","Dramatic"],false],["Thriller",["Suspenseful"],false]]){
