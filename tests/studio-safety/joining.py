@@ -15,7 +15,7 @@ def enc(b,rate,ch):
 class H(http.server.SimpleHTTPRequestHandler):
     def log_message(self,*a): pass
 srv=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(H,directory=root));threading.Thread(target=srv.serve_forever,daemon=True).start()
-WANT=dict(three=24,show=15,silent=15,combo=16.3)
+WANT=dict(three=24,show=15,silent=10,combo=16.3)
 with sync_playwright() as pw:
     b=pw.chromium.launch(executable_path=os.environ.get('CHROME','/usr/bin/google-chrome'))
     p=b.new_page();errs=[];p.on('pageerror',lambda e:errs.append(str(e)));p.expose_function('__aac',enc);p.add_init_script(JS)

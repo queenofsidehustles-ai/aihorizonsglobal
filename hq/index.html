@@ -6547,7 +6547,7 @@ function pvRecommendedFormat(d){
   return {kind:"one"};
 }
 function pvChoice(d){if(d.formatOverride==="silent")return {kind:"shots",silent:true};return d.formatOverride?{kind:d.formatOverride,silent:d.formatOverride==="shots"&&!!pvSuggestedFormat(d.vision)?.silent}:d.plan?{kind:d.plan.talk||"shots",silent:!!d.plan.silent}:pvRecommendedFormat(d);}
-function pvFormatText(k,silent=false){if(silent||k==="silent")return typeof ugc!=="undefined"&&pvWorn(ugc)?"Try-on · a close-up, then the full look · 15 seconds, no talking":"Show my product without talking · finished 15-second reel";return ({tap:"Show my product · ready-made scene",show:"Talk and show my product · 15 seconds with two close-ups",one:"Talk to the camera · 15 seconds",pieces:"Tell a story about my product · three short clips",shots:"Show it from different angles · five shots"})[k]||"Talk to the camera";}
+function pvFormatText(k,silent=false){if(silent||k==="silent")return typeof ugc!=="undefined"&&pvWorn(ugc)?"Try-on · the full look, then a close-up · 10 seconds, no talking":"Show my product without talking · finished 10-second reel";return ({tap:"Show my product · ready-made scene",show:"Talk and show my product · 15 seconds with two close-ups",one:"Talk to the camera · 15 seconds",pieces:"Tell a story about my product · three short clips",shots:"Show it from different angles · five shots"})[k]||"Talk to the camera";}
 function pvPlanningBrief(d, change=""){
   const purpose={affiliate:"TikTok Shop affiliate",ugc:"UGC brand deal",own:"Own business",help:"Suggest a suitable approach"}[d.purpose];
   const p=d.plan;
@@ -6582,7 +6582,7 @@ function pvPlanSummary(host,d){
   const p=d.plan, k=p.talk||"shots", w=el("div","sb-card pv-review"); w.id="pvReview";
   w.append(el("h3",null,"Dramatina’s creative plan"),el("p",null,p.concept||p.format||"Your product video"));
   const dl=el("dl","ugc-brief");
-  for(const [label,value] of [["Starring",scWho?.name],["Setting",p.place],["Look",p.look],["Video",p.silent?"About 15 seconds · product photo, close-up, "+(pvWorn(d)?"full look":"avatar using it")+", product photo · no talking":k==="one"?"15-second talking reel":k==="show"?"15-second reel with two close-ups":k==="pieces"?"3 short talking clips":(p.shots?.length||5)+" shots · "+((p.shots?.length||5)*d.secs)+" seconds"+(p.silent?" · no spoken script":"")],["What "+(scWho?.name||"your avatar")+" says",p.silent?"":p.talk?pvSpokenLines(d).join("\n"):p.shots?.map(c=>c.line).filter(Boolean).join(" ")],["Visual",p.silent?pvSilentSpecs(d).map(c=>c.title).join(" · "):p.hero||p.shots?.map(c=>c.title).filter(Boolean).join(" · ")]]) if(value) dl.append(el("dt",null,label),el("dd",null,value));
+  for(const [label,value] of [["Starring",scWho?.name],["Setting",p.place],["Look",p.look],["Video",p.silent?"About 10 seconds · "+(pvWorn(d)?"full look":"avatar using it")+", then the product close-up · no talking":k==="one"?"15-second talking reel":k==="show"?"15-second reel with two close-ups":k==="pieces"?"3 short talking clips":(p.shots?.length||5)+" shots · "+((p.shots?.length||5)*d.secs)+" seconds"+(p.silent?" · no spoken script":"")],["What "+(scWho?.name||"your avatar")+" says",p.silent?"":p.talk?pvSpokenLines(d).join("\n"):p.shots?.map(c=>c.line).filter(Boolean).join(" ")],["Visual",p.silent?pvSilentSpecs(d).map(c=>c.title).reverse().join(" · "):p.hero||p.shots?.map(c=>c.title).filter(Boolean).join(" · ")]]) if(value) dl.append(el("dt",null,label),el("dd",null,value));
   w.append(dl);if(p.talk){const counts=pvSpokenLines(d).map(s=>s.split(/\s+/).filter(Boolean).length);w.append(el("p","tiny",pvSpeechFit(d)?counts.join(" + ")+" spoken words · paced for "+(p.talk==="pieces"?"8 seconds per clip":"15 seconds"):"This script is too long for the chosen video. Shorten it before creating."));}if(p.talk&&pvClaimProblem(d)) w.append(el("p","tiny",pvClaimProblem(d)));if(p.talk) w.append(el("p","tiny","Read the words before you say yes. Keep only what is true about your product. You can change them below."));w.append(el("p","pv-price",pvPlanPrice(d)+" · Retakes extra. You approve paid steps separately."));
   host.append(w);return w;
 }
@@ -6739,7 +6739,7 @@ function pvLast(box,ugc,opt){
   for(const [k,t,sub] of UGC_KINDS){
     if(k==="tap"&&worn) continue;
     const tryon=k==="silent"&&pvWorn(ugc);
-    opt(kd,now===k,tryon?"Try it on, no talking":t,tryon?"A close-up, then the full look. A finished 15-second reel with on-screen words.":sub,()=>videoFormat(k));
+    opt(kd,now===k,tryon?"Try it on, no talking":t,tryon?"The full look, then a close-up. A finished 10-second reel with on-screen words.":sub,()=>videoFormat(k));
   }
   custom.append(kd,el("p","tiny","Selected: "+pvFormatText(now)));
   if(ugc.kind==="tap"){
@@ -7206,46 +7206,44 @@ function pvSilentMime(){
   return ["video/mp4;codecs=avc1.42E01E","video/mp4;codecs=avc1.4D4028","video/mp4;codecs=avc1.420028"].find(m=>R?.isTypeSupported(m));
 }
 // Deliberately strict MP4: do not rename WebM or VP9 recordings as MP4.
-// Each still is 2.5 seconds, each paid clip is trimmed to at most 5 seconds.
-// Product-only stills + close-up take 10 of approximately 15 seconds.
-async function pvSilentJoin(photo,urls,words,say){
+// Only the two paid clips, each at most 5 seconds: the full look first, the product close-up last.
+// Her uploaded product photo is never put in the reel (Dec 27 2026).
+async function pvSilentJoin(urls,words,say,shoes=false){
   const mime=pvSilentMime();if(!mime&&typeof VideoEncoder!=="function")throw Error("This browser cannot export a compatible MP4. Open your saved project in a browser that supports H.264 MP4.");
-  if(!photo||urls.length!==2||urls.some(u=>!u))throw Error("Two saved clips and your original photo are needed.");
+  if(urls.length!==2||urls.some(u=>!u))throw Error("Two saved clips are needed.");
   const made=[],videos=[];let stream,rec,timer,interval;const cv=document.createElement("canvas");cv.width=720;cv.height=1280;const ctx=cv.getContext("2d");
   if(!ctx||!cv.captureStream)throw Error("This browser cannot finish the video.");
   const loadBlob=async u=>{const res=await fetch(u,{signal:AbortSignal.timeout(30000)});if(!res.ok)throw Error("A saved picture or clip could not be downloaded.");const obj=URL.createObjectURL(await res.blob());made.push(obj);return obj;};
   const ready=(node,event)=>new Promise((ok,no)=>{const t=setTimeout(()=>no(Error("A saved picture or clip took too long to open.")),15000);node.addEventListener(event,()=>{clearTimeout(t);ok();},{once:true});node.addEventListener("error",()=>{clearTimeout(t);no(Error("A saved picture or clip won't open."));},{once:true});});
   const W=cv.width,H=cv.height;
-  const draw=(img,still,progress,text)=>{
-    const iw=img.videoWidth||img.naturalWidth,ih=img.videoHeight||img.naturalHeight;
+  // Words sit clear of the product: shoes are low in the full look, and the close-up keeps its words near the top.
+  const draw=(img,text,last)=>{
+    const iw=img.videoWidth,ih=img.videoHeight;
     ctx.fillStyle="#171117";ctx.fillRect(0,0,W,H);
-    // Keep the entire real product photo visible; zoom within a safe margin, never crop its label.
-    const k=(still?Math.min(W/iw,H/ih)*(.90+.10*progress):Math.min(W/iw,H/ih)),w=iw*k,h=ih*k;
+    const k=Math.min(W/iw,H/ih),w=iw*k,h=ih*k;
     ctx.drawImage(img,(W-w)/2,(H-h)/2,w,h);
-    ctx.textAlign="center";ctx.textBaseline="middle";ctx.font="600 22px system-ui,sans-serif";ctx.fillStyle="rgba(0,0,0,.65)";ctx.fillRect(0,16,W,38);ctx.fillStyle="#fff";ctx.fillText("AI-generated",W/2,35);
-    if(text){ctx.font="700 36px system-ui,sans-serif";const lines=[];let line="";for(const word of text.split(/\s+/)){const next=(line+" "+word).trim();if(line&&ctx.measureText(next).width>W-100){lines.push(line);line=word;}else line=next;}if(line)lines.push(line); const y=H-190-lines.length*44;ctx.fillStyle="rgba(0,0,0,.76)";ctx.fillRect(28,y-14,W-56,lines.length*44+28);ctx.fillStyle="#fff";lines.forEach((l,i)=>ctx.fillText(l,W/2,y+22+i*44,W-88));}
+    ctx.textAlign="center";ctx.textBaseline="middle";ctx.font="600 18px system-ui,sans-serif";ctx.fillStyle="rgba(0,0,0,.45)";ctx.fillRect(20,24,152,32);ctx.fillStyle="#fff";ctx.fillText("AI-generated",96,41);
+    if(text){ctx.font="700 36px system-ui,sans-serif";const lines=[];let line="";for(const word of text.split(/\s+/)){const next=(line+" "+word).trim();if(line&&ctx.measureText(next).width>W-100){lines.push(line);line=word;}else line=next;}if(line)lines.push(line); const y=last?150:shoes?740:H-190-lines.length*44;ctx.fillStyle="#fff";ctx.shadowColor="rgba(0,0,0,.85)";ctx.shadowBlur=14;ctx.shadowOffsetY=2;for(let n=0;n<2;n++)lines.forEach((l,i)=>ctx.fillText(l,W/2,y+22+i*44,W-88));ctx.shadowColor="transparent";ctx.shadowBlur=0;ctx.shadowOffsetY=0;}
   };
   try{
-    say("Getting your original product photo and saved clips…");
-    const img=new Image(), ir=ready(img,"load");ir.catch(()=>{});img.src=await loadBlob(photo);await ir;
+    say("Getting your saved clips…");
     for(const url of urls){const v=document.createElement("video");videos.push(v);v.muted=true;v.playsInline=true;v.preload="auto";const vr=ready(v,"loadeddata");vr.catch(()=>{});v.src=await loadBlob(url);await vr;if(!Number.isFinite(v.duration)||v.duration<4.5)throw Error("A saved clip is too short. Your clips have been kept.");}
     if(document.hidden)throw Error("Keep this page open while finishing your video.");
     // Frame by frame first; the live recorder below is only for browsers that can't.
     {let left,limit;const gone=new Promise((_,no)=>{left=()=>{if(document.hidden)no(Error("Keep this page open while finishing your video."));};limit=setTimeout(()=>no(Error("Finishing timed out. Your paid clips are saved.")),240000);});gone.catch(()=>{});document.addEventListener("visibilitychange",left);
-      const on=(still,img2,word)=>(c,p)=>{draw(img2,still,p,word);c.drawImage(cv,0,0);};
-      try{say("Joining your reel… keep this page open and in front.");const b=await dcFilm(W,H,[{dur:2.5,draw:on(true,img,words[0])},...videos.map(v=>({v,from:0,dur:Math.min(5,v.duration),draw:on(false,v,"")})),{dur:2.5,draw:on(true,img,words[1])}],null,p=>Promise.race([p,gone]));if(b)return {url:URL.createObjectURL(b),ext:"mp4",phone:true,how:"frame by frame"};}
+      const on=(v,i)=>c=>{draw(v,words[i],i===1);c.drawImage(cv,0,0);};
+      try{say("Joining your reel… keep this page open and in front.");const b=await dcFilm(W,H,videos.map((v,i)=>({v,from:0,dur:Math.min(5,v.duration),draw:on(v,i)})),null,p=>Promise.race([p,gone]));if(b)return {url:URL.createObjectURL(b),ext:"mp4",phone:true,how:"frame by frame"};}
       catch(e){if(document.hidden||/Keep this page/.test(e?.message||""))throw e;console.log("film",e);await vdRewind(videos);}
       finally{clearTimeout(limit);document.removeEventListener("visibilitychange",left);}}
     if(!mime)throw Error("This browser cannot export a compatible MP4. Open your saved project in a browser that supports H.264 MP4.");
-    const pace=vdPace();let filmed=5;stream=cv.captureStream(30);rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:3000000});const chunks=[];rec.ondataavailable=e=>{if(e.data?.size)chunks.push(e.data);};
+    const pace=vdPace();let filmed=0;stream=cv.captureStream(30);rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:3000000});const chunks=[];rec.ondataavailable=e=>{if(e.data?.size)chunks.push(e.data);};
     const stopped=new Promise((ok,no)=>{rec.onstop=ok;rec.onerror=()=>no(Error("MP4 recording failed."));});stopped.catch(()=>{});
     const bounded=(promise,ms)=>Promise.race([promise,new Promise((_,no)=>{timer=setTimeout(()=>no(Error("Finishing timed out. Your paid clips are saved.")),ms);})]).finally(()=>clearTimeout(timer));
     // Use playback time for video frames, not a wall-clock cut that can lose frames on slower phones.
-    const segment=(media,dur,still,word)=>bounded(new Promise((ok,no)=>{const start=performance.now();interval=setInterval(()=>{try{pace.tick();if(document.hidden)throw Error("Keep this page open while finishing your video.");const t=still?(performance.now()-start)/1000:media.currentTime;draw(media,still,Math.min(1,t/dur),word);if(t>=dur||(media.ended&&!still)){clearInterval(interval);ok();}}catch(e){clearInterval(interval);no(e);}},33);}),Math.ceil(dur*1000)+12000).finally(()=>clearInterval(interval));
-    draw(img,true,0,words[0]);rec.start(250);say("Joining your reel… keep this page open for about 15 seconds.");
-    await segment(img,2.5,true,words[0]);
-    for(const v of videos){draw(v,false,0,"");await bounded(v.play(),5000);const d=Math.min(5,v.duration);filmed+=d;await segment(v,d,false,"");v.pause();}
-    await segment(img,2.5,true,words[1]);rec.stop();await bounded(stopped,10000);
+    const segment=(media,dur,i)=>bounded(new Promise((ok,no)=>{interval=setInterval(()=>{try{pace.tick();if(document.hidden)throw Error("Keep this page open while finishing your video.");draw(media,words[i],i===1);if(media.currentTime>=dur||media.ended){clearInterval(interval);ok();}}catch(e){clearInterval(interval);no(e);}},33);}),Math.ceil(dur*1000)+12000).finally(()=>clearInterval(interval));
+    draw(videos[0],words[0],false);rec.start(250);say("Joining your reel… keep this page open for about 10 seconds.");
+    for(const [i,v] of videos.entries()){draw(v,words[i],i===1);await bounded(v.play(),5000);const d=Math.min(5,v.duration);filmed+=d;await segment(v,d,i);v.pause();}
+    rec.stop();await bounded(stopped,10000);
     if(!chunks.length||!/^video\/mp4/i.test(rec.mimeType||mime))throw Error("A compatible MP4 wasn't recorded.");
     const whole=new Blob(chunks,{type:"video/mp4"});if(!pace.ok()||!await bounded(vdWhole(whole,filmed),30000))throw Error(VD_BUSY);
     return {url:URL.createObjectURL(whole),ext:"mp4",phone:true};
@@ -7327,7 +7325,7 @@ function pvSilentDraw(box,d){
   reload.onclick=async()=>{if(d.busy)return;reload.disabled=true;try{originalURL=await shootUrl(item.image_path);for(const pic of d.shows.filter(Boolean)){const {data}=await sb.from("shoot_list").select("picture_path").eq("id",pic.shoot_id).eq("user_id",me.id).maybeSingle();if(data?.picture_path)pic.url=await shootUrl(data.picture_path);}picturesDraw();draw();}catch{say("Couldn't reload the pictures. Try again for free.");}finally{reload.disabled=false;}};
   const reads=el("div");
   const readsDraw=()=>{const k=item.ideas?.img===item.image_path?item.ideas?.keep:null;reads.replaceChildren();if(!k?.length)return;reads.append(el("b",null,"What I’ll keep exact"),el("p","tiny",k.slice(0,6).join(" · ")));};readsDraw();
-  w.append(el("p",null,"Two pictures and two short clips. Your original product photo opens and closes the reel at no extra cost."),reads,pictures,reload,checkWrap,action,status,quality,edit,result);
+  w.append(el("p",null,"Two pictures and two short clips, joined into one reel: "+(worn?"the full look":"your avatar using it")+" first, then the close-up. Your uploaded photo is only used to match the product. It never appears in the video."),reads,pictures,reload,checkWrap,action,status,quality,edit,result);
   shootUrl(item.image_path).then(u=>{originalURL=u;picturesDraw();draw();}).catch(()=>{});
   if(!pvSilentMime())w.append(el("p","tiny","This browser cannot export H.264 MP4. You can finish your saved project on a compatible browser without filming again."));
   if(d.silentSaved)w.append(el("p","tiny","A finished version is in My creations. You can change the words and save another version for free."));
@@ -7355,8 +7353,7 @@ function pvSilentDraw(box,d){
         const clips=await Promise.all([0,1].map(i=>pvShowJob(d,r,"clip"+i,{},say,active,false)));
         if(clips.some(c=>!c?.url)){say("Couldn't load both saved clips. Try again for free.");return;}
         for(let i=0;i<2;i++)await reviewClip(i,clips[i]);if(!active())return;
-        const original=await shootUrl(item.image_path);if(!original){say("Couldn't load your original product photo. Try again for free.");return;}
-        const rr=await pvSilentJoin(original,clips.map(c=>c.url),words,say);
+        const rr=await pvSilentJoin([clips[1].url,clips[0].url],words,say,PV_TRYON[0].re.test(d.pname||""));
         if(!active()||JSON.stringify(fields.map(f=>f.value.trim()))!==JSON.stringify(words)){URL.revokeObjectURL(rr.url);say("Your words changed. Preview again for free.");return;}
         if(assembled)URL.revokeObjectURL(assembled.url);assembled=rr;previewWords=JSON.stringify(words);result.replaceChildren();reelShow(result,rr,"Product reel "+item.title);
         const reviewNeeded=[0,1].some(i=>{const slot="clip"+i,c=d.checks?.[slot];return !c||c.job!==r.jobs[slot]?.id||c.pending||c.skipped||!c.sure||!c.match;});
