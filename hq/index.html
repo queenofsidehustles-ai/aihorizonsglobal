@@ -10540,7 +10540,7 @@ body:has(.vc-ov) :is(#dmRing,#dmHint){display:none!important}
         text:()=>{ const b=byText(r,lbl); return b && b.disabled ? busyTxt : idleTxt; } });
       const gptBox={find:()=>{ const d=r.querySelector("details.sr-card"); return d && !d.open ? d.querySelector("summary") : null; }, text:"Rather use ChatGPT? Tap here to see how."};
       if(v==="wait") return [
-        busy("Write it here","Your series is being written right here, then read again and improved. Keep this page open. It takes a minute or two, then your story shows up.","Tap ✨ Write it here. Your series is written right here in about 30 seconds. No ChatGPT needed."),
+        busy("Write it here","Your series is being written right here, then read again and improved. Keep this page open. It takes a minute or two, then your story shows up.","Tap ✨ Write it here. Your series is written right here in a minute or two. No ChatGPT needed."),
         gptBox,
         {find:T("Open ChatGPT"), text:"Open ChatGPT and start a new chat. Type @Dream and pick Dream Cast."},
         {find:T("Copy: Write my series"), text:"Tap this to copy what to say, then paste it in ChatGPT."},
