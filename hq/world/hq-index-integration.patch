@@ -1,0 +1,15 @@
+diff --git a/hq/index.html b/hq/index.html
+--- a/hq/index.html
++++ b/hq/index.html
+@@ -2022,4 +2022,5 @@
+ <script src="home-next.js?v=20261222home4"></script>
+ <script src="create-content.js?v=10"></script>
++<script src="world/world.js?v=20261226world1"></script>
+ <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
+ <script>
+@@ -9530,4 +9531,5 @@
+   if(!draft && !toon && has) R.append(packBox(c, man));
+   R.append(more);
++  if(!draft && !toon && window.DCWorld && me){ const worldHost=el("div"); p.append(worldHost); void window.DCWorld.mount({host:worldHost,character:c,client:sb,userId:me.id,activeUser:()=>me?.id}).catch(()=>{}); }
+   const ph=el("div","ca-k ca-mine",c.name+"'s pictures and clips"+(pics.length?" · "+pics.length:"")); ph.id="castMine"; p.append(ph);
+   if(castShoots===null) p.append(el("p","tiny","Loading…"));
