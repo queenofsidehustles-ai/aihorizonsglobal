@@ -67,17 +67,17 @@ begin
   select * into r from story_writer_runs where series_id=p_series and episode=p_episode and user_id=p_user for update;
   has_run := found;
   if has_run and r.lease_until > now() then return jsonb_build_object('status','busy'); end if;
+  -- An ambiguous personal-key charge requires consent even if the member edited the story.
+  if has_run and not r.paid_with_credits and r.state <> 'ready' then
+    update story_writer_runs set state='uncertain', lease_until=null where series_id=p_series and episode=p_episode;
+    return jsonb_build_object('status','uncertain','retry_token',r.token);
+  end if;
   if has_run and r.source_updated_at <> s.updated_at then
     -- The member changed the story since this job began; never save the old draft over that work.
     delete from story_writer_runs where series_id=p_series and episode=p_episode;
     has_run := false;
   end if;
   if has_run and r.state <> 'ready' then
-    if not r.paid_with_credits then
-      -- An interrupted personal-key request may already have cost money. Do not start it a second time blindly.
-      update story_writer_runs set state='uncertain', lease_until=null where series_id=p_series and episode=p_episode;
-      return jsonb_build_object('status','uncertain');
-    end if;
     -- A stale Studio-funded job can safely return its hold before a later attempt.
     delete from story_writer_runs where series_id=p_series and episode=p_episode;
     has_run := false;
@@ -101,6 +101,33 @@ begin
   insert into story_writer_runs(series_id,episode,user_id,token,paid_with_credits,source_updated_at,state,lease_until)
     values(p_series,p_episode,p_user,p_token,p_pay,s.updated_at,'writing',now()+interval '10 minutes');
   return jsonb_build_object('status','write');
+end $$;
+
+-- A fresh, authenticated confirmation names the exact previous uncertain run.
+-- Claim the replacement in the same transaction; no window for a second request to unlock it.
+-- If the new payment is unavailable, roll back the unlock, leaving the old confirmation usable.
+create or replace function public.story_writer_confirm_retry(
+  p_user uuid,p_series uuid,p_episode int,p_retry_token uuid,p_token uuid,p_pay boolean,p_hold int
+) returns jsonb language plpgsql security definer set search_path = public as $$
+declare r story_writer_runs%rowtype; answer jsonb;
+begin
+  perform 1 from story_series where id=p_series and user_id=p_user for update;
+  if not found then return jsonb_build_object('status','missing'); end if;
+  select * into r from story_writer_runs where series_id=p_series and episode=p_episode and user_id=p_user for update;
+  if not found or r.state<>'uncertain' or r.paid_with_credits or r.lease_until is not null
+    or r.token is distinct from p_retry_token or p_token is null or p_token=p_retry_token then
+    return jsonb_build_object('status','retry_invalid');
+  end if;
+  begin
+    delete from story_writer_runs where series_id=p_series and episode=p_episode and user_id=p_user;
+    answer:=story_writer_claim(p_user,p_series,p_episode,p_token,p_pay,p_hold,null,null);
+    if answer->>'status' is distinct from 'write' then
+      raise exception using errcode='SW001', message='Confirmed retry was not claimed';
+    end if;
+  exception when sqlstate 'SW001' then
+    return answer;
+  end;
+  return answer;
 end $$;
 
 -- Keep the completed provider result BEFORE trying to save the story.
@@ -216,9 +243,11 @@ create index if not exists story_writer_run_expiry on public.story_writer_runs(l
 
 -- Only Dream Cast's server may claim, stage, settle, or consume a continuation pass.
 revoke all on function public.story_writer_on_delete(),public.story_writer_claim(uuid,uuid,int,uuid,boolean,int,text,timestamptz),
+ public.story_writer_confirm_retry(uuid,uuid,int,uuid,uuid,boolean,int),
  public.story_writer_stage(uuid,uuid,int,uuid,jsonb),public.story_writer_abort(uuid,uuid,int,uuid,boolean),
  public.story_writer_finish(uuid,uuid,int,uuid,jsonb,int,numeric), public.story_writer_reap(uuid) from public,anon,authenticated;
 grant execute on function public.story_writer_claim(uuid,uuid,int,uuid,boolean,int,text,timestamptz),
+ public.story_writer_confirm_retry(uuid,uuid,int,uuid,uuid,boolean,int),
  public.story_writer_stage(uuid,uuid,int,uuid,jsonb),public.story_writer_abort(uuid,uuid,int,uuid,boolean),
  public.story_writer_finish(uuid,uuid,int,uuid,jsonb,int,numeric), public.story_writer_reap(uuid) to service_role;
 -- Supabase projects with pg_cron automatically return expired holds even if a member never returns.

@@ -10,6 +10,7 @@ const q=async(sql,params=[])=> (await db.query(sql,params)).rows;
 const value=async(sql,params=[])=>Object.values((await q(sql,params))[0])[0];
 const balance=()=>value("select balance from credit_wallets where user_id=$1",[uid]);
 const claim=async(s,e,t,pay=true,pass=null,exp=null,user=uid)=>value("select story_writer_claim($1,$2,$3,$4,$5,10,$6,$7)",[user,s,e,t,pay,pass,exp]);
+const confirm=(s,e,old,t,pay=true,user=uid)=>value("select story_writer_confirm_retry($1,$2,$3,$4,$5,$6,10)",[user,s,e,old,t,pay]);
 const stage=(s,e,t,result)=>value("select story_writer_stage($1,$2,$3,$4,$5::jsonb)",[uid,s,e,t,JSON.stringify(result)]);
 const abort=(s,e,t,uncertain=false)=>q("select story_writer_abort($1,$2,$3,$4,$5)",[uid,s,e,t,uncertain]);
 const finish=(s,e,t,rows,amount=3)=>value("select story_writer_finish($1,$2,$3,$4,$5::jsonb,$6,3)",[uid,s,e,t,JSON.stringify(rows),amount]);
@@ -80,5 +81,83 @@ const eq=(a,b,why)=>{assert.deepEqual(a,b,why);checks++};
  eq(await stage(draft,0,token,{ok:true,args:storyData}),true,"ready series staged");
  eq(await finish(draft,0,token,storyData),true,"series saved and charged together");
  eq(await balance(),94,"series charged once");eq((await claim(draft,0,randomUUID())).status,"saved","series replay not paid");
+ // Retry challenge, exact ownership/episode/state, replay, wallet and series semantics.
+ const sigRetry="story_writer_confirm_retry(uuid,uuid,integer,uuid,uuid,boolean,integer)";
+ for(const role of ["anon","authenticated"]) {
+   eq(await value("select has_function_privilege($1,$2,'EXECUTE')",[role,sigRetry]),false,role+" cannot confirm directly");
+ }
+ await db.exec("create role ordinary_member");
+ eq(await value("select has_function_privilege('ordinary_member',$1,'EXECUTE')",[sigRetry]),false,"PUBLIC cannot confirm directly");
+ eq(await value("select has_function_privilege('service_role',$1,'EXECUTE')",[sigRetry]),true,"service role can confirm");
+ const locked=await claim(series,3,randomUUID(),true);
+ eq(locked.status,"uncertain","switching to credits does not unlock");
+ const prev=locked.retry_token;
+ await db.exec(read("supabase-functions/dreamcast/story_writer_safety.sql"));
+ eq((await claim(series,3,randomUUID(),true)).retry_token,prev,"rerunning migration preserves existing uncertain run");
+ eq((await claim(series,3,randomUUID(),false)).retry_token,prev,"same run challenge is returned");
+ eq((await confirm(series,3,prev,randomUUID(),false,other)).status,"missing","another member cannot confirm");
+ eq((await confirm(series,2,prev,randomUUID(),false)).status,"retry_invalid","wrong episode cannot confirm");
+ eq((await confirm(series,3,randomUUID(),randomUUID(),false)).status,"retry_invalid","wrong challenge cannot confirm");
+ // A change to the story is not consent to spend again.
+ await q("update story_series set updated_at=now()+interval '2 seconds' where id=$1",[series]);
+ eq((await claim(series,3,randomUUID(),false)).retry_token,prev,"edited story still requires confirmation");
+ // If a wallet hold cannot be obtained, the old lock stays in place.
+ await q("update credit_wallets set balance=0 where user_id=$1",[uid]);
+ eq((await confirm(series,3,prev,randomUUID(),true)).status,"nocredits","insufficient credits");
+ eq((await claim(series,3,randomUUID(),false)).retry_token,prev,"failed hold preserves confirmation");
+ await q("update credit_wallets set balance=94 where user_id=$1",[uid]);
+ let fresh=randomUUID(), second=randomUUID();
+ const race=await Promise.all([confirm(series,3,prev,fresh,false),confirm(series,3,prev,second,false)]);
+ eq(race.map(r=>r.status).sort(),["retry_invalid","write"],"two confirmations claim one job");
+ if(race[0].status!=="write") fresh=second;
+ eq(await balance(),94,"personal retry uses no wallet");
+ eq((await confirm(series,3,fresh,randomUUID(),false)).status,"retry_invalid","cannot clear writing even with current token");
+ eq(await stage(series,3,fresh,result),true,"confirmed draft staged");
+ eq((await confirm(series,3,fresh,randomUUID(),true)).status,"retry_invalid","cannot clear ready even with current token");
+ await abort(series,3,fresh);
+ eq((await claim(series,3,randomUUID(),true)).status,"payment_mismatch","ready draft remains safe");
+ eq((await confirm(series,3,prev,randomUUID(),false)).status,"retry_invalid","old confirmation cannot delete draft");
+ fresh=randomUUID();eq((await claim(series,3,fresh,false)).status,"ready","original draft recoverable");
+ eq(await finish(series,3,fresh,rows,null),true,"confirmed personal retry saves");
+ // Episode zero and episode retries use identical ownership/state guards.
+ const newSeries=randomUUID(), anotherSeries=randomUUID();
+ await q("insert into story_series(id,user_id,status,choices,episodes) values ($1,$2,'brief','{\"eps\":\"3\"}','[]'),($3,$2,'brief','{\"eps\":\"3\"}','[]')",[newSeries,uid,anotherSeries]);
+ for(const s of [newSeries,anotherSeries]){
+   const old=randomUUID();eq((await claim(s,0,old,false)).status,"write","personal series attempt");
+   await abort(s,0,old,true);
+   eq((await claim(s,0,randomUUID(),false)).retry_token,old,"unconfirmed personal series locked");
+   eq((await claim(s,0,randomUUID(),true)).retry_token,old,"unconfirmed credit series locked");
+   eq((await confirm(s,0,old,randomUUID(),false,other)).status,"missing","other member cannot confirm series");
+   eq((await confirm(s,1,old,randomUUID(),false)).status,"retry_invalid","series challenge cannot unlock episode");
+   const a=randomUUID(),b=randomUUID(),isCredit=s===newSeries,before=await balance();
+   const attempts=await Promise.all([confirm(s,0,old,a,isCredit),confirm(s,0,old,b,isCredit)]);
+   eq(attempts.map(r=>r.status).sort(),["retry_invalid","write"],"series double confirmation only one job");
+   const t=attempts[0].status==="write"?a:b;
+   eq(await balance(),before-(isCredit?10:0),"exact series hold");
+   eq((await confirm(s,0,t,randomUUID(),true)).status,"retry_invalid","cannot clear writing series");
+   eq(await stage(s,0,t,{ok:true,args:storyData}),true,"stage series retry");
+   eq((await confirm(s,0,t,randomUUID(),true)).status,"retry_invalid","cannot clear ready series");
+   eq(await finish(s,0,t,storyData,isCredit?3:null),true,"save retry series");
+   eq(await balance(),before-(isCredit?3:0),"series wallet charged actual once");
+   eq(await value("select count(*)::int from credit_ledger where job_id=$1 and kind='hold'",[t]),isCredit?1:0,"one or zero holds");
+   eq(await value("select count(*)::int from credit_ledger where job_id=$1 and kind='settle'",[t]),isCredit?1:0,"one or zero settlements");
+ }
+ // A failed confirmed request has a new challenge; replay of the old one cannot restart it.
+ const oldSeries=randomUUID();
+ await q("insert into story_series(id,user_id,status,choices,episodes) values ($1,$2,'written','{\"len\":\"Under 1 minute\"}',$3::jsonb)",[oldSeries,uid,JSON.stringify(episodes)]);
+ const old=randomUUID(), replacement=randomUUID(), newToken=randomUUID(), before=await balance();
+ eq((await claim(oldSeries,1,old,false)).status,"write","episode starts");
+ await abort(oldSeries,1,old,true);
+ eq((await confirm(oldSeries,1,old,replacement,false)).status,"write","confirmed personal episode starts");
+ await abort(oldSeries,1,replacement,true);
+ eq((await claim(oldSeries,1,randomUUID(),true)).retry_token,replacement,"second failure requires fresh consent");
+ eq((await confirm(oldSeries,1,old,randomUUID(),true)).status,"retry_invalid","old confirmation never unlocks a new failure");
+ eq((await confirm(oldSeries,1,replacement,newToken,true)).status,"write","confirmed episode credit retry");
+ eq(await balance(),before-10,"credit episode hold once");
+ eq(await stage(oldSeries,1,newToken,result),true,"credit episode staged");
+ eq(await finish(oldSeries,1,newToken,rows),true,"credit episode saved");
+ eq(await balance(),before-3,"credit episode settled once");
+ eq(await value("select count(*)::int from credit_ledger where job_id=$1 and kind='hold'",[newToken]),1,"one episode hold");
+ eq(await value("select count(*)::int from credit_ledger where job_id=$1 and kind='settle'",[newToken]),1,"one episode settlement");
  console.log("story_writer_transactions: "+checks+" local PostgreSQL checks passed (no live database or credits).");
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>db.close());

@@ -3,7 +3,7 @@
 // The member key comes from HQ (dreamcast_my_key). It only unlocks that member's own characters.
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { askKie, cleanKey, type Got, WHY } from "../_shared/kie_ai.ts";
-import { balance as creditBalance, settings as creditSettings, price as creditPrice } from "../_shared/wallet.ts";
+import { settings as creditSettings, price as creditPrice } from "../_shared/wallet.ts";
 import { isKid, isKidsShow, kidLook, KIDS_WHY, KIDS_WRITER, kidsOpen, kidUnsafe } from "../_shared/kids.ts";
 import { DOCU_BOARD, DOCU_FACTS_MAX, DOCU_WRITER, docuForm, docuSeriesRules, isDocu } from "../_shared/docu.ts";
 import { decode as decodePng } from "npm:fast-png@6.2.0";
@@ -1445,7 +1445,7 @@ async function passFor(parts: unknown[]): Promise<string> {
 }
 async function passOk(a: Record<string, unknown>): Promise<string> {
   const p = a.pass as Record<string, unknown> | undefined, exp = Number(p?.exp), uid = String(p?.uid || "");
-  if (!p || (Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "").length < 20 || !UUID.test(uid) || !(exp > Date.now()) || exp > Date.now() + PASS_MS || a.action !== "storyboard" || a.background !== true || a.preview === true) return "";
+  if (!p || (Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "").length < 20 || !UUID.test(uid) || !(exp > Date.now()) || exp > Date.now() + PASS_MS || a.action !== "storyboard" || a.background !== true || a.preview === true || a.retry_token !== undefined) return "";
   const want = await passFor(passParts(uid, a, exp)), got = String(p.sig || "");
   let diff = want.length ^ got.length; for (let i = 0; i < want.length; i++) diff |= want.charCodeAt(i) ^ (got.charCodeAt(i) || 0);
   return diff === 0 ? uid : "";
@@ -1459,6 +1459,9 @@ async function studioWrite(req: Request): Promise<Response> {
   const { data: { user } } = passed ? { data: { user: { id: passed } } } : await db.auth.getUser((req.headers.get("authorization") || "").replace(/^Bearer\s+/i, ""));
   if (!user) return json({ error: "Please sign in again." }, 401);
   const uid = user.id;
+  const retry = a.retry_token === undefined ? null : String(a.retry_token);
+  if (retry !== null && (passed || !UUID.test(retry) || !UUID.test(String(a.series_id || "")) ||
+      (a.action !== "write_series" && a.action !== "storyboard"))) return json({ error: "This retry confirmation is invalid. Nothing was submitted." }, 400);
   const { data: mem } = passed ? { data: true } : await createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: req.headers.get("authorization") || "" } }, auth: { persistSession: false } }).rpc("is_member");
   if (mem !== true) return json({ error: "This is for Dream Cast Studio members." }, 403);
   const on = (Deno.env.get("STUDIO_WRITE") ?? "on") !== "off";
@@ -1466,6 +1469,15 @@ async function studioWrite(req: Request): Promise<Response> {
   if (a.action === "status") {
     // A status check never submits work; it may return expired holds from interrupted requests.
     try { await db.rpc("story_writer_reap", { p_user: uid }); } catch (e) { console.log("writer reconcile", String(e)); }
+    // Background chains stop at an uncertain episode. Let its owner see the lock instead of waiting for scenes forever.
+    const sid = String(a.series_id || "");
+    if (UUID.test(sid) && Array.isArray(a.episodes)) {
+      const eps = [...new Set(a.episodes.filter(n => Number.isInteger(n) && Number(n) >= 1 && Number(n) <= 60))];
+      if (eps.length) {
+        const { data, error } = await db.from("story_writer_runs").select("episode,token").eq("series_id", sid).eq("user_id", uid).eq("state", "uncertain").in("episode", eps);
+        if (!error) return json({ on, left, uncertain: (data || []).map(r => ({ episode: r.episode, retry_token: r.token })) });
+      }
+    }
     return json({ on, left });
   }
   if (!on) return json({ error: "off", left });
@@ -1492,24 +1504,19 @@ async function studioWrite(req: Request): Promise<Response> {
   const chars = ((cdata || []) as Char[]).map(c => ({ ...c, sheet_path: ownedPath(uid, c.sheet_path), face_path: ownedPath(uid, c.face_path) }));
   let sid = String(a.series_id || "");
   if (kind === "board") {
+    if (retry && (!Number.isInteger(a.episode) || Number(a.episode) < 1 || Number(a.episode) > 60)) return json({ error: "This retry confirmation is invalid. Nothing was submitted." }, 400);
     if (!UUID.test(sid)) return json({ error: "Pick your series first." }, 400);
     const epn = Math.min(Math.max(parseInt(String(a.episode), 10) || 1, 1), 60);
     // background: answer right away and keep planning on the server, so she can leave the page.
     // One episode per run (each run has its own time limit); the next one starts a fresh run of this function.
     if (a.background === true) {
-      const { data: own } = await db.from("story_series").select("id").eq("id", sid).eq("user_id", uid).maybeSingle();
-      if (!own) return json({ error: "I couldn't find that series." });
-      // Out of credits: say so now, while she's still looking, instead of failing quietly in the background.
-      if (pay && await creditBalance(db, uid) < WRITE_HOLD) {
-        const { data: pending, error } = await db.from("story_writer_runs").select("token").eq("series_id", sid).eq("user_id", uid).eq("episode", epn).maybeSingle();
-        if (error) return json({ error: "The writer is temporarily unavailable. Nothing was submitted.", left });
-        if (!pending) return json({ error: "nocredits", why: "nocredits", left });
-      }
-      const rest = [...new Set((Array.isArray(a.rest) ? a.rest : []).map((n) => parseInt(String(n), 10)).filter((n) => n >= 1 && n <= 60 && n !== epn))].slice(0, 59);
+      const prepared = await prepareBoard(uid, sid, epn, chars, pay, continuation, retry);
+      if (!("job" in prepared)) return json({ ...prepared, episode: epn, left });
+      const rest = [...new Set((!retry && Array.isArray(a.rest) ? a.rest : []).map((n) => parseInt(String(n), 10)).filter((n) => n >= 1 && n <= 60 && n !== epn))].slice(0, 59);
       const key = a.key;
       const work = (async () => {
         let r: BoardResult;
-        try { r = await boardOne(uid, sid, epn, key, chars, pay, continuation); } catch (e) { console.log("bg board", e); r = { error: "crashed" }; }
+        try { r = await executeStoryWriter(uid, sid, epn, key, chars, pay, prepared.job); } catch (e) { console.log("bg board", e); r = { error: "crashed" }; }
         if (r.error) console.log("bg board ep", epn, r.error);
         // Do not continue spending after a failed episode.
         if (rest.length && r.ok && !r.error && !r.why) {
@@ -1518,27 +1525,28 @@ async function studioWrite(req: Request): Promise<Response> {
           try { const next = await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/dreamcast/studio-write`, { method: "POST", headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ ...body, pass: { uid, exp, sig } }) }); if (!next.ok) console.log("bg chain", next.status); } catch (e) { console.log("bg chain", e); }
         }
+        return r;
       })();
       // deno-lint-ignore no-explicit-any
       const rt = (globalThis as any).EdgeRuntime;
       if (rt && typeof rt.waitUntil === "function") { rt.waitUntil(work); return json({ ok: true, started: true, episode: epn, queued: rest.length, left }); }
-      await work; return json({ ok: true, started: true, episode: epn, queued: 0, left });
+      const r = await work; return r.ok ? json({ ok: true, started: true, episode: epn, queued: 0, left }) : json({ ...r, episode: epn, left });
     }
-    const r = await boardOne(uid, sid, epn, a.key, chars, pay);
+    const r = await boardOne(uid, sid, epn, a.key, chars, pay, null, retry);
     if (r.ok) return json({ ok: true, series_id: sid, episode: epn, left });
-    return json({ error: r.error, ...(r.why ? { why: r.why } : {}), ...(r.have ? { have: r.have, episode: epn } : {}), left });
+    return json({ ...r, episode: epn, left });
   }
   // series
-  if (UUID.test(sid)) { const { data: own } = await db.from("story_series").select("id,status").eq("id", sid).eq("user_id", uid).maybeSingle(); if (!own) return json({ error: "I couldn't find those choices. Tap Write my series again." }); if (own.status === "written") { const prior = await runStoryWriter(uid, sid, 0, a.key, chars, pay, "", null); return prior.ok ? json({ ok: true, series_id: sid, left }) : json({ error: prior.error, why: prior.why, left }); } if (own.status !== "brief") return json({ error: "Tap Write my series again so your choices are saved first." }); }
+  if (UUID.test(sid)) { const { data: own } = await db.from("story_series").select("id,status").eq("id", sid).eq("user_id", uid).maybeSingle(); if (!own) return json({ error: "I couldn't find those choices. Tap Write my series again." }); if (own.status === "written") { const prior = await runStoryWriter(uid, sid, 0, a.key, chars, pay, "", null, retry); return prior.ok ? json({ ok: true, series_id: sid, left }) : json({ ...prior, left }); } if (own.status !== "brief") return json({ error: "Tap Write my series again so your choices are saved first." }); }
   const brief = await callTool("my_story_brief", { write: true, ...(UUID.test(sid) ? { series_id: sid } : {}) }, chars, uid);
   if (brief === KIDS_WHY.closed || brief === KIDS_WHY.words) return json({ error: brief });
   const m = /series_id ([0-9a-f-]{36})/.exec(brief); if (!m) return json({ error: "Tap Write my series again so your choices are saved first." }); sid = m[1];
-  const r = await runStoryWriter(uid, sid, 0, a.key, chars, pay, brief, null);
+  const r = await runStoryWriter(uid, sid, 0, a.key, chars, pay, brief, null, retry);
   return r.ok ? json({ ok: true, series_id: sid, left, ...(r.reviewed === false ? { first_draft: true } : {}) })
-    : json({ error: r.error, why: r.why, left });
+    : json({ ...r, left });
 }
 
-type BoardResult = { ok?: boolean; error?: string; why?: string; have?: number; reviewed?: boolean };
+type BoardResult = { ok?: boolean; error?: string; why?: string; have?: number; reviewed?: boolean; retry_token?: string };
 type Pay = { uid: string; s: NonNullable<Awaited<ReturnType<typeof creditSettings>>> } | null;
 type Continuation = { signature: string; expires: string } | null;
 type WriterFinish = { series: string; episode: number; count: number; token: string; charge: number | null; kie: number | null };
@@ -1553,23 +1561,40 @@ async function finishWriter(uid: string, writer: WriterFinish, data: unknown): P
   return !error && ok === true;
 }
 
-async function runStoryWriter(uid: string, sid: string, episode: number, key: unknown, chars: Char[], pay: Pay, brief: string, continuation: Continuation): Promise<BoardResult> {
-  const kind = episode === 0 ? "series" : "board", token = crypto.randomUUID();
+async function prepareStoryWriter(uid: string, sid: string, episode: number, pay: Pay, continuation: Continuation, retry: string | null): Promise<PreparedWriter> {
+  const token = crypto.randomUUID();
   const { data: show, error: readError } = await db.from("story_series").select("choices,film_tool").eq("id", sid).eq("user_id", uid).maybeSingle();
   if (readError || !show) return { error: "Couldn't find your story. Nothing was submitted." };
   const ch = (show.choices || {}) as Row, count = episode === 0 ? episodeCount(ch) : sceneCount(ch);
   const kids = isKidsShow(ch), docu = !kids && isDocu(ch);
   const spec = TOOLS.find((t) => t.name === (episode === 0 ? "save_series" : "save_storyboard"))!;
   const tool = { name: spec.name, description: spec.description, parameters: kids && episode === 0 ? kidsForm(spec.inputSchema) : docu && episode === 0 ? docuForm(spec.inputSchema) : spec.inputSchema };
-  const { data: claim, error: claimError } = await db.rpc("story_writer_claim", { p_user: uid, p_series: sid, p_episode: episode,
-    p_token: token, p_pay: !!pay, p_hold: WRITE_HOLD, p_pass: continuation?.signature ?? null, p_exp: continuation?.expires ?? null });
+  const args = { p_user: uid, p_series: sid, p_episode: episode, p_token: token, p_pay: !!pay, p_hold: WRITE_HOLD };
+  const { data: claim, error: claimError } = retry
+    ? await db.rpc("story_writer_confirm_retry", { ...args, p_retry_token: retry })
+    : await db.rpc("story_writer_claim", { ...args, p_pass: continuation?.signature ?? null, p_exp: continuation?.expires ?? null });
   if (claimError || !claim) return { error: "The writer is temporarily unavailable. Nothing was submitted." };
   if (claim.status === "saved") return episode === 0 ? { ok: true } : { error: "This episode already has a storyboard. Nothing was charged.", have: 1 };
   if (claim.status === "nocredits") return { error: "nocredits", why: "nocredits" };
   if (claim.status === "busy") return { error: "Your writer is already working on this. Nothing new was submitted." };
-  if (claim.status === "uncertain") return { error: "The last request may have been charged by kie.ai. No new request was sent. Check your kie.ai log and contact support before trying again." };
+  if (claim.status === "uncertain") return uncertainWriter(String(claim.retry_token || ""));
+  if (claim.status === "retry_invalid") return { error: "This retry is no longer available. Nothing new was submitted. Check your story and tap again if needed." };
   if (claim.status === "payment_mismatch") return { error: "Your completed draft is waiting to be saved. Select the same payment method as before; it will not be written again." };
   if (claim.status !== "write" && claim.status !== "ready") return { error: "This writing request is no longer valid. Nothing new was submitted." };
+  return { job: { token, show, count, kids, docu, spec, tool, claim } };
+}
+type WriterJob = { token: string; show: { film_tool?: string | null }; count: number; kids: boolean; docu: boolean; spec: typeof TOOLS[number]; tool: Tool; claim: Row };
+type PreparedWriter = BoardResult | { job: WriterJob };
+function uncertainWriter(token: string): BoardResult {
+  return { error: "Your kie.ai account may already have been charged for the last try. Trying again may charge you again. No retry was sent.", ...(UUID.test(token) ? { retry_token: token } : {}) };
+}
+async function runStoryWriter(uid: string, sid: string, episode: number, key: unknown, chars: Char[], pay: Pay, _brief: string, continuation: Continuation, retry: string | null = null): Promise<BoardResult> {
+  const prepared = await prepareStoryWriter(uid, sid, episode, pay, continuation, retry);
+  return "job" in prepared ? executeStoryWriter(uid, sid, episode, key, chars, pay, prepared.job) : prepared;
+}
+async function executeStoryWriter(uid: string, sid: string, episode: number, key: unknown, chars: Char[], pay: Pay, job: WriterJob): Promise<BoardResult> {
+  const { token, show, count, kids, docu, spec, tool, claim } = job;
+  const kind = episode === 0 ? "series" : "board";
   let uncertain = true, saved = false, staged = claim.status === "ready";
   try {
     let r: Wrote;
@@ -1577,7 +1602,7 @@ async function runStoryWriter(uid: string, sid: string, episode: number, key: un
       r = claim.result as Wrote;
     } else {
       // Rebuild the brief after the claim. A story edited during generation cannot be overwritten at finish.
-      brief = episode === 0 ? await callTool("my_story_brief", { series_id: sid, write: true }, chars, uid)
+      const brief = episode === 0 ? await callTool("my_story_brief", { series_id: sid, write: true }, chars, uid)
         : await callTool("plan_episode", { series: sid, episode }, chars, uid);
       if (!brief.startsWith(episode === 0 ? "Her Story Room choices" : "Storyboard for")) {
         uncertain = false; return { error: "Your story changed. Nothing was submitted." };
@@ -1587,6 +1612,7 @@ async function runStoryWriter(uid: string, sid: string, episode: number, key: un
         tool, ms: 135000 });
       if (!r.ok || !r.args) {
         uncertain = r.ok || (!r.ok && (r.why === "down" || r.why === "slow"));
+        if (!pay && uncertain) return uncertainWriter(token);
         return { error: (r.ok ? "The writer didn't return a complete draft." : r.why === "down" ? "The writer didn't finish this time. Wait a minute, then tap again." : WHY[r.why]) +
           (!pay ? " Your kie.ai account may have charged for the attempted writing; check its log." + (uncertain ? " Contact support before retrying." : "") : ""), why: r.ok ? "down" : r.why };
       }
@@ -1596,6 +1622,7 @@ async function runStoryWriter(uid: string, sid: string, episode: number, key: un
         const { data, error } = await db.rpc("story_writer_stage", { p_user: uid, p_series: sid, p_episode: episode, p_token: token, p_result: { ...r, text: "" } });
         staged = !error && data === true;
       }
+      if (!staged && !pay) return uncertainWriter(token);
       if (!staged) return { error: "The writer answered, but the connection failed before the draft could be kept. No new write was started. " +
         (pay ? "Your held credits will be returned." : "Check your kie.ai log and contact support before retrying.") };
     }
@@ -1628,6 +1655,7 @@ async function runStoryWriter(uid: string, sid: string, episode: number, key: un
     return { ok: true, reviewed: r.reviewed };
   } catch (e) {
     console.log("writer stopped", String(e));
+    if (!staged && !pay) return uncertainWriter(token);
     return { error: staged ? "Your draft is kept. Tap again to save it without a new writing request." : "Writing stopped unexpectedly. No new request was started; contact support if you used your own key." };
   } finally {
     if (!saved) {
@@ -1637,15 +1665,20 @@ async function runStoryWriter(uid: string, sid: string, episode: number, key: un
   }
 }
 // One episode: look before spending, then claim the database job before calling the writer.
-async function boardOne(uid: string, sid: string, epn: number, key: unknown, chars: Char[], pay: Pay = null, continuation: Continuation = null): Promise<BoardResult> {
+async function prepareBoard(uid: string, sid: string, epn: number, chars: Char[], pay: Pay, continuation: Continuation, retry: string | null): Promise<PreparedWriter> {
   const there = await boardOf(uid, sid, epn);
   if (!there) return { error: "We couldn't check what's already saved for this episode, so we didn't start anything. Tap again in a minute." };
   if (there.busy && !there.scenes) return { error: "A scene is still being made. Nothing was submitted." };
-  if (there.scenes) return runStoryWriter(uid, sid, epn, key, chars, pay, "", continuation);
-  const brief = await callTool("plan_episode", { series: sid, episode: epn }, chars, uid);
-  if (brief === KIDS_WHY.closed) return { error: brief };
-  if (!brief.startsWith("Storyboard for")) return { error: brief.split(".")[0] + "." };
-  return runStoryWriter(uid, sid, epn, key, chars, pay, brief, continuation);
+  if (!there.scenes) {
+    const brief = await callTool("plan_episode", { series: sid, episode: epn }, chars, uid);
+    if (brief === KIDS_WHY.closed) return { error: brief };
+    if (!brief.startsWith("Storyboard for")) return { error: brief.split(".")[0] + "." };
+  }
+  return prepareStoryWriter(uid, sid, epn, pay, continuation, retry);
+}
+async function boardOne(uid: string, sid: string, epn: number, key: unknown, chars: Char[], pay: Pay = null, continuation: Continuation = null, retry: string | null = null): Promise<BoardResult> {
+  const prepared = await prepareBoard(uid, sid, epn, chars, pay, continuation, retry);
+  return "job" in prepared ? executeStoryWriter(uid, sid, epn, key, chars, pay, prepared.job) : prepared;
 }
 
 Deno.serve(async (req) => {
