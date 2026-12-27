@@ -81,6 +81,15 @@ function mount(o){
    if((!v.provider||v.provider==="google")&&v.model!=="gemini-3.8-flash-tts"){
      h.append(n("p","tiny","Google has a new voice engine. Keep the same voice and listen to a new sample before approving it."));
      if(!o.getVoiceKey(v)&&o.setVoiceKey&&root.DCVoiceUI?.keySetup){h.append(root.DCVoiceUI.keySetup(v,o.setVoiceKey,draw));return;}
+     // Test-only metadata check: no speech request, no model change, no API key logged.
+     h.append(button("Check Google voice connection (no recording)",async()=>{
+       const key=o.getVoiceKey(v);if(!key)throw Error("Connect your Google voice key first.");
+       const res=await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-tts",{method:"GET",headers:{"x-goog-api-key":key},signal:AbortSignal.timeout(15000)});
+       if(!res.ok)throw Error("Google model access check returned HTTP "+res.status+". No recording was requested.");
+       const j=await res.json();
+       if(j.name!=="models/gemini-3.8-flash-tts")throw Error("Google did not confirm the exact voice model. No recording was requested.");
+       note="Google confirmed the voice model is available to this key. This does not confirm generation quota. No recording was requested.";
+     }));
      if(audition&&JSON.stringify(audition.prior)===JSON.stringify(v)){
        const a=n("audio");a.controls=true;a.src="data:audio/wav;base64,"+audition.bytes;a.style.maxWidth="100%";h.append(a,button("I listened — keep this updated voice",async()=>{
          if(!root.confirm("Save the updated Google model for this same voice? Your existing voice identity and style stay saved."))return;
@@ -90,7 +99,11 @@ function mount(o){
        const k=o.getVoiceKey(v);if(!k)throw Error("Connect your Google voice key. Your saved voice remains unchanged.");
        if(!root.confirm("Make a short voice sample using the updated Google model? Your Google account may charge; no Dream Cast credits are used."))return;
        const next={...v,model:"gemini-3.8-flash-tts"};
-       const bytes=await root.DCVoiceAudio.synthesize(next,String(v.line||"Hi, I’m ready to share something helpful with you today.").slice(0,150),k);
+       const bytes=await root.DCVoiceAudio.synthesize(next,String(v.line||"Hi, I’m ready to share something helpful with you today.").slice(0,150),k,async(url,options)=>{
+         const res=await fetch(url,options);
+         if(!res.ok)throw Error("Google voice request returned HTTP "+res.status+". Your provider may have charged; no automatic retry.");
+         return res;
+       });
        audition={prior:JSON.parse(JSON.stringify(v)),bytes};
      }));
      return;
