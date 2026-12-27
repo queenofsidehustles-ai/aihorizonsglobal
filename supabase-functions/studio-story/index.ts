@@ -624,6 +624,22 @@ Reply with ONLY this JSON: {"people":[{"name":"","picture":"","sheet":"","match"
     const prompt = sound
       ? `${kids ? `${KID_FILM} ` : ""}${fixes ? `${fixes} ` : ""}Vertical 9:16 video starting from this exact picture. ${what}${speaks ? (isNarrator(sc.who) ? ` An off-screen narrator says, as a calm voice-over: "${clip(sc.line, 300).replace(/"/g, "'")}" No one on screen speaks or moves their lips.` : ` ${clip(sc.who, 60)} says: "${clip(sc.line, 300).replace(/"/g, "'")}" ${vw ? `Voice: ${vw}` : `in a ${kids ? "cheerful cartoon" : "natural"} voice.`} Lips in sync. Only ${clip(sc.who, 60)} speaks; everyone else keeps their lips still.`) : " No one speaks."} ${ending} ${keep} Natural room sound, no music.`
       : `${kids ? `${KID_FILM} ` : ""}${fixes ? `${fixes} ` : ""}${what} ${fixes.includes("tripod") ? "" : "Slow gentle camera movement. "}${ending} ${keep} No one talks.`.slice(0, 640);
+    // CAST SHEETS IN THE CLIP (microdrama test, Dec 27 2026): one clip of several shots, filmed from the scene picture AND the face close-up
+    // and sheet of everyone in it, the way Tap & Go does for one person. Off unless the page asks. The film directions carry the spoken lines.
+    if (a.cast_refs === true && engine === "sound" && !kids) {
+      const all = Array.isArray(sr?.cast_list) ? sr!.cast_list as CastMember[] : [], people = peopleIn(all, String(sc.film_prompt || "")).slice(0, 4);
+      const { data: saved } = await db.from("characters").select("name,sheet_path,face_path").eq("user_id", uid);
+      const pics = [u], words = ["Image 1 is the opening shot: start on it exactly (same room, light, outfits and seats). It sets the room, the clothes and where everyone sits."];
+      for (const c of people) {
+        const m = (saved || []).find((x) => x.name.toLowerCase() === c.name.toLowerCase()), mine: number[] = [];
+        for (const [b, p] of [["scene-pictures", m?.face_path], ["character-sheets", m?.sheet_path]]) { const x = p ? await signed(b as string, p) : null; if (x && pics.length < 9) { pics.push(x); mine.push(pics.length); } }
+        if (!mine.length) return out({ error: `Make ${c.name}'s character sheet first.` });
+        words.push(`Image${mine.length > 1 ? "s" : ""} ${mine.join(" and ")}: ${c.name}, ONE person. Copy ${c.name}'s face, skin tone, hair, age and build exactly in every shot. Ignore the clothes and background there.`);
+      }
+      const full = `${words.join(" ")} These are ${people.length} different people: never blend, swap or repeat them.\n\n${clip(sc.film_prompt, 3400)}\n\nOnly the person named as speaking moves their lips; everyone else keeps their mouth closed. ${keep.replace("exactly as in the picture", "the same from the first frame to the last")} Natural room sound, no music.`;
+      console.log("film cast", epn, n, people.length, "people", pics.length, "pictures", secs, "sec");
+      return out(await launch(key, uid, "film", spot, { series_id: sid, episode: epn, scene: n, engine }, { model: MOVE_LITE, input: { prompt: full, reference_image_urls: pics, aspect_ratio: "9:16", resolution: "720p", duration: secs, generate_audio: true } }, a.job_id, PAY));
+    }
     const input = engine === "veo"
       ? { prompt, image_urls: last ? [u, last] : [u], aspect_ratio: "9:16", generation_type: "FIRST_AND_LAST_FRAMES_2_VIDEO", enable_translation: false }
       : { prompt, first_frame_url: u, ...(last ? { last_frame_url: last } : {}), aspect_ratio: "9:16", resolution: "720p", duration: secs, generate_audio: sound };
