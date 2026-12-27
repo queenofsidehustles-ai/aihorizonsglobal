@@ -686,7 +686,9 @@ Series: ${sr.logline}${!kids && !isDocu(sr.choices) && !narrated(sr) && sr.story
 Setting: ${clip(sr.choices?.place, 60) || "as in the story"}. Feel: ${listOf(sr.choices?.feel) || "as in the story"}.
 Cast:\n${sr.cast_list.map((c) => { const saved = chars.find((x) => x.name.toLowerCase() === c.name.toLowerCase()); const look = saved ? saved.lock : c.look; const vw = voiceWords(saved); return `- ${c.name} (${c.role}): ${c.about}${look ? ` Look${saved ? " (she designed this one, use it exactly)" : ""}: ${look}` : ""}${vw ? ` Voice: ${vw}` : ""}`; }).join("\n")}
 ${prev ? `Last episode ended: ${prev.cliffhanger}\n` : ""}This episode: ${ep.hook}
-It must end on: ${ep.cliffhanger}${kids ? `
+It must end on: ${ep.cliffhanger}${!kids && !isDocu(sr.choices) && !narrated(sr) && sr.episodes.some((e) => e.n > n) ? `
+KEEP FOR LATER. These belong to later episodes, and the season story above gives them away. Nobody says, shows or explains them in this episode unless this episode's own lines above already do. If somebody asks, the other person dodges, lies or goes quiet, and that makes us want the next one:
+${sr.episodes.filter((e) => e.n > n).slice(0, 3).map((e) => `- Episode ${e.n}: ${e.hook} ${e.cliffhanger}`).join("\n")}` : ""}${kids ? `
 THIS IS A CARTOON SHOW FOR YOUNG CHILDREN: gentle, kind, funny, simple words. No violence, scary moments, romance or bathroom scenes. Children are always cartoons, fully dressed in their everyday outfits. Say "cartoon girl" or "cartoon boy" in every picture_prompt and film_prompt that shows a child.` : ""}${!kids && isDocu(sr.choices) ? `\n${DOCU_BOARD}${sr.idea ? `\nHER FACTS (the only material you may use): """${clip(sr.idea, DOCU_FACTS_MAX)}"""` : "\nShe pasted no facts: use only well-documented, widely accepted history."}` : ""}
 
 ${narrated(sr) && !isDocu(sr.choices) ? `NARRATED STORY: ${sr.cast_list[0]?.name || "the lead"} tells this episode in her own voice. In most scenes "who" is ${sr.cast_list[0]?.name || "the lead"}; another character speaks only when it really matters.\n` : ""}${!kids && !isDocu(sr.choices) && !narrated(sr) ? `${isFunny(sr.choices) ? COMEDY_BEATS : EPISODE_CRAFT}\n${WORLD_AND_WHO}\n${STRANGER_READ}\n${n === Math.max(...sr.episodes.map((e) => e.n)) ? "THIS IS THE SEASON FINALE.\n" : ""}\n` : ""}WRITE THE STORYBOARD NOW: exactly ${count} scenes, numbered. Each scene is one ${panels(sr) ? "picture panel shown while its line is spoken" : "8-second vertical clip"}. For each scene give:
@@ -1465,7 +1467,7 @@ async function boardOne(uid: string, sid: string, epn: number, key: unknown, cha
 }
 
 // ONE-TIME WRITER TEST (test project only). One made-up diner story, two writes, 10 credits held for each, never repeated. No pictures, no filming.
-const T_UID = "c42c2833-56f4-47b0-ad03-44282fbc266d", T_ID = "45c76923-a6f8-4822-abd5-ec6ca722a7da", T_JOBS: Record<string,string> = { series: "4f687299-f31c-4c13-b227-4eef0a4f5d2a", board: "5d7cd7a7-5e26-4f0a-9904-361c44820678" }, T_HASH = "9c5321987dda71a44fc6e29bdf32c4e1cbe639bdc5ebd779430b2edb740d5cd9";
+const T_UID = "c42c2833-56f4-47b0-ad03-44282fbc266d", T_ID = "45c76923-a6f8-4822-abd5-ec6ca722a7da", T_JOBS: Record<string,string> = { series: "4f687299-f31c-4c13-b227-4eef0a4f5d2a", board: "63c9bf5d-4b20-457d-9829-4c12fd037e4d" }, T_HASH = "9c5321987dda71a44fc6e29bdf32c4e1cbe639bdc5ebd779430b2edb740d5cd9";
 const T_CHOICES = { genre: ["Family soap"], feel: ["Suspenseful"], place: "A family diner in the United States", who: "General audience", watch: "TikTok", len: "Under 1 minute", eps: "3", mains: "3", support: "No", kind: "Drama: people talk to each other", look: "Realistic", cast: "Create new characters" };
 const T_IDEA = "A woman who built a family diner finds her husband has secretly arranged to sell it. Their adult daughter is involved, but she does not know the real plan. Make a suspenseful three-episode family drama.";
 async function tRun(stage: string) {
@@ -1478,18 +1480,19 @@ async function tRun(stage: string) {
   const spec = TOOLS.find((t) => t.name === (isS ? "save_series" : "save_storyboard"))!;
   const r = await writeTwice(key, isS ? "series" : "board", brief, { name: spec.name, description: spec.description, parameters: spec.inputSchema });
   if (!r.ok) { await creditRelease(db, job, "writer didn't finish"); return mark({ stage, error: "writer: " + r.why }); }
-  const saved = await callTool(spec.name, { ...r.args, series_id: T_ID, ...(isS ? {} : { episode: 1 }) }, [], T_UID);
+  const saved = await callTool(spec.name, { ...r.args, series_id: T_ID, ...(isS ? {} : { episode: 1, replace: true }) }, [], T_UID);
   if (!saved.startsWith("Saved")) { await creditRelease(db, job, "couldn't save"); return mark({ stage, error: "save: " + saved.slice(0, 200) }); }
   await creditSettle(db, cs, job, "picture", r.credits ?? null, r.credits == null ? 2 : null);
-  return mark({ stage, done: true, model: r.model, kie: r.credits, problems: r.args?.problems ?? null });
+  return mark({ stage, done: true, round: 3, model: r.model, kie: r.credits, problems: r.args?.problems ?? null });
 }
 Deno.serve(async (req) => {
   if (Deno.env.get("SUPABASE_URL") !== "https://bmxlqgnutzwjaphqxrak.supabase.co") return json({ error: "test project only" }, 403);
   const t = req.headers.get("x-test-token") || "", d = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)))].map((b) => b.toString(16).padStart(2, "0")).join("");
   if (d !== T_HASH) return json({ error: "no" }, 403);
   const { stage } = await req.json().catch(() => ({})); if (!T_JOBS[stage]) return json({ error: "stage" }, 400);
-  if (stage === "series") { const { error } = await db.from("story_series").insert({ id: T_ID, user_id: T_UID, status: "brief", choices: { ...T_CHOICES, writer_test: { stage: "series", running: true } }, idea: T_IDEA, film_tool: "Veo" }); if (error) return json({ error: "already started" }, 409); }
-  else { const { data } = await db.from("story_series").update({ choices: { ...T_CHOICES, writer_test: { stage: "board", running: true } } }).eq("id", T_ID).eq("status", "written").eq("choices->writer_test->>stage", "series").eq("choices->writer_test->>done", "true").select("id").maybeSingle(); if (!data) return json({ error: "not ready or already started" }, 409); }
+  if (stage === "series") return json({ error: "done" }, 409);
+  if (stage === "never") { const { error } = await db.from("story_series").insert({ id: T_ID, user_id: T_UID, status: "brief", choices: { ...T_CHOICES, writer_test: { stage: "series", running: true } }, idea: T_IDEA, film_tool: "Veo" }); if (error) return json({ error: "already started" }, 409); }
+  else { const { data } = await db.from("story_series").update({ choices: { ...T_CHOICES, writer_test: { stage: "board", running: true, round: 3 } } }).eq("id", T_ID).eq("status", "written").eq("choices->writer_test->>stage", "board").eq("choices->writer_test->>done", "true").is("choices->writer_test->>round", null).select("id").maybeSingle(); if (!data) return json({ error: "not ready or already started" }, 409); }
   // deno-lint-ignore no-explicit-any
   (globalThis as any).EdgeRuntime.waitUntil(tRun(stage)); return json({ started: stage });
 });
