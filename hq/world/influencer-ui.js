@@ -17,6 +17,16 @@ const speaking={
  "world-effortlessly-expensive":["closet","Explain one styling principle."]
 };
 const labels={bedroom:"Bedroom",closet:"Closet",kitchen:"Kitchen",bathroom:"Bathroom",living_room:"Living room",podcast_room:"Podcast room",car:"Parked car",backyard:"Backyard",pool:"Poolside",exterior:"House exterior"};
+const AUDITION_LINE="Hi, I’m Ann. Today I’m sharing a simple tip for keeping your AI character consistent in every video.";
+// Only allow approval of an audible-length audition. The member must still verify the actual spoken words and sound.
+function checkAudition(bytes){
+ const raw=Uint8Array.from(atob(bytes),c=>c.charCodeAt(0));
+ if(raw.length<144044||raw.length>1440044)throw Error("Google returned an incomplete or unusually long voice sample. No automatic retry.");
+ const d=new DataView(raw.buffer,raw.byteOffset,raw.byteLength),n=(raw.length-44)/2;let signal=0,sum=0;
+ for(let i=44;i+1<raw.length;i+=2){const v=d.getInt16(i,true);if(Math.abs(v)>128)signal++;sum+=v*v;}
+ if(signal<n*.01||Math.sqrt(sum/n)<64)throw Error("Google returned a silent or very quiet voice sample. No automatic retry.");
+ return n/24000;
+}
 const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
 const n=(tag,cls,t)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(t!=null)e.textContent=t;return e;};
 async function status(client,character){const r=await client.functions.invoke("studio-influencer",{body:{action:"status",character_id:character.id,only_active:true}});if(r.error||r.data?.error)throw Error("Talking preview unavailable");return r.data?.enabled===true?r.data:null;}
@@ -80,6 +90,7 @@ function mount(o){
    h.append(n("p",null,v.name||v.voice),button("Change saved voice",async()=>o.chooseVoice(()=>{audition=null;draw();})));
    if((!v.provider||v.provider==="google")&&v.model!=="gemini-3.8-flash-tts"){
      h.append(n("p","tiny","Google has a new voice engine. Keep the same voice and listen to a new sample before approving it."));
+     h.append(n("p","tiny","Listen for these exact words: "+AUDITION_LINE));
      if(!o.getVoiceKey(v)&&o.setVoiceKey&&root.DCVoiceUI?.keySetup){h.append(root.DCVoiceUI.keySetup(v,o.setVoiceKey,draw));return;}
      // Test-only metadata check: no speech request, no model change, no API key logged.
      h.append(button("Check Google voice connection (no recording)",async()=>{
@@ -99,11 +110,12 @@ function mount(o){
        const k=o.getVoiceKey(v);if(!k)throw Error("Connect your Google voice key. Your saved voice remains unchanged.");
        if(!root.confirm("Make a short voice sample using the updated Google model? Your Google account may charge; no Dream Cast credits are used."))return;
        const next={...v,model:"gemini-3.8-flash-tts"};
-       const bytes=await root.DCVoiceAudio.synthesize(next,String(v.line||"Hi, I’m ready to share something helpful with you today.").slice(0,150),k,async(url,options)=>{
+       const bytes=await root.DCVoiceAudio.synthesize(next,AUDITION_LINE,k,async(url,options)=>{
          const res=await fetch(url,options);
          if(!res.ok)throw Error("Google voice request returned HTTP "+res.status+". Your provider may have charged; no automatic retry.");
          return res;
        });
+       checkAudition(bytes);
        audition={prior:JSON.parse(JSON.stringify(v)),bytes};
      }));
      return;
@@ -160,5 +172,5 @@ function mount(o){
  }
  draw();if(!project)void act(rooms);
 }
-root.DCInfluencer={supports:id=>own(speaking,id),status,mount};
+root.DCInfluencer={supports:id=>own(speaking,id),status,mount,checkAudition};
 })(globalThis);
