@@ -47,7 +47,7 @@ async function prompts(call,r,episode=2){
   ok(x.board.includes("Start at the collision")&&x.board.includes("For five scenes")&&x.board.includes("final beat the strongest earned turn"),genre+" gets a complete escalating episode within the existing five scenes");
   ok(x.board.includes("not a separate call")&&x.series.includes("fill the existing fields only"),genre+" requires no extra paid writer step or data fields");
   ok(x.series.includes("immediate conflict, emotional pressure and an earned shock factor")&&x.board.includes("conflict, urgency and a believable shock"),genre+" requires a high-impact opening on both writing paths");
-  ok(x.series.includes("Every drama episode, including the season finale, must end on a cliffhanger")&&x.board.includes("End every drama episode on a cliffhanger, even a season finale"),genre+" requires a cliffhanger for every episode");
+  ok(x.series.includes("Every drama episode before the season finale must end on a cliffhanger")&&x.board.includes("Unless this is the season finale, end on a cliffhanger"),genre+" requires a cliffhanger before the finale");
   ok(x.board.includes("Cut at the moment of greatest tension before the new question is answered")&&x.series.includes("Do not resolve the new question in the same episode"),genre+" cuts at the reveal instead of explaining it away");
   ok(x.board.includes(r.story)&&x.board.includes(r.episodes[0].cliffhanger)&&x.board.includes(r.episodes[1].cliffhanger),genre+" preserves story and both episode ends");
   ok(x.board.includes("only one spoken line from one speaker")&&x.board.includes("14 words or fewer"),genre+" keeps the old one-line filming contract");
@@ -57,6 +57,18 @@ async function prompts(call,r,episode=2){
    ok(b.peek===x.peek,genre+" preview exact match");
    for(const line of ["- place:","- who:","- line:","- action:","- picture_prompt:","- film_prompt:"]) ok(x.board.split("\n").find(s=>s.startsWith(line))===b.board.split("\n").find(s=>s.startsWith(line)),genre+" unchanged "+line);
   }
+ }
+ for(const genre of ["Family soap","Comedy"]) for(const episode of [1,2]){
+  const x=await prompts(updated,row(genre),episode);
+  ok(x.series.includes("WHOSE WORLD IT IS")&&x.board.includes("WHOSE WORLD IT IS")&&x.series.includes("WHO IS WHO")&&x.board.includes("WHO IS WHO"),genre+" keeps her world and says who is who");
+  ok(x.board.includes("THIS IS THE SEASON FINALE.")===(episode===2),genre+" knows which episode is the finale");
+ }
+ {const x=await prompts(updated,row("Romance"));ok(x.series.includes("THE FINALE: HER ENDING WINS")&&x.board.includes("if that ending closes the story, let it close"),"her requested ending wins in both writing steps");}
+ for(const [genre,feel,funny] of [["Comedy",["Emotional"],true],["Romance",["Funny","Lighthearted"],true],["Family soap",["Funny","Dramatic"],false],["Thriller",["Suspenseful"],false]]){
+  const r=row(genre);r.choices.feel=feel;const x=await prompts(updated,r,1);
+  ok(x.series.includes("COMEDY CRAFT")===funny&&x.board.includes("HOW THE SCENES GET THE LAUGH")===funny,genre+"/"+feel+" comedy rules "+funny);
+  ok(x.series.includes("STORY CRAFT")===!funny&&x.board.includes("DIALOGUE AND STORY BEATS")===!funny,genre+"/"+feel+" drama rules "+!funny);
+  if(funny)ok(!/drama episode|shock factor|believable shock|lands the cliffhanger/.test(x.series+x.board),genre+" has no leftover drama rule");
  }
  for(const [genre,kind] of [["Kids show","Drama: characters talk"],["Documentary","Drama: characters talk"],["Family soap","Narrated: one voice tells it"]]){
   const r=row(genre,kind),x=await prompts(updated,r);
