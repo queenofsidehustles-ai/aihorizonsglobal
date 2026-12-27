@@ -1,0 +1,7 @@
+{
+  "name": "dream-cast-ann-pilot-preview",
+  "private": true,
+  "scripts": {
+    "postinstall": "node ann-pilot-build.cjs"
+  }
+}
