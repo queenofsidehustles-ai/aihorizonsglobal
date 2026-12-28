@@ -1,0 +1,53 @@
+--- a/hq/ready/ready.js
++++ b/hq/ready/ready.js
+@@ -50,7 +50,7 @@
+ async function open(arg){
+   const my=++seq, box=$r(); if(!box||!me) return; const account=me.id; openId=arg||null;
+   if(!chars.length) box.innerHTML='<p class="tiny">Getting your cast…</p>';
+-  const [{data},sm,lk]=await Promise.all([sb.from("characters").select("id,name,lock,status,sheet_path,face_path,updated_at").eq("user_id",me.id).order("created_at"), sb.from("drop_samples").select("look,kind,path").eq("collection",CAT).order("updated_at",{ascending:false}).then(r=>r.data||[],()=>[]),
++  const [{data},sm,lk]=await Promise.all([sb.from("characters").select("id,name,lock,status,sheet_path,face_path,updated_at,voice").eq("user_id",me.id).order("created_at"), sb.from("drop_samples").select("look,kind,path").eq("collection",CAT).order("updated_at",{ascending:false}).then(r=>r.data||[],()=>[]),
+     Object.keys(links).length?null:sb.from("drop_samples").select("look,kind,path").eq("collection","Tap & Go examples").then(r=>r.data||[],()=>[])]);
+   if(my!==seq||curPane!=="ready"||openId!==(arg||null)) return; (lk||[]).forEach(q=>{ const id=q.look.split(":")[1]; (links[id]=links[id]||{})[q.kind]=q.path; });
+   chars=noToons(data).filter(c=>!/^test\b/i.test(c.name||""));
+@@ -263,14 +263,14 @@
+         const preview=await window.DCInfluencer.status(sb,star);
+         if(!p.isConnected||me?.id!==owner||who?.id!==star.id)return;
+         if(preview){
+-          await (window.DCInfluencerVoiceLoad||=(Promise.all([window.DCVoiceAudio?.supportsGoogle38?Promise.resolve():readyAdd("world/voice-audio.js"),window.DCVoiceUI?.supportsLinked?Promise.resolve():readyAdd("world/voice-ui.js")]).catch(e=>{window.DCInfluencerVoiceLoad=null;throw e;})));
++          await (window.DCInfluencerVoiceLoad||=(Promise.all([window.DCVoiceAudio?.supportsGoogle38?Promise.resolve():readyAdd("world/voice-audio.js"),window.DCVoiceUI?.supportsRetry?Promise.resolve():readyAdd("world/voice-ui.js")]).catch(e=>{window.DCInfluencerVoiceLoad=null;throw e;})));
+           if(!p.isConnected||me?.id!==owner||who?.id!==star.id)return;
+-          if(!window.DCVoiceUI?.supportsLinked||!window.DCVoiceAudio?.supportsGoogle38)throw Error("Refresh to load the updated voice tools.");
++          if(!window.DCVoiceUI?.supportsRetry||!window.DCVoiceAudio?.supportsGoogle38)throw Error("Refresh to load the updated voice tools.");
+           head.replaceChildren(ht);ht.replaceChildren(el("h1",null,m.e+" "+m.t),el("p","muted","Talking video · up to 30 seconds · your saved voice"));
+           const host=el("div","rd-step");p.append(host);p.dataset.readyStage="influencer";
+           window.DCInfluencer.mount({host,owner,character:star,activity:m,client:sb,initial:preview,still:()=>p.isConnected&&me?.id===owner&&who?.id===star.id,
+             openWorld:()=>{backTo.set(location.hash,m.t);castGo(star.id);},chooseVoice:cb=>vcOpen(star,cb),
+-            getVoiceKey:v=>v.provider==="eleven"?elKeyGet():vcKeyGet(),getPayment:()=>walPays()?{payment:"credits"}:{payment:"key",key:kieKeyGet()},
++            getVoiceKey:v=>v.provider==="eleven"?elKeyGet():vcKeyGet(),setVoiceKey:(v,k)=>v.provider==="eleven"?elKeySet(k):vcKeySet(k),getPayment:()=>walPays()?{payment:"credits"}:{payment:"key",key:kieKeyGet()},
+             writeScript:async topic=>{const r=await ugcCall({podcast:true,topic,style:"tip",takes:1,star:star.name,man:!!isMan(star.lock||""),accent:star.voice?.accent||"",words:true});if(!r?.ok||!r.plan?.takes?.length)throw Error(r?.error||"The script writer couldn't finish.");const hook=r.plan.hooks?.[0]||"";return [hook,...r.plan.takes.map(t=>String(t.line||"").trim())].filter(Boolean).join(" ");}});
+           return;
+         }
+--- a/hq/index.html
++++ b/hq/index.html
+@@ -7842,8 +7842,8 @@
+ // The character she tapped last, on any page. Pictures, Tap & Go, Trends and My Products all start with her.
+ const starPick={ key:()=>"dc_star_"+(me&&me.id||""), get(){ try{ return localStorage.getItem(this.key())||""; }catch(e){ return ""; } }, set(c){ if(!c) return; try{ localStorage.setItem(this.key(), c.id); }catch(e){} }, of(L){ const id=this.get(); return id&&(L||[]).find(c=>c.id===id)||null; } };
+ async function loadScWho(){
+-  let { data, error } = await sb.from("characters").select("id,name,lock,sheet_path,face_path,engine,updated_at").order("created_at");
+-  if(error) ({ data, error } = await sb.from("characters").select("id,name,lock,sheet_path,face_path,updated_at").order("created_at"));
++  let { data, error } = await sb.from("characters").select("id,name,lock,sheet_path,face_path,engine,updated_at,voice").order("created_at");
++  if(error) ({ data, error } = await sb.from("characters").select("id,name,lock,sheet_path,face_path,updated_at,voice").order("created_at"));
+   if(error) ({ data } = await sb.from("characters").select("id,name,lock").order("created_at"));
+   scAll = data||[]; scChars = noToons(data); if(!scNone) scWho = starPick.of(scAll) || scWho && scAll.find(c=>c.id===scWho.id) || null;
+   if(!scWho && scChars.length && !scNone){ const ready=scChars.filter(c=>c.sheet_path).sort((a,b)=>String(b.updated_at||"").localeCompare(String(a.updated_at||""))); scWho = ready[0] || scChars[scChars.length-1]; }
+--- a/hq/podcast.js
++++ b/hq/podcast.js
+@@ -87,7 +87,7 @@
+     load.then(()=>{ if(me?.id!==owner||scWho?.id!==id||!voiceBox.isConnected) return;
+       window.DCVoiceUI?.mount({host:voiceBox,owner,character:star,client:sb,still:()=>me?.id===owner&&scWho?.id===id,
+         getPortrait:()=>pod.hero?.shoot_id||null,getScript:()=>said().join(" "),
+-        chooseVoice:()=>vcOpen(star,()=>sbDraw()),getVoiceKey:v=>v.provider==="eleven"?elKeyGet():vcKeyGet(),
++        chooseVoice:()=>vcOpen(star,()=>sbDraw()),getVoiceKey:v=>v.provider==="eleven"?elKeyGet():vcKeyGet(),setVoiceKey:(v,k)=>v.provider==="eleven"?elKeySet(k):vcKeySet(k),
+         getPayment:()=>walPays()?{payment:"credits"}:{payment:"key",key:kieKeyGet()}});
+     }).catch(()=>{}); };
+   // Native speech remains a separate existing route, never a fallback for My Voice.

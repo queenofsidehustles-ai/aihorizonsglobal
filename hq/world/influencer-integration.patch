@@ -1,0 +1,38 @@
+--- a/hq/ready/ready.js
++++ b/hq/ready/ready.js
+@@ -252,6 +252,35 @@
+   p.append(cast);
+   if(!who) { p.append(el("p","tiny","Make a character and a sheet first, then come back here.")); return; }
+   if(!fits(m)){ p.append(el("p",null,"This one is made for women. Pick another character, or another video.")); return; }
++  // Speaking activities use the existing My Voice state machine and an approved room.
++  // All 50 native activities and the legacy catalog remain unchanged outside the enabled pilot.
++  if(m.worldActivity&&!m.product&&who.sheet_path&&!isToon(who.lock||"")){
++    const star=who,owner=me?.id;
++    try{
++      if(!window.DCInfluencer)await (window.DCInfluencerLoad||=(readyAdd("world/influencer-ui.js").catch(e=>{window.DCInfluencerLoad=null;throw e;})));
++      if(!p.isConnected||me?.id!==owner||who?.id!==star.id)return;
++      if(window.DCInfluencer?.supports(m.id)){
++        const preview=await window.DCInfluencer.status(sb,star);
++        if(!p.isConnected||me?.id!==owner||who?.id!==star.id)return;
++        if(preview){
++          await (window.DCInfluencerVoiceLoad||=(Promise.all([window.DCVoiceAudio?.supportsGoogle38?Promise.resolve():readyAdd("world/voice-audio.js"),window.DCVoiceUI?.supportsLinked?Promise.resolve():readyAdd("world/voice-ui.js")]).catch(e=>{window.DCInfluencerVoiceLoad=null;throw e;})));
++          if(!p.isConnected||me?.id!==owner||who?.id!==star.id)return;
++          if(!window.DCVoiceUI?.supportsLinked||!window.DCVoiceAudio?.supportsGoogle38)throw Error("Refresh to load the updated voice tools.");
++          head.replaceChildren(ht);ht.replaceChildren(el("h1",null,m.e+" "+m.t),el("p","muted","Talking video · up to 30 seconds · your saved voice"));
++          const host=el("div","rd-step");p.append(host);p.dataset.readyStage="influencer";
++          window.DCInfluencer.mount({host,owner,character:star,activity:m,client:sb,initial:preview,still:()=>p.isConnected&&me?.id===owner&&who?.id===star.id,
++            openWorld:()=>{backTo.set(location.hash,m.t);castGo(star.id);},chooseVoice:cb=>vcOpen(star,cb),
++            getVoiceKey:v=>v.provider==="eleven"?elKeyGet():vcKeyGet(),getPayment:()=>walPays()?{payment:"credits"}:{payment:"key",key:kieKeyGet()},
++            writeScript:async topic=>{const r=await ugcCall({podcast:true,topic,style:"tip",takes:1,star:star.name,man:!!isMan(star.lock||""),accent:star.voice?.accent||"",words:true});if(!r?.ok||!r.plan?.takes?.length)throw Error(r?.error||"The script writer couldn't finish.");const hook=r.plan.hooks?.[0]||"";return [hook,...r.plan.takes.map(t=>String(t.line||"").trim())].filter(Boolean).join(" ");}});
++          return;
++        }
++      }
++    }catch(e){
++      if(!p.isConnected||me?.id!==owner||who?.id!==star.id)return;
++      // A failed load must not silently switch a talking project to native video-model speech.
++      p.append(el("p","tiny","The talking activity could not load. Refresh to try again."));return;
++    }
++  }
+   // Everything below belongs to this character and this video, even if she picks someone else while it works.
+   p.dataset.readyStage="loading"; const star=who, key=star.id+":"+m.id, slot=mixKey(m,star), previous=mixOf(m,star), x=tapped===m.id&&!busy[key]&&!ready[key]&&previous.filmed?tapMix(m,star):previous, mine="dc_last_"+me.id, save=()=>{ if(!ls.set(slot,keep(x))) toast("Your progress could not be saved on this device. Keep this tab open."); try{sessionStorage.removeItem(draftKey); if(x.looks.some(l=>l.file))sessionStorage.setItem(draftKey,JSON.stringify(x.looks.map(l=>l.file?{file:l.file,parts:l.parts}:null)));}catch(e){toast("Keep this tab open. This outfit is too large to restore after refresh.");} if(x.looks.some(l=>l.job)) ls.set(mine,{ c:star.id, n:star.name, m:m.id, t:m.t, at:Date.now() }); }; if(tapped===m.id) tapped=""; ls.set(slot,keep(x)); if(!x.filmed)ls.set("dc_ready_draft_"+me.id,{c:star.id,m:m.id});
+   const draftKey="dc_upload_"+slot;

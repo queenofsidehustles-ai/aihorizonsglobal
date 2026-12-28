@@ -1,0 +1,291 @@
+// Phase 5 preview. No automatic provider calls and no native-voice fallback.
+(function(root){
+"use strict";
+const speaking={
+ "world-today-s-lesson":["podcast_room","Share one practical tip or lesson, with a clear next step."],
+ "world-mic-check":["podcast_room","Open with a short introduction to your show or topic."],
+ "world-content-before-coffee":["kitchen","Share one small thing that makes creating content easier."],
+ "world-between-takes":["living_room","Share one behind-the-scenes tip about creating content."],
+ "world-the-question-box":["podcast_room","Answer one audience question with a specific example."],
+ "world-hello-new-year":["podcast_room","Share one goal and a practical step toward it."],
+ "world-filming-day":["living_room","Explain one preparation habit before recording."],
+ "world-fridge-confessions":["kitchen","Share a lighthearted personal reflection or useful reminder."],
+ "world-poolside-office":["pool","Give one tip for organizing your creative work."],
+ "world-sunday-sanctuary":["backyard","Share a calm reflection or encouraging idea."],
+ "world-slow-start":["bedroom","Give a helpful morning routine tip."],
+ "world-the-evening-wind-down":["bathroom","Share one gentle routine tip or reflection."],
+ "world-effortlessly-expensive":["closet","Explain one styling principle."]
+};
+// These examples are local, editable starting points. Selecting one never calls a writer.
+const topicIdeas={
+ "world-today-s-lesson":["How to keep an AI character consistent","Three steps to plan a short video","One beginner mistake to avoid"],
+ "world-mic-check":["Introduce your show and what viewers can learn","Explain why you create content","Introduce today's lesson"],
+ "world-content-before-coffee":["Plan three posts in five minutes","How to batch your content","One easy morning content habit"],
+ "world-between-takes":["How to reuse a favorite background","Check framing before you film","Keep your content organized"],
+ "world-the-question-box":["How do I keep the same AI character?","What makes a good short video?","How do I choose a content topic?"],
+ "world-hello-new-year":["Choose one achievable creative goal","Make a simple weekly content plan","Start a new creative habit"],
+ "world-filming-day":["Prepare a short script before filming","Choose a consistent recording setup","Check your picture before making a video"],
+ "world-fridge-confessions":["Why simple routines help creativity","Take a useful break between tasks","One small habit to stay organized"],
+ "world-poolside-office":["Organize a week's ideas in one place","How to make a reusable content plan","Keep your workspace simple"],
+ "world-sunday-sanctuary":["Reflect on what you learned this week","Make space for one creative goal","A gentle reminder to start small"],
+ "world-slow-start":["A simple morning planning habit","Choose your top creative priority","Start the day without rushing"],
+ "world-the-evening-wind-down":["Prepare tomorrow's top three tasks","Reflect on one creative win","An easy way to close your workday"],
+ "world-effortlessly-expensive":["How to build a polished outfit","Choose a cohesive color palette","Style one accessory three ways"]
+};
+const labels={bedroom:"Bedroom",closet:"Closet",kitchen:"Kitchen",bathroom:"Bathroom",living_room:"Living room",podcast_room:"Podcast room",car:"Parked car",backyard:"Backyard",pool:"Poolside",exterior:"House exterior"};
+const auditionLine=name=>"Hi, I’m "+name+". Today I’m sharing a simple tip for keeping your AI character consistent in every video.";
+// Only allow approval of an audible-length audition. The member must still verify the actual spoken words and sound.
+function checkAudition(bytes){
+ const raw=Uint8Array.from(atob(bytes),c=>c.charCodeAt(0));
+ if(raw.length<144044||raw.length>1440044)throw Error("Google returned an incomplete or unusually long voice sample. No automatic retry.");
+ const d=new DataView(raw.buffer,raw.byteOffset,raw.byteLength),n=(raw.length-44)/2;let signal=0,sum=0;
+ for(let i=44;i+1<raw.length;i+=2){const v=d.getInt16(i,true);if(Math.abs(v)>128)signal++;sum+=v*v;}
+ if(signal<n*.01||Math.sqrt(sum/n)<64)throw Error("Google returned a silent or very quiet voice sample. No automatic retry.");
+ return n/24000;
+}
+function cropRect(w,h,zoom,x,y){
+ const valid=(n,min,max)=>Number.isInteger(n)&&n>=min&&n<=max;
+ if(!valid(w,240,4096)||!valid(h,426,4096)||w*h>6000000||!valid(zoom,110,150)||!valid(x,0,100)||!valid(y,0,100))throw Error("This picture cannot be cropped safely.");
+ const units=Math.floor(Math.min(w/9,h/16)),n=Math.floor(units*100/zoom),cw=n*9,ch=n*16;
+ if(cw<450||ch<800)throw Error("This crop is too small to retain facial detail. Choose a wider framing or make a new picture.");
+ return {x:Math.round((w-cw)*x/100),y:Math.round((h-ch)*y/100),w:cw,h:ch,outW:units*9,outH:units*16};
+}
+const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
+const n=(tag,cls,t)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(t!=null)e.textContent=t;return e;};
+async function status(client,character){const r=await client.functions.invoke("studio-influencer",{body:{action:"status",character_id:character.id,only_active:true}});if(r.error||r.data?.error)throw Error("Talking activity unavailable");return r.data?.enabled===true?r.data:null;}
+function mount(o){
+ const spec=speaking[o.activity.id];if(!spec)return;
+ if(Object.prototype.hasOwnProperty.call(o.initial||{},"character_voice"))o.character.voice=o.initial.character_voice;
+ let project=o.initial?.project||null,offerChoice=!!o.initial?.project,slots=[],location="",script="",topic="",outfit="",scriptMessage="",writing=false,busy=false,note="",ready=false,thumbSeq=0,voiceHost=null,audition=null,recordConsentRunId=null,poll=null,pollId=null,pollUntil=0,cropMode=null;
+ const active=()=>o.host.isConnected&&o.still();
+ const button=(t,fn)=>{const b=n("button","btn ghost",t);b.type="button";b.disabled=busy;b.onclick=()=>act(fn);return b;};
+ async function call(action,extra={}){
+  if(!active())throw Error("Character changed. Reopen this activity.");
+  const q=await o.client.functions.invoke("studio-influencer",{body:{action,character_id:o.character.id,...(project?{project_id:project.id}:{}),...extra}});
+  if(q.error||q.data?.error)throw Error(q.data?.error||"Couldn't reach the activity. Check progress.");
+  if(!active())throw Error("Character changed. Reopen this activity.");
+  if(q.data?.enabled!==true)throw Error("This activity is unavailable.");
+  return q.data;
+ }
+ function update(q){project=q.project||null;if(cropMode&&cropMode.id!==project?.id)cropMode=null;note=q.note||"";if(Object.prototype.hasOwnProperty.call(q||{},"character_voice"))o.character.voice=q.character_voice;}
+ const pay=()=>o.getPayment();
+ function pollWorking(){
+  if(project?.state!=="working"){if(poll)clearTimeout(poll);poll=null;pollId=null;return;}
+  if(pollId!==project.id){pollId=project.id;pollUntil=Date.now()+300000;}
+  if(poll||busy||Date.now()>pollUntil||!active())return;
+  const id=project.id;poll=setTimeout(()=>{poll=null;if(active()&&!busy&&project?.id===id&&project.state==="working")void act(async()=>update(await call("check",pay())));},12000);poll?.unref?.();
+ }
+ async function act(fn){if(busy||!active())return;busy=true;note="";draw();try{await fn();}catch(e){note=String(e?.message||"Check progress before trying again.");if(fn===startNew)voiceHost=null;}finally{busy=false;draw();}}
+ async function rooms(){
+  const r=await o.client.rpc("dc_world_read",{p_character:o.character.id});
+  if(r.error)throw Error("Couldn't load saved locations.");
+  slots=(r.data?.slots||[]).filter(s=>s.active===true&&s.approved?.id&&s.approved?.path&&own(labels,s.slot));
+  if(!slots.some(s=>s.slot===location))location=slots.some(s=>s.slot===spec[0])?spec[0]:"";
+  ready=true;
+ }
+ const title=()=>project?.activity_label||o.activity.t;
+ const textarea=(text,max,ph,on)=>{const x=n("textarea");x.value=text;x.maxLength=max;x.rows=4;x.placeholder=ph;x.disabled=busy;x.style.width="100%";x.oninput=()=>on(x.value);return x;};
+ async function startNew(){
+  const old=project;if(!old)return;
+  const terminal=s=>["complete","failed","cancelled"].includes(s);
+  const voiceTerminal=s=>["done","failed","cancelled"].includes(s);
+  const safeVoice=s=>["draft","audio_ready","audio_approved","quoted"].includes(s);
+  // Re-read the exact linked run before closing. Never stop a recording/film in flight,
+  // never issue a quote or paid provider request, and never touch another character's job.
+  if(!terminal(old.state)){
+   if(old.state==="linked"&&old.voice_id){
+    const voiceCall=async(action,extra={})=>{
+     if(!active()||project?.id!==old.id||project?.voice_id!==old.voice_id)throw Error("The saved activity changed. Refresh and check progress.");
+     const q=await o.client.functions.invoke("studio-voice",{body:{action,character_id:o.character.id,run_id:old.voice_id,...extra}});
+     if(q.error||q.data?.error||q.data?.enabled!==true||q.data?.run?.id!==old.voice_id)throw Error("Couldn't check the saved recording. Resume it and check progress.");
+     if(!active()||project?.id!==old.id)throw Error("The saved activity changed. Refresh and check progress.");
+     return q.data.run;
+    };
+    let run=await voiceCall("view");
+    if(!voiceTerminal(run.state)&&!(safeVoice(run.state)&&run.can_cancel===true))throw Error("A recording or film may still be running. Resume this video and check progress before starting another.");
+    if(!root.confirm("Close the existing activity and start a new video? Its paid picture stays in your album. Any earlier recording is not deleted, but will not be carried into the new activity. If you want to use that recording, choose Resume instead. Starting the new form is free."))return;
+    if(!voiceTerminal(run.state)){run=await voiceCall("cancel",{accept:true});if(!voiceTerminal(run.state))throw Error("Resume the existing video and check progress before starting another.");}
+    update(await call("finish",{accept:true}));
+   }else if(["quoted","portrait_ready"].includes(old.state)&&old.can_cancel===true){
+    if(!root.confirm("Close the existing activity and start a new video? Any finished picture stays in your album. No new charge will be made."))return;
+    update(await call("cancel",{accept:true}));
+   }else throw Error("A picture may still be running. Resume this video and check progress before starting another.");
+   if(!terminal(project?.state))throw Error("The activity is still open. Resume it and check progress.");
+  }
+  project=null;voiceHost=null;cropMode=null;recordConsentRunId=null;location="";script="";topic="";outfit="";scriptMessage="";writing=false;ready=false;audition=null;
+  update(await call("status",{only_active:true}));offerChoice=!!project;
+  if(!project)await rooms();
+ }
+ function draw(){
+  if(!active())return;const h=o.host;pollWorking();
+  // A linked recording is rendered into its own stable host rather than remounting during unrelated updates.
+  if(voiceHost&&project?.voice_snapshot_ready&&["linked","complete"].includes(project.state)&&voiceHost.dataset.voiceId===project.voice_id&&voiceHost.isConnected)return;
+  h.replaceChildren();voiceHost=null;
+  h.append(n("h2",null,"🎙 "+title()+" · Talking video"));
+  if(project&&project.activity!==o.activity.id)h.append(n("p","tiny","Resume "+o.character.name+"’s existing activity first. Its saved choices will not change."));
+  if(busy&&!writing)h.append(n("p","tiny","Working…"));
+  if(note){const z=n("p","tiny",note);z.setAttribute("role","status");h.append(z);}
+  if(project&&offerChoice){
+   h.append(n("p",null,o.character.name+" has a saved "+title()+" video."),n("p","tiny","Resume to keep the existing picture and words, or start a new activity. The new activity will require its own approved picture and recording."));
+   h.append(button("Resume existing video",async()=>{offerChoice=false;}),button("Start new video",startNew));return;
+  }
+  if(!project){
+   h.append(n("h3",null,"Location"));
+   if(!ready){h.append(n("p","tiny","Loading "+o.character.name+"’s saved locations…"),button("Refresh locations",rooms));return;}
+   const sel=n("select");sel.setAttribute("aria-label","Choose saved location");sel.disabled=busy;const empty=n("option",null,"Choose a saved location");empty.value="";sel.append(empty);
+   for(const row of slots){const op=n("option",null,labels[row.slot]+(row.slot===spec[0]?" · suggested":""));op.value=row.slot;sel.append(op);}
+   sel.value=location;sel.onchange=()=>{location=sel.value;draw();};h.append(sel);
+   const selected=slots.find(s=>s.slot===location);
+   if(selected){const im=n("img");im.alt=o.character.name+"’s approved "+labels[location];im.style.cssText="max-width:180px;max-height:160px;object-fit:cover;border-radius:10px;display:block";h.append(im);const seq=++thumbSeq;o.client.storage.from("character-worlds").createSignedUrl(selected.approved.path,300).then(r=>{if(active()&&seq===thumbSeq&&im.isConnected&&r.data?.signedUrl)im.src=r.data.signedUrl;}).catch(()=>{});}
+   else h.append(n("p","tiny","Choose an approved location. No room will be invented or substituted."));
+   h.append(button("Open My World",async()=>o.openWorld()));
+   h.append(n("h3",null,"What will "+o.character.name+" say?"),n("p","tiny",spec[1]+" Aim for 35–55 words for a short video."));
+   const topicLabel=n("label",null,"Your topic or idea");
+   const t=n("textarea");t.maxLength=180;t.rows=2;t.value=topic;t.placeholder="Type or dictate an idea, or choose one below";t.setAttribute("aria-label","Topic");t.disabled=busy;t.style.width="100%";t.oninput=()=>{topic=t.value;};topicLabel.append(t);h.append(topicLabel);
+   h.append(n("p","tiny","Need an idea? Choose a topic, or enter your own."));
+   const ideas=n("div");ideas.style.cssText="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px";
+   for(const idea of topicIdeas[o.activity.id]||[]){const b=n("button","btn ghost",idea);b.type="button";b.disabled=busy;b.onclick=()=>{topic=idea;t.value=idea;t.focus?.();};ideas.append(b);}h.append(ideas);
+   const write=n("button","btn","Write My Script");write.type="button";write.disabled=busy;write.onclick=()=>{
+     if(busy||!active())return;
+     if(topic.trim().length<3){scriptMessage="Enter or choose a topic first.";draw();return;}
+     writing=true;scriptMessage="Writing your script…";return act(async()=>{
+       try{
+         const made=await o.writeScript(spec[1]+" Topic: "+topic.trim()),result=typeof made==="string"?made:made?.text;
+         if(!result||result.trim().length<3||result.length>1200)throw Error("The writer did not return a short script.");
+         if(!active())return;script=result.trim();scriptMessage="Your script is ready. Read it and edit anything you like."+(made?.bio===true?" It was written from "+o.character.name+"’s saved biography.":made?.bio===false?" "+o.character.name+" has no saved biography, so this is a general script.":"");
+       }catch(e){scriptMessage=String(e?.message||"The script writer could not finish.")+" Your topic and any existing script are kept. Try again later or paste a script."; }
+       finally{writing=false;}
+     });
+   };h.append(write);
+   const scriptStatus=n("p","tiny",scriptMessage);scriptStatus.setAttribute("role","status");scriptStatus.setAttribute("aria-live","polite");h.append(scriptStatus);
+   const scriptLabel=n("label",null,"Your script · review or edit");const scriptBox=textarea(script,1200,"Your AI-written script will appear here. You can also type or paste your own.",v=>{script=v;});scriptBox.setAttribute("aria-label","Your script");scriptLabel.append(scriptBox);h.append(scriptLabel);
+   const opts=n("details");opts.append(n("summary",null,"Outfit (optional)"));const w=n("input");w.type="text";w.maxLength=160;w.value=outfit;w.placeholder="e.g. cream blazer and gold earrings";w.disabled=busy;w.oninput=()=>{outfit=w.value;};opts.append(w);h.append(opts);
+   h.append(n("h3",null,"Voice"));
+   if(!Object.prototype.hasOwnProperty.call(o.character,"voice")){h.append(button("Check saved voice",async()=>update(await call("status",{only_active:true}))));return;}
+   if(!o.character.voice){h.append(button("Choose "+o.character.name+"’s voice",async()=>o.chooseVoice(draw)),n("p","tiny","Save a voice once and use it for future talking videos."));return;}
+   const v=o.character.voice;
+   h.append(n("p",null,v.name||v.voice),button("Change saved voice",async()=>o.chooseVoice(()=>{audition=null;draw();})));
+   if((!v.provider||v.provider==="google")&&v.model!=="gemini-3.8-flash-tts"){
+     const words=auditionLine(o.character.name);
+     h.append(n("p","tiny","Google has a new voice engine. Keep the same voice and listen to a new sample before approving it."));
+     h.append(n("p","tiny","Listen for these exact words: "+words));
+     if(!o.getVoiceKey(v)&&o.setVoiceKey&&root.DCVoiceUI?.keySetup){h.append(root.DCVoiceUI.keySetup(v,o.setVoiceKey,draw));return;}
+     // Test-only metadata check: no speech request, no model change, no API key logged.
+     h.append(button("Check Google voice connection (no recording)",async()=>{
+       const key=o.getVoiceKey(v);if(!key)throw Error("Connect your Google voice key first.");
+       const res=await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-tts",{method:"GET",headers:{"x-goog-api-key":key},signal:AbortSignal.timeout(15000)});
+       if(!res.ok)throw Error("Google model access check returned HTTP "+res.status+". No recording was requested.");
+       const j=await res.json();
+       if(j.name!=="models/gemini-3.8-flash-tts")throw Error("Google did not confirm the exact voice model. No recording was requested.");
+       note="Google confirmed the voice model is available to this key. This does not confirm generation quota. No recording was requested.";
+     }));
+     if(audition&&JSON.stringify(audition.prior)===JSON.stringify(v)){
+       const a=n("audio");a.controls=true;a.src="data:audio/wav;base64,"+audition.bytes;a.style.maxWidth="100%";h.append(a,button("I listened — keep this updated voice",async()=>{
+         if(!root.confirm("Save the updated Google model for this same voice? Your existing voice identity and style stay saved."))return;
+         const q=await call("update_voice",{old_voice:audition.prior,accept:true});o.character.voice=q.voice;audition=null;
+       }));
+     }else h.append(button("Hear the updated voice",async()=>{
+       const k=o.getVoiceKey(v);if(!k)throw Error("Connect your Google voice key. Your saved voice remains unchanged.");
+       if(!root.confirm("Make a short voice sample using the updated Google model? Your Google account may charge; no Dream Cast credits are used."))return;
+       const next={...v,model:"gemini-3.8-flash-tts"};
+       const bytes=await root.DCVoiceAudio.synthesize(next,words,k,async(url,options)=>{
+         const res=await fetch(url,options);
+         if(!res.ok)throw Error("Google voice request returned HTTP "+res.status+". Your provider may have charged; no automatic retry.");
+         return res;
+       });
+       checkAudition(bytes);
+       audition={prior:JSON.parse(JSON.stringify(v)),bytes};
+     }));
+     return;
+   }
+   h.append(button("Review picture price",async()=>{
+     const row=slots.find(s=>s.slot===location);if(!row)throw Error("Choose a saved location first.");
+     if(script.trim().length<3)throw Error("Review and write the script first.");
+     // No quote before showing exact member-authored words and selected room/voice.
+     update(await call("quote",{activity:o.activity.id,slot:row.slot,version:row.approved.id,script:script.trim(),outfit:outfit.trim(),voice:o.character.voice,...pay()}));
+   }));return;
+  }
+  const p=project;
+  h.append(button("Start new video",startNew));
+  h.append(n("p",null,o.character.name+" · "+(labels[p.scope_slot]||p.location_label)+" · "+(p.voice.name||p.voice.voice)),n("p","tiny","Your saved script:"));
+  const words=n("p",null,p.script);words.style.whiteSpace="pre-wrap";h.append(words);
+  if(p.picture_url){const im=n("img","mk-img");im.src=p.picture_url;im.alt="Generated talking portrait in your saved location";im.style.cssText="max-width:230px;display:block;border-radius:10px";h.append(im);
+   if(p.state==="portrait_ready"){const full=n("details");full.append(n("summary",null,"Review full-size picture"));const detail=n("img");detail.alt="Full-size talking picture for checking face quality";detail.src=p.picture_url;detail.loading="lazy";detail.style.cssText="display:block;max-width:100%;height:auto;border-radius:10px";full.append(detail);h.append(full);}
+  }
+  if(p.state==="quoted"){
+   const cash=p.payment==="credits";if(p.reframe_direction)h.append(n("p","tiny",(p.reframe_direction==="closer"?"Closer view":"Wider view")+" · Retake of the existing picture; the original is saved."));h.append(n("p",null,cash?"Talking picture · estimated "+p.estimate+" credits, maximum "+p.cap+" credits.":"Talking picture · estimated "+p.estimate+" kie.ai credits. Actual cost may vary."));
+   h.append(n("p","tiny","Voice recording and filming are separate paid steps. You will review and approve each one."),button(cash?"Make picture · reserve up to "+p.cap+" credits":"Make picture · about "+p.estimate+" kie.ai credits",async()=>{
+     const mode=pay();if(mode.payment!==p.payment)throw Error("Payment changed. Cancel this quote and review a new price.");
+     update(await call("start",{accept:true,quote_id:p.id,...mode}));
+   }));
+  }
+  if(["starting","uncertain","working"].includes(p.state)){
+   h.append(n("p","tiny",p.state==="working"?"Making or saving your talking picture. We check progress while this page is open.":"The picture request may already have started. Do not start it again."),button("Check picture progress",async()=>update(await call("check",pay()))));
+  }
+  if(p.state==="portrait_ready"){
+   const canRecord=!!o.getVoiceKey(p.voice);
+   h.append(n("p",null,"Check the character, room and facial sharpness before recording. Do not approve a distant or blurry face."));
+   if(canRecord)h.append(n("p","tiny","The next button approves this exact picture, saved voice and script and requests the recording. Your Google or ElevenLabs account may charge; no Dream Cast filming credits are used yet."));
+   if(!cropMode)h.append(button(canRecord?"Use picture · make voice recording":"Use this picture and voice",async()=>{
+     update(await call("link",{accept:true}));
+     if(canRecord&&project?.voice_snapshot_ready&&project.voice_state==="draft")recordConsentRunId=project.voice_id;
+   }));
+   if(cropMode&&cropMode.id===p.id){
+    const wrap=n("div","rd-step");wrap.append(n("h3",null,"Adjust the framing"),n("p","tiny","Preview the actual crop of this picture. It is free, keeps the same face and room, and leaves your original in the album."));
+    const preview=n("div");preview.style.cssText="position:relative;overflow:hidden;aspect-ratio:9/16;width:230px;max-width:100%;border-radius:10px;background:#eee";
+    const im=n("img");im.alt="Preview of the free closer framing";im.style.cssText="position:absolute;max-width:none;max-height:none;object-fit:fill";preview.append(im);wrap.append(preview);
+    const quality=n("p","tiny");quality.setAttribute("role","status");wrap.append(quality);
+    let valid=false;
+    const save=button("Save this framing · free",async()=>{
+      if(!valid)throw Error("Choose a valid framing first.");
+      const chosen={zoom:cropMode.zoom,x:cropMode.x,y:cropMode.y,accept:true};
+      update(await call("crop",chosen));cropMode=null;
+    });save.disabled=true;
+    const redraw=()=>{
+      try{
+       if(!im.naturalWidth||!im.naturalHeight)return;
+       const r=cropRect(im.naturalWidth,im.naturalHeight,cropMode.zoom,cropMode.x,cropMode.y);
+       im.style.width=(im.naturalWidth/r.w*100)+"%";im.style.height=(im.naturalHeight/r.h*100)+"%";im.style.left=(-r.x/r.w*100)+"%";im.style.top=(-r.y/r.h*100)+"%";
+       valid=true;quality.textContent="This is a small crop, not extra resolution. Check that the eyes and mouth are sharp. If the character is far away, use a new picture instead of enlarging it.";save.disabled=busy;
+      }catch(e){valid=false;quality.textContent=e.message;save.disabled=true;}
+    };
+    for(const [key,label,min,max] of [["zoom","Camera distance",110,150],["x","Move left / right",0,100],["y","Move up / down",0,100]]){
+      const row=n("label","tiny",label+" ");row.style.cssText="display:flex;align-items:center;gap:8px;margin:6px 0";const input=n("input");input.type="range";input.min=min;input.max=max;input.step=key==="zoom"?5:1;input.value=cropMode[key];input.disabled=busy;input.setAttribute("aria-label",label);input.oninput=()=>{cropMode[key]=Number(input.value);redraw();};row.append(input);wrap.append(row);
+    }
+    im.onload=redraw;im.onerror=()=>{quality.textContent="Couldn't load the picture. Refresh the project to retry.";save.disabled=true;};im.src=p.picture_url;wrap.append(save,button("Keep original",async()=>{cropMode=null;}));h.append(wrap);if(im.complete)redraw();
+   }else{
+    h.append(n("p","tiny","Need a small framing adjustment? A closer crop is free, but cannot fix a distant or blurry face. For a different composition, review a new picture price."));
+    if(p.picture_url)h.append(button("Bring camera closer · free",async()=>{cropMode={id:p.id,zoom:125,x:50,y:50};}));
+    h.append(button("Show more of the room",async()=>update(await call("reframe_quote",{direction:"wider",accept:true}))));
+   }
+  }
+  if(["linked","complete"].includes(p.state)&&p.voice_id){
+   if(!p.voice_snapshot_ready){
+    h.append(n("p","tiny","Your paid picture is safe. Recover the saved picture and recording without a new charge."),button("Recover saved files",async()=>update(await call("view"))));
+    if(p.voice_state==="draft")h.append(button("Stop this attempt · keep picture",async()=>{
+      if(!root.confirm("Stop this draft? Your paid picture remains saved. You can prepare a fresh recording without buying the picture again."))return;
+      const q=await o.client.functions.invoke("studio-voice",{body:{action:"cancel",character_id:o.character.id,run_id:p.voice_id,accept:true}});
+      if(q.error||q.data?.error||q.data?.run?.state!=="cancelled")throw Error("Check project progress before trying again.");
+      update(await call("view"));
+    }));return;
+   }
+   voiceHost=n("div","rd-step");voiceHost.dataset.voiceId=p.voice_id;h.append(voiceHost);
+   if(!root.DCVoiceUI?.supportsRetry){h.append(n("p","tiny","Refresh to load the updated voice tools."));return;}
+   const consent=recordConsentRunId===p.voice_id?recordConsentRunId:null;recordConsentRunId=null;
+   root.DCVoiceUI.mount({host:voiceHost,recordConsentRunId:consent,owner:o.owner,character:o.character,client:o.client,still:()=>active()&&project?.voice_id===p.voice_id,
+    lockedRunId:p.voice_id,getPortrait:()=>p.id,getScript:()=>p.script,chooseVoice:()=>o.chooseVoice(()=>{}),getVoiceKey:o.getVoiceKey,setVoiceKey:o.setVoiceKey,getPayment:o.getPayment,
+    onRetry:async data=>{const q=await call("retry_voice",data);voiceHost=null;update(q);draw();},
+    onTerminal:async()=>{const q=await call("finish",{accept:true});voiceHost=null;update(q);if(project?.state==="complete"){project=null;update(await call("status",{only_active:true}));await rooms();}draw();}});
+   return;
+  }
+  if(["failed","cancelled","complete"].includes(p.state)){
+   if(p.state==="failed")h.append(n("p","tiny","The picture failed. Any Dream Cast hold was returned; your own provider may already have charged."));
+   h.append(button("Start a new activity",async()=>{project=null;update(await call("status",{only_active:true}));await rooms();}));return;
+  }
+  h.append(button("Refresh project",async()=>update(await call("view"))));
+  if(p.can_cancel)h.append(button("Cancel this project",async()=>{if(root.confirm("Cancel this project? Any finished picture remains in your album. Your external account may already have been charged."))update(await call("cancel",{accept:true}));}));
+ }
+ draw();if(!project)void act(rooms);
+}
+root.DCInfluencer={supports:id=>own(speaking,id),status,mount,checkAudition,cropRect};
+})(globalThis);

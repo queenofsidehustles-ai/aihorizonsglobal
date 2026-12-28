@@ -81,10 +81,20 @@ function planDraw(box,{ star, ready, man, she, her }){
   hb.onclick=async()=>{ if(!ready){ toast("Pick your host (with a character sheet) at the top."); return; } hb.disabled=true; let jid=null; const id=star.id, g=await pic({ body:{ onjob:j=>{ jid=j; } }, say:x=>{ if(x) hb.textContent=x; else lab(); } }); hb.disabled=false; lab(); if(!g||!g.url||pod.star!==id) return; pod.hero={ url:g.url, shoot_id:g.shoot_id, job:jid||g.job_id }; pod.done=false; rememberPodcast(); heroDraw(); filmDraw(); };
   const estimate=el("p","pv-price"); w.append(estimate,hb,hout);
   // Film it.
-  sub("Film it"); const fbox=el("div"), done=el("div"); w.append(fbox,done);
+  sub("Film it"); const voiceBox=el("div"), fbox=el("div"), done=el("div"); w.append(voiceBox,fbox,done);
+  const voiceMount=()=>{ if(!star||!ready) return; const owner=me?.id, id=star.id;
+    const load=window.DCVoiceUI&&window.DCVoiceAudio?Promise.resolve():Promise.all([readyAdd("world/voice-audio.js"),readyAdd("world/voice-ui.js")]);
+    load.then(()=>{ if(me?.id!==owner||scWho?.id!==id||!voiceBox.isConnected) return;
+      window.DCVoiceUI?.mount({host:voiceBox,owner,character:star,client:sb,still:()=>me?.id===owner&&scWho?.id===id,
+        getPortrait:()=>pod.hero?.shoot_id||null,getScript:()=>said().join(" "),
+        chooseVoice:()=>vcOpen(star,()=>sbDraw()),getVoiceKey:v=>v.provider==="eleven"?elKeyGet():vcKeyGet(),setVoiceKey:(v,k)=>v.provider==="eleven"?elKeySet(k):vcKeySet(k),
+        getPayment:()=>walPays()?{payment:"credits"}:{payment:"key",key:kieKeyGet()}});
+    }).catch(()=>{}); };
+  // Native speech remains a separate existing route, never a fallback for My Voice.
   const money=c=>c>=100?"$"+(c/100).toFixed(2):c+"¢";
   const bodies=()=>said().map((line,i)=>({ mode:"move", shoot_id:pod.hero.shoot_id, character_id:star.id, title:"Podcast reel · "+P.title+(P.takes.length>1?" · take "+(i+1):""), engine:"seedance_sound", seconds:secs(line), motion:"The person talks into the microphone.", talk:{ line, set:"podcast", voice:P.voice, beats:P.takes[i].beats||[] } }));
   const filmDraw=()=>{
+    voiceMount();
     // The page can redraw while takes are being made or joined. She still sees how it's going, and the button comes back when it ends.
     if(pod.filming){ fbox.innerHTML=""; const z=el("p","tiny",pod.said||"Working on your podcast reel…"); z.id="podSay"; z.setAttribute("role","status"); fbox.append(z); return; }
     const filming=said().reduce((total,line)=>total+clipCents({seconds:secs(line)}),0);
@@ -104,7 +114,7 @@ function planDraw(box,{ star, ready, man, she, her }){
     fbox.append(b,fs,el("p","tiny",(B.length>1?"Each take is filmed on its own, so the voice can change a little between them. One take sounds the most even. ":"")+"Turn on the AI label when you post.")); };
   heroDraw(); filmDraw();
   if(P.caption||P.hashtags?.length){ sub("Caption"); const c=box$("Caption"); c.rows=4; c.oninput=()=>P.editedCaption=c.value; c.value=P.editedCaption??((P.caption||"")+"\n\n"+(P.hashtags||[]).join(" ")).trim(); const b=el("button","btn ghost","Copy the caption"); b.type="button"; b.dataset.label="Copy the caption"; b.onclick=e=>copyText(c.value,e.currentTarget); w.append(c,b); }
-  box.append(w);
+  box.append(w); voiceMount();
 }
 window.podDraw=podDraw;
 })();

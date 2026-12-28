@@ -2021,6 +2021,8 @@ body.lite .cb .tiny{font-size:13px}
 
 <script src="home-next.js?v=20261222home4"></script>
 <script src="create-content.js?v=10"></script>
+<script src="world/generation-ui.js?v=20261227world2"></script>
+<script src="world/world.js?v=20261228world-usability2"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
 <script>
 // Members' addresses use the live database. Any other address is the test site and uses its own separate test database.
@@ -2300,10 +2302,10 @@ const finLoad=()=>finP||(finP=addJs("ready/finish.js").catch(()=>{ finP=null; th
 // Its box on Make pictures. If it can't load, the page works as before.
 function finBox(host,o){ finLoad().then(()=>{ if(host.isConnected) FIN.panel(host,o); },()=>{}); }
 const finSend=async(c,key)=>window.FIN?FIN.send(c,key,"photo"):{};
-const readyAdd=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.async=false; t.src=f+"?v=20261224takes1"; t.onload=ok; t.onerror=no; document.head.append(t); });
+const readyAdd=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.async=false; t.src=f+((f==="ready/ready.js"||f.startsWith("world/"))?"?v=20261228world-scripts1":"?v=20261224takes1"); t.onload=ok; t.onerror=no; document.head.append(t); });
 function readyLoad(){
   // Download together, execute in dependency order.
-  if(!readyP) readyP=Promise.all([finLoad(),...["data","trailers","trailer","closet","looks","sketch","stylist","ready"].map(name=>readyAdd("ready/"+name+".js"))]);
+  if(!readyP) readyP=Promise.all([finLoad(),...["data","trailers","trailer","closet","looks","sketch","stylist","ready"].map(name=>readyAdd("ready/"+name+".js")),readyAdd("world/tapgo-catalog.js").catch(()=>{}),readyAdd("world/tapgo.js").catch(()=>{})]);
   return readyP;
 }
 // 🎙️ Podcast reel (podcast.js): her character hosts, saying her own words or a script written from her topic. Loaded when first opened.
@@ -7842,8 +7844,8 @@ let scWho = null, scChars = [], scNone = false;
 // The character she tapped last, on any page. Pictures, Tap & Go, Trends and My Products all start with her.
 const starPick={ key:()=>"dc_star_"+(me&&me.id||""), get(){ try{ return localStorage.getItem(this.key())||""; }catch(e){ return ""; } }, set(c){ if(!c) return; try{ localStorage.setItem(this.key(), c.id); }catch(e){} }, of(L){ const id=this.get(); return id&&(L||[]).find(c=>c.id===id)||null; } };
 async function loadScWho(){
-  let { data, error } = await sb.from("characters").select("id,name,lock,sheet_path,face_path,engine,updated_at").order("created_at");
-  if(error) ({ data, error } = await sb.from("characters").select("id,name,lock,sheet_path,face_path,updated_at").order("created_at"));
+  let { data, error } = await sb.from("characters").select("id,name,lock,sheet_path,face_path,engine,updated_at,voice").order("created_at");
+  if(error) ({ data, error } = await sb.from("characters").select("id,name,lock,sheet_path,face_path,updated_at,voice").order("created_at"));
   if(error) ({ data } = await sb.from("characters").select("id,name,lock").order("created_at"));
   scAll = data||[]; scChars = noToons(data); if(!scNone) scWho = starPick.of(scAll) || scWho && scAll.find(c=>c.id===scWho.id) || null;
   if(!scWho && scChars.length && !scNone){ const ready=scChars.filter(c=>c.sheet_path).sort((a,b)=>String(b.updated_at||"").localeCompare(String(a.updated_at||""))); scWho = ready[0] || scChars[scChars.length-1]; }
@@ -8534,7 +8536,7 @@ async function shAdd(c, file){
 const shUrls = {};
 
 // ---------- Character voices (Google Gemini, on the member's own free key) ----------
-const VC_MODEL="gemini-3.1-flash-tts-preview", VC_BACKUP=["gemini-2.5-flash-preview-tts"], VC_KEY="dc_gemini_key";
+const VC_MODEL="gemini-3.8-flash-tts", VC_KEY="dc_gemini_key";
 const VC_POOL={
   Woman:{ Young:["Leda","Aoede","Zephyr","Laomedeia"], Adult:["Kore","Sulafat","Despina","Achernar"], Elder:["Gacrux","Vindemiatrix","Sulafat","Kore"], Kid:["Leda","Zephyr","Laomedeia","Aoede"] },
   Man:{ Young:["Puck","Achird","Zubenelgenubi","Umbriel"], Adult:["Orus","Iapetus","Algieba","Schedar"], Elder:["Charon","Algenib","Rasalgethi","Sadaltager"], Kid:["Puck","Leda","Achird","Zephyr"] } };
@@ -8570,17 +8572,15 @@ async function elSpeak(text, id){ const key=elKeyGet(); if(!key) throw new Error
 async function vcSpeak(text, voice, direction){
   if(String(voice||"").startsWith("el:")) return elSpeak(text, String(voice).slice(3));
   const key=vcKeyGet(); if(!key) throw new Error("nokey");
-  // Each Gemini voice model has its own daily allowance on free keys, so try the backup model when the main one is used up.
-  let r, j;
-  for(const model of [VC_MODEL, ...VC_BACKUP]){
-    r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,{ method:"POST", headers:{"Content-Type":"application/json","x-goog-api-key":key},
-      body:JSON.stringify({ contents:[{parts:[{text:direction+"\n\n"+text}]}], generationConfig:{ responseModalities:["AUDIO"], speechConfig:{ voiceConfig:{ prebuiltVoiceConfig:{ voiceName:voice } } } } }) });
-    j=await r.json().catch(()=>({}));
-    if(r.status!==429) break;
-  }
-  if(!r.ok){ const e=new Error(r.status===429?"slow":r.status===402?"nocredit":(r.status===400||r.status===401||r.status===403)?"badkey":"fail"); e.detail=j&&j.error&&j.error.message; throw e; }
-  const part=(((j.candidates||[])[0]||{}).content||{}).parts||[], au=part.find(p=>p.inlineData);
-  if(!au) throw new Error("fail"); return vcWav(au.inlineData.data, au.inlineData.mimeType);
+  // New Google model, and the same verified Interactions audio decoder used by the influencer pilot.
+  // No old-model fallback and no automatic retry from the picker.
+  if(!window.DCVoiceAudio?.legacyPlayback)await (window.DCVoicePickerLoad||=(readyAdd("world/voice-audio.js").catch(e=>{window.DCVoicePickerLoad=null;throw e;})));
+  const b64=await window.DCVoiceAudio.legacyPlayback(voice,text,direction,key,async(url,options)=>{
+    const r=await fetch(url,options);
+    if(!r.ok){const j=await r.json().catch(()=>({}));const e=new Error(r.status===429?"slow":r.status===402?"nocredit":(r.status===401||r.status===403)?"badkey":"fail");e.detail=j?.error?.message;throw e;}
+    return r;
+  });
+  return URL.createObjectURL(new Blob([Uint8Array.from(atob(b64),c=>c.charCodeAt(0))],{type:"audio/wav"}));
 }
 const vcErr=e=> e.eleven||(e.message==="nokey"&&!vcKeyGet()&&elKeyGet()) ? (e.message==="nokey"?"Add your ElevenLabs key first (open the voice and paste it).":e.message==="slow"?"ElevenLabs says slow down. Wait a minute, then tap again.":e.message==="badkey"?"That ElevenLabs key didn't work. Copy it again from ElevenLabs and save it.":e.message==="nocredit"?"Your ElevenLabs account is out of credits. Top it up on ElevenLabs, then tap again.":"ElevenLabs couldn't make that line. Tap again.") : e.message==="nokey"?"Add your free Google voice key first (yellow box)." : e.message==="slow"?"Google says slow down. Wait about a minute, then tap again." : e.message==="badkey"?"That key didn't work. Copy the whole key again from Google AI Studio and save it." : e.message==="nocredit"?"Your Google key is out of prepaid credits. Add credits in Google AI Studio, or use a free key from a project without billing (My keys → Remove, then paste the new key)." : "The voice didn't come through. Tap again.";
 function vcLabel(v){ if(v&&v.provider==="eleven") return `${v.name||"ElevenLabs voice"} · ElevenLabs`; return v ? `${v.voice?v.voice+" · ":""}${v.accent||"Natural"} · ${(v.age||"Adult").toLowerCase()} · ${(v.tone||"Warm").toLowerCase()}` : ""; }
@@ -8649,6 +8649,7 @@ function vcOpen(c, onSaved){
     const save=el("button","btn","Save "+c.name+"'s voice"); save.type="button";
     save.onclick=async()=>{
       if(!st.pick){ toast("Hear the voices and tap Use this voice on your favorite."); return; }
+      if(cur.model!==VC_MODEL&&!st.opts.some(o=>o.voice===st.pick&&o.url)){toast("Hear and select a sample from the updated Google voice engine before saving.");return;}
       const voice={ voice:st.pick, gender:st.gender, age:st.age, accent:st.accent, strength:st.strength, tone:st.tone, say_names:st.say_names.trim(), line:st.line.trim(), direction:vcDirection(st), model:VC_MODEL };
       save.disabled=true; const { error } = await sb.from("characters").update({ voice, updated_at:new Date().toISOString() }).eq("id", c.id); save.disabled=false;
       if(error){ toast("Couldn't save. Try again."); return; }
@@ -9529,6 +9530,7 @@ function castOne(box, c, fresh){
   if(has){ const h=el("div","ca-k",(man?"His":"Her")+" character sheet · tap to see it big"), im=el("img","ca-sheet"); im.alt=c.name+"'s character sheet"; shUrlFor(c).then(u=>{ if(u) im.src=u; }); const dl=el("button","btn ghost","⬇ Download sheet"); dl.type="button"; dl.onclick=()=>castSheetGet(c); R.append(h,im,dl); if(c.sheet_path) oldSheets(c,R); if(!c.sheet_path) R.append(el("p","tiny","This sheet is kept on this phone or computer only. Keep the original in your photos too.")); }
   if(!draft && !toon && has) R.append(packBox(c, man));
   R.append(more);
+  if(!draft && !toon && window.DCWorld && me){ const worldHost=el("div"); p.append(worldHost); void window.DCWorld.mount({host:worldHost,character:c,client:sb,userId:me.id,activeUser:()=>me?.id,getPayment:()=>({payment:walPays()?"credits":"key",key:keyGet(KIE_KEY)||""})}).catch(()=>{}); }
   const ph=el("div","ca-k ca-mine",c.name+"'s pictures and clips"+(pics.length?" · "+pics.length:"")); ph.id="castMine"; p.append(ph);
   if(castShoots===null) p.append(el("p","tiny","Loading…"));
   else if(!pics.length) p.append(el("p","muted","Nothing yet. Tap 📸 Make a picture and it lands right here."));

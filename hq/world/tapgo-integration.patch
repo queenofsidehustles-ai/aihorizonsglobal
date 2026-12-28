@@ -1,0 +1,349 @@
+diff --git a/hq/index.html b/hq/index.html
+--- a/hq/index.html
++++ b/hq/index.html
+@@ -2300,10 +2300,10 @@
+ // Its box on Make pictures. If it can't load, the page works as before.
+ function finBox(host,o){ finLoad().then(()=>{ if(host.isConnected) FIN.panel(host,o); },()=>{}); }
+ const finSend=async(c,key)=>window.FIN?FIN.send(c,key,"photo"):{};
+-const readyAdd=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.async=false; t.src=f+"?v=20261224takes1"; t.onload=ok; t.onerror=no; document.head.append(t); });
++const readyAdd=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.async=false; t.src=f+((f==="ready/ready.js"||f.startsWith("world/"))?"?v=20261227world3":"?v=20261224takes1"); t.onload=ok; t.onerror=no; document.head.append(t); });
+ function readyLoad(){
+   // Download together, execute in dependency order.
+-  if(!readyP) readyP=Promise.all([finLoad(),...["data","trailers","trailer","closet","looks","sketch","stylist","ready"].map(name=>readyAdd("ready/"+name+".js"))]);
++  if(!readyP) readyP=Promise.all([finLoad(),...["data","trailers","trailer","closet","looks","sketch","stylist","ready"].map(name=>readyAdd("ready/"+name+".js")),readyAdd("world/tapgo-catalog.js").catch(()=>{}),readyAdd("world/tapgo.js").catch(()=>{})]);
+   return readyP;
+ }
+ // 🎙️ Podcast reel (podcast.js): her character hosts, saying her own words or a script written from her topic. Loaded when first opened.
+diff --git a/hq/ready/ready.js b/hq/ready/ready.js
+--- a/hq/ready/ready.js
++++ b/hq/ready/ready.js
+@@ -48,7 +48,7 @@
+ 
+ // ---- page
+ async function open(arg){
+-  const my=++seq, box=$r(); if(!box||!me) return; openId=arg||null;
++  const my=++seq, box=$r(); if(!box||!me) return; const account=me.id; openId=arg||null;
+   if(!chars.length) box.innerHTML='<p class="tiny">Getting your cast…</p>';
+   const [{data},sm,lk]=await Promise.all([sb.from("characters").select("id,name,lock,status,sheet_path,face_path,updated_at").eq("user_id",me.id).order("created_at"), sb.from("drop_samples").select("look,kind,path").eq("collection",CAT).order("updated_at",{ascending:false}).then(r=>r.data||[],()=>[]),
+     Object.keys(links).length?null:sb.from("drop_samples").select("look,kind,path").eq("collection","Tap & Go examples").then(r=>r.data||[],()=>[])]);
+@@ -58,6 +58,8 @@
+     stills={}; V.forEach(x=>{ if(x.i) stills[low(x.t)]=x.i; }); } // a still only, until someone films it: adding the real video to the showcase takes its place by itself
+   let want=""; try{ want=localStorage.getItem("dc_ready_want")||""; localStorage.removeItem("dc_ready_want"); wantProd=localStorage.getItem("dc_ready_prod")||""; localStorage.removeItem("dc_ready_prod"); if(wantProd) prods=null; }catch(e){} // another page picked who's starring
+   const last=ls.get("dc_ready_who_"+me.id,""); const star=starPick.get(); who=chars.find(c=>c.id===want&&c.sheet_path)||chars.find(c=>c.id===star&&c.sheet_path)||chars.find(c=>who&&c.id===who.id)||chars.find(c=>c.id===last&&c.sheet_path)||chars.find(c=>c.sheet_path)||null;
++  if(window.DCWorldTapGo&&window.DCWorldActivities)await window.DCWorldTapGo.sync(R,sb);
++  if(my!==seq||curPane!=="ready"||me?.id!==account||openId!==(arg||null))return;
+   const m=openId && R.list.find(z=>z.id===openId), ask=openId==="style", hero=document.querySelector('[data-pane="ready"] .hero'); hero.hidden=!!m||ask; if(m) one(m); else if(ask) stage(); else all();
+   const top=hero.hidden?box:hero.parentElement; if(top.getBoundingClientRect().top<0 || m || ask) top.scrollIntoView({ block:"start" });
+ }
+@@ -146,6 +148,7 @@
+     ["travel lux","✈️ Travel & Luxury"],
+     ["hol","🎉 Holidays & Special Occasions"],
+     ["family faith","🧸 Family & Faith"],
++    ...(R.list.some(m=>m.worldActivity)?[["world","🏡 My World activities"],["ghana nigeria","🌍 Ghanaian & Nigerian heritage"]]:[]),
+     ["all","📂 Browse All Templates"]
+   ];
+   const starters=["coffee-run","golden-hour-walk","gym-day"];
+@@ -193,7 +196,7 @@
+       return;
+     }
+     groups.forEach(([key,title])=>{
+-      const items=key==="easy"?starters.map(id=>R.list.find(m=>m.id===id)).filter(Boolean):R.list.filter(m=>key==="all"||key.split(" ").includes(m.c));
++      const items=key==="easy"?starters.map(id=>R.list.find(m=>m.id===id)).filter(Boolean):R.list.filter(m=>key==="all"||(key==="world"?!!m.worldActivity:key.split(" ").includes(m.c)));
+       const b=el("button","tg-group"), open=active===key;
+       b.type="button"; b.dataset.group=key;
+       b.setAttribute("aria-expanded",String(open));
+@@ -256,7 +259,12 @@
+     const files=JSON.parse(sessionStorage.getItem(draftKey)||"[]");
+     x.looks.forEach((l,i)=>{const f=files[i]; if(f&&!l.cl&&!l.st&&f.file?.startsWith("data:image/")) Object.assign(l,f,{own:1});});
+   }catch(e){}
+-  const A=el(m.tr?"div":"details","rd-step"); const drawStory=()=>{ A.innerHTML=""; if(m.tr){ drawTrailer(); return; } const sm=el("summary"); sm.append(el("h2",null,"4 · What happens and where")); A.append(sm); const ol=el("ol"); shots(m,x).forEach(t=>ol.append(el("li",null,plain(t)))); A.append(ol, el("p","tiny","📍 "+cap(whereOf(m,x))+"."), el("p","tiny rd-mix","🎬 "+cap(opts(m,"time")[x.time])+" · "+opts(m,"light")[x.light]+" · filmed "+opts(m,"cam")[x.cam]+" · "+opts(m,"mood")[x.mood]+"."));
++  const world=m.worldActivity&&window.DCWorldTapGo?await window.DCWorldTapGo.forActivity({activity:m.worldActivity,character:star,client:sb}):null;
++  if(!p.isConnected)return;
++  const worldHost=world?el("div","rd-step"):null;let worldClaimsReady=!world;
++  const worldWhere=()=>world?world.where(whereOf(m,x),x):whereOf(m,x);
++  if(worldHost)p.append(worldHost);
++  const A=el(m.tr?"div":"details","rd-step"); const drawStory=()=>{ A.innerHTML=""; if(m.tr){ drawTrailer(); return; } const sm=el("summary"); sm.append(el("h2",null,"4 · What happens and where")); A.append(sm); const ol=el("ol"); shots(m,x).forEach(t=>ol.append(el("li",null,plain(t)))); A.append(ol, el("p","tiny","📍 "+cap(worldWhere())+"."), el("p","tiny rd-mix","🎬 "+cap(opts(m,"time")[x.time])+" · "+opts(m,"light")[x.light]+" · filmed "+opts(m,"cam")[x.cam]+" · "+opts(m,"mood")[x.mood]+"."));
+   };
+   // 🎬 Movie trailers: the whole story to read, with the words that will be on screen. Shuffling is free; the star and the product stay.
+   const prodName=()=>((prods||[]).find(q=>q.id===x.pid)||{}).title||"";
+@@ -274,7 +282,7 @@
+     const shuffle=el("button","btn ghost tg-random","🎲 Mix it up");
+     shuffle.type="button"; shuffle.dataset.lock="1";
+     shuffle.onclick=()=>{ if(busy[key]) return; roll(m,x); seenMix(m,x); save(); drawStory(); A.open=true; foot(); };
+-    A.open=true; scenePanel.append(A,shuffle,el("p","tiny","Mix the setting, lighting and camera for free. Your character and outfit stay the same."));
++    A.open=true; scenePanel.append(A,shuffle,el("p","tiny",world?"Mix the angle, compatible lighting and mood for free. Your chosen location, character and outfit stay the same.":"Mix the setting, lighting and camera for free. Your character and outfit stay the same."));
+   } L.append(el("h2",null,"3 · Style "+star.name)); L.append(el("p","tiny","A look is already picked for this scene. Choosing or changing outfits is free. You only pay if you approve making a new picture here.")); const LG=el("div","rd-looks"); L.append(LG);
+   // Complete My Look for this video. A new styling needs a new picture; the one already paid for stays in My Looks.
+   const FB=el("div"), fk="ready:"+star.id+":"+m.id, kind=x.looks.length>1?"face":"worn"; L.append(FB);
+@@ -380,13 +388,21 @@
+     line("Character",star.name,cast);
+     if(selectedProduct) line("Product",selectedProduct,p.querySelector(".rd-prod")||cast);
+     x.looks.forEach((l,i)=>line("Look "+(i+1),lookText(m,x,i,star)+(l.color?" · "+l.color:""),LG.children[i]||L));
+-    line("Scene",[whereOf(m,x),...["time","light","cam","mood"].map(k=>opts(m,k)[x[k]])].join(" · "),scenePanel);
++    if(world)line("Location",world.label(),worldHost);
++    line("Scene",[worldWhere(),...["time","light","cam","mood"].map(k=>opts(m,k)[x[k]])].join(" · "),scenePanel);
+     if(!st&&!made){
+       const change=el("details","tg-change"), leave=el("a","btn ghost","Go to templates");
+       leave.href="#ready";
+       change.append(el("summary",null,"Changed your mind? Choose another template"),
+         el("p","tiny","This opens the template gallery in this tab. Your scene and outfit stay with this template and character. They won’t carry over to a different template. Keep this tab open to retain uploaded clothes."),leave);
+       review.append(change);
++    }
++    if(world&&!st&&x.worldFilmJob){
++      b.textContent="Check my previous film";b.onclick=()=>void recoverWorldFilm();F.append(b,el("p","tiny","A film request may already have started. Check that request before making another."));return;
++    }
++    if(world&&!st&&!worldClaimsReady){b.textContent="Check previous film status";b.onclick=()=>void refreshWorldClaim().then(foot);F.append(b,el("p","tiny","Check the Studio records before paying for another film."));return;}
++    if(world&&!st&&!made&&!world.ready()){
++      b.textContent="Choose your location first";b.onclick=()=>worldHost.scrollIntoView({block:"center"});F.append(b);return;
+     }
+     let methods;
+     if(!st&&(!m.product||prod)&&!x.looks.some(l=>l.hold)&&(!made||n)){
+@@ -441,6 +457,7 @@
+   // She may leave and come back while it works. Then this page was drawn again, so the new one is told.
+   const work=t=>{ if(t) busy[key]=t; else delete busy[key]; if(here()){ lock(); foot(); } else if(cur===key && curPane==="ready" && openId===m.id){ const g=$r().querySelector(".rd-go"); if(t){ if(g) g.textContent=t; } else one(m); } };
+   async function looks(){
++    if(world&&(!world.ready()||x.worldFilmJob))return toast("Choose your location or check your previous film first.");
+     if(busy[key]) return; if(!kieKeyGet()){ mkNoKey(); return; } const L=todo(), sum=L.reduce((a,l)=>a+costOf(l),0);
+     if(!await payHold({ bulk:L.length>1, who:star.name, what:(L.length>1?"Make "+L.length+" outfits":"Make the outfit")+" for "+m.t, cents:sum/2 }) || busy[key]) return; made=null; doneBox.innerHTML=""; work("Making the look…"); drawLooks(); const h=await faces(star), fin=await FIN.send(star,fk,kind);
+     C.hidden=true; await Promise.all(x.looks.map(async l=>{ if(l.url||l.hold) return; const q=closetOf(l.cl), pic=q?await closetClothes(q.id):l.file; if(q&&!pic){ mkErr("Couldn't get that outfit. Check your internet and tap again."); return; }
+@@ -448,13 +465,62 @@
+       if(r&&r.url){ l.url=r.url; l.job=r.job_id; if(credits!=null) credits-=costOf(l); } else if(l.job) await settle(l,await recs([l.job])); l.say=""; save(); drawLooks(); }));
+     work(""); drawLooks(); bal();
+   }
++  async function refreshWorldClaim(){
++    if(!world)return null;
++    try{
++      const {data,error}=await sb.rpc("dc_world_ready_pending",{p_character:star.id,p_moment:m.id});
++      if(error)throw Error("status");
++      worldClaimsReady=true;
++      if(data?.job_id&&data.job_id!==x.worldRetryJob){x.worldFilmJob=data.job_id;save();}
++      return data;
++    }catch{worldClaimsReady=false;return undefined;}
++  }
++  async function recoverWorldFilm(){
++    if(!world||!x.worldFilmJob||busy[key])return;
++    work("Checking your previous film…");
++    try{
++      const pending=await refreshWorldClaim();
++      if(pending===undefined){toast("Couldn't check your film. Try checking again.");return;}
++      const id=x.worldFilmJob;
++      if(!id)return;
++      const {data:j,error}=await sb.from("make_jobs").select("id,status,character_id,changes").eq("id",id).eq("user_id",me.id).maybeSingle();
++      if(error){toast("Couldn't check your film. Try checking again, not filming.");return;}
++      if(j&&(j.character_id!==star.id||j.changes!==m.id)){toast("That film belongs to another activity. Check My creations.");return;}
++      if(j&&["working","done"].includes(j.status)){
++        const r=await follow(id);
++        if(r?.url){x.worldFilmJob=null;x.worldRetryJob=null;x.filmed=1;save();await finished(r);}
++        else toast("Check your previous film again before starting a new one.");
++        return;
++      }
++      // Missing / failed is not proof that the provider never charged.
++      if(j&&j.status!=="failed"){toast("That film is not confirmed. Check again.");return;}
++      if(pending?.job_id===id&&!pending.can_retry){toast("That request is still being verified. Check it again in a few minutes.");return;}
++      if(!here())return;
++      const yes=window.confirm("The earlier film is not available. Your kie.ai account may already have been charged. If you try again, you may be charged again. Clear this request so you can review a new price?");
++      if(yes){x.worldFilmJob=null;x.worldRetryJob=id;save();}
++    }catch{toast("Couldn't check the previous film. No new video was started.");}
++    finally{work("");drawLooks();}
++  }
+   async function film(){
+-    if(busy[key]) return; if(!kieKeyGet()){ mkNoKey(); return; } const own=prod; if(!await payHold({ who:star.name, what:"Film the video: "+m.t+" (15 seconds)", cents:FILM_CR/2, ...(crOn()?{ price:filmCost() }:{}) }) || busy[key]) return; work("Getting ready to film…"); drawLooks();
++    if(busy[key]) return;
++    if(world&&!worldClaimsReady){await refreshWorldClaim();if(!worldClaimsReady){toast("Couldn't check your previous film.");return;}}
++    if(world&&x.worldFilmJob){await recoverWorldFilm();return;}
++    const ws=world?.request(x);
++    if(world&&!ws){toast("Choose a location before filming.");return;}
++    if(!kieKeyGet()){ mkNoKey(); return; }
++    const own=prod,scope=world?JSON.stringify([ws,x.looks.map(l=>l.job),own?.id||null]):"";
++    if(!await payHold({ who:star.name, what:"Film the video: "+m.t+" (15 seconds)"+(world?" · "+world.label():""), cents:FILM_CR/2, ...(world?{ask:true,note:"This creates one video using your reviewed look and selected location. No automatic retry."}:{}), ...(crOn()?{ price:filmCost() }:{}) }) || busy[key]) return;
++    if(world&&(!here()||scope!==JSON.stringify([world.request(x),x.looks.map(l=>l.job),prod?.id||null]))){toast("Choices changed. Review them before filming.");return;}
++    work("Getting ready to film…"); drawLooks();
+     const c=await balNow(); if(c!=null && c<filmIn()){ work(""); drawLooks(); return; }
+     const h=await faces(star), st=shots(m,x), movie=m.tr?TR.words(m,x,prodName()):null; if(movie){ doneBox.innerHTML=""; made=null; ls.set(kept,{ spec:movie, st, at:Date.now() }); }
+     work("🎬 Filming…"); seenMix(m,x);
+-    const r=await mkRun({ held:true, mode:"ready", character_id:star.id, quiet:true, looks:x.looks.map(l=>l.job), faces:h, place:scene(m,x), shots:st, sounds:m.s, title:m.t, moment:m.id, ...(m.product&&own?{ product_id:own.id }:(m.tr||m.opt)&&x.pid?{ product_id:x.pid }:{}) }, t=>{ if(t) work("🎬 Filming… "+(/(\d+)s/.exec(t)||["",""])[1].replace(/(\d+)/,(q,n)=>Math.floor(n/60)+":"+String(n%60).padStart(2,"0"))); });
+-    if(r&&r.url){ x.filmed=1; save(); finished(r); } work(""); drawLooks(); bal();
++    let r=null;
++    try{
++      r=await mkRun({ held:true, mode:"ready", character_id:star.id, quiet:true, looks:x.looks.map(l=>l.job), faces:h, place:world?worldWhere():scene(m,x), shots:st, sounds:m.s, title:m.t, moment:m.id, ...(world?{world_scene:ws,world_accept:true,...(x.worldRetryJob?{world_retry_job:x.worldRetryJob,world_retry_accept:true}:{}),confirm:true,onjob:id=>{x.worldFilmJob=id;if(!ls.set(slot,keep(x))){x.worldFilmJob=null;throw Error("Couldn't record the film request. No video was started.");}save();}}:{}), ...(m.product&&own?{ product_id:own.id }:(m.tr||m.opt)&&x.pid?{ product_id:x.pid }:{}) }, t=>{ if(t) work("🎬 Filming… "+(/(\d+)s/.exec(t)||["",""])[1].replace(/(\d+)/,(q,n)=>Math.floor(n/60)+":"+String(n%60).padStart(2,"0"))); });
++      if(r&&r.url){if(world){x.worldFilmJob=null;x.worldRetryJob=null;}x.filmed=1;save();finished(r);}
++    }catch(e){mkErr(e?.message||"Couldn't confirm your film. Check the previous request.");}
++    finally{work("");drawLooks();bal();}
+   }
+   async function finished(r){ cover(r); if(m.tr){ const k=ls.get(kept,{})||{}; ls.set(kept,{ ...k, spec:k.spec||TR.words(m,x,prodName()), shoot:r.shoot_id }); } if(here() && curPane==="ready"){ show(r); return; } ready[key]=r; if(curPane==="ready" && cur===key && openId===m.id) one(m); else { if(curPane==="ready" && !openId) all(); mkOk(m.tr?m.t+" is filmed ✓ Now add the words":m.t+" is ready ✓",m.tr?"Finish my trailer →":"Watch it →",()=>{ if(m.tr) location.hash="#ready/"+m.id; else goCreation(r.shoot_id); }); } }
+   // The filmed 15 seconds become the finished trailer here, in her browser, free. The first one is kept in My creations; changing the words replaces it.
+@@ -483,6 +549,11 @@
+     const ag=el("button","btn ghost","🎲 Make a different one"); ag.type="button"; ag.onclick=()=>{ x.looks.forEach((l,i)=>{ fresh(l); l.n=other(kinds(m,star)[i].length,l.n); }); roll(m,x); seenMix(m,x); made=null; save(); doneBox.innerHTML=""; drawStory(); drawLooks(); p.scrollIntoView({behavior:"smooth"}); }; const otherScene=el("a","btn ghost","Pick another scene"); otherScene.href="#ready";
+     q.append(go,ag,otherScene);
+     if(r.shoot_id) q.append(captionButton({title:m.t,formats:["Video clip"],shootId:r.shoot_id,context:"Character: "+star.name},"rd-own")); d.append(q, el("p","tiny","Before you post: turn on the AI label, and add a sound from the app."+(m.product||(m.opt&&x.pid)?" This is an ad with an AI character, so don't call it a customer review.":""))); doneBox.append(d); foot(); d.scrollIntoView({behavior:"smooth",block:"center"}); }
++  if(worldHost)world.mount(worldHost,{onChange:()=>{drawStory();foot();},openWorld:()=>{backTo.set(location.hash,m.t);castGo(star.id);},isBusy:()=>!!busy[key]});
++  // Find a prior world film on another device before a new paid start. A
++  // remembered local ID is never silently cleared on a missing response.
++  if(world)await refreshWorldClaim();
++  if(!here())return;
+   if(x.looks.some(l=>l.job||l.importPending)) LG.append(el("p","tiny","Getting your look…")); await back2(); if(!here()) return;
+   activeFoot=()=>{if(here()){foot();balAt=0;bal().then(foot);}};
+   drawLooks(); drawFin(); lock(); bal().then(foot);
+@@ -491,7 +562,7 @@
+   else if(m.tr && !busy[key]){ const k=ls.get(kept,null); if(k&&k.shoot&&!k.done){ const { data:w }=await sb.from("shoot_list").select("id,video_path").eq("id",k.shoot).maybeSingle(); const u=w&&w.video_path?await sb.storage.from("my-videos").createSignedUrl(w.video_path,3600).then(q=>q.data&&q.data.signedUrl||"",()=>""):""; if(u&&here()&&!busy[key]&&!made) show({ url:u, shoot_id:k.shoot }); } }
+   // Looks or a film still going from before a refresh: follow them, never start them again.
+   if(!busy[key]) await chase();
+-  if(!busy[key] && here()){ const { data:w }=await sb.from("make_jobs").select("id,created_at").eq("status","working").eq("mode","ready").eq("character_id",star.id).eq("changes",m.id).gt("created_at",new Date(Date.now()-3600000).toISOString()).limit(1);
++  if(!world&&!busy[key] && here()){ const { data:w }=await sb.from("make_jobs").select("id,created_at").eq("status","working").eq("mode","ready").eq("character_id",star.id).eq("changes",m.id).gt("created_at",new Date(Date.now()-3600000).toISOString()).limit(1);
+     if(w&&w[0]&&here()&&!busy[key]){ work("🎬 Still filming…"); drawLooks(); const r=await follow(w[0].id); work(""); drawLooks(); if(r&&r.url) finished(r); else if(r&&r.error) mkErr(r.error); } }
+ }
+ // ---- Ask the Stylist: say it, see six looks, pick one, see it on her, put it in a video. Only "See it on her" uses credits, and the price is on the button.
+diff --git a/supabase-functions/studio-make/index.ts b/supabase-functions/studio-make/index.ts
+--- a/supabase-functions/studio-make/index.ts
++++ b/supabase-functions/studio-make/index.ts
+@@ -29,6 +29,7 @@
+ import { film } from "./film.ts";
+ import { sameClothes, sameMoment, productClip, tryAgain, wornProduct } from "./product.ts";
+ import { AGENT_PRICE_DEFAULT, check as agentCheck, plan as agentPlan, productCheck, productClipCheck, type Plan as AgentPlan, shotCheck } from "./agent.ts";
++import { isWorldMoment, selectWorldActivity, resolveWorldActivity, appendWorldReference, activityPlace } from "./world-ready.mjs";
+ import { cleanShots, FACE_ASK, faceBox, outfitPrompt, READY_CAT, READY_EXTEND_KIE, READY_MODEL, READY_VEO, readyClipPrompt, readyExtendPrompt, readyPrompt, shootPrompt } from "./ready.ts";
+ import { dayStart, LIMITS, mayGo, pocket, PRICE } from "./pocket.ts";
+ import { finishWords, readFinish, wantsOriginal } from "../_shared/styling.ts";
+@@ -308,6 +309,13 @@
+     uid = user.id;
+   }
+ 
++  // My World Tap & Go is restricted to approved projects and explicit member preview.
++  const worldReadyEnabled=async()=>{
++    if(cronKey||!["bmxlqgnutzwjaphqxrak.supabase.co","npomhoaxigydsxgqziwd.supabase.co"].includes(new URL(URL_).hostname)||Deno.env.get("DC_WORLD_TAPGO_ENABLED")!=="true")return false;
++    const {data,error}=await asMember.rpc("dc_world_enabled");return !error&&data===true;
++  };
++  if(a.action==="world_ready_status")return out({ok:true,world_ready:await worldReadyEnabled()});
++
+   // Product Video account state is independent of device-local storage and needs no generation key.
+   if(a.action==="pv_account"){
+     if(cronKey)return out({error:"Not allowed."},403);
+@@ -946,14 +954,27 @@
+     if (!["try_on", "change", "sheet", "scene", "move", "outfit", "ready"].includes(mode)) return out({ error: "Unknown picture type." }, 400);
+     // The page picks this job's id before it asks. Asking twice with the same id can never make (or pay for) two.
+     const once = UUID.test(String(a.job_id || "")) ? String(a.job_id) : "";
++    let worldSelection: ReturnType<typeof selectWorldActivity>|null=null;
++    if(isWorldMoment(a.moment)||a.world_scene!==undefined){
++      if(mode!=="ready"||!once||a.auto===true||a.run_id||a.product_job===true||a.world_accept!==true||!await worldReadyEnabled())
++        return out({error:"My World filming is not available. No video was started."},403);
++      try{worldSelection=selectWorldActivity(String(a.moment||""),a.world_scene);}
++      catch{return out({error:"Choose and review the location for this activity. No video was started."},400);}
++    }
+     if (once) {
+       // Director owns its package ID and component IDs. Ordinary jobs must never consume those holds.
+       if(new URL(URL_).hostname === "bmxlqgnutzwjaphqxrak.supabase.co"){
+         const {data:reserved,error:re}=await db.rpc("director_reserved_id",{p_id:once});
+         if(re||reserved!==false)return out({error:"This request ID cannot start an ordinary Studio job. Start a new request."},409);
+       }
+-      const { data: had, error: he } = await db.from("make_jobs").select("id").eq("id", once).eq("user_id", uid).maybeSingle();
++      const { data: had, error: he } = await db.from("make_jobs").select(worldSelection?"id,mode,character_id,changes,world_scene_kind,world_location_version":"id").eq("id", once).eq("user_id", uid).maybeSingle();
+       if (he) return out({ error: "We couldn't reach your Studio's records, so we didn't start anything. Tap again." });
++      if(had&&worldSelection){
++        const old=had as Record<string,unknown>;
++        if(old.mode!=="ready"||old.character_id!==a.character_id||old.changes!==a.moment||old.world_scene_kind!==worldSelection.kind||
++           (worldSelection.kind==="saved"&&old.world_location_version!==worldSelection.version))
++          return out({error:"That request belongs to a different activity or location. Check the earlier film."},409);
++      }
+       if (had) return out({ ok: true, job_id: had.id, resumed: true });
+     }
+     if(a.product_job===true && mode==="move" && a.talk && typeof a.talk==="object"){
+@@ -1103,13 +1124,26 @@
+       if (shoot2) model = GPT_MODEL; // the cheaper engine traced the body of whoever wears the clothes in the outfit photo (Efua, Dec 15)
+       job.scene = outfit || "Own outfit"; job.changes = color || null; // a Closet look sends its picture and its words
+     } else if (mode === "ready") {
+-      const ids = Array.isArray(a.looks) ? a.looks.map(String).slice(0, 3) : [], shots = cleanShots(a.shots), place = clip(a.place, 400);
++      const ids = Array.isArray(a.looks) ? a.looks.map(String).slice(0, 3) : [];
++      let shots=cleanShots(a.shots),place=clip(a.place,400);
++      let worldRef: Awaited<ReturnType<typeof resolveWorldActivity>>|null=null;
++      if(worldSelection){
++        if(ids.length!==1||worldSelection.product!==!!a.product_id)return out({error:"Review the outfit and product for this activity."},400);
++        try{
++          worldRef=await resolveWorldActivity(worldSelection,async(slot:string,version:string)=>{
++            const {data,error}=await db.rpc("dc_world_ready_resolve",{p_user:uid,p_character:c.id,p_slot:slot,p_version:version});
++            if(error)throw Error("Location unavailable");return data;
++          },(path:string)=>signed("character-worlds",path,3600));
++        }catch{return out({error:"Your saved location changed or couldn't be opened. Review it again. No video was started."},409);}
++        Object.assign(job,worldRef.snapshot);place=activityPlace(worldRef);shots=worldRef.shots;
++      }
+       if (!ids.length || ids.some((i) => !UUID.test(i)) || shots.length !== 5 || !place) return out({ error: "Pick a video and see the look first." }, 400);
+       const { data: lk } = await db.from("make_jobs").select("id,result_path").in("id", ids).eq("user_id", uid).eq("character_id", c.id).eq("mode", "outfit").eq("status", "done");
+       const paths = ids.map((i) => (lk || []).find((x) => x.id === i)?.result_path);
+       if (paths.some((p) => !p)) return out({ error: "Make the look first, then film it." });
+       // The face: two close-ups the page cut from this sheet. Without them, the character's saved face picture.
+       const faces = await closeUps(a.faces);
++      if(worldRef&&!faces.length)return out({error:"Couldn't reach the character's face reference. No video was started."},409);
+       const worn: string[] = []; for (const p of paths) { const u = await signed("scene-pictures", p!); if (!u) return out({ error: "Couldn't reach the look. Tap again." }); worn.push(u); }
+       let prod: string | null = null;
+       if (a.product_id) {
+@@ -1120,8 +1154,8 @@
+         keepNotes = keepOf(mine);
+       }
+       // Seedance with her face close-ups and outfit as references, one 15-second pass. (A Veo version was tried Dec 18 and looked softer: see ready.ts.)
+-      model = READY_MODEL; prompt = readyPrompt({ faces: faces.length, looks: worn.length, place, shots, sounds: clip(a.sounds, 200) || "natural room sound", product: !!prod, strict: runPlan?.mode === "product" ? (runPlan.wear ? "worn" : "held") : "" });
+-      input = { prompt, reference_image_urls: [...faces, ...worn, ...(prod ? [prod] : [])], aspect_ratio: "9:16", resolution: "720p", duration: 15, generate_audio: true };
++      model = READY_MODEL; prompt = readyPrompt({ faces: faces.length, looks: worn.length, place, shots, sounds: clip(a.sounds, 200) || "natural room sound", product: !!prod, strict: runPlan?.mode === "product" ? (runPlan.wear ? "worn" : "held") : "", world:!!worldRef?.url });
++      input = { prompt, reference_image_urls: appendWorldReference(faces,worn,prod,worldRef), aspect_ratio: "9:16", resolution: "720p", duration: 15, generate_audio: true };
+       job.title = clip(a.title, 120) || "Ready-made video"; job.category = READY_CAT; job.source_path = paths[paths.length - 1];
+       job.changes = clip(a.moment, 60) || null; job.scene = `${place}. ${shots.join(" ")}`.slice(0, 3900);
+     } else if (mode === "try_on") {
+@@ -1300,6 +1334,13 @@
+       const {error}=await db.from("product_video_slots").update({state:"retry"}).eq("user_id",uid).eq("job_id",once).eq("state","reserved");
+       return !error;
+     };
++    // Only the gated World activities reserve their character/activity slot before a hold.
++    // A missing/failed previous attempt needs specific explicit consent to open a new one.
++    if(worldSelection){
++      const previous=typeof a.world_retry_job==="string"&&UUID.test(a.world_retry_job)?a.world_retry_job:null;
++      const {data:claim,error:claimError}=await db.rpc("dc_world_ready_claim",{p_user:uid,p_character:c.id,p_moment:String(a.moment),p_job:once,p_previous:previous,p_retry:!!previous&&a.world_retry_accept===true});
++      if(claimError||!claim?.claimed)return out({error:"Check your previous film first. No new video was started.",unsure:true,job_id:claim?.job_id||once});
++    }
+     // Paying with credits: hold enough for this job before anything is asked of kie.ai.
+     let held = 0;
+     const kindOf = mode === "move" || mode === "ready" ? "video" as const : "picture" as const;
+@@ -1332,7 +1373,10 @@
+         const left = await hold(db, uid, String(job.id), need, what);
+         if (left < 0) await packBack(db, uid, (job.character_id as string) ?? null, (job.credit_part as string) ?? null, String(job.id));
+         if (left === -2) return out({ error: "We couldn't reach your credits, so we didn't start anything. Tap again.", ...(accountSlot?{unsure:true}: {}) });
+-        if (left < 0) return out({ error: NOCREDITS, need, price: job.credit_flat || creditPrice(CS, kindOf, est), balance: await walletBalance(db, uid), ...(accountSlot?{unsure:!await slotRetry()}: {}) }, 402);
++        if (left < 0){
++          if(worldSelection)await db.rpc("dc_world_ready_drop",{p_user:uid,p_job:once});
++          return out({ error: NOCREDITS, need, price: job.credit_flat || creditPrice(CS, kindOf, est), balance: await walletBalance(db, uid), ...(accountSlot?{unsure:!await slotRetry()}: {}) }, 402);
++        }
+         held = need;
+       }
+     }
+@@ -1356,6 +1400,7 @@
+     if (trial) await db.from("free_pictures").update({ job_id: row.id }).eq("id", claim);
+     const r = await kie(key, "/jobs/createTask", { model, input });
+     if (r.code !== 200 || !r.data?.taskId) { console.log("createTask failed", trial ? "FREE" : "", model, r.code, r.msg, r.sure ? "" : "(no clear answer)");
++      if(worldSelection&&(!r.sure||![400,401,402,403,422,429].includes(r.code)||r.data?.taskId))return out({error:"This film may already have started. Check the previous film before paying again.",unsure:true,job_id:row.id});
+       if (!r.sure || r.code === 200) return out({ error: held ? UNSURE_CREDITS : UNSURE, unsure: true, job_id: row.id }); // the job stays on file; check says what is known
+       const removed=await db.from("make_jobs").delete().eq("id", row.id).is("task_id", null); // kie.ai said no, so there is nothing to follow
+       if (held) {
+diff --git a/supabase-functions/studio-make/ready.ts b/supabase-functions/studio-make/ready.ts
+--- a/supabase-functions/studio-make/ready.ts
++++ b/supabase-functions/studio-make/ready.ts
+@@ -72,7 +72,7 @@
+ 
+ ${faces ? `About ${name}: ${bodyWords(lock).slice(0, 350)}` : `Who ${name} is (leave out any clothes named here): ${one(lock, 900)}`}`; };
+ 
+-export type ReadyIn = { faces: number; looks: number; place: string; shots: string[]; sounds: string; product: boolean; strict?: "" | "worn" | "held" };
++export type ReadyIn = { faces: number; looks: number; place: string; shots: string[]; sounds: string; product: boolean; strict?: "" | "worn" | "held"; world?: boolean };
+ // Dramatina's product reels (agent.ts): a stricter lock, so the product video stays about the product.
+ const strictRules = (k?: string) => !k ? "" : `
+ 
+@@ -88,12 +88,13 @@
+   if (r.faces > 1) { pics.push(`Pictures 1 and 2 are close-ups of my character's face.`); n = 2; } else if (r.faces === 1) { pics.push(`Picture 1 is a close-up of my character's face.`); n = 1; }
+   for (let i = 0; i < r.looks; i++) pics.push(r.looks > 1 ? `Picture ${++n} is Outfit ${L[i]}.` : `Picture ${++n} is the outfit, worn in every shot.`);
+   if (r.product) pics.push(`Picture ${++n} is the real product. Copy its shape, size, colors and label exactly. There is only ONE of it and its label never changes.`);
++  if(r.world)pics.push(`Picture ${++n} is the approved EMPTY LOCATION, the only source for the environment. It is not a face, outfit or product picture.`);
+   return `${pics.join(" ")}
+ The face pictures and the outfit pictures all show the SAME one person, my character. Copy the face, skin tone, eyes, hair and body exactly in every shot. Copy each outfit exactly from its picture: same colors, same fabric, same neckline, same sleeve length, from the first frame to the last. Her or his makeup, grooming, nails, earrings, jewelry and shoes come from the outfit picture and stay the same in every shot of that outfit. Never copy the place or background of the outfit pictures: the place is the one named below.
+ 
+ A realistic vertical video, 15 seconds, 5 shots of about 3 seconds with clean cuts, like a real creator filmed it on a phone. Natural light, real skin texture, small natural movements.
+ 
+-Place: ${r.place}.
++Place: ${r.place}.${r.world?" Keep the saved location's fixed architecture, layout, furniture, windows, surfaces and recognizable details in every shot. The location reference takes precedence over the descriptive words and all other image backgrounds. A different camera position or compatible lighting can change the view, never the permanent room. If a named surface or fixed prop isn't present, adapt the action to an existing suitable surface instead of adding or moving structural furniture. Do not cut to another room.":""}
+ 
+ ${r.shots.map((s, i) => `Shot ${i + 1}: ${s}`).join("\n")}
+ 

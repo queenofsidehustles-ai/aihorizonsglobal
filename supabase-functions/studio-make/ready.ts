@@ -72,7 +72,7 @@ THE PHOTO: ${place || "a beautiful real place that suits this outfit"}, softly o
 
 ${faces ? `About ${name}: ${bodyWords(lock).slice(0, 350)}` : `Who ${name} is (leave out any clothes named here): ${one(lock, 900)}`}`; };
 
-export type ReadyIn = { faces: number; looks: number; place: string; shots: string[]; sounds: string; product: boolean; strict?: "" | "worn" | "held" };
+export type ReadyIn = { faces: number; looks: number; place: string; shots: string[]; sounds: string; product: boolean; strict?: "" | "worn" | "held"; world?: boolean };
 // Dramatina's product reels (agent.ts): a stricter lock, so the product video stays about the product.
 const strictRules = (k?: string) => !k ? "" : `
 
@@ -88,12 +88,13 @@ export function readyPrompt(r: ReadyIn): string {
   if (r.faces > 1) { pics.push(`Pictures 1 and 2 are close-ups of my character's face.`); n = 2; } else if (r.faces === 1) { pics.push(`Picture 1 is a close-up of my character's face.`); n = 1; }
   for (let i = 0; i < r.looks; i++) pics.push(r.looks > 1 ? `Picture ${++n} is Outfit ${L[i]}.` : `Picture ${++n} is the outfit, worn in every shot.`);
   if (r.product) pics.push(`Picture ${++n} is the real product. Copy its shape, size, colors and label exactly. There is only ONE of it and its label never changes.`);
+  if(r.world)pics.push(`Picture ${++n} is the approved EMPTY LOCATION, the only source for the environment. It is not a face, outfit or product picture.`);
   return `${pics.join(" ")}
 The face pictures and the outfit pictures all show the SAME one person, my character. Copy the face, skin tone, eyes, hair and body exactly in every shot. Copy each outfit exactly from its picture: same colors, same fabric, same neckline, same sleeve length, from the first frame to the last. Her or his makeup, grooming, nails, earrings, jewelry and shoes come from the outfit picture and stay the same in every shot of that outfit. Never copy the place or background of the outfit pictures: the place is the one named below.
 
 A realistic vertical video, 15 seconds, 5 shots of about 3 seconds with clean cuts, like a real creator filmed it on a phone. Natural light, real skin texture, small natural movements.
 
-Place: ${r.place}.
+Place: ${r.place}.${r.world?" Keep the saved location's fixed architecture, layout, furniture, windows, surfaces and recognizable details in every shot. The location reference takes precedence over the descriptive words and all other image backgrounds. A different camera position or compatible lighting can change the view, never the permanent room. If a named surface or fixed prop isn't present, adapt the action to an existing suitable surface instead of adding or moving structural furniture. Do not cut to another room.":""}
 
 ${r.shots.map((s, i) => `Shot ${i + 1}: ${s}`).join("\n")}
 

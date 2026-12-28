@@ -42,6 +42,8 @@ with sync_playwright() as p:
         for who,ids in (('c9',['walk-in-closet','holiday-glam','black-tie-gala','paris-morning','signature-scent','brunch-is-over']),('m1',['black-tie-gala','gym-day'])):
             q.evaluate("w=>{ localStorage.setItem('dc_ready_want',w); location.hash='#home'; }",who); q.wait_for_timeout(150); q.evaluate("location.hash='#ready'"); q.wait_for_selector('.rd-card')
             for i in ids:
+                if i=='holiday-glam' and not q.evaluate('id=>READY.list.some(m=>m.id===id)',i):
+                    print(tag+'SKIP holiday-glam (seasonal template absent)'); continue
                 q.evaluate("location.hash='#ready'"); q.wait_for_selector('.rd-grid .rd-card'); q.wait_for_timeout(250); q.evaluate("SENT=[]")
                 q.fill('.rd-find',q.evaluate('id=>READY.list.find(m=>m.id===id).t',i))
                 q.evaluate("i=>document.querySelector(`.rd-card[href='#ready/${i}']`).click()",i); q.wait_for_selector('.rd-go'); q.wait_for_timeout(350)
@@ -72,3 +74,4 @@ with sync_playwright() as p:
         if os.environ.get('SHOT'): q.evaluate("location.hash='#ready'"); q.wait_for_selector('.rd-card'); q.wait_for_timeout(1500); q.screenshot(path=os.environ['SHOT']+('-phone' if ph else '-desk')+'.png',full_page=True)
     b.close()
 print(sum(res),'/',len(res))
+

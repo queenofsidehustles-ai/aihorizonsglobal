@@ -48,9 +48,9 @@ const shots=(m,x)=>m.tr?TR.shots(m,x):[...pv(m,x).shots, pv(m,x).ends[x.end]];
 
 // ---- page
 async function open(arg){
-  const my=++seq, box=$r(); if(!box||!me) return; openId=arg||null;
+  const my=++seq, box=$r(); if(!box||!me) return; const account=me.id; openId=arg||null;
   if(!chars.length) box.innerHTML='<p class="tiny">Getting your cast…</p>';
-  const [{data},sm,lk]=await Promise.all([sb.from("characters").select("id,name,lock,status,sheet_path,face_path,updated_at").eq("user_id",me.id).order("created_at"), sb.from("drop_samples").select("look,kind,path").eq("collection",CAT).order("updated_at",{ascending:false}).then(r=>r.data||[],()=>[]),
+  const [{data},sm,lk]=await Promise.all([sb.from("characters").select("id,name,lock,status,sheet_path,face_path,updated_at,voice").eq("user_id",me.id).order("created_at"), sb.from("drop_samples").select("look,kind,path").eq("collection",CAT).order("updated_at",{ascending:false}).then(r=>r.data||[],()=>[]),
     Object.keys(links).length?null:sb.from("drop_samples").select("look,kind,path").eq("collection","Tap & Go examples").then(r=>r.data||[],()=>[])]);
   if(my!==seq||curPane!=="ready"||openId!==(arg||null)) return; (lk||[]).forEach(q=>{ const id=q.look.split(":")[1]; (links[id]=links[id]||{})[q.kind]=q.path; });
   chars=noToons(data).filter(c=>!/^test\b/i.test(c.name||""));
@@ -58,8 +58,13 @@ async function open(arg){
     stills={}; V.forEach(x=>{ if(x.i) stills[low(x.t)]=x.i; }); } // a still only, until someone films it: adding the real video to the showcase takes its place by itself
   let want=""; try{ want=localStorage.getItem("dc_ready_want")||""; localStorage.removeItem("dc_ready_want"); wantProd=localStorage.getItem("dc_ready_prod")||""; localStorage.removeItem("dc_ready_prod"); if(wantProd) prods=null; }catch(e){} // another page picked who's starring
   const last=ls.get("dc_ready_who_"+me.id,""); const star=starPick.get(); who=chars.find(c=>c.id===want&&c.sheet_path)||chars.find(c=>c.id===star&&c.sheet_path)||chars.find(c=>who&&c.id===who.id)||chars.find(c=>c.id===last&&c.sheet_path)||chars.find(c=>c.sheet_path)||null;
+  const still=()=>my===seq&&curPane==="ready"&&me?.id===account&&openId===(arg||null);
+  if(!still())return;
+  // Optional world status never holds up existing cards or an existing template.
+  const worldCheck=window.DCWorldTapGo&&window.DCWorldActivities?window.DCWorldTapGo.sync(R,sb,still):null;
   const m=openId && R.list.find(z=>z.id===openId), ask=openId==="style", hero=document.querySelector('[data-pane="ready"] .hero'); hero.hidden=!!m||ask; if(m) one(m); else if(ask) stage(); else all();
   const top=hero.hidden?box:hero.parentElement; if(top.getBoundingClientRect().top<0 || m || ask) top.scrollIntoView({ block:"start" });
+  if(worldCheck)void worldCheck.then(enabled=>{if(!enabled||!still()||m||ask)return;const found=openId&&R.list.find(z=>z.id===openId);if(found){hero.hidden=true;one(found);}else catalogRefresh?.();}).catch(()=>{});
 }
 function starring(after){ const w=el("div","rd-who"); w.append(el("b",null,"Who's starring?")); const h=el("div"); w.append(h);
   if(!chars.length){ const a=el("a","btn","＋ Make my first character"); a.href="#builder"; a.onclick=()=>backTo.set(location.hash,backName()); const b=el("a","btn ghost","📥 I already have an influencer"); b.href="#builder/bring"; b.onclick=a.onclick; b.style.marginLeft="8px"; h.append(a,b); return w; }
@@ -101,7 +106,7 @@ let ownAt=0; async function ownVideos(host,examples){ const my=++ownAt; let rows
   if(!L.length){status.textContent="Couldn’t load your videos. Close and reopen to retry.";return;}
   status.textContent="Your latest videos, newest first. Only you see these.";
   const row=el("div","rd-row"), vids=L.map(z=>({ src:z.v, alt:z.n?z.n+": "+z.t:z.t })); L.forEach((z,k)=>{ const f=el("figure"), b=playTile({ t:vids[k].alt, v:z.v, i:z.i },"rd-tile"), cap2=el("figcaption",null,z.t); b.onclick=()=>zoomOpen(z.v,{ video:true, alt:vids[k].alt, vids }); if(z.n) cap2.append(el("small",null,z.n)); const a=el("button","rd-own","⬇ Save video"); a.type="button"; a.onclick=()=>saveFile("own:"+z.id, async()=>z.v, z.t, true, a); f.append(b,cap2,a,captionButton({ title:z.t, formats:["Video clip"], shootId:z.id, videoPath:z.p, context:z.n?"Character: "+z.n:"" },"rd-own")); row.append(f); }); host.append(row); }; }
-let expandedCount=6, searchCount=6;
+let expandedCount=6, searchCount=6, catalogRefresh=null;
 function all(){
   const box=$r(); box.innerHTML="";
   const shelves=el("div","tg-shelves");
@@ -134,7 +139,8 @@ function all(){
     if(c&&m&&!mixOf(m,c).filmed){const resume=el("button","btn ghost","Resume "+c.name+" · "+m.t); resume.type="button"; resume.onclick=()=>{who=c;starPick.set(c);ls.set("dc_ready_who_"+me.id,c.id);try{sessionStorage.setItem("dc_ready_resume_"+me.id,m.id);}catch(e){} location.hash="#ready/"+m.id;};p.append(resume);}
   }
   p.append(el("h2",null,"What would you like to create?"),el("p","tiny","Search by activity, place or category, or open a collection below."));
-  const groups=[
+  const groups=()=>[
+    ...(R.list.some(m=>m.worldActivity&&m.talking)?[["influencer","🎙️ AI Influencer · Talking Videos"]]:[]),
     ["easy","⭐ Popular & Easy to Start"],
     ["ugc shop","🛍️ Product Reviews & TikTok Shop"],
     ["style","👗 Fashion & Outfits"],
@@ -146,6 +152,7 @@ function all(){
     ["travel lux","✈️ Travel & Luxury"],
     ["hol","🎉 Holidays & Special Occasions"],
     ["family faith","🧸 Family & Faith"],
+    ...(R.list.some(m=>m.worldActivity)?[["world","🏡 My World activities"],["ghana nigeria","🌍 Ghanaian & Nigerian heritage"]]:[]),
     ["all","📂 Browse All Templates"]
   ];
   const starters=["coffee-run","golden-hour-walk","gym-day"];
@@ -165,7 +172,13 @@ function all(){
       else if(m.tr) poster(m,top);
       else { top.classList.add("no"); top.append(el("span",null,m.e)); }
       const d=el("div","rd-txt");
-      d.append(el("b",null,m.t),el("span",null,m.product?"Product required":m.tr?"21 sec trailer":"15 sec video"),el("strong",null,"Use template →"));
+      d.append(el("b",null,m.t));
+      if(m.worldActivity&&m.talking){
+        const tag=el("span",null,"🎙 Talking video · script + saved voice");
+        tag.style.cssText="display:block;white-space:normal;overflow:visible;-webkit-line-clamp:unset;color:var(--neon,#8f1a5f);font-weight:700";
+        d.append(tag);
+      }else d.append(el("span",null,m.product?"Product required":m.tr?"21 sec trailer":"15 sec video"));
+      d.append(el("strong",null,"Use template →"));
       a.append(top,d); tile.append(a);
       if(s&&s.v){
         const w=el("button","btn ghost","▶ Watch sample"); w.type="button";
@@ -185,15 +198,15 @@ function all(){
     const words=find.toLowerCase().trim().split(/\s+/);
     if(words[0]){
       const results=R.list.filter(m=>{
-        const info=[m.t,R.cats.find(z=>z[0]===m.c)?.[1],m.best,m.d,...m.shots,...m.settings,m.tr?"movie trailer film":""].join(" ").toLowerCase();
+        const info=[m.t,R.cats.find(z=>z[0]===m.c)?.[1],m.best,m.d,...m.shots,...m.settings,m.tr?"movie trailer film":"",m.worldActivity&&m.talking?"AI influencer talking video script saved voice teach education":""].join(" ").toLowerCase();
         return words.every(w=>info.includes(w));
       });
       list.append(el("p","tiny",results.length?results.length+" matching templates":"No matches. Try coffee, gym or travel."));
       cards(list,results,searchCount,()=>{searchCount+=6; render();});
       return;
     }
-    groups.forEach(([key,title])=>{
-      const items=key==="easy"?starters.map(id=>R.list.find(m=>m.id===id)).filter(Boolean):R.list.filter(m=>key==="all"||key.split(" ").includes(m.c));
+    groups().forEach(([key,title])=>{
+      const items=key==="easy"?starters.map(id=>R.list.find(m=>m.id===id)).filter(Boolean):R.list.filter(m=>key==="all"||(key==="world"?!!m.worldActivity:key==="influencer"?!!(m.worldActivity&&m.talking):key.split(" ").includes(m.c)));
       const b=el("button","tg-group"), open=active===key;
       b.type="button"; b.dataset.group=key;
       b.setAttribute("aria-expanded",String(open));
@@ -205,10 +218,12 @@ function all(){
         next.scrollIntoView({block:open?"nearest":"start"});
       };
       if(!open) return;
+      if(key==="influencer")list.append(el("p","tiny","Choose a talking template, your character, a saved location and the exact words she will say."));
   if(key==="talk"){ const d=el("button","st-door"), t=el("span"); d.type="button"; d.style.cssText="border:0;width:100%;font:inherit;text-align:left;cursor:pointer"; t.append(el("b",null,"🎙️ Podcast Reel"), el("small",null,"Your character really talks: your topic, or your own words.")); d.append(t, el("span","btn","Make one →")); d.onclick=()=>podOpen(who&&who.id); list.append(d); }
-      cards(list,items,expandedCount,()=>{expandedCount+=6; render();});
+      cards(list,items,key==="influencer"?items.length:expandedCount,()=>{expandedCount+=6; render();});
     });
   }
+  catalogRefresh=render;
   q.oninput=()=>{ find=q.value; searchCount=6; render(); }; render();
 }
 
@@ -249,6 +264,36 @@ async function one(m){
   p.append(cast);
   if(!who) { p.append(el("p","tiny","Make a character and a sheet first, then come back here.")); return; }
   if(!fits(m)){ p.append(el("p",null,"This one is made for women. Pick another character, or another video.")); return; }
+  // Speaking activities use the existing My Voice state machine and an approved room.
+  // All 50 native activities and the legacy catalog remain unchanged outside the enabled pilot.
+  if(m.worldActivity&&!m.product&&who.sheet_path&&!isToon(who.lock||"")){
+    const star=who,owner=me?.id;
+    try{
+      if(!window.DCInfluencer)await (window.DCInfluencerLoad||=(readyAdd("world/influencer-ui.js").catch(e=>{window.DCInfluencerLoad=null;throw e;})));
+      if(!p.isConnected||me?.id!==owner||who?.id!==star.id)return;
+      if(window.DCInfluencer?.supports(m.id)){
+        const preview=await window.DCInfluencer.status(sb,star);
+        if(!p.isConnected||me?.id!==owner||who?.id!==star.id)return;
+        if(preview){
+          await (window.DCInfluencerVoiceLoad||=(Promise.all([window.DCVoiceAudio?.supportsGoogle38?Promise.resolve():readyAdd("world/voice-audio.js"),window.DCVoiceUI?.supportsRetry?Promise.resolve():readyAdd("world/voice-ui.js")]).catch(e=>{window.DCInfluencerVoiceLoad=null;throw e;})));
+          if(!p.isConnected||me?.id!==owner||who?.id!==star.id)return;
+          if(!window.DCVoiceUI?.supportsRetry||!window.DCVoiceAudio?.supportsGoogle38)throw Error("Refresh to load the updated voice tools.");
+          head.replaceChildren(ht);ht.replaceChildren(el("h1",null,m.e+" "+m.t),el("p","muted","Talking video · up to 30 seconds · your saved voice"));
+          const host=el("div","rd-step");p.append(host);p.dataset.readyStage="influencer";
+          window.DCInfluencer.mount({host,owner,character:star,activity:m,client:sb,initial:preview,still:()=>p.isConnected&&me?.id===owner&&who?.id===star.id,
+            openWorld:()=>{backTo.set(location.hash,m.t);castGo(star.id);},chooseVoice:cb=>vcOpen(star,cb),
+            getVoiceKey:v=>v.provider==="eleven"?elKeyGet():vcKeyGet(),setVoiceKey:(v,k)=>v.provider==="eleven"?elKeySet(k):vcKeySet(k),getPayment:()=>walPays()?{payment:"credits"}:{payment:"key",key:kieKeyGet()},
+            writeScript:async topic=>{let r;try{r=await ugcCall({podcast:true,character_id:star.id,topic,style:"tip",takes:1,star:star.name,man:!!isMan(star.lock||""),accent:star.voice?.accent||"",words:true});}catch(e){throw Error(e?.name==="TimeoutError"?"The script writer took too long.":"Couldn't reach the script writer.");}if(!r?.ok||!r.plan?.takes?.length)throw Error(r?.error||"The script writer couldn't finish.");const hook=r.plan.hooks?.[0]||"";return {bio:r.bio,text:[hook,...r.plan.takes.map(t=>String(t.line||"").trim())].filter(Boolean).join(" ")};}});
+          return;
+        }
+        if(m.talking){p.append(el("p","tiny","This talking video is not available for this character right now. No picture or voice has been requested."));return;}
+      }
+    }catch(e){
+      if(!p.isConnected||me?.id!==owner||who?.id!==star.id)return;
+      // A failed load must not silently switch a talking project to native video-model speech.
+      p.append(el("p","tiny","The talking activity could not load. Refresh to try again."));return;
+    }
+  }
   // Everything below belongs to this character and this video, even if she picks someone else while it works.
   p.dataset.readyStage="loading"; const star=who, key=star.id+":"+m.id, slot=mixKey(m,star), previous=mixOf(m,star), x=tapped===m.id&&!busy[key]&&!ready[key]&&previous.filmed?tapMix(m,star):previous, mine="dc_last_"+me.id, save=()=>{ if(!ls.set(slot,keep(x))) toast("Your progress could not be saved on this device. Keep this tab open."); try{sessionStorage.removeItem(draftKey); if(x.looks.some(l=>l.file))sessionStorage.setItem(draftKey,JSON.stringify(x.looks.map(l=>l.file?{file:l.file,parts:l.parts}:null)));}catch(e){toast("Keep this tab open. This outfit is too large to restore after refresh.");} if(x.looks.some(l=>l.job)) ls.set(mine,{ c:star.id, n:star.name, m:m.id, t:m.t, at:Date.now() }); }; if(tapped===m.id) tapped=""; ls.set(slot,keep(x)); if(!x.filmed)ls.set("dc_ready_draft_"+me.id,{c:star.id,m:m.id});
   const draftKey="dc_upload_"+slot;
@@ -256,7 +301,12 @@ async function one(m){
     const files=JSON.parse(sessionStorage.getItem(draftKey)||"[]");
     x.looks.forEach((l,i)=>{const f=files[i]; if(f&&!l.cl&&!l.st&&f.file?.startsWith("data:image/")) Object.assign(l,f,{own:1});});
   }catch(e){}
-  const A=el(m.tr?"div":"details","rd-step"); const drawStory=()=>{ A.innerHTML=""; if(m.tr){ drawTrailer(); return; } const sm=el("summary"); sm.append(el("h2",null,"4 · What happens and where")); A.append(sm); const ol=el("ol"); shots(m,x).forEach(t=>ol.append(el("li",null,plain(t)))); A.append(ol, el("p","tiny","📍 "+cap(whereOf(m,x))+"."), el("p","tiny rd-mix","🎬 "+cap(opts(m,"time")[x.time])+" · "+opts(m,"light")[x.light]+" · filmed "+opts(m,"cam")[x.cam]+" · "+opts(m,"mood")[x.mood]+"."));
+  const world=m.worldActivity&&window.DCWorldTapGo?await window.DCWorldTapGo.forActivity({activity:m.worldActivity,character:star,client:sb}):null;
+  if(!p.isConnected)return;
+  const worldHost=world?el("div","rd-step"):null;let worldClaimsReady=!world;
+  const worldWhere=()=>world?world.where(whereOf(m,x),x):whereOf(m,x);
+  if(worldHost)p.append(worldHost);
+  const A=el(m.tr?"div":"details","rd-step"); const drawStory=()=>{ A.innerHTML=""; if(m.tr){ drawTrailer(); return; } const sm=el("summary"); sm.append(el("h2",null,"4 · What happens and where")); A.append(sm); const ol=el("ol"); shots(m,x).forEach(t=>ol.append(el("li",null,plain(t)))); A.append(ol, el("p","tiny","📍 "+cap(worldWhere())+"."), el("p","tiny rd-mix","🎬 "+cap(opts(m,"time")[x.time])+" · "+opts(m,"light")[x.light]+" · filmed "+opts(m,"cam")[x.cam]+" · "+opts(m,"mood")[x.mood]+"."));
   };
   // 🎬 Movie trailers: the whole story to read, with the words that will be on screen. Shuffling is free; the star and the product stay.
   const prodName=()=>((prods||[]).find(q=>q.id===x.pid)||{}).title||"";
@@ -274,7 +324,7 @@ async function one(m){
     const shuffle=el("button","btn ghost tg-random","🎲 Mix it up");
     shuffle.type="button"; shuffle.dataset.lock="1";
     shuffle.onclick=()=>{ if(busy[key]) return; roll(m,x); seenMix(m,x); save(); drawStory(); A.open=true; foot(); };
-    A.open=true; scenePanel.append(A,shuffle,el("p","tiny","Mix the setting, lighting and camera for free. Your character and outfit stay the same."));
+    A.open=true; scenePanel.append(A,shuffle,el("p","tiny",world?"Mix the angle, compatible lighting and mood for free. Your chosen location, character and outfit stay the same.":"Mix the setting, lighting and camera for free. Your character and outfit stay the same."));
   } L.append(el("h2",null,"3 · Style "+star.name)); L.append(el("p","tiny","A look is already picked for this scene. Choosing or changing outfits is free. You only pay if you approve making a new picture here.")); const LG=el("div","rd-looks"); L.append(LG);
   // Complete My Look for this video. A new styling needs a new picture; the one already paid for stays in My Looks.
   const FB=el("div"), fk="ready:"+star.id+":"+m.id, kind=x.looks.length>1?"face":"worn"; L.append(FB);
@@ -380,13 +430,21 @@ async function one(m){
     line("Character",star.name,cast);
     if(selectedProduct) line("Product",selectedProduct,p.querySelector(".rd-prod")||cast);
     x.looks.forEach((l,i)=>line("Look "+(i+1),lookText(m,x,i,star)+(l.color?" · "+l.color:""),LG.children[i]||L));
-    line("Scene",[whereOf(m,x),...["time","light","cam","mood"].map(k=>opts(m,k)[x[k]])].join(" · "),scenePanel);
+    if(world)line("Location",world.label(),worldHost);
+    line("Scene",[worldWhere(),...["time","light","cam","mood"].map(k=>opts(m,k)[x[k]])].join(" · "),scenePanel);
     if(!st&&!made){
       const change=el("details","tg-change"), leave=el("a","btn ghost","Go to templates");
       leave.href="#ready";
       change.append(el("summary",null,"Changed your mind? Choose another template"),
         el("p","tiny","This opens the template gallery in this tab. Your scene and outfit stay with this template and character. They won’t carry over to a different template. Keep this tab open to retain uploaded clothes."),leave);
       review.append(change);
+    }
+    if(world&&!st&&x.worldFilmJob){
+      b.textContent="Check my previous film";b.onclick=()=>void recoverWorldFilm();F.append(b,el("p","tiny","A film request may already have started. Check that request before making another."));return;
+    }
+    if(world&&!st&&!worldClaimsReady){b.textContent="Check previous film status";b.onclick=()=>void refreshWorldClaim().then(foot);F.append(b,el("p","tiny","Check the Studio records before paying for another film."));return;}
+    if(world&&!st&&!made&&!world.ready()){
+      b.textContent="Choose your location first";b.onclick=()=>worldHost.scrollIntoView({block:"center"});F.append(b);return;
     }
     let methods;
     if(!st&&(!m.product||prod)&&!x.looks.some(l=>l.hold)&&(!made||n)){
@@ -441,6 +499,7 @@ async function one(m){
   // She may leave and come back while it works. Then this page was drawn again, so the new one is told.
   const work=t=>{ if(t) busy[key]=t; else delete busy[key]; if(here()){ lock(); foot(); } else if(cur===key && curPane==="ready" && openId===m.id){ const g=$r().querySelector(".rd-go"); if(t){ if(g) g.textContent=t; } else one(m); } };
   async function looks(){
+    if(world&&(!world.ready()||x.worldFilmJob))return toast("Choose your location or check your previous film first.");
     if(busy[key]) return; if(!kieKeyGet()){ mkNoKey(); return; } const L=todo(), sum=L.reduce((a,l)=>a+costOf(l),0);
     if(!await payHold({ bulk:L.length>1, who:star.name, what:(L.length>1?"Make "+L.length+" outfits":"Make the outfit")+" for "+m.t, cents:sum/2 }) || busy[key]) return; made=null; doneBox.innerHTML=""; work("Making the look…"); drawLooks(); const h=await faces(star), fin=await FIN.send(star,fk,kind);
     C.hidden=true; await Promise.all(x.looks.map(async l=>{ if(l.url||l.hold) return; const q=closetOf(l.cl), pic=q?await closetClothes(q.id):l.file; if(q&&!pic){ mkErr("Couldn't get that outfit. Check your internet and tap again."); return; }
@@ -448,13 +507,62 @@ async function one(m){
       if(r&&r.url){ l.url=r.url; l.job=r.job_id; if(credits!=null) credits-=costOf(l); } else if(l.job) await settle(l,await recs([l.job])); l.say=""; save(); drawLooks(); }));
     work(""); drawLooks(); bal();
   }
+  async function refreshWorldClaim(){
+    if(!world)return null;
+    try{
+      const {data,error}=await sb.rpc("dc_world_ready_pending",{p_character:star.id,p_moment:m.id});
+      if(error)throw Error("status");
+      worldClaimsReady=true;
+      if(data?.job_id&&data.job_id!==x.worldRetryJob){x.worldFilmJob=data.job_id;save();}
+      return data;
+    }catch{worldClaimsReady=false;return undefined;}
+  }
+  async function recoverWorldFilm(){
+    if(!world||!x.worldFilmJob||busy[key])return;
+    work("Checking your previous film…");
+    try{
+      const pending=await refreshWorldClaim();
+      if(pending===undefined){toast("Couldn't check your film. Try checking again.");return;}
+      const id=x.worldFilmJob;
+      if(!id)return;
+      const {data:j,error}=await sb.from("make_jobs").select("id,status,character_id,changes").eq("id",id).eq("user_id",me.id).maybeSingle();
+      if(error){toast("Couldn't check your film. Try checking again, not filming.");return;}
+      if(j&&(j.character_id!==star.id||j.changes!==m.id)){toast("That film belongs to another activity. Check My creations.");return;}
+      if(j&&["working","done"].includes(j.status)){
+        const r=await follow(id);
+        if(r?.url){x.worldFilmJob=null;x.worldRetryJob=null;x.filmed=1;save();await finished(r);}
+        else toast("Check your previous film again before starting a new one.");
+        return;
+      }
+      // Missing / failed is not proof that the provider never charged.
+      if(j&&j.status!=="failed"){toast("That film is not confirmed. Check again.");return;}
+      if(pending?.job_id===id&&!pending.can_retry){toast("That request is still being verified. Check it again in a few minutes.");return;}
+      if(!here())return;
+      const yes=window.confirm("The earlier film is not available. Your kie.ai account may already have been charged. If you try again, you may be charged again. Clear this request so you can review a new price?");
+      if(yes){x.worldFilmJob=null;x.worldRetryJob=id;save();}
+    }catch{toast("Couldn't check the previous film. No new video was started.");}
+    finally{work("");drawLooks();}
+  }
   async function film(){
-    if(busy[key]) return; if(!kieKeyGet()){ mkNoKey(); return; } const own=prod; if(!await payHold({ who:star.name, what:"Film the video: "+m.t+" (15 seconds)", cents:FILM_CR/2, ...(crOn()?{ price:filmCost() }:{}) }) || busy[key]) return; work("Getting ready to film…"); drawLooks();
+    if(busy[key]) return;
+    if(world&&!worldClaimsReady){await refreshWorldClaim();if(!worldClaimsReady){toast("Couldn't check your previous film.");return;}}
+    if(world&&x.worldFilmJob){await recoverWorldFilm();return;}
+    const ws=world?.request(x);
+    if(world&&!ws){toast("Choose a location before filming.");return;}
+    if(!kieKeyGet()){ mkNoKey(); return; }
+    const own=prod,scope=world?JSON.stringify([ws,x.looks.map(l=>l.job),own?.id||null]):"";
+    if(!await payHold({ who:star.name, what:"Film the video: "+m.t+" (15 seconds)"+(world?" · "+world.label():""), cents:FILM_CR/2, ...(world?{ask:true,note:"This creates one video using your reviewed look and selected location. No automatic retry."}:{}), ...(crOn()?{ price:filmCost() }:{}) }) || busy[key]) return;
+    if(world&&(!here()||scope!==JSON.stringify([world.request(x),x.looks.map(l=>l.job),prod?.id||null]))){toast("Choices changed. Review them before filming.");return;}
+    work("Getting ready to film…"); drawLooks();
     const c=await balNow(); if(c!=null && c<filmIn()){ work(""); drawLooks(); return; }
     const h=await faces(star), st=shots(m,x), movie=m.tr?TR.words(m,x,prodName()):null; if(movie){ doneBox.innerHTML=""; made=null; ls.set(kept,{ spec:movie, st, at:Date.now() }); }
     work("🎬 Filming…"); seenMix(m,x);
-    const r=await mkRun({ held:true, mode:"ready", character_id:star.id, quiet:true, looks:x.looks.map(l=>l.job), faces:h, place:scene(m,x), shots:st, sounds:m.s, title:m.t, moment:m.id, ...(m.product&&own?{ product_id:own.id }:(m.tr||m.opt)&&x.pid?{ product_id:x.pid }:{}) }, t=>{ if(t) work("🎬 Filming… "+(/(\d+)s/.exec(t)||["",""])[1].replace(/(\d+)/,(q,n)=>Math.floor(n/60)+":"+String(n%60).padStart(2,"0"))); });
-    if(r&&r.url){ x.filmed=1; save(); finished(r); } work(""); drawLooks(); bal();
+    let r=null;
+    try{
+      r=await mkRun({ held:true, mode:"ready", character_id:star.id, quiet:true, looks:x.looks.map(l=>l.job), faces:h, place:world?worldWhere():scene(m,x), shots:st, sounds:m.s, title:m.t, moment:m.id, ...(world?{world_scene:ws,world_accept:true,...(x.worldRetryJob?{world_retry_job:x.worldRetryJob,world_retry_accept:true}:{}),confirm:true,onjob:id=>{x.worldFilmJob=id;if(!ls.set(slot,keep(x))){x.worldFilmJob=null;throw Error("Couldn't record the film request. No video was started.");}save();}}:{}), ...(m.product&&own?{ product_id:own.id }:(m.tr||m.opt)&&x.pid?{ product_id:x.pid }:{}) }, t=>{ if(t) work("🎬 Filming… "+(/(\d+)s/.exec(t)||["",""])[1].replace(/(\d+)/,(q,n)=>Math.floor(n/60)+":"+String(n%60).padStart(2,"0"))); });
+      if(r&&r.url){if(world){x.worldFilmJob=null;x.worldRetryJob=null;}x.filmed=1;save();finished(r);}
+    }catch(e){mkErr(e?.message||"Couldn't confirm your film. Check the previous request.");}
+    finally{work("");drawLooks();bal();}
   }
   async function finished(r){ cover(r); if(m.tr){ const k=ls.get(kept,{})||{}; ls.set(kept,{ ...k, spec:k.spec||TR.words(m,x,prodName()), shoot:r.shoot_id }); } if(here() && curPane==="ready"){ show(r); return; } ready[key]=r; if(curPane==="ready" && cur===key && openId===m.id) one(m); else { if(curPane==="ready" && !openId) all(); mkOk(m.tr?m.t+" is filmed ✓ Now add the words":m.t+" is ready ✓",m.tr?"Finish my trailer →":"Watch it →",()=>{ if(m.tr) location.hash="#ready/"+m.id; else goCreation(r.shoot_id); }); } }
   // The filmed 15 seconds become the finished trailer here, in her browser, free. The first one is kept in My creations; changing the words replaces it.
@@ -483,6 +591,11 @@ async function one(m){
     const ag=el("button","btn ghost","🎲 Make a different one"); ag.type="button"; ag.onclick=()=>{ x.looks.forEach((l,i)=>{ fresh(l); l.n=other(kinds(m,star)[i].length,l.n); }); roll(m,x); seenMix(m,x); made=null; save(); doneBox.innerHTML=""; drawStory(); drawLooks(); p.scrollIntoView({behavior:"smooth"}); }; const otherScene=el("a","btn ghost","Pick another scene"); otherScene.href="#ready";
     q.append(go,ag,otherScene);
     if(r.shoot_id) q.append(captionButton({title:m.t,formats:["Video clip"],shootId:r.shoot_id,context:"Character: "+star.name},"rd-own")); d.append(q, el("p","tiny","Before you post: turn on the AI label, and add a sound from the app."+(m.product||(m.opt&&x.pid)?" This is an ad with an AI character, so don't call it a customer review.":""))); doneBox.append(d); foot(); d.scrollIntoView({behavior:"smooth",block:"center"}); }
+  if(worldHost)world.mount(worldHost,{onChange:()=>{drawStory();foot();},openWorld:()=>{backTo.set(location.hash,m.t);castGo(star.id);},isBusy:()=>!!busy[key]});
+  // Find a prior world film on another device before a new paid start. A
+  // remembered local ID is never silently cleared on a missing response.
+  if(world)await refreshWorldClaim();
+  if(!here())return;
   if(x.looks.some(l=>l.job||l.importPending)) LG.append(el("p","tiny","Getting your look…")); await back2(); if(!here()) return;
   activeFoot=()=>{if(here()){foot();balAt=0;bal().then(foot);}};
   drawLooks(); drawFin(); lock(); bal().then(foot);
@@ -491,7 +604,7 @@ async function one(m){
   else if(m.tr && !busy[key]){ const k=ls.get(kept,null); if(k&&k.shoot&&!k.done){ const { data:w }=await sb.from("shoot_list").select("id,video_path").eq("id",k.shoot).maybeSingle(); const u=w&&w.video_path?await sb.storage.from("my-videos").createSignedUrl(w.video_path,3600).then(q=>q.data&&q.data.signedUrl||"",()=>""):""; if(u&&here()&&!busy[key]&&!made) show({ url:u, shoot_id:k.shoot }); } }
   // Looks or a film still going from before a refresh: follow them, never start them again.
   if(!busy[key]) await chase();
-  if(!busy[key] && here()){ const { data:w }=await sb.from("make_jobs").select("id,created_at").eq("status","working").eq("mode","ready").eq("character_id",star.id).eq("changes",m.id).gt("created_at",new Date(Date.now()-3600000).toISOString()).limit(1);
+  if(!world&&!busy[key] && here()){ const { data:w }=await sb.from("make_jobs").select("id,created_at").eq("status","working").eq("mode","ready").eq("character_id",star.id).eq("changes",m.id).gt("created_at",new Date(Date.now()-3600000).toISOString()).limit(1);
     if(w&&w[0]&&here()&&!busy[key]){ work("🎬 Still filming…"); drawLooks(); const r=await follow(w[0].id); work(""); drawLooks(); if(r&&r.url) finished(r); else if(r&&r.error) mkErr(r.error); } }
 }
 // ---- Ask the Stylist: say it, see six looks, pick one, see it on her, put it in a video. Only "See it on her" uses credits, and the price is on the button.
