@@ -140,6 +140,7 @@ function all(){
   }
   p.append(el("h2",null,"What would you like to create?"),el("p","tiny","Search by activity, place or category, or open a collection below."));
   const groups=()=>[
+    ...(R.list.some(m=>m.worldActivity&&m.talking)?[["influencer","🎙️ AI Influencer · Talking Videos"]]:[]),
     ["easy","⭐ Popular & Easy to Start"],
     ["ugc shop","🛍️ Product Reviews & TikTok Shop"],
     ["style","👗 Fashion & Outfits"],
@@ -171,7 +172,13 @@ function all(){
       else if(m.tr) poster(m,top);
       else { top.classList.add("no"); top.append(el("span",null,m.e)); }
       const d=el("div","rd-txt");
-      d.append(el("b",null,m.t),el("span",null,m.product?"Product required":m.tr?"21 sec trailer":"15 sec video"),el("strong",null,"Use template →"));
+      d.append(el("b",null,m.t));
+      if(m.worldActivity&&m.talking){
+        const tag=el("span",null,"🎙 Talking video · script + saved voice");
+        tag.style.cssText="display:block;white-space:normal;overflow:visible;-webkit-line-clamp:unset;color:var(--neon,#8f1a5f);font-weight:700";
+        d.append(tag);
+      }else d.append(el("span",null,m.product?"Product required":m.tr?"21 sec trailer":"15 sec video"));
+      d.append(el("strong",null,"Use template →"));
       a.append(top,d); tile.append(a);
       if(s&&s.v){
         const w=el("button","btn ghost","▶ Watch sample"); w.type="button";
@@ -191,7 +198,7 @@ function all(){
     const words=find.toLowerCase().trim().split(/\s+/);
     if(words[0]){
       const results=R.list.filter(m=>{
-        const info=[m.t,R.cats.find(z=>z[0]===m.c)?.[1],m.best,m.d,...m.shots,...m.settings,m.tr?"movie trailer film":""].join(" ").toLowerCase();
+        const info=[m.t,R.cats.find(z=>z[0]===m.c)?.[1],m.best,m.d,...m.shots,...m.settings,m.tr?"movie trailer film":"",m.worldActivity&&m.talking?"AI influencer talking video script saved voice teach education":""].join(" ").toLowerCase();
         return words.every(w=>info.includes(w));
       });
       list.append(el("p","tiny",results.length?results.length+" matching templates":"No matches. Try coffee, gym or travel."));
@@ -199,7 +206,7 @@ function all(){
       return;
     }
     groups().forEach(([key,title])=>{
-      const items=key==="easy"?starters.map(id=>R.list.find(m=>m.id===id)).filter(Boolean):R.list.filter(m=>key==="all"||(key==="world"?!!m.worldActivity:key.split(" ").includes(m.c)));
+      const items=key==="easy"?starters.map(id=>R.list.find(m=>m.id===id)).filter(Boolean):R.list.filter(m=>key==="all"||(key==="world"?!!m.worldActivity:key==="influencer"?!!(m.worldActivity&&m.talking):key.split(" ").includes(m.c)));
       const b=el("button","tg-group"), open=active===key;
       b.type="button"; b.dataset.group=key;
       b.setAttribute("aria-expanded",String(open));
@@ -211,8 +218,9 @@ function all(){
         next.scrollIntoView({block:open?"nearest":"start"});
       };
       if(!open) return;
+      if(key==="influencer")list.append(el("p","tiny","Choose a talking template, your character, a saved location and the exact words she will say."));
   if(key==="talk"){ const d=el("button","st-door"), t=el("span"); d.type="button"; d.style.cssText="border:0;width:100%;font:inherit;text-align:left;cursor:pointer"; t.append(el("b",null,"🎙️ Podcast Reel"), el("small",null,"Your character really talks: your topic, or your own words.")); d.append(t, el("span","btn","Make one →")); d.onclick=()=>podOpen(who&&who.id); list.append(d); }
-      cards(list,items,expandedCount,()=>{expandedCount+=6; render();});
+      cards(list,items,key==="influencer"?items.length:expandedCount,()=>{expandedCount+=6; render();});
     });
   }
   catalogRefresh=render;
@@ -278,6 +286,7 @@ async function one(m){
             writeScript:async topic=>{const r=await ugcCall({podcast:true,topic,style:"tip",takes:1,star:star.name,man:!!isMan(star.lock||""),accent:star.voice?.accent||"",words:true});if(!r?.ok||!r.plan?.takes?.length)throw Error(r?.error||"The script writer couldn't finish.");const hook=r.plan.hooks?.[0]||"";return [hook,...r.plan.takes.map(t=>String(t.line||"").trim())].filter(Boolean).join(" ");}});
           return;
         }
+        if(m.talking){p.append(el("p","tiny","This talking video is not available for this character right now. No picture or voice has been requested."));return;}
       }
     }catch(e){
       if(!p.isConnected||me?.id!==owner||who?.id!==star.id)return;

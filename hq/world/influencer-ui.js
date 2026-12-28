@@ -40,7 +40,7 @@ async function status(client,character){const r=await client.functions.invoke("s
 function mount(o){
  const spec=speaking[o.activity.id];if(!spec)return;
  if(Object.prototype.hasOwnProperty.call(o.initial||{},"character_voice"))o.character.voice=o.initial.character_voice;
- let project=o.initial?.project||null,slots=[],location="",script="",topic="",outfit="",busy=false,note="",ready=false,thumbSeq=0,voiceHost=null,audition=null,recordConsentRunId=null,poll=null,pollId=null,pollUntil=0,cropMode=null;
+ let project=o.initial?.project||null,offerChoice=!!o.initial?.project,slots=[],location="",script="",topic="",outfit="",busy=false,note="",ready=false,thumbSeq=0,voiceHost=null,audition=null,recordConsentRunId=null,poll=null,pollId=null,pollUntil=0,cropMode=null;
  const active=()=>o.host.isConnected&&o.still();
  const button=(t,fn)=>{const b=n("button","btn ghost",t);b.type="button";b.disabled=busy;b.onclick=()=>act(fn);return b;};
  async function call(action,extra={}){
@@ -59,7 +59,7 @@ function mount(o){
   if(poll||busy||Date.now()>pollUntil||!active())return;
   const id=project.id;poll=setTimeout(()=>{poll=null;if(active()&&!busy&&project?.id===id&&project.state==="working")void act(async()=>update(await call("check",pay())));},12000);poll?.unref?.();
  }
- async function act(fn){if(busy||!active())return;busy=true;note="";draw();try{await fn();}catch(e){note=String(e?.message||"Check progress before trying again.");}finally{busy=false;draw();}}
+ async function act(fn){if(busy||!active())return;busy=true;note="";draw();try{await fn();}catch(e){note=String(e?.message||"Check progress before trying again.");if(fn===startNew)voiceHost=null;}finally{busy=false;draw();}}
  async function rooms(){
   const r=await o.client.rpc("dc_world_read",{p_character:o.character.id});
   if(r.error)throw Error("Couldn't load saved locations.");
@@ -69,6 +69,37 @@ function mount(o){
  }
  const title=()=>project?.activity_label||o.activity.t;
  const textarea=(text,max,ph,on)=>{const x=n("textarea");x.value=text;x.maxLength=max;x.rows=4;x.placeholder=ph;x.disabled=busy;x.style.width="100%";x.oninput=()=>on(x.value);return x;};
+ async function startNew(){
+  const old=project;if(!old)return;
+  const terminal=s=>["complete","failed","cancelled"].includes(s);
+  const voiceTerminal=s=>["done","failed","cancelled"].includes(s);
+  const safeVoice=s=>["draft","audio_ready","audio_approved","quoted"].includes(s);
+  // Re-read the exact linked run before closing. Never stop a recording/film in flight,
+  // never issue a quote or paid provider request, and never touch another character's job.
+  if(!terminal(old.state)){
+   if(old.state==="linked"&&old.voice_id){
+    const voiceCall=async(action,extra={})=>{
+     if(!active()||project?.id!==old.id||project?.voice_id!==old.voice_id)throw Error("The saved activity changed. Refresh and check progress.");
+     const q=await o.client.functions.invoke("studio-voice",{body:{action,character_id:o.character.id,run_id:old.voice_id,...extra}});
+     if(q.error||q.data?.error||q.data?.enabled!==true||q.data?.run?.id!==old.voice_id)throw Error("Couldn't check the saved recording. Resume it and check progress.");
+     if(!active()||project?.id!==old.id)throw Error("The saved activity changed. Refresh and check progress.");
+     return q.data.run;
+    };
+    let run=await voiceCall("view");
+    if(!voiceTerminal(run.state)&&!(safeVoice(run.state)&&run.can_cancel===true))throw Error("A recording or film may still be running. Resume this video and check progress before starting another.");
+    if(!root.confirm("Close the existing activity and start a new video? Its paid picture stays in your album. Any earlier recording is not deleted, but will not be carried into the new activity. If you want to use that recording, choose Resume instead. Starting the new form is free."))return;
+    if(!voiceTerminal(run.state)){run=await voiceCall("cancel",{accept:true});if(!voiceTerminal(run.state))throw Error("Resume the existing video and check progress before starting another.");}
+    update(await call("finish",{accept:true}));
+   }else if(["quoted","portrait_ready"].includes(old.state)&&old.can_cancel===true){
+    if(!root.confirm("Close the existing activity and start a new video? Any finished picture stays in your album. No new charge will be made."))return;
+    update(await call("cancel",{accept:true}));
+   }else throw Error("A picture may still be running. Resume this video and check progress before starting another.");
+   if(!terminal(project?.state))throw Error("The activity is still open. Resume it and check progress.");
+  }
+  project=null;voiceHost=null;cropMode=null;recordConsentRunId=null;location="";script="";topic="";outfit="";ready=false;audition=null;
+  update(await call("status",{only_active:true}));offerChoice=!!project;
+  if(!project)await rooms();
+ }
  function draw(){
   if(!active())return;const h=o.host;pollWorking();
   // A linked recording is rendered into its own stable host rather than remounting during unrelated updates.
@@ -78,6 +109,10 @@ function mount(o){
   if(project&&project.activity!==o.activity.id)h.append(n("p","tiny","Resume "+o.character.name+"’s existing activity first. Its saved choices will not change."));
   if(busy)h.append(n("p","tiny","Working…"));
   if(note){const z=n("p","tiny",note);z.setAttribute("role","status");h.append(z);}
+  if(project&&offerChoice){
+   h.append(n("p",null,o.character.name+" has a saved "+title()+" video."),n("p","tiny","Resume to keep the existing picture and words, or start a new activity. The new activity will require its own approved picture and recording."));
+   h.append(button("Resume existing video",async()=>{offerChoice=false;}),button("Start new video",startNew));return;
+  }
   if(!project){
    h.append(n("h3",null,"Location"));
    if(!ready){h.append(n("p","tiny","Loading "+o.character.name+"’s saved locations…"),button("Refresh locations",rooms));return;}
@@ -142,6 +177,7 @@ function mount(o){
    }));return;
   }
   const p=project;
+  h.append(button("Start new video",startNew));
   h.append(n("p",null,o.character.name+" · "+(labels[p.scope_slot]||p.location_label)+" · "+(p.voice.name||p.voice.voice)),n("p","tiny","Your saved script:"));
   const words=n("p",null,p.script);words.style.whiteSpace="pre-wrap";h.append(words);
   if(p.picture_url){const im=n("img","mk-img");im.src=p.picture_url;im.alt="Generated talking portrait in your saved location";im.style.cssText="max-width:230px;display:block;border-radius:10px";h.append(im);

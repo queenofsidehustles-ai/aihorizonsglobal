@@ -1,0 +1,58 @@
+// Focused, mocked UI checks for release usability. No provider calls, keys, or real credits.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+class Node {
+ constructor(tag){this.tag=tag;this.children=[];this.style={};this.dataset={};this.attrs={};this.isConnected=true;this.textContent='';}
+ append(...xs){this.children.push(...xs)}
+ replaceChildren(...xs){this.children.forEach(x=>{if(x instanceof Node)x.isConnected=false});this.children=xs}
+ setAttribute(k,v){this.attrs[k]=v}
+}
+globalThis.window=globalThis;globalThis.document={createElement:t=>new Node(t)};
+await import('../../hq/world/world.js');await import('../../hq/world/tapgo-catalog.js');await import('../../hq/world/influencer-ui.js');
+const all=DCWorldActivities, talk=all.filter(m=>m.talking===true);
+assert.equal(all.length,50);assert.equal(talk.length,13);
+assert.deepEqual(talk.map(m=>m.id).sort(),all.filter(m=>DCInfluencer.supports(m.id)).map(m=>m.id).sort());
+assert.equal(all.find(m=>m.id==='world-the-voice-note').talking,undefined);
+console.log('PASS exactly 13 compatible talking templates labeled; no natural-sound card advertised as talking');
+const src=fs.readFileSync(new URL('../../hq/ready/ready.js',import.meta.url),'utf8');
+assert.ok(src.includes('AI Influencer · Talking Videos')&&src.includes('Talking video · script + saved voice')&&src.includes('key==="influencer"?!!(m.worldActivity&&m.talking)')&&src.includes('This talking video is not available for this character right now'));
+console.log('PASS dedicated collection, card labels, fail-closed unavailable talking flow');
+const w={lifestyle:'Luxury',home_type:'Modern mansion',aesthetic:'White, cream and gold',vehicle:'Black SUV',details:'Natural marble and brass'};
+const slots=[{slot:'bedroom',active:true},{slot:'kitchen',active:true,approved:{id:'existing'}},{slot:'pool',active:true,candidate:{id:'review'}},{slot:'car',active:true},{slot:'bathroom',active:false}];
+const brief=DCWorld.designPrompt(w,slots);
+for(const text of ['Luxury','Modern mansion','White, cream and gold','Black SUV','Natural marble and brass','1. Bedroom','2. Car','approved pictures for: Kitchen','Do not create a collage','After each image, wait for my approval'])assert.ok(brief.includes(text),text);
+for(const text of ['1. Kitchen','2. Kitchen','Pool:','Bathroom:'])assert.ok(!brief.includes(text),text);
+assert.equal(DCWorld.designPrompt(w,[{slot:'bedroom',active:true,approved:{id:'existing'}}]),'');
+console.log('PASS exported matching-room brief includes choices, excludes approved/pending/inactive rooms, requests separate images');
+const worldSrc=fs.readFileSync(new URL('../../hq/world/world.js',import.meta.url),'utf8');assert.ok(worldSrc.includes('Return to Tap & Go')&&worldSrc.includes('All Tap & Go templates')&&worldSrc.includes('copy')&&worldSrc.includes('navigator.clipboard.writeText(brief)'));
+console.log('PASS return links and local prompt copying');
+const voice={name:'Aoede',voice:'Aoede',model:'gemini-3.8-flash-tts'},character={id:'c1',name:'Ann',voice};
+const current={id:'i1',activity:'world-content-before-coffee',activity_label:'Content Before Coffee',scope_slot:'kitchen',script:'Exact approved words',voice,picture_url:'approved-picture',state:'portrait_ready',can_cancel:true};
+const nodes=h=>[h,...h.children.flatMap(x=>x instanceof Node?nodes(x):[])],find=(h,t)=>nodes(h).find(x=>x.textContent===t);
+let allow=true;globalThis.confirm=()=>allow;
+function setup(project,run=null,otherProject=null){
+ const host=new Node('div'),calls=[];let p={...project},v=run?{...run}:null;
+ DCInfluencer.mount({host,owner:'u1',character:{...character},activity:{id:'world-today-s-lesson',t:"Today's Lesson"},initial:{project:p},still:()=>true,getVoiceKey:()=>'',getPayment:()=>{throw Error('Payment must not be touched')},
+ client:{rpc:async(name,body)=>{calls.push({name,body});assert.equal(name,'dc_world_read');return {data:{slots:[]}}},functions:{invoke:async(name,{body})=>{calls.push({name,body});assert.equal(body.character_id,character.id);assert.ok(['view','cancel','finish','status'].includes(body.action));
+ if(name==='studio-voice'){assert.equal(body.run_id,p.voice_id);if(body.action==='cancel'){assert.equal(body.accept,true);v={...v,state:'cancelled'};}return {data:{enabled:true,run:v}};}
+ if(body.action==='cancel'){assert.equal(body.project_id,p.id);assert.equal(body.accept,true);p={...p,state:'cancelled'};}
+ if(body.action==='finish'){assert.equal(body.project_id,p.id);assert.equal(body.accept,true);assert.equal(v.state,'cancelled');p={...p,state:'complete'};}
+ if(body.action==='status'){assert.equal(body.only_active,true);assert.equal(body.project_id,undefined);return {data:{enabled:true,project:otherProject}};}
+ return {data:{enabled:true,project:p}};}}}});
+ return {host,calls};
+}
+let s=setup(current);assert.ok(find(s.host,'Resume existing video')&&find(s.host,'Start new video'));assert.equal(s.calls.length,0);await find(s.host,'Resume existing video').onclick();assert.ok(nodes(s.host).some(x=>x.src==='approved-picture'));assert.equal(s.calls.length,0);
+console.log('PASS resume keeps the approved picture and sends no requests');
+s=setup(current);allow=false;await find(s.host,'Start new video').onclick();assert.equal(s.calls.length,0);assert.ok(find(s.host,'Resume existing video'));
+console.log('PASS declined close changes nothing');
+s=setup(current);allow=true;await find(s.host,'Start new video').onclick();assert.deepEqual(s.calls.map(c=>c.body.action||c.name),['cancel','status','dc_world_read']);assert.ok(find(s.host,'Location')&&find(s.host,'What will Ann say?'));assert.equal(nodes(s.host).find(x=>x.tag==='textarea').value,'');
+console.log('PASS explicitly closed portrait opens blank form; no quote, generation or payment');
+const linked={...current,state:'linked',voice_id:'v1',voice_state:'audio_approved',can_cancel:false};
+s=setup(linked,{id:'v1',state:'audio_approved',can_cancel:true,duration_ms:5000,audio_url:'saved-recording'});await find(s.host,'Start new video').onclick();assert.deepEqual(s.calls.map(c=>c.body.action||c.name),['view','cancel','finish','status','dc_world_read']);assert.ok(find(s.host,'Location'));
+console.log('PASS recorded activity is explicitly closed using existing safe terminal transitions');
+s=setup(linked,{id:'v1',state:'working',can_cancel:false});await find(s.host,'Start new video').onclick();assert.deepEqual(s.calls.map(c=>c.body.action),['view']);assert.ok(nodes(s.host).some(x=>x.textContent.includes('may still be running')));
+console.log('PASS running film is never cancelled or duplicated');
+s=setup({...current,state:'uncertain',can_cancel:true});await find(s.host,'Start new video').onclick();assert.equal(s.calls.length,0);assert.ok(find(s.host,'Resume existing video'));
+console.log('PASS uncertain portrait is left for its existing recovery workflow');
+s=setup(current,null,{...current,id:'other'});await find(s.host,'Start new video').onclick();assert.ok(find(s.host,'Resume existing video'));assert.deepEqual(s.calls.map(c=>c.body.action),['cancel','status']);
+console.log('PASS another tab’s new activity is not bypassed');
