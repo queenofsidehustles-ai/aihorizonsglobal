@@ -17,5 +17,5 @@ function replaceOnce(p,from,to){
 replaceOnce("hq/world/tapgo.js","if(!existing.has(m.id))r.list.push(m);",'if(["world-today-s-lesson","world-content-before-coffee"].includes(m.id)&&!existing.has(m.id))r.list.push(m);');
 replaceOnce("hq/world/tapgo.js",'const result=await client.functions.invoke("studio-make",{body:{action:"world_ready_status"}});enabled=!result.error&&result.data?.world_ready===true;', 'const result=await client.rpc("dc_world_enabled");enabled=!result.error&&result.data===true;');
 replaceOnce("hq/ready/ready.js","  // Everything below belongs to this character and this video, even if she picks someone else while it works.",'  if(m.worldActivity){p.append(el("p","tiny","This talking pilot is not available. No video was started."));return;}\n  // Everything below belongs to this character and this video, even if she picks someone else while it works.');
-replaceOnce("hq/index.html","?v=20261227world3","?v=20261227world5");
+replaceOnce("hq/index.html","?v=20261227world3","?v=20261227world6");
 console.log("ANN_PILOT_FRONTEND_READY");

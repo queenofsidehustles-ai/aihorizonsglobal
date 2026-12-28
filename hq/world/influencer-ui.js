@@ -29,9 +29,9 @@ function checkAudition(bytes){
 }
 function cropRect(w,h,zoom,x,y){
  const valid=(n,min,max)=>Number.isInteger(n)&&n>=min&&n<=max;
- if(!valid(w,240,4096)||!valid(h,426,4096)||w*h>6000000||!valid(zoom,110,350)||!valid(x,0,100)||!valid(y,0,100))throw Error("This picture cannot be cropped safely.");
+ if(!valid(w,240,4096)||!valid(h,426,4096)||w*h>6000000||!valid(zoom,110,150)||!valid(x,0,100)||!valid(y,0,100))throw Error("This picture cannot be cropped safely.");
  const units=Math.floor(Math.min(w/9,h/16)),n=Math.floor(units*100/zoom),cw=n*9,ch=n*16;
- if(cw<216||ch<384)throw Error("Choose a slightly wider framing to retain detail.");
+ if(cw<450||ch<800)throw Error("This crop is too small to retain facial detail. Choose a wider framing or make a new picture.");
  return {x:Math.round((w-cw)*x/100),y:Math.round((h-ch)*y/100),w:cw,h:ch,outW:units*9,outH:units*16};
 }
 const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
@@ -137,7 +137,9 @@ function mount(o){
   const p=project;
   h.append(n("p",null,o.character.name+" · "+(labels[p.scope_slot]||p.location_label)+" · "+(p.voice.name||p.voice.voice)),n("p","tiny","Your saved script:"));
   const words=n("p",null,p.script);words.style.whiteSpace="pre-wrap";h.append(words);
-  if(p.picture_url){const im=n("img","mk-img");im.src=p.picture_url;im.alt="Generated talking portrait in your saved location";im.style.cssText="max-width:230px;display:block;border-radius:10px";h.append(im);}
+  if(p.picture_url){const im=n("img","mk-img");im.src=p.picture_url;im.alt="Generated talking portrait in your saved location";im.style.cssText="max-width:230px;display:block;border-radius:10px";h.append(im);
+   if(p.state==="portrait_ready"){const full=n("details");full.append(n("summary",null,"Review full-size picture"));const detail=n("img");detail.alt="Full-size talking picture for checking face quality";detail.src=p.picture_url;detail.loading="lazy";detail.style.cssText="display:block;max-width:100%;height:auto;border-radius:10px";full.append(detail);h.append(full);}
+  }
   if(p.state==="quoted"){
    const cash=p.payment==="credits";if(p.reframe_direction)h.append(n("p","tiny",(p.reframe_direction==="closer"?"Closer view":"Wider view")+" · Retake of the existing picture; the original is saved."));h.append(n("p",null,cash?"Talking picture · estimated "+p.estimate+" credits, maximum "+p.cap+" credits.":"Talking picture · estimated "+p.estimate+" kie.ai credits. Actual cost may vary."));
    h.append(n("p","tiny","Voice recording and filming are separate paid steps. You will review and approve each one."),button("Make the picture",async()=>{
@@ -150,7 +152,7 @@ function mount(o){
    h.append(n("p","tiny",p.state==="working"?"Making or saving your talking picture.":"The picture request may already have started. Do not start it again."),button("Check picture progress",async()=>update(await call("check",pay()))));
   }
   if(p.state==="portrait_ready"){
-   h.append(n("p",null,"Is this the right character and room? Check before recording."));
+   h.append(n("p",null,"Check the character, room and facial sharpness before recording. Do not approve a distant or blurry face."));
    if(!cropMode)h.append(button("Yes — use this picture and voice",async()=>{if(root.confirm("Approve this exact picture, saved voice and script?"))update(await call("link",{accept:true}));}));
    if(cropMode&&cropMode.id===p.id){
     const wrap=n("div","rd-step");wrap.append(n("h3",null,"Adjust the framing"),n("p","tiny","Preview the actual crop of this picture. It is free, keeps the same face and room, and leaves your original in the album."));
@@ -168,16 +170,16 @@ function mount(o){
        if(!im.naturalWidth||!im.naturalHeight)return;
        const r=cropRect(im.naturalWidth,im.naturalHeight,cropMode.zoom,cropMode.x,cropMode.y);
        im.style.width=(im.naturalWidth/r.w*100)+"%";im.style.height=(im.naturalHeight/r.h*100)+"%";im.style.left=(-r.x/r.w*100)+"%";im.style.top=(-r.y/r.h*100)+"%";
-       valid=true;quality.textContent=r.w<450?"This is a large zoom. It shows more of the face, but cannot add detail to a distant picture. Check the preview before saving.":"Check that the face, waist/upper body and recognizable room details are visible.";save.disabled=busy;
+       valid=true;quality.textContent="This is a small crop, not extra resolution. Check that the eyes and mouth are sharp. If the character is far away, use a new picture instead of enlarging it.";save.disabled=busy;
       }catch(e){valid=false;quality.textContent=e.message;save.disabled=true;}
     };
-    for(const [key,label,min,max] of [["zoom","Camera distance",110,350],["x","Move left / right",0,100],["y","Move up / down",0,100]]){
+    for(const [key,label,min,max] of [["zoom","Camera distance",110,150],["x","Move left / right",0,100],["y","Move up / down",0,100]]){
       const row=n("label","tiny",label+" ");row.style.cssText="display:flex;align-items:center;gap:8px;margin:6px 0";const input=n("input");input.type="range";input.min=min;input.max=max;input.step=key==="zoom"?5:1;input.value=cropMode[key];input.disabled=busy;input.setAttribute("aria-label",label);input.oninput=()=>{cropMode[key]=Number(input.value);redraw();};row.append(input);wrap.append(row);
     }
     im.onload=redraw;im.onerror=()=>{quality.textContent="Couldn't load the picture. Refresh the project to retry.";save.disabled=true;};im.src=p.picture_url;wrap.append(save,button("Keep original",async()=>{cropMode=null;}));h.append(wrap);if(im.complete)redraw();
    }else{
-    h.append(n("p","tiny","Need a different framing? A closer crop is free. Showing more of the room may require a new paid picture."));
-    if(p.picture_url)h.append(button("Bring camera closer · free",async()=>{cropMode={id:p.id,zoom:p.scope_slot==="kitchen"?300:150,x:p.scope_slot==="kitchen"?64:50,y:p.scope_slot==="kitchen"?52:50};}));
+    h.append(n("p","tiny","Need a small framing adjustment? A closer crop is free, but cannot fix a distant or blurry face. For a different composition, review a new picture price."));
+    if(p.picture_url)h.append(button("Bring camera closer · free",async()=>{cropMode={id:p.id,zoom:125,x:50,y:50};}));
     h.append(button("Show more of the room",async()=>update(await call("reframe_quote",{direction:"wider",accept:true}))));
    }
   }
