@@ -346,8 +346,9 @@ const POD_STYLE: Record<string, string> = {
   qa: "Answer one question the audience asks: say the question, answer it simply, one example.",
 };
 const POD_TAKES: Record<number, string> = { 1: "about 15 seconds", 2: "about 30 seconds", 3: "about 45 seconds" };
-// The page waits 60 seconds. A model that stalls is dropped in time for its backups to answer (50 seconds at most, Dec 28 2026).
-const POD_WAIT = [22000, 16000, 12000];
+// The page waits 60 seconds. When Google is busy a model can stall, so each try has its own limit and the quick model gets a second go
+// (50 seconds at most, Dec 28 2026). A healthy model answers in about 3 seconds.
+const POD_TRIES: [string, number][] = [[MODELS[0], 12000], [MODELS[1], 10000], [MODELS[2], 14000], [MODELS[2], 14000]];
 // AI Influencer sends the character's id. Her biography is read here, from this member's own cast only, never taken from the page.
 async function hostBio(uid: string, id: unknown): Promise<string | null> {
   if (typeof id !== "string" || !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)) return "";
@@ -382,10 +383,10 @@ ${words ? '- "caption": a post caption under 200 characters, warm and humble, en
 Rules: the host is an AI character, so no made-up personal history, results, credentials or income. No invented numbers, studies, quotes or real people. No medical, legal or money promises. If the topic is about health, law or money, keep it general and kind. Nothing hateful, sexual or cruel.`;
   let last = "", began = 0;
   const tried: string[] = [], miss = (why: string, model: string) => { last = `${model}: ${why}`; tried.push(`${last} (${Date.now() - began} ms)`); };
-  for (const [i, model] of MODELS.entries()) {
+  for (const [model, wait] of POD_TRIES) {
     began = Date.now();
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-      method: "POST", signal: AbortSignal.timeout(POD_WAIT[i] ?? 12000), headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+      method: "POST", signal: AbortSignal.timeout(wait), headers: { "Content-Type": "application/json", "x-goog-api-key": key },
       body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { responseMimeType: "application/json", responseSchema: schema, temperature: 0.8, thinkingConfig: { thinkingLevel: "low" } } }), // a 30-word script needs little thinking, and members are waiting
     }).catch((e) => ({ ok: false, json: async () => ({ error: { message: String(e) } }) } as unknown as Response));
     const j = await r.json().catch(() => ({}));

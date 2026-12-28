@@ -28,7 +28,9 @@ let fails=0,n=0;const t=async(name,f)=>{n++;try{await f();console.log("PASS",nam
  await t("a healthy writer answers on the first model",async()=>{const r=await run();assert.equal(r.status,200);assert.equal(r.calls.length,1);});
  await t("first model stalls: a backup writes the script before the page gives up",async()=>{const r=await run({stall:[0]});assert.notEqual(r.res,"PAGE GAVE UP");assert.equal(r.status,200);assert.equal(r.calls.length,2);});
  await t("first two models stall: the third still answers in time",async()=>{const r=await run({stall:[0,1]});assert.equal(r.status,200);assert.equal(r.calls.length,3);});
- await t("every model stalls: a clear message arrives before the page gives up",async()=>{const r=await run({stall:[0,1,2]});assert.notEqual(r.res,"PAGE GAVE UP");assert.equal(r.status,503);assert.match(r.json.error,/busy right now/);assert.equal(r.calls.length,3);});
+ await t("the quick model gets one more go",async()=>{const r=await run({stall:[0,1,2]});assert.equal(r.status,200);assert.equal(r.calls.length,4);assert.equal(r.calls[2],r.calls[3]);});
+ await t("busy answers move on straight away",async()=>{const r=await run({bad:[0,1]});assert.equal(r.status,200);assert.equal(r.calls.length,3);});
+ await t("every try stalls: a clear message arrives before the page gives up",async()=>{const r=await run({stall:[0,1,2,3]});assert.notEqual(r.res,"PAGE GAVE UP");assert.equal(r.status,503);assert.match(r.json.error,/busy right now/);assert.equal(r.calls.length,4);});
  await t("suggested and typed topics take the same path",async()=>{const a=await run({body:{topic:"Plan three posts in five minutes"}}),b=await run({body:{topic:"my own idea here"}});assert.equal(a.prompts[0].replace("Plan three posts in five minutes","X"),b.prompts[0].replace("my own idea here","X"));});
  const plain=await run();
  await t("the biography reaches the writer for the AI Influencer page",async()=>{const r=await run({body:{character_id:ANN}});assert.match(r.prompts[0],/WHO ANN IS/);assert.match(r.prompts[0],/playful/);assert.match(r.prompts[0],/Plan three posts/);assert.equal(r.json.bio,true);});
