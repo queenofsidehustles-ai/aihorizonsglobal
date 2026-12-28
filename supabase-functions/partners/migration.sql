@@ -135,7 +135,7 @@ create table if not exists public.partner_terms_log (
 );
 alter table public.partner_terms_log enable row level security;
 
--- Payouts: each sale's share is sent 3 days after the sale. This runs every hour and pays whatever is ready.
+-- Payouts: each sale's share is ready 7 days after the sale. This runs every hour and pays whatever is ready.
 create or replace function public.partners_payday() returns void
 language plpgsql security definer set search_path to 'public' as $$
 begin

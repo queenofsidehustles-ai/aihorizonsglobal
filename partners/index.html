@@ -386,7 +386,7 @@ function drawPartner(k){
     v.append(el("div",{class:"stats"},
       statCard("Earned", usd(s.earned), `${s.sales} sale${s.sales===1?"":"s"}${p.can_recruit?` · ${s.team_sales} from your team`:""}`),
       statCard("Sales", String(s.sales), p.can_recruit?`${s.team_sales} more from your team`:"Through your link"),
-      statCard("Not paid yet", usd(s.ready+s.waiting+s.held), p.payouts_enabled?"Sent to Stripe 3 days after each sale":"Set up payouts to receive it"),
+      statCard("Not paid yet", usd(s.ready+s.waiting+s.held), p.payouts_enabled?"Ready to send 7 days after each sale":"Set up payouts to receive it"),
       statCard("Paid to you", usd(s.paid), "All time"),
       statCard("Link clicks", s.clicks.toLocaleString(), s.clicks?`${s.conversion}% bought`:"Last 12 months")));
     const right = el("div",{class:"card"}, el("h2",{text:"Your link"}), linkBox(p.link),
@@ -421,7 +421,7 @@ function drawPartner(k){
         li("Share your link", "Post it in your bio, posts, lives, emails and groups. Say it's an affiliate link (#ad)."),
         li("Someone buys Dream Cast Studio ($97)", "It counts as your sale if they buy within 180 days of tapping your link, on the same phone or computer. If they tap another partner's link after yours, that newer link gets the sale."),
         li("You earn 50%", "50% of what's left after Stripe's fee: about $46.94 on a $97 sale. On a discounted sale, 50% of the lower price."),
-        li("You get paid through Stripe", "Your share is sent to your Stripe account 3 days after the sale, then to your bank. Set up payouts once on the Payouts tab."),
+        li("You get paid through Stripe", "Your share is ready 7 days after the sale. We send it to your Stripe account, then Stripe sends it to your bank. Set up payouts once on the Payouts tab."),
         p.can_recruit ? li("Build a team (optional)", "Invite people with your recruit link. They keep 50% of their sales, you get 25% and Monica gets 25%.") : null),
       el("h2",{text:"Your link",style:"margin-top:18px"}), linkBox(p.link),
       el("p",{class:"mini"},"Dream Cast Studio is a one-time purchase and a non-refundable digital product. If a sale is still refunded or disputed, its commission is cancelled."),
@@ -433,7 +433,7 @@ function drawPartner(k){
                         : el("p",null, "Payouts are sent by Stripe straight to your bank. Set it up once and you're done."),
       p.payouts_enabled ? el("button",{class:"btn ghost",onclick:stripeLogin},"Open my Stripe payouts")
                         : el("button",{class:"btn",onclick:connect}, p.stripe_connected?"Finish Stripe setup":"Set up payouts"),
-      el("p",{class:"mini",style:"margin-top:10px"},"Your share of each sale is sent to your Stripe account automatically, 3 days after the sale. If Stripe is still holding the buyer's payment, your share follows it as soon as Stripe releases it. Stripe then deposits it in your bank on its normal schedule. If a sale is refunded or disputed later, that amount comes out of your next payout."));
+      el("p",{class:"mini",style:"margin-top:10px"},"Your share of each sale is ready 7 days after the sale, and we send it to your Stripe account after that. If Stripe is still holding the buyer's payment, your share follows it as soon as Stripe releases it. Stripe then deposits it in your bank on its normal schedule. If a sale is refunded or disputed later, that amount comes out of your next payout."));
     v.append(stripeBox);
     v.append(el("div",{class:"card",style:"margin-top:16px"}, el("h2",{text:"Payout history"}), table([
       {h:"Date",f:r=>day(r.created_at)},{h:"Amount",n:1,f:r=>usd(r.amount_cents)},{h:"Status",f:r=>r.status==="sent"?statusChip("paid"):el("span",{class:"chip bad",text:"Failed"})}],
@@ -467,7 +467,7 @@ function drawOwner(k){
   if(k==="overview"){
     v.append(el("div",{class:"stats"},
       statCard("You kept", usd(s.you_kept), `${s.sales} sales · ${usd0(s.gross)} before fees`),
-      statCard("Owe now", usd(s.owe_ready), "Not sent yet (paid automatically when possible)"),
+      statCard("Owe now", usd(s.owe_ready), "Not sent yet (pay with the Pay button)"),
       statCard("Waiting on setup", usd(s.owe_setup||0), "Partners who haven't finished Stripe"),
       statCard("Paid to partners", usd(s.paid_out), "All time"),
       statCard("Partner sales", String(s.partner_sales), `${s.partners} active partners · ${s.clicks.toLocaleString()} clicks`)));
