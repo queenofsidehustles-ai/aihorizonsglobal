@@ -11,6 +11,8 @@ const secret=Deno.env.get("DC_WORLD_VOICE_BINDING_SECRET")||"",hostKey=Deno.env.
 const hosts=(Deno.env.get("DC_WORLD_VOICE_OUTPUT_HOSTS")||"").split(",").map(x=>x.trim()).filter(x=>/^[a-z0-9][a-z0-9.-]+$/.test(x));
 const origins=(Deno.env.get("DC_WORLD_VOICE_TEST_ORIGINS")||"").split(",").map(x=>x.trim()).filter(x=>/^https:\/\/[a-z0-9.-]+$/.test(x));
 const enabled=["bmxlqgnutzwjaphqxrak.supabase.co","npomhoaxigydsxgqziwd.supabase.co"].includes(new URL(url).hostname)&&Deno.env.get("DC_WORLD_TAPGO_ENABLED")==="true"&&Deno.env.get("DC_WORLD_VOICE_ENABLED")==="true"&&Deno.env.get("DC_WORLD_INFLUENCER_ENABLED")==="true"&&secret.length>=32&&hosts.length>0&&origins.length>0;
+// The test database also accepts this project's own branch previews. Sign-in and every member check still apply; the live database never does.
+const fromHere=(o:string)=>origins.includes(o)||(new URL(url).hostname==="bmxlqgnutzwjaphqxrak.supabase.co"&&/^https:\/\/[a-z0-9-]+\.aihorizonsglobal\.pages\.dev$/.test(o));
 const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i, bucket="character-influencer-refs",enc=new TextEncoder();
 const errors=["Influencer unavailable","Voice changed; review again","Character or voice changed; get a new quote","Character sheet unavailable","Character face unavailable","Location unavailable","Resume your existing project","Payment unavailable","Credits unavailable","Confirm the current quote","Approved sources unavailable","Not enough credits","Portrait not saved","Explicit confirmation required","Approve the generated portrait first","Check progress; cannot abandon yet","Choose an adult saved voice","Choose a supported saved voice; no model substitution","Choose an approved character and location","Re-approve the saved Google voice","Review the script","Recording unavailable; choose record again","Voice unavailable","Audio not saved","This picture cannot be cropped safely","Please resume an existing framing attempt","Refresh to use free framing","Choose a smaller framing adjustment"];
 async function rpc(name:string,args:Record<string,unknown>){const q=await db.rpc(name,args);if(q.error)throw Error(q.error.message);return q.data;}
@@ -31,11 +33,11 @@ async function copy(source:string,path:string,target:string,dest:string){
  if(up.error&&!await existing(target,dest))throw Error("Approved sources unavailable");
 }
 Deno.serve(async(req:Request)=>{
- const origin=req.headers.get("origin")||"",headers={"Access-Control-Allow-Origin":origins.includes(origin)?origin:"null","Access-Control-Allow-Methods":"POST, OPTIONS","Access-Control-Allow-Headers":"authorization, apikey, x-client-info, content-type","Content-Type":"application/json","Vary":"Origin"};
+ const origin=req.headers.get("origin")||"",headers={"Access-Control-Allow-Origin":fromHere(origin)?origin:"null","Access-Control-Allow-Methods":"POST, OPTIONS","Access-Control-Allow-Headers":"authorization, apikey, x-client-info, content-type","Content-Type":"application/json","Vary":"Origin"};
  const out=(data:unknown,status=200)=>new Response(JSON.stringify(data),{status,headers});
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers});
  if(req.method!=="POST")return out({error:"POST only"},405);
- if(!enabled||!origins.includes(origin))return out({enabled:false});
+ if(!enabled||!fromHere(origin))return out({enabled:false});
  try{
    const token=(req.headers.get("authorization")||"").replace(/^Bearer\s+/i,"");
    const auth=await db.auth.getUser(token),u=auth.data?.user?.id;if(!u)return out({error:"Sign in again"},401);
