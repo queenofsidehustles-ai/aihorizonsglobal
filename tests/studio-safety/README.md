@@ -29,6 +29,9 @@ Needs Python, Playwright and Chrome at /usr/bin/google-chrome. Set SITE to test 
     python3 phone_sound.py   # joined talking clips play one voice at a time, and the phone test page can tell
     python3 product_keep_edit.py # a script edit is never replaced by an older account copy
     node lip_combo.cjs       # the lip combo recipe on the real SQL (needs PGLITE)
+    LIVE=1 node lip_combo.cjs # the same recipe checks on the one file for the live database
+    node lip_combo_live.cjs  # the live switch: closed by default, lip combo only
+    python3 lipcombo_page.py # the Lip Combo template in Tap & Go, closed and open (desktop and phone)
     node shot_check.cjs      # the rules behind the automatic picture check
     python3 repairs.py       # Phase 1 repairs: products with no picture, product facts to the writer, prices in credits, viral feed put away
     node writer_facts.cjs    # what the script writer is told about a product, no browser

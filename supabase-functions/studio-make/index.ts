@@ -281,6 +281,12 @@ async function grab(url: string, video = false): Promise<{ buf: Uint8Array; type
   return type ? { buf, type } : null;
 }
 
+// The live switch for the Lip Combo template. A missing column or an error counts as off.
+async function lipComboOn(db: { from: (t: string) => any }): Promise<boolean> {
+  const { data, error } = await db.from("credit_settings").select("lip_combo_on").eq("id", 1).maybeSingle();
+  return !error && data?.lip_combo_on === true;
+}
+
 Deno.serve(async (req) => {
   const CORS = cors(req);
   const out = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...CORS, "Content-Type": "application/json" } });
@@ -443,10 +449,16 @@ Deno.serve(async (req) => {
   const payCredits = credOn && !cronKey && (a.pay === "credits" || !ownKeyOk);
   if (payCredits) a.key = HOST_KIE;
 
-  // The Director is isolated from normal pictures and Tap & Go. Production is always blocked.
+  // The Director is test only, except its lip combo recipe: that is the Lip Combo template in Tap & Go. On the live site it has its
+  // own switch, credit_settings.lip_combo_on. Off, or not there yet, means closed: nothing new starts and nothing else changes.
   if (typeof a.action === "string" && a.action.startsWith("director_")) {
-    if (cronKey || new URL(URL_).hostname !== "bmxlqgnutzwjaphqxrak.supabase.co") return out({ error: "Director is test only." }, 403);
-    return await director(a, { db, uid, CS, credOn, enabled: Deno.env.get("DIRECTOR_RUN_TEST") === "true" || (globalThis as Record<string, unknown>).DIRECTOR_RUN_TEST === true, out, signed, kie, host: HOST_KIE, safeAdd, kidChar, look: async (o: Parameters<typeof shotCheck>[1]) => {
+    const testDb = new URL(URL_).hostname === "bmxlqgnutzwjaphqxrak.supabase.co", lips = !testDb && await lipComboOn(db);
+    if (cronKey) return out({ error: "Sign in first." }, 403);
+    if (!testDb) {
+      if (a.action === "director_capability" && !lips) return out({ ok: true, open: false });
+      if (a.action === "director_quote" && (!lips || a.recipe !== "combo" || a.type !== "lip")) return out({ error: "This kind of video isn't open yet." }, 403);
+    }
+    return await director(a, { db, uid, CS, credOn, enabled: !testDb ? lips : Deno.env.get("DIRECTOR_RUN_TEST") === "true" || (globalThis as Record<string, unknown>).DIRECTOR_RUN_TEST === true, out, signed, kie, host: HOST_KIE, safeAdd, kidChar, look: async (o: Parameters<typeof shotCheck>[1]) => {
       const CK = (Deno.env.get("DREAMCAST_STYLIST_KEY") || Deno.env.get("ANTHROPIC_API_KEY") || "").trim(); if (!CK) return null;
       const c = await shotCheck(CK, o); if (c.ok) { const { error: ue } = await db.from("studio_ai_usage").insert({ user_id: uid, kind: "pv_check", tokens_in: c.usage.input_tokens, tokens_out: c.usage.output_tokens }); if (ue) console.log("director check usage", ue.message); }
       return c;
@@ -544,7 +556,7 @@ Deno.serve(async (req) => {
   // target "scene": goes on a Story Room scene card. The picture is her upload, or one already in My creations (shoot_id).
   if (a.action === "import_pic") {
     const target = String(a.target || "");
-    if (!["look", "scene", "ref", "director"].includes(target) || (target === "director" && new URL(URL_).hostname !== "bmxlqgnutzwjaphqxrak.supabase.co")) return out({ error: "Unknown place for this picture." }, 400);
+    if (!["look", "scene", "ref", "director"].includes(target) || (target === "director" && new URL(URL_).hostname !== "bmxlqgnutzwjaphqxrak.supabase.co" && !await lipComboOn(db))) return out({ error: "Unknown place for this picture." }, 400);
     let buf: Uint8Array, type: string;
     if (a.shoot_id) {
       if (!UUID.test(String(a.shoot_id))) return out({ error: "Pick a picture first." }, 400);
@@ -963,7 +975,7 @@ ${JSON.stringify(PICKS)}`}`;
     }
     if (once) {
       // Director owns its package ID and component IDs. Ordinary jobs must never consume those holds.
-      if(new URL(URL_).hostname === "bmxlqgnutzwjaphqxrak.supabase.co"){
+      if(new URL(URL_).hostname === "bmxlqgnutzwjaphqxrak.supabase.co" || await lipComboOn(db)){
         const {data:reserved,error:re}=await db.rpc("director_reserved_id",{p_id:once});
         if(re||reserved!==false)return out({error:"This request ID cannot start an ordinary Studio job. Start a new request."},409);
       }
