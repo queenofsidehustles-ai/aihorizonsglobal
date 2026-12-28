@@ -1,0 +1,42 @@
+// No network, authenticated account, provider or credit calls.
+"use strict";
+const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path"),vm=require("node:vm");
+const root=path.resolve(__dirname,"../.."),html=fs.readFileSync(path.join(root,"hq/index.html"),"utf8"),cc=require(path.join(root,"hq/create-content.js")),lib=require(path.join(root,"hq/creative-ideas.js"));
+const cat={window:{}};vm.runInNewContext(fs.readFileSync(path.join(root,"hq/world/tapgo-catalog.js"),"utf8"),cat);
+const cards=lib.catalog(cat.window.DCWorldActivities,[]);assert(cards.length>40&&cards.every(x=>x.vision&&x.motion));assert.equal(new Set(cards.map(x=>x.title)).size,cards.length);
+assert(lib.imagePrompt({vision:"Relax",character:"Lux",place:"Pool",savedPlace:true}).includes("exact environment"));
+assert(!lib.imagePrompt({vision:"Relax",place:"Beach"}).includes("reference as the exact environment"));assert(lib.animationPrompt("Wave","Hello").includes('Exact spoken words: "Hello"'));
+class E{constructor(tag,cls,text){this.tag=tag;this.cls=cls;this.text=text||"";this.children=[];this.value="";this.attrs={};this.dataset={};this.style={};this.isConnected=true;}append(...v){this.children.push(...v)}replaceChildren(...v){this.children=v}setAttribute(k,v){this.attrs[k]=v}focus(){}scrollIntoView(){}}
+const source=html.slice(html.indexOf("let ccFlow=null;"),html.indexOf("function sbDraw(){",html.indexOf("let ccFlow=null;")));
+const storage=new Map(),calls=[],copies=[],errors=[];let tree;
+const c={IS_LIVE:false,CREATE_CONTENT:cc,DC_CREATIVE:lib,window:cat.window,location:{hash:"#scenes"},SC:{scenes:[]},SBL:JSON.parse(fs.readFileSync(path.join(root,"supabase-functions/builder/builder.json"),"utf8")),me:{id:"member"},scWho:{id:"lux",name:"Auntie Lux",sheet_path:"sheet",lock:""},curPane:"scenes",picsOwn:false,sbS:{edit:{}},firstOn:()=>false,isToon:()=>false,el:(...x)=>new E(...x),$:()=>new E("host"),document:{body:{classList:{remove(){}}}},localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},walPays:()=>true,walFmt:String,wal:{prices:{budget:4,gpt:8}},ENG:{budget:{cents:2},gpt:{cents:5}},sbEng:()=>c.sbS.eng||"budget",sbReady:()=>!!c.scWho?.sheet_path&&!!c.sbS.edit.SCENE?.trim(),sbText:()=>c.sbS.edit.SCENE,toast:x=>errors.push(x),copyText:x=>copies.push(x),readyAdd:async()=>{},shootUrl:async()=> "https://test.invalid/pic",sbShrink:async()=> "mock-outfit-image",
+ sb:{rpc:async()=>({data:{slots:[{slot:"pool",active:true,approved:{id:"v",path:"member/lux/pool/v.jpg"}},{slot:"pool",active:true,approved:{id:"foreign",path:"other/lux/pool/foreign.jpg"}}]}}),storage:{from:()=>({createSignedUrl:async()=>({data:{signedUrl:"https://test.invalid/ref"}})})},from:()=>{const q={select:()=>q,eq:()=>q,not:()=>q,order:()=>q,limit:async()=>({data:[{id:"look",title:"Blue dress",scene:"Blue dress",result_path:"member/look.jpg"}]}),maybeSingle:async()=>({data:{id:"saved",title:"Imported",character_id:c.scWho.id,picture_path:"member/pic.jpg"}})};return q;}},
+ gptPic:async o=>{calls.push({kind:"dialog",options:o});return {shoot_id:"saved"};},gptImport:async()=>{throw Error("A saved picture must not be imported again");},
+ mkRun:async b=>{calls.push({kind:"generation",...b});return {url:"https://test.invalid/image",shoot_id:"created"};},sbShowResult:(out,L)=>out.append(new E("h3",null,"Your picture"),c.ccFilmBox({id:L.shoot_id},L,{onclip:async()=>{}}))};
+vm.createContext(c);vm.runInContext(source,c);
+c.sbDraw=()=>{tree=new E("root");return c.ccDraw(tree)||c.ccProduction(tree)};
+const all=()=>{const flat=n=>[n,...n.children.filter(x=>x instanceof E).flatMap(flat)];return flat(tree)};
+const tap=async t=>{const x=all().find(e=>e.onclick&&(e.text===t||e.children.some(k=>k instanceof E&&k.text===t)));assert(x,"Missing button: "+t);assert(!x.disabled,"Disabled: "+t);await x.onclick();};
+const input=(id,v)=>{const e=all().find(x=>x.id===id||x.attrs["aria-label"]===id);assert(e,"Missing field: "+id);e.value=v;e.oninput();};
+const select=(label,v)=>{const e=all().find(x=>x.attrs["aria-label"]===label);assert(e,"Missing selection: "+label);e.value=v;e.onchange();};
+const paid=()=>calls.filter(x=>x.kind==="generation").length;
+const tick=()=>new Promise(r=>setImmediate(r));
+(async()=>{
+ c.sbDraw();for(const t of ["Use a Template","Explore Creative Ideas","Create My Own"])assert(all().some(e=>e.text===t));
+ await tap("Explore Creative Ideas");input("Search creative ideas","morning swim");await tap("Use this idea");
+ assert.equal(paid(),0);assert(c.sbS.edit.SCENE.includes("swimming pool"));
+ await tap("Copy animation prompt");assert(copies.at(-1).includes("Glide gently"));
+ select("Location","world");await tick();assert(all().find(e=>e.attrs["aria-label"]==="Saved location"));assert(!all().some(e=>e.value==="foreign"));
+ select("Saved location","v");assert(all().find(e=>e.text.startsWith("Make my picture")).disabled);
+ await tap("Create in ChatGPT");assert.equal(paid(),0);
+ assert(calls.find(x=>x.kind==="dialog").options.prompt.includes("exact environment"));
+ assert.equal(calls.find(x=>x.kind==="dialog").options.extraRefs[0].label,"Location reference");
+ assert.equal(c.sbS.last.shoot_id,"saved");assert.deepEqual(errors,[]);
+ c.me={id:"other"};c.scWho={id:"otherChar",name:"Another",sheet_path:"sheet",lock:""};c.sbDraw();
+ await tap("Create My Own");input("ccOwnIdea","A horse on the beach. "+"A detailed custom request. ".repeat(40));await tap("Use my idea");
+ assert(c.sbS.edit.SCENE.length>600);assert.equal(paid(),0);
+ await tap("Make my picture · about 4 credits");assert.equal(paid(),1);
+ const b=calls.find(x=>x.kind==="generation");assert.equal(b.character_id,"otherChar");assert(b.confirm&&b.scene.includes("horse on the beach")&&!b.scene.includes("Auntie Lux"));assert.equal(c.sbS.last.shoot_id,"created");
+ c.IS_LIVE=true;c.me={id:"live"};c.sbS.edit={};c.sbS.last=null;c.sbDraw();assert(all().some(e=>e.text==="I have an idea"));assert(!all().some(e=>e.text==="Explore Creative Ideas"));
+ console.log("PASS catalog + paired prompts, preview-only entry, explicit generation, full custom prompt, exact saved room export, account isolation and reuse of an existing picture without paid/import duplication");
+})().catch(e=>{console.error(e);process.exit(1);});
