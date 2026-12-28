@@ -150,9 +150,9 @@ function mount(o){
      if(topic.trim().length<3){scriptMessage="Enter or choose a topic first.";draw();return;}
      writing=true;scriptMessage="Writing your script…";return act(async()=>{
        try{
-         const result=await o.writeScript(spec[1]+" Topic: "+topic.trim());
+         const made=await o.writeScript(spec[1]+" Topic: "+topic.trim()),result=typeof made==="string"?made:made?.text;
          if(!result||result.trim().length<3||result.length>1200)throw Error("The writer did not return a short script.");
-         if(!active())return;script=result.trim();scriptMessage="Your script is ready. Read it and edit anything you like.";
+         if(!active())return;script=result.trim();scriptMessage="Your script is ready. Read it and edit anything you like."+(made?.bio===true?" It was written from "+o.character.name+"’s saved biography.":made?.bio===false?" "+o.character.name+" has no saved biography, so this is a general script.":"");
        }catch(e){scriptMessage=String(e?.message||"The script writer could not finish.")+" Your topic and any existing script are kept. Try again later or paste a script."; }
        finally{writing=false;}
      });

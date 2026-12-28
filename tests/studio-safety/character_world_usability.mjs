@@ -89,6 +89,13 @@ console.log('PASS server error is visible by the script button and preserves dra
 field('Topic').value=' ';field('Topic').oninput();await find(h,'Write My Script').onclick();
 assert.equal(writeCalls.length,2);assert.ok(find(h,'Enter or choose a topic first.'));
 console.log('PASS empty topic never invokes provider');
+for(const [bio,want] of [[true,'Your script is ready. Read it and edit anything you like. It was written from Ann’s saved biography.'],[false,'Your script is ready. Read it and edit anything you like. Ann has no saved biography, so this is a general script.'],[undefined,'Your script is ready. Read it and edit anything you like.']]){
+ const bh=new Node('div');
+ DCInfluencer.mount({host:bh,owner:'u1',character:{...character},activity:{id:'world-content-before-coffee',t:'Content Before Coffee'},initial:{},still:()=>true,getVoiceKey:()=>'',getPayment:()=>{throw Error('Payment must not be touched')},writeScript:async()=>({text:'Listen, love. Plan it first.',bio}),client:{rpc:async()=>({data:{slots:[]}}),functions:{invoke:async()=>{throw Error('Unexpected paid request')}}}});
+ await new Promise(r=>setImmediate(r));find(bh,'Plan three posts in five minutes').onclick();await find(bh,'Write My Script').onclick();
+ assert.equal(nodes(bh).find(x=>x.attrs['aria-label']==='Your script').value,'Listen, love. Plan it first.');assert.ok(find(bh,want),want);
+}
+console.log('PASS the page says whether the saved biography was used');
 
 const worldHost=new Node("div"),worldCalls=[],approvedRoom={slot:"kitchen",active:true,approved:{id:"approved",path:"room.jpg"},history:[],pending:[]};
 await DCWorld.mount({host:worldHost,character:{id:'c1',name:'Ann'},userId:'u1',activeUser:()=>'u1',client:{

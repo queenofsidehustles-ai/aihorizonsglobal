@@ -283,7 +283,7 @@ async function one(m){
           window.DCInfluencer.mount({host,owner,character:star,activity:m,client:sb,initial:preview,still:()=>p.isConnected&&me?.id===owner&&who?.id===star.id,
             openWorld:()=>{backTo.set(location.hash,m.t);castGo(star.id);},chooseVoice:cb=>vcOpen(star,cb),
             getVoiceKey:v=>v.provider==="eleven"?elKeyGet():vcKeyGet(),setVoiceKey:(v,k)=>v.provider==="eleven"?elKeySet(k):vcKeySet(k),getPayment:()=>walPays()?{payment:"credits"}:{payment:"key",key:kieKeyGet()},
-            writeScript:async topic=>{const r=await ugcCall({podcast:true,topic,style:"tip",takes:1,star:star.name,man:!!isMan(star.lock||""),accent:star.voice?.accent||"",words:true});if(!r?.ok||!r.plan?.takes?.length)throw Error(r?.error||"The script writer couldn't finish.");const hook=r.plan.hooks?.[0]||"";return [hook,...r.plan.takes.map(t=>String(t.line||"").trim())].filter(Boolean).join(" ");}});
+            writeScript:async topic=>{let r;try{r=await ugcCall({podcast:true,character_id:star.id,topic,style:"tip",takes:1,star:star.name,man:!!isMan(star.lock||""),accent:star.voice?.accent||"",words:true});}catch(e){throw Error(e?.name==="TimeoutError"?"The script writer took too long.":"Couldn't reach the script writer.");}if(!r?.ok||!r.plan?.takes?.length)throw Error(r?.error||"The script writer couldn't finish.");const hook=r.plan.hooks?.[0]||"";return {bio:r.bio,text:[hook,...r.plan.takes.map(t=>String(t.line||"").trim())].filter(Boolean).join(" ")};}});
           return;
         }
         if(m.talking){p.append(el("p","tiny","This talking video is not available for this character right now. No picture or voice has been requested."));return;}
