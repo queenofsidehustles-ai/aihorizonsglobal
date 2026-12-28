@@ -76,6 +76,6 @@ List every person you can see in each. "name" is one of ${names(who)}, or "other
 export function startSwaps(text: string, who: string[]): ClipCheck["problems"] {
   const o = parse(text); if (!o || !Array.isArray(o.a) || !Array.isArray(o.b) || !o.a.length || !o.b.length) return [];
   const set = (l: unknown) => who.filter((n) => (l as Row[]).some((q) => same(q?.name, n))), a = set(o.a), b = set(o.b), came = b.filter((n) => !a.includes(n)), went = a.filter((n) => !b.includes(n));
-// Only a real swap is said out loud. "Came from nowhere" once accused two people who were plainly in the picture, and the picture was already checked before filming.
-  return came.length && went.length ? [{ kind: "place", at: 0, text: `${names(came)} ${came.length > 1 ? "are" : "is"} there at the start instead of ${names(went)}.` }] : [];
+  if (came.length && went.length) return [{ kind: "place", at: 0, text: `${names(came)} ${came.length > 1 ? "are" : "is"} there at the start instead of ${names(went)}.` }];
+  return came.length ? [{ kind: "place", at: 0, text: `${names(came)} ${came.length > 1 ? "aren't" : "isn't"} in the opening picture but ${came.length > 1 ? "are" : "is"} there at the start.` }] : [];
 }

@@ -3143,7 +3143,7 @@ async function pcCheck(x, epn, s){
   return pcSeen[k];
 }
 function pcNote(x, epn, s){
-  const r=pcSeen[pcKey(x, epn, s.n)] || s.picture_check; if(!r) return null;
+  const r=pcSeen[pcKey(x, epn, s.n)] || s.picture_check; if(!r || (!r.error && !r.checked)) return null; // only the clip was checked so far
   const b=el("div"); b.dataset.pc=s.n; b.setAttribute("role","status"); b.style.cssText="margin-top:8px;padding:10px 12px;border-radius:12px;font-size:14px;line-height:1.45;border:1px solid "+(r.error?"#d9cfe0;background:#faf7fb":r.good?"#bfe3cd;background:#f0faf4":"#f0cf8a;background:#fff8e8");
   if(r.error) b.append(r.error);
   else if(r.good) b.append(Object.assign(el("b",null,"✓ Looks good. "),{style:"color:#1d7a46"}), r.checked.people.length?"Faces"+(r.checked.room?" and room":"")+" match.":r.checked.room?"The room matches.":"It fits the scene.");

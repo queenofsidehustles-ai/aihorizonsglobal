@@ -13,10 +13,12 @@ ok(m.propNotes(p("yes", "yes", { props: [{ thing: "a paper plate", there: "diffe
 const c = (a, more = {}) => m.readClip(J({ people: [{ name: "Nova", match: a, at: 7, why: "Nova's hair is half curls." }, { name: "Malik Grant", match: "yes" }], swaps: [], extra: [], ...more }), W);
 ok(c("yes").good, "good clip"); ok(!c("no").good && c("no").problems[0].at === 7, "drift is caught"); ok(!c("unseen").good && c("unseen").unseen[0] === "Nova", "unseen is never called good"); ok(c("yes", { swaps: [{ at: 1, why: "Zara is in Marjorie's chair." }] }).problems[0].kind === "place", "swap"); ok(m.readClip("{}", W) === null, "bad answer");
 const st = (a, b) => m.startSwaps(J({ a: a.map((name) => ({ name })), b: b.map((name) => ({ name })) }), ["Nova", "Malik", "Marjorie", "Zara"]);
-ok(/^Zara is there at the start instead of Marjorie/.test(st(["Nova", "Malik", "Marjorie"], ["Nova", "Malik", "Zara"])[0].text), "chair swap is caught"); ok(!st(["Nova", "Malik"], ["Nova", "Malik"]).length && !st(["Nova", "Malik"], ["Nova"]).length && !st([], ["Nova"]).length && !st(["other"], ["Marjorie", "Zara"]).length, "no false alarm");
+ok(/^Zara is there at the start instead of Marjorie/.test(st(["Nova", "Malik", "Marjorie"], ["Nova", "Malik", "Zara"])[0].text), "chair swap is caught"); ok(!st(["Nova", "Malik"], ["Nova", "Malik"]).length && !st(["Nova", "Malik"], ["Nova"]).length && !st([], ["Nova"]).length, "no false alarm");
+ok(/aren't in the opening picture/.test(st(["Nova", "Malik"], ["Nova", "Malik", "Marjorie", "Zara"])[0].text), "a clip that starts with people from another picture is caught");
 // The page and the server read a clip's length the same way, and the new filming stays off outside the test page.
 const page = fs.readFileSync(new URL("../../hq/index.html", import.meta.url), "utf8"), fn = fs.readFileSync(new URL("../../supabase-functions/studio-story/index.ts", import.meta.url), "utf8");
 const ccSecs = eval(/const ccSecs=(s=>\{.*?\});\n/.exec(page)[1]); for (const f of ["x, 8 seconds, y", "", "20 seconds", "2 seconds"]) ok(ccSecs({ film_prompt: f }) === m.clipSecs(f), "same length: " + f);
 ok(/const CAST_TEST = !IS_LIVE &&/.test(page) && /\.\.\.\(CAST_TEST\?\{ cast_refs:true \}/.test(page), "off on the live page");
+ok(/if\(!r \|\| \(!r\.error && !r\.checked\)\) return null;/.test(page), "a checked clip with an unchecked picture still draws its card");
 const film = fn.slice(fn.indexOf("a.cast_refs === true")); ok(film.indexOf("tooMany(") < film.indexOf("lookAt(") && film.indexOf("planStop(") < film.indexOf("launch("), "every stop comes before paying");
 console.log(`PASS ${n} checks`);
