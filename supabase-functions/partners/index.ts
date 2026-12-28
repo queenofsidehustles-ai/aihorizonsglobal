@@ -10,12 +10,12 @@ const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE
 // Monica's two accounts always own the affiliate back office; PARTNER_OWNER_EMAILS can add more.
 const OWNER_EMAILS = [...new Set(["queenofsidehustles@gmail.com", "sosaidemo@gmail.com", ...(Deno.env.get("PARTNER_OWNER_EMAILS") ?? "").toLowerCase().split(",").map((s) => s.trim()).filter(Boolean)])];
 const SITE = "https://aihorizonsglobal.com";
-const HOLD_DAYS = 3; // each sale's share is sent 3 days after the sale (fraud and dispute window)
+const HOLD_DAYS = 7; // each sale's share is ready to send 7 days after the sale (fraud and dispute window, matches Stripe's payout timing)
 // Monica pays partners by hand for now (Dec 26): the hourly schedule, the Stripe webhook and finishing
 // Stripe setup no longer send money. The owner's "Pay" button still works. Set true to go back to automatic.
 const AUTO_PAYOUTS = false;
 // Bump this when partners/terms.html changes: every partner must accept the new version before their dashboard opens.
-const TERMS_VERSION = "2026-12-13.3";
+const TERMS_VERSION = "2026-12-28.1";
 const CODE_RE = /^[a-z0-9][a-z0-9_-]{1,29}$/;
 const DAY = 86400000;
 
