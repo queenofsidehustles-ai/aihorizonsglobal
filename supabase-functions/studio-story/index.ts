@@ -26,6 +26,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { isKid, isKidsShow, KID_FILM, KID_STYLE, KIDS_WHY, kidsOpen, kidUnsafe } from "../_shared/kids.ts";
 import { isNarrator } from "../_shared/docu.ts";
+import { clipAsk, clipSecs, planAsk, planStop, propNotes, readClip, readPlan, seating, tooMany } from "../_shared/castfilm.ts";
 import { balance as walletBalance, clipKie, hold, holdFor, NOCREDITS, picKie, POOL_LOW, price as creditPrice, release, settings as creditSettings, settle as creditSettle, watchPool } from "../_shared/wallet.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
@@ -584,6 +585,27 @@ Reply with ONLY this JSON: {"people":[{"name":"","picture":"","sheet":"","match"
     return out({ ok: true, ...result, seen, credits, model });
   }
 
+  // ---- clip_check: the finished clip, person by person. The page sends strips of small frames; nothing is made or charged for by itself. ----
+  if (a.action === "clip_check") {
+    const sid = String(a.series_id || ""), epn = parseInt(String(a.episode), 10) || 0, n = parseInt(String(a.scene), 10) || 0;
+    const strips = (Array.isArray(a.strips) ? a.strips : []).map(String).filter((x) => /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(x) && x.length < 900000).slice(0, 4);
+    if (!UUID.test(sid) || !epn || !n || !strips.length) return out({ error: "Pick a filmed scene first." }, 400);
+    const { data: sc } = await db.from("story_scenes").select("id,film_prompt,picture_path,picture_check,clip_path").eq("series_id", sid).eq("user_id", uid).eq("episode", epn).eq("n", n).maybeSingle();
+    const { data: sr } = await db.from("story_series").select("cast_list").eq("id", sid).eq("user_id", uid).maybeSingle();
+    if (!sc?.clip_path || sc.clip_path !== a.clip_path) return out({ error: "This clip changed. Refresh and check again." });
+    const people = peopleIn(Array.isArray(sr?.cast_list) ? sr!.cast_list as CastMember[] : [], String(sc.film_prompt || "")), who = people.map((c) => c.name);
+    const { data: saved } = await db.from("characters").select("name,sheet_path,face_path").eq("user_id", uid);
+    const parts: Part[] = strips.flatMap((url, i) => [{ text: `STRIP ${i + 1}:` }, { url }]);
+    for (const c of people) { const m = (saved || []).find((x) => x.name.toLowerCase() === c.name.toLowerCase()), x = m?.face_path ? await signed("scene-pictures", m.face_path) : m?.sheet_path ? await signed("character-sheets", m.sheet_path) : null; if (x) parts.push({ text: `CLOSE-UP of ${c.name}:` }, { url: x }); }
+    const u = sc.picture_path ? await signed("scene-pictures", sc.picture_path) : null; if (u) parts.push({ text: "OPENING SHOT:" }, { url: u });
+    const look = await lookAt(key, [...parts, { text: clipAsk(who, String(sc.film_prompt || "")) }]), seen = "said" in look ? readClip(look.said, who, clipSecs(sc.film_prompt)) : null;
+    if (!seen) return out({ error: "The clip check isn't answering right now. Your clip is saved. Watch it yourself, or tap to check again." });
+    console.log("clip check", epn, n, "said" in look ? look.said.slice(0, 1500) : "");
+    const result = { ...seen, path: sc.clip_path, at: now() };
+    const { error } = await db.from("story_scenes").update({ picture_check: { ...((sc.picture_check || {}) as Record<string, unknown>), clip: result } }).eq("id", sc.id).eq("user_id", uid).eq("clip_path", sc.clip_path); if (error) console.log("clip check: couldn't save", error.message);
+    return out({ ok: true, ...result, credits: "said" in look ? look.credits : null });
+  }
+
   // ---- film: this scene's picture becomes a moving clip, on her own kie.ai key ----
   if (a.action === "film") {
     const sid = String(a.series_id || ""), epn = parseInt(String(a.episode), 10) || 0, n = parseInt(String(a.scene), 10) || 0;
@@ -627,18 +649,25 @@ Reply with ONLY this JSON: {"people":[{"name":"","picture":"","sheet":"","match"
     // CAST SHEETS IN THE CLIP (microdrama test, Dec 27 2026): one clip of several shots, filmed from the scene picture AND the face close-up
     // and sheet of everyone in it, the way Tap & Go does for one person. Off unless the page asks. The film directions carry the spoken lines.
     if (a.cast_refs === true && engine === "sound" && !kids) {
-      const all = Array.isArray(sr?.cast_list) ? sr!.cast_list as CastMember[] : [], people = peopleIn(all, String(sc.film_prompt || "")).slice(0, 4);
+      const all = Array.isArray(sr?.cast_list) ? sr!.cast_list as CastMember[] : [], people = peopleIn(all, String(sc.film_prompt || "")), who = people.map((c) => c.name);
+      const many = tooMany(who, n); if (many) return out({ error: many, split: true });
       const { data: saved } = await db.from("characters").select("name,sheet_path,face_path").eq("user_id", uid);
-      const pics = [u], words = ["Image 1 is the opening shot: start on it exactly (same room, light, outfits and seats). It sets the room, the clothes and where everyone sits."];
+      const pics = [u], words = ["Image 1 is the opening shot: start on it exactly (same room, light, outfits and seats)."], faces: Part[] = [{ text: "OPENING SHOT:" }, { url: u }];
       for (const c of people) {
         const m = (saved || []).find((x) => x.name.toLowerCase() === c.name.toLowerCase()), mine: number[] = [];
-        for (const [b, p] of [["scene-pictures", m?.face_path], ["character-sheets", m?.sheet_path]]) { const x = p ? await signed(b as string, p) : null; if (x && pics.length < 9) { pics.push(x); mine.push(pics.length); } }
-        if (!mine.length) return out({ error: `Make ${c.name}'s character sheet first.` });
+        for (const [b, p] of [["scene-pictures", m?.face_path], ["character-sheets", m?.sheet_path]]) { const x = p ? await signed(b as string, p) : null; if (!x) continue; pics.push(x); mine.push(pics.length); if (mine.length === 1) faces.push({ text: `CLOSE-UP of ${c.name}:` }, { url: x }); }
+        if (!mine.length) return out({ error: `Make ${c.name}'s character sheet first. Nothing was charged.` });
         words.push(`Image${mine.length > 1 ? "s" : ""} ${mine.join(" and ")}: ${c.name}, ONE person. Copy ${c.name}'s face, skin tone, hair, age and build exactly in every shot. Ignore the clothes and background there.`);
       }
-      const full = `${words.join(" ")} These are ${people.length} different people: never blend, swap or repeat them.\n\n${clip(sc.film_prompt, 3400)}\n\nOnly the person named as speaking moves their lips; everyone else keeps their mouth closed. ${keep.replace("exactly as in the picture", "the same from the first frame to the last")} Natural room sound, no music.`;
-      console.log("film cast", epn, n, people.length, "people", pics.length, "pictures", secs, "sec");
-      return out(await launch(key, uid, "film", spot, { series_id: sid, episode: epn, scene: n, engine }, { model: MOVE_LITE, input: { prompt: full, reference_image_urls: pics, aspect_ratio: "9:16", resolution: "720p", duration: secs, generate_audio: true } }, a.job_id, PAY));
+      // Read the opening picture before anything is paid for. No clear answer means no filming.
+      const look = await lookAt(key, [...faces, { text: planAsk(who, String(sc.film_prompt || "")) }]), plan = "said" in look ? readPlan(look.said, who) : null;
+      if (!plan) return out({ error: "We couldn't check who is in this picture, so nothing was filmed or charged. Tap again." });
+      const stop2 = planStop(plan, n); console.log("film plan", epn, n, JSON.stringify(plan).slice(0, 900));
+      if (stop2) return out({ error: stop2, need_picture: true, plan });
+      const len = clipSecs(sc.film_prompt), notes = propNotes(plan);
+      const full = `${words.join(" ")} ${who.length > 1 ? `These are ${who.length} different people: never blend, swap or repeat them, and never give one person another's hair or clothes. ` : ""}${seating(plan)}\n\n${clip(sc.film_prompt, 3000)}\n\nOnly the person named as speaking moves their lips; everyone else keeps their mouth closed. ${keep.replace("exactly as in the picture", "the same from the first frame to the last")} Natural room sound, no music.`;
+      const went = await launch(key, uid, "film", spot, { series_id: sid, episode: epn, scene: n, engine }, { model: MOVE_LITE, input: { prompt: full, reference_image_urls: pics, aspect_ratio: "9:16", resolution: "720p", duration: len, generate_audio: true } }, a.job_id, PAY);
+      return out({ ...went, plan, notes });
     }
     const input = engine === "veo"
       ? { prompt, image_urls: last ? [u, last] : [u], aspect_ratio: "9:16", generation_type: "FIRST_AND_LAST_FRAMES_2_VIDEO", enable_translation: false }

@@ -3262,6 +3262,7 @@ function srDrawBoard(box){
     if(!pnl && !here){ const fd=el("details"); fd.style.marginTop="8px"; fd.append(Object.assign(el("summary","sr-hint","Film prompt"),{style:"cursor:pointer;font-weight:700"})); const fp=el("div","sr-prompt"); fp.style.marginTop="6px"; fp.append(srFilmPrompt(s)); fd.append(fp); d.append(fd); }
     const cu=s.clip_path && sr.urls[s.clip_path] && sr.urls[s.clip_path].url;
     if(cu){ const v=el("video"); v.src=cu; v.controls=true; v.playsInline=true; v.muted=true; v.style.cssText="width:140px;border-radius:12px;display:block;margin-top:8px;background:#000"; d.append(Object.assign(el("p","sr-hint","🎥 Clip ready ✓"),{style:"margin-top:8px;font-weight:700;color:#1d7a46"}), v, zoomBtn(v)); if(here && !srJob("film", s.n)) d.append(srFixBox(x, e, s)); }
+    if(cu && CAST_TEST){ const nt=ccNote(s); if(nt) d.append(nt); const cb=srBtn("🔍 Check this clip","line sm"); cb.style.marginTop="8px"; cb.onclick=async()=>{ cb.disabled=true; cb.textContent="Checking the clip…"; await ccCheck(x, e.n, s); const y=window.scrollY; srDraw(); window.scrollTo(0,y); }; d.append(cb); }
     const br=el("div","sr-row"); br.style.marginTop="10px"; const say=`Make scene ${s.n} of episode ${e.n} of ${x.title}`;
     if(!srJob("picture", s.n)) br.append(srMakeHereBtn(x, e.n, s, url)); // one being made, or one we can't account for: the note on the card has the only button
     if(url) br.append(pcBtn(x, e.n, s));
@@ -4247,6 +4248,30 @@ const SR_ENGINES=[
   ["sound","🗣 Seedance · with sound","Your characters say their lines inside the clip."],
   ["veo","🎬 Google Veo · with sound","Top quality. Always 8 seconds a clip."]];
 const srFilmCents=(engine,secs)=> engine==="veo" ? 15 : Math.round(secs*4.1); // what kie.ai charged in our tests (Veo: 15¢ five times, 30¢ once, so the page also says "up to 30¢"); the exact cost shows on kie.ai
+// A clip's own length, from its directions. Same rule as clipSecs on the server, so the price shown is the price charged.
+const ccSecs=s=>{ const m=/\b(\d{1,2}) seconds\b/i.exec((s&&s.film_prompt)||""); return Math.max(4,Math.min(15,m?Number(m[1]):15)); };
+// The clip check (test page): 16 small frames with their second written under them, then one look at every person. It never films anything by itself.
+async function ccStrips(url){
+  const v=document.createElement("video"); v.muted=true; v.playsInline=true; v.preload="auto"; let obj;
+  const wait=(ev,go)=>new Promise((ok,no)=>{ const t=setTimeout(()=>no(Error("slow")),15000); v.addEventListener(ev,()=>{ clearTimeout(t); ok(); },{once:true}); go(); });
+  try{ obj=URL.createObjectURL(await (await fetch(url)).blob()); await wait("loadeddata",()=>{ v.src=obj; });
+    const N=16, W=360, H=640, out=[]; let cv, g;
+    for(let i=0;i<N;i++){ if(i%4===0){ cv=document.createElement("canvas"); cv.width=W*4; cv.height=H+36; g=cv.getContext("2d"); g.fillStyle="#000"; g.fillRect(0,0,cv.width,cv.height); g.font="bold 26px sans-serif"; g.textAlign="center"; }
+      const at=v.duration*(i+.5)/N; await wait("seeked",()=>{ v.currentTime=at; }); g.drawImage(v,(i%4)*W,0,W,H); g.fillStyle="#fff"; g.fillText(at.toFixed(1)+"s",(i%4)*W+W/2,H+27); if(i%4===3) out.push(cv.toDataURL("image/jpeg",.82)); }
+    return out;
+  }finally{ v.removeAttribute("src"); v.load(); if(obj) URL.revokeObjectURL(obj); }
+}
+async function ccCheck(x, epn, s){
+  let r; try{ const u=sr.urls[s.clip_path]&&sr.urls[s.clip_path].url; r=await ssCall({ action:"clip_check", series_id:x.id, episode:epn, scene:s.n, clip_path:s.clip_path, strips:await ccStrips(u) }); }catch(e){ r=null; }
+  s.picture_check=Object.assign({}, s.picture_check||{}, { clip:r&&r.ok?r:{ path:s.clip_path, error:(r&&r.error)||"The clip check couldn't read this clip. Watch it yourself, or tap to check again." } }); return s.picture_check.clip;
+}
+function ccNote(s){
+  const r=s.picture_check&&s.picture_check.clip; if(!r || r.path!==s.clip_path) return null;
+  const b=el("div"); b.dataset.cc=s.n; b.setAttribute("role","status"); b.style.cssText="margin-top:8px;padding:10px 12px;border-radius:12px;font-size:14px;line-height:1.45;border:1px solid "+(r.error?"#d9cfe0;background:#faf7fb":r.good?"#bfe3cd;background:#f0faf4":"#f0cf8a;background:#fff8e8");
+  if(r.error) b.append(r.error); else if(r.good) b.append(Object.assign(el("b",null,"✓ Clip checked. "),{style:"color:#1d7a46"}), "Everyone looks the same all the way through. It can miss things, so watch it too.");
+  else { b.append(el("b",null,"Look at this clip before you use it:")); const u=el("ul"); u.style.cssText="margin:4px 0 0;padding-left:18px"; r.problems.forEach(p=>u.append(el("li",null,"Around "+p.at+" seconds: "+p.text))); (r.unseen||[]).forEach(n=>u.append(el("li",null,"We couldn't see "+n+" clearly enough to check."))); b.append(u, Object.assign(el("div","sr-hint","Like it anyway? Keep it. If not, Film it again redoes only this clip."),{style:"margin-top:4px"})); }
+  return b;
+}
 function srFilmPrefs(x){ if(CAST_TEST) return { engine:"sound", secs:15, link:false }; const f=Object.assign({ engine:"lite", secs:5 }, (x.choices||{}).film||{}); if(walPays()) f.engine="veo"; return f; } // credits: Veo only (Seedance drifted in the Dec 18 test)
 async function srFilmSave(x, f){ const ch=Object.assign({}, x.choices||{}, { film:f }); x.choices=ch; try{ await sb.from("story_series").update({ choices:ch }).eq("id", x.id); }catch(e){} }
 function srFilmCard(box, x, e){
@@ -4302,6 +4327,8 @@ function srFilmCard(box, x, e){
 async function srFilmAll(x, e, todo, f, btn, say, again){
   if(!kieKeyGet()){ mkNoKey(); return; }
   if(srRun){ srRunStart(""); return; }
+  if(CAST_TEST && todo.length===1) f=Object.assign({}, f, { secs:ccSecs(todo[0]) });
+  if(CAST_TEST && todo.length>1){ toast("On this test page, film one scene at a time so each price is right."); return; }
   { const each=srFilmCents(f.engine, f.engine==="veo"?8:f.secs), veo=f.engine==="veo", many=todo.length>1, secs=veo?8:f.secs, price=veo?payMoney(each*todo.length)+", sometimes up to "+payMoney(30*todo.length).replace("about ",""):undefined; btn.disabled=true;
     const yes=await payHold(again ? payAgain("scene "+todo[0].n+"'s clip", each, price) : { bulk:many, who:many?x.title:srWho(todo[0]), what:many?"Film "+todo.length+" scenes, "+secs+" seconds each":"Film scene "+todo[0].n+" · "+secs+" seconds", cents:each*todo.length, price });
     if(!yes){ btn.disabled=false; return; } }
@@ -4316,7 +4343,7 @@ async function srFilmAll(x, e, todo, f, btn, say, again){
       if(!st.ok){ if(st.unsure||st.status==="unsure") n.unsure.push(s.n); else if(st.busy) n.making.push(s.n); else { n.no.push(s.n); why[s.n]=st.error; } if(/credits|key/i.test(st.error||"") && !st.unsure && st.status!=="unsure"){ stop=true; mkErr(st.error); } return; }
       // One scene's problem stops new ones from starting, but everything already paid for is followed to the end.
       const c=st.now&&st.now.status!=="working" ? st.now : await srFollow("film", { ...base, ...(st.job_id?{ task_id:st.task_id, job_id:st.job_id }:{}) });
-      if(c.status==="done") n.done.push(s.n); else if(c.status==="failed"){ n.failed.push(s.n); why[s.n]=c.error; } else if(c.status==="unsure"||c.status==="none") n.unsure.push(s.n); else if(c.made) n.made.push(s.n); else n.making.push(s.n);
+      if(c.status==="done"){ n.done.push(s.n); if(CAST_TEST) setTimeout(async()=>{ const q=sr.scenes.find(z=>z.n===s.n); if(q&&q.clip_path&&sr.cur&&sr.cur.id===x.id){ await ccCheck(x, e.n, q); const y=window.scrollY; srDraw(); window.scrollTo(0,y); } }, 4000); } else if(c.status==="failed"){ n.failed.push(s.n); why[s.n]=c.error; } else if(c.status==="unsure"||c.status==="none") n.unsure.push(s.n); else if(c.made) n.made.push(s.n); else n.making.push(s.n);
     } finally { srWatching.delete(k); } };
   const tell=()=>{ run.say("Filming · "+n.done.length+" of "+todo.length+" done"); say("Filming your scenes… "+n.done.length+" of "+todo.length+" done. Keep this page open."); };
   tell(); const tick=setInterval(tell, 3000);
