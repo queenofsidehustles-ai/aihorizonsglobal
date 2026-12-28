@@ -380,25 +380,28 @@ Write:
 - "tone", "pace", "emotion": how it is said, 1 to 3 words each.
 ${words ? '- "caption": a post caption under 200 characters, warm and humble, ending with a question.\n- "hashtags": 5 to 8 hashtags, including #AIgenerated.' : '- "caption": "" and "hashtags": [].'}
 Rules: the host is an AI character, so no made-up personal history, results, credentials or income. No invented numbers, studies, quotes or real people. No medical, legal or money promises. If the topic is about health, law or money, keep it general and kind. Nothing hateful, sexual or cruel.`;
-  let last = "";
+  let last = "", began = 0;
+  const tried: string[] = [], miss = (why: string, model: string) => { last = `${model}: ${why}`; tried.push(`${last} (${Date.now() - began} ms)`); };
   for (const [i, model] of MODELS.entries()) {
+    began = Date.now();
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
       method: "POST", signal: AbortSignal.timeout(POD_WAIT[i] ?? 12000), headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-      body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { responseMimeType: "application/json", responseSchema: schema, temperature: 0.8 } }),
+      body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { responseMimeType: "application/json", responseSchema: schema, temperature: 0.8, thinkingConfig: { thinkingLevel: "low" } } }), // a 30-word script needs little thinking, and members are waiting
     }).catch((e) => ({ ok: false, json: async () => ({ error: { message: String(e) } }) } as unknown as Response));
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) { last = `${model}: ${j?.error?.message || "busy"}`; continue; }
+    if (!r.ok) { miss(clip(j?.error?.message || "busy", 200), model); continue; }
     try {
       const p = JSON.parse(j?.candidates?.[0]?.content?.parts?.map((x: { text?: string }) => x.text || "").join("") || "");
       const T = (Array.isArray(p.takes) ? p.takes : []).slice(0, takes).map((t: Record<string, unknown>) => ({ line: clip(t?.line, 300), beats: (Array.isArray(t?.beats) ? t.beats : []).slice(0, 5).map((b: Record<string, unknown>) => ({ t: clip(b?.t, 12), do: clip(b?.do, 200) })).filter((b: { t: string; do: string }) => b.t && b.do) })).filter((t: { line: string }) => t.line);
       const hooks = (Array.isArray(p.hooks) ? p.hooks : []).slice(0, 3).map((h: unknown) => clip(h, 100)).filter(Boolean);
-      if (T.length !== takes || !hooks.length) { last = `${model}: wrong number of takes`; continue; }
+      if (T.length !== takes || !hooks.length) { miss("wrong number of takes", model); continue; }
       let tags: string[] = [];
       if (words) { tags = [...new Set(String((p.hashtags || []).join(" ")).split(/[\s,'"\[\]]+/).filter((t: string) => /^#\w/.test(t)).map((t: string) => t.slice(0, 40)))].slice(0, 9) as string[]; if (!tags.some((t) => /^#aigenerated$/i.test(t))) tags.unshift("#AIgenerated"); }
+      console.log("ugc-brief podcast ok", model, Date.now() - began, "ms", tried.join(" | "));
       return out({ ok: true, ...(a.character_id === undefined || bio === null ? {} : { bio: !!bio }), plan: { title: clip(p.title, 80), hooks, takes: T, voice: { accent, tone: clip(p.tone, 60), pace: clip(p.pace, 40), emotion: clip(p.emotion, 60) }, caption: words ? clip(p.caption, 240) : "", hashtags: tags } });
-    } catch { last = `${model}: answer wasn't readable`; }
+    } catch { miss("answer wasn't readable", model); }
   }
-  console.log("ugc-brief podcast failed", last);
+  console.log("ugc-brief podcast failed", tried.join(" | "));
   return out({ error: "The script writer is busy right now. Tap again in a minute." }, 503);
 }
 
