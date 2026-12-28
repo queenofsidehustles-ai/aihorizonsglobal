@@ -16,6 +16,22 @@ const speaking={
  "world-the-evening-wind-down":["bathroom","Share one gentle routine tip or reflection."],
  "world-effortlessly-expensive":["closet","Explain one styling principle."]
 };
+// These examples are local, editable starting points. Selecting one never calls a writer.
+const topicIdeas={
+ "world-today-s-lesson":["How to keep an AI character consistent","Three steps to plan a short video","One beginner mistake to avoid"],
+ "world-mic-check":["Introduce your show and what viewers can learn","Explain why you create content","Introduce today's lesson"],
+ "world-content-before-coffee":["Plan three posts in five minutes","How to batch your content","One easy morning content habit"],
+ "world-between-takes":["How to reuse a favorite background","Check framing before you film","Keep your content organized"],
+ "world-the-question-box":["How do I keep the same AI character?","What makes a good short video?","How do I choose a content topic?"],
+ "world-hello-new-year":["Choose one achievable creative goal","Make a simple weekly content plan","Start a new creative habit"],
+ "world-filming-day":["Prepare a short script before filming","Choose a consistent recording setup","Check your picture before making a video"],
+ "world-fridge-confessions":["Why simple routines help creativity","Take a useful break between tasks","One small habit to stay organized"],
+ "world-poolside-office":["Organize a week's ideas in one place","How to make a reusable content plan","Keep your workspace simple"],
+ "world-sunday-sanctuary":["Reflect on what you learned this week","Make space for one creative goal","A gentle reminder to start small"],
+ "world-slow-start":["A simple morning planning habit","Choose your top creative priority","Start the day without rushing"],
+ "world-the-evening-wind-down":["Prepare tomorrow's top three tasks","Reflect on one creative win","An easy way to close your workday"],
+ "world-effortlessly-expensive":["How to build a polished outfit","Choose a cohesive color palette","Style one accessory three ways"]
+};
 const labels={bedroom:"Bedroom",closet:"Closet",kitchen:"Kitchen",bathroom:"Bathroom",living_room:"Living room",podcast_room:"Podcast room",car:"Parked car",backyard:"Backyard",pool:"Poolside",exterior:"House exterior"};
 const auditionLine=name=>"Hi, I’m "+name+". Today I’m sharing a simple tip for keeping your AI character consistent in every video.";
 // Only allow approval of an audible-length audition. The member must still verify the actual spoken words and sound.
@@ -40,7 +56,7 @@ async function status(client,character){const r=await client.functions.invoke("s
 function mount(o){
  const spec=speaking[o.activity.id];if(!spec)return;
  if(Object.prototype.hasOwnProperty.call(o.initial||{},"character_voice"))o.character.voice=o.initial.character_voice;
- let project=o.initial?.project||null,offerChoice=!!o.initial?.project,slots=[],location="",script="",topic="",outfit="",busy=false,note="",ready=false,thumbSeq=0,voiceHost=null,audition=null,recordConsentRunId=null,poll=null,pollId=null,pollUntil=0,cropMode=null;
+ let project=o.initial?.project||null,offerChoice=!!o.initial?.project,slots=[],location="",script="",topic="",outfit="",scriptMessage="",writing=false,busy=false,note="",ready=false,thumbSeq=0,voiceHost=null,audition=null,recordConsentRunId=null,poll=null,pollId=null,pollUntil=0,cropMode=null;
  const active=()=>o.host.isConnected&&o.still();
  const button=(t,fn)=>{const b=n("button","btn ghost",t);b.type="button";b.disabled=busy;b.onclick=()=>act(fn);return b;};
  async function call(action,extra={}){
@@ -96,7 +112,7 @@ function mount(o){
    }else throw Error("A picture may still be running. Resume this video and check progress before starting another.");
    if(!terminal(project?.state))throw Error("The activity is still open. Resume it and check progress.");
   }
-  project=null;voiceHost=null;cropMode=null;recordConsentRunId=null;location="";script="";topic="";outfit="";ready=false;audition=null;
+  project=null;voiceHost=null;cropMode=null;recordConsentRunId=null;location="";script="";topic="";outfit="";scriptMessage="";writing=false;ready=false;audition=null;
   update(await call("status",{only_active:true}));offerChoice=!!project;
   if(!project)await rooms();
  }
@@ -107,7 +123,7 @@ function mount(o){
   h.replaceChildren();voiceHost=null;
   h.append(n("h2",null,"🎙 "+title()+" · Talking video"));
   if(project&&project.activity!==o.activity.id)h.append(n("p","tiny","Resume "+o.character.name+"’s existing activity first. Its saved choices will not change."));
-  if(busy)h.append(n("p","tiny","Working…"));
+  if(busy&&!writing)h.append(n("p","tiny","Working…"));
   if(note){const z=n("p","tiny",note);z.setAttribute("role","status");h.append(z);}
   if(project&&offerChoice){
    h.append(n("p",null,o.character.name+" has a saved "+title()+" video."),n("p","tiny","Resume to keep the existing picture and words, or start a new activity. The new activity will require its own approved picture and recording."));
@@ -124,12 +140,25 @@ function mount(o){
    else h.append(n("p","tiny","Choose an approved location. No room will be invented or substituted."));
    h.append(button("Open My World",async()=>o.openWorld()));
    h.append(n("h3",null,"What will "+o.character.name+" say?"),n("p","tiny",spec[1]+" Aim for 35–55 words for a short video."));
-   const t=n("input");t.type="text";t.maxLength=180;t.value=topic;t.placeholder="Topic, e.g. keeping AI characters consistent";t.setAttribute("aria-label","Topic");t.disabled=busy;t.oninput=()=>{topic=t.value;};h.append(t,button("Write a short script for me",async()=>{
-     const top=topic.trim();if(top.length<3)throw Error("Type a topic first.");
-     const result=await o.writeScript(spec[1]+" Topic: "+top);
-     if(!result||result.trim().length<3||result.length>1200)throw Error("The writer did not return a short script. Type your own words.");
-     script=result.trim();
-   }),textarea(script,1200,"Type or edit the exact words here",v=>{script=v;}));
+   const topicLabel=n("label",null,"Your topic or idea");
+   const t=n("textarea");t.maxLength=180;t.rows=2;t.value=topic;t.placeholder="Type or dictate an idea, or choose one below";t.setAttribute("aria-label","Topic");t.disabled=busy;t.style.width="100%";t.oninput=()=>{topic=t.value;};topicLabel.append(t);h.append(topicLabel);
+   h.append(n("p","tiny","Need an idea? Choose a topic, or enter your own."));
+   const ideas=n("div");ideas.style.cssText="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px";
+   for(const idea of topicIdeas[o.activity.id]||[]){const b=n("button","btn ghost",idea);b.type="button";b.disabled=busy;b.onclick=()=>{topic=idea;t.value=idea;t.focus?.();};ideas.append(b);}h.append(ideas);
+   const write=n("button","btn","Write My Script");write.type="button";write.disabled=busy;write.onclick=()=>{
+     if(busy||!active())return;
+     if(topic.trim().length<3){scriptMessage="Enter or choose a topic first.";draw();return;}
+     writing=true;scriptMessage="Writing your script…";return act(async()=>{
+       try{
+         const result=await o.writeScript(spec[1]+" Topic: "+topic.trim());
+         if(!result||result.trim().length<3||result.length>1200)throw Error("The writer did not return a short script.");
+         if(!active())return;script=result.trim();scriptMessage="Your script is ready. Read it and edit anything you like.";
+       }catch(e){scriptMessage=String(e?.message||"The script writer could not finish.")+" Your topic and any existing script are kept. Try again later or paste a script."; }
+       finally{writing=false;}
+     });
+   };h.append(write);
+   const scriptStatus=n("p","tiny",scriptMessage);scriptStatus.setAttribute("role","status");scriptStatus.setAttribute("aria-live","polite");h.append(scriptStatus);
+   const scriptLabel=n("label",null,"Your script · review or edit");const scriptBox=textarea(script,1200,"Your AI-written script will appear here. You can also type or paste your own.",v=>{script=v;});scriptBox.setAttribute("aria-label","Your script");scriptLabel.append(scriptBox);h.append(scriptLabel);
    const opts=n("details");opts.append(n("summary",null,"Outfit (optional)"));const w=n("input");w.type="text";w.maxLength=160;w.value=outfit;w.placeholder="e.g. cream blazer and gold earrings";w.disabled=busy;w.oninput=()=>{outfit=w.value;};opts.append(w);h.append(opts);
    h.append(n("h3",null,"Voice"));
    if(!Object.prototype.hasOwnProperty.call(o.character,"voice")){h.append(button("Check saved voice",async()=>update(await call("status",{only_active:true}))));return;}

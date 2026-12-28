@@ -2,12 +2,15 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 class Node {
- constructor(tag){this.tag=tag;this.children=[];this.style={};this.dataset={};this.attrs={};this.isConnected=true;this.textContent='';}
+ constructor(tag){this.tag=tag;this.children=[];this.style={};this.dataset={};this.attrs={};this.listeners={};this.isConnected=true;this.textContent='';}
  append(...xs){this.children.push(...xs)}
  replaceChildren(...xs){this.children.forEach(x=>{if(x instanceof Node)x.isConnected=false});this.children=xs}
  setAttribute(k,v){this.attrs[k]=v}
+ addEventListener(k,fn){this.listeners[k]=fn}
+ focus(){}
+ select(){}
 }
-globalThis.window=globalThis;globalThis.document={createElement:t=>new Node(t)};
+globalThis.window=globalThis;globalThis.document={createElement:t=>new Node(t),getElementById:()=>null,head:new Node('head')};
 await import('../../hq/world/world.js');await import('../../hq/world/tapgo-catalog.js');await import('../../hq/world/influencer-ui.js');
 const all=DCWorldActivities, talk=all.filter(m=>m.talking===true);
 assert.equal(all.length,50);assert.equal(talk.length,13);
@@ -23,6 +26,9 @@ const brief=DCWorld.designPrompt(w,slots);
 for(const text of ['Luxury','Modern mansion','White, cream and gold','Black SUV','Natural marble and brass','1. Bedroom','2. Car','approved pictures for: Kitchen','Do not create a collage','After each image, wait for my approval'])assert.ok(brief.includes(text),text);
 for(const text of ['1. Kitchen','2. Kitchen','Pool:','Bathroom:'])assert.ok(!brief.includes(text),text);
 assert.equal(DCWorld.designPrompt(w,[{slot:'bedroom',active:true,approved:{id:'existing'}}]),'');
+assert.ok(DCWorld.designPrompt(w,[{slot:'bedroom',active:true,approved:{id:'existing'}}],true).includes('1. Bedroom'));
+assert.ok(DCWorld.designPrompt(w,slots,true).includes('Pool:'));
+assert.ok(!DCWorld.designPrompt(w,slots,true).includes('Bathroom:'));
 console.log('PASS exported matching-room brief includes choices, excludes approved/pending/inactive rooms, requests separate images');
 const worldSrc=fs.readFileSync(new URL('../../hq/world/world.js',import.meta.url),'utf8');assert.ok(worldSrc.includes('Return to Tap & Go')&&worldSrc.includes('All Tap & Go templates')&&worldSrc.includes('copy')&&worldSrc.includes('navigator.clipboard.writeText(brief)'));
 console.log('PASS return links and local prompt copying');
@@ -56,3 +62,49 @@ s=setup({...current,state:'uncertain',can_cancel:true});await find(s.host,'Start
 console.log('PASS uncertain portrait is left for its existing recovery workflow');
 s=setup(current,null,{...current,id:'other'});await find(s.host,'Start new video').onclick();assert.ok(find(s.host,'Resume existing video'));assert.deepEqual(s.calls.map(c=>c.body.action),['cancel','status']);
 console.log('PASS another tab’s new activity is not bypassed');
+
+let writeCalls=[],fail=false;
+const h=new Node('div');
+DCInfluencer.mount({host:h,owner:'u1',character:{...character},activity:{id:'world-content-before-coffee',t:'Content Before Coffee'},initial:{},still:()=>true,
+  getVoiceKey:()=>'',getPayment:()=>{throw Error('Payment must not be touched')},
+  writeScript:async input=>{writeCalls.push(input);if(fail)throw Error("The script writer isn't set up yet.");return "Here are three practical ideas."},
+  client:{rpc:async name=>{assert.equal(name,'dc_world_read');return {data:{slots:[]}}},functions:{invoke:async()=>{throw Error('Unexpected paid request')}}}});
+await new Promise(r=>setImmediate(r));
+const field=label=>nodes(h).find(x=>x.attrs['aria-label']===label);
+assert.ok(field('Topic')&&field('Your script')&&find(h,'Write My Script'));
+find(h,'Plan three posts in five minutes').onclick();
+assert.equal(field('Topic').value,'Plan three posts in five minutes');
+assert.equal(writeCalls.length,0);
+await find(h,'Write My Script').onclick();
+assert.equal(writeCalls.length,1);assert.match(writeCalls[0],/Plan three posts in five minutes/);
+assert.equal(field('Your script').value,'Here are three practical ideas.');
+assert.ok(find(h,'Your script is ready. Read it and edit anything you like.'));
+console.log('PASS suggested idea is free to choose; explicit write populates editable script');
+field('Topic').value='A fresh idea';field('Topic').oninput();
+field('Your script').value='Keep these words';field('Your script').oninput();
+fail=true;await find(h,'Write My Script').onclick();
+assert.equal(field('Topic').value,'A fresh idea');assert.equal(field('Your script').value,'Keep these words');
+assert.ok(nodes(h).some(x=>x.attrs.role==='status'&&x.textContent.includes("The script writer isn't set up yet.")));
+console.log('PASS server error is visible by the script button and preserves draft');
+field('Topic').value=' ';field('Topic').oninput();await find(h,'Write My Script').onclick();
+assert.equal(writeCalls.length,2);assert.ok(find(h,'Enter or choose a topic first.'));
+console.log('PASS empty topic never invokes provider');
+
+const worldHost=new Node("div"),worldCalls=[],approvedRoom={slot:"kitchen",active:true,approved:{id:"approved",path:"room.jpg"},history:[],pending:[]};
+await DCWorld.mount({host:worldHost,character:{id:'c1',name:'Ann'},userId:'u1',activeUser:()=>'u1',client:{
+  rpc:async(name)=>{worldCalls.push(name);if(name==='dc_world_enabled')return {data:true};assert.equal(name,'dc_world_read');return {data:{world:w,slots:[approvedRoom]}};},
+  storage:{from:()=>({createSignedUrl:async()=>({data:{signedUrl:'mock.jpg'}})})}
+}});
+const pane=worldHost.children[0];pane.open=true;pane.listeners.toggle();await new Promise(r=>setImmediate(r));
+assert.ok(find(worldHost,'Design in ChatGPT · no Dream Cast credits'));
+const copyBtn=find(worldHost,'Copy location prompts');
+assert.ok(copyBtn&&find(worldHost,'Open ChatGPT'));
+assert.equal(nodes(worldHost).find(x=>x.attrs['aria-label']==='Locations to include in prompts').value,'all');
+let copied='';
+Object.defineProperty(globalThis,'navigator',{value:{clipboard:{writeText:async value=>{copied=value;}}},configurable:true});
+await copyBtn.listeners.click();
+assert.match(copied,/Kitchen:/);assert.match(copied,/matching alternatives only/);
+assert.ok(find(worldHost,'Prompts copied. Paste them into ChatGPT.'));
+assert.deepEqual(worldCalls,['dc_world_enabled','dc_world_read']);
+assert.equal(approvedRoom.approved.id,'approved');
+console.log('PASS ChatGPT copy remains available with every room approved; no writes or paid calls');

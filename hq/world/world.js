@@ -17,15 +17,15 @@ function node(tag,cls,txt){const n=document.createElement(tag);if(cls)n.classNam
 function btn(txt,fn,ghost=false){const b=node("button","btn"+(ghost?" ghost":""),txt);b.type="button";b.addEventListener("click",fn);return b;}
 // A text-only brief for external creation. It does not call an image model or spend credits.
 const ROOM_BRIEF={bedroom:"bed, bedside tables and the room's main architectural features",closet:"walk-in closet with wardrobes, shelves and a full-length mirror",kitchen:"kitchen, island or main worktop, cabinets and appliances",bathroom:"bathroom, vanity, shower or tub and lighting",living_room:"living room with its seating area, decor and windows",podcast_room:"podcast space with seating, microphones, desk and acoustic treatment",car:"parked signature vehicle, with its interior clearly visible",backyard:"backyard and outdoor seating, consistent with the home's architecture",pool:"pool and its surrounding terrace, consistent with the backyard",exterior:"the exterior of the same home, with the entrance and surrounding grounds"};
-function designPrompt(w,slots){
- const wanted=SLOTS.filter(([key])=>slots.some(s=>s.slot===key&&s.active&&!s.approved&&!s.candidate));
+function designPrompt(w,slots,includeExisting=false){
+ const wanted=SLOTS.filter(([key])=>slots.some(s=>s.slot===key&&s.active&&(includeExisting||(!s.approved&&!s.candidate))));
  if(!wanted.length)return "";
  const approved=SLOTS.filter(([key])=>slots.some(s=>s.slot===key&&s.active&&s.approved)).map(([,label])=>label);
  return ["Help me design a consistent set of reusable location reference images for my Dream Cast character. First establish a single design blueprint; then create ONE separate photorealistic, empty location image at a time. Do not create a collage or include people, logos, captions or text.",
  "Lifestyle: "+w.lifestyle,"Home: "+w.home_type,"Interior style and palette: "+w.aesthetic,
  ...(w.vehicle?["Signature vehicle: "+w.vehicle]:[]),...(w.details?["Additional design details: "+w.details]:[]),
  "Keep the home's materials, color palette, lighting style, window architecture and finishes consistent across all rooms. Use useful wide establishing views; preserve the layout from approved reference images when I supply them.",
- ...(approved.length?["I already have approved pictures for: "+approved.join(", ")+". Ask me to attach relevant references before designing matching new locations; do not recreate those approved locations."]:[]),
+ ...(approved.length?["I already have approved pictures for: "+approved.join(", ")+(includeExisting?". Ask me to attach the relevant reference images and make matching alternatives only when I request them; keep the existing layout.":". Ask me to attach relevant references before designing matching new locations; do not recreate those approved locations.")]:[]),
  "Create these locations in this order, one image per location. After each image, wait for my approval before continuing:",
  ...wanted.map(([key,label],i)=>(i+1)+". "+label+": show "+ROOM_BRIEF[key]+". Use realistic photography, good detail and a clean composition suitable as a reusable background."),
  "After each approval, tell me which Dream Cast location to upload the image to. Start by confirming the design blueprint, then create the first image."].join("\n\n");
@@ -120,7 +120,7 @@ async function mount({host,character,client,userId,activeUser,getPayment}){
    summary.textContent="🏡 My World"+(w?" · "+slots.filter(s=>s.active&&s.approved&&s.slot!=="exterior").length+" of "+slots.filter(s=>s.active&&s.slot!=="exterior").length+" ready":"");
    const status=node("p","dw-status",notice);status.setAttribute("role","status");status.setAttribute("aria-live","polite");
    const fs=node("fieldset");fs.disabled=busy;
-   body.append(returnLinks(),node("p","dw-note",w?"Your approved pictures are kept as this character’s reusable location references.":"Choose a matching style for this character's world. Add and approve pictures from your library, or generate missing locations if enabled."),status,fs);
+   body.append(returnLinks(),node("p","dw-note",w?"Your approved pictures are kept as this character’s reusable location references.":"Choose a matching style, then save your world choices. You can design in ChatGPT and upload your rooms, or generate missing locations in Dream Cast."),status,fs);
    // Called from an awaited write. Do not redraw fields on failure, to keep the member's inputs.
    async function run(fn,success){
      if(busy||!still())return;busy=true;fs.disabled=true;status.textContent="Saving…";
@@ -154,16 +154,22 @@ async function mount({host,character,client,userId,activeUser,getPayment}){
    }else{
      const head=node("div","dw-actions");head.append(node("strong",null,w.lifestyle+" · "+w.home_type+" · "+w.aesthetic),btn("Edit world choices",()=>{editing=true;notice="";render();},true));
      fs.append(head);
-     const brief=designPrompt(w,slots);
-     if(brief){
-       const design=node("details","dw-card"), summary=node("summary",null,"Design in ChatGPT · free upload");design.append(summary,
-         node("p","dw-note","Copy your personalized location prompts, make the pictures in ChatGPT, then download and add each image to the matching location below. No Dream Cast generation credits are used for uploads; ChatGPT usage limits may apply."));
-       const words=node("textarea","dw-input");words.readOnly=true;words.rows=6;words.value=brief;words.setAttribute("aria-label","Personalized location prompts for ChatGPT");
-       const info=node("p","dw-note");info.setAttribute("role","status");
-       const copy=btn("Copy location prompts",async()=>{if(!still())return;try{await navigator.clipboard.writeText(brief);if(still())info.textContent="Prompts copied. Paste them into ChatGPT.";}catch{words.focus();words.select();info.textContent="Select and copy the highlighted prompts, then paste into ChatGPT.";}},true);
+     const missingBrief=designPrompt(w,slots), allBrief=designPrompt(w,slots,true);
+     if(allBrief){
+       const design=node("section","dw-card");design.append(node("h3",null,"Design in ChatGPT · no Dream Cast credits"),
+         node("p","dw-note","Copy your personalized location prompts. Make the images in ChatGPT, download them and select Add picture on each matching room below. ChatGPT usage limits may apply."));
+       const choices=node("select","dw-input");choices.setAttribute("aria-label","Locations to include in prompts");
+       if(missingBrief){const op=node("option",null,"Missing locations");op.value="missing";choices.append(op);}
+       const all=node("option",null,"All selected locations (including existing)");all.value="all";choices.append(all);choices.value=missingBrief?"missing":"all";
+       let brief=missingBrief||allBrief;const words=node("textarea","dw-input");words.readOnly=true;words.rows=6;words.value=brief;words.setAttribute("aria-label","Personalized location prompts for ChatGPT");
+       choices.onchange=()=>{brief=choices.value==="missing"?missingBrief:allBrief;words.value=brief;info.textContent="";};
+       const info=node("p","dw-note");info.setAttribute("role","status");info.setAttribute("aria-live","polite");
+       const preview=node("details");preview.append(node("summary",null,"View personalized prompts"),words);
+       const copy=btn("Copy location prompts",async()=>{if(!still())return;try{await navigator.clipboard.writeText(brief);if(still())info.textContent="Prompts copied. Paste them into ChatGPT.";}catch{preview.open=true;words.focus();words.select();info.textContent="Select and copy the highlighted prompts, then paste into ChatGPT.";}},true);
        const chat=node("a","btn ghost","Open ChatGPT");chat.href="https://chatgpt.com/";chat.target="_blank";chat.rel="noopener noreferrer";
-       const actions=node("div","dw-actions");actions.append(copy,chat);design.append(words,actions,info);fs.append(design);
+       const actions=node("div","dw-actions");actions.append(copy,chat);design.append(choices,actions,preview,info,node("p","dw-note","Existing approved pictures stay saved unless you explicitly approve a replacement."));fs.append(design);
      }
+     if(generation)fs.append(node("h3",null,"Or generate in Dream Cast"));
      if(generation){const genHost=node("div");fs.append(genHost);queueMicrotask(()=>generation.mount(genHost));}
      const grid=node("div","dw-grid");fs.append(grid);
      const by=new Map(slots.filter(s=>s.active).map(s=>[s.slot,s]));
