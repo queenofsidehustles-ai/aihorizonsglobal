@@ -1,0 +1,36 @@
+// What she does in each room, and the names Dramatina hears. No browser, no paid services.
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import {ACTIONS,actionOf,pickAction,talkingMotion} from "../../supabase-functions/studio-influencer/actions.mjs";
+import {LOCATIONS,portraitTask} from "../../supabase-functions/studio-influencer/portrait.mjs";
+import {talkingTask} from "../../supabase-functions/studio-voice/voice.mjs";
+import {roomPrompt} from "../../supabase-functions/studio-world/plan.mjs";
+import {namedIn} from "../../supabase-functions/studio-make/named.mjs";
+let n=0;const ok=(v,t)=>{assert.ok(v,t);console.log("PASS",t);n++;};
+const refs={face:"f",sheet:"s",room:"r"};
+ok(Object.keys(LOCATIONS).every(k=>ACTIONS[k]?.length>=4)&&Object.keys(ACTIONS).every(k=>LOCATIONS[k]),"every room has its own actions");
+const ui=fs.readFileSync(new URL("../../hq/world/influencer-ui.js",import.meta.url),"utf8"),m=/const actions=(\{[\s\S]*?\n\});/.exec(ui);
+assert.deepEqual(Function("return "+m[1])(),Object.fromEntries(Object.entries(ACTIONS).map(([k,v])=>[k,v.map(a=>[a.id,a.label])])));ok(true,"the page and the server list the same actions");
+let longest=0;
+for(const [slot,list] of Object.entries(ACTIONS)){
+ assert.equal(new Set(list.map(a=>a.id)).size,list.length);
+ for(const a of list){const p=portraitTask("world-mic-check",slot,"Camel blazer",{...refs,...(slot==="kitchen"?{roomDetail:"d"}:{})},a.id).input.prompt;longest=Math.max(longest,p.length);
+  assert.ok(p.includes(a.pose)&&p.includes("NOT IN FRONT OF IT")&&!/undefined|null/.test(p),slot+a.id);
+  assert.ok(talkingMotion(slot,a.id).includes(a.move));assert.ok(a.id.length<=40);}
+}
+ok(true,"every action reaches both the picture and the talking video");console.log("longest picture prompt",longest);
+ok(portraitTask("world-poolside-office","pool","",refs,"feet-in").input.prompt.includes("feet and lower legs are in the water")&&!portraitTask("world-poolside-office","pool","",refs,"feet-in").input.prompt.includes("not in the water"),"feet in the water isn't contradicted");
+ok(portraitTask("world-poolside-office","pool","",refs,"lounge").input.prompt.includes("head to about the knees"),"lounge chair shows enough of her body");
+ok(!portraitTask("world-mic-check","living_room","",refs).input.prompt.includes("WHAT THE CHARACTER IS DOING")&&talkingMotion("living_room","")===""&&!talkingTask("a","b").input.prompt.includes("While talking"),"older projects keep the original words");
+ok(actionOf("pool","cocoa")===null&&actionOf("__proto__","x")===null,"an action from another room is refused");
+for(const slot of Object.keys(ACTIONS))for(let i=0;i<40;i++)assert.notEqual(pickAction(slot,ACTIONS[slot][0].id,()=>i/40).id,ACTIONS[slot][0].id);ok(true,"surprise me never repeats the last one");
+ok(roomPrompt({},"gym","living_room").includes("SAME home. Preserve")&&roomPrompt({},"gym").includes("weight rack"),"the gym matches the rest of the house");
+const cast=["Ann","Anna","Anthony","Auntie Lux","Auntie Mansa Mensah","Leana","Nova","Kojo","Nia Brooks","Nia Boateng"].map((name,i)=>({id:String(i),name}));
+const q=t=>namedIn(t,cast,[{name:"Zola"}]),picks=t=>(q(t).pick||[]).map(c=>c.name).join("|");
+ok(picks("Make a reel with ants in a luxurious kitchen talking to a camera")==="Ann","ants: did you mean Ann");
+ok(picks("Make a reel with Anne sits in a luxurious kitchen talking to the camera")==="Ann|Anna","Anne: Ann or Anna");
+ok(q("Make a reel with Ann in a kitchen").star.name==="Ann"&&q("ANN").star.name==="Ann","Ann is Ann");
+ok(picks("Put Antilax in her kitchen")==="Auntie Lux"&&picks("Put auntie lucks in her kitchen")==="Auntie Lux","Auntie Lux heard wrong");
+ok(q("Auntie Lux by the pool").star.name==="Auntie Lux"&&q("a reel with Nia").pick.length===2&&/Zola/.test(q("a reel with Zola").ask),"older rules still hold");
+for(const t of ["Make a reel with any product","Find this week's top fashion product and make a fit check reel","Put my character in a cozy kitchen with my product","Make a get-ready-with-me reel for a night out","Start a 3-episode romance drama set in Accra with my characters","Make a video with an ant farm toy","a reel with new boots for winter","make lena dance"])ok(!q(t).star,"no wrong star: "+t+" -> "+(q(t).ask||"none"));
+console.log(n+" checks passed");

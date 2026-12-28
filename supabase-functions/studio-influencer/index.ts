@@ -1,6 +1,7 @@
 // Phase 5 test-only. The existing studio-voice edge owns audio and video after handoff.
 import {createClient} from "npm:@supabase/supabase-js@2.45.4";
 import {portraitTask,reframeTask,SPEAKING,LOCATIONS} from "./portrait.mjs";
+import {actionOf,pickAction} from "./actions.mjs";
 import {cropPng,kitchenDetailPng} from "./crop.mjs";
 import {voiceProfile,wavDuration} from "../studio-voice/voice.mjs";
 import {start,check,downloadPicture} from "../studio-world/provider.mjs";
@@ -72,6 +73,7 @@ Deno.serve(async(req:Request)=>{
          j.voice_snapshot_ready=j.voice_id===voiceId;
        }catch{j.voice_snapshot_ready=false;}
      }else if(j.voice_id)j.voice_snapshot_ready=true;
+     const doing=actionOf(row.slot,row.action);if(doing){j.action=doing.id;j.action_label=doing.label;}
      if(row.reframe_direction)j.reframe_direction=row.reframe_direction;
      j.location_label=LOCATIONS[row.slot as keyof typeof LOCATIONS];j.activity_label=SPEAKING[row.activity as keyof typeof SPEAKING]?.[0];
      return {enabled:true,project:j};
@@ -97,6 +99,11 @@ Deno.serve(async(req:Request)=>{
      if(!a.voice||typeof a.voice!=="object"||Array.isArray(a.voice))throw Error("Voice changed; review again");
      const pay=await payment(a.payment,a.key);
      const id=await rpc("dc_influencer_quote",{u,c,m:activity,s:slot,v:version,words:script,wear:outfit,pay:a.payment,h:pay.hash,expected_voice:a.voice});
+     // What she does in the room: her pick, or a new one that this room didn't have last time. Saved with the project, so a retry keeps it.
+     const last=await db.from("dc_influencer_projects").select("action").eq("user_id",u).eq("character_id",c).eq("slot",slot).neq("id",id).order("created_at",{ascending:false}).limit(1).maybeSingle();
+     const doing=actionOf(slot,String(a.move||""))||pickAction(slot,last.data?.action||"");
+     const kept=await db.from("dc_influencer_projects").update({action:doing?.id||""}).eq("id",id).eq("user_id",u).eq("state","quoted");
+     if(kept.error)throw Error("Influencer unavailable");
      return out(await view(id));
    }
    const id=String(a.project_id||"");if(!uuid.test(id))throw Error("Influencer unavailable");let j=await get(id);
@@ -122,12 +129,14 @@ Deno.serve(async(req:Request)=>{
      }
      await copy(bucket,destPath,"scene-pictures",album(dest));
      await rpc("dc_influencer_crop_finish",{u,r:id,dest});
+     if(j.action)await db.from("dc_influencer_projects").update({action:j.action}).eq("id",dest).eq("user_id",u);
      return out(await view(dest));
    }
    if(a.action==="reframe_quote"){
      if(a.direction==="closer")throw Error("Refresh to use free framing. No picture request was started.");
      if(a.accept!==true||!["closer","wider"].includes(a.direction))throw Error("Explicit confirmation required");
      const next=await rpc("dc_influencer_reframe_quote",{u,r:id,d:a.direction,accept:true});
+     if(j.action)await db.from("dc_influencer_projects").update({action:j.action}).eq("id",next).eq("user_id",u);
      return out(await view(next));
    }
    if(a.action==="start"){
@@ -167,7 +176,7 @@ Deno.serve(async(req:Request)=>{
          }
          if(await existing(bucket,path))roomDetail=await sign(bucket,path);
        }
-       task=portraitTask(j.activity,j.slot,j.outfit,{...refs,roomDetail});
+       task=portraitTask(j.activity,j.slot,j.outfit,{...refs,roomDetail},j.action);
      }
      const claim=await step(id,"claim",{accept:true,quote_id:id,hash:pay.hash});
      if(!claim.claimed)return out(await view(id));

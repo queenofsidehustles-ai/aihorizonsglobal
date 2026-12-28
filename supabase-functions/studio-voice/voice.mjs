@@ -15,9 +15,9 @@ export function wavDuration(bytes){
  if(!signal)throw Error("Audio is silent");
  return Math.ceil((bytes.length-44)/48);
 }
-export function talkingTask(image,audio){
+export function talkingTask(image,audio,motion=""){
  if(!image||!audio)throw Error("Approved sources unavailable");
- return {model:"longcat/avatar-1-6",input:{image_url:image,audio_url:audio,resolution:"720p",nsfw_checker:true,prompt:"Natural realistic talking to camera, modest expressive face and movements. Preserve the source portrait, setting, appearance and the supplied audio. No additional speech or music."}};
+ return {model:"longcat/avatar-1-6",input:{image_url:image,audio_url:audio,resolution:"720p",nsfw_checker:true,prompt:"Natural realistic talking to camera, modest expressive face and movements. Preserve the source portrait, setting, appearance and the supplied audio."+(motion?" "+motion:"")+" No additional speech or music."}};
 }
 export async function downloadVideo(raw,hosts,fetcher=fetch){
  let u;try{u=new URL(raw);}catch{return null;}

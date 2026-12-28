@@ -4,7 +4,7 @@
 const BUCKET="character-worlds";
 const SLOTS=[
  ["bedroom","Bedroom"],["closet","Closet"],["kitchen","Kitchen"],["bathroom","Bathroom"],
- ["living_room","Living room"],["podcast_room","Podcast room"],["car","Car"],["backyard","Backyard"],
+ ["living_room","Living room"],["podcast_room","Podcast room"],["gym","Home gym (optional)"],["car","Car"],["backyard","Backyard"],
  ["pool","Pool"],["exterior","House exterior (optional)"]
 ];
 const DEFAULTS={lifestyle:"Comfortable",home_type:"Family home",aesthetic:"Warm contemporary",vehicle:"",details:"",revision:0};
@@ -16,7 +16,7 @@ const CHOICES={
 function node(tag,cls,txt){const n=document.createElement(tag);if(cls)n.className=cls;if(txt!=null)n.textContent=txt;return n;}
 function btn(txt,fn,ghost=false){const b=node("button","btn"+(ghost?" ghost":""),txt);b.type="button";b.addEventListener("click",fn);return b;}
 // A text-only brief for external creation. It does not call an image model or spend credits.
-const ROOM_BRIEF={bedroom:"bed, bedside tables and the room's main architectural features",closet:"walk-in closet with wardrobes, shelves and a full-length mirror",kitchen:"kitchen, island or main worktop, cabinets and appliances",bathroom:"bathroom, vanity, shower or tub and lighting",living_room:"living room with its seating area, decor and windows",podcast_room:"podcast space with seating, microphones, desk and acoustic treatment",car:"parked signature vehicle, with its interior clearly visible",backyard:"backyard and outdoor seating, consistent with the home's architecture",pool:"pool and its surrounding terrace, consistent with the backyard",exterior:"the exterior of the same home, with the entrance and surrounding grounds"};
+const ROOM_BRIEF={bedroom:"bed, bedside tables and the room's main architectural features",closet:"walk-in closet with wardrobes, shelves and a full-length mirror",kitchen:"kitchen, island or main worktop, cabinets and appliances",bathroom:"bathroom, vanity, shower or tub and lighting",living_room:"living room with its seating area, decor and windows",podcast_room:"podcast space with seating, microphones, desk and acoustic treatment",gym:"home gym with a weight rack, workout bench, exercise mat and one treadmill",car:"parked signature vehicle, with its interior clearly visible",backyard:"backyard and outdoor seating, consistent with the home's architecture",pool:"pool and its surrounding terrace, consistent with the backyard",exterior:"the exterior of the same home, with the entrance and surrounding grounds"};
 function designPrompt(w,slots,includeExisting=false){
  const wanted=SLOTS.filter(([key])=>slots.some(s=>s.slot===key&&s.active&&(includeExisting||(!s.approved&&!s.candidate))));
  if(!wanted.length)return "";
@@ -141,7 +141,7 @@ async function mount({host,character,client,userId,activeUser,getPayment}){
      const more=node("details");more.append(node("summary",null,"Additional design details (optional)"));const dl=node("label","dw-field","Colors, materials or special features");
      const ta=node("textarea","dw-input");ta.value=draft.details||"";ta.maxLength=500;ta.rows=3;dl.append(ta);more.append(dl);form.append(more);fields.details=ta;
      const picks=node("div","dw-options"), checks={};
-     for(const [key,label] of SLOTS){const l=node("label","dw-check"), i=node("input");i.type="checkbox";i.checked=w?slots.some(s=>s.slot===key&&s.active):key!=="exterior";checks[key]=i;l.append(i,label);picks.append(l);}
+     for(const [key,label] of SLOTS){const l=node("label","dw-check"), i=node("input");i.type="checkbox";i.checked=w?slots.some(s=>s.slot===key&&s.active):key!=="exterior"&&key!=="gym";checks[key]=i;l.append(i,label);picks.append(l);}
      form.append(node("strong",null,"My locations"),picks);
      const row=node("div","dw-actions"), save=node("button","btn",w?"Save world choices":"Build My World");save.type="submit";row.append(save);
      if(w)row.append(btn("Cancel",()=>{editing=false;notice="";render();},true));

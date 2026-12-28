@@ -11,7 +11,7 @@ function ok(v,t){assert.ok(v,t);console.log("PASS",t);n++;}
 function reject(f,t){assert.throws(f);ok(true,t);}
 ok(Object.keys(SPEAKING).length===13&&Object.keys(SPEAKING).every(id=>I.supports(id)&&WORLD_ACTIVITIES[id]&&!WORLD_ACTIVITIES[id].product),"13 original compatible non-product speaking cards");
 ok(Object.keys(WORLD_ACTIVITIES).filter(id=>I.supports(id)).length===13,"only selected cards change");
-ok(Object.keys(LOCATIONS).length===10,"all nine requested locations plus optional exterior available");
+ok(Object.keys(LOCATIONS).length===11,"nine original locations plus optional exterior and home gym");
 const refs={sheet:"https://signed.test/sheet",face:"https://signed.test/face",room:"https://signed.test/room"};
 const a=portraitTask("world-today-s-lesson","kitchen","Cream blazer",refs);
 ok(a.model==="google/nano-banana-edit"&&a.input.aspect_ratio==="9:16"&&a.input.nsfw_checker,"pinned portrait model and framing");
@@ -33,7 +33,7 @@ ok(portraitTask("world-today-s-lesson","podcast_room","", {...refs,roomDetail:de
 const edge=fs.readFileSync(new URL("../../supabase-functions/studio-influencer/index.ts",import.meta.url),"utf8");
 const startAt=edge.indexOf('if(a.action==="start"){'), claimAt=edge.indexOf('const claim=await step(id,"claim"',startAt);
 const prepare=edge.slice(startAt,claimAt);
-ok(prepare.includes('kitchenDetailPng(new Uint8Array')&&prepare.includes('base(id)+"/room-detail"')&&prepare.includes('portraitTask(j.activity,j.slot,j.outfit,{...refs,roomDetail})')&&!prepare.includes('await start('),"actual edge derives private kitchen detail before the existing explicit payment claim");
+ok(prepare.includes('kitchenDetailPng(new Uint8Array')&&prepare.includes('base(id)+"/room-detail"')&&prepare.includes('portraitTask(j.activity,j.slot,j.outfit,{...refs,roomDetail},j.action)')&&!prepare.includes('await start('),"actual edge derives private kitchen detail before the existing explicit payment claim");
 const prior="https://signed.test/prior";
 const closer=reframeTask("world-content-before-coffee","kitchen","closer",{...refs,prior});
 ok(closer.input.image_urls.join("|")===[prior,refs.face,refs.sheet].join("|")&&closer.input.prompt.includes("ZOOM IN")&&closer.input.prompt.includes("saved kitchen"),"closer retake edits prior exact room; no competing wide room reference");

@@ -1,7 +1,7 @@
 // Optional test-only My World extension to the existing Tap & Go gallery.
 (function(root){
 "use strict";
-const labels={bedroom:"bedroom",closet:"closet",kitchen:"kitchen",bathroom:"bathroom",living_room:"living room",podcast_room:"podcast room",car:"car",backyard:"backyard",pool:"pool",exterior:"house exterior"};
+const labels={bedroom:"bedroom",closet:"closet",kitchen:"kitchen",bathroom:"bathroom",living_room:"living room",podcast_room:"podcast room",gym:"home gym",car:"car",backyard:"backyard",pool:"pool",exterior:"house exterior"};
 const originalCats=[["ghana","🇬🇭 Ghanaian Heritage"],["nigeria","🇳🇬 Nigerian Heritage"]];
 let syncSeq=0;const addedCats=new Set();
 function installCatalog(r,enabled){

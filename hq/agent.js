@@ -14,7 +14,7 @@ const CSS=`.ag-box{margin:18px 0 6px}.ag-card{border-radius:20px;padding:20px;ba
 .ag-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.ag-steps{list-style:none;padding:0;margin:12px 0 0}.ag-steps li{padding:4px 0;opacity:.6}.ag-steps li.now{opacity:1;font-weight:700}.ag-steps li.ok{opacity:.9}.ag-steps li.ok::before{content:"✓ "}
 .ag-vid{width:100%;max-width:320px;border-radius:14px;margin-top:12px;background:#000}.ag-cap{white-space:pre-wrap;background:rgba(0,0,0,.25);border-radius:12px;padding:10px 12px;margin-top:8px;font-size:15px}.ag-tiny{font-size:13px;opacity:.8}.ag-fit{display:flex;gap:12px;align-items:center;margin-top:10px}.ag-fit img{width:84px;height:110px;object-fit:cover;border-radius:12px;background:#fff}.ag-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;max-height:360px;overflow:auto;margin-top:10px;padding:2px}.ag-cl{border:2px solid transparent;border-radius:12px;background:rgba(255,255,255,.08);color:#fff;padding:4px;cursor:pointer;font:inherit;font-size:12px;text-align:left}.ag-cl[aria-pressed="true"]{border-color:#ff9fd8}.ag-cl img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:9px;display:block;background:#fff}.ag-cl span{display:block;padding:4px 2px 0;line-height:1.2}.ag-prod{width:56px;height:56px;object-fit:cover;border-radius:10px;vertical-align:middle;margin-right:8px}`;
 const IDEAS=["Find this week's top fashion product and make a fit check reel","Put my character in a cozy kitchen with my product","Make a get-ready-with-me reel for a night out","Start a 3-episode romance drama set in Accra with my characters"];
-let box=null, hasChar=null, S={ step:"ask", text:"", run:null, plan:null, star:null, cast:[], product:null, price:150, say:"", stepAt:0, video:null, err:"", added:null, shop:false };
+let box=null, hasChar=null, S={ step:"ask", text:"", run:null, plan:null, star:null, cast:[], product:null, price:150, say:"", stepAt:0, video:null, err:"", added:null, shop:false, asked:"", pick:[] };
 // Product reels: the product is the star, so the shots are about it, not the template's story (Dec 19, 2026: a two-outfit template changed her lounge set halfway).
 const SHOTS={ worn:["Full-length shot: she stands still facing the camera, hands relaxed and empty, while the camera slowly tilts from her shoes up to her smiling face so the whole outfit is seen.","Close-up: her hand rests on the fabric at her waist, showing its texture, color and details. She stays facing the camera.","She walks a few relaxed steps straight toward the camera, arms swinging naturally, the outfit moving as she walks.","The camera moves slowly to her side while she stands still, showing the outfit from a three-quarter angle. She keeps her face toward the camera.","Ending: she stands facing the camera with the whole outfit in view, smiles and gives a small nod."],
   held:["She holds the product up near her face, looks at it, then smiles at the camera.","Close-up: the product in her hands, label toward the camera, turning it slowly so every side is seen.","She uses the product the way it is meant to be used, clearly and naturally.","She enjoys the result, relaxed and happy, the product still in her hand or right beside her.","Ending: she holds the product next to her face, looks at the camera and smiles."] };
@@ -27,7 +27,8 @@ const busy=()=>S.step==="make";
 
 async function catalog(){
   await readyLoad(); const R=window.READY, C=window.CLOSET||{ list:[] };
-  const templates=R.list.map(m=>({ id:m.id, t:m.t, c:m.c, d:String(m.d||"").slice(0,90), product:!!m.product, men:!!(m.men&&m.men.length), looks:(m.looks||m.wear||[]).length||1 }));
+  // My World videos are filmed on their own page with a saved room, so Dramatina never offers one she can't film.
+  const templates=R.list.filter(m=>!m.worldActivity).map(m=>({ id:m.id, t:m.t, c:m.c, d:String(m.d||"").slice(0,90), product:!!m.product, men:!!(m.men&&m.men.length), looks:(m.looks||m.wear||[]).length||1 }));
   const closet=C.list.filter(q=>q.p).map(q=>({ id:q.id, t:q.t, g:q.g==="m"?"m":"w", tags:String(q.m||"").split("|")[1]||"" }));
   return { templates, closet };
 }
@@ -41,7 +42,7 @@ function draw(){
   if(S.step==="ask"||S.step==="think"){
     const w=mk("div","ag-in"), ta=mk("textarea"); ta.id="agText"; ta.maxLength=600; ta.placeholder="Example: Find this week's top fashion product and make Nova a fit check reel"; ta.value=S.text; ta.oninput=()=>{ S.text=ta.value; };
     ta.onkeydown=ev=>{ if(ev.key==="Enter"&&!ev.shiftKey){ ev.preventDefault(); send(); } };
-    const go=btn(S.step==="think"?"Thinking…":"Send",send); go.disabled=S.step==="think"; w.append(ta);
+    const go=btn(S.step==="think"?"Thinking…":"Send",()=>send()); go.disabled=S.step==="think"; w.append(ta);
     // The studio already puts its own 🎤 inside every text box, so there is no second mic button here.
     const fi=mk("input"); fi.type="file"; fi.accept="image/*"; fi.hidden=true; fi.onchange=()=>{ const f=fi.files&&fi.files[0]; if(f) addPhoto(f); fi.value=""; };
     const clip=btn(S.added==="busy"?"…":"📎",()=>fi.click(),true); clip.title="Add a product photo"; clip.setAttribute("aria-label","Add a product photo"); clip.disabled=S.added==="busy"; w.append(clip,fi);
@@ -49,8 +50,16 @@ function draw(){
     if(S.added&&S.added.id){ const t=mk("div","ag-say"); if(S.added.image){ const im=mk("img","ag-prod"); im.src=S.added.image; im.alt=""; t.append(im); } t.append("Product added ✓ Tell me what to make with it."); c.append(t); }
     const quiet=!S.text&&!S.say&&!S.err&&S.step==="ask"&&!S.open; if(quiet) intro.hidden=true; ta.rows=quiet?1:2; if(quiet) ta.style.minHeight="46px";
     ta.addEventListener("focus",()=>{ S.open=true; intro.hidden=false; const q=c.querySelector(".ag-chips"); if(q) q.hidden=false; });
-    if(!S.text){ const ch=mk("div","ag-chips"); ch.hidden=quiet; IDEAS.forEach(t=>{ const b=mk("button","ag-chip",t); b.type="button"; b.onclick=()=>{ S.text=t; draw(); const q=document.getElementById("agText"); if(q) q.focus(); }; ch.append(b); }); c.append(ch); }
+    if(!S.text&&!S.asked){ const ch=mk("div","ag-chips"); ch.hidden=quiet; IDEAS.forEach(t=>{ const b=mk("button","ag-chip",t); b.type="button"; b.onclick=()=>{ S.text=t; draw(); const q=document.getElementById("agText"); if(q) q.focus(); }; ch.append(b); }); c.append(ch); }
     if(S.say) c.append(sayBox(S.say));
+    // She asked who should star: tap a name, or choose from the whole cast. The request she already made is kept.
+    if(S.step==="ask"&&S.asked&&S.say&&S.cast.length){
+      if(S.pick.length) c.append(row(...S.pick.map(x=>btn("⭐ "+x.name,()=>send(x)))));
+      const sel=mk("select","ag-star"); sel.setAttribute("aria-label","Choose who stars"); const no=mk("option",null,S.pick.length?"Someone else…":"Choose who stars…"); no.value=""; sel.append(no);
+      [...S.cast].sort((a,b)=>a.name.localeCompare(b.name)).forEach(x=>{ const o=mk("option",null,x.name); o.value=x.id; sel.append(o); });
+      sel.onchange=()=>{ const x=S.cast.find(q=>q.id===sel.value); if(x) send(x); }; c.append(row(sel));
+    }
+    if(S.step==="ask"&&S.asked&&S.say) c.append(mk("p","ag-tiny","Your request is saved: “"+S.asked+"”"), row(btn("Start over",reset,true)));
     if(S.err) c.append(mk("p","ag-tiny","⚠️ "+S.err));
     return;
   }
@@ -111,16 +120,16 @@ async function star(id,sel){
   if(!r||r.error){ mkErr((r&&r.error)||"Couldn't change the star. Tap again."); draw(); return; }
   S.plan=r.plan; S.star=r.star; S.plan.say=x.name+" is starring now. Everything else stays the same."; keep(); draw(); toast("⭐ "+x.name+" is starring");
 }
-function reset(){ S={ step:"ask", text:"", run:null, plan:null, star:null, cast:[], product:null, price:S.price, say:"", stepAt:0, video:null, err:"", added:null }; forget(); draw(); }
+function reset(){ S={ step:"ask", text:"", run:null, plan:null, star:null, cast:[], product:null, price:S.price, say:"", stepAt:0, video:null, err:"", added:null, shop:false, asked:"", pick:[] }; forget(); draw(); }
 function again(){ S.shop=false; S.step="ask"; S.say="Tell me what to change."; S.err=""; draw(); const q=document.getElementById("agText"); if(q) q.focus(); }
 
-async function send(){
-  const t=(S.text||"").trim(); if(t.length<3||S.step==="think") return; S.step="think"; S.err=""; S.say=""; draw();
-  let r=null; try{ r=await mkCall({ action:"agent_plan", command:t, catalog:await catalog(), ...(S.added&&S.added.id?{ new_product_id:S.added.id }:{}) }); }catch(e){ r={ error:"Couldn't reach the studio. Tap again." }; }
-  if(!r||!r.ok){ S.step="ask"; S.err=(r&&r.error)||"Something went wrong. Tap again."; draw(); return; }
+async function send(star){
+  const chosen=star&&star.id?star:null, before=S.asked, t=chosen?chosen.name:(S.text||"").trim(); if((!before&&t.length<3)||!t||S.step==="think") return; /* a short answer like "Al" is fine */ const had={ say:S.say, pick:S.pick, cast:S.cast }; S.step="think"; S.err=""; S.say=""; draw();
+  let r=null; try{ r=await mkCall({ action:"agent_plan", command:t.length<3?t+" please":t, ...(before?{ before }:{}), ...(chosen?{ star_id:chosen.id }:{}), catalog:await catalog(), ...(S.added&&S.added.id?{ new_product_id:S.added.id }:{}) }); }catch(e){ r={ error:"Couldn't reach the studio. Tap again." }; }
+  if(!r||!r.ok){ S.step="ask"; Object.assign(S,had); S.err=(r&&r.error)||"Something went wrong. Tap again."; draw(); return; }
   S.plan=r.plan; S.run=r.run_id||null; S.star=r.star||null; S.cast=Array.isArray(r.cast)?r.cast:[]; S.product=r.product||null; S.price=r.price||S.price;
-  if(r.plan.kind==="ask"){ S.step="ask"; S.say=r.plan.say; S.text=""; if(r.no_chars){ draw(); const b=btn("🎭 Make a character",()=>{ location.hash="#builder"; }); box.querySelector(".ag-card").append(row(b)); return; } draw(); return; }
-  S.step="plan"; draw();
+  if(r.plan.kind==="ask"){ S.step="ask"; S.say=r.plan.say; S.asked=before||t; S.pick=Array.isArray(r.pick)?r.pick:[]; S.text=""; if(r.no_chars){ draw(); const b=btn("🎭 Make a character",()=>{ location.hash="#builder"; }); box.querySelector(".ag-card").append(row(b)); return; } draw(); return; }
+  if(before) S.text=before; S.asked=""; S.pick=[]; S.step="plan"; draw();
 }
 function series(){ const idea=S.plan.series_idea; try{ if(typeof sr!=="undefined"){ sr.cur=null; sr.idea=idea; if(typeof srDraftSave==="function") srDraftSave(); } }catch(e){} reset(); location.hash="#story"; setTimeout(()=>{ const ta=document.getElementById("srIdea"); if(ta&&!ta.value){ ta.value=idea; ta.dispatchEvent(new Event("input")); } },900); }
 
