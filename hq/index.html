@@ -9671,9 +9671,12 @@ function picsDraw(){
   const sw=el("div","pics-sw"), tab=(t,s,on,fn)=>{ const b=el("button",null); b.type="button"; b.setAttribute("aria-pressed",String(on)); b.append(el("b",null,t),el("small",null,s)); b.onclick=fn; sw.append(b); };
   const go=h=>()=>{ picsOwn=false; if(location.hash==="#"+h) picsDraw(); else location.hash="#"+h; };
   if(toon){ tab("🧸 Kids ideas","Made for cartoon kids",!picsOwn,()=>{ picsOwn=false; picsDraw(); }); tab("✏️ My own idea","Type it yourself",picsOwn===true,()=>{ picsOwn=true; picsDraw(); }); }
-  else { const mode=m=>()=>{ sbS.mode=m; picsOwn=false; if(location.hash==="#scenes"){ picsDraw(); sbDraw(); } else { location.hash="#scenes"; setTimeout(()=>{ sbDraw(); },60); } };
+  else {
+    // The tool opens lower down, under the safety note. Tapping its name, even when it's already open, brings it into view (Dec 28 2026: it looked like a dead button).
+    const toTool=()=>{ const b=$("sbBox"); if(b&&!b.hidden&&curPane==="scenes") b.scrollIntoView({behavior:"smooth",block:"start"}); };
+    const mode=m=>()=>{ sbS.mode=m; picsOwn=false; if(location.hash==="#scenes"){ picsDraw(); sbDraw(); toTool(); } else { location.hash="#scenes"; setTimeout(()=>{ sbDraw(); toTool(); },60); } };
     const ideasOn=!picsOwn&&(v==="drops"||(v==="scenes"&&sbS.mode==="ideas"));
-    tab("🎬 Build a scene","Put her anywhere",!picsOwn&&v==="scenes"&&sbS.mode!=="ideas"&&sbS.mode!=="ugc"&&sbS.mode!=="podcast",mode("scene"));
+    tab("🎬 Build a scene","Any place, any idea",!picsOwn&&v==="scenes"&&sbS.mode!=="ideas"&&sbS.mode!=="ugc"&&sbS.mode!=="podcast",mode("scene"));
     tab("👗 Outfit swap","Wear an outfit you saw",picsOwn==="outfit",()=>{ picsOwn="outfit"; picsDraw(); });
     tab("🎙️ Podcast reel","Your words or your topic",!picsOwn&&v==="scenes"&&sbS.mode==="podcast",mode("podcast"));
     if(v!=="scenes"||sbS.mode!=="ugc"||picsOwn) p.append(sw);
