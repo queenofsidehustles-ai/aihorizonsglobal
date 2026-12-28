@@ -29,6 +29,7 @@ import { director } from "./director.ts";
 import { film } from "./film.ts";
 import { sameClothes, sameMoment, productClip, tryAgain, wornProduct } from "./product.ts";
 import { AGENT_PRICE_DEFAULT, check as agentCheck, plan as agentPlan, productCheck, productClipCheck, type Plan as AgentPlan, shotCheck } from "./agent.ts";
+import { isWorldMoment, selectWorldActivity, resolveWorldActivity, appendWorldReference, activityPlace } from "./world-ready.mjs";
 import { cleanShots, FACE_ASK, faceBox, outfitPrompt, READY_CAT, READY_EXTEND_KIE, READY_MODEL, READY_VEO, readyClipPrompt, readyExtendPrompt, readyPrompt, shootPrompt } from "./ready.ts";
 import { dayStart, LIMITS, mayGo, pocket, PRICE } from "./pocket.ts";
 import { finishWords, readFinish, wantsOriginal } from "../_shared/styling.ts";
@@ -307,6 +308,13 @@ Deno.serve(async (req) => {
     if (member !== true) return out({ error: "This is for Dream Cast Studio members." }, 403);
     uid = user.id;
   }
+
+  // My World Tap & Go is restricted to approved projects and explicit member preview.
+  const worldReadyEnabled=async()=>{
+    if(cronKey||!["bmxlqgnutzwjaphqxrak.supabase.co","npomhoaxigydsxgqziwd.supabase.co"].includes(new URL(URL_).hostname)||Deno.env.get("DC_WORLD_TAPGO_ENABLED")!=="true")return false;
+    const {data,error}=await asMember.rpc("dc_world_enabled");return !error&&data===true;
+  };
+  if(a.action==="world_ready_status")return out({ok:true,world_ready:await worldReadyEnabled()});
 
   // Product Video account state is independent of device-local storage and needs no generation key.
   if(a.action==="pv_account"){
@@ -946,14 +954,27 @@ ${JSON.stringify(PICKS)}`}`;
     if (!["try_on", "change", "sheet", "scene", "move", "outfit", "ready"].includes(mode)) return out({ error: "Unknown picture type." }, 400);
     // The page picks this job's id before it asks. Asking twice with the same id can never make (or pay for) two.
     const once = UUID.test(String(a.job_id || "")) ? String(a.job_id) : "";
+    let worldSelection: ReturnType<typeof selectWorldActivity>|null=null;
+    if(isWorldMoment(a.moment)||a.world_scene!==undefined){
+      if(mode!=="ready"||!once||a.auto===true||a.run_id||a.product_job===true||a.world_accept!==true||!await worldReadyEnabled())
+        return out({error:"My World filming is not available. No video was started."},403);
+      try{worldSelection=selectWorldActivity(String(a.moment||""),a.world_scene);}
+      catch{return out({error:"Choose and review the location for this activity. No video was started."},400);}
+    }
     if (once) {
       // Director owns its package ID and component IDs. Ordinary jobs must never consume those holds.
       if(new URL(URL_).hostname === "bmxlqgnutzwjaphqxrak.supabase.co"){
         const {data:reserved,error:re}=await db.rpc("director_reserved_id",{p_id:once});
         if(re||reserved!==false)return out({error:"This request ID cannot start an ordinary Studio job. Start a new request."},409);
       }
-      const { data: had, error: he } = await db.from("make_jobs").select("id").eq("id", once).eq("user_id", uid).maybeSingle();
+      const { data: had, error: he } = await db.from("make_jobs").select(worldSelection?"id,mode,character_id,changes,world_scene_kind,world_location_version":"id").eq("id", once).eq("user_id", uid).maybeSingle();
       if (he) return out({ error: "We couldn't reach your Studio's records, so we didn't start anything. Tap again." });
+      if(had&&worldSelection){
+        const old=had as Record<string,unknown>;
+        if(old.mode!=="ready"||old.character_id!==a.character_id||old.changes!==a.moment||old.world_scene_kind!==worldSelection.kind||
+           (worldSelection.kind==="saved"&&old.world_location_version!==worldSelection.version))
+          return out({error:"That request belongs to a different activity or location. Check the earlier film."},409);
+      }
       if (had) return out({ ok: true, job_id: had.id, resumed: true });
     }
     if(a.product_job===true && mode==="move" && a.talk && typeof a.talk==="object"){
@@ -1103,13 +1124,26 @@ ${JSON.stringify(PICKS)}`}`;
       if (shoot2) model = GPT_MODEL; // the cheaper engine traced the body of whoever wears the clothes in the outfit photo (Efua, Dec 15)
       job.scene = outfit || "Own outfit"; job.changes = color || null; // a Closet look sends its picture and its words
     } else if (mode === "ready") {
-      const ids = Array.isArray(a.looks) ? a.looks.map(String).slice(0, 3) : [], shots = cleanShots(a.shots), place = clip(a.place, 400);
+      const ids = Array.isArray(a.looks) ? a.looks.map(String).slice(0, 3) : [];
+      let shots=cleanShots(a.shots),place=clip(a.place,400);
+      let worldRef: Awaited<ReturnType<typeof resolveWorldActivity>>|null=null;
+      if(worldSelection){
+        if(ids.length!==1||worldSelection.product!==!!a.product_id)return out({error:"Review the outfit and product for this activity."},400);
+        try{
+          worldRef=await resolveWorldActivity(worldSelection,async(slot:string,version:string)=>{
+            const {data,error}=await db.rpc("dc_world_ready_resolve",{p_user:uid,p_character:c.id,p_slot:slot,p_version:version});
+            if(error)throw Error("Location unavailable");return data;
+          },(path:string)=>signed("character-worlds",path,3600));
+        }catch{return out({error:"Your saved location changed or couldn't be opened. Review it again. No video was started."},409);}
+        Object.assign(job,worldRef.snapshot);place=activityPlace(worldRef);shots=worldRef.shots;
+      }
       if (!ids.length || ids.some((i) => !UUID.test(i)) || shots.length !== 5 || !place) return out({ error: "Pick a video and see the look first." }, 400);
       const { data: lk } = await db.from("make_jobs").select("id,result_path").in("id", ids).eq("user_id", uid).eq("character_id", c.id).eq("mode", "outfit").eq("status", "done");
       const paths = ids.map((i) => (lk || []).find((x) => x.id === i)?.result_path);
       if (paths.some((p) => !p)) return out({ error: "Make the look first, then film it." });
       // The face: two close-ups the page cut from this sheet. Without them, the character's saved face picture.
       const faces = await closeUps(a.faces);
+      if(worldRef&&!faces.length)return out({error:"Couldn't reach the character's face reference. No video was started."},409);
       const worn: string[] = []; for (const p of paths) { const u = await signed("scene-pictures", p!); if (!u) return out({ error: "Couldn't reach the look. Tap again." }); worn.push(u); }
       let prod: string | null = null;
       if (a.product_id) {
@@ -1120,8 +1154,8 @@ ${JSON.stringify(PICKS)}`}`;
         keepNotes = keepOf(mine);
       }
       // Seedance with her face close-ups and outfit as references, one 15-second pass. (A Veo version was tried Dec 18 and looked softer: see ready.ts.)
-      model = READY_MODEL; prompt = readyPrompt({ faces: faces.length, looks: worn.length, place, shots, sounds: clip(a.sounds, 200) || "natural room sound", product: !!prod, strict: runPlan?.mode === "product" ? (runPlan.wear ? "worn" : "held") : "" });
-      input = { prompt, reference_image_urls: [...faces, ...worn, ...(prod ? [prod] : [])], aspect_ratio: "9:16", resolution: "720p", duration: 15, generate_audio: true };
+      model = READY_MODEL; prompt = readyPrompt({ faces: faces.length, looks: worn.length, place, shots, sounds: clip(a.sounds, 200) || "natural room sound", product: !!prod, strict: runPlan?.mode === "product" ? (runPlan.wear ? "worn" : "held") : "", world:!!worldRef?.url });
+      input = { prompt, reference_image_urls: appendWorldReference(faces,worn,prod,worldRef), aspect_ratio: "9:16", resolution: "720p", duration: 15, generate_audio: true };
       job.title = clip(a.title, 120) || "Ready-made video"; job.category = READY_CAT; job.source_path = paths[paths.length - 1];
       job.changes = clip(a.moment, 60) || null; job.scene = `${place}. ${shots.join(" ")}`.slice(0, 3900);
     } else if (mode === "try_on") {
@@ -1300,6 +1334,13 @@ ${JSON.stringify(PICKS)}`}`;
       const {error}=await db.from("product_video_slots").update({state:"retry"}).eq("user_id",uid).eq("job_id",once).eq("state","reserved");
       return !error;
     };
+    // Only the gated World activities reserve their character/activity slot before a hold.
+    // A missing/failed previous attempt needs specific explicit consent to open a new one.
+    if(worldSelection){
+      const previous=typeof a.world_retry_job==="string"&&UUID.test(a.world_retry_job)?a.world_retry_job:null;
+      const {data:claim,error:claimError}=await db.rpc("dc_world_ready_claim",{p_user:uid,p_character:c.id,p_moment:String(a.moment),p_job:once,p_previous:previous,p_retry:!!previous&&a.world_retry_accept===true});
+      if(claimError||!claim?.claimed)return out({error:"Check your previous film first. No new video was started.",unsure:true,job_id:claim?.job_id||once});
+    }
     // Paying with credits: hold enough for this job before anything is asked of kie.ai.
     let held = 0;
     const kindOf = mode === "move" || mode === "ready" ? "video" as const : "picture" as const;
@@ -1332,7 +1373,10 @@ ${JSON.stringify(PICKS)}`}`;
         const left = await hold(db, uid, String(job.id), need, what);
         if (left < 0) await packBack(db, uid, (job.character_id as string) ?? null, (job.credit_part as string) ?? null, String(job.id));
         if (left === -2) return out({ error: "We couldn't reach your credits, so we didn't start anything. Tap again.", ...(accountSlot?{unsure:true}: {}) });
-        if (left < 0) return out({ error: NOCREDITS, need, price: job.credit_flat || creditPrice(CS, kindOf, est), balance: await walletBalance(db, uid), ...(accountSlot?{unsure:!await slotRetry()}: {}) }, 402);
+        if (left < 0){
+          if(worldSelection)await db.rpc("dc_world_ready_drop",{p_user:uid,p_job:once});
+          return out({ error: NOCREDITS, need, price: job.credit_flat || creditPrice(CS, kindOf, est), balance: await walletBalance(db, uid), ...(accountSlot?{unsure:!await slotRetry()}: {}) }, 402);
+        }
         held = need;
       }
     }
@@ -1356,6 +1400,7 @@ ${JSON.stringify(PICKS)}`}`;
     if (trial) await db.from("free_pictures").update({ job_id: row.id }).eq("id", claim);
     const r = await kie(key, "/jobs/createTask", { model, input });
     if (r.code !== 200 || !r.data?.taskId) { console.log("createTask failed", trial ? "FREE" : "", model, r.code, r.msg, r.sure ? "" : "(no clear answer)");
+      if(worldSelection&&(!r.sure||![400,401,402,403,422,429].includes(r.code)||r.data?.taskId))return out({error:"This film may already have started. Check the previous film before paying again.",unsure:true,job_id:row.id});
       if (!r.sure || r.code === 200) return out({ error: held ? UNSURE_CREDITS : UNSURE, unsure: true, job_id: row.id }); // the job stays on file; check says what is known
       const removed=await db.from("make_jobs").delete().eq("id", row.id).is("task_id", null); // kie.ai said no, so there is nothing to follow
       if (held) {

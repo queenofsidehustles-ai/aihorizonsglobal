@@ -67,4 +67,15 @@ ok(cropCalls.length===0,"dragging free framing controls never invokes edge or pa
 await save.onclick();
 ok(cropCalls.length===1&&cropCalls[0].action==="crop"&&cropCalls[0].project_id===source.id&&cropCalls[0].accept===true&&cropCalls[0].zoom===125&&cropCalls[0].x===61&&cropCalls[0].y===50,"only explicitly saved local framing invokes free crop with exact geometry");
 ok(nodes(kitchenHost).some(x=>x.src==="mock-cropped-png")&&!!find(kitchenHost,"Use picture · make voice recording"),"saved child picture becomes the reviewed picture without changing voice");
+// The name shown on migration audition and sent to the synthesizer must match.
+const nameHost=new Node("div"),nameCharacter={id:"c2",name:"Auntie Lux",voice:{...voice,model:"gemini-3.1-flash-tts-preview"}};
+let auditionWords=null;
+globalThis.confirm=()=>true;
+globalThis.DCVoiceAudio={...DCVoiceAudio,synthesize:async(v,words,key)=>{auditionWords=words;const a=new Uint8Array(144044);a.fill(3,44);return Buffer.from(a).toString("base64");}};
+DCInfluencer.mount({host:nameHost,owner:"owner4",character:nameCharacter,activity:{id:"world-content-before-coffee",t:"Content Before Coffee"},initial:{project:null},still:()=>true,getVoiceKey:()=>"mock-key",client:{rpc:async()=>({data:{slots:[]}})}});
+await flush();
+const exact=nodes(nameHost).find(x=>x.textContent.startsWith("Listen for these exact words: "))?.textContent;
+ok(exact?.includes("Hi, I’m Auntie Lux.")&&!exact.includes("I’m Ann."),"voice audition displays selected character’s name");
+await find(nameHost,"Hear the updated voice").onclick();
+ok(auditionWords===exact?.replace("Listen for these exact words: ",""),"mock recording uses the exact displayed audition words");
 console.log(n+" launch UI checks passed");

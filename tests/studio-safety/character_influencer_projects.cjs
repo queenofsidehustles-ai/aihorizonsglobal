@@ -43,6 +43,7 @@ for(const name of ["credits_hold","credits_settle","credits_release","credits_ow
 await db.query("insert into public.credit_wallets(user_id,balance) values($1,1000),($2,1000)",[U,V]);
 
 
+await db.query(read("character_world_generation.sql"));
 await db.query(read("character_world_tapgo.sql"));
 await db.query(read("character_voice_projects.sql"));
 await db.query(read("character_influencer_projects.sql"));await db.query(read("character_influencer_projects.sql"));

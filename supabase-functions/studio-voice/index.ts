@@ -8,7 +8,7 @@ const secret=Deno.env.get("DC_WORLD_VOICE_BINDING_SECRET")||"";
 const hostKey=Deno.env.get("HOST_KIE_KEY")||"";
 const hosts=(Deno.env.get("DC_WORLD_VOICE_OUTPUT_HOSTS")||"").split(",").map(x=>x.trim()).filter(x=>/^[a-z0-9][a-z0-9.-]+$/.test(x));
 const origins=(Deno.env.get("DC_WORLD_VOICE_TEST_ORIGINS")||"").split(",").map(x=>x.trim()).filter(x=>/^https:\/\/[a-z0-9.-]+$/.test(x));
-const enabled=new URL(url).hostname==="bmxlqgnutzwjaphqxrak.supabase.co"&&Deno.env.get("DC_WORLD_VOICE_ENABLED")==="true"&&secret.length>=32&&hosts.length>0&&origins.length>0;
+const enabled=["bmxlqgnutzwjaphqxrak.supabase.co","npomhoaxigydsxgqziwd.supabase.co"].includes(new URL(url).hostname)&&Deno.env.get("DC_WORLD_VOICE_ENABLED")==="true"&&secret.length>=32&&hosts.length>0&&origins.length>0;
 const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 const bucket="character-voice-runs",portraitBucket="character-voice-portraits",enc=new TextEncoder();
 async function rpc(fn:string,args:Record<string,unknown>){const q=await db.rpc("dc_voice_"+fn,args);if(q.error)throw Error(q.error.message);return q.data;}

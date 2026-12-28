@@ -208,9 +208,9 @@ diff --git a/supabase-functions/studio-make/index.ts b/supabase-functions/studio
      uid = user.id;
    }
  
-+  // My World Tap & Go is restricted to the isolated test project and explicit member preview.
++  // My World Tap & Go is restricted to approved projects and explicit member preview.
 +  const worldReadyEnabled=async()=>{
-+    if(cronKey||new URL(URL_).hostname!=="bmxlqgnutzwjaphqxrak.supabase.co"||Deno.env.get("DC_WORLD_TAPGO_ENABLED")!=="true")return false;
++    if(cronKey||!["bmxlqgnutzwjaphqxrak.supabase.co","npomhoaxigydsxgqziwd.supabase.co"].includes(new URL(URL_).hostname)||Deno.env.get("DC_WORLD_TAPGO_ENABLED")!=="true")return false;
 +    const {data,error}=await asMember.rpc("dc_world_enabled");return !error&&data===true;
 +  };
 +  if(a.action==="world_ready_status")return out({ok:true,world_ready:await worldReadyEnabled()});

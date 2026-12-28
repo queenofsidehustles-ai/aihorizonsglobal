@@ -17,7 +17,7 @@ const speaking={
  "world-effortlessly-expensive":["closet","Explain one styling principle."]
 };
 const labels={bedroom:"Bedroom",closet:"Closet",kitchen:"Kitchen",bathroom:"Bathroom",living_room:"Living room",podcast_room:"Podcast room",car:"Parked car",backyard:"Backyard",pool:"Poolside",exterior:"House exterior"};
-const AUDITION_LINE="Hi, I’m Ann. Today I’m sharing a simple tip for keeping your AI character consistent in every video.";
+const auditionLine=name=>"Hi, I’m "+name+". Today I’m sharing a simple tip for keeping your AI character consistent in every video.";
 // Only allow approval of an audible-length audition. The member must still verify the actual spoken words and sound.
 function checkAudition(bytes){
  const raw=Uint8Array.from(atob(bytes),c=>c.charCodeAt(0));
@@ -36,7 +36,7 @@ function cropRect(w,h,zoom,x,y){
 }
 const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
 const n=(tag,cls,t)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(t!=null)e.textContent=t;return e;};
-async function status(client,character){const r=await client.functions.invoke("studio-influencer",{body:{action:"status",character_id:character.id,only_active:true}});if(r.error||r.data?.error)throw Error("Talking preview unavailable");return r.data?.enabled===true?r.data:null;}
+async function status(client,character){const r=await client.functions.invoke("studio-influencer",{body:{action:"status",character_id:character.id,only_active:true}});if(r.error||r.data?.error)throw Error("Talking activity unavailable");return r.data?.enabled===true?r.data:null;}
 function mount(o){
  const spec=speaking[o.activity.id];if(!spec)return;
  if(Object.prototype.hasOwnProperty.call(o.initial||{},"character_voice"))o.character.voice=o.initial.character_voice;
@@ -48,7 +48,7 @@ function mount(o){
   const q=await o.client.functions.invoke("studio-influencer",{body:{action,character_id:o.character.id,...(project?{project_id:project.id}:{}),...extra}});
   if(q.error||q.data?.error)throw Error(q.data?.error||"Couldn't reach the activity. Check progress.");
   if(!active())throw Error("Character changed. Reopen this activity.");
-  if(q.data?.enabled!==true)throw Error("This preview is unavailable.");
+  if(q.data?.enabled!==true)throw Error("This activity is unavailable.");
   return q.data;
  }
  function update(q){project=q.project||null;if(cropMode&&cropMode.id!==project?.id)cropMode=null;note=q.note||"";if(Object.prototype.hasOwnProperty.call(q||{},"character_voice"))o.character.voice=q.character_voice;}
@@ -102,8 +102,9 @@ function mount(o){
    const v=o.character.voice;
    h.append(n("p",null,v.name||v.voice),button("Change saved voice",async()=>o.chooseVoice(()=>{audition=null;draw();})));
    if((!v.provider||v.provider==="google")&&v.model!=="gemini-3.8-flash-tts"){
+     const words=auditionLine(o.character.name);
      h.append(n("p","tiny","Google has a new voice engine. Keep the same voice and listen to a new sample before approving it."));
-     h.append(n("p","tiny","Listen for these exact words: "+AUDITION_LINE));
+     h.append(n("p","tiny","Listen for these exact words: "+words));
      if(!o.getVoiceKey(v)&&o.setVoiceKey&&root.DCVoiceUI?.keySetup){h.append(root.DCVoiceUI.keySetup(v,o.setVoiceKey,draw));return;}
      // Test-only metadata check: no speech request, no model change, no API key logged.
      h.append(button("Check Google voice connection (no recording)",async()=>{
@@ -123,7 +124,7 @@ function mount(o){
        const k=o.getVoiceKey(v);if(!k)throw Error("Connect your Google voice key. Your saved voice remains unchanged.");
        if(!root.confirm("Make a short voice sample using the updated Google model? Your Google account may charge; no Dream Cast credits are used."))return;
        const next={...v,model:"gemini-3.8-flash-tts"};
-       const bytes=await root.DCVoiceAudio.synthesize(next,AUDITION_LINE,k,async(url,options)=>{
+       const bytes=await root.DCVoiceAudio.synthesize(next,words,k,async(url,options)=>{
          const res=await fetch(url,options);
          if(!res.ok)throw Error("Google voice request returned HTTP "+res.status+". Your provider may have charged; no automatic retry.");
          return res;

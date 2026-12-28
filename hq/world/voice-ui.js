@@ -1,4 +1,4 @@
-// Optional pilot: one durable project per character, explicit approvals at each paid step.
+// Optional voice workflow: one durable project per character, explicit approvals at each paid step.
 (function(root){
 "use strict";
 const n=(tag,cls,t)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(t!=null)e.textContent=t;return e;};
@@ -49,7 +49,7 @@ function mount(o){
  function draw(){
    if(!active())return;
    const h=s.o.host;h.replaceChildren();if(!s.enabled){if(s.o.lockedRunId)h.append(n("p","tiny",s.loaded?"My Voice is unavailable. Reopen this project to check progress.":"Loading the linked voice project…"));return;}
-   h.append(n("h3",null,"🎙 My Voice · "+s.o.character.name),n("p","tiny","Use the saved character voice. Listen to the exact script before filming. Up to 30 seconds in this pilot. "+(s.o.lockedRunId?"":" The separate standard podcast filming button below uses the video model’s own voice, not this recording.")));
+   h.append(n("h3",null,"🎙 My Voice · "+s.o.character.name),n("p","tiny","Use the saved character voice. Listen to the exact script before filming. Up to 30 seconds per video. "+(s.o.lockedRunId?"":" The separate standard podcast filming button below uses the video model’s own voice, not this recording.")));
    if(s.busy)h.append(n("p","tiny","Working…"));
    if(s.note){const z=n("p","tiny",s.note);z.setAttribute("role","status");h.append(z);}
    const r=s.run;pollWorking();
