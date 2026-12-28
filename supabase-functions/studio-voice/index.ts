@@ -94,7 +94,7 @@ Deno.serve(async(req:Request)=>{
    if(j.state!=="quoted")return out(await view(id));
    const pay=await payment(j.payment,a.key);
    // A talking template knows what she is doing in the room. Any trouble reading it: the original words, never a blocked film.
-   let motion="";try{const p=await db.from("dc_influencer_projects").select("slot,action").eq("voice_id",id).eq("user_id",u).limit(1).maybeSingle();if(p.data)motion=talkingMotion(p.data.slot,p.data.action);}catch{/* original words */}
+   let motion="";try{const p=await db.from("dc_influencer_projects").select("slot,action,activity").eq("voice_id",id).eq("user_id",u).limit(1).maybeSingle();if(p.data)motion=talkingMotion(p.data.slot,p.data.action,p.data.activity);}catch{/* original words */}
    const task=talkingTask(await signed(portraitBucket,portrait(id)),await signed(bucket,wav(id)),motion);
    const claim=await step(id,"film_claim",{quote_id:a.quote_id,accept:a.accept===true,hash:pay.hash});
    if(!claim.claimed)return out(await view(id));

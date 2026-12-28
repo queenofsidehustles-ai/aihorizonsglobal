@@ -14,8 +14,39 @@ const speaking={
  "world-sunday-sanctuary":["backyard","Share a calm reflection or encouraging idea."],
  "world-slow-start":["bedroom","Give a helpful morning routine tip."],
  "world-the-evening-wind-down":["bathroom","Share one gentle routine tip or reflection."],
- "world-effortlessly-expensive":["closet","Explain one styling principle."]
+ "world-effortlessly-expensive":["closet","Explain one styling principle."],
+ // Started without talking; talking is a choice there. Same list as supabase-functions/studio-influencer/templates.mjs. "away": not one of her rooms.
+ "world-pack-with-me":["closet","Share what you never travel without and why."],
+ "world-midnight-snack":["kitchen","Share a funny late-night thought or confession."],
+ "world-the-voice-note":["bathroom","React to some news or a message you just heard."],
+ "world-before-we-record":["podcast_room","Say what today's episode is about and why it matters."],
+ "world-one-more-song":["car","Share what song or thought is keeping you in the car."],
+ "world-table-for-friends":["backyard","Share one easy tip for having friends over."],
+ "world-kente-day":["away","Share what this cloth or tradition means to you."],
+ "world-adire-blue":["away","Share what you love about this fabric or craft."],
+ "world-kelewele-night":["away","Tell a food story or a favorite night-out memory."],
+ "world-the-jollof-judge":["away","Give your playful verdict and explain it."],
+ "world-first-five-minutes":["bedroom","Share how you start your day."],
+ "world-no-plans-today":["living_room","Share why rest matters to you."],
+ "world-quiet-indulgence":["bedroom","Share a small treat you give yourself."],
+ "world-reservations-for-one":["backyard","Share what you enjoy about your own company."],
+ "world-the-private-terrace":["backyard","Share something you're grateful for right now."],
+ "world-poolside-escape":["pool","Share how you switch off and recharge."],
+ "world-a-little-self-spoiling":["living_room","Share why it's okay to treat yourself."],
+ "world-gate-escape":["away","Share where you're going or a travel tip."],
+ "world-room-key-reveal":["away","Share your first impression of the room."],
+ "world-one-last-morning":["away","Share what you're taking home from this trip."],
+ "world-market-color-walk":["away","Share what you love to buy here."],
+ "world-gathering-in-style":["backyard","Share one hosting idea people can copy."],
+ "world-lagos-creative-evening":["away","Share a win or an idea from your day."],
+ "world-celebration-prep":["living_room","Share how you get ready for a celebration."],
+ "world-birthday-before-the-guests":["living_room","Share a birthday thought before everyone arrives."],
+ "world-a-toast-to-us":["backyard","Say a few warm words as a toast."],
+ "world-a-little-holiday-glow":["living_room","Share a holiday memory or tradition."],
+ "world-present-for-tomorrow":["closet","Share who the gift is for and why."],
+ "world-the-first-warm-weekend":["pool","Share your plan for the warm weather."]
 };
+const AWAY="00000000-0000-0000-0000-000000000000";
 // These examples are local, editable starting points. Selecting one never calls a writer.
 const topicIdeas={
  "world-today-s-lesson":["How to keep an AI character consistent","Three steps to plan a short video","One beginner mistake to avoid"],
@@ -32,7 +63,7 @@ const topicIdeas={
  "world-the-evening-wind-down":["Prepare tomorrow's top three tasks","Reflect on one creative win","An easy way to close your workday"],
  "world-effortlessly-expensive":["How to build a polished outfit","Choose a cohesive color palette","Style one accessory three ways"]
 };
-const labels={bedroom:"Bedroom",closet:"Closet",kitchen:"Kitchen",bathroom:"Bathroom",living_room:"Living room",podcast_room:"Podcast room",gym:"Home gym",car:"Parked car",backyard:"Backyard",pool:"Poolside",exterior:"House exterior"};
+const labels={bedroom:"Bedroom",closet:"Closet",kitchen:"Kitchen",bathroom:"Bathroom",living_room:"Living room",podcast_room:"Podcast room",gym:"Home gym",car:"Parked car",backyard:"Backyard",pool:"Poolside",exterior:"House exterior",away:"The place in this video"};
 // What she can be doing in each room. Same ids and names as supabase-functions/studio-influencer/actions.mjs.
 const actions={
  kitchen:[["cocoa","Making hot cocoa"],["cooking","Cooking at the stove"],["fridge","Opening the fridge"],["glass","Grabbing a glass"],["magazine","Reading a magazine at the island"],["chopping","Preparing fruit"],["leaning","Leaning on the counter"]],
@@ -93,6 +124,7 @@ function mount(o){
  async function rooms(){
   const r=await o.client.rpc("dc_world_read",{p_character:o.character.id});
   if(r.error)throw Error("Couldn't load saved locations.");
+  if(spec[0]==="away"){slots=[{slot:"away",approved:{id:AWAY}}];location="away";ready=true;return;}
   slots=(r.data?.slots||[]).filter(s=>s.active===true&&s.approved?.id&&s.approved?.path&&own(labels,s.slot));
   if(!slots.some(s=>s.slot===location))location=slots.some(s=>s.slot===spec[0])?spec[0]:"";
   ready=true;
@@ -150,12 +182,14 @@ function mount(o){
    for(const row of slots){const op=n("option",null,labels[row.slot]+(row.slot===spec[0]?" · suggested":""));op.value=row.slot;sel.append(op);}
    sel.value=location;sel.onchange=()=>{location=sel.value;move="";draw();};h.append(sel);
    const selected=slots.find(s=>s.slot===location);
-   if(selected){const im=n("img");im.alt=o.character.name+"’s approved "+labels[location];im.style.cssText="max-width:180px;max-height:160px;object-fit:cover;border-radius:10px;display:block";h.append(im);const seq=++thumbSeq;o.client.storage.from("character-worlds").createSignedUrl(selected.approved.path,300).then(r=>{if(active()&&seq===thumbSeq&&im.isConnected&&r.data?.signedUrl)im.src=r.data.signedUrl;}).catch(()=>{});}
+   if(location==="away"){sel.remove();h.append(n("p","tiny","This video happens away from home, so its place is already set. No room is needed."));}
+   else if(selected){const im=n("img");im.alt=o.character.name+"’s approved "+labels[location];im.style.cssText="max-width:180px;max-height:160px;object-fit:cover;border-radius:10px;display:block";h.append(im);const seq=++thumbSeq;o.client.storage.from("character-worlds").createSignedUrl(selected.approved.path,300).then(r=>{if(active()&&seq===thumbSeq&&im.isConnected&&r.data?.signedUrl)im.src=r.data.signedUrl;}).catch(()=>{});}
    else h.append(n("p","tiny","Choose an approved location. No room will be invented or substituted."));
-   h.append(button("Open My World",async()=>o.openWorld()));
+   if(location!=="away")h.append(button("Open My World",async()=>o.openWorld()));
+   const itsOwn=!own(topicIdeas,o.activity.id); // the video has its own action, so that one comes first
    if(selected&&actions[location]){
     h.append(n("h3",null,"What is "+o.character.name+" doing?"));
-    const m=n("select");m.setAttribute("aria-label","Choose what the character is doing");m.disabled=busy;const any=n("option",null,"✨ Surprise me");any.value="";m.append(any);
+    const m=n("select");m.setAttribute("aria-label","Choose what the character is doing");m.disabled=busy;if(itsOwn){const z=n("option",null,"What this video is about");z.value="";m.append(z);}const any=n("option",null,"✨ Surprise me");any.value=itsOwn?"surprise":"";m.append(any);
     for(const [id,label] of actions[location]){const op=n("option",null,label);op.value=id;m.append(op);}
     m.value=move;m.onchange=()=>{move=m.value;};h.append(m,n("p","tiny","Built in for this room, so you don't have to describe it. Surprise me picks a different one each time."));
    }
@@ -276,7 +310,7 @@ function mount(o){
    }else{
     h.append(n("p","tiny","Need a small framing adjustment? A closer crop is free, but cannot fix a distant or blurry face. For a different composition, review a new picture price."));
     if(p.picture_url)h.append(button("Bring camera closer · free",async()=>{cropMode={id:p.id,zoom:125,x:50,y:50};}));
-    h.append(button("Show more of the room",async()=>update(await call("reframe_quote",{direction:"wider",accept:true}))));
+    if(p.scope_slot!=="away")h.append(button("Show more of the room",async()=>update(await call("reframe_quote",{direction:"wider",accept:true}))));
    }
   }
   if(["linked","complete"].includes(p.state)&&p.voice_id){

@@ -2,6 +2,7 @@
 // pose: the still picture. move: what happens while talking. frame: "waist" keeps the face big; "seated" shows more of the body when the action needs it.
 // Every action touches something in the room, which is what stops the room from looking like a flat backdrop.
 // The page shows the same ids and names (hq/world/influencer-ui.js); a test keeps the two lists equal.
+import {talkOf} from "./templates.mjs";
 const A=(id,label,frame,pose,move)=>({id,label,frame,pose,move});
 export const ACTIONS={
  kitchen:[
@@ -85,14 +86,15 @@ export const ACTIONS={
   A("railing","Leaning by the entrance","waist","leaning one shoulder against the wall or column beside the entrance, arms relaxed","shifts against the wall and opens one hand while talking")
  ]
 };
-export const actionOf=(slot,id)=>(Object.hasOwn(ACTIONS,slot)&&ACTIONS[slot].find(a=>a.id===id))||null;
+// "template" is the video's own action (Pack With Me packs), known from the video, in any room.
+export const actionOf=(slot,id,activity="")=>id==="template"&&talkOf(activity)?{id,label:"What this video is about",frame:talkOf(activity).frame,pose:talkOf(activity).pose,move:talkOf(activity).move}:(Object.hasOwn(ACTIONS,slot)&&ACTIONS[slot].find(a=>a.id===id))||null;
 // A fresh one each time, never the one this room had last.
 export function pickAction(slot,last="",rand=Math.random){
  const all=Object.hasOwn(ACTIONS,slot)?ACTIONS[slot]:[],rest=all.filter(a=>a.id!==last),from=rest.length?rest:all;
  return from.length?from[Math.min(from.length-1,Math.floor(rand()*from.length))]:null;
 }
 // Words for the talking video. Without an action (older projects, plain My Voice clips) the original words are used.
-export function talkingMotion(slot,id){
- const a=actionOf(slot,id);
+export function talkingMotion(slot,id,activity=""){
+ const a=actionOf(slot,id,activity);
  return a?"While talking, the character "+a.move+". Movements are small, slow and natural, hands stay away from the mouth, and the body stays in contact with the furniture or surface shown. The camera stays still.":"";
 }

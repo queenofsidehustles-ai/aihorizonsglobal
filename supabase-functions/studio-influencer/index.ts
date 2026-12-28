@@ -1,6 +1,7 @@
 // Phase 5 test-only. The existing studio-voice edge owns audio and video after handoff.
 import {createClient} from "npm:@supabase/supabase-js@2.45.4";
 import {portraitTask,reframeTask,SPEAKING,LOCATIONS} from "./portrait.mjs";
+import {talkOf} from "./templates.mjs";
 import {actionOf,pickAction} from "./actions.mjs";
 import {cropPng,kitchenDetailPng} from "./crop.mjs";
 import {voiceProfile,wavDuration} from "../studio-voice/voice.mjs";
@@ -31,6 +32,11 @@ async function copy(source:string,path:string,target:string,dest:string){
  // Deterministic write-once paths. A duplicate means another request may have completed the copy.
  const up=await db.storage.from(target).upload(dest,q.data,{contentType:q.data.type,upsert:false});
  if(up.error&&!await existing(target,dest))throw Error("Approved sources unavailable");
+}
+async function jpgReader(){
+ try{const m=await import("npm:jpeg-js@0.4.4"),read=(m.default?.decode||m.decode) as (b:Uint8Array,o:unknown)=>{width:number,height:number,data:Uint8Array};
+  return (b:Uint8Array)=>{const j=read(b,{useTArray:true,formatAsRGBA:false,maxResolutionInMP:8,maxMemoryUsageInMB:160});return {w:j.width,h:j.height,channels:3,pixels:j.data};};
+ }catch{return undefined;}
 }
 Deno.serve(async(req:Request)=>{
  const origin=req.headers.get("origin")||"",headers={"Access-Control-Allow-Origin":fromHere(origin)?origin:"null","Access-Control-Allow-Methods":"POST, OPTIONS","Access-Control-Allow-Headers":"authorization, apikey, x-client-info, content-type","Content-Type":"application/json","Vary":"Origin"};
@@ -75,7 +81,7 @@ Deno.serve(async(req:Request)=>{
          j.voice_snapshot_ready=j.voice_id===voiceId;
        }catch{j.voice_snapshot_ready=false;}
      }else if(j.voice_id)j.voice_snapshot_ready=true;
-     const doing=actionOf(row.slot,row.action);if(doing){j.action=doing.id;j.action_label=doing.label;}
+     const doing=actionOf(row.slot,row.action,row.activity);if(doing){j.action=doing.id;j.action_label=doing.label;}
      if(row.reframe_direction)j.reframe_direction=row.reframe_direction;
      j.location_label=LOCATIONS[row.slot as keyof typeof LOCATIONS];j.activity_label=SPEAKING[row.activity as keyof typeof SPEAKING]?.[0];
      return {enabled:true,project:j};
@@ -95,7 +101,7 @@ Deno.serve(async(req:Request)=>{
    }
    if(a.action==="quote"){
      const activity=String(a.activity||""),slot=String(a.slot||""),version=String(a.version||""),script=String(a.script||"").trim(),outfit=String(a.outfit||"").trim();
-     if(!Object.hasOwn(SPEAKING,activity)||!Object.hasOwn(LOCATIONS,slot)||!uuid.test(version)||script.length<3||script.length>1200||outfit.length>160)throw Error("Choose an approved character and location");
+     if(!Object.hasOwn(SPEAKING,activity)||!Object.hasOwn(LOCATIONS,slot)||(slot==="away")!==!!talkOf(activity)?.place||!uuid.test(version)||script.length<3||script.length>1200||outfit.length>160)throw Error("Choose an approved character and location");
      const q=await db.from("characters").select("voice").eq("id",c).eq("user_id",u).single();if(q.error)throw Error("Influencer unavailable");voiceProfile(q.data.voice);
      // Bind the price to the exact voice the member saw.
      if(!a.voice||typeof a.voice!=="object"||Array.isArray(a.voice))throw Error("Voice changed; review again");
@@ -103,7 +109,7 @@ Deno.serve(async(req:Request)=>{
      const id=await rpc("dc_influencer_quote",{u,c,m:activity,s:slot,v:version,words:script,wear:outfit,pay:a.payment,h:pay.hash,expected_voice:a.voice});
      // What she does in the room: her pick, or a new one that this room didn't have last time. Saved with the project, so a retry keeps it.
      const last=await db.from("dc_influencer_projects").select("action").eq("user_id",u).eq("character_id",c).eq("slot",slot).neq("id",id).order("created_at",{ascending:false}).limit(1).maybeSingle();
-     const doing=actionOf(slot,String(a.move||""))||pickAction(slot,last.data?.action||"");
+     const doing=actionOf(slot,String(a.move||""),activity)||(talkOf(activity)&&a.move!=="surprise"?null:pickAction(slot,last.data?.action||""))||actionOf(slot,"template",activity);
      const kept=await db.from("dc_influencer_projects").update({action:doing?.id||""}).eq("id",id).eq("user_id",u).eq("state","quoted");
      if(kept.error)throw Error("Influencer unavailable");
      return out(await view(id));
@@ -147,10 +153,10 @@ Deno.serve(async(req:Request)=>{
      if(a.accept!==true||a.quote_id!==id||new Date(j.quote_until).getTime()<Date.now())throw Error("Confirm the current quote");
      const pay=await payment(j.payment,a.key);if(pay.hash!==j.key_hash)throw Error("Payment unavailable");
      // Lock reference bytes into private write-once objects prior to claiming spend.
-     await copy("character-worlds",j.location_path,bucket,base(id)+"/room");
+     if(j.slot!=="away")await copy("character-worlds",j.location_path,bucket,base(id)+"/room");
      await copy("character-sheets",j.sheet_path,bucket,base(id)+"/sheet");
      if(j.face_path)await copy("scene-pictures",j.face_path,bucket,base(id)+"/face");
-     const refs={room:await sign(bucket,base(id)+"/room"),sheet:await sign(bucket,base(id)+"/sheet"),face:j.face_path?await sign(bucket,base(id)+"/face"):null};
+     const refs={room:j.slot==="away"?"":await sign(bucket,base(id)+"/room"),sheet:await sign(bucket,base(id)+"/sheet"),face:j.face_path?await sign(bucket,base(id)+"/face"):null};
      let task;
      if(j.reframe_from){
        const prior=await get(String(j.reframe_from));
@@ -163,13 +169,16 @@ Deno.serve(async(req:Request)=>{
        // The original room remains in the private immutable snapshot. No paid
        // request is sent until the reference is prepared and the existing claim succeeds.
        let roomDetail:string|undefined;
-       if(j.slot==="kitchen"){
-         const path=base(id)+"/room-detail";
+       if(j.slot!=="away"){
+         const path=base(id)+"/room-detail",tight=j.slot!=="kitchen"&&actionOf(j.slot,j.action,j.activity)?.frame!=="seated";
          if(!await existing(bucket,path)){
            const source=await db.storage.from(bucket).download(base(id)+"/room");
            if(source.error||!source.data)throw Error("Approved sources unavailable");
-           if(source.data.type==="image/png"&&source.data.size<=20971520){
-             const detail=kitchenDetailPng(new Uint8Array(await source.data.arrayBuffer()));
+           const jpg=source.data.type==="image/jpeg";
+           if((source.data.type==="image/png"||jpg)&&source.data.size<=20971520){
+             // A JPG room (made in ChatGPT or on a phone) gets the same close view. If it can't be read, the whole room is used as before.
+             const decode=jpg?await jpgReader():undefined;
+             const detail=jpg&&!decode?null:kitchenDetailPng(new Uint8Array(await source.data.arrayBuffer()),{tight,...(decode?{decode}:{})});
              if(detail){
                const up=await db.storage.from(bucket).upload(path,detail.bytes,{contentType:"image/png",upsert:false});
                if(up.error&&!await existing(bucket,path))throw Error("Approved sources unavailable");

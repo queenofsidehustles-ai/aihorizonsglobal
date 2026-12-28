@@ -14,7 +14,9 @@ globalThis.window=globalThis;globalThis.document={createElement:t=>new Node(t),g
 await import('../../hq/world/world.js');await import('../../hq/world/tapgo-catalog.js');await import('../../hq/world/influencer-ui.js');
 const all=DCWorldActivities, talk=all.filter(m=>m.talking===true);
 assert.equal(all.length,50);assert.equal(talk.length,13);
-assert.deepEqual(talk.map(m=>m.id).sort(),all.filter(m=>DCInfluencer.supports(m.id)).map(m=>m.id).sort());
+assert.deepEqual(talk.map(m=>m.id).sort(),all.filter(m=>DCInfluencer.supports(m.id)&&m.talking).map(m=>m.id).sort());
+assert.equal(all.filter(m=>DCInfluencer.supports(m.id)).length,42); // 29 more offer talking as a choice (Dec 28 2026)
+assert.ok(!all.some(m=>m.product&&DCInfluencer.supports(m.id)));
 assert.equal(all.find(m=>m.id==='world-the-voice-note').talking,undefined);
 console.log('PASS exactly 13 compatible talking templates labeled; no natural-sound card advertised as talking');
 const src=fs.readFileSync(new URL('../../hq/ready/ready.js',import.meta.url),'utf8');
