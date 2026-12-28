@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import {SPEAKING,LOCATIONS,portraitTask,reframeTask} from "../../supabase-functions/studio-influencer/portrait.mjs";
 import {voiceProfile,wavDuration} from "../../supabase-functions/studio-voice/voice.mjs";
 import {WORLD_ACTIVITIES} from "../../supabase-functions/studio-make/world-activities.mjs";
@@ -22,6 +23,17 @@ ok(portraitTask("world-poolside-office","pool","",refs).input.prompt.includes("n
 reject(()=>portraitTask("world-first-impressions","kitchen","",refs),"product claim unsupported in talking pilot");
 reject(()=>portraitTask("world-today-s-lesson","fake","",refs),"unknown location rejected");
 reject(()=>portraitTask("world-today-s-lesson","kitchen","",{sheet:refs.sheet}),"no missing room fallback");
+const detailRef="https://signed.test/native-room-detail";
+const detail=portraitTask("world-content-before-coffee","kitchen","Cream blazer",{...refs,roomDetail:detailRef});
+ok(detail.input.image_urls.join("|")===[refs.face,refs.sheet,detailRef].join("|")&&!detail.input.image_urls.includes(refs.room),"kitchen uses native room detail as sole decor reference, not competing whole-room view");
+ok(detail.input.prompt.includes("SUBJECT FIRST")&&detail.input.prompt.includes("30–35%")&&detail.input.prompt.includes("eyes and mouth must be crisp")&&detail.input.prompt.includes("not across the island")&&detail.input.prompt.includes("never pull the camera back"),"fresh subject-first framing and sharp face instructions cannot be overridden to fit counter");
+ok(a.model===detail.model&&a.input.aspect_ratio===detail.input.aspect_ratio&&a.input.nsfw_checker===detail.input.nsfw_checker,"quality improvement preserves existing model quote and safety");
+ok(portraitTask("world-today-s-lesson","podcast_room","", {...refs,roomDetail:detailRef}).input.image_urls.includes(refs.room),"non-kitchen retains its original approved room reference");
+// Keep the actual edge path wired to the tested native-detail helper before any payment claim.
+const edge=fs.readFileSync(new URL("../../supabase-functions/studio-influencer/index.ts",import.meta.url),"utf8");
+const startAt=edge.indexOf('if(a.action==="start"){'), claimAt=edge.indexOf('const claim=await step(id,"claim"',startAt);
+const prepare=edge.slice(startAt,claimAt);
+ok(prepare.includes('kitchenDetailPng(new Uint8Array')&&prepare.includes('base(id)+"/room-detail"')&&prepare.includes('portraitTask(j.activity,j.slot,j.outfit,{...refs,roomDetail})')&&!prepare.includes('await start('),"actual edge derives private kitchen detail before the existing explicit payment claim");
 const prior="https://signed.test/prior";
 const closer=reframeTask("world-content-before-coffee","kitchen","closer",{...refs,prior});
 ok(closer.input.image_urls.join("|")===[prior,refs.face,refs.sheet].join("|")&&closer.input.prompt.includes("ZOOM IN")&&closer.input.prompt.includes("saved kitchen"),"closer retake edits prior exact room; no competing wide room reference");

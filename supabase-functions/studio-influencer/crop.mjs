@@ -11,9 +11,9 @@ const tag=(bytes,at)=>String.fromCharCode(...bytes.subarray(at,at+4));
 function chunk(name,bytes){const b=new Uint8Array(12+bytes.length),d=new DataView(b.buffer);d.setUint32(0,bytes.length);b.set(new TextEncoder().encode(name),4);b.set(bytes,8);d.setUint32(b.length-4,crc(b.subarray(4,b.length-4)));return b;}
 const validInt=(n,min,max)=>Number.isInteger(n)&&n>=min&&n<=max;
 export function cropRect(w,h,zoom,x,y){
- if(!validInt(w,240,4096)||!validInt(h,426,4096)||w*h>6000000||!validInt(zoom,110,350)||!validInt(x,0,100)||!validInt(y,0,100))fail();
+ if(!validInt(w,240,4096)||!validInt(h,426,4096)||w*h>6000000||!validInt(zoom,110,150)||!validInt(x,0,100)||!validInt(y,0,100))fail();
  const units=Math.floor(Math.min(w/9,h/16)),n=Math.floor(units*100/zoom),cw=n*9,ch=n*16;
- if(cw<216||ch<384)fail();
+ if(cw<450||ch<800)fail();
  return {x:Math.round((w-cw)*x/100),y:Math.round((h-ch)*y/100),w:cw,h:ch,outW:units*9,outH:units*16};
 }
 function paeth(a,b,c){const p=a+b-c,pa=Math.abs(p-a),pb=Math.abs(p-b),pc=Math.abs(p-c);return pa<=pb&&pa<=pc?a:pb<=pc?b:c;}
@@ -53,4 +53,18 @@ export function cropPng(bytes,zoom,x,y){
   }
  }
  return {bytes:encodePng(r.outW,r.outH,c,out),rect:r};
+}
+
+// A close room-detail reference is NOT the portrait crop. Keep native pixels,
+// remove most ceiling/floor, and use it solely as supporting decor input.
+export function kitchenDetailPng(bytes){
+ let im;try{im=decodePng(bytes);}catch{return null;}
+ const side=Math.min(1024,Math.floor(im.w*.82),Math.floor(im.h*.62));
+ if(side<256)return null;
+ const x=Math.round((im.w-side)*.5),y=Math.round((im.h-side)*.65),c=im.channels;
+ const out=new Uint8Array(side*side*c);
+ for(let j=0;j<side;j++){
+  const i=((y+j)*im.w+x)*c;out.set(im.pixels.subarray(i,i+side*c),j*side*c);
+ }
+ return {bytes:encodePng(side,side,c,out),rect:{x,y,w:side,h:side}};
 }
