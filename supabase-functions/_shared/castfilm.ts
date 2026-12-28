@@ -20,7 +20,8 @@ Read ONLY what the first picture really shows. The directions below are a wish, 
 
 DIRECTIONS: ${t(film, 3000)}
 
-Reply with ONLY this JSON: {"people":[{"name":"","there":"yes | no | unsure","spot":"","wears":""}],"others":[{"who":"","spot":""}],"empty":[""],"props":[{"thing":"","there":"yes | different | no","looks":""}]}
+Work in this order. First "seen": every person in the first picture, left to right, exactly as drawn, before thinking about names. Then compare EACH of them with EVERY close-up, hair first (braids are not loose curls, gray is not black), then skin, age and face, and only then write "is": the one name that fits, or "nobody". Two names never share one person. One of the expected people is often missing, so "nobody" and "no" are normal answers.
+Reply with ONLY this JSON: {"seen":[{"spot":"","hair":"","age":"","wears":"","is":""}],"people":[{"name":"","there":"yes | no | unsure","spot":"","wears":""}],"others":[{"who":"","spot":""}],"empty":[""],"props":[{"thing":"","there":"yes | different | no","looks":""}]}
 people: each of ${names(who)}, once. "there" is no when that person cannot be found by face, hair and age. "spot" = where they are, in a few words: which side of the picture, sitting or standing, next to whom. "wears" = clothes and colors as drawn.
 others: anybody else you can see, by looks ("bearded man in a green sweater"), with their spot.
 empty: chairs or places clearly empty and noticeable, in a few words. Usually [].
@@ -29,15 +30,16 @@ export type Plan = { missing: string[]; unsure: string[]; seats: { name: string;
 export function readPlan(text: string, who: string[]): Plan | null {
   const o = parse(text); if (!o || !Array.isArray(o.people)) return null;
   const list = o.people as Row[], arr = (v: unknown) => (Array.isArray(v) ? v : []) as Row[], missing: string[] = [], unsure: string[] = [], seats: Plan["seats"] = [];
+  const seen = arr(o.seen); // who each drawn person is decides; the yes/no list alone once said Nova was there and Zara wasn't, the wrong way round
   for (const n of who) { const p = list.find((q) => same(q?.name, n)); // somebody the answer leaves out was not found
-    if (!p || /^no$/i.test(t(p.there))) missing.push(n); else { if (!/^yes$/i.test(t(p.there))) unsure.push(n); seats.push({ name: n, spot: t(p.spot, 140), wears: t(p.wears, 160) }); } }
+    if (!p || /^no$/i.test(t(p.there)) || (seen.length && !seen.some((q) => same(q?.is, n)))) missing.push(n); else { if (!/^yes$/i.test(t(p.there))) unsure.push(n); seats.push({ name: n, spot: t(p.spot, 140), wears: t(p.wears, 160) }); } }
   return { missing, unsure, seats, others: arr(o.others).map((q) => ({ who: t(q?.who, 100), spot: t(q?.spot, 100) })).filter((q) => q.who).slice(0, 4),
     empty: (Array.isArray(o.empty) ? o.empty : []).map((q) => t(q, 100)).filter(Boolean).slice(0, 3),
     props: arr(o.props).map((q) => ({ thing: t(q?.thing, 80), there: t(q?.there, 12).toLowerCase(), looks: t(q?.looks, 100) })).filter((q) => q.thing).slice(0, 4) };
 }
 export function planStop(p: Plan, n: number): string {
   const no = [...p.missing, ...p.unsure]; if (!no.length) return "";
-  return `${names(no)} ${no.length > 1 ? "aren't" : "isn't"} clearly in scene ${n}'s picture. Somebody the video maker only knows from a sheet can come out with the wrong hair or face. Make the picture again with ${no.length > 1 ? "them" : `${no[0]}`} in it, or take ${no.length > 1 ? "them" : `${no[0]}`} out of this scene. Nothing was filmed or charged.`;
+  return `${names(no)} ${no.length > 1 ? "don't" : "doesn't"} seem to be in scene ${n}'s picture. Somebody the video maker only knows from a sheet can come out with the wrong hair or face. Make the picture again with ${no.length > 1 ? "them" : `${no[0]}`} in it, or take ${no.length > 1 ? "them" : `${no[0]}`} out of this scene. Nothing was filmed or charged.`;
 }
 export const propNotes = (p: Plan) => p.props.filter((q) => q.there === "different" || q.there === "no").map((q) => q.there === "different" ? `The picture shows ${q.looks || "a different one"} instead of ${q.thing}.` : `${q.thing} isn't in the picture, so the video maker has to invent it.`);
 export function seating(p: Plan): string {

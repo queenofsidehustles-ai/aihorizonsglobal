@@ -6,8 +6,8 @@ let n = 0; const ok = (v, w) => { assert.ok(v, w); n++; }, W = ["Nova", "Malik G
 ok(!m.tooMany(["a", "b", "c"], 1), "three is fine"); ok(/two scenes.*Nothing was filmed/.test(m.tooMany(["a", "b", "c", "d"], 3)), "four is stopped");
 ok(m.clipSecs("drama, 8 seconds, two shots") === 8 && m.clipSecs("") === 15 && m.clipSecs("90 seconds") === 15 && m.clipSecs("1 seconds") === 4, "length");
 const p = (a, b, more = {}) => m.readPlan(J({ people: [{ name: "Nova", there: a, spot: "left", wears: "orange dress" }, { name: "malik grant", there: b, spot: "right", wears: "gray shirt" }], ...more }), W);
-ok(m.planStop(p("yes", "yes"), 3) === "", "both there"); ok(/^Nova isn't clearly/.test(m.planStop(p("no", "yes"), 3)), "missing stops"); ok(/^Nova isn't/.test(m.planStop(p("unsure", "yes"), 3)), "unsure stops");
-ok(m.readPlan(J({ people: [{ name: "Nova", there: "yes" }] }), W).missing[0] === "Malik Grant", "left out = missing"); ok(m.readPlan("sorry", W) === null, "no answer is never a yes");
+ok(m.planStop(p("yes", "yes"), 3) === "", "both there"); ok(/^Nova doesn't seem/.test(m.planStop(p("no", "yes"), 3)), "missing stops"); ok(/^Nova doesn't/.test(m.planStop(p("unsure", "yes"), 3)), "unsure stops");
+ok(m.readPlan(J({ people: [{ name: "Nova", there: "yes" }] }), W).missing[0] === "Malik Grant", "left out = missing"); ok(p("yes", "yes", { seen: [{ is: "Malik Grant" }, { is: "nobody" }] }).missing.join() === "Nova", "who the drawn people are decides"); ok(m.readPlan("sorry", W) === null, "no answer is never a yes");
 const s = m.seating(p("yes", "yes", { others: [{ who: "man in green", spot: "far right" }], empty: ["front chair"] })); ok(/Nova: left, wearing orange dress/.test(s) && /man in green/.test(s) && /front chair/.test(s), "seating");
 ok(m.propNotes(p("yes", "yes", { props: [{ thing: "a paper plate", there: "different", looks: "a china plate" }, { thing: "letter", there: "yes" }] })).length === 1, "props");
 const c = (a, more = {}) => m.readClip(J({ people: [{ name: "Nova", match: a, at: 7, why: "Nova's hair is half curls." }, { name: "Malik Grant", match: "yes" }], swaps: [], extra: [], ...more }), W);
