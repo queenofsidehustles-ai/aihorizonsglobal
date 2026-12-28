@@ -26,7 +26,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { isKid, isKidsShow, KID_FILM, KID_STYLE, KIDS_WHY, kidsOpen, kidUnsafe } from "../_shared/kids.ts";
 import { isNarrator } from "../_shared/docu.ts";
-import { clipAsk, clipSecs, planAsk, planStop, propNotes, readClip, readPlan, seating, tooMany } from "../_shared/castfilm.ts";
+import { clipAsk, clipSecs, planAsk, planStop, propNotes, readClip, readPlan, seating, startAsk, startSwaps, tooMany } from "../_shared/castfilm.ts";
 import { balance as walletBalance, clipKie, hold, holdFor, NOCREDITS, picKie, POOL_LOW, price as creditPrice, release, settings as creditSettings, settle as creditSettle, watchPool } from "../_shared/wallet.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
@@ -598,9 +598,13 @@ Reply with ONLY this JSON: {"people":[{"name":"","picture":"","sheet":"","match"
     const parts: Part[] = strips.flatMap((url, i) => [{ text: `STRIP ${i + 1}:` }, { url }]);
     for (const c of people) { const m = (saved || []).find((x) => x.name.toLowerCase() === c.name.toLowerCase()), x = m?.face_path ? await signed("scene-pictures", m.face_path) : m?.sheet_path ? await signed("character-sheets", m.sheet_path) : null; if (x) parts.push({ text: `CLOSE-UP of ${c.name}:` }, { url: x }); }
     const u = sc.picture_path ? await signed("scene-pictures", sc.picture_path) : null; if (u) parts.push({ text: "OPENING SHOT:" }, { url: u });
-    const look = await lookAt(key, [...parts, { text: clipAsk(who, String(sc.film_prompt || "")) }]), seen = "said" in look ? readClip(look.said, who, clipSecs(sc.film_prompt)) : null;
+    const [look, first] = await Promise.all([lookAt(key, [...parts, { text: clipAsk(who, String(sc.film_prompt || "")) }]),
+      u ? lookAt(key, [{ text: "A, OPENING PICTURE:" }, { url: u }, { text: "B, STRIP 1:" }, { url: strips[0] }, ...parts.slice(strips.length * 2, -2), { text: startAsk(who) }]) : Promise.resolve({ code: 0, msg: "" })]);
+    const seen = "said" in look ? readClip(look.said, who, clipSecs(sc.film_prompt)) : null;
     if (!seen) return out({ error: "The clip check isn't answering right now. Your clip is saved. Watch it yourself, or tap to check again." });
     console.log("clip check", epn, n, "said" in look ? look.said.slice(0, 1500) : "");
+    const moved = "said" in first ? startSwaps(first.said, who) : []; console.log("clip start", epn, n, "said" in first ? first.said.slice(0, 700) : "no answer");
+    if (moved.length) { seen.problems = [...moved, ...seen.problems.filter((q) => q.kind !== "place")]; seen.good = false; }
     const result = { ...seen, path: sc.clip_path, at: now() };
     const { error } = await db.from("story_scenes").update({ picture_check: { ...((sc.picture_check || {}) as Record<string, unknown>), clip: result } }).eq("id", sc.id).eq("user_id", uid).eq("clip_path", sc.clip_path); if (error) console.log("clip check: couldn't save", error.message);
     return out({ ok: true, ...result, credits: "said" in look ? look.credits : null });

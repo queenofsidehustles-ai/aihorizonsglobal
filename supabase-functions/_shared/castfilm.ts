@@ -65,3 +65,15 @@ export function readClip(text: string, who: string[], secs = 15): ClipCheck | nu
   for (const k of ["swaps", "extra"]) for (const q of (Array.isArray(o[k]) ? o[k] as Row[] : []).slice(0, 2)) if (t(q?.why)) problems.push({ kind: k === "swaps" ? "place" : "extra", at: at(q.at), text: t(q.why, 160) });
   return { good: !problems.length && !unseen.length, problems, checked, unseen };
 }
+
+// Who starts the clip, asked on its own (the big check said "fine" while Zara sat in Marjorie's chair). The model only lists faces; the code compares the lists.
+export const startAsk = (who: string[]) => `Two pictures from the same scene: A = OPENING PICTURE, B = STRIP 1, and in B look ONLY at the first frame on the left. The close-ups show who is who: ${names(who)}.
+Go by face, hair and age, never by the seat. Sometimes a different person sits in the same chair in B, so look at A and B separately.
+Reply with ONLY this JSON: {"a":[{"name":"","spot":"","hair":"","clothes":""}],"b":[{"name":"","spot":"","hair":"","clothes":""}]}
+List every person you can see in each. "name" is one of ${names(who)}, or "other". "spot" is left, middle or right, and front or back.`;
+export function startSwaps(text: string, who: string[]): ClipCheck["problems"] {
+  const o = parse(text); if (!o || !Array.isArray(o.a) || !Array.isArray(o.b) || !o.a.length || !o.b.length) return [];
+  const set = (l: unknown) => who.filter((n) => (l as Row[]).some((q) => same(q?.name, n))), a = set(o.a), b = set(o.b), came = b.filter((n) => !a.includes(n)), went = a.filter((n) => !b.includes(n));
+  if (came.length && went.length) return [{ kind: "place", at: 0, text: `${names(came)} ${came.length > 1 ? "are" : "is"} there at the start instead of ${names(went)}.` }];
+  return came.length ? [{ kind: "place", at: 0, text: `${names(came)} ${came.length > 1 ? "aren't" : "isn't"} in the opening picture but ${came.length > 1 ? "are" : "is"} there at the start.` }] : [];
+}
