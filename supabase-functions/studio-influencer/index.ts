@@ -216,7 +216,10 @@ Deno.serve(async(req:Request)=>{
        if(got.kind!=="success")return out(await view(id));
        const resultState=await step(id,"result",{cost:got.cost});
    if(resultState.state!=="working")return out(await view(id)); // recovery may already have returned the hold
-       const pic=await downloadPicture(got.url,hosts);if(!pic)return out({...await view(id),note:"Portrait made. Check progress to finish saving it."});
+       // HD comes from another engine: the provider's own picture storage is accepted too. A refused address is logged by name only, so a paid picture can be recovered.
+       const from=j.quality==="hd"?[...hosts,"tempfile.aiquickdraw.com","file.aiquickdraw.com","static.aiquickdraw.com"]:hosts;
+       const pic=await downloadPicture(got.url,from);if(!pic){try{const h=new URL(got.url).hostname;if(!from.includes(h))console.error("Talking picture host not approved:",h);}catch{/* no address */}}
+       if(!pic)return out({...await view(id),note:"Portrait made. Check progress to finish saving it."});
        const up=await db.storage.from(bucket).upload(base(id)+"/result",pic.bytes,{contentType:pic.mime,upsert:false});
        if(up.error&&!await existing(bucket,base(id)+"/result"))throw Error("Portrait not saved");
      }
