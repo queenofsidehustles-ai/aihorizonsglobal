@@ -6,11 +6,12 @@ const helpers=source.slice(source.indexOf("const productPicturePreview="),source
 const handoff=source.slice(source.indexOf("      handoffs[i]=async("),source.indexOf('      if(featuredProduct()&&l.url'));
 const bag={id:"green",title:"Green leather handbag",image_path:"member/green.jpg"};
 const l={cl:"",file:null,own:0,st:{w:"Orange printed jumpsuit and white bag"},n:0,parts:0,color:"",url:"https://test.invalid/old-look",job:"old-job"};
-let dialog,imported,got=null,selected=bag,photo=bag.image_path,toasts=[],saved=0,expensive=0;
+let dialog,imported,got=null,selected=bag,photo=bag.image_path,toasts=[],saved=0,expensive=0,room=null,roomOK=true,confirmed=true;
 const ctx={ccLeanOn:()=>true,handoffs:[],i:0,l,here:()=>true,busy:{},key:"key",featuredProduct:()=>selected,star:{id:"lux",name:"Auntie Lux",sheet_path:"sheet"},me:{id:"member"},
-  sb:{from:()=>{let q={select:()=>q,eq:()=>q,maybeSingle:async()=>({data:{id:bag.id,image_path:photo}})};return q}},
-  shootUrl:async path=>"https://test.invalid/"+path,closetOf:()=>null,whereOf:()=>"terrace",m:{},x:{},opts:()=>["daylight"],lookText:()=>l.st.w,FIN:{send:async()=>({finish:{}})},fk:"finish",kind:"worn",
-  gptPic:async o=>{dialog=o;return got},gptImport:async o=>{imported=o;return {ok:true,job_id:"new-job",url:"https://test.invalid/new-look"}},save:()=>saved++,work:()=>{},drawLooks:()=>{},toast:s=>toasts.push(s),mkErr:e=>{throw Error(e)},made:null,retryImport:null,foot:()=>{},mkRun:()=>expensive++};
+  roomWanted:()=>!!room,selectedRoom:()=>room,roomScope:()=>room?room.slot+":"+room.version:"",roomKey:r=>r?r.slot+":"+r.version:"",productQuote:{world_import:true},verifiedRoom:async()=>roomOK,pictureNeeded:()=>!l.url||!!room&&l.room?.version!==room.version,window:{confirm:()=>confirmed},worldWhere:()=>room?room.label:"terrace",shots:()=>["Pick up the product"],
+  sb:{storage:{from:()=>({createSignedUrl:async()=>({data:{signedUrl:"https://test.invalid/pool"}})})},from:()=>{let q={select:()=>q,eq:()=>q,maybeSingle:async()=>({data:{id:bag.id,image_path:photo}})};return q}},
+  shootUrl:async path=>"https://test.invalid/"+path,closetOf:()=>null,whereOf:()=>"terrace",m:{id:"signature-scent"},x:{},opts:()=>["daylight"],lookText:()=>l.st.w,FIN:{send:async()=>({finish:{}})},fk:"finish",kind:"worn",
+  gptPic:async o=>{dialog=o;return got},gptImport:async o=>{imported=o;return {ok:true,job_id:"new-job",url:"https://test.invalid/new-look",...(o.ready_import_location?{room:{slot:o.ready_import_location.slot,version:o.ready_import_location.version}}:{})}},save:()=>saved++,work:()=>{},drawLooks:()=>{},toast:s=>toasts.push(s),mkErr:e=>{throw Error(e)},made:null,retryImport:null,foot:()=>{},mkRun:()=>expensive++};
 vm.createContext(ctx);
 vm.runInContext(helpers+"\nconst productScope=()=>productPictureKey(featuredProduct());\n"+handoff,ctx);
 (async()=>{
@@ -29,6 +30,17 @@ vm.runInContext(helpers+"\nconst productScope=()=>productPictureKey(featuredProd
   photo=bag.image_path;got={shoot_id:"finished",import_id:"import-1"};
   await ctx.handoffs[0](false,true);
   assert.equal(l.url,"https://test.invalid/new-look");assert.equal(imported.character_id,"lux");assert.equal(imported.target,"look");assert.equal(imported.shoot_id,"finished");assert.equal(l.job,"new-job");assert.equal(l.importPending,null);assert.equal(expensive,0);
+  // A room-specific ChatGPT picture keeps all three exact references and is imported into the same template.
+  room={slot:"pool",version:"v1",label:"Pool",path:"member/lux/pool/v1.webp"};l.url="";l.job=null;l.cl="closet";l.own=1;
+  ctx.closetOf=()=>({id:"closet",w:"linen set"});ctx.closetClothes=async()=>"data:image/jpeg;base64,OUTFIT";
+  got=null;dialog=null;await ctx.handoffs[0]();assert.equal(dialog.extraRefs.length,3);
+  assert.deepEqual(Array.from(dialog.extraRefs,r=>r.label),["outfit reference","exact product photo","saved location reference"]);
+  assert(dialog.prompt.includes("Image 4 is the exact location reference: Pool"));
+  assert(dialog.prompt.includes("Image 3 is the exact product reference only"));
+  assert(dialog.prompt.includes("Pick up the product"));
+  got={image:"PHOTO",import_id:"new-room-id"};imported=null;confirmed=false;await ctx.handoffs[0]();assert.equal(imported,null);
+  confirmed=true;roomOK=false;dialog=null;await ctx.handoffs[0]();assert.equal(dialog,null);
+  roomOK=true;await ctx.handoffs[0]();assert.equal(imported.ready_import_location.template,"signature-scent");assert.equal(imported.ready_import_location.slot,"pool");assert.equal(l.room.version,"v1");assert.equal(expensive,0);
   // A reviewed product gets a real, non-countdown paid confirmation.
   assert(source.includes('"I can see the correct "+featured.title+" in the picture."'));
   assert(source.includes("if(nativeNeeded())return nativeProductLooks()"));

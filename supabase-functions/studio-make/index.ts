@@ -456,7 +456,8 @@ Deno.serve(async (req) => {
   if (a.action === "ready_product_picture_status") {
     if (cronKey) return out({error:"Sign in first."},403);
     const est=picKie("gpt");
-    return out({ok:true,open:READY_PRODUCT_TEST,version:1,world_location:await templateLocationEnabled(),credits:CS&&credOn?creditPrice(CS,"picture",est):null,reserve:CS&&credOn?holdFor(CS,"picture",est):null});
+    const worldLocation=await templateLocationEnabled();
+    return out({ok:true,open:READY_PRODUCT_TEST,version:1,world_location:worldLocation,world_import:worldLocation,credits:CS&&credOn?creditPrice(CS,"picture",est):null,reserve:CS&&credOn?holdFor(CS,"picture",est):null});
   }
 
   // The Director is test only, except its lip combo recipe: that is the Lip Combo template in Tap & Go. On the live site it has its
@@ -594,13 +595,30 @@ Deno.serve(async (req) => {
       const { data: c } = await db.from("characters").select("id,lock").eq("id", cid).eq("user_id", uid).maybeSingle();
       if (!c) return out({ error: "I couldn't find that character." }, 404);
       if (await kidChar(uid, c)) return out({ error: KIDS_WHY.photo }, 400);
+      // A member can bring back a finished picture she reviewed in her saved place.
+      // This is an explicitly selected import, NOT a claim that Studio generated it.
+      let importedRoom: Awaited<ReturnType<typeof resolveWorldActivity>>|null=null;
+      if(a.ready_import_location!==undefined){
+        const q=a.ready_import_location as Record<string,unknown>|null;
+        if(!q||q.accept!==true||!a.import_id||!UUID.test(String(a.import_id))||typeof q.template!=="string"||!roomCompatible(q.template,q.slot)||isWorldMoment(q.template)||!await templateLocationEnabled())
+          return out({error:"Choose an approved saved place before bringing back your picture. No credits were spent."},400);
+        try{
+          const selection=selectWorldPicture({slot:q.slot,version:q.version});
+          importedRoom=await resolveWorldActivity(selection,async(slot:string,version:string)=>{
+            const {data,error}=await db.rpc("dc_world_ready_resolve",{p_user:uid,p_character:cid,p_slot:slot,p_version:version});
+            if(error)throw Error("Location unavailable");return data;
+          },(path:string)=>signed("character-worlds",path,3600));
+        }catch{return out({error:"Your saved place changed or couldn't be opened. Pick it again. No credits were spent."},409);}
+      }
+      const importFields=READY_PRODUCT_TEST?"id,result_path,shoot_id,world_scene_kind,world_location_slot,world_location_version,world_location_path":"id,result_path,shoot_id";
+      const sameImportRoom=(row:Record<string,unknown>)=>importedRoom?row.world_scene_kind==="saved"&&row.world_location_slot===importedRoom.slot&&row.world_location_version===importedRoom.snapshot.world_location_version&&row.world_location_path===importedRoom.snapshot.world_location_path:!row.world_scene_kind;
       const id = String(a.import_id || crypto.randomUUID());
       if (!UUID.test(id)) return out({error:"Invalid picture retry. Choose the picture again."},400);
       const path = `${uid}/looks/${cid}-gpt-${id}`;
       const fail = () => out({error:"Could not verify your picture in this Studio. Retry the same picture."},503);
-      const {data:existing,error:lookupError}=await db.from("make_jobs").select("id,result_path,shoot_id").eq("id",id).eq("user_id",uid).eq("character_id",cid).eq("mode","outfit").eq("status","done").maybeSingle();
+      const {data:existing,error:lookupError}=await db.from("make_jobs").select(importFields).eq("id",id).eq("user_id",uid).eq("character_id",cid).eq("mode","outfit").eq("status","done").maybeSingle();
       if(lookupError) return fail();
-      if(existing && existing.result_path!==path) return fail();
+      if(existing && (existing.result_path!==path||!sameImportRoom(existing as unknown as Record<string,unknown>))) return fail();
       const creation = String(a.shoot_id || id);
       if(!existing){
         const up=await db.storage.from("scene-pictures").upload(path,buf,{upsert:true,contentType:type});
@@ -616,12 +634,12 @@ Deno.serve(async (req) => {
       const {data:album,error:albumCheck}=await db.from("shoot_list").select("id,picture_path").eq("id",creation).eq("user_id",uid).eq("character_id",cid).maybeSingle();
       if(albumCheck||!album?.picture_path||(!a.shoot_id&&album.picture_path!==path)) return fail();
       if(!existing){
-        const {error}=await db.from("make_jobs").upsert({id,user_id:uid,character_id:cid,mode:"outfit",status:"done",result_path:path,shoot_id:creation,title:"My ChatGPT picture",scene:clip(a.outfit,300)||"Made in ChatGPT"},{onConflict:"id",ignoreDuplicates:true});
+        const {error}=await db.from("make_jobs").upsert({id,user_id:uid,character_id:cid,mode:"outfit",status:"done",result_path:path,shoot_id:creation,title:"My ChatGPT picture",scene:clip(a.outfit,300)||"Made in ChatGPT",...(importedRoom?importedRoom.snapshot:{})},{onConflict:"id",ignoreDuplicates:true});
         if(error) return fail();
       }
-      const {data:row,error}=await db.from("make_jobs").select("id,result_path,shoot_id").eq("id",id).eq("user_id",uid).eq("character_id",cid).eq("mode","outfit").eq("status","done").maybeSingle();
-      if(error||!row||row.result_path!==path||row.shoot_id!==creation) return fail();
-      return out({ok:true,job_id:row.id,creation_id:album.id,url,storage_verified:true});
+      const {data:row,error}=await db.from("make_jobs").select(importFields).eq("id",id).eq("user_id",uid).eq("character_id",cid).eq("mode","outfit").eq("status","done").maybeSingle();
+      if(error||!row||row.result_path!==path||row.shoot_id!==creation||!sameImportRoom(row as unknown as Record<string,unknown>)) return fail();
+      return out({ok:true,job_id:row.id,creation_id:album.id,url,storage_verified:true,...(importedRoom?{room:{slot:importedRoom.slot,version:importedRoom.snapshot.world_location_version}}:{})});
 
     }
     const sid = String(a.series_id || ""), epn = parseInt(String(a.episode), 10) || 0, n = parseInt(String(a.scene), 10) || 0;
