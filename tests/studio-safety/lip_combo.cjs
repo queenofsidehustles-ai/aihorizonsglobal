@@ -4,6 +4,7 @@
 const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path"),vm=require("node:vm"),{stripTypeScriptTypes}=require("node:module"),crypto=require("node:crypto");
 const base=path.resolve(__dirname,"../.."),read=f=>fs.readFileSync(path.join(base,f),"utf8");
 let PGlite;try{({PGlite}=require(process.env.PGLITE?path.join(process.env.PGLITE,"@electric-sql/pglite"):"@electric-sql/pglite"));}catch{console.log("SKIPPED: @electric-sql/pglite isn't installed");process.exit(0);}
+const LIVE=process.env.LIVE==="1";
 const plain=t=>stripTypeScriptTypes(t,{mode:"strip"}).replace(/^import .*$/gm,"").replace(/\bexport /g,"");
 const c={crypto};vm.createContext(c);vm.runInContext("const L=(()=>{"+plain(read("supabase-functions/studio-make/lipcombo.ts"))+";return{isCombo,comboParts,comboStill,comboClip,PICS,CLIPS}})();const {isCombo,comboParts,comboStill,comboClip,PICS,CLIPS}=L;"+plain(read("supabase-functions/studio-make/director.ts"))+"\nthis.api={director,PICS,CLIPS,comboParts};",c);
 const {director,PICS,CLIPS,comboParts}=c.api;
@@ -20,7 +21,9 @@ async function world(balance=300){
    insert into auth.users values('${uid}'),('${other}');insert into credit_wallets values('${uid}',${balance},now());insert into characters values('${cid}','${uid}','Ann','','${uid}/sheet',null);
    insert into my_products values('${pid(1)}','${uid}','${uid}/liner'),('${pid(2)}','${uid}','${uid}/color'),('${pid(3)}','${uid}','${uid}/gloss');`);
   for(const n of ["credits_hold","credits_settle","credits_release"])await pg.exec(fn(n));
-  for(const f of ["director.sql","director2.sql","director3.sql","director4.sql","director4.sql"])await pg.exec(read("supabase-functions/studio-make/"+f)); // the last one twice: safe to run again
+  if(LIVE)await pg.exec("create table credit_settings(id int primary key,enabled boolean);insert into credit_settings values(1,true);");
+  // LIVE=1: the one file for the live database. Either way it runs twice at the end: safe to run again.
+  for(const f of LIVE?["lip_combo_live.sql","lip_combo_live.sql"]:["director.sql","director2.sql","director3.sql","director4.sql","director4.sql"])await pg.exec(read("supabase-functions/studio-make/"+f)); // the last one twice: safe to run again
   const one=async(q,v)=>(await pg.query(q,v)).rows[0],calls=[];
   const db={from(t){const w=[],v=[];let op="select",data,lim="";const add=(k,o,x)=>{v.push(x);w.push(`"${k}"${o}$${v.length}`);};
     const run=async()=>{try{if(op==="update"){const set=Object.entries(data).map(([k,x])=>{v.push(x&&typeof x==="object"?JSON.stringify(x):x);return `"${k}"=$${v.length}`;}).join(",");return{data:(await pg.query(`update ${t} set ${set} where ${w.join(" and ")} returning *`,v)).rows};}return{data:(await pg.query(`select * from ${t} where ${w.join(" and ")||"true"}${lim}`,v)).rows};}catch(e){return{error:e};}};
@@ -124,7 +127,7 @@ T.push(["real SQL pauses with credits disabled and refuses foreign picture paths
   const w=await world(),id=await w.start();w.ctx.credOn=false;assert.equal((await w.next(id)).status,"off");assert.equal(w.calls.length,0);
   w.ctx.credOn=true;await w.pg.query("update characters set sheet_path=$1 where id=$2",[other+"/sheet",cid]);assert((await w.call("director_quote",{...plan,refs})).error);
 }]);
-T.push(["real SQL claims an automatic picture check exactly once",async()=>{
+if(!LIVE)T.push(["real SQL claims an automatic picture check exactly once",async()=>{
   const w=await world(),q=await w.call("director_quote",{...plan,refs,recipe:"other"});
   assert(q.ok);assert((await w.call("director_approve",{run_id:q.run_id,max:q.max})).ok);
   const j=await w.next(q.run_id);await w.end(j.job_id);let count=0;

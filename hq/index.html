@@ -2302,10 +2302,10 @@ const finLoad=()=>finP||(finP=addJs("ready/finish.js").catch(()=>{ finP=null; th
 // Its box on Make pictures. If it can't load, the page works as before.
 function finBox(host,o){ finLoad().then(()=>{ if(host.isConnected) FIN.panel(host,o); },()=>{}); }
 const finSend=async(c,key)=>window.FIN?FIN.send(c,key,"photo"):{};
-const readyAdd=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.async=false; t.src=f+((f==="ready/ready.js"||f.startsWith("world/"))?"?v=20261228world-scripts1":"?v=20261224takes1"); t.onload=ok; t.onerror=no; document.head.append(t); });
+const readyAdd=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.async=false; t.src=f+((f==="ready/ready.js"||f==="ready/data.js"||f==="ready/lipcombo.js")?"?v=20261228lipcombo1":f.startsWith("world/")?"?v=20261228world-scripts1":"?v=20261224takes1"); t.onload=ok; t.onerror=no; document.head.append(t); });
 function readyLoad(){
   // Download together, execute in dependency order.
-  if(!readyP) readyP=Promise.all([finLoad(),...["data","trailers","trailer","closet","looks","sketch","stylist","ready"].map(name=>readyAdd("ready/"+name+".js")),readyAdd("world/tapgo-catalog.js").catch(()=>{}),readyAdd("world/tapgo.js").catch(()=>{})]);
+  if(!readyP) readyP=Promise.all([finLoad(),...["data","trailers","trailer","closet","looks","sketch","stylist","ready","lipcombo"].map(name=>readyAdd("ready/"+name+".js")),readyAdd("world/tapgo-catalog.js").catch(()=>{}),readyAdd("world/tapgo.js").catch(()=>{})]);
   return readyP;
 }
 // 🎙️ Podcast reel (podcast.js): her character hosts, saying her own words or a script written from her topic. Loaded when first opened.
@@ -3362,7 +3362,7 @@ async function walLoad(force){ if(!me || (wal.asked && !force)) return; wal.aske
   const was=wal.on; wal.on=!!j.on; wal.known=!j.note; if(!wal.on){ walShow(); return; }
   Object.assign(wal,{ balance:j.balance||0, packs:j.packs||[], prices:j.prices||null, history:j.history||[], test:!!j.test, ownOk:j.own_key_ok!==false });
   if(!wal.ownOk) wal.pay="credits"; // members who joined after credits opened always pay with credits
-  walShow(); if(walPays()) walPrices(); if(wal.test && !was) ccBgAuto();
+  walShow(); if(walPays()) walPrices(); if(!was) ccBgAuto(); // a lip combo she approved carries on by itself
   if(j.gift) toast("🎁 Welcome! You have "+walFmt(j.gift)+" free credits to start creating. No keys needed.");
   if(!was){ try{ keysState(); }catch(e){} }
   if(/[?&]credits=done/.test(location.search)){ history.replaceState(null,"",location.pathname+location.hash); toast("💎 Thank you! Your credits are in. You have "+walFmt(wal.balance)+" credits."); setTimeout(()=>walLoad(true),4000); }
