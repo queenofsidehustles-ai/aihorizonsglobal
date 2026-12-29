@@ -1340,7 +1340,7 @@ details.rd-step>summary,details.rd-more>summary{cursor:pointer;min-height:44px;d
     <!-- READY-MADE VIDEOS: everything on this page is drawn by ready/ready.js -->
     <section data-pane="ready" hidden>
       <div class="studio-tabs" data-tabs></div>
-      <div class="hero"><h1>Tap &amp; Go videos</h1></div>
+      <div class="hero"><button type="button" class="btn ghost" id="ccTemplateBack" hidden style="min-height:44px;margin:0 0 9px">← Back to Create Content</button><h1>Tap &amp; Go videos</h1></div>
       <div class="safe-host" data-safe></div>
       <style>
 #rdBox .rd-card[hidden]{display:none!important}
@@ -2263,7 +2263,7 @@ function route(){
   document.querySelectorAll("#nav a").forEach(a => a.classList.toggle("on", (a.dataset.views||a.dataset.view||"").split(" ").includes(v)));
   document.querySelectorAll("#nav details.navgrp").forEach(d=>{ const on=!!d.querySelector("a.on"); d.classList.toggle("on", on); if(on) d.open=true; });
   if(v==="products" || v==="viral") trendTabs(v);
-  drawStudioTabs(v);
+  drawStudioTabs(v); ccV2ReadyBack(v);
   document.body.classList.toggle("cb-on", v==="builder");
   document.body.classList.toggle("wide", v==="drops" || v==="scenes" || v==="creations" || v==="cast" || v==="ready" || v==="story");
   document.body.classList.toggle("dc", DC_PANES.includes(v)); document.body.classList.toggle("on-scenes", v==="scenes"); if(curPane && curPane!==v) window.scrollTo(0,0); curPane=v; try{ if(ccBg) setTimeout(ccBgShow,0); }catch(e){}
@@ -5444,6 +5444,20 @@ async function ccFindIdeas(){
 }
 // New creative front door is deliberately test-site only until owner approval.
 const ccV2On=()=>!IS_LIVE&&typeof DC_CREATIVE!=="undefined";
+// Keep the return visible even in a template detail. Do not reset either draft,
+// change the shared character selection, or start any generation.
+function ccV2ReturnToContent(){
+  if(!ccV2On())return;
+  sbS.mode="scene";picsOwn=false;
+  if(location.hash==="#scenes"){picsDraw();sbDraw();window.scrollTo(0,0);}
+  else location.hash="#scenes";
+}
+function ccV2ReadyBack(pane){
+  const back=$("ccTemplateBack");if(!back)return;
+  back.hidden=!(ccV2On()&&pane==="ready");
+  back.onclick=back.hidden?null:ccV2ReturnToContent;
+}
+
 function ccV2Button(text,fn,secondary=false){const b=el("button","btn"+(secondary?" ghost":""),text);b.type="button";b.onclick=fn;return b;}
 function ccV2Use(d,idea){
   if(ccFlow!==d||me?.id!==d.uid||curPane!=="scenes")return;
