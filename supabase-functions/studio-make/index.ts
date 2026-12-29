@@ -29,7 +29,7 @@ import { director } from "./director.ts";
 import { film } from "./film.ts";
 import { sameClothes, sameMoment, productClip, tryAgain, wornProduct } from "./product.ts";
 import { AGENT_PRICE_DEFAULT, check as agentCheck, plan as agentPlan, productCheck, productClipCheck, type Plan as AgentPlan, shotCheck } from "./agent.ts";
-import { isWorldMoment, selectWorldActivity, resolveWorldActivity, appendWorldReference, activityPlace } from "./world-ready.mjs";
+import { isWorldMoment, selectWorldActivity, resolveWorldActivity, appendWorldReference, activityPlace, selectWorldPicture, worldPictureMatches, attachWorldPicture } from "./world-ready.mjs";
 import { cleanShots, FACE_ASK, faceBox, outfitPrompt, READY_CAT, READY_EXTEND_KIE, READY_MODEL, READY_VEO, readyClipPrompt, readyExtendPrompt, readyPrompt, shootPrompt } from "./ready.ts";
 import { dayStart, LIMITS, mayGo, pocket, PRICE } from "./pocket.ts";
 import { finishWords, readFinish, wantsOriginal } from "../_shared/styling.ts";
@@ -315,6 +315,16 @@ Deno.serve(async (req) => {
     const {data,error}=await asMember.rpc("dc_world_enabled");return !error&&data===true;
   };
   if(a.action==="world_ready_status")return out({ok:true,world_ready:await worldReadyEnabled()});
+  // Separate, test-only capability: do not advertise until BOTH the edge
+  // and the database snapshot migration are installed.
+  const worldPictureEnabled=async()=>{
+    if(cronKey||new URL(URL_).hostname!=="bmxlqgnutzwjaphqxrak.supabase.co")return false;
+    const {data:member,error:me}=await asMember.rpc("dc_world_enabled");
+    if(me||member!==true)return false;
+    const {data,error}=await db.rpc("dc_world_picture_schema");
+    return !error&&data===true;
+  };
+  if(a.action==="world_picture_status")return out({ok:true,world_picture:await worldPictureEnabled()});
 
   // Product Video account state is independent of device-local storage and needs no generation key.
   if(a.action==="pv_account"){
@@ -955,6 +965,15 @@ ${JSON.stringify(PICKS)}`}`;
     // The page picks this job's id before it asks. Asking twice with the same id can never make (or pay for) two.
     const once = UUID.test(String(a.job_id || "")) ? String(a.job_id) : "";
     let worldSelection: ReturnType<typeof selectWorldActivity>|null=null;
+    let pictureSelection: ReturnType<typeof selectWorldPicture>|null=null;
+    if(a.world_picture!==undefined){
+      if(mode!=="scene"||!once||a.world_picture_accept!==true||a.auto===true||a.run_id||a.by==="dramatina"||
+         a.product_job===true||a.product_only===true||a.product_id||a.product_image||a.product_url||a.wear===true||
+         a.co_id||a.shoot_id||a.fix||a.source_job||a.world_scene!==undefined||isWorldMoment(a.moment)||!await worldPictureEnabled())
+        return out({error:"Saved-location pictures are not available for this request. No picture was started."},403);
+      try{pictureSelection=selectWorldPicture(a.world_picture);}
+      catch{return out({error:"Choose an approved saved location. No picture was started."},400);}
+    }
     if(isWorldMoment(a.moment)||a.world_scene!==undefined){
       if(mode!=="ready"||!once||a.auto===true||a.run_id||a.product_job===true||a.world_accept!==true||!await worldReadyEnabled())
         return out({error:"My World filming is not available. No video was started."},403);
@@ -967,7 +986,7 @@ ${JSON.stringify(PICKS)}`}`;
         const {data:reserved,error:re}=await db.rpc("director_reserved_id",{p_id:once});
         if(re||reserved!==false)return out({error:"This request ID cannot start an ordinary Studio job. Start a new request."},409);
       }
-      const { data: had, error: he } = await db.from("make_jobs").select(worldSelection?"id,mode,character_id,changes,world_scene_kind,world_location_version":"id").eq("id", once).eq("user_id", uid).maybeSingle();
+      const { data: had, error: he } = await db.from("make_jobs").select((worldSelection||pictureSelection)?"id,mode,character_id,changes,world_scene_kind,world_location_slot,world_location_version":"id").eq("id", once).eq("user_id", uid).maybeSingle();
       if (he) return out({ error: "We couldn't reach your Studio's records, so we didn't start anything. Tap again." });
       if(had&&worldSelection){
         const old=had as Record<string,unknown>;
@@ -975,6 +994,8 @@ ${JSON.stringify(PICKS)}`}`;
            (worldSelection.kind==="saved"&&old.world_location_version!==worldSelection.version))
           return out({error:"That request belongs to a different activity or location. Check the earlier film."},409);
       }
+      if(had&&pictureSelection&&!worldPictureMatches(had,a.character_id,pictureSelection))
+        return out({error:"That request belongs to a different picture or location. Check My creations."},409);
       if (had) return out({ ok: true, job_id: had.id, resumed: true });
     }
     if(a.product_job===true && mode==="move" && a.talk && typeof a.talk==="object"){
@@ -1031,6 +1052,17 @@ ${JSON.stringify(PICKS)}`}`;
     if (!c) return out({ error: "I couldn't find that character. Refresh and try again." }, 404);
     job.character_id = noChar ? null : c.id;
     const kid = !noChar && await kidChar(uid, c);
+    let pictureWorld: Awaited<ReturnType<typeof resolveWorldActivity>>|null=null;
+    if(pictureSelection){
+      if(kid||noChar)return out({error:"Choose a grown-up character for a saved-location picture."},400);
+      try{
+        pictureWorld=await resolveWorldActivity(pictureSelection,async(slot:string,version:string)=>{
+          const {data,error}=await db.rpc("dc_world_ready_resolve",{p_user:uid,p_character:c.id,p_slot:slot,p_version:version});
+          if(error)throw Error("Location unavailable");return data;
+        },(path:string)=>signed("character-worlds",path,3600));
+        Object.assign(job,pictureWorld.snapshot);
+      }catch{return out({error:"Your saved location changed or couldn't be opened. Choose it again. No picture was started."},409);}
+    }
     if (kid) {
       if (!kidsOpen(uid)) return out({ error: KIDS_WHY.closed });
       const bad = kidProblem(c.lock.replace(/ Updated look:/g, " "), a.changes, a.motion, a.fix, a.asmr, shoot?.scene, a.scene);
@@ -1295,6 +1327,10 @@ ${JSON.stringify(PICKS)}`}`;
         prompt = `ATTACHED PICTURES, in order:\n${refs.join("\n")}\nThe close-ups and sheets are the truth for each person: copy each face shape, eyes, nose, lips, skin tone, hair, age and build exactly. If any written words disagree with them, follow the pictures. Do not beautify, lighten skin, slim, or change anyone's age. Sheets never set the clothes: dress both people for the scene.\n\nWho is in it (show each of them exactly once, both clearly visible, and nobody else in front):\n- ${c.name}: ${clip(c.lock, 700)}\n- ${c2.name}: ${clip(c2.lock, 700)}\n\nSCENE: ${scene}\nIn this scene, "the character" means ${c.name}. The other person, friend, partner or second person in the scene is ${c2.name}.\n\nFill in natural, believable details (setting, light, pose, expression). Real, unretouched photo look. Vertical 9:16. No text, logos or watermarks, and no real brand names on anything.`;
         job.changes = `with ${c2.name}`;
       }
+      if(pictureWorld){
+        const result=attachWorldPicture(images,prompt,pictureWorld,outfit);
+        images=result.images;prompt=result.prompt;
+      }
     }
 
     // The product read-back (spot-ideas "keep"): the exact details she was shown, so the product can't drift.
@@ -1400,7 +1436,7 @@ ${JSON.stringify(PICKS)}`}`;
     if (trial) await db.from("free_pictures").update({ job_id: row.id }).eq("id", claim);
     const r = await kie(key, "/jobs/createTask", { model, input });
     if (r.code !== 200 || !r.data?.taskId) { console.log("createTask failed", trial ? "FREE" : "", model, r.code, r.msg, r.sure ? "" : "(no clear answer)");
-      if(worldSelection&&(!r.sure||![400,401,402,403,422,429].includes(r.code)||r.data?.taskId))return out({error:"This film may already have started. Check the previous film before paying again.",unsure:true,job_id:row.id});
+      if((worldSelection||pictureSelection)&&(!r.sure||![400,401,402,403,422,429].includes(r.code)||r.data?.taskId))return out({error:pictureSelection?"This picture may already have started. Check My creations before paying again.":"This film may already have started. Check the previous film before paying again.",unsure:true,job_id:row.id});
       if (!r.sure || r.code === 200) return out({ error: held ? UNSURE_CREDITS : UNSURE, unsure: true, job_id: row.id }); // the job stays on file; check says what is known
       const removed=await db.from("make_jobs").delete().eq("id", row.id).is("task_id", null); // kie.ai said no, so there is nothing to follow
       if (held) {

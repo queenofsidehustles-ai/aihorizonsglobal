@@ -10,9 +10,9 @@ class E{constructor(tag,cls,text){this.tag=tag;this.cls=cls;this.text=text||"";t
 const data=JSON.parse(fs.readFileSync(path.join(root,"supabase-functions/builder/builder.json"),"utf8"));
 const groups=lib.locationGroups(data.groups);assert.equal(groups.reduce((n,g)=>n+g.places.length,0),data.groups.reduce((n,g)=>n+g.places.length,0));assert.deepEqual(groups.map(g=>g.label),groups.map(g=>g.label).sort((a,b)=>a.localeCompare(b,"en",{sensitivity:"base"})));assert.equal(groups.find(g=>g.id==="africa").places.filter(p=>p.destination==="Accra").length,6);assert.equal(cards.find(x=>x.title==="The Voice Note").outfit,"Comfortable sleepwear");
 const source=html.slice(html.indexOf("let ccFlow=null;"),html.indexOf("function sbDraw(){",html.indexOf("let ccFlow=null;")));
-const storage=new Map(),calls=[],copies=[],errors=[];let tree;
+const storage=new Map(),calls=[],copies=[],errors=[];let tree,worldAvailable=false;
 const c={IS_LIVE:false,CREATE_CONTENT:cc,DC_CREATIVE:lib,window:cat.window,location:{hash:"#scenes"},SC:{scenes:[]},SBL:JSON.parse(fs.readFileSync(path.join(root,"supabase-functions/builder/builder.json"),"utf8")),me:{id:"member"},scWho:{id:"lux",name:"Auntie Lux",sheet_path:"sheet",lock:""},curPane:"scenes",picsOwn:false,sbS:{edit:{}},firstOn:()=>false,isToon:()=>false,el:(...x)=>new E(...x),$:()=>new E("host"),document:{body:{classList:{remove(){}}}},localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},walPays:()=>true,walFmt:String,wal:{prices:{budget:4,gpt:8}},ENG:{budget:{cents:2},gpt:{cents:5}},sbEng:()=>c.sbS.eng||"budget",sbReady:()=>!!c.scWho?.sheet_path&&!!c.sbS.edit.SCENE?.trim(),sbText:()=>c.sbS.edit.SCENE,toast:x=>errors.push(x),copyText:x=>copies.push(x),readyAdd:async()=>{},shootUrl:async()=> "https://test.invalid/pic",sbShrink:async()=> "mock-outfit-image",
- sb:{rpc:async()=>({data:{slots:[{slot:"pool",active:true,approved:{id:"v",path:c.me.id+"/lux/pool/v.jpg"}},{slot:"pool",active:true,approved:{id:"foreign",path:"foreign/lux/pool/foreign.jpg"}}]}}),storage:{from:()=>({createSignedUrl:async()=>({data:{signedUrl:"https://test.invalid/ref"}})})},from:()=>{const q={select:()=>q,eq:()=>q,not:()=>q,order:()=>q,limit:async()=>({data:[{id:"look",title:"Blue dress",scene:"Blue dress",result_path:"member/look.jpg"}]}),maybeSingle:async()=>({data:{id:"saved",title:"Imported",character_id:c.scWho.id,picture_path:"member/pic.jpg"}})};return q;}},
+ sb:{functions:{invoke:async(name,args)=>{assert.equal(name,"studio-make");assert.equal(args.body.action,"world_picture_status");return {data:{ok:true,world_picture:worldAvailable}};}},rpc:async()=>({data:{slots:[{slot:"pool",active:true,approved:{id:"v",path:c.me.id+"/lux/pool/v.jpg"}},{slot:"pool",active:true,approved:{id:"foreign",path:"foreign/lux/pool/foreign.jpg"}}]}}),storage:{from:()=>({createSignedUrl:async()=>({data:{signedUrl:"https://test.invalid/ref"}})})},from:()=>{const q={select:()=>q,eq:()=>q,not:()=>q,order:()=>q,limit:async()=>({data:[{id:"look",title:"Blue dress",scene:"Blue dress",result_path:c.me.id+"/look.jpg"}]}),maybeSingle:async()=>({data:{id:"saved",title:"Imported",character_id:c.scWho.id,picture_path:"member/pic.jpg"}})};return q;}},
  gptPic:async o=>{calls.push({kind:"dialog",options:o});return {shoot_id:"saved"};},gptImport:async()=>{throw Error("A saved picture must not be imported again");},
  mkRun:async b=>{calls.push({kind:"generation",...b});return {url:"https://test.invalid/image",shoot_id:"created"};},sbShowResult:(out,L)=>out.append(new E("h3",null,"Your picture"),c.ccFilmBox({id:L.shoot_id},L,{onclip:async()=>{}}))};
 vm.createContext(c);vm.runInContext(source,c);
@@ -88,6 +88,20 @@ const tick=()=>new Promise(r=>setImmediate(r));
  assert(calls.find(x=>x.kind==="dialog").options.prompt.includes("exact environment"));
  assert.equal(calls.find(x=>x.kind==="dialog").options.extraRefs[0].label,"Location reference");
  assert.equal(c.sbS.last.shoot_id,"saved");assert.deepEqual(errors,[]);
+ // Same workflow when the new test server is deployed: no new tool or paid
+ // call until the original Make my picture button is clicked.
+ worldAvailable=true;c.me={id:"worldmember"};c.sbDraw();
+ await tap("Explore Creative Ideas");input("Search creative ideas","morning swim");await tap("Use this idea");
+ select("Location","world");await tick();assert(all().find(e=>e.text.startsWith("Make my picture")).disabled);
+ select("Saved location","v");assert(!all().find(e=>e.text.startsWith("Make my picture")).disabled);
+ assert.equal(paid(),0);select("Outfit","closet");await tick();select("Saved outfit","look");
+ await tap("Make my picture · about 4 credits");
+ const roomCall=calls.find(x=>x.kind==="generation");
+ assert.equal(roomCall.world_picture.slot,"pool");assert.equal(roomCall.world_picture.version,"v");
+ assert.deepEqual(Object.keys(roomCall.world_picture).sort(),["slot","version"]);
+ assert(roomCall.world_picture_accept&&roomCall.confirm&&roomCall.scene.includes("Selected saved location: Pool")&&roomCall.outfit_image==="mock-outfit-image");
+ assert.equal(c.sbS.last.shoot_id,"created");assert.equal(paid(),1);
+ calls.splice(calls.findIndex(x=>x.kind==="generation"),1);
  c.me={id:"other"};c.scWho={id:"otherChar",name:"Another",sheet_path:"sheet",lock:""};c.sbDraw();
  await tap("Create My Own");input("ccOwnIdea","A horse on the beach. "+"A detailed custom request. ".repeat(40));await tap("Use my idea");
  assert(c.sbS.edit.SCENE.length>600);assert.equal(paid(),0);
