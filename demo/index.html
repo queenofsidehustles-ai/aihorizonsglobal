@@ -236,7 +236,8 @@ const C = "/hq/media/closet/";
 const D = "/hq/drops/img/";
 const q = new URLSearchParams(location.search);
 const ref = (q.get("ref")||"").replace(/[^a-z0-9_-]/gi,"").slice(0,40);
-const promo = (q.get("promo")||"").replace(/[^a-z0-9_-]/gi,"").slice(0,40);
+const RETIRED_PROMOS = ["ENDI30"]; // turned off in Stripe; old links fall back to the regular price
+const promo = ((p) => RETIRED_PROMOS.includes(p.toUpperCase()) ? "" : p)((q.get("promo")||"").replace(/[^a-z0-9_-]/gi,"").slice(0,40));
 
 // Buy buttons go to the sales page and keep the partner's ref (and promo) so the partner gets credit.
 const buyQ = new URLSearchParams(); if (ref) buyQ.set("ref", ref); if (promo) buyQ.set("promo", promo);

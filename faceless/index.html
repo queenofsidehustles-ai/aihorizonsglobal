@@ -581,11 +581,15 @@ const REF = partnerRef();
 // Discount links: ?ref=code&promo=CODE fills in the partner's discount code at checkout.
 // A new partner link replaces the last partner's discount too, so the buyer never sees one
 // partner's code on another partner's sale.
+const RETIRED_PROMOS = ["ENDI30", "DREAM27"]; // Endi asked for the regular $97 link only (Dec 29)
 const PROMO = (() => { try {
   const sp = new URLSearchParams(location.search), q = sp.get("promo");
   if (sp.get("ref")) sessionStorage.removeItem("dc_promo");
   if (q && /^[A-Za-z0-9_-]{2,40}$/.test(q)) { sessionStorage.setItem("dc_promo", q.toUpperCase()); }
-  return sessionStorage.getItem("dc_promo") || "";
+  const p = sessionStorage.getItem("dc_promo") || "";
+  // Codes turned off in Stripe: drop them so old links show the regular $97 price, not a dead code.
+  if (RETIRED_PROMOS.includes(p)) { sessionStorage.removeItem("dc_promo"); return ""; }
+  return p;
 } catch(e){ return ""; } })();
 // "Test drive it free" opens the free demo and carries the partner's ref and promo along.
 (() => { const d = new URLSearchParams(); if (REF) d.set("ref", REF); if (PROMO) d.set("promo", PROMO);
@@ -598,8 +602,8 @@ document.querySelectorAll(".buy").forEach(b => { if (IS_LIVE) { b.href = BUY_URL
 // Partner deal prices: when a known code arrives through a partner link, show the
 // discounted price on the page too, so buyers see it before checkout.
 // Add a line here for each new partner code (price must match the Stripe coupon).
-const PROMO_PRICES = { ENDI30: { price: 67, who: "Endi" }, DREAM27: { price: 67 }, DEMO10: { price: 87.30, note: "your demo code" } };
-const DEAL = PROMO_PRICES[PROMO];
+const PROMO_PRICES = { LIVE30: { price: 67 }, XMAS26: { price: 67, until: "2027-01-01T04:59:59Z" }, DEMO10: { price: 87.30, note: "your demo code" } };
+const DEAL = ((d) => d && (!d.until || Date.now() < Date.parse(d.until)) ? d : null)(PROMO_PRICES[PROMO]);
 if (DEAL) { try {
   const note = DEAL.note || (DEAL.who ? DEAL.who + "'s code" : "your code");
   const shown = DEAL.price.toFixed(DEAL.price % 1 ? 2 : 0);

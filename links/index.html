@@ -3,61 +3,72 @@
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta http-equiv="Content-Security-Policy" content="base-uri 'self'; object-src 'none'; upgrade-insecure-requests">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Dream Cast · Systems Over Stress</title>
-<meta name="description" content="Make your own AI mini series with Dream Cast. No camera, no cast. From Systems Over Stress.">
-<meta property="og:title" content="Dream Cast · Make your own AI mini series">
-<meta property="og:description" content="Tap your story, build your cast and film from a storyboard. No camera needed.">
-<meta property="og:image" content="https://aihorizonsglobal.com/images/creator-mimi.jpg">
+<title>Molew.ai · Free vision board and Dream Cast Studio</title>
+<meta name="description" content="Make your free 2027 vision board magazine, or create your own AI videos with Dream Cast Studio.">
+<meta property="og:title" content="Start here: your free 2027 vision board">
+<meta property="og:description" content="Put yourself on the cover of 2027. Then see what you can create with Dream Cast Studio.">
+<meta property="og:image" content="https://aihorizonsglobal.com/vision-board/share.jpg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Manrope:wght@400;600;700;800&family=JetBrains+Mono:wght@500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Sora:wght@400;600;700&display=swap">
 <style>
-:root{--void:#f6f4f1;--fg:#241a2b;--muted:#5f5563;--plum:#8f1a5f;--gold:#8a6410;color-scheme:light}
+:root{--ivory:#fbf7f3;--ink:#281b2e;--muted:#625465;--plum:#4e1b53;--rose:#8f1a5f;color-scheme:light}
 *{box-sizing:border-box}html,body{margin:0}
-body{min-height:100vh;background:var(--void);color:var(--fg);font-family:"Manrope",system-ui,sans-serif;
-background-image:radial-gradient(40rem 24rem at 50% -8%,rgba(122,15,85,.10),transparent 65%);
-padding:28px max(16px,env(safe-area-inset-left,0px)) 40px}
-main{max-width:460px;margin:0 auto;text-align:center}
-.logo{width:170px;margin-bottom:10px;height:auto}
-.tag{color:var(--fg);font-size:17px;font-weight:700;margin:0 0 8px;line-height:1.35}
-.pill{display:inline-flex;align-items:center;gap:8px;font-family:"JetBrains Mono",monospace;font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--plum)}
-.dot{width:8px;height:8px;border-radius:50%;background:var(--plum)}
-.links{display:flex;flex-direction:column;gap:14px;margin-top:24px}
-a.btn{position:relative;display:block;text-decoration:none;color:var(--fg);border:1px solid #e6e0e4;border-radius:18px;padding:16px 18px;background:linear-gradient(180deg,#fff,#fbf9fa);box-shadow:0 8px 20px rgba(36,26,43,.08);transition:transform .15s,box-shadow .15s}
-a.btn:hover,a.btn:focus-visible{transform:translateY(-2px);box-shadow:0 12px 26px rgba(36,26,43,.14);outline:none}
-a.btn b{display:block;font-size:17px}
-a.btn span{display:block;color:var(--muted);font-size:13.5px;margin-top:3px}
-a.btn.hero{background:linear-gradient(135deg,#2a1438,#7a0f55);color:#fff;border-color:transparent;box-shadow:0 5px 0 #2f0d33,0 16px 30px rgba(74,22,80,.30);padding:20px 18px}
-a.btn.hero b{font-size:19px}
-a.btn.hero span{color:#eadbe4}
-a.btn.hero .free{position:absolute;top:-10px;right:14px;background:#f2d9a6;color:#4a1650;font-family:"JetBrains Mono",monospace;font-size:10px;font-weight:700;letter-spacing:.14em;padding:4px 9px;border-radius:999px}
-.sep{font-family:"JetBrains Mono",monospace;font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:#8b8090;margin:10px 0 -2px}
-footer{margin-top:28px;font-family:"JetBrains Mono",monospace;font-size:11px;color:#8b8090;line-height:1.7}
-@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+body{min-height:100vh;background:var(--ivory);color:var(--ink);font-family:"Sora",system-ui,sans-serif;line-height:1.5;padding:26px 16px calc(32px + env(safe-area-inset-bottom,0px))}
+main{max-width:460px;margin:0 auto}
+header{text-align:center;margin-bottom:22px}
+header img{width:76px;height:76px;object-fit:contain;border-radius:18px}
+h1{font-family:"Playfair Display",Georgia,serif;font-size:30px;line-height:1.15;margin:8px 0 6px;text-wrap:balance}
+header p{margin:0 auto;color:var(--muted);font-size:16px;max-width:34ch}
+.card{display:block;color:inherit;text-decoration:none;background:#fff;border:1px solid #e4d6df;border-radius:20px;overflow:hidden;margin-top:18px;box-shadow:0 10px 26px rgba(54,27,64,.10)}
+.card img{display:block;width:100%;height:auto}
+.body{padding:18px 18px 20px}
+.kick{font-size:14px;font-weight:700;color:var(--rose);margin:0 0 4px}
+h2{font-family:"Playfair Display",Georgia,serif;font-size:24px;line-height:1.2;margin:0 0 6px;text-wrap:balance}
+.body p.t{margin:0 0 16px;color:var(--muted);font-size:16px}
+.go{display:block;text-align:center;font-weight:700;font-size:17px;color:#fff;background:var(--plum);border-radius:14px;padding:15px 16px}
+.card.two .go{background:var(--rose)}
+.card:hover .go{filter:brightness(1.12)}
+a:focus-visible{outline:3px solid #b8863b;outline-offset:3px}
+.small{text-align:center;margin:22px 0 0;font-size:16px}
+.small a{color:var(--plum);display:inline-block;padding:10px 12px}
+footer{text-align:center;color:var(--muted);font-size:13px;margin-top:14px}
 </style></head>
 <body><main>
-  <img class="logo" src="/images/dream-cast-studio-logo.png" alt="Dream Cast Studio">
-  <p class="tag">Make your own AI mini series.<br>No camera. No cast. No tech skills.</p>
-  <span class="pill"><span class="dot"></span>Dream Cast</span>
+  <header>
+    <img src="/images/dream-cast-icon.png" alt="" width="76" height="76">
+    <h1>Create something you love this year</h1>
+    <p>New to AI? You're in the right place. Pick one and start.</p>
+  </header>
 
-  <nav class="links" aria-label="Links">
-    <a class="btn hero" href="/demo/"><em class="free" style="font-style:normal">FREE · NO CARD</em><b>Test drive Dream Cast free</b><span>Tap through the studio with a sample character. Takes 2 minutes.</span></a>
-    <a class="btn" href="/faceless/"><b>Get Dream Cast Studio · $97</b><span>Make your character, her pictures, videos and mini series.</span></a>
-    <a class="btn" href="https://www.tiktok.com/@molew.ai" target="_blank" rel="noopener noreferrer"><b>Watch my AI series on TikTok</b><span>@molew.ai</span></a>
-    <a class="btn" href="/partners/"><b>Become a partner</b><span>Share Dream Cast and earn on every sale.</span></a>
-    <a class="btn" href="/hq/"><b>Member login</b><span>Already a member? Open your studio.</span></a>
-    <p class="sep">Own a small business?</p>
-    <a class="btn" href="/team/"><b>Build Your AI Team</b><span>Five AI employees for your business.</span></a>
-    <a class="btn" href="/audit/"><b>Free AI Stress Audit</b><span>2 minutes. Find out which AI employee to hire first.</span></a>
-  </nav>
+  <a class="card" href="/vision-board/">
+    <img src="/links/vision-board.jpg" alt="Sample 2027 vision board magazine with a cover, goals and picture pages" width="920" height="483">
+    <div class="body">
+      <p class="kick">Free</p>
+      <h2>Your 2027 vision board, with you on the cover</h2>
+      <p class="t">Answer a few questions and make your own magazine to save and share.</p>
+      <span class="go">Make my free vision board</span>
+    </div>
+  </a>
 
-  <footer>Systems Over Stress · AI Horizons Global<br>AI content is labeled as AI.</footer>
+  <a class="card two" data-keep href="/faceless/">
+    <img src="/links/dream-cast.jpg" alt="Simone, an AI character made in Dream Cast Studio, on a ballroom staircase" width="720" height="465">
+    <div class="body">
+      <p class="kick">$97 one time, no monthly fee</p>
+      <h2>Dream Cast Studio</h2>
+      <p class="t">Make AI characters, videos and stories. You don't have to be on camera or know what to type.</p>
+      <span class="go">See Dream Cast Studio</span>
+    </div>
+  </a>
+
+  <p class="small"><a data-keep href="/demo/">Try Dream Cast free</a><a href="/hq/">Member login</a></p>
+  <footer>@molew.ai · AI content is labeled as AI.</footer>
 </main>
 <script>
 // A partner's ?ref= (and ?promo=) rides along to the demo and the sales page so they still get credit.
 (function(){ try { var q=new URLSearchParams(location.search), d=new URLSearchParams();
   ["ref","promo"].forEach(function(k){ var v=(q.get(k)||"").replace(/[^a-z0-9_-]/gi,"").slice(0,40); if(v) d.set(k,v); });
   if(!d.toString()) return;
-  document.querySelectorAll('a[href="/demo/"],a[href="/faceless/"]').forEach(function(a){ a.href=a.getAttribute("href")+"?"+d; });
+  document.querySelectorAll("a[data-keep]").forEach(function(a){ a.href=a.getAttribute("href")+"?"+d; });
 } catch(e){} })();
 </script>
 </body></html>
