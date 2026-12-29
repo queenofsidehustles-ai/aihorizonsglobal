@@ -5416,8 +5416,28 @@ function sbNext(k){ const i=SB_STEPS.findIndex(x=>x[0]===k); const nx=SB_STEPS.s
 // Phase 3 starter: free local concepts, then the established scene builder. No paid action starts here.
 let ccFlow=null;
 const ccDraftKey=uid=>"dc_cc_free_v1:"+encodeURIComponent(uid);
-function ccRemember(d){if(!d?.uid||me?.id!==d.uid)return;try{const data=ccV2On()&&d.v2?{v2:true,stage: "own",ownText:String(d.choice?.vision||d.ownText||"").slice(0,3000),savedTitle:String(d.choice?.title||"").slice(0,80),savedMotion:String(d.choice?.motion||"").slice(0,600),savedOutfit:String(d.suggestedOutfit||d.savedOutfit||"").slice(0,160)}:CREATE_CONTENT.freeDraft(d);if(data)localStorage.setItem(ccDraftKey(d.uid),JSON.stringify(data));else localStorage.removeItem(ccDraftKey(d.uid));}catch{}}
-function ccRestore(uid){if(!uid)return null;try{const raw=JSON.parse(localStorage.getItem(ccDraftKey(uid))||"null");if(ccV2On()&&raw?.v2===true)return {v2:true,stage:"own",ownText:String(raw.ownText||"").slice(0,3000),savedTitle:String(raw.savedTitle||"").slice(0,80),savedMotion:String(raw.savedMotion||"").slice(0,600),savedOutfit:String(raw.savedOutfit||"").slice(0,160)};return CREATE_CONTENT.freeDraft(raw);}catch{return null;}}
+function ccRemember(d){
+  if(!d?.uid||me?.id!==d.uid)return;
+  try{
+    let data;
+    if(ccV2On()&&d.v2){
+      // A saved idea is a draft, not a navigation instruction. On the editable
+      // screen the textarea is authoritative, not an earlier selected card.
+      const chosen=d.choice&&!["own","choose","vault"].includes(d.stage);
+      const ownText=String((chosen?d.choice.vision:d.ownText)||"").slice(0,3000);
+      if(ownText.trim())data={v2:true,stage:"choose",ownText,savedTitle:String((chosen?d.choice.title:d.savedTitle)||"").slice(0,80),savedMotion:String((chosen?d.choice.motion:d.savedMotion)||"").slice(0,600),savedOutfit:String((chosen?d.suggestedOutfit:d.savedOutfit)||"").slice(0,160)};
+    }else data=CREATE_CONTENT.freeDraft(d);
+    if(data)localStorage.setItem(ccDraftKey(d.uid),JSON.stringify(data));else localStorage.removeItem(ccDraftKey(d.uid));
+  }catch{}
+}
+function ccRestore(uid){
+  if(!uid)return null;
+  try{
+    const raw=JSON.parse(localStorage.getItem(ccDraftKey(uid))||"null");
+    if(ccV2On()&&raw?.v2===true)return {v2:true,stage:"choose",ownText:String(raw.ownText||"").slice(0,3000),savedTitle:String(raw.savedTitle||"").slice(0,80),savedMotion:String(raw.savedMotion||"").slice(0,600),savedOutfit:String(raw.savedOutfit||"").slice(0,160)};
+    return CREATE_CONTENT.freeDraft(raw);
+  }catch{return null;}
+}
 function ccState(){const uid=me?.id||"";
   if(ccFlow&&ccFlow.uid!==uid&&(sbS.last?.uid===ccFlow.uid||(ccFlow.choice&&sbS.ccTitle===ccFlow.choice.title&&sbS.edit.SCENE===ccFlow.choice.vision))){
     sbS.edit={};sbS.last=null;sbS.ccTitle=null;sbS.ideaPick="";
@@ -5444,11 +5464,26 @@ async function ccFindIdeas(){
 }
 // New creative front door is deliberately test-site only until owner approval.
 const ccV2On=()=>!IS_LIVE&&typeof DC_CREATIVE!=="undefined";
-// Keep the return visible even in a template detail. Do not reset either draft,
-// change the shared character selection, or start any generation.
+// Always return to the actual three-choice entrance, not the previous child
+// screen. Preserve the draft and any saved media. Never interrupt a paid job
+// or clear a legacy/product scene which is not owned by the new creative flow.
+function ccV2ToChoices(){
+  if(!ccV2On()||firstOn()||(scWho&&isToon(scWho.lock))||sbS.prod)return false;
+  const d=ccState();if(d.busy||sbS.last?.filming||(!d.v2&&d.stage!=="choose"))return false;
+  const owned=!!(d.v2&&d.choice&&sbS.ccTitle===d.choice.title&&sbS.edit.SCENE===d.choice.vision);
+  if(!owned&&(sbS.place||sbS.wear||sbS.edit.SCENE||sbS.last))return false;
+  if(d.choice&&!["own","choose","vault"].includes(d.stage)){
+    d.ownText=d.choice.vision;d.savedTitle=d.choice.title;d.savedMotion=d.choice.motion;d.savedOutfit=d.suggestedOutfit||"";
+  }
+  if(owned){
+    // Only detach the displayed result. Saved pictures and videos stay in My creations.
+    Object.assign(sbS,{place:null,cap:null,moment:"",mood:null,vibe:null,outfit:null,outfitText:"",story:"",edit:{},open:null,last:null,wear:undefined,sameOutfit:false,gPick:false,q:"",ideaPick:"",ccTitle:null});
+  }
+  d.stage="choose";d.v2=true;d.choice=null;d.suggestedOutfit="";d.request=null;ccRemember(d);return true;
+}
 function ccV2ReturnToContent(){
   if(!ccV2On())return;
-  sbS.mode="scene";picsOwn=false;
+  ccV2ToChoices();sbS.mode="scene";picsOwn=false;
   if(location.hash==="#scenes"){picsDraw();sbDraw();window.scrollTo(0,0);}
   else location.hash="#scenes";
 }
@@ -5485,14 +5520,14 @@ function ccV2Use(d,idea){
 }
 function ccV2Start(card,d){
   const button=(t,fn,second)=>ccV2Button(t,fn,second);
-  const back=()=>button("← Back",()=>{d.stage="choose";d.v2=false;d.choice=null;d.ownText="";d.suggestedOutfit="";d.savedOutfit="";ccRemember(d);sbDraw();},true);
+  const back=()=>{const b=button("← Back to Create Content",ccV2ReturnToContent,true);b.style.cssText="min-height:44px;justify-self:start;align-self:flex-start";return b;};
   if(d.stage==="choose"){
     card.append(el("p","cc-copy","What would you like to create?"));
     const list=el("div","cc-paths");
     const add=(t,description,fn)=>{const b=el("button","cc-path");b.type="button";b.append(el("b",null,t),el("span",null,description));b.onclick=fn;list.append(b);};
     add("Use a Template","Ready-made videos, with guidance.",()=>{location.hash="#ready";});
     add("Explore Creative Ideas","Choose a scene and make it your own.",()=>{d.stage="vault";d.v2=true;sbDraw();});
-    add("Create My Own","Write an idea, paste a prompt or bring a picture.",()=>{d.stage="own";d.v2=true;sbDraw();});
+    add("Create My Own",d.ownText?.trim()?"Continue your saved idea, or write a new one.":"Write an idea, paste a prompt or bring a picture.",()=>{d.stage="own";d.v2=true;sbDraw();});
     card.append(list);
     const more=el("details");more.id="ccMoreOptions";
     const options=el("div","cc-actions");options.append(button("Outfit swap",()=>ccV2OpenTool(d,"outfit"),true),button("Podcast reel",()=>ccV2OpenTool(d,"podcast"),true),button("Help me develop an idea",()=>{d.v2=false;d.stage="develop";sbDraw();},true),button("Customize my scene",()=>{ccReset();ccMode("custom");},true));
@@ -5500,17 +5535,17 @@ function ccV2Start(card,d){
     return true;
   }
   if(d.stage==="own"){
-    card.append(el("h2",null,"Create My Own"));
+    card.append(back(),el("h2",null,"Create My Own"));
     const lab=el("label",null,"Your idea or prompt");lab.htmlFor="ccOwnIdea";
     const t=el("textarea");t.id=lab.htmlFor;t.rows=5;t.maxLength=3000;t.value=d.ownText||"";t.placeholder="Describe what you want to see, or paste your prompt.";t.oninput=()=>{d.ownText=t.value;d.savedTitle="";d.savedMotion="";d.savedOutfit="";d.suggestedOutfit="";use.disabled=!t.value.trim();ccRemember(d);};
     const use=button("Use my idea",()=>ccV2Use(d,{title:d.savedTitle||"My creative idea",vision:t.value,motion:d.savedMotion,outfit:d.savedOutfit}));use.disabled=!t.value.trim();
-    card.append(lab,t,use,button("Help me improve my idea",()=>{d.v2=false;d.seed=t.value.slice(0,350);d.stage="develop";sbDraw();},true),button(d.pendingImport?"Retry picture save":"Bring my own picture",()=>ccV2Import(d,true),true),back());
+    card.append(lab,t,use,button("Help me improve my idea",()=>{d.v2=false;d.seed=t.value.slice(0,350);d.stage="develop";sbDraw();},true),button(d.pendingImport?"Retry picture save":"Bring my own picture",()=>ccV2Import(d,true),true));
     return true;
   }
   if(d.stage!=="vault")return false;
-  card.append(el("h2",null,"Explore Creative Ideas"));
+  card.append(back(),el("h2",null,"Explore Creative Ideas"));
   const q=el("input");q.type="search";q.placeholder="Search ideas (pool, travel, fashion…)";q.setAttribute("aria-label","Search creative ideas");q.value=d.vaultQuery||"";
-  const cats=el("div","chips"),list=el("div","grid"),more=el("div","row");card.append(q,cats,list,more,back());
+  const cats=el("div","chips"),list=el("div","grid"),more=el("div","row");card.append(q,cats,list,more);
   const draw=()=>{
     if(!card.isConnected&&d.vaultDrawn)return;d.vaultDrawn=true;
     const cards=DC_CREATIVE.catalog(window.DCWorldActivities||[],typeof SC!=="undefined"?SC?.scenes||[]:[]);
@@ -6157,8 +6192,9 @@ function ccProduction(box){
   const btn=(text,fn,secondary=false)=>{const b=el("button","btn"+(secondary?" ghost":""),text);b.type="button";b.onclick=fn;b.disabled=!!d.busy;return b;};
   const isVideo=d.format==="video";
   if(IS_LIVE)d.directorOpen=false; // the Director is test only: the live server refuses it, so its door stays closed there
-  card.append(el("h1",null,d.choice.title),el("p","cc-copy",isVideo&&d.directorOpen?"Review your idea and plan the shots before filming.":isVideo?"Your short video starts with a picture. Make the picture first, then review it before approving the clip.":"Your creative direction is ready. Pick who's starring above, then make your picture."));
   const v2=ccV2On()&&d.v2;
+  if(v2){const back=btn("← Back to Create Content",ccV2ReturnToContent,true);back.disabled=!!d.busy||!!sbS.last?.filming;back.style.cssText="min-height:44px;align-self:flex-start";card.append(back);}
+  card.append(el("h1",null,d.choice.title),el("p","cc-copy",isVideo&&d.directorOpen?"Review your idea and plan the shots before filming.":isVideo?"Your short video starts with a picture. Make the picture first, then review it before approving the clip.":"Your creative direction is ready. Pick who's starring above, then make your picture."));
   if(v2&&!sbS.last)ccV2Extras(card,d);else card.append(el("p","cc-vision",d.choice.vision));
   if(isVideo&&!sbS.last&&d.directorOpen){
     ccDirectorDraw(card,d);box.append(card);document.body.classList.remove("sb-on");return true;
@@ -10186,6 +10222,7 @@ function dcBarOn(){
     if(e.defaultPrevented||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey) return;
     if(e.target.closest("[data-create-podcast]")) podOpen(scWho?.id);
     if(e.target.closest('#nav a[href="#scenes"],[data-tabs] a[href="#scenes"],#homeDc a[href="#scenes"],#studioSheet a[href="#scenes"]')){
+      if(ccV2On())ccV2ToChoices();
       sbS.mode="scene"; picsOwn=false;
       if(location.hash==="#scenes"){ picsDraw(); sbDraw(); window.scrollTo(0,0); }
       else window.addEventListener("hashchange",()=>{ if(curPane==="scenes"&&sbS.mode==="scene") sbDraw(); },{once:true});

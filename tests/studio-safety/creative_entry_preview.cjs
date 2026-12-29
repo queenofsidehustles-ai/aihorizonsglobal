@@ -23,6 +23,7 @@ const gptPic=async o=>{calls.push({kind:"importDialog",options:o});return {shoot
 const gptImport=async()=>{throw Error("Should not import an existing saved picture twice");};
 const mkRun=async b=>{calls.push({kind:"generation",...b});return {url:"https://test.invalid/mock.jpg",shoot_id:"created"};};
 const sbShowResult=(out,L)=>{out.append(el("h3",null,"Your picture"),ccFilmBox({id:L.shoot_id},L,{onclip:async()=>{}}));};
+function picsDraw(){}
 function sbDraw(){const host=$("sbBox");host.replaceChildren();if(!ccDraw(host))ccProduction(host);}
 `;
 (async()=>{const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||"/usr/bin/chromium",headless:true,args:["--no-sandbox"]});
@@ -31,9 +32,14 @@ try{
  await page.route("**/*",route=>route.abort());await page.setContent('<main id="sbBox"></main>');
  await page.addScriptTag({content:"window.fixtureLocations="+JSON.stringify(JSON.parse(fs.readFileSync(path.join(root,"supabase-functions/builder/builder.json"),"utf8")))});
  for(const p of ["hq/create-content.js","hq/creative-ideas.js","hq/world/tapgo-catalog.js"])await page.addScriptTag({content:fs.readFileSync(path.join(root,p),"utf8")});
- await page.addScriptTag({content:setup+"\n"+source+"\nsbDraw();"});
+ await page.addScriptTag({content:setup+"\n"+source+"\nlocation.hash='#scenes';sbDraw();"});
  const click=async t=>page.getByRole("button",{name:t,exact:true}).click(),count=async()=>page.evaluate(()=>calls.filter(x=>x.kind==="generation").length);
  for(const t of ["Use a Template","Explore Creative Ideas","Create My Own"])assert.equal(await page.getByRole("button",{name:new RegExp(t)}).count(),1);
+ await page.getByRole("button",{name:/Create My Own/}).click();await page.getByLabel("Your idea or prompt").fill("My saved test idea");
+ await click("← Back to Create Content");assert.equal(await page.getByRole("button",{name:/Use a Template/}).count(),1);
+ await page.evaluate(()=>{ccFlow=null;sbDraw();});assert.equal(await page.getByRole("button",{name:/Use a Template/}).count(),1);
+ await page.getByRole("button",{name:/Create My Own/}).click();assert.equal(await page.getByLabel("Your idea or prompt").inputValue(),"My saved test idea");
+ await click("← Back to Create Content");
  await page.getByRole("button",{name:/Explore Creative Ideas/}).click();
  await page.getByRole("searchbox",{name:"Search creative ideas"}).fill("morning swim");
  await click("Use this idea");assert.equal(await count(),0);assert((await page.getByLabel("Your idea or prompt").inputValue()).includes("swimming pool"));
