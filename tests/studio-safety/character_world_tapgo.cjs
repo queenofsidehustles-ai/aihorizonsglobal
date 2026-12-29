@@ -36,6 +36,7 @@ try{
  await db.query("insert into public.characters values($1,$2),($3,$4),($5,$2)",[C,U,D,V,E]);
  await db.query(sql("character_worlds.sql"));
  await db.query(sql("character_world_tapgo.sql")); await db.query(sql("character_world_tapgo.sql"));
+ await db.query(sql("character_world_picture.sql")); await db.query(sql("character_world_picture.sql"));
  await db.query("insert into public.dc_world_preview_members values($1),($2)",[U,V]);
  const as=async(uid,role="authenticated")=>{await db.query("reset role");await db.query("select set_config('request.jwt.claim.sub',$1,false)",[uid]);await db.query("set role "+role);};
  const admin=()=>db.query("reset role");
@@ -61,6 +62,20 @@ try{
  await db.query("update storage.objects set metadata=$2 where name=$1",[newer,{size:1000,mimetype:"image/jpeg"}]);
  await as(U);await save(C,1,["living_room"]);await admin();await deny(()=>resolve(U,C,"kitchen",I(2)),"inactive room refused");
  await as(U);await save(C,2,["kitchen","living_room"]);await admin();
+ // Scene pictures may store the same verified room, without a Tap & Go
+ // film reservation. Browser writes, stale versions and forged paths cannot.
+ const picture=(id,kind="saved",ref=I(2),picture=newer)=>db.query("insert into public.make_jobs(id,user_id,character_id,mode,world_scene_kind,world_location_slot,world_location_version,world_location_path) values($1,$2,$3,'scene',$4,$5,$6,$7)",[id,U,C,kind,kind==="saved"?"kitchen":null,kind==="saved"?ref:null,kind==="saved"?picture:null]);
+ await as(U);await deny(()=>picture(I(30)),"browser cannot forge scene snapshot");
+ await deny(()=>w("picture_schema"),"capability marker is service-only");
+ await admin();await as(U,"service_role");
+ ok(await w("picture_schema"),"scene capability available only after migration");
+ await deny(()=>picture(I(30),"one_time"),"scene cannot claim a one-time room snapshot");
+ await deny(()=>picture(I(30),"saved",I(1),p),"scene cannot use a stale room");
+ await deny(()=>picture(I(30),"saved",I(2),"forged-path"),"scene cannot use a forged path");
+ await picture(I(30));ok(true,"scene snapshot uses the exact approved room without a film claim");
+ await deny(()=>db.query("update public.make_jobs set world_location_path=$2 where id=$1",[I(30),"other"]), "scene snapshot immutable");
+ await db.query("update public.make_jobs set status='done' where id=$1",[I(30)]);
+ await admin();
  const claim=(conn,id,previous=null,retry=false)=>rpc(conn,"dc_world_ready_claim",U,C,moment,id,previous,retry);
  const insert=(id,kind="saved",ref=I(2),picture=newer)=>db.query("insert into public.make_jobs(id,user_id,character_id,mode,changes,world_scene_kind,world_location_slot,world_location_version,world_location_path) values($1,$2,$3,'ready',$4,$5,$6,$7,$8)",[id,U,C,moment,kind,kind==="saved"?"kitchen":null,kind==="saved"?ref:null,kind==="saved"?picture:null]);
  second=new Client({connectionString:url});await second.connect();
