@@ -32,6 +32,7 @@ import { film } from "./film.ts";
 import { sameClothes, sameMoment, productClip, tryAgain, wornProduct } from "./product.ts";
 import { AGENT_PRICE_DEFAULT, check as agentCheck, plan as agentPlan, productCheck, productClipCheck, type Plan as AgentPlan, shotCheck } from "./agent.ts";
 import { isWorldMoment, selectWorldActivity, resolveWorldActivity, appendWorldReference, activityPlace, selectWorldPicture, worldPictureMatches, attachWorldPicture } from "./world-ready.mjs";
+import { roomCompatible, roomLabel, lookRoom, sameRoom } from "../../hq/ready/template-locations.mjs";
 import { cleanShots, FACE_ASK, faceBox, outfitPrompt, READY_CAT, READY_EXTEND_KIE, READY_MODEL, READY_VEO, readyClipPrompt, readyExtendPrompt, readyPrompt, shootPrompt } from "./ready.ts";
 import { dayStart, LIMITS, mayGo, pocket, PRICE } from "./pocket.ts";
 import { finishWords, readFinish, wantsOriginal } from "../_shared/styling.ts";
@@ -318,6 +319,11 @@ Deno.serve(async (req) => {
     return !error&&data===true;
   };
   if(a.action==="world_picture_status")return out({ok:true,world_picture:await worldPictureEnabled()});
+  const templateLocationEnabled=async()=>{
+    if(!READY_PRODUCT_TEST||!await worldPictureEnabled())return false;
+    const {data,error}=await db.rpc("dc_world_template_location_schema");
+    return !error&&data===true;
+  };
 
   // Product Video account state is independent of device-local storage and needs no generation key.
   if(a.action==="pv_account"){
@@ -450,7 +456,7 @@ Deno.serve(async (req) => {
   if (a.action === "ready_product_picture_status") {
     if (cronKey) return out({error:"Sign in first."},403);
     const est=picKie("gpt");
-    return out({ok:true,open:READY_PRODUCT_TEST,version:1,credits:CS&&credOn?creditPrice(CS,"picture",est):null,reserve:CS&&credOn?holdFor(CS,"picture",est):null});
+    return out({ok:true,open:READY_PRODUCT_TEST,version:1,world_location:await templateLocationEnabled(),credits:CS&&credOn?creditPrice(CS,"picture",est):null,reserve:CS&&credOn?holdFor(CS,"picture",est):null});
   }
 
   // The Director is test only, except its lip combo recipe: that is the Lip Combo template in Tap & Go. On the live site it has its
@@ -1016,6 +1022,20 @@ ${JSON.stringify(PICKS)}`}`;
       if(!url)return out({error:"Couldn't open your product photo. Nothing was started."},400);
       featured={title:clip(product.title,160)||"Selected product",url,template:q.template};
     }
+    let templateSelection: ReturnType<typeof selectWorldPicture>|null=null;
+    let templateId="", templateAction="";
+    if(a.ready_location!==undefined){
+      const q=a.ready_location as Record<string,unknown>|null;
+      if(!q||q.accept!==true||!once||!["outfit","ready"].includes(mode)||a.auto===true||a.run_id||a.by==="dramatina"||a.product_job||a.outfit_product_id||a.world_scene!==undefined||a.world_picture!==undefined||isWorldMoment(a.moment)||!await templateLocationEnabled())
+        return out({error:"Saved locations aren't ready for this template. Nothing was started."},403);
+      if(typeof q.template!=="string"||!roomCompatible(q.template,q.slot)||mode==="ready"&&q.template!==a.moment||featured&&q.template!==featured.template)
+        return out({error:"Choose a location that fits this template. Nothing was started."},400);
+      try{templateSelection=selectWorldPicture({slot:q.slot,version:q.version});}
+      catch{return out({error:"Choose an approved saved location. Nothing was started."},400);}
+      templateId=q.template;templateAction=clip(q.action,260);
+      if(mode==="outfit"&&payCredits&&(!CS||q.credits!==creditPrice(CS,"picture",picKie("gpt"))||q.reserve!==holdFor(CS,"picture",picKie("gpt"))))
+        return out({error:"The picture price changed. Review it again. Nothing was started."},409);
+    }
     let worldSelection: ReturnType<typeof selectWorldActivity>|null=null;
     let pictureSelection: ReturnType<typeof selectWorldPicture>|null=null;
     if(a.world_picture!==undefined){
@@ -1038,7 +1058,7 @@ ${JSON.stringify(PICKS)}`}`;
         const {data:reserved,error:re}=await db.rpc("director_reserved_id",{p_id:once});
         if(re||reserved!==false)return out({error:"This request ID cannot start an ordinary Studio job. Start a new request."},409);
       }
-      const { data: had, error: he } = await db.from("make_jobs").select((worldSelection||pictureSelection)?"id,mode,character_id,changes,world_scene_kind,world_location_slot,world_location_version":"id").eq("id", once).eq("user_id", uid).maybeSingle();
+      const { data: had, error: he } = await db.from("make_jobs").select((worldSelection||pictureSelection||templateSelection)?"id,mode,character_id,changes,world_scene_kind,world_location_slot,world_location_version":"id").eq("id", once).eq("user_id", uid).maybeSingle();
       if (he) return out({ error: "We couldn't reach your Studio's records, so we didn't start anything. Tap again." });
       if(had&&worldSelection){
         const old=had as Record<string,unknown>;
@@ -1048,6 +1068,11 @@ ${JSON.stringify(PICKS)}`}`;
       }
       if(had&&pictureSelection&&!worldPictureMatches(had,a.character_id,pictureSelection))
         return out({error:"That request belongs to a different picture or location. Check My creations."},409);
+      if(had&&templateSelection){
+        const old=had as Record<string,unknown>;
+        if(old.mode!==mode||old.character_id!==a.character_id||!sameRoom(lookRoom(old),templateSelection)||mode==="ready"&&old.changes!==a.moment)
+          return out({error:"That request belongs to a different picture or location. Check the earlier request."},409);
+      }
       if (had) return out({ ok: true, job_id: had.id, resumed: true });
     }
     if(a.product_job===true && mode==="move" && a.talk && typeof a.talk==="object"){
@@ -1104,6 +1129,17 @@ ${JSON.stringify(PICKS)}`}`;
     if (!c) return out({ error: "I couldn't find that character. Refresh and try again." }, 404);
     job.character_id = noChar ? null : c.id;
     const kid = !noChar && await kidChar(uid, c);
+    let templateWorld: Awaited<ReturnType<typeof resolveWorldActivity>>|null=null;
+    if(templateSelection){
+      if(kid||noChar)return out({error:"Choose a grown-up character for a saved location."},400);
+      try{
+        templateWorld=await resolveWorldActivity(templateSelection,async(slot:string,version:string)=>{
+          const {data,error}=await db.rpc("dc_world_ready_resolve",{p_user:uid,p_character:c.id,p_slot:slot,p_version:version});
+          if(error)throw Error("Location unavailable");return data;
+        },(path:string)=>signed("character-worlds",path,3600));
+        Object.assign(job,templateWorld.snapshot);
+      }catch{return out({error:"Your saved location changed or couldn't be opened. Choose it again. Nothing was started."},409);}
+    }
     let pictureWorld: Awaited<ReturnType<typeof resolveWorldActivity>>|null=null;
     if(pictureSelection){
       if(kid||noChar)return out({error:"Choose a grown-up character for a saved-location picture."},400);
@@ -1203,8 +1239,8 @@ ${JSON.stringify(PICKS)}`}`;
         images.push(ou); own = true;
       } else if (!outfit) return out({ error: "Pick an outfit first." }, 400);
       const touches = finishWords(look.fin, c.name, pron(c).his, isMan(c.lock), true) + orig;
-      const shoot2 = own || a.quality === "gpt" || !!featured; // a photo outfit, or a brand-new design from the stylist
-      prompt = shoot2 ? shootPrompt(c.name, c.lock, pron(c).his, outfit, color, faces.length, !!body, clip(a.place, 160), touches, own) : outfitPrompt(c.name, c.lock, pron(c).his, outfit, color, own, faces.length, !!body, touches);
+      const shoot2 = own || a.quality === "gpt" || !!featured || !!templateWorld; // a photo outfit, or a brand-new design from the stylist
+      prompt = shoot2 ? shootPrompt(c.name, c.lock, pron(c).his, outfit, color, faces.length, !!body, templateWorld?"the exact approved "+roomLabel(templateWorld.slot):clip(a.place, 160), touches, own) : outfitPrompt(c.name, c.lock, pron(c).his, outfit, color, own, faces.length, !!body, touches);
       if (featured) {
         // shootPrompt historically says LAST picture = outfit. Give it a numbered role BEFORE adding the separate product.
         const outfitNumber=images.length;
@@ -1235,12 +1271,21 @@ ${JSON.stringify(PICKS)}`}`;
 
 FEATURED PRODUCT (HIGHEST PRIORITY FOR THE ITEM): Picture ${images.length} is the exact product photo, titled "${featured.title}". Use it ONLY as the product reference. Match the actual color, shape, size, material, label, logo, hardware and design. Replace any competing item of the same type from the outfit, styling or scene: if the product is a handbag, remove the original handbag; if shoes, replace the shoes; if a garment, replace only that garment. Do not keep a second conflicting item or invent a substitute. Preserve the character identity and all other clothing. Keep original product markings only, no added text. ${directions[featured.template]||"Show the exact product clearly in a natural way suited to the selected scene."} This product instruction overrides the earlier 'nothing held', pose, framing, logo and accessory instructions as needed. Frame both the recognizable product and the same character's face clearly.`;
       }
+      if(templateWorld){
+        // The outfit reference is already numbered if a product was attached.
+        // The exact EMPTY location gets its own final reference, never a product/face role.
+        if(own&&!featured)prompt=prompt.replaceAll("LAST attached picture","attached picture "+images.length).replaceAll("LAST picture","picture "+images.length);
+        const room=attachWorldPicture(images,prompt,templateWorld,false);
+        images=room.images;prompt=room.prompt+"\n\nKeep the character physically inside this exact saved "+roomLabel(templateWorld.slot)+". Natural contact shadows and room lighting. No other setting, no moving furniture or architecture. Adapt the template "+templateId.replaceAll("-"," ")+" to this room."+(!featured&&templateAction?" Starting activity: "+templateAction:"")+" Keep a recognizable face and, if selected, the real product clearly visible.";
+      }
       if (shoot2) model = GPT_MODEL; // the cheaper engine traced the body of whoever wears the clothes in the outfit photo (Efua, Dec 15)
       job.scene = outfit || "Own outfit"; job.changes = color || null; // a Closet look sends its picture and its words
     } else if (mode === "ready") {
       const ids = Array.isArray(a.looks) ? a.looks.map(String).slice(0, 3) : [];
       let shots=cleanShots(a.shots),place=clip(a.place,400);
-      let worldRef: Awaited<ReturnType<typeof resolveWorldActivity>>|null=null;
+      let worldRef: Awaited<ReturnType<typeof resolveWorldActivity>>|null=templateWorld;
+      if(templateWorld)place="The exact approved saved "+roomLabel(templateWorld.slot)+". All shots stay in this same location. Adapt the activity to the room and keep the recognizable architecture and furniture.";
+
       if(worldSelection){
         if(ids.length!==1||worldSelection.product!==!!a.product_id)return out({error:"Review the outfit and product for this activity."},400);
         try{
@@ -1252,12 +1297,17 @@ FEATURED PRODUCT (HIGHEST PRIORITY FOR THE ITEM): Picture ${images.length} is th
         Object.assign(job,worldRef.snapshot);place=activityPlace(worldRef);shots=worldRef.shots;
       }
       if (!ids.length || ids.some((i) => !UUID.test(i)) || shots.length !== 5 || !place) return out({ error: "Pick a video and see the look first." }, 400);
-      const { data: lk } = await db.from("make_jobs").select("id,result_path").in("id", ids).eq("user_id", uid).eq("character_id", c.id).eq("mode", "outfit").eq("status", "done");
+      const { data: lk,error:le } = await db.from("make_jobs").select(READY_PRODUCT_TEST?"id,result_path,world_scene_kind,world_location_slot,world_location_version,world_location_path":"id,result_path").in("id", ids).eq("user_id", uid).eq("character_id", c.id).eq("mode", "outfit").eq("status", "done");
+      if(le)return out({error:"Couldn't check your pictures. No video was started."},409);
+      if(READY_PRODUCT_TEST&&(lk||[]).some((row)=>{
+        const record=row as Record<string,unknown>, saved=lookRoom(record);
+        return templateWorld?(!sameRoom(saved,templateSelection)||record.world_location_path!==templateWorld.snapshot.world_location_path):!!saved;
+      }))return out({error:"Make and review a picture in the selected place before filming. No video was started."},409);
       const paths = ids.map((i) => (lk || []).find((x) => x.id === i)?.result_path);
       if (paths.some((p) => !p)) return out({ error: "Make the look first, then film it." });
       // The face: two close-ups the page cut from this sheet. Without them, the character's saved face picture.
       const faces = await closeUps(a.faces);
-      if(worldRef&&!faces.length)return out({error:"Couldn't reach the character's face reference. No video was started."},409);
+      if(worldSelection&&!faces.length)return out({error:"Couldn't reach the character's face reference. No video was started."},409);
       const worn: string[] = []; for (const p of paths) { const u = await signed("scene-pictures", p!); if (!u) return out({ error: "Couldn't reach the look. Tap again." }); worn.push(u); }
       let prod: string | null = null;
       if (a.product_id) {
