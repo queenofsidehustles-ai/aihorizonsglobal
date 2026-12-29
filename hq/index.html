@@ -887,7 +887,7 @@ details.rd-step>summary,details.rd-more>summary{cursor:pointer;min-height:44px;d
           <a class="door dc" href="#myproducts"><b>My Products</b><span>Add photos of what you sell.</span></a>
           <a class="door dc" href="#products"><b>Trends</b><span>See which products are selling now.</span></a>
           <a class="door dc" href="#dckit"><b>ChatGPT and Claude</b><span>Optional. Make pictures in your own ChatGPT.</span></a>
-          <button type="button" class="door dc" data-setview="both"><b>Build Your AI Team</b><span>Also in your membership. Adds it to your menu.</span></button>
+          <button type="button" class="door dc" id="tileTeam" data-setview="both" hidden><b>Build Your AI Team</b><span>Also in your membership. Adds it to your menu.</span></button>
         </div></details>
         <details id="homeSetup" hidden><summary>Picture and voice setup</summary><div class="keys-start" id="keysStart">
           <span class="ks-ic" id="keysStartI">🔑</span>
@@ -2205,6 +2205,10 @@ const DC_PANES = ["classroom","cast","builder","scenes","series","story","drops"
 // Content pages are light; business pages stay dark. A content-only member gets the light look everywhere.
 function liteApply(){ document.body.classList.toggle("lite", DC_PANES.includes(curPane) || hqView==="dc"); }
 const VIEWS = ["dc","biz","both"];
+// The business (AI Team) side is put away from members for now (Monica, Dec 29 2026): one member got stuck on it at every sign-in.
+// Members always get the studio, whatever their account or device remembered. Hosts still see both. Set this to false to bring it back.
+const BIZ_HIDDEN = true, BIZ_PANES = ["team","kit"];
+function bizOff(){ return BIZ_HIDDEN && !isHost; }
 function viewLocal(){ try{ const v=localStorage.getItem("sos_door"); return VIEWS.includes(v) ? v : null; }catch(e){ return null; } }
 // Use the side this browser last used until the profile loads, so the page never flashes the other look.
 if(hqView===null) hqView = viewLocal();
@@ -2219,7 +2223,7 @@ function viewApply(){
   const dcNodes=[...nav.querySelectorAll(".navlbl.dc, a.dcnav")], bizNodes=[biz, ...nav.querySelectorAll("a.biznav")];
   [...(hqView==="biz" ? bizNodes : dcNodes), ...(hqView==="biz" ? dcNodes : bizNodes)].forEach(n=>{ if(n) nav.insertBefore(n, anchor); });
   $("homeDoors").hidden = $("homeDoorsNote").hidden = hqView==="dc" || hqView==="biz";
-  $("homeDc").hidden = hqView!=="dc"; $("homeBiz").hidden = hqView!=="biz"; $("homeView").hidden = !hqView;
+  $("homeDc").hidden = hqView!=="dc"; $("homeBiz").hidden = hqView!=="biz"; $("homeView").hidden = !hqView || bizOff(); $("tileTeam").hidden = bizOff();
   $("homeViewNow").textContent = hqView==="dc" ? "content only" : hqView==="biz" ? "business only" : "both";
   const n=myFirst(), hi=$("homeHi"), sub=$("homeSub");
   { const ey=$("homeEye"); if(ey) ey.textContent = hqView==="dc" ? "● Welcome to your studio" : "● Welcome to your HQ"; }
@@ -2234,7 +2238,7 @@ function viewApply(){
   const cs=$("commSub"); if(cs) cs.textContent = hqView==="dc" ? "Show off your characters, ask questions, celebrate wins." : "Show off your team, ask questions, celebrate wins.";
 }
 function viewSet(v, quiet){
-  if(!VIEWS.includes(v)) return; hqView=v;
+  if(!VIEWS.includes(v)) return; if(bizOff()) v="dc"; hqView=v;
   try{ localStorage.setItem("sos_door", v); }catch(e){}
   if(me) sb.from("members").update({ track: v }).eq("user_id", me.id).then(()=>{}, ()=>{});
   viewApply(); if(!quiet) toast(v==="both" ? "Both sides are in your menu now." : v==="dc" ? "Showing your content studio." : "Showing your business team.");
@@ -2242,7 +2246,7 @@ function viewSet(v, quiet){
 async function viewInit(){
   let acct=null; try{ const { data, error } = await sb.from("members").select("track").eq("user_id", me.id).maybeSingle(); if(!error && data && VIEWS.includes(data.track)) acct=data.track; }catch(e){}
   const q=new URLSearchParams(location.search).get("door"), fromLink = VIEWS.includes(q) ? q : null;
-  hqView = fromLink || acct || viewLocal() || "dc";
+  hqView = bizOff() ? "dc" : fromLink || acct || viewLocal() || "dc";
   if(hqView && hqView!==acct) viewSet(hqView, true); else viewApply();
   if(fromLink) history.replaceState(null, "", location.pathname + location.hash);
   document.querySelectorAll("#homeDoors .door").forEach(a=>a.addEventListener("click", ()=>viewSet(a.classList.contains("dc") ? "dc" : "biz", true)));
@@ -2257,7 +2261,7 @@ function route(){
   if(v==="viral" && VIRAL_HIDDEN){ history.replaceState(null,"",location.pathname+location.search+"#products"); v="products"; arg=undefined; } // old links land on Trends
   if(v==="connect"){ history.replaceState(null,"",location.pathname+location.search+"#dckit"); v="dckit"; }
   if(v==="keys"){ const back=(curPane&&curPane!=="keys")?curPane:"home"; history.replaceState(null,"",location.pathname+location.search+"#"+back); v=back; setTimeout(()=>keysOpen(keysState),60); }
-  if(!document.querySelector(`[data-pane="${v}"]`) || (v==="host" && !isHost)) v = "home";
+  if(!document.querySelector(`[data-pane="${v}"]`) || (v==="host" && !isHost) || (BIZ_PANES.includes(v) && bizOff())) v = "home";
   document.querySelectorAll("[data-pane]").forEach(p => p.hidden = p.dataset.pane !== v);
   if(v==="home"||v==="scenes"||v==="ready") safeDraw();
   document.querySelectorAll("#nav a").forEach(a => a.classList.toggle("on", (a.dataset.views||a.dataset.view||"").split(" ").includes(v)));

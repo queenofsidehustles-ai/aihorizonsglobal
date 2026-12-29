@@ -14,10 +14,10 @@
   else if (q.has("demo")) { q.delete("demo"); var d = q.toString(); location.replace("/demo/" + (d ? "?" + d : "")); }
 } catch(e){} })();
 </script><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Dream Cast Studio | Big imagination. No complicated prompts.</title>
-<meta name="description" content="Your guided AI creative space for characters, videos, animated stories and business content. Create with confidence, with Dramatina by your side. $97 one-time studio access with 200 free credits to start.">
-<meta property="og:title" content="Dream Cast Studio | You don't have to master AI to create amazing content">
-<meta property="og:description" content="Create characters, videos, animated stories and content for your business without the technical overwhelm.">
+<title>Dream Cast Studio | Make videos without being on camera</title>
+<meta name="description" content="Create an AI character, put her in a scene and turn it into a video. No camera, no prompts to write. $97 one time, with 200 free credits.">
+<meta property="og:title" content="Make videos you're proud to post. No camera. No confusing AI.">
+<meta property="og:description" content="Tap your choices and Dream Cast Studio writes the prompts. $97 one time, no monthly fee.">
 <meta property="og:image" content="https://aihorizonsglobal.com/images/creator-mimi.jpg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Michroma&family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=Sora:wght@400;600;700;800&family=JetBrains+Mono:wght@500&display=swap">
@@ -314,6 +314,21 @@ footer{background:#fbf7f3}
 .hero h1{font-family:"Playfair Display",Georgia,serif;font-size:clamp(37px,4.9vw,59px);font-weight:600;letter-spacing:-.038em;line-height:1.13;margin:15px 0 22px}
 .hero h1 em{font-family:inherit;font-weight:600;font-style:italic;letter-spacing:-.04em}
 @media(max-width:560px){.hero h1{font-size:clamp(34px,8.8vw,43px);line-height:1.15;letter-spacing:-.025em}}
+
+/* 2027 sales page */
+.fixes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:32px 48px;margin-top:30px}
+.fix{border-top:2px solid #d3b3c6;padding-top:18px}
+.fix p{margin:0;font-size:17px;line-height:1.6;color:#4d3f52}
+.fix .says{font-size:21px;font-weight:700;line-height:1.3;color:#391d3d;margin-bottom:8px}
+.new{font-weight:700;color:var(--rose);margin:0 0 8px}
+.quotes{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px;margin-top:24px}
+.quotes figure{margin:0;background:#fff;border:1px solid var(--line);border-radius:18px;padding:24px}
+.quotes blockquote{margin:0 0 12px;font-size:18px}.quotes figcaption{color:var(--muted)}
+.section-intro,.step .muted,details p{font-size:17px}.micro,.need{font-size:14.5px}
+.ctab table{font-size:16px}
+#influencer .two{align-items:center}
+.final-cta .btn{margin:7px 6px}
+@media(max-width:860px){.fixes{grid-template-columns:1fr;gap:26px}}
 </style></head>
 <body>
 <div class="wrap">
@@ -323,23 +338,19 @@ footer{background:#fbf7f3}
   </header>
   <div class="hero">
     <div>
-      <span class="eyebrow">Your guided AI creative space</span>
-      <h1>You don't have to master AI to <em>create amazing content.</em></h1>
-      <p class="lead">Dream Cast Studio is your personal creative space. Create characters, videos, animated stories and content for your business without getting lost in complicated prompts or a pile of apps.</p>
-      <p><strong>Big imagination. No complicated prompts.</strong></p>
+      <h1>Make videos you're proud to post. <em>No camera. No confusing AI.</em></h1>
+      <p class="lead">Dream Cast Studio helps you create an AI character, put her in a scene and turn it into a video. You tap your choices. The studio writes the prompts.</p>
       <div class="cta-row">
-        <a class="btn buy" href="#join">Start creating for $97 <small>one time</small></a>
-        <a class="btn demo" href="/demo/">Test drive it free <small>no card needed</small></a>
-        <span class="spots">Personal help from Monica until your first video is done.</span>
+        <a class="btn buy" href="#join">Get Dream Cast Studio <small>$97 one time</small></a>
+        <a class="btn demo" href="/demo/">Try it free first <small>no card needed</small></a>
       </div>
-      <p class="micro">One-time studio purchase. No monthly fee. Starts with 200 free credits.</p>
+      <p class="micro">No monthly fee. 200 free credits to start. Personal help from Monica until your first video is done.</p>
     </div>
     <div class="hero-media"><div class="screen" aria-label="A reel made with Dream Cast">
       <video src="/faceless/vid/hero.mp4" poster="/faceless/vid/hero.jpg" autoplay muted loop playsinline controls aria-label="Simone, an AI character, walks down a gold ballroom staircase in a champagne gown"></video>
       <div class="sheet" style="padding-top:14px">
-        <div class="hi" style="margin-top:0">Six shots. One recognizable character.</div>
-        <div class="muted" style="font-size:14px">Simone is an original AI character, created with Dream Cast Studio.</div>
-        <div class="say"><span>Design once</span><span>Choose a look</span><span>Make it move</span></div>
+        <div class="hi" style="margin-top:0">Meet Simone. She isn't real.</div>
+        <div class="muted" style="font-size:15px">She's an AI character made in Dream Cast Studio. Yours can look and live however you like.</div>
       </div>
     </div></div>
   </div>
@@ -347,148 +358,80 @@ footer{background:#fbf7f3}
 
 <section class="band">
   <div class="wrap">
-    <span class="eyebrow">Let's be honest</span>
-    <h2>Does it feel like everyone understands AI except you?</h2>
-    <p class="section-intro">You see people creating beautiful videos and entire stories. You know you have ideas, too. But every time you try, the process seems to get more complicated.</p>
-    <div class="pains">
-      <div class="pain"><b>"I don't know what to type."</b><span class="muted">You stare at a blank prompt, watch another tutorial and still don't know where to start.</span></div>
-      <div class="pain"><b>"Why do I need so many apps?"</b><span class="muted">You switch from app to app, copying and pasting, and spend more time figuring things out than creating.</span></div>
-      <div class="pain"><b>"That's not the character I made."</b><span class="muted">You finally create a character you love, only to see her face change in the next scene.</span></div>
-      <div class="pain"><b>"I have ideas, but I can't bring them to life."</b><span class="muted">You want to create stories, promote your business or post without being on camera. The technology keeps getting in the way.</span></div>
+    <h2>You're not behind. Nobody made this simple for you.</h2>
+    <p class="section-intro">If you've watched the tutorials, saved the prompts and still haven't posted anything, one of these probably sounds familiar.</p>
+    <div class="fixes">
+      <div class="fix"><p class="says">"AI is too confusing for me."</p><p>Every app wants you to know what to type. Here, you pick her look, her outfit and the place from choices on the screen. If you get stuck, Dramatina, the assistant inside the studio, helps you decide what to do next.</p></div>
+      <div class="fix"><p class="says">"I don't want to be on camera."</p><p>You don't have to be. Your character shows up so you don't have to do your hair, find good light or record yourself ten times. If you'd like it to look like you, make a twin from your own photo.</p></div>
+      <div class="fix"><p class="says">"How would this help me make money?"</p><p>Any way of earning online needs content: selling your own products, promoting other people's, or making videos for brands. Dream Cast helps with the content part. What you earn depends on what you sell and how you use it, so we don't promise income.</p></div>
+      <div class="fix"><p class="says">"Every tool wants another monthly payment."</p><p>The studio is $97 one time. You only buy more credits when you want to make more, and you see the cost before you tap.</p></div>
     </div>
-    <p class="reassure">The problem isn't your creativity. It's the complicated process standing in your way.</p>
   </div>
 </section>
 
 <section class="showcase">
   <div class="wrap">
-    <span class="eyebrow">Real creations from Dream Cast Studio</span>
-    <h2>Imagine what you could create.</h2>
-    <p class="section-intro">From everyday lifestyle content to mini dramas and animated business stories, these are examples made with the studio.</p>
+    <h2>All of these were made with Dream Cast</h2>
+    <p class="section-intro">Tap one to play it.</p>
     <div class="proof">
-      <div class="clip"><video src="/faceless/vid/reel.mp4" poster="/faceless/vid/reel.jpg" muted loop playsinline controls preload="none" aria-label="Amara, an AI character, at a rooftop pool in Dubai"></video><div class="cap"><b>A reel from one idea</b><span>Amara at a Dubai rooftop pool. Same face in every shot.</span></div></div>
-      <div class="clip"><video src="/faceless/vid/product.mp4" poster="/faceless/vid/product.jpg" muted loop playsinline controls preload="none" aria-label="An AI character showing pink skincare in a car"></video><div class="cap"><b>A product video for TikTok Shop</b><span>Her skincare routine, in the car and at home. Same face in both.</span></div></div>
-      <div class="clip"><video src="/faceless/vid/series.mp4" poster="/faceless/vid/series.jpg" muted loop playsinline controls preload="none" aria-label="Amara reacts in horror to a photo on a phone"></video><div class="cap"><b>A mini drama, written for you</b><span>The Price of Forever: one photo changes everything.</span></div></div>
-      <div class="clip"><video src="/faceless/vid/ad.mp4" poster="/faceless/vid/ad.jpg" muted loop playsinline controls preload="none" aria-label="A 3D animated story ad for a cleaning company"></video><div class="cap"><b>A story ad for a local business</b><span>3D animated, with voices, ending on the business's phone number.</span></div></div>
+      <div class="clip"><video src="/faceless/vid/product.mp4" poster="/faceless/vid/product.jpg" muted loop playsinline controls preload="none" aria-label="An AI character showing pink skincare in a car"></video><div class="cap"><b>Show a product</b><span>A skincare video with the same face in the car and at home.</span></div></div>
+      <div class="clip"><video src="/faceless/vid/reel.mp4" poster="/faceless/vid/reel.jpg" muted loop playsinline controls preload="none" aria-label="Amara, an AI character, at a rooftop pool in Dubai"></video><div class="cap"><b>Grow a page</b><span>Amara at a rooftop pool in Dubai, made from one idea.</span></div></div>
+      <div class="clip"><video src="/faceless/vid/ad.mp4" poster="/faceless/vid/ad.jpg" muted loop playsinline controls preload="none" aria-label="A 3D animated story ad for a cleaning company"></video><div class="cap"><b>Promote a business</b><span>An animated story ad that ends on the phone number.</span></div></div>
+      <div class="clip"><video src="/faceless/vid/series.mp4" poster="/faceless/vid/series.jpg" muted loop playsinline controls preload="none" aria-label="Amara reacts in horror to a photo on a phone"></video><div class="cap"><b>Tell a story</b><span>A scene from The Price of Forever, a mini drama series.</span></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- REAL MEMBER WORDS GO HERE. Stays hidden until there are real quotes, used with written permission.
+     To use: copy one <figure>, put in her exact words and the name she approved, then remove "hidden" from the section. -->
+<section id="members" class="band" hidden>
+  <div class="wrap">
+    <h2>What members say</h2>
+    <div class="quotes">
+      <figure><blockquote></blockquote><figcaption></figcaption></figure>
     </div>
   </div>
 </section>
 
 <section id="how" class="band">
   <div class="wrap">
-    <span class="eyebrow">A simpler way to create</span>
-    <h2>Bring your idea to life, one step at a time.</h2>
-    <p class="section-intro">No complicated setup for every new project. Start with your character, choose what you want to make and follow the guided creative process.</p>
+    <h2>From idea to video in three steps</h2>
     <div class="steps">
-      <div class="step"><b>Create your character</b><span class="muted">Design an original character using guided choices, or use your own photo for an AI twin. Face lock helps keep the same identity across scenes.</span></div>
-      <div class="step"><b>Choose what to create</b><span class="muted">Pick a ready-made outfit, setting, scene or story idea. Built-in prompts take the guesswork out of getting started.</span></div>
-      <div class="step"><b>Bring your vision to life</b><span class="muted">Make a picture, turn it into a moving clip, or build a storyboard. Download your creations and share them when you're ready.</span></div>
+      <div class="step"><b>Create your character</b><span class="muted">Choose her face, hair, age and style. Face lock helps her look like the same person each time.</span></div>
+      <div class="step"><b>Pick what she's doing</b><span class="muted">Start from 300+ ready scene ideas, like a morning coffee, a product review or a night out. The prompt is already written.</span></div>
+      <div class="step"><b>Turn it into a video</b><span class="muted">With Tap &amp; Go, you get a 15-second video with sound. Save it to your phone and post it.</span></div>
     </div>
+    <p style="margin-top:28px"><a class="btn buy" href="#join">Get Dream Cast Studio <small>$97 one time</small></a></p>
   </div>
 </section>
 
-<section id="dramatina">
-  <div class="wrap">
-    <div class="assistant">
-      <div>
-        <span class="eyebrow">Meet Dramatina</span>
-        <h2>Never feel stuck again.</h2>
-        <p>Meet your built-in smart creative assistant. Dramatina is there to guide you through the creative process when you aren't sure where to start or what to do next.</p>
-        <p><strong>You bring the imagination. Dramatina brings the guidance.</strong></p>
-      </div>
-      <div class="guide">
-        <h3>Not sure where to begin?</h3>
-        <p>Here are a few ideas to bring to your creative assistant.</p>
-        <div class="prompt">I have an idea for a story. Where do I start?</div>
-        <div class="prompt">What should my character create next?</div>
-        <div class="prompt">Help me think through my first video.</div>
-        <p style="margin-top:14px">Illustrative questions, not a live chat.</p>
-      </div>
-    </div>
-  </div>
-</section>
-
-<section id="possibilities" style="padding-top:0">
-  <div class="wrap">
-    <span class="eyebrow">One creative space, many possibilities</span>
-    <h2>Make the content you actually want to create.</h2>
-    <div class="outs">
-      <div class="out"><span class="n">Lifestyle &amp; social media</span><b>Create an AI influencer</b><span class="muted">Give your original character a world of her own, from coffee runs to travel and everyday lifestyle content. Build a recognizable presence without putting yourself on camera.</span></div>
-      <div class="out"><span class="n">Storytelling</span><b>Produce your own mini-series</b><span class="muted">Bring your cast, scenes and episodes together in Story Room. From romance to comedy, make the kind of stories you would love to watch.</span></div>
-      <div class="out"><span class="n">Children's storytelling</span><b>Create animated stories for kids</b><span class="muted">Imagine magical adventures, educational stories, original cartoon characters and colorful worlds. Use stylized animation to make stories that children can enjoy.</span></div>
-      <div class="out"><span class="n">Business &amp; promotion</span><b>Make your own brand content</b><span class="muted">Bring products to life with creative scenes, TikTok Shop videos or animated story ads for your business. Discover top TikTok Shop products refreshed weekly.</span></div>
-      <div class="out"><span class="n">Personal brand</span><b>Create your own AI twin</b><span class="muted">Use your own photo to create content that feels like you, without having to film yourself every time.</span></div>
-      <div class="out"><span class="n">Creative expression</span><b>Tell stories with voices and animation</b><span class="muted">Choose realistic, 3D animated or comic styles, add character voices, including Nigerian, Ghanaian, African-American or British accents, and use built-in captions.</span></div>
-    </div>
-  </div>
-</section>
-
-<section id="series" class="band">
-  <div class="wrap">
-    <span class="eyebrow">Story Room</span>
-    <h2>From a little idea to a whole story.</h2>
-    <p class="section-intro">Plan a mini-series or animated story by choosing a genre, location, look and direction. Build your cast and storyboard with guidance instead of starting from an empty page.</p>
-    <div class="taps" aria-hidden="true"><span class="on">Family drama</span><span>Comedy</span><span>Romance</span><span>Adventure</span><span>Accra</span><span>London</span><span>Atlanta</span><span>Dubai</span><span class="on">3D animated</span><span>Realistic</span><span>Comic</span></div>
-  </div>
-</section>
-
-<section>
+<section id="influencer">
   <div class="wrap two">
+    <div>
+      <p class="new">New in the studio</p>
+      <h2>Give her a home, a voice and something to say</h2>
+      <p class="section-intro">People follow someone they recognize. Now your character can come back to the same places and speak in the same voice.</p>
+    </div>
     <div class="panel">
-      <h2>The old way</h2>
-      <ul class="list rules">
-        <li>Search for the right prompts and hope they work.</li><li>Switch between multiple tools to make one video.</li><li>Start over when your character changes.</li><li>Get stuck with no idea what to do next.</li>
+      <ul class="list">
+        <li><strong>My World.</strong> Save her kitchen, closet, podcast room and more, nine kinds of places in all. Use them again whenever you create.</li>
+        <li><strong>Her own voice.</strong> Save a voice and have her speak your words for up to 30 seconds.</li>
+        <li><strong>Help with the script.</strong> Pick a topic and the studio drafts what she'll say. You can change every word.</li>
       </ul>
-    </div>
-    <div class="panel">
-      <h2>The Dream Cast way</h2>
-      <ul class="list"><li>Follow guided choices and ready-made prompts.</li><li>Make pictures and clips in your studio.</li><li>Use face lock and saved character albums to stay consistent.</li><li>Get guidance from Dramatina as you create.</li></ul>
+      <p class="micro">Saved voices use your own Google or ElevenLabs voice key. The studio shows you how to connect it. Tap &amp; Go videos have sound without one.</p>
     </div>
   </div>
 </section>
 
-<section class="band" id="credits">
-  <div class="wrap" style="max-width:870px">
-    <span class="eyebrow">Simple, clear pricing</span>
-    <h2>You own the car. Credits are the gas.</h2>
-    <p class="section-intro">Dream Cast is a one-time purchase. The studio is yours forever, with no monthly fee. <b>Pictures can be free in your own ChatGPT. You only pay when it moves.</b> Credits are for videos (and for pictures, if you'd rather make them right here). Founding members get our lowest rate.</p>
-    <div class="outs" style="margin-top:16px">
-      <div class="out"><span class="n">🎁 Free to start</span><b>200 free credits</b><span class="muted">Enough for your first character and your first videos.</span></div>
-      <div class="out"><span class="n">💎 Fill up anytime</span><b>Packs from $10</b><span class="muted">One-time packs. No subscription.</span></div>
-      <div class="out"><span class="n">✅ Fair</span><b>Pay only for what's made</b><span class="muted">If something fails, every credit comes right back. No arguing, no forms.</span></div>
-      <div class="out"><span class="n">🔑 Easy</span><b>No keys, no setup</b><span class="muted">No extra accounts. Credits never expire. Just tap and create.</span></div>
-    </div>
-    <div class="ctab">
-      <h3>What your credits make</h3>
-      <p class="micro" style="margin:-4px 0 10px">One photo shoot with a model can cost more than hundreds of Dream Cast pictures. Here, a picture costs pennies.</p>
-      <table><thead><tr><th>What you make</th><th>Credits</th></tr></thead><tbody>
-        <tr class="pop"><td><b>Your own AI character</b> <small>Designed by you. The same face in every picture and video, forever. Includes the first picture, a free redo and the character sheet. Your first ones are covered by your free credits.</small></td><td>10 or 20<small>one time, 20¢ or less</small></td></tr>
-        <tr><td>Standard picture <small>(about 3¢, or free in your ChatGPT)</small></td><td>3</td></tr>
-        <tr><td>HD picture <small>(about 8¢, or free in your ChatGPT)</small></td><td>8</td></tr>
-                <tr><td>Video scene <small>(8 seconds, with sound; depends on the video maker you pick)</small></td><td>23 to 50</td></tr>
-        <tr><td>Tap &amp; Go video <small>(15 seconds, with sound, one tap)</small></td><td>93</td></tr>
-        <tr><td>Story Room scene picture <small>(or free in your ChatGPT)</small></td><td>3 to 8</td></tr>
-      </tbody></table>
-      <p class="micro">🆓 Rather not use credits for pictures? Make any picture free in your own ChatGPT with the Dream Cast plugin, then bring it back and make it move. The studio gives you the prompt every time.</p>
-    </div>
-    <div class="ctab">
-      <h3>Credit packs</h3>
-      <table><thead><tr><th>Pack</th><th>Credits</th><th>8&#8209;second video scenes</th><th>15&#8209;second Tap &amp; Go videos</th></tr></thead><tbody>
-        <tr><td><b>Starter</b> · $10</td><td>1,000</td><td>43</td><td>10</td></tr>
-        <tr class="pop"><td><b>Creator</b> · $25 <span class="tag">Most popular</span></td><td>2,750</td><td>119</td><td>29</td></tr>
-        <tr><td><b>Studio</b> · $50</td><td>6,000</td><td>260</td><td>64</td></tr>
-      </tbody></table>
-      <p class="micro">Each column shows one kind only. Video scene counts use the 23-credit video maker. Most people mix pictures and clips. Example: a character, 20 standard pictures, 10 eight-second scenes and 2 Tap &amp; Go videos uses about 500 credits, half a Starter pack. Make the pictures free in ChatGPT and the same Starter pack films about 10 Tap &amp; Go videos. Prices follow what the video makers charge, so they can change; the exact cost always shows before you tap. Credits never expire. All credit purchases are final and non-refundable.</p>
-    </div>
-    <p class="micro">Credit amounts are close estimates. Each button in your studio shows the exact cost before you tap.</p>
-  </div>
-</section>
-
-<section>
+<section style="padding-top:0">
   <div class="wrap">
-    <div class="promise">
-      <div><span class="eyebrow">From Monica, your founder</span><b>You're not doing this alone.</b></div>
-      <p class="muted" style="margin:0">If you get stuck before your first video is done, message me. I'll walk you through it until it's finished. You also have four short guided lessons and a members community to help you build confidence.</p>
+    <div class="assistant" style="grid-template-columns:1fr">
+      <div>
+        <h2>I don't have a tech background either</h2>
+        <p>I'm Monica. I'm not a coder, and I didn't come from tech. I built Dream Cast by talking to AI, one step at a time, and I'm still learning too.</p>
+        <p>So I know what it's like to stare at a blank box and not know what to type. That's why the studio gives you choices to tap instead.</p>
+        <p><strong>If you get stuck before your first video is done, message me. I'll walk you through it until it's finished.</strong></p>
+      </div>
     </div>
   </div>
 </section>
@@ -496,52 +439,70 @@ footer{background:#fbf7f3}
 <section id="join" style="padding-top:0">
   <div class="wrap">
     <div class="offer">
-      <span class="eyebrow">Founding member access</span>
-      <h2>Make room for your creativity.</h2>
+      <h2>Everything you get today</h2>
       <div class="price">$97</div>
       <div class="muted">one time</div>
       <ul class="list">
-        <li>Dream Cast Studio: guided character creation, face lock, pictures and moving clips</li>
-        <li>Dramatina, your built-in smart creative assistant</li>
-        <li>300+ scene ideas, ready-made looks and built-in prompts</li>
-        <li>Story Room: mini-series and animated storytelling, including stories for children</li>
-        <li>TikTok Shop product videos and weekly top-product ideas</li>
-        <li>Story videos with voices, captions and animated business ads</li>
-        <li>Saved albums for your characters and creations</li>
-        <li>4 short guided lessons with Monica and the members community</li>
-        <li>Personal help from Monica until your first video is done</li>
+        <li><strong>Make a character people recognize.</strong> Character maker, AI twin and face lock</li>
+        <li><strong>Always know what to make.</strong> 300+ scene ideas with the prompts written for you</li>
+        <li><strong>Give her a life.</strong> My World places, saved voices and help with scripts</li>
+        <li><strong>Show products.</strong> Product videos and weekly TikTok Shop product ideas</li>
+        <li><strong>Tell longer stories.</strong> Story Room for mini series and animated stories, including for children</li>
+        <li><strong>Get unstuck.</strong> Dramatina, 4 short lessons and the members community</li>
+        <li><strong>Start right away.</strong> 200 free credits, enough for your first character and two 15-second videos</li>
+        <li><strong>Finish your first video.</strong> Personal help from Monica until it's done</li>
         <li><strong>Bonus:</strong> Build Your AI Team, 5 AI employees for your business</li>
       </ul>
-      <a class="btn buy" href="#join">Get my creative studio for $97</a>
-      <p class="need">One-time studio purchase. No monthly fee. Includes 200 free credits; more credits are optional packs from $10.</p>
-      <p class="micro">Digital product. All sales are final, subject to applicable law.</p>
+      <a class="btn buy" href="#join">Get Dream Cast Studio for $97</a>
+      <p class="need">No monthly fee. More credits are optional, from $10.</p>
+      <p class="micro">Digital product. All sales are final, subject to applicable law. Not sure yet? <a href="/demo/" class="demolink" style="color:inherit">Try the free demo first.</a></p>
     </div>
   </div>
 </section>
 
-<section id="faq" class="band">
+<section class="band" id="credits">
+  <div class="wrap" style="max-width:870px">
+    <h2>You own the car. Credits are the gas.</h2>
+    <p class="section-intro">The $97 is for the studio. Credits pay for the pictures and videos you make. If a video fails to generate, those credits go back to your balance.</p>
+    <div class="ctab">
+      <table><thead><tr><th>What you make</th><th>Credits</th></tr></thead><tbody>
+        <tr class="pop"><td><b>Your own AI character</b> <small>First picture, one free redo and her character sheet</small></td><td>10 or 20<small>20¢ or less</small></td></tr>
+        <tr><td>Picture <small>Or make it in your own ChatGPT and bring it in. ChatGPT's own limits apply.</small></td><td>3 to 8<small>about 3¢ to 8¢</small></td></tr>
+        <tr><td>8-second video scene <small>Depends on the video maker you pick</small></td><td>23 to 50</td></tr>
+        <tr><td>15-second Tap &amp; Go video <small>With sound</small></td><td>93<small>about 93¢</small></td></tr>
+      </tbody></table>
+    </div>
+    <div class="ctab">
+      <table><thead><tr><th>Pack</th><th>Credits</th><th>About how many Tap &amp; Go videos</th></tr></thead><tbody>
+        <tr><td><b>Starter</b> · $10</td><td>1,000</td><td>10</td></tr>
+        <tr class="pop"><td><b>Creator</b> · $25</td><td>2,750</td><td>29</td></tr>
+        <tr><td><b>Studio</b> · $50</td><td>6,000</td><td>64</td></tr>
+      </tbody></table>
+    </div>
+    <p class="micro">These are close estimates, and prices can change with what the video makers charge. You always see the exact cost before you tap. Talking videos and My World places are priced on screen. Credits never expire. Credit purchases are final and non-refundable.</p>
+  </div>
+</section>
+
+<section id="faq">
   <div class="wrap" style="max-width:780px">
-    <span class="eyebrow">Your questions, answered</span>
-    <h2>Let's make things clear.</h2>
-    <details><summary>Do I need to know how to write AI prompts?</summary><p>No. The studio has guided choices and built-in prompts to help you get started. Dramatina, the short lessons and Monica's first-video help are there for extra guidance.</p></details>
-    <details><summary>Do I have to show my face?</summary><p>No. Create an original AI character that isn't a real person, or use your own photo for an AI twin if you prefer.</p></details>
-    <details><summary>Can I create animated children's stories?</summary><p>Yes. Choose stylized animated or comic storytelling to create colorful original characters and stories for children. Realistic AI children aren't supported.</p></details>
-    <details><summary>Do I need ChatGPT Plus or a Claude plan?</summary><p>No. Pictures and clips are made in your studio. If you already use ChatGPT and prefer it, that is still an option.</p></details>
-    <details><summary>How do credits work?</summary><p>You own the studio. Credits are the gas. You start with 200 free credits, and you can buy a pack (from $10) whenever you need more. Each picture or clip shows its cost in credits before you tap. You only pay for what's made: if something fails, your credits come back. Credits never expire, and there's nothing else to set up. All credit purchases are final: credits can't be refunded or exchanged for cash.</p></details>
-    <details><summary>Will my character always look exactly the same?</summary><p>Face lock uses your saved character identity to help maintain consistency. AI isn't perfect, so sometimes the result may need a redo. New generations use credits.</p></details>
-    <details><summary>Can I earn money with what I create?</summary><p>You can make content for your business, products or social media. We don't promise income or business results; those depend on how you use your creations and many other factors.</p></details>
-    <details><summary>Are there any rules about the content I create?</summary><p>Use original characters or your own face, not someone else's face or a celebrity's. Realistic AI children aren't supported. Label AI-generated content appropriately when you post and follow platform rules.</p></details>
-    <details><summary>What if I get stuck?</summary><p>Start with Dramatina and the short guided lessons. If you're still stuck, message Monica directly. Founding members receive personal help until their first video is done.</p></details>
-    <details><summary>Is there a refund policy?</summary><p>This is a digital product. All sales are final, subject to applicable law. Please read the terms before purchasing.</p></details>
+    <h2>Questions people ask first</h2>
+    <details><summary>I'm really not good with technology. Can I do this?</summary><p>If you can tap a button and choose from a list, you can use the guided parts. Try the free demo first to see how it feels. If you buy and get stuck before your first video is done, message Monica and she'll help you finish it.</p></details>
+    <details><summary>Do I have to show my face?</summary><p>No. Create a character who isn't a real person, or use your own photo to make an AI twin.</p></details>
+    <details><summary>Can I earn money with what I create?</summary><p>You can use your videos for your business, your products, affiliate content or brand work. We don't promise income. Results depend on what you offer, how often you post and many other things.</p></details>
+    <details><summary>Is it really one payment?</summary><p>Yes, the studio is $97 one time with no monthly fee. You start with 200 free credits. When you want to make more, packs start at $10, and you choose if and when to buy one.</p></details>
+    <details><summary>Do I need ChatGPT or Claude?</summary><p>No. You can make your pictures and videos in the studio. If you already use ChatGPT, you can make pictures there and bring them in to save credits.</p></details>
+    <details><summary>Will my character always look the same?</summary><p>Face lock helps keep her consistent, but AI isn't perfect. Sometimes a picture or video needs a redo, and a new one uses credits.</p></details>
+    <details><summary>Can I make animated stories for children?</summary><p>Yes, in animated or comic styles. Realistic AI children aren't supported.</p></details>
+    <details><summary>Are there rules about what I can make?</summary><p>Use original characters or your own face, not a celebrity's or someone else's. Label AI content when you post, and follow each platform's rules.</p></details>
+    <details><summary>Can I get a refund?</summary><p>No. It's a digital product, so all sales are final, subject to applicable law. That's why there's a free demo. Please try it and read the terms before you buy.</p></details>
   </div>
 </section>
 <section class="final-cta">
   <div class="wrap">
-    <h2>Stop watching what AI can do. Start discovering what you can do with it.</h2>
-    <p class="muted">You bring the imagination. We simplify the creation.</p>
-    <a class="btn buy" href="#join">Start creating for $97</a>
-    <a class="btn demo" href="/demo/">Test drive it free</a>
-    <p class="micro" style="margin-top:16px">One-time studio purchase. Starts with 200 free credits.</p>
+    <h2>Your first video is closer than you think</h2>
+    <p class="muted">Start with one character and one idea.</p>
+    <a class="btn buy" href="#join">Get Dream Cast Studio for $97</a>
+    <a class="btn demo" href="/demo/">Try it free first</a>
   </div>
 </section>
 <footer>
@@ -581,15 +542,19 @@ const REF = partnerRef();
 // Discount links: ?ref=code&promo=CODE fills in the partner's discount code at checkout.
 // A new partner link replaces the last partner's discount too, so the buyer never sees one
 // partner's code on another partner's sale.
+const RETIRED_PROMOS = ["ENDI30", "DREAM27"]; // Endi asked for the regular $97 link only (Dec 29)
 const PROMO = (() => { try {
   const sp = new URLSearchParams(location.search), q = sp.get("promo");
   if (sp.get("ref")) sessionStorage.removeItem("dc_promo");
   if (q && /^[A-Za-z0-9_-]{2,40}$/.test(q)) { sessionStorage.setItem("dc_promo", q.toUpperCase()); }
-  return sessionStorage.getItem("dc_promo") || "";
+  const p = sessionStorage.getItem("dc_promo") || "";
+  // Codes turned off in Stripe: drop them so old links show the regular $97 price, not a dead code.
+  if (RETIRED_PROMOS.includes(p)) { sessionStorage.removeItem("dc_promo"); return ""; }
+  return p;
 } catch(e){ return ""; } })();
 // "Test drive it free" opens the free demo and carries the partner's ref and promo along.
 (() => { const d = new URLSearchParams(); if (REF) d.set("ref", REF); if (PROMO) d.set("promo", PROMO);
-  document.querySelectorAll("a.btn.demo").forEach(a => a.href = "/demo/" + (d.toString() ? "?" + d : "")); })();
+  document.querySelectorAll("a.btn.demo, a.demolink").forEach(a => a.href = "/demo/" + (d.toString() ? "?" + d : "")); })();
 const BUY_PARAMS = new URLSearchParams();
 if (REF) BUY_PARAMS.set("client_reference_id", REF);
 if (PROMO) BUY_PARAMS.set("prefilled_promo_code", PROMO);
@@ -598,8 +563,8 @@ document.querySelectorAll(".buy").forEach(b => { if (IS_LIVE) { b.href = BUY_URL
 // Partner deal prices: when a known code arrives through a partner link, show the
 // discounted price on the page too, so buyers see it before checkout.
 // Add a line here for each new partner code (price must match the Stripe coupon).
-const PROMO_PRICES = { ENDI30: { price: 67, who: "Endi" }, DREAM27: { price: 67 }, DEMO10: { price: 87.30, note: "your demo code" } };
-const DEAL = PROMO_PRICES[PROMO];
+const PROMO_PRICES = { LIVE30: { price: 67 }, XMAS26: { price: 67, until: "2027-01-01T04:59:59Z" }, DEMO10: { price: 87.30, note: "your demo code" } };
+const DEAL = ((d) => d && (!d.until || Date.now() < Date.parse(d.until)) ? d : null)(PROMO_PRICES[PROMO]);
 if (DEAL) { try {
   const note = DEAL.note || (DEAL.who ? DEAL.who + "'s code" : "your code");
   const shown = DEAL.price.toFixed(DEAL.price % 1 ? 2 : 0);

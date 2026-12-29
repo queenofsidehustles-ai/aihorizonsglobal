@@ -184,14 +184,14 @@ summary{cursor:pointer;font:550 24px/1.2 Bod,Georgia,serif;color:var(--wine)}.ta
 const ENDI = /\/endi(\/|$)/i.test(location.pathname) || /[?&]endi\b/i.test(location.search);
 const SETTINGS = {
   liveOn: ["aihorizonsglobal.com", "mydreamcaststudio.com"], // emails are saved only on these sites; anywhere else is a preview
-  confirmEmail: true, // MailerLite asks people to confirm. Set to false if that is turned off there.
+  confirmEmail: false, // double opt-in is off in MailerLite. Set to true if it is turned back on.
   ...(ENDI ? {
     signupUrl: "", askEmail: false, // Endi collects emails in her own Beacons funnel, so this door never asks for one
     backLine: "Ask Endi for the link",  // swap for her Beacons link, so shared magazines lead back to her
     hosts: "Endi and Monica",
     party: { show: true, price: "", when: "", link: "" }, // price, date and ticket link stay blank until Endi and Monica decide
     schoolName: "The AI Architect Academy", schoolLink: "https://www.skool.com/the-ai-architect-academy-7007",
-    studioLink: "https://mydreamcaststudio.com" // swap for Endi's partner link
+    studioLink: "https://mydreamcaststudio.com/?ref=endi" // Endi's partner link at the regular $97 price
   } : {
     askEmail: true, backLine: "aihorizonsglobal.com/vision-board",
     signupUrl: "https://assets.mailerlite.com/jsonp/1904004/forms/207931457000178697/subscribe", // list "2027 Vision Board - Monica's lives"

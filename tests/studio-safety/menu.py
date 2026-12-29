@@ -28,10 +28,11 @@ with sync_playwright() as pw:
         p.locator('#dcSkip').click(); W(.6); ok(tag+'Start without it goes to the character page',x.ev("location.hash")=='#builder')
         x.ev("$('cbTryConnect').onclick(new Event('click'))"); W(.9); ok(tag+'Need your link goes to the connect page',x.ev("location.hash")=='#dckit' and p.locator('#dcSetup').is_visible())
         p.locator('#dcClaude summary').first.click(); W(.3); ok(tag+'Claude installer is here',p.locator('button',has_text='Copy the Dream Cast Installer').is_visible())
-        x.ev("location.hash='#home'"); W(.4); t=x.ev("[...document.querySelectorAll('#homeMain .door,#homeMore .door')].map(a=>a.getAttribute('href')||Object.keys(a.dataset)[0])"); ok(tag+'Home cards order',t==['#builder','#ready','productStudio','#scenes','#ready/style','#creations','createPodcast','#story','#myproducts','#products','#dckit','setview'],t)
+        x.ev("location.hash='#home'"); W(.4); t=x.ev("[...document.querySelectorAll('#homeMain .door,#homeMore .door')].map(a=>a.getAttribute('href')||Object.keys(a.dataset)[0])"); ok(tag+'Home cards order',t==['#builder','#ready','productStudio','#scenes','#ready/style','#creations','createPodcast','#story','#myproducts','#products','#dckit','setview'],t); ok(tag+'AI Team card is hidden from members',not x.p.evaluate("document.getElementById('tileTeam').checkVisibility()") and x.ev("$('tileTeam').hidden"))
+        x.ev("isHost=true") # the business side is for hosts only while BIZ_HIDDEN is on (business_hidden.py checks members)
         x.ev("viewSet('biz',true)"); W(.3); t=x.ev("[...document.querySelectorAll('#nav a')].filter(a=>a.offsetParent).map(a=>a.getAttribute('href'))"); ok(tag+'business side: no studio items',t==['#home','#team','#kit','#community','#help','#store'],t)
         x.ev("viewSet('both',true)"); W(.3); t=clean(x.ev("[...document.querySelectorAll('#nav .navlbl')].map(e=>e.textContent)")); ok(tag+'both sides: headings stay with their items',t==['Create','Ideas & products','SOS HQ · run my business','Help & extras'],t)
-        x.ev("viewSet('dc',true)"); txt=p.content(); ok(tag+'no step numbers left',not re.search(r'[1-4] · (My cast|Make pictures|My creations|Story Room)',txt))
+        x.ev("viewSet('dc',true)"); x.ev("isHost=false"); txt=p.content(); ok(tag+'no step numbers left',not re.search(r'[1-4] · (My cast|Make pictures|My creations|Story Room)',txt))
         if phone:
             x.ev("location.hash='#classroom'"); W(.5)
             ok('Lessons under More',x.ev("[...document.querySelectorAll('#dcBar .on')].map(a=>a.dataset.sheet)")==['more'])
