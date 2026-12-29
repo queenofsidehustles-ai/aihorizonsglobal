@@ -25,7 +25,7 @@ with sync_playwright() as pw:
         p.evaluate("location.hash='#products'");p.click('#ugcDoor');p.wait_for_selector('#sbBox .pv-grid button');p.locator('#sbBox button',has_text='Black rhinestone').first.click()
         p.locator('#pvVision').fill('Try on the boots for a night out. Show the full look.');assert 'Try-on' in p.locator('#pvFormatHint').inner_text()
         p.click('#pvPrepare');p.wait_for_selector('#pvReview');txt=p.locator('#pvReview').inner_text()
-        assert '102 credits' in txt and 'Close-up · Full look' in txt and 'full look' in txt,txt
+        assert '102 credits' in txt and 'Full look · Close-up' in txt and 'full look' in txt,txt
         assert [q for f,q in x.calls if f=='ugc-brief'][-1]['wear'] is True
         p.locator('#sbBox button',has_text='I love it').first.click();act=p.locator('#pvSilentAction');act.wait_for()
         assert '20 credits' in act.inner_text() and not x.starts()
