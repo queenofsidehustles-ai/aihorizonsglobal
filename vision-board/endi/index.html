@@ -184,7 +184,7 @@ summary{cursor:pointer;font:550 24px/1.2 Bod,Georgia,serif;color:var(--wine)}.ta
 const ENDI = /\/endi(\/|$)/i.test(location.pathname) || /[?&]endi\b/i.test(location.search);
 const SETTINGS = {
   liveOn: ["aihorizonsglobal.com", "mydreamcaststudio.com"], // emails are saved only on these sites; anywhere else is a preview
-  confirmEmail: true, // MailerLite asks people to confirm. Set to false if that is turned off there.
+  confirmEmail: false, // double opt-in is off in MailerLite. Set to true if it is turned back on.
   ...(ENDI ? {
     signupUrl: "", askEmail: false, // Endi collects emails in her own Beacons funnel, so this door never asks for one
     backLine: "Ask Endi for the link",  // swap for her Beacons link, so shared magazines lead back to her
