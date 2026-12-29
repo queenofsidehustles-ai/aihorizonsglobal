@@ -64,12 +64,12 @@ async function open(arg){
   // Optional world status never holds up existing cards or an existing template.
   const worldCheck=window.DCWorldTapGo&&window.DCWorldActivities?window.DCWorldTapGo.sync(R,sb,still):null;
   const m=openId && R.list.find(z=>z.id===openId), ask=openId==="style", hero=document.querySelector('[data-pane="ready"] .hero');
-  if(selected&&openId&&(!m||!ccProductFitsTemplate(m,selected))){hero.hidden=true;all();return;}
+  if(selected&&openId&&(!m||!ccProductFitsTemplate(m,selected))){hero.hidden=false;all();return;}
   if(selected&&m){
     const products=await getProds();if(!still())return;
-    if(!products.some(q=>q.id===selected.id&&q.image_path===selected.image_path)){hero.hidden=true;box.replaceChildren(el("p",null,"Your product photo changed or was removed. Go back to Create Content and choose it again."));return;}
+    if(!products.some(q=>q.id===selected.id&&q.image_path===selected.image_path)){hero.hidden=false;box.replaceChildren(el("p",null,"Your product photo changed or was removed. Go back to Create Content and choose it again."));return;}
   }
-  hero.hidden=!!m||ask||!!selected; if(m) one(m); else if(ask) stage(); else all();
+  hero.hidden=!!m||ask; if(m) one(m); else if(ask) stage(); else all();
   const top=hero.hidden?box:hero.parentElement; if(top.getBoundingClientRect().top<0 || m || ask) top.scrollIntoView({ block:"start" });
   if(worldCheck)void worldCheck.then(enabled=>{if(!enabled||!still()||m||ask)return;const found=openId&&R.list.find(z=>z.id===openId);if(found){hero.hidden=true;one(found);}else catalogRefresh?.();}).catch(()=>{});
 }
