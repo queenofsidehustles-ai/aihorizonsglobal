@@ -30,3 +30,17 @@ export async function downloadVideo(raw,hosts,fetcher=fetch){
  return size>=16&&String.fromCharCode(...b.slice(4,8))==="ftyp"?b:null;
  }catch{return null;}
 }
+
+// Short lines fit the existing 30-second recording limit; the actual measured
+// WAV duration still wins. No unreviewed truncation or automatic retry.
+export function inlineScript(raw){
+ const s=typeof raw==="string"?raw.trim():"";
+ if(s.length<3||s.length>400||s.split(/\s+/).length>60)throw Error("Keep your words short (up to 60 words and 400 characters)");
+ return s;
+}
+export function inlineMotion(raw,forFilm=false){
+ const m=typeof raw==="string"?raw.trim():"";
+ if(m.length>400)throw Error("Keep the movement under 400 characters");
+ if(!forFilm)return m;
+ return (m?"Requested movement: "+m+". ":"")+"Use small natural movements that fit the source picture. One steady shot; keep the person's face, setting, and outfit consistent. Follow only the supplied recording; never add speech.";
+}
