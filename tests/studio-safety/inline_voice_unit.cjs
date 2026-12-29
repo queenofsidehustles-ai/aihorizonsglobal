@@ -11,7 +11,7 @@ const code=readFileSync(require("node:path").join(__dirname,"../../hq/world/inli
 const flush=()=>new Promise(r=>setImmediate(r));
 const voice={voice:"Kore",provider:"google",model:"gemini-3.8-flash-tts"};
 let num=0;
-function setup({saved=voice,voiceKey="fake-key",blocked=false,state=null,payment="credits"}={}){
+function setup({saved=voice,voiceKey="fake-key",blocked=false,open=null,state=null,payment="credits"}={}){
  const host=new E("div"),calls=[],tts=[],silent=[],picked=[],notified=[];let run=state,current=true,pay=payment;
  const ctx={document:{createElement:t=>new E(t)},Date,Map,Promise,setTimeout,clearTimeout,confirm:()=>true,
   DCVoiceAudio:{synthesize:async(...a)=>{tts.push(a);return "mock-exact-wav";}},
@@ -23,6 +23,8 @@ function setup({saved=voice,voiceKey="fake-key",blocked=false,state=null,payment
   client:{functions:{invoke:async(name,{body:b})=>{
    assert.equal(name,"studio-voice");assert.equal(b.character_id,"c");assert.equal(b.portrait_id,"p");calls.push(b);
    let extra={};switch(b.action){
+   case "status":assert.equal(b.only_active,true);return {data:{enabled:true,run:open}};
+   case "cancel":assert.equal(b.accept,true);assert.equal(b.run_id,open.id);blocked=false;return {data:{enabled:true,run:{...open,state:"cancelled"}}};
    case "inline_status":return {data:{enabled:true,character_voice:saved,run,blocked,other_picture:"other",other_inline:true}};
    case "inline_prepare":assert.equal(b.accept,true);run={id:"r",portrait_id:"p",inline_mode:true,state:"draft",script:b.script,motion:b.motion,voice:saved,picture_url:"pic",can_cancel:true};break;
    case "tts_claim":assert.equal(b.accept,true);assert.equal(run.state,"draft");run={...run,state:"tts_starting"};extra.claimed=true;break;
@@ -53,7 +55,11 @@ function setup({saved=voice,voiceKey="fake-key",blocked=false,state=null,payment
  await a.tap("Use saved recording again");assert.equal(a.tts.length,1);assert.equal(a.calls.at(-1).action,"inline_quote");assert(a.find("Make my video · up to 328 credits").disabled);
  a=setup({saved:null});await flush();a.input("What do they say? (optional)","Hello there.");assert(a.find("Choose a voice"));await a.tap("Choose a voice");assert.equal(a.picked.length,1);assert(a.find("Hear her"));assert.equal(a.tts.length,0);
  a=setup({voiceKey:""});await flush();a.input("What do they say? (optional)","Hello there.");assert(a.find("Save voice key"));await a.tap("Save voice key");assert(a.find("Hear her"));assert.equal(a.tts.length,0);
- a=setup({blocked:true});await flush();a.input("What do they say? (optional)","Hello there.");assert(a.find("Open that picture"));assert(!a.find("Hear her"));
+ a=setup({blocked:true});await flush();a.input("What do they say? (optional)","Hello there.");assert(a.find("Open that picture"));assert(!a.find("Hear her"));assert(!a.find("Set that one aside and use this picture"));
+ const old={id:"old",portrait_id:"other",inline_mode:true,state:"audio_ready",script:"This cloth is a work of art.",audio_url:"x",picture_url:"y",can_cancel:true};
+ a=setup({blocked:true,open:old});await flush();a.input("What do they say? (optional)","Baby, you see this pool?");assert(a.find("Go finish that one instead"));assert(!a.calls.some(x=>x.action==="cancel"));
+ await a.tap("Set that one aside and use this picture");assert.equal(a.calls.filter(x=>x.action==="cancel").length,1);assert(a.find("Hear her"));assert.equal(a.tts.length,0);await a.tap("Hear her");assert.equal(a.calls.find(x=>x.action==="inline_prepare").script,"Baby, you see this pool?");
+ for(const st of ["starting","working","uncertain","tts_starting"]){a=setup({blocked:true,open:{...old,state:st,can_cancel:st==="uncertain"}});await flush();a.input("What do they say? (optional)","Hello there.");assert(!a.find("Set that one aside and use this picture"));assert(a.find("Check again"));assert(!a.find("Hear her"));}
  a=setup();await flush();a.input("What do they say? (optional)","Hello there.");a.detach();await a.tap("Hear her");assert.equal(a.tts.length,0);assert.equal(a.calls.length,1);
  console.log("PASS inline picture voice: no spend on open, silent path, long lines, same picture + voice, explicit listening and quoted filming, failed video reuse, missing voice/key, and account isolation");
 })().catch(e=>{console.error(e);process.exitCode=1;});

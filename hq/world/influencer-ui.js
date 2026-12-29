@@ -102,7 +102,7 @@ function mount(o){
  const spec=speaking[o.activity.id];if(!spec)return;
  if(Object.prototype.hasOwnProperty.call(o.initial||{},"character_voice"))o.character.voice=o.initial.character_voice;
  const given=o.prefill||{}; // Dramatina already heard the room and the topic
- let how="",mine=null,held=null; // the picture: standard, hd, or free in ChatGPT; mine: the one she brought back
+ let how="",mine=null,held=null,other=null; // other: a recording of hers that is still open;  the picture: standard, hd, or free in ChatGPT; mine: the one she brought back
  let project=o.initial?.project||null,offerChoice=!!o.initial?.project,slots=[],location="",move="",script="",topic=String(given.topic||"").slice(0,180),outfit="",scriptMessage="",writing=false,busy=false,note="",ready=false,thumbSeq=0,voiceHost=null,audition=null,recordConsentRunId=null,poll=null,pollId=null,pollUntil=0,cropMode=null;
  const active=()=>o.host.isConnected&&o.still();
  const button=(t,fn)=>{const b=n("button","btn ghost",t);b.type="button";b.disabled=busy;b.onclick=()=>act(fn);return b;};
@@ -160,7 +160,7 @@ function mount(o){
    }else throw Error("A picture may still be running. Resume this video and check progress before starting another.");
    if(!terminal(project?.state))throw Error("The activity is still open. Resume it and check progress.");
   }
-  project=null;voiceHost=null;cropMode=null;recordConsentRunId=null;mine=null;held=null;location="";move="";script="";topic=String(given.topic||"").slice(0,180);outfit="";scriptMessage="";writing=false;ready=false;audition=null;
+  project=null;voiceHost=null;cropMode=null;recordConsentRunId=null;mine=null;held=null;other=null;location="";move="";script="";topic=String(given.topic||"").slice(0,180);outfit="";scriptMessage="";writing=false;ready=false;audition=null;
   update(await call("status",{only_active:true}));offerChoice=!!project;
   if(!project)await rooms();
  }
@@ -290,12 +290,32 @@ function mount(o){
     h.append(g,n("p","tiny",ways.find(w=>w[0]===how)[3]));
     if(how==="chat"){h.append(button(held?"Try saving my picture again":"Make it in ChatGPT",viaChat));return;}
    }
-   h.append(button("Review picture price",async()=>{
+   const price=async()=>{
+    other=null;try{await quoteNow();}catch(e){
+     if(!/Resume your existing project/.test(String(e?.message||"")))throw e;
+     const q=await o.client.functions.invoke("studio-voice",{body:{action:"status",character_id:o.character.id,only_active:true}});
+     if(q.error||q.data?.enabled!==true||!q.data.run)throw e;other=q.data.run;
+    }
+   };
+   if(other){
+    const free=other.can_cancel===true&&["draft","audio_ready","audio_approved","quoted"].includes(other.state),said=String(other.script||"").trim();
+    h.append(n("p",null,o.character.name+" has another video open, and can only have one open at a time."),n("p","tiny",(said?"“"+(said.length>110?said.slice(0,110).trim()+"…":said)+"” ":"")+(free?other.audio_url?"The voice is recorded, but no video was made.":"Nothing was recorded yet.":"It is being made right now. You can start this one when it is done.")));
+    if(free){
+     const b=button("Set that one aside and keep going",async()=>{
+      const q=await o.client.functions.invoke("studio-voice",{body:{action:"cancel",character_id:o.character.id,run_id:other.id,accept:true}});
+      if(q.error||q.data?.error||q.data?.run?.state!=="cancelled")throw Error(q.data?.error||"Couldn't set it aside. Try again.");
+      await price();
+     });b.className="btn";h.append(b,n("p","tiny","Free. That picture and its recording stay saved, and your words here stay too."));return;
+    }
+   }
+   h.append(button(other?"Check again":"Review picture price",price));
+   async function quoteNow(){
      const row=slots.find(s=>s.slot===location);if(!row)throw Error("Choose a saved location first.");
      if(script.trim().length<3)throw Error("Review and write the script first.");
      // No quote before showing exact member-authored words and selected room/voice.
      update(await call("quote",{activity:o.activity.id,slot:row.slot,version:row.approved.id,script:script.trim(),outfit:outfit.trim(),move,voice:o.character.voice,...(how==="hd"?{quality:"hd"}:{}),...pay()}));
-   }));return;
+   }
+   return;
   }
   const p=project;
   h.append(button("Start new video",startNew));
