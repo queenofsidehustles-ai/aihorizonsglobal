@@ -101,7 +101,8 @@ async function status(client,character){const r=await client.functions.invoke("s
 function mount(o){
  const spec=speaking[o.activity.id];if(!spec)return;
  if(Object.prototype.hasOwnProperty.call(o.initial||{},"character_voice"))o.character.voice=o.initial.character_voice;
- let project=o.initial?.project||null,offerChoice=!!o.initial?.project,slots=[],location="",move="",script="",topic="",outfit="",scriptMessage="",writing=false,busy=false,note="",ready=false,thumbSeq=0,voiceHost=null,audition=null,recordConsentRunId=null,poll=null,pollId=null,pollUntil=0,cropMode=null;
+ const given=o.prefill||{}; // Dramatina already heard the room and the topic
+ let project=o.initial?.project||null,offerChoice=!!o.initial?.project,slots=[],location="",move="",script="",topic=String(given.topic||"").slice(0,180),outfit="",scriptMessage="",writing=false,busy=false,note="",ready=false,thumbSeq=0,voiceHost=null,audition=null,recordConsentRunId=null,poll=null,pollId=null,pollUntil=0,cropMode=null;
  const active=()=>o.host.isConnected&&o.still();
  const button=(t,fn)=>{const b=n("button","btn ghost",t);b.type="button";b.disabled=busy;b.onclick=()=>act(fn);return b;};
  async function call(action,extra={}){
@@ -126,7 +127,7 @@ function mount(o){
   if(r.error)throw Error("Couldn't load saved locations.");
   if(spec[0]==="away"){slots=[{slot:"away",approved:{id:AWAY}}];location="away";ready=true;return;}
   slots=(r.data?.slots||[]).filter(s=>s.active===true&&s.approved?.id&&s.approved?.path&&own(labels,s.slot));
-  if(!slots.some(s=>s.slot===location))location=slots.some(s=>s.slot===spec[0])?spec[0]:"";
+  if(!slots.some(s=>s.slot===location))location=[given.slot,spec[0]].find(x=>x&&slots.some(s=>s.slot===x))||"";
   ready=true;
  }
  const title=()=>project?.activity_label||o.activity.t;
@@ -158,7 +159,7 @@ function mount(o){
    }else throw Error("A picture may still be running. Resume this video and check progress before starting another.");
    if(!terminal(project?.state))throw Error("The activity is still open. Resume it and check progress.");
   }
-  project=null;voiceHost=null;cropMode=null;recordConsentRunId=null;location="";move="";script="";topic="";outfit="";scriptMessage="";writing=false;ready=false;audition=null;
+  project=null;voiceHost=null;cropMode=null;recordConsentRunId=null;location="";move="";script="";topic=String(given.topic||"").slice(0,180);outfit="";scriptMessage="";writing=false;ready=false;audition=null;
   update(await call("status",{only_active:true}));offerChoice=!!project;
   if(!project)await rooms();
  }

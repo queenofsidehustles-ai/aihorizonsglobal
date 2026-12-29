@@ -9,7 +9,7 @@ const CSS=`.ag-box{margin:18px 0 6px}.ag-card{border-radius:20px;padding:20px;ba
 .ag-card h2{margin:0 0 4px;font-size:22px}.ag-card p{margin:6px 0}.ag-in{display:flex;gap:8px;margin-top:12px;align-items:stretch}.ag-in textarea{flex:1;min-height:58px;border-radius:14px;padding:12px;font:inherit;font-size:16px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.08);color:#fff;resize:vertical}
 .ag-in textarea::placeholder{color:rgba(255,255,255,.6)}.ag-btn{border:0;border-radius:14px;padding:12px 16px;font:inherit;font-weight:700;cursor:pointer;background:linear-gradient(135deg,#e255b4,#a843d6);color:#fff}.ag-btn.ghost{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.35)}.ag-btn:disabled{opacity:.55;cursor:default}
 .ag-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.ag-chip{border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.08);color:#fff;border-radius:999px;padding:7px 12px;font:inherit;font-size:14px;cursor:pointer}
-.ag-star{font:inherit;font-size:15px;padding:6px 10px;border-radius:10px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.12);color:inherit;max-width:100%}.ag-star option{color:#222}
+.ag-star{font:inherit;font-size:15px;padding:6px 10px;border-radius:10px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.12);color:inherit;max-width:100%}.ag-star option{color:#222}.ag-topic{width:100%;box-sizing:border-box;font:inherit;font-weight:400;font-size:16px;padding:8px 10px;border-radius:10px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.12);color:#fff}
 .ag-say{background:rgba(255,255,255,.1);border-radius:14px;padding:12px 14px;margin-top:12px;line-height:1.45}.ag-say b{color:#ffd1ee}.ag-plan{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin-top:10px;font-size:15px}.ag-plan dt{opacity:.75}.ag-plan dd{margin:0;font-weight:600}
 .ag-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.ag-steps{list-style:none;padding:0;margin:12px 0 0}.ag-steps li{padding:4px 0;opacity:.6}.ag-steps li.now{opacity:1;font-weight:700}.ag-steps li.ok{opacity:.9}.ag-steps li.ok::before{content:"✓ "}
 .ag-vid{width:100%;max-width:320px;border-radius:14px;margin-top:12px;background:#000}.ag-cap{white-space:pre-wrap;background:rgba(0,0,0,.25);border-radius:12px;padding:10px 12px;margin-top:8px;font-size:15px}.ag-tiny{font-size:13px;opacity:.8}.ag-fit{display:flex;gap:12px;align-items:center;margin-top:10px}.ag-fit img{width:84px;height:110px;object-fit:cover;border-radius:12px;background:#fff}.ag-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;max-height:360px;overflow:auto;margin-top:10px;padding:2px}.ag-cl{border:2px solid transparent;border-radius:12px;background:rgba(255,255,255,.08);color:#fff;padding:4px;cursor:pointer;font:inherit;font-size:12px;text-align:left}.ag-cl[aria-pressed="true"]{border-color:#ff9fd8}.ag-cl img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:9px;display:block;background:#fff}.ag-cl span{display:block;padding:4px 2px 0;line-height:1.2}.ag-prod{width:56px;height:56px;object-fit:cover;border-radius:10px;vertical-align:middle;margin-right:8px}`;
@@ -71,10 +71,15 @@ function draw(){
     }
     const m=(window.READY.list||[]).find(x=>x.id===p.template_id), q=p.closet_id&&window.readyMix.closetOf(p.closet_id), d=mk("dl","ag-plan");
     const add=(k,v)=>{ if(!v) return; d.append(mk("dt",null,k)); const dd=mk("dd"); if(v instanceof Node) dd.append(v); else dd.textContent=v; d.append(dd); };
+    // Talking or no talking. Talking opens the My World page with the room and topic filled in; every price there has its own yes.
+    if(p.talk&&p.talk.id&&S.star){
+      if(S.how==null) S.how=p.talk.wanted?"talk":"none";
+      const w=mk("div","ag-row ag-how"); [["talk","🗣️ Talks to the camera"],["none","🎵 No talking"]].forEach(([k,t])=>{ const b=btn(t,()=>{ S.how=k; draw(); },S.how!==k); b.dataset.how=k; b.setAttribute("aria-pressed",String(S.how===k)); w.append(b); });
+      c.append(mk("p","ag-tiny","How should "+S.star.name+" share this?"),w);
+      if(S.how==="talk"){ talkCard(c,d,add); return; }
+    }
     add("Type",p.mode==="product"?(p.wear?"Product reel · she wears it the whole time":"Product reel · it stays in her hands"):"Lifestyle reel");
-    // Starring: a dropdown of her whole cast, so she can change her mind before anything is paid (Dec 20 2026).
-    if(S.cast&&S.cast.length>1){ const sel=mk("select","ag-star"); sel.setAttribute("aria-label","Who's starring"); [...S.cast].sort((a,b)=>a.name.localeCompare(b.name)).forEach(x=>{ const o=mk("option",null,x.name); o.value=x.id; if(S.star&&x.id===S.star.id) o.selected=true; sel.append(o); }); sel.onchange=()=>star(sel.value,sel); add("Starring",sel); }
-    else add("Starring",S.star&&S.star.name);
+    starRow(add);
     add("Video",m?m.e+" "+m.t+" · 15 seconds":p.template_id);
     if(S.product){ const s=mk("span"); if(S.product.image){ const im=mk("img","ag-prod"); im.src=S.product.image; im.alt=""; s.append(im); } s.append((S.product.hot?"Trending now: ":"")+S.product.title+(p.wear?" (worn)":"")); add("Product",s); }
     add("Caption",p.caption); c.append(d);
@@ -108,6 +113,27 @@ function draw(){
     c.append(mk("p","ag-tiny","Before you post: turn on the AI label and add a sound in the app."+(S.product&&!S.plan.wear?" This is an ad with an AI character, so don't call it a customer review.":""))); return;
   }
 }
+// Starring: a dropdown of her whole cast, so she can change her mind before anything is paid (Dec 20 2026).
+function starRow(add){
+  if(S.cast&&S.cast.length>1){ const sel=mk("select","ag-star"); sel.setAttribute("aria-label","Who's starring"); [...S.cast].sort((a,b)=>a.name.localeCompare(b.name)).forEach(x=>{ const o=mk("option",null,x.name); o.value=x.id; if(S.star&&x.id===S.star.id) o.selected=true; sel.append(o); }); sel.onchange=()=>star(sel.value,sel); add("Starring",sel); }
+  else add("Starring",S.star&&S.star.name);
+}
+function talkCard(c,d,add){
+  const t=S.plan.talk; add("Type","Talking video · up to 30 seconds"); starRow(add); add("Where",t.place);
+  const i=mk("textarea","ag-topic"); i.rows=2; i.maxLength=180; i.value=t.topic||""; i.placeholder="What should "+S.star.name+" talk about?"; i.setAttribute("aria-label","What to talk about"); i.oninput=()=>{ t.topic=i.value; }; add("Talking about",i); c.append(d);
+  (t.need||[]).forEach(x=>c.append(mk("p","ag-tiny","👉 "+x)));
+  c.append(row(btn("🗣️ Set up "+S.star.name+"'s talking video",talk),btn("Change something",again,true)));
+  c.append(mk("p","ag-tiny","Next: check the words, hear the voice, then film. Opening it is free, and you see each price before you pay."));
+}
+// Nothing is made or charged here. The next page has its own yes for the picture, the recording and the film.
+async function talk(){
+  const t=S.plan.talk, x=S.star; if(!t||!x) return;
+  try{ await readyLoad(); }catch(e){ mkErr("Couldn't open the talking videos. Refresh and try again."); return; }
+  if(!(window.DCWorldActivities||[]).some(m=>m.id===t.id)){ // the video page checks her access and adds them itself
+    mkErr("Talking videos aren't open on this account yet."); return; }
+  window.DCTalk={ id:t.id, star:x.id, owner:me.id, slot:t.room, topic:String(t.topic||"").trim(), at:Date.now() };
+  try{ localStorage.setItem("dc_ready_who_"+me.id,JSON.stringify(x.id)); }catch(e){} starPick.set(x); location.hash="#ready/"+t.id;
+}
 const row=(...b)=>{ const r=mk("div","ag-row"); r.append(...b); return r; };
 function sayBox(t){ const d=mk("div","ag-say"); d.append(mk("b",null,"Dramatina: "), t); return d; }
 // She picked someone else: the server saves it on the plan. A man needs a video made for men, and the Closet outfit goes if it was for the other side.
@@ -127,7 +153,7 @@ async function send(star){
   const chosen=star&&star.id?star:null, before=S.asked, t=chosen?chosen.name:(S.text||"").trim(); if((!before&&t.length<3)||!t||S.step==="think") return; /* a short answer like "Al" is fine */ const had={ say:S.say, pick:S.pick, cast:S.cast }; S.step="think"; S.err=""; S.say=""; draw();
   let r=null; try{ r=await mkCall({ action:"agent_plan", command:t.length<3?t+" please":t, ...(before?{ before }:{}), ...(chosen?{ star_id:chosen.id }:{}), catalog:await catalog(), ...(S.added&&S.added.id?{ new_product_id:S.added.id }:{}) }); }catch(e){ r={ error:"Couldn't reach the studio. Tap again." }; }
   if(!r||!r.ok){ S.step="ask"; Object.assign(S,had); S.err=(r&&r.error)||"Something went wrong. Tap again."; draw(); return; }
-  S.plan=r.plan; S.run=r.run_id||null; S.star=r.star||null; S.cast=Array.isArray(r.cast)?r.cast:[]; S.product=r.product||null; S.price=r.price||S.price;
+  S.how=null; S.plan=r.plan; S.run=r.run_id||null; S.star=r.star||null; S.cast=Array.isArray(r.cast)?r.cast:[]; S.product=r.product||null; S.price=r.price||S.price;
   if(r.plan.kind==="ask"){ S.step="ask"; S.say=r.plan.say; S.asked=before||t; S.pick=Array.isArray(r.pick)?r.pick:[]; S.text=""; if(r.no_chars){ draw(); const b=btn("🎭 Make a character",()=>{ location.hash="#builder"; }); box.querySelector(".ag-card").append(row(b)); return; } draw(); return; }
   if(before) S.text=before; S.asked=""; S.pick=[]; S.step="plan"; draw();
 }

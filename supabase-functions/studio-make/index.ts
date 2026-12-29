@@ -26,6 +26,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { askKie, WHY } from "../_shared/kie_ai.ts";
 import { cast } from "./cast.ts";
 import { namedIn, heardRight, aboutStudio, plainVideo } from "./named.mjs";
+import { talkPlan, wantsTalk } from "./talk.mjs";
 import { director } from "./director.ts";
 import { film } from "./film.ts";
 import { sameClothes, sameMoment, productClip, tryAgain, wornProduct } from "./product.ts";
@@ -713,6 +714,15 @@ Deno.serve(async (req) => {
     const runOf = async (id: unknown) => UUID.test(String(id || "")) ? (await db.from("dramatina_runs").select("*").eq("id", String(id)).eq("user_id", uid).maybeSingle()).data : null;
     const usage = async (kind: string, u: { input_tokens?: number; output_tokens?: number } | undefined) => { try { await db.from("studio_ai_usage").insert({ user_id: uid, kind, tokens_in: u?.input_tokens || 0, tokens_out: u?.output_tokens || 0 }); } catch { /* only a record */ } };
 
+    // Can this character make a talking video, and in which saved rooms? Only looked up; nothing is started. Null: My World isn't open for this member.
+    const talkFor = async (c: { id: string; name: string }, o: { text: string; topic: string; wanted: boolean }) => {
+      try {
+        const { data: open } = await db.from("dc_world_preview_members").select("user_id").eq("user_id", uid).maybeSingle(); if (!open) return null;
+        const { data: v } = await db.from("characters").select("voice").eq("id", c.id).eq("user_id", uid).maybeSingle(); if (v?.voice?.age === "Kid") return null;
+        const { data: s } = await db.from("dc_world_slots").select("slot,active,approved_version").eq("character_id", c.id);
+        return talkPlan({ ...o, name: c.name, rooms: (s || []).filter((x) => x.active && x.approved_version).map((x) => x.slot), voice: !!v?.voice });
+      } catch (e) { console.log("agent talk", String(e)); return null; }
+    };
     if (a.action === "agent_plan") {
       if (!AKEY) return out({ error: "Dramatina is being set up. Try again soon." });
       const command = heardRight(clip(a.command, 600)); if (command.length < 3) return out({ error: "Tell Dramatina what you'd like to make." }, 400);
@@ -763,7 +773,7 @@ Deno.serve(async (req) => {
       const topic = p.kind === "reel" && p.product_source === "none" && !fresh && aboutStudio(`${before} ${command}`);
       if (topic) {
         p.mode = "lifestyle"; const T = (Array.isArray(cat.templates) ? cat.templates : []).filter((t: { id?: unknown }) => !isWorldMoment(t?.id)), now = T.find((t: { id: string }) => t.id === p.template_id);
-        if (now?.product) { const t = plainVideo(T, (x: { men?: boolean }) => !star?.man || !!x.men, before || command); if (t) { p.template_id = t.id; p.say = `I'll put ${star?.name || "your character"} in "${clip(t.t, 60)}". This one has no talking. Talking videos are in Tap & Go.`; } }
+        if (now?.product) { const t = plainVideo(T, (x: { men?: boolean }) => !star?.man || !!x.men, before || command); if (t) { p.template_id = t.id; p.say = `I'll put ${star?.name || "your character"} in "${clip(t.t, 60)}".`; } }
       }
       if (p.kind === "reel" && p.mode === "product" && p.product_source === "none") { p.kind = "ask"; p.say = "Which product should I use? Tap 📎 to add its photo, or name one from My products."; }
       // The rules for a product video are checked here, not only asked of Dramatina: a worn product gets a one-outfit video, a held one a product video.
@@ -777,6 +787,11 @@ Deno.serve(async (req) => {
       }
       const hp = p.product_source === "hot" ? (hot || []).find((x) => String(x.id) === p.product_id) : null;
       const mp = p.product_source === "mine" ? (prods || []).find((x) => x.id === p.product_id) : null;
+      // Talking or no talking: her choice, with talking first when she asked for it. A product she sells talks in Product Video, never here.
+      const asks = [before, command].filter(Boolean).join("\n"), wanted = wantsTalk(asks) || (p.talk === true && !/\b(no|without|not) (any )?talk/i.test(asks)), topic2 = p.talk_topic || "";
+      delete p.talk; delete p.talk_topic;
+      if (p.kind === "reel" && p.mode === "lifestyle" && star) { const t = await talkFor(star, { text: asks, topic: topic2, wanted }); if (t) p.talk = t; }
+      if (p.kind === "reel" && wanted && !p.talk) p.say = clip(`${p.say} This reel has no talking.${p.mode === "product" ? " To talk about a product, use Product Video." : ""}`, 360);
       const { data: run, error } = await db.from("dramatina_runs").insert({ user_id: uid, command: before ? `${before} / ${command}` : command, plan: p, status: p.kind === "reel" ? "planned" : p.kind }).select("id").single();
       if (error || !run) return out({ error: "Couldn't save Dramatina's plan. Tap again." });
       return out({ ok: true, run_id: run.id, plan: p, price, star, cast: p.kind === "reel" || (p.kind === "ask" && who) ? chars : undefined, product: hp ? { title: hp.title, image: hp.image_url, hot: true } : mp ? { title: mp.title, image: await signed("scene-pictures", mp.image_path!, 1800) } : null });
@@ -806,6 +821,7 @@ Deno.serve(async (req) => {
       const p = { ...(run.plan as AgentPlan), character_id: c.id };
       if (typeof a.template_id === "string" && a.template_id) p.template_id = clip(a.template_id, 60);
       if (typeof a.closet_id === "string") p.closet_id = clip(a.closet_id, 60);
+      if (p.mode === "lifestyle") { const was = p.talk as { wanted?: boolean; topic?: string } | undefined, t = await talkFor(c, { text: String(run.command || ""), topic: was?.topic || "", wanted: was?.wanted === true }); if (t) p.talk = t; else delete p.talk; }
       const { error } = await db.from("dramatina_runs").update({ plan: p, updated_at: new Date().toISOString() }).eq("id", run.id).eq("user_id", uid).eq("status", "planned");
       if (error) return out({ error: "Couldn't change the star. Tap again." });
       return out({ ok: true, plan: p, star: { id: c.id, name: c.name, man: isMan(c.lock || "") } });

@@ -277,6 +277,9 @@ async function one(m){
   // 🗣️ Three ways to share a My World video (Dec 28 2026): no talking, her voice over the video, or talking to the camera.
   const canSay=!!m.worldActivity&&!m.talking&&!isToon(who.lock||""), sayKey="dc_say_"+me.id+"_"+who.id+"_"+m.id;
   let sayHow=canSay?(ls.get(sayKey,{})||{}).how||"none":"none";
+  // Dramatina sent her here to make this one talk: the same character and video, within the last 15 minutes.
+  const sent=window.DCTalk&&window.DCTalk.id===m.id&&window.DCTalk.star===who.id&&window.DCTalk.owner===me?.id&&Date.now()-window.DCTalk.at<9e5?window.DCTalk:null;
+  if(sent&&canSay&&!sent.used&&!m.product){ sent.used=true; ls.set(sayKey,{...(ls.get(sayKey,{})||{}),how:"talk"}); sayHow="talk"; }
   if(canSay){
     const S=el("div","rd-step rd-say"), row=el("div","rd-btns"), hint=el("p","tiny"); S.append(el("h2",null,"How should "+who.name+" share this?"),row,hint);
     const ways=[["none","🎵 No talking","Just the moment. Add your own music and words in the app."],["voice","🎙️ Voiceover","You hear "+who.name+"’s voice while the video plays. Film it first, then add the words."],...(m.product?[]:[["talk","🗣️ Talks to the camera",who.name+" says your words to the camera in one steady shot, up to 30 seconds."]])];
@@ -304,7 +307,7 @@ async function one(m){
           window.DCInfluencer.mount({host,owner,character:star,activity:m,client:sb,initial:preview,still:()=>p.isConnected&&me?.id===owner&&who?.id===star.id,
             openWorld:()=>{backTo.set(location.hash,m.t);castGo(star.id);},chooseVoice:cb=>vcOpen(star,cb),
             getVoiceKey:v=>v.provider==="eleven"?elKeyGet():vcKeyGet(),setVoiceKey:(v,k)=>v.provider==="eleven"?elKeySet(k):vcKeySet(k),getPayment:()=>walPays()?{payment:"credits"}:{payment:"key",key:kieKeyGet()},
-            writeScript:scriptFor(star)});
+            writeScript:scriptFor(star),...(sent?{prefill:{slot:sent.slot,topic:sent.topic}}:{})});
           return;
         }
         if(m.talking||sayHow==="talk"){p.append(el("p","tiny","This talking video is not available for this character right now. No picture or voice has been requested."));return;}
