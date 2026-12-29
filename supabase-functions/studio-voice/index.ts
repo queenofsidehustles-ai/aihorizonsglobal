@@ -1,7 +1,6 @@
-// Test-only saved-voice pilot. No Google/ElevenLabs keys are received by this edge.
+// Saved-voice videos for eligible Studio members. No Google/ElevenLabs keys are received by this edge.
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { voiceProfile,wavDuration,talkingTask,downloadVideo,inlineMotion,inlineScript } from "./voice.mjs";
-import { talkingMotion } from "../studio-influencer/actions.mjs";
 import { start,check } from "../studio-world/provider.mjs";
 const url=Deno.env.get("SUPABASE_URL")||"";
 const db=createClient(url,Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,{auth:{persistSession:false}});
@@ -49,9 +48,9 @@ Deno.serve(async(req:Request)=>{
  if(j.state==="done"){try{j.video_url=await signed("my-videos",vid(id));}catch{/* already saved */}}
  try{j.picture_url=await signed(portraitBucket,portrait(id));}catch{/* source no longer accessible */}
  return {enabled:true,run:j};};
- // The inline path is separately gated to the test project and schema.
+ // The inline path is separately gated to supported Studio projects and schema.
  const inlineRequested=typeof a.action==="string"&&a.action.startsWith("inline_");
- if(inlineRequested&&(new URL(url).hostname!=="bmxlqgnutzwjaphqxrak.supabase.co"||!await rpc("inline_schema",{})))return out({enabled:false});
+ if(inlineRequested&&(!["bmxlqgnutzwjaphqxrak.supabase.co","npomhoaxigydsxgqziwd.supabase.co"].includes(new URL(url).hostname)||!await rpc("inline_schema",{})))return out({enabled:false});
  const inlinePortrait=async(id:string,source:string|null=null)=>{
    const j=await get(id);
    const b=source?portraitBucket:"scene-pictures",path=source?portrait(source):j.portrait_path;
@@ -142,8 +141,7 @@ Deno.serve(async(req:Request)=>{
    if(a.action==="inline_film"&&!j.inline_mode)throw Error("Voice unavailable");
    if(j.state!=="quoted"&&!(a.action==="inline_film"&&j.state==="audio_ready"))return out(await view(id));
    const pay=await payment(j.payment,a.key);
-   // A talking template knows what she is doing in the room. Any trouble reading it: the original words, never a blocked film.
-   let motion=j.inline_mode?inlineMotion(j.motion,true):"";try{if(!j.inline_mode){const p=await db.from("dc_influencer_projects").select("slot,action,activity").eq("voice_id",id).eq("user_id",u).limit(1).maybeSingle();if(p.data)motion=talkingMotion(p.data.slot,p.data.action,p.data.activity);}}catch{/* original words */}
+   const motion=j.inline_mode?inlineMotion(j.motion,true):"";
    const task=talkingTask(await signed(portraitBucket,portrait(id)),await signed(bucket,wav(id)),motion);
    const claim=await step(id,a.action==="inline_film"?"inline_film_claim":"film_claim",{quote_id:a.quote_id,accept:a.accept===true,hash:pay.hash});
    if(!claim.claimed)return out(await view(id));

@@ -1,4 +1,4 @@
--- Test project only; apply AFTER character_world_tapgo.sql.
+-- Owner-approved Studio release; apply AFTER character_world_tapgo.sql.
 -- Existing room snapshots and Tap & Go claim rules are retained. No billing changes.
 begin;
 alter table public.make_jobs drop constraint make_jobs_world_reference_shape;

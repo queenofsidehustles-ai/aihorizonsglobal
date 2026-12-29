@@ -1,5 +1,5 @@
--- Test-only: inline saved voice on an already saved picture.
--- Apply after character_voice_projects.sql, never on production in this preview.
+-- Inline saved voice on an already saved picture.
+-- Apply after character_voice_projects.sql.
 begin;
 alter table public.dc_voice_runs add column if not exists inline_mode boolean not null default false;
 alter table public.dc_voice_runs add column if not exists motion text not null default '' check(char_length(motion)<=400);

@@ -2021,7 +2021,7 @@ body.lite .cb .tiny{font-size:13px}
 
 <script src="home-next.js?v=20261222home4"></script>
 <script src="create-content.js?v=10"></script>
-<script src="creative-ideas.js?v=20261228preview2"></script>
+<script src="creative-ideas.js?v=20261228release1"></script>
 <script src="world/generation-ui.js?v=20261227world2"></script>
 <script src="world/world.js?v=20261228world-usability2"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
@@ -2303,10 +2303,10 @@ const finLoad=()=>finP||(finP=addJs("ready/finish.js").catch(()=>{ finP=null; th
 // Its box on Make pictures. If it can't load, the page works as before.
 function finBox(host,o){ finLoad().then(()=>{ if(host.isConnected) FIN.panel(host,o); },()=>{}); }
 const finSend=async(c,key)=>window.FIN?FIN.send(c,key,"photo"):{};
-const readyAdd=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.async=false; t.src=f+((f==="ready/ready.js"||f.startsWith("world/"))?"?v=20261228world-scripts1":"?v=20261224takes1"); t.onload=ok; t.onerror=no; document.head.append(t); });
+const readyAdd=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.async=false; t.src=f+((f==="ready/ready.js"||f==="ready/data.js"||f==="ready/lipcombo.js")?"?v=20261228lipcombo1":f==="world/inline-voice.js"?"?v=20261228release1":f.startsWith("world/")?"?v=20261228world-scripts1":"?v=20261224takes1"); t.onload=ok; t.onerror=no; document.head.append(t); });
 function readyLoad(){
   // Download together, execute in dependency order.
-  if(!readyP) readyP=Promise.all([finLoad(),...["data","trailers","trailer","closet","looks","sketch","stylist","ready"].map(name=>readyAdd("ready/"+name+".js")),readyAdd("world/tapgo-catalog.js").catch(()=>{}),readyAdd("world/tapgo.js").catch(()=>{})]);
+  if(!readyP) readyP=Promise.all([finLoad(),...["data","trailers","trailer","closet","looks","sketch","stylist","ready","lipcombo"].map(name=>readyAdd("ready/"+name+".js")),readyAdd("world/tapgo-catalog.js").catch(()=>{}),readyAdd("world/tapgo.js").catch(()=>{})]);
   return readyP;
 }
 // 🎙️ Podcast reel (podcast.js): her character hosts, saying her own words or a script written from her topic. Loaded when first opened.
@@ -3363,7 +3363,7 @@ async function walLoad(force){ if(!me || (wal.asked && !force)) return; wal.aske
   const was=wal.on; wal.on=!!j.on; wal.known=!j.note; if(!wal.on){ walShow(); return; }
   Object.assign(wal,{ balance:j.balance||0, packs:j.packs||[], prices:j.prices||null, history:j.history||[], test:!!j.test, ownOk:j.own_key_ok!==false });
   if(!wal.ownOk) wal.pay="credits"; // members who joined after credits opened always pay with credits
-  walShow(); if(walPays()) walPrices(); if(wal.test && !was) ccBgAuto();
+  walShow(); if(walPays()) walPrices(); if(!was) ccBgAuto(); // a lip combo she approved carries on by itself
   if(j.gift) toast("🎁 Welcome! You have "+walFmt(j.gift)+" free credits to start creating. No keys needed.");
   if(!was){ try{ keysState(); }catch(e){} }
   if(/[?&]credits=done/.test(location.search)){ history.replaceState(null,"",location.pathname+location.hash); toast("💎 Thank you! Your credits are in. You have "+walFmt(wal.balance)+" credits."); setTimeout(()=>walLoad(true),4000); }
@@ -3988,9 +3988,9 @@ function mkRiskNote(t){ const r=mkMotionRisk(t); if(!r) return null;
   const n=el("div","tiny"); n.style.cssText="margin:8px 0 2px;padding:8px 10px;border-radius:10px;background:#fff4e0;border:1px solid #f0c27a;color:#6b4300";
   n.append(el("b",null,"⚠️ Heads up: this may change her face. "), "It asks for "+r+". Big moves make the video maker redraw her. For the safest face, keep it to one or two small moves (a smile, a small half-turn, a sip, a hand on the outfit), or use Tap & Go.");
   return n; }
-// Test-preview only: one picture, one saved voice, one video approval.
+// One picture, one saved voice, one video approval.
 function inlineVoiceStar(x,opt){
-  if(IS_LIVE||!me?.id||!x?.picture_path||!x.character_id||/^(Product Videos|ASMR Videos|Ready-made videos|Story Room|Story Videos|Director)$/i.test(x.category||""))return null;
+  if(!me?.id||!x?.picture_path||!x.character_id||/^(Product Videos|ASMR Videos|Ready-made videos|Story Room|Story Videos|Director)$/i.test(x.category||""))return null;
   const c=[opt?.character,scWho,...(scAll||[]),...(cbChars||[])].find(c=>c?.id===x.character_id);
   return c&&!isToon(c.lock)&&!isKidToon(c.lock)?c:null;
 }
@@ -5507,7 +5507,7 @@ async function ccFindIdeas(){
   d.ideas=remote||CREATE_CONTENT.ideas({goal:d.goal,seed:d.seed,turn:d.turn});d.source=remote?"ai":"library";d.stage="ideas";if(curPane==="scenes"&&(!sbS.mode||sbS.mode==="scene")&&!picsOwn)sbDraw();
 }
 // New creative front door is deliberately test-site only until owner approval.
-const ccV2On=()=>!IS_LIVE&&typeof DC_CREATIVE!=="undefined";
+const ccV2On=()=>typeof DC_CREATIVE!=="undefined";
 // Always return to the actual three-choice entrance, not the previous child
 // screen. Preserve the draft and any saved media. Never interrupt a paid job
 // or clear a legacy/product scene which is not owned by the new creative flow.

@@ -112,6 +112,6 @@ const tick=()=>new Promise(r=>setImmediate(r));
  const made=c.sbS.last,active=c.ccState();active.busy=true;assert(!c.ccV2ToChoices());assert.equal(c.sbS.last,made);active.busy=false;
  await tap("← Back to Create Content");assert(all().some(e=>e.text==="Use a Template"));assert.equal(paid(),1);assert.equal(c.sbS.last,null);
  await tap("Create My Own");assert(all().find(e=>e.id==="ccOwnIdea").value.includes("horse on the beach"));await tap("← Back to Create Content");
- c.IS_LIVE=true;assert(!c.ccV2ToolHeader(new E("header"),"scenes",false));c.ccV2ReadyBack("ready");assert(readyBack.hidden&&!readyBack.onclick);c.me={id:"live"};c.sbS.edit={};c.sbS.last=null;c.sbDraw();assert(all().some(e=>e.text==="I have an idea"));assert(!all().some(e=>e.text==="Explore Creative Ideas"));
- console.log("PASS restored draft menu, explicit back navigation, latest edit retained, paid busy guard, catalog + paired prompts, preview-only entry, exact saved room export, account isolation, and reuse of an existing picture without paid/import duplication");
+ c.IS_LIVE=true;c.ccV2ReadyBack("ready");assert(!readyBack.hidden&&readyBack.onclick);c.me={id:"live"};c.sbS.edit={};c.sbS.last=null;c.sbDraw();assert(all().some(e=>e.text==="Explore Creative Ideas"));assert(all().some(e=>e.text==="Create My Own"));assert.equal(paid(),1);
+ console.log("PASS restored draft menu, explicit back navigation, latest edit retained, paid busy guard, catalog + paired prompts, entry on approved live and test, exact saved room export, account isolation, and reuse of an existing picture without paid/import duplication");
 })().catch(e=>{console.error(e);process.exit(1);});

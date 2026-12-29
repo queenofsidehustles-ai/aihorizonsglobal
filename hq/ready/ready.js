@@ -71,6 +71,14 @@ function starring(after){ const w=el("div","rd-who"); w.append(el("b",null,"Who'
   const need=el("div","rd-need"); need.hidden=true; w.append(need);
   castPick(h,{ list:chars, cur:who, label:"Who's starring", onpick:c=>{ if(!c.sheet_path){ needSheet(need,c,after); return; } who=c; starPick.set(c); ls.set("dc_ready_who_"+me.id,c.id); after(); } });
   return w; }
+async function lipCombo(m,box){
+  const back=el("a","ca-back","← Back to templates"); back.href="#ready"; const p=el("div","panel rd-one"); p.dataset.readyStage="character"; box.append(back,p);
+  const head=el("div","rd-head"), s=sampleOf(m), ht=el("div"); if(s) head.append(playTile(s,"rd-tile",exList(m)));
+  ht.append(el("h1",null,m.e+" "+m.t),el("p","muted","About 16 seconds · close-ups · you add the sound"),el("p",null,m.combo)); head.append(ht); p.append(head);
+  const cast=starring(()=>one(m)); cast.firstChild.textContent="2 · Who’s starring?"; p.append(cast);
+  const at=seq; let mine=[]; try{ mine=await getProds(); }catch(e){} if(at!==seq||!p.isConnected) return;
+  const want=wantProd; wantProd=""; LIPCOMBO.draw({ panel:p, who, products:mine, want, isMan:!!who&&isMan(who.lock||"") });
+}
 const backName=()=>{ const m=openId&&R.list.find(z=>z.id===openId); return m?m.t:"Tap & Go"; };
 // One thing is missing before this character can star: a button that does it, not directions to find it.
 function needSheet(box,c,after){ box.hidden=false; box.innerHTML=""; const him=isMan(c.lock||"")?"him":"her", quick=!!c.face_path, b=el("button","btn","Finish "+c.name+"'s setup"+(quick?" · about "+SHEET_CENTS+"¢":"")+" →"); b.type="button";
@@ -234,6 +242,8 @@ const recs=async ids=>{ try{ const { data, error }=await sb.from("make_jobs").se
 // ---- one video
 async function one(m){
   const box=$r(); box.innerHTML="";
+  // 💋 The full lip combo recipe (lipcombo.js). Closed, or paying with her own key: the older 15-second one below, as before.
+  if(m.combo&&window.LIPCOMBO){ const at=seq; box.append(el("p","tiny","Opening your template…")); const yes=await LIPCOMBO.ready(); if(at!==seq||curPane!=="ready") return; box.innerHTML=""; if(yes) return lipCombo(m,box); }
   const back=el("a","ca-back","← Back to templates"); back.href="#ready"; box.append(back);
   const p=el("div","panel rd-one"); p.dataset.readyStage="character"; box.append(p); const s=sampleOf(m);
   const head=el("div","rd-head"), E=exList(m); const still=stills[m.t.toLowerCase()]; if(s) head.append(playTile(s,"rd-tile",E)); else if(still){ const w=el("div","rd-tile"), im=el("img"); im.src=still; im.alt=""; w.append(im); head.append(w); } else if(m.tr){ const w=el("div","rd-tile"); poster(m,w); head.append(w); } const ht=el("div"); ht.append(el("h1",null,m.e+" "+m.t), el("p","muted",m.tr?"A 21-second movie trailer · words, movie sound and title added for you":"15 seconds · 5 moments · natural sound")); if(m.d) ht.append(el("p",null,m.d)); if(s) ht.append(el("p","tiny",s.v?"Tap the picture to watch one that's finished.":"Tap the picture to see it big.")); head.append(ht); p.append(head);

@@ -421,6 +421,7 @@ list: [
   s:"soft brush strokes, a compact clicking shut",
   ex:["v:glam","v:grwm","v:eyes","v:lash","m:68e0d54c"] },
 { id:"lip-combo", t:"Lip Combo", e:"💋", c:"beauty", d:"Liner, then gloss, then the reveal. A new color combo each time.", w:1,
+  combo:"Thick liner, color in the middle, then the gloss, step by step up close. Use a ready-made color combo or your own products.",
   wear:["casual"],
   settings:["a plain warm beige studio wall, brown liner and clear gloss","a soft pink studio wall, rose liner and pink gloss","a blurred room with warm holiday bokeh, berry liner and cherry-red gloss","a cream sofa in a calm room, caramel liner and nude gloss"],
   time:"any", light:"studio", cam:"beauty", mood:"glam",
