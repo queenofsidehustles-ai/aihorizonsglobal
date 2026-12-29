@@ -1,4 +1,4 @@
--- Test project only, after character_world_picture.sql. Reuse approved room snapshots for standard template looks and films. No billing changes.
+-- Approved release, after character_world_picture.sql. Reuse approved room snapshots for standard template looks and films. No billing changes.
 begin;
 alter table public.make_jobs drop constraint make_jobs_world_reference_shape;
 alter table public.make_jobs add constraint make_jobs_world_reference_shape check (

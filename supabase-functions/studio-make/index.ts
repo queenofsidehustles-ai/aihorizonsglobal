@@ -42,7 +42,8 @@ import { isKid, kidChange, kidMove, kidProblem, KIDS_WHY, kidScene, kidSheet, ki
 const URL_ = Deno.env.get("SUPABASE_URL")!;
 const db = createClient(URL_, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 const KIE = "https://api.kie.ai/api/v1";
-const READY_PRODUCT_TEST = new URL(URL_).hostname === "bmxlqgnutzwjaphqxrak.supabase.co";
+// Owner-approved release; explicit host allowlist, not any deployment.
+const READY_PRODUCT_ENABLED = ["bmxlqgnutzwjaphqxrak.supabase.co","npomhoaxigydsxgqziwd.supabase.co"].includes(new URL(URL_).hostname);
 // Models on kie.ai (change here if kie.ai renames them).
 const TEXT_MODEL = "google/nano-banana";      // a picture from words only (first try-on)
 const EDIT_MODEL = "google/nano-banana-edit"; // a picture from a reference picture (sheet, changes, scenes)
@@ -320,7 +321,7 @@ Deno.serve(async (req) => {
   };
   if(a.action==="world_picture_status")return out({ok:true,world_picture:await worldPictureEnabled()});
   const templateLocationEnabled=async()=>{
-    if(!READY_PRODUCT_TEST||!await worldPictureEnabled())return false;
+    if(!READY_PRODUCT_ENABLED||!await worldPictureEnabled())return false;
     const {data,error}=await db.rpc("dc_world_template_location_schema");
     return !error&&data===true;
   };
@@ -457,7 +458,7 @@ Deno.serve(async (req) => {
     if (cronKey) return out({error:"Sign in first."},403);
     const est=picKie("gpt");
     const worldLocation=await templateLocationEnabled();
-    return out({ok:true,open:READY_PRODUCT_TEST,version:1,world_location:worldLocation,world_import:worldLocation,credits:CS&&credOn?creditPrice(CS,"picture",est):null,reserve:CS&&credOn?holdFor(CS,"picture",est):null});
+    return out({ok:true,open:READY_PRODUCT_ENABLED,version:1,world_location:worldLocation,world_import:worldLocation,credits:CS&&credOn?creditPrice(CS,"picture",est):null,reserve:CS&&credOn?holdFor(CS,"picture",est):null});
   }
 
   // The Director is test only, except its lip combo recipe: that is the Lip Combo template in Tap & Go. On the live site it has its
@@ -610,7 +611,7 @@ Deno.serve(async (req) => {
           },(path:string)=>signed("character-worlds",path,3600));
         }catch{return out({error:"Your saved place changed or couldn't be opened. Pick it again. No credits were spent."},409);}
       }
-      const importFields=READY_PRODUCT_TEST?"id,result_path,shoot_id,world_scene_kind,world_location_slot,world_location_version,world_location_path":"id,result_path,shoot_id";
+      const importFields=READY_PRODUCT_ENABLED?"id,result_path,shoot_id,world_scene_kind,world_location_slot,world_location_version,world_location_path":"id,result_path,shoot_id";
       const sameImportRoom=(row:Record<string,unknown>)=>importedRoom?row.world_scene_kind==="saved"&&row.world_location_slot===importedRoom.slot&&row.world_location_version===importedRoom.snapshot.world_location_version&&row.world_location_path===importedRoom.snapshot.world_location_path:!row.world_scene_kind;
       const id = String(a.import_id || crypto.randomUUID());
       if (!UUID.test(id)) return out({error:"Invalid picture retry. Choose the picture again."},400);
@@ -1028,7 +1029,7 @@ ${JSON.stringify(PICKS)}`}`;
     let featured: {title:string;url:string;template:string}|null=null;
     if(a.ready_product!==undefined){
       const q=a.ready_product as Record<string,unknown>|null;
-      if(!READY_PRODUCT_TEST||cronKey||mode!=="outfit"||!once||!q||q.accept!==true||a.auto===true||a.run_id||a.product_job||a.outfit_product_id||a.product_id||a.product_image||a.product_url||a.by==="dramatina"||
+      if(!READY_PRODUCT_ENABLED||cronKey||mode!=="outfit"||!once||!q||q.accept!==true||a.auto===true||a.run_id||a.product_job||a.outfit_product_id||a.product_id||a.product_image||a.product_url||a.by==="dramatina"||
         !UUID.test(String(q.id||""))||typeof q.path!=="string"||typeof q.template!=="string"||!/^[-a-z0-9]{1,80}$/.test(q.template))
         return out({error:"Review your chosen product and picture first. Nothing was started."},400);
       if(payCredits&&(!CS||q.credits!==creditPrice(CS,"picture",picKie("gpt"))||q.reserve!==holdFor(CS,"picture",picKie("gpt"))))
@@ -1315,9 +1316,9 @@ FEATURED PRODUCT (HIGHEST PRIORITY FOR THE ITEM): Picture ${images.length} is th
         Object.assign(job,worldRef.snapshot);place=activityPlace(worldRef);shots=worldRef.shots;
       }
       if (!ids.length || ids.some((i) => !UUID.test(i)) || shots.length !== 5 || !place) return out({ error: "Pick a video and see the look first." }, 400);
-      const { data: lk,error:le } = await db.from("make_jobs").select(READY_PRODUCT_TEST?"id,result_path,world_scene_kind,world_location_slot,world_location_version,world_location_path":"id,result_path").in("id", ids).eq("user_id", uid).eq("character_id", c.id).eq("mode", "outfit").eq("status", "done");
+      const { data: lk,error:le } = await db.from("make_jobs").select(READY_PRODUCT_ENABLED?"id,result_path,world_scene_kind,world_location_slot,world_location_version,world_location_path":"id,result_path").in("id", ids).eq("user_id", uid).eq("character_id", c.id).eq("mode", "outfit").eq("status", "done");
       if(le)return out({error:"Couldn't check your pictures. No video was started."},409);
-      if(READY_PRODUCT_TEST&&(lk||[]).some((row)=>{
+      if(READY_PRODUCT_ENABLED&&(lk||[]).some((row)=>{
         const record=row as Record<string,unknown>, saved=lookRoom(record);
         return templateWorld?(!sameRoom(saved,templateSelection)||record.world_location_path!==templateWorld.snapshot.world_location_path):!!saved;
       }))return out({error:"Make and review a picture in the selected place before filming. No video was started."},409);

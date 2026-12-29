@@ -182,6 +182,6 @@ const tick=()=>new Promise(r=>setImmediate(r));
  await tap("← Back to my idea");productRows=[serum];await tap("Make my picture · about 4 credits");assert.equal(paid(),4);assert(errors.pop().includes("product photo changed"));
  await tap("Remove");assert.equal(c.ccProduct(c.ccState()),null);assert.equal(paid(),4);await tap("← Back to ideas");await tap("← Back to Create Content");
  c.me={id:"different"};c.sbDraw();assert.equal(c.ccProduct(c.ccState()),null);
- c.IS_LIVE=true;c.ccV2ReadyBack("ready");assert(!readyBack.hidden&&readyBack.onclick);c.me={id:"live"};c.sbS.edit={};c.sbS.last=null;c.sbDraw();assert(all().some(e=>e.text==="Explore Creative Ideas"));assert(all().some(e=>e.text==="Create My Own"));assert.equal(paid(),4);
+ c.IS_LIVE=true;c.ccV2ReadyBack("ready");assert(!readyBack.hidden&&readyBack.onclick);c.me={id:"live"};c.sbS.edit={};c.sbS.last=null;c.sbDraw();assert(all().some(e=>e.text==="Find an Idea"));assert(all().some(e=>e.text==="Make My Own"));assert(vm.runInContext("ccLeanOn()",c));assert.equal(paid(),4);
  console.log("PASS restored draft menu, explicit back navigation, latest edit retained, paid busy guard, catalog + paired prompts, entry on approved live and test, exact saved room export, account isolation, reuse of an existing picture without paid/import duplication, product library handoff, matching templates, exact product photo, incompatible reference guard, ChatGPT product + room export, wearable product, stale product and account isolation");
 })().catch(e=>{console.error(e);process.exit(1);});

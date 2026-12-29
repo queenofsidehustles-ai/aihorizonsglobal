@@ -363,7 +363,7 @@ async function one(m){
   if(!p.isConnected)return;
   const worldHost=world?el("div","rd-step"):null;let worldClaimsReady=!world;
   // Keep specialized My World activities and trailers unchanged. The same approved
-  // location library supplies only ordinary compatible templates on the test site.
+  // location library supplies only ordinary compatible templates on the approved Studios.
   const locModule=productPicturePreview()&&!world&&!m.worldActivity&&!m.tr?await import("./template-locations.mjs?v=20261229closet1").catch(()=>null):null;
   if(!p.isConnected)return;
   const roomHost=(locModule?.compatibleSlots(m.id).length||x.templateRoom)&&productPicturePreview()&&!world&&!m.tr?el("div","rd-step"):null;

@@ -37,10 +37,10 @@ vm.createContext(ctx);vm.runInContext(native,ctx);
   ctx.verifiedRoom=async()=>false;await ctx.nativeProductLooks();assert.equal(sent.length,count+2);ctx.verifiedRoom=async()=>true;selected=bag;
   // Run the server's real preflight block independently from the rest of the paid endpoint.
   const validation=server.slice(server.indexOf("    let featured: {title:"),server.indexOf("    let worldSelection:"));
-  const sv={a:{ready_product:{id:bag.id,path:bag.image_path,template:"quiet-unboxing",accept:true,credits:12,reserve:18}},READY_PRODUCT_TEST:true,cronKey:false,mode:"outfit",once:"request",payCredits:true,CS:{},creditPrice:()=>12,holdFor:()=>18,picKie:()=>6,UUID:/^[0-9a-f-]{36}$/,uid:"member",db:{from:()=>{let q={select:()=>q,eq:(name,val)=>{assert(name==="id"?val===bag.id:val==="member");return q},maybeSingle:async()=>({data:{title:bag.title,image_path:photo}})};return q}},signed:async()=> "PRODUCT-REF",clip:(s,n)=>s.slice(0,n),out:(v,status)=>({v,status})};
+  const sv={a:{ready_product:{id:bag.id,path:bag.image_path,template:"quiet-unboxing",accept:true,credits:12,reserve:18}},READY_PRODUCT_ENABLED:true,cronKey:false,mode:"outfit",once:"request",payCredits:true,CS:{},creditPrice:()=>12,holdFor:()=>18,picKie:()=>6,UUID:/^[0-9a-f-]{36}$/,uid:"member",db:{from:()=>{let q={select:()=>q,eq:(name,val)=>{assert(name==="id"?val===bag.id:val==="member");return q},maybeSingle:async()=>({data:{title:bag.title,image_path:photo}})};return q}},signed:async()=> "PRODUCT-REF",clip:(s,n)=>s.slice(0,n),out:(v,status)=>({v,status})};
   vm.createContext(sv);vm.runInContext(strip("async function validate(){"+validation+"return featured;}"),sv);
   assert.equal((await sv.validate()).url,"PRODUCT-REF");
-  sv.READY_PRODUCT_TEST=false;assert.equal((await sv.validate()).status,400);sv.READY_PRODUCT_TEST=true;
+  sv.READY_PRODUCT_ENABLED=false;assert.equal((await sv.validate()).status,400);sv.READY_PRODUCT_ENABLED=true;
   sv.a.ready_product.credits=11;assert.equal((await sv.validate()).status,409);sv.a.ready_product.credits=12;
   photo="member/other.jpg";assert.equal((await sv.validate()).status,409);photo=bag.image_path;
   sv.a.ready_product.accept=false;assert.equal((await sv.validate()).status,400);sv.a.ready_product.accept=true;
@@ -54,5 +54,5 @@ vm.createContext(ctx);vm.runInContext(native,ctx);
   }
   assert(source.includes("const h=featured||room?\"\":await faces(star)"));assert(source.includes("...(featured||room?{confirm:true}:{}),"));
   assert(server.indexOf('if(a.ready_product!==undefined)')<server.indexOf('const r = await kie(key, "/jobs/createTask"'));
-  console.log("PASS native template product: explicit approval, price/reserve, canceled/stale selection blocked, separate exact product and outfit refs, correct character, template-specific action, replacement preserves old picture on cancel, uncertain request held, test-only server, owner/photo check, no extra paid crop or auto retry");
+  console.log("PASS native template product: explicit approval, price/reserve, canceled/stale selection blocked, separate exact product and outfit refs, correct character, template-specific action, replacement preserves old picture on cancel, uncertain request held, explicit project allowlist, owner/photo check, no extra paid crop or auto retry");
 })().catch(e=>{console.error(e);process.exit(1)});
