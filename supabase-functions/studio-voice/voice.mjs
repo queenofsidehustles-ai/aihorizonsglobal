@@ -15,9 +15,9 @@ export function wavDuration(bytes){
  if(!signal)throw Error("Audio is silent");
  return Math.ceil((bytes.length-44)/48);
 }
-export function talkingTask(image,audio){
+export function talkingTask(image,audio,motion=""){
  if(!image||!audio)throw Error("Approved sources unavailable");
- return {model:"longcat/avatar-1-6",input:{image_url:image,audio_url:audio,resolution:"720p",nsfw_checker:true,prompt:"Natural realistic talking to camera, modest expressive face and movements. Preserve the source portrait, setting, appearance and the supplied audio. No additional speech or music."}};
+ return {model:"longcat/avatar-1-6",input:{image_url:image,audio_url:audio,resolution:"720p",nsfw_checker:true,prompt:"Natural realistic talking to camera, modest expressive face and movements. Preserve the source portrait, setting, appearance and the supplied audio."+(motion?" "+motion:"")+" No additional speech or music."}};
 }
 export async function downloadVideo(raw,hosts,fetcher=fetch){
  let u;try{u=new URL(raw);}catch{return null;}
@@ -29,4 +29,18 @@ export async function downloadVideo(raw,hosts,fetcher=fetch){
  const b=new Uint8Array(size);let off=0;for(const c of chunks){b.set(c,off);off+=c.length;}
  return size>=16&&String.fromCharCode(...b.slice(4,8))==="ftyp"?b:null;
  }catch{return null;}
+}
+
+// Short lines fit the existing 30-second recording limit; the actual measured
+// WAV duration still wins. No unreviewed truncation or automatic retry.
+export function inlineScript(raw){
+ const s=typeof raw==="string"?raw.trim():"";
+ if(s.length<3||s.length>400||s.split(/\s+/).length>60)throw Error("Keep your words short (up to 60 words and 400 characters)");
+ return s;
+}
+export function inlineMotion(raw,forFilm=false){
+ const m=typeof raw==="string"?raw.trim():"";
+ if(m.length>400)throw Error("Keep the movement under 400 characters");
+ if(!forFilm)return m;
+ return (m?"Requested movement: "+m+". ":"")+"Use small natural movements that fit the source picture. One steady shot; keep the person's face, setting, and outfit consistent. Follow only the supplied recording; never add speech.";
 }

@@ -3988,7 +3988,51 @@ function mkRiskNote(t){ const r=mkMotionRisk(t); if(!r) return null;
   const n=el("div","tiny"); n.style.cssText="margin:8px 0 2px;padding:8px 10px;border-radius:10px;background:#fff4e0;border:1px solid #f0c27a;color:#6b4300";
   n.append(el("b",null,"⚠️ Heads up: this may change her face. "), "It asks for "+r+". Big moves make the video maker redraw her. For the safest face, keep it to one or two small moves (a smile, a small half-turn, a sip, a hand on the outfit), or use Tap & Go.");
   return n; }
-function mkMoveBox(x, opt){
+// Test-preview only: one picture, one saved voice, one video approval.
+function inlineVoiceStar(x,opt){
+  if(IS_LIVE||!me?.id||!x?.picture_path||!x.character_id||/^(Product Videos|ASMR Videos|Ready-made videos|Story Room|Story Videos|Director)$/i.test(x.category||""))return null;
+  const c=[opt?.character,scWho,...(scAll||[]),...(cbChars||[])].find(c=>c?.id===x.character_id);
+  return c&&!isToon(c.lock)&&!isKidToon(c.lock)?c:null;
+}
+let inlineVoiceLoad=null;
+function inlineMoveBox(x,opt,star,legacy){
+  const owner=me.id,d=el("details","mv"),h=el("div","inline-voice-host");
+  d.style.marginTop="8px";d.append(el("summary","",x.video_path?"Make another video":"Make it move"),h);
+  const more=el("details","mv-quick");more.append(el("summary","tiny","More video options (other voices and tools)"));more.style.marginTop="8px";d.append(more);
+  more.addEventListener("toggle",()=>{h.hidden=more.open;if(more.open&&more.children.length===1)more.append(legacy());});
+  let mounted=false;
+  async function mount(){
+    if(mounted||!d.open||!d.isConnected||me?.id!==owner)return;
+    mounted=true;h.textContent="Opening video tools…";
+    try{
+      await (inlineVoiceLoad||=(Promise.all([
+        window.DCVoiceAudio?null:readyAdd("world/voice-audio.js"),
+        window.DCVoiceUI?null:readyAdd("world/voice-ui.js"),
+        window.DCInlineVoice?null:readyAdd("world/inline-voice.js")
+      ]).catch(e=>{inlineVoiceLoad=null;throw e;})));
+      if(!d.isConnected||me?.id!==owner){mounted=false;return;}
+      window.DCInlineVoice.mount({host:h,owner,character:star,picture:x,motion:opt?.motion||"",client:sb,hearLabel:isMan(star.lock)?"Hear him":"Hear her",
+        still:()=>me?.id===owner,getVoiceKey:v=>v.provider==="eleven"?elKeyGet():vcKeyGet(),setVoiceKey:(v,k)=>v.provider==="eleven"?elKeySet(k):vcKeySet(k),
+        getPayment:()=>walPays()?{payment:"credits"}:{payment:"key",key:kieOwnKey()},needVideoKey:mkNoKey,chooseVoice:cb=>vcOpen(star,cb),
+        openPicture:id=>goCreation(id,true),openPodcast:()=>podOpen(star.id),motionRisk:mkMotionRisk,onBusy:v=>{more.inert=v;if(v)more.open=false;opt?.onBusy?.(v);},
+        silentLabel:()=>walPays()?(wal.prices?.per_second?.[5]?"Make my video · about "+walFmt(wal.prices.per_second[5])+" credits":"Make my video · review price"):"Make my video · about 21¢",
+        silent:async motion=>{if(me?.id!==owner)return;const {data:latest,error}=await sb.from("shoot_list").select("video_path,picture_path").eq("id",x.id).eq("user_id",owner).maybeSingle();
+          if(error||!latest||latest.picture_path!==x.picture_path)throw Error("Reopen this picture before making a video.");
+          if(latest.video_path)throw Error("This picture already has a video. Add words for another saved-voice video, or start with a new picture to keep the old clip.");
+          const r=await mkRun({mode:"move",shoot_id:x.id,character_id:star.id,title:x.title,engine:"lite",seconds:5,motion,confirm:true,quiet:true},t=>{h.querySelector("[data-silent-status]")?.replaceChildren(t||"");});
+          if(r&&me?.id===owner){x.video_path=r.path||"saved";if(opt?.onclip)await opt.onclip(r);else mkRefresh();return true;}return false;},
+        onDone:opt?.onclip?async r=>{if(r.album_id===x.id&&me?.id===owner)await opt.onclip({url:r.video_url,shoot_id:x.id});}:null
+      });
+    }catch(e){mounted=false;h.replaceChildren(el("p","tiny","Video tools could not open. Close and open this section to check again."));}
+  }
+  d.addEventListener("toggle",()=>{const f=d.closest("figure");if(f){f.style.gridColumn=d.open?"1 / -1":"";f.style.maxWidth=d.open?"420px":"";}if(d.open)void mount();});
+  return d;
+}
+function mkMoveBox(x,opt){
+  const star=inlineVoiceStar(x,opt);
+  return star?inlineMoveBox(x,opt,star,()=>mkMoveBoxLegacy(x,opt)):mkMoveBoxLegacy(x,opt);
+}
+function mkMoveBoxLegacy(x, opt){
   const d=el("details","mv"); d.style.marginTop="4px"; d.append(el("summary","tiny",(x.video_path?"🎬 Make another clip":"🎬 Make it move")+" · "+MK_MOVE_RANGE));
   d.addEventListener("toggle",()=>{ const f=d.closest("figure"); if(f){ f.style.gridColumn = d.open ? "1 / -1" : ""; f.style.maxWidth = d.open ? "420px" : ""; } });
   const pick=(label,opts)=>{ const w=el("label","tiny"); w.style.cssText="display:block;margin:6px 0 2px;font-weight:700"; w.append(label); const sl=el("select"); sl.style.cssText="width:100%;font-size:13px;margin-top:2px"; opts.forEach(t=>{ const o=el("option",null,t||"(none)"); o.value=t; sl.append(o); }); w.append(sl); return [w,sl]; };
@@ -6242,6 +6286,11 @@ function ccProduction(box){
 }
 // Only offer a clip after the actual saved start picture has been returned.
 function ccFilmBox(x,L,opt){
+  const star=typeof inlineVoiceStar==="function"?inlineVoiceStar(x,opt):null;
+  if(star)return inlineMoveBox(x,{...opt,motion:L.motion,onBusy:v=>{L.filming=v;},onclip:async r=>{if(r.url)L.clipUrl=r.url;if(opt?.onclip)await opt.onclip(r);}},star,()=>ccFilmBoxLegacy(x,L,opt));
+  return ccFilmBoxLegacy(x,L,opt);
+}
+function ccFilmBoxLegacy(x,L,opt){
   const w=el("div","cc-film"), lab=el("label",null,"Suggested movement");lab.htmlFor="ccMotion";
   const t=el("textarea");t.id="ccMotion";t.rows=3;t.maxLength=600;t.value=L.motion||CREATE_CONTENT.motion("");t.disabled=!!L.filming;t.oninput=()=>{if(!L.filming)L.motion=t.value;};
   w.append(el("h3",null,"Turn this picture into a short video"),el("p","cc-copy","Happy with your picture? Review its movement and choose a clip. This is a separate paid step."),lab,t);
@@ -6448,7 +6497,7 @@ async function sbShowResult(out, L){ out.innerHTML="";
     const guided=L.creative&&L.uid===me?.id;
     if(guided)out.append(ccPostActions(x,L,"picture"));
     const videoActions=el("div","cc-video-post");
-    const onclip=async r2=>{ if(!out.isConnected||(guided&&L.uid!==me?.id))return; const old=out.querySelector("video"); if(old) old.remove(); if(guided)videoActions.replaceChildren();let u=r2.url;
+    const onclip=async r2=>{ if(!out.isConnected||(guided&&L.uid!==me?.id))return; const old=Array.from(out.querySelectorAll("video")).find(v=>!v.closest(".inline-voice-host")); if(old) old.remove(); if(guided)videoActions.replaceChildren();let u=r2.url;
       // Refresh the saved video path after the clip finishes; never use a stale or guessed path.
       if(guided||!u){try{const {data:y}=await sb.from("shoot_list").select("video_path").eq("id",x.id).maybeSingle();if(guided)x.video_path=y?.video_path||"";if(!u&&y?.video_path){const {data:sg}=await sb.storage.from(EP_BUCKET).createSignedUrl(y.video_path,3600);u=sg?.signedUrl;}}catch(e){if(guided)x.video_path="";}}
       if(!out.isConnected||(guided&&L.uid!==me?.id))return;
@@ -7917,7 +7966,7 @@ function mcFig(x, o){ const { cost, who }=o, money=mcMoney, f = el("figure"); f.
     f.append(row); }
   const rdy=x.category==="Ready-made videos"; // already a finished video: nothing to move, redo or copy a face from
   if(rdy && x.video_path) a.style.display="none"; // the video already shows this picture
-  if(!rdy) f.append(mkMoveBox(x)); // with or without an avatar: the studio films from the picture itself
+  if(!rdy) f.append(mkMoveBox(x,{character:who})); // with or without an avatar: the studio films from the picture itself
   if(canSample && rdy && x.video_path) f.append(showBtn(x));
   if(canSample && !rdy){ if(x.video_path) f.append(sampleBtn(x,"video")); f.append(sampleBtn(x,"image")); }
   if(x.character_id && !rdy && x.category!=="ASMR Videos"){ const fc = el("button","btn ghost","🙂 Use as face"); fc.type="button"; fc.title="Use this picture as "+(who?who.name:"this character")+"'s face in every new picture"; fc.style.cssText="padding:2px 8px;font-size:12px;margin:4px 4px 0 0"; fc.onclick=async()=>{ fc.disabled=true; const { data:ss } = await sb.auth.getSession(); const r = await fetch(MK_URL,{ method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer "+(ss&&ss.session?ss.session.access_token:""), apikey:SB_KEY }, body:JSON.stringify({ action:"set_face", shoot_id:x.id }) }).then(r=>r.json()).catch(()=>({})); fc.disabled=false; toast(r.ok ? "Face saved ✓ New pictures of "+(who?who.name:"this character")+" will match it" : (r.error||"Couldn't save. Tap again.")); }; f.append(fc); }
