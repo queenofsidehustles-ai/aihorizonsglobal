@@ -65,7 +65,7 @@ with sync_playwright() as p:
     ok('bio: no page errors',not g.errs,g.errs[:3])
     # --- Google Flow practice: visible in Make it move (not tucked inside Quick clip), and on Story Room scenes
     g=P(b,db=json.loads(json.dumps(db)),hash='#home'); q=g.p
-    box=g.ev("(()=>{ const d=mkMoveBox({ id:'sh1', title:'Coffee shop', category:'x', character_id:'c9', picture_path:'pp', scene:'s' }); document.body.append(d); d.open=true; const f=[...d.querySelectorAll('details > summary')].find(s=>/Practice free in Google Flow/.test(s.textContent)); return f ? (f.parentElement.closest('details.mv-quick') ? 'inside quick' : 'visible') : 'missing'; })()")
+    box=g.ev("(()=>{ const d=mkMoveBox({ id:'sh1', title:'Coffee shop', category:'x', character_id:'c9', picture_path:'pp', scene:'s' }); document.body.append(d); d.open=true; const more=d.querySelector('details.mv-more'); if(more){ more.open=true; more.dispatchEvent(new Event('toggle')); } const f=[...d.querySelectorAll('details > summary')].find(s=>/Practice free in Google Flow/.test(s.textContent)); return f ? (f.parentElement.closest('details.mv-quick') ? 'inside quick' : 'visible') : 'missing'; })()")
     ok('flow: Make it move has Practice free in Google Flow, not tucked away',box=='visible',box)
     g.ev("location.hash='#story'"); q.wait_for_function('sr.list.length>0'); g.ev("(async()=>{sr.cur=sr.list.find(x=>x.id==='s1');sr.ep=1;await srLoadScenes();srGo('board')})()"); q.wait_for_timeout(1500)
     fl=q.locator('button',has_text='Practice free in Google Flow').count(); ad=q.locator('label',has_text='Add my Flow clip').count()

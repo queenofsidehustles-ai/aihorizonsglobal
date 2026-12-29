@@ -104,7 +104,7 @@ with sync_playwright() as pw:
         top=x.ev("document.querySelector('#firstExperience .first-actions .btn:not(.ghost)').getBoundingClientRect().bottom")
         ok(tag+'the main button is on the first screen',top < x.ev("innerHeight"),top)
         p.locator(G+' button',has_text='Turn my picture into a video').click(); W(1.6)
-        ok(tag+'step 3: video box open on her picture',x.ev("!!document.querySelector('#cf-p9 details.mv[open]') && !!document.querySelector('#cf-p9 details.mv-quick[open]')"))
+        ok(tag+'step 3: video box open on her picture',x.ev("!!document.querySelector('#cf-p9 details.mv[open]') && /What do they do/.test(document.querySelector('#cf-p9 .inline-voice-host:not([hidden])')?.textContent||'')"))
         x.ev("castDraw(true)"); W(.4)
         ok(tag+'step 3: box stays open after the page redraws',x.ev("!!document.querySelector('#cf-p9 details.mv[open]')"))
         ok(tag+'step 3: no pull to Tap & Go or wrong tip on her page',p.locator('.ca-draft').count()==0 and not p.locator('#dmHint').is_visible())

@@ -33,7 +33,7 @@ function mount(o){
    if(s.run){s.words=s.run.script;s.motion=s.run.motion||"";s.voice=s.run.voice;}
    if(q.note)s.note=q.note;
  }
- async function refresh(only=false){if(s.busy){s.refreshRequested=true;return;}setBusy(true);s.note="";draw();try{update(await call("inline_status",{only_active:only}));}catch(e){s.loaded=true;s.enabled=false;s.note=String(e?.message||"Could not check My Voice.");}finally{setBusy(false);draw();}}
+ async function refresh(only=false){if(s.busy){s.refreshRequested=true;return;}setBusy(true);s.note="";draw();try{update(await call("inline_status",{only_active:only}));}catch(e){s.loaded=true;s.enabled=false;s.note=s.run||s.words.trim()?String(e?.message||"Could not check My Voice."):"";/* shown only once she adds words */}finally{setBusy(false);draw();}}
  s.refresh=refresh;
  async function act(fn){if(s.busy||!active())return;setBusy(true);s.note="";draw();try{await fn();}catch(e){s.note=String(e?.message||"Check progress before trying again.");}finally{setBusy(false);draw();if(s.refreshRequested){s.refreshRequested=false;void refresh();}}}
  const button=(label,fn,secondary=false)=>{const b=n("button","btn"+(secondary?" ghost":""),label);b.type="button";b.disabled=s.busy;b.onclick=()=>act(fn);return b;};
@@ -170,7 +170,7 @@ function mount(o){
        if(s.blocked.inline&&s.blocked.picture)actions.append(button("Open that picture",async()=>s.o.openPicture?.(s.blocked.picture),true));
        else actions.append(button("Open My Voice project",async()=>s.o.openPodcast?.(),true));return;}
      if(!s.loaded){caption(actions,"Checking your saved voice…");return;}
-     if(!s.enabled){caption(actions,"Saved voice is not available here right now. No video or recording was started.");actions.append(button("Check again",async()=>update(await call("inline_status")),true));return;}
+     if(!s.enabled){caption(actions,"Saved voice is not available for this picture right now. Nothing was started or charged.");if(s.o.openOther)actions.append(button("Make a talking video another way",async()=>s.o.openOther()));actions.append(button("Check again",async()=>update(await call("inline_status")),true));return;}
      if(!s.voice){caption(actions,"Voice samples may use your Google or ElevenLabs account.");actions.append(button("Choose a voice",async()=>s.o.chooseVoice(()=>{void refresh();}),true));return;}
      caption(actions,"Saved voice: "+(s.voice.name||s.voice.voice));
      if(!key()){actions.append(root.DCVoiceUI.keySetup(s.voice,s.o.setVoiceKey,draw));return;}

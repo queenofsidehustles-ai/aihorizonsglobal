@@ -2303,7 +2303,7 @@ const finLoad=()=>finP||(finP=addJs("ready/finish.js").catch(()=>{ finP=null; th
 // Its box on Make pictures. If it can't load, the page works as before.
 function finBox(host,o){ finLoad().then(()=>{ if(host.isConnected) FIN.panel(host,o); },()=>{}); }
 const finSend=async(c,key)=>window.FIN?FIN.send(c,key,"photo"):{};
-const readyAdd=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.async=false; t.src=f+((f==="ready/ready.js"||f==="ready/data.js"||f==="ready/lipcombo.js")?"?v=20261228lipcombo1":f==="world/inline-voice.js"?"?v=20261228release1":f.startsWith("world/")?"?v=20261228world-scripts1":"?v=20261224takes1"); t.onload=ok; t.onerror=no; document.head.append(t); });
+const readyAdd=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.async=false; t.src=f+((f==="ready/ready.js"||f==="ready/data.js"||f==="ready/lipcombo.js")?"?v=20261228lipcombo1":f==="world/inline-voice.js"?"?v=20261228release2":f.startsWith("world/")?"?v=20261228world-scripts1":"?v=20261224takes1"); t.onload=ok; t.onerror=no; document.head.append(t); });
 function readyLoad(){
   // Download together, execute in dependency order.
   if(!readyP) readyP=Promise.all([finLoad(),...["data","trailers","trailer","closet","looks","sketch","stylist","ready","lipcombo"].map(name=>readyAdd("ready/"+name+".js")),readyAdd("world/tapgo-catalog.js").catch(()=>{}),readyAdd("world/tapgo.js").catch(()=>{})]);
@@ -3998,7 +3998,7 @@ let inlineVoiceLoad=null;
 function inlineMoveBox(x,opt,star,legacy){
   const owner=me.id,d=el("details","mv"),h=el("div","inline-voice-host");
   d.style.marginTop="8px";d.append(el("summary","",x.video_path?"Make another video":"Make it move"),h);
-  const more=el("details","mv-quick");more.append(el("summary","tiny","More video options (other voices and tools)"));more.style.marginTop="8px";d.append(more);
+  const more=el("details","mv-more");more.append(el("summary","tiny","More video options (other voices and tools)"));more.style.marginTop="8px";d.append(more);
   more.addEventListener("toggle",()=>{h.hidden=more.open;if(more.open&&more.children.length===1)more.append(legacy());});
   let mounted=false;
   async function mount(){
@@ -4014,7 +4014,7 @@ function inlineMoveBox(x,opt,star,legacy){
       window.DCInlineVoice.mount({host:h,owner,character:star,picture:x,motion:opt?.motion||"",client:sb,hearLabel:isMan(star.lock)?"Hear him":"Hear her",
         still:()=>me?.id===owner,getVoiceKey:v=>v.provider==="eleven"?elKeyGet():vcKeyGet(),setVoiceKey:(v,k)=>v.provider==="eleven"?elKeySet(k):vcKeySet(k),
         getPayment:()=>walPays()?{payment:"credits"}:{payment:"key",key:kieOwnKey()},needVideoKey:mkNoKey,chooseVoice:cb=>vcOpen(star,cb),
-        openPicture:id=>goCreation(id,true),openPodcast:()=>podOpen(star.id),motionRisk:mkMotionRisk,onBusy:v=>{more.inert=v;if(v)more.open=false;opt?.onBusy?.(v);},
+        openPicture:id=>goCreation(id,true),openPodcast:()=>podOpen(star.id),motionRisk:mkMotionRisk,onBusy:v=>{more.inert=v;if(v)more.open=false;opt?.onBusy?.(v);},openOther:()=>{more.inert=false;more.open=true;more.scrollIntoView({block:"nearest"});},
         silentLabel:()=>walPays()?(wal.prices?.per_second?.[5]?"Make my video · about "+walFmt(wal.prices.per_second[5])+" credits":"Make my video · review price"):"Make my video · about 21¢",
         silent:async motion=>{if(me?.id!==owner)return;const {data:latest,error}=await sb.from("shoot_list").select("video_path,picture_path").eq("id",x.id).eq("user_id",owner).maybeSingle();
           if(error||!latest||latest.picture_path!==x.picture_path)throw Error("Reopen this picture before making a video.");

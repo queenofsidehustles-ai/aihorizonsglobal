@@ -85,3 +85,9 @@ def pv_plan(p, wait=9000):
     p.locator('#pvReview button',has_text='I love it').click(); p.wait_for_selector('#ugcPlan')
     d=p.locator('#ugcPlan summary',has_text='Edit script and picture details')
     if d.count(): d.click()
+
+def pod_open(x):
+    """Podcast reel as a member opens it now: Create Content, More options, Podcast reel."""
+    x.p.wait_for_function('()=>SBL||(sbWhy&&!sbBusy)',timeout=20000)
+    x.ev("if(!SBL){sbWhy='';SBL="+open(os.path.join(ROOT,'supabase-functions/builder/builder.json')).read()+"};sbDraw();0")
+    x.p.locator('#ccMoreOptions > summary').click(); x.p.locator('#ccMoreOptions button',has_text='Podcast reel').click(); x.p.wait_for_timeout(600) # podOpen draws once more after 300 ms

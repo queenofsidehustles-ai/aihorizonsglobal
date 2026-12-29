@@ -17,7 +17,7 @@ const calls=[], copies=[], errors=[], SBL=window.fixtureLocations, sbS={edit:{}}
 const store=new Map(),localStorage={getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};
 const el=(t,c,txt)=>{const e=document.createElement(t);if(c)e.className=c;if(txt!=null)e.textContent=txt;return e;};
 const $=id=>document.getElementById(id),firstOn=()=>false,isToon=()=>false,walPays=()=>true,walFmt=String,sbEng=()=>sbS.eng||"budget",sbReady=()=>!!scWho?.sheet_path&&!!sbS.edit.SCENE?.trim(),sbText=()=>sbS.edit.SCENE,toast=x=>errors.push(x),copyText=(value,btn)=>copies.push(value),readyAdd=async()=>{};
-const sb={rpc:async()=>({data:{slots:[{slot:"pool",active:true,approved:{id:"v",path:"member/lux/pool/v.jpg"}}]}}),storage:{from:()=>({createSignedUrl:async()=>({data:{signedUrl:"https://test.invalid/mock.jpg"}})})},from:(table)=>{const q={select:()=>q,eq:()=>q,not:()=>q,order:()=>q,limit:async()=>({data:[{id:"look",title:"Blue dress",scene:"Blue dress",result_path:"member/look.jpg"}]}),maybeSingle:async()=>({data:{id:"saved",title:"Imported",character_id:scWho.id,picture_path:"member/pic.jpg"}})};return q;}};
+const sb={functions:{invoke:async()=>({data:{ok:true,world_picture:false},error:null})},rpc:async()=>({data:{slots:[{slot:"pool",active:true,approved:{id:"v",path:"member/lux/pool/v.jpg"}}]}}),storage:{from:()=>({createSignedUrl:async()=>({data:{signedUrl:"https://test.invalid/mock.jpg"}})})},from:(table)=>{const q={select:()=>q,eq:()=>q,not:()=>q,order:()=>q,limit:async()=>({data:[{id:"look",title:"Blue dress",scene:"Blue dress",result_path:"member/look.jpg"}]}),maybeSingle:async()=>({data:{id:"saved",title:"Imported",character_id:scWho.id,picture_path:"member/pic.jpg"}})};return q;}};
 const shootUrl=async()=> "https://test.invalid/mock.jpg", sbShrink=async()=> "data:image/jpeg;base64,mock";
 const gptPic=async o=>{calls.push({kind:"importDialog",options:o});return {shoot_id:"saved"};};
 const gptImport=async()=>{throw Error("Should not import an existing saved picture twice");};
@@ -26,7 +26,7 @@ const sbShowResult=(out,L)=>{out.append(el("h3",null,"Your picture"),ccFilmBox({
 function picsDraw(){}
 function sbDraw(){const host=$("sbBox");host.replaceChildren();if(!ccDraw(host))ccProduction(host);}
 `;
-(async()=>{const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||"/usr/bin/chromium",headless:true,args:["--no-sandbox"]});
+(async()=>{const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||["/usr/bin/chromium","/usr/bin/google-chrome"].find(p=>fs.existsSync(p)),headless:true,args:["--no-sandbox"]});
 try{
  const page=await browser.newPage({viewport:{width:390,height:844}});const pageErrors=[];page.on("pageerror",e=>pageErrors.push(e.message));
  await page.route("**/*",route=>route.abort());await page.setContent('<main id="sbBox"></main>');
