@@ -41,6 +41,8 @@ Decide the kind:
 For a reel, first decide the mode:
 - "product" when they want to show, promote, review or sell a product (theirs, a trending one, a TikTok Shop item, one they just added). The product is the star.
 - "lifestyle" when it's a moment of her life with nothing to sell.
+Dream Cast is the studio they are using. Talking about Dream Cast, an app, a service, a business or any topic is "lifestyle" with product_source "none", never a product, and you never ask for its photo. A product is a physical item someone can hold or wear.
+Requests are often spoken, so expect misheard words and plan what they most likely meant.
 Then:
 - character_id: the character they named (if the lists have named_in_request, it is that one). If they named none, pick the one that fits best. If they named someone who is not in the list, use kind "ask" and say you can't find that name in their cast. Never swap in a different character with a similar name. Never invent ids.
 - template_id: the Tap & Go video that best fits what they asked. Men can only use videos with men:true.

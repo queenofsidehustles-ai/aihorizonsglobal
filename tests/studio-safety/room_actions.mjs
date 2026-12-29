@@ -7,7 +7,7 @@ import {talkingTask} from "../../supabase-functions/studio-voice/voice.mjs";
 import {roomPrompt} from "../../supabase-functions/studio-world/plan.mjs";
 import {TALK} from "../../supabase-functions/studio-influencer/templates.mjs";
 import {kitchenDetailPng,encodePng,decodePng} from "../../supabase-functions/studio-influencer/crop.mjs";
-import {namedIn} from "../../supabase-functions/studio-make/named.mjs";
+import {namedIn,heardRight,aboutStudio,plainVideo} from "../../supabase-functions/studio-make/named.mjs";
 let n=0;const ok=(v,t)=>{assert.ok(v,t);console.log("PASS",t);n++;};
 const refs={face:"f",sheet:"s",room:"r"};
 ok(Object.keys(LOCATIONS).every(k=>k==="away"||ACTIONS[k]?.length>=4)&&Object.keys(ACTIONS).every(k=>LOCATIONS[k]),"every room has its own actions");
@@ -47,4 +47,12 @@ ok(q("Make a reel with Ann in a kitchen").star.name==="Ann"&&q("ANN").star.name=
 ok(picks("Put Antilax in her kitchen")==="Auntie Lux"&&picks("Put auntie lucks in her kitchen")==="Auntie Lux","Auntie Lux heard wrong");
 ok(q("Auntie Lux by the pool").star.name==="Auntie Lux"&&q("a reel with Nia").pick.length===2&&/Zola/.test(q("a reel with Zola").ask),"older rules still hold");
 for(const t of ["Make a reel with any product","Find this week's top fashion product and make a fit check reel","Put my character in a cozy kitchen with my product","Make a get-ready-with-me reel for a night out","Start a 3-episode romance drama set in Accra with my characters","Make a video with an ant farm toy","a reel with new boots for winter","make lena dance"])ok(!q(t).star,"no wrong star: "+t+" -> "+(q(t).ask||"none"));
+// Dec 29 2026: her two real requests, as the microphone wrote them.
+const h=t=>picks(heardRight(t));
+ok(h("Make it real off and in a luxurious kitchen talking about Dreamcast")==="Ann"&&h("Make it real off and and luxurious kitchen talking about Dreamcast")==="Ann","real off and in: did you mean Ann");
+ok(q("a reel with in the kitchen").lost&&namedIn("a reel of and in a kitchen",[{id:"1",name:"Nova"},{id:"2",name:"Kojo"}],[]).lost,"no name heard: asks who stars");
+for(const t of ["Make a reel of an outfit for winter","a reel with and without makeup","Make a reel of Nova and Kojo in a cafe","a reel in a luxurious kitchen","make it real and fun","Make a reel with any product"]){const z=q(heardRight(t));ok(!z.lost&&!/^Did you mean/.test(z.ask||""),"not a lost name: "+t);}
+ok(aboutStudio("Ann in a kitchen talking about Dreamcast")&&aboutStudio("tell them about Dream Cast"),"Dream Cast is a topic");
+ok(!aboutStudio("Ann wearing my red dress talking about Dream Cast")&&!aboutStudio("review this lipstick for Dream Cast")&&!aboutStudio("show my new blender"),"a real product is still a product");
+{const T=[{id:"kh",t:"Kitchen Helper",product:true,men:true},{id:"a",t:"Beach Walk",d:"sand"},{id:"b",t:"Soup Day",d:"Cooking in a cozy kitchen",men:false},{id:"c",t:"Garage",men:true}];ok(plainVideo(T,()=>true,"a luxurious kitchen talking about Dreamcast").id==="b"&&plainVideo(T,t=>t.men,"kitchen").id==="c"&&plainVideo([T[0]],()=>true,"kitchen")===null,"a plain video in the place she named");}
 console.log(n+" checks passed");

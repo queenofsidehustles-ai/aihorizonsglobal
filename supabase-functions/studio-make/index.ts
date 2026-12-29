@@ -25,7 +25,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { askKie, WHY } from "../_shared/kie_ai.ts";
 import { cast } from "./cast.ts";
-import { namedIn } from "./named.mjs";
+import { namedIn, heardRight, aboutStudio, plainVideo } from "./named.mjs";
 import { director } from "./director.ts";
 import { film } from "./film.ts";
 import { sameClothes, sameMoment, productClip, tryAgain, wornProduct } from "./product.ts";
@@ -715,9 +715,9 @@ Deno.serve(async (req) => {
 
     if (a.action === "agent_plan") {
       if (!AKEY) return out({ error: "Dramatina is being set up. Try again soon." });
-      const command = clip(a.command, 600); if (command.length < 3) return out({ error: "Tell Dramatina what you'd like to make." }, 400);
+      const command = heardRight(clip(a.command, 600)); if (command.length < 3) return out({ error: "Tell Dramatina what you'd like to make." }, 400);
       // Her answer to Dramatina's question comes with the request it belongs to (Dec 28 2026: "Ann" alone became a coffee run).
-      const before = clip(a.before, 600);
+      const before = heardRight(clip(a.before, 600));
       const cat = (a.catalog && typeof a.catalog === "object" ? a.catalog : {}) as Record<string, unknown>;
       // Her whole cast, newest first (was a 60-character limit in no order, so newer characters never reached Dramatina, Dec 20 2026).
       const { data: mine } = await db.from("characters").select("id,name,lock,sheet_path,face_path").eq("user_id", uid).order("created_at", { ascending: false }).limit(500);
@@ -732,7 +732,11 @@ Deno.serve(async (req) => {
       const unfinished = (mine || []).filter((c) => !c.sheet_path && !isKid(c.lock || ""));
       const tapped = UUID.test(String(a.star_id || "")) ? chars.find((c) => c.id === String(a.star_id)) : null; // she tapped a name under the question
       let named = tapped ? { star: tapped } : namedIn(command, chars, unfinished);
-      if (!named.star && !named.ask && before) named = namedIn(before, chars, unfinished);
+      if (!named.star && !named.ask && before) {
+        named = namedIn(before, chars, unfinished);
+        if (named.pick?.length === 1 && /^\W*(yes|yeah|yep|yup|correct|right|that's right|exactly|sure|ok|okay)\b/i.test(command)) named = { star: named.pick[0] }; // "Did you mean Ann?" "Yes"
+        else if (named.lost) named = {}; // asked once already
+      }
       if (named.ask) return out({ ok: true, plan: { kind: "ask", say: named.ask }, pick: named.pick || [], cast: chars });
       if (named.star) (catalog as Record<string, unknown>).named_in_request = named.star.name;
       // A product she just added with the 📎 button: Dramatina sees its picture, and it's the one she means.
@@ -755,6 +759,12 @@ Deno.serve(async (req) => {
       if (fresh && p.kind === "reel" && p.product_source === "none") { p.product_source = "mine"; p.product_id = fresh.id; }
       if (p.product_source === "none") p.wear = false; else p.mode = "product";
       const star = chars.find((c) => c.id === p.character_id) || null;
+      // Dream Cast itself is what she talks about, never an item to add a photo of (Dec 29 2026).
+      const topic = p.kind === "reel" && p.product_source === "none" && !fresh && aboutStudio(`${before} ${command}`);
+      if (topic) {
+        p.mode = "lifestyle"; const T = (Array.isArray(cat.templates) ? cat.templates : []).filter((t: { id?: unknown }) => !isWorldMoment(t?.id)), now = T.find((t: { id: string }) => t.id === p.template_id);
+        if (now?.product) { const t = plainVideo(T, (x: { men?: boolean }) => !star?.man || !!x.men, before || command); if (t) { p.template_id = t.id; p.say = `I'll put ${star?.name || "your character"} in "${clip(t.t, 60)}". This one has no talking. Talking videos are in Tap & Go.`; } }
+      }
       if (p.kind === "reel" && p.mode === "product" && p.product_source === "none") { p.kind = "ask"; p.say = "Which product should I use? Tap 📎 to add its photo, or name one from My products."; }
       // The rules for a product video are checked here, not only asked of Dramatina: a worn product gets a one-outfit video, a held one a product video.
       if (p.kind === "reel") {
