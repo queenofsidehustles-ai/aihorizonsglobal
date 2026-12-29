@@ -16,6 +16,7 @@ const c={IS_LIVE:false,CREATE_CONTENT:cc,DC_CREATIVE:lib,window:cat.window,locat
  gptPic:async o=>{calls.push({kind:"dialog",options:o});return {shoot_id:"saved"};},gptImport:async()=>{throw Error("A saved picture must not be imported again");},
  mkRun:async b=>{calls.push({kind:"generation",...b});return {url:"https://test.invalid/image",shoot_id:"created"};},sbShowResult:(out,L)=>out.append(new E("h3",null,"Your picture"),c.ccFilmBox({id:L.shoot_id},L,{onclip:async()=>{}}))};
 vm.createContext(c);vm.runInContext(source,c);
+c.starPick={set:x=>{assert.equal(x,c.scWho)}};c.readyWith=id=>{assert.equal(id,c.scWho.id);c.location.hash="#ready"};
 c.sbDraw=()=>{tree=new E("root");return c.ccDraw(tree)||c.ccProduction(tree)};
 const all=()=>{const flat=n=>[n,...n.children.filter(x=>x instanceof E).flatMap(flat)];return flat(tree)};
 const tap=async t=>{const x=all().find(e=>e.onclick&&(e.text===t||e.children.some(k=>k instanceof E&&k.text===t)));assert(x,"Missing button: "+t);assert(!x.disabled,"Disabled: "+t);await x.onclick();};
@@ -27,13 +28,13 @@ const tick=()=>new Promise(r=>setImmediate(r));
  // Reproduce a previous test deployment's on-device draft, which used to
  // force the member into Create My Own on each refresh.
  storage.set("dc_cc_free_v1:member",JSON.stringify({v2:true,stage:"own",ownText:"A saved rooftop idea",savedTitle:"Rooftop",savedMotion:"Smile",savedOutfit:"Linen"}));
- c.sbDraw();for(const t of ["Use a Template","Explore Creative Ideas","Create My Own"])assert(all().some(e=>e.text===t));assert(!all().some(e=>e.id==="ccOwnIdea"));
- const readyBack=new E("button",null,"← Back to Create Content");const old$=c.$;c.$=id=>id==="ccTemplateBack"?readyBack:old$(id);
+ c.sbDraw();for(const t of ["Use a Template","Find an Idea","Make My Own"])assert(all().some(e=>e.text===t));assert(!all().some(e=>e.id==="ccV2Vision"));
+ const readyBack=new E("button",null,"← Back to Create Content");const old$=c.$;c.$=id=>id==="ccTemplateBack"?readyBack:all().find(e=>e.id===id)||old$(id);
  assert(html.includes('id="ccTemplateBack" hidden'));assert(html.includes("ccV2ReadyBack(v);"));
  await tap("Use a Template");assert.equal(c.location.hash,"#ready");c.curPane="ready";c.ccV2ReadyBack("ready");assert(!readyBack.hidden);
  c.sbS.mode="podcast";c.picsOwn="outfit";const star=c.scWho;
  c.location.hash="#ready/example";readyBack.onclick();assert.equal(c.location.hash,"#scenes");assert.equal(c.sbS.mode,"scene");assert.equal(c.picsOwn,false);assert.equal(c.scWho,star);assert.equal(paid(),0);
- c.curPane="scenes";c.ccV2ReadyBack("scenes");assert(readyBack.hidden);c.sbDraw();assert(all().some(e=>e.text==="Explore Creative Ideas"));
+ c.curPane="scenes";c.ccV2ReadyBack("scenes");assert(readyBack.hidden);c.sbDraw();assert(all().some(e=>e.text==="Find an Idea"));
  // One creative entry; the original two specialty tools are in More options.
  const menu=all().find(e=>e.id==="ccMoreOptions");assert(menu&&menu.tag==="details"&&!menu.open);
  assert.deepEqual(menu.children[1].children.map(e=>e.text),["Outfit swap","Podcast reel","Help me develop an idea","Customize my scene"]);
@@ -50,19 +51,19 @@ const tick=()=>new Promise(r=>setImmediate(r));
  c.firstOn=()=>true;assert(!c.ccV2ToolHeader(new E("header"),"scenes",false));c.firstOn=()=>false;
  assert(!c.ccV2ToolHeader(new E("header"),"scenes",true));assert(!c.ccV2ToolHeader(new E("header"),"drops",false));
  c.sbS.mode="ugc";assert(!c.ccV2ToolHeader(new E("header"),"scenes",false));c.sbS.mode="scene";c.sbS.prod={id:"product"};assert(!c.ccV2ToolHeader(new E("header"),"scenes",false));delete c.sbS.prod;
- await tap("Create My Own");assert.equal(all().find(e=>e.id==="ccOwnIdea").value,"A saved rooftop idea");
- input("ccOwnIdea","A new edit to the saved rooftop idea");await tap("← Back to Create Content");
- assert(all().some(e=>e.text==="Use a Template"));assert(!all().some(e=>e.id==="ccOwnIdea"));
- assert.equal(JSON.parse(storage.get("dc_cc_free_v1:member")).ownText,"A new edit to the saved rooftop idea");
+ await tap("Make My Own");assert.equal(all().find(e=>e.id==="ccV2Vision").value,"");assert(all().find(e=>e.id==="ccLeanMake").disabled);await tap("Use my last idea");assert.equal(all().find(e=>e.id==="ccV2Vision").value,"A saved rooftop idea");
+ input("ccV2Vision","A new edit to the saved rooftop idea");await tap("← Back to Create Content");
+ assert(all().some(e=>e.text==="Use a Template"));assert(!all().some(e=>e.id==="ccV2Vision"));
+ assert.equal(JSON.parse(storage.get("dc_cc_own_v1:member")).ownDraft,"A new edit to the saved rooftop idea");
  // New in-memory session, same browser storage. Do not reopen the child page.
- vm.runInContext("ccFlow=null",c);c.sbDraw();assert(all().some(e=>e.text==="Explore Creative Ideas"));
- await tap("Create My Own");assert.equal(all().find(e=>e.id==="ccOwnIdea").value,"A new edit to the saved rooftop idea");
- await tap("← Back to Create Content");await tap("Explore Creative Ideas");await tap("← Back to Create Content");
- assert(all().some(e=>e.text==="Create My Own"));assert.equal(paid(),0);
+ vm.runInContext("ccFlow=null",c);c.sbDraw();assert(all().some(e=>e.text==="Find an Idea"));
+ await tap("Make My Own");assert.equal(all().find(e=>e.id==="ccV2Vision").value,"A new edit to the saved rooftop idea");
+ await tap("← Back to Create Content");await tap("Find an Idea");await tap("← Back to Create Content");
+ assert(all().some(e=>e.text==="Make My Own"));assert.equal(paid(),0);
 
- await tap("Explore Creative Ideas");input("Search creative ideas","the voice note");await tap("Use this idea");
+ await tap("Find an Idea");input("Search creative ideas","the voice note");await tap("Use this idea");
  assert(all().some(e=>e.text==="Suggested: Comfortable sleepwear"));
- assert(all().some(e=>e.text.startsWith("Movement for later: Taps a plain phone")));
+ assert(all().some(e=>e.text.startsWith("In the video: Taps a plain phone")));
  assert.equal(all().find(e=>e.attrs["aria-label"]==="Location").children.length,12);
  select("Location","africa");assert(all().find(e=>e.attrs["aria-label"]==="City or area"));assert(!all().find(e=>e.attrs["aria-label"]==="Choose a place"));
  await tap("Make my picture · about 4 credits");assert.equal(paid(),0);assert(errors.pop().includes("Choose a place"));
@@ -72,14 +73,14 @@ const tick=()=>new Promise(r=>setImmediate(r));
  select("Location","cities");select("City or area","Paris");assert.equal(all().find(e=>e.attrs["aria-label"]==="Choose a place").children.length,3);
  select("City or area","Milan");assert(!all().find(e=>e.attrs["aria-label"]==="Choose a place"));await tap("Copy image prompt");assert(copies.at(-1).includes("Milan Galleria")&&!copies.at(-1).includes("Accra rooftop lounge"));
  select("Location","");select("Outfit","");
- await tap("Change my idea");input("ccOwnIdea","At the edge of a swimming pool");await tap("← Back to Create Content");
- assert.equal(JSON.parse(storage.get("dc_cc_free_v1:member")).ownText,"At the edge of a swimming pool");
- await tap("Create My Own");assert.equal(all().find(e=>e.id==="ccOwnIdea").value,"At the edge of a swimming pool");await tap("Use my idea");
- assert(all().some(e=>e.text==="Follow my idea or pick for me"));
+ await tap("← Back to Create Content");await tap("Make My Own");assert.equal(all().find(e=>e.id==="ccV2Vision").value,"A new edit to the saved rooftop idea");input("ccV2Vision","At the edge of a swimming pool");await tap("← Back to Create Content");
+ assert.equal(JSON.parse(storage.get("dc_cc_own_v1:member")).ownDraft,"At the edge of a swimming pool");
+ await tap("Make My Own");assert.equal(all().find(e=>e.id==="ccV2Vision").value,"At the edge of a swimming pool");
+ assert(all().some(e=>e.text==="Use my idea or pick for me"));
  assert.equal(paid(),0);
  // A fresh library selection keeps its matching original action.
  c.me={id:"member2"};c.scWho={id:"lux",name:"Auntie Lux",sheet_path:"sheet",lock:""};c.sbDraw();
- await tap("Explore Creative Ideas");input("Search creative ideas","morning swim");await tap("Use this idea");
+ await tap("Find an Idea");input("Search creative ideas","morning swim");await tap("Use this idea");
  assert.equal(paid(),0);assert(c.sbS.edit.SCENE.includes("swimming pool"));
  await tap("Copy animation prompt");assert(copies.at(-1).includes("Glide gently"));
  select("Location","world");await tick();assert(all().find(e=>e.attrs["aria-label"]==="Saved location"));assert(!all().some(e=>e.value==="foreign"));
@@ -91,7 +92,7 @@ const tick=()=>new Promise(r=>setImmediate(r));
  // Same workflow when the new test server is deployed: no new tool or paid
  // call until the original Make my picture button is clicked.
  worldAvailable=true;c.me={id:"worldmember"};c.sbDraw();
- await tap("Explore Creative Ideas");input("Search creative ideas","morning swim");await tap("Use this idea");
+ await tap("Find an Idea");input("Search creative ideas","morning swim");await tap("Use this idea");
  select("Location","world");await tick();assert(all().find(e=>e.text.startsWith("Make my picture")).disabled);
  select("Saved location","v");assert(!all().find(e=>e.text.startsWith("Make my picture")).disabled);
  const refBlock=all().find(e=>e.cls==="cc-world-reference");assert(refBlock&&refBlock.style.cssText.includes("flex-direction:column")&&refBlock.style.cssText.includes("gap:10px"));assert.deepEqual(refBlock.children.map(e=>e.tag),["img","a","p"]);assert.equal(refBlock.children[1].cls,null);assert.equal(refBlock.children[1].text,"⬇️ Save location picture");
@@ -104,14 +105,14 @@ const tick=()=>new Promise(r=>setImmediate(r));
  assert.equal(c.sbS.last.shoot_id,"created");assert.equal(paid(),1);
  calls.splice(calls.findIndex(x=>x.kind==="generation"),1);
  c.me={id:"other"};c.scWho={id:"otherChar",name:"Another",sheet_path:"sheet",lock:""};c.sbDraw();
- await tap("Create My Own");input("ccOwnIdea","A horse on the beach. "+"A detailed custom request. ".repeat(40));await tap("Use my idea");
+ await tap("Make My Own");input("ccV2Vision","A horse on the beach. "+"A detailed custom request. ".repeat(40));
  assert(c.sbS.edit.SCENE.length>600);assert.equal(paid(),0);
  select("Location","home");select("Choose a place","home:0");select("Outfit","custom");input("Describe your outfit","Cream linen suit");
  await tap("Make my picture · about 4 credits");assert.equal(paid(),1);
  const b=calls.find(x=>x.kind==="generation");assert.equal(b.character_id,"otherChar");assert(b.confirm&&b.scene.includes("horse on the beach")&&b.scene.includes("Marble kitchen island")&&b.scene.includes("Cream linen suit")&&!b.scene.includes("Auntie Lux"));assert.equal(c.sbS.last.shoot_id,"created");
  const made=c.sbS.last,active=c.ccState();active.busy=true;assert(!c.ccV2ToChoices());assert.equal(c.sbS.last,made);active.busy=false;
  await tap("← Back to Create Content");assert(all().some(e=>e.text==="Use a Template"));assert.equal(paid(),1);assert.equal(c.sbS.last,null);
- await tap("Create My Own");assert(all().find(e=>e.id==="ccOwnIdea").value.includes("horse on the beach"));await tap("← Back to Create Content");
+ await tap("Make My Own");assert(all().find(e=>e.id==="ccV2Vision").value.includes("horse on the beach"));await tap("← Back to Create Content");
  c.IS_LIVE=true;c.ccV2ReadyBack("ready");assert(!readyBack.hidden&&readyBack.onclick);c.me={id:"live"};c.sbS.edit={};c.sbS.last=null;c.sbDraw();assert(all().some(e=>e.text==="Explore Creative Ideas"));assert(all().some(e=>e.text==="Create My Own"));assert.equal(paid(),1);
  console.log("PASS restored draft menu, explicit back navigation, latest edit retained, paid busy guard, catalog + paired prompts, entry on approved live and test, exact saved room export, account isolation, and reuse of an existing picture without paid/import duplication");
 })().catch(e=>{console.error(e);process.exit(1);});
