@@ -5459,6 +5459,24 @@ function ccV2ReadyBack(pane){
 }
 
 function ccV2Button(text,fn,secondary=false){const b=el("button","btn"+(secondary?" ghost":""),text);b.type="button";b.onclick=fn;return b;}
+// The new Creative Content entry already IS the scene builder. Keep the
+// old guided/cartoon/product routes exactly as they were, and use the existing
+// Outfit swap and Podcast tools without creating a second copy of either.
+function ccV2ToolHeader(panel,pane,toon){
+  if(!ccV2On()||pane!=="scenes"||firstOn()||toon||sbS.prod||["ugc","ideas"].includes(sbS.mode)||(picsOwn&&picsOwn!=="outfit"))return false;
+  if(picsOwn==="outfit"||sbS.mode==="podcast"){
+    const back=ccV2Button("← Back to Create Content",ccV2ReturnToContent,true);
+    back.style.cssText="margin-top:10px;min-height:44px";
+    panel.append(back);
+  }
+  return true; // on the main path, no second row of competing entry points
+}
+function ccV2OpenTool(d,tool){
+  if(!ccV2On()||ccFlow!==d||me?.id!==d.uid||curPane!=="scenes"||d.stage!=="choose"||d.busy)return;
+  if(tool==="outfit"){sbS.mode="scene";picsOwn="outfit";picsDraw();window.scrollTo(0,0);}
+  else if(tool==="podcast")podOpen(scWho?.id);
+}
+
 function ccV2Use(d,idea){
   if(ccFlow!==d||me?.id!==d.uid||curPane!=="scenes")return;
   const p=DC_CREATIVE.plan(idea.title,idea.vision,idea.motion);
@@ -5476,7 +5494,9 @@ function ccV2Start(card,d){
     add("Explore Creative Ideas","Choose a scene and make it your own.",()=>{d.stage="vault";d.v2=true;sbDraw();});
     add("Create My Own","Write an idea, paste a prompt or bring a picture.",()=>{d.stage="own";d.v2=true;sbDraw();});
     card.append(list);
-    const more=el("details");more.append(el("summary","tiny","More options"),button("Help me develop an idea",()=>{d.v2=false;d.stage="develop";sbDraw();},true),button("Customize my scene",()=>{ccReset();ccMode("custom");},true));card.append(more);
+    const more=el("details");more.id="ccMoreOptions";
+    const options=el("div","cc-actions");options.append(button("Outfit swap",()=>ccV2OpenTool(d,"outfit"),true),button("Podcast reel",()=>ccV2OpenTool(d,"podcast"),true),button("Help me develop an idea",()=>{d.v2=false;d.stage="develop";sbDraw();},true),button("Customize my scene",()=>{ccReset();ccMode("custom");},true));
+    more.append(el("summary","tiny","More options"),options);card.append(more);
     return true;
   }
   if(d.stage==="own"){
@@ -9857,7 +9877,7 @@ function picsDraw(){
   const sw=el("div","pics-sw"), tab=(t,s,on,fn)=>{ const b=el("button",null); b.type="button"; b.setAttribute("aria-pressed",String(on)); b.append(el("b",null,t),el("small",null,s)); b.onclick=fn; sw.append(b); };
   const go=h=>()=>{ picsOwn=false; if(location.hash==="#"+h) picsDraw(); else location.hash="#"+h; };
   if(toon){ tab("🧸 Kids ideas","Made for cartoon kids",!picsOwn,()=>{ picsOwn=false; picsDraw(); }); tab("✏️ My own idea","Type it yourself",picsOwn===true,()=>{ picsOwn=true; picsDraw(); }); }
-  else { const mode=m=>()=>{ sbS.mode=m; picsOwn=false; if(location.hash==="#scenes"){ picsDraw(); sbDraw(); } else { location.hash="#scenes"; setTimeout(()=>{ sbDraw(); },60); } };
+  else if(!ccV2ToolHeader(p,v,toon)){ const mode=m=>()=>{ sbS.mode=m; picsOwn=false; if(location.hash==="#scenes"){ picsDraw(); sbDraw(); } else { location.hash="#scenes"; setTimeout(()=>{ sbDraw(); },60); } };
     const ideasOn=!picsOwn&&(v==="drops"||(v==="scenes"&&sbS.mode==="ideas"));
     tab("🎬 Build a scene","Put her anywhere",!picsOwn&&v==="scenes"&&sbS.mode!=="ideas"&&sbS.mode!=="ugc"&&sbS.mode!=="podcast",mode("scene"));
     tab("👗 Outfit swap","Wear an outfit you saw",picsOwn==="outfit",()=>{ picsOwn="outfit"; picsDraw(); });
@@ -9876,6 +9896,7 @@ function picsDraw(){
 // Outfit swap: she adds a screenshot of an outfit (Pinterest, a shop, anywhere). Her character wears it. Same face, same body.
 function picsOutfit(box){
   const c=el("div","card pics-own"), who=scWho?scWho.name:"your character";
+  if(ccV2On()&&curPane==="scenes"&&!firstOn()&&!sbS.prod&&sbS.mode==="scene")c.append(el("h2",null,"Outfit swap"));
   c.append(el("label",null,"1. Add the outfit picture"));
   const tip=el("p","tiny"); tip.innerHTML="Saw an outfit you love? <b>Take a screenshot</b> of it. Mac: press <b>Command + Shift + 4</b> and drag a box around it. iPhone: press the <b>side button + volume up</b>. Pinterest's red Save button does not save it to your phone.";
   const f=el("input"); f.type="file"; f.accept="image/*"; f.id="picsFitFile"; f.hidden=true;
@@ -10680,7 +10701,7 @@ body:has(.vc-ov) :is(#dmRing,#dmHint){display:none!important}
       {find:()=>q(".sb-step-h"), text:"Three questions: where she is, what she's doing, what she's wearing. Only the place is needed."},
       {find:()=>q("button","Surprise me"), text:"No idea yet? 🎲 Surprise me fills everything in."},
       {find:()=>q("button","Make my picture"), text:"Tap ✨ Make my picture. 💰 is cheaper, ✨ is best. Your picture shows right here, with 🎬 Make it move under it."},
-      {find:()=>q(".pics-sw button","Outfit swap"), get text(){ return "Saw an outfit you love? 👗 Outfit swap puts it on your character."+(window.firstGuideOn && window.firstGuideOn() ? "" : " Want it all done for you? Go to ✨ Tap & Go videos. Got a brand deal? UGC Brief is on the My Products page."); }}
+      {find:()=>q(".pics-sw button","Outfit swap")||q("#ccMoreOptions > summary"), get text(){ if(q("#ccMoreOptions > summary"))return "For outfit swaps and podcast reels, tap More options."; return "Saw an outfit you love? 👗 Outfit swap puts it on your character."+(window.firstGuideOn && window.firstGuideOn() ? "" : " Want it all done for you? Go to ✨ Tap & Go videos. Got a brand deal? UGC Brief is on the My Products page."); }}
     ]},
     creations:{title:"My creations", steps:()=>[
       {find:()=>q("button","Everything"), text:"All your pictures and clips live here. Tap Clips only to see just the videos."},

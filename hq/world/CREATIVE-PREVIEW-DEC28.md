@@ -26,3 +26,8 @@ Do not merge, deploy production, enable flags, migrate a database, or generate p
 ## Review feedback: return from templates
 - A visible **Back to Create Content** button sits above Tap & Go on the test preview, including individual template pages. It uses the existing Scene Builder route, restores scene mode, preserves the current creative/ready drafts and character selection, and starts no paid work. Production navigation remains unchanged.
 - Mocked navigation tests cover entry, return from a template detail, retained character selection, and no credit/provider calls.
+
+## Review feedback: one creative entrance
+- Owner approved removing the separate Build a scene/Outfit swap/Podcast reel row from the ordinary test Create Content experience. The character picker stays; all three working create choices stay. Outfit swap and Podcast reel now open their original tools from the existing collapsed More options, alongside Customize my scene and Help me develop an idea. No duplicate tools or backend changes.
+- The two specialist screens now have one clear Back to Create Content button that preserves the selected character and draft. Outfit swap displays its own heading. The older guided first-run, cartoon, product and legacy written-idea routes still use their established controls; the production site is unchanged.
+- Mocked tests cover both secondary entries and returns, no generation, preserved character/draft, hidden primary duplicate row, and the old route exceptions. Actual signed-in phone acceptance remains pending.
