@@ -1,6 +1,7 @@
 // Saved-voice videos for eligible Studio members. No Google/ElevenLabs keys are received by this edge.
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { voiceProfile,wavDuration,talkingTask,downloadVideo,inlineMotion,inlineScript } from "./voice.mjs";
+import { talkingMotion } from "../studio-influencer/actions.mjs";
 import { start,check } from "../studio-world/provider.mjs";
 const url=Deno.env.get("SUPABASE_URL")||"";
 const db=createClient(url,Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,{auth:{persistSession:false}});
@@ -141,9 +142,11 @@ Deno.serve(async(req:Request)=>{
    if(a.action==="inline_film"&&!j.inline_mode)throw Error("Voice unavailable");
    if(j.state!=="quoted"&&!(a.action==="inline_film"&&j.state==="audio_ready"))return out(await view(id));
    const pay=await payment(j.payment,a.key);
-   const motion=j.inline_mode?inlineMotion(j.motion,true):"";
-   const task=talkingTask(await signed(portraitBucket,portrait(id)),await signed(bucket,wav(id)),motion);
-   const claim=await step(id,a.action==="inline_film"?"inline_film_claim":"film_claim",{quote_id:a.quote_id,accept:a.accept===true,hash:pay.hash});
+    // Her own words for a picture; a talking template knows what she is doing in the room. Any trouble reading it: the original words, never a blocked film.
+    let motion=j.inline_mode?inlineMotion(j.motion,true):"";
+    if(!j.inline_mode)try{const p=await db.from("dc_influencer_projects").select("slot,action,activity").eq("voice_id",id).eq("user_id",u).limit(1).maybeSingle();if(p.data)motion=talkingMotion(p.data.slot,p.data.action,p.data.activity);}catch{/* original words */}
+    const task=talkingTask(await signed(portraitBucket,portrait(id)),await signed(bucket,wav(id)),motion);
+    const claim=await step(id,a.action==="inline_film"?"inline_film_claim":"film_claim",{quote_id:a.quote_id,accept:a.accept===true,hash:pay.hash});
    if(!claim.claimed)return out(await view(id));
    const got=await start(pay.key,task); // exactly one paid provider start
    if(got.kind==="working"){try{await step(id,"task",{task:got.task});}catch{await step(id,"task",{task:got.task});}}

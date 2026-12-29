@@ -7,11 +7,12 @@ const SLOTS = {
  kitchen:"Kitchen with coherent cabinetry, appliance and counter layout, preparation surface and clear walkway. Add a kitchen island only if the home has room.",
  bathroom:"Bathroom with recognizable fixed vanity, sink, shower or tub, stone or tile surfaces and natural lighting. Compose without any visible mirror.",
  podcast_room:"A practical podcast and teaching corner: consistent desk, recording seat, one microphone, acoustic treatment and a believable uncluttered background.",
+ gym:"Home gym: a weight rack with light dumbbells, workout bench, exercise mat and one treadmill, open floor space, durable flooring and windows. Compose without any visible mirror.",
  backyard:"The private backyard or appropriate outdoor living area, showing the same exterior materials, house windows, paving, plants, outdoor seating and clear physical layout.",
  pool:"The home's pool area with fixed water shape, coping, adjacent dry terrace, seating, house facade and landscaping. If a shared pool suits the property, make a plausible matching shared amenity.",
  car:"The empty stationary signature vehicle, viewed from an open front passenger doorway toward the driver area; fixed dashboard geometry, seats and upholstery, no person, no readable plates or badges."
 };
-const interior=new Set(["living_room","bedroom","closet","kitchen","bathroom","podcast_room"]);
+const interior=new Set(["living_room","bedroom","closet","kitchen","bathroom","podcast_room","gym"]);
 const style=(d)=>[
  ["Lifestyle",d.lifestyle,80],["Home type",d.home_type,80],["Design and palette",d.aesthetic,120],["Additional design direction",d.details,500]
 ].map(([n,v,m])=>n+": "+String(v??"").replace(/[\x00-\x1f]+/g," ").trim().slice(0,m)).join("\n");

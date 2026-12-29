@@ -2303,7 +2303,7 @@ const finLoad=()=>finP||(finP=addJs("ready/finish.js").catch(()=>{ finP=null; th
 // Its box on Make pictures. If it can't load, the page works as before.
 function finBox(host,o){ finLoad().then(()=>{ if(host.isConnected) FIN.panel(host,o); },()=>{}); }
 const finSend=async(c,key)=>window.FIN?FIN.send(c,key,"photo"):{};
-const readyAdd=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.async=false; t.src=f+((f==="ready/ready.js"||f==="ready/data.js"||f==="ready/lipcombo.js")?"?v=20261228lipcombo1":f==="world/inline-voice.js"?"?v=20261228release2":f.startsWith("world/")?"?v=20261228world-scripts1":"?v=20261224takes1"); t.onload=ok; t.onerror=no; document.head.append(t); });
+const readyAdd=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.async=false; t.src=f+(["ready/ready.js","ready/data.js","ready/lipcombo.js","ready/voiceover.js"].includes(f)||f.startsWith("world/")?"?v=20261229rooms1":"?v=20261224takes1"); t.onload=ok; t.onerror=no; document.head.append(t); });
 function readyLoad(){
   // Download together, execute in dependency order.
   if(!readyP) readyP=Promise.all([finLoad(),...["data","trailers","trailer","closet","looks","sketch","stylist","ready","lipcombo"].map(name=>readyAdd("ready/"+name+".js")),readyAdd("world/tapgo-catalog.js").catch(()=>{}),readyAdd("world/tapgo.js").catch(()=>{})]);
@@ -5026,7 +5026,12 @@ async function vdFilm(W,H,vids,over,blobs,segs,total,ac,o,wait,arm,say,fail,chk)
     const oc=new OC(2,Math.ceil(total*48000),48000), quiet=[];
     for(const g of segs){ const a=await vdDecode(blobs[g.i],ac,wait); let top=0; if(a){ chk.want.push({start:g.start,loud:vdLoud(a,g.dur,g.from)}); const d=a.getChannelData(0); for(let i=0;i<d.length;i+=7) top=Math.max(top,Math.abs(d[i])); const n=oc.createBufferSource(); n.buffer=a; if(g.cut){ const k=oc.createGain(), e=g.start+g.dur; k.gain.setValueAtTime(0,g.start); k.gain.linearRampToValueAtTime(1,g.start+.03); k.gain.setValueAtTime(1,e-.06); k.gain.linearRampToValueAtTime(0,e); n.connect(k); k.connect(oc.destination); } else n.connect(oc.destination); n.start(g.start,g.from,g.dur); } if(top<.0005) quiet.push(g.i); }
     if(o.requireSound&&quiet.length){ tell("no sound found in clip "+quiet.map(i=>i+1).join(", ")); return null; } // the older way says what is wrong with the sound
+    // o.voice: her recorded voiceover, from .35 seconds in. The clip's own sound drops under it (it was connected straight through, so it's mixed again here).
     mix=await wait(oc.startRendering());
+    if(o.voice){ const said=await vdDecode(o.voice,ac,wait); if(!said){ tell("the voice recording can't be opened"); return null; }
+      const v2=new OC(2,Math.ceil(total*48000),48000), under=v2.createBufferSource(), low=v2.createGain(), top=v2.createBufferSource(), at=.35, end=Math.min(total,at+said.duration);
+      under.buffer=mix; low.gain.setValueAtTime(.9,0); low.gain.linearRampToValueAtTime(.16,at); low.gain.setValueAtTime(.16,end); low.gain.linearRampToValueAtTime(.9,Math.min(total,end+.5)); under.connect(low); low.connect(v2.destination);
+      top.buffer=said; top.connect(v2.destination); under.start(0); top.start(at); mix=await wait(v2.startRendering()); chk.want=[{start:0,loud:vdLoud(mix,total)}]; }
   }catch(e){ tell("mixing the sound: "+vdErr(e)); return null; }
   const cover=(ctx,v,z=1)=>{ const iw=v.videoWidth, ih=v.videoHeight; if(!iw||!ih) return; const k=Math.max(W/iw,H/ih)*z, w=iw*k, h=ih*k; ctx.fillStyle="#000"; ctx.fillRect(0,0,W,H); ctx.drawImage(v,(W-w)/2,(H-h)/2,w,h); ctx.textAlign="left"; ctx.font="600 20px system-ui,sans-serif"; ctx.fillStyle="rgba(255,255,255,.8)"; ctx.fillText("AI-generated",22,40); };
   const parts=[], edges=[...new Set([0,total,...segs.map(g=>g.start),...over.flatMap(q=>[q.at,q.end])].map(t=>Math.round(t*1e4)/1e4))].filter(t=>t>=0&&t<=total+1e-3).sort((a,b)=>a-b);
@@ -5059,6 +5064,8 @@ async function vdJoin(urls, say, o={}){
     if(o.trim){ const a=await vdDecode(blobs[i],ac,wait), k=a&&vdTalk(vdLoud(a,d),d,o.trim[i],i===vids.length-1); if(k){ from=k.from; dur=k.to-k.from; } }
     segs.push({i,start:t,dur,from,cut:dur<d}); t+=dur; } const total=t;
   const chk={want:[],why:""}, film=await vdFilm(W,H,vids,over,blobs,segs,total,ac,o,wait,ms=>arm(ms),say,fail,chk); if(film) return film;
+  if(o.voice) console.log("voiceover film",chk.why);
+  if(o.voice) throw fail(document.hidden?"Keep this page open and in front, then tap again. It's free.":"This browser couldn't add the voice. Open this page in Chrome on a computer and tap again. Your video and recording are safe.");
   arm(120000); await wait(vdRewind([...vids,...over.map(q=>q.v)])); const pace=vdPace();
   const cv=document.createElement("canvas"); cv.width=W; cv.height=H; const ctx=cv.getContext("2d");
   const cover=(v,z=1)=>{ const iw=v.videoWidth, ih=v.videoHeight; if(!iw||!ih) return; const k=Math.max(W/iw,H/ih)*z, w2=iw*k, h2=ih*k; ctx.drawImage(v,(W-w2)/2,(H-h2)/2,w2,h2); };
@@ -9969,9 +9976,12 @@ function picsDraw(){
   const sw=el("div","pics-sw"), tab=(t,s,on,fn)=>{ const b=el("button",null); b.type="button"; b.setAttribute("aria-pressed",String(on)); b.append(el("b",null,t),el("small",null,s)); b.onclick=fn; sw.append(b); };
   const go=h=>()=>{ picsOwn=false; if(location.hash==="#"+h) picsDraw(); else location.hash="#"+h; };
   if(toon){ tab("🧸 Kids ideas","Made for cartoon kids",!picsOwn,()=>{ picsOwn=false; picsDraw(); }); tab("✏️ My own idea","Type it yourself",picsOwn===true,()=>{ picsOwn=true; picsDraw(); }); }
-  else if(!ccV2ToolHeader(p,v,toon)){ const mode=m=>()=>{ sbS.mode=m; picsOwn=false; if(location.hash==="#scenes"){ picsDraw(); sbDraw(); } else { location.hash="#scenes"; setTimeout(()=>{ sbDraw(); },60); } };
+  else if(!ccV2ToolHeader(p,v,toon)){
+    // The tool opens lower down, under the safety note. Tapping its name, even when it's already open, brings it into view (Dec 28 2026: it looked like a dead button).
+    const toTool=()=>{ const b=$("sbBox"); if(b&&!b.hidden&&curPane==="scenes") b.scrollIntoView({behavior:"smooth",block:"start"}); };
+    const mode=m=>()=>{ sbS.mode=m; picsOwn=false; if(location.hash==="#scenes"){ picsDraw(); sbDraw(); toTool(); } else { location.hash="#scenes"; setTimeout(()=>{ sbDraw(); toTool(); },60); } };
     const ideasOn=!picsOwn&&(v==="drops"||(v==="scenes"&&sbS.mode==="ideas"));
-    tab("🎬 Build a scene","Put her anywhere",!picsOwn&&v==="scenes"&&sbS.mode!=="ideas"&&sbS.mode!=="ugc"&&sbS.mode!=="podcast",mode("scene"));
+    tab("🎬 Build a scene","Any place, any idea",!picsOwn&&v==="scenes"&&sbS.mode!=="ideas"&&sbS.mode!=="ugc"&&sbS.mode!=="podcast",mode("scene"));
     tab("👗 Outfit swap","Wear an outfit you saw",picsOwn==="outfit",()=>{ picsOwn="outfit"; picsDraw(); });
     tab("🎙️ Podcast reel","Your words or your topic",!picsOwn&&v==="scenes"&&sbS.mode==="podcast",mode("podcast"));
     if(v!=="scenes"||sbS.mode!=="ugc"||picsOwn) p.append(sw);
