@@ -12,7 +12,9 @@ const tidy = (t) => String(t || "").replace(/\bdream ?cast\b/gi, "Dream Cast").r
 // What she talks about, in the member's own words.
 export function topicOf(t) {
   const m = /\b(?:talk\w*|speak\w*|tell\w*|explain\w*|teach\w*|introduc\w*|announc\w*|say\w*)\b(?:\s+(?:to|at|into)\s+(?:the|a)?\s*(?:camera|people|viewers|audience|mic))?(?:\s+(?:people|viewers|them|us|everyone|her audience|his audience))?[\s,]*(?:about|that|on|why|how|to)?\s+(.{3,})$/i.exec(tidy(t));
-  if (!m) return ""; const s = tidy(m[1].replace(/^(?:(?:she|he|they|and|then)\s+)*(?:tells?|says?|explains?)\s+(?:people|viewers|them|everyone)?\s*(?:that|about|why|how)?\s*/i, ""));
+  if (!m) return "";
+  let rest = m[1]; if (/^(in|at|by|from) /i.test(rest)) { const x = /\b(?:about|on why|how to)\s+(.{3,})$/i.exec(rest); if (!x) return ""; rest = x[1]; } // "teaching in the kitchen about prompts"
+  const s = tidy(rest.replace(/^(?:(?:she|he|they|and|then)\s+)*(?:tells?|says?|explains?)\s+(?:people|viewers|them|everyone)?\s*(?:that|about|why|how)?\s*/i, ""));
   const said = s.replace(/\s+(?:in|at|by) (?:a|an|the|her|his)(?: \w+)? (?:kitchen|podcast room|living ?room|bedroom|bathroom|closet|backyard|garden|pool|gym|car)$/i, "");
   return /^(the )?(camera|mic|people|viewers)$/i.test(said) ? "" : said.slice(0, 180);
 }
@@ -22,5 +24,5 @@ export function talkPlan({ text, topic, wanted, name, rooms = [], voice }) {
   const room = asked || order.find(has) || "podcast_room", need = [];
   if (!has(room)) { const other = order.filter((r) => r !== room && has(r)).map((r) => NAME[r]); need.push(`${name} doesn't have a ${NAME[room]} saved in My World yet.${other.length ? ` You can add it, or choose one ${name} already has: ${other.join(", ")}.` : " Add it there first."}`); }
   if (!voice) need.push(`${name} doesn't have a saved voice yet. You'll choose one on the next page.`);
-  return { wanted: !!wanted, id: TALK_IN[room], room, place: NAME[room][0].toUpperCase() + NAME[room].slice(1), topic: tidy(topic).slice(0, 180) || String(text || "").split(/\n| \/ /).map(topicOf).find(Boolean) || "", has_room: has(room), has_voice: !!voice, need };
+  return { wanted: !!wanted, id: TALK_IN[room], room, place: NAME[room][0].toUpperCase() + NAME[room].slice(1), say: `${name} will talk to the camera in the ${NAME[room]}. Check the topic below.`, topic: String(text || "").split(/\n| \/ /).map(topicOf).find(Boolean) || tidy(topic).slice(0, 180), has_room: has(room), has_voice: !!voice, need };
 }

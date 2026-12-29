@@ -49,8 +49,8 @@ const kitchenHost=new Node("div"),cropCalls=[];
 const source={id:"kitchen-src",activity:"world-content-before-coffee",activity_label:"Content Before Coffee",state:"portrait_ready",scope_slot:"kitchen",voice,script,picture_url:"mock-png"};
 DCInfluencer.mount({host:kitchenHost,owner:"owner3",character:person,activity:{id:source.activity,t:source.activity_label},initial:{project:source},still:()=>true,getVoiceKey:()=>"mock-key",getPayment:()=>{throw Error("No payment needed for crop");},
  client:{functions:{invoke:async(name,{body})=>{cropCalls.push(body);return {data:{enabled:true,project:{...source,id:"kitchen-crop",picture_url:"mock-cropped-png"}}};}}}});
-ok(!!find(kitchenHost,"Resume existing video")&&!!find(kitchenHost,"Start new video")&&cropCalls.length===0,"saved activity offers a free explicit resume or start-new choice");
-await find(kitchenHost,"Resume existing video").onclick();
+ok(!!find(kitchenHost,"Finish that one")&&!!find(kitchenHost,"Start my new video")&&cropCalls.length===0,"saved activity offers a free explicit resume or start-new choice");
+await find(kitchenHost,"Finish that one").onclick();
 ok(!!find(kitchenHost,"Review full-size picture")&&nodes(kitchenHost).some(x=>x.alt==="Full-size talking picture for checking face quality"&&x.src===source.picture_url),"full-size review shows the actual paid portrait without another call");
 ok(!!find(kitchenHost,"Bring camera closer · free"),"saved portrait offers free closer framing");
 await find(kitchenHost,"Bring camera closer · free").onclick();

@@ -154,7 +154,7 @@ function mount(o){
     if(!voiceTerminal(run.state)){run=await voiceCall("cancel",{accept:true});if(!voiceTerminal(run.state))throw Error("Resume the existing video and check progress before starting another.");}
     update(await call("finish",{accept:true}));
    }else if(["quoted","portrait_ready"].includes(old.state)&&old.can_cancel===true){
-    if(!root.confirm("Close the existing activity and start a new video? Any finished picture stays in your album. No new charge will be made."))return;
+    if(!root.confirm("Start your new video? This closes the unfinished one. Its picture stays in your album, and this is free."))return;
     update(await call("cancel",{accept:true}));
    }else throw Error("A picture may still be running. Resume this video and check progress before starting another.");
    if(!terminal(project?.state))throw Error("The activity is still open. Resume it and check progress.");
@@ -168,13 +168,19 @@ function mount(o){
   // A linked recording is rendered into its own stable host rather than remounting during unrelated updates.
   if(voiceHost&&project?.voice_snapshot_ready&&["linked","complete"].includes(project.state)&&voiceHost.dataset.voiceId===project.voice_id&&voiceHost.isConnected)return;
   h.replaceChildren();voiceHost=null;
-  h.append(n("h2",null,"🎙 "+title()+" · Talking video"));
-  if(project&&project.activity!==o.activity.id)h.append(n("p","tiny","Resume "+o.character.name+"’s existing activity first. Its saved choices will not change."));
+  const asking=project&&offerChoice; // on this screen the new video is hers, and the older one is only a question
+  h.append(n("h2",null,"🎙 "+(asking?o.activity.t:title())+" · Talking video"));
+  if(!asking&&project&&project.activity!==o.activity.id)h.append(n("p","tiny","Resume "+o.character.name+"’s existing activity first. Its saved choices will not change."));
   if(busy&&!writing)h.append(n("p","tiny","Working…"));
   if(note){const z=n("p","tiny",note);z.setAttribute("role","status");h.append(z);}
   if(project&&offerChoice){
-   h.append(n("p",null,o.character.name+" has a saved "+title()+" video."),n("p","tiny","Resume to keep the existing picture and words, or start a new activity. The new activity will require its own approved picture and recording."));
-   h.append(button("Resume existing video",async()=>{offerChoice=false;}),button("Start new video",startNew));return;
+   const made=new Date(project.made_at||""),days=isNaN(made)?-1:Math.round((new Date(new Date().toDateString())-new Date(made.toDateString()))/864e5);
+   const when=days===0?" from today":days===1?" from yesterday":days>1?" from "+made.toLocaleDateString(undefined,{month:"long",day:"numeric"}):"",place=project.scope_slot&&project.scope_slot!=="away"&&labels[project.scope_slot]?" in the "+labels[project.scope_slot].toLowerCase():"";
+   const far=project.state==="quoted"?"Nothing was made yet.":project.state==="portrait_ready"?"The picture is made, but there is no voice recording yet.":["starting","working","uncertain"].includes(project.state)?"Its picture is still being made.":"The picture is made, and the voice or video was started.";
+   h.append(n("p",null,o.character.name+" has an unfinished video"+when+": “"+title()+"”"+place+"."),n("p","tiny",far+" "+o.character.name+" can only have one talking video open at a time."));
+   if(project.picture_url){const im=n("img");im.alt="The picture from the unfinished video";im.src=project.picture_url;im.style.cssText="display:block;max-width:120px;border-radius:10px;margin:8px 0";h.append(im);}
+   const fresh=button("Start my new video",startNew);fresh.className="btn";
+   h.append(fresh,button("Finish that one",async()=>{offerChoice=false;}),n("p","tiny","Starting new is free. A finished picture stays in your album."));return;
   }
   if(!project){
    h.append(n("h3",null,"Location"));

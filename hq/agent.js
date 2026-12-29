@@ -25,10 +25,13 @@ const keep=()=>{ try{ localStorage.setItem("dc_agent_"+me.id, JSON.stringify({ r
 const forget=()=>{ try{ localStorage.removeItem("dc_agent_"+me.id); }catch(e){} };
 const busy=()=>S.step==="make";
 
+// Where a video really happens, so "in a kitchen" finds a kitchen.
+const ROOMS=["kitchen","bedroom","bathroom","living room","closet","podcast","garden","terrace","pool","gym","car","office","cafe","beach"];
+const rooms=m=>{ const s=(m.settings||[]).map(x=>String(x).toLowerCase()); return ROOMS.filter(r=>s.length&&s.filter(x=>x.includes(r)).length>=s.length/2).join(","); };
 async function catalog(){
   await readyLoad(); const R=window.READY, C=window.CLOSET||{ list:[] };
   // My World videos are filmed on their own page with a saved room, so Dramatina never offers one she can't film.
-  const templates=R.list.filter(m=>!m.worldActivity).map(m=>({ id:m.id, t:m.t, c:m.c, d:String(m.d||"").slice(0,90), product:!!m.product, men:!!(m.men&&m.men.length), looks:(m.looks||m.wear||[]).length||1 }));
+  const templates=R.list.filter(m=>!m.worldActivity).map(m=>({ id:m.id, t:m.t, c:m.c, d:String(m.d||"").slice(0,90), product:!!m.product, men:!!(m.men&&m.men.length), looks:(m.looks||m.wear||[]).length||1, ...(m.tr?{ film:true }:{}), ...(rooms(m)?{ room:rooms(m) }:{}) }));
   const closet=C.list.filter(q=>q.p).map(q=>({ id:q.id, t:q.t, g:q.g==="m"?"m":"w", tags:String(q.m||"").split("|")[1]||"" }));
   return { templates, closet };
 }
@@ -64,7 +67,8 @@ function draw(){
     return;
   }
   if(S.step==="plan"){
-    const p=S.plan; c.append(sayBox(p.say));
+    const p=S.plan, canTalk=!!(p.talk&&p.talk.id&&S.star&&p.kind!=="series"); if(canTalk&&S.how==null) S.how=p.talk.wanted?"talk":"none";
+    c.append(sayBox(canTalk&&S.how==="talk"&&p.talk.say?p.talk.say:p.say));
     if(p.kind==="series"){
       const d=mk("dl","ag-plan"); d.append(mk("dt",null,"Series"), mk("dd",null,p.series_idea)); c.append(d, mk("p","ag-tiny","Story Room writes it with you. The writing is free; you see the price of each scene before it's made."));
       c.append(row(btn("📖 Open it in Story Room",series), btn("Change something",again,true))); return;
@@ -72,8 +76,7 @@ function draw(){
     const m=(window.READY.list||[]).find(x=>x.id===p.template_id), q=p.closet_id&&window.readyMix.closetOf(p.closet_id), d=mk("dl","ag-plan");
     const add=(k,v)=>{ if(!v) return; d.append(mk("dt",null,k)); const dd=mk("dd"); if(v instanceof Node) dd.append(v); else dd.textContent=v; d.append(dd); };
     // Talking or no talking. Talking opens the My World page with the room and topic filled in; every price there has its own yes.
-    if(p.talk&&p.talk.id&&S.star){
-      if(S.how==null) S.how=p.talk.wanted?"talk":"none";
+    if(canTalk){
       const w=mk("div","ag-row ag-how"); [["talk","🗣️ Talks to the camera"],["none","🎵 No talking"]].forEach(([k,t])=>{ const b=btn(t,()=>{ S.how=k; draw(); },S.how!==k); b.dataset.how=k; b.setAttribute("aria-pressed",String(S.how===k)); w.append(b); });
       c.append(mk("p","ag-tiny","How should "+S.star.name+" share this?"),w);
       if(S.how==="talk"){ talkCard(c,d,add); return; }
@@ -144,7 +147,7 @@ async function star(id,sel){
   const q=p.closet_id&&window.readyMix.closetOf(p.closet_id), cl=q&&((q.g==="m")!==!!x.man)?"":p.closet_id;
   sel.disabled=true; let r=null; try{ r=await mkCall({ action:"agent_star", run_id:S.run, character_id:id, template_id:tid, closet_id:cl||"" }); }catch(e){ r={ error:"Couldn't reach the studio. Tap again." }; }
   if(!r||r.error){ mkErr((r&&r.error)||"Couldn't change the star. Tap again."); draw(); return; }
-  S.plan=r.plan; S.star=r.star; S.plan.say=x.name+" is starring now. Everything else stays the same."; keep(); draw(); toast("⭐ "+x.name+" is starring");
+  const typed=p.talk&&p.talk.topic; S.plan=r.plan; S.star=r.star; if(S.plan.talk&&typed) S.plan.talk.topic=typed; if(S.plan.talk) S.plan.talk.say=""; S.plan.say=x.name+" is starring now. Everything else stays the same."; keep(); draw(); toast("⭐ "+x.name+" is starring");
 }
 function reset(){ S={ step:"ask", text:"", run:null, plan:null, star:null, cast:[], product:null, price:S.price, say:"", stepAt:0, video:null, err:"", added:null, shop:false, asked:"", pick:[] }; forget(); draw(); }
 function again(){ S.shop=false; S.step="ask"; S.say="Tell me what to change."; S.err=""; draw(); const q=document.getElementById("agText"); if(q) q.focus(); }

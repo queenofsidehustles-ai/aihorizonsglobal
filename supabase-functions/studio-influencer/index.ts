@@ -83,7 +83,7 @@ Deno.serve(async(req:Request)=>{
      }else if(j.voice_id)j.voice_snapshot_ready=true;
      const doing=actionOf(row.slot,row.action,row.activity);if(doing){j.action=doing.id;j.action_label=doing.label;}
      if(row.reframe_direction)j.reframe_direction=row.reframe_direction;
-     j.location_label=LOCATIONS[row.slot as keyof typeof LOCATIONS];j.activity_label=SPEAKING[row.activity as keyof typeof SPEAKING]?.[0];
+     j.made_at=row.created_at;j.location_label=LOCATIONS[row.slot as keyof typeof LOCATIONS];j.activity_label=SPEAKING[row.activity as keyof typeof SPEAKING]?.[0];
      return {enabled:true,project:j};
    };
    if(a.action==="status"){
