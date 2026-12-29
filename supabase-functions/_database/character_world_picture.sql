@@ -6,7 +6,7 @@ alter table public.make_jobs add constraint make_jobs_world_reference_shape chec
  (world_scene_kind is null and world_location_slot is null and world_location_version is null and world_location_path is null)
  or (mode='ready' and world_scene_kind='one_time' and world_location_slot is null and world_location_version is null and world_location_path is null)
  or (mode in ('ready','scene') and world_scene_kind is not null and world_scene_kind='saved'
-     and world_location_slot is not null and world_location_slot in ('bedroom','closet','kitchen','bathroom','living_room','podcast_room','car','backyard','pool','exterior')
+     and world_location_slot is not null and world_location_slot in ('bedroom','closet','kitchen','bathroom','living_room','podcast_room','gym','car','backyard','pool','exterior')
      and world_location_version is not null and world_location_path is not null)
 );
 create or replace function public.dc_world_ready_snapshot_guard()
@@ -49,7 +49,7 @@ returns boolean language sql stable set search_path='' as $$
  select exists(
   select 1 from pg_catalog.pg_constraint c
   where c.conrelid='public.make_jobs'::regclass and c.conname='make_jobs_world_reference_shape'
-    and position('scene' in pg_catalog.pg_get_constraintdef(c.oid))>0
+    and position('''scene''::text' in pg_catalog.pg_get_constraintdef(c.oid))>0
  ) and exists(
   select 1 from pg_catalog.pg_trigger t
   where t.tgrelid='public.make_jobs'::regclass and t.tgname='dc_world_ready_snapshot_guard'

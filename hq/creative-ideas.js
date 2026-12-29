@@ -4,7 +4,7 @@
   const api=factory(); if(typeof module==="object"&&module.exports)module.exports=api;else root.DC_CREATIVE=api;
 })(typeof globalThis!=="undefined"?globalThis:this,function(){
   "use strict";
-  const slots={bedroom:"Bedroom",closet:"Closet",kitchen:"Kitchen",bathroom:"Bathroom",living_room:"Living room",podcast_room:"Podcast room",car:"Car",backyard:"Backyard",pool:"Pool",exterior:"House exterior"};
+  const slots={bedroom:"Bedroom",closet:"Closet",kitchen:"Kitchen",bathroom:"Bathroom",living_room:"Living room",podcast_room:"Podcast room",gym:"Home gym",car:"Car",backyard:"Backyard",pool:"Pool",exterior:"House exterior"};
   const categories={life:"Everyday life",lux:"Luxury & soft life",style:"Fashion & beauty",beauty:"Fashion & beauty",travel:"Travel & adventure",food:"Everyday life",biz:"Business & creator life",talk:"Business & creator life",ghana:"Culture & heritage",nigeria:"Culture & heritage",hol:"Special occasions",ugc:"Brand & product ideas",shop:"Brand & product ideas"};
   const photos={life:"soft-latte",lux:"lux-champagne",style:"lux-glam",beauty:"glow-pink",travel:"soft-rooftop",biz:"soft-laptop",talk:"soft-laptop",ghana:"lux-kente",nigeria:"soft-accra",food:"soft-smoothie"};
   // Original starting frames, not copies of third-party class prompts.

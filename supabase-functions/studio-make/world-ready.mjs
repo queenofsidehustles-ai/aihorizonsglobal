@@ -1,7 +1,7 @@
 // Pure validation / composition helpers; all database and signing is injected.
 import {WORLD_ACTIVITIES} from "./world-activities.mjs";
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const SLOT_LABEL={bedroom:"bedroom",closet:"closet",kitchen:"kitchen",bathroom:"bathroom",living_room:"living room",podcast_room:"podcast room",car:"parked car",backyard:"backyard",pool:"pool",exterior:"house exterior"};
+const SLOT_LABEL={bedroom:"bedroom",closet:"closet",kitchen:"kitchen",bathroom:"bathroom",living_room:"living room",podcast_room:"podcast room",gym:"home gym",car:"parked car",backyard:"backyard",pool:"pool",exterior:"house exterior"};
 export const isWorldMoment=id=>typeof id==="string"&&id.startsWith("world-");
 const index=(n,len)=>Number.isInteger(n)&&n>=0&&n<len;
 export function selectWorldActivity(moment,raw){

@@ -5617,7 +5617,7 @@ function ccV2Extras(card,d){
     select.onchange=()=>{r.world=r.worlds.find(x=>x.version===select.value)||null;r.wantWorld=true;sbDraw();};wh.append(select);
     if(r.world){
       const img=el("img");img.alt=scWho.name+" · "+r.world.label;img.style.cssText="display:block;width:140px;max-width:100%;border-radius:8px;margin-top:6px";
-      const link=el("a","btn ghost","Save location reference");link.download=r.world.label+".jpg";wh.append(img,link);
+      const link=el("a","btn ghost","Save location reference");link.download=r.world.label+".jpg";link.style.cssText="display:inline-flex;align-items:center;min-height:44px;margin:8px 0";wh.append(img,link);
       const version=r.world.version;sb.storage.from("character-worlds").createSignedUrl(r.world.path,300).then(({data})=>{if(still()&&r.world?.version===version&&data?.signedUrl){img.src=data.signedUrl;link.href=data.signedUrl;}}).catch(()=>{});
       wh.append(el("p","tiny",r.worldPictureReady?"Your picture will use this saved location.":"You can use this location in ChatGPT while Studio picture making is unavailable."));
     }
