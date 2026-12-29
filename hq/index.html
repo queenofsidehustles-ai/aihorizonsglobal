@@ -1340,7 +1340,7 @@ details.rd-step>summary,details.rd-more>summary{cursor:pointer;min-height:44px;d
     <!-- READY-MADE VIDEOS: everything on this page is drawn by ready/ready.js -->
     <section data-pane="ready" hidden>
       <div class="studio-tabs" data-tabs></div>
-      <div class="hero"><button type="button" class="btn ghost" id="ccTemplateBack" hidden style="min-height:44px;margin:0 0 9px">← Back to Create Content</button><h1>Tap &amp; Go videos</h1></div>
+      <div class="hero"><button type="button" class="btn ghost" id="ccTemplateBack" hidden style="min-height:44px;margin:0 0 9px">← Back to Create Content</button><h1 id="ccTemplateTitle">Tap &amp; Go videos</h1></div>
       <div class="safe-host" data-safe></div>
       <style>
 #rdBox .rd-card[hidden]{display:none!important}
@@ -1889,7 +1889,8 @@ body.lite .cb .tiny{font-size:13px}
 
     <!-- MY PRODUCTS -->
     <section data-pane="myproducts" hidden>
-      <div class="hero"><div class="eyebrow">● Dream Cast · My Products</div><h1>Bring your own products</h1><p>Sell something? Upload a photo of it, then make pictures and videos with it. Your shop, a client's product, anything you have the right to sell.</p></div><div class="panel" style="margin-bottom:12px"><button class="btn" data-product-studio>Make a product video</button> <button class="btn ghost" data-product-studio="brief">I have a brand brief</button></div>
+      <div class="hero"><div class="eyebrow">● Dream Cast · My Products</div><h1 id="mpHeading">Bring your own products</h1><p>Sell something? Upload a photo of it, then make pictures and videos with it. Your shop, a client's product, anything you have the right to sell.</p></div><div class="panel cc-old-product-door" style="margin-bottom:12px"><button class="btn" data-product-studio>Make a product video</button> <button class="btn ghost" data-product-studio="brief">I have a brand brief</button></div>
+      <button class="btn cc-add-product" type="button" id="ccAddProduct" aria-expanded="false" style="margin-bottom:12px">＋ Add a product</button>
       <div class="panel" id="mpForm" style="margin-bottom:12px">
         <h2 style="margin-top:0">+ Add a product</h2>
         <p class="tiny cb-l">1. Its photo (clear, with the label showing)</p>
@@ -2028,6 +2029,8 @@ body.lite .cb .tiny{font-size:13px}
 <script>
 // Members' addresses use the live database. Any other address is the test site and uses its own separate test database.
 const IS_LIVE = /^(www\.)?(aihorizonsglobal|mydreamcaststudio)\.com$/.test(location.hostname);
+// Owner approved the simplified Create Content flow on both Studios. Keep legacy navigation if its script fails to load.
+if(typeof DC_CREATIVE!=="undefined")document.documentElement.classList.add("cc-lean-preview");
 const SB_URL = IS_LIVE ? "https://npomhoaxigydsxgqziwd.supabase.co" : "https://bmxlqgnutzwjaphqxrak.supabase.co";
 const SB_KEY = IS_LIVE ? "sb_publishable_qoQhZYkspqzNy1ZdY3WDgQ_4KnWQbnk" : "sb_publishable_dcFnE6mDf0hv-jn7qk0IYA_aaBHUH72";
 if(!IS_LIVE){ const t=document.createElement("div"); t.textContent="TEST SITE · pictures and clips use real credits"; t.style.cssText="position:fixed;left:0;right:0;bottom:0;z-index:99999;background:#ff7a00;color:#000;font:700 13px/1.6 sans-serif;text-align:center;pointer-events:none"; document.body.append(t); document.title="TEST · "+document.title;
@@ -2264,7 +2267,8 @@ function route(){
   if(!document.querySelector(`[data-pane="${v}"]`) || (v==="host" && !isHost) || (BIZ_PANES.includes(v) && bizOff())) v = "home";
   document.querySelectorAll("[data-pane]").forEach(p => p.hidden = p.dataset.pane !== v);
   if(v==="home"||v==="scenes"||v==="ready") safeDraw();
-  document.querySelectorAll("#nav a").forEach(a => a.classList.toggle("on", (a.dataset.views||a.dataset.view||"").split(" ").includes(v)));
+  const navPage=ccLeanOn()&&v==="ready"?"scenes":v;
+  document.querySelectorAll("#nav a").forEach(a => a.classList.toggle("on", (a.dataset.views||a.dataset.view||"").split(" ").includes(navPage)));
   document.querySelectorAll("#nav details.navgrp").forEach(d=>{ const on=!!d.querySelector("a.on"); d.classList.toggle("on", on); if(on) d.open=true; });
   if(v==="products" || v==="viral") trendTabs(v);
   drawStudioTabs(v); ccV2ReadyBack(v);
@@ -2307,7 +2311,7 @@ const finLoad=()=>finP||(finP=addJs("ready/finish.js").catch(()=>{ finP=null; th
 // Its box on Make pictures. If it can't load, the page works as before.
 function finBox(host,o){ finLoad().then(()=>{ if(host.isConnected) FIN.panel(host,o); },()=>{}); }
 const finSend=async(c,key)=>window.FIN?FIN.send(c,key,"photo"):{};
-const readyAdd=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.async=false; t.src=f+(["agent.js","ready/ready.js","ready/data.js","ready/lipcombo.js","ready/voiceover.js"].includes(f)||f.startsWith("world/")?"?v=20261229open1":"?v=20261224takes1"); t.onload=ok; t.onerror=no; document.head.append(t); });
+const readyAdd=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.async=false; t.src=f+(["agent.js","ready/ready.js","ready/data.js","ready/lipcombo.js","ready/voiceover.js"].includes(f)||f.startsWith("world/")?"?v=20261229release2":"?v=20261224takes1"); t.onload=ok; t.onerror=no; document.head.append(t); });
 function readyLoad(){
   // Download together, execute in dependency order.
   if(!readyP) readyP=Promise.all([finLoad(),...["data","trailers","trailer","closet","looks","sketch","stylist","ready","lipcombo"].map(name=>readyAdd("ready/"+name+".js")),readyAdd("world/tapgo-catalog.js").catch(()=>{}),readyAdd("world/tapgo.js").catch(()=>{})]);
@@ -3595,12 +3599,12 @@ function gptPic(o){ return new Promise(done=>{
     saves.append(both);
   }
   if(Array.isArray(o.extraRefs))for(const ref of o.extraRefs){const a=el("a","btn ghost","Save "+ref.label);a.href=saveHref(ref.url,ref.label);a.download=ref.label+".jpg";saves.append(a);}
-  if(saves.children.length) ol.append((()=>{ const li=el("li",null,"Save "+(o.sheet&&o.download?"both pictures":"the picture")+" to your phone or computer:"); li.append(saves); return li; })());
+  if(saves.children.length) ol.append((()=>{ const li=el("li",null,"Save "+(o.extraRefs?.length?"these pictures":o.sheet&&o.download?"both pictures":"the picture")+" to your phone or computer:"); li.append(saves); return li; })());
   manual.append(ol,el("p","tiny cb-l","Step 2 · Copy your prompt and open ChatGPT")); const how=el("ol","tiny"); how.append(el("li",null,"Start a new chat. Type @Dreamcast and select "+(IS_LIVE?"Dream Cast":"Dream Cast TEST")+". Use the same Studio account."),
     el("li",null,(o.sheet||o.download)?"Tap +, then Add photos & files, and pick "+(o.sheet&&o.download?"the character sheet first, then the outfit picture":"the picture you saved")+".":(o.who?"Tap + and attach "+o.who+"'s character sheet.":"Tap + and attach your character's sheet.")),
     el("li",null,"Paste the prompt and send."),
     el("li",null,"Say \"Save it to Dream Cast\". Return here and choose your saved picture below. If the app is not connected, download your finished picture and upload it here instead."));
-  if(o.extraRefs?.length)how.insertBefore(el("li",null,"Attach the extra location or outfit reference pictures after your character sheet."),how.children[2]||null);
+  if(o.extraRefs?.length)how.insertBefore(el("li",null,"Attach the other pictures in the order shown above."),how.children[2]||null);
   manual.append(how);
   const ta=el("textarea"); ta.setAttribute("aria-label","Your ChatGPT prompt"); ta.value=(o.prompt||"")+(o.send?.character_id?"\nAfter creating, if I ask to save, use "+(IS_LIVE?"@Dreamcast":"@Dream Cast TEST")+" with the actual image attachment, expected_character_id "+o.send.character_id+" and expected_environment "+(IS_LIVE?"live":"test")+". Confirm only a verified save receipt. If unavailable, tell me to download and upload it in Studio.":""); ta.rows=5; ta.style.cssText="width:100%;font:13px/1.4 inherit;border-radius:10px;padding:8px"; const promptBox=el("details"); promptBox.append(el("summary",null,"View instructions"),ta); manual.append(promptBox);
   const r1=el("div","row cb-row"); r1.style.marginTop="8px";
@@ -4590,8 +4594,9 @@ function drawHot(){
 function needPic(p){ const w=el("span","tiny need-pic"); if(!p.url||!/^https?:\/\//i.test(p.url)){ w.textContent="Add a clear photo or a screenshot of it."; return w; }
   const a=el("a",null,"Open the shop page"); a.href=p.url; a.target="_blank"; a.rel="noopener noreferrer"; w.append(a, ", take a screenshot of the product, then add it."); return w; }
 async function loadMine(){
-  const {data}=await sb.from("my_products").select("*").order("created_at",{ascending:false}); myProds=data||[];
+  const owner=me?.id;const {data}=await sb.from("my_products").select("*").order("created_at",{ascending:false}); if(me?.id!==owner)return;myProds=data||[];
   const L=$("mpList"); L.innerHTML="";
+  if(ccLeanOn()){$("mpHeading").textContent="My Products";$("mpForm").classList.toggle("cc-product-form-closed",$("ccAddProduct").getAttribute("aria-expanded")!=="true");}
   if(!myProds.length){ L.append(el("p","tiny","Nothing here yet. Add your first product above.")); return; }
   const accountDrafts=pvAccountList(), accountOwner=me?.id;
   myProds.forEach(p=>{
@@ -4601,8 +4606,10 @@ async function loadMine(){
     else ph.append(el("span","tiny","No photo yet"));
     const mk=el("button","btn","More video tools"); mk.type="button"; mk.onclick=()=>openMake(p);
     const ug=el("button","btn",!p.image_path?"📷 Add a photo to start":readDraft(p.id)?"Continue project":"Make a product video"); ug.type="button"; ug.title=p.image_path?"Your character shows this product being used":"A video needs a picture of the product";
-    ug.onclick=()=>p.image_path?productStudio(p):fi.click();
-    accountDrafts.then(rows=>{const resume=rows.find(r=>r.pid===p.id&&r.photo===p.image_path);if(!resume||!ug.isConnected||me?.id!==accountOwner||!p.image_path)return;ug.textContent="Continue project";ug.onclick=()=>{const star=scAll.find(c=>c.id===resume.star);if(star){scWho=star;scNone=false;starPick.set(star);}productStudio(p);};});
+    const lean=ccLeanOn(), extras=el("details","cc-product-more");
+    if(lean&&p.image_path)ug.textContent="Use this product";
+    ug.onclick=()=>p.image_path?(lean?ccProductStart(p):productStudio(p)):fi.click();
+    accountDrafts.then(rows=>{const resume=rows.find(r=>r.pid===p.id&&r.photo===p.image_path);if(!resume||!ug.isConnected||me?.id!==accountOwner||!p.image_path)return;const resumeAd=()=>{const star=scAll.find(c=>c.id===resume.star);if(star){scWho=star;scNone=false;starPick.set(star);}productStudio(p);};if(lean)extras.append(ccV2Button("Continue ad",resumeAd,true));else{ug.textContent="Continue project";ug.onclick=resumeAd;}});
     const up=el("button","btn ghost",p.image_path?"📷 Change photo":"📷 Add photo"); up.type="button"; up.onclick=()=>fi.click(); if(!p.image_path) up.hidden=true; // the main button already adds it
     fi.onchange=async()=>{ const f=fi.files[0]; if(!f) return; up.disabled=ug.disabled=true; (p.image_path?up:ug).textContent="Saving…"; const er=await mpPhoto(p.id, f); if(er){ up.disabled=ug.disabled=false; if(!p.image_path) ug.textContent="📷 Add a photo to start"; up.textContent=p.image_path?"📷 Change photo":"📷 Add photo"; fi.value=""; mkErr(er); return; } toast("Photo saved ✓"); loadMine(); };
     const rm=el("button","btn ghost","🗑 Remove"); rm.type="button"; rm.onclick=async()=>{ if(!rm.dataset.sure){ rm.dataset.sure="1"; rm.textContent="Tap again to remove"; setTimeout(()=>{ rm.dataset.sure=""; rm.textContent="🗑 Remove"; },4000); return; }
@@ -4611,7 +4618,8 @@ async function loadMine(){
     card.append(ph, el("b",null,p.title)); if(p.price) card.append(el("span","tiny",p.price));
     if(!p.image_path) card.append(needPic(p));
     if(p.image_path){ const kb=el("div","mp-keep"); card.append(kb); mpKeep(p, kb); }
-    card.append(ug, mk, up, rm, fi); L.append(card);
+    if(lean){extras.append(el("summary","tiny","More options"),mk,up,rm);if(p.image_path)extras.append(ccV2Button("Make an ad with Dramatina",()=>productStudio(p),true));card.append(ug,extras,fi);}
+    else card.append(ug,mk,up,rm,fi); L.append(card);
   });
 }
 // The read-back on each product card: what the studio saw and will keep exact. Read once per photo (saved on the product), then free.
@@ -4718,6 +4726,7 @@ $("hpSend").onclick=e=>{ if(!hpPick) return; if(hpNeeds()!=="none" && !hpWho){ t
   sendToDC("product", "Product video: "+hpPick.title, { product:hpPick.title, style: asmr?"Hands only":hpStyleV, character_id: hpNeeds()!=="none" && hpWho ? hpWho.id : null, scene: ((asmr?"ASMR close-up: hands gently tap and handle the product, quiet crisp sounds, no music. ":"")+(hpSceneV()||"")).trim() || null }, e.currentTarget, "Make my product video"); };
 let mpImg=null;
 const mpPrev=()=>{ const im=$("mpPrev"); im.hidden=!mpImg; if(mpImg) im.src=mpImg; else im.removeAttribute("src"); $("mpPick").textContent=mpImg?"📷 Use a different photo":"📷 Upload product photo"; };
+$("ccAddProduct").onclick=()=>{const b=$("ccAddProduct"),open=b.getAttribute("aria-expanded")!=="true";b.setAttribute("aria-expanded",String(open));$("mpForm").classList.toggle("cc-product-form-closed",!open);if(open)$("mpForm").scrollIntoView({block:"start"});};
 $("mpPick").onclick=()=>$("mpFile").click();
 $("mpFile").onchange=async e=>{ const f=e.target.files[0]; e.target.value=""; if(!f) return; try{ mpImg=await cbShrink(f, 1400); }catch(err){ toast("I couldn't open that photo. Try a JPG or a screenshot of it."); return; } mpPrev(); if(!$("mpTitle").value.trim()) $("mpTitle").focus(); };
 $("mpAdd").onclick=async()=>{
@@ -4728,8 +4737,8 @@ $("mpAdd").onclick=async()=>{
   const {data, error}=await sb.from("my_products").insert(row).select("id").single();
   if(error || !data){ b.disabled=false; say.textContent=""; toast("Couldn't save it. Try again."); return; }
   const er=await mpPhoto(data.id, mpImg); b.disabled=false; say.textContent="";
-  ["mpTitle","mpUrl","mpPrice","mpDetails"].forEach(i=>$(i).value=""); mpImg=null; mpPrev(); await loadMine();
-  if(er) mkErr(title+" is saved, but its photo isn't: "+er+" Tap 📷 Add photo on it below."); else toast("Saved ✓");
+  ["mpTitle","mpUrl","mpPrice","mpDetails"].forEach(i=>$(i).value=""); mpImg=null; mpPrev(); if(ccLeanOn())$("ccAddProduct").setAttribute("aria-expanded","false"); await loadMine();
+  if(er) mkErr(title+" is saved, but its photo isn't: "+er+" Tap 📷 Add photo on it below."); else {toast("Saved ✓");if(ccLeanOn()&&ccFlow?.uid===me?.id&&ccFlow.productReturn){const saved=myProds.find(x=>x.id===data.id);if(saved?.image_path){ccProductStart(saved);return;}}}
   const c=$("mp-"+data.id); if(c){ c.scrollIntoView({behavior:"smooth",block:"center"}); flash(c); }
 };
 $("hpRefresh").onclick=async()=>{
@@ -5473,10 +5482,16 @@ function sbNext(k){ const i=SB_STEPS.findIndex(x=>x[0]===k); const nx=SB_STEPS.s
 // Phase 3 starter: free local concepts, then the established scene builder. No paid action starts here.
 let ccFlow=null;
 const ccDraftKey=uid=>"dc_cc_free_v1:"+encodeURIComponent(uid);
+const ccOwnKey=uid=>"dc_cc_own_v1:"+encodeURIComponent(uid);
 function ccRemember(d){
   if(!d?.uid||me?.id!==d.uid)return;
   try{
     let data;
+    if(ccLeanOn()&&(d.v2||d.ownDraft!==undefined||d.previousIdea)){
+      data={v2:true,stage:"choose",ownDraft:String(d.ownDraft||"").slice(0,3000),previousIdea:String(d.previousIdea||d.ownText||"").slice(0,3000)};
+      localStorage.setItem(ccOwnKey(d.uid),JSON.stringify(data));
+      return;
+    }
     if(ccV2On()&&d.v2){
       // A saved idea is a draft, not a navigation instruction. On the editable
       // screen the textarea is authoritative, not an earlier selected card.
@@ -5490,7 +5505,8 @@ function ccRemember(d){
 function ccRestore(uid){
   if(!uid)return null;
   try{
-    const raw=JSON.parse(localStorage.getItem(ccDraftKey(uid))||"null");
+    const raw=JSON.parse((ccLeanOn()&&localStorage.getItem(ccOwnKey(uid)))||localStorage.getItem(ccDraftKey(uid))||"null");
+    if(ccLeanOn()&&raw?.v2===true)return {v2:true,stage:"choose",ownDraft:String(raw.ownDraft||"").slice(0,3000),previousIdea:String(raw.previousIdea||raw.ownText||"").slice(0,3000)};
     if(ccV2On()&&raw?.v2===true)return {v2:true,stage:"choose",ownText:String(raw.ownText||"").slice(0,3000),savedTitle:String(raw.savedTitle||"").slice(0,80),savedMotion:String(raw.savedMotion||"").slice(0,600),savedOutfit:String(raw.savedOutfit||"").slice(0,160)};
     return CREATE_CONTENT.freeDraft(raw);
   }catch{return null;}
@@ -5521,22 +5537,87 @@ async function ccFindIdeas(){
 }
 // New creative front door is deliberately test-site only until owner approval.
 const ccV2On=()=>typeof DC_CREATIVE!=="undefined";
+const ccLeanOn=()=>ccV2On();
+const ccCategoryLabel=c=>({"Luxury & soft life":"Luxury","Business & creator life":"Business","Fashion & beauty":"Fashion & Beauty","Everyday life":"Everyday Life","Travel & adventure":"Travel","Culture & heritage":"Culture","Special occasions":"Special Events"})[c]||c;
 // Always return to the actual three-choice entrance, not the previous child
 // screen. Preserve the draft and any saved media. Never interrupt a paid job
 // or clear a legacy/product scene which is not owned by the new creative flow.
+function ccProduct(d){return ccLeanOn()&&d?.uid===me?.id&&d?.product?.image_path&&String(d.product.image_path).startsWith(d.uid+"/")?d.product:null;}
+function ccProductDefault(p){return prodWears(p)?"wear":/\b(skin|serum|cream|makeup|lipstick|lotion|cleanser|shampoo|tool)\w*\b/i.test(p.title||"")?"use":"hold";}
+function ccSetProduct(d,p){d.product=p&&String(p.image_path||"").startsWith(d.uid+"/")?p:null;d.productRole=d.product?ccProductDefault(d.product):"hold";d.templateProduct=null;}
+function ccReadyProduct(){const d=ccFlow,p=ccProduct(d);return p&&d.templateProduct===p.id?p:null;}
+// Test-only product gallery recommendations. The legacy ad wizard keeps its current categories.
+function ccProductTemplateIds(p){
+  if(!p)return [];
+  const title=String(p.title||""), category=String(p.category||"");
+  const scent=/\b(?:perfumes?|parfums?|colognes?|fragrances?(?![- ]free\b)|eau de (?:parfum|toilette|cologne)|body[- ](?:mist|spray))\b/i;
+  const homeScent=/\b(?:candles?|diffusers?|room spray|air freshener|home fragrance)\b/i;
+  if(!homeScent.test(title)&&scent.test(title+" "+category))
+    return ["signature-scent","beauty-find","quiet-unboxing","product-ad","gift-idea","stop-scrolling","secret-find"];
+  const kind=/\b(?:handbags?|bags?|purses?|jewell?ery|earrings?|bracelets?|necklaces?|hats?|sunglasses|belts?)\b/i.test(title)?"outfit":ugcGuess(title,prodWears(p));
+  return [...new Set([...(UGC_TAP[kind]||[]).map(x=>x[0]),"stop-scrolling","secret-find","quiet-unboxing"])];
+}
+function ccProductTemplateAvailable(m){return !!m&&!m.talking&&!m.tr&&!!(m.product||(m.opt&&m.with));}
+function ccProductFitsTemplate(m,p){return !!p&&ccProductTemplateAvailable(m)&&ccProductTemplateIds(p).includes(m.id);}
+function ccProductTemplates(list,p,{all=false,query=""}={}){
+  if(!p)return [];
+  const order=ccProductTemplateIds(p),words=String(query).toLowerCase().trim().split(/\s+/).filter(Boolean);
+  return list.filter(m=>ccProductTemplateAvailable(m)&&(all||words.length||order.includes(m.id))&&words.every(w=>[m.t,m.best,m.d,m.id].join(" ").toLowerCase().includes(w)))
+    .sort((a,b)=>(order.includes(a.id)?order.indexOf(a.id):order.length)-(order.includes(b.id)?order.indexOf(b.id):order.length));
+}
+function ccProductStart(p){
+  if(!ccLeanOn()||!me||!String(p?.image_path||"").startsWith(me.id+"/"))return;
+  if(ugc.busy||pvPaidPending(ugc)){toast("Finish your current ad first. Your work is saved.");return;}
+  const d=ccState(),returning=d.productReturn===true&&!d.busy&&!sbS.last?.filming&&sbS.mode!=="ugc";
+  if(!returning&&!ccV2ToChoices()){toast("Go back from your current scene first. Your product is saved.");return;}
+  d.productReturn=false;ccSetProduct(d,p);
+  if(ugc.pid){saveProductDraft();ugc=newProductDraft();}
+  sbS.mode="scene";picsOwn=false;location.hash="#scenes";
+  if(curPane==="scenes"){picsDraw();sbDraw();window.scrollTo(0,0);}
+}
+function ccProductPicker(card,d,review=false){
+  if(!ccLeanOn())return;
+  const p=ccProduct(d),section=el("div","cc-product-choice"),active=()=>ccFlow===d&&me?.id===d.uid&&curPane==="scenes"&&!d.busy;
+  const open=()=>{
+    if(!active())return;
+    const host=el("div","cc-product-list");section.replaceChildren(el("b",null,"Pick a saved product"),host);host.append(el("p","tiny","Loading your products…"));
+    const cancel=ccV2Button("Cancel",()=>{if(active())sbDraw();},true);section.append(cancel);
+    void (async()=>{try{
+      const {data,error}=await sb.from("my_products").select("id,title,image_path,category").eq("user_id",d.uid).order("created_at",{ascending:false});
+      if(!active()||!host.isConnected)return;if(error)throw error;host.replaceChildren();
+      const rows=(data||[]).filter(q=>String(q.image_path||"").startsWith(d.uid+"/"));
+      rows.forEach(q=>{const b=el("button","cc-product-pick"),im=el("img");b.type="button";im.alt="";b.append(im,el("span",null,q.title||"My product"));shootUrl(q.image_path).then(u=>{if(active()&&b.isConnected&&u)im.src=u;}).catch(()=>{});b.onclick=()=>{if(active()){ccSetProduct(d,q);sbDraw();}};host.append(b);});
+      if(!rows.length)host.append(el("p","tiny","No products with photos yet."));
+      host.append(ccV2Button("Add a new product",()=>{if(active()){d.productReturn=true;location.hash="#myproducts";}},true));
+    }catch{if(active()&&host.isConnected){host.replaceChildren(el("p","tiny","Couldn't load your products."),ccV2Button("Try again",open,true));}}})();
+  };
+  if(!p){const b=ccV2Button("＋ Add a product",open,true);b.disabled=!!d.busy;section.append(b);}
+  else{
+    const line=el("div","cc-product-selected"),im=el("img");im.alt="";shootUrl(p.image_path).then(u=>{if(active()&&im.isConnected&&u)im.src=u;}).catch(()=>{});
+    line.append(im,el("b",null,p.title||"My product"));section.append(line);
+    const row=el("div","cc-actions"),change=ccV2Button("Change",open,true),remove=ccV2Button("Remove",()=>{if(active()){ccSetProduct(d,null);sbDraw();}},true);change.disabled=remove.disabled=!!d.busy;row.append(change,remove);section.append(row);
+    if(review){const use=el("div","chips");use.append(el("span","tiny","What should they do with it?"));for(const [role,label] of [["hold","Hold it"],["use","Use it"],["wear","Wear it"]]){const b=el("button","chip",label);b.type="button";b.disabled=!!d.busy;b.setAttribute("aria-pressed",String(d.productRole===role));b.onclick=()=>{if(active()){d.productRole=role;sbDraw();}};use.append(b);}section.append(use);}
+  }
+  card.append(section);
+}
+function ccProductPrompt(d){const p=ccProduct(d);if(!p)return "";const use=d.productRole==="wear"?"Wear this exact item; it replaces any conflicting clothes in the idea.":d.productRole==="use"?"Show the character using or demonstrating this item, keep it recognizable.":"Show the character holding this item where the camera can see it.";return "Featured product: "+String(p.title||"My product").slice(0,300)+". Use the supplied product photo as the exact product reference. "+use+" Keep its original shape, colors and label. Do not invent extra products or claims. ";}
+function ccProductMotion(d){const p=ccProduct(d);return p?"Keep the same face, place and exact product. "+(d.productRole==="wear"?"A small natural pose to show the item.":d.productRole==="use"?"Gently show how the item is used, with small natural hand movements.":"Hold the item steady, gently turn it toward the camera and smile."):"";}
+function ccProductConflict(d){const r=ccV2RefState(d);return !!(ccProduct(d)&&(r.wantWorld||r.wantOutfit||r.outfitChoice==="upload"||r.outfitChoice==="catalog"));}
+async function ccCheckProduct(d){const p=ccProduct(d);if(!p)return null;const {data,error}=await sb.from("my_products").select("id,title,image_path,category").eq("user_id",d.uid).eq("id",p.id).maybeSingle();if(error||!data||!String(data.image_path||"").startsWith(d.uid+"/")||p.image_path!==data.image_path){const e=Error("Your product photo changed or was removed. Choose the product again.");e.productCheck=true;throw e;}return data;}
 function ccV2ToChoices(){
   if(!ccV2On()||firstOn()||(scWho&&isToon(scWho.lock))||sbS.prod)return false;
-  const d=ccState();if(d.busy||sbS.last?.filming||(!d.v2&&d.stage!=="choose"))return false;
-  const owned=!!(d.v2&&d.choice&&sbS.ccTitle===d.choice.title&&sbS.edit.SCENE===d.choice.vision);
+  const d=ccState();
+  const owned=!!((d.v2||ccLeanOn())&&d.choice&&sbS.ccTitle===d.choice.title&&sbS.edit.SCENE===d.choice.vision);
+  if(d.busy||sbS.last?.filming||(!d.v2&&d.stage!=="choose"&&!ccLeanOn()))return false;
   if(!owned&&(sbS.place||sbS.wear||sbS.edit.SCENE||sbS.last))return false;
-  if(d.choice&&!["own","choose","vault"].includes(d.stage)){
+  if(!ccLeanOn()&&d.choice&&!["own","choose","vault"].includes(d.stage)){
     d.ownText=d.choice.vision;d.savedTitle=d.choice.title;d.savedMotion=d.choice.motion;d.savedOutfit=d.suggestedOutfit||"";
   }
   if(owned){
     // Only detach the displayed result. Saved pictures and videos stay in My creations.
     Object.assign(sbS,{place:null,cap:null,moment:"",mood:null,vibe:null,outfit:null,outfitText:"",story:"",edit:{},open:null,last:null,wear:undefined,sameOutfit:false,gPick:false,q:"",ideaPick:"",ccTitle:null});
   }
-  d.stage="choose";d.v2=true;d.choice=null;d.suggestedOutfit="";d.request=null;ccRemember(d);return true;
+  d.stage="choose";d.v2=true;d.choice=null;d.suggestedOutfit="";d.request=null;if(ccLeanOn()){d.refs=null;d.directorOpen=false;d.directorPending=null;d.productReturn=false;}ccRemember(d);return true;
 }
 function ccV2ReturnToContent(){
   if(!ccV2On())return;
@@ -5544,10 +5625,24 @@ function ccV2ReturnToContent(){
   if(location.hash==="#scenes"){picsDraw();sbDraw();window.scrollTo(0,0);}
   else location.hash="#scenes";
 }
+// Step back without deleting an already saved picture or starting a new job.
+function ccLeanBack(d){
+  if(!ccLeanOn()||ccFlow!==d||me?.id!==d.uid||curPane!=="scenes"||d.busy||sbS.last?.filming)return;
+  if(sbS.last){
+    // The picture is already in My creations. Keep this idea and all its choices.
+    sbS.last=null;sbDraw();window.scrollTo(0,0);return;
+  }
+  if(d.v2&&!d.leanOwn&&d.stage==="applied"){
+    if(ccV2ToChoices()){d.stage="vault";sbDraw();window.scrollTo(0,0);}return;
+  }
+  ccV2ReturnToContent();
+}
 function ccV2ReadyBack(pane){
   const back=$("ccTemplateBack");if(!back)return;
+  if(ccLeanOn()&&pane!=="ready"&&ccFlow?.uid===me?.id)ccFlow.templateProduct=null;
   back.hidden=!(ccV2On()&&pane==="ready");
   back.onclick=back.hidden?null:ccV2ReturnToContent;
+  if(ccLeanOn()){const title=$("ccTemplateTitle");if(title)title.textContent="Use a Template";}
 }
 
 function ccV2Button(text,fn,secondary=false){const b=el("button","btn"+(secondary?" ghost":""),text);b.type="button";b.onclick=fn;return b;}
@@ -5573,7 +5668,15 @@ function ccV2Use(d,idea){
   if(ccFlow!==d||me?.id!==d.uid||curPane!=="scenes")return;
   const p=DC_CREATIVE.plan(idea.title,idea.vision,idea.motion);
   if(!p){toast("Type your idea first.");return;}
-  d.v2=true;d.choice=p;d.suggestedSlot=idea.slot||"";d.suggestedOutfit=String(idea.outfit||"").slice(0,160);d.savedOutfit=d.suggestedOutfit;d.refs=null;d.stage="review";ccApply("picture");
+  d.v2=true;if(ccLeanOn())d.leanOwn=false;d.choice=p;d.suggestedSlot=idea.slot||"";d.suggestedOutfit=String(idea.outfit||"").slice(0,160);d.savedOutfit=d.suggestedOutfit;d.refs=null;d.stage="review";ccApply("picture");
+}
+// The blank own-idea form uses the same picture review and approval path.
+function ccLeanOwnStart(d){
+  if(ccFlow!==d||me?.id!==d.uid||d.busy||curPane!=="scenes")return;
+  const vision=String(d.ownDraft||"").slice(0,3000);
+  Object.assign(d,{v2:true,leanOwn:true,choice:{title:"Make My Own",vision,motion:DC_CREATIVE.natural},suggestedSlot:"",suggestedOutfit:"",refs:null,stage:"applied",format:"picture",lastMotion:DC_CREATIVE.natural,directorOpen:false,director:null,run:null});
+  Object.assign(sbS,{place:null,cap:null,moment:"",mood:null,vibe:null,outfit:null,outfitText:"",story:"",edit:{SCENE:vision,LOOK:""},open:null,last:null,wear:undefined,sameOutfit:false,gPick:false,q:"",ideaPick:d.choice.title,ccTitle:d.choice.title});
+  ccRemember(d);sbDraw();
 }
 function ccV2Start(card,d){
   const button=(t,fn,second)=>ccV2Button(t,fn,second);
@@ -5582,12 +5685,15 @@ function ccV2Start(card,d){
     card.append(el("p","cc-copy","What would you like to create?"));
     const list=el("div","cc-paths");
     const add=(t,description,fn)=>{const b=el("button","cc-path");b.type="button";b.append(el("b",null,t),el("span",null,description));b.onclick=fn;list.append(b);};
-    add("Use a Template","Ready-made videos, with guidance.",()=>{location.hash="#ready";});
-    add("Explore Creative Ideas","Choose a scene and make it your own.",()=>{d.stage="vault";d.v2=true;sbDraw();});
-    add("Create My Own",d.ownText?.trim()?"Continue your saved idea, or write a new one.":"Write an idea, paste a prompt or bring a picture.",()=>{d.stage="own";d.v2=true;sbDraw();});
+    const lean=ccLeanOn();
+    add("Use a Template",lean?"Pick a ready-made video.":"Ready-made videos, with guidance.",()=>{if(lean){d.templateProduct=ccProduct(d)?.id||null;if(scWho){starPick.set(scWho);readyWith(scWho.id);}else location.hash="#ready";}else location.hash="#ready";});
+    add(lean?"Find an Idea":"Explore Creative Ideas",lean?"Pick a picture idea and make it yours.":"Choose a scene and make it your own.",()=>{d.stage="vault";d.v2=true;sbDraw();});
+    add(lean?"Make My Own":"Create My Own",lean?"Write an idea or add a picture.":d.ownText?.trim()?"Continue your saved idea, or write a new one.":"Write an idea, paste a prompt or bring a picture.",()=>{if(lean)ccLeanOwnStart(d);else{d.stage="own";d.v2=true;sbDraw();}});
     card.append(list);
+    if(lean)ccProductPicker(card,d);
     const more=el("details");more.id="ccMoreOptions";
-    const options=el("div","cc-actions");options.append(button("Outfit swap",()=>ccV2OpenTool(d,"outfit"),true),button("Podcast reel",()=>ccV2OpenTool(d,"podcast"),true),button("Help me develop an idea",()=>{d.v2=false;d.stage="develop";sbDraw();},true),button("Customize my scene",()=>{ccReset();ccMode("custom");},true));
+    const options=el("div","cc-actions");if(!lean||!ccProduct(d))options.append(button("Outfit swap",()=>ccV2OpenTool(d,"outfit"),true),button("Podcast reel",()=>ccV2OpenTool(d,"podcast"),true),button("Help me develop an idea",()=>{d.v2=false;d.stage="develop";sbDraw();},true),button("Customize my scene",()=>{ccReset();ccMode("custom");},true));
+    if(lean)options.append(button("Make an ad with Dramatina",()=>{if(d.busy||sbS.last?.filming)return;productStudio(ccProduct(d));},true));
     more.append(el("summary","tiny","More options"),options);card.append(more);
     return true;
   }
@@ -5600,18 +5706,18 @@ function ccV2Start(card,d){
     return true;
   }
   if(d.stage!=="vault")return false;
-  card.append(back(),el("h2",null,"Explore Creative Ideas"));
+  card.append(back(),el("h2",null,ccLeanOn()?"Find an Idea":"Explore Creative Ideas"));
   const q=el("input");q.type="search";q.placeholder="Search ideas (pool, travel, fashion…)";q.setAttribute("aria-label","Search creative ideas");q.value=d.vaultQuery||"";
-  const cats=el("div","chips"),list=el("div","grid"),more=el("div","row");card.append(q,cats,list,more);
+  const cats=el("div","chips"),list=el("div",ccLeanOn()?"grid cc-lean-ideas":"grid"),more=el("div","row");card.append(q,cats,list,more);
   const draw=()=>{
     if(!card.isConnected&&d.vaultDrawn)return;d.vaultDrawn=true;
     const cards=DC_CREATIVE.catalog(window.DCWorldActivities||[],typeof SC!=="undefined"?SC?.scenes||[]:[]);
     cats.replaceChildren();list.replaceChildren();more.replaceChildren();
-    for(const category of ["",...new Set(cards.map(x=>x.category))]){const b=el("button","chip",category||"All ideas");b.type="button";b.setAttribute("aria-pressed",String((d.vaultCategory||"")===category));b.onclick=()=>{d.vaultCategory=category;d.vaultCount=12;draw();};cats.append(b);}
+    for(const category of ["",...new Set(cards.map(x=>x.category))]){const b=el("button","chip",category?(ccLeanOn()?ccCategoryLabel(category):category):"All ideas");b.type="button";b.setAttribute("aria-pressed",String((d.vaultCategory||"")===category));b.onclick=()=>{d.vaultCategory=category;d.vaultCount=12;draw();};cats.append(b);}
     const matches=DC_CREATIVE.filter(cards,d.vaultCategory||"",q.value);
     for(const x of matches.slice(0,d.vaultCount||12)){
-      const item=el("div","card");if(x.photo){const im=el("img");im.src="drops/img/"+x.photo+".jpg";im.alt="Studio inspiration";im.loading="lazy";im.style.cssText="display:block;width:100%;height:116px;object-fit:cover;border-radius:10px;";item.append(im);}
-      item.append(el("h3",null,x.title),el("p","tiny",x.category),button("Use this idea",()=>ccV2Use(d,x)));list.append(item);
+      const item=el("div","card");if(x.photo){const im=el("img");im.src="drops/img/"+x.photo+".jpg";im.alt="Studio inspiration";im.loading="lazy";im.style.cssText=ccLeanOn()?"display:block;width:100%;height:140px;object-fit:contain;border-radius:10px;object-position:center;": "display:block;width:100%;height:116px;object-fit:cover;border-radius:10px;";item.append(im);}
+      item.append(el("h3",null,x.title));if(!ccLeanOn())item.append(el("p","tiny",x.category));item.append(button("Use this idea",()=>ccV2Use(d,x)));list.append(item);
     }
     if(!matches.length)list.append(el("p","tiny","No matching ideas. Try another word or create your own."));
     if(matches.length>(d.vaultCount||12))more.append(button("Show more ideas",()=>{d.vaultCount=(d.vaultCount||12)+12;draw();},true));
@@ -5626,28 +5732,46 @@ function ccV2RefState(d){
   if(!d.refs||d.refs.cid!==cid)d.refs={cid,place:null,world:null,outfit:null,loaded:false};
   return d.refs;
 }
-function ccV2OutfitText(d){const r=ccV2RefState(d);return r.outfit?.description|| (r.outfitChoice==="custom"?String(r.customOutfit||"").trim():r.wantOutfit?"":d.suggestedOutfit||"");}
-function ccV2MissingChoice(d){const r=ccV2RefState(d);if(r.placeGroup&&!r.place)return "Choose a place, or let Dream Cast pick.";if(r.wantOutfit&&!r.outfit)return "Choose a saved outfit or another outfit option.";if(r.outfitChoice==="custom"&&!String(r.customOutfit||"").trim())return "Describe your outfit or choose another outfit option.";return "";}
+function ccV2OutfitText(d){const r=ccV2RefState(d);if(r.outfitChoice==="catalog"&&r.catalogOutfit)return r.catalogOutfit.title+": "+r.catalogOutfit.description+". Match the attached outfit photo exactly. Use it for clothes only, not the face or place.";if(ccLeanOn()&&r.outfitChoice==="upload")return "Match the attached outfit photo exactly. Use it for clothes only, not the face or place.";return r.outfit?.description|| (r.outfitChoice==="custom"?String(r.customOutfit||"").trim():r.wantOutfit?"":d.suggestedOutfit||"");}
+function ccV2MissingChoice(d){const r=ccV2RefState(d);if(r.placeGroup&&!r.place)return "Choose a place, or let Dream Cast pick.";if(r.wantOutfit&&!r.outfit)return "Choose a saved outfit or another outfit option.";if(r.outfitChoice==="catalog"&&!r.catalogOutfit)return "Pick an outfit from the Closet first.";if(r.outfitChoice==="custom"&&!String(r.customOutfit||"").trim())return "Describe your outfit or choose another outfit option.";if(ccLeanOn()&&r.outfitChoice==="upload"&&(!r.uploadOutfit||r.uploadLoading))return "Add your outfit picture first.";return "";}
 function ccV2Prompt(d){
   const r=ccV2RefState(d);
-  return DC_CREATIVE.imagePrompt({vision:d.choice?.vision,character:scWho?.name,place:r.world?r.world.label:r.place?.description,savedPlace:!!r.world,outfit:ccV2OutfitText(d),suggestedOutfit:!r.outfitChoice&&!r.wantOutfit});
+  const base=DC_CREATIVE.imagePrompt({vision:d.choice?.vision,character:scWho?.name,place:r.world?r.world.label:r.place?.description,savedPlace:!!r.world,outfit:ccV2OutfitText(d),suggestedOutfit:!r.outfitChoice&&!r.wantOutfit});
+  return base?base+(ccProduct(d)?"\n"+ccProductPrompt(d):""):base;
 }
-function ccV2Motion(d){return d.choice?.motion||d.lastMotion||DC_CREATIVE.natural;}
+async function ccV2CatalogImage(r){const id=r.catalogOutfit?.id;const api=window.readyMix;const img=id&&api?.closetOf(id)?await api.closetClothes(id):null;if(!img)throw Object.assign(Error("Couldn't open that Closet outfit. Choose another one."),{closetCheck:true});return img;}
+function ccV2Motion(d){return ccProductMotion(d)||d.choice?.motion||d.lastMotion||DC_CREATIVE.natural;}
 function ccV2Extras(card,d){
   const r=ccV2RefState(d),uid=d.uid,cid=r.cid;
   const still=()=>ccFlow===d&&me?.id===uid&&scWho?.id===cid&&d.refs===r&&card.isConnected;
-  const label=el("label",null,"Your idea or prompt");label.htmlFor="ccV2Vision";
-  const t=el("textarea");t.id=label.htmlFor;t.rows=4;t.maxLength=3000;t.value=d.choice.vision;t.oninput=()=>{d.choice.vision=t.value;sbS.edit.SCENE=t.value;ccRemember(d);};
-  card.append(label,t);
-  if(d.choice.motion&&d.choice.motion!==DC_CREATIVE.natural)card.append(el("p","tiny","Movement for later: "+d.choice.motion));
+  const lean=ccLeanOn(),own=lean&&d.leanOwn;
+  const label=el("label",null,own?"What do you want to make?":"Your idea or prompt");label.htmlFor="ccV2Vision";
+  const t=el("textarea");t.id=label.htmlFor;t.rows=4;t.maxLength=3000;t.value=d.choice.vision;t.disabled=!!d.busy;
+  if(own)t.placeholder="Example: Auntie Lux having coffee by her pool.";
+  const update=()=>{d.choice.vision=t.value;sbS.edit.SCENE=t.value;if(own)d.ownDraft=t.value;ccRemember(d);const make=$("ccLeanMake");if(lean&&make&&make.dataset.baseDisabled!=="true")make.disabled=!t.value.trim();};
+  t.oninput=update;
+  if(lean&&!own){
+    const details=el("details","cc-lean-detail");details.append(el("summary",null,"Edit my idea"),label,t);
+    if(ccProduct(d)||d.choice.motion&&d.choice.motion!==DC_CREATIVE.natural)card.append(el("p","tiny","In the video: "+ccV2Motion(d)));
+    card.append(details);
+  }else{
+    card.append(label,t);
+    if(own){
+      const tools=el("div","cc-actions");
+      tools.append(ccV2Button("Help me write it",()=>{if(d.busy)return;d.v2=false;d.seed=t.value.slice(0,350);d.stage="develop";sbS.edit={};sbS.ccTitle=null;sbS.ideaPick="";sbDraw();},true),ccV2Button(d.pendingImport?"Retry picture save":"Add a picture",()=>ccV2Import(d,true),true));
+      if(d.previousIdea&&!d.ownDraft)tools.append(ccV2Button("Use my last idea",()=>{if(!t.value.trim()){t.value=d.previousIdea;update();sbDraw();}},true));
+      card.append(tools);
+    }else if(d.choice.motion&&d.choice.motion!==DC_CREATIVE.natural)card.append(el("p","tiny","Movement for later: "+d.choice.motion));
+  }
+  if(lean)ccProductPicker(card,d,true);
   // Reuse the existing 156-place catalog. Selecting a place doesn't erase the idea.
-  const refs=el("div","sb-extra");refs.append(el("p","tiny","Location & outfit (optional)"));card.append(refs);
+  const refs=el("div","sb-extra");if(!lean)refs.append(el("p","tiny","Location & outfit (optional)"));card.append(refs);
   const opt=(s,v)=>{const o=el("option",null,s);o.value=v;return o;};
   const pick=(label,id)=>{const field=el("select");field.setAttribute("aria-label",label);field.id=id;field.style.cssText="width:100%;max-width:100%;min-height:44px;margin:4px 0 8px";return field;};
   const fieldLabel=(text,id)=>{const x=el("label","tiny",text);x.htmlFor=id;return x;};
   const groups=DC_CREATIVE.locationGroups(SBL?.groups||[]);
   const where=pick("Location","ccLocationGroup");
-  where.append(opt("Follow my idea or pick for me",""),opt("My World — saved location","world"));for(const g of groups)where.append(opt(g.label,g.id));
+  where.append(opt(lean?"Use my idea or pick for me":"Follow my idea or pick for me",""),opt("My World — saved location","world"));for(const g of groups)where.append(opt(g.label,g.id));
   where.value=r.world||r.wantWorld?"world":r.placeGroup||"";
   const wh=el("div");refs.append(fieldLabel("Where?","ccLocationGroup"),where,wh);
   const group=groups.find(x=>x.id===r.placeGroup);
@@ -5668,9 +5792,10 @@ function ccV2Extras(card,d){
     if(where.value!=="world")return;
     if(!cid){wh.append(el("p","tiny","Pick your character above."));return;}
     if(!r.worldLoaded){wh.append(el("p","tiny","Loading your saved locations…"));return;}
-    if(!r.worlds?.length){wh.append(el("p","tiny","No approved locations are available. Choose a different place or open My World on your character page."));return;}
+    if(!r.worlds?.length){wh.append(el("p","tiny",lean?"No saved places yet. Pick a new place above, or add a place in My World on your character page.":"No approved locations are available. Choose a different place or open My World on your character page."));return;}
     const select=el("select");select.setAttribute("aria-label","Saved location");select.append(opt("Choose a saved location",""));
     for(const x of r.worlds)select.append(opt(x.label,x.version));select.value=r.world?.version||"";
+    if(lean){wh.append(el("p","tiny",scWho.name+" has "+r.worlds.length+" saved "+(r.worlds.length===1?"place":"places")+". For a new place, pick a different location above."));}
     select.onchange=()=>{r.world=r.worlds.find(x=>x.version===select.value)||null;r.wantWorld=true;sbDraw();};wh.append(select);
     if(r.world){
       const ref=el("div","cc-world-reference");ref.style.cssText="display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:4px 0 12px;clear:both";
@@ -5693,11 +5818,67 @@ function ccV2Extras(card,d){
   };
   where.onchange=()=>{r.world=null;r.wantWorld=where.value==="world";if(r.wantWorld&&!r.worldLoading){r.worldLoaded=false;r.worldPictureReady=false;}r.placeGroup=groups.some(g=>g.id===where.value)?where.value:"";r.placeArea="";r.place=null;sbDraw();};
   if(where.value==="world"){renderWorld();void loadWorld();}
-  const outfit=pick("Outfit","ccOutfitChoice");outfit.append(opt(d.suggestedOutfit?"Suggested: "+d.suggestedOutfit:"Follow my idea or pick for me",""),opt("Describe an outfit","custom"),opt("My Closet — saved outfit","closet"));outfit.value=r.wantOutfit?"closet":r.outfitChoice||"";
+  const outfit=pick("Outfit","ccOutfitChoice");outfit.append(opt(d.suggestedOutfit?"Suggested: "+d.suggestedOutfit:lean?"Pick for me":"Follow my idea or pick for me",""),opt("Describe an outfit","custom"),opt("Shop the Closet","catalog"),opt("My saved outfits","closet"));if(lean)outfit.append(opt("Upload an outfit picture","upload"));outfit.value=r.wantOutfit?"closet":r.outfitChoice||"";if(lean)outfit.disabled=!!d.busy;
   const ow=el("div");refs.append(fieldLabel("What to wear?","ccOutfitChoice"),outfit,ow);
   if(outfit.value==="custom"){
     const input=el("input");input.id="ccOutfitText";input.setAttribute("aria-label","Describe your outfit");input.type="text";input.placeholder="e.g. Cream linen suit";input.maxLength=300;input.value=r.customOutfit||"";input.style.cssText="width:100%;max-width:100%;min-height:44px";
     input.oninput=()=>{r.customOutfit=input.value;};ow.append(fieldLabel("Describe your outfit","ccOutfitText"),input);
+  }else if(outfit.value==="catalog"){
+    const drawCatalog=()=>{
+      if(ccFlow!==d||me?.id!==uid||scWho?.id!==cid||d.refs!==r||r.outfitChoice!=="catalog")return;
+      ow.replaceChildren();
+      if(!cid){ow.append(el("p","tiny","Pick your character above."));return;}
+      if(!r.catalogReady){
+        if(r.catalogError){ow.append(el("p","tiny","Couldn't open the Closet."),ccV2Button("Try again",()=>{r.catalogError=false;void loadCatalog();},true));}
+        else ow.append(el("p","tiny","Opening the Closet…"));
+        return;
+      }
+      const api=window.readyMix;
+      if(r.catalogOutfit&&!r.catalogOpen){
+        const q=api.closetOf(r.catalogOutfit.id),url=api.closetPic(r.catalogOutfit.id);
+        if(q&&url){
+          const im=el("img");im.alt=q.t;im.src=url;im.style.cssText="display:block;width:120px;max-height:180px;object-fit:contain;margin:8px 0;border-radius:8px";
+          const change=ccV2Button("Change outfit",()=>{if(!d.busy){r.catalogOpen=true;drawCatalog();}},true);change.disabled=!!d.busy;
+          ow.append(im,el("p",null,q.t),change);return;
+        }
+      }
+      ow.append(el("p","tiny","Tap an outfit you like. Choosing is free."));
+      const grid=el("div");ow.append(grid);
+      if(!api.photos(grid,null,scWho,r.catalogOutfit?.id,q=>{
+        if(!still()||d.busy||r.outfitChoice!=="catalog")return;
+        r.catalogOutfit={id:q.id,title:q.t,description:q.w||q.t};r.catalogOpen=false;sbDraw();
+      }))ow.append(el("p","tiny","No Closet outfits found for this character. Pick another outfit option."));
+      if(d.busy)grid.inert=true;
+    };
+    const loadCatalog=async()=>{
+      if(r.catalogLoading)return;
+      r.catalogLoading=true;drawCatalog();
+      try{
+        await readyLoad();
+        if(!window.readyMix?.photos)throw Error("Closet unavailable");
+        await window.readyMix.loadClosetPhotos();
+        if(ccFlow===d&&me?.id===uid&&scWho?.id===cid&&d.refs===r){r.catalogReady=true;r.catalogError=false;}
+      }catch{if(ccFlow===d&&me?.id===uid&&scWho?.id===cid&&d.refs===r){r.catalogError=true;readyP=null;}}
+      finally{r.catalogLoading=false;if(still())drawCatalog();else if(ccFlow===d&&me?.id===uid&&scWho?.id===cid&&d.refs===r&&curPane==="scenes"&&d.stage==="applied"&&r.outfitChoice==="catalog"&&!d.busy)sbDraw();}
+    };
+    drawCatalog();if(!r.catalogReady&&!r.catalogError)void loadCatalog();
+  }else if(lean&&outfit.value==="upload"){
+    const file=el("input");file.type="file";file.accept="image/*";file.id="ccOutfitUpload";file.hidden=true;
+    const add=ccV2Button(r.uploadOutfit?"Change outfit picture":"Add outfit picture",()=>file.click(),true);add.disabled=!!d.busy||!!r.uploadLoading;
+    file.onchange=async()=>{
+      const f=file.files?.[0];if(!f||d.busy||r.uploadLoading||!still())return;
+      const request={};r.uploadRequest=request;r.uploadLoading=true;add.disabled=true;
+      const active=()=>ccFlow===d&&me?.id===uid&&scWho?.id===cid&&d.refs===r&&curPane==="scenes"&&d.stage==="applied"&&r.outfitChoice==="upload"&&r.uploadRequest===request;
+      try{const image=await gptShrink(f);if(active())r.uploadOutfit=image;}
+      catch{if(active())toast("Couldn't open that picture. Try another one.");}
+      finally{if(r.uploadRequest===request){r.uploadLoading=false;if(active())sbDraw();}}
+    };
+    ow.append(file,add);
+    if(r.uploadOutfit){
+      const im=el("img");im.src=r.uploadOutfit;im.alt="Your outfit picture";im.style.cssText="display:block;width:120px;max-height:180px;object-fit:contain;margin:8px 0;border-radius:8px";
+      const remove=ccV2Button("Remove picture",()=>{if(d.busy)return;r.uploadOutfit=null;sbDraw();},true);remove.disabled=!!d.busy;
+      ow.append(im,remove,el("p","tiny","This picture will guide the clothes, not the face or place."));
+    }
   }else if(!outfit.value&&!d.suggestedOutfit)ow.append(el("p","tiny","If you didn't name clothes, Dream Cast will choose an outfit that fits."));
   const drawOutfits=()=>{
     ow.replaceChildren();if(outfit.value!=="closet")return;
@@ -5712,26 +5893,31 @@ function ccV2Extras(card,d){
     try{const {data,error}=await sb.from("make_jobs").select("id,title,scene,result_path").eq("user_id",uid).eq("character_id",cid).eq("mode","outfit").eq("status","done").not("result_path","is",null).order("created_at",{ascending:false}).limit(50);if(error)throw error;if(!still())return;r.outfits=(data||[]).filter(x=>String(x.result_path||"").startsWith(uid+"/")).map(x=>({id:x.id,title:x.title||"Saved outfit",description:x.scene||"Match the attached outfit",path:x.result_path}));}
     catch{if(still())r.outfits=[];}finally{r.outfitsLoading=false;if(still()){r.outfitsLoaded=true;drawOutfits();}}
   };
-  outfit.onchange=()=>{r.wantOutfit=outfit.value==="closet";r.outfitChoice=outfit.value;r.outfit=null;sbDraw();};
+  outfit.onchange=()=>{if(lean&&d.busy)return;r.wantOutfit=outfit.value==="closet";r.outfitChoice=outfit.value;r.outfit=null;if(outfit.value!=="catalog"){r.catalogOutfit=null;r.catalogOpen=false;}if(lean&&outfit.value!=="upload"){r.uploadOutfit=null;r.uploadRequest=null;r.uploadLoading=false;}sbDraw();};
   if(outfit.value==="closet"){drawOutfits();void loadOutfits();}
 }
 function ccV2Other(card,d){
-  const other=el("details");other.open=!!ccV2RefState(d).world;other.append(el("summary",null,"Other ways to create"));
+  const other=el("details");other.open=!!ccV2RefState(d).world||ccProductConflict(d);other.append(el("summary",null,ccLeanOn()?"Use ChatGPT or copy a prompt":"Other ways to create"));
+  if(ccLeanOn())other.append(el("p","tiny","Choose one way. If you use ChatGPT, you can bring your picture back here. If you copy a prompt, add your reference pictures in the other app."));
   const copy=(label,fn)=>{const b=ccV2Button(label,()=>{const value=fn();if(!value)return;copyText(value,b);},true);b.dataset.label=label;return b;};
-  other.append(ccV2Button("Create in ChatGPT",()=>ccV2Import(d,false),true),copy("Copy image prompt",()=>{const missing=ccV2MissingChoice(d);if(missing){toast(missing);return "";}if(ccV2RefState(d).wantWorld&&!ccV2RefState(d).world){toast("Choose a saved location first.");return "";}const prompt=ccV2Prompt(d);if(!prompt)toast("Type your idea first.");return prompt;}),copy("Copy animation prompt",()=>DC_CREATIVE.animationPrompt(ccV2Motion(d))),ccV2Button(d.pendingImport?"Retry picture save":"Bring back my finished picture",()=>ccV2Import(d,true),true));card.append(other);
+  other.append(ccV2Button("Create in ChatGPT",()=>ccV2Import(d,false),true),copy("Copy image prompt",()=>{const missing=ccV2MissingChoice(d);if(missing){toast(missing);return "";}if(ccV2RefState(d).wantWorld&&!ccV2RefState(d).world){toast("Choose a saved location first.");return "";}const prompt=ccV2Prompt(d);if(!prompt)toast("Type your idea first.");return prompt;}),copy("Copy animation prompt",()=>DC_CREATIVE.animationPrompt(ccV2Motion(d))),...(ccLeanOn()&&d.leanOwn?[]:[ccV2Button(d.pendingImport?"Retry picture save":"Bring back my finished picture",()=>ccV2Import(d,true),true)]));card.append(other);
 }
 async function ccV2Import(d,uploadOnly){
   if(d.busy)return;const c=scWho,uid=d.uid;if(!c?.sheet_path){toast("Choose a character with a saved sheet above.");return;}
   const alive=()=>me?.id===uid&&ccFlow===d&&scWho?.id===c.id&&curPane==="scenes";
   const r=ccV2RefState(d);if(!uploadOnly&&r.wantWorld&&!r.world){toast("Choose a saved location or use a new place.");return;}
+  if(!uploadOnly&&ccLeanOn()&&!d.choice?.vision?.trim()){toast("Write your idea first.");return;}
   if(!uploadOnly){const missing=ccV2MissingChoice(d);if(missing){toast(missing);return;}}
   d.busy=true;
   try{
-    let roomUrl=null,outfitUrl=null;
+    let roomUrl=null,outfitUrl=null,productUrl=null;
+    if(!uploadOnly&&ccProduct(d)){const p=await ccCheckProduct(d);productUrl=await shootUrl(p.image_path);if(!productUrl)throw Error("Couldn't open your product photo.");}
     if(!uploadOnly&&r.world){const {data}=await sb.storage.from("character-worlds").createSignedUrl(r.world.path,3600);roomUrl=data?.signedUrl;if(!roomUrl)throw Error("Couldn't reach your saved location. Try again.");}
     if(!uploadOnly&&r.outfit){outfitUrl=await shootUrl(r.outfit.path);if(!outfitUrl)throw Error("Couldn't reach your saved outfit. Try again.");}
+    if(!uploadOnly&&ccLeanOn()&&r.outfitChoice==="upload")outfitUrl=r.uploadOutfit;
+    if(!uploadOnly&&r.outfitChoice==="catalog")outfitUrl=await ccV2CatalogImage(r);
     if(!alive())return;
-    const choice=d.pendingImport?.cid===c.id?d.pendingImport.choice:await gptPic({title:uploadOnly?"Bring my picture":"Create in ChatGPT",who:c.name,sheet:c.sheet_path,prompt:ccV2Prompt(d),send:{character_id:c.id},startSaved:uploadOnly,uploadOnly,creative:true,extraRefs:[...(roomUrl?[{url:roomUrl,label:"Location reference"}]:[]),...(outfitUrl?[{url:outfitUrl,label:"Outfit reference"}]:[])]});
+    const choice=d.pendingImport?.cid===c.id?d.pendingImport.choice:await gptPic({title:uploadOnly?"Bring my picture":"Create in ChatGPT",who:c.name,sheet:c.sheet_path,prompt:ccV2Prompt(d),send:{character_id:c.id},startSaved:uploadOnly,uploadOnly,creative:true,extraRefs:[...(roomUrl?[{url:roomUrl,label:"Location reference"}]:[]),...(outfitUrl?[{url:outfitUrl,label:"Outfit reference"}]:[]),...(productUrl?[{url:productUrl,label:"Product reference"}]:[])]});
     if(!choice||!alive())return;d.pendingImport={cid:c.id,choice};
     let id=choice.shoot_id,url=null;
     if(!id){const res=await gptImport({target:"look",character_id:c.id,image:choice.image,import_id:choice.import_id,outfit:d.choice?.vision||"My own picture"});if(!res?.ok||!res.storage_verified||!res.creation_id)throw Error(res?.error||"Couldn't verify the picture save.");id=res.creation_id;}
@@ -5739,14 +5925,14 @@ async function ccV2Import(d,uploadOnly){
     const {data:x,error}=await sb.from("shoot_list").select("id,title,character_id,picture_path").eq("id",id).eq("user_id",uid).eq("character_id",c.id).maybeSingle();
     if(error||!x?.picture_path)throw Error("This picture is not in this character's album.");
     url=await shootUrl(x.picture_path);if(!url||!alive())return;
-    if(!d.choice){d.choice=DC_CREATIVE.plan("My own picture","Use my exact finished picture.",DC_CREATIVE.natural);d.v2=true;ccApply("picture");}
+    if(!d.choice||(ccLeanOn()&&!d.choice.vision.trim())){d.choice=DC_CREATIVE.plan("My own picture","Use my exact finished picture.",DC_CREATIVE.natural);d.v2=true;ccApply("picture");}
     sbS.last={url,shoot_id:id,title:d.choice.title,creative:true,motion:ccV2Motion(d),vision:d.choice.vision,character_id:c.id,uid};d.stage="applied";d.pendingImport=null;
   }catch(e){if(alive())toast(e.message||"Couldn't bring in your picture.");}finally{d.busy=false;if(alive())sbDraw();}
 }
 
 function ccReview(title,vision){const d=ccState();d.choice=CREATE_CONTENT.plan({title,vision});if(!d.choice)return;d.stage="review";sbDraw();}
 function ccApply(format="picture"){
-  const d=ccState(), p=ccV2On()&&d.v2?DC_CREATIVE.plan(d.choice?.title,d.choice?.vision,d.choice?.motion):CREATE_CONTENT.plan(d.choice||{});if(!p)return;
+  const d=ccState();if(ccProduct(d)){d.v2=true;format="picture";}const p=ccV2On()&&d.v2?DC_CREATIVE.plan(d.choice?.title,d.choice?.vision,d.choice?.motion):CREATE_CONTENT.plan(d.choice||{});if(!p)return;
   // Transfer only when she explicitly continues; paid approvals remain in the builder.
   Object.assign(sbS,{place:null,cap:null,moment:"",mood:null,vibe:null,outfit:null,outfitText:"",story:"",edit:{SCENE:p.vision,LOOK:""},open:null,last:null,wear:undefined,sameOutfit:false,gPick:false,q:"",prod:null,prodIdeas:null,ideaPick:p.title,ccTitle:p.title});
   if(d.director?.vision!==p.vision)d.director=null;d.directorOpen=false;d.run=null;d.choice=p;d.format=format==="video"?"video":"picture";d.stage="applied";d.lastMotion=ccV2On()&&d.v2?ccV2Motion(d):CREATE_CONTENT.motion(p.vision);ccRemember({...d,stage:"review"});sbDraw();
@@ -5762,6 +5948,7 @@ function ccDraw(box){
   const back=()=>btn("← Back",()=>{d.stage="choose";sbDraw();},true);
   const row=el("div","cc-actions"), title=el("h1",null,"Create Content");card.append(title);
   if(ccV2On()&&ccV2Start(card,d)){box.append(card);document.body.classList.remove("sb-on");return true;}
+  if(ccLeanOn()&&d.stage!=="choose")card.append(btn("← Back to Create Content",ccV2ReturnToContent,true));
   if(d.stage==="choose"){
     card.append(el("p","cc-copy","What would you like to create? Start wherever you are."));
     const list=el("div","cc-paths");
@@ -6257,46 +6444,61 @@ function ccProduction(box){
   const btn=(text,fn,secondary=false)=>{const b=el("button","btn"+(secondary?" ghost":""),text);b.type="button";b.onclick=fn;b.disabled=!!d.busy;return b;};
   const isVideo=d.format==="video";
   if(IS_LIVE)d.directorOpen=false; // the Director is test only: the live server refuses it, so its door stays closed there
-  const v2=ccV2On()&&d.v2;
-  if(v2){const back=btn("← Back to Create Content",ccV2ReturnToContent,true);back.disabled=!!d.busy||!!sbS.last?.filming;back.style.cssText="min-height:44px;align-self:flex-start";card.append(back);}
-  card.append(el("h1",null,d.choice.title),el("p","cc-copy",isVideo&&d.directorOpen?"Review your idea and plan the shots before filming.":isVideo?"Your short video starts with a picture. Make the picture first, then review it before approving the clip.":"Your creative direction is ready. Pick who's starring above, then make your picture."));
+  const v2=ccV2On()&&d.v2,lean=ccLeanOn()&&v2;
+  const previewBack=ccLeanOn(),backLabel=previewBack&&sbS.last?"← Back to my idea":previewBack&&v2&&!d.leanOwn?"← Back to ideas":"← Back to Create Content";
+  if(v2||previewBack){const back=btn(backLabel,previewBack?()=>ccLeanBack(d):ccV2ReturnToContent,true);back.disabled=!!d.busy||!!sbS.last?.filming;back.style.cssText="min-height:44px;align-self:flex-start";card.append(back);}
+  card.append(el("h1",null,d.choice.title));
+  if(!lean||isVideo)card.append(el("p","cc-copy",isVideo&&d.directorOpen?"Review your idea and plan the shots before filming.":isVideo?"Your short video starts with a picture. Make the picture first, then review it before approving the clip.":"Your creative direction is ready. Pick who's starring above, then make your picture."));
   if(v2&&!sbS.last)ccV2Extras(card,d);else card.append(el("p","cc-vision",d.choice.vision));
   if(isVideo&&!sbS.last&&d.directorOpen){
     ccDirectorDraw(card,d);box.append(card);document.body.classList.remove("sb-on");return true;
   }
-  if(isVideo&&!sbS.last&&!IS_LIVE)card.append(btn("Plan multiple shots",()=>{if(d.busy)return;d.directorOpen=true;sbDraw();},true));
+  if(isVideo&&!sbS.last&&!IS_LIVE&&!ccProduct(d))card.append(btn("Plan multiple shots",()=>{if(d.busy)return;d.directorOpen=true;sbDraw();},true));
   if(!sbS.last){
     const k=sbEng(), quality=el("div","sb-eng");quality.setAttribute("role","group");quality.setAttribute("aria-label","Picture quality");
     [["budget","Standard"],["gpt","HD"]].forEach(([id,label])=>{const b=el("button",null);b.type="button";b.disabled=!!d.busy;b.setAttribute("aria-pressed",String(id===k));b.append(el("b",null,label),el("small",null,walPays()&&wal.prices?.[id]?"about "+walFmt(wal.prices[id])+" credits":"about "+ENG[id].cents+"¢"));b.onclick=()=>{sbS.eng=id;sbDraw();};quality.append(b);});
     card.append(quality);
     const note=el("p","tiny",d.busy?(d.status||"Waiting for approval…"):"Estimated picture cost. You'll confirm it separately before anything starts.");note.id="ccPictureStatus";note.setAttribute("role","status");
     const make=btn(d.busy?"Picture request in progress…":v2?(walPays()&&wal.prices?.[k]?"Make my picture · about "+walFmt(wal.prices[k])+" credits":walPays()?"Make my picture · review price":"Make my picture · about "+ENG[k].cents+"¢"):isVideo?"Review starting picture cost":"Review picture cost",async()=>{
-      if(d.busy||!sbReady())return;
+      if(d.busy||(lean&&!d.choice.vision.trim())||!sbReady())return;
       const who=scWho.id, uid=d.uid, title=d.choice.title, refs=v2?ccV2RefState(d):null;
       if(refs?.wantWorld&&(!refs.world||!refs.worldPictureReady)){toast("Choose an available saved location, or use Create in ChatGPT.");return;}
       if(v2){const missing=ccV2MissingChoice(d);if(missing){toast(missing);return;}}
-      const scene=((refs?.world?"Selected saved location: "+refs.world.label+". Use the attached location as the exact setting.\n":refs?.place?"Selected location (overrides any other place): "+refs.place.description+"\n":"")+(v2?(ccV2OutfitText(d)?((!refs.outfitChoice&&!refs.wantOutfit)?"Suggested outfit (unless the member specifies clothing in the idea): ":"Selected outfit (overrides conflicting clothing): ")+ccV2OutfitText(d)+"\n":"Follow any outfit in the idea; otherwise choose clothing that fits the activity.\n"):"")+sbText()).slice(0,4000);
+      if(v2&&ccProductConflict(d)){toast("Use ChatGPT to make a picture with both reference photos.");return;}
+      const scene=((v2?ccProductPrompt(d):"")+(refs?.world?"Selected saved location: "+refs.world.label+". Use the attached location as the exact setting.\n":refs?.place?"Selected location (overrides any other place): "+refs.place.description+"\n":"")+(v2?(ccV2OutfitText(d)?((!refs.outfitChoice&&!refs.wantOutfit)?"Suggested outfit (unless the member specifies clothing in the idea): ":"Selected outfit (overrides conflicting clothing): ")+ccV2OutfitText(d)+"\n":"Follow any outfit in the idea; otherwise choose clothing that fits the activity.\n"):"")+sbText()).slice(0,4000);
       d.busy=true;d.status="Waiting for approval…";sbDraw();
       try{
         // No automatic start, no hidden wallet debit, no manual settings overriding the member's idea.
+        const product=v2?await ccCheckProduct(d):null;
         let outfit_image=null;if(refs?.outfit){const u=await shootUrl(refs.outfit.path);outfit_image=u?await sbShrink(u):null;if(!outfit_image)throw Error("Could not open the saved outfit.");}
+        if(lean&&refs?.outfitChoice==="upload"){outfit_image=refs.uploadOutfit;if(!outfit_image)throw Error("Add your outfit picture first.");}
+        if(refs?.outfitChoice==="catalog")outfit_image=await ccV2CatalogImage(refs);
         if(ccFlow!==d||me?.id!==uid||scWho?.id!==who)return;
-        const r=await mkRun({mode:"scene",character_id:who,title,scene,category:"Scene Builder",quality:k==="budget"?"":k,...(outfit_image?{outfit_image}:{}),...(refs?.wantWorld?{world_picture:{slot:refs.world.slot,version:refs.world.version},world_picture_accept:true}:{}),confirm:true,onjob:()=>ccRemember(d)},t=>{d.status=t||"Waiting for approval…";const n=$("ccPictureStatus");if(ccFlow===d&&n)n.textContent=d.status;});
+        const r=await mkRun({mode:"scene",character_id:who,title,scene,category:"Scene Builder",quality:k==="budget"?"":k,...(product?{product_id:product.id,...(d.productRole==="wear"?{wear:true}:{})}:{}),...(outfit_image?{outfit_image}:{}),...(refs?.wantWorld?{world_picture:{slot:refs.world.slot,version:refs.world.version},world_picture_accept:true}:{}),confirm:true,onjob:()=>ccRemember(d)},t=>{d.status=t||"Waiting for approval…";const n=$("ccPictureStatus");if(ccFlow===d&&n)n.textContent=d.status;});
         if(!r||!r.url)return;
         if(ccFlow===d&&me?.id===uid&&scWho?.id===who&&d.stage==="applied"){
-          sbS.last={url:r.url,shoot_id:r.shoot_id,title,credits:r.credits,creative:true,motion:d.lastMotion,vision:d.choice.vision,focus:d.goal,character_id:who,uid};
+          sbS.last={url:r.url,shoot_id:r.shoot_id,title,credits:r.credits,creative:true,motion:v2?ccV2Motion(d):d.lastMotion,vision:d.choice.vision,focus:d.goal,character_id:who,uid};
           sbS.open=null;
         }
-      }catch(e){toast("Could not finish the picture request. Check My creations before trying again.");}finally{d.busy=false;if(ccFlow===d&&curPane==="scenes")sbDraw();}
+      }catch(e){toast(e.productCheck||e.closetCheck?e.message:"Could not finish the picture request. Check My creations before trying again.");}finally{d.busy=false;if(ccFlow===d&&curPane==="scenes")sbDraw();}
     });
     if(!scWho||!scWho.sheet_path){make.disabled=true;card.append(el("p","tiny","Choose a character with a saved character sheet above."));}
     if(v2&&ccV2RefState(d).wantWorld){const r=ccV2RefState(d);if(!r.world||!r.worldPictureReady){make.disabled=true;if(r.worldLoaded&&!r.worldPictureReady)card.append(el("p","tiny","For your saved location, use Create in ChatGPT below."));}}
+    if(lean&&ccV2RefState(d).outfitChoice==="upload"&&(!ccV2RefState(d).uploadOutfit||ccV2RefState(d).uploadLoading))make.disabled=true;
+    if(v2&&ccV2RefState(d).outfitChoice==="catalog"&&!ccV2RefState(d).catalogOutfit)make.disabled=true;
+    if(v2&&ccProductConflict(d)){make.disabled=true;card.append(el("p","tiny","To use your product photo and a saved place or outfit photo together, use Create in ChatGPT below. Or choose a new place or describe the outfit."));}
+    if(lean){make.id="ccLeanMake";make.dataset.baseDisabled=String(make.disabled);make.disabled=make.disabled||!d.choice.vision.trim();note.textContent=d.busy?(d.status||"Waiting for approval…"):"See the price before you pay.";}
     card.append(note,make);if(v2)ccV2Other(card,d);
   }else{
     const out=el("div","sb-out");out.id="sbOut";card.append(out);sbShowResult(out,sbS.last);
+    if(previewBack){const back=btn("← Back to my idea",()=>ccLeanBack(d),true);back.disabled=!!d.busy||!!sbS.last?.filming;card.append(back);}
   }
-  row.append(btn("Change my idea",()=>{if(d.busy||sbS.last?.filming)return;sbS.edit={};sbS.ccTitle=null;sbS.ideaPick="";sbS.last=null;d.stage=v2?"own":"review";if(v2){d.ownText=d.choice.vision;d.savedTitle=d.choice.title;d.savedMotion=d.choice.motion;d.savedOutfit=d.suggestedOutfit||"";}sbDraw();},true),btn("Customize my scene",()=>{if(d.busy||sbS.last?.filming)return;d.stage="custom";sbDraw();},true));
-  card.append(row);box.append(card);document.body.classList.remove("sb-on");return true;
+  if(!lean)row.append(btn("Change my idea",()=>{if(d.busy||sbS.last?.filming)return;sbS.edit={};sbS.ccTitle=null;sbS.ideaPick="";sbS.last=null;d.stage=v2?"own":"review";if(v2){d.ownText=d.choice.vision;d.savedTitle=d.choice.title;d.savedMotion=d.choice.motion;d.savedOutfit=d.suggestedOutfit||"";}sbDraw();},true),btn("Customize my scene",()=>{if(d.busy||sbS.last?.filming)return;d.stage="custom";sbDraw();},true));
+  if(lean&&!ccProduct(d)){
+    // Keep the full manual builder accessible without a second primary button.
+    const advanced=el("details");advanced.append(el("summary","tiny","More options"),btn("Customize my scene",()=>{if(d.busy||sbS.last?.filming)return;d.stage="custom";sbDraw();},true));card.append(advanced);
+  }else card.append(row);
+  box.append(card);document.body.classList.remove("sb-on");return true;
 }
 // Only offer a clip after the actual saved start picture has been returned.
 function ccFilmBox(x,L,opt){
@@ -6329,7 +6531,7 @@ function sbDraw(){
   const box=$("sbBox"); box.innerHTML="";
   { const w=$("qpWrap"); if(w){ const on=sbS.mode==="ideas"; w.hidden=!on; w.classList.toggle("qp-full",on); if(on) w.open=true; } box.hidden=sbS.mode==="ideas"; }
   if(sbS.mode==="ideas"){ document.body.classList.remove("sb-on"); return; }
-  if(sbS.mode==="ugc"){ document.body.classList.remove("sb-on"); ugcDraw(box); return; }
+  if(sbS.mode==="ugc"){ document.body.classList.remove("sb-on");ugcDraw(box); return; }
   if(sbS.mode==="podcast"){ document.body.classList.remove("sb-on"); podGo(box); return; }
   if(!SBL){ sbWait(box); return; }
   // Came here from the UGC Brief or My Products? Her product comes along into step 3.
@@ -6340,7 +6542,7 @@ function sbDraw(){
   if(sbS.open===undefined) sbS.open="where";
   const top=el("div","sb-row"); const intro=el("p","sb-intro","Answer 3 quick questions, then tap Make. "); intro.style.margin="0";
   if(!firstOn()&&!sbS.place&&!sbS.edit.SCENE&&!sbS.prod&&ccFlow?.uid===me?.id&&ccFlow.stage==="custom"){const back=el("button","btn ghost","← Creative choices");back.type="button";back.onclick=()=>{ccReset();sbDraw();};box.append(back);}
-  const qp=el("a",null,"Or let Tap & Go do it all ✨"); qp.href="#ready"; qp.style.fontWeight="700"; intro.append(qp); top.append(intro);
+  if(!ccLeanOn()){const qp=el("a",null,"Or let Tap & Go do it all ✨"); qp.href="#ready"; qp.style.fontWeight="700"; intro.append(qp);}top.append(intro);
   const sur=el("button","btn ghost","🎲 Surprise me"); sur.type="button"; sur.style.cssText="padding:6px 10px;font-size:13px"; sur.onclick=()=>{ sbSurprise(); sbS.open=null; sbDraw(); }; top.append(sur);
   if(sbVal("where")){ const clr=el("button","btn ghost","Start over"); clr.type="button"; clr.style.cssText="padding:6px 10px;font-size:13px"; clr.onclick=()=>{ ccReset(); Object.assign(sbS,{ place:null, cap:null, moment:"", mood:null, vibe:null, outfit:null, outfitText:"", story:"", edit:{}, open:"where", last:null, wear:undefined, sameOutfit:false, gPick:false, q:"", prod:null, ideaPick:"", ccTitle:null }); sbDraw(); }; top.append(clr); }
   box.append(top);
@@ -6916,7 +7118,7 @@ function pvPurpose(){ const purpose=el("select"); purpose.setAttribute("aria-lab
 function ugcDraw(box){
   { const w=$("qpWrap"); if(w) w.hidden=true; }
   box.append(el("h2","pv-heading","Create a product video"), el("p","tiny","Bring your product and your idea. Dramatina can help with the rest. Nothing is filmed until you approve."));
-  const homeLink=el("a","chip","Other creative tools"); homeLink.href="#scenes"; homeLink.onclick=()=>{ saveProductDraft(); ugc=newProductDraft(); sbS.mode="scene"; picsDraw(); sbDraw(); }; box.append(homeLink);
+  const homeLink=el("a","chip",ccLeanOn()?"← Back to Create Content":"Other creative tools"); homeLink.href="#scenes"; homeLink.onclick=e=>{ if(ccLeanOn()&&(ugc.busy||pvPaidPending(ugc))){e.preventDefault();toast("Wait for your ad to finish first.");return;}saveProductDraft(); ugc=newProductDraft(); sbS.mode="scene"; if(ccLeanOn())ccV2ReturnToContent();else{picsDraw();sbDraw();} }; box.append(homeLink);
   const step=t=>box.append(el("h3","sb-step",t)), opt=(host,on,t,sub,fn)=>{ const b=el("button","sb-wopt"); b.type="button"; b.setAttribute("aria-pressed",String(on)); b.append(el("b",null,t), el("small",null,sub)); b.onclick=fn; host.append(b); return b; };
   // 1. The product: hers, or a new photo right here.
   step("1. What are you selling?");
@@ -8046,7 +8248,7 @@ async function loadCreations(){
     bar.append(q, sw); box.append(bar);
   }
   if(!rows.length && allRows.length){ box.append(el("p","tiny","No clips yet. Under any picture, tap 🎬 Make it move.")); return; }
-  if(!rows.length){ box.append(el("p","tiny","Nothing here yet. Go to ✨ Tap & Go videos and pick one, or go to ✨ Create Content. What you make lands here.")); return; }
+  if(!rows.length){ box.append(el("p","tiny",ccLeanOn()?"Nothing here yet. Go to Create Content. Your pictures and videos will show up here.":"Nothing here yet. Go to ✨ Tap & Go videos and pick one, or go to ✨ Create Content. What you make lands here.")); return; }
   // What each picture and clip cost on her kie.ai account (Studio-made only).
   const cost = {}; try{ const { data:jb } = await sb.from("make_jobs").select("shoot_id,mode,credits").eq("status","done").not("shoot_id","is",null); (jb||[]).forEach(j=>{ const k=cost[j.shoot_id]||(cost[j.shoot_id]={}); if(j.credits) k[j.mode==="move"||j.mode==="ready"?"clip":"pic"]=j.credits; }); }catch(e){}
   const groups = new Map();
@@ -8256,6 +8458,7 @@ function drawTools(){
 }
 function drawStudioTabs(v){
   const T=[["cast","🎭","My cast","Everyone you made"],["ready","✨","Tap & Go videos","Tap one, star in it"],["scenes","✨","Create Content","Start with an idea"],["creations","🎬","My creations","Pictures, clips, Make it move"],["story","📖","Story Room","Plan a mini series"]];
+  if(ccLeanOn()){T.splice(1,1);if(v==="ready")v="scenes";}
   if(v==="drops") v="scenes"; if(v==="series") v="creations"; if(v==="builder") v="cast";
   document.querySelectorAll("[data-tabs]").forEach(box=>{ box.innerHTML=""; T.forEach(t=>{ const a=el("a"); a.href="#"+t[0]; if(t[0]===v){ a.className="on"; a.setAttribute("aria-current","page"); } const b=el("b",null,t[1]); const s=el("span"); s.append(document.createTextNode(t[2])); s.append(el("small",null,t[3])); a.append(b,s); box.append(a); }); });
 }
@@ -10698,6 +10901,31 @@ body:has(.vc-ov) :is(#dmRing,#dmHint){display:none!important}
 .gpt-saved-preview .btn,.gpt-saved-refresh{min-height:44px;white-space:normal}
 .gpt-files img{height:78px;width:62px;object-fit:contain;background:#fff;border-radius:6px}
 .gpt-files a{display:inline-flex;gap:6px;align-items:center;white-space:normal}
+/* Preview-only: one content entrance, compact inspiration cards, small guide button. */
+html.cc-lean-preview :is(#nav,#homeMain,#createLinks) a[href="#ready"]{display:none!important}
+html.cc-lean-preview .cc-lean-ideas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+html.cc-lean-preview .cc-lean-ideas>.card{display:flex;flex-direction:column;gap:8px;padding:10px;min-width:0}
+html.cc-lean-preview .cc-lean-ideas h3{margin:0;font-size:17px;line-height:1.3}
+html.cc-lean-preview .cc-lean-ideas .btn{margin-top:auto;width:100%;white-space:normal;font-size:14px}
+.cc-add-product{display:none}
+html.cc-lean-preview .cc-add-product{display:inline-block}
+html.cc-lean-preview .cc-old-product-door,html.cc-lean-preview .cc-product-form-closed,html.cc-lean-preview :is(#homeMain,#createLinks) [data-product-studio]{display:none!important}
+html.cc-lean-preview .cc-product-choice{border:1px solid var(--line);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px}
+html.cc-lean-preview .cc-product-selected,html.cc-lean-preview .cc-product-pick{display:flex;align-items:center;gap:10px;text-align:left;overflow-wrap:anywhere}
+html.cc-lean-preview :is(.cc-product-selected,.cc-product-pick) img{width:56px;height:56px;object-fit:contain;border-radius:7px;flex:none}
+html.cc-lean-preview .cc-product-list{display:grid;gap:8px;max-height:340px;overflow:auto}
+html.cc-lean-preview .cc-product-pick{font:inherit;min-height:56px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit;padding:6px;width:100%;cursor:pointer}
+html.cc-lean-preview .cc-product-more>.btn{display:block;margin:6px 0;white-space:normal}
+html.cc-lean-preview .cc-product-choice .btn{min-height:44px}
+html.cc-lean-preview .cc-lean-detail{border:1px solid var(--line);border-radius:10px;padding:12px}
+html.cc-lean-preview .cc-lean-detail textarea{box-sizing:border-box;width:100%;font:inherit;margin-top:8px}
+html.cc-lean-preview .cc-lean-detail[open]>summary{margin-bottom:12px}
+html.cc-lean-preview .cc-start .cc-actions{justify-content:flex-start}
+@media(max-width:900px){
+ html.cc-lean-preview body.on-scenes:not(.dm-open):not(.dm-touring) #dmFab{inset:auto max(12px,env(safe-area-inset-right,0px)) calc(65px + var(--studio-foot,0px) + env(safe-area-inset-bottom,0px)) auto!important;width:44px;height:44px;padding:5px;gap:0;font-size:0;border-radius:50%;justify-content:center}
+ html.cc-lean-preview body.on-scenes #dmFab::after{content:none}
+ html.cc-lean-preview body.on-scenes #dmFab .dm-ask{display:none}
+}
 </style>
 <button type="button" title="Dramatina" aria-label="Dramatina" id="dmFab" aria-haspopup="dialog" aria-controls="dmPanel"><span class="dm-av" aria-hidden="true">🎬</span><span class="dm-ask">Ask&nbsp;</span>Dramatina</button>
 <div id="dmPanel" role="dialog" aria-label="Dramatina, your studio guide" hidden></div>
