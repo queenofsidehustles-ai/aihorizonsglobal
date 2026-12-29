@@ -31,7 +31,7 @@ vm.runInContext(helpers+"\nconst productScope=()=>productPictureKey(featuredProd
   assert.equal(l.url,"https://test.invalid/new-look");assert.equal(imported.character_id,"lux");assert.equal(imported.target,"look");assert.equal(imported.shoot_id,"finished");assert.equal(l.job,"new-job");assert.equal(l.importPending,null);assert.equal(expensive,0);
   // A reviewed product gets a real, non-countdown paid confirmation.
   assert(source.includes('ack:"I can see the correct "+featured.title+" in the picture."'));
-  assert(source.includes('if(featuredProduct())return toast("Use the product picture option'));
+  assert(source.includes("if(featuredProduct())return nativeProductLooks()"));
   assert(source.includes("if(featured&&!await verifyProduct())"));
   console.log("PASS exact product photo handoff, explicit correction, cancel preserves original, stale product blocked, same character, existing import, no paid picture, manual product approval before film");
 })().catch(e=>{console.error(e);process.exit(1)});

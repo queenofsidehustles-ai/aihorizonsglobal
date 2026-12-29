@@ -87,9 +87,8 @@ async function lipCombo(m,box){
   const want=wantProd||selectedProduct()?.id||""; wantProd=""; LIPCOMBO.draw({ panel:p, who, products:mine, want, isMan:!!who&&isMan(who.lock||"") });
 }
 const selectedProduct=()=>typeof ccReadyProduct==="function"?ccReadyProduct():null;
-// A native template look is only a clothing reference. The ready film accepts a
-// product reference, but the outfit picture request does not. Review the actual
-// product in the picture first, using the existing free ChatGPT import flow.
+// Test-only native product pictures are enabled only after the server confirms support.
+// ChatGPT and existing pictures remain available as optional paths.
 const productPicturePreview=()=>typeof ccLeanOn==="function"&&ccLeanOn();
 const productPictureKey=p=>p&&p.id&&p.image_path?JSON.stringify([p.id,p.image_path]):"";
 const productPictureDirection=p=>"Show the exact product in the supplied product reference: "+String(p?.title||"selected product").slice(0,200)+". Match the original color, shape, size, material, logo, hardware and design. Replace any competing item of the same kind in the outfit or scene with this product. Never keep a second conflicting item. Keep the selected clothes and character identity unchanged. Make the product easy to see and recognize in the finished picture.";
@@ -388,6 +387,22 @@ async function one(m){
   const here=()=>p.isConnected;
   const featuredProduct=()=>productPicturePreview()?(m.product?prod:m.opt&&!m.tr?(prods||[]).find(q=>q.id===x.pid):null):null;
   const productScope=()=>productPictureKey(featuredProduct());
+  let productQuote=null, productChecking=false;
+  const nativeProduct=()=>!!featuredProduct()&&!world&&productQuote?.open===true&&productQuote.version===1;
+  const productPriceFor=n=>walPays()?((Number(productQuote?.credits)>0?walFmt(productQuote.credits*n)+" credits":"price unavailable")):cents(OWN_CR*n);
+  const productPriceReady=()=>!walPays()||Number(productQuote?.credits)>0&&Number(productQuote?.reserve)>0;
+  async function checkProductMaker(){
+    if(productChecking||productQuote||!featuredProduct()||world)return;
+    productChecking=true;
+    try{
+      const {data}=await sb.auth.getSession(); const session=data?.session;
+      if(!session||session.user.id!==me.id)throw Error("Sign in");
+      const r=await fetch(MK_URL,{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+session.access_token,apikey:SB_KEY},body:JSON.stringify({action:"ready_product_picture_status"})});
+      const q=await r.json();
+      productQuote=r.ok&&q.ok&&q.version===1?q:{open:false};
+    }catch{productQuote={open:false};}
+    finally{productChecking=false;if(here())drawLooks();}
+  }
   const drop=l=>{ l.job=null; l.importPending=null; l.imported=false; if(!l.cl&&!l.file) l.own=0; if(l.st&&!l.st.w) l.st=null; };
   // A look she paid for is only let go when the records clearly say it failed or never started. Otherwise it's held, and one tap gets it back.
   const settle=async(l,rows,first)=>{ l.wait=0; l.hold=0; if(!l.job||l.url) return; const j=rows&&rows.find(q=>q.id===l.job);
@@ -456,9 +471,12 @@ async function one(m){
           }catch(e){retryImport={run:bring,current:stillCurrent};mkErr(e.message||"Couldn't bring in that picture. Retry it.");}
           finally{work("");drawLooks();}
         }; await bring(); };
-      if(featuredProduct()&&l.url&&!l.hold&&!l.importPending){bt("Fix my product in this picture",async e=>{const b=e?.currentTarget;if(b)b.disabled=true;try{await handoffs[i](false,true);}catch{toast("Couldn't open the picture correction. Try again.");}finally{if(b)b.disabled=false;}});}
+      if(featuredProduct()&&l.url&&!l.hold&&!l.importPending){
+        bt("Fix my product in this picture"+(nativeProduct()&&productPriceReady()?" · about "+productPriceFor(1):""),async e=>{const b=e?.currentTarget;if(b)b.disabled=true;try{if(nativeProduct())await nativeProductLooks(i);else await handoffs[i](false,true);}catch{toast("Couldn't open the picture correction. Try again.");}finally{if(b)b.disabled=false;}});
+      }
       bt("Style me again",async e=>{ const b=e&&e.currentTarget; if(b) b.disabled=true; const q=await STY.surprise(star,m,i,man(star),shelfOf(m,star)).catch(()=>null); if(!here()||busy[key]) return; fresh(l); if(q&&q.ph){ l.own=1; l.cl=q.ph; } else if(q) l.st=q; else l.n=other(kinds(m,star)[i].length,l.n); save(); C.hidden=true; drawLooks(); });
       const X=el("details","rd-more"), xs=el("summary",null,"🎨 More choices"), xr=el("div","rd-btns"); X.open=more.has(i); X.ontoggle=()=>{ X.open?more.add(i):more.delete(i); }; X.append(xs,xr);
+      if(featuredProduct()&&l.url&&nativeProduct()&&!l.hold&&!l.importPending){const fixChat=bt("Fix product in ChatGPT",()=>handoffs[i](false,true).catch(()=>toast("Couldn't open ChatGPT. Try again.")));xr.append(fixChat);}
       const cb=bt("🎨 Pick a color",()=>{ const o=c.querySelector(".rd-cols"); if(o){ o.remove(); return; } const w=el("div","rd-cols"); R.colors.forEach(([n,v])=>{ const b=el("button","chip",n); b.type="button"; b.setAttribute("aria-pressed",String(l.color===v)); b.onclick=()=>{ const own=l.own, f=l.file, cl=l.cl, parts=l.parts, st=l.st&&l.st.w?l.st:null; fresh(l); if(own&&(f||cl)){ l.own=1; l.file=f; l.cl=cl; l.parts=parts; } l.st=st; l.color=v; save(); drawLooks(); }; w.append(b); }); X.append(w); }); cb.title="Keep this outfit, change its color"; xr.append(cb); if(l.own && !l.file && !l.cl) cb.hidden=true;
       const fi=el("input"); fi.type="file"; fi.accept="image/*"; fi.hidden=true; fi.disabled=!!busy[key]; r.append(fi); const upload=bt("Use my own outfit",()=>fi.click());
       // Dec 20: one picture, or two (a top and a bottom from separate listings). Two become one picture side by side, so the outfit
@@ -485,7 +503,7 @@ async function one(m){
       shelf:shelfOf(m,star), onPhoto:id=>{ fresh(l); l.own=1; l.cl=id; done(); }, onPick:q=>{ fresh(l); l.st=q; done(); }, onJob:j=>{ fresh(l); l.st={ t:"A look you already made", w:"" }; l.job=j.id; l.url=j.url; done(); } });
     C.scrollIntoView({behavior:"smooth",block:"start"}); };
   const todo=()=>x.looks.filter(l=>!l.url);
-  const foot=()=>{ if(!here()) return; F.innerHTML=""; const n=todo().length, need=todo().reduce((a,l)=>a+costOf(l),0), total=needIn(need); const b=el("button","btn rd-go"); b.type="button";
+  const foot=()=>{ if(!here()) return; if(featuredProduct()&&!productQuote&&!productChecking&&!world)void checkProductMaker(); F.innerHTML=""; const n=todo().length, need=todo().reduce((a,l)=>a+costOf(l),0), total=needIn(need); const b=el("button","btn rd-go"); b.type="button";
     const st=busy[key], checkingPay=typeof wal!=="undefined"&&wal.loading&&!kieKeyGet(), selectedProduct=m.product?prod?.title:(m.opt||m.tr)?prodName():"";
     p.dataset.readyStage=st?"busy":m.product&&!prod?"product":x.looks.some(l=>l.hold)?"recover":made&&!n?"finished":n?(x.looks.some(l=>l.importPending)?"pending":"picture"):checkingPay?"payment-check":kieKeyGet()?"film":"video-key";
     review.replaceChildren(el("h2",null,"5 · Review your choices"));
@@ -517,11 +535,11 @@ async function one(m){
     }
     let methods;
     if(!st&&(!m.product||prod)&&!x.looks.some(l=>l.hold)&&(!made||n)){
-      review.append(el("h2",null,n?"6 · How would you like to create your picture?":"6 · Approve your look"));
+      review.append(el("h2",null,n?"6 · Make your picture":"6 · Check your picture"));
       if(n&&typeof gptPic==="function"){
         const i=x.looks.findIndex(l=>!l.url);
         methods=el("div","tg-methods");
-        const chat=el("button",featuredProduct()?"btn tg-chat":"btn ghost tg-chat",featuredProduct()?"Make picture with my product in ChatGPT":x.looks.length>1?"Create look "+(i+1)+" in ChatGPT":"Create in ChatGPT");
+        const chat=el("button",featuredProduct()&&!nativeProduct()?"btn tg-chat":"btn ghost tg-chat",featuredProduct()?"Create in ChatGPT":x.looks.length>1?"Create look "+(i+1)+" in ChatGPT":"Create in ChatGPT");
         const beta=el("p","tiny tg-beta","Automatic handoff · Coming soon");
         const openChat=async showBeta=>{
           chat.disabled=true;
@@ -531,10 +549,13 @@ async function one(m){
         chat.type="button";
         chat.onclick=()=>openChat(false);
         const existing=el("button","btn ghost","Use a picture from My Creations"); existing.type="button"; existing.onclick=()=>openChat(true);
-        methods.append(chat,el("p","tiny",featuredProduct()?"Your exact product and outfit can be pictured together in ChatGPT. No Studio picture credits; ChatGPT limits apply.":"Free with available ChatGPT image generations. ChatGPT limits apply."),existing,beta);
+        methods.append(chat,el("p","tiny",featuredProduct()?"Your exact product and outfit can be pictured together in ChatGPT. No Studio picture credits; ChatGPT limits apply.":"Free with available ChatGPT image generations. ChatGPT limits apply."),existing);if(!nativeProduct())methods.append(beta);
         if(x.looks[i].importPending){ const check=el("button","btn ghost","Check my saved picture · free"); check.type="button"; check.onclick=regain; methods.prepend(el("p","tiny","A previous picture transfer may have completed. Check it before creating again."),check); }
         if(retryImport?.current()){const retry=el("button","btn ghost","Retry this same picture");retry.type="button";retry.disabled=!!busy[key];retry.onclick=retryImport.run;methods.append(retry);}
-        review.append(methods);
+        if(nativeProduct()){
+          const other=el("details","rd-more");other.append(el("summary",null,"Other ways to make a picture"),methods);review.append(other);
+          methods=null;
+        }else review.append(methods);
       }else if(!n){
         const pics=el("div","rd-row");
         x.looks.forEach((l,i)=>{const im=el("img"); im.src=l.url; im.alt="Look "+(i+1); im.width=110; im.onclick=()=>zoomOpen(l.url,{alt:im.alt}); pics.append(im);});
@@ -548,7 +569,18 @@ async function one(m){
     if(made && m.tr && !n){ const v=made.tr, q=el("div","rd-row2"), g=el("button","btn ghost","🎬 Film another trailer · about "+filmCost()); g.type="button"; g.onclick=()=>film(); b.dataset.save="1"; if(v){ b.textContent="⬇ Save my trailer"; b.onclick=()=>saveFile(v.key, async()=>v.url, v.title, true, b); q.append(g); } else { b.disabled=!made.stopped; b.textContent=made.stopped?"⬇ Save it without the words":"🎬 Adding the words and sound…"; const rw=made; b.onclick=()=>saveFile("ready:"+rw.shoot_id, async()=>rw.url, m.t, true, b); } F.append(b); if(v) F.append(q); return; }
     if(made && !n){ const q=el("div","rd-row2"), g=el("button","btn ghost","🎬 Film a new version · about "+filmCost()), r=made; g.type="button"; g.onclick=()=>{ roll(m,x); save(); drawStory(); film(); }; b.textContent="⬇ Save my video"; b.dataset.save="1"; b.onclick=()=>saveFile("ready:"+r.shoot_id, async()=>r.url, m.t, true, b); q.append(g); F.append(b,q); return; }
     if(n&&featuredProduct()){
-      F.append(el("p","tiny","The Studio's template picture maker only makes the outfit. Use the picture options above so you can see your actual product before filming."));return;
+      if(x.looks.some(l=>l.importPending)){b.textContent="Check my saved picture";b.onclick=regain;F.append(b);return;}
+      if(!nativeProduct()){
+        const msg=el("p","tiny",productChecking?"Checking picture making…":"You can use ChatGPT or choose a saved picture above.");
+        F.append(msg);
+        if(!productChecking&&!world){const retry=el("button","btn ghost","Check picture making again");retry.onclick=()=>{productQuote=null;void checkProductMaker();foot();};F.append(retry);}
+        return;
+      }
+      if(checkingPay||!productPriceReady()){b.textContent="Checking picture price…";b.disabled=true;F.append(b);return;}
+      if(!kieKeyGet()){b.textContent="Connect my picture key";b.onclick=()=>keysOpen(()=>{keysState();balAt=0;bal().then(foot);foot();},"kie","picture");F.append(b);return;}
+      b.textContent=(n>1?"Make my pictures":"Make my picture")+" · about "+productPriceFor(n);
+      b.onclick=()=>nativeProductLooks();const alternative=review.querySelector("details.rd-more");review.insertBefore(b,alternative);review.insertBefore(el("p","tiny","Your character, outfit and "+featuredProduct().title+" go into the same picture. Check it before making a video."),alternative);
+      return;
     }
     if(checkingPay){
       b.textContent=n?"Checking Studio credit options…":"Checking video access…"; b.disabled=true;
@@ -561,7 +593,7 @@ async function one(m){
       (methods||F).prepend(b,el("p","tiny",n?"A kie.ai key is needed to create here. You can create your picture in ChatGPT or choose a saved picture without it.":"The same kie.ai key works for pictures and videos. Your picture is already saved. Connect the key on this device to film; you’ll confirm the cost before filming."));
       return;
     }
-    if(n){ b.textContent=(n>1?"Make these looks":"Make this look")+" · about "+costTxt(total); b.onclick=()=>looks(); } else { b.textContent="🎬 Film it · about "+filmCost(); b.onclick=()=>film(); }
+    if(n){ b.textContent=(n>1?"Make these looks":"Make this look")+" · about "+costTxt(total); b.onclick=()=>looks(); } else { b.textContent=(featuredProduct()?"Make my video · about ":"🎬 Film it · about ")+filmCost(); b.onclick=()=>film(); }
 
     if(methods) methods.prepend(b,el("p","tiny","Choosing outfits is free. A new picture costs credits only after you approve the price. Your earlier pictures stay in My Looks.")); else F.append(b);
     const low=credits!=null && credits<(n?total:filmIn()), msg=el("p","tiny"); msg.textContent=n?"":"Love the look? Film it."; if(credits!=null) msg.textContent+=" You have "+Math.floor(credits).toLocaleString()+" credits."; F.append(msg);
@@ -570,8 +602,56 @@ async function one(m){
   const lock=()=>p.querySelectorAll("button[data-lock],.cp-btn").forEach(b=>b.disabled=!!busy[key]);
   // She may leave and come back while it works. Then this page was drawn again, so the new one is told.
   const work=t=>{ if(t) busy[key]=t; else delete busy[key]; if(here()){ lock(); foot(); } else if(cur===key && curPane==="ready" && openId===m.id){ const g=$r().querySelector(".rd-go"); if(t){ if(g) g.textContent=t; } else one(m); } };
+  async function nativeProductLooks(replaceIndex=null){
+    const product=featuredProduct(), q=productQuote, owner=me.id;
+    if(!nativeProduct()||!productPriceReady()||!productPictureKey(product)||busy[key]||!here())return;
+    if(x.looks.some(l=>l.hold||l.importPending||l.wait))return toast("Check your saved picture first.");
+    if(!kieKeyGet()){mkNoKey();return;}
+    const targets=replaceIndex===null?todo():[x.looks[replaceIndex]].filter(l=>l?.url);
+    if(!targets.length)return;
+    const choices=()=>JSON.stringify([me?.id,who?.id,productScope(),scene(m,x),x.looks.map(l=>[l.job,l.url,l.cl,l.own,l.file,l.st,l.n,l.color,l.parts])]);
+    const snapshot=choices(), matches=()=>here()&&me?.id===owner&&choices()===snapshot;
+    work("Checking your picture choices…");
+    try{
+      const {data,error}=await sb.from("my_products").select("id,image_path").eq("id",product.id).eq("user_id",owner).maybeSingle();
+      if(error||data?.image_path!==product.image_path||!matches())return toast("Your product photo changed. Choose it again.");
+      const inputs=await Promise.all(targets.map(async l=>{
+        const outfit=closetOf(l.cl);
+        let pic=outfit?await closetClothes(outfit.id):l.file;
+        if(l.url){const response=await fetch(l.url);if(!response.ok)throw Error("Couldn't open your old picture. Check it first.");pic=await shrink(await response.blob());}
+        if((l.own||l.url)&&!pic)throw Error("Choose your outfit picture again.");
+        const words=outfit?outfit.w:l.url?"the exact clothes in the existing picture":l.own?l.parts===2?"the two clothing items in the outfit reference, worn together":"the exact clothes in the outfit reference":l.st?.w||kinds(m,star)[x.looks.indexOf(l)][l.n];
+        return {l,body:{outfit:words,...(pic?{outfit_image:pic}:{}),color:l.color||""}};
+      }));
+      const fin=await FIN.send(star,fk,kind);
+      if(!matches())return toast("Your choices changed. Review them again.");
+      const wallet=walPays(), reserve=wallet?q.reserve*targets.length:0;
+      if(!await payHold({ask:true,bulk:targets.length>1,who:star.name,what:(targets.length>1?"Make "+targets.length+" pictures":"Make a picture")+" with "+product.title,price:"about "+productPriceFor(targets.length),cents:OWN_CR*targets.length/2,...(wallet?{reserve}:{}),note:"Use your chosen outfit and exact product photo. Your old pictures stay saved."})||!matches()||wallet!==walPays())return;
+      // Recheck after the explicit yes. The server also checks ownership and the exact saved path before any hold.
+      const {data:again,error:ae}=await sb.from("my_products").select("id,image_path").eq("id",product.id).eq("user_id",owner).maybeSingle();
+      if(ae||again?.image_path!==product.image_path||!matches())return toast("Your choices changed. Nothing was started.");
+      made=null;doneBox.innerHTML="";C.hidden=true;work("Making your picture…");drawLooks();
+      // Do not run the paid face-cropping helper: the server already has the selected character's saved face and sheet.
+      const place=scene(m,x);
+      for(const {l,body} of inputs){
+        if(!here()||me?.id!==owner||productScope()!==productPictureKey(product))break;
+        const old={url:l.url,job:l.job,imported:l.imported}, had=!!l.url;
+        let started=false;
+        try{
+          const r=await mkRun({held:true,confirm:true,mode:"outfit",quality:"gpt",character_id:star.id,quiet:true,...body,...fin,place,ready_product:{id:product.id,path:product.image_path,template:m.id,accept:true,...(wallet?{credits:q.credits,reserve:q.reserve}:{})},onjob:id=>{
+            l.job=id;l.url="";l.imported=false;l.importPending=null;
+            if(!ls.set(slot,keep(x))){Object.assign(l,old);throw Error("Couldn't keep your request. Nothing was started.");}started=true;save();
+          }}, t=>{l.say=t;});
+          if(r?.url){l.url=r.url;l.job=r.job_id;}
+          else if(started&&l.job){const rows=await recs([l.job]);await settle(l,rows,true);if(l.wait){l.wait=0;l.hold=1;}if(!l.job&&had)Object.assign(l,old);}
+        }catch(e){if(started&&l.job)l.hold=1;else if(had)Object.assign(l,old);mkErr(e?.message||"Couldn't make the picture. Check your saved pictures.");}
+        l.say="";save();drawLooks();if(l.hold||!l.url)break;
+      }
+    }catch(e){mkErr(e?.message||"Couldn't check the picture. Try again.");}
+    finally{work("");drawLooks();bal();}
+  }
   async function looks(){
-    if(featuredProduct())return toast("Use the product picture option to see your actual product before paying.");
+    if(featuredProduct())return nativeProductLooks();
     if(world&&(!world.ready()||x.worldFilmJob))return toast("Choose your location or check your previous film first.");
     if(busy[key]) return; if(!kieKeyGet()){ mkNoKey(); return; } const L=todo(), sum=L.reduce((a,l)=>a+costOf(l),0);
     if(!await payHold({ bulk:L.length>1, who:star.name, what:(L.length>1?"Make "+L.length+" outfits":"Make the outfit")+" for "+m.t, cents:sum/2 }) || busy[key]) return; made=null; doneBox.innerHTML=""; work("Making the look…"); drawLooks(); const h=await faces(star), fin=await FIN.send(star,fk,kind);
@@ -633,12 +713,12 @@ async function one(m){
     if(world&&(!here()||scope!==JSON.stringify([world.request(x),x.looks.map(l=>l.job),prod?.id||null]))){toast("Choices changed. Review them before filming.");return;}
     work("Getting ready to film…"); drawLooks();
     const c=await balNow(); if(c!=null && c<filmIn()){ work(""); drawLooks(); return; }
-    const h=await faces(star), st=shots(m,x), movie=m.tr?TR.words(m,x,prodName()):null; if(movie){ doneBox.innerHTML=""; made=null; ls.set(kept,{ spec:movie, st, at:Date.now() }); }
+    const h=featured?"":await faces(star), st=shots(m,x), movie=m.tr?TR.words(m,x,prodName()):null; if(movie){ doneBox.innerHTML=""; made=null; ls.set(kept,{ spec:movie, st, at:Date.now() }); }
     if(featured&&(!stillReviewed()||busy[key]&&me?.id!==owner)){work("");drawLooks();return toast("Your product or picture changed. No video was started.");}
     work("🎬 Filming…"); seenMix(m,x);
     let r=null;
     try{
-      r=await mkRun({ held:true, mode:"ready", character_id:star.id, quiet:true, looks:x.looks.map(l=>l.job), faces:h, place:world?worldWhere():scene(m,x), shots:st, sounds:m.s, title:m.t, moment:m.id, ...(world?{world_scene:ws,world_accept:true,...(x.worldRetryJob?{world_retry_job:x.worldRetryJob,world_retry_accept:true}:{}),confirm:true,onjob:id=>{x.worldFilmJob=id;if(!ls.set(slot,keep(x))){x.worldFilmJob=null;throw Error("Couldn't record the film request. No video was started.");}save();}}:{}), ...(m.product&&own?{ product_id:own.id }:(m.tr||m.opt)&&x.pid?{ product_id:x.pid }:{}) }, t=>{ if(t) work("🎬 Filming… "+(/(\d+)s/.exec(t)||["",""])[1].replace(/(\d+)/,(q,n)=>Math.floor(n/60)+":"+String(n%60).padStart(2,"0"))); });
+      r=await mkRun({ held:true, mode:"ready", character_id:star.id, quiet:true, ...(featured?{confirm:true}:{}), looks:x.looks.map(l=>l.job), faces:h, place:world?worldWhere():scene(m,x), shots:st, sounds:m.s, title:m.t, moment:m.id, ...(world?{world_scene:ws,world_accept:true,...(x.worldRetryJob?{world_retry_job:x.worldRetryJob,world_retry_accept:true}:{}),confirm:true,onjob:id=>{x.worldFilmJob=id;if(!ls.set(slot,keep(x))){x.worldFilmJob=null;throw Error("Couldn't record the film request. No video was started.");}save();}}:{}), ...(m.product&&own?{ product_id:own.id }:(m.tr||m.opt)&&x.pid?{ product_id:x.pid }:{}) }, t=>{ if(t) work("🎬 Filming… "+(/(\d+)s/.exec(t)||["",""])[1].replace(/(\d+)/,(q,n)=>Math.floor(n/60)+":"+String(n%60).padStart(2,"0"))); });
       if(r&&r.url){if(world){x.worldFilmJob=null;x.worldRetryJob=null;}x.filmed=1;save();finished(r);}
     }catch(e){mkErr(e?.message||"Couldn't confirm your film. Check the previous request.");}
     finally{work("");drawLooks();bal();}
@@ -785,7 +865,7 @@ async function drawProd(P,after){
   const selected=selectedProduct(),available=prods.filter(q=>!selected||q.id===selected.id);
   if(prod && !available.some(q=>q.id===prod.id)) prod=null; if(!prod && available.length===1) prod=available[0];
   if(!available.length){ const a=el("a","btn","📦 Add my product first"); a.href="#myproducts"; a.onclick=()=>backTo.set(location.hash,backName()); P.append(el("p",null,"This video shows off something you sell. Add a clear photo of it, and we'll bring you right back."), a); prods=null; return; }
-  const g=el("div","rd-prods"); available.forEach(q=>{ const b=el("button","rd-prod"); b.type="button"; b.setAttribute("aria-pressed",String(!!prod&&prod.id===q.id)); const im=el("img"); im.alt=""; shootUrl(q.image_path).then(u=>{ if(u) im.src=u; }); b.append(im, el("span",null,(q.title||"My product").slice(0,40))); b.onclick=()=>{ prod=q; drawProd(P,after); after(); }; g.append(b); }); P.append(g); }
+  const g=el("div","rd-prods"); available.forEach(q=>{ const b=el("button","rd-prod"); b.type="button"; b.dataset.lock="1"; b.setAttribute("aria-pressed",String(!!prod&&prod.id===q.id)); const im=el("img"); im.alt=""; shootUrl(q.image_path).then(u=>{ if(u) im.src=u; }); b.append(im, el("span",null,(q.title||"My product").slice(0,40))); b.onclick=()=>{ prod=q; drawProd(P,after); after(); }; g.append(b); }); P.append(g); }
 // ---- her credits, so nobody taps Film it without enough
 async function balNow(){ if(!kieKeyGet()) return null; try{ const r=await mkCall({ action:"credit" }); if(r&&r.ok) credits=r.credits; else if(r&&r.error&&!r.lost) mkErr(r.error); return r&&r.ok?credits:null; }catch(e){ return null; } }
 let balAt=0; async function bal(){ if(Date.now()-balAt<4000) return; balAt=Date.now(); await balNow(); }

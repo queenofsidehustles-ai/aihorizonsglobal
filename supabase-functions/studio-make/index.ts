@@ -41,6 +41,7 @@ import { isKid, kidChange, kidMove, kidProblem, KIDS_WHY, kidScene, kidSheet, ki
 const URL_ = Deno.env.get("SUPABASE_URL")!;
 const db = createClient(URL_, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 const KIE = "https://api.kie.ai/api/v1";
+const READY_PRODUCT_TEST = new URL(URL_).hostname === "bmxlqgnutzwjaphqxrak.supabase.co";
 // Models on kie.ai (change here if kie.ai renames them).
 const TEXT_MODEL = "google/nano-banana";      // a picture from words only (first try-on)
 const EDIT_MODEL = "google/nano-banana-edit"; // a picture from a reference picture (sheet, changes, scenes)
@@ -444,6 +445,13 @@ Deno.serve(async (req) => {
   const ownKeyOk = !credOn || cronKey ? true : (await db.rpc("credits_own_key_ok", { p_user: uid })).data !== false;
   const payCredits = credOn && !cronKey && (a.pay === "credits" || !ownKeyOk);
   if (payCredits) a.key = HOST_KIE;
+
+  // Read-only capability and quote: no provider calls, holds, or generation.
+  if (a.action === "ready_product_picture_status") {
+    if (cronKey) return out({error:"Sign in first."},403);
+    const est=picKie("gpt");
+    return out({ok:true,open:READY_PRODUCT_TEST,version:1,credits:CS&&credOn?creditPrice(CS,"picture",est):null,reserve:CS&&credOn?holdFor(CS,"picture",est):null});
+  }
 
   // The Director is test only, except its lip combo recipe: that is the Lip Combo template in Tap & Go. On the live site it has its
   // own switch, credit_settings.lip_combo_on. Off, or not there yet, means closed: nothing new starts and nothing else changes.
@@ -993,6 +1001,21 @@ ${JSON.stringify(PICKS)}`}`;
     if (!["try_on", "change", "sheet", "scene", "move", "outfit", "ready"].includes(mode)) return out({ error: "Unknown picture type." }, 400);
     // The page picks this job's id before it asks. Asking twice with the same id can never make (or pay for) two.
     const once = UUID.test(String(a.job_id || "")) ? String(a.job_id) : "";
+    let featured: {title:string;url:string;template:string}|null=null;
+    if(a.ready_product!==undefined){
+      const q=a.ready_product as Record<string,unknown>|null;
+      if(!READY_PRODUCT_TEST||cronKey||mode!=="outfit"||!once||!q||q.accept!==true||a.auto===true||a.run_id||a.product_job||a.outfit_product_id||a.product_id||a.product_image||a.product_url||a.by==="dramatina"||
+        !UUID.test(String(q.id||""))||typeof q.path!=="string"||typeof q.template!=="string"||!/^[-a-z0-9]{1,80}$/.test(q.template))
+        return out({error:"Review your chosen product and picture first. Nothing was started."},400);
+      if(payCredits&&(!CS||q.credits!==creditPrice(CS,"picture",picKie("gpt"))||q.reserve!==holdFor(CS,"picture",picKie("gpt"))))
+        return out({error:"The picture price changed. Review it again. Nothing was started."},409);
+      const {data:product,error:pe}=await db.from("my_products").select("title,image_path").eq("id",String(q.id)).eq("user_id",uid).maybeSingle();
+      if(pe||!product?.image_path||product.image_path!==q.path)
+        return out({error:"Your product photo changed or isn't available. Choose it again. Nothing was started."},409);
+      const url=await signed("scene-pictures",product.image_path);
+      if(!url)return out({error:"Couldn't open your product photo. Nothing was started."},400);
+      featured={title:clip(product.title,160)||"Selected product",url,template:q.template};
+    }
     let worldSelection: ReturnType<typeof selectWorldActivity>|null=null;
     let pictureSelection: ReturnType<typeof selectWorldPicture>|null=null;
     if(a.world_picture!==undefined){
@@ -1180,8 +1203,38 @@ ${JSON.stringify(PICKS)}`}`;
         images.push(ou); own = true;
       } else if (!outfit) return out({ error: "Pick an outfit first." }, 400);
       const touches = finishWords(look.fin, c.name, pron(c).his, isMan(c.lock), true) + orig;
-      const shoot2 = own || a.quality === "gpt"; // a photo outfit, or a brand-new design from the stylist
+      const shoot2 = own || a.quality === "gpt" || !!featured; // a photo outfit, or a brand-new design from the stylist
       prompt = shoot2 ? shootPrompt(c.name, c.lock, pron(c).his, outfit, color, faces.length, !!body, clip(a.place, 160), touches, own) : outfitPrompt(c.name, c.lock, pron(c).his, outfit, color, own, faces.length, !!body, touches);
+      if (featured) {
+        // shootPrompt historically says LAST picture = outfit. Give it a numbered role BEFORE adding the separate product.
+        const outfitNumber=images.length;
+        if(own)prompt=prompt.replaceAll("LAST attached picture","attached picture "+outfitNumber).replaceAll("LAST picture","picture "+outfitNumber);
+        images.push(featured.url);
+        const directions:Record<string,string>={
+          "quiet-unboxing":"Show the exact item clearly emerging from an open, plain package; natural hands and a clean counter.",
+          "package-day":"Show the exact item beside its open delivery package, easy to recognize.",
+          "gift-idea":"Present the exact item with a simple gift box and tissue paper.",
+          "style-it":"Wear or carry the exact item naturally if it is wearable; otherwise present it clearly.",
+          "three-ways":"Style this same exact item with this outfit; never change the item's color or design.",
+          "beauty-find":"Present the exact beauty item near the face or on a clean vanity, label toward camera.",
+          "skin-prep":"Show the exact skincare item on the vanity or in one hand; keep its container recognizable.",
+          "lip-combo":"Show the exact selected lip item near the face; keep its container, shade and design.",
+          "hair-day":"Show the exact hair item near the hair or on the vanity; keep its label and shape.",
+          "wig-reveal":"Show the exact hair item clearly, as appropriate to the item. Preserve the character's identity.",
+          "everything-shower":"Show the exact body-care item on a clean bathroom surface, with modest clothing.",
+          "signature-scent":"Present the exact fragrance container if it is a fragrance; do not invent another bottle.",
+          "kitchen-helper":"Show the exact product in the kitchen, on a counter or in appropriate use.",
+          "party-table":"Show the exact product on or beside the party table; do not substitute decorations.",
+          "car-review":"Show the exact product clearly in the parked car; no driving.",
+          "product-ad":"Present the exact item prominently in the selected setting, ready to demonstrate.",
+          "stop-scrolling":"Present the exact item in a clear, attention-catching pose.",
+          "secret-find":"Show the exact item in a natural discovery moment."
+        };
+        // These override the outfit-only pose, accessory and logo rules, NOT the person's identity.
+        prompt += `
+
+FEATURED PRODUCT (HIGHEST PRIORITY FOR THE ITEM): Picture ${images.length} is the exact product photo, titled "${featured.title}". Use it ONLY as the product reference. Match the actual color, shape, size, material, label, logo, hardware and design. Replace any competing item of the same type from the outfit, styling or scene: if the product is a handbag, remove the original handbag; if shoes, replace the shoes; if a garment, replace only that garment. Do not keep a second conflicting item or invent a substitute. Preserve the character identity and all other clothing. Keep original product markings only, no added text. ${directions[featured.template]||"Show the exact product clearly in a natural way suited to the selected scene."} This product instruction overrides the earlier 'nothing held', pose, framing, logo and accessory instructions as needed. Frame both the recognizable product and the same character's face clearly.`;
+      }
       if (shoot2) model = GPT_MODEL; // the cheaper engine traced the body of whoever wears the clothes in the outfit photo (Efua, Dec 15)
       job.scene = outfit || "Own outfit"; job.changes = color || null; // a Closet look sends its picture and its words
     } else if (mode === "ready") {
