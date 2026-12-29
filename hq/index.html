@@ -5616,10 +5616,12 @@ function ccV2Extras(card,d){
     for(const x of r.worlds)select.append(opt(x.label,x.version));select.value=r.world?.version||"";
     select.onchange=()=>{r.world=r.worlds.find(x=>x.version===select.value)||null;r.wantWorld=true;sbDraw();};wh.append(select);
     if(r.world){
-      const img=el("img");img.alt=scWho.name+" · "+r.world.label;img.style.cssText="display:block;width:140px;max-width:100%;border-radius:8px;margin-top:6px";
-      const link=el("a","btn ghost","Save location reference");link.download=r.world.label+".jpg";link.style.cssText="display:inline-flex;align-items:center;min-height:44px;margin:8px 0";wh.append(img,link);
+      const ref=el("div","cc-world-reference");ref.style.cssText="display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:4px 0 12px;clear:both";
+      const img=el("img");img.alt=scWho.name+" · "+r.world.label;img.style.cssText="display:block;width:140px;max-width:100%;height:auto;border-radius:8px;margin:0";
+      const link=el("a",null,"Save location picture");link.download=r.world.label+".jpg";link.style.cssText="display:block;position:static;line-height:1.5;font-size:14px;font-weight:600;text-decoration:underline;margin:0;padding:4px 0";
+      ref.append(img,link);
       const version=r.world.version;sb.storage.from("character-worlds").createSignedUrl(r.world.path,300).then(({data})=>{if(still()&&r.world?.version===version&&data?.signedUrl){img.src=data.signedUrl;link.href=data.signedUrl;}}).catch(()=>{});
-      wh.append(el("p","tiny",r.worldPictureReady?"Your picture will use this saved location.":"You can use this location in ChatGPT while Studio picture making is unavailable."));
+      const caption=el("p","tiny",r.worldPictureReady?"Your picture will use this saved location.":"You can use this location in ChatGPT while Studio picture making is unavailable.");caption.style.cssText="margin:0;line-height:1.45;position:static";ref.append(caption);wh.append(ref);
     }
   };
   const loadWorld=async()=>{if(r.worldLoaded||r.worldLoading||!cid)return;r.worldLoading=true;renderWorld();

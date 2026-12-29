@@ -94,6 +94,7 @@ const tick=()=>new Promise(r=>setImmediate(r));
  await tap("Explore Creative Ideas");input("Search creative ideas","morning swim");await tap("Use this idea");
  select("Location","world");await tick();assert(all().find(e=>e.text.startsWith("Make my picture")).disabled);
  select("Saved location","v");assert(!all().find(e=>e.text.startsWith("Make my picture")).disabled);
+ const refBlock=all().find(e=>e.cls==="cc-world-reference");assert(refBlock&&refBlock.style.cssText.includes("flex-direction:column")&&refBlock.style.cssText.includes("gap:10px"));assert.deepEqual(refBlock.children.map(e=>e.tag),["img","a","p"]);assert.equal(refBlock.children[1].cls,null);assert.equal(refBlock.children[1].text,"Save location picture");
  assert.equal(paid(),0);select("Outfit","closet");await tick();select("Saved outfit","look");
  await tap("Make my picture · about 4 credits");
  const roomCall=calls.find(x=>x.kind==="generation");
