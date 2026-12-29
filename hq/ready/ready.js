@@ -307,7 +307,15 @@ async function one(m){
           window.DCInfluencer.mount({host,owner,character:star,activity:m,client:sb,initial:preview,still:()=>p.isConnected&&me?.id===owner&&who?.id===star.id,
             openWorld:()=>{backTo.set(location.hash,m.t);castGo(star.id);},chooseVoice:cb=>vcOpen(star,cb),
             getVoiceKey:v=>v.provider==="eleven"?elKeyGet():vcKeyGet(),setVoiceKey:(v,k)=>v.provider==="eleven"?elKeySet(k):vcKeySet(k),getPayment:()=>walPays()?{payment:"credits"}:{payment:"key",key:kieKeyGet()},
-            writeScript:scriptFor(star),...(sent?{prefill:{slot:sent.slot,topic:sent.topic}}:{})});
+            writeScript:scriptFor(star),
+            picturePrice:q=>walPays()?(wal.prices?.picture_markup?"about "+walFmt(Math.max(1,Math.ceil((q?16:4)*0.5*wal.prices.picture_markup-1e-9)))+" credits":""):"about "+(q?8:2)+"¢", // the same sum as the quote in the database
+            chatPicture:async({prompt,room})=>{let roomUrl="";if(room){const {data}=await sb.storage.from("character-worlds").createSignedUrl(room.path,3600);roomUrl=data?.signedUrl;if(!roomUrl)throw Error("Couldn't reach the saved location. Try again.");}
+              return gptPic({title:"Make it in ChatGPT",who:star.name,sheet:star.sheet_path,prompt,send:{character_id:star.id},creative:true,extraRefs:roomUrl?[{url:roomUrl,label:room.label}]:[]});},
+            savePicture:async(got,title)=>{let id=got.shoot_id;if(!id){const r=await gptImport({target:"look",character_id:star.id,image:got.image,import_id:got.import_id,outfit:title});if(!r?.ok||!r.creation_id)throw Error((r?.error||"Couldn't save your picture.")+" Your picture is kept here; try saving it again.");id=r.creation_id;}
+              const {data:row,error}=await sb.from("shoot_list").select("id,title,category,character_id,picture_path,video_path,created_at").eq("id",id).eq("user_id",owner).eq("character_id",star.id).maybeSingle();if(error||!row?.picture_path)throw Error("Couldn't open your picture. Try again.");
+              const url=await shootUrl(row.picture_path);if(!url)throw Error("Couldn't open your picture. Try again.");return {row,url};},
+            talkBox:(row,words)=>{const d=mkMoveBox(row,{character:star,words});d.open=true;return d;},
+            ...(sent?{prefill:{slot:sent.slot,topic:sent.topic}}:{})});
           return;
         }
         if(m.talking||sayHow==="talk"){p.append(el("p","tiny","This talking video is not available for this character right now. No picture or voice has been requested."));return;}

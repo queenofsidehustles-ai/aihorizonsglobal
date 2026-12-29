@@ -10,7 +10,7 @@ function mount(o){
  const id=o.owner+":"+o.character.id+":"+o.picture.id;
  let s=states.get(id);
  if(s){s.o=o;s.draw();if(!s.busy&&!s.loaded)void s.refresh();return;}
- s={o,words:"",motion:String(o.motion||"").slice(0,400),voice:null,loaded:false,enabled:false,busy:false,run:null,blocked:null,note:"",bytes:null,listened:null,autoplay:false,poll:null,pollUntil:0,pollId:null,doneNotified:null};
+ s={o,words:String(o.words||"").slice(0,1200),motion:String(o.motion||"").slice(0,400),voice:null,loaded:false,enabled:false,busy:false,run:null,blocked:null,note:"",bytes:null,listened:null,autoplay:false,poll:null,pollUntil:0,pollId:null,doneNotified:null};
  states.set(id,s);
  const active=()=>s.o.host.isConnected&&s.o.still();
  const valid=()=>{if(!s.o.still())throw Error("Picture or account changed. Open the picture again.");};

@@ -2303,7 +2303,7 @@ const finLoad=()=>finP||(finP=addJs("ready/finish.js").catch(()=>{ finP=null; th
 // Its box on Make pictures. If it can't load, the page works as before.
 function finBox(host,o){ finLoad().then(()=>{ if(host.isConnected) FIN.panel(host,o); },()=>{}); }
 const finSend=async(c,key)=>window.FIN?FIN.send(c,key,"photo"):{};
-const readyAdd=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.async=false; t.src=f+(["agent.js","ready/ready.js","ready/data.js","ready/lipcombo.js","ready/voiceover.js"].includes(f)||f.startsWith("world/")?"?v=20261229talk2":"?v=20261224takes1"); t.onload=ok; t.onerror=no; document.head.append(t); });
+const readyAdd=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.async=false; t.src=f+(["agent.js","ready/ready.js","ready/data.js","ready/lipcombo.js","ready/voiceover.js"].includes(f)||f.startsWith("world/")?"?v=20261229pic1":"?v=20261224takes1"); t.onload=ok; t.onerror=no; document.head.append(t); });
 function readyLoad(){
   // Download together, execute in dependency order.
   if(!readyP) readyP=Promise.all([finLoad(),...["data","trailers","trailer","closet","looks","sketch","stylist","ready","lipcombo"].map(name=>readyAdd("ready/"+name+".js")),readyAdd("world/tapgo-catalog.js").catch(()=>{}),readyAdd("world/tapgo.js").catch(()=>{})]);
@@ -3559,6 +3559,8 @@ async function gptImport(body){
     return j;
   } catch(e) { return {error:"The picture transfer timed out or lost connection. Retry this same picture."}; }
 }
+// A "save" link to a picture kept in storage opened the bare picture in place of the Studio, with no way back (Dec 29 2026). This makes it download and stay on the page.
+function saveHref(u,name){ return /^https:.*\/storage\/v1\/object\/sign\//.test(u||"") && !/[?&]download=/.test(u) ? u+(u.includes("?")?"&":"?")+"download="+encodeURIComponent(String(name||"picture").replace(/[^\p{L}\p{N} _.-]/gu,"").trim()+".jpg") : u; }
 async function gptShrink(f){ const u=URL.createObjectURL(f); try {
   const im=await new Promise((ok,no)=>{ const i=new Image(); const t=setTimeout(()=>no(Error("Picture read timed out")),15000); i.onload=()=>{clearTimeout(t);ok(i);}; i.onerror=()=>{clearTimeout(t);no(Error("Invalid picture"));}; i.src=u; });
   const k=Math.min(1,1600/Math.max(im.naturalWidth,im.naturalHeight)), c=document.createElement("canvas"); c.width=Math.round(im.naturalWidth*k); c.height=Math.round(im.naturalHeight*k);
@@ -3588,7 +3590,7 @@ function gptPic(o){ return new Promise(done=>{
     };
     saves.append(both);
   }
-  if(Array.isArray(o.extraRefs))for(const ref of o.extraRefs){const a=el("a","btn ghost","Save "+ref.label);a.href=ref.url;a.download=ref.label+".jpg";saves.append(a);}
+  if(Array.isArray(o.extraRefs))for(const ref of o.extraRefs){const a=el("a","btn ghost","Save "+ref.label);a.href=saveHref(ref.url,ref.label);a.download=ref.label+".jpg";saves.append(a);}
   if(saves.children.length) ol.append((()=>{ const li=el("li",null,"Save "+(o.sheet&&o.download?"both pictures":"the picture")+" to your phone or computer:"); li.append(saves); return li; })());
   manual.append(ol,el("p","tiny cb-l","Step 2 · Copy your prompt and open ChatGPT")); const how=el("ol","tiny"); how.append(el("li",null,"Start a new chat. Type @Dreamcast and select "+(IS_LIVE?"Dream Cast":"Dream Cast TEST")+". Use the same Studio account."),
     el("li",null,(o.sheet||o.download)?"Tap +, then Add photos & files, and pick "+(o.sheet&&o.download?"the character sheet first, then the outfit picture":"the picture you saved")+".":(o.who?"Tap + and attach "+o.who+"'s character sheet.":"Tap + and attach your character's sheet.")),
@@ -4011,7 +4013,7 @@ function inlineMoveBox(x,opt,star,legacy){
         window.DCInlineVoice?null:readyAdd("world/inline-voice.js")
       ]).catch(e=>{inlineVoiceLoad=null;throw e;})));
       if(!d.isConnected||me?.id!==owner){mounted=false;return;}
-      window.DCInlineVoice.mount({host:h,owner,character:star,picture:x,motion:opt?.motion||"",client:sb,hearLabel:isMan(star.lock)?"Hear him":"Hear her",
+      window.DCInlineVoice.mount({host:h,owner,character:star,picture:x,motion:opt?.motion||"",words:opt?.words||"",client:sb,hearLabel:isMan(star.lock)?"Hear him":"Hear her",
         still:()=>me?.id===owner,getVoiceKey:v=>v.provider==="eleven"?elKeyGet():vcKeyGet(),setVoiceKey:(v,k)=>v.provider==="eleven"?elKeySet(k):vcKeySet(k),
         getPayment:()=>walPays()?{payment:"credits"}:{payment:"key",key:kieOwnKey()},needVideoKey:mkNoKey,chooseVoice:cb=>vcOpen(star,cb),
         openPicture:id=>goCreation(id,true),openPodcast:()=>podOpen(star.id),motionRisk:mkMotionRisk,onBusy:v=>{more.inert=v;if(v)more.open=false;opt?.onBusy?.(v);},openOther:()=>{more.inert=false;more.open=true;more.scrollIntoView({block:"nearest"});},
@@ -5669,9 +5671,10 @@ function ccV2Extras(card,d){
     if(r.world){
       const ref=el("div","cc-world-reference");ref.style.cssText="display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:4px 0 12px;clear:both";
       const img=el("img");img.alt=scWho.name+" · "+r.world.label;img.style.cssText="display:block;width:140px;max-width:100%;height:auto;border-radius:8px;margin:0";
-      const link=el("a",null,"Save location picture");link.download=r.world.label+".jpg";link.style.cssText="display:block;position:static;line-height:1.5;font-size:14px;font-weight:600;text-decoration:underline;margin:0;padding:4px 0";
+      img.className="zm-tap";img.style.cursor="zoom-in";img.onclick=()=>img.src&&zoomOpen(img.src,{alt:img.alt});
+      const link=el("a",null,"⬇️ Save location picture");link.style.cssText="display:block;position:static;line-height:1.5;font-size:14px;font-weight:600;text-decoration:underline;margin:0;padding:4px 0";
       ref.append(img,link);
-      const version=r.world.version;sb.storage.from("character-worlds").createSignedUrl(r.world.path,300).then(({data})=>{if(still()&&r.world?.version===version&&data?.signedUrl){img.src=data.signedUrl;link.href=data.signedUrl;}}).catch(()=>{});
+      const version=r.world.version;sb.storage.from("character-worlds").createSignedUrl(r.world.path,3600).then(({data})=>{if(still()&&r.world?.version===version&&data?.signedUrl){img.src=data.signedUrl;link.href=saveHref(data.signedUrl,scWho.name+" "+r.world.label);}}).catch(()=>{});
       const caption=el("p","tiny",r.worldPictureReady?"Your picture will use this saved location.":"You can use this location in ChatGPT while Studio picture making is unavailable.");caption.style.cssText="margin:0;line-height:1.45;position:static";ref.append(caption);wh.append(ref);
     }
   };
@@ -5721,7 +5724,7 @@ async function ccV2Import(d,uploadOnly){
   d.busy=true;
   try{
     let roomUrl=null,outfitUrl=null;
-    if(!uploadOnly&&r.world){const {data}=await sb.storage.from("character-worlds").createSignedUrl(r.world.path,300);roomUrl=data?.signedUrl;if(!roomUrl)throw Error("Couldn't reach your saved location. Try again.");}
+    if(!uploadOnly&&r.world){const {data}=await sb.storage.from("character-worlds").createSignedUrl(r.world.path,3600);roomUrl=data?.signedUrl;if(!roomUrl)throw Error("Couldn't reach your saved location. Try again.");}
     if(!uploadOnly&&r.outfit){outfitUrl=await shootUrl(r.outfit.path);if(!outfitUrl)throw Error("Couldn't reach your saved outfit. Try again.");}
     if(!alive())return;
     const choice=d.pendingImport?.cid===c.id?d.pendingImport.choice:await gptPic({title:uploadOnly?"Bring my picture":"Create in ChatGPT",who:c.name,sheet:c.sheet_path,prompt:ccV2Prompt(d),send:{character_id:c.id},startSaved:uploadOnly,uploadOnly,creative:true,extraRefs:[...(roomUrl?[{url:roomUrl,label:"Location reference"}]:[]),...(outfitUrl?[{url:outfitUrl,label:"Outfit reference"}]:[])]});

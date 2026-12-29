@@ -102,6 +102,7 @@ function mount(o){
  const spec=speaking[o.activity.id];if(!spec)return;
  if(Object.prototype.hasOwnProperty.call(o.initial||{},"character_voice"))o.character.voice=o.initial.character_voice;
  const given=o.prefill||{}; // Dramatina already heard the room and the topic
+ let how="",mine=null,held=null; // the picture: standard, hd, or free in ChatGPT; mine: the one she brought back
  let project=o.initial?.project||null,offerChoice=!!o.initial?.project,slots=[],location="",move="",script="",topic=String(given.topic||"").slice(0,180),outfit="",scriptMessage="",writing=false,busy=false,note="",ready=false,thumbSeq=0,voiceHost=null,audition=null,recordConsentRunId=null,poll=null,pollId=null,pollUntil=0,cropMode=null;
  const active=()=>o.host.isConnected&&o.still();
  const button=(t,fn)=>{const b=n("button","btn ghost",t);b.type="button";b.disabled=busy;b.onclick=()=>act(fn);return b;};
@@ -159,9 +160,25 @@ function mount(o){
    }else throw Error("A picture may still be running. Resume this video and check progress before starting another.");
    if(!terminal(project?.state))throw Error("The activity is still open. Resume it and check progress.");
   }
-  project=null;voiceHost=null;cropMode=null;recordConsentRunId=null;location="";move="";script="";topic=String(given.topic||"").slice(0,180);outfit="";scriptMessage="";writing=false;ready=false;audition=null;
+  project=null;voiceHost=null;cropMode=null;recordConsentRunId=null;mine=null;held=null;location="";move="";script="";topic=String(given.topic||"").slice(0,180);outfit="";scriptMessage="";writing=false;ready=false;audition=null;
   update(await call("status",{only_active:true}));offerChoice=!!project;
   if(!project)await rooms();
+ }
+ // Not happy with the picture, or wants another engine: keep her words, room and outfit, and choose again. Free; a finished picture stays in the album.
+ async function redo(){
+  const p=project;if(!p||!["quoted","portrait_ready"].includes(p.state)||p.can_cancel!==true)throw Error("Check progress first.");
+  if(p.state==="portrait_ready"&&!root.confirm("Make a different picture? This one stays in your album. Your words are kept, and choosing again is free."))return;
+  update(await call("cancel",{accept:true}));if(!["cancelled","complete","failed"].includes(project?.state))throw Error("Check progress first.");
+  project=null;offerChoice=false;cropMode=null;recordConsentRunId=null;script=p.script||"";outfit=p.outfit||"";move=p.chosen_action==="template"?"":p.chosen_action||"";how=p.quality||"";
+  await rooms();if(slots.some(s=>s.slot===p.scope_slot))location=p.scope_slot;
+ }
+ // Her own ChatGPT makes it. The finished picture then talks right here with the saved voice.
+ async function viaChat(){
+  const row=slots.find(s=>s.slot===location);if(!row)throw Error("Choose a saved location first.");
+  if(script.trim().length<3)throw Error("Review and write the script first.");
+  if(!held){const q=await call("chatgpt_prompt",{activity:o.activity.id,slot:row.slot,outfit:outfit.trim(),move});
+   held=await o.chatPicture({prompt:q.prompt,room:location==="away"?null:{path:row.approved.path,label:o.character.name+" "+labels[location]}});}
+  if(!held||!active())return;const got=await o.savePicture(held,o.activity.t);held=null;if(active())mine=got;
  }
  function draw(){
   if(!active())return;const h=o.host;pollWorking();
@@ -181,6 +198,13 @@ function mount(o){
    if(project.picture_url){const im=n("img");im.alt="The picture from the unfinished video";im.src=project.picture_url;im.style.cssText="display:block;max-width:120px;border-radius:10px;margin:8px 0";h.append(im);}
    const fresh=button("Start my new video",startNew);fresh.className="btn";
    h.append(fresh,button("Finish that one",async()=>{offerChoice=false;}),n("p","tiny","Starting new is free. A finished picture stays in your album."));return;
+  }
+  if(!project&&mine){
+   if(busy)return;
+   const im=n("img","mk-img");im.src=mine.url;im.alt="Your picture from ChatGPT";im.style.cssText="max-width:230px;display:block;border-radius:10px";
+   h.append(im,n("p","tiny","✓ Saved in My creations. Check the face, then hear "+o.character.name+" say your words."));
+   if(script.trim().split(/\s+/).length>60)h.append(n("p","tiny","Your script is over 60 words. Shorten it below so it fits one video."));
+   const b=button("Use a different picture",async()=>{mine=null;});h.append(o.talkBox(mine.row,script.trim()),b);return;
   }
   if(!project){
    h.append(n("h3",null,"Location"));
@@ -259,11 +283,18 @@ function mount(o){
      }));
      return;
    }
+   if(o.chatPicture){
+    h.append(n("h3",null,"The picture"));const g=n("div");g.style.cssText="display:flex;gap:8px;flex-wrap:wrap";
+    const ways=[["","Standard",o.picturePrice?.("")||"","The lowest price. The face can change a little."],["hd","✨ HD",o.picturePrice?.("hd")||"","The same picture engine as ChatGPT. Closest match to the face, and sharper."],["chat","💬 ChatGPT","free here","Copy the prompt, make it in your own ChatGPT, and bring it back. No picture credits. ChatGPT limits apply."]];
+    for(const [k,t,c] of ways){const b=n("button",how===k?"btn":"btn ghost",t+(c?" · "+c:""));b.type="button";b.disabled=busy;b.dataset.pic=k||"standard";b.setAttribute("aria-pressed",String(how===k));b.onclick=()=>{how=k;draw();};g.append(b);}
+    h.append(g,n("p","tiny",ways.find(w=>w[0]===how)[3]));
+    if(how==="chat"){h.append(button(held?"Try saving my picture again":"Make it in ChatGPT",viaChat));return;}
+   }
    h.append(button("Review picture price",async()=>{
      const row=slots.find(s=>s.slot===location);if(!row)throw Error("Choose a saved location first.");
      if(script.trim().length<3)throw Error("Review and write the script first.");
      // No quote before showing exact member-authored words and selected room/voice.
-     update(await call("quote",{activity:o.activity.id,slot:row.slot,version:row.approved.id,script:script.trim(),outfit:outfit.trim(),move,voice:o.character.voice,...pay()}));
+     update(await call("quote",{activity:o.activity.id,slot:row.slot,version:row.approved.id,script:script.trim(),outfit:outfit.trim(),move,voice:o.character.voice,...(how==="hd"?{quality:"hd"}:{}),...pay()}));
    }));return;
   }
   const p=project;
@@ -274,17 +305,19 @@ function mount(o){
    if(p.state==="portrait_ready"){const full=n("details");full.append(n("summary",null,"Review full-size picture"));const detail=n("img");detail.alt="Full-size talking picture for checking face quality";detail.src=p.picture_url;detail.loading="lazy";detail.style.cssText="display:block;max-width:100%;height:auto;border-radius:10px";full.append(detail);h.append(full);}
   }
   if(p.state==="quoted"){
-   const cash=p.payment==="credits";if(p.reframe_direction)h.append(n("p","tiny",(p.reframe_direction==="closer"?"Closer view":"Wider view")+" · Retake of the existing picture; the original is saved."));h.append(n("p",null,cash?"Talking picture · estimated "+p.estimate+" credits, maximum "+p.cap+" credits.":"Talking picture · estimated "+p.estimate+" kie.ai credits. Actual cost may vary."));
+   const cash=p.payment==="credits";if(p.reframe_direction)h.append(n("p","tiny",(p.reframe_direction==="closer"?"Closer view":"Wider view")+" · Retake of the existing picture; the original is saved."));h.append(n("p",null,cash?(p.quality==="hd"?"HD talking picture":"Talking picture")+" · estimated "+p.estimate+" credits, maximum "+p.cap+" credits.":"Talking picture · estimated "+p.estimate+" kie.ai credits. Actual cost may vary."));
    h.append(n("p","tiny","Voice recording and filming are separate paid steps. You will review and approve each one."),button(cash?"Make picture · reserve up to "+p.cap+" credits":"Make picture · about "+p.estimate+" kie.ai credits",async()=>{
      const mode=pay();if(mode.payment!==p.payment)throw Error("Payment changed. Cancel this quote and review a new price.");
      update(await call("start",{accept:true,quote_id:p.id,...mode}));
    }));
+   if(o.chatPicture&&p.activity===o.activity.id&&!p.reframe_direction)h.append(button("Change: Standard, HD or ChatGPT",redo));
   }
   if(["starting","uncertain","working"].includes(p.state)){
    h.append(n("p","tiny",p.state==="working"?"Making or saving your talking picture. We check progress while this page is open.":"The picture request may already have started. Do not start it again."),button("Check picture progress",async()=>update(await call("check",pay()))));
   }
   if(p.state==="portrait_ready"){
    const canRecord=!!o.getVoiceKey(p.voice);
+   if(o.chatPicture&&p.activity===o.activity.id&&!cropMode)h.append(button("Not right? Make another: Standard, HD or ChatGPT",redo));
    h.append(n("p",null,"Check the character, room and facial sharpness before recording. Do not approve a distant or blurry face."));
    if(canRecord)h.append(n("p","tiny","The next button approves this exact picture, saved voice and script and requests the recording. Your Google or ElevenLabs account may charge; no Dream Cast filming credits are used yet."));
    if(!cropMode)h.append(button(canRecord?"Use picture · make voice recording":"Use this picture and voice",async()=>{

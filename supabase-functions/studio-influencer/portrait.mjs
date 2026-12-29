@@ -36,6 +36,12 @@ export function portraitTask(activity,slot,outfit,refs,actionId){
  return {model:"google/nano-banana-edit",input:{prompt,image_urls:images,output_format:"png",aspect_ratio:"9:16",nsfw_checker:true}};
 }
 
+// HD: the same request on the engine behind ChatGPT pictures (same settings as the Studio's other HD pictures).
+export const HD_MODEL="gpt-image-2-6/sunburst-image-to-image";
+export const hdTask=t=>({model:HD_MODEL,input:{prompt:t.input.prompt,input_urls:t.input.image_urls,aspect_ratio:"9:16",resolution:"1K",quality:"high",output_format:"png"}});
+// The free way: the same words for her own ChatGPT, with the two pictures she attaches by hand.
+export const chatPrompt=(activity,slot,outfit,actionId)=>"Make one new picture, vertical 9:16. I attached "+(slot==="away"?"one picture: my character's sheet.":"two pictures, in this order: 1) my character's sheet, 2) the empty location.")+"\n\n"+portraitTask(activity,slot,outfit,{sheet:"1",room:"2"},actionId).input.prompt;
+
 // Reframe an already-paid image, rather than asking the model to recreate the set.
 export function reframeTask(activity,slot,direction,refs){
  if(!Object.hasOwn(SPEAKING,activity)||!Object.hasOwn(LOCATIONS,slot)||slot==="away"||!["closer","wider"].includes(direction)||!refs.prior||!refs.sheet||!refs.room)throw Error("Choose an approved character and location");

@@ -184,6 +184,29 @@ ok((await step(fresh,"view")).state==="failed"&&await bal()===oldBalance,"known 
 // Launch recovery regression: actual SQL; no provider or production requests.
 await db.query(read("character_world_recovery.sql"));await db.query(read("character_world_recovery.sql"));
 await db.query("set role authenticated");await denied(()=>rpc("dc_world_reap_stalled"),"members cannot invoke global credit recovery");await db.query("reset role");
+// HD: a dearer engine, so its own price, chosen before the yes and never after it.
+await db.query(read("character_influencer_hd.sql"));await db.query(read("character_influencer_hd.sql"));
+ok((await db.query("select count(*)::int n from public.dc_influencer_projects where quality<>''")).rows[0].n===0,"HD upgrade leaves every existing project as it was");
+{
+ const hd=(r,x="hd",who=U)=>rpc("dc_influencer_quality",who,r,x), row=async r=>(await db.query("select * from public.dc_influencer_projects where id=$1",[r])).rows[0];
+ const make=async()=>{const r=await quote(I(1),{slot:"kitchen",activity:"world-content-before-coffee"});for(const k of ["room","sheet","face"])await store("character-influencer-refs",U+"/"+C+"/"+r+"/"+k);return r;};
+ const r=await make(),b0=await bal(),std=await row(r);
+ await db.query("set role authenticated");await denied(()=>hd(r),"member cannot set the price herself");await db.query("reset role");
+ await denied(()=>hd(r,"hd",V),"another member cannot change it");await denied(()=>hd(r,"4k"),"unknown quality refused");await denied(()=>hd(r,null),"empty quality refused");
+ await hd(r);const h=await row(r);
+ ok(h.quality==="hd"&&h.estimate===Math.ceil(16*0.5*Number(h.markup))&&h.cap===h.estimate*2&&h.estimate>std.estimate&&await bal()===b0,"HD price and cap set on the quote, nothing held");
+ await hd(r,"");const back=await row(r);ok(back.estimate===std.estimate&&back.cap===std.cap,"back to Standard is the Standard price");
+ await hd(r);
+ ok((await step(r,"claim",{accept:true,quote_id:r,hash:""})).claimed&&await bal()===b0-h.cap,"HD holds its own cap once");
+ await denied(()=>hd(r,""),"price cannot change after the yes");
+ ok(!(await step(r,"claim",{accept:true,quote_id:r,hash:""})).claimed&&await bal()===b0-h.cap,"HD replay cannot charge twice");
+ await step(r,"task",{task:"mock-hd"});await step(r,"result",{cost:11});const at=U+"/"+C+"/"+r;await store("character-influencer-refs",at+"/result");await store("scene-pictures",U+"/shoot/"+r);
+ const done=await step(r,"publish");ok(done.charged===Math.ceil(11*0.5*Number(h.markup))&&await bal()===b0-done.charged,"HD charges what it used, and gives the rest back");
+ await step(r,"cancel",{accept:true});ok(await bal()===b0-done.charged&&(await db.query("select 1 from public.shoot_list where id=$1",[r])).rows.length===1,"choosing another picture is free and keeps this one in the album");
+ const f=await make();await hd(f);const b1=await bal();await step(f,"claim",{accept:true,quote_id:f,hash:""});await step(f,"fail");await step(f,"fail");ok(await bal()===b1,"a failed HD picture is fully refunded, once");
+ const g=await make();await hd(g);const b2=await bal();await step(g,"claim",{accept:true,quote_id:g,hash:""});await step(g,"task",{task:"mock-hd-dear"});await step(g,"result",{cost:900});await store("character-influencer-refs",U+"/"+C+"/"+g+"/result");await store("scene-pictures",U+"/shoot/"+g);
+ const dear=await step(g,"publish");ok(dear.charged===h.cap&&await bal()===b2-h.cap,"HD never charges past the cap she agreed to");await step(g,"cancel",{accept:true});
+}
 let kitchen=await quote(I(1),{slot:"kitchen",activity:"world-content-before-coffee"});const kb=U+"/"+C+"/"+kitchen;
 for(const k of ["room","sheet","face"])await store("character-influencer-refs",kb+"/"+k);
 const kp=await step(kitchen,"view");ok(kp.estimate===4&&kp.cap===8,"kitchen estimate and cap are exact");

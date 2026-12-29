@@ -1,6 +1,6 @@
 // Phase 5 test-only. The existing studio-voice edge owns audio and video after handoff.
 import {createClient} from "npm:@supabase/supabase-js@2.45.4";
-import {portraitTask,reframeTask,SPEAKING,LOCATIONS} from "./portrait.mjs";
+import {portraitTask,reframeTask,hdTask,chatPrompt,SPEAKING,LOCATIONS} from "./portrait.mjs";
 import {talkOf} from "./templates.mjs";
 import {actionOf,pickAction} from "./actions.mjs";
 import {cropPng,kitchenDetailPng} from "./crop.mjs";
@@ -83,7 +83,7 @@ Deno.serve(async(req:Request)=>{
      }else if(j.voice_id)j.voice_snapshot_ready=true;
      const doing=actionOf(row.slot,row.action,row.activity);if(doing){j.action=doing.id;j.action_label=doing.label;}
      if(row.reframe_direction)j.reframe_direction=row.reframe_direction;
-     j.made_at=row.created_at;j.location_label=LOCATIONS[row.slot as keyof typeof LOCATIONS];j.activity_label=SPEAKING[row.activity as keyof typeof SPEAKING]?.[0];
+     j.made_at=row.created_at;j.quality=row.quality||"";j.chosen_action=row.action||"";j.location_label=LOCATIONS[row.slot as keyof typeof LOCATIONS];j.activity_label=SPEAKING[row.activity as keyof typeof SPEAKING]?.[0];
      return {enabled:true,project:j};
    };
    if(a.action==="status"){
@@ -99,7 +99,14 @@ Deno.serve(async(req:Request)=>{
      const v=await rpc("dc_influencer_update_voice",{u,c,old_voice:a.old_voice,accept:true});
      voiceProfile(v);return out({enabled:true,voice:v});
    }
+   if(a.action==="chatgpt_prompt"){ // free: words only, nothing is saved, quoted or started
+     const activity=String(a.activity||""),slot=String(a.slot||""),outfit=String(a.outfit||"").trim();
+     if(!Object.hasOwn(SPEAKING,activity)||!Object.hasOwn(LOCATIONS,slot)||(slot==="away")!==!!talkOf(activity)?.place||outfit.length>160)throw Error("Choose an approved character and location");
+     const doing=actionOf(slot,String(a.move||""),activity)||(talkOf(activity)&&a.move!=="surprise"?null:pickAction(slot,""))||actionOf(slot,"template",activity);
+     return out({enabled:true,prompt:chatPrompt(activity,slot,outfit,doing?.id)});
+   }
    if(a.action==="quote"){
+     if(a.quality&&a.quality!=="hd")throw Error("Confirm the current quote");
      const activity=String(a.activity||""),slot=String(a.slot||""),version=String(a.version||""),script=String(a.script||"").trim(),outfit=String(a.outfit||"").trim();
      if(!Object.hasOwn(SPEAKING,activity)||!Object.hasOwn(LOCATIONS,slot)||(slot==="away")!==!!talkOf(activity)?.place||!uuid.test(version)||script.length<3||script.length>1200||outfit.length>160)throw Error("Choose an approved character and location");
      const q=await db.from("characters").select("voice").eq("id",c).eq("user_id",u).single();if(q.error)throw Error("Influencer unavailable");voiceProfile(q.data.voice);
@@ -112,6 +119,7 @@ Deno.serve(async(req:Request)=>{
      const doing=actionOf(slot,String(a.move||""),activity)||(talkOf(activity)&&a.move!=="surprise"?null:pickAction(slot,last.data?.action||""))||actionOf(slot,"template",activity);
      const kept=await db.from("dc_influencer_projects").update({action:doing?.id||""}).eq("id",id).eq("user_id",u).eq("state","quoted");
      if(kept.error)throw Error("Influencer unavailable");
+     if(a.quality==="hd")await rpc("dc_influencer_quality",{u,r:id,q:"hd"}); // the HD price, before she sees any price
      return out(await view(id));
    }
    const id=String(a.project_id||"");if(!uuid.test(id))throw Error("Influencer unavailable");let j=await get(id);
@@ -145,6 +153,7 @@ Deno.serve(async(req:Request)=>{
      if(a.accept!==true||!["closer","wider"].includes(a.direction))throw Error("Explicit confirmation required");
      const next=await rpc("dc_influencer_reframe_quote",{u,r:id,d:a.direction,accept:true});
      if(j.action)await db.from("dc_influencer_projects").update({action:j.action}).eq("id",next).eq("user_id",u);
+     if(j.quality==="hd")await rpc("dc_influencer_quality",{u,r:next,q:"hd"});
      return out(await view(next));
    }
    if(a.action==="start"){
@@ -189,6 +198,7 @@ Deno.serve(async(req:Request)=>{
        }
        task=portraitTask(j.activity,j.slot,j.outfit,{...refs,roomDetail},j.action);
      }
+     if(j.quality==="hd")task=hdTask(task);
      const claim=await step(id,"claim",{accept:true,quote_id:id,hash:pay.hash});
      if(!claim.claimed)return out(await view(id));
      const result=await start(pay.key,task); // one paid POST only

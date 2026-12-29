@@ -66,3 +66,10 @@ const legacyAudio=await A.legacyPlayback("Aoede","A longer story paragraph.","Na
 ok(legacyCalls===1&&atob(legacyAudio).length===44+40*48000,"legacy reader uses one successor request and permits longer playback without weakening 30s talking limit");
 await assert.rejects(()=>A.synthesize(v,script,"mock-google",async()=>new Response(JSON.stringify({status:"completed",steps:[{type:"model_output",content:[{type:"audio",mime_type:"audio/l16",data:A.b64(longPcm)}]}]}))));
 ok(true,"talking generation still rejects audio over 30 seconds");
+{ // HD and ChatGPT use the very same words as Standard (Dec 29 2026).
+ const {hdTask,chatPrompt}=await import("../../supabase-functions/studio-influencer/portrait.mjs");
+ const h=hdTask(a);ok(h.model==="gpt-image-2-6/sunburst-image-to-image"&&h.input.prompt===a.input.prompt&&h.input.input_urls===a.input.image_urls&&h.input.aspect_ratio==="9:16"&&!("image_urls" in h.input),"HD sends the same request to the ChatGPT engine");
+ const make=fs.readFileSync(new URL("../../supabase-functions/studio-make/index.ts",import.meta.url),"utf8");ok(make.includes('const GPT_MODEL = "'+h.model+'"'),"HD is the Studio's own HD engine");
+ const w=chatPrompt("world-poolside-office","pool","White linen","");ok(/two pictures, in this order/.test(w)&&/Image 1 is the character sheet/.test(w)&&/Image 2 is the approved empty location/.test(w)&&w.includes("White linen"),"ChatGPT words match the two pictures she attaches");
+ ok(edge.indexOf('task=hdTask(task)')<edge.indexOf('const claim=await step(id,"claim"')&&edge.indexOf('task=hdTask(task)')>0,"HD engine chosen before the one paid request");
+}
