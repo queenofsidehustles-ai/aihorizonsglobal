@@ -1,6 +1,6 @@
-// Test-only saved-voice pilot. No Google/ElevenLabs keys are received by this edge.
+// Saved-voice videos for eligible Studio members. No Google/ElevenLabs keys are received by this edge.
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
-import { voiceProfile,wavDuration,talkingTask,downloadVideo } from "./voice.mjs";
+import { voiceProfile,wavDuration,talkingTask,downloadVideo,inlineMotion,inlineScript } from "./voice.mjs";
 import { start,check } from "../studio-world/provider.mjs";
 const url=Deno.env.get("SUPABASE_URL")||"";
 const db=createClient(url,Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,{auth:{persistSession:false}});
@@ -9,6 +9,8 @@ const hostKey=Deno.env.get("HOST_KIE_KEY")||"";
 const hosts=(Deno.env.get("DC_WORLD_VOICE_OUTPUT_HOSTS")||"").split(",").map(x=>x.trim()).filter(x=>/^[a-z0-9][a-z0-9.-]+$/.test(x));
 const origins=(Deno.env.get("DC_WORLD_VOICE_TEST_ORIGINS")||"").split(",").map(x=>x.trim()).filter(x=>/^https:\/\/[a-z0-9.-]+$/.test(x));
 const enabled=["bmxlqgnutzwjaphqxrak.supabase.co","npomhoaxigydsxgqziwd.supabase.co"].includes(new URL(url).hostname)&&Deno.env.get("DC_WORLD_VOICE_ENABLED")==="true"&&secret.length>=32&&hosts.length>0&&origins.length>0;
+// The test database also accepts this project's own branch previews. Sign-in and every member check still apply; the live database never does.
+const fromHere=(o:string)=>origins.includes(o)||(new URL(url).hostname==="bmxlqgnutzwjaphqxrak.supabase.co"&&/^https:\/\/[a-z0-9-]+\.aihorizonsglobal\.pages\.dev$/.test(o));
 const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 const bucket="character-voice-runs",portraitBucket="character-voice-portraits",enc=new TextEncoder();
 async function rpc(fn:string,args:Record<string,unknown>){const q=await db.rpc("dc_voice_"+fn,args);if(q.error)throw Error(q.error.message);return q.data;}
@@ -19,14 +21,14 @@ async function payment(mode:string,key:unknown){
  return {key,hash:[...new Uint8Array(await crypto.subtle.sign("HMAC",k,enc.encode(key)))].map(v=>v.toString(16).padStart(2,"0")).join("")};
 }
 async function signed(b:string,p:string){const q=await db.storage.from(b).createSignedUrl(p,900);if(q.error||!q.data?.signedUrl)throw Error("Approved sources unavailable");return q.data.signedUrl;}
-const publicErrors=["Voice unavailable","Voice changed; review again","Choose an approved picture","Resume your existing project","Audio not saved","Listen and approve audio first","Payment unavailable","Credits unavailable","Confirm the current quote","Approved sources unavailable","Not enough credits","Explicit confirmation required","Check progress; cannot abandon yet","Choose an adult saved voice","Choose a supported saved voice; no model substitution","Voice audio must be 1–30 seconds","Unsupported voice audio format","Audio is silent"];
+const publicErrors=["Keep your words short (up to 60 words and 400 characters)","Keep the movement under 400 characters","Finish the open voice project first","Voice unavailable","Voice changed; review again","Choose an approved picture","Resume your existing project","Audio not saved","Listen and approve audio first","Payment unavailable","Credits unavailable","Confirm the current quote","Approved sources unavailable","Not enough credits","Explicit confirmation required","Check progress; cannot abandon yet","Choose an adult saved voice","Choose a supported saved voice; no model substitution","Voice audio must be 1–30 seconds","Unsupported voice audio format","Audio is silent"];
 Deno.serve(async(req:Request)=>{
  const origin=req.headers.get("origin")||"";
- const headers={"Access-Control-Allow-Origin":origins.includes(origin)?origin:"null","Access-Control-Allow-Methods":"POST, OPTIONS","Access-Control-Allow-Headers":"authorization, apikey, x-client-info, content-type","Content-Type":"application/json","Vary":"Origin"};
+ const headers={"Access-Control-Allow-Origin":fromHere(origin)?origin:"null","Access-Control-Allow-Methods":"POST, OPTIONS","Access-Control-Allow-Headers":"authorization, apikey, x-client-info, content-type","Content-Type":"application/json","Vary":"Origin"};
  const out=(data:unknown,status=200)=>new Response(JSON.stringify(data),{status,headers});
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers});
  if(req.method!=="POST")return out({error:"POST only"},405);
- if(!enabled||!origins.includes(origin))return out({enabled:false});
+ if(!enabled||!fromHere(origin))return out({enabled:false});
  try{
  const token=(req.headers.get("authorization")||"").replace(/^Bearer\s+/i,"");
  const auth=await db.auth.getUser(token);const u=auth.data?.user?.id;if(!u)return out({error:"Sign in again"},401);
@@ -46,6 +48,51 @@ Deno.serve(async(req:Request)=>{
  if(j.state==="done"){try{j.video_url=await signed("my-videos",vid(id));}catch{/* already saved */}}
  try{j.picture_url=await signed(portraitBucket,portrait(id));}catch{/* source no longer accessible */}
  return {enabled:true,run:j};};
+ // The inline path is separately gated to supported Studio projects and schema.
+ const inlineRequested=typeof a.action==="string"&&a.action.startsWith("inline_");
+ if(inlineRequested&&(!["bmxlqgnutzwjaphqxrak.supabase.co","npomhoaxigydsxgqziwd.supabase.co"].includes(new URL(url).hostname)||!await rpc("inline_schema",{})))return out({enabled:false});
+ const inlinePortrait=async(id:string,source:string|null=null)=>{
+   const j=await get(id);
+   const b=source?portraitBucket:"scene-pictures",path=source?portrait(source):j.portrait_path;
+   // Recover a reply lost after upload without replacing any approved source.
+   try{await signed(portraitBucket,portrait(id));return;}catch{/* copy only if missing */}
+   const pic=await db.storage.from(b).download(path);
+   if(pic.error||!pic.data||!["image/png","image/jpeg","image/webp"].includes(pic.data.type))throw Error("Approved sources unavailable");
+   const saved=await db.storage.from(portraitBucket).upload(portrait(id),pic.data,{contentType:pic.data.type,upsert:false});
+   if(saved.error)await signed(portraitBucket,portrait(id));
+ };
+ if(a.action==="inline_status"){
+   const p=String(a.portrait_id||"");if(!uuid.test(p))throw Error("Choose an approved picture");
+   const sh=await db.from("shoot_list").select("id,picture_path").eq("id",p).eq("user_id",u).eq("character_id",c).maybeSingle();
+   if(sh.error||!sh.data?.picture_path?.startsWith(u+"/"))throw Error("Choose an approved picture");
+   const ch=await db.from("characters").select("voice").eq("id",c).eq("user_id",u).single();if(ch.error)throw Error("Voice unavailable");
+   const open=await db.from("dc_voice_runs").select("id,portrait_id,inline_mode").eq("user_id",u).eq("character_id",c).not("state","in","(done,failed,cancelled)").limit(1).maybeSingle();
+   if(open.error)throw Error("Voice unavailable");
+   if(open.data&&(!open.data.inline_mode||open.data.portrait_id!==p))return out({enabled:true,character_voice:ch.data.voice,blocked:true,other_picture:open.data.portrait_id,other_inline:open.data.inline_mode});
+   if(open.data)return out({...await view(open.data.id),character_voice:ch.data.voice});
+   if(a.only_active!==true){
+     const last=await db.from("dc_voice_runs").select("id").eq("user_id",u).eq("character_id",c).eq("portrait_id",p).eq("inline_mode",true).order("created_at",{ascending:false}).limit(1).maybeSingle();
+     if(last.error)throw Error("Voice unavailable");if(last.data)return out({...await view(last.data.id),character_voice:ch.data.voice});
+   }
+   return out({enabled:true,run:null,character_voice:ch.data.voice});
+ }
+ if(a.action==="inline_prepare"){
+   const p=String(a.portrait_id||"");if(a.accept!==true||!uuid.test(p))throw Error("Choose an approved picture");
+   const s=inlineScript(a.script),motion=inlineMotion(a.motion);
+   const ch=await db.from("characters").select("voice").eq("id",c).eq("user_id",u).single();if(ch.error)throw Error("Voice unavailable");voiceProfile(ch.data.voice);
+   const id=await rpc("prepare_inline",{u,c,p,s,v:ch.data.voice,m:motion});await inlinePortrait(id);return out(await view(id));
+ }
+ if(a.action==="inline_retry"){
+   const oldId=String(a.previous_voice_id||"");if(a.accept!==true||!uuid.test(oldId))throw Error("Explicit confirmation required");
+   const old=await get(oldId);if(!old.inline_mode||!["failed","cancelled"].includes(old.state)||!old.duration_ms)throw Error("Audio not saved");
+   const id=await rpc("retry_inline",{u,c,old_id:oldId});
+   await inlinePortrait(id,oldId);
+   const stored=await db.storage.from(bucket).download(wav(oldId));if(stored.error||!stored.data)throw Error("Audio not saved");
+   const exactBytes=new Uint8Array(await stored.data.arrayBuffer());if(wavDuration(exactBytes)!==old.duration_ms)throw Error("Audio not saved");
+   const copied=await db.storage.from(bucket).upload(wav(id),stored.data,{contentType:"audio/wav",upsert:false});
+   if(copied.error){const existing=await db.storage.from(bucket).download(wav(id));if(existing.error||!existing.data)throw Error("Audio not saved");const actual=new Uint8Array(await existing.data.arrayBuffer());if(actual.length!==exactBytes.length||!actual.every((byte,i)=>byte===exactBytes[i]))throw Error("Audio not saved");}
+   await step(id,"reuse_audio");return out(await view(id));
+ }
  if(a.action==="pictures"){
    const q=await db.from("shoot_list").select("id,title,picture_path").eq("user_id",u).eq("character_id",c).not("picture_path","is",null).order("created_at",{ascending:false}).limit(24);
    if(q.error)throw Error("Voice unavailable");
@@ -86,12 +133,17 @@ Deno.serve(async(req:Request)=>{
    await step(id,"audio_saved",{duration_ms:duration});return out(await view(id));
  }
  if(a.action==="approve"||a.action==="cancel"){await step(id,a.action,{accept:a.accept===true});return out(await view(id));}
- if(a.action==="quote"){const pay=await payment(a.payment,a.key);await step(id,"quote",{payment:a.payment,hash:pay.hash});return out(await view(id));}
- if(a.action==="film"){
-   if(j.state!=="quoted")return out(await view(id));
+ if(a.action==="quote"||a.action==="inline_quote"){
+   if(a.action==="inline_quote"&&!j.inline_mode)throw Error("Voice unavailable");
+   const pay=await payment(a.payment,a.key);await step(id,a.action,{payment:a.payment,hash:pay.hash});return out(await view(id));
+ }
+ if(a.action==="film"||a.action==="inline_film"){
+   if(a.action==="inline_film"&&!j.inline_mode)throw Error("Voice unavailable");
+   if(j.state!=="quoted"&&!(a.action==="inline_film"&&j.state==="audio_ready"))return out(await view(id));
    const pay=await payment(j.payment,a.key);
-   const task=talkingTask(await signed(portraitBucket,portrait(id)),await signed(bucket,wav(id)));
-   const claim=await step(id,"film_claim",{quote_id:a.quote_id,accept:a.accept===true,hash:pay.hash});
+   const motion=j.inline_mode?inlineMotion(j.motion,true):"";
+   const task=talkingTask(await signed(portraitBucket,portrait(id)),await signed(bucket,wav(id)),motion);
+   const claim=await step(id,a.action==="inline_film"?"inline_film_claim":"film_claim",{quote_id:a.quote_id,accept:a.accept===true,hash:pay.hash});
    if(!claim.claimed)return out(await view(id));
    const got=await start(pay.key,task); // exactly one paid provider start
    if(got.kind==="working"){try{await step(id,"task",{task:got.task});}catch{await step(id,"task",{task:got.task});}}

@@ -34,7 +34,7 @@ with sync_playwright() as pw:
     for ph in (False,True):
         tag='phone ' if ph else 'desk '
         x=P(b,ph,ls={'dc_guide_off':'1'});x.jobs={};x.slow=x.down=False;p=x.p;x.ev(PIC);x.ev("location.hash='#scenes'");p.wait_for_timeout(1200)
-        p.locator('.pics-sw button',has_text='Podcast reel').click();p.wait_for_selector('#sbBox textarea');p.fill('#sbBox textarea','why people quit');p.locator('#sbBox button',has_text='Write my script').click();p.wait_for_selector('#podPlan')
+        pod_open(x);p.wait_for_selector('#sbBox textarea');p.fill('#sbBox textarea','why people quit');p.locator('#sbBox button',has_text='Write my script').click();p.wait_for_selector('#podPlan')
         p.locator('#podPlan button',has_text='Make the podcast picture').click();yes(p);p.wait_for_selector('#podHero img')
         # joining fails
         x.ev(BREAK);p.click('#podFilm');yes(p);p.wait_for_function("/didn't work this time/.test(document.querySelector('#podPlan').textContent)",timeout=60000);t1=said(p)

@@ -1,7 +1,7 @@
 // Pure validation / composition helpers; all database and signing is injected.
 import {WORLD_ACTIVITIES} from "./world-activities.mjs";
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const SLOT_LABEL={bedroom:"bedroom",closet:"closet",kitchen:"kitchen",bathroom:"bathroom",living_room:"living room",podcast_room:"podcast room",car:"parked car",backyard:"backyard",pool:"pool",exterior:"house exterior"};
+const SLOT_LABEL={bedroom:"bedroom",closet:"closet",kitchen:"kitchen",bathroom:"bathroom",living_room:"living room",podcast_room:"podcast room",gym:"home gym",car:"parked car",backyard:"backyard",pool:"pool",exterior:"house exterior"};
 export const isWorldMoment=id=>typeof id==="string"&&id.startsWith("world-");
 const index=(n,len)=>Number.isInteger(n)&&n>=0&&n<len;
 export function selectWorldActivity(moment,raw){
@@ -36,3 +36,25 @@ export function appendWorldReference(faces,worn,product,world){
 }
 // Fixed room and all compatible style choices come from the trusted catalog.
 export const activityPlace=selection=>(selection.place+". "+selection.style).slice(0,400);
+
+// A creative picture accepts only a selected approved slot and version, never a
+// client URL/path. Other job modes keep their existing reference semantics.
+export function selectWorldPicture(raw){
+ if(!raw||typeof raw!=="object"||Array.isArray(raw)||Object.keys(raw).length!==2||
+    !Object.hasOwn(SLOT_LABEL,raw.slot)||typeof raw.version!=="string"||!UUID.test(raw.version))
+  throw Error("Choose an approved saved location");
+ return {kind:"saved",slot:raw.slot,version:raw.version};
+}
+export function worldPictureMatches(old,character,selection){
+ return old?.mode==="scene"&&old.character_id===character&&old.world_scene_kind==="saved"&&
+ old.world_location_slot===selection.slot&&old.world_location_version===selection.version;
+}
+export function attachWorldPicture(images,prompt,world,outfit){
+ if(!world?.url||world.kind!=="saved"||!images.length)throw Error("Location unavailable");
+ // Existing face/sheet and optional clothes refs stay in their original order.
+ const room=images.length+1;
+ const role=`Picture ${room} is the APPROVED LOCATION reference. Use it only for the exact setting: preserve the architecture, layout, materials, furniture and recognizable details. The requested action and camera may change naturally within that location. If the idea names a different setting, the approved location wins. Do not copy a person or clothing from the location reference. Earlier character references alone determine identity.`;
+ const clothing=outfit?` Picture ${room-1} is ONLY the outfit reference, not the location or identity. `:" ";
+ const body=outfit?prompt.replace("THE OUTFIT: the LAST attached picture",`THE OUTFIT: picture ${room-1}`):prompt;
+ return {images:[...images,world.url],prompt:role+clothing+"\n\n"+body};
+}
