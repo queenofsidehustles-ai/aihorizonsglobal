@@ -2661,26 +2661,46 @@ async function srCheck(quiet){
 // Write it here: the studio writes the series and storyboards on her own kie.ai key. ChatGPT stays as an option.
 const SW_URL = SB_URL + "/functions/v1/dreamcast/studio-write";
 let swInfo = null;
-async function swCall(body){
+async function swCall(body, payment){
   const { data:ss } = await sb.auth.getSession();
-  return fetch(SW_URL, { method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer "+(ss&&ss.session?ss.session.access_token:"") }, body:JSON.stringify({ ...body, key:walPays() ? WAL_KEY : kieOwnKey() }) }).then(r=>r.json()).catch(()=>({ error:"Couldn't reach the writer. Check your internet and tap again." }));
+  return fetch(SW_URL, { method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer "+(ss&&ss.session?ss.session.access_token:"") }, body:JSON.stringify({ ...body, key:(payment ? payment==="credits" : walPays()) ? WAL_KEY : kieOwnKey() }) }).then(r=>r.json()).catch(()=>({ error:"Couldn't reach the writer. Check your internet and tap again." }));
 }
 async function swStatus(){ if(swInfo && swInfo.at>Date.now()-60000) return swInfo; const r=await swCall({ action:"status" }); swInfo={ on:!!r.on, left:r.left||{series:0,board:0}, at:Date.now() }; return swInfo; }
 // Storyboards keep going on the server after she leaves the page. We remember what's planning so the page shows it when she comes back.
 const SB_BG="dc_sb_bg";
 function sbBgGet(){ try{ const o=JSON.parse(localStorage.getItem(SB_BG)||"{}"); const now=Date.now(); Object.keys(o).forEach(k=>{ if(now-o[k].at>20*60000) delete o[k]; }); return o; }catch(e){ return {}; } }
-function sbBgSet(sid, eps){ try{ const o=sbBgGet(); o[sid]={ eps, at:Date.now() }; localStorage.setItem(SB_BG, JSON.stringify(o)); }catch(e){} }
+function sbBgSet(sid, eps, retryOnly=false){ try{ const o=sbBgGet(); if(eps.length) o[sid]={ eps, at:Date.now(), retryOnly }; else delete o[sid]; localStorage.setItem(SB_BG, JSON.stringify(o)); }catch(e){} }
 function sbBgDone(sid, have){ try{ const o=sbBgGet(); if(!o[sid]) return; o[sid].eps=o[sid].eps.filter(n=>!have.has(n)); if(!o[sid].eps.length) delete o[sid]; localStorage.setItem(SB_BG, JSON.stringify(o)); }catch(e){} }
 // Checks every few seconds which of these episodes have scenes now. onEach(doneSet) after each check; stops when all are there, she leaves Story Room, or 20 minutes pass.
-function sbBgWatch(sid, eps, onEach){ const t0=Date.now(); let busy=false;
+function sbBgWatch(sid, eps, onEach, onLocked){ const t0=Date.now(); let busy=false;
   const tick=async()=>{ if(busy) return; if(location.hash!=="#story" || Date.now()-t0>20*60000){ clearInterval(h); return; } busy=true;
-    try{ const { data, error } = await sb.from("story_scenes").select("episode").eq("series_id", sid).in("episode", eps); if(!error && data){ const have=new Set(data.map(r=>r.episode)); sbBgDone(sid, have); onEach(have); if(eps.every(n=>have.has(n))) clearInterval(h); } }catch(e){} busy=false; };
+    try{ const { data, error } = await sb.from("story_scenes").select("episode").eq("series_id", sid).in("episode", eps); if(!error && data){ const have=new Set(data.map(r=>r.episode)); sbBgDone(sid, have); onEach(have); const next=eps.find(n=>!have.has(n));
+      if(next===undefined) clearInterval(h);
+      else if(onLocked){
+        const status=await swCall({action:"status",series_id:sid,episodes:[next]});
+        const lock=(status.uncertain||[]).find(r=>r.episode===next && r.retry_token);
+        if(lock){ clearInterval(h); sbBgSet(sid,[]); onLocked(lock); }
+      } } }catch(e){} busy=false; };
   const h=setInterval(tick, 7000); setTimeout(tick, 2500); return ()=>clearInterval(h); }
 const SW_NOKEY="Writing here uses your kie.ai key. Add it, then tap again. Or use ChatGPT below.";
 const swPayWord=()=>walPays() ? "from your Dream Cast credits" : "on your kie.ai key";
 // What to say when the writer answers with an error. Out of credits opens the packs.
 function swSay(res){ if(res.error==="nocredits"){ try{ walNeed({ nocredits:true }); }catch(e){} return "You're out of Dream Cast credits. Pick a pack, then tap again. Nothing was taken."; }
   return res.error==="nokey" ? SW_NOKEY : res.error==="off" ? "Writing here is paused. Use ChatGPT below." : (res.error||"That didn't work. Tap again."); }
+// The warning is for one failed request only. Payment is chosen explicitly and checked again by the server.
+function swRetryChoice(say, res, onRetry, onCancel){
+  say.textContent=(res.episode ? "Episode "+res.episode+": " : "")+"Your kie.ai account may already have been charged for the last try. Trying again may charge you again.";
+  const choices=el("select"); choices.setAttribute("aria-label","Payment method for this retry");
+  if(kieOwnKey() && (!wal.on || wal.ownOk)) choices.append(Object.assign(el("option",null,"My kie.ai key"),{value:"key"}));
+  if(wal.on) choices.append(Object.assign(el("option",null,"Dream Cast credits"),{value:"credits"}));
+  if([...choices.options].some(o=>o.value===(walPays()?"credits":"key"))) choices.value=walPays()?"credits":"key";
+  const again=srBtn("Try again","sm"), cancel=srBtn("Cancel","line sm");
+  again.disabled=!choices.options.length;
+  let used=false;
+  again.onclick=()=>{ if(used || again.disabled || !say.isConnected || !choices.value) return; used=true; again.disabled=cancel.disabled=true; onRetry(res.retry_token,choices.value); };
+  cancel.onclick=()=>{ if(used) return; used=true; say.textContent="Cancelled. No new request was sent."; onCancel(); };
+  say.append(" ",choices," ",again," ",cancel);
+}
 // What planning one episode really costs, from the studio's own records (Dec 26 2026): 5 scenes about 3¢, 8 about 4¢, 12 about 6¢.
 const swEpCents = x => { const l=String(x&&x.choices&&x.choices.len||""); return srKids(x&&x.choices)||srDocu(x&&x.choices) ? 2 : /under/i.test(l) ? 3 : /3 to 10/i.test(l) ? 6 : 4; };
 const SW_FIRST = "📝 This is a first draft. The second read didn't finish this time, so read it closely before you make pictures.";
@@ -2691,27 +2711,40 @@ function swCard(kind, title, onDone){
   const b=srBtn(kind==="series"?"✨ Write it here":"✨ Storyboard it here", null); const r=el("div","sr-row"); r.style.marginTop="10px"; r.append(b);
   c.append(q, Object.assign(el("p","sr-hint",kind==="series"?"Takes a minute or two. No ChatGPT needed. About 3¢ "+swPayWord()+".":"Takes a minute or two. Every scene comes back as a card. About "+swEpCents(sr.cur)+"¢ "+swPayWord()+". You can leave the page while it works."),{style:"margin-top:4px"}), r, say);
   let samp=null; if(kind==="board" && sr.cur){ samp=el("input"); samp.type="checkbox"; samp.checked=true; samp.id="swSample"; const l=el("label","sr-check"); l.style.marginTop="10px"; l.append(samp, " When it's ready, also make scene 1's picture so I can check the faces ("+ENG[srEngine(sr.cur)].cents+"¢)"); c.append(l); }
-  b.disabled=true; swStatus().then(i=>{ if(!i.on){ c.hidden=true; return; } b.disabled=false; if(kind==="series" && sr.autoWrite){ sr.autoWrite=false; b.click(); } });
-  b.onclick=async()=>{
-    if(!kieKeyGet()){ say.textContent=SW_NOKEY; swOpenGpt(c); mkNoKey(); return; }
-    if(samp && samp.checked){ b.disabled=true; const ok=await payHold({ who:sr.cur.title, what:"Episode "+srEp().n+": storyboard, then scene 1's picture as a sample", cents:ENG[srEngine(sr.cur)].cents }); b.disabled=false; if(!ok) return; sr.sample={ sid:sr.cur.id, epn:srEp().n }; } else sr.sample=null;
-    b.disabled=true; srStop(); const t0=Date.now(); const tick=setInterval(()=>{ say.textContent=(kind==="series"?"Writing your series… "+Math.round((Date.now()-t0)/1000)+"s. Keep this page open.":"Starting…"); }, 1000);
-    const x=sr.cur, epn=srEp().n, res=await swCall(kind==="series" ? { action:"write_series", series_id:x&&x.id } : { action:"storyboard", series_id:x&&x.id, episode:epn, background:true });
-    if(kind==="board" && res.started){ clearInterval(tick); swInfo=null; sbBgSet(x.id,[epn]); swBgWait(x.id, epn, say, onDone); return; }
+  b.disabled=true; swStatus().then(i=>{ if(!i.on){ c.hidden=true; return; } if(kind!=="board" || !sr.cur || !(sbBgGet()[sr.cur.id]?.eps||[]).includes(srEp().n)) b.disabled=false; if(kind==="series" && sr.autoWrite){ sr.autoWrite=false; b.click(); } });
+  const send=async(body,retry,payment)=>{
+    b.disabled=true; srStop(); const t0=Date.now();
+    say.textContent="Starting…";
+    const tick=setInterval(()=>{ say.textContent=(kind==="series"?"Writing your series… "+Math.round((Date.now()-t0)/1000)+"s. Keep this page open.":"Starting…"); }, 1000);
+    const res=await swCall(retry ? {...body,retry_token:retry} : body,payment);
     clearInterval(tick); swInfo=null;
-    if(res.ok || res.have){ say.textContent="Done ✓"; await onDone(); return; } // have: it was already storyboarded, so show that one
-    b.disabled=false; srWatch();
+    if(kind==="board" && res.started){ sbBgSet(body.series_id,[body.episode]); watch(body); return; }
+    if(res.ok || res.have){ say.textContent="Done ✓"; await onDone(); return; }
+    sr.sample=null; b.disabled=false; srWatch();
+    if(res.retry_token){ promptRetry(body,res); return; }
     if(res.why||res.error==="nokey") swOpenGpt(c);
-    say.textContent = swSay(res);
+    say.textContent=swSay(res);
   };
-  if(kind==="board" && sr.cur){ const g=sbBgGet()[sr.cur.id], epn=srEp().n; if(g && g.eps.includes(epn)){ b.disabled=true; swBgWait(sr.cur.id, epn, say, onDone); } }
+  const promptRetry=(body,res)=>{
+    sr.sample=null; b.disabled=true;
+    swRetryChoice(say,res,(token,payment)=>send(body,token,payment),()=>{ b.disabled=false; });
+  };
+  const watch=body=>swBgWait(body.series_id,body.episode,say,onDone,lock=>promptRetry(body,lock));
+  b.onclick=async()=>{
+    if(b.disabled) return;
+    if(!kieKeyGet()){ say.textContent=SW_NOKEY; swOpenGpt(c); mkNoKey(); return; }
+    const x=sr.cur, epn=srEp().n;
+    if(samp && samp.checked){ b.disabled=true; const ok=await payHold({ who:x.title, what:"Episode "+epn+": storyboard, then scene 1's picture as a sample", cents:ENG[srEngine(x)].cents }); b.disabled=false; if(!ok) return; sr.sample={ sid:x.id, epn }; } else sr.sample=null;
+    await send(kind==="series" ? { action:"write_series", series_id:x&&x.id } : { action:"storyboard", series_id:x&&x.id, episode:epn, background:true });
+  };
+  if(kind==="board" && sr.cur){ const g=sbBgGet()[sr.cur.id], epn=srEp().n; if(g && g.eps.includes(epn)){ b.disabled=true; watch({action:"storyboard",series_id:sr.cur.id,episode:epn,background:true}); } }
   return c;
 }
 // Waits for one background storyboard, then shows it.
-function swBgWait(sid, epn, say, onDone){ const t0=Date.now();
+function swBgWait(sid, epn, say, onDone, onLocked){ const t0=Date.now();
   const show=()=>{ say.textContent="Planning every scene in the background… "+Math.round((Date.now()-t0)/1000)+"s. You can leave this page. It keeps going and shows up here."; };
   show(); const t=setInterval(show, 1000);
-  sbBgWatch(sid, [epn], async have=>{ if(have.has(epn)){ clearInterval(t); say.textContent="Done ✓"; await onDone(); } }); }
+  sbBgWatch(sid, [epn], async have=>{ if(have.has(epn)){ clearInterval(t); say.textContent="Done ✓"; await onDone(); } }, lock=>{ clearInterval(t); onLocked(lock); }); }
 function srWatch(){ srStop(); sr.timer=setInterval(()=>{ if(location.hash!=="#story"){ srStop(); return; } if(!document.hidden) srCheck(true); }, 8000); }
 
 function srHead(title, sub){
@@ -2839,9 +2872,9 @@ function srDrawSeries(box){
   box.append(Object.assign(el("p","sr-hint","Build character opens the designer with the name filled in. Tap the look you want, or tap Use her look from the story. Build and keep your main characters before you make scene pictures, so each face stays the same."),{style:"margin-top:8px"}));
   box.append(Object.assign(el("div","sr-q","Step 5: Storyboard each episode"),{id:"srEps",style:"margin-top:18px;scroll-margin-top:90px"}));
   { const c=el("div","sr-card hot"); c.id="srAllBoards"; c.hidden=true; const say=el("p","sr-hint",""); const r=el("div","sr-row"); r.style.marginTop="8px";
-    const b=srBtn("✨ Storyboard all episodes","sm"); b.onclick=()=>srAllBoards(x,b,t=>{ say.textContent=t; }); r.append(b, el("span","sr-hint","A minute or two and about "+swEpCents(x)+"¢ each, "+swPayWord()+". You can leave the page while it works."));
+    const b=srBtn("✨ Storyboard all episodes","sm"); b.onclick=()=>srAllBoards(x,b,say); r.append(b, el("span","sr-hint","A minute or two and about "+swEpCents(x)+"¢ each, "+swPayWord()+". You can leave the page while it works."));
     c.append(el("div","sr-q","Plan every episode in one tap"), r, say); box.append(c);
-    const g=sbBgGet()[x.id]; if(g && g.eps.length){ c.hidden=false; srAllBg(x, g.eps, b, t=>{ say.textContent=t; }); } }
+    const g=sbBgGet()[x.id]; if(g && g.eps.length){ c.hidden=false; srAllBg(x, g.eps, b, say, g.retryOnly); } }
   (x.episodes||[]).forEach(e=>{ const c=el("div","sr-card sr-ep"); c.append(el("div","n","EP "+e.n)); const t=el("div","t"); t.append(el("div","sr-q",e.title)); t.append(el("p","sr-hint",e.hook||"")); const cl=el("p","sr-pink"); cl.style.fontSize="14px"; cl.textContent=(srKids(x.choices)?"How it ends: ":srDocu(x.choices)?"How it really ends: ":"Cliffhanger: ")+(e.cliffhanger||""); t.append(cl, el("span","sr-st","Checking…")); if(((x.choices&&x.choices.first_draft_eps)||[]).includes(e.n)) t.append(Object.assign(el("p","sr-hint",SW_FIRST),{style:"margin-top:6px;font-weight:700"}));
     const ob=srBtn("Open storyboard","line sm", async()=>{ ob.disabled=true; ob.textContent="Opening…"; sr.ep=e.n; sr.scenes=[]; await srLoadScenes(); srGo("board"); }); ob.dataset.ep=e.n; c.append(t, ob); box.append(c); });
   Promise.all([sb.from("story_scenes").select("episode,n,picture_path,clip_path").eq("series_id", x.id).order("n"), sb.from("story_jobs").select("kind,episode,scene,status").eq("series_id", x.id).in("kind",["film","picture"]).in("status",["starting","unsure","working","made"])]).then(([{data,error},jb])=>{
@@ -2951,7 +2984,8 @@ async function mkFollow(id){
   return null;
 }
 // One tap: storyboard every episode that doesn't have one yet (same fair-use limits as one at a time).
-async function srAllBoards(x, b, say){
+async function srAllBoards(x, b, message){
+  const say=t=>{ message.textContent=t; };
   if(!kieKeyGet()){ say("Add your kie.ai key first, then tap again."); mkNoKey(); return; }
   { b.disabled=true; let g={}; try{ g=await sb.from("story_scenes").select("episode").eq("series_id", x.id); }catch(e){}
     if(g.error||!g.data){ say("Couldn't check which episodes are already storyboarded, so nothing was started. Check your internet and tap again."); b.disabled=false; return; }
@@ -2963,7 +2997,8 @@ async function srAllBoards(x, b, say){
     const done=new Set(got.data.map(r=>r.episode)), eps=(x.episodes||[]).filter(e=>!done.has(e.n)).map(e=>e.n);
     if(!eps.length){ b.disabled=false; srDraw(); return; }
     const res=await swCall({ action:"storyboard", series_id:x.id, episode:eps[0], rest:eps.slice(1), background:true }); swInfo=null;
-    if(res.started){ sbBgSet(x.id, eps); srAllBg(x, eps, b, say); return; }
+    if(res.started){ sbBgSet(x.id, eps); srAllBg(x, eps, b, message); return; }
+    if(res.retry_token){ srRetryBatch(x,b,message,eps[0],res); return; }
     if(!res.ok && !res.have){ b.disabled=false; say(res.error==="nokey" ? "Add your kie.ai key first, then tap again." : swSay(res)); return; }
     b.disabled=false; } // an older server planned the first one and waited: plan the rest from this page
   const run=srRunStart("Planning your episodes…"); if(!run) return;
@@ -2976,15 +3011,30 @@ async function srAllBoards(x, b, say){
   for(const e of todo){ if(run.stop){ say("Stopped. Tap again any time to plan the rest."); break; } run.say("Planning episode "+e.n+" ("+(ok+1)+" of "+todo.length+")"); say("Planning episode "+e.n+" ("+(ok+1)+" of "+todo.length+")… keep this page open");
     const res=await swCall({ action:"storyboard", series_id:x.id, episode:e.n }); swInfo=null;
     if(res.have) { ok++; continue; } // another page already planned this one: keep it
+    if(res.retry_token){ srRetryBatch(x,b,message,e.n,res); return; }
     if(!res.ok){ say(res.error==="nokey" ? "Add your kie.ai key first, then tap again." : (res.error||"That didn't work. Tap again.")); break; }
     ok++; }
   } finally { run.end(); }
   b.disabled=false; if(ok===todo.length){ say(""); toast("Every episode is storyboarded 🎬"); } const y=window.scrollY; srDraw(); window.scrollTo(0,y);
 }
 // Shows the background planning as it goes, and redraws when it's all done.
-function srAllBg(x, eps, b, say){ b.disabled=true; let n=0;
+function srRetryBatch(x,b,message,episode,res){
+  b.disabled=true;
+  swRetryChoice(message,{...res,episode},async(token,payment)=>{
+    message.textContent="Starting episode "+episode+"…";
+    // A confirmation authorizes ONLY this episode, never the remaining batch.
+    const r=await swCall({action:"storyboard",series_id:x.id,episode,background:true,retry_token:token},payment);
+    swInfo=null;
+    if(r.started){ sbBgSet(x.id,[episode],true); srAllBg(x,[episode],b,message,true); return; }
+    if(r.retry_token){ srRetryBatch(x,b,message,episode,r); return; }
+    b.disabled=false; message.textContent=r.have||r.ok?"Episode "+episode+" is ready. Tap Storyboard all to continue.":swSay(r);
+  },()=>{ b.disabled=false; });
+}
+function srAllBg(x, eps, b, message, retryOnly=false){ b.disabled=true; let n=0;
+  const say=t=>{ message.textContent=t; };
   const show=()=>say("Planning "+eps.length+" episode"+(eps.length>1?"s":"")+" in the background: "+n+" of "+eps.length+" done. You can leave this page. They show up here as they finish.");
-  show(); sbBgWatch(x.id, eps, have=>{ const m=eps.filter(e=>have.has(e)).length; if(m!==n){ n=m; show(); if(m===eps.length){ toast("Every episode is storyboarded 🎬"); const y=window.scrollY; srDraw(); window.scrollTo(0,y); } } });
+  show(); sbBgWatch(x.id, eps, have=>{ const m=eps.filter(e=>have.has(e)).length; if(m!==n){ n=m; show(); if(m===eps.length){ if(retryOnly){ b.disabled=false; say("Episode "+eps[0]+" is ready. Tap Storyboard all to continue with the rest."); }
+        else { toast("Requested episodes are storyboarded 🎬"); const y=window.scrollY; srDraw(); window.scrollTo(0,y); } } } },lock=>srRetryBatch(x,b,message,lock.episode,lock));
 }
 function srEp(){ return ((sr.cur&&sr.cur.episodes)||[]).find(e=>e.n===sr.ep) || { n:sr.ep, title:"", cliffhanger:"" }; }
 function srToolHow(t){ return t==="Flow" ? "In Google Flow: choose Video, Frames, 9:16. Add this scene's picture, paste the film prompt, and generate."

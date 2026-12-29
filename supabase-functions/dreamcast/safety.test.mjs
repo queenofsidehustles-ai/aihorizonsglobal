@@ -56,7 +56,8 @@ assert.match(req, /\.eq\("done", false\)\.select\("id"\)\.maybeSingle\(\)/);
 // Exercise payment selection without loading a key or invoking a provider.
 const guard = vm.runInNewContext(stripTypeScriptTypes(
   'async (a,credOn,db)=>{const kind="board",uid="member",left=0,json=x=>x;'+
-  block('const PAY = a.key', 'if (PAY) a.key = HOST;')+
+  block('const paysCredits =', 'const passParts =')+
+  block('const PAY = paysCredits(a)', 'if (PAY) a.key = HOST;')+
   'return PAY;}'
 ));
 const denied = {rpc:async()=>({data:false})};
