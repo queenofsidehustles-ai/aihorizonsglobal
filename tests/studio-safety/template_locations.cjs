@@ -9,6 +9,10 @@ const strip=s=>require("node:module").stripTypeScriptTypes(s,{mode:"transform"})
  assert(module.roomCompatible("quiet-unboxing","kitchen"));
  assert(module.roomCompatible("quiet-unboxing","living_room"));
  assert(module.roomCompatible("quiet-unboxing","pool"));
+ assert(module.roomCompatible("signature-scent","pool"));assert(module.roomCompatible("signature-scent","bedroom"));assert(module.roomCompatible("signature-scent","bathroom"));
+ assert(!module.roomCompatible("skin-prep","pool"));assert(!module.roomCompatible("signature-scent","gym"));
+ const pool={...actual,slot:"pool",path:owner+"/"+character+"/pool/"+room.version+".webp"};
+ assert.equal(module.roomOptions([pool],owner,character,"signature-scent")[0].slot,"pool");
  assert(!module.roomCompatible("car-review","kitchen"));
  assert(!module.compatibleSlots("airport-look").length);
  assert(!module.compatibleSlots("world-pool").length);
@@ -41,6 +45,6 @@ const strip=s=>require("node:module").stripTypeScriptTypes(s,{mode:"transform"})
  assert(schema.includes("mode in ('ready','scene','outfit')"));assert(schema.includes("j.result_path=new.source_path"));assert(schema.includes("j.world_location_version=new.world_location_version"));assert(schema.includes("current_user not in ('service_role','postgres','supabase_admin')"));assert(schema.includes("public.dc_world_ready_claims"));
  // The real price UI keeps imported pictures separate from room-specific jobs,
  // and filming uses the very same slot/version, not the template's original location.
- assert(source.includes('select.append(opt("Use the template’s place",""))'));assert(source.includes('group.label="My World — "+star.name'));assert(source.includes("if(!roomReady()||x.looks.some(pictureNeeded))"));assert(source.includes("ready_location:{slot:room.slot,version:room.version,template:m.id,accept:true}"));assert(source.includes("if(n&&!roomWanted()&&!roomMismatch()"));
+ assert(source.includes('select.append(opt("Use the template’s place",""))'));assert(source.includes("roomHost.hidden=false;"));assert(source.includes("No saved places in My World fit this template yet."));assert(source.includes('group.label="My World — "+star.name'));assert(source.includes("if(!roomReady()||x.looks.some(pictureNeeded))"));assert(source.includes("ready_location:{slot:room.slot,version:room.version,template:m.id,accept:true}"));assert(source.includes("if(n&&!roomWanted()&&!roomMismatch()"));
  console.log("PASS template saved locations: compatible rooms, owned approved path, existing picture kept, stale versions blocked, explicit matching room for picture/film, separate face/outfit/product/room references, test-only capability, immutable snapshot and legacy claims");
 })().catch(e=>{console.error(e);process.exit(1)});

@@ -15,6 +15,9 @@ const c={IS_LIVE:false,CREATE_CONTENT:cc,DC_CREATIVE:lib,window:cat.window,locat
  sb:{functions:{invoke:async(name,args)=>{assert.equal(name,"studio-make");assert.equal(args.body.action,"world_picture_status");return {data:{ok:true,world_picture:worldAvailable}};}},rpc:async()=>({data:{slots:[{slot:"pool",active:true,approved:{id:"v",path:c.me.id+"/lux/pool/v.jpg"}},{slot:"pool",active:true,approved:{id:"foreign",path:"foreign/lux/pool/foreign.jpg"}}]}}),storage:{from:()=>({createSignedUrl:async()=>({data:{signedUrl:"https://test.invalid/ref"}})})},from:()=>{const q={select:()=>q,eq:()=>q,not:()=>q,order:()=>q,limit:async()=>({data:[{id:"look",title:"Blue dress",scene:"Blue dress",result_path:c.me.id+"/look.jpg"}]}),maybeSingle:async()=>({data:{id:"saved",title:"Imported",character_id:c.scWho.id,picture_path:"member/pic.jpg"}})};return q;}},
  gptPic:async o=>{calls.push({kind:"dialog",options:o});return {shoot_id:"saved"};},gptImport:async()=>{throw Error("A saved picture must not be imported again");},
  mkRun:async b=>{calls.push({kind:"generation",...b});return {url:"https://test.invalid/image",shoot_id:"created"};},sbShowResult:(out,L)=>out.append(new E("h3",null,"Your picture"),c.ccFilmBox({id:L.shoot_id},L,{onclip:async()=>{}}))};
+const catalogLook={id:"linen",t:"White linen set",w:"white linen trousers and blouse"};
+c.readyLoad=async()=>{};
+c.window.readyMix={loadClosetPhotos:async()=>{},closetOf:id=>id===catalogLook.id?catalogLook:null,closetPic:()=> "media/closet/linen.jpg",photos:(box,m,star,id,pick)=>{assert.equal(star,c.scWho);const b=new E("button",null,catalogLook.t);b.onclick=()=>pick(catalogLook);box.append(b);return true;},closetClothes:async()=> "data:image/jpeg;base64,CLOSET"};
 vm.createContext(c);vm.runInContext(source,c);
 c.starPick={set:x=>{assert.equal(x,c.scWho)}};c.readyWith=id=>{assert.equal(id,c.scWho.id);c.location.hash="#ready"};
 c.sbDraw=()=>{tree=new E("root");return c.ccDraw(tree)||c.ccProduction(tree)};
@@ -96,7 +99,12 @@ const tick=()=>new Promise(r=>setImmediate(r));
  select("Location","world");await tick();assert(all().find(e=>e.text.startsWith("Make my picture")).disabled);
  select("Saved location","v");assert(!all().find(e=>e.text.startsWith("Make my picture")).disabled);
  const refBlock=all().find(e=>e.cls==="cc-world-reference");assert(refBlock&&refBlock.style.cssText.includes("flex-direction:column")&&refBlock.style.cssText.includes("gap:10px"));assert.deepEqual(refBlock.children.map(e=>e.tag),["img","a","p"]);assert.equal(refBlock.children[1].cls,null);assert.equal(refBlock.children[1].text,"⬇️ Save location picture");
- assert.equal(paid(),0);select("Outfit","closet");await tick();select("Saved outfit","look");
+ assert.equal(paid(),0);select("Outfit","catalog");await tick();assert(all().find(e=>e.id==="ccLeanMake").disabled);await tap("White linen set");assert(!all().find(e=>e.id==="ccLeanMake").disabled);assert(all().some(e=>e.alt==="White linen set"));
+ await tap("Copy image prompt");assert(copies.at(-1).includes("white linen trousers and blouse"));
+ await tap("Change outfit");await tap("White linen set");assert.equal(paid(),0);
+ assert.equal(await c.ccV2CatalogImage(c.ccV2RefState(c.ccState())),"data:image/jpeg;base64,CLOSET");
+ // Existing saved outfits remain separate and still produce the correct reference.
+ select("Outfit","closet");await tick();select("Saved outfit","look");
  await tap("Make my picture · about 4 credits");
  const roomCall=calls.find(x=>x.kind==="generation");
  assert.equal(roomCall.world_picture.slot,"pool");assert.equal(roomCall.world_picture.version,"v");
@@ -166,7 +174,8 @@ const tick=()=>new Promise(r=>setImmediate(r));
  await tap("Copy image prompt");assert(copies.at(-1).includes("Featured product: Glow serum"));
  await tap("Copy animation prompt");assert(copies.at(-1).includes("exact product"));
  select("Location","world");await tick();select("Saved location","v");assert(all().find(e=>e.id==="ccLeanMake").disabled);
- await tap("Create in ChatGPT");const prodDialog=calls.filter(x=>x.kind==="dialog").at(-1).options;assert(prodDialog.extraRefs.some(x=>x.label==="Product reference"));assert(prodDialog.extraRefs.some(x=>x.label==="Location reference"));assert.equal(paid(),2);
+ select("Outfit","catalog");await tick();await tap("White linen set");assert(all().find(e=>e.id==="ccLeanMake").disabled);
+ await tap("Create in ChatGPT");const prodDialog=calls.filter(x=>x.kind==="dialog").at(-1).options;assert(prodDialog.extraRefs.some(x=>x.label==="Product reference"));assert(prodDialog.extraRefs.some(x=>x.label==="Location reference"));assert(prodDialog.extraRefs.some(x=>x.label==="Outfit reference"&&x.url==="data:image/jpeg;base64,CLOSET"));assert.equal(paid(),2);
  await tap("← Back to my idea");select("Location","");select("Outfit","upload");const prodFile=all().find(e=>e.id==="ccOutfitUpload");prodFile.files=[{name:"outfit.jpg"}];await prodFile.onchange();assert(all().find(e=>e.id==="ccLeanMake").disabled);select("Outfit","custom");input("Describe your outfit","Cream suit");
  await tap("Make my picture · about 4 credits");const prodCall=calls.filter(x=>x.kind==="generation").at(-1);assert.equal(prodCall.product_id,"serum");assert.equal(prodCall.category,"Scene Builder");assert(prodCall.confirm&&prodCall.scene.includes("Glow serum")&&prodCall.scene.includes("Cream suit"));assert(!prodCall.outfit_image&&!prodCall.world_picture&&!prodCall.wear);assert.equal(paid(),3);
  await tap("← Back to my idea");await tap("Change");await tick();assert(!all().some(e=>e.text==="Foreign"));await tap("Gold shoes");assert.equal(all().find(e=>e.text==="Wear it").attrs["aria-pressed"],"true");await tap("Make my picture · about 4 credits");assert.equal(calls.filter(x=>x.kind==="generation").at(-1).product_id,"shoes");assert.equal(calls.filter(x=>x.kind==="generation").at(-1).wear,true);assert.equal(paid(),4);

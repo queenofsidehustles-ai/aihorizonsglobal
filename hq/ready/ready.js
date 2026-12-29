@@ -364,10 +364,10 @@ async function one(m){
   const worldHost=world?el("div","rd-step"):null;let worldClaimsReady=!world;
   // Keep specialized My World activities and trailers unchanged. The same approved
   // location library supplies only ordinary compatible templates on the test site.
-  const locModule=productPicturePreview()&&!world&&!m.worldActivity&&!m.tr?await import("./template-locations.mjs?v=20261229world1").catch(()=>null):null;
+  const locModule=productPicturePreview()&&!world&&!m.worldActivity&&!m.tr?await import("./template-locations.mjs?v=20261229closet1").catch(()=>null):null;
   if(!p.isConnected)return;
   const roomHost=(locModule?.compatibleSlots(m.id).length||x.templateRoom)&&productPicturePreview()&&!world&&!m.tr?el("div","rd-step"):null;
-  let roomChoices=[], roomLoaded=false;
+  let roomChoices=[], roomLoaded=false, roomReadOK=false;
   const roomWanted=()=>!!(roomHost&&x.templateRoom);
   const roomKey=r=>r?.slot&&r?.version?r.slot+":"+r.version:"";
   const selectedRoom=()=>roomWanted()?roomChoices.find(r=>roomKey(r)===roomKey(x.templateRoom))||null:null;
@@ -422,7 +422,7 @@ async function one(m){
   const recordRoom=row=>locModule?.lookRoom(row)||null;
   function drawRoomPicker(){
     if(!roomHost||!here())return;
-    roomHost.replaceChildren();roomHost.hidden=!roomChoices.length&&!roomWanted();if(roomHost.hidden)return;
+    roomHost.replaceChildren();roomHost.hidden=false;
     const select=el("select");select.setAttribute("aria-label","Where?");select.style.cssText="display:block;width:100%;max-width:100%;min-height:44px;margin:4px 0 8px";select.dataset.lock="1";select.disabled=!!busy[key];
     const opt=(label,value)=>{const o=el("option",null,label);o.value=value;return o;};
     select.append(opt("Use the template’s place",""));
@@ -433,6 +433,7 @@ async function one(m){
     const chosen=selectedRoom();
     if(chosen){const img=el("img");img.alt=star.name+"’s "+chosen.label;img.loading="lazy";img.style.cssText="display:block;width:140px;max-width:100%;height:auto;border-radius:8px;margin:4px 0 8px";img.onclick=()=>img.src&&zoomOpen(img.src,{alt:img.alt});roomHost.append(img,el("p","tiny","Your picture and video will use this saved place."));sb.storage.from("character-worlds").createSignedUrl(chosen.path,300).then(r=>{if(here()&&roomScope()===roomKey(chosen)&&r.data?.signedUrl)img.src=r.data.signedUrl;}).catch(()=>{});}
     else if(roomWanted()&&roomLoaded)roomHost.append(el("p","tiny","Choose a saved place again, or use the template’s place. Nothing is spent."));
+    else if(!roomChoices.length)roomHost.append(el("p","tiny",!roomLoaded?"Looking for places in My World…":roomReadOK?"No saved places in My World fit this template yet.":"Couldn't load My World places. You can use the template’s place or refresh to try again."));
   }
   const productPriceFor=n=>walPays()?((Number(productQuote?.credits)>0?walFmt(productQuote.credits*n)+" credits":"price unavailable")):cents(OWN_CR*n);
   const productPriceReady=()=>!walPays()||Number(productQuote?.credits)>0&&Number(productQuote?.reserve)>0;
@@ -447,7 +448,7 @@ async function one(m){
       productQuote=r.ok&&q.ok&&q.version===1?q:{open:false};
       if(roomHost&&locModule&&productQuote.world_location===true&&here()&&me?.id===session.user.id){
         const rooms=await sb.rpc("dc_world_read",{p_character:star.id});
-        if(!rooms.error&&here()&&me?.id===session.user.id)roomChoices=locModule.roomOptions(DC_CREATIVE.approved(rooms.data),session.user.id,star.id,m.id);
+        if(!rooms.error&&here()&&me?.id===session.user.id){roomReadOK=true;roomChoices=locModule.roomOptions(DC_CREATIVE.approved(rooms.data),session.user.id,star.id,m.id);}
       }
     }catch{if(!productQuote)productQuote={open:false};}
     finally{productChecking=false;roomLoaded=true;if(here()){drawRoomPicker();drawStory();drawLooks();}}
@@ -939,5 +940,16 @@ function draw(im,x,y,w,h,max,min){ const l=Math.max(w,h); let s=Math.min(1,max/l
 async function shrink(f){ const im=await new Promise((ok,no)=>{ const i=new Image(); i.onload=()=>ok(i); i.onerror=no; i.src=URL.createObjectURL(f); }); return draw(im,0,0,im.naturalWidth,im.naturalHeight,1400).toDataURL("image/jpeg",.88); }
 // A real frame of the video becomes its picture in My creations.
 async function cover(r){ try{ const b=await (await fetch(r.url)).blob(), v=document.createElement("video"); v.muted=true; v.playsInline=true; v.preload="auto"; v.src=URL.createObjectURL(b); await new Promise((ok,no)=>{ v.onloadeddata=ok; v.onerror=no; setTimeout(no,20000); }); await new Promise((ok,no)=>{ v.onseeked=ok; v.currentTime=Math.max(0,v.duration-.6); setTimeout(no,10000); }); const c=document.createElement("canvas"); c.width=v.videoWidth; c.height=v.videoHeight; c.getContext("2d").drawImage(v,0,0); await mkCall({ action:"ready_cover", shoot_id:r.shoot_id, image:c.toDataURL("image/jpeg",.9) }); }catch(e){} }
-window.readyOpen=open; window.readyCover=cover; window.readyMix={ roll, mixOf, tapMix, scene, shots, opts, sampleOf, exList, kinds, cardPic, faces, closetClothes, closetOf, placeOf, man, whereOf }; // the tests read these
+// Reuse the same Closet and its published cover pictures outside Tap & Go.
+let closetPhotosLoaded=false;
+async function loadClosetPhotos(){
+  if(closetPhotosLoaded)return;
+  try{
+    const {data,error}=await sb.from("drop_samples").select("look,kind,path").eq("collection",CAT).order("updated_at",{ascending:false});
+    if(error)return;
+    for(const x of data||[]){const name=String(x.look||"").replace(/^Ready-made · /,"");if(/^Closet · /i.test(name)&&/ · cover$/.test(name)){const key=name.replace(/ · cover$/,"").toLowerCase();if(!stills[key])stills[key]=sb.storage.from("samples").getPublicUrl(x.path).data.publicUrl;}}
+    closetPhotosLoaded=true;
+  }catch{} // catalog photos remain usable even if the optional covers fail
+}
+window.readyOpen=open; window.readyCover=cover; window.readyMix={ roll, mixOf, tapMix, scene, shots, opts, sampleOf, exList, kinds, cardPic, faces, closetClothes, closetOf, closetPic, photos, loadClosetPhotos, placeOf, man, whereOf }; // the tests read these
 })();

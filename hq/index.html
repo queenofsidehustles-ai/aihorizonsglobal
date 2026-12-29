@@ -2311,7 +2311,7 @@ const finLoad=()=>finP||(finP=addJs("ready/finish.js").catch(()=>{ finP=null; th
 // Its box on Make pictures. If it can't load, the page works as before.
 function finBox(host,o){ finLoad().then(()=>{ if(host.isConnected) FIN.panel(host,o); },()=>{}); }
 const finSend=async(c,key)=>window.FIN?FIN.send(c,key,"photo"):{};
-const readyAdd=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.async=false; t.src=f+(["agent.js","ready/ready.js","ready/data.js","ready/lipcombo.js","ready/voiceover.js"].includes(f)||f.startsWith("world/")?"?v=20261229productmatches1":"?v=20261224takes1"); t.onload=ok; t.onerror=no; document.head.append(t); });
+const readyAdd=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.async=false; t.src=f+(["agent.js","ready/ready.js","ready/data.js","ready/lipcombo.js","ready/voiceover.js"].includes(f)||f.startsWith("world/")?"?v=20261229closet1":"?v=20261224takes1"); t.onload=ok; t.onerror=no; document.head.append(t); });
 function readyLoad(){
   // Download together, execute in dependency order.
   if(!readyP) readyP=Promise.all([finLoad(),...["data","trailers","trailer","closet","looks","sketch","stylist","ready","lipcombo"].map(name=>readyAdd("ready/"+name+".js")),readyAdd("world/tapgo-catalog.js").catch(()=>{}),readyAdd("world/tapgo.js").catch(()=>{})]);
@@ -5602,7 +5602,7 @@ function ccProductPicker(card,d,review=false){
 }
 function ccProductPrompt(d){const p=ccProduct(d);if(!p)return "";const use=d.productRole==="wear"?"Wear this exact item; it replaces any conflicting clothes in the idea.":d.productRole==="use"?"Show the character using or demonstrating this item, keep it recognizable.":"Show the character holding this item where the camera can see it.";return "Featured product: "+String(p.title||"My product").slice(0,300)+". Use the supplied product photo as the exact product reference. "+use+" Keep its original shape, colors and label. Do not invent extra products or claims. ";}
 function ccProductMotion(d){const p=ccProduct(d);return p?"Keep the same face, place and exact product. "+(d.productRole==="wear"?"A small natural pose to show the item.":d.productRole==="use"?"Gently show how the item is used, with small natural hand movements.":"Hold the item steady, gently turn it toward the camera and smile."):"";}
-function ccProductConflict(d){const r=ccV2RefState(d);return !!(ccProduct(d)&&(r.wantWorld||r.wantOutfit||r.outfitChoice==="upload"));}
+function ccProductConflict(d){const r=ccV2RefState(d);return !!(ccProduct(d)&&(r.wantWorld||r.wantOutfit||r.outfitChoice==="upload"||r.outfitChoice==="catalog"));}
 async function ccCheckProduct(d){const p=ccProduct(d);if(!p)return null;const {data,error}=await sb.from("my_products").select("id,title,image_path,category").eq("user_id",d.uid).eq("id",p.id).maybeSingle();if(error||!data||!String(data.image_path||"").startsWith(d.uid+"/")||p.image_path!==data.image_path){const e=Error("Your product photo changed or was removed. Choose the product again.");e.productCheck=true;throw e;}return data;}
 function ccV2ToChoices(){
   if(!ccV2On()||firstOn()||(scWho&&isToon(scWho.lock))||sbS.prod)return false;
@@ -5732,13 +5732,14 @@ function ccV2RefState(d){
   if(!d.refs||d.refs.cid!==cid)d.refs={cid,place:null,world:null,outfit:null,loaded:false};
   return d.refs;
 }
-function ccV2OutfitText(d){const r=ccV2RefState(d);if(ccLeanOn()&&r.outfitChoice==="upload")return "Match the attached outfit photo exactly. Use it for clothes only, not the face or place.";return r.outfit?.description|| (r.outfitChoice==="custom"?String(r.customOutfit||"").trim():r.wantOutfit?"":d.suggestedOutfit||"");}
-function ccV2MissingChoice(d){const r=ccV2RefState(d);if(r.placeGroup&&!r.place)return "Choose a place, or let Dream Cast pick.";if(r.wantOutfit&&!r.outfit)return "Choose a saved outfit or another outfit option.";if(r.outfitChoice==="custom"&&!String(r.customOutfit||"").trim())return "Describe your outfit or choose another outfit option.";if(ccLeanOn()&&r.outfitChoice==="upload"&&(!r.uploadOutfit||r.uploadLoading))return "Add your outfit picture first.";return "";}
+function ccV2OutfitText(d){const r=ccV2RefState(d);if(r.outfitChoice==="catalog"&&r.catalogOutfit)return r.catalogOutfit.title+": "+r.catalogOutfit.description+". Match the attached outfit photo exactly. Use it for clothes only, not the face or place.";if(ccLeanOn()&&r.outfitChoice==="upload")return "Match the attached outfit photo exactly. Use it for clothes only, not the face or place.";return r.outfit?.description|| (r.outfitChoice==="custom"?String(r.customOutfit||"").trim():r.wantOutfit?"":d.suggestedOutfit||"");}
+function ccV2MissingChoice(d){const r=ccV2RefState(d);if(r.placeGroup&&!r.place)return "Choose a place, or let Dream Cast pick.";if(r.wantOutfit&&!r.outfit)return "Choose a saved outfit or another outfit option.";if(r.outfitChoice==="catalog"&&!r.catalogOutfit)return "Pick an outfit from the Closet first.";if(r.outfitChoice==="custom"&&!String(r.customOutfit||"").trim())return "Describe your outfit or choose another outfit option.";if(ccLeanOn()&&r.outfitChoice==="upload"&&(!r.uploadOutfit||r.uploadLoading))return "Add your outfit picture first.";return "";}
 function ccV2Prompt(d){
   const r=ccV2RefState(d);
   const base=DC_CREATIVE.imagePrompt({vision:d.choice?.vision,character:scWho?.name,place:r.world?r.world.label:r.place?.description,savedPlace:!!r.world,outfit:ccV2OutfitText(d),suggestedOutfit:!r.outfitChoice&&!r.wantOutfit});
   return base?base+(ccProduct(d)?"\n"+ccProductPrompt(d):""):base;
 }
+async function ccV2CatalogImage(r){const id=r.catalogOutfit?.id;const api=window.readyMix;const img=id&&api?.closetOf(id)?await api.closetClothes(id):null;if(!img)throw Object.assign(Error("Couldn't open that Closet outfit. Choose another one."),{closetCheck:true});return img;}
 function ccV2Motion(d){return ccProductMotion(d)||d.choice?.motion||d.lastMotion||DC_CREATIVE.natural;}
 function ccV2Extras(card,d){
   const r=ccV2RefState(d),uid=d.uid,cid=r.cid;
@@ -5817,11 +5818,50 @@ function ccV2Extras(card,d){
   };
   where.onchange=()=>{r.world=null;r.wantWorld=where.value==="world";if(r.wantWorld&&!r.worldLoading){r.worldLoaded=false;r.worldPictureReady=false;}r.placeGroup=groups.some(g=>g.id===where.value)?where.value:"";r.placeArea="";r.place=null;sbDraw();};
   if(where.value==="world"){renderWorld();void loadWorld();}
-  const outfit=pick("Outfit","ccOutfitChoice");outfit.append(opt(d.suggestedOutfit?"Suggested: "+d.suggestedOutfit:lean?"Pick for me":"Follow my idea or pick for me",""),opt("Describe an outfit","custom"),opt("My Closet — saved outfit","closet"));if(lean)outfit.append(opt("Upload an outfit picture","upload"));outfit.value=r.wantOutfit?"closet":r.outfitChoice||"";if(lean)outfit.disabled=!!d.busy;
+  const outfit=pick("Outfit","ccOutfitChoice");outfit.append(opt(d.suggestedOutfit?"Suggested: "+d.suggestedOutfit:lean?"Pick for me":"Follow my idea or pick for me",""),opt("Describe an outfit","custom"),opt("Shop the Closet","catalog"),opt("My saved outfits","closet"));if(lean)outfit.append(opt("Upload an outfit picture","upload"));outfit.value=r.wantOutfit?"closet":r.outfitChoice||"";if(lean)outfit.disabled=!!d.busy;
   const ow=el("div");refs.append(fieldLabel("What to wear?","ccOutfitChoice"),outfit,ow);
   if(outfit.value==="custom"){
     const input=el("input");input.id="ccOutfitText";input.setAttribute("aria-label","Describe your outfit");input.type="text";input.placeholder="e.g. Cream linen suit";input.maxLength=300;input.value=r.customOutfit||"";input.style.cssText="width:100%;max-width:100%;min-height:44px";
     input.oninput=()=>{r.customOutfit=input.value;};ow.append(fieldLabel("Describe your outfit","ccOutfitText"),input);
+  }else if(outfit.value==="catalog"){
+    const drawCatalog=()=>{
+      if(ccFlow!==d||me?.id!==uid||scWho?.id!==cid||d.refs!==r||r.outfitChoice!=="catalog")return;
+      ow.replaceChildren();
+      if(!cid){ow.append(el("p","tiny","Pick your character above."));return;}
+      if(!r.catalogReady){
+        if(r.catalogError){ow.append(el("p","tiny","Couldn't open the Closet."),ccV2Button("Try again",()=>{r.catalogError=false;void loadCatalog();},true));}
+        else ow.append(el("p","tiny","Opening the Closet…"));
+        return;
+      }
+      const api=window.readyMix;
+      if(r.catalogOutfit&&!r.catalogOpen){
+        const q=api.closetOf(r.catalogOutfit.id),url=api.closetPic(r.catalogOutfit.id);
+        if(q&&url){
+          const im=el("img");im.alt=q.t;im.src=url;im.style.cssText="display:block;width:120px;max-height:180px;object-fit:contain;margin:8px 0;border-radius:8px";
+          const change=ccV2Button("Change outfit",()=>{if(!d.busy){r.catalogOpen=true;drawCatalog();}},true);change.disabled=!!d.busy;
+          ow.append(im,el("p",null,q.t),change);return;
+        }
+      }
+      ow.append(el("p","tiny","Tap an outfit you like. Choosing is free."));
+      const grid=el("div");ow.append(grid);
+      if(!api.photos(grid,null,scWho,r.catalogOutfit?.id,q=>{
+        if(!still()||d.busy||r.outfitChoice!=="catalog")return;
+        r.catalogOutfit={id:q.id,title:q.t,description:q.w||q.t};r.catalogOpen=false;sbDraw();
+      }))ow.append(el("p","tiny","No Closet outfits found for this character. Pick another outfit option."));
+      if(d.busy)grid.inert=true;
+    };
+    const loadCatalog=async()=>{
+      if(r.catalogLoading)return;
+      r.catalogLoading=true;drawCatalog();
+      try{
+        await readyLoad();
+        if(!window.readyMix?.photos)throw Error("Closet unavailable");
+        await window.readyMix.loadClosetPhotos();
+        if(ccFlow===d&&me?.id===uid&&scWho?.id===cid&&d.refs===r){r.catalogReady=true;r.catalogError=false;}
+      }catch{if(ccFlow===d&&me?.id===uid&&scWho?.id===cid&&d.refs===r){r.catalogError=true;readyP=null;}}
+      finally{r.catalogLoading=false;if(still())drawCatalog();else if(ccFlow===d&&me?.id===uid&&scWho?.id===cid&&d.refs===r&&curPane==="scenes"&&d.stage==="applied"&&r.outfitChoice==="catalog"&&!d.busy)sbDraw();}
+    };
+    drawCatalog();if(!r.catalogReady&&!r.catalogError)void loadCatalog();
   }else if(lean&&outfit.value==="upload"){
     const file=el("input");file.type="file";file.accept="image/*";file.id="ccOutfitUpload";file.hidden=true;
     const add=ccV2Button(r.uploadOutfit?"Change outfit picture":"Add outfit picture",()=>file.click(),true);add.disabled=!!d.busy||!!r.uploadLoading;
@@ -5853,7 +5893,7 @@ function ccV2Extras(card,d){
     try{const {data,error}=await sb.from("make_jobs").select("id,title,scene,result_path").eq("user_id",uid).eq("character_id",cid).eq("mode","outfit").eq("status","done").not("result_path","is",null).order("created_at",{ascending:false}).limit(50);if(error)throw error;if(!still())return;r.outfits=(data||[]).filter(x=>String(x.result_path||"").startsWith(uid+"/")).map(x=>({id:x.id,title:x.title||"Saved outfit",description:x.scene||"Match the attached outfit",path:x.result_path}));}
     catch{if(still())r.outfits=[];}finally{r.outfitsLoading=false;if(still()){r.outfitsLoaded=true;drawOutfits();}}
   };
-  outfit.onchange=()=>{if(lean&&d.busy)return;r.wantOutfit=outfit.value==="closet";r.outfitChoice=outfit.value;r.outfit=null;if(lean&&outfit.value!=="upload"){r.uploadOutfit=null;r.uploadRequest=null;r.uploadLoading=false;}sbDraw();};
+  outfit.onchange=()=>{if(lean&&d.busy)return;r.wantOutfit=outfit.value==="closet";r.outfitChoice=outfit.value;r.outfit=null;if(outfit.value!=="catalog"){r.catalogOutfit=null;r.catalogOpen=false;}if(lean&&outfit.value!=="upload"){r.uploadOutfit=null;r.uploadRequest=null;r.uploadLoading=false;}sbDraw();};
   if(outfit.value==="closet"){drawOutfits();void loadOutfits();}
 }
 function ccV2Other(card,d){
@@ -5875,6 +5915,7 @@ async function ccV2Import(d,uploadOnly){
     if(!uploadOnly&&r.world){const {data}=await sb.storage.from("character-worlds").createSignedUrl(r.world.path,3600);roomUrl=data?.signedUrl;if(!roomUrl)throw Error("Couldn't reach your saved location. Try again.");}
     if(!uploadOnly&&r.outfit){outfitUrl=await shootUrl(r.outfit.path);if(!outfitUrl)throw Error("Couldn't reach your saved outfit. Try again.");}
     if(!uploadOnly&&ccLeanOn()&&r.outfitChoice==="upload")outfitUrl=r.uploadOutfit;
+    if(!uploadOnly&&r.outfitChoice==="catalog")outfitUrl=await ccV2CatalogImage(r);
     if(!alive())return;
     const choice=d.pendingImport?.cid===c.id?d.pendingImport.choice:await gptPic({title:uploadOnly?"Bring my picture":"Create in ChatGPT",who:c.name,sheet:c.sheet_path,prompt:ccV2Prompt(d),send:{character_id:c.id},startSaved:uploadOnly,uploadOnly,creative:true,extraRefs:[...(roomUrl?[{url:roomUrl,label:"Location reference"}]:[]),...(outfitUrl?[{url:outfitUrl,label:"Outfit reference"}]:[]),...(productUrl?[{url:productUrl,label:"Product reference"}]:[])]});
     if(!choice||!alive())return;d.pendingImport={cid:c.id,choice};
@@ -6431,6 +6472,7 @@ function ccProduction(box){
         const product=v2?await ccCheckProduct(d):null;
         let outfit_image=null;if(refs?.outfit){const u=await shootUrl(refs.outfit.path);outfit_image=u?await sbShrink(u):null;if(!outfit_image)throw Error("Could not open the saved outfit.");}
         if(lean&&refs?.outfitChoice==="upload"){outfit_image=refs.uploadOutfit;if(!outfit_image)throw Error("Add your outfit picture first.");}
+        if(refs?.outfitChoice==="catalog")outfit_image=await ccV2CatalogImage(refs);
         if(ccFlow!==d||me?.id!==uid||scWho?.id!==who)return;
         const r=await mkRun({mode:"scene",character_id:who,title,scene,category:"Scene Builder",quality:k==="budget"?"":k,...(product?{product_id:product.id,...(d.productRole==="wear"?{wear:true}:{})}:{}),...(outfit_image?{outfit_image}:{}),...(refs?.wantWorld?{world_picture:{slot:refs.world.slot,version:refs.world.version},world_picture_accept:true}:{}),confirm:true,onjob:()=>ccRemember(d)},t=>{d.status=t||"Waiting for approval…";const n=$("ccPictureStatus");if(ccFlow===d&&n)n.textContent=d.status;});
         if(!r||!r.url)return;
@@ -6438,11 +6480,12 @@ function ccProduction(box){
           sbS.last={url:r.url,shoot_id:r.shoot_id,title,credits:r.credits,creative:true,motion:v2?ccV2Motion(d):d.lastMotion,vision:d.choice.vision,focus:d.goal,character_id:who,uid};
           sbS.open=null;
         }
-      }catch(e){toast(e.productCheck?e.message:"Could not finish the picture request. Check My creations before trying again.");}finally{d.busy=false;if(ccFlow===d&&curPane==="scenes")sbDraw();}
+      }catch(e){toast(e.productCheck||e.closetCheck?e.message:"Could not finish the picture request. Check My creations before trying again.");}finally{d.busy=false;if(ccFlow===d&&curPane==="scenes")sbDraw();}
     });
     if(!scWho||!scWho.sheet_path){make.disabled=true;card.append(el("p","tiny","Choose a character with a saved character sheet above."));}
     if(v2&&ccV2RefState(d).wantWorld){const r=ccV2RefState(d);if(!r.world||!r.worldPictureReady){make.disabled=true;if(r.worldLoaded&&!r.worldPictureReady)card.append(el("p","tiny","For your saved location, use Create in ChatGPT below."));}}
     if(lean&&ccV2RefState(d).outfitChoice==="upload"&&(!ccV2RefState(d).uploadOutfit||ccV2RefState(d).uploadLoading))make.disabled=true;
+    if(v2&&ccV2RefState(d).outfitChoice==="catalog"&&!ccV2RefState(d).catalogOutfit)make.disabled=true;
     if(v2&&ccProductConflict(d)){make.disabled=true;card.append(el("p","tiny","To use your product photo and a saved place or outfit photo together, use Create in ChatGPT below. Or choose a new place or describe the outfit."));}
     if(lean){make.id="ccLeanMake";make.dataset.baseDisabled=String(make.disabled);make.disabled=make.disabled||!d.choice.vision.trim();note.textContent=d.busy?(d.status||"Waiting for approval…"):"See the price before you pay.";}
     card.append(note,make);if(v2)ccV2Other(card,d);
