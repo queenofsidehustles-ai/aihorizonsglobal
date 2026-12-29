@@ -8,6 +8,8 @@
   const categories={life:"Everyday life",lux:"Luxury & soft life",style:"Fashion & beauty",beauty:"Fashion & beauty",travel:"Travel & adventure",food:"Everyday life",biz:"Business & creator life",talk:"Business & creator life",ghana:"Culture & heritage",nigeria:"Culture & heritage",hol:"Special occasions",ugc:"Brand & product ideas",shop:"Brand & product ideas"};
   const photos={life:"soft-latte",lux:"lux-champagne",style:"lux-glam",beauty:"glow-pink",travel:"soft-rooftop",biz:"soft-laptop",talk:"soft-laptop",ghana:"lux-kente",nigeria:"soft-accra",food:"soft-smoothie"};
   // Original starting frames, not copies of third-party class prompts.
+  const starterOutfits={"pool-morning":"Swimwear","desk-break":"Relaxed smart-casual clothes","fashion-arrival":"A tailored jacket and trousers","coffee-pause":"A soft lounge set","city-view":"Smart-casual evening clothes","heritage-detail":"Elegant clothes in a neutral color","celebration-prep":"Smart evening clothes","beauty-detail":"A soft robe or lounge set"};
+  const wear={sleep:"Comfortable sleepwear",lounge:"A comfortable lounge set",casual:"Relaxed casual clothes",smart:"Smart tailored clothes",evening:"Elegant evening clothes",beach:"Swimwear or resort wear",print:"Traditional print clothing",festive:"Festive party clothes"};
   const starter=[
     ["pool-morning","A morning swim","Luxury & soft life","At the edge of a swimming pool at sunrise, one arm resting on the pale stone rim, face clearly visible, water reflections and relaxed expression.","Glide gently in the water beside the edge, pausing to smile at the camera.","pool","lux-pool"],
     ["desk-break","A little break","Business & creator life","At a work table beside a closed notebook and an iced drink, mid-torso framing, soft daylight and a relaxed smile.","Set the pen down, relax the shoulders and smile toward the camera.","living_room","soft-laptop"],
@@ -17,7 +19,7 @@
     ["heritage-detail","A woven story","Culture & heritage","At a bright artisan courtyard holding a folded patterned textile, looking at its texture, documentary editorial framing.","Unfold a small edge of the textile and show its detail to the camera.","","lux-kente"],
     ["celebration-prep","Before the toast","Special occasions","Beside a beautifully set table, adjusting one folded napkin, evening light and elegant candid composition.","Straighten the napkin, step back slightly and smile toward the table.","backyard","drama-toast"],
     ["beauty-detail","A moment for me","Fashion & beauty","Seated at a vanity, one small skincare jar in hand, no mirror in frame, face clearly visible in soft daylight.","Close the jar, place it on the counter and smile softly.","bathroom","glow-pink"]
-  ].map(([id,title,category,vision,motion,slot,photo])=>({id,title,category,vision,motion,slot,photo}));
+  ].map(([id,title,category,vision,motion,slot,photo])=>({id,title,category,vision,motion,slot,photo,outfit:starterOutfits[id]||""}));
   const clean=(x,n)=>String(x??"").trim().slice(0,n);
   const natural="Keep the same person, outfit and place. Add gentle, natural movement with a steady camera.";
   // A template's four-shot story stays in Tap & Go. This is its first-picture
@@ -25,7 +27,7 @@
   function activityCard(a){
     if(a?.product||["ugc","shop"].includes(a?.c)||!a?.id||!a.t||!Array.isArray(a.settings)||!a.settings[0]||!a.shots?.[0])return null;
     const place=clean(a.settings[0],300), motion=clean(a.shots[0],300);
-    return {id:"activity:"+a.id,title:a.t,category:categories[a.c]||"Everyday life",vision:"An establishing portrait in "+place+". Show the moment immediately before this action: "+motion+" Natural pose and expression, clear face, realistic photograph.",motion,slot:a.worldActivity?.slot||"",photo:photos[a.c]||""};
+    return {id:"activity:"+a.id,title:a.t,category:categories[a.c]||"Everyday life",vision:"An establishing portrait in "+place+". Show the moment immediately before this action: "+motion+" Natural pose and expression, clear face, realistic photograph.",motion,slot:a.worldActivity?.slot||"",photo:photos[a.c]||"",outfit:wear[a.wear?.[0]]||""};
   }
   function catalog(activities=[],written=[]){
     const result=[],seen=new Set();
@@ -35,17 +37,41 @@
     written.forEach((row,i)=>{if(!Array.isArray(row)||!writtenCats[row[0]])return;add({id:"scene:"+i,title:clean(row[1],80),category:writtenCats[row[0]],vision:clean(row[2],3000),motion:natural,slot:"",photo:""});});
     return result;
   }
+  const alphabetical=(a,b)=>a.localeCompare(b,"en",{sensitivity:"base"});
+  // Keep the existing catalog as the single source of place IDs/descriptions.
+  // Only destinations with several scenes require an extra choice.
+  function destination(group,label){
+    if(group==="africa"){
+      if(/Accra|East Legon|Kwame Nkrumah/i.test(label))return "Accra";
+      if(/Lagos|Lekki/i.test(label))return "Lagos";
+      const names={"Cape Coast Castle":"Cape Coast","Nairobi skyline":"Nairobi","Johannesburg Sandton":"Johannesburg","Cape Town Bo-Kaap":"Cape Town","Marrakech riad":"Marrakech","Kigali streets":"Kigali","Zanzibar Stone Town":"Zanzibar","African wedding":"Celebrations","Afro-beats festival":"Celebrations"};
+      return names[label]||label;
+    }
+    if(group==="cities"){
+      const city=["Paris","Milan","London","New York","Tokyo","Seoul","Dubai","Monaco","Beverly Hills","Miami","Barcelona","Amsterdam","Lisbon","Rome","Istanbul","Toronto","Sydney","Singapore"].find(x=>label.startsWith(x+" "));
+      return city||label;
+    }
+    return "";
+  }
+  function locationGroups(groups=[]){
+    return groups.map(g=>{
+      const places=g.places.map((p,i)=>({id:g.id+":"+i,label:p[0],description:p[0]+": "+p[1],destination:destination(g.id,p[0])})).sort((a,b)=>alphabetical(a.label,b.label));
+      const destinations=[...new Set(places.map(p=>p.destination).filter(Boolean))].sort(alphabetical);
+      return {id:g.id,label:g.name,places,destinations};
+    }).sort((a,b)=>alphabetical(a.label,b.label));
+  }
   function plan(title,vision,motion){const v=clean(vision,3000);return v?{title:clean(title,80)||"My creative idea",vision:v,motion:clean(motion,600)||natural}:null;}
   function filter(cards,category,query){const q=clean(query,100).toLowerCase();return cards.filter(c=>(!category||c.category===category)&&(!q||[c.title,c.vision,c.category].join(" ").toLowerCase().includes(q)));}
   function approved(world){return (world?.slots||[]).filter(x=>x.active===true&&slots[x.slot]&&x.approved?.id&&x.approved?.path).map(x=>({slot:x.slot,label:slots[x.slot],version:x.approved.id,path:x.approved.path}));}
-  function imagePrompt({vision,character,place,savedPlace,outfit}){
+  function imagePrompt({vision,character,place,savedPlace,outfit,suggestedOutfit=false}){
     if(!clean(vision,3000))return "";
     const s=[character?"Use the attached character sheet as the exact identity reference for "+clean(character,100)+". Keep face, hair, skin tone, age and body unchanged. Show one of this person.":"Create the person described by the member."];
-    if(place)s.push((savedPlace?"Use the selected location reference as the exact environment. Preserve the architecture, furniture, materials and layout. Location: ":"Location: ")+clean(place,200)+".");
-    if(outfit)s.push("Outfit: "+clean(outfit,1200)+". Use an attached outfit reference only for clothes, never identity or background.");
+    if(place)s.push((savedPlace?"Use the selected location reference as the exact environment. Preserve the architecture, furniture, materials and layout. Location overrides any other place in the scene: ":"Use this location instead of any other place in the scene: ")+clean(place,500)+".");
+    if(outfit)s.push((suggestedOutfit?"Suggested outfit, unless the member describes another outfit in the scene: ":"Use this outfit instead of any conflicting clothing in the scene: ")+clean(outfit,1200)+". Use an attached outfit reference only for clothes, never identity or background.");
+    else s.push("Follow any outfit described in the scene; if no clothing is specified, choose a suitable outfit for the activity.");
     s.push("Scene: "+clean(vision,3000),"Photorealistic natural skin texture, believable anatomy, vertical 9:16. No added captions, logos or watermarks.");
     return s.join("\n\n");
   }
   function animationPrompt(motion,words=""){return "Animate the finished picture. Preserve the exact person, face, outfit and setting. "+(clean(motion,600)||natural)+(clean(words,1200)?" Exact spoken words: "+JSON.stringify(clean(words,1200))+". Use a steady shot.":" No speech.");}
-  return Object.freeze({catalog,filter,plan,approved,slots,imagePrompt,animationPrompt,natural});
+  return Object.freeze({catalog,filter,plan,locationGroups,approved,slots,imagePrompt,animationPrompt,natural});
 });

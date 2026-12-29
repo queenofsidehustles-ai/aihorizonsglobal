@@ -39,7 +39,14 @@ try{
  await click("Use this idea");assert.equal(await count(),0);assert((await page.getByLabel("Your idea or prompt").inputValue()).includes("swimming pool"));
  await page.locator("summary",{hasText:"Other ways to create"}).click();
  await click("Copy animation prompt");assert((await page.evaluate(()=>copies.at(-1))).includes("Glide gently"));
- await page.getByLabel("Location",{exact:true}).selectOption("world");
+ const loc=page.getByLabel("Location",{exact:true});
+ await loc.selectOption("africa");await page.getByLabel("City or area",{exact:true}).selectOption("Accra");
+ assert.equal(await page.getByLabel("Choose a place",{exact:true}).locator("option").count(),7);
+ await page.getByLabel("Choose a place",{exact:true}).selectOption("africa:0");
+ await page.getByLabel("Outfit",{exact:true}).selectOption("custom");await page.getByLabel("Describe your outfit",{exact:true}).fill("Cream linen suit");
+ await page.locator("summary",{hasText:"Other ways to create"}).click();await click("Copy image prompt");
+ assert((await page.evaluate(()=>copies.at(-1))).includes("Accra rooftop lounge"));assert((await page.evaluate(()=>copies.at(-1))).includes("Cream linen suit"));
+ await loc.selectOption("world");
  await page.getByLabel("Saved location").selectOption("v");
  assert(await page.getByRole("button",{name:/Make my picture/}).isDisabled());
  await click("Create in ChatGPT");assert.equal(await count(),0);

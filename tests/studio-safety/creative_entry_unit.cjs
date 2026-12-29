@@ -7,10 +7,12 @@ const cards=lib.catalog(cat.window.DCWorldActivities,[]);assert(cards.length>40&
 assert(lib.imagePrompt({vision:"Relax",character:"Lux",place:"Pool",savedPlace:true}).includes("exact environment"));
 assert(!lib.imagePrompt({vision:"Relax",place:"Beach"}).includes("reference as the exact environment"));assert(lib.animationPrompt("Wave","Hello").includes('Exact spoken words: "Hello"'));
 class E{constructor(tag,cls,text){this.tag=tag;this.cls=cls;this.text=text||"";this.children=[];this.value="";this.attrs={};this.dataset={};this.style={};this.isConnected=true;}append(...v){this.children.push(...v)}replaceChildren(...v){this.children=v}setAttribute(k,v){this.attrs[k]=v}focus(){}scrollIntoView(){}}
+const data=JSON.parse(fs.readFileSync(path.join(root,"supabase-functions/builder/builder.json"),"utf8"));
+const groups=lib.locationGroups(data.groups);assert.equal(groups.reduce((n,g)=>n+g.places.length,0),data.groups.reduce((n,g)=>n+g.places.length,0));assert.deepEqual(groups.map(g=>g.label),groups.map(g=>g.label).sort((a,b)=>a.localeCompare(b,"en",{sensitivity:"base"})));assert.equal(groups.find(g=>g.id==="africa").places.filter(p=>p.destination==="Accra").length,6);assert.equal(cards.find(x=>x.title==="The Voice Note").outfit,"Comfortable sleepwear");
 const source=html.slice(html.indexOf("let ccFlow=null;"),html.indexOf("function sbDraw(){",html.indexOf("let ccFlow=null;")));
 const storage=new Map(),calls=[],copies=[],errors=[];let tree;
 const c={IS_LIVE:false,CREATE_CONTENT:cc,DC_CREATIVE:lib,window:cat.window,location:{hash:"#scenes"},SC:{scenes:[]},SBL:JSON.parse(fs.readFileSync(path.join(root,"supabase-functions/builder/builder.json"),"utf8")),me:{id:"member"},scWho:{id:"lux",name:"Auntie Lux",sheet_path:"sheet",lock:""},curPane:"scenes",picsOwn:false,sbS:{edit:{}},firstOn:()=>false,isToon:()=>false,el:(...x)=>new E(...x),$:()=>new E("host"),document:{body:{classList:{remove(){}}}},localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},walPays:()=>true,walFmt:String,wal:{prices:{budget:4,gpt:8}},ENG:{budget:{cents:2},gpt:{cents:5}},sbEng:()=>c.sbS.eng||"budget",sbReady:()=>!!c.scWho?.sheet_path&&!!c.sbS.edit.SCENE?.trim(),sbText:()=>c.sbS.edit.SCENE,toast:x=>errors.push(x),copyText:x=>copies.push(x),readyAdd:async()=>{},shootUrl:async()=> "https://test.invalid/pic",sbShrink:async()=> "mock-outfit-image",
- sb:{rpc:async()=>({data:{slots:[{slot:"pool",active:true,approved:{id:"v",path:"member/lux/pool/v.jpg"}},{slot:"pool",active:true,approved:{id:"foreign",path:"other/lux/pool/foreign.jpg"}}]}}),storage:{from:()=>({createSignedUrl:async()=>({data:{signedUrl:"https://test.invalid/ref"}})})},from:()=>{const q={select:()=>q,eq:()=>q,not:()=>q,order:()=>q,limit:async()=>({data:[{id:"look",title:"Blue dress",scene:"Blue dress",result_path:"member/look.jpg"}]}),maybeSingle:async()=>({data:{id:"saved",title:"Imported",character_id:c.scWho.id,picture_path:"member/pic.jpg"}})};return q;}},
+ sb:{rpc:async()=>({data:{slots:[{slot:"pool",active:true,approved:{id:"v",path:c.me.id+"/lux/pool/v.jpg"}},{slot:"pool",active:true,approved:{id:"foreign",path:"foreign/lux/pool/foreign.jpg"}}]}}),storage:{from:()=>({createSignedUrl:async()=>({data:{signedUrl:"https://test.invalid/ref"}})})},from:()=>{const q={select:()=>q,eq:()=>q,not:()=>q,order:()=>q,limit:async()=>({data:[{id:"look",title:"Blue dress",scene:"Blue dress",result_path:"member/look.jpg"}]}),maybeSingle:async()=>({data:{id:"saved",title:"Imported",character_id:c.scWho.id,picture_path:"member/pic.jpg"}})};return q;}},
  gptPic:async o=>{calls.push({kind:"dialog",options:o});return {shoot_id:"saved"};},gptImport:async()=>{throw Error("A saved picture must not be imported again");},
  mkRun:async b=>{calls.push({kind:"generation",...b});return {url:"https://test.invalid/image",shoot_id:"created"};},sbShowResult:(out,L)=>out.append(new E("h3",null,"Your picture"),c.ccFilmBox({id:L.shoot_id},L,{onclip:async()=>{}}))};
 vm.createContext(c);vm.runInContext(source,c);
@@ -23,6 +25,23 @@ const paid=()=>calls.filter(x=>x.kind==="generation").length;
 const tick=()=>new Promise(r=>setImmediate(r));
 (async()=>{
  c.sbDraw();for(const t of ["Use a Template","Explore Creative Ideas","Create My Own"])assert(all().some(e=>e.text===t));
+ await tap("Explore Creative Ideas");input("Search creative ideas","the voice note");await tap("Use this idea");
+ assert(all().some(e=>e.text==="Suggested: Comfortable sleepwear"));
+ assert(all().some(e=>e.text.startsWith("Movement for later: Taps a plain phone")));
+ assert.equal(all().find(e=>e.attrs["aria-label"]==="Location").children.length,12);
+ select("Location","africa");assert(all().find(e=>e.attrs["aria-label"]==="City or area"));assert(!all().find(e=>e.attrs["aria-label"]==="Choose a place"));
+ await tap("Make my picture · about 4 credits");assert.equal(paid(),0);assert(errors.pop().includes("Choose a place"));
+ select("City or area","Accra");const place=all().find(e=>e.attrs["aria-label"]==="Choose a place");assert.equal(place.children.length,7);assert.deepEqual(place.children.slice(1).map(e=>e.text),place.children.slice(1).map(e=>e.text).sort((a,b)=>a.localeCompare(b,"en",{sensitivity:"base"})));
+ select("Choose a place","africa:0");await tap("Copy image prompt");assert(copies.at(-1).includes("Accra rooftop lounge")&&copies.at(-1).includes("Comfortable sleepwear"));
+ select("Outfit","custom");input("Describe your outfit","Cream linen suit");await tap("Copy image prompt");assert(copies.at(-1).includes("Cream linen suit")&&!copies.at(-1).includes("Comfortable sleepwear"));
+ select("Location","cities");select("City or area","Paris");assert.equal(all().find(e=>e.attrs["aria-label"]==="Choose a place").children.length,3);
+ select("City or area","Milan");assert(!all().find(e=>e.attrs["aria-label"]==="Choose a place"));await tap("Copy image prompt");assert(copies.at(-1).includes("Milan Galleria")&&!copies.at(-1).includes("Accra rooftop lounge"));
+ select("Location","");select("Outfit","");
+ await tap("Change my idea");input("ccOwnIdea","At the edge of a swimming pool");await tap("Use my idea");
+ assert(all().some(e=>e.text==="Follow my idea or pick for me"));
+ assert.equal(paid(),0);
+ // A fresh library selection keeps its matching original action.
+ c.me={id:"member2"};c.scWho={id:"lux",name:"Auntie Lux",sheet_path:"sheet",lock:""};c.sbDraw();
  await tap("Explore Creative Ideas");input("Search creative ideas","morning swim");await tap("Use this idea");
  assert.equal(paid(),0);assert(c.sbS.edit.SCENE.includes("swimming pool"));
  await tap("Copy animation prompt");assert(copies.at(-1).includes("Glide gently"));
@@ -35,8 +54,9 @@ const tick=()=>new Promise(r=>setImmediate(r));
  c.me={id:"other"};c.scWho={id:"otherChar",name:"Another",sheet_path:"sheet",lock:""};c.sbDraw();
  await tap("Create My Own");input("ccOwnIdea","A horse on the beach. "+"A detailed custom request. ".repeat(40));await tap("Use my idea");
  assert(c.sbS.edit.SCENE.length>600);assert.equal(paid(),0);
+ select("Location","home");select("Choose a place","home:0");select("Outfit","custom");input("Describe your outfit","Cream linen suit");
  await tap("Make my picture · about 4 credits");assert.equal(paid(),1);
- const b=calls.find(x=>x.kind==="generation");assert.equal(b.character_id,"otherChar");assert(b.confirm&&b.scene.includes("horse on the beach")&&!b.scene.includes("Auntie Lux"));assert.equal(c.sbS.last.shoot_id,"created");
+ const b=calls.find(x=>x.kind==="generation");assert.equal(b.character_id,"otherChar");assert(b.confirm&&b.scene.includes("horse on the beach")&&b.scene.includes("Marble kitchen island")&&b.scene.includes("Cream linen suit")&&!b.scene.includes("Auntie Lux"));assert.equal(c.sbS.last.shoot_id,"created");
  c.IS_LIVE=true;c.me={id:"live"};c.sbS.edit={};c.sbS.last=null;c.sbDraw();assert(all().some(e=>e.text==="I have an idea"));assert(!all().some(e=>e.text==="Explore Creative Ideas"));
  console.log("PASS catalog + paired prompts, preview-only entry, explicit generation, full custom prompt, exact saved room export, account isolation and reuse of an existing picture without paid/import duplication");
 })().catch(e=>{console.error(e);process.exit(1);});
