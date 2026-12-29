@@ -11,6 +11,8 @@ const BINDING=(Deno.env.get("DC_WORLD_GEN_BINDING_SECRET")||"").trim();
 const OUTPUT_HOSTS=(Deno.env.get("DC_WORLD_GEN_OUTPUT_HOSTS")||"").split(",").map(x=>x.trim().toLowerCase()).filter(x=>/^[a-z0-9][a-z0-9.-]+$/.test(x));
 const ENABLED=Deno.env.get("DC_WORLD_GEN_ENABLED")==="true"&&BINDING.length>=32&&OUTPUT_HOSTS.length>0;
 const ORIGINS=["https://aihorizonsglobal.com","https://www.aihorizonsglobal.com","https://mydreamcaststudio.com","https://www.mydreamcaststudio.com",...(Deno.env.get("DC_WORLD_GEN_TEST_ORIGINS")||"").split(",").map(x=>x.trim()).filter(x=>/^https:\/\/[a-z0-9.-]+$/.test(x))];
+// Same rule as studio-make: the test database also accepts this project's own branch previews; the live one never does.
+const fromHere=(o:string)=>ORIGINS.includes(o)||(new URL(URL_).hostname==="bmxlqgnutzwjaphqxrak.supabase.co"&&/^https:\/\/[a-z0-9-]+\.aihorizonsglobal\.pages\.dev$/.test(o));
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const BUCKET="character-worlds";
 const enc=new TextEncoder();
@@ -53,11 +55,11 @@ async function stored(uid:string,jid:string){
 }
 Deno.serve(async(req:Request)=>{
  const origin=req.headers.get("origin")||"";
- const headers={"Access-Control-Allow-Origin":ORIGINS.includes(origin)?origin:ORIGINS[0],"Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS","Vary":"Origin","Content-Type":"application/json"};
+ const headers={"Access-Control-Allow-Origin":fromHere(origin)?origin:ORIGINS[0],"Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS","Vary":"Origin","Content-Type":"application/json"};
  const out=(v:unknown,s=200)=>new Response(JSON.stringify(v),{status:s,headers});
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers});
  if(req.method!=="POST")return out({error:"POST only"},405);
- if(origin&&!ORIGINS.includes(origin))return out({error:"Origin unavailable"},403);
+ if(origin&&!fromHere(origin))return out({error:"Origin unavailable"},403);
  const auth=req.headers.get("authorization")||"";
  const userRes=await db.auth.getUser(auth.replace(/^Bearer\s+/i,"")).catch(()=>null);
  const uid=userRes?.data?.user?.id;if(!uid)return out({error:"Sign in again"},401);

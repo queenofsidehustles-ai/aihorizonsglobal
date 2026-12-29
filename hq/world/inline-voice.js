@@ -5,12 +5,13 @@
 const states=new Map();
 const n=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;};
 const wordsOK=s=>s.trim().length>=3&&s.trim().length<=400&&s.trim().split(/\s+/).length<=60;
+const canSetAside=r=>r?.can_cancel===true&&["draft","audio_ready","audio_approved","quoted"].includes(r.state); // same rule as the database: nothing paid is in progress
 const terminal=s=>["done","failed","cancelled"].includes(s);
 function mount(o){
  const id=o.owner+":"+o.character.id+":"+o.picture.id;
  let s=states.get(id);
  if(s){s.o=o;s.draw();if(!s.busy&&!s.loaded)void s.refresh();return;}
- s={o,words:"",motion:String(o.motion||"").slice(0,400),voice:null,loaded:false,enabled:false,busy:false,run:null,blocked:null,note:"",bytes:null,listened:null,autoplay:false,poll:null,pollUntil:0,pollId:null,doneNotified:null};
+ s={o,words:String(o.words||"").slice(0,1200),motion:String(o.motion||"").slice(0,400),voice:null,loaded:false,enabled:false,busy:false,run:null,blocked:null,note:"",bytes:null,listened:null,autoplay:false,poll:null,pollUntil:0,pollId:null,doneNotified:null};
  states.set(id,s);
  const active=()=>s.o.host.isConnected&&s.o.still();
  const valid=()=>{if(!s.o.still())throw Error("Picture or account changed. Open the picture again.");};
@@ -33,7 +34,16 @@ function mount(o){
    if(s.run){s.words=s.run.script;s.motion=s.run.motion||"";s.voice=s.run.voice;}
    if(q.note)s.note=q.note;
  }
- async function refresh(only=false){if(s.busy){s.refreshRequested=true;return;}setBusy(true);s.note="";draw();try{update(await call("inline_status",{only_active:only}));}catch(e){s.loaded=true;s.enabled=false;s.note=s.run||s.words.trim()?String(e?.message||"Could not check My Voice."):"";/* shown only once she adds words */}finally{setBusy(false);draw();}}
+ // Another video of hers is open: fetch what it is, so the page can say so.
+ async function other(){if(!s.blocked)return;try{const q=await call("status",{only_active:true});if(s.blocked)s.blocked.run=q.run||null;}catch{/* the plain message is enough */}}
+ // One tap closes it and stays here with her words. Nothing is deleted: the picture and any recording stay. Never while something is being made.
+ async function aside(){
+   const r=s.blocked?.run;if(!r||!canSetAside(r))return;
+   await call("cancel",{run_id:r.id,accept:true});
+   update(await call("inline_status",{only_active:true}));await other(); // only_active: an old recording of this picture must not replace the words she just wrote
+   if(!s.blocked)s.note="Done. That one is saved, and you can use this picture now.";
+ }
+ async function refresh(only=false){if(s.busy){s.refreshRequested=true;return;}setBusy(true);s.note="";draw();try{update(await call("inline_status",{only_active:only}));await other();}catch(e){s.loaded=true;s.enabled=false;s.note=s.run||s.words.trim()?String(e?.message||"Could not check My Voice."):"";/* shown only once she adds words */}finally{setBusy(false);draw();}}
  s.refresh=refresh;
  async function act(fn){if(s.busy||!active())return;setBusy(true);s.note="";draw();try{await fn();}catch(e){s.note=String(e?.message||"Check progress before trying again.");}finally{setBusy(false);draw();if(s.refreshRequested){s.refreshRequested=false;void refresh();}}}
  const button=(label,fn,secondary=false)=>{const b=n("button","btn"+(secondary?" ghost":""),label);b.type="button";b.disabled=s.busy;b.onclick=()=>act(fn);return b;};
@@ -166,8 +176,15 @@ function mount(o){
        actions.append(b);return;
      }
      if(!wordsOK(s.words)){caption(actions,"Keep it to 3 or more characters and up to 60 words (400 characters).");return;}
-     if(s.blocked){caption(actions,"Another voice project for this character is open. Finish it before making a new recording.");
-       if(s.blocked.inline&&s.blocked.picture)actions.append(button("Open that picture",async()=>s.o.openPicture?.(s.blocked.picture),true));
+     if(s.blocked){const r=s.blocked.run,who=s.o.character.name||"This character";
+       caption(actions,who+" has another video open, and can only have one open at a time.");
+       if(r){const box=n("div");box.style.cssText="display:flex;gap:10px;align-items:flex-start";
+         if(r.picture_url){const im=n("img");im.src=r.picture_url;im.alt="The picture from the other video";im.style.cssText="width:56px;height:84px;object-fit:cover;border-radius:8px;flex:none";box.append(im);}
+         const said=String(r.script||"").trim();
+         caption(box,(said?"“"+(said.length>110?said.slice(0,110).trim()+"…":said)+"” ":"")+(canSetAside(r)?r.audio_url?"The voice is recorded, but no video was made.":"Nothing was recorded yet.":"It is being made right now. You can use this picture when it is done."));actions.append(box);}
+       if(canSetAside(r)){actions.append(button("Set that one aside and use this picture",aside));caption(actions,"Free. That picture and its recording stay saved, and your words here stay too.");}
+       else actions.append(button("Check again",async()=>{update(await call("inline_status",{only_active:true}));await other();},true));
+       if(s.blocked.inline&&s.blocked.picture)actions.append(button(canSetAside(r)?"Go finish that one instead":"Open that picture",async()=>s.o.openPicture?.(s.blocked.picture),true));
        else actions.append(button("Open My Voice project",async()=>s.o.openPodcast?.(),true));return;}
      if(!s.loaded){caption(actions,"Checking your saved voice…");return;}
      if(!s.enabled){caption(actions,"Saved voice is not available for this picture right now. Nothing was started or charged.");if(s.o.openOther)actions.append(button("Make a talking video another way",async()=>s.o.openOther()));actions.append(button("Check again",async()=>update(await call("inline_status")),true));return;}

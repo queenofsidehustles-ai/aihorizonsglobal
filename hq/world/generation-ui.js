@@ -1,7 +1,7 @@
 // Optional generation panel: existing My World remains usable without the new endpoint.
 (function(root){
 "use strict";
-const LABEL={exterior:"House exterior",living_room:"Living room",backyard:"Backyard",pool:"Pool",bedroom:"Bedroom",closet:"Closet",kitchen:"Kitchen",bathroom:"Bathroom",podcast_room:"Podcast room",car:"Car"};
+const LABEL={exterior:"House exterior",living_room:"Living room",backyard:"Backyard",pool:"Pool",bedroom:"Bedroom",closet:"Closet",kitchen:"Kitchen",bathroom:"Bathroom",podcast_room:"Podcast room",gym:"Home gym",car:"Car"};
 const n=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;};
 function create({client,id,still,visible,getPayment,onWorldChanged}){
  let host=null,build=null,enabled=false,loaded=false,busy=false,auto=false,timer=null,notice="",engine="budget",lastSaved=0,cancelPending=false;

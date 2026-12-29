@@ -14,7 +14,9 @@ globalThis.window=globalThis;globalThis.document={createElement:t=>new Node(t),g
 await import('../../hq/world/world.js');await import('../../hq/world/tapgo-catalog.js');await import('../../hq/world/influencer-ui.js');
 const all=DCWorldActivities, talk=all.filter(m=>m.talking===true);
 assert.equal(all.length,50);assert.equal(talk.length,13);
-assert.deepEqual(talk.map(m=>m.id).sort(),all.filter(m=>DCInfluencer.supports(m.id)).map(m=>m.id).sort());
+assert.deepEqual(talk.map(m=>m.id).sort(),all.filter(m=>DCInfluencer.supports(m.id)&&m.talking).map(m=>m.id).sort());
+assert.equal(all.filter(m=>DCInfluencer.supports(m.id)).length,42); // 29 more offer talking as a choice (Dec 28 2026)
+assert.ok(!all.some(m=>m.product&&DCInfluencer.supports(m.id)));
 assert.equal(all.find(m=>m.id==='world-the-voice-note').talking,undefined);
 console.log('PASS exactly 13 compatible talking templates labeled; no natural-sound card advertised as talking');
 const src=fs.readFileSync(new URL('../../hq/ready/ready.js',import.meta.url),'utf8');
@@ -47,20 +49,20 @@ function setup(project,run=null,otherProject=null){
  return {data:{enabled:true,project:p}};}}}});
  return {host,calls};
 }
-let s=setup(current);assert.ok(find(s.host,'Resume existing video')&&find(s.host,'Start new video'));assert.equal(s.calls.length,0);await find(s.host,'Resume existing video').onclick();assert.ok(nodes(s.host).some(x=>x.src==='approved-picture'));assert.equal(s.calls.length,0);
+let s=setup(current);assert.ok(find(s.host,'Finish that one')&&find(s.host,'Start my new video'));assert.equal(s.calls.length,0);await find(s.host,'Finish that one').onclick();assert.ok(nodes(s.host).some(x=>x.src==='approved-picture'));assert.equal(s.calls.length,0);
 console.log('PASS resume keeps the approved picture and sends no requests');
-s=setup(current);allow=false;await find(s.host,'Start new video').onclick();assert.equal(s.calls.length,0);assert.ok(find(s.host,'Resume existing video'));
+s=setup(current);allow=false;await find(s.host,'Start my new video').onclick();assert.equal(s.calls.length,0);assert.ok(find(s.host,'Finish that one'));
 console.log('PASS declined close changes nothing');
-s=setup(current);allow=true;await find(s.host,'Start new video').onclick();assert.deepEqual(s.calls.map(c=>c.body.action||c.name),['cancel','status','dc_world_read']);assert.ok(find(s.host,'Location')&&find(s.host,'What will Ann say?'));assert.equal(nodes(s.host).find(x=>x.tag==='textarea').value,'');
+s=setup(current);allow=true;await find(s.host,'Start my new video').onclick();assert.deepEqual(s.calls.map(c=>c.body.action||c.name),['cancel','status','dc_world_read']);assert.ok(find(s.host,'Location')&&find(s.host,'What will Ann say?'));assert.equal(nodes(s.host).find(x=>x.tag==='textarea').value,'');
 console.log('PASS explicitly closed portrait opens blank form; no quote, generation or payment');
 const linked={...current,state:'linked',voice_id:'v1',voice_state:'audio_approved',can_cancel:false};
-s=setup(linked,{id:'v1',state:'audio_approved',can_cancel:true,duration_ms:5000,audio_url:'saved-recording'});await find(s.host,'Start new video').onclick();assert.deepEqual(s.calls.map(c=>c.body.action||c.name),['view','cancel','finish','status','dc_world_read']);assert.ok(find(s.host,'Location'));
+s=setup(linked,{id:'v1',state:'audio_approved',can_cancel:true,duration_ms:5000,audio_url:'saved-recording'});await find(s.host,'Start my new video').onclick();assert.deepEqual(s.calls.map(c=>c.body.action||c.name),['view','cancel','finish','status','dc_world_read']);assert.ok(find(s.host,'Location'));
 console.log('PASS recorded activity is explicitly closed using existing safe terminal transitions');
-s=setup(linked,{id:'v1',state:'working',can_cancel:false});await find(s.host,'Start new video').onclick();assert.deepEqual(s.calls.map(c=>c.body.action),['view']);assert.ok(nodes(s.host).some(x=>x.textContent.includes('may still be running')));
+s=setup(linked,{id:'v1',state:'working',can_cancel:false});await find(s.host,'Start my new video').onclick();assert.deepEqual(s.calls.map(c=>c.body.action),['view']);assert.ok(nodes(s.host).some(x=>x.textContent.includes('may still be running')));
 console.log('PASS running film is never cancelled or duplicated');
-s=setup({...current,state:'uncertain',can_cancel:true});await find(s.host,'Start new video').onclick();assert.equal(s.calls.length,0);assert.ok(find(s.host,'Resume existing video'));
+s=setup({...current,state:'uncertain',can_cancel:true});await find(s.host,'Start my new video').onclick();assert.equal(s.calls.length,0);assert.ok(find(s.host,'Finish that one'));
 console.log('PASS uncertain portrait is left for its existing recovery workflow');
-s=setup(current,null,{...current,id:'other'});await find(s.host,'Start new video').onclick();assert.ok(find(s.host,'Resume existing video'));assert.deepEqual(s.calls.map(c=>c.body.action),['cancel','status']);
+s=setup(current,null,{...current,id:'other'});await find(s.host,'Start my new video').onclick();assert.ok(find(s.host,'Finish that one'));assert.deepEqual(s.calls.map(c=>c.body.action),['cancel','status']);
 console.log('PASS another tab’s new activity is not bypassed');
 
 let writeCalls=[],fail=false;

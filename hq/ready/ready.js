@@ -274,6 +274,20 @@ async function one(m){
   p.append(cast);
   if(!who) { p.append(el("p","tiny","Make a character and a sheet first, then come back here.")); return; }
   if(!fits(m)){ p.append(el("p",null,"This one is made for women. Pick another character, or another video.")); return; }
+  // 🗣️ Three ways to share a My World video (Dec 28 2026): no talking, her voice over the video, or talking to the camera.
+  const canSay=!!m.worldActivity&&!m.talking&&!isToon(who.lock||""), sayKey="dc_say_"+me.id+"_"+who.id+"_"+m.id;
+  let sayHow=canSay?(ls.get(sayKey,{})||{}).how||"none":"none";
+  // Dramatina sent her here to make this one talk: the same character and video, within the last 15 minutes.
+  const sent=window.DCTalk&&window.DCTalk.id===m.id&&window.DCTalk.star===who.id&&window.DCTalk.owner===me?.id&&Date.now()-window.DCTalk.at<9e5?window.DCTalk:null;
+  if(sent&&canSay&&!sent.used&&!m.product){ sent.used=true; ls.set(sayKey,{...(ls.get(sayKey,{})||{}),how:"talk"}); sayHow="talk"; }
+  if(canSay){
+    const S=el("div","rd-step rd-say"), row=el("div","rd-btns"), hint=el("p","tiny"); S.append(el("h2",null,"How should "+who.name+" share this?"),row,hint);
+    const ways=[["none","🎵 No talking","Just the moment. Add your own music and words in the app."],["voice","🎙️ Voiceover","You hear "+who.name+"’s voice while the video plays. Film it first, then add the words."],...(m.product?[]:[["talk","🗣️ Talks to the camera",who.name+" says your words to the camera in one steady shot, up to 30 seconds."]])];
+    if(!ways.some(w=>w[0]===sayHow)) sayHow="none";
+    ways.forEach(([k,t,d])=>{ const b=el("button",k===sayHow?"btn":"btn ghost",t); b.type="button"; b.dataset.say=k; b.dataset.lock="1"; b.setAttribute("aria-pressed",String(k===sayHow)); if(k===sayHow) hint.textContent=d; b.onclick=()=>{ if(k===sayHow) return; ls.set(sayKey,{...(ls.get(sayKey,{})||{}),how:k}); one(m); }; row.append(b); });
+    if(m.product){ const b=el("button","btn ghost","🗣️ Talk about it in Product Video →"); b.type="button"; b.dataset.productStudio=""; row.append(b); hint.textContent+=" To have "+who.name+" talk while showing your real product, use Product Video."; }
+    p.append(S);
+  }
   // Speaking activities use the existing My Voice state machine and an approved room.
   // All 50 native activities and the legacy catalog remain unchanged outside the enabled pilot.
   if(m.worldActivity&&!m.product&&who.sheet_path&&!isToon(who.lock||"")){
@@ -281,7 +295,7 @@ async function one(m){
     try{
       if(!window.DCInfluencer)await (window.DCInfluencerLoad||=(readyAdd("world/influencer-ui.js").catch(e=>{window.DCInfluencerLoad=null;throw e;})));
       if(!p.isConnected||me?.id!==owner||who?.id!==star.id)return;
-      if(window.DCInfluencer?.supports(m.id)){
+      if(window.DCInfluencer?.supports(m.id)&&(m.talking||sayHow==="talk")){
         const preview=await window.DCInfluencer.status(sb,star);
         if(!p.isConnected||me?.id!==owner||who?.id!==star.id)return;
         if(preview){
@@ -293,15 +307,24 @@ async function one(m){
           window.DCInfluencer.mount({host,owner,character:star,activity:m,client:sb,initial:preview,still:()=>p.isConnected&&me?.id===owner&&who?.id===star.id,
             openWorld:()=>{backTo.set(location.hash,m.t);castGo(star.id);},chooseVoice:cb=>vcOpen(star,cb),
             getVoiceKey:v=>v.provider==="eleven"?elKeyGet():vcKeyGet(),setVoiceKey:(v,k)=>v.provider==="eleven"?elKeySet(k):vcKeySet(k),getPayment:()=>walPays()?{payment:"credits"}:{payment:"key",key:kieKeyGet()},
-            writeScript:async topic=>{let r;try{r=await ugcCall({podcast:true,character_id:star.id,topic,style:"tip",takes:1,star:star.name,man:!!isMan(star.lock||""),accent:star.voice?.accent||"",words:true});}catch(e){throw Error(e?.name==="TimeoutError"?"The script writer took too long.":"Couldn't reach the script writer.");}if(!r?.ok||!r.plan?.takes?.length)throw Error(r?.error||"The script writer couldn't finish.");const hook=r.plan.hooks?.[0]||"";return {bio:r.bio,text:[hook,...r.plan.takes.map(t=>String(t.line||"").trim())].filter(Boolean).join(" ")};}});
+            writeScript:scriptFor(star),
+            picturePrice:q=>walPays()?(wal.prices?.picture_markup?"about "+walFmt(Math.max(1,Math.ceil((q?16:4)*0.5*wal.prices.picture_markup-1e-9)))+" credits":""):"about "+(q?8:2)+"¢", // the same sum as the quote in the database
+            chatPicture:async({prompt,room})=>{let roomUrl="";if(room){const {data}=await sb.storage.from("character-worlds").createSignedUrl(room.path,3600);roomUrl=data?.signedUrl;if(!roomUrl)throw Error("Couldn't reach the saved location. Try again.");}
+              return gptPic({title:"Make it in ChatGPT",who:star.name,sheet:star.sheet_path,prompt,send:{character_id:star.id},creative:true,extraRefs:roomUrl?[{url:roomUrl,label:room.label}]:[]});},
+            savePicture:async(got,title)=>{let id=got.shoot_id;if(!id){const r=await gptImport({target:"look",character_id:star.id,image:got.image,import_id:got.import_id,outfit:title});if(!r?.ok||!r.creation_id)throw Error((r?.error||"Couldn't save your picture.")+" Your picture is kept here; try saving it again.");id=r.creation_id;}
+              const {data:row,error}=await sb.from("shoot_list").select("id,title,category,character_id,picture_path,video_path,created_at").eq("id",id).eq("user_id",owner).eq("character_id",star.id).maybeSingle();if(error||!row?.picture_path)throw Error("Couldn't open your picture. Try again.");
+              const url=await shootUrl(row.picture_path);if(!url)throw Error("Couldn't open your picture. Try again.");return {row,url};},
+            talkBox:(row,words)=>{const d=mkMoveBox(row,{character:star,words});d.open=true;return d;},
+            ...(sent?{prefill:{slot:sent.slot,topic:sent.topic}}:{})});
           return;
         }
-        if(m.talking){p.append(el("p","tiny","This talking video is not available for this character right now. No picture or voice has been requested."));return;}
+        if(m.talking||sayHow==="talk"){p.append(el("p","tiny","This talking video is not available for this character right now. No picture or voice has been requested."));return;}
       }
     }catch(e){
       if(!p.isConnected||me?.id!==owner||who?.id!==star.id)return;
+      if(!m.talking&&sayHow!=="talk"){console.log("talking tools",e);}else{
       // A failed load must not silently switch a talking project to native video-model speech.
-      p.append(el("p","tiny","The talking activity could not load. Refresh to try again."));return;
+      p.append(el("p","tiny","The talking activity could not load. Refresh to try again."));return;}
     }
   }
   // Everything below belongs to this character and this video, even if she picks someone else while it works.
@@ -600,7 +623,7 @@ async function one(m){
     const q=el("div","rd-btns"); const go=el("button","btn ghost","See it in My creations →"); go.type="button"; go.onclick=()=>goCreation(r.shoot_id);
     const ag=el("button","btn ghost","🎲 Make a different one"); ag.type="button"; ag.onclick=()=>{ x.looks.forEach((l,i)=>{ fresh(l); l.n=other(kinds(m,star)[i].length,l.n); }); roll(m,x); seenMix(m,x); made=null; save(); doneBox.innerHTML=""; drawStory(); drawLooks(); p.scrollIntoView({behavior:"smooth"}); }; const otherScene=el("a","btn ghost","Pick another scene"); otherScene.href="#ready";
     q.append(go,ag,otherScene);
-    if(r.shoot_id) q.append(captionButton({title:m.t,formats:["Video clip"],shootId:r.shoot_id,context:"Character: "+star.name},"rd-own")); d.append(q, el("p","tiny","Before you post: turn on the AI label, and add a sound from the app."+(m.product||(m.opt&&x.pid)?" This is an ad with an AI character, so don't call it a customer review.":""))); doneBox.append(d); foot(); d.scrollIntoView({behavior:"smooth",block:"center"}); }
+    if(r.shoot_id) q.append(captionButton({title:m.t,formats:["Video clip"],shootId:r.shoot_id,context:"Character: "+star.name},"rd-own")); d.append(q, el("p","tiny","Before you post: turn on the AI label, and add a sound from the app."+(m.product||(m.opt&&x.pid)?" This is an ad with an AI character, so don't call it a customer review.":""))); doneBox.append(d); if(canSay&&sayHow==="voice"&&r.shoot_id){ const V=el("div","rd-step rd-voice"); doneBox.append(V); void voiceover(V,{m,star,r,sayKey,still:()=>here()&&made===r}); } foot(); d.scrollIntoView({behavior:"smooth",block:"center"}); }
   if(worldHost)world.mount(worldHost,{onChange:()=>{drawStory();foot();},openWorld:()=>{backTo.set(location.hash,m.t);castGo(star.id);},isBusy:()=>!!busy[key]});
   // Find a prior world film on another device before a new paid start. A
   // remembered local ID is never silently cleared on a missing response.
@@ -612,10 +635,26 @@ async function one(m){
   try{const resumeKey="dc_ready_resume_"+me.id;if(sessionStorage.getItem(resumeKey)===m.id){sessionStorage.removeItem(resumeKey);if(x.looks.every(l=>l.url)) review.scrollIntoView({block:"start"});}}catch(e){} if(ready[key]){ const q=ready[key]; delete ready[key]; show(q); }
   // Filmed, but she left before the words went in: pick it up again.
   else if(m.tr && !busy[key]){ const k=ls.get(kept,null); if(k&&k.shoot&&!k.done){ const { data:w }=await sb.from("shoot_list").select("id,video_path").eq("id",k.shoot).maybeSingle(); const u=w&&w.video_path?await sb.storage.from("my-videos").createSignedUrl(w.video_path,3600).then(q=>q.data&&q.data.signedUrl||"",()=>""):""; if(u&&here()&&!busy[key]&&!made) show({ url:u, shoot_id:k.shoot }); } }
+  // Voiceover works on a video she filmed before, too, without paying to film again.
+  if(canSay&&sayHow==="voice"&&!made&&!busy[key]){ const { data:w }=await sb.from("make_jobs").select("id").eq("user_id",me.id).eq("status","done").eq("mode","ready").eq("character_id",star.id).eq("changes",m.id).order("created_at",{ ascending:false }).limit(1); const S=p.querySelector(".rd-say");
+    if(w&&w[0]&&S&&here()&&!made){ const b=el("button","btn","🎙️ Use the video I already filmed"); b.type="button"; b.dataset.filmed="1"; b.onclick=async()=>{ if(busy[key]||made) return; b.disabled=true; const r=await follow(w[0].id).catch(()=>null); if(!here()) return; b.disabled=false; if(r&&r.url&&r.shoot_id) show(r); else toast("Couldn't open that video. Try again, or find it in My creations."); }; S.append(b); } }
   // Looks or a film still going from before a refresh: follow them, never start them again.
   if(!busy[key]) await chase();
   if(!world&&!busy[key] && here()){ const { data:w }=await sb.from("make_jobs").select("id,created_at").eq("status","working").eq("mode","ready").eq("character_id",star.id).eq("changes",m.id).gt("created_at",new Date(Date.now()-3600000).toISOString()).limit(1);
     if(w&&w[0]&&here()&&!busy[key]){ work("🎬 Still filming…"); drawLooks(); const r=await follow(w[0].id); work(""); drawLooks(); if(r&&r.url) finished(r); else if(r&&r.error) mkErr(r.error); } }
+}
+const scriptFor=star=>async topic=>{let r;try{r=await ugcCall({podcast:true,character_id:star.id,topic,style:"tip",takes:1,star:star.name,man:!!isMan(star.lock||""),accent:star.voice?.accent||"",words:true});}catch(e){throw Error(e?.name==="TimeoutError"?"The script writer took too long.":"Couldn't reach the script writer.");}if(!r?.ok||!r.plan?.takes?.length)throw Error(r?.error||"The script writer couldn't finish.");const hook=r.plan.hooks?.[0]||"";return {bio:r.bio,text:[hook,...r.plan.takes.map(t=>String(t.line||"").trim())].filter(Boolean).join(" ")};};
+// Her voice over a finished My World video. The words are kept on this device; the new video is a second one, so the first stays as it was.
+async function voiceover(host,{m,star,r,sayKey,still}){
+  try{ await Promise.all([window.DCVoiceover?0:readyAdd("ready/voiceover.js"),window.DCVoiceAudio?.supportsGoogle38?0:readyAdd("world/voice-audio.js"),window.DCVoiceUI?.supportsRetry?0:readyAdd("world/voice-ui.js")]); }catch(e){ if(still()) host.append(el("p","tiny","The voice tools didn't load. Refresh to try again. Your video is safe.")); return; }
+  if(!("voice" in star)){ const { data }=await sb.from("characters").select("voice").eq("id",star.id).maybeSingle(); star.voice=data?.voice||null; }
+  if(!still()) return; const K=()=>ls.get(sayKey,{})||{};
+  window.DCVoiceover.mount({ host, star, seconds:15, still, getScript:()=>K().script||"", setScript:t=>ls.set(sayKey,{...K(),script:t}),
+    writeScript:async max=>{ const q=await scriptFor(star)((m.d||m.t)+" A voiceover for a 15-second video called "+m.t+". Personal and warm, "+Math.round(max*.7)+" to "+max+" words in total."); return String(q.text||"").trim(); },
+    chooseVoice:cb=>vcOpen(star,cb), getKey:v=>v.provider==="eleven"?elKeyGet():vcKeyGet(), keySetup:(v,cb)=>window.DCVoiceUI.keySetup(v,(x,k)=>x.provider==="eleven"?elKeySet(k):vcKeySet(k),cb),
+    join:async(wav,say)=>{ const o=await vdJoin([r.url],say,{ voice:wav, videos:vdTapPlayers(1) }), blob=await (await fetch(o.url)).blob(), sk="voiceover:"+r.shoot_id+":"+Date.now(), title=m.t+" with voiceover"; saveGot[sk]=new File([blob],title.replace(/[^\w -]+/g,"").trim()+"."+o.ext,{ type:blob.type }); return { ...o, blob, save:b=>saveFile(sk,async()=>o.url,title,true,b) }; },
+    keep:async(o,script)=>{ const path=me.id+"/voiceover/"+r.shoot_id+"-"+Date.now()+"."+o.ext, up=await sb.storage.from("my-videos").upload(path,o.blob,{ contentType:o.blob.type }); if(up.error) throw up.error;
+      const q=await sb.from("shoot_list").insert({ title:(m.t+" · with voiceover").slice(0,80), scene:("Voiceover: "+script).slice(0,3500), category:CAT, character_id:star.id, video_path:path, done:true }).select("id").single(); if(q.error) throw q.error; return { id:q.data.id, save:o.save }; } });
 }
 // ---- Ask the Stylist: say it, see six looks, pick one, see it on her, put it in a video. Only "See it on her" uses credits, and the price is on the button.
 let stageAgain=null;

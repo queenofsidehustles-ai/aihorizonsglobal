@@ -57,11 +57,13 @@ export function cropPng(bytes,zoom,x,y){
 
 // A close room-detail reference is NOT the portrait crop. Keep native pixels,
 // remove most ceiling/floor, and use it solely as supporting decor input.
-export function kitchenDetailPng(bytes){
- let im;try{im=decodePng(bytes);}catch{return null;}
- const side=Math.min(1024,Math.floor(im.w*.82),Math.floor(im.h*.62));
+// decode: for a JPG room picture (its pixels come from the edge's JPG reader). tight: closer still, for a waist-up picture outside the kitchen.
+export function kitchenDetailPng(bytes,{tight=false,decode=decodePng}={}){
+ let im;try{im=decode(bytes);}catch{return null;}
+ if(!im||!validInt(im.w,240,4096)||!validInt(im.h,240,4096)||im.pixels.length!==im.w*im.h*im.channels)return null;
+ const side=Math.min(1024,Math.floor(im.w*(tight?.62:.82)),Math.floor(im.h*(tight?.5:.62)));
  if(side<256)return null;
- const x=Math.round((im.w-side)*.5),y=Math.round((im.h-side)*.65),c=im.channels;
+ const x=Math.round((im.w-side)*.5),y=Math.round((im.h-side)*(tight?.75:.65)),c=im.channels;
  const out=new Uint8Array(side*side*c);
  for(let j=0;j<side;j++){
   const i=((y+j)*im.w+x)*c;out.set(im.pixels.subarray(i,i+side*c),j*side*c);
