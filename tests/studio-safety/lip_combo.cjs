@@ -127,7 +127,7 @@ T.push(["real SQL pauses with credits disabled and refuses foreign picture paths
   const w=await world(),id=await w.start();w.ctx.credOn=false;assert.equal((await w.next(id)).status,"off");assert.equal(w.calls.length,0);
   w.ctx.credOn=true;await w.pg.query("update characters set sheet_path=$1 where id=$2",[other+"/sheet",cid]);assert((await w.call("director_quote",{...plan,refs})).error);
 }]);
-T.push(["real SQL claims an automatic picture check exactly once",async()=>{
+if(!LIVE)T.push(["real SQL claims an automatic picture check exactly once",async()=>{
   const w=await world(),q=await w.call("director_quote",{...plan,refs,recipe:"other"});
   assert(q.ok);assert((await w.call("director_approve",{run_id:q.run_id,max:q.max})).ok);
   const j=await w.next(q.run_id);await w.end(j.job_id);let count=0;
