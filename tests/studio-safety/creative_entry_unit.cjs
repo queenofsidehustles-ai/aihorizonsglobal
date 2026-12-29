@@ -146,6 +146,19 @@ const tick=()=>new Promise(r=>setImmediate(r));
  assert.equal(c.ccProduct(c.ccState()).id,"serum");assert(all().some(e=>e.text==="Glow serum"));assert.equal(paid(),2);
  await tap("Use a Template");assert.equal(c.ccReadyProduct().id,"serum");
  assert(c.ccProductFitsTemplate({id:"skin-prep",opt:1,with:{}},serum));assert(!c.ccProductFitsTemplate({id:"coffee-run"},serum));assert(!c.ccProductFitsTemplate({id:"style-it",product:1},serum));assert(c.ccProductFitsTemplate({id:"stop-scrolling",product:1},serum));
+ // Perfume uses the existing Signature Scent card, ranked before generic product cards.
+ const templates=[{id:"stop-scrolling",t:"Stop Scrolling",product:1},{id:"beauty-find",t:"Beauty Find",product:1},{id:"quiet-unboxing",t:"Quiet Unboxing",product:1},{id:"signature-scent",t:"Signature Scent",best:"perfume, body mist and beauty gifts",product:1},{id:"style-it",t:"Style It",product:1},{id:"coffee-run",t:"Coffee Run"},{id:"talk",t:"Talking",product:1,talking:true},{id:"trailer",t:"Trailer",tr:true,opt:1,with:{}}];
+ for(const p of [{title:"Luxury perfume"},{title:"Vanilla body mist"},{title:"Eau de toilette"},{title:"Coco",category:"Fragrance"}]){
+  assert(c.ccProductFitsTemplate(templates[3],p));assert.equal(c.ccProductTemplates(templates,p)[0].id,"signature-scent");assert(!c.ccProductFitsTemplate(templates[4],p));
+ }
+ assert(!c.ccProductFitsTemplate(templates[3],{title:"Fragrance-free Glow serum"}));assert(!c.ccProductFitsTemplate(templates[3],{title:"Home fragrance candle"}));
+ assert(c.ccProductFitsTemplate(templates[4],{title:"Green leather handbag"}));
+ const unknown={title:"Coco",category:"Beauty"};
+ assert(!c.ccProductFitsTemplate(templates[3],unknown));assert(c.ccProductTemplates(templates,unknown,{all:true}).some(m=>m.id==="signature-scent"));
+ assert.deepEqual(Array.from(c.ccProductTemplates(templates,unknown,{query:"perfume"}),m=>m.id),["signature-scent"]);
+ assert(!c.ccProductTemplates(templates,unknown,{all:true}).some(m=>["talk","trailer","coffee-run"].includes(m.id)));
+ assert.equal(paid(),2);
+
  c.curPane="ready";c.ccV2ReadyBack("ready");readyBack.onclick();c.curPane="scenes";c.ccV2ReadyBack("scenes");c.sbDraw();assert.equal(c.ccReadyProduct(),null);assert.equal(c.ccProduct(c.ccState()).id,"serum");
  await tap("Make an ad with Dramatina");assert.equal(calls.at(-1).product.id,"serum");
  await tap("Find an Idea");input("Search creative ideas","the voice note");await tap("Use this idea");assert(all().some(e=>e.text==="Glow serum"));

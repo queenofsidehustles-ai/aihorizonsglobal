@@ -2311,7 +2311,7 @@ const finLoad=()=>finP||(finP=addJs("ready/finish.js").catch(()=>{ finP=null; th
 // Its box on Make pictures. If it can't load, the page works as before.
 function finBox(host,o){ finLoad().then(()=>{ if(host.isConnected) FIN.panel(host,o); },()=>{}); }
 const finSend=async(c,key)=>window.FIN?FIN.send(c,key,"photo"):{};
-const readyAdd=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.async=false; t.src=f+(["agent.js","ready/ready.js","ready/data.js","ready/lipcombo.js","ready/voiceover.js"].includes(f)||f.startsWith("world/")?"?v=20261229world2":"?v=20261224takes1"); t.onload=ok; t.onerror=no; document.head.append(t); });
+const readyAdd=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.async=false; t.src=f+(["agent.js","ready/ready.js","ready/data.js","ready/lipcombo.js","ready/voiceover.js"].includes(f)||f.startsWith("world/")?"?v=20261229productmatches1":"?v=20261224takes1"); t.onload=ok; t.onerror=no; document.head.append(t); });
 function readyLoad(){
   // Download together, execute in dependency order.
   if(!readyP) readyP=Promise.all([finLoad(),...["data","trailers","trailer","closet","looks","sketch","stylist","ready","lipcombo"].map(name=>readyAdd("ready/"+name+".js")),readyAdd("world/tapgo-catalog.js").catch(()=>{}),readyAdd("world/tapgo.js").catch(()=>{})]);
@@ -5546,11 +5546,24 @@ function ccProduct(d){return ccLeanOn()&&d?.uid===me?.id&&d?.product?.image_path
 function ccProductDefault(p){return prodWears(p)?"wear":/\b(skin|serum|cream|makeup|lipstick|lotion|cleanser|shampoo|tool)\w*\b/i.test(p.title||"")?"use":"hold";}
 function ccSetProduct(d,p){d.product=p&&String(p.image_path||"").startsWith(d.uid+"/")?p:null;d.productRole=d.product?ccProductDefault(d.product):"hold";d.templateProduct=null;}
 function ccReadyProduct(){const d=ccFlow,p=ccProduct(d);return p&&d.templateProduct===p.id?p:null;}
-function ccProductFitsTemplate(m,p){
-  if(!p||!m||m.talking||m.tr||!(m.product||(m.opt&&m.with)))return false;
-  const kind=/\b(bag|purse|jewelry|earrings|bracelet|necklace|hat|sunglasses|belt)\w*\b/i.test(p.title||"")?"outfit":ugcGuess(p.title,prodWears(p));
-  const candidates=(UGC_TAP[kind]||[]).map(x=>x[0]);
-  return candidates.includes(m.id)||["stop-scrolling","secret-find","quiet-unboxing"].includes(m.id);
+// Test-only product gallery recommendations. The legacy ad wizard keeps its current categories.
+function ccProductTemplateIds(p){
+  if(!p)return [];
+  const title=String(p.title||""), category=String(p.category||"");
+  const scent=/\b(?:perfumes?|parfums?|colognes?|fragrances?(?![- ]free\b)|eau de (?:parfum|toilette|cologne)|body[- ](?:mist|spray))\b/i;
+  const homeScent=/\b(?:candles?|diffusers?|room spray|air freshener|home fragrance)\b/i;
+  if(!homeScent.test(title)&&scent.test(title+" "+category))
+    return ["signature-scent","beauty-find","quiet-unboxing","product-ad","gift-idea","stop-scrolling","secret-find"];
+  const kind=/\b(?:handbags?|bags?|purses?|jewell?ery|earrings?|bracelets?|necklaces?|hats?|sunglasses|belts?)\b/i.test(title)?"outfit":ugcGuess(title,prodWears(p));
+  return [...new Set([...(UGC_TAP[kind]||[]).map(x=>x[0]),"stop-scrolling","secret-find","quiet-unboxing"])];
+}
+function ccProductTemplateAvailable(m){return !!m&&!m.talking&&!m.tr&&!!(m.product||(m.opt&&m.with));}
+function ccProductFitsTemplate(m,p){return !!p&&ccProductTemplateAvailable(m)&&ccProductTemplateIds(p).includes(m.id);}
+function ccProductTemplates(list,p,{all=false,query=""}={}){
+  if(!p)return [];
+  const order=ccProductTemplateIds(p),words=String(query).toLowerCase().trim().split(/\s+/).filter(Boolean);
+  return list.filter(m=>ccProductTemplateAvailable(m)&&(all||words.length||order.includes(m.id))&&words.every(w=>[m.t,m.best,m.d,m.id].join(" ").toLowerCase().includes(w)))
+    .sort((a,b)=>(order.includes(a.id)?order.indexOf(a.id):order.length)-(order.includes(b.id)?order.indexOf(b.id):order.length));
 }
 function ccProductStart(p){
   if(!ccLeanOn()||!me||!String(p?.image_path||"").startsWith(me.id+"/"))return;

@@ -215,13 +215,19 @@ function all(){
       b.onclick=()=>{ more(); list.querySelectorAll(".rd-card")[count]?.focus(); }; host.append(b);
     }
   }
+  let allProductTemplates=false;
   function render(){
     list.replaceChildren();
     const words=find.toLowerCase().trim().split(/\s+/);
     if(selected){
-      const results=R.list.filter(m=>ccProductFitsTemplate(m,selected)&&(!words[0]||words.every(w=>[m.t,m.best,m.d].join(" ").toLowerCase().includes(w))));
+      const results=ccProductTemplates(R.list,selected,{all:allProductTemplates,query:find});
       if(!results.length)list.append(el("p","tiny","No matching templates. Try another search, or go back to Find an Idea or Make My Own."));
-      cards(list,results,searchCount,()=>{searchCount+=6;render();});return;
+      cards(list,results,searchCount,()=>{searchCount+=6;render();});
+      if(!words[0]&&ccProductTemplates(R.list,selected,{all:true}).length>ccProductTemplates(R.list,selected).length){
+        const more=el("button","btn ghost",allProductTemplates?"Show my best matches":"See all product templates");
+        more.type="button";more.onclick=()=>{allProductTemplates=!allProductTemplates;searchCount=6;render();};list.append(more);
+      }
+      return;
     }
     if(words[0]){
       const results=R.list.filter(m=>{
