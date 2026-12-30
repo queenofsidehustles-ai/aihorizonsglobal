@@ -26,7 +26,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { isKid, isKidsShow, KID_FILM, KID_STYLE, KIDS_WHY, kidsOpen, kidUnsafe } from "../_shared/kids.ts";
 import { isNarrator } from "../_shared/docu.ts";
-import { clipAsk, clipSecs, planAsk, planStop, propNotes, readClip, readPlan, seating, startAsk, startSwaps, tooMany } from "../_shared/castfilm.ts";
+import { clipAsk, clipSecs, openingComparison, planAsk, planStop, propNotes, readClip, readPlan, seating, startAsk, startSwaps, tooMany } from "../_shared/castfilm.ts";
 import { balance as walletBalance, clipKie, hold, holdFor, NOCREDITS, picKie, POOL_LOW, price as creditPrice, release, settings as creditSettings, settle as creditSettle, watchPool } from "../_shared/wallet.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
@@ -631,12 +631,13 @@ Reply with ONLY this JSON: {"people":[{"name":"","picture":"","sheet":"","match"
     const parts: Part[] = strips.flatMap((url, i) => [{ text: `STRIP ${i + 1}:` }, { url }]);
     for (const c of people) { const m = (saved || []).find((x) => micro ? x.id===c.character_id : x.name.toLowerCase() === c.name.toLowerCase()), x = m?.face_path ? await signed("scene-pictures", m.face_path) : m?.sheet_path ? await signed("character-sheets", m.sheet_path) : null; if (x) parts.push({ text: `CLOSE-UP of ${c.name}:` }, { url: x }); }
     const u = sc.picture_path ? await signed("scene-pictures", sc.picture_path) : null; if (u) parts.push({ text: "OPENING SHOT:" }, { url: u });
-    const [look, first] = await Promise.all([lookAt(key, [...parts, { text: clipAsk(who, String(sc.film_prompt || "")) }]),
+    const [look, first] = await Promise.all([lookAt(key, [...parts, { text: clipAsk(who, String(sc.film_prompt || ""),!!micro) }]),
       u ? lookAt(key, [{ text: "A, OPENING PICTURE:" }, { url: u }, { text: "B, STRIP 1:" }, { url: strips[0] }, ...parts.slice(strips.length * 2, -2), { text: startAsk(who) }]) : Promise.resolve({ code: 0, msg: "" })]);
-    const seen = "said" in look ? readClip(look.said, who, clipSecs(sc.film_prompt)) : null;
+    const seen = "said" in look ? readClip(look.said, who, clipSecs(sc.film_prompt),!!micro) : null;
     if (!seen) return out({ error: "The clip check isn't answering right now. Your clip is saved. Watch it yourself, or tap to check again." });
     console.log("clip check", epn, n, "said" in look ? look.said.slice(0, 1500) : "");
     const moved = "said" in first ? startSwaps(first.said, who) : []; console.log("clip start", epn, n, "said" in first ? first.said.slice(0, 700) : "no answer");
+    if(micro){const review=openingComparison("said" in first?first.said:"",who);if(review.length){seen.good=false;seen.problems.push(...review);}}
     if (moved.length) { seen.problems = [...moved, ...seen.problems.filter((q) => q.kind !== "place")]; seen.good = false; }
     const result = { ...seen, path: sc.clip_path, at: now() };
     const { error } = await db.from("story_scenes").update({ picture_check: { ...((sc.picture_check || {}) as Record<string, unknown>), clip: result } }).eq("id", sc.id).eq("user_id", uid).eq("clip_path", sc.clip_path); if (error) console.log("clip check: couldn't save", error.message);
@@ -700,8 +701,8 @@ Reply with ONLY this JSON: {"people":[{"name":"","picture":"","sheet":"","match"
         words.push(`Image${mine.length > 1 ? "s" : ""} ${mine.join(" and ")}: ${c.name}, ONE person. Copy ${c.name}'s face, skin tone, hair, age and build exactly in every shot. Ignore the clothes and background there.`);
       }
       // Read the opening picture before anything is paid for. No clear answer means no filming.
-      const look = await lookAt(key, [...faces, { text: planAsk(who, String(sc.film_prompt || "")) }]), plan = "said" in look ? readPlan(look.said, who) : null;
-      if (!plan) return out({ error: "We couldn't check who is in this picture, so nothing was filmed or charged. Tap again." });
+      const look = await lookAt(key, [...faces, { text: planAsk(who, String(sc.film_prompt || ""),micro?micro.plan.clips[n-1].props:undefined) }]), plan = "said" in look ? readPlan(look.said, who,micro?micro.plan.clips[n-1].props:undefined) : null;
+      if (!plan) return out({ error: micro ? "We couldn't confirm the people or required objects in this opening picture. No video was made. Check the picture before trying again." : "We couldn't check who is in this picture, so nothing was filmed or charged. Tap again." });
       const stop2 = planStop(plan, n); console.log("film plan", epn, n, JSON.stringify(plan).slice(0, 900));
       if (stop2) return out({ error: stop2, need_picture: true, plan });
       const len = clipSecs(sc.film_prompt), notes = propNotes(plan);

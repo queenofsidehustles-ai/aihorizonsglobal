@@ -15,7 +15,7 @@ export const tooMany = (who: string[], n: number) => who.length > MAX_PEOPLE
 export function clipSecs(film: unknown, or = 15): number { const m = /\b(\d{1,2}) seconds\b/i.exec(String(film || "")), s = m ? Number(m[1]) : or; return Math.max(4, Math.min(15, s)); }
 
 // ---------- Before filming: read the opening picture ----------
-export const planAsk = (who: string[], film: string) => `The FIRST picture is the opening shot of a video clip. The others are close-ups of the people who must be in it: ${names(who)}.
+export const planAsk = (who: string[], film: string, requiredProps?: string[]) => `The FIRST picture is the opening shot of a video clip. The others are close-ups of the people who must be in it: ${names(who)}.
 Read ONLY what the first picture really shows. The directions below are a wish, not a fact: never say somebody or something is there because the directions name it.
 
 DIRECTIONS: ${t(film, 3000)}
@@ -25,17 +25,24 @@ Reply with ONLY this JSON: {"seen":[{"spot":"","hair":"","age":"","wears":"","is
 people: each of ${names(who)}, once. "there" is no when that person cannot be found by face, hair and age. "spot" = where they are, in a few words: which side of the picture, sitting or standing, next to whom. "wears" = clothes and colors as drawn.
 others: anybody else you can see, by looks ("bearded man in a green sweater"), with their spot.
 empty: chairs or places clearly empty and noticeable, in a few words. Usually [].
-props: up to 4 objects the DIRECTIONS say somebody holds, uses or shows. "different" when another kind of that object is there (a china plate, not a paper plate). "looks" = how it really looks in the picture.`;
+props: ${requiredProps ? "the named opening objects listed below (at most 5)" : "up to 4 objects the DIRECTIONS say somebody holds, uses or shows"}. "different" when another kind of that object is there (a china plate, not a paper plate). "looks" = how it really looks in the picture.${requiredProps ? `\nStrict Microdrama check: list every visible person in seen, including unnamed extras. Describe each named person's position and clothes. In props report EXACTLY these opening objects (even if absent): ${JSON.stringify(requiredProps)}. Use each exact name and yes, no, different or unsure. Do not invent visible details. If uncertain, say so.` : ""}`;
 export type Plan = { missing: string[]; unsure: string[]; seats: { name: string; spot: string; wears: string }[]; others: { who: string; spot: string }[]; empty: string[]; props: { thing: string; there: string; looks: string }[] };
-export function readPlan(text: string, who: string[]): Plan | null {
+export function readPlan(text: string, who: string[], requiredProps?: string[]): Plan | null {
   const o = parse(text); if (!o || !Array.isArray(o.people)) return null;
   const list = o.people as Row[], arr = (v: unknown) => (Array.isArray(v) ? v : []) as Row[], missing: string[] = [], unsure: string[] = [], seats: Plan["seats"] = [];
-  const seen = arr(o.seen); // who each drawn person is decides; the yes/no list alone once said Nova was there and Zara wasn't, the wrong way round
+  const seen = arr(o.seen);
+  if(requiredProps){
+    const props=arr(o.props), confirmed=seen.map(q=>t(q?.is).toLowerCase());
+    if(!Array.isArray(o.seen)||!Array.isArray(o.others)||!Array.isArray(o.props)||seen.length!==who.length||new Set(confirmed).size!==who.length||confirmed.some(n=>!who.some(w=>w.toLowerCase()===n))||arr(o.others).length) return null;
+    if(list.length!==who.length||who.some(n=>list.filter(q=>same(q?.name,n)).length!==1)||list.some(q=>!t(q?.spot)||!t(q?.wears)))return null;
+    if(props.length!==requiredProps.length||requiredProps.some(n=>props.filter(q=>same(q?.thing,n)).length!==1)||props.some(q=>!/^yes$/i.test(t(q?.there))||!t(q?.looks)))return null;
+  }
+  // who each drawn person is decides; the yes/no list alone once said Nova was there and Zara wasn't, the wrong way round
   for (const n of who) { const p = list.find((q) => same(q?.name, n)); // somebody the answer leaves out was not found
     if (!p || /^no$/i.test(t(p.there)) || (seen.length && !seen.some((q) => same(q?.is, n)))) missing.push(n); else { if (!/^yes$/i.test(t(p.there))) unsure.push(n); seats.push({ name: n, spot: t(p.spot, 140), wears: t(p.wears, 160) }); } }
   return { missing, unsure, seats, others: arr(o.others).map((q) => ({ who: t(q?.who, 100), spot: t(q?.spot, 100) })).filter((q) => q.who).slice(0, 4),
     empty: (Array.isArray(o.empty) ? o.empty : []).map((q) => t(q, 100)).filter(Boolean).slice(0, 3),
-    props: arr(o.props).map((q) => ({ thing: t(q?.thing, 80), there: t(q?.there, 12).toLowerCase(), looks: t(q?.looks, 100) })).filter((q) => q.thing).slice(0, 4) };
+    props: arr(o.props).map((q) => ({ thing: t(q?.thing, 80), there: t(q?.there, 12).toLowerCase(), looks: t(q?.looks, 100) })).filter((q) => q.thing).slice(0, requiredProps ? 5 : 4) };
 }
 export function planStop(p: Plan, n: number): string {
   const no = [...p.missing, ...p.unsure]; if (!no.length) return "";
@@ -47,7 +54,7 @@ export function seating(p: Plan): string {
 }
 
 // ---------- After filming: look at the clip ----------
-export const clipAsk = (who: string[], film: string) => `You check a finished video clip for a drama series. The strips are frames in time order; the number under each frame is its second. After them come close-ups of the real people: ${names(who)}. The last picture is the clip's opening shot.
+export const clipAsk = (who: string[], film: string, strict=false) => `You check a finished video clip for a drama series. The strips are frames in time order; the number under each frame is its second. After them come close-ups of the real people: ${names(who)}. The last picture is the clip's opening shot.
 Video makers often change a person partway: other hair (half braids, half curls), lighter or darker skin, another face, another person's hair, other clothes. Do NOT assume anyone is right because of where they stand or what the directions say.
 
 DIRECTIONS: ${t(film, 2500)}
@@ -56,15 +63,19 @@ For each person go through EVERY frame they are in. First write what you really 
 Reply with ONLY this JSON: {"people":[{"name":"","frames":[{"at":0,"hair":"","clothes":""}],"match":"yes | unsure | no | unseen","at":0,"why":""}],"swaps":[{"at":0,"why":""}],"extra":[{"at":0,"why":""}]}
 match "no" = in at least one clear frame the hair, face, skin or clothes are plainly not the same person or outfit; "at" is that second. Expression, tears, light, blur, angle and a hidden or small face are not reasons for "no". "unseen" = never clearly shown.
 swaps: somebody sits or stands in another person's place compared with the opening shot. extra: a person who is not in the opening shot and not in the DIRECTIONS.
-Each why is one plain sentence under 16 words for a non-technical person, with the name. Say "no" only when you are sure. Empty lists are normal.`;
+Each why is one plain sentence under 16 words for a non-technical person, with the name. Say "no" only when you are sure. Empty lists are normal.${strict ? `\nFor Microdrama also return "quality_checked": true only if the visible frames permit assessment of scenery, appearance, motion and objects. Return "quality": [{"at":0,"why":""}] with any clearly visible waxy skin, plastic food, CGI-like scenery, distorted anatomy, implausible hand contact, disappearing props, or broken visual continuity. Do not claim to hear the sound or see movement between sampled frames. If uncertain, say so by setting quality_checked false. Include actual inspected frame evidence for each person.` : ""}`;
 export type ClipCheck = { good: boolean; problems: { kind: string; at: number; text: string }[]; checked: string[]; unseen: string[] };
-export function readClip(text: string, who: string[], secs = 15): ClipCheck | null {
+export function readClip(text: string, who: string[], secs = 15, strict=false): ClipCheck | null {
   const o = parse(text); if (!o || !Array.isArray(o.people)) return null;
   const list = o.people as Row[], at = (v: unknown) => Math.max(0, Math.min(secs, Math.round(Number(v) || 0))), problems: ClipCheck["problems"] = [], checked: string[] = [], unseen: string[] = [];
   for (const n of who) { const p = list.find((q) => same(q?.name, n)), m = t(p?.match).toLowerCase();
-    if (!p || !/^(yes|no|unsure)$/.test(m)) { unseen.push(n); continue; }
+    if (!p || !/^(yes|no|unsure)$/.test(m) || (strict && (m==="unsure" || (m==="yes" && (!Array.isArray(p.frames)||!p.frames.length))))) { unseen.push(n); continue; }
     checked.push(n); if (m === "no") problems.push({ kind: "face", at: at(p.at), text: t(p.why, 160) || `${n} changes partway.` }); }
   for (const k of ["swaps", "extra"]) for (const q of (Array.isArray(o[k]) ? o[k] as Row[] : []).slice(0, 2)) if (t(q?.why)) problems.push({ kind: k === "swaps" ? "place" : "extra", at: at(q.at), text: t(q.why, 160) });
+  if(strict){
+    if(o.quality_checked!==true||!Array.isArray(o.quality)) problems.push({kind:"review",at:0,text:"The visual quality check was inconclusive. Watch this clip yourself."});
+    else for(const q of (o.quality as Row[]).slice(0,5))if(t(q?.why))problems.push({kind:"quality",at:at(q.at),text:t(q.why,160)});
+  }
   return { good: !problems.length && !unseen.length, problems, checked, unseen };
 }
 
@@ -78,4 +89,18 @@ export function startSwaps(text: string, who: string[]): ClipCheck["problems"] {
   const set = (l: unknown) => who.filter((n) => (l as Row[]).some((q) => same(q?.name, n))), a = set(o.a), b = set(o.b), came = b.filter((n) => !a.includes(n)), went = a.filter((n) => !b.includes(n));
   if (came.length && went.length) return [{ kind: "place", at: 0, text: `${names(came)} ${came.length > 1 ? "are" : "is"} there at the start instead of ${names(went)}.` }];
   return came.length ? [{ kind: "place", at: 0, text: `${names(came)} ${came.length > 1 ? "aren't" : "isn't"} in the opening picture but ${came.length > 1 ? "are" : "is"} there at the start.` }] : [];
+}
+
+// Strict Microdrama-only comparison: an incomplete response is not a pass.
+// The first sampled video frame may be slightly after time zero, so this is a
+// review flag, not proof of a generation failure or a reason to remake it.
+export function openingComparison(text: string, who: string[]): ClipCheck["problems"] {
+  const o=parse(text), review=()=>[{kind:"review",at:0,text:"The opening frame comparison was inconclusive. Watch the start yourself."}];
+  if(!o||!Array.isArray(o.a)||!Array.isArray(o.b))return review();
+  const a=o.a as Row[], b=o.b as Row[];
+  if(a.length!==who.length||b.length!==who.length||who.some(n=>a.filter(q=>same(q?.name,n)).length!==1||b.filter(q=>same(q?.name,n)).length!==1))return review();
+  if([...a,...b].some(q=>!t(q?.spot)||!t(q?.hair)||!t(q?.clothes)))return review();
+  const side=(v:unknown)=>t(v).toLowerCase().match(/\b(left|middle|right)\b/)?.[1]||"";
+  const changed=who.filter(n=>{const aa=side(a.find(q=>same(q?.name,n))?.spot),bb=side(b.find(q=>same(q?.name,n))?.spot);return aa&&bb&&aa!==bb});
+  return changed.length?[{kind:"place",at:0,text:names(changed)+" may have changed position at the start. Compare with the opening picture."}]:[];
 }

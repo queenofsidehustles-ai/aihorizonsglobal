@@ -19,3 +19,19 @@ Original authoring instructions and independently written validation; no course 
 
 ## Ease-of-use follow-up
 The new flow has its own four stages, a free example before the form, a visible cast count, explicit next-step help, current picture/video counts, one picture-first primary action, a clearly labeled external-prompt/import section, and the saved finished episode at the top on reopening. Mock UI tests cover canceled and stale approvals, without calling providers.
+
+## Quality release gate (no paid requests in the automated suite)
+Use the following review on two distinct approved real stories before release. This rubric measures outcomes, not just the presence of prompt words.
+
+| Check | Pass when |
+|---|---|
+| First 3 seconds | A meaningful, legible event gives a viewer a reason to stay; no introduction. |
+| Story arc | A clear goal and obstacle, escalating stakes, a credible reversal, and causal action. No filler or repetitive dialogue. |
+| Ending | Open episode: a compelling unanswered question arising from the conflict. Standalone: a satisfying consequence. |
+| Identity and attractiveness | Same face, hair, age, skin tone and body as reference throughout; flattering styling, realistic skin rather than wax or exaggerated flaws. |
+| Environment and objects | Named locations look geographically credible; surfaces, food, props, shadows and scale look real. Required objects and cast in each opening frame. |
+| Movement and performance | Natural weight shifts, meaningful gestures, stable hands and clothing, emotionally motivated expressions, no robotic acting. |
+| Voice and dialogue | Watch and listen: correct person speaks exact approved words, plausible accent and tempo, others silent, no unintended music. |
+| Continuity and finish | Match outfits, location, positions, prop state, and cut progression; no extra cast or morphing. Check total runtime, caption, and downloaded file. |
+
+Automatic prompt and parser checks now require explicit opening prop/cast evidence and treat an uncertain visual assessment as review-needed, not a pass. The visual checker only samples frames; it cannot verify sound or every instant of the clip. The real-provider tests are still pending and must be budget-approved separately. Any failed result stays saved; no automatic remake.
