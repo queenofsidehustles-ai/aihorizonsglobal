@@ -21,7 +21,7 @@ function designPrompt(w,slots,includeExisting=false){
  const wanted=SLOTS.filter(([key])=>slots.some(s=>s.slot===key&&s.active&&(includeExisting||(!s.approved&&!s.candidate))));
  if(!wanted.length)return "";
  const approved=SLOTS.filter(([key])=>slots.some(s=>s.slot===key&&s.active&&s.approved)).map(([,label])=>label);
- return ["Help me design a consistent set of reusable location reference images for my Molew Studio character. First establish a single design blueprint; then create ONE separate photorealistic, empty location image at a time. Do not create a collage or include people, logos, captions or text.",
+ const prompt=["Help me design a consistent set of reusable location reference images for my Molew Studio character. First establish a single design blueprint; then create ONE separate photorealistic, empty location image at a time. Do not create a collage or include people, logos, captions or text.",
  "Lifestyle: "+w.lifestyle,"Home: "+w.home_type,"Interior style and palette: "+w.aesthetic,
  ...(w.vehicle?["Signature vehicle: "+w.vehicle]:[]),...(w.details?["Additional design details: "+w.details]:[]),
  "Keep the home's materials, color palette, lighting style, window architecture and finishes consistent across all rooms. Use useful wide establishing views; preserve the layout from approved reference images when I supply them.",
@@ -29,6 +29,7 @@ function designPrompt(w,slots,includeExisting=false){
  "Create these locations in this order, one image per location. After each image, wait for my approval before continuing:",
  ...wanted.map(([key,label],i)=>(i+1)+". "+label+": show "+ROOM_BRIEF[key]+". Use realistic photography, good detail and a clean composition suitable as a reusable background."),
  "After each approval, tell me which Molew Studio location to upload the image to. Start by confirming the design blueprint, then create the first image."].join("\n\n");
+ return root.DC_CREATIVE?root.DC_CREATIVE.realismPrompt(prompt):prompt;
 }
 function returnLinks(){
  const row=node("div","dw-actions");let origin;try{origin=JSON.parse(sessionStorage.getItem("dc_back")||"null");}catch{}
@@ -90,7 +91,7 @@ async function normalize(file){
  }finally{URL.revokeObjectURL(url);}
 }
 function enabled(client){return client.rpc("dc_world_enabled").then(r=>!r.error&&r.data===true).catch(()=>false);}
-async function mount({host,character,client,userId,activeUser,getPayment}){
+async function mount({host,character,client,userId,activeUser,getPayment,simple=false,embedded=false}){
  if(!host||!character?.id||!userId||typeof activeUser!=="function")return;
  // Fail closed on an absent migration, non-enrolled account, or auth change.
  if(!await enabled(client)||!host.isConnected||activeUser()!==userId)return;
@@ -120,7 +121,7 @@ async function mount({host,character,client,userId,activeUser,getPayment}){
    summary.textContent="🏡 My World"+(w?" · "+slots.filter(s=>s.active&&s.approved&&s.slot!=="exterior").length+" of "+slots.filter(s=>s.active&&s.slot!=="exterior").length+" ready":"");
    const status=node("p","dw-status",notice);status.setAttribute("role","status");status.setAttribute("aria-live","polite");
    const fs=node("fieldset");fs.disabled=busy;
-   body.append(returnLinks(),node("p","dw-note",w?"Your approved pictures are kept as this character’s reusable location references.":"Choose a matching style, then save your world choices. You can design in ChatGPT and upload your rooms, or generate missing locations in Molew Studio."),status,fs);
+   if(!embedded)body.append(returnLinks());body.append(node("p","dw-note",w?"Your approved pictures are kept as this character’s reusable location references.":"Choose a matching style, then save your world choices. You can design in ChatGPT and upload your rooms, or generate missing locations in Molew Studio."),status,fs);
    // Called from an awaited write. Do not redraw fields on failure, to keep the member's inputs.
    async function run(fn,success){
      if(busy||!still())return;busy=true;fs.disabled=true;status.textContent="Saving…";
@@ -143,9 +144,9 @@ async function mount({host,character,client,userId,activeUser,getPayment}){
      const picks=node("div","dw-options"), checks={};
      for(const [key,label] of SLOTS){const l=node("label","dw-check"), i=node("input");i.type="checkbox";i.checked=w?slots.some(s=>s.slot===key&&s.active):key!=="exterior"&&key!=="gym";checks[key]=i;l.append(i,label);picks.append(l);}
      form.append(node("strong",null,"My locations"),picks);
-     const row=node("div","dw-actions"), save=node("button","btn",w?"Save world choices":"Build My World");save.type="submit";row.append(save);
+     const row=node("div","dw-actions"), save=node("button","btn",simple?"Save world choices":w?"Save world choices":"Build My World");save.type="submit";row.append(save);
      if(w)row.append(btn("Cancel",()=>{editing=false;notice="";render();},true));
-     form.append(row);form.addEventListener("submit",e=>{e.preventDefault();const selected=Object.entries(checks).filter(([,v])=>v.checked).map(([k])=>k);
+     form.append(row);if(simple)form.append(node("p","dw-note","Saving your choices does not use credits. Making pictures is a separate step."));form.addEventListener("submit",e=>{e.preventDefault();const selected=Object.entries(checks).filter(([,v])=>v.checked).map(([k])=>k);
        if(!selected.length){status.textContent="Choose at least one location.";return;}
        const args={p_revision:draft.revision,p_slots:selected,...Object.fromEntries(Object.entries(fields).map(([k,v])=>["p_"+k,v.value.trim()]))};
        void run(()=>call("save",args),w?"World choices saved. Approved pictures were kept.":"World created. Add your location pictures.");
@@ -154,6 +155,7 @@ async function mount({host,character,client,userId,activeUser,getPayment}){
    }else{
      const head=node("div","dw-actions");head.append(node("strong",null,w.lifestyle+" · "+w.home_type+" · "+w.aesthetic),btn("Edit world choices",()=>{editing=true;notice="";render();},true));
      fs.append(head);
+     const grid=node("div","dw-grid");if(simple){fs.append(node("h3",null,"Your saved locations"),grid);}
      const missingBrief=designPrompt(w,slots), allBrief=designPrompt(w,slots,true);
      if(allBrief){
        const design=node("section","dw-card");design.append(node("h3",null,"Design in ChatGPT · no Molew Studio credits"),
@@ -167,11 +169,11 @@ async function mount({host,character,client,userId,activeUser,getPayment}){
        const preview=node("details");preview.append(node("summary",null,"View personalized prompts"),words);
        const copy=btn("Copy location prompts",async()=>{if(!still())return;try{await navigator.clipboard.writeText(brief);if(still())info.textContent="Prompts copied. Paste them into ChatGPT.";}catch{preview.open=true;words.focus();words.select();info.textContent="Select and copy the highlighted prompts, then paste into ChatGPT.";}},true);
        const chat=node("a","btn ghost","Open ChatGPT");chat.href="https://chatgpt.com/";chat.target="_blank";chat.rel="noopener noreferrer";
-       const actions=node("div","dw-actions");actions.append(copy,chat);design.append(choices,actions,preview,info,node("p","dw-note","Existing approved pictures stay saved unless you explicitly approve a replacement."));fs.append(design);
+       const actions=node("div","dw-actions");actions.append(copy,chat);design.append(choices,actions,preview,info,node("p","dw-note","Existing approved pictures stay saved unless you explicitly approve a replacement."));if(simple){const extra=node("details");extra.append(node("summary",null,"Make location pictures in ChatGPT"),design);fs.append(extra);}else fs.append(design);
      }
-     if(generation)fs.append(node("h3",null,"Or generate in Molew Studio"));
-     if(generation){const genHost=node("div");fs.append(genHost);queueMicrotask(()=>generation.mount(genHost));}
-     const grid=node("div","dw-grid");fs.append(grid);
+     if(generation&&!simple)fs.append(node("h3",null,"Or generate in Molew Studio"));
+     if(generation){const genHost=node("div");if(simple){const extra=node("details");extra.append(node("summary",null,"Make location pictures in Molew Studio (uses credits or your key)"),genHost);fs.append(extra);}else fs.append(genHost);queueMicrotask(()=>generation.mount(genHost));}
+     if(!simple)fs.append(grid);
      const by=new Map(slots.filter(s=>s.active).map(s=>[s.slot,s]));
      for(const [key,label] of SLOTS){const s=by.get(key);if(!s)continue;const card=node("article","dw-card");card.dataset.slot=key;
        card.append(node("h3",null,label));
@@ -189,7 +191,7 @@ async function mount({host,character,client,userId,activeUser,getPayment}){
          picture(s.candidate,"New picture to review",()=>{approve.disabled=false;});card.append(approve);
        }
        const pick=node("input");pick.type="file";pick.accept="image/jpeg,image/png,image/webp";pick.hidden=true;
-       const up=btn(s.approved||s.candidate?"Add another picture":"Add picture",()=>{if(!busy)pick.click();},true);
+       const up=btn(simple?(s.approved||s.candidate?"Upload another location picture":"Upload location picture"):(s.approved||s.candidate?"Add another picture":"Add picture"),()=>{if(!busy)pick.click();},true);
        pick.onchange=()=>{const file=pick.files?.[0];pick.value="";if(!file)return;
          void run(async()=>{
            const blob=await normalize(file);if(!still())throw Error("World is not available");
@@ -215,8 +217,10 @@ async function mount({host,character,client,userId,activeUser,getPayment}){
      }
      fs.append(node("p","dw-note","Uploads are resized only if larger than 2048 px, saved as private images, and do not use Molew Studio credits. Approving a new picture keeps the earlier picture in history."));
    }
-   body.append(btn("Refresh world",()=>void load(),true),returnLinks());
+   body.append(btn("Refresh world",()=>void load(),true));if(!embedded)body.append(returnLinks());
  }
+ if(embedded){pane.open=true;summary.hidden=true;started=true;body.append(node("p","dw-note","Loading world…"));void load();}
+ return {canClose:()=>!busy&&(!generation||generation.canClose()),close:()=>generation?.pause()};
 }
-root.DCWorld={mount,designPrompt};
+root.DCWorld={mount,designPrompt,enabled};
 })(window);

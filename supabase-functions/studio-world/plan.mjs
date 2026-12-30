@@ -1,3 +1,4 @@
+import { realismPrompt } from "../_shared/realism.mjs";
 // Original reusable architectural briefs; no paid text-model request is needed.
 const SLOTS = {
  exterior:"The exterior arrival view with entrance, exterior materials, landscaping, and unmistakable home architecture. If an apartment, show a plausible building entrance, not a mansion.",
@@ -30,7 +31,7 @@ export function roomPrompt(design,slot,referenceSlot=null){
 export function makeTask(design,slot,engine,referenceUrl,referenceSlot){
  if(!["budget","gpt"].includes(engine))throw Error("Invalid quality");
  if(Boolean(referenceUrl)!==Boolean(referenceSlot))throw Error("Anchor missing");
- const prompt=roomPrompt(design,slot,referenceSlot);
+ const prompt=realismPrompt(roomPrompt(design,slot,referenceSlot),false,4900);
  const model=engine==="gpt"?(referenceUrl?"gpt-image-2-6/sunburst-image-to-image":"gpt-image-2-6/sunburst-text-to-image"):(referenceUrl?"google/nano-banana-edit":"google/nano-banana");
  const input=engine==="gpt"?{prompt,...(referenceUrl?{input_urls:[referenceUrl]}:{}),aspect_ratio:"9:16",resolution:"1K",quality:"high",output_format:"png"}:{prompt,...(referenceUrl?{image_urls:[referenceUrl]}:{}),output_format:"png",aspect_ratio:"9:16"};
  return {model,input};

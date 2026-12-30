@@ -18,9 +18,9 @@ assert.deepEqual(talk.map(m=>m.id).sort(),all.filter(m=>DCInfluencer.supports(m.
 assert.equal(all.filter(m=>DCInfluencer.supports(m.id)).length,42); // 29 more offer talking as a choice (Dec 28 2026)
 assert.ok(!all.some(m=>m.product&&DCInfluencer.supports(m.id)));
 assert.equal(all.find(m=>m.id==='world-the-voice-note').talking,undefined);
-console.log('PASS exactly 13 compatible talking templates labeled; no natural-sound card advertised as talking');
+console.log('PASS native talking pilot still has 13 dedicated cards and 42 compatible activities');
 const src=fs.readFileSync(new URL('../../hq/ready/ready.js',import.meta.url),'utf8');
-assert.ok(src.includes('AI Influencer · Talking Videos')&&src.includes('Talking video · script + saved voice')&&src.includes('key==="influencer"?!!(m.worldActivity&&m.talking)')&&src.includes('This talking video is not available for this character right now'));
+assert.ok(src.includes('AI Influencer · Talking Videos')&&src.includes('Talking video · script + saved voice')&&src.includes('key==="influencer"?(simple?templateSpeech(m)!=="none":!!(m.worldActivity&&m.talking))')&&src.includes('easyTemplates()&&m?"optional"')&&src.includes('This talking video is not available for this character right now'));
 console.log('PASS dedicated collection, card labels, fail-closed unavailable talking flow');
 const w={lifestyle:'Luxury',home_type:'Modern mansion',aesthetic:'White, cream and gold',vehicle:'Black SUV',details:'Natural marble and brass'};
 const slots=[{slot:'bedroom',active:true},{slot:'kitchen',active:true,approved:{id:'existing'}},{slot:'pool',active:true,candidate:{id:'review'}},{slot:'car',active:true},{slot:'bathroom',active:false}];
