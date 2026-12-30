@@ -232,7 +232,7 @@ async function ownerData() {
       owe_setup: rows.filter((r) => !r.payouts_enabled).reduce((a, r) => a + r.ready + r.waiting, 0),
     },
     series: series(90, pts), partners: rows, sales, hold_days: HOLD_DAYS,
-    stripe_ready: !!(await stripeKey()),
+    stripe_ready: !!(await stripeKey()), stripe_available: await stripeAvailable(),
   };
 }
 
@@ -277,17 +277,10 @@ async function chargeFor(session: string): Promise<string | undefined> {
   } catch (_) { return undefined; }
 }
 
-// One Stripe transfer per sale, each tied to that sale's charge. A refund or dispute claw-back is
-// taken out of the next sale that's big enough to cover it.
-async function payPartner(id: string) {
-  const { data: p } = await admin.from("partners").select("*").eq("id", id).maybeSingle();
-  if (!p) throw new Error("Partner not found");
-  if (!p.stripe_account) throw new Error(`${p.name} hasn't set up payouts yet`);
-  if (!p.payouts_enabled) {
-    const a = await stripe("GET", `accounts/${p.stripe_account}`);
-    if (!(a.payouts_enabled && a.capabilities?.transfers === "active")) throw new Error(`${p.name} hasn't finished Stripe setup yet`);
-    await admin.from("partners").update({ payouts_enabled: true }).eq("id", id); p.payouts_enabled = true;
-  }
+// The ready sales for a partner, one group per sale, oldest first. A refund or dispute claw-back is
+// taken out of the next sale that's big enough to cover it. With maxCents, only whole sales that fit
+// in that amount are kept (oldest first), so Monica can pay part of what's owed.
+async function readyPlan(id: string, maxCents?: number) {
   const { data: comms } = await admin.from("commissions").select("id,amount_cents,status,created_at,role,purchase_session")
     .eq("partner_id", id).eq("status", "pending").order("created_at");
   const ready = (comms ?? []).filter(isReady);
@@ -299,9 +292,36 @@ async function payPartner(id: string) {
     const g = plan.find((g) => g.amount + d.amount_cents >= 100);
     if (g) { g.lines.push(d); g.amount += d.amount_cents; }
   }
+  let left = maxCents ?? Infinity;
+  return plan.filter((g) => {
+    if (g.amount < 100 || g.amount > left) return false;
+    left -= g.amount;
+    return true;
+  });
+}
+const usdText = (c: number) => `$${(c / 100).toFixed(2)}`;
+const amountCap = (v: unknown) => {
+  if (v === undefined || v === null || v === "") return undefined;
+  const n = Math.round(Number(v));
+  if (!Number.isFinite(n) || n < 100) throw new Error("Enter an amount of at least $1");
+  return n;
+};
+
+// One Stripe transfer per sale, each tied to that sale's charge.
+async function payPartner(id: string, maxCents?: number) {
+  const { data: p } = await admin.from("partners").select("*").eq("id", id).maybeSingle();
+  if (!p) throw new Error("Partner not found");
+  if (!p.stripe_account) throw new Error(`${p.name} hasn't set up payouts yet`);
+  if (!p.payouts_enabled) {
+    const a = await stripe("GET", `accounts/${p.stripe_account}`);
+    if (!(a.payouts_enabled && a.capabilities?.transfers === "active")) throw new Error(`${p.name} hasn't finished Stripe setup yet`);
+    await admin.from("partners").update({ payouts_enabled: true }).eq("id", id); p.payouts_enabled = true;
+  }
+  const plan = await readyPlan(id, maxCents);
+  if (!plan.length && maxCents) throw new Error(`No single sale fits in ${usdText(maxCents)}. Try a bigger amount.`);
   let paid = 0;
   const errors: string[] = [];
-  for (const g of plan.filter((g) => g.amount >= 100)) {
+  for (const g of plan) {
     const { data: payout, error } = await admin.from("partner_payouts").insert({ partner_id: id, amount_cents: 0, status: "sent" }).select().single();
     if (error) throw new Error(error.message);
     // Claim the lines first, so two payouts running at once can never pay the same sale twice.
@@ -331,6 +351,31 @@ async function payPartner(id: string) {
   }
   if (!paid && errors.length) throw new Error(errors[0]);
   return { name: p.name, paid_cents: paid, ...(paid ? {} : { note: "Nothing ready to pay" }), ...(errors.length ? { errors } : {}) };
+}
+
+// Monica paid outside Stripe (Zelle): mark whole ready sales paid, oldest first, up to the amount she sent.
+async function recordManual(id: string, maxCents: number) {
+  const { data: p } = await admin.from("partners").select("id,name").eq("id", id).maybeSingle();
+  if (!p) throw new Error("Partner not found");
+  const plan = await readyPlan(id, maxCents);
+  if (!plan.length) throw new Error(`No single sale fits in ${usdText(maxCents)}. Try a bigger amount.`);
+  const lines = plan.flatMap((g) => g.lines);
+  const { data: payout, error } = await admin.from("partner_payouts")
+    .insert({ partner_id: id, amount_cents: 0, status: "sent", stripe_transfer_id: "zelle-manual" }).select().single();
+  if (error) throw new Error(error.message);
+  const { data: claimed } = await admin.from("commissions").update({ status: "paid", payout_id: payout.id })
+    .in("id", lines.map((c) => c.id)).eq("status", "pending").select("id,amount_cents");
+  const total = (claimed ?? []).reduce((s, c) => s + c.amount_cents, 0);
+  await admin.from("partner_payouts").update({ amount_cents: total }).eq("id", payout.id);
+  return { name: p.name, paid_cents: total, method: "zelle" };
+}
+
+// Money Dream Cast's Stripe can send right now (USD), or null if unknown.
+async function stripeAvailable(): Promise<number | null> {
+  try {
+    const b = await stripe("GET", "balance");
+    return (b.available ?? []).filter((x: any) => x.currency === "usd").reduce((s: number, x: any) => s + x.amount, 0);
+  } catch (_) { return null; }
 }
 
 async function payEveryone() {
@@ -519,7 +564,18 @@ Deno.serve(async (req) => {
 
     if (action === "pay") {
       if (body.all) return json({ ok: true, results: await payEveryone() });
-      try { return json({ ok: true, results: [await payPartner(String(body.id))] }); }
+      try {
+        const max = amountCap(body.amount_cents);
+        if (body.preview) {
+          const plan = await readyPlan(String(body.id), max);
+          return json({ ok: true, sales: plan.length, total_cents: plan.reduce((s, g) => s + g.amount, 0) });
+        }
+        if (body.method === "zelle") {
+          if (!max) return fail("Enter the amount you sent");
+          return json({ ok: true, results: [await recordManual(String(body.id), max)] });
+        }
+        return json({ ok: true, results: [await payPartner(String(body.id), max)] });
+      }
       catch (e) { return json({ ok: true, results: [{ id: body.id, error: (e as Error).message }] }); }
     }
 
