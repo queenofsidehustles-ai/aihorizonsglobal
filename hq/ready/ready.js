@@ -63,7 +63,7 @@ async function open(arg){
   if(!still())return;
   // Optional world status never holds up existing cards or an existing template.
   const worldCheck=window.DCWorldTapGo&&window.DCWorldActivities?window.DCWorldTapGo.sync(R,sb,still):null;
-  const m=openId && R.list.find(z=>z.id===openId), ask=openId==="style", hero=document.querySelector('[data-pane="ready"] .hero');
+  const m=openId && templateCatalog().find(z=>z.id===openId), ask=openId==="style", hero=document.querySelector('[data-pane="ready"] .hero');
   if(selected&&openId&&(!m||!ccProductFitsTemplate(m,selected))){hero.hidden=false;all();return;}
   if(selected&&m){
     const products=await getProds();if(!still())return;
@@ -71,7 +71,7 @@ async function open(arg){
   }
   hero.hidden=!!m||ask; if(m) one(m); else if(ask) stage(); else all();
   const top=hero.hidden?box:hero.parentElement; if(top.getBoundingClientRect().top<0 || m || ask) top.scrollIntoView({ block:"start" });
-  if(worldCheck)void worldCheck.then(enabled=>{if(!enabled||!still()||m||ask)return;const found=openId&&R.list.find(z=>z.id===openId);if(found){hero.hidden=true;one(found);}else catalogRefresh?.();}).catch(()=>{});
+  if(worldCheck)void worldCheck.then(enabled=>{if(!enabled||!still()||m||ask)return;const found=openId&&templateCatalog().find(z=>z.id===openId);if(found){hero.hidden=true;one(found);}else catalogRefresh?.();}).catch(()=>{});
 }
 function starring(after){ const w=el("div","rd-who"); w.append(el("b",null,"Who's starring?")); const h=el("div"); w.append(h);
   if(!chars.length){ const a=el("a","btn","＋ Make my first character"); a.href="#builder"; a.onclick=()=>backTo.set(location.hash,backName()); const b=el("a","btn ghost","📥 I already have an influencer"); b.href="#builder/bring"; b.onclick=a.onclick; b.style.marginLeft="8px"; h.append(a,b); return w; }
@@ -81,18 +81,27 @@ function starring(after){ const w=el("div","rd-who"); w.append(el("b",null,"Who'
 async function lipCombo(m,box){
   const back=el("a","ca-back","← Back to templates"); back.href="#ready"; const p=el("div","panel rd-one"); p.dataset.readyStage="character"; box.append(back,p);
   const head=el("div","rd-head"), s=sampleOf(m), ht=el("div"); if(s) head.append(playTile(s,"rd-tile",exList(m)));
-  ht.append(el("h1",null,m.e+" "+m.t),el("p","muted","About 16 seconds · close-ups · you add the sound"),el("p",null,m.combo)); head.append(ht); p.append(head);
+  ht.append(el("h1",null,m.e+" "+m.t),el("p","muted","About 16 seconds · close-ups · you add the sound"),el("p",null,m.combo)); if(m.premiumLip)ht.append(el("p",null,"Higher-cost version: eight pictures and four short clips. See the exact maximum credits before you approve.")); head.append(ht); p.append(head);
   const cast=starring(()=>one(m)); cast.firstChild.textContent="2 · Who’s starring?"; p.append(cast);
   const at=seq; let mine=[]; try{ mine=await getProds(); }catch(e){} if(at!==seq||!p.isConnected) return;
-  const want=wantProd||selectedProduct()?.id||""; wantProd=""; LIPCOMBO.draw({ panel:p, who, products:mine, want, isMan:!!who&&isMan(who.lock||"") });
+  const want=wantProd||selectedProduct()?.id||""; wantProd=""; LIPCOMBO.draw({ panel:p, who, products:mine, want, templateTitle:m.premiumLip?m.t:"Lip Combo", isMan:!!who&&isMan(who.lock||"") });
 }
 const selectedProduct=()=>typeof ccReadyProduct==="function"?ccReadyProduct():null;
 // Test-only native product pictures are enabled only after the server confirms support.
 // ChatGPT and existing pictures remain available as optional paths.
 const productPicturePreview=()=>typeof ccLeanOn==="function"&&ccLeanOn();
 const easyTemplates=()=>typeof IS_LIVE!=="undefined"&&!IS_LIVE&&productPicturePreview();
+// Two visible choices without adding the premium recipe to the generic/native template catalog.
+function templateCatalog(){
+  if(!easyTemplates())return R.list;
+  return R.list.flatMap(m=>m.id==="lip-combo"?[
+    {...m,combo:undefined,d:"Classic liner and gloss reveal. The simpler, lower-cost option."},
+    {...m,id:"signature-lip-combo",t:"Signature Lip Combo",premiumLip:true,d:"Detailed liner, lip color and gloss application. Eight pictures and four clips, with a higher price you approve first.",ex:[]}
+  ]:[m]);
+}
+
 const templateSpeech=m=>m?.worldActivity&&!m.product?(m.talking?"required":"optional"):"none";
-const templateBadge=m=>templateSpeech(m)==="required"?"Talking video · your script":templateSpeech(m)==="optional"?"Can speak · optional script":m.product?"Product required · no custom script":m.tr?"21 sec trailer · no custom script":"15 sec video · no custom script";
+const templateBadge=m=>m.premiumLip?"Upgraded · higher cost · about 16 sec":easyTemplates()&&m.id==="lip-combo"?"Regular · lower cost · 15 sec":templateSpeech(m)==="required"?"Talking video · your script":templateSpeech(m)==="optional"?"Can speak · optional script":m.product?"Product required · no custom script":m.tr?"21 sec trailer · no custom script":"15 sec video · no custom script";
 const templateMatches=(m,query,mode="all")=>{
   if(mode==="speak"&&templateSpeech(m)==="none"||mode==="noscript"&&templateSpeech(m)==="required")return false;
   const words=String(query||"").toLowerCase().trim().split(/\s+/).filter(Boolean);
@@ -102,7 +111,7 @@ const templateMatches=(m,query,mode="all")=>{
 const productPictureKey=p=>p&&p.id&&p.image_path?JSON.stringify([p.id,p.image_path]):"";
 const productPictureDirection=p=>"Show the exact product in the supplied product reference: "+String(p?.title||"selected product").slice(0,200)+". Match the original color, shape, size, material, logo, hardware and design. Replace any competing item of the same kind in the outfit or scene with this product. Never keep a second conflicting item. Keep the selected clothes and character identity unchanged. Make the product easy to see and recognize in the finished picture.";
 
-const backName=()=>{ const m=openId&&R.list.find(z=>z.id===openId); return m?m.t:"Tap & Go"; };
+const backName=()=>{ const m=openId&&templateCatalog().find(z=>z.id===openId); return m?m.t:"Tap & Go"; };
 // One thing is missing before this character can star: a button that does it, not directions to find it.
 function needSheet(box,c,after){ box.hidden=false; box.innerHTML=""; const him=isMan(c.lock||"")?"him":"her", quick=!!c.face_path, b=el("button","btn","Finish "+c.name+"'s setup"+(quick?" · about "+SHEET_CENTS+"¢":"")+" →"); b.type="button";
   box.append(el("b",null,c.name+" needs a character sheet before "+(him==="him"?"he":"she")+" can star in a video."), b, el("p","tiny",quick?"We make it from "+him+" picture. It takes 2 to 3 minutes, and you stay right here.".replace("from him","from his"):"Keep the picture you love, and we'll bring you right back to your video."));
@@ -140,7 +149,7 @@ let ownAt=0; async function ownVideos(host,examples){ const my=++ownAt; let rows
   const row=el("div","rd-row"), vids=L.map(z=>({ src:z.v, alt:z.n?z.n+": "+z.t:z.t })); L.forEach((z,k)=>{ const f=el("figure"), b=playTile({ t:vids[k].alt, v:z.v, i:z.i },"rd-tile"), cap2=el("figcaption",null,z.t); b.onclick=()=>zoomOpen(z.v,{ video:true, alt:vids[k].alt, vids }); if(z.n) cap2.append(el("small",null,z.n)); const a=el("button","rd-own","⬇ Save video"); a.type="button"; a.onclick=()=>saveFile("own:"+z.id, async()=>z.v, z.t, true, a); f.append(b,cap2,a,captionButton({ title:z.t, formats:["Video clip"], shootId:z.id, videoPath:z.p, context:z.n?"Character: "+z.n:"" },"rd-own")); row.append(f); }); host.append(row); }; }
 let expandedCount=6, searchCount=6, catalogRefresh=null;
 function sampleInventory(){
-  const panel=el("details","rd-step"),owner=me?.id,entries=R.list.map(m=>({m,kind:sampleOf(m)?.v?"video":cardPic(m)?"picture":"missing"}));
+  const panel=el("details","rd-step"),owner=me?.id,entries=templateCatalog().map(m=>({m,kind:sampleOf(m)?.v?"video":cardPic(m)?"picture":"missing"}));
   const count=k=>entries.filter(x=>x.kind===k).length;
   panel.append(el("summary",null,"Manage template samples (admin only)"),el("p",null,count("video")+" video samples · "+count("picture")+" picture only · "+count("missing")+" need a sample"));
   const filter=el("select"),q=el("input"),list=el("div");
@@ -167,7 +176,7 @@ function all(){
     shown.forEach(s=>{
       const f=el("figure");
       f.append(playTile(s,"rd-tile"),el("figcaption",null,s.t));
-      const scene=R.list.find(m=>m.t.toLowerCase()===s.t.toLowerCase());
+      const scene=templateCatalog().find(m=>m.t.toLowerCase()===s.t.toLowerCase());
       if(scene){
         const use=el("a","tg-use","Try this scene →");
         use.href="#ready/"+scene.id; use.onclick=()=>{ tapped=scene.id; };
@@ -180,12 +189,12 @@ function all(){
   ownVideos(mineBox,sc);
   const p=el("div","panel tg-start");
   const draft=ls.get("dc_ready_draft_"+me.id,null);
-  if(draft&&!selected){const c=chars.find(c=>c.id===draft.c&&c.sheet_path), m=R.list.find(m=>m.id===draft.m);
+  if(draft&&!selected){const c=chars.find(c=>c.id===draft.c&&c.sheet_path), m=templateCatalog().find(m=>m.id===draft.m);
     if(c&&m&&!mixOf(m,c).filmed){const resume=el("button","btn ghost","Resume "+c.name+" · "+m.t); resume.type="button"; resume.onclick=()=>{who=c;starPick.set(c);ls.set("dc_ready_who_"+me.id,c.id);try{sessionStorage.setItem("dc_ready_resume_"+me.id,m.id);}catch(e){} location.hash="#ready/"+m.id;};p.append(resume);}
   }
   p.append(el("h2",null,selected?"Templates for "+selected.title:simple?"Tap & Go templates":"What would you like to create?"),el("p","tiny",selected?"Pick a template that can show your product.":simple?"Choose a ready-made idea. Nothing is created or charged when you select a template.":"Search by activity, place or category, or open a collection below."));
   const groups=()=>[
-    ...(R.list.some(m=>m.worldActivity&&m.talking)?[["influencer",simple?"🎙️ Talking templates · speak or teach":"🎙️ AI Influencer · Talking Videos"]]:[]),
+    ...(templateCatalog().some(m=>m.worldActivity&&m.talking)?[["influencer",simple?"🎙️ Talking templates · speak or teach":"🎙️ AI Influencer · Talking Videos"]]:[]),
     ["easy","⭐ Popular & Easy to Start"],
     ["ugc shop","🛍️ Product Reviews & TikTok Shop"],
     ["style","👗 Fashion & Outfits"],
@@ -197,7 +206,7 @@ function all(){
     ["travel lux","✈️ Travel & Luxury"],
     ["hol","🎉 Holidays & Special Occasions"],
     ["family faith","🧸 Family & Faith"],
-    ...(R.list.some(m=>m.worldActivity)?[["world","🏡 My World activities"],["ghana nigeria","🌍 Ghanaian & Nigerian heritage"]]:[]),
+    ...(templateCatalog().some(m=>m.worldActivity)?[["world","🏡 My World activities"],["ghana nigeria","🌍 Ghanaian & Nigerian heritage"]]:[]),
     ["all","📂 Browse All Templates"]
   ];
   const starters=["coffee-run","golden-hour-walk","gym-day"];
@@ -250,22 +259,22 @@ function all(){
     list.replaceChildren();
     const words=find.toLowerCase().trim().split(/\s+/);
     if(selected){
-      const results=ccProductTemplates(R.list,selected,{all:allProductTemplates,query:find});
+      const results=ccProductTemplates(templateCatalog(),selected,{all:allProductTemplates,query:find});
       if(!results.length)list.append(el("p","tiny","No matching templates. Try another search, or go back to Find an Idea or Make My Own."));
       cards(list,results,searchCount,()=>{searchCount+=6;render();});
-      if(!words[0]&&ccProductTemplates(R.list,selected,{all:true}).length>ccProductTemplates(R.list,selected).length){
+      if(!words[0]&&ccProductTemplates(templateCatalog(),selected,{all:true}).length>ccProductTemplates(templateCatalog(),selected).length){
         const more=el("button","btn ghost",allProductTemplates?"Show my best matches":"See all product templates");
         more.type="button";more.onclick=()=>{allProductTemplates=!allProductTemplates;searchCount=6;render();};list.append(more);
       }
       return;
     }
     if(simple&&(words[0]||speechFilter!=="all")){
-      const results=R.list.filter(m=>templateMatches(m,find,speechFilter));
+      const results=templateCatalog().filter(m=>templateMatches(m,find,speechFilter));
       list.append(el("p","tiny",results.length?results.length+" matching templates":"No matching templates. Try another search or choose All templates."));
       cards(list,results,searchCount,()=>{searchCount+=6;render();});return;
     }
     if(words[0]){
-      const results=R.list.filter(m=>{
+      const results=templateCatalog().filter(m=>{
         const info=[m.t,R.cats.find(z=>z[0]===m.c)?.[1],m.best,m.d,...m.shots,...m.settings,m.tr?"movie trailer film":"",m.worldActivity&&m.talking?"AI influencer talking video script saved voice teach education":""].join(" ").toLowerCase();
         return words.every(w=>info.includes(w));
       });
@@ -274,7 +283,7 @@ function all(){
       return;
     }
     groups().forEach(([key,title])=>{
-      const items=key==="easy"?starters.map(id=>R.list.find(m=>m.id===id)).filter(Boolean):R.list.filter(m=>key==="all"||(key==="world"?!!m.worldActivity:key==="influencer"?(simple?templateSpeech(m)!=="none":!!(m.worldActivity&&m.talking)):key.split(" ").includes(m.c)));
+      const items=key==="easy"?starters.map(id=>templateCatalog().find(m=>m.id===id)).filter(Boolean):templateCatalog().filter(m=>key==="all"||(key==="world"?!!m.worldActivity:key==="influencer"?(simple?templateSpeech(m)!=="none":!!(m.worldActivity&&m.talking)):key.split(" ").includes(m.c)));
       const b=el("button","tg-group"), open=active===key;
       b.type="button"; b.dataset.group=key;
       b.setAttribute("aria-expanded",String(open));
@@ -302,8 +311,17 @@ const recs=async ids=>{ try{ const { data, error }=await sb.from("make_jobs").se
 // ---- one video
 async function one(m){
   const box=$r(); box.innerHTML="";const simple=easyTemplates();
-  // 💋 The full lip combo recipe (lipcombo.js). Closed, or paying with her own key: the older 15-second one below, as before.
-  if(m.combo&&window.LIPCOMBO){ const at=seq; box.append(el("p","tiny","Opening your template…")); const yes=await LIPCOMBO.ready(); if(at!==seq||curPane!=="ready") return; box.innerHTML=""; if(yes) return lipCombo(m,box); }
+  // On the test site, the two routes are explicit. Never silently substitute one for the other.
+  if(m.premiumLip){
+    const at=seq,owner=me?.id;box.append(el("p","tiny","Checking Signature Lip Combo…"));
+    let yes=false;try{yes=!!window.LIPCOMBO&&await window.LIPCOMBO.ready();}catch{}
+    if(at!==seq||curPane!=="ready"||me?.id!==owner)return;
+    box.innerHTML="";if(yes)return lipCombo(m,box);
+    const back=el("a","ca-back","← Back to templates");back.href="#ready";const p=el("div","panel rd-one"),regular=el("a","btn ghost","Open regular Lip Combo");regular.href="#ready/lip-combo";
+    p.append(el("h1",null,"Signature Lip Combo"),el("p",null,"Upgraded · higher cost · about 16 seconds"),el("p",null,"This version is not available for your current account or payment method. Nothing has been started or charged."),regular);box.append(back,p);return;
+  }
+  // Preserve legacy behavior outside the test-only simplified catalog.
+  if(!simple&&m.combo&&window.LIPCOMBO){ const at=seq; box.append(el("p","tiny","Opening your template…")); const yes=await LIPCOMBO.ready(); if(at!==seq||curPane!=="ready") return; box.innerHTML=""; if(yes) return lipCombo(m,box); }
   const back=el("a","ca-back","← Back to templates"); back.href="#ready"; box.append(back);
   const p=el("div","panel rd-one"); p.dataset.readyStage="character"; box.append(p); const s=sampleOf(m);
   const head=el("div","rd-head"), E=exList(m); const still=stills[m.t.toLowerCase()]; if(s) head.append(playTile(s,"rd-tile",E)); else if(still){ const w=el("div","rd-tile"), im=el("img"); im.src=still; im.alt=""; w.append(im); head.append(w); } else if(m.tr){ const w=el("div","rd-tile"); poster(m,w); head.append(w); } const ht=el("div"); ht.append(el("h1",null,m.e+" "+m.t), el("p","muted",simple?templateBadge(m):m.tr?"A 21-second movie trailer · words, movie sound and title added for you":"15 seconds · 5 moments · natural sound")); if(m.d) ht.append(el("p",null,m.d)); if(s) ht.append(el("p","tiny",productPicturePreview()?"Example only. Your chosen character stars in your video.":s.v?"Tap the picture to watch one that's finished.":"Tap the picture to see it big.")); else if(still&&productPicturePreview())ht.append(el("p","tiny","Example only. Your chosen character stars in your video.")); head.append(ht); p.append(head);
@@ -1021,5 +1039,5 @@ async function loadClosetPhotos(){
     closetPhotosLoaded=true;
   }catch{} // catalog photos remain usable even if the optional covers fail
 }
-window.readyOpen=open; window.readyCover=cover; window.readyMix={ roll, mixOf, tapMix, scene, shots, opts, sampleOf, exList, kinds, cardPic, faces, closetClothes, closetOf, closetPic, photos, loadClosetPhotos, placeOf, man, whereOf }; // the tests read these
+window.readyOpen=open; window.readyCover=cover; window.readyMix={ templateCatalog, roll, mixOf, tapMix, scene, shots, opts, sampleOf, exList, kinds, cardPic, faces, closetClothes, closetOf, closetPic, photos, loadClosetPhotos, placeOf, man, whereOf }; // the tests read these
 })();
