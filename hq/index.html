@@ -2311,7 +2311,7 @@ const finLoad=()=>finP||(finP=addJs("ready/finish.js").catch(()=>{ finP=null; th
 // Its box on Make pictures. If it can't load, the page works as before.
 function finBox(host,o){ finLoad().then(()=>{ if(host.isConnected) FIN.panel(host,o); },()=>{}); }
 const finSend=async(c,key)=>window.FIN?FIN.send(c,key,"photo"):{};
-const readyAdd=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.async=false; t.src=f+(!IS_LIVE&&["ready/ready.js","world/tapgo.js","world/influencer-ui.js"].includes(f)?"?v=20261230samples":!IS_LIVE&&["world/influencer-ui.js","world/voice-ui.js","world/inline-voice.js"].includes(f)?"?v=20261229talk":["agent.js","ready/ready.js","ready/data.js","ready/lipcombo.js","ready/voiceover.js"].includes(f)||f.startsWith("world/")?"?v=20261229release2":"?v=20261224takes1"); t.onload=ok; t.onerror=no; document.head.append(t); });
+const readyAdd=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.async=false; t.src=f+(!IS_LIVE&&(["ready/ready.js","world/tapgo.js","world/influencer-ui.js"].includes(f)||f==="ready/lipcombo.js")?"?v=20261230lipchoices":!IS_LIVE&&["world/influencer-ui.js","world/voice-ui.js","world/inline-voice.js"].includes(f)?"?v=20261229talk":["agent.js","ready/ready.js","ready/data.js","ready/lipcombo.js","ready/voiceover.js"].includes(f)||f.startsWith("world/")?"?v=20261229release2":"?v=20261224takes1"); t.onload=ok; t.onerror=no; document.head.append(t); });
 function readyLoad(){
   // Download together, execute in dependency order.
   if(!readyP) readyP=Promise.all([finLoad(),...["data","trailers","trailer","closet","looks","sketch","stylist","ready","lipcombo"].map(name=>readyAdd("ready/"+name+".js")),readyAdd("world/tapgo-catalog.js").catch(()=>{}),readyAdd("world/tapgo.js").catch(()=>{})]);
@@ -3526,7 +3526,7 @@ async function sampleTemplatePicker(x,kind,b){
     if(result.error||!result.data)throw Error("Couldn't open this creation.");
     row=result.data;
     if(!(kind==="video"?row.video_path:row.picture_path))throw Error("That creation no longer has this file.");
-    const current=window.READY?.list||[],staged=window.DCWorldActivities||[];
+    const current=window.readyMix?.templateCatalog?.()||window.READY?.list||[],staged=window.DCWorldActivities||[];
     templates=[...new Map([...current,...staged].map(m=>[m.id,m])).values()].filter(m=>m.id&&m.t).sort((a,z)=>a.t.localeCompare(z.t));
     if(!templates.length)throw Error("No templates loaded. Try again.");
     const names=await sb.from("drop_samples").select("look,kind").eq("collection","Ready-made videos");

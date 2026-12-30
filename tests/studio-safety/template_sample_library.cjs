@@ -4,7 +4,7 @@ const html=fs.readFileSync(root+"/hq/index.html","utf8");
 class E{constructor(tag,cls,text){this.tag=tag;this.cls=cls;this.text=text||"";this.children=[];this.style={setProperty(){}};this.attrs={};this.dataset={};this.value="";}append(...v){this.children.push(...v)}replaceChildren(...v){this.children=v}setAttribute(k,v){this.attrs[k]=v}}
 const flat=e=>[e,...e.children.flatMap(c=>c instanceof E?flat(c):[])];
 const R={list:[{id:"coffee",t:"Coffee",ex:["v:old-still"]},{id:"portrait",t:"Portrait",ex:["m:oldprivate"]},{id:"hike",t:"Hiking"},{id:"food",t:"Food",ex:["r:food"]},{id:"new",t:"New"}]};
-const ctx={R,el:(...x)=>new E(...x),IS_LIVE:false,me:{id:"owner"},canSample:true,stills:{hiking:"published-cover.jpg"},links:{oldprivate:{image:"private-member-image",video:"private-member-video"}},shown:[{t:"Coffee",v:"media/ready/coffee.mp4",i:"coffee.jpg"},{t:"Food",v:"https://sample.test/approved.mp4",i:"approved.jpg"}]};
+const ctx={R,templateCatalog:()=>R.list,el:(...x)=>new E(...x),IS_LIVE:false,me:{id:"owner"},canSample:true,stills:{hiking:"published-cover.jpg"},links:{oldprivate:{image:"private-member-image",video:"private-member-video"}},shown:[{t:"Coffee",v:"media/ready/coffee.mp4",i:"coffee.jpg"},{t:"Food",v:"https://sample.test/approved.mp4",i:"approved.jpg"}]};
 vm.createContext(ctx);
 vm.runInContext(source.slice(source.indexOf("const exOf="),source.indexOf("const watch="))+source.slice(source.indexOf("function sampleInventory()"),source.indexOf("function all(){")),ctx);
 const evalIn=s=>vm.runInContext(s,ctx);
