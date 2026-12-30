@@ -878,6 +878,8 @@ details.rd-step>summary,details.rd-more>summary{cursor:pointer;min-height:44px;d
           <button type="button" class="door dc" data-product-studio><img src="media/home/product.jpg" alt="" width="420" height="490"><b>Product Video</b><span>Show, use or talk about something you sell or review.</span></button>
           <a class="door dc" href="#scenes"><img src="media/home/pictures.jpg" alt="" width="480" height="560"><b>Create Content</b><span>Bring your idea to life, or explore creative suggestions.</span></a>
         </div>
+        <!-- Free bonus. The link is members-only, in kit_resources "first_offer"; the card stays hidden without it. -->
+        <div class="panel hm-learn" id="offerBonus" style="margin-top:20px" hidden><div><span class="door-k">Your free bonus</span><br><b>First Offer Agent</b><p class="tiny" style="margin:4px 0 0">Not sure what to sell yet? It helps you pick your first offer and build it step by step. You'll sign in with your own Claude account.</p></div><a class="btn" id="offerBonusGo" style="text-decoration:none" target="_blank" rel="noopener noreferrer">Open my First Offer Agent</a></div>
         <details id="homeMore"><summary>More ways to create</summary>
         <div class="hm-list">
           <a class="door dc" href="#ready/style"><b>Closet</b><span>Browse outfits and put your avatar in one.</span></a>
@@ -2156,12 +2158,16 @@ async function boot(session){
   try{ const { data:cs } = await sb.rpc("can_set_samples"); canSample = cs===true; }catch(e){ canSample = isHost; }
   if(isHost){ sb.from("help_requests").select("id",{count:"exact",head:true}).eq("status","open").then(({count})=>{ if(count){ $("hostNav").lastChild.textContent = "Host panel ("+count+")"; $("adminNavT").textContent = "Admin ("+count+")"; toast(count+" help request"+(count>1?"s":"")+" waiting for you"); } }); }
   $("app").hidden=false; $("statusText").textContent= hqView==="dc" ? "STUDIO OPEN" : "COMMAND DECK ONLINE";
-  await ensureMe(); setupCommunity(); loadWaits(); await viewInit(); route();
+  await ensureMe(); setupCommunity(); loadWaits(); await viewInit(); route(); offerBonus();
 }
 sb.auth.onAuthStateChange((evt, session) => {
   if (session && !me && !settingPw) setTimeout(() => boot(session), 0);
 });
 
+async function offerBonus(){ try{
+  const { data } = await sb.from("kit_resources").select("body").eq("slug","first_offer").maybeSingle(), url=String(data&&data.body||"").trim();
+  if(/^https:\/\/claude\.ai\//.test(url)){ $("offerBonusGo").href=url; $("offerBonus").hidden=false; offerPlace(); } }catch(e){} }
+function offerPlace(){ const c=$("offerBonus"); if($("homeDc").hidden) $("homeView").before(c); else $("homeMore").before(c); }
 async function ensureMe(){
   const { data } = await sb.from("members").select("first_name,business").eq("user_id", me.id).maybeSingle();
   const md=(me.user_metadata||{}), gFirst=String(md.given_name||md.full_name||md.name||"").trim().split(/\s+/)[0].slice(0,40);
@@ -2226,7 +2232,7 @@ function viewApply(){
   const dcNodes=[...nav.querySelectorAll(".navlbl.dc, a.dcnav")], bizNodes=[biz, ...nav.querySelectorAll("a.biznav")];
   [...(hqView==="biz" ? bizNodes : dcNodes), ...(hqView==="biz" ? dcNodes : bizNodes)].forEach(n=>{ if(n) nav.insertBefore(n, anchor); });
   $("homeDoors").hidden = $("homeDoorsNote").hidden = hqView==="dc" || hqView==="biz";
-  $("homeDc").hidden = hqView!=="dc"; $("homeBiz").hidden = hqView!=="biz"; $("homeView").hidden = !hqView || bizOff(); $("tileTeam").hidden = bizOff();
+  $("homeDc").hidden = hqView!=="dc"; $("homeBiz").hidden = hqView!=="biz"; $("homeView").hidden = !hqView || bizOff(); $("tileTeam").hidden = bizOff(); offerPlace();
   $("homeViewNow").textContent = hqView==="dc" ? "content only" : hqView==="biz" ? "business only" : "both";
   const n=myFirst(), hi=$("homeHi"), sub=$("homeSub");
   { const ey=$("homeEye"); if(ey) ey.textContent = hqView==="dc" ? "● Welcome to your studio" : "● Welcome to your HQ"; }
