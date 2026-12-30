@@ -1,3 +1,4 @@
+import { realismPrompt } from "../_shared/realism.mjs";
 // Isolated test-only Director. All paid work uses the existing provider job/check path.
 import { isCombo, comboParts, comboStill, comboClip, PICS, CLIPS } from "./lipcombo.ts";
 type Ref={role:string,path:string,bucket:string};
@@ -264,7 +265,8 @@ export async function director(a:any,ctx:any){
     for(const ref of list){const u=await signed(ref.bucket,ref.path);if(!u)return await finish(r,true);urls.push(u);}
     const labels=list.map((ref,i)=>"Picture "+(i+1)+": "+ref.role);
     const isVideo=next.mode==="ready",prompt=safeAdd(isVideo?(step?clip(step.prompt,1500):moviePrompt(p,labels)):recipe?recipe:edit?editPrompt(p,next.index!,labels,clip(next.fix,260)):stillPrompt(p,next.index!,labels,clip(next.fix,260)),isVideo,isVideo?4900:19000);
-    const input=isVideo&&step?{prompt,first_frame_url:urls[0],last_frame_url:urls[1],aspect_ratio:"9:16",resolution:"720p",duration:Math.max(4,Math.min(8,Math.round(Number(step.seconds))||5)),generate_audio:false}:isVideo?{prompt,reference_image_urls:urls,aspect_ratio:"9:16",resolution:"720p",duration:15,generate_audio:p.sound==="natural"}:{prompt,input_urls:urls,aspect_ratio:"9:16",resolution:"1K",quality:"high",output_format:"png"};
+    const visualPrompt=edit?prompt:realismPrompt(prompt,isVideo,isVideo?4900:19000);
+      const input=isVideo&&step?{prompt:visualPrompt,first_frame_url:urls[0],last_frame_url:urls[1],aspect_ratio:"9:16",resolution:"720p",duration:Math.max(4,Math.min(8,Math.round(Number(step.seconds))||5)),generate_audio:false}:isVideo?{prompt:visualPrompt,reference_image_urls:urls,aspect_ratio:"9:16",resolution:"720p",duration:15,generate_audio:p.sound==="natural"}:{prompt:visualPrompt,input_urls:urls,aspect_ratio:"9:16",resolution:"1K",quality:"high",output_format:"png"};
     const cover=isVideo?(step?(combo?step.end:step.start).path:frame(0)?.path):null;
     const name=combo?p.title+" · "+(isVideo?CLIPS.find(x=>x.key===next.step)!.label+" clip":PICS.find(x=>x.key===next.step)!.label):isVideo?p.title:p.title+" · Shot "+(next.index!+1);
     const took=await read(db.rpc("director_claim",{p_user:uid,p_run:r.id,p_job:next.id,p_scene:prompt.slice(0,3900),p_title:name,p_source:cover}));
