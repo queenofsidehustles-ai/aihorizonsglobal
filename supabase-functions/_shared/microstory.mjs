@@ -102,17 +102,18 @@ export const changeBrief = (p, cast, old, kind, said, memory) => `${storyBrief(p
 const plain = (s) => ({ title: s.title, place: s.place, people: s.plan?.people || [], beats: s.beats.map(({ job, who, see, speaker, line, how }) => ({ job, who, see, speaker, line, how })), premise: s.premise, caption: s.caption, next: s.next });
 // A second pair of eyes that looks only for things that can't be true. Dec 30: a "more shocking" rewrite had Ann in the kitchen, then told her she came home early.
 export const LOGIC_TOOL = { name: "check_story", description: "List what does not add up. An empty list when it all holds", parameters: obj({
-  room: arr(str("For each moment, in order: who is in the room right now, and who holds the important thing. Up to 16 words"), 1, 14), problems: arr(obj({ moment: { type: "integer", description: "The moment number" }, wrong: str("What can't be true, and which earlier moment it fights with. Up to 30 words"), fix: str("The smallest change that makes it true. Up to 25 words") }), 0, 5) }) };
+  room: arr(str("For each moment, in order: who is in the room right now, and who holds the important thing. Up to 16 words"), 1, 14), claims: arr(str("Every line that says who gave, took, sold, promised or knew something: moment, who, what, to whom. Up to 16 words"), 0, 10), problems: arr(obj({ moment: { type: "integer", description: "The moment number" }, wrong: str("What can't be true, and which earlier moment it fights with. Up to 30 words"), fix: str("The smallest change that makes it true. Up to 25 words") }), 0, 5) }) };
 export const logicBrief = (story) => `You are the continuity supervisor on a film set. Read this short story moment by moment and list ONLY what cannot be true. ${FENCE}
 First follow the room: who is there in each moment, who holds the important thing, and what each person has seen. Then look for:
 - somebody seen in the room before they walk in, or told they just came home when we already saw them there
 - people hiding something from a person who is standing right there and can see it
+- two lines that disagree about what happened: who gave what to whom, when, or whose it is. Compare every such claim with every other one
 - somebody who knows something nobody told them, or asks what they already saw
 - a thing in two places, or held by the wrong person
 - a line that fights the picture, or sounds like the answer to something nobody said
 - somebody gone who is suddenly back
 - a person talking about somebody in the room as if they were not there, for no reason
-Lying, being cruel, being shocked and leaving the end open are not problems. Style is not your job. If everything holds, return an empty list. Never invent a problem.
+"In view" is only what the camera shows. Somebody out of view is still in the room, and may take a step or put something down in between. That is never a problem. Lying, being cruel, being shocked and leaving the end open are not problems. Style is not your job. If everything holds, return an empty list. Never invent a problem.
 INPUT\nPeople: ${JSON.stringify((story.plan?.people || []).map((q) => ({ name: q.name, role: q.role })))}\nPlace: ${story.place}\n${story.beats.map((b, i) => `Moment ${i + 1}. In view: ${b.who.join(", ")}. ${b.see || "(same picture)"}${b.line ? ` ${b.speaker}: "${b.line}"` : ""}`).join("\n")}`;
 const oops = (a, story) => Array.isArray(a?.problems) ? a.problems.map((x) => ({ n: Number(x?.moment) || 0, wrong: cut(x?.wrong, 260), fix: cut(x?.fix, 220) })).filter((x) => x.wrong && x.n >= 1 && x.n <= story.beats.length).map((x) => `Moment ${x.n}: ${dot(x.wrong)}.${x.fix ? ` Fix: ${dot(x.fix)}.` : ""}`) : null;
 // The writing of one story: written, checked by our own code and by the second pair of eyes, repaired, and checked again. reviewed = somebody else read this exact version and it holds.
