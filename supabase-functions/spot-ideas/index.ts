@@ -18,7 +18,7 @@ export const VERSION = "i1";
 const IDEA = { type: "object", additionalProperties: false, required: ["label", "place", "action"], properties: { label: { type: "string" }, place: { type: "string" }, action: { type: "string" } } };
 const SCHEMA = { type: "object", additionalProperties: false, required: ["what", "wear", "ideas"], properties: { what: { type: "string" }, wear: { type: "boolean" }, ideas: { type: "array", items: IDEA } } };
 
-const RULES = `You are the content director for Dream Cast Studio, where members make TikTok Shop and UGC pictures of their AI character with a real product.
+const RULES = `You are the content director for Molew Studio, where members make TikTok Shop and UGC pictures of their AI character with a real product.
 Look at the attached product picture (it may also have a name). Decide:
 - what: what the product is, in 2 to 6 plain words (like "grey lounge set", "insulated coffee tumbler", "car seat gap filler").
 - wear: true if a person wears it (clothes, shoes, swimwear, jewelry, hats, wigs, bags worn on the body), false if she holds or uses it.
@@ -36,7 +36,7 @@ Deno.serve(async (req: Request) => {
   if (!tok || tok.length > 10000) return out({ error: "Please sign in again." }, 401);
   const { data: u } = await db.auth.getUser(tok); const uid = u?.user?.id;
   if (!uid) return out({ error: "Please sign in again." }, 401);
-  try { const me = createClient(URL_, ANON || SERVICE, { auth: { persistSession: false }, global: { headers: { Authorization: "Bearer " + tok } } }); const { data: ok } = await me.rpc("is_member"); if (ok !== true) return out({ error: "This is for Dream Cast Studio members." }, 403); }
+  try { const me = createClient(URL_, ANON || SERVICE, { auth: { persistSession: false }, global: { headers: { Authorization: "Bearer " + tok } } }); const { data: ok } = await me.rpc("is_member"); if (ok !== true) return out({ error: "This is for Molew Studio members." }, 403); }
   catch { return out({ error: "Couldn't check your membership. Tap again." }, 503); }
 
   const raw = await req.text(); if (!raw || raw.length > 7_500_000) return out({ error: "That picture is too big. Try a screenshot." }, 400);
