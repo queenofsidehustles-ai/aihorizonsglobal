@@ -95,7 +95,7 @@ export async function alert(db: DB, body: string, urgent = true): Promise<void> 
     const { data: s } = await db.from("credit_settings").select("last_low_alert").eq("id", 1).maybeSingle();
     if (s?.last_low_alert && Date.now() - new Date(s.last_low_alert).getTime() < 6 * 3600000) return;
     await db.from("credit_settings").update({ last_low_alert: new Date().toISOString() }).eq("id", 1);
-    await db.from("owner_texts").insert({ agent: "Dream Cast credits", body: body.slice(0, 300), urgent });
+    await db.from("owner_texts").insert({ agent: "Molew Studio credits", body: body.slice(0, 300), urgent });
   } catch (e) { console.log("credit alert", String(e)); }
 }
 
