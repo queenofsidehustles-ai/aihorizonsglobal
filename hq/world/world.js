@@ -21,7 +21,7 @@ function designPrompt(w,slots,includeExisting=false){
  const wanted=SLOTS.filter(([key])=>slots.some(s=>s.slot===key&&s.active&&(includeExisting||(!s.approved&&!s.candidate))));
  if(!wanted.length)return "";
  const approved=SLOTS.filter(([key])=>slots.some(s=>s.slot===key&&s.active&&s.approved)).map(([,label])=>label);
- return ["Help me design a consistent set of reusable location reference images for my Dream Cast character. First establish a single design blueprint; then create ONE separate photorealistic, empty location image at a time. Do not create a collage or include people, logos, captions or text.",
+ const prompt=["Help me design a consistent set of reusable location reference images for my Dream Cast character. First establish a single design blueprint; then create ONE separate photorealistic, empty location image at a time. Do not create a collage or include people, logos, captions or text.",
  "Lifestyle: "+w.lifestyle,"Home: "+w.home_type,"Interior style and palette: "+w.aesthetic,
  ...(w.vehicle?["Signature vehicle: "+w.vehicle]:[]),...(w.details?["Additional design details: "+w.details]:[]),
  "Keep the home's materials, color palette, lighting style, window architecture and finishes consistent across all rooms. Use useful wide establishing views; preserve the layout from approved reference images when I supply them.",
@@ -29,6 +29,7 @@ function designPrompt(w,slots,includeExisting=false){
  "Create these locations in this order, one image per location. After each image, wait for my approval before continuing:",
  ...wanted.map(([key,label],i)=>(i+1)+". "+label+": show "+ROOM_BRIEF[key]+". Use realistic photography, good detail and a clean composition suitable as a reusable background."),
  "After each approval, tell me which Dream Cast location to upload the image to. Start by confirming the design blueprint, then create the first image."].join("\n\n");
+ return root.DC_CREATIVE?root.DC_CREATIVE.realismPrompt(prompt):prompt;
 }
 function returnLinks(){
  const row=node("div","dw-actions");let origin;try{origin=JSON.parse(sessionStorage.getItem("dc_back")||"null");}catch{}

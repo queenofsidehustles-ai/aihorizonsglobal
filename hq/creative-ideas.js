@@ -4,6 +4,14 @@
   const api=factory(); if(typeof module==="object"&&module.exports)module.exports=api;else root.DC_CREATIVE=api;
 })(typeof globalThis!=="undefined"?globalThis:this,function(){
   "use strict";
+const PHOTO_REALISM = "REALISM STANDARD: For photographic work, use flattering, polished editorial photography with natural skin, fine hair and fabric detail, and believable anatomy. When people are present, preserve their approved age, face, skin tone, body and styling; keep glamorous looks attractive without exaggerating pores, lines or blemishes. Keep realistic scale, materials, light, shadows and depth; named places should match their real geography and architecture. Where food appears, it should have natural texture, moisture and variation. Avoid waxy skin, plastic-looking food, CGI scenery and artificial sets. Explicit art styles and exact reference/repair instructions take priority.";
+const VIDEO_REALISM = "REALISM STANDARD: For photographic video, keep flattering, natural skin and hair detail, real-world scale and materials, true-to-location scenery, natural-looking food when present and consistent light and shadows. Use physically believable motion, contact, gravity, fabric and water behavior; keep the approved person, product and setting intact. No waxy skin, CGI scenery, plastic textures, morphing or robotic movements. Explicit art styles, source references and chosen movement take priority.";
+function realismPrompt(prompt, video=false, max=Infinity){
+  if(typeof prompt!=="string"||!prompt.trim()||prompt.includes("REALISM STANDARD:"))return prompt;
+  const add="\n\n"+(video?VIDEO_REALISM:PHOTO_REALISM);
+  // Never remove identity, selected style, reference or safety directions to make room.
+  return prompt.length+add.length<=max?prompt+add:prompt;
+}
   const slots={bedroom:"Bedroom",closet:"Closet",kitchen:"Kitchen",bathroom:"Bathroom",living_room:"Living room",podcast_room:"Podcast room",gym:"Home gym",car:"Car",backyard:"Backyard",pool:"Pool",exterior:"House exterior"};
   const categories={life:"Everyday life",lux:"Luxury & soft life",style:"Fashion & beauty",beauty:"Fashion & beauty",travel:"Travel & adventure",food:"Everyday life",biz:"Business & creator life",talk:"Business & creator life",ghana:"Culture & heritage",nigeria:"Culture & heritage",hol:"Special occasions",ugc:"Brand & product ideas",shop:"Brand & product ideas"};
   const photos={life:"soft-latte",lux:"lux-champagne",style:"lux-glam",beauty:"glow-pink",travel:"soft-rooftop",biz:"soft-laptop",talk:"soft-laptop",ghana:"lux-kente",nigeria:"soft-accra",food:"soft-smoothie"};
@@ -70,8 +78,8 @@
     if(outfit)s.push((suggestedOutfit?"Suggested outfit, unless the member describes another outfit in the scene: ":"Use this outfit instead of any conflicting clothing in the scene: ")+clean(outfit,1200)+". Use an attached outfit reference only for clothes, never identity or background.");
     else s.push("Follow any outfit described in the scene; if no clothing is specified, choose a suitable outfit for the activity.");
     s.push("Scene: "+clean(vision,3000),"Photorealistic natural skin texture, believable anatomy, vertical 9:16. No added captions, logos or watermarks.");
-    return s.join("\n\n");
+    return realismPrompt(s.join("\n\n"));
   }
-  function animationPrompt(motion,words=""){return "Animate the finished picture. Preserve the exact person, face, outfit and setting. "+(clean(motion,600)||natural)+(clean(words,1200)?" Exact spoken words: "+JSON.stringify(clean(words,1200))+". Use a steady shot.":" No speech.");}
-  return Object.freeze({catalog,filter,plan,locationGroups,approved,slots,imagePrompt,animationPrompt,natural});
+  function animationPrompt(motion,words=""){return realismPrompt("Animate the finished picture. Preserve the exact person, face, outfit and setting. "+(clean(motion,600)||natural)+(clean(words,1200)?" Exact spoken words: "+JSON.stringify(clean(words,1200))+". Use a steady shot.":" No speech."),true);}
+  return Object.freeze({catalog,filter,plan,locationGroups,approved,slots,imagePrompt,animationPrompt,realismPrompt,natural});
 });
