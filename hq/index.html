@@ -824,7 +824,7 @@ details.rd-step>summary,details.rd-more>summary{cursor:pointer;min-height:44px;d
     <section data-pane="community" hidden>
       <div class="hero"><div class="eyebrow">● Founding Members · Transmission</div><h1 id="commHero">Welcome to the command deck.</h1><p><span id="commSub">Show off your team, ask questions, celebrate wins.</span></p></div>
       <a class="cr-start" href="#classroom" style="margin-bottom:14px">
-        <img src="media/dream-cast-module-1.jpg" alt="" loading="lazy">
+        <img src="media/dream-cast-module-1.jpg?v=molew" alt="" loading="lazy">
         <div><span class="door-k">Your Classroom</span><b>12 short lessons with Monica</b><span>Watch them in order, at your own pace. Stuck later? Open the Help desk any time.</span></div>
       </a>
       <div class="chips" id="spaceChips"></div>
@@ -897,7 +897,7 @@ details.rd-step>summary,details.rd-more>summary{cursor:pointer;min-height:44px;d
         </div>
         </details>
         <a class="cr-start" href="#classroom" hidden>
-          <img src="media/dream-cast-module-1.jpg" alt="" loading="lazy">
+          <img src="media/dream-cast-module-1.jpg?v=molew" alt="" loading="lazy">
           <div><span class="door-k">Learn at your own pace</span><b>13 short lessons with Monica</b><span id="crHomeProg">Optional walkthroughs. Start with character creation; use key setup when the studio asks for it.</span><span class="door-go">Open my Classroom →</span></div>
         </a>
         <div class="safe-host" data-safe></div>
@@ -2351,7 +2351,7 @@ function crDraw(){
     CR_MODS.forEach((m,k)=>{
       const c=el("button","cr-card"); c.type="button"; const d=m.ids.filter(i=>done.has(i)).length;
       if(d===m.ids.length && !m.locked) c.classList.add("done");
-      const im=document.createElement("img"); im.src=m.img||("media/dream-cast-module-"+(k+1)+".jpg"); im.alt=""; im.loading="lazy";
+      const im=document.createElement("img"); im.src=(m.img||("media/dream-cast-module-"+(k+1)+".jpg"))+"?v=molew"; im.alt=""; im.loading="lazy";
       const inn=el("div","cr-in"); inn.append(el("span","door-k",(m.locked?"🔒 ":"")+(k===0?"New · ":"Module "+k+" · ")+(m.opt?"optional":m.locked?"locked":m.ids.length+" lessons")), el("b",null,m.t), el("span","cr-sub",m.locked?"Updated video coming soon":d+" of "+m.ids.length+" lessons done"));
       if(!m.locked) inn.append(crBar(d, m.ids.length));
       if(m.locked){ c.disabled=true; c.setAttribute("aria-disabled","true"); c.style.opacity=".55"; c.style.cursor="default"; im.style.filter="grayscale(1)"; }
@@ -2367,7 +2367,7 @@ function crDraw(){
   m.ids.forEach(id=>{
     const L=CR_LESSONS[id-1], c=el("div","cr-card cr-lesson"); if(done.has(id)) c.classList.add("done");
     const play=el("button","cr-play"); play.type="button"; play.setAttribute("aria-label","Play lesson "+id);
-    const im=document.createElement("img"); im.src="media/dream-cast-p2-lesson-"+id+".jpg"+(CR_VER[id]?"?v="+CR_VER[id]:""); im.alt=""; im.loading="lazy"; play.append(im);
+    const im=document.createElement("img"); im.src="media/dream-cast-p2-lesson-"+id+".jpg?v=molew"+(CR_VER[id]||""); im.alt=""; im.loading="lazy"; play.append(im);
     play.onclick=()=>{ const v=document.createElement("video"); v.controls=true; v.playsInline=true; v.autoplay=true; v.src="media/dream-cast-p2-lesson-"+id+".mp4"+(CR_VER[id]?"?v="+CR_VER[id]:""); v.poster=im.src;
       v.onended=()=>{ const s=crDone(); if(!s.has(id)){ s.add(id); crSave(s); tick(); } }; play.replaceWith(v); v.play().catch(()=>{}); };
     const inn=el("div","cr-in"); inn.append(el("span","door-k",(crOpen===0?"Lesson "+(m.ids.indexOf(id)+1):"Lesson "+id)+" · "+L.len), el("b",null,L.t), el("span","cr-sub",L.d)); if(CR_NEW[id]){ const nw=el("div","cr-new"); nw.append(el("strong",null,"🆕 Changed since this video: "), document.createTextNode(CR_NEW[id])); inn.append(nw); }
