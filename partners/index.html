@@ -468,6 +468,7 @@ function drawOwner(k){
     v.append(el("div",{class:"stats"},
       statCard("You kept", usd(s.you_kept), `${s.sales} sales · ${usd0(s.gross)} before fees`),
       statCard("Owe now", usd(s.owe_ready), "Not sent yet (pay with the Pay button)"),
+      o.stripe_available==null ? null : statCard("In Stripe now", usd(o.stripe_available), "What Stripe can send to partners today"),
       statCard("Waiting on setup", usd(s.owe_setup||0), "Partners who haven't finished Stripe"),
       statCard("Paid to partners", usd(s.paid_out), "All time"),
       statCard("Partner sales", String(s.partner_sales), `${s.partners} active partners · ${s.clicks.toLocaleString()} clicks`)));
@@ -493,6 +494,7 @@ function drawOwner(k){
         if(r.status==="pending") a.append(el("button",{class:"btn bad sm",onclick:e=>setStatus(e,r.id,"declined")},"Decline"));
         if(r.status==="approved") a.append(el("button",{class:"btn ghost sm",onclick:e=>setStatus(e,r.id,"paused")},"Pause"));
         if(r.ready>=100&&r.payouts_enabled) a.append(el("button",{class:"btn sm",onclick:e=>pay(e,r.id)},`Pay ${usd(r.ready)}`));
+        if(r.ready>=100) a.append(el("button",{class:"btn ghost sm",onclick:()=>payPart(r)},"Pay part"));
         a.append(el("button",{class:"btn ghost sm",onclick:e=>copy(r.link,e.currentTarget)},"Copy link"));
         return a; }}],
       o.partners, "No partners yet. Add Endi from the Add partner tab.")));
@@ -529,6 +531,48 @@ async function pay(e,id){
   try{ const r=await api("pay", id?{id}:{all:true}); const ok=r.results.filter(x=>x.paid_cents>0), bad=r.results.filter(x=>x.error);
     toast(ok.length?`Paid ${ok.map(x=>x.name+" "+usd(x.paid_cents)).join(", ")}`:(bad[0]?.error||"Nothing ready to pay")); await load();
   }catch(err){ toast(err.message); b.disabled=false; }
+}
+// Pay part of what a partner is owed. Zelle: record exactly what Monica sent. Stripe: whole sales, oldest first.
+function payPart(r){
+  document.getElementById("payPartBox")?.remove();
+  const avail = me.ownerData.stripe_available;
+  const how = el("select",{id:"ppHow"},
+    el("option",{value:"zelle",text:"I already sent it by Zelle (just record it)"}),
+    r.payouts_enabled ? el("option",{value:"stripe",text:"Send it now through Stripe"}) : null);
+  const amt = el("input",{type:"number",id:"ppAmount",min:"1",step:"0.01",inputmode:"decimal",placeholder:"170.00"});
+  const msg = el("p",{class:"msg"});
+  const plan = el("p",{class:"mini",style:"margin-top:8px"});
+  const cents = () => Math.round(parseFloat(amt.value||"0")*100);
+  const sales = n => `${n} sale${n===1?"":"s"}`;
+  let t;
+  const preview = () => { clearTimeout(t); plan.textContent=""; const c=cents(); if(!(c>=100)) return; plan.textContent="Checking…"; t=setTimeout(async()=>{
+    try{ const p=await api("pay",{id:r.id,amount_cents:c,method:how.value,preview:true});
+      const bad=p.results?.[0]?.error; if(bad){ plan.textContent=bad; return; }
+      if(how.value==="zelle") plan.textContent = `Records ${usd(c)} paid: ${p.sales?sales(p.sales)+" in full":"no full sales"}${p.advance_cents>0?`${p.sales?", plus ":""}${usd(p.advance_cents)} toward the next sale`:""}. ${usd(r.ready-c)} stays owed.`;
+      else plan.textContent = p.sales ? `Sends exactly ${usd(p.total_cents)} (${sales(p.sales)}). ${usd(r.ready-p.total_cents)} stays owed.` : "No single sale fits in that amount. Try a bigger amount.";
+    }catch(err){ plan.textContent=err.message; } },350); };
+  amt.addEventListener("input",preview); how.addEventListener("change",preview);
+  const go = async e => {
+    const c = cents(), method = how.value; if(!(c>=100)){ msg.className="msg err"; msg.textContent="Enter an amount of at least $1."; return; }
+    const b=e.currentTarget; if(!confirmPay(r.id+method)) return; b.disabled=true; msg.className="msg"; msg.textContent=method==="zelle"?"Saving…":"Paying…";
+    try{ const res=await api("pay",{id:r.id,amount_cents:c,method}); const x=res.results[0]||{};
+      if(x.error) throw new Error(x.error);
+      if(!(x.paid_cents>0)) throw new Error(x.note||"Nothing was paid");
+      box.remove(); await load();
+      toast(`${method==="zelle"?"Recorded Zelle payment to":"Paid"} ${x.name} ${usd(x.paid_cents)}. Still owed: ${usd(Math.max(0,r.ready-x.paid_cents))}`);
+    }catch(err){ msg.className="msg err"; msg.textContent=err.message; b.disabled=false; }
+  };
+  const box = el("div",{class:"card",id:"payPartBox",style:"position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:50;width:min(92vw,460px);box-shadow:0 20px 60px rgba(29,23,38,.3)"},
+    el("h2",{text:`Pay part of ${r.name}'s ${usd(r.ready)}`}),
+    avail==null?null:el("p",{class:"mini"},el("b",{text:`In Stripe now: ${usd(avail)}`})),
+    el("label",{for:"ppHow",text:"How are you paying?"}), how,
+    el("label",{for:"ppAmount",text:"Amount (USD)"}), amt, plan,
+    el("p",{class:"mini"},"Stripe sends whole sales only, oldest first. A Zelle record can be any amount; anything past a whole sale counts toward the next one."),
+    el("div",{class:"actions",style:"margin-top:14px;flex-wrap:wrap"},
+      el("button",{class:"btn",onclick:go},"Save"),
+      el("button",{class:"btn ghost",onclick:()=>box.remove()},"Cancel")),
+    msg);
+  document.body.append(box); amt.focus();
 }
 function confirmPay(id){
   if (confirmPay.armed===id) { confirmPay.armed=undefined; return true; }
