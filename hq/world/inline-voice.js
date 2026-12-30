@@ -11,7 +11,7 @@ function mount(o){
  const id=o.owner+":"+o.character.id+":"+o.picture.id;
  let s=states.get(id);
  if(s){s.o=o;s.draw();if(!s.busy&&!s.loaded)void s.refresh();return;}
- s={o,words:String(o.words||"").slice(0,1200),motion:String(o.motion||"").slice(0,400),voice:null,loaded:false,enabled:false,busy:false,run:null,blocked:null,note:"",bytes:null,listened:null,autoplay:false,poll:null,pollUntil:0,pollId:null,doneNotified:null};
+ s={o,talk:!!String(o.words||"").trim(),words:String(o.words||"").slice(0,1200),motion:String(o.motion||(o.simpleMotion?"Natural small movement, relaxed expression, steady shot.":"")).slice(0,400),voice:null,loaded:false,enabled:false,busy:false,run:null,blocked:null,note:"",bytes:null,listened:null,autoplay:false,poll:null,pollUntil:0,pollId:null,doneNotified:null};
  states.set(id,s);
  const active=()=>s.o.host.isConnected&&s.o.still();
  const valid=()=>{if(!s.o.still())throw Error("Picture or account changed. Open the picture again.");};
@@ -31,7 +31,7 @@ function mount(o){
    if(q.run&&(!q.run.inline_mode||q.run.portrait_id!==s.o.picture.id))throw Error("That recording belongs to another picture.");
    if(s.run?.id!==q.run?.id)s.listened=null;
    s.run=q.run||null;
-   if(s.run){s.words=s.run.script;s.motion=s.run.motion||"";s.voice=s.run.voice;}
+   if(s.run){s.talk=true;s.words=s.run.script;s.motion=s.run.motion||"";s.voice=s.run.voice;}
    if(q.note)s.note=q.note;
  }
  // Another video of hers is open: fetch what it is, so the page can say so.
@@ -162,18 +162,26 @@ function mount(o){
    // Inputs are never replaced while typing, only the action area changes.
    let actions=n("div"),warning=n("p","tiny");warning.style.margin="4px 0";
    const change=()=>{warning.textContent=s.motion&&s.o.motionRisk?.(s.motion)?"Big moves can change the face. Try a small move.":"";drawActions();};
-   field(h,"What do they say? (optional)",s.words,1200,v=>{s.words=v;change();},"Leave blank for movement only.",false);
-   const m=field(h,"What do they do? (optional)",s.motion,400,v=>{s.motion=v;change();},"A smile, a nod, a gentle wave…",false);
+   const simple=s.o.simpleMotion===true;
+   if(simple){
+     h.append(n("h3",null,s.talk?"Make a talking video":"Make a video without speaking"));
+     caption(h,s.talk?"Add the words you want them to say.":"5 seconds · no voice or sound. Your picture stays saved.");
+   }
+   if(!simple||s.talk)field(h,simple?"What should they say?":"What do they say? (optional)",s.words,1200,v=>{s.words=v;change();},simple?"Type the words here.":"Leave blank for movement only.",false);
+   const m=field(h,simple?"How should they move?":"What do they do? (optional)",s.motion,400,v=>{s.motion=v;change();},"A smile, a nod, a gentle wave…",false);
    const chips=n("div","chips");
    for(const idea of ["Smile","Nod gently","Small wave"]){const b=n("button","chip",idea);b.type="button";b.disabled=s.busy;b.onclick=()=>{s.motion=idea;m.value=idea;change();};chips.append(b);}
    h.append(chips,warning,actions);
    function drawActions(){
      actions.replaceChildren();actions.style.cssText="display:grid;gap:6px";
-     const hasWords=!!s.words.trim();
-     if(!hasWords){
-       if(s.o.picture.video_path){caption(actions,"This picture already has a video. Add words to make another video without replacing it.");return;}
+     const hasWords=!!s.words.trim(),movementOnly=simple?!s.talk:!hasWords;
+     if(simple&&!movementOnly&&!hasWords){caption(actions,"Type the words you want them to say, or switch to movement only.");return;}
+     if(movementOnly){
+       if(s.o.picture.video_path){caption(actions,simple?"This picture already has a saved video. Use a different picture for another movement-only video.":"This picture already has a video. Add words to make another video without replacing it.");return;}
        const b=button(s.o.silentLabel(),async()=>{if(await s.o.silent(s.motion.trim()||"Natural small movement, relaxed expression, steady shot."))s.note="Video saved in My creations.";});
-       actions.append(b);return;
+       actions.append(b);
+       if(simple&&s.o.copyMotion){const cp=n("button","btn ghost","Copy movement prompt");cp.type="button";cp.dataset.label=cp.textContent;cp.disabled=s.busy;cp.onclick=()=>{if(!s.busy&&active())s.o.copyMotion(s.motion.trim()||"Natural small movement, relaxed expression, steady shot.",cp);};actions.append(cp);caption(actions,"Use the prompt in another video tool. No Dream Cast credits for copying.");}
+       return;
      }
      if(!wordsOK(s.words)){caption(actions,"Keep it to 3 or more characters and up to 60 words (400 characters).");return;}
      if(s.blocked){const r=s.blocked.run,who=s.o.character.name||"This character";
@@ -195,6 +203,7 @@ function mount(o){
      actions.append(button(s.o.hearLabel||"Hear her",heard));
    }
    change();
+   if(simple){const toggle=n("button","btn ghost",s.talk?"Movement only (no speaking)":"I want them to speak");toggle.type="button";toggle.disabled=s.busy;toggle.onclick=()=>{if(s.busy||!active())return;s.talk=!s.talk;draw();};h.append(toggle);}
  }
  s.draw=draw;draw();void refresh();
 }
