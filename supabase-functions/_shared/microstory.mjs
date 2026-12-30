@@ -47,7 +47,7 @@ Somebody we care about is wronged, usually by their own family. We SEE the cruel
 4. SHIFT: somebody steps in to protect her, or she fights back, or a consequence lands.
 5. ENDING: the one asked for below.`;
 const TALK = "Every line moves the story. Short, the way real people talk at home. No greetings, no speeches, no lessons, nobody explains a feeling.";
-const CHECK = "BEFORE YOU ANSWER, CHECK: Is the hook clear on mute? Do we know who to root for by second 3? Does it all make sense to a stranger? Does something really change? Is the ending the one asked for? Do the lines fit the time? Fix any no.";
+const CHECK = "BEFORE YOU ANSWER, CHECK: Is the hook clear on mute? Do we know who to root for by second 3? Does it all make sense to a stranger? Is anybody in the room before they walk in, or holding something they gave away? Does something really change? Is the ending the one asked for? Do the lines fit the time? Fix any no.";
 const PEOPLE = "Only the characters listed may appear or speak. Give each one the part the story needs (husband, sister, mother-in-law, boss, the realtor at the door), unless her idea already says who they are. The lead is the one we root for.";
 
 // ---------- 1. Five ideas ----------
@@ -90,6 +90,7 @@ HOW TO WRITE IT
 - ${TALK}
 - ${p.audio === "narrator" ? "The lead is the only speaker, in first person, telling what the pictures do not show." : p.audio === "silent" ? "Nobody talks. Set speaker to the person the caption is about." : "The lines hold only spoken words, no names in front."}
 - Say what we see in plain words, so a reader sees it like a film. One clear action at a time.
+- Keep track of the room. In every moment know where each person is, what they hold and what they already know. Somebody who walks in later is not in the room before that, and nobody is told they came home if we already saw them there.
 - ${PEOPLE} Three people at most in one moment.
 - No phone screens or signs to read, no crowds, no flashbacks. A paper is fine when somebody says out loud what it means.
 ${CHECK}
