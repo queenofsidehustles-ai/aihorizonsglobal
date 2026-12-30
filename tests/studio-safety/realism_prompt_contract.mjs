@@ -29,3 +29,23 @@ assert.equal(realismPrompt(long,false,long.length),long);
 assert.equal(realismPrompt(""),"");
 assert.equal(realismPrompt(null),null);
 console.log("PASS 9 realism use cases; full and compact budgets; unchanged chosen style, exact refs, and original directions; idempotent; no external calls.");
+
+const {portraitTask,chatPrompt,SPEAKING,hdTask,reframeTask}=await import("../../supabase-functions/studio-influencer/portrait.mjs");
+const {makeTask}=await import("../../supabase-functions/studio-world/plan.mjs");
+for(const [id,t] of Object.entries(SPEAKING)){
+ const task=portraitTask(id,t[1],"cream blazer",{sheet:"sheet",room:"room",face:"face"});
+ assert.ok(task.input.prompt.includes("REALISM STANDARD:"),id);
+ assert.equal(hdTask(task).input.prompt,task.input.prompt);
+ assert.equal(task.input.image_urls[0],"face");
+ assert.equal(task.input.image_urls[1],"sheet");
+}
+const edit=reframeTask("world-fridge-confessions","kitchen","closer",{prior:"prior",sheet:"sheet",room:"room"});
+assert.ok(!edit.input.prompt.includes("REALISM STANDARD:"));
+for(const slot of ["bedroom","closet","kitchen","bathroom","living_room","podcast_room","gym","car","backyard","pool","exterior"]){
+ for(const engine of ["budget","gpt"]){
+  const task=makeTask({lifestyle:"luxury",home_type:"villa",aesthetic:"white and gold"},slot,engine);
+  assert.ok(task.input.prompt.includes("REALISM STANDARD:"),slot);
+  assert.ok(task.input.prompt.includes("No people, no faces"));
+ }
+}
+console.log("PASS 42 portrait options, HD preserves exact prompt, pure edit unchanged, 22 room/engine combinations; no provider calls.");
