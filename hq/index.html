@@ -3581,7 +3581,7 @@ function gptPic(o){ return new Promise(done=>{
   const manual=el("details","gpt-guided"); manual.open=!o.startSaved;manual.hidden=!!o.uploadOnly;
   manual.append(el("summary",null,"Guided creation (Recommended)")); box.append(manual);
   let stopWait=false;
-  if(o.send) box.append(el("p","tiny","Automatic handoff · Coming soon"));
+  if(o.send&&!(o.pictureOnly&&o.uploadOnly)) box.append(el("p","tiny","Automatic handoff · Coming soon"));
   manual.append(el("p","tiny cb-l","Step 1 · Save your pictures"));
   const ol=el("ol","tiny"); ol.style.cssText="margin:4px 0 8px;padding-left:18px";
   // Dec 21: ChatGPT only uses pictures attached by hand, and not everyone has them in ChatGPT, so the Studio hands over both.
@@ -3611,7 +3611,7 @@ function gptPic(o){ return new Promise(done=>{
   const cp=el("button","btn","📋 Copy the prompt"); cp.type="button"; cp.onclick=async()=>{ try{ await navigator.clipboard.writeText(ta.value); toast("Copied ✓ Now paste it in ChatGPT"); }catch(e){ promptBox.open=true; ta.select(); toast(document.execCommand("copy")?"Copied ✓":"Select and copy the instructions."); } };
   const og=el("a","btn ghost","Open ChatGPT ↗"); og.href="https://chatgpt.com/"; og.target="_blank"; og.rel="noopener noreferrer";
   r1.append(cp, og); manual.append(r1);
-  box.append(el("p","tiny cb-l","Step 3 · Bring back one finished picture"));
+  box.append(el("p","tiny cb-l",o.pictureOnly&&o.uploadOnly?"Choose a finished picture":"Step 3 · Bring back one finished picture"));
   box.append(el("p","tiny",o.creative?"Upload the finished picture of your character, or choose it from My Creations.":"Upload the finished picture of your character wearing the outfit. This is the picture you’ll review before filming."));
   const up=el("label","btn",o.uploadOnly?"Upload my picture":"📥 Upload my ChatGPT picture"), fi=el("input"); fi.type="file"; fi.accept="image/*"; fi.hidden=true; up.append(fi);
   fi.onchange=async()=>{ const f=fi.files&&fi.files[0]; if(!f) return; up.classList.add("busy"); try{ end({ image: await gptShrink(f), import_id:crypto.randomUUID() }); }catch(e){ toast("Couldn't read that picture. Try another one."); }finally{up.classList.remove("busy");fi.value="";} };
@@ -3630,7 +3630,7 @@ function gptPic(o){ return new Promise(done=>{
           const pic=im.cloneNode(); pic.style.cssText="display:block;max-height:240px;max-width:100%;margin:10px auto";
           const use=el("button","btn","Use this finished picture"); use.type="button";
           use.onclick=()=>end({shoot_id:x.id,import_id:crypto.randomUUID()});
-          preview.replaceChildren(pic,el("p","tiny","This exact picture will be used for filming. Your selected outfit won’t be added to it."),use);
+          preview.replaceChildren(pic,el("p","tiny",o.pictureOnly?"Use this picture as it is. Your selected location, outfit or product won’t be added to it. No video will be made.":"This exact picture will be used for filming. Your selected outfit won’t be added to it."),use);
           use.focus();
         }; grid.append(b); });
     }catch(e){ grid.replaceChildren(el("p","tiny","Couldn't load My Creations. Refresh or upload the finished picture instead.")); } finally {loading=false;} }; refresh.onclick=loadSaved; saved.ontoggle=()=>{if(saved.open)loadSaved();}; if(o.startSaved){saved.open=true;loadSaved();}
@@ -5931,7 +5931,7 @@ async function ccV2Import(d,uploadOnly){
     if(!uploadOnly&&ccLeanOn()&&r.outfitChoice==="upload")outfitUrl=r.uploadOutfit;
     if(!uploadOnly&&r.outfitChoice==="catalog")outfitUrl=await ccV2CatalogImage(r);
     if(!alive())return;
-    const choice=d.pendingImport?.cid===c.id?d.pendingImport.choice:await gptPic({title:uploadOnly?"Bring my picture":"Create in ChatGPT",who:c.name,sheet:c.sheet_path,prompt:ccV2Prompt(d),send:{character_id:c.id},startSaved:uploadOnly,uploadOnly,creative:true,extraRefs:[...(roomUrl?[{url:roomUrl,label:"Location reference"}]:[]),...(outfitUrl?[{url:outfitUrl,label:"Outfit reference"}]:[]),...(productUrl?[{url:productUrl,label:"Product reference"}]:[])]});
+    const choice=d.pendingImport?.cid===c.id?d.pendingImport.choice:await gptPic({title:uploadOnly?"Bring my picture":"Create in ChatGPT",who:c.name,sheet:c.sheet_path,prompt:ccV2Prompt(d),send:{character_id:c.id},startSaved:uploadOnly,uploadOnly,creative:true,pictureOnly:ccPictureSimple(d),extraRefs:[...(roomUrl?[{url:roomUrl,label:"Location reference"}]:[]),...(outfitUrl?[{url:outfitUrl,label:"Outfit reference"}]:[]),...(productUrl?[{url:productUrl,label:"Product reference"}]:[])]});
     if(!choice||!alive())return;d.pendingImport={cid:c.id,choice};
     let id=choice.shoot_id,url=null;
     if(!id){const res=await gptImport({target:"look",character_id:c.id,image:choice.image,import_id:choice.import_id,outfit:d.choice?.vision||"My own picture"});if(!res?.ok||!res.storage_verified||!res.creation_id)throw Error(res?.error||"Couldn't verify the picture save.");id=res.creation_id;}
