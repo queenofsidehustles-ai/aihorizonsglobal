@@ -123,7 +123,7 @@ function mdDirections(box,x,m){
 const MD_CHANGES=[["shock","🔥 More shocking"],["soft","💛 Softer"]];
 function mdReadIt(box,x,m){
   const s=m.story,p=m.settings,msg=mdSay();box.append(mdHeader(s.title,p.seconds+" seconds · "+mdEndName(p.ending)+(p.part>1?" · Part "+p.part:""),2));mdNav(box);if(m.message)mdCard(box,"Heads up",m.message);
-  const c=mdCard(box,"Your story");c.append(el("p",null,s.told));
+  const c=mdCard(box,"Your story");for(const x of String(s.told).split(/\n+/))if(x.trim())c.append(el("p",null,x));
   const l=mdCard(box,p.audio==="silent"?"What we see, and the captions":p.audio==="narrator"?"What we see, and what she tells us":"What we see and what they say","Tap ✏️ to change any line yourself. That's free.");let at=0;
   s.beats.forEach((b,i)=>{const r=el("div");r.style.cssText="padding:10px 0;border-top:1px solid var(--ln)";r.append(el("div","sr-hint","0:"+String(at).padStart(2,"0")));at+=b.seconds;r.append(el("p",null,b.see));
     const q=el("p","sr-pink",b.line?(p.audio==="talk"?b.speaker+": ":"")+"“"+b.line+"”":"(nobody talks)");r.append(q);
