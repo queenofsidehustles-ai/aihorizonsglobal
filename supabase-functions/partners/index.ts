@@ -354,22 +354,37 @@ async function payPartner(id: string, maxCents?: number) {
 }
 
 // What an outside (Zelle) payment of exactly `cents` covers: whole ready sales, oldest first, plus
-// any leftover cents as an advance on the next sale.
+// any leftover cents paid early on the next sale (that sale's line is split: the part paid now
+// becomes an "advance" line, the rest stays owed).
 async function manualPlan(id: string, cents: number) {
-  const owed = (await readyPlan(id)).reduce((s, g) => s + g.amount, 0);
+  const all = await readyPlan(id);
+  const owed = all.reduce((s, g) => s + g.amount, 0);
   if (cents > owed) throw new Error(`That's more than the ${usdText(owed)} ready to pay`);
   const plan = await readyPlan(id, cents);
   const whole = plan.reduce((s, g) => s + g.amount, 0);
-  return { plan, whole, advance: cents - whole, owed };
+  const advance = cents - whole;
+  let target: any = null;
+  if (advance > 0) {
+    const used = new Set(plan.map((g) => g.session));
+    const { data: had } = await admin.from("commissions").select("purchase_session").eq("partner_id", id).eq("role", "advance");
+    const hadAdvance = new Set((had ?? []).map((x) => x.purchase_session));
+    for (const g of all) {
+      if (used.has(g.session) || hadAdvance.has(g.session)) continue;
+      target = g.lines.find((c: any) => c.amount_cents > advance && c.role !== "clawback");
+      if (target) break;
+    }
+    if (!target) throw new Error(`Couldn't split ${usdText(advance)} onto a sale. Try ${usdText(whole)}.`);
+  }
+  return { plan, whole, advance, owed, target };
 }
 
 // Monica paid outside Stripe (Zelle): record exactly what she sent. Whole sales are marked paid; any
-// leftover is booked as two lines on the payout: +advance (paid) and -advance (pending), so the
-// advance comes out of the partner's next payout and "owed" drops by exactly the amount sent.
+// leftover is taken off the next sale's line and booked as a paid "advance" line on that same sale,
+// so "owed" drops by exactly the amount sent and the sale's total share doesn't change.
 async function recordManual(id: string, cents: number) {
   const { data: p } = await admin.from("partners").select("id,name").eq("id", id).maybeSingle();
   if (!p) throw new Error("Partner not found");
-  const { plan, advance } = await manualPlan(id, cents);
+  const { plan, advance, target } = await manualPlan(id, cents);
   const lines = plan.flatMap((g) => g.lines);
   const { data: payout, error } = await admin.from("partner_payouts")
     .insert({ partner_id: id, amount_cents: 0, status: "sent", stripe_transfer_id: "zelle-manual" }).select().single();
@@ -380,12 +395,18 @@ async function recordManual(id: string, cents: number) {
       .in("id", lines.map((c) => c.id)).eq("status", "pending").select("id,amount_cents");
     total = (claimed ?? []).reduce((s, c) => s + c.amount_cents, 0);
   }
-  if (advance > 0) {
-    const { error: e2 } = await admin.from("commissions").insert([
-      { purchase_session: `advance:${payout.id}`, partner_id: id, role: "clawback", amount_cents: advance, status: "paid", payout_id: payout.id },
-      { purchase_session: `advance-due:${payout.id}`, partner_id: id, role: "clawback", amount_cents: -advance, status: "pending" },
-    ]);
-    if (!e2) total += advance;
+  if (advance > 0 && target) {
+    // Shrink the sale's line only if it's still unpaid and unchanged, then add the paid part beside it.
+    const { data: cut } = await admin.from("commissions").update({ amount_cents: target.amount_cents - advance })
+      .eq("id", target.id).eq("status", "pending").eq("amount_cents", target.amount_cents).select("id");
+    if (cut?.length) {
+      const { error: e2 } = await admin.from("commissions").insert({
+        purchase_session: target.purchase_session, partner_id: id, role: "advance",
+        amount_cents: advance, status: "paid", payout_id: payout.id, created_at: target.created_at,
+      });
+      if (e2) await admin.from("commissions").update({ amount_cents: target.amount_cents }).eq("id", target.id);
+      else total += advance;
+    }
   }
   await admin.from("partner_payouts").update({ amount_cents: total }).eq("id", payout.id);
   return { name: p.name, paid_cents: total, method: "zelle" };

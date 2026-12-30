@@ -43,7 +43,8 @@ create table if not exists public.commissions (
   id uuid primary key default gen_random_uuid(),
   purchase_session text not null references public.purchases(stripe_session_id),
   partner_id uuid references public.partners(id),          -- null = owner (Monica)
-  role text not null check (role in ('seller','recruiter','owner','clawback')),
+  -- 'advance' = part of a sale's share paid early by hand (Zelle); the sale's own line holds the rest.
+  role text not null check (role in ('seller','recruiter','owner','clawback','advance')),
   amount_cents integer not null,
   status text not null default 'pending' check (status in ('held','pending','paid','void')),
   payout_id uuid references public.partner_payouts(id),
@@ -147,3 +148,8 @@ begin
 end $$;
 revoke all on function public.partners_payday() from public, anon, authenticated;
 select cron.schedule('partners-payday', '23 * * * *', $$select public.partners_payday()$$);
+
+-- Dec 30: allow 'advance' lines (partial payments recorded by hand).
+alter table public.commissions drop constraint if exists commissions_role_check;
+alter table public.commissions add constraint commissions_role_check
+  check (role in ('seller','recruiter','owner','clawback','advance'));
