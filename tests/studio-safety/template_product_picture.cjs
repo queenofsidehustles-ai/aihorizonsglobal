@@ -7,14 +7,15 @@ const handoff=source.slice(source.indexOf("      handoffs[i]=async("),source.ind
 const bag={id:"green",title:"Green leather handbag",image_path:"member/green.jpg"};
 const l={cl:"",file:null,own:0,st:{w:"Orange printed jumpsuit and white bag"},n:0,parts:0,color:"",url:"https://test.invalid/old-look",job:"old-job"};
 let dialog,imported,got=null,selected=bag,photo=bag.image_path,toasts=[],saved=0,expensive=0,room=null,roomOK=true,confirmed=true;
-const ctx={ccLeanOn:()=>true,handoffs:[],i:0,l,here:()=>true,busy:{},key:"key",featuredProduct:()=>selected,star:{id:"lux",name:"Auntie Lux",sheet_path:"sheet"},me:{id:"member"},
+const ctx={simple:false,world:null,ccLeanOn:()=>true,handoffs:[],i:0,l,here:()=>true,busy:{},key:"key",featuredProduct:()=>selected,star:{id:"lux",name:"Auntie Lux",sheet_path:"sheet"},me:{id:"member"},
   roomWanted:()=>!!room,selectedRoom:()=>room,roomScope:()=>room?room.slot+":"+room.version:"",roomKey:r=>r?r.slot+":"+r.version:"",productQuote:{world_import:true},verifiedRoom:async()=>roomOK,pictureNeeded:()=>!l.url||!!room&&l.room?.version!==room.version,window:{confirm:()=>confirmed},worldWhere:()=>room?room.label:"terrace",shots:()=>["Pick up the product"],
   sb:{storage:{from:()=>({createSignedUrl:async()=>({data:{signedUrl:"https://test.invalid/pool"}})})},from:()=>{let q={select:()=>q,eq:()=>q,maybeSingle:async()=>({data:{id:bag.id,image_path:photo}})};return q}},
   shootUrl:async path=>"https://test.invalid/"+path,closetOf:()=>null,whereOf:()=>"terrace",m:{id:"signature-scent"},x:{},opts:()=>["daylight"],lookText:()=>l.st.w,FIN:{send:async()=>({finish:{}})},fk:"finish",kind:"worn",
-  gptPic:async o=>{dialog=o;return got},gptImport:async o=>{imported=o;return {ok:true,job_id:"new-job",url:"https://test.invalid/new-look",...(o.ready_import_location?{room:{slot:o.ready_import_location.slot,version:o.ready_import_location.version}}:{})}},save:()=>saved++,work:()=>{},drawLooks:()=>{},toast:s=>toasts.push(s),mkErr:e=>{throw Error(e)},made:null,retryImport:null,foot:()=>{},mkRun:()=>expensive++};
+  externalPromptDialog:async o=>{dialog=o;return null;},gptPic:async o=>{dialog=o;return got},gptImport:async o=>{imported=o;return {ok:true,job_id:"new-job",url:"https://test.invalid/new-look",...(o.ready_import_location?{room:{slot:o.ready_import_location.slot,version:o.ready_import_location.version}}:{})}},save:()=>saved++,work:()=>{},drawLooks:()=>{},toast:s=>toasts.push(s),mkErr:e=>{throw Error(e)},made:null,retryImport:null,foot:()=>{},mkRun:()=>expensive++};
 vm.createContext(ctx);
 vm.runInContext(helpers+"\nconst productScope=()=>productPictureKey(featuredProduct());\n"+handoff,ctx);
 (async()=>{
+  await ctx.handoffs[0](false,false,true);assert.ok(dialog.prompt.includes("Green leather handbag"));assert.ok(dialog.refs.some(r=>r.url==="https://test.invalid/"+bag.image_path));assert.equal(imported,undefined);assert.equal(expensive,0);assert.equal(l.job,"old-job");
   // Canceling a correction retains the original picture and job untouched.
   await ctx.handoffs[0](false,true);
   assert.equal(l.job,"old-job");assert.equal(saved,0);assert.equal(imported,undefined);

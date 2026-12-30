@@ -8,7 +8,7 @@ const native=source.slice(source.indexOf("  async function nativeProductLooks(")
 const bag={id:"11111111-1111-1111-1111-111111111111",title:"Green leather handbag",image_path:"member/green.jpg"};
 const l={cl:"closet",own:1,st:null,n:0,color:"",job:null,url:"",file:null,parts:0}, productQuote={open:true,version:1,credits:12,reserve:18};
 let selected=bag, photo=bag.image_path, approved=false, sent=[], paid=[], changed=false, cancelled=false, fail=false, toasts=[];
-const ctx={x:{looks:[l]},l,m:{id:"quiet-unboxing"},star:{id:"lux",name:"Auntie Lux"},who:{id:"lux"},me:{id:"member"},busy:{},key:"key",here:()=>true,nativeProduct:()=>true,productPriceReady:()=>true,
+const ctx={simple:true,x:{looks:[l]},l,m:{id:"quiet-unboxing"},star:{id:"lux",name:"Auntie Lux"},who:{id:"lux"},me:{id:"member"},busy:{},key:"key",here:()=>true,nativeProduct:()=>true,productPriceReady:()=>true,
   selectedRoom:()=>null,roomScope:()=>"",verifiedRoom:async()=>true,productQuote,productPriceFor:n=>12*n+" credits",featuredProduct:()=>selected,productPictureKey:p=>JSON.stringify([p.id,p.image_path]),productScope:()=>JSON.stringify([selected.id,selected.image_path]),kieKeyGet:()=>"test",walPays:()=>true,OWN_CR:12,
   scene:()=>"a clean counter",todo:()=>[l],closetOf:()=>({id:"closet",w:"Orange jumpsuit with white bag"}),closetClothes:async()=>"OUTFIT-REF",FIN:{send:async()=>({finish:{}})},fk:"finish",kind:"worn",
   payHold:async o=>{paid.push(o); if(changed)selected={...bag,id:"another"}; if(cancelled)approved=false;return approved},sb:{from:()=>{let q={select:()=>q,eq:()=>q,maybeSingle:async()=>({data:{id:bag.id,image_path:photo}})};return q}},

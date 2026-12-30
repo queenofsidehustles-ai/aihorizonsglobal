@@ -1,3 +1,4 @@
+import { realismPrompt } from "../_shared/realism.mjs";
 // Dream Cast Studio v2, phase 1: make pictures right in the Studio (no ChatGPT, no copy-paste).
 // The member's own kie.ai key comes from her device with every request. It is used for that one call and never stored here
 // (the one exception is whole-video, which holds it locked for one Make the whole video and deletes it when done),
@@ -1493,6 +1494,14 @@ FEATURED PRODUCT (HIGHEST PRIORITY FOR THE ITEM): Picture ${images.length} is th
       if (input && typeof (input as { prompt?: unknown }).prompt === "string") (input as { prompt: string }).prompt = safeAdd((input as { prompt: string }).prompt, vid, 4900);
       else prompt = safeAdd(prompt, vid, model === GPT_MODEL || model === GPT_TEXT ? 19000 : 4900);
     }
+    // Photographic Studio work only; cartoon kids and Story Room are separate.
+    if(!kid&&mode!=="change"&&!remakeFix){
+      const video=mode==="move"||mode==="ready";
+      if(input&&typeof (input as {prompt?:unknown}).prompt==="string"){
+        const task=input as {prompt:string};
+        task.prompt=realismPrompt(task.prompt,video,4900);
+      }else prompt=realismPrompt(prompt,video,model===GPT_MODEL||model===GPT_TEXT?19000:4900);
+    }
     if (!input && (model === GPT_MODEL || model === GPT_TEXT)) input = { prompt: prompt.slice(0, 20000), ...(images.length ? { input_urls: images } : {}), aspect_ratio: ratio, resolution: "1K", quality: "high", output_format: "png" };
     if (!input) input = model === PRO_MODEL
       ? { prompt: prompt.slice(0, 5000), image_input: images, aspect_ratio: ratio, resolution: "1K", output_format: "png" }
@@ -1675,8 +1684,8 @@ FEATURED PRODUCT (HIGHEST PRIORITY FOR THE ITEM): Picture ${images.length} is th
         const { data: mine } = await db.from("make_jobs").update({ stage: step + "_go", stage_credits: spent, updated_at: new Date().toISOString() }).eq("id", jid).eq("stage", step).select("id");
         if (!mine || !mine.length) return out({ status: "working", note: "Filming…" });
         const nx = step === "pic"
-          ? await kie(jobKey, "/jobs/createTask", { model: READY_VEO, input: { prompt: readyClipPrompt(plan), image_urls: [got[0]], aspect_ratio: "9:16", generation_type: "FIRST_AND_LAST_FRAMES_2_VIDEO", enable_translation: false } })
-          : await kie(jobKey, "/veo/extend", { taskId: j.task_id, prompt: readyExtendPrompt(plan) });
+          ? await kie(jobKey, "/jobs/createTask", { model: READY_VEO, input: { prompt: realismPrompt(readyClipPrompt(plan),true,4900), image_urls: [got[0]], aspect_ratio: "9:16", generation_type: "FIRST_AND_LAST_FRAMES_2_VIDEO", enable_translation: false } })
+          : await kie(jobKey, "/veo/extend", { taskId: j.task_id, prompt: realismPrompt(readyExtendPrompt(plan),true,4900) });
         if (nx.code !== 200 || !nx.data?.taskId) {
           if (!nx.sure) { await db.from("make_jobs").update({ stage: step, updated_at: new Date().toISOString() }).eq("id", jid); return out({ status: "working", note: "Trying again…" }); }
           return fail(kieWhy(nx.code, nx.msg));

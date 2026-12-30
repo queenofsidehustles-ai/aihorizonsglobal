@@ -80,7 +80,7 @@ async function draw(o){ // o: {panel, who, products, want, isMan, sample, addFir
       // One paid video at a time, like the server. One that is already going opens instead of a second one.
       const had=await ccBgFind(uid,true); if(!live()) return; if(had&&had===ccBg){ busy=false; says=""; render(); ccBgOpen(); return; }
       const refs={}; for(const [r] of ROLES) refs[r]=await refFor(r);
-      const place=PLACES.find(x=>x[0]===S.place), title="Lip Combo", vision="A lip combo beauty video. She is in "+place[2]+", wearing "+S.wear+".", plan=CREATE_CONTENT.directorPlan({ type:"lip", vision });
+      const place=PLACES.find(x=>x[0]===S.place), title=o.templateTitle||"Lip Combo", vision="A lip combo beauty video. She is in "+place[2]+", wearing "+S.wear+".", plan=CREATE_CONTENT.directorPlan({ type:"lip", vision });
       const q=await ccRunRequest(uid,{ action:"director_quote", character_id:who.id, type:"lip", recipe:"combo", sound:"silent", vision, title, shots:plan.shots, refs });
       if(!live()||me?.id!==uid) return;
       if(!q.ok||!q.run_id||!Number.isSafeInteger(q.max)||q.max<1) throw Error(q.error||"Your total isn't available right now. Tap again.");
@@ -93,7 +93,7 @@ async function draw(o){ // o: {panel, who, products, want, isMan, sample, addFir
     const q=r.quote, ov=el("div","vc-ov"), box=el("div","vc-box cc-bgpop"); box.setAttribute("role","dialog"); box.setAttribute("aria-modal","true"); box.setAttribute("aria-label","Your lip combo total"); let sending=false;
     const close=()=>{ if(!sending) ov.remove(); }; ov.onclick=e=>{ if(e.target===ov) close(); };
     const short=wal.balance<q.max, msg=el("p","tiny",""); msg.setAttribute("role","status");
-    box.append(el("h2",null,"Up to "+walFmt(q.max)+" credits"),el("p",null,"Lip Combo · "+r.characterName),el("p",null,q.picture_count+" pictures, then "+q.clip_count+" short clips joined into one video of about 16 seconds."),el("p","cc-copy","This is the most you can pay, and unused credits come back. If you stop at the pictures, or leave for 3 days before filming, you only pay for the ones already made and you keep them. If something goes wrong on our side, every credit comes back."));
+    box.append(el("h2",null,"Up to "+walFmt(q.max)+" credits"),el("p",null,r.title+" · "+r.characterName),el("p",null,q.picture_count+" pictures, then "+q.clip_count+" short clips joined into one video of about 16 seconds."),el("p","cc-copy","This is the most you can pay, and unused credits come back. If you stop at the pictures, or leave for 3 days before filming, you only pay for the ones already made and you keep them. If something goes wrong on our side, every credit comes back."));
     const born=Date.now();
     const go=short?btn("Get more credits",()=>{ close(); walOpen(); }):btn("Yes, use up to "+walFmt(q.max)+" credits",async()=>{
       if(sending||Date.now()-born<600) return; if(me?.id!==r.uid){ close(); return; } sending=true; go.disabled=no.disabled=true; msg.textContent="Confirming…";

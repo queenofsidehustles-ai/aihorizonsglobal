@@ -4,6 +4,20 @@
   const api=factory(); if(typeof module==="object"&&module.exports)module.exports=api;else root.DC_CREATIVE=api;
 })(typeof globalThis!=="undefined"?globalThis:this,function(){
   "use strict";
+const PHOTO_REALISM = "REALISM STANDARD: When the requested style is photographic, make it look like a real premium editorial photograph, not a CGI render. People can be beautiful, stylish and glamorous: use flattering light and polished styling with believable skin texture, fine hair, natural expression and anatomy; preserve the approved identity, age, skin tone, proportions and exact outfit. No waxy smoothing or exaggerated pores, wrinkles or blemishes. Use believable materials, scale, perspective, contact shadows and depth. Named real places should have credible local geography, terrain, vegetation and architecture, never a generic artificial backdrop. Food should have natural color, texture, moisture, irregularity and plausible preparation; no plastic shine. Exact source references, repair directions and intentional non-photographic art styles take priority.";
+const VIDEO_REALISM = "REALISM STANDARD: When the requested style is photographic, make it look like real premium video. Keep attractive, polished people with natural skin, hair, expression, body proportions and consistent identity; no waxy smoothing or exaggerated flaws. Keep authentic geography, real materials, coherent light, shadows, depth and realistic food textures. Motion follows real physics: natural weight shifts and hand contact, gravity, fabric, hair, water and steam; stable anatomy, objects and scenery across frames. Avoid rubbery limbs, flicker, robotic motion, face drift, plastic food and CGI scenery. Respect the chosen movement, exact words, source frames, product details and intentional non-photographic art styles.";
+const PHOTO_COMPACT = "REALISM STANDARD: For photos, flattering editorial beauty with natural skin and anatomy, authentic locations, real materials, natural food texture and shadows; no waxy or CGI look. Exact identity, references, repairs and chosen style come first.";
+const VIDEO_COMPACT = "REALISM STANDARD: For video, attractive natural faces, authentic settings and food, real gravity, contact, fabric and water motion, consistent identity and light; no CGI, plastic textures or morphing. Exact frames, words, movements and chosen style come first.";
+function realismPrompt(prompt, video=false, max=Infinity){
+  if(typeof prompt!=="string"||!prompt.trim()||prompt.includes("REALISM STANDARD:"))return prompt;
+  // Try the full direction first, then the shorter version if needed. Never
+  // shorten identity, exact references, repair instructions or safety text.
+  for(const standard of video?[VIDEO_REALISM,VIDEO_COMPACT]:[PHOTO_REALISM,PHOTO_COMPACT]){
+    const add="\n\n"+standard;
+    if(prompt.length+add.length<=max)return prompt+add;
+  }
+  return prompt;
+}
   const slots={bedroom:"Bedroom",closet:"Closet",kitchen:"Kitchen",bathroom:"Bathroom",living_room:"Living room",podcast_room:"Podcast room",gym:"Home gym",car:"Car",backyard:"Backyard",pool:"Pool",exterior:"House exterior"};
   const categories={life:"Everyday life",lux:"Luxury & soft life",style:"Fashion & beauty",beauty:"Fashion & beauty",travel:"Travel & adventure",food:"Everyday life",biz:"Business & creator life",talk:"Business & creator life",ghana:"Culture & heritage",nigeria:"Culture & heritage",hol:"Special occasions",ugc:"Brand & product ideas",shop:"Brand & product ideas"};
   const photos={life:"soft-latte",lux:"lux-champagne",style:"lux-glam",beauty:"glow-pink",travel:"soft-rooftop",biz:"soft-laptop",talk:"soft-laptop",ghana:"lux-kente",nigeria:"soft-accra",food:"soft-smoothie"};
@@ -70,8 +84,8 @@
     if(outfit)s.push((suggestedOutfit?"Suggested outfit, unless the member describes another outfit in the scene: ":"Use this outfit instead of any conflicting clothing in the scene: ")+clean(outfit,1200)+". Use an attached outfit reference only for clothes, never identity or background.");
     else s.push("Follow any outfit described in the scene; if no clothing is specified, choose a suitable outfit for the activity.");
     s.push("Scene: "+clean(vision,3000),"Photorealistic natural skin texture, believable anatomy, vertical 9:16. No added captions, logos or watermarks.");
-    return s.join("\n\n");
+    return realismPrompt(s.join("\n\n"));
   }
-  function animationPrompt(motion,words=""){return "Animate the finished picture. Preserve the exact person, face, outfit and setting. "+(clean(motion,600)||natural)+(clean(words,1200)?" Exact spoken words: "+JSON.stringify(clean(words,1200))+". Use a steady shot.":" No speech.");}
-  return Object.freeze({catalog,filter,plan,locationGroups,approved,slots,imagePrompt,animationPrompt,natural});
+  function animationPrompt(motion,words=""){return realismPrompt("Animate the finished picture. Preserve the exact person, face, outfit and setting. "+(clean(motion,600)||natural)+(clean(words,1200)?" Exact spoken words: "+JSON.stringify(clean(words,1200))+". Use a steady shot.":" No speech."),true);}
+  return Object.freeze({catalog,filter,plan,locationGroups,approved,slots,imagePrompt,animationPrompt,realismPrompt,natural});
 });
