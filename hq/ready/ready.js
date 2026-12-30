@@ -358,8 +358,8 @@ async function one(m){
             getVoiceKey:v=>v.provider==="eleven"?elKeyGet():vcKeyGet(),setVoiceKey:(v,k)=>v.provider==="eleven"?elKeySet(k):vcKeySet(k),getPayment:()=>walPays()?{payment:"credits"}:{payment:"key",key:kieKeyGet()},
             writeScript:scriptFor(star),
             picturePrice:q=>walPays()?(wal.prices?.picture_markup?"about "+walFmt(Math.max(1,Math.ceil((q?16:4)*0.5*wal.prices.picture_markup-1e-9)))+" credits":""):"about "+(q?8:2)+"¢", // the same sum as the quote in the database
-            chatPicture:async({prompt,room})=>{let roomUrl="";if(room){const {data}=await sb.storage.from("character-worlds").createSignedUrl(room.path,3600);roomUrl=data?.signedUrl;if(!roomUrl)throw Error("Couldn't reach the saved location. Try again.");}
-              return gptPic({title:"Make it in ChatGPT",who:star.name,sheet:star.sheet_path,prompt,send:{character_id:star.id},creative:true,extraRefs:roomUrl?[{url:roomUrl,label:room.label}]:[]});},
+            chatPicture:async({prompt,room,exportOnly=false})=>{let roomUrl="";if(room){const {data}=await sb.storage.from("character-worlds").createSignedUrl(room.path,3600);roomUrl=data?.signedUrl;if(!roomUrl)throw Error("Couldn't reach the saved location. Try again.");}
+              if(exportOnly)return externalPromptDialog({prompt,sheet:star.sheet_path,who:star.name,refs:roomUrl?[{url:roomUrl,label:room.label}]:[],still:()=>p.isConnected&&me?.id===owner&&who?.id===star.id});return gptPic({title:"Make it in ChatGPT",who:star.name,sheet:star.sheet_path,prompt,send:{character_id:star.id},creative:true,extraRefs:roomUrl?[{url:roomUrl,label:room.label}]:[]});},
             savePicture:async(got,title)=>{let id=got.shoot_id;if(!id){const r=await gptImport({target:"look",character_id:star.id,image:got.image,import_id:got.import_id,outfit:title});if(!r?.ok||!r.creation_id)throw Error((r?.error||"Couldn't save your picture.")+" Your picture is kept here; try saving it again.");id=r.creation_id;}
               const {data:row,error}=await sb.from("shoot_list").select("id,title,category,character_id,picture_path,video_path,created_at").eq("id",id).eq("user_id",owner).eq("character_id",star.id).maybeSingle();if(error||!row?.picture_path)throw Error("Couldn't open your picture. Try again.");
               const url=await shootUrl(row.picture_path);if(!url)throw Error("Couldn't open your picture. Try again.");return {row,url};},
@@ -430,7 +430,11 @@ async function one(m){
   const FB=el("div"), fk="ready:"+star.id+":"+m.id, kind=x.looks.length>1?"face":"worn"; if(simple&&!m.tr){const styleExtra=el("details","rd-more");styleExtra.append(el("summary",null,"Extra styling options"),FB);L.append(styleExtra);}else L.append(FB);
   const drawFin=()=>{ if(busy[key]) return; FIN.panel(FB,{ c:star, key:fk, kind, collapseOnSave:true, outfit:()=>x.looks.map((l,i)=>{ const q=closetOf(l.cl); return q?q.w:l.own?"":l.st?l.st.w||"":kinds(m,star)[i][l.n]; }).filter(Boolean).join(" / ").slice(0,420), color:()=>x.looks[0].color||"", moment:()=>m.t+", "+whereOf(m,x).slice(0,110),
     onChange:()=>{ if(busy[key]) return; let n=0; x.looks.forEach(l=>{ if((l.url||l.job||l.importPending)&&!l.hold&&(l.own?l.cl||l.file:l.st?l.st.w:true)){ l.url=""; l.job=null; l.importPending=null; l.imported=false; n++; } }); if(n){ made=null; save(); drawLooks(); toast("New styling. Your last picture is safe in My Looks."); } } }); };
-  const review=el("div","rd-step tg-check"); p.append(review); const doneBox=el("div"); p.append(doneBox); const F=el("div","rd-foot"); p.append(F); let made=null; const more=new Set(); // made: the finished video; more: which outfits have their extra choices open
+  const review=el("div","rd-step tg-check"); p.append(review);
+  if(simple){const ext=el("details","rd-step"),cp=el("button","btn ghost","Copy video prompt");ext.append(el("summary",null,"Copy prompts for another AI tool"),el("p","tiny","Use the picture prompt above, or copy the video prompt. No Dream Cast credits for copying."),cp);cp.type="button";cp.onclick=()=>{if(!here()||busy[key])return;if(world&&!world.ready()||roomWanted()&&!selectedRoom()){toast("Choose a location first.");return;}if(m.product&&!featuredProduct()){toast("Choose your product first.");return;}
+    const seq=shots(m,x).map((t,i)=>(i+1)+". "+plain(t)).join("\n"),scope=JSON.stringify([worldWhere(),x.looks.map(l=>l.url),seq]);
+    void externalPromptDialog({title:"Copy video prompt",prompt:"Create a vertical 9:16 video for "+m.t+". Use the attached finished "+(x.looks.length>1?"pictures in order":"picture")+" as exact visual reference. Preserve the character, outfit, setting, and any product. Location and styling: "+worldWhere()+". "+["time","light","cam","mood"].map(k=>opts(m,k)[x[k]]).join(", ")+".\nActions in order:\n"+seq+"\n"+(m.tr?"Use these as separate shots if your tool requires it.":"Keep movement natural and believable.")+" No added people, logos or watermarks. "+(m.s?"Sound direction: "+m.s:"Add no unrequested speech."),refs:x.looks.flatMap((l,i)=>l.url?[{url:l.url,label:"finished picture "+(i+1)}]:[]),still:()=>here()&&JSON.stringify([worldWhere(),x.looks.map(l=>l.url),shots(m,x).map((t,i)=>(i+1)+". "+plain(t)).join("\n")])===scope});};p.append(ext);}
+ const doneBox=el("div"); p.append(doneBox); const F=el("div","rd-foot"); p.append(F); let made=null; const more=new Set(); // made: the finished video; more: which outfits have their extra choices open
   cur=key; const kept="dc_trailer_"+me.id+"_"+key;
   const here=()=>p.isConnected;
   const featuredProduct=()=>productPicturePreview()?(m.product?prod:m.opt&&!m.tr?(prods||[]).find(q=>q.id===x.pid):null):null;
@@ -507,12 +511,14 @@ async function one(m){
       if(l.st&&l.st.w&&!l.url) t.append(el("p","tiny",cap(l.st.w)+"."));
       bt(simple?"Choose from the Closet":"Shop the Closet",()=>shop(l));
       // 🆓 Free in ChatGPT: she makes the look there, brings it back, and pays only to film it.
-      handoffs[i]=async(startSaved=false,replaceProduct=false)=>{ if(!here()||busy[key]||(productPicturePreview()&&(l.hold||l.importPending))||(!replaceProduct&&l.url)) return;
-        const existing=replaceProduct?l.url:"", oldJob=l.job, featured=featuredProduct(), productKey=productPictureKey(featured), owner=me.id;
-        const room=roomWanted()?selectedRoom():null, locationScope=roomScope();
-        if(roomWanted()&&(!room||!productQuote?.world_import)){toast("Your saved place is not ready for ChatGPT. Check the location again.");return;}
+      handoffs[i]=async(startSaved=false,replaceProduct=false,exportOnly=false)=>{ if(!here()||busy[key]||(productPicturePreview()&&(l.hold||l.importPending))||(!exportOnly&&!replaceProduct&&l.url)) return;
+        const existing=replaceProduct||exportOnly?l.url||"":"", oldJob=l.job, featured=featuredProduct(), productKey=productPictureKey(featured), owner=me.id;
+        let room=roomWanted()?selectedRoom():null;const locationScope=roomScope(),worldScope=exportOnly&&world?JSON.stringify(world.request(x)):null;
+        if(exportOnly&&world){const w=world.request(x);if(!w)return toast("Choose your location first.");if(w.kind==="saved"){const rr=await sb.rpc("dc_world_read",{p_character:star.id});const approved=rr.data?.slots?.find(v=>v.active===true&&v.slot===w.slot)?.approved;if(rr.error||approved?.id!==w.version||!approved.path?.startsWith(owner+"/"+star.id+"/"+w.slot+"/"+w.version+"."))return toast("Your saved place changed. Choose it again.");room={slot:w.slot,version:w.version,path:approved.path,label:worldWhere()};}}
+        if(!here()||me?.id!==owner)return;
+        if(roomWanted()&&(!room||!exportOnly&&!productQuote?.world_import)){toast("Your saved place is not ready for ChatGPT. Check the location again.");return;}
         if(replaceProduct&&(!existing||!featured&&!pictureNeeded(l)))return;
-        const sameProduct=()=>me?.id===owner&&productScope()===productKey&&roomScope()===locationScope;
+        const sameProduct=()=>me?.id===owner&&productScope()===productKey&&roomScope()===locationScope&&(!worldScope||JSON.stringify(world.request(x))===worldScope);
         let roomUrl=null;
         if(room){
           if(!await verifiedRoom()||!sameProduct()||!here())return toast("Your saved place changed. Choose it again.");
@@ -525,10 +531,10 @@ async function one(m){
           if(!here()||!sameProduct()||busy[key])return;
         }
         const cq=closetOf(l.cl), chosen={cl:l.cl, file:l.file, own:l.own, st:l.st, n:l.n, parts:l.parts, color:l.color};
-        const selectedPlace=()=>room?worldWhere():whereOf(m,x);
+        const selectedPlace=()=>room||(exportOnly&&world)?worldWhere():whereOf(m,x);
         const place=[selectedPlace(),...["time","light","cam","mood"].map(k=>opts(m,k)[x[k]])].join(", ");
         const description=cq?.w||l.st?.w||(l.own?"the exact clothing shown in the attached outfit reference":lookText(m,x,i,star));
-        const oimg=(existing&&!pictureNeeded(l)?existing:"")||(cq?await closetClothes(cq.id).catch(()=>null):(chosen.own&&chosen.file)||null);
+        const oimg=(replaceProduct&&existing&&!pictureNeeded(l)?existing:"")||(cq?await closetClothes(cq.id).catch(()=>null):(chosen.own&&chosen.file)||null);
         if(!startSaved&&(cq||chosen.own)&&!oimg) return toast("Please choose your outfit picture again.");
         const details=await FIN.send(star,fk,kind).catch(()=>({}));
         if(!here()||busy[key]||!sameProduct()||(l.url||"")!==existing||l.job!==oldJob||Object.keys(chosen).some(k=>l[k]!==chosen[k])||place!==[selectedPlace(),...["time","light","cam","mood"].map(k=>opts(m,k)[x[k]])].join(", ")) return toast("Your choices changed. Open ChatGPT creation again.");
@@ -543,9 +549,11 @@ async function one(m){
         const roomWords=room?"Image "+(2+(oimg?1:0)+(featured?1:0))+" is the exact location reference: "+room.label+". Require the image before generating. Keep the room's actual layout, architecture, furniture and materials. Put the character naturally in this exact place, with realistic contact and matching light. The location overrides any other setting. Adapt the template to the place, not the place to the template. ":"";
         const after=startSaved?"Choose a finished picture that shows the character, selected outfit"+(featured?", exact product":"")+(room?", and saved "+room.label:"")+".":"Attach these pictures in order: "+order.join(", ")+".";
         
-        const got=await gptPic({startSaved,title:featured?"Make "+star.name+"’s picture with "+featured.title:"Create "+star.name+"’s look in ChatGPT",who:star.name,after,download:featured||room?null:oimg,extraRefs:refs,sheet:star.sheet_path,
+        const packet={startSaved,title:featured?"Make "+star.name+"’s picture with "+featured.title:"Create "+star.name+"’s look in ChatGPT",who:star.name,after,download:featured||room?null:oimg,extraRefs:refs,sheet:star.sheet_path,
           send:{character_id:star.id,words,place,outfitImage:oimg},
-          prompt:"Make one realistic vertical 9:16 full-body photo, head to shoes. Use image 1 as "+star.name+"’s identity reference only. Preserve face, hair, body proportions and skin tone. "+(oimg?"Image 2 is the outfit reference only. If either reference is missing, ask me to attach it before generating. Do not use the clothes from image 1. ":"If image 1 is missing, ask me to attach it before generating. ")+"Dress "+star.name+" in "+words+" Scene: "+place+". "+(featured?((oimg?"Image 3":"Image 2")+" is the exact product reference only. Require this image before generating. "+productWords+" This product instruction overrides any conflicting accessories or styling choices. "):"")+roomWords+" Begin the scene with "+(shots(m,x)[0]||m.t)+". No added text or watermarks." });
+          prompt:"Make one realistic vertical 9:16 full-body photo, head to shoes. Use image 1 as "+star.name+"’s identity reference only. Preserve face, hair, body proportions and skin tone. "+(oimg?"Image 2 is the outfit reference only. If either reference is missing, ask me to attach it before generating. Do not use the clothes from image 1. ":"If image 1 is missing, ask me to attach it before generating. ")+"Dress "+star.name+" in "+words+" Scene: "+place+". "+(featured?((oimg?"Image 3":"Image 2")+" is the exact product reference only. Require this image before generating. "+productWords+" This product instruction overrides any conflicting accessories or styling choices. "):"")+roomWords+" Begin the scene with "+(shots(m,x)[0]||m.t)+". No added text or watermarks." };
+        if(exportOnly){await externalPromptDialog({prompt:packet.prompt,sheet:star.sheet_path,who:star.name,refs:[...(oimg?[{url:oimg,label:"outfit reference"}]:[]),...(productUrl?[{url:productUrl,label:"exact product photo"}]:[]),...(roomUrl?[{url:roomUrl,label:"saved location reference"}]:[])],still:()=>here()&&sameProduct()});return;}
+        const got=await gptPic(packet);
         if(!got || !here()) return;
         if(room&&!window.confirm("Does your finished picture show the correct "+room.label+(featured?" and "+featured.title:"")+"? This saves your picture for review. No credits are charged."))return;
         let replacing=!!existing;const stillCurrent=()=>here()&&sameProduct()&&(replacing?((l.url||"")===existing&&l.job===oldJob):!l.url)&&!Object.keys(chosen).some(k=>l[k]!==chosen[k])&&place===[selectedPlace(),...["time","light","cam","mood"].map(k=>opts(m,k)[x[k]])].join(", ");
@@ -562,6 +570,7 @@ async function one(m){
           }catch(e){retryImport={run:bring,current:stillCurrent};mkErr(e.message||"Couldn't bring in that picture. Retry it.");}
           finally{work("");drawLooks();}
         }; await bring(); };
+      if(simple)bt("Copy picture prompt",async e=>{const b=e?.currentTarget;if(b)b.disabled=true;try{await handoffs[i](false,false,true);}catch{toast("Couldn't open the prompt. Try again.");}finally{if(b)b.disabled=false;}});
       if(featuredProduct()&&l.url&&!l.hold&&!l.importPending&&!pictureNeeded(l)&&(!roomWanted()||nativeProduct())){
         bt("Fix my product in this picture"+(nativeProduct()&&productPriceReady()?" · about "+productPriceFor(1):""),async e=>{const b=e?.currentTarget;if(b)b.disabled=true;try{if(nativeProduct())await nativeProductLooks(i);else await handoffs[i](false,true);}catch{toast("Couldn't open the picture correction. Try again.");}finally{if(b)b.disabled=false;}});
       }

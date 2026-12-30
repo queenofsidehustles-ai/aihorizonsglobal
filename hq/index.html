@@ -2311,7 +2311,7 @@ const finLoad=()=>finP||(finP=addJs("ready/finish.js").catch(()=>{ finP=null; th
 // Its box on Make pictures. If it can't load, the page works as before.
 function finBox(host,o){ finLoad().then(()=>{ if(host.isConnected) FIN.panel(host,o); },()=>{}); }
 const finSend=async(c,key)=>window.FIN?FIN.send(c,key,"photo"):{};
-const readyAdd=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.async=false; t.src=f+(!IS_LIVE&&["ready/ready.js","world/tapgo.js","world/influencer-ui.js"].includes(f)?"?v=20261229world-ease":!IS_LIVE&&["world/influencer-ui.js","world/voice-ui.js","world/inline-voice.js"].includes(f)?"?v=20261229talk":["agent.js","ready/ready.js","ready/data.js","ready/lipcombo.js","ready/voiceover.js"].includes(f)||f.startsWith("world/")?"?v=20261229release2":"?v=20261224takes1"); t.onload=ok; t.onerror=no; document.head.append(t); });
+const readyAdd=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.async=false; t.src=f+(!IS_LIVE&&["ready/ready.js","world/tapgo.js","world/influencer-ui.js"].includes(f)?"?v=20261230prompts":!IS_LIVE&&["world/influencer-ui.js","world/voice-ui.js","world/inline-voice.js"].includes(f)?"?v=20261229talk":["agent.js","ready/ready.js","ready/data.js","ready/lipcombo.js","ready/voiceover.js"].includes(f)||f.startsWith("world/")?"?v=20261229release2":"?v=20261224takes1"); t.onload=ok; t.onerror=no; document.head.append(t); });
 function readyLoad(){
   // Download together, execute in dependency order.
   if(!readyP) readyP=Promise.all([finLoad(),...["data","trailers","trailer","closet","looks","sketch","stylist","ready","lipcombo"].map(name=>readyAdd("ready/"+name+".js")),readyAdd("world/tapgo-catalog.js").catch(()=>{}),readyAdd("world/tapgo.js").catch(()=>{})]);
@@ -3575,6 +3575,21 @@ async function gptShrink(f){ const u=URL.createObjectURL(f); try {
   const k=Math.min(1,1600/Math.max(im.naturalWidth,im.naturalHeight)), c=document.createElement("canvas"); c.width=Math.round(im.naturalWidth*k); c.height=Math.round(im.naturalHeight*k);
   const x=c.getContext("2d"); x.fillStyle="#fff"; x.fillRect(0,0,c.width,c.height); x.drawImage(im,0,0,c.width,c.height); return c.toDataURL("image/jpeg",0.9); // white behind see-through product pictures
 } finally { URL.revokeObjectURL(u); } }
+function externalPromptDialog({title="Copy picture prompt",prompt,sheet,who,refs=[],still=()=>true}){
+  if(!prompt||!still())return Promise.resolve(null);
+  return new Promise(done=>{
+    const prior=document.activeElement,ov=el("div","vc-ov gpt-modal"),box=el("div","vc-box"),close=el("button","btn ghost","Done");
+    box.setAttribute("role","dialog");box.setAttribute("aria-modal","true");box.setAttribute("aria-label",title);ov.append(box);document.body.append(ov);
+    const end=()=>{ov.remove();if(prior?.isConnected)prior.focus();done(null);};close.type="button";close.onclick=end;
+    const head=el("div","gpt-heading");head.append(el("h2",null,title),close);box.append(head,el("p",null,"Copy these words and attach the reference pictures in your preferred AI tool. Copying and saving references use no Dream Cast credits."));
+    const files=el("div","row gpt-files");box.append(files);
+    const link=(label,url)=>{const a=el("a","btn ghost","Save "+label);a.href=saveHref(url,label);a.download=label+".jpg";a.onclick=e=>{if(!still())e.preventDefault();};return a;};
+    if(sheet){const status=el("p","tiny","Opening character sheet…");files.append(status);sb.storage.from("character-sheets").createSignedUrl(sheet,3600,{download:(who||"character")+"-sheet.jpg"}).then(r=>{if(!ov.isConnected||!still())return;if(!r?.data?.signedUrl)throw Error();status.replaceWith(link("character sheet",r.data.signedUrl));}).catch(()=>{status.textContent="Character sheet unavailable. Close and try again.";});}
+    for(const ref of refs){if(ref?.url)files.append(link(ref.label,ref.url));}
+    const field=el("textarea");field.value=prompt;field.readOnly=true;field.rows=7;field.setAttribute("aria-label","Your prompt");field.style.width="100%";box.append(field);
+    const cp=el("button","btn","Copy prompt");cp.type="button";cp.onclick=async()=>{if(!still())return;try{await navigator.clipboard.writeText(field.value);cp.textContent="Copied ✓";}catch{field.focus();field.select();toast("Select and copy the prompt.");}};box.append(cp,el("p","tiny","Your external AI tool may have its own costs and limits."));close.focus();
+  });
+}
 function gptPic(o){ return new Promise(done=>{
   const ov=el("div","vc-ov gpt-modal"), box=el("div","vc-box"); box.setAttribute("role","dialog"); box.setAttribute("aria-modal","true"); box.setAttribute("aria-label",o.title||"Create in ChatGPT"); ov.append(box); document.body.append(ov);
   let fin=false; const end=v=>{ if(fin) return; fin=true; stopWait=true; ov.remove(); done(v); }; ov.onclick=e=>{ if(e.target===ov) end(null); };
@@ -4023,10 +4038,10 @@ function inlineMoveBox(x,opt,star,legacy){
       await (inlineVoiceLoad||=(Promise.all([
         window.DCVoiceAudio?null:readyAdd("world/voice-audio.js"),
         window.DCVoiceUI?null:readyAdd("world/voice-ui.js"),
-        window.DCInlineVoice?null:(simpleTalk?new Promise((ok,no)=>{const t=document.createElement("script");t.src="world/inline-voice.js?v=20261229talk";t.onload=ok;t.onerror=no;document.head.append(t);}):readyAdd("world/inline-voice.js"))
+        window.DCInlineVoice?null:(simpleTalk?new Promise((ok,no)=>{const t=document.createElement("script");t.src="world/inline-voice.js?v=20261230prompts";t.onload=ok;t.onerror=no;document.head.append(t);}):readyAdd("world/inline-voice.js"))
       ]).catch(e=>{inlineVoiceLoad=null;throw e;})));
       if(!d.isConnected||me?.id!==owner){mounted=false;return;}
-      controller=window.DCInlineVoice.mount({host:h,owner,character:star,picture:x,motion:opt?.motion||"",words:opt?.words||"",simpleMotion,simpleTalk,startTalk:talkRequested,onPause:()=>{d.open=false;d.firstElementChild.focus();},copyMotion:(motion,b)=>copyText("Vertical 9:16, 5-second video from this exact picture. "+motion+" Keep the same face, hair, outfit and setting. Do not add people or objects. No talking, no sound, no text.",b),client:sb,hearLabel:isMan(star.lock)?"Hear him":"Hear her",
+      controller=window.DCInlineVoice.mount({host:h,owner,character:star,picture:x,motion:opt?.motion||"",words:opt?.words||"",simpleMotion,simpleTalk,startTalk:talkRequested,onPause:()=>{d.open=false;d.firstElementChild.focus();},copyMotion:(motion,b)=>copyText("Vertical 9:16, 5-second video from this exact picture. "+motion+" Keep the same face, hair, outfit and setting. Do not add people or objects. No talking, no sound, no text.",b),copyTalking:(words,motion,b)=>copyText("Vertical 9:16 talking video from the attached exact picture. Keep the same face, hair, outfit and setting. "+(motion||"Small natural movement.")+" Natural facial expressions and accurate lip sync. Speak these exact words: "+words+" No added text or watermarks.",b),client:sb,hearLabel:isMan(star.lock)?"Hear him":"Hear her",
         still:()=>me?.id===owner,getVoiceKey:v=>v.provider==="eleven"?elKeyGet():vcKeyGet(),setVoiceKey:(v,k)=>v.provider==="eleven"?elKeySet(k):vcKeySet(k),
         getPayment:()=>walPays()?{payment:"credits"}:{payment:"key",key:kieOwnKey()},needVideoKey:mkNoKey,chooseVoice:cb=>vcOpen(star,cb),
         openPicture:id=>goCreation(id,true),openPodcast:()=>podOpen(star.id),motionRisk:mkMotionRisk,onBusy:v=>{more.inert=v;if(v)more.open=false;opt?.onBusy?.(v);},openOther:()=>{more.inert=false;more.open=true;more.scrollIntoView({block:"nearest"});},
@@ -5967,13 +5982,13 @@ function ccV2Extras(card,d){
 function ccV2Other(card,d){
   const simple=ccPictureSimple(d);
   const other=el("details");other.open=!simple&&(!!ccV2RefState(d).world||ccProductConflict(d));other.append(el("summary",null,simple?(!IS_LIVE&&d.leanOwn?"Copy prompts":"Copy a prompt or bring back a picture"):ccLeanOn()?"Use ChatGPT or copy a prompt":"Other ways to create"));
-  if(ccLeanOn())other.append(el("p","tiny","Choose one way. If you use ChatGPT, you can bring your picture back here. If you copy a prompt, add your reference pictures in the other app."));
+  if(ccLeanOn())other.append(el("p","tiny",!IS_LIVE?"Use any AI tool. Copy your picture prompt with its references, or copy a video prompt and attach your finished picture. No Dream Cast credits for copying.":"Choose one way. If you use ChatGPT, you can bring your picture back here. If you copy a prompt, add your reference pictures in the other app."));
   const copy=(label,fn)=>{const b=ccV2Button(label,()=>{const value=fn();if(!value)return;copyText(value,b);},true);b.dataset.label=label;return b;};
   const chat=ccV2Button("Create in ChatGPT",()=>ccV2Import(d,false),true);
   if(simple){chat.disabled=!!d.busy;card.append(chat,el("p","tiny","No Dream Cast picture credits used. Bring your finished picture back here."));}else other.append(chat);
-  other.append(copy("Copy image prompt",()=>{const missing=ccV2MissingChoice(d);if(missing){toast(missing);return "";}if(ccV2RefState(d).wantWorld&&!ccV2RefState(d).world){toast("Choose a saved location first.");return "";}const prompt=ccV2Prompt(d);if(!prompt)toast("Type your idea first.");return prompt;}),copy("Copy animation prompt",()=>DC_CREATIVE.animationPrompt(ccV2Motion(d))),...(ccLeanOn()&&d.leanOwn?[]:[ccV2Button(d.pendingImport?"Retry picture save":"Bring back my finished picture",()=>ccV2Import(d,true),true)]));card.append(other);
+  other.append(!IS_LIVE&&ccLeanOn()?ccV2Button("Copy picture prompt",()=>ccV2Import(d,false,true),true):copy("Copy image prompt",()=>{const missing=ccV2MissingChoice(d);if(missing){toast(missing);return "";}if(ccV2RefState(d).wantWorld&&!ccV2RefState(d).world){toast("Choose a saved location first.");return "";}const prompt=ccV2Prompt(d);if(!prompt)toast("Type your idea first.");return prompt;}),copy(!IS_LIVE&&ccLeanOn()?"Copy video prompt":"Copy animation prompt",()=>DC_CREATIVE.animationPrompt(ccV2Motion(d))),...(ccLeanOn()&&d.leanOwn?[]:[ccV2Button(d.pendingImport?"Retry picture save":"Bring back my finished picture",()=>ccV2Import(d,true),true)]));card.append(other);
 }
-async function ccV2Import(d,uploadOnly){
+async function ccV2Import(d,uploadOnly,exportOnly=false){
   if(d.busy)return;const c=scWho,uid=d.uid;if(!c?.sheet_path){toast("Choose a character with a saved sheet above.");return;}
   const alive=()=>me?.id===uid&&ccFlow===d&&scWho?.id===c.id&&curPane==="scenes";
   const r=ccV2RefState(d);if(!uploadOnly&&r.wantWorld&&!r.world){toast("Choose a saved location or use a new place.");return;}
@@ -5989,6 +6004,7 @@ async function ccV2Import(d,uploadOnly){
     if(!uploadOnly&&ccLeanOn()&&r.outfitChoice==="upload")outfitUrl=r.uploadOutfit;
     if(!uploadOnly&&r.outfitChoice==="catalog")outfitUrl=await ccV2CatalogImage(r);
     if(!alive())return;
+    if(exportOnly){const prompt=ccV2Prompt(d);if(!prompt)return;await externalPromptDialog({prompt,sheet:c.sheet_path,who:c.name,refs:[...(roomUrl?[{url:roomUrl,label:"location reference"}]:[]),...(outfitUrl?[{url:outfitUrl,label:"outfit reference"}]:[]),...(productUrl?[{url:productUrl,label:"product reference"}]:[])],still:alive});return;}
     const choice=d.pendingImport?.cid===c.id?d.pendingImport.choice:await gptPic({title:uploadOnly?"Bring my picture":"Create in ChatGPT",who:c.name,sheet:c.sheet_path,prompt:ccV2Prompt(d),send:{character_id:c.id},startSaved:uploadOnly,uploadOnly,creative:true,pictureOnly:ccPictureSimple(d),extraRefs:[...(roomUrl?[{url:roomUrl,label:"Location reference"}]:[]),...(outfitUrl?[{url:outfitUrl,label:"Outfit reference"}]:[]),...(productUrl?[{url:productUrl,label:"Product reference"}]:[])]});
     if(!choice||!alive())return;d.pendingImport={cid:c.id,choice};
     let id=choice.shoot_id,url=null;
@@ -8265,6 +8281,7 @@ function mcFig(x, o){ const { cost, who }=o, money=mcMoney, f = el("figure"), si
   const rdy=x.category==="Ready-made videos"; // already a finished video: nothing to move, redo or copy a face from
   if(rdy && x.video_path) a.style.display="none"; // the video already shows this picture
   if(!rdy&&x.picture_path){const mv=mkMoveBox(x,{character:who}),talk=talkEntry(mv);if(simple){mv.classList.add("mc-move-action");if(talk)talk.classList.add("mc-talk-action");}if(talk)f.append(talk);f.append(mv);} // with or without an avatar: the studio films from the picture itself
+  if(simple&&x.picture_path&&x.scene&&who?.sheet_path&&x.category!=="Saved from ChatGPT"&&x.category!=="My uploads"&&x.category!=="Product Videos"&&x.category!=="ASMR Videos"&&!rdy){const cp=el("button","btn ghost","Copy saved picture idea");cp.type="button";cp.onclick=()=>{if(active())void externalPromptDialog({title:"Copy saved picture idea",prompt:"Create a new vertical 9:16 picture of "+who.name+". Use the attached character sheet as the identity reference. "+x.scene+" Keep the same face and natural proportions. No added text or watermarks. This is a new picture based on the saved idea.",sheet:who.sheet_path,who:who.name,still:active});};f.append(cp);}
   if(canSample){const admin=simple?el("details","mc-more"):f;if(simple){admin.append(el("summary",null,"Template samples (admin only)"),el("p","tiny","Show this creation as an example on a video template. All members can see the sample; your original stays here."));f.append(admin);}
     if(rdy&&x.video_path)admin.append(showBtn(x));else if(!rdy){if(x.video_path)admin.append(sampleBtn(x,"video"));if(x.picture_path)admin.append(sampleBtn(x,"image"));}
   }
@@ -8315,7 +8332,7 @@ async function loadCreations(){
   if(simple)mcShortcuts();
   const box = $("mcAlbum"); if(!box) return;
   if(!scAll.length){ try{ await loadScWho(); }catch(e){} }
-  const query=sb.from("shoot_list").select("id,title,category,character_id,picture_path,video_path,created_at");
+  const query=sb.from("shoot_list").select("id,title,category,character_id,picture_path,video_path,created_at"+(simple?",scene":""));
   let { data, error } = await (simple?query.or("picture_path.not.is.null,video_path.not.is.null"):query.not("picture_path","is",null)).order("created_at",{ascending:false});
   if(error) ({ data, error } = await sb.from("shoot_list").select("id,title,category,character_id,picture_path,created_at").not("picture_path","is",null).order("created_at",{ascending:false}));
   // Newest finished pictures and clips first, whoever they're of.

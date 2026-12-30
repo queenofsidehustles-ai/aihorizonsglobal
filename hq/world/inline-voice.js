@@ -113,6 +113,7 @@ function mount(o){
      h.append(n("p","tiny","Saved voice: "+(r.voice?.name||r.voice?.voice||"Saved voice")));
      const label=n("p",null,r.script);label.style.whiteSpace="pre-wrap";h.append(label);
      if(r.motion)caption(h,"Movement: "+r.motion);
+     if(talking())appendTalkingExport(h,String(r.script||"").trim(),String(r.motion||"").trim());
      if(r.state==="draft"){
        if(r.audio_retry_from){h.append(button("Recover saved recording",()=>retry(r.audio_retry_from)));return;}
        if(s.o.getVoiceKey(r.voice)){
@@ -183,15 +184,18 @@ function mount(o){
    const chips=n("div","chips");
    for(const idea of ["Smile","Nod gently","Small wave"]){const b=n("button","chip",idea);b.type="button";b.disabled=s.busy;b.onclick=()=>{s.motion=idea;m.value=idea;change();};chips.append(b);}
    moveHost.append(chips,warning);h.append(actions);
+   function appendTalkingExport(host,words,motion){if(words&&s.o.copyTalking){const row=n("div","row");const scriptCopy=n("button","btn ghost","Copy script");scriptCopy.type="button";scriptCopy.disabled=s.busy;scriptCopy.onclick=async()=>{if(s.busy||!active())return;try{await root.navigator.clipboard.writeText(words);scriptCopy.textContent="Copied ✓";}catch{scriptCopy.textContent="Select and copy your script above";}};const promptCopy=n("button","btn ghost","Copy video prompt");promptCopy.type="button";promptCopy.dataset.label=promptCopy.textContent;promptCopy.disabled=s.busy;promptCopy.onclick=()=>{if(!s.busy&&active())s.o.copyTalking(words,motion,promptCopy);};row.append(scriptCopy,promptCopy);host.append(row);caption(host,"Attach your finished picture in your video tool. No Dream Cast credits for copying.");}}
    function drawActions(){
      actions.replaceChildren();actions.style.cssText="display:grid;gap:6px";
      const hasWords=!!s.words.trim(),movementOnly=simple?!s.talk:!hasWords;
+     if(talkSimple&&hasWords)appendTalkingExport(actions,s.words.trim(),s.motion.trim());
      if(simple&&!movementOnly&&!hasWords){caption(actions,"Type the words you want them to say, or switch to movement only.");return;}
      if(movementOnly){
+       if(simple&&s.o.copyMotion){const cp=n("button","btn ghost","Copy movement prompt");cp.type="button";cp.dataset.label=cp.textContent;cp.disabled=s.busy;cp.onclick=()=>{if(!s.busy&&active())s.o.copyMotion(s.motion.trim()||"Natural small movement, relaxed expression, steady shot.",cp);};actions.append(cp);caption(actions,"Use the prompt in another video tool. No Dream Cast credits for copying.");}
        if(s.o.picture.video_path){caption(actions,simple?"This picture already has a saved video. Use a different picture for another movement-only video.":"This picture already has a video. Add words to make another video without replacing it.");return;}
        const b=button(s.o.silentLabel(),async()=>{if(await s.o.silent(s.motion.trim()||"Natural small movement, relaxed expression, steady shot."))s.note="Video saved in My creations.";});
        actions.append(b);
-       if(simple&&s.o.copyMotion){const cp=n("button","btn ghost","Copy movement prompt");cp.type="button";cp.dataset.label=cp.textContent;cp.disabled=s.busy;cp.onclick=()=>{if(!s.busy&&active())s.o.copyMotion(s.motion.trim()||"Natural small movement, relaxed expression, steady shot.",cp);};actions.append(cp);caption(actions,"Use the prompt in another video tool. No Dream Cast credits for copying.");}
+
        return;
      }
      if(!wordsOK(s.words)){caption(actions,"Keep it to 3 or more characters and up to 60 words (400 characters).");return;}
