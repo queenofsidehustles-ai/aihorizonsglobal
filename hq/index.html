@@ -3509,22 +3509,23 @@ function keysOpen(onDone, only, purpose){
 // Uses the member's own kie.ai key from this device. The studio-make function uses it for that one call and never stores it.
 const MK_URL = SB_URL + "/functions/v1/studio-make";
 // Host only: make one of her pictures or clips the sample every member sees on a ready-made look.
-async function setSample(shootId, kind, look, collection){
+async function setSample(shootId, kind, look, collection, finishedVersion=null){
   const { data } = await sb.auth.getSession(); const tok = data && data.session ? data.session.access_token : "";
-  try{ const r = await fetch(SB_URL + "/functions/v1/drop-sample", { method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer "+tok, apikey:SB_KEY }, body:JSON.stringify({ shoot_id:shootId, kind, look, collection:collection||null }) });
+  try{ const r = await fetch(SB_URL + "/functions/v1/drop-sample", { method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer "+tok, apikey:SB_KEY }, body:JSON.stringify({ ...(finishedVersion?{finished_id:shootId,expected_updated_at:finishedVersion}:{shoot_id:shootId}), kind, look, collection:collection||null }) });
     return await r.json(); }catch(e){ return { error:"Couldn't reach the studio. Tap again." }; }
 }
 // Test preview only: choose a real template, then explicitly publish one owned creation.
-async function sampleTemplatePicker(x,kind,b){
+async function sampleTemplatePicker(x,kind,b,finished=false){
   const owner=me?.id,active=()=>!!owner&&me?.id===owner&&canSample&&b.isConnected;
-  if(!active()||IS_LIVE||!ccLeanOn())return;
+  if(!active()||IS_LIVE||!ccLeanOn()||(finished&&kind!=="video"))return;
   b.disabled=true;const old=b.textContent;b.textContent="Opening templates…";
   let row,templates,existing;
   try{
     await readyLoad();if(!active())return;
-    const result=await sb.from("shoot_list").select("id,title,scene,picture_path,video_path").eq("user_id",owner).eq("id",x.id).maybeSingle();
+    const result=finished?await sb.from("video_plans").select("id,title,video_path,updated_at").eq("user_id",owner).eq("id",x.id).eq("filmed",true).maybeSingle():await sb.from("shoot_list").select("id,title,scene,picture_path,video_path").eq("user_id",owner).eq("id",x.id).maybeSingle();
     if(result.error||!result.data)throw Error("Couldn't open this creation.");
     row=result.data;
+    if(finished&&(!row.updated_at||row.updated_at!==x.updated_at||row.video_path!==x.video_path))throw Error("This finished video changed. Refresh My creations and try again.");
     if(!(kind==="video"?row.video_path:row.picture_path))throw Error("That creation no longer has this file.");
     const current=window.readyMix?.templateCatalog?.()||window.READY?.list||[],staged=window.DCWorldActivities||[];
     templates=[...new Map([...current,...staged].map(m=>[m.id,m])).values()].filter(m=>m.id&&m.t).sort((a,z)=>a.t.localeCompare(z.t));
@@ -3545,13 +3546,16 @@ async function sampleTemplatePicker(x,kind,b){
   const update=()=>{const m=chosen(),key=m?"Ready-made · "+m.t:"",v=existing.some(r=>r.look===key&&r.kind==="video"),i=existing.some(r=>r.look===key+" · cover"&&r.kind==="image");status.textContent=m?((kind==="video"?v:i)?"This replaces the current "+kind+" sample.":"This adds a new "+kind+" sample.")+(kind==="video"&&row.picture_path?" Its saved picture will also become the cover.":""):"Select the exact template.";save.disabled=busy||!m;};
   const end=()=>{if(!busy){ov.remove();b.focus();}};close.type="button";close.onclick=end;choose.onchange=update;
   const info=el("details");info.append(el("summary",null,"Scene description included with this sample"),el("p",null,String(row.scene||"No scene description saved.").slice(0,4000)));
-  box.append(el("h2",null,"Add a template sample"),el("p",null,row.title||"Your saved creation"),choose,status,el("p",null,"All members can see this sample and its saved scene description. Only publish an approved fictional character or a product you have permission to share. Never use a personal face, digital twin or private information."),info,save,close);
+  box.append(el("h2",null,"Add a template sample"),el("p",null,row.title||"Your saved creation"));
+  if(finished){const preview=el("video");preview.controls=true;preview.playsInline=true;preview.style.cssText="display:block;max-height:240px;max-width:100%;margin:0 auto;border-radius:10px";clipSrc(preview,row.video_path);box.append(preview);}
+  box.append(choose,status,el("p",null,finished?"All members can see this finished video. Only publish an approved fictional character or a product you have permission to share. Never use a personal face, digital twin or private information. The existing cover stays as it is.":"All members can see this sample and its saved scene description. Only publish an approved fictional character or a product you have permission to share. Never use a personal face, digital twin or private information."));
+  if(!finished)box.append(info);box.append(save,close);
   save.type="button";save.onclick=async()=>{
-    const m=chosen();if(!active()||!m||busy||!window.confirm("Publish this "+kind+" for “"+m.t+"” to all members? "+(kind==="video"&&row.picture_path?"The saved picture will also become the cover. ":"")+"The original stays in My creations. The saved scene description is included."))return;
+    const m=chosen();if(!active()||!m||busy||!window.confirm("Publish this "+kind+" for “"+m.t+"” to all members? "+(kind==="video"&&row.picture_path?"The saved picture will also become the cover. ":"")+"The original stays in My creations. "+(finished?"Only the finished video is included.":"The saved scene description is included.")))return;
     busy=true;save.disabled=close.disabled=choose.disabled=true;save.textContent="Saving…";
     const key="Ready-made · "+m.t,collection="Ready-made videos";
     try{
-      const r=await setSample(row.id,kind,kind==="video"?key:key+" · cover",collection);
+      const r=finished?await setSample(row.id,"video",key,collection,row.updated_at):await setSample(row.id,kind,kind==="video"?key:key+" · cover",collection);
       if(!r?.ok)throw Error(r?.error||"Couldn't save the sample.");
       let coverIssue=false;
       if(kind==="video"&&row.picture_path&&active()){
@@ -8180,7 +8184,9 @@ async function loadFinished(){
     clipSrc(vw, p.video_path);
     const b=el("div"); b.style.flex="1"; b.append(el("div","tag","Finished video"), el("h4",null,p.title));
     const a=el("button","btn","⬇ Download"); a.type="button"; const nm=String(p.title||"My video").replace(/[^\w &'-]+/g,"").trim()+"."+(p.video_path.split(".").pop()||"mp4"); a.onclick=()=>epGet(p.video_path, nm);
-    b.append(a, captionButton({title:p.title||"My video",formats:["Finished video"],videoPath:p.video_path})); row.append(vw,b); list.append(row);
+    b.append(a, captionButton({title:p.title||"My video",formats:["Finished video"],videoPath:p.video_path}));
+    if(canSample&&!IS_LIVE&&ccLeanOn()&&p.updated_at){const sample=el("button","btn ghost","Add as template sample");sample.type="button";sample.title="Admin only: choose a template for this finished video";sample.onclick=()=>sampleTemplatePicker(p,"video",sample,true);b.append(sample);}
+    row.append(vw,b); list.append(row);
   }
 }
 async function loadEpisodes(){
