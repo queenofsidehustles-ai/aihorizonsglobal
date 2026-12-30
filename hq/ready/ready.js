@@ -90,6 +90,15 @@ const selectedProduct=()=>typeof ccReadyProduct==="function"?ccReadyProduct():nu
 // Test-only native product pictures are enabled only after the server confirms support.
 // ChatGPT and existing pictures remain available as optional paths.
 const productPicturePreview=()=>typeof ccLeanOn==="function"&&ccLeanOn();
+const easyTemplates=()=>typeof IS_LIVE!=="undefined"&&!IS_LIVE&&productPicturePreview();
+const templateSpeech=m=>m?.worldActivity&&!m.product?(m.talking?"required":"optional"):"none";
+const templateBadge=m=>templateSpeech(m)==="required"?"Talking video · your script":templateSpeech(m)==="optional"?"Can speak · optional script":m.product?"Product required · no custom script":m.tr?"21 sec trailer · no custom script":"15 sec video · no custom script";
+const templateMatches=(m,query,mode="all")=>{
+  if(mode==="speak"&&templateSpeech(m)==="none"||mode==="noscript"&&templateSpeech(m)==="required")return false;
+  const words=String(query||"").toLowerCase().trim().split(/\s+/).filter(Boolean);
+  const info=[m.t,R.cats.find(z=>z[0]===m.c)?.[1],m.best,m.d,...(m.shots||[]),...(m.settings||[]),m.tr?"movie trailer film":"",templateSpeech(m)!=="none"?"AI influencer talking video script saved voice teach education":""].join(" ").toLowerCase();
+  return words.every(w=>info.includes(w));
+};
 const productPictureKey=p=>p&&p.id&&p.image_path?JSON.stringify([p.id,p.image_path]):"";
 const productPictureDirection=p=>"Show the exact product in the supplied product reference: "+String(p?.title||"selected product").slice(0,200)+". Match the original color, shape, size, material, logo, hardware and design. Replace any competing item of the same kind in the outfit or scene with this product. Never keep a second conflicting item. Keep the selected clothes and character identity unchanged. Make the product easy to see and recognize in the finished picture.";
 
@@ -130,7 +139,7 @@ let ownAt=0; async function ownVideos(host,examples){ const my=++ownAt; let rows
   const row=el("div","rd-row"), vids=L.map(z=>({ src:z.v, alt:z.n?z.n+": "+z.t:z.t })); L.forEach((z,k)=>{ const f=el("figure"), b=playTile({ t:vids[k].alt, v:z.v, i:z.i },"rd-tile"), cap2=el("figcaption",null,z.t); b.onclick=()=>zoomOpen(z.v,{ video:true, alt:vids[k].alt, vids }); if(z.n) cap2.append(el("small",null,z.n)); const a=el("button","rd-own","⬇ Save video"); a.type="button"; a.onclick=()=>saveFile("own:"+z.id, async()=>z.v, z.t, true, a); f.append(b,cap2,a,captionButton({ title:z.t, formats:["Video clip"], shootId:z.id, videoPath:z.p, context:z.n?"Character: "+z.n:"" },"rd-own")); row.append(f); }); host.append(row); }; }
 let expandedCount=6, searchCount=6, catalogRefresh=null;
 function all(){
-  const box=$r(); box.innerHTML="";const selected=selectedProduct();
+  const box=$r(); box.innerHTML="";const selected=selectedProduct(),simple=easyTemplates();
   const shelves=el("div","tg-shelves");
   const sc=el("details","rd-show"), mineBox=el("details","rd-show");
   sc.append(el("summary",null,"Get inspired"));
@@ -160,16 +169,16 @@ function all(){
   if(draft&&!selected){const c=chars.find(c=>c.id===draft.c&&c.sheet_path), m=R.list.find(m=>m.id===draft.m);
     if(c&&m&&!mixOf(m,c).filmed){const resume=el("button","btn ghost","Resume "+c.name+" · "+m.t); resume.type="button"; resume.onclick=()=>{who=c;starPick.set(c);ls.set("dc_ready_who_"+me.id,c.id);try{sessionStorage.setItem("dc_ready_resume_"+me.id,m.id);}catch(e){} location.hash="#ready/"+m.id;};p.append(resume);}
   }
-  p.append(el("h2",null,selected?"Templates for "+selected.title:"What would you like to create?"),el("p","tiny",selected?"Pick a template that can show your product.":"Search by activity, place or category, or open a collection below."));
+  p.append(el("h2",null,selected?"Templates for "+selected.title:simple?"Tap & Go templates":"What would you like to create?"),el("p","tiny",selected?"Pick a template that can show your product.":simple?"Choose a ready-made idea. Nothing is created or charged when you select a template.":"Search by activity, place or category, or open a collection below."));
   const groups=()=>[
-    ...(R.list.some(m=>m.worldActivity&&m.talking)?[["influencer","🎙️ AI Influencer · Talking Videos"]]:[]),
+    ...(R.list.some(m=>m.worldActivity&&m.talking)?[["influencer",simple?"🎙️ Talking templates · speak or teach":"🎙️ AI Influencer · Talking Videos"]]:[]),
     ["easy","⭐ Popular & Easy to Start"],
     ["ugc shop","🛍️ Product Reviews & TikTok Shop"],
     ["style","👗 Fashion & Outfits"],
     ["beauty","💄 Beauty & Self-Care"],
     ["life food move","🏠 Lifestyle, Food & Fitness"],
     ["biz","💼 Business & Promotions"],
-    ["talk","🎙️ Podcasts & Talking Videos"],
+    ["talk",simple?"🎙️ Podcast scenes & voice tools":"🎙️ Podcasts & Talking Videos"],
     ["trailer story","🎬 Movies & Entertainment"],
     ["travel lux","✈️ Travel & Luxury"],
     ["hol","🎉 Holidays & Special Occasions"],
@@ -182,7 +191,12 @@ function all(){
   let active=ls.get(memory,"easy");
   const q=el("input","rd-find"), list=el("div","tg-groups");
   q.type="search"; q.placeholder=selected?"Search product templates":"Try coffee, gym, travel…"; q.value=find;
-  q.setAttribute("aria-label",q.placeholder); p.append(q,list);
+  q.setAttribute("aria-label",q.placeholder);p.append(q);
+  let speechFilter=simple&&!selected?ls.get("dc_template_speech_"+me.id,"all"):"all";
+  if(simple&&!selected){const filters=el("div","chips");filters.setAttribute("role","group");filters.setAttribute("aria-label","Template type");const controls=[];
+    for(const [mode,label] of [["all","All templates"],["speak","Can speak"],["noscript","No script needed"]]){const b=el("button","chip",label);b.type="button";b.setAttribute("aria-pressed",String(speechFilter===mode));b.onclick=()=>{speechFilter=mode;ls.set("dc_template_speech_"+me.id,mode);searchCount=6;controls.forEach(([k,v])=>v.setAttribute("aria-pressed",String(k===mode)));render();};controls.push([mode,b]);filters.append(b);}p.append(filters);
+  }
+  p.append(list);
   box.append(p);if(!selected)box.append(shelves);
   function cards(host,items,count,more){
     const g=el("div","rd-grid");
@@ -195,7 +209,9 @@ function all(){
       else { top.classList.add("no"); top.append(el("span",null,m.e)); }
       const d=el("div","rd-txt");
       d.append(el("b",null,m.t));
-      if(m.worldActivity&&m.talking){
+      if(simple){
+        const tag=el("span",null,templateBadge(m));tag.style.cssText="display:block;white-space:normal;overflow:visible;-webkit-line-clamp:unset;"+(templateSpeech(m)!=="none"?"color:var(--neon,#8f1a5f);font-weight:700":"");d.append(tag);
+      }else if(m.worldActivity&&m.talking){
         const tag=el("span",null,"🎙 Talking video · script + saved voice");
         tag.style.cssText="display:block;white-space:normal;overflow:visible;-webkit-line-clamp:unset;color:var(--neon,#8f1a5f);font-weight:700";
         d.append(tag);
@@ -229,6 +245,11 @@ function all(){
       }
       return;
     }
+    if(simple&&(words[0]||speechFilter!=="all")){
+      const results=R.list.filter(m=>templateMatches(m,find,speechFilter));
+      list.append(el("p","tiny",results.length?results.length+" matching templates":"No matching templates. Try another search or choose All templates."));
+      cards(list,results,searchCount,()=>{searchCount+=6;render();});return;
+    }
     if(words[0]){
       const results=R.list.filter(m=>{
         const info=[m.t,R.cats.find(z=>z[0]===m.c)?.[1],m.best,m.d,...m.shots,...m.settings,m.tr?"movie trailer film":"",m.worldActivity&&m.talking?"AI influencer talking video script saved voice teach education":""].join(" ").toLowerCase();
@@ -239,7 +260,7 @@ function all(){
       return;
     }
     groups().forEach(([key,title])=>{
-      const items=key==="easy"?starters.map(id=>R.list.find(m=>m.id===id)).filter(Boolean):R.list.filter(m=>key==="all"||(key==="world"?!!m.worldActivity:key==="influencer"?!!(m.worldActivity&&m.talking):key.split(" ").includes(m.c)));
+      const items=key==="easy"?starters.map(id=>R.list.find(m=>m.id===id)).filter(Boolean):R.list.filter(m=>key==="all"||(key==="world"?!!m.worldActivity:key==="influencer"?(simple?templateSpeech(m)!=="none":!!(m.worldActivity&&m.talking)):key.split(" ").includes(m.c)));
       const b=el("button","tg-group"), open=active===key;
       b.type="button"; b.dataset.group=key;
       b.setAttribute("aria-expanded",String(open));
@@ -251,9 +272,9 @@ function all(){
         next.scrollIntoView({block:open?"nearest":"start"});
       };
       if(!open) return;
-      if(key==="influencer")list.append(el("p","tiny","Choose a talking template, your character, a saved location and the exact words she will say."));
+      if(key==="influencer")list.append(el("p","tiny",simple?"Choose a template marked Talking video or Can speak. Add your own words and use your saved voice.":"Choose a talking template, your character, a saved location and the exact words she will say."));
   if(key==="talk"){ const d=el("button","st-door"), t=el("span"); d.type="button"; d.style.cssText="border:0;width:100%;font:inherit;text-align:left;cursor:pointer"; t.append(el("b",null,"🎙️ Podcast Reel"), el("small",null,"Your character really talks: your topic, or your own words.")); d.append(t, el("span","btn","Make one →")); d.onclick=()=>podOpen(who&&who.id); list.append(d); }
-      cards(list,items,key==="influencer"?items.length:expandedCount,()=>{expandedCount+=6; render();});
+      cards(list,items,key==="influencer"&&!simple?items.length:expandedCount,()=>{expandedCount+=6; render();});
     });
   }
   catalogRefresh=render;
@@ -266,16 +287,16 @@ const recs=async ids=>{ try{ const { data, error }=await sb.from("make_jobs").se
 
 // ---- one video
 async function one(m){
-  const box=$r(); box.innerHTML="";
+  const box=$r(); box.innerHTML="";const simple=easyTemplates();
   // 💋 The full lip combo recipe (lipcombo.js). Closed, or paying with her own key: the older 15-second one below, as before.
   if(m.combo&&window.LIPCOMBO){ const at=seq; box.append(el("p","tiny","Opening your template…")); const yes=await LIPCOMBO.ready(); if(at!==seq||curPane!=="ready") return; box.innerHTML=""; if(yes) return lipCombo(m,box); }
   const back=el("a","ca-back","← Back to templates"); back.href="#ready"; box.append(back);
   const p=el("div","panel rd-one"); p.dataset.readyStage="character"; box.append(p); const s=sampleOf(m);
-  const head=el("div","rd-head"), E=exList(m); const still=stills[m.t.toLowerCase()]; if(s) head.append(playTile(s,"rd-tile",E)); else if(still){ const w=el("div","rd-tile"), im=el("img"); im.src=still; im.alt=""; w.append(im); head.append(w); } else if(m.tr){ const w=el("div","rd-tile"); poster(m,w); head.append(w); } const ht=el("div"); ht.append(el("h1",null,m.e+" "+m.t), el("p","muted",m.tr?"A 21-second movie trailer · words, movie sound and title added for you":"15 seconds · 5 moments · natural sound")); if(m.d) ht.append(el("p",null,m.d)); if(s) ht.append(el("p","tiny",productPicturePreview()?"Example only. Your chosen character stars in your video.":s.v?"Tap the picture to watch one that's finished.":"Tap the picture to see it big.")); else if(still&&productPicturePreview())ht.append(el("p","tiny","Example only. Your chosen character stars in your video.")); head.append(ht); p.append(head);
+  const head=el("div","rd-head"), E=exList(m); const still=stills[m.t.toLowerCase()]; if(s) head.append(playTile(s,"rd-tile",E)); else if(still){ const w=el("div","rd-tile"), im=el("img"); im.src=still; im.alt=""; w.append(im); head.append(w); } else if(m.tr){ const w=el("div","rd-tile"); poster(m,w); head.append(w); } const ht=el("div"); ht.append(el("h1",null,m.e+" "+m.t), el("p","muted",simple?templateBadge(m):m.tr?"A 21-second movie trailer · words, movie sound and title added for you":"15 seconds · 5 moments · natural sound")); if(m.d) ht.append(el("p",null,m.d)); if(s) ht.append(el("p","tiny",productPicturePreview()?"Example only. Your chosen character stars in your video.":s.v?"Tap the picture to watch one that's finished.":"Tap the picture to see it big.")); else if(still&&productPicturePreview())ht.append(el("p","tiny","Example only. Your chosen character stars in your video.")); head.append(ht); p.append(head);
   if(E.length>1){ const D=el("details","rd-more"), w=el("div","rd-row"); D.append(el("summary",null,"👀 See "+E.length+" examples")); D.ontoggle=()=>{ if(D.open&&!w.childNodes.length) E.forEach(z=>{ const f=el("figure"); f.append(playTile(z,"rd-tile",E)); w.append(f); }); }; D.append(w); p.append(D); }
   const refresh=()=>one(m);
   const cast=starring(refresh);
-  cast.firstChild.textContent="2 · Who’s starring?";
+  cast.firstChild.textContent=simple?"Choose your character":"2 · Who’s starring?";
   if(chars.length){
     const rail=el("div","tg-cast");
     const choices=who?[who,...chars.filter(c=>c.id!==who.id)]:chars;
@@ -296,7 +317,9 @@ async function one(m){
       who=c; starPick.set(c); ls.set("dc_ready_who_"+me.id,c.id); refresh();
     }
   }
-  p.append(cast);
+  let castBlock=cast;
+  if(simple&&who){castBlock=el("details","rd-step");castBlock.append(el("summary",null,"Character: "+who.name+" · Change"),cast);}
+  p.append(castBlock);
   if(!who) { p.append(el("p","tiny","Make a character and a sheet first, then come back here.")); return; }
   if(!fits(m)){ p.append(el("p",null,"This one is made for women. Pick another character, or another video.")); return; }
   // 🗣️ Three ways to share a My World video (Dec 28 2026): no talking, her voice over the video, or talking to the camera.
@@ -306,7 +329,7 @@ async function one(m){
   const sent=window.DCTalk&&window.DCTalk.id===m.id&&window.DCTalk.star===who.id&&window.DCTalk.owner===me?.id&&Date.now()-window.DCTalk.at<9e5?window.DCTalk:null;
   if(sent&&canSay&&!sent.used&&!m.product){ sent.used=true; ls.set(sayKey,{...(ls.get(sayKey,{})||{}),how:"talk"}); sayHow="talk"; }
   if(canSay){
-    const S=el("div","rd-step rd-say"), row=el("div","rd-btns"), hint=el("p","tiny"); S.append(el("h2",null,"How should "+who.name+" share this?"),row,hint);
+    const S=el("div","rd-step rd-say"), row=el("div","rd-btns"), hint=el("p","tiny"); S.append(el("h2",null,simple?"Should "+who.name+" speak?":"How should "+who.name+" share this?"),row,hint);
     const ways=[["none","🎵 No talking","Just the moment. Add your own music and words in the app."],["voice","🎙️ Voiceover","You hear "+who.name+"’s voice while the video plays. Film it first, then add the words."],...(m.product?[]:[["talk","🗣️ Talks to the camera",who.name+" says your words to the camera in one steady shot, up to 30 seconds."]])];
     if(!ways.some(w=>w[0]===sayHow)) sayHow="none";
     ways.forEach(([k,t,d])=>{ const b=el("button",k===sayHow?"btn":"btn ghost",t); b.type="button"; b.dataset.say=k; b.dataset.lock="1"; b.setAttribute("aria-pressed",String(k===sayHow)); if(k===sayHow) hint.textContent=d; b.onclick=()=>{ if(k===sayHow) return; ls.set(sayKey,{...(ls.get(sayKey,{})||{}),how:k}); one(m); }; row.append(b); });
@@ -320,6 +343,7 @@ async function one(m){
     try{
       if(!window.DCInfluencer)await (window.DCInfluencerLoad||=(readyAdd("world/influencer-ui.js").catch(e=>{window.DCInfluencerLoad=null;throw e;})));
       if(!p.isConnected||me?.id!==owner||who?.id!==star.id)return;
+      if(simple&&(m.talking||sayHow==="talk")&&!window.DCInfluencer?.supports(m.id)){p.append(el("p","tiny","Speaking is not available for this template. No picture or voice has been requested."));return;}
       if(window.DCInfluencer?.supports(m.id)&&(m.talking||sayHow==="talk")){
         const preview=await window.DCInfluencer.status(sb,star);
         if(!p.isConnected||me?.id!==owner||who?.id!==star.id)return;
@@ -378,7 +402,7 @@ async function one(m){
   const roomLabel=()=>selectedRoom()?star.name+"’s "+selectedRoom().label:roomWanted()?"Choose a saved place again":"Use the template’s place";
   const worldWhere=()=>world?world.where(whereOf(m,x),x):roomWanted()?roomLabel():whereOf(m,x);
   if(worldHost)p.append(worldHost);
-  const A=el(m.tr?"div":"details","rd-step"); const drawStory=()=>{ A.innerHTML=""; if(m.tr){ drawTrailer(); return; } const sm=el("summary"); sm.append(el("h2",null,"4 · What happens and where")); A.append(sm); const ol=el("ol"); shots(m,x).forEach(t=>ol.append(el("li",null,plain(t)))); A.append(ol, el("p","tiny","📍 "+cap(worldWhere())+"."), el("p","tiny rd-mix","🎬 "+cap(opts(m,"time")[x.time])+" · "+opts(m,"light")[x.light]+" · filmed "+opts(m,"cam")[x.cam]+" · "+opts(m,"mood")[x.mood]+"."));
+  let locationSummary=null;const A=el(m.tr||simple?"div":"details","rd-step"); const drawStory=()=>{ A.innerHTML=""; if(m.tr){ drawTrailer(); return; }if(locationSummary)locationSummary.textContent=cap(worldWhere())+". Use this suggested location or change scene details below."; if(!simple){const sm=el("summary"); sm.append(el("h2",null,"4 · What happens and where")); A.append(sm);} const ol=el("ol"); shots(m,x).forEach(t=>ol.append(el("li",null,plain(t)))); A.append(ol, el("p","tiny","📍 "+cap(worldWhere())+"."), el("p","tiny rd-mix","🎬 "+cap(opts(m,"time")[x.time])+" · "+opts(m,"light")[x.light]+" · filmed "+opts(m,"cam")[x.cam]+" · "+opts(m,"mood")[x.mood]+"."));
   };
   // 🎬 Movie trailers: the whole story to read, with the words that will be on screen. Shuffling is free; the star and the product stay.
   const prodName=()=>((prods||[]).find(q=>q.id===x.pid)||{}).title||"";
@@ -387,20 +411,23 @@ async function one(m){
     A.append(ol, el("p","tiny rd-mix","📍 "+cap(whereOf(m,x))+". 🎬 "+cap(opts(m,"time")[x.time])+" · "+opts(m,"light")[x.light]+" · "+opts(m,"mood")[x.mood]+"."), b, el("p","tiny","Free. Shuffle as many times as you like. "+star.name+(x.pid?" and your product stay":" stays")+" the same. The words in gold show on screen.")); }; if(!m.tr) drawStory();
   if(m.tip) p.append(el("p","rd-best",(m.product?"🛍️ ":"💡 ")+m.tip));
   if(m.go && m.go[1]==="podcast") { const g=el("button","btn ghost",m.go[0]); g.type="button"; g.onclick=()=>podOpen(star.id); p.append(g); }
-  if(m.product){ p.append(el("p","rd-best","🛍️ Best for "+m.best+". Your real product stars in it."));
-    const P=el("div","rd-step"); p.append(P); if(wantProd){ await getProds(); prod=prods.find(q=>q.id===wantProd)||(selectedProduct()?null:prod); wantProd=""; } await drawProd(P,()=>productPicturePreview()?drawLooks():foot()); if(!p.isConnected) return; }
+  const productBlocks=[];
+  if(m.product){ const bestNote=el("p","rd-best","🛍️ Best for "+m.best+". Your real product stars in it.");p.append(bestNote);productBlocks.push(bestNote);
+    const P=el("div","rd-step"); p.append(P);productBlocks.push(P); if(wantProd){ await getProds(); prod=prods.find(q=>q.id===wantProd)||(selectedProduct()?null:prod); wantProd=""; } await drawProd(P,()=>productPicturePreview()?drawLooks():foot()); if(!p.isConnected) return; }
   // Works with or without a product: with one, the shots show it being used and end on the finished look.
-  if(m.opt){ if(wantProd||selectedProduct()){ x.pid=selectedProduct()?.id||wantProd; wantProd=""; save(); } const P=el("div","rd-step"); p.append(P); await drawTrProd(P,x,()=>{ save(); drawStory(); if(productPicturePreview())drawLooks();else foot(); },"No product, just the look",m.best); if(!p.isConnected) return; drawStory(); }
+  if(m.opt){ if(wantProd||selectedProduct()){ x.pid=selectedProduct()?.id||wantProd; wantProd=""; save(); } const P=el("div","rd-step"); p.append(P);productBlocks.push(P); await drawTrProd(P,x,()=>{ save(); drawStory(); if(productPicturePreview())drawLooks();else foot(); },"No product, just the look",m.best); if(!p.isConnected) return; drawStory(); }
   if(m.tr){ const P=el("div","rd-step"); p.append(P); await drawTrProd(P,x,()=>{ save(); drawStory(); foot(); }); if(!p.isConnected) return; drawStory(); } 
-  const L=el("div","rd-step"); p.append(L); const scenePanel=el("div","rd-step"); if(m.tr) scenePanel.append(el("h2",null,"4 · Customize your scene")); p.append(scenePanel); if(m.tr) scenePanel.append(A); else {
+  const L=el("div","rd-step"); const scenePanel=el("div","rd-step");if(simple&&!m.tr)p.append(scenePanel,L,...productBlocks);else{p.append(L);if(m.tr)scenePanel.append(el("h2",null,"4 · Customize your scene"));p.append(scenePanel);} if(m.tr) scenePanel.append(A); else {
     const shuffle=el("button","btn ghost tg-random","🎲 Mix it up");
     shuffle.type="button"; shuffle.dataset.lock="1";
     shuffle.onclick=()=>{ if(busy[key]) return; roll(m,x); seenMix(m,x); save(); drawStory(); A.open=true; foot(); };
     A.open=true; if(roomHost){roomHost.style.cssText="margin:0 0 12px;padding:0;border:0";scenePanel.append(roomHost);}
-    scenePanel.append(A,shuffle,el("p","tiny",world||roomHost?"Mix the scene for free. A saved place stays the same.":"Mix the setting, lighting and camera for free. Your character and outfit stay the same."));
-  } L.append(el("h2",null,"3 · Style "+star.name)); L.append(el("p","tiny","A look is already picked for this scene. Choosing or changing outfits is free. You only pay if you approve making a new picture here.")); const LG=el("div","rd-looks"); L.append(LG);
+    const mixNote=el("p","tiny",world||roomHost?"Mix the scene for free. A saved place stays the same.":"Mix the setting, lighting and camera for free. Your character and outfit stay the same.");
+    if(simple){if(!roomHost&&!world){locationSummary=el("p","tiny",cap(worldWhere())+". Use this suggested location or change scene details below.");scenePanel.append(el("h2",null,"Location"),locationSummary);}const extra=el("details","rd-more");extra.append(el("summary",null,"See what happens or change scene details"),A,shuffle,mixNote);scenePanel.append(extra);}
+    else scenePanel.append(A,shuffle,mixNote);
+  } L.append(el("h2",null,simple?"Outfit":"3 · Style "+star.name)); L.append(el("p","tiny","A look is already picked for this scene. Choosing or changing outfits is free. You only pay if you approve making a new picture here.")); const LG=el("div","rd-looks"); L.append(LG);
   // Complete My Look for this video. A new styling needs a new picture; the one already paid for stays in My Looks.
-  const FB=el("div"), fk="ready:"+star.id+":"+m.id, kind=x.looks.length>1?"face":"worn"; L.append(FB);
+  const FB=el("div"), fk="ready:"+star.id+":"+m.id, kind=x.looks.length>1?"face":"worn"; if(simple&&!m.tr){const styleExtra=el("details","rd-more");styleExtra.append(el("summary",null,"Extra styling options"),FB);L.append(styleExtra);}else L.append(FB);
   const drawFin=()=>{ if(busy[key]) return; FIN.panel(FB,{ c:star, key:fk, kind, collapseOnSave:true, outfit:()=>x.looks.map((l,i)=>{ const q=closetOf(l.cl); return q?q.w:l.own?"":l.st?l.st.w||"":kinds(m,star)[i][l.n]; }).filter(Boolean).join(" / ").slice(0,420), color:()=>x.looks[0].color||"", moment:()=>m.t+", "+whereOf(m,x).slice(0,110),
     onChange:()=>{ if(busy[key]) return; let n=0; x.looks.forEach(l=>{ if((l.url||l.job||l.importPending)&&!l.hold&&(l.own?l.cl||l.file:l.st?l.st.w:true)){ l.url=""; l.job=null; l.importPending=null; l.imported=false; n++; } }); if(n){ made=null; save(); drawLooks(); toast("New styling. Your last picture is safe in My Looks."); } } }); };
   const review=el("div","rd-step tg-check"); p.append(review); const doneBox=el("div"); p.append(doneBox); const F=el("div","rd-foot"); p.append(F); let made=null; const more=new Set(); // made: the finished video; more: which outfits have their extra choices open
@@ -429,7 +456,7 @@ async function one(m){
     if(roomChoices.length){const group=el("optgroup");group.label="My World — "+star.name;for(const r of roomChoices)group.append(opt(r.label,roomKey(r)));select.append(group);}
     if(roomWanted()&&!selectedRoom())select.append(opt(roomLoaded?"Saved place unavailable — choose again":"Checking your saved place…",roomScope()));
     select.value=roomScope();select.onchange=()=>{if(busy[key])return;const chosen=roomChoices.find(r=>roomKey(r)===select.value);x.templateRoom=chosen?{slot:chosen.slot,version:chosen.version}:null;made=null;doneBox.innerHTML="";save();drawRoomPicker();drawStory();drawLooks();};
-    roomHost.append(el("h2",null,"Where?"),select);
+    roomHost.append(el("h2",null,simple?"Location":"Where?"),select);
     const chosen=selectedRoom();
     if(chosen){const img=el("img");img.alt=star.name+"’s "+chosen.label;img.loading="lazy";img.style.cssText="display:block;width:140px;max-width:100%;height:auto;border-radius:8px;margin:4px 0 8px";img.onclick=()=>img.src&&zoomOpen(img.src,{alt:img.alt});roomHost.append(img,el("p","tiny","Your picture and video will use this saved place."));sb.storage.from("character-worlds").createSignedUrl(chosen.path,300).then(r=>{if(here()&&roomScope()===roomKey(chosen)&&r.data?.signedUrl)img.src=r.data.signedUrl;}).catch(()=>{});}
     else if(roomWanted()&&roomLoaded)roomHost.append(el("p","tiny","Choose a saved place again, or use the template’s place. Nothing is spent."));
@@ -478,7 +505,7 @@ async function one(m){
       const t=el("div","rd-lt"); if(l.url&&pictureNeeded(l))t.append(el("p","tiny","This picture was made in a different place. It is saved. Make a new picture for the place you chose.")); if(featuredProduct()&&l.url)t.append(el("p","tiny","Check that "+star.name+" is showing your exact "+featuredProduct().title+" before you film.")); if(x.looks.length>1) t.append(el("b",null,"Look "+(i+1))); t.append(el("p",null,cap(lookText(m,x,i,star))+(l.color&&!l.own?" · in "+l.color:l.color?" · in "+l.color:"")+".")); c.append(t);
       const r=el("div","rd-btns"), bt=(n,fn)=>{ const b=el("button","btn ghost",n); b.type="button"; b.disabled=!!busy[key]; b.onclick=fn; r.append(b); return b; };
       if(l.st&&l.st.w&&!l.url) t.append(el("p","tiny",cap(l.st.w)+"."));
-      bt("Shop the Closet",()=>shop(l));
+      bt(simple?"Choose from the Closet":"Shop the Closet",()=>shop(l));
       // 🆓 Free in ChatGPT: she makes the look there, brings it back, and pays only to film it.
       handoffs[i]=async(startSaved=false,replaceProduct=false)=>{ if(!here()||busy[key]||(productPicturePreview()&&(l.hold||l.importPending))||(!replaceProduct&&l.url)) return;
         const existing=replaceProduct?l.url:"", oldJob=l.job, featured=featuredProduct(), productKey=productPictureKey(featured), owner=me.id;
@@ -542,7 +569,7 @@ async function one(m){
       const X=el("details","rd-more"), xs=el("summary",null,"🎨 More choices"), xr=el("div","rd-btns"); X.open=more.has(i); X.ontoggle=()=>{ X.open?more.add(i):more.delete(i); }; X.append(xs,xr);
       if(featuredProduct()&&l.url&&nativeProduct()&&!roomWanted()&&!pictureNeeded(l)&&!l.hold&&!l.importPending){const fixChat=bt("Fix product in ChatGPT",()=>handoffs[i](false,true).catch(()=>toast("Couldn't open ChatGPT. Try again.")));xr.append(fixChat);}
       const cb=bt("🎨 Pick a color",()=>{ const o=c.querySelector(".rd-cols"); if(o){ o.remove(); return; } const w=el("div","rd-cols"); R.colors.forEach(([n,v])=>{ const b=el("button","chip",n); b.type="button"; b.setAttribute("aria-pressed",String(l.color===v)); b.onclick=()=>{ const own=l.own, f=l.file, cl=l.cl, parts=l.parts, st=l.st&&l.st.w?l.st:null; fresh(l); if(own&&(f||cl)){ l.own=1; l.file=f; l.cl=cl; l.parts=parts; } l.st=st; l.color=v; save(); drawLooks(); }; w.append(b); }); X.append(w); }); cb.title="Keep this outfit, change its color"; xr.append(cb); if(l.own && !l.file && !l.cl) cb.hidden=true;
-      const fi=el("input"); fi.type="file"; fi.accept="image/*"; fi.hidden=true; fi.disabled=!!busy[key]; r.append(fi); const upload=bt("Use my own outfit",()=>fi.click());
+      const fi=el("input"); fi.type="file"; fi.accept="image/*"; fi.hidden=true; fi.disabled=!!busy[key]; r.append(fi); const upload=bt(simple?"Upload an outfit picture":"Use my own outfit",()=>fi.click());
       // Dec 20: one picture, or two (a top and a bottom from separate listings). Two become one picture side by side, so the outfit
       // still goes in as ONE outfit picture (more pictures at once make the face drift).
       fi.multiple=true;
@@ -571,14 +598,14 @@ async function one(m){
   const foot=()=>{ if(!here()) return; if((featuredProduct()||roomHost)&&!productQuote&&!productChecking&&!world)void checkProductMaker(); F.innerHTML=""; const n=todo().length, need=todo().reduce((a,l)=>a+costOf(l),0), total=needIn(need); const b=el("button","btn rd-go"); b.type="button";
     const st=busy[key], checkingPay=typeof wal!=="undefined"&&wal.loading&&!kieKeyGet(), selectedProduct=m.product?prod?.title:(m.opt||m.tr)?prodName():"";
     p.dataset.readyStage=st?"busy":m.product&&!prod?"product":x.looks.some(l=>l.hold)?"recover":made&&!n?"finished":n?(x.looks.some(l=>l.importPending)?"pending":"picture"):checkingPay?"payment-check":kieKeyGet()?"film":"video-key";
-    review.replaceChildren(el("h2",null,"5 · Review your choices"));
+    review.replaceChildren();if(!simple||m.tr)review.append(el("h2",null,"5 · Review your choices"));
     const line=(label,value,target)=>{
       const row=el("div","tg-line"), edit=el("button","chip","Edit");
       edit.type="button"; edit.disabled=!!st; edit.setAttribute("aria-label","Edit "+label);
       edit.onclick=()=>target.scrollIntoView({block:"center"});
       row.append(el("span",null,label+" · "+value),edit); review.append(row);
     };
-    review.append(el("div","tg-review",star.name+" · "+m.t+" · "+(m.tr?"21":"15")+" seconds"));
+    if(!simple||m.tr){review.append(el("div","tg-review",star.name+" · "+m.t+" · "+(m.tr?"21":"15")+" seconds"));
     line("Character",star.name,cast);
     if(selectedProduct) line("Product",selectedProduct,p.querySelector(".rd-prod")||cast);
     x.looks.forEach((l,i)=>line("Look "+(i+1),lookText(m,x,i,star)+(l.color?" · "+l.color:""),LG.children[i]||L));
@@ -590,7 +617,7 @@ async function one(m){
       change.append(el("summary",null,"Changed your mind? Choose another template"),
         el("p","tiny","This opens the template gallery in this tab. Your scene and outfit stay with this template and character. They won’t carry over to a different template. Keep this tab open to retain uploaded clothes."),leave);
       review.append(change);
-    }
+    }}
     if(world&&!st&&x.worldFilmJob){
       b.textContent="Check my previous film";b.onclick=()=>void recoverWorldFilm();F.append(b,el("p","tiny","A film request may already have started. Check that request before making another."));return;
     }
@@ -603,7 +630,7 @@ async function one(m){
     }
     let methods;
     if(!st&&(!m.product||prod)&&!x.looks.some(l=>l.hold)&&(!made||n)){
-      review.append(el("h2",null,n?"6 · Make your picture":"6 · Check your picture"));
+      review.append(el("h2",null,simple?(n?"Make your picture first":"Your picture is ready"):(n?"6 · Make your picture":"6 · Check your picture")));
       if(n&&(!roomWanted()||productQuote?.world_import)&&typeof gptPic==="function"){
         const i=x.looks.findIndex(pictureNeeded);
         methods=el("div","tg-methods");
@@ -618,7 +645,7 @@ async function one(m){
         chat.type="button";
         chat.onclick=()=>openChat(false);
         const existing=el("button","btn ghost","Use a picture from My Creations"); existing.type="button"; existing.onclick=()=>openChat(true);chat.disabled=existing.disabled=!!x.looks[i].importPending;
-        methods.append(chat,el("p","tiny",roomWanted()?"Use your character, outfit"+(featuredProduct()?", product":"")+" and saved place in ChatGPT. No Studio picture credits; ChatGPT limits apply.":featuredProduct()?"Your exact product and outfit can be pictured together in ChatGPT. No Studio picture credits; ChatGPT limits apply.":"Free with available ChatGPT image generations. ChatGPT limits apply."),existing);if(!nativeProduct())methods.append(beta);
+        methods.append(chat,el("p","tiny",roomWanted()?"Use your character, outfit"+(featuredProduct()?", product":"")+" and saved place in ChatGPT. No Studio picture credits; ChatGPT limits apply.":featuredProduct()?"Your exact product and outfit can be pictured together in ChatGPT. No Studio picture credits; ChatGPT limits apply.":"Free with available ChatGPT image generations. ChatGPT limits apply."),existing);if(!nativeProduct()&&!simple)methods.append(beta);
         if(x.looks[i].importPending){ const check=el("button","btn ghost","Check my saved picture · free"); check.type="button"; check.onclick=regain; methods.prepend(el("p","tiny","A previous picture transfer may have completed. Check it before creating again."),check); }
         if(retryImport?.current()){const retry=el("button","btn ghost","Retry this same picture");retry.type="button";retry.disabled=!!busy[key];retry.onclick=retryImport.run;methods.append(retry);}
         if(nativeProduct()){
@@ -631,7 +658,7 @@ async function one(m){
         review.append(pics,reset,el("p","tiny",checkingPay?"Your finished picture is saved. Checking your video payment options…":kieKeyGet()?"If you approve, choose Film it below. You’ll confirm the cost first.":"Your finished picture is saved. Connect your video key below when you’re ready to film. You won’t need to make the picture again."));
       }
     }
-    if(!st && m.product && !prod){ b.textContent="📦 Add my product"; b.onclick=()=>{ backTo.set(location.hash,m.t); location.hash="#myproducts"; }; if(prods&&prods.length){ b.textContent="Pick your product above"; b.disabled=true; } F.append(b); return; }
+    if(!st && m.product && !prod){ b.textContent=simple?"Choose your product above":"📦 Add my product"; b.onclick=()=>{ backTo.set(location.hash,m.t); location.hash="#myproducts"; }; if(prods&&prods.length){ b.textContent="Pick your product above"; b.disabled=true; } F.append(b); return; }
     if(st){ b.disabled=true; b.textContent=st; F.append(b, el("p","tiny",/film/i.test(st)?"This takes about 3 to 6 minutes. You can leave this page. It will be waiting in Recently created and My creations.":/Bringing in/.test(st)?"Saving your finished picture for review. Nothing is being filmed.":"About a minute.")); return; }
     if(x.looks.some(l=>l.hold)){ b.textContent="↻ Get my look back"; b.onclick=regain; F.append(b, el("p","tiny","We couldn't load your look just now. It's kept, and getting it back doesn't cost anything.")); return; }
     if(made && m.tr && !n){ const v=made.tr, q=el("div","rd-row2"), g=el("button","btn ghost","🎬 Film another trailer · about "+filmCost()); g.type="button"; g.onclick=()=>film(); b.dataset.save="1"; if(v){ b.textContent="⬇ Save my trailer"; b.onclick=()=>saveFile(v.key, async()=>v.url, v.title, true, b); q.append(g); } else { b.disabled=!made.stopped; b.textContent=made.stopped?"⬇ Save it without the words":"🎬 Adding the words and sound…"; const rw=made; b.onclick=()=>saveFile("ready:"+rw.shoot_id, async()=>rw.url, m.t, true, b); } F.append(b); if(v) F.append(q); return; }
@@ -646,7 +673,7 @@ async function one(m){
       }
       if(checkingPay||!productPriceReady()){b.textContent="Checking picture price…";b.disabled=true;F.append(b);return;}
       if(!kieKeyGet()){b.textContent="Connect my picture key";b.onclick=()=>keysOpen(()=>{keysState();balAt=0;bal().then(foot);foot();},"kie","picture");F.append(b);return;}
-      b.textContent=(n>1?"Make my pictures":"Make my picture")+" · about "+productPriceFor(n);
+      b.textContent=(simple?"Review picture cost":n>1?"Make my pictures":"Make my picture")+" · about "+productPriceFor(n);
       b.onclick=()=>nativeProductLooks();const alternative=review.querySelector(".tg-methods");review.insertBefore(b,alternative);review.insertBefore(el("p","tiny","Your character and outfit"+(featuredProduct()?", "+featuredProduct().title:"")+(selectedRoom()?", and saved "+selectedRoom().label:"")+" go into the same picture. Check it before making a video."),alternative);
       return;
     }
@@ -661,9 +688,9 @@ async function one(m){
       (methods||F).prepend(b,el("p","tiny",n?"A kie.ai key is needed to create here. You can create your picture in ChatGPT or choose a saved picture without it.":"The same kie.ai key works for pictures and videos. Your picture is already saved. Connect the key on this device to film; you’ll confirm the cost before filming."));
       return;
     }
-    if(n){ b.textContent=(n>1?"Make these looks":"Make this look")+" · about "+costTxt(total); b.onclick=()=>looks(); } else { b.textContent=(featuredProduct()||roomWanted()?"Make my video · about ":"🎬 Film it · about ")+filmCost(); b.onclick=()=>film(); }
+    if(n){ b.textContent=(simple?"Review picture cost":n>1?"Make these looks":"Make this look")+" · about "+costTxt(total); b.onclick=()=>looks(); } else { b.textContent=(simple?"Review video cost · ":featuredProduct()||roomWanted()?"Make my video · about ":"🎬 Film it · about ")+filmCost(); b.onclick=()=>film(); }
 
-    if(methods) methods.prepend(b,el("p","tiny","Choosing outfits is free. A new picture costs credits only after you approve the price. Your earlier pictures stay in My Looks.")); else F.append(b);
+    if(methods) methods.prepend(b,el("p","tiny",simple?"Make the picture first. You can stop after the picture; video costs extra.":"Choosing outfits is free. A new picture costs credits only after you approve the price. Your earlier pictures stay in My Looks.")); else F.append(b);
     const low=credits!=null && credits<(n?total:filmIn()), msg=el("p","tiny"); msg.textContent=n?"":"Love the look? Film it."; if(credits!=null) msg.textContent+=" You have "+Math.floor(credits).toLocaleString()+" credits."; F.append(msg);
     if(low){ const w=el("p","rd-low"); w.append("You need about "+Math.ceil((n?total:filmIn())-credits)+(n?" more credits to create here. ":" more credits to film. ")); const r=el("span","rd-row2"), a=el("a","btn","Add credits →"), ck=el("button","btn ghost","I added them"); a.style.setProperty("color","#fff","important"); a.style.setProperty("background","#8f1a5f","important"); a.style.textDecoration="none"; a.style.textAlign="center"; a.href="https://kie.ai"; a.target="_blank"; a.rel="noopener noreferrer"; if(crOn()){ a.removeAttribute("target"); a.href="#"; a.onclick=ev=>{ ev.preventDefault(); walOpen(); }; } ck.type="button"; ck.onclick=()=>{ balAt=0; ck.textContent="Checking…"; bal().then(foot); }; r.append(a,ck); w.append(r); F.append(w); if(!n) b.disabled=true; }
   };
@@ -694,7 +721,7 @@ async function one(m){
       const fin=await FIN.send(star,fk,kind);
       if(!matches())return toast("Your choices changed. Review them again.");
       const wallet=walPays(), reserve=wallet?q.reserve*targets.length:0;
-      if(!await payHold({ask:true,bulk:targets.length>1,who:star.name,what:(targets.length>1?"Make "+targets.length+" pictures":"Make a picture")+(product?" with "+product.title:"")+(room?" in "+room.label:""),price:"about "+productPriceFor(targets.length),cents:OWN_CR*targets.length/2,...(wallet?{reserve}:{}),note:"Use your chosen outfit"+(product?" and exact product photo":"")+(room?" in your saved place":"")+". Your old pictures stay saved."})||!matches()||wallet!==walPays())return;
+      if(!await payHold({ask:true,...(simple?{title:"Review picture cost",pictureReview:true,yes:"Yes, make "+(targets.length>1?"my pictures":"my picture")+" · about "+productPriceFor(targets.length)}:{}),bulk:targets.length>1,who:star.name,what:(targets.length>1?"Make "+targets.length+" pictures":"Make a picture")+(product?" with "+product.title:"")+(room?" in "+room.label:""),price:"about "+productPriceFor(targets.length),cents:OWN_CR*targets.length/2,...(wallet?{reserve}:{}),note:"Use your chosen outfit"+(product?" and exact product photo":"")+(room?" in your saved place":"")+". Your old pictures stay saved."})||!matches()||wallet!==walPays())return;
       // Recheck after the explicit yes. The server also checks ownership and the exact saved path before any hold.
       if(!await verify()||!matches())return toast("Your choices changed. Nothing was started.");
       made=null;doneBox.innerHTML="";C.hidden=true;work("Making your picture…");drawLooks();
@@ -721,7 +748,9 @@ async function one(m){
     if(nativeNeeded())return nativeProductLooks();
     if(world&&(!world.ready()||x.worldFilmJob))return toast("Choose your location or check your previous film first.");
     if(busy[key]) return; if(!kieKeyGet()){ mkNoKey(); return; } const L=todo(), sum=L.reduce((a,l)=>a+costOf(l),0);
-    if(!await payHold({ bulk:L.length>1, who:star.name, what:(L.length>1?"Make "+L.length+" outfits":"Make the outfit")+" for "+m.t, cents:sum/2 }) || busy[key]) return; made=null; doneBox.innerHTML=""; work("Making the look…"); drawLooks(); const h=await faces(star), fin=await FIN.send(star,fk,kind);
+    const owner=me.id,scope=JSON.stringify([x.looks,x.templateRoom,x.pid]),wallet=walPays();
+    if(!await payHold({ bulk:L.length>1, who:star.name, what:(simple?(L.length>1?"Make "+L.length+" pictures":"Make one picture"):(L.length>1?"Make "+L.length+" outfits":"Make the outfit"))+" for "+m.t, cents:sum/2,...(simple?{ask:true,title:"Review picture cost",pictureReview:true,price:"about "+costTxt(needIn(sum)),yes:"Yes, make "+(L.length>1?"my pictures":"my picture")+" · about "+costTxt(needIn(sum)),note:"This makes the picture only. Video costs extra and needs separate approval."}:{}) }) || busy[key]) return;
+    if(simple&&(!here()||me?.id!==owner||who?.id!==star.id||scope!==JSON.stringify([x.looks,x.templateRoom,x.pid])||wallet!==walPays()))return toast("Your choices changed. Review the picture cost again."); made=null; doneBox.innerHTML=""; work("Making the look…"); drawLooks(); const h=await faces(star), fin=await FIN.send(star,fk,kind);
     C.hidden=true; await Promise.all(x.looks.map(async l=>{ if(l.url||l.hold) return; const q=closetOf(l.cl), pic=q?await closetClothes(q.id):l.file; if(q&&!pic){ mkErr("Couldn't get that outfit. Check your internet and tap again."); return; }
       const r=await mkRun({ held:true, mode:"outfit", character_id:star.id, faces:h, quiet:true, ...(l.own?{ outfit_image:pic, ...(q?{ outfit:q.w, ...placeOf(q) }:l.parts===2?{ outfit:"the two clothing items shown side by side in the outfit picture (a top and a bottom), worn together as one outfit" }:{}) }:{ outfit:l.st?l.st.w:kinds(m,star)[x.looks.indexOf(l)][l.n], ...best(l.st) }), color:l.color||"", ...fin, onjob:id=>{ l.job=id; save(); } }, t=>{ l.say=t; });
       if(r&&r.url){ l.url=r.url; l.job=r.job_id; if(credits!=null) credits-=costOf(l); } else if(l.job) await settle(l,await recs([l.job])); l.say=""; save(); drawLooks(); }));
@@ -776,7 +805,9 @@ async function one(m){
     const stillReviewed=()=>here()&&me?.id===owner&&roomScope()===locationScope&&productScope()===productReview&&JSON.stringify(x.looks.map(l=>l.job))===reviewedLooks;
     const verifyProduct=async()=>{if(!featured)return true;try{const {data,error}=await sb.from("my_products").select("id,image_path").eq("user_id",owner).eq("id",featured.id).maybeSingle();return !error&&data?.image_path===featured.image_path&&stillReviewed();}catch{return false;}};
     if((featured||room)&&(!await verifyProduct()||!await verifiedRoom()))return toast("Your product or saved place changed. Choose it again before filming.");
-    if(!await payHold({ who:star.name, what:"Film the video: "+m.t+" (15 seconds)"+(world?" · "+world.label():room?" · "+room.label:""), cents:FILM_CR/2, ...(room?{ask:true,note:"Your video uses the same saved place and reviewed picture. No automatic retry.",ack:"I can see the correct "+room.label+" in the picture."}:{}), ...(world?{ask:true,note:"This creates one video using your reviewed look and selected location. No automatic retry."}:{}), ...(featured?{ask:true,note:"Check the picture before you pay. If the product is wrong, cancel and use Fix my product in this picture.",ack:room?"I can see the correct "+featured.title+" and "+room.label+" in the picture.":"I can see the correct "+featured.title+" in the picture."}:{}), ...(crOn()?{ price:filmCost() }:{}) }) || busy[key]) return;
+    const filmScope=JSON.stringify([scene(m,x),shots(m,x),x.looks.map(l=>l.job),x.pid]),wallet=walPays();
+    if(!await payHold({ who:star.name, ...(simple?{ask:true,title:"Review video cost",videoReview:true,note:"This is a separate video charge. Your picture stays saved if you cancel."}:{}), what:"Film the video: "+m.t+" ("+(simple&&m.tr?21:15)+" seconds)"+(world?" · "+world.label():room?" · "+room.label:""), cents:FILM_CR/2, ...(room?{ask:true,note:"Your video uses the same saved place and reviewed picture. No automatic retry.",ack:"I can see the correct "+room.label+" in the picture."}:{}), ...(world?{ask:true,note:"This creates one video using your reviewed look and selected location. No automatic retry."}:{}), ...(featured?{ask:true,note:"Check the picture before you pay. If the product is wrong, cancel and use Fix my product in this picture.",ack:room?"I can see the correct "+featured.title+" and "+room.label+" in the picture.":"I can see the correct "+featured.title+" in the picture."}:{}), ...(crOn()?{ price:filmCost() }:{}) }) || busy[key]) return;
+    if(simple&&(!here()||me?.id!==owner||who?.id!==star.id||filmScope!==JSON.stringify([scene(m,x),shots(m,x),x.looks.map(l=>l.job),x.pid])||wallet!==walPays()))return toast("Your choices changed. Review the video cost again.");
     if((featured||room)&&(!await verifyProduct()||!await verifiedRoom()||!stillReviewed())){toast("Your product, picture or saved place changed. Review it before filming.");return;}
     if(world&&(!here()||scope!==JSON.stringify([world.request(x),x.looks.map(l=>l.job),prod?.id||null]))){toast("Choices changed. Review them before filming.");return;}
     work("Getting ready to film…"); drawLooks();
