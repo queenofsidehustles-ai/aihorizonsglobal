@@ -1,3 +1,4 @@
+import { realismPrompt } from "../_shared/realism.mjs";
 // Pure validation and provider task contract; no keys or automatic fallback.
 const GOOGLE=new Set("Leda Aoede Zephyr Laomedeia Kore Sulafat Despina Achernar Gacrux Vindemiatrix Puck Achird Zubenelgenubi Umbriel Orus Iapetus Algieba Schedar Charon Algenib Rasalgethi Sadaltager".split(" "));
 export function voiceProfile(v){
@@ -17,7 +18,7 @@ export function wavDuration(bytes){
 }
 export function talkingTask(image,audio,motion=""){
  if(!image||!audio)throw Error("Approved sources unavailable");
- return {model:"longcat/avatar-1-6",input:{image_url:image,audio_url:audio,resolution:"720p",nsfw_checker:true,prompt:"Natural realistic talking to camera, modest expressive face and movements. Preserve the source portrait, setting, appearance and the supplied audio."+(motion?" "+motion:"")+" No additional speech or music."}};
+ return {model:"longcat/avatar-1-6",input:{image_url:image,audio_url:audio,resolution:"720p",nsfw_checker:true,prompt:realismPrompt("Natural realistic talking to camera, modest expressive face and movements. Preserve the source portrait, setting, appearance and the supplied audio."+(motion?" "+motion:"")+" No additional speech or music.",true,4900)}};
 }
 export async function downloadVideo(raw,hosts,fetcher=fetch){
  let u;try{u=new URL(raw);}catch{return null;}
