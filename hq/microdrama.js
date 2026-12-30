@@ -1,5 +1,5 @@
 // Microdrama, story first (Dec 30 2026). Test site only; the regular Story Room stays separate.
-// Five steps: your idea, pick a direction, read your story, make your clips, finish. Camera words stay under "Directing notes".
+// Five steps: your idea, pick an idea, read your story, make your clips, finish. Camera words stay under "Directing notes".
 const MD = {draft:null,quote:null,busy:false,timer:null};
 const mdEnabled=()=>!IS_LIVE;
 const mdStory=x=>mdEnabled()&&!!x?.choices?.microdrama;
@@ -9,7 +9,7 @@ const mdNew=(idea="")=>({id:crypto.randomUUID(),idea,seconds:45,ending:"surprise
 function mdKeep(){try{localStorage.setItem(mdDraftKey(),JSON.stringify(MD.draft));}catch(e){}}
 function mdRead(){try{return JSON.parse(localStorage.getItem(mdDraftKey())||"null");}catch(e){return null;}}
 function mdDrop(){try{localStorage.removeItem(mdDraftKey())}catch(e){}MD.draft=null;}
-const MD_ENDINGS=[["surprise","✨ Let Molew choose","We pick the ending that hits hardest."],["justice","⚖️ Justice is served","The one who did wrong pays for it."],["twist","🔄 Last-second twist","The last moment changes everything."],["bittersweet","💔 Bittersweet","She wins something and loses something."],["choice","💬 Viewers decide","It stops on a hard choice, so people argue in the comments."],["cliffhanger","⏸ Cliffhanger","It stops at the worst moment. Part 2 comes next."]];
+const MD_ENDINGS=[["surprise","✨ Let Molew choose","It stops before we find out, so people want more."],["cliffhanger","⏸ Cliffhanger","What will happen to them? Part 2 comes next."],["choice","💬 Viewers decide","Should they be forgiven? People argue in the comments."],["justice","⚖️ Justice is served","The one who did wrong pays for it."],["twist","🔄 Last-second twist","The last moment changes everything."],["bittersweet","💔 Bittersweet","She wins something and loses something."]];
 const MD_FEELS=[["drama","Family drama"],["romance","Romance"],["suspense","Suspense"],["funny","Funny"],["faith","Faith and hope"]];
 const MD_AUDIO=[["talk","They talk","Your characters say their lines on camera."],["narrator","She tells the story","Your lead tells it as a voice-over, in her saved voice."],["silent","No talking","Short captions tell the story. Easy to add a trending sound."]];
 const mdEndName=k=>(MD_ENDINGS.find(e=>e[0]===k)||{standalone:["","Complete story"],episode:["","Cliffhanger"]}[k]||["","Complete story"])[1];
@@ -25,7 +25,7 @@ async function mdCall(body){
   try{const res=await fetch(SB_URL+"/functions/v1/microdrama-story",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+tok,apikey:SB_KEY},body:JSON.stringify(body)});return await res.json();}
   catch(e){return {error:"The connection dropped. We're checking your story.",lost:true};}
 }
-const MD_STEPS=["Your idea","Pick a direction","Read your story","Make your clips","Finish"];
+const MD_STEPS=["Your idea","Pick an idea","Read your story","Make your clips","Finish"];
 function mdHeader(title,help,stage){
   const band=el("div","sr-band");band.append(el("div","k","Microdrama"),el("h1",null,title),el("div","sub",help));
   const steps=el("div","sr-steps");MD_STEPS.forEach((t,i)=>{const item=el("span",i===stage?"on":"",(i+1)+". "+t);if(i===stage)item.setAttribute("aria-current","step");steps.append(item)});band.append(steps);return band;
@@ -61,9 +61,9 @@ function mdForm(box){
   mdText(opt,"Where does it happen?","A kitchen, a salon, a church hall","place");mdText(opt,"Whose world is it?","A Ghanaian family, a Southern family, an office in London","culture");mdText(opt,"Accent, if they have no saved voice","American, British, Ghanaian","accent",100);
   opt.append(el("div","sr-q","What happened with your last video?"),el("p","sr-hint","Skip this if you haven't posted yet."));mdChoice(opt,"left",[["in the first few seconds","People left right away"],["in the middle","They left in the middle"],["near the end","Most watched to the end"]]);
   mdText(opt,"What did they say in the comments?","They wanted her to leave him","said",200);mdText(opt,"What do you want more of?","More twists, more of the mother-in-law","more",200);if(d.audio!=="talk"||d.place||d.culture||d.accent||d.left||d.said||d.more)opt.open=true;box.append(opt);
-  const can=d.castIds.length>=2,go=mdCard(box,"Ready?","We'll show you three ways to tell it. You pick one, then read the story before anything is filmed.");
+  const can=d.castIds.length>=2,go=mdCard(box,"Ready?","We'll show you five ideas. You pick one, then read the story before anything is filmed.");
   const msg=el("p","sr-hint");msg.setAttribute("role","status");msg.setAttribute("aria-live","polite");msg.style.cssText="font-size:16px;font-weight:600;min-height:1.5em";
-  const b=srBtn("Show me three directions",null,()=>mdWriteFirst(b,msg));b.disabled=!can;go.append(b,msg);if(!can)go.append(el("p","sr-hint","Pick at least two characters above first."));
+  const b=srBtn("Show me five ideas",null,()=>mdWriteFirst(b,msg));b.disabled=!can;go.append(b,msg);if(!can)go.append(el("p","sr-hint","Pick at least two characters above first."));
   const free=el("details");free.append(el("summary",null,"Write it free in ChatGPT instead"));mdChat(free,"chat_story","molew-story.json",()=>({id:MD.draft.id,...mdBody(MD.draft)}),"import_story",can);go.append(free);
 }
 async function mdWriteFirst(b,msg){
@@ -73,12 +73,12 @@ async function mdWriteFirst(b,msg){
     if(!walPays()){say("Choose Studio credits in My keys to write here, or use ChatGPT below.");return;}
     const q=await mdCall({action:"quote",...mdBody(d)});if(!q.ok||!q.available){say(q.error||"Writing isn't open on this test site yet.");return;}wal.balance=q.balance;
     if(q.balance<q.maximum){say("You need "+q.maximum+" credits to start. Nothing was spent.");return;}
-    const yes=await payHold({ask:true,title:"Before we write",who:"Your microdrama",what:"Three directions, your story and its clip plan",price:"up to "+q.maximum+" credits",yes:"Yes, write it",note:"You only pay for what the writing really uses. Pictures and clips are separate, and we ask you first."});if(!yes)return;
+    const yes=await payHold({ask:true,title:"Before we write",who:"Your microdrama",what:"Five ideas, your story and its clip plan",price:"up to "+q.maximum+" credits",yes:"Yes, write it",note:"You only pay for what the writing really uses. Pictures and clips are separate, and we ask you first."});if(!yes)return;
     if(sr.view!=="md-form"||MD.draft?.id!==d.id||JSON.stringify(MD.draft)!==JSON.stringify(d)||!walPays()){toast("Your choices changed. Tap again to check the cost. Nothing started.");return;}
-    say("Thinking of three ways to tell it… about half a minute.");b.textContent="Thinking…";
+    say("Thinking of five ideas… about a minute.");b.textContent="Thinking…";
     let r=await mdCall({action:"directions",id:d.id,...mdBody(d),approved:true,maximum:q.maximum,pay:"credits"});if(r.lost)r=await mdWait(d.id);
     if(r.project){mdDrop();await srLoad();await mdOpen(r.project);if(r.error)toast(r.error);}else say(r.error||"That didn't finish. Tap again. Nothing was lost.");
-  }catch(e){say("Something went wrong. Tap again. Your idea is saved.");}finally{MD.busy=false;if(b.isConnected){b.disabled=false;b.textContent="Show me three directions";}}
+  }catch(e){say("Something went wrong. Tap again. Your idea is saved.");}finally{MD.busy=false;if(b.isConnected){b.disabled=false;b.textContent="Show me five ideas";}}
 }
 // The page lost touch while the writer was working: ask how it went. Never starts anything.
 async function mdWait(id){for(let i=0;i<45;i++){await mkSleep(5000);const s=await mdCall({action:"status",id});if(s.ok&&!s.project)return {error:"Nothing started. Tap again."};if(s.project&&mdMeta(s.project).state!=="writing")return s;}return {error:"It's taking longer than usual. Open your story again in a few minutes."};}
@@ -88,8 +88,6 @@ async function mdStep(x,body,b,wait,msg){
   try{let send={id:x.id,pay:"credits",...body},r=await mdCall(send);
     if(r.need_more){if(r.balance<r.more){msg.textContent="You need "+r.more+" credits for this. Nothing was spent.";return;}const yes=await payHold({ask:true,title:"A little more writing",who:x.title,what:"This change to your story",price:"up to "+r.more+" credits",yes:"Yes, go ahead",note:"You've used the amount you approved for this story. You only pay for what the writing really uses."});if(!yes){msg.textContent="";return;}send={...send,approved:true,more:r.more};r=await mdCall(send);}
     if(r.lost||r.busy)r=await mdWait(x.id);
-    // The second read ran out of time: it gets its own turn, inside the amount she already approved.
-    const w=mdMeta(r.project);if(["story","change"].includes(body.action)&&w?.state==="story"&&w.reviewed===false&&!w.polished){b.textContent="Making it stronger…";let k=await mdCall({action:"polish",id:x.id,pay:"credits"});if(k.lost||k.busy)k=await mdWait(x.id);if(k.project)r=k;}
     if(r.project){await srLoad();if(sr.cur?.id===x.id)await mdOpen(r.project);}if(r.error){msg.textContent=r.error;toast(r.error);}else if(r.note)toast(r.note);
   }catch(e){msg.textContent="Something went wrong. Your story is safe. Try again.";}finally{MD.busy=false;if(b.isConnected){b.disabled=false;b.textContent=label;}}
 }
@@ -105,27 +103,27 @@ function mdChat(box,ask,name,body,bring,can){
   const row=el("div","sr-row");row.append(copy,open,add,file);box.append(row,st);
 }
 async function mdOpen(x){clearTimeout(MD.timer);sr.cur=x;sr.ep=1;sr.scenes=[];MD.quote=null;if(mdMeta(x)?.approved)await srLoadScenes();srGo("md-project");}
-const mdWhere=x=>{const m=mdMeta(x);return (m.settings?.part>1?"Part "+m.settings.part+" · ":"")+(m.settings?.seconds||45)+" seconds · "+({writing:"Being written…",directions:"Pick a direction",story:"Ready to read",ready:m.approved?"Ready to film":"Ready to read",failed:"Not finished"}[m.state]||"Saved");};
+const mdWhere=x=>{const m=mdMeta(x);return (m.settings?.part>1?"Part "+m.settings.part+" · ":"")+(m.settings?.seconds||45)+" seconds · "+({writing:"Being written…",directions:"Pick an idea",story:"Ready to read",ready:m.approved?"Ready to film":"Ready to read",failed:"Not finished"}[m.state]||"Saved");};
 function mdSay(){const p=el("p","sr-hint");p.setAttribute("role","status");p.setAttribute("aria-live","polite");p.style.cssText="font-size:16px;font-weight:600;min-height:1.5em";return p;}
 function mdProject(box){
   const x=sr.cur,m=mdMeta(x);if(!x||!m){srGo("list");return}clearTimeout(MD.timer);
-  if(m.state==="writing"){box.append(mdHeader(x.title==="Microdrama draft"?"Your microdrama":x.title,"Being written now.",{directions:1,story:2,change:2,polish:2,shots:3}[m.step]??1));mdNav(box);mdCard(box,"✍️ Writing…","This takes a minute or two. This page updates by itself. You can leave and come back.");
+  if(m.state==="writing"){box.append(mdHeader(x.title==="Microdrama draft"?"Your microdrama":x.title,"Being written now.",{directions:1,story:2,change:2,shots:3}[m.step]??1));mdNav(box);mdCard(box,"✍️ Writing…","This takes a minute or two. This page updates by itself. You can leave and come back.");
     MD.timer=setTimeout(async()=>{if(sr.cur?.id!==x.id||sr.view!=="md-project")return;const r=await mdCall({action:"status",id:x.id});if(sr.cur?.id===x.id&&sr.view==="md-project"){if(r.project)await mdOpen(r.project);else srDraw();}},6000);return;}
   if(m.state==="directions")return mdDirections(box,x,m);if(m.state==="story")return mdReadIt(box,x,m);if(m.state==="ready"&&m.plan)return mdClips(box,x,m);
   box.append(mdHeader("Your microdrama","Your idea is saved.",0));mdNav(box);const c=mdCard(box,"That one didn't finish",m.message||"The writer didn't finish. Your credits went back."),msg=mdSay();
   if(m.v===2){const b=srBtn("Try again",null,()=>mdStep(x,{action:"directions"},b,"Thinking…",msg));c.append(b);}c.append(srBtn("Change my choices","line sm",()=>mdAgain(x)),msg);
 }
 function mdDirections(box,x,m){
-  box.append(mdHeader("Pick a direction","Same idea, three different stories. Which one would you watch?",1));mdNav(box);if(m.message)mdCard(box,"Heads up",m.message);const msg=mdSay();
-  m.directions.forEach((d,i)=>{const c=mdCard(box,d.title);if(d.opens)c.append(el("p",null,"👁 We open on: "+d.opens));c.append(el("p",null,d.pitch),el("p","sr-pink","The surprise: "+d.turn));const b=srBtn("Write this one",i?"line sm":null,()=>{msg.scrollIntoView?.({block:"center"});mdStep(x,{action:"story",pick:i},b,"Writing your story…",msg)});c.append(b);});
-  const c=mdCard(box,"None of these?"),b=srBtn("Show me three more","line sm",()=>mdStep(x,{action:"directions"},b,"Thinking…",msg));c.append(b,srBtn("Change my idea","line sm",()=>mdAgain(x)));box.append(msg);
+  box.append(mdHeader("Pick an idea","Five ways to tell it. Which one makes you mad?",1));mdNav(box);if(m.message)mdCard(box,"Heads up",m.message);const msg=mdSay();
+  m.directions.forEach((d,i)=>{const c=mdCard(box,(d.best?"⭐ ":"")+d.title,d.best?"Our pick":"");(d.cruelty?[["Who is wronged",d.wronged],["Who does it",d.by],["What we see",d.cruelty],["What changes",d.shift],["The last picture",d.last]]:[["We open on",d.opens],["What happens",d.pitch],["The surprise",d.turn]]).forEach(([k,v])=>{if(!v)return;const q=el("p");q.append(el("b",null,k+": "),v);c.append(q);});const b=srBtn("Write this one",i?"line sm":null,()=>{msg.scrollIntoView?.({block:"center"});mdStep(x,{action:"story",pick:i},b,"Writing your story…",msg)});c.append(b);});
+  const c=mdCard(box,"None of these?"),b=srBtn("Show me five more","line sm",()=>mdStep(x,{action:"directions"},b,"Thinking…",msg));c.append(b,srBtn("Change my idea","line sm",()=>mdAgain(x)));box.append(msg);
 }
 const MD_CHANGES=[["shock","🔥 More shocking"],["soft","💛 Softer"]];
 function mdReadIt(box,x,m){
   const s=m.story,p=m.settings,msg=mdSay();box.append(mdHeader(s.title,p.seconds+" seconds · "+mdEndName(p.ending)+(p.part>1?" · Part "+p.part:""),2));mdNav(box);if(m.message)mdCard(box,"Heads up",m.message);
-  const c=mdCard(box,"Your story");for(const x of String(s.told).split(/\n+/))if(x.trim())c.append(el("p",null,x));
-  const l=mdCard(box,p.audio==="silent"?"What we see, and the captions":p.audio==="narrator"?"What we see, and what she tells us":"What we see and what they say","Tap ✏️ to change any line yourself. That's free.");let at=0;
-  s.beats.forEach((b,i)=>{const r=el("div");r.style.cssText="padding:10px 0;border-top:1px solid var(--ln)";r.append(el("div","sr-hint","0:"+String(at).padStart(2,"0")));at+=b.seconds;r.append(el("p",null,b.see));
+  const c=mdCard(box,"Your story");for(const x of String(s.told).split(/\n+/))if(x.trim())c.append(el("p",/“[^”]*”$/.test(x)?"sr-pink":null,x));
+  const l=el("details");l.append(el("summary",null,"✏️ Change a line yourself (free)"));c.append(l);let at=0;
+  s.beats.forEach((b,i)=>{const r=el("div");r.style.cssText="padding:10px 0;border-top:1px solid var(--ln)";r.append(el("div","sr-hint","0:"+String(at).padStart(2,"0")));at+=b.seconds;if(b.see)r.append(el("p",null,b.see));
     const q=el("p","sr-pink",b.line?(p.audio==="talk"?b.speaker+": ":"")+"“"+b.line+"”":"(nobody talks)");r.append(q);
     const e=srBtn("✏️ "+(b.line?"Change this line":"Add a line"),"line sm",()=>{const t=el("input");t.value=b.line;t.maxLength=220;t.style.cssText="display:block;width:100%;margin:8px 0;font-size:16px";t.setAttribute("aria-label","New line");const ok=srBtn("Save","sm",async()=>{if(MD.busy)return;MD.busy=true;ok.disabled=true;try{const g=await mdCall({action:"line",id:x.id,n:i,line:t.value});if(g.project){await srLoad();const y=window.scrollY;await mdOpen(g.project);window.scrollTo(0,y);}else{toast(g.error||"Couldn't save that.");ok.disabled=false;}}finally{MD.busy=false;}});e.replaceWith(t,ok);t.focus();});r.append(e);l.append(r);});
   const love=mdCard(box,"Do you love it?","If you'd keep watching, go ahead. Nothing is filmed yet."),yes=srBtn("❤️ Love it. Plan my clips",null,()=>mdStep(x,{action:"shots"},yes,"Planning your clips…",msg));love.append(yes,msg);
@@ -135,7 +133,7 @@ function mdReadIt(box,x,m){
   const en=el("details");en.append(el("summary",null,"Change the ending"));const er=el("div","sr-opts");MD_ENDINGS.filter(e=>e[0]!==p.ending).forEach(([k,t])=>{const b=srBtn(t,"line sm",()=>mdStep(x,{action:"change",kind:"ending",ending:k},b,"Rewriting…",msg2));er.append(b);});en.append(er);ch.append(en);
   const own=el("details");own.append(el("summary",null,"Tell us what to change"));const ta=el("textarea");ta.rows=2;ta.maxLength=500;ta.placeholder="Make the daughter braver. Keep the ending.";ta.style.cssText="display:block;width:100%;margin:8px 0;font-size:16px";ta.setAttribute("aria-label","What to change");const ob=srBtn("Rewrite it","line sm",()=>{if(!ta.value.trim()){toast("Tell us what to change first.");return;}mdStep(x,{action:"change",kind:"words",said:ta.value},ob,"Rewriting…",msg2);});own.append(ta,ob);ch.append(own);
   const back=el("div","sr-row");back.style.marginTop="10px";if(m.last)back.append(srBtn("↩ Go back to the version before","line sm",async()=>{if(MD.busy)return;MD.busy=true;try{const g=await mdCall({action:"undo",id:x.id});if(g.project){await srLoad();await mdOpen(g.project);}else toast(g.error||"Couldn't go back.");}finally{MD.busy=false;}}));if(m.directions)back.append(srBtn("Start over from my idea","line sm",()=>mdAgain(x)));ch.append(back,msg2);
-  const notes=el("details","sr-card");notes.style.marginTop="12px";notes.append(el("summary","sr-q","Directing notes"));const pl=s.plan||{};[["What people will guess",pl.obvious],["What's really going on",pl.truth],["The clue in the opening",pl.clue]].forEach(([k,v])=>{if(v)notes.append(el("p",null,k+": "+v));});(pl.people||[]).forEach(q=>notes.append(el("p","sr-hint",q.name+" wants: "+q.wants+(q.hides?" Hiding: "+q.hides:""))));if(m.notes?.length)notes.append(el("p","sr-hint","Our story check would still look at: "+m.notes.join(" ")));box.append(notes);
+  const notes=el("details","sr-card");notes.style.marginTop="12px";notes.append(el("summary","sr-q","Directing notes"));const pl=s.plan||{};(pl.people||[]).forEach(q=>notes.append(el("p","sr-hint",q.name+": "+[q.role||q.to_lead,q.look].filter(Boolean).join(". "))));if(m.notes?.length)notes.append(el("p","sr-hint","Our story check would still look at: "+m.notes.join(" ")));box.append(notes);
 }
 async function mdProductionQuote(x,slot){
   if(!walPays()){slot.textContent="Choose Studio credits in My keys before creating media. You can still copy your prompts.";return null;}
@@ -149,7 +147,7 @@ function mdClips(box,x,m){
   const p=m.plan,complete=!!epVid(x,1),allClips=m.approved&&!sr.scenesErr&&sr.scenes.length>0&&sr.scenes.length===p.clips.length&&sr.scenes.every(s=>s.clip_path),audio=m.settings?.audio||"talk";
   box.append(mdHeader(x.title||"Microdrama",m.settings?.seconds+" seconds · "+mdEndName(m.settings?.ending)+(m.settings?.part>1?" · Part "+m.settings.part:""),complete||allClips?4:3));mdNav(box);
   if(complete){const slot=el("div");box.append(slot);const lost=()=>{if(slot.isConnected)slot.append(el("p","sr-hint","Your finished video is saved. Refresh the page to play it."));};void epCard(x,1,"").then(c=>{if(c&&slot.isConnected)slot.append(c);else lost();}).catch(lost);}
-  const st=el("details","sr-card");st.append(el("summary","sr-q","Read my story again"),el("p",null,p.story));box.append(st);
+  const st=el("details","sr-card");st.append(el("summary","sr-q","Read my story again"),Object.assign(el("p",null,p.story),{style:"white-space:pre-line"}));box.append(st);
   const q=mdCard(box,"What it costs to film","Pictures and clips are separate. You approve every one.");const total=el("p","sr-hint","Checking the price…");q.append(total);void mdProductionQuote(x,total);
   if(!m.approved)q.append(srBtn("Make my clip cards",null,async()=>{if(MD.busy)return;MD.busy=true;try{const r=await mdCall({action:"approve",id:x.id});if(r.project){await srLoad();await mdOpen(r.project);}else toast(r.error||"Couldn't save the cards.");}finally{MD.busy=false;}}));
   else if(sr.scenesErr)q.append(srBtn("Try loading my clips again","sm",async()=>{await srLoadScenes();srDraw()}));

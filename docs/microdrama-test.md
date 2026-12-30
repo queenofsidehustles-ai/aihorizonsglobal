@@ -4,8 +4,8 @@ Built Dec 30 2026 on `claude/microdrama-story`, from `chatgpt/microdrama-test-de
 
 ## What members do
 1. **Your idea** (up to 4,000 characters, typed or spoken), cast, kind of story, ending, length. Sound and place are optional.
-2. **Pick a direction**: three, each with a different hidden truth.
-3. **Read your story**: plain words and the lines. Change a line free, or have it rewritten. One step back is always kept.
+2. **Pick an idea**: five, each with who is wronged, who does it, the cruelty we see, what shifts, and the final picture.
+3. **Read your story**: written like a scene. Change a line free, or have it rewritten. One step back is always kept.
 4. **Make your clips**: every picture and clip is priced and approved by itself.
 5. **Finish**, then make the next part, which remembers the last one.
 
@@ -18,7 +18,8 @@ Built Dec 30 2026 on `claude/microdrama-story`, from `chatgpt/microdrama-test-de
 
 ## How it stays reliable
 - The writer never does arithmetic. The code sets the seconds, groups moments into 4 to 15 second clips with three people at most, and trims camera words to the 3,000-character filming limit. Approved lines are never cut.
-- A draft is always read again by a second, tougher reader, together with the faults the code found.
+- The writer follows one formula (`FORMULA` in `microstory.mjs`): somebody is wronged, we see the cruelty, something shifts, the viewer judges. It is Monica's own method in our words. She chose it over our earlier rules on Dec 30. Do not add rules on top of it.
+- If the code finds a fault, the story is repaired once.
 - One paid step at a time, each with its own hold. Up to 20 credits are approved once per story; more has to be approved again.
 - A failed step keeps everything, returns the credits, and saves the reason and the provider's cost in the draft (`choices.microdrama.log`), never the story text.
 
