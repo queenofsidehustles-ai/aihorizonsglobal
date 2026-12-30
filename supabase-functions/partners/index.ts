@@ -353,19 +353,40 @@ async function payPartner(id: string, maxCents?: number) {
   return { name: p.name, paid_cents: paid, ...(paid ? {} : { note: "Nothing ready to pay" }), ...(errors.length ? { errors } : {}) };
 }
 
-// Monica paid outside Stripe (Zelle): mark whole ready sales paid, oldest first, up to the amount she sent.
-async function recordManual(id: string, maxCents: number) {
+// What an outside (Zelle) payment of exactly `cents` covers: whole ready sales, oldest first, plus
+// any leftover cents as an advance on the next sale.
+async function manualPlan(id: string, cents: number) {
+  const owed = (await readyPlan(id)).reduce((s, g) => s + g.amount, 0);
+  if (cents > owed) throw new Error(`That's more than the ${usdText(owed)} ready to pay`);
+  const plan = await readyPlan(id, cents);
+  const whole = plan.reduce((s, g) => s + g.amount, 0);
+  return { plan, whole, advance: cents - whole, owed };
+}
+
+// Monica paid outside Stripe (Zelle): record exactly what she sent. Whole sales are marked paid; any
+// leftover is booked as two lines on the payout: +advance (paid) and -advance (pending), so the
+// advance comes out of the partner's next payout and "owed" drops by exactly the amount sent.
+async function recordManual(id: string, cents: number) {
   const { data: p } = await admin.from("partners").select("id,name").eq("id", id).maybeSingle();
   if (!p) throw new Error("Partner not found");
-  const plan = await readyPlan(id, maxCents);
-  if (!plan.length) throw new Error(`No single sale fits in ${usdText(maxCents)}. Try a bigger amount.`);
+  const { plan, advance } = await manualPlan(id, cents);
   const lines = plan.flatMap((g) => g.lines);
   const { data: payout, error } = await admin.from("partner_payouts")
     .insert({ partner_id: id, amount_cents: 0, status: "sent", stripe_transfer_id: "zelle-manual" }).select().single();
   if (error) throw new Error(error.message);
-  const { data: claimed } = await admin.from("commissions").update({ status: "paid", payout_id: payout.id })
-    .in("id", lines.map((c) => c.id)).eq("status", "pending").select("id,amount_cents");
-  const total = (claimed ?? []).reduce((s, c) => s + c.amount_cents, 0);
+  let total = 0;
+  if (lines.length) {
+    const { data: claimed } = await admin.from("commissions").update({ status: "paid", payout_id: payout.id })
+      .in("id", lines.map((c) => c.id)).eq("status", "pending").select("id,amount_cents");
+    total = (claimed ?? []).reduce((s, c) => s + c.amount_cents, 0);
+  }
+  if (advance > 0) {
+    const { error: e2 } = await admin.from("commissions").insert([
+      { purchase_session: `advance:${payout.id}`, partner_id: id, role: "clawback", amount_cents: advance, status: "paid", payout_id: payout.id },
+      { purchase_session: `advance-due:${payout.id}`, partner_id: id, role: "clawback", amount_cents: -advance, status: "pending" },
+    ]);
+    if (!e2) total += advance;
+  }
   await admin.from("partner_payouts").update({ amount_cents: total }).eq("id", payout.id);
   return { name: p.name, paid_cents: total, method: "zelle" };
 }
@@ -566,6 +587,10 @@ Deno.serve(async (req) => {
       if (body.all) return json({ ok: true, results: await payEveryone() });
       try {
         const max = amountCap(body.amount_cents);
+        if (body.preview && body.method === "zelle" && max) {
+          const m = await manualPlan(String(body.id), max);
+          return json({ ok: true, sales: m.plan.length, total_cents: max, advance_cents: m.advance, owed_cents: m.owed });
+        }
         if (body.preview) {
           const plan = await readyPlan(String(body.id), max);
           return json({ ok: true, sales: plan.length, total_cents: plan.reduce((s, g) => s + g.amount, 0) });
