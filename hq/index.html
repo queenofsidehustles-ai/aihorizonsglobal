@@ -2311,7 +2311,7 @@ const finLoad=()=>finP||(finP=addJs("ready/finish.js").catch(()=>{ finP=null; th
 // Its box on Make pictures. If it can't load, the page works as before.
 function finBox(host,o){ finLoad().then(()=>{ if(host.isConnected) FIN.panel(host,o); },()=>{}); }
 const finSend=async(c,key)=>window.FIN?FIN.send(c,key,"photo"):{};
-const readyAdd=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.async=false; t.src=f+(["agent.js","ready/ready.js","ready/data.js","ready/lipcombo.js","ready/voiceover.js"].includes(f)||f.startsWith("world/")?"?v=20261229release2":"?v=20261224takes1"); t.onload=ok; t.onerror=no; document.head.append(t); });
+const readyAdd=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.async=false; t.src=f+(!IS_LIVE&&["world/influencer-ui.js","world/voice-ui.js","world/inline-voice.js"].includes(f)?"?v=20261229talk":["agent.js","ready/ready.js","ready/data.js","ready/lipcombo.js","ready/voiceover.js"].includes(f)||f.startsWith("world/")?"?v=20261229release2":"?v=20261224takes1"); t.onload=ok; t.onerror=no; document.head.append(t); });
 function readyLoad(){
   // Download together, execute in dependency order.
   if(!readyP) readyP=Promise.all([finLoad(),...["data","trailers","trailer","closet","looks","sketch","stylist","ready","lipcombo"].map(name=>readyAdd("ready/"+name+".js")),readyAdd("world/tapgo-catalog.js").catch(()=>{}),readyAdd("world/tapgo.js").catch(()=>{})]);
@@ -4009,11 +4009,12 @@ function inlineVoiceStar(x,opt){
 let inlineVoiceLoad=null;
 function inlineMoveBox(x,opt,star,legacy){
   const owner=me.id,d=el("details","mv"),h=el("div","inline-voice-host");
-  const simpleMotion=!IS_LIVE&&ccLeanOn()&&!opt?.words;
+  const simpleTalk=!IS_LIVE&&ccLeanOn(),simpleMotion=simpleTalk&&!opt?.words;
   d.style.marginTop="8px";d.append(el("summary","",x.video_path?"Make another video":"Make it move"),h);
   const more=el("details","mv-more");more.append(el("summary","tiny",simpleMotion?"More video options (sound and other tools)":"More video options (other voices and tools)"));more.style.marginTop="8px";d.append(more);
   more.addEventListener("toggle",()=>{h.hidden=more.open;if(more.open&&more.children.length===1)more.append(legacy());});
-  let mounted=false;
+  let mounted=false,talkRequested=false,controller=null;
+  if(simpleTalk)d.startTalking=()=>{if(me?.id!==owner||!d.isConnected)return;talkRequested=true;more.open=false;d.open=true;if(controller)controller.showTalking();else void mount();};
   async function mount(){
     if(mounted||!d.open||!d.isConnected||me?.id!==owner)return;
     mounted=true;h.textContent="Opening video tools…";
@@ -4021,10 +4022,10 @@ function inlineMoveBox(x,opt,star,legacy){
       await (inlineVoiceLoad||=(Promise.all([
         window.DCVoiceAudio?null:readyAdd("world/voice-audio.js"),
         window.DCVoiceUI?null:readyAdd("world/voice-ui.js"),
-        window.DCInlineVoice?null:(simpleMotion?new Promise((ok,no)=>{const t=document.createElement("script");t.src="world/inline-voice.js?v=20261229motion";t.onload=ok;t.onerror=no;document.head.append(t);}):readyAdd("world/inline-voice.js"))
+        window.DCInlineVoice?null:(simpleTalk?new Promise((ok,no)=>{const t=document.createElement("script");t.src="world/inline-voice.js?v=20261229talk";t.onload=ok;t.onerror=no;document.head.append(t);}):readyAdd("world/inline-voice.js"))
       ]).catch(e=>{inlineVoiceLoad=null;throw e;})));
       if(!d.isConnected||me?.id!==owner){mounted=false;return;}
-      window.DCInlineVoice.mount({host:h,owner,character:star,picture:x,motion:opt?.motion||"",words:opt?.words||"",simpleMotion,copyMotion:(motion,b)=>copyText("Vertical 9:16, 5-second video from this exact picture. "+motion+" Keep the same face, hair, outfit and setting. Do not add people or objects. No talking, no sound, no text.",b),client:sb,hearLabel:isMan(star.lock)?"Hear him":"Hear her",
+      controller=window.DCInlineVoice.mount({host:h,owner,character:star,picture:x,motion:opt?.motion||"",words:opt?.words||"",simpleMotion,simpleTalk,startTalk:talkRequested,onPause:()=>{d.open=false;d.firstElementChild.focus();},copyMotion:(motion,b)=>copyText("Vertical 9:16, 5-second video from this exact picture. "+motion+" Keep the same face, hair, outfit and setting. Do not add people or objects. No talking, no sound, no text.",b),client:sb,hearLabel:isMan(star.lock)?"Hear him":"Hear her",
         still:()=>me?.id===owner,getVoiceKey:v=>v.provider==="eleven"?elKeyGet():vcKeyGet(),setVoiceKey:(v,k)=>v.provider==="eleven"?elKeySet(k):vcKeySet(k),
         getPayment:()=>walPays()?{payment:"credits"}:{payment:"key",key:kieOwnKey()},needVideoKey:mkNoKey,chooseVoice:cb=>vcOpen(star,cb),
         openPicture:id=>goCreation(id,true),openPodcast:()=>podOpen(star.id),motionRisk:mkMotionRisk,onBusy:v=>{more.inert=v;if(v)more.open=false;opt?.onBusy?.(v);},openOther:()=>{more.inert=false;more.open=true;more.scrollIntoView({block:"nearest"});},
@@ -4041,6 +4042,13 @@ function inlineMoveBox(x,opt,star,legacy){
   }
   d.addEventListener("toggle",()=>{const f=d.closest("figure");if(f){f.style.gridColumn=d.open?"1 / -1":"";f.style.maxWidth=d.open?"420px":"";}if(d.open)void mount();});
   return d;
+}
+function talkEntry(mv){
+  if(!mv.startTalking)return null;
+  const b=el("button","btn ghost","Make them speak");b.type="button";b.style.cssText="margin-top:6px;min-height:44px";b.hidden=!!mv.open;
+  mv.addEventListener("toggle",()=>{b.hidden=!!mv.open;});
+  b.onclick=()=>{mv.startTalking();mv.scrollIntoView({block:"nearest"});};
+  return b;
 }
 function mkMoveBox(x,opt){
   const star=inlineVoiceStar(x,opt);
@@ -6741,7 +6749,7 @@ async function sbShowResult(out, L){ out.innerHTML="";
     if(guided)out.append(videoActions);
     if(guided&&L.pictureOnly&&!L.clipUrl&&!x.video_path){
       // Do not mount recording tools or show video prices until explicitly requested.
-      if(mv.tagName==="DETAILS"){mv.open=false;mv.firstElementChild.textContent="Make it move (optional)";out.append(mv);}
+      if(mv.tagName==="DETAILS"){mv.open=false;mv.firstElementChild.textContent="Make it move (optional)";if(mv.startTalking){const b=talkEntry(mv);if(b)out.append(b);}out.append(mv);}
       else{const opt=el("details","cc-lean-detail");opt.append(el("summary",null,"Make it move (optional)"),mv);out.append(opt);}
     }else{mv.open=true;out.append(mv);}
     if(L.clipUrl||(guided&&x.video_path))onclip({url:L.clipUrl}); }catch(e){}
@@ -8207,7 +8215,7 @@ function mcFig(x, o){ const { cost, who }=o, money=mcMoney, f = el("figure"); f.
     f.append(row); }
   const rdy=x.category==="Ready-made videos"; // already a finished video: nothing to move, redo or copy a face from
   if(rdy && x.video_path) a.style.display="none"; // the video already shows this picture
-  if(!rdy) f.append(mkMoveBox(x,{character:who})); // with or without an avatar: the studio films from the picture itself
+  if(!rdy){const mv=mkMoveBox(x,{character:who}),talk=talkEntry(mv);if(talk)f.append(talk);f.append(mv);} // with or without an avatar: the studio films from the picture itself
   if(canSample && rdy && x.video_path) f.append(showBtn(x));
   if(canSample && !rdy){ if(x.video_path) f.append(sampleBtn(x,"video")); f.append(sampleBtn(x,"image")); }
   if(x.character_id && !rdy && x.category!=="ASMR Videos"){ const fc = el("button","btn ghost","🙂 Use as face"); fc.type="button"; fc.title="Use this picture as "+(who?who.name:"this character")+"'s face in every new picture"; fc.style.cssText="padding:2px 8px;font-size:12px;margin:4px 4px 0 0"; fc.onclick=async()=>{ fc.disabled=true; const { data:ss } = await sb.auth.getSession(); const r = await fetch(MK_URL,{ method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer "+(ss&&ss.session?ss.session.access_token:""), apikey:SB_KEY }, body:JSON.stringify({ action:"set_face", shoot_id:x.id }) }).then(r=>r.json()).catch(()=>({})); fc.disabled=false; toast(r.ok ? "Face saved ✓ New pictures of "+(who?who.name:"this character")+" will match it" : (r.error||"Couldn't save. Tap again.")); }; f.append(fc); }
