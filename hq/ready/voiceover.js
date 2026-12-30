@@ -21,12 +21,17 @@ function mount(o){
   const box=n("textarea");box.rows=4;box.maxLength=600;box.value=o.getScript();box.disabled=busy;box.style.width="100%";box.setAttribute("aria-label","What "+o.star.name+" says over the video");box.placeholder="What should "+o.star.name+" say over this video?";
   const count=n("p","tiny"),tell=()=>{const c=words(box.value);count.textContent=c+" words. Aim for "+Math.round(MAX*.65)+" to "+MAX+" so it fits.";};tell();
   box.oninput=()=>{o.setScript(box.value);tell();if(wav){drop();const a=h.querySelector("[data-heard]");if(a)a.remove();}};h.append(box,count);
-  const r=n("div","rd-btns");h.append(r);r.append(btn("✍️ Write it for me",()=>act(async()=>{say("Writing…");const m=await o.writeScript(MAX);if(!live())return;drop();o.setScript(m);note="Read it and change anything you like.";})));
+  const r=n("div","rd-btns");h.append(r);r.append(btn("✍️ Write it for me",()=>act(async()=>{say("Writing…");const m=await o.writeScript(MAX);if(!live())return;const claim=o.validateWords?.(m);if(claim)throw Error(claim);drop();o.setScript(m);note="Read it and change anything you like.";})));
+  if(o.copyPrompt){
+   const copy=(label,make)=>{const b=btn(label,async()=>{if(!live())return;const value=make();if(!value){say("Write the words first.");return;}try{await root.navigator.clipboard.writeText(value);if(live())say("Copied ✓");}catch{if(live())say("Couldn't copy. Select and copy your script.");}});r.append(b);};
+   copy("Copy script",()=>o.getScript().trim());copy("Copy video prompt",()=>o.getScript().trim()?o.copyPrompt(o.getScript().trim()):"");
+  }
   const v=o.star.voice;
   if(!v){r.append(btn("Choose "+o.star.name+"’s voice",()=>o.chooseVoice(()=>{if(live())draw();}),true));h.append(st);return;}
   if(!o.getKey(v)){h.append(o.keySetup(v,()=>{if(live())draw();}),st);return;}
   r.append(btn(wav?"Record it again":"🎙️ Record "+o.star.name+"’s voice",()=>act(async()=>{
    const t=o.getScript().trim(),c=words(t);if(c<3)throw Error("Write what "+o.star.name+" says first.");if(c>MAX+6)throw Error("That's "+c+" words, too long for this video. Cut it to about "+MAX+".");
+   const claim=o.validateWords?.(t);if(claim)throw Error(claim);
    drop();say("Recording…");const b=await root.DCVoiceAudio.synthesize(v,t,o.getKey(v));if(!live())return;
    const raw=Uint8Array.from(atob(b),x=>x.charCodeAt(0));secs=(raw.length-44)/48000;wav=new Blob([raw],{type:"audio/wav"});audioUrl=URL.createObjectURL(wav);
    note=secs>(o.seconds||15)-.3?"The recording is "+Math.round(secs)+" seconds and the video is "+Math.round(o.seconds||15)+". Shorten the words and record it again.":"Listen to it first. If you like it, add it to the video.";
@@ -39,3 +44,4 @@ function mount(o){
 }
 root.DCVoiceover={mount,words};
 })(globalThis);
+

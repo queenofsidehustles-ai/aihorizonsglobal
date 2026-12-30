@@ -83,6 +83,13 @@ async function lipCombo(m,box){
   const head=el("div","rd-head"), s=sampleOf(m), ht=el("div"); if(s) head.append(playTile(s,"rd-tile",exList(m)));
   ht.append(el("h1",null,m.e+" "+m.t),el("p","muted","About 16 seconds · close-ups · you add the sound"),el("p",null,m.combo)); if(m.premiumLip)ht.append(el("p",null,"Higher-cost version: eight pictures and four short clips. See the exact maximum credits before you approve.")); head.append(ht); p.append(head);
   const cast=starring(()=>one(m)); cast.firstChild.textContent="2 · Who’s starring?"; p.append(cast);
+  if(easyTemplates()&&who){
+    const star=who,sayKey="dc_say_"+me.id+"_"+star.id+"_"+m.id,how=(ls.get(sayKey,{})||{}).how||"none",owner=me.id;
+    const still=()=>p.isConnected&&me?.id===owner&&who?.id===star.id;
+    speechChoices({host:p,m,star,sayKey,how,change:k=>{ls.set(sayKey,{...(ls.get(sayKey,{})||{}),how:k});one(m);},still});
+    if(how==="talk"){p.append(el("p","tiny","Signature Lip Combo is a close-up beauty reel. For direct speech choose a saved camera-facing picture of your character. This makes a separate talking video, not the eight-picture Signature reel."));await savedSpeechAsset(p,{m,star,sayKey,how,still});return;}
+    if(how==="voice"){p.append(el("p","tiny","Make the Signature reel below or use a finished one you already have. Add your voice without filming it again."));await savedSpeechAsset(p,{m,star,sayKey,how,still});}
+  }
   const at=seq; let mine=[]; try{ mine=await getProds(); }catch(e){} if(at!==seq||!p.isConnected) return;
   const want=wantProd||selectedProduct()?.id||""; wantProd=""; LIPCOMBO.draw({ panel:p, who, products:mine, want, templateTitle:m.premiumLip?m.t:"Lip Combo", isMan:!!who&&isMan(who.lock||"") });
 }
@@ -100,14 +107,78 @@ function templateCatalog(){
   ]:[m]);
 }
 
-const templateSpeech=m=>m?.worldActivity&&!m.product?(m.talking?"required":"optional"):"none";
-const templateBadge=m=>m.premiumLip?"Upgraded · higher cost · about 16 sec":easyTemplates()&&m.id==="lip-combo"?"Regular · lower cost · 15 sec":templateSpeech(m)==="required"?"Talking video · your script":templateSpeech(m)==="optional"?"Can speak · optional script":m.product?"Product required · no custom script":m.tr?"21 sec trailer · no custom script":"15 sec video · no custom script";
+const templateSpeech=m=>easyTemplates()&&m?"optional":m?.worldActivity&&!m.product?(m.talking?"required":"optional"):"none";
+const templateBadge=m=>m.premiumLip?"Upgraded · higher cost · about 16 sec · optional script":easyTemplates()&&m.id==="lip-combo"?"Regular · lower cost · 15 sec · optional script":templateSpeech(m)==="required"?"Talking video · your script":templateSpeech(m)==="optional"?(m.product?"Product required · optional script":"Can speak · optional script"):m.product?"Product required · no custom script":m.tr?"21 sec trailer · no custom script":"15 sec video · no custom script";
 const templateMatches=(m,query,mode="all")=>{
   if(mode==="speak"&&templateSpeech(m)==="none"||mode==="noscript"&&templateSpeech(m)==="required")return false;
   const words=String(query||"").toLowerCase().trim().split(/\s+/).filter(Boolean);
   const info=[m.t,R.cats.find(z=>z[0]===m.c)?.[1],m.best,m.d,...(m.shots||[]),...(m.settings||[]),m.tr?"movie trailer film":"",templateSpeech(m)!=="none"?"AI influencer talking video script saved voice teach education":""].join(" ").toLowerCase();
   return words.every(w=>info.includes(w));
 };
+// A common opt-in script/audio choice for every preview template. No provider
+// call is made by choosing a mode, typing, or copying. Native talking uses the
+// existing owned-picture, saved-voice and price-approval flow, never a new model.
+const speechModes=[["none","No talking"],["voice","Add a voiceover"],["talk","Talk to the camera"]];
+function templateScriptPrompt(m,star,how,max=40,product=null,facts=""){
+  const context=String(m.d||m.t||"").slice(0,300);
+  const item=product?.title? " Product name: "+String(product.title).slice(0,100)+".":"";
+  const verified=String(facts||product?.details||"").trim().slice(0,450);
+  return "Write only the spoken words for "+star.name+" in a vertical video called "+m.t+". Scene: "+context+". "+(how==="voice"?"Narrate the visuals without describing invented events.":"Speak directly to the audience in a steady shot.")+" Warm, natural, engaging, up to "+max+" words and 400 characters. Honor the character's saved personality and style. "+item+(verified?" Member-provided facts: "+verified+".":"")+" Do not invent product claims, benefits, ingredients, prices, results, personal use or customer testimonials. If facts are missing, use an honest introduction or ask the member to add facts. No stage directions.";
+}
+function speechChoices({host,m,star,sayKey,how,change,nativeWorld=false,still,product=()=>null}){
+  const owner=me.id,active=()=>me?.id===owner&&still(), K=()=>ls.get(sayKey,{})||{}, put=more=>ls.set(sayKey,{...K(),...more});
+  const S=el("div","rd-step rd-say"),row=el("div","rd-btns");S.append(el("h2",null,"Should "+star.name+" speak?"),row);host.append(S);
+  for(const [id,label] of speechModes){const b=el("button",id===how?"btn":"btn ghost",label);b.type="button";b.dataset.say=id;b.dataset.lock="1";b.style.minHeight="44px";b.setAttribute("aria-pressed",String(id===how));b.onclick=()=>{if(active()&&id!==how)change(id);};row.append(b);}
+  if(how==="none")return;
+  S.append(el("p","tiny",how==="voice"?"Keep every shot. Add your character’s voice after the video is ready.":"Make one camera-facing talking shot using your character’s voice."));
+  if(nativeWorld)return; // existing My World talking editor already has a script field
+  const box=el("textarea");box.rows=3;box.maxLength=400;box.value=K().script||"";box.placeholder="Write or paste the words here";box.setAttribute("aria-label","Your script");box.style.width="100%";box.oninput=()=>put({script:box.value});S.append(el("p",null,"Your script"),box);
+  let factBox=null;if(m.product||m.opt||m.premiumLip||m.tr){factBox=el("textarea");factBox.rows=2;factBox.maxLength=450;factBox.value=K().facts||"";factBox.placeholder="Product name and facts you want to mention (optional)";factBox.setAttribute("aria-label","Confirmed product facts");factBox.style.width="100%";factBox.oninput=()=>put({facts:factBox.value});S.append(factBox,el("p","tiny","Only include facts you know are true. Do not present an AI character as a real customer."));}
+  const prompt=()=>templateScriptPrompt(m,star,how,how==="voice"?35:40,product(),factBox?.value);
+  const controls=el("div","rd-btns"),note=el("p","tiny");note.setAttribute("role","status");S.append(controls,note);
+  const make=(t,fn)=>{const b=el("button","btn ghost",t);b.type="button";b.dataset.label=t;b.onclick=()=>{if(active())fn(b);};controls.append(b);return b;};
+  make("Help me write",async b=>{const old=box.value,request=prompt();b.disabled=true;note.textContent="Writing your script…";try{const q=await scriptFor(star)(request);if(!active()||!S.isConnected)return;if(box.value!==old||prompt()!==request){note.textContent="Your words changed. Ask again if you want a new suggestion.";return;}if(!q.text)throw Error("No words returned.");if((m.product||m.opt||m.premiumLip)&&productClaimProblem(q.text)){note.textContent="The suggestion included an unsupported testimonial or claim. Write neutral product facts or try again.";return;}box.value=q.text;put({script:box.value});note.textContent="Read and edit the words before recording.";}catch(e){if(active())note.textContent="Couldn't write it just now. Type your own words or copy the ChatGPT prompt.";}finally{b.disabled=false;}});
+  make("Copy script",b=>{if(box.value.trim())copyText(box.value.trim(),b);else note.textContent="Write or paste your script first.";});
+  make("Copy ChatGPT script prompt",b=>copyText(prompt(),b));
+  make("Copy talking/voiceover prompt",b=>{if(!box.value.trim()){note.textContent="Write your script first.";return;}copyText(DC_CREATIVE.realismPrompt("Vertical 9:16 "+m.t+". Use the attached character picture or finished video as the exact visual reference. Preserve identity, clothing, location and product. "+(how==="voice"?"Retain the original shots. Narrate over them without lip sync.":"One steady camera-facing shot, subtle natural movement and accurate lip sync.")+" Speak these exact words: "+box.value.trim()+". No added text or watermarks.",true),b);});
+  S.append(el("p","tiny","Copying and editing do not use credits. Recording and filming have their own cost."));
+}
+function mountTemplateTalking(host,{m,star,row,sayKey,still}){
+  if(!still()||!host.isConnected)return;
+  if(isToon(star.lock||"")||isKidToon(star.lock||"")){host.append(el("p","tiny","The saved-voice talking tool currently supports realistic adult characters. You can still copy your script and talking prompt."));return;}
+  const script=String((ls.get(sayKey,{})||{}).script||"").trim(),isAd=!!(m.product||m.opt||m.premiumLip),validateWords=isAd?productClaimProblem:null;
+  if(!script){host.append(el("p","tiny","Write or paste the script above first, then choose your picture again."));return;}
+  if(validateWords?.(script)){host.append(el("p","tiny",validateWords(script)));return;}
+  host.replaceChildren(el("h2",null,"Make a talking video"),el("p","tiny","Listen to your character’s voice, then approve the video price. Your original picture stays saved."));
+  const d=inlineMoveBox(row,{character:star,words:script,still,validateWords,motion:"Face the camera, natural expression, gentle head movement, keep the same outfit, location and product."},star,()=>el("p","tiny","Use the saved-voice talking tool above or copy the prompt for another tool."));
+  host.append(d);d.startTalking?.();d.open=true;
+}
+// Specialized recipes can use an explicitly selected, owned finished reel or
+// portrait. Never treat a public sample or a different character as the source.
+async function savedSpeechAsset(host,{m,star,sayKey,how,still}){
+  const owner=me.id,panel=el("div","rd-step"),select=el("select"),status=el("p","tiny"),action=el("button","btn ghost",how==="voice"?"Use this saved video":"Use this saved picture");
+  select.setAttribute("aria-label",how==="voice"?"Choose your finished video":"Choose your saved picture");action.type="button";action.disabled=true;panel.append(status,select,action);host.append(panel);
+  const blank=el("option",null,how==="voice"?"Choose a finished Signature reel":"Choose a camera-facing picture");blank.value="";select.append(blank);
+  try{
+    let q=sb.from("shoot_list").select("id,title,character_id,category,picture_path,video_path").eq("user_id",owner).eq("character_id",star.id).not(how==="voice"?"video_path":"picture_path","is",null);
+    if(how==="voice")q=q.ilike("title","Signature Lip Combo%");
+    const {data,error}=await q.order("created_at",{ascending:false}).limit(30);
+    if(!still()||!panel.isConnected)return;if(error)throw Error("Couldn't load your saved creations.");
+    for(const r of data||[]){const opt=el("option",null,r.title||"Saved creation");opt.value=r.id;select.append(opt);}
+    status.textContent=data?.length?"Choose the creation you want to use. Nothing is created yet.":how==="voice"?"No saved Signature reel yet. Make one below, then return here.":"Make a camera-facing picture in Create Content, then return here.";
+    select.onchange=()=>action.disabled=!select.value;
+    action.onclick=async()=>{const r=(data||[]).find(r=>r.id===select.value);if(!r||!still())return;action.disabled=true;
+      try{
+        if(how==="voice"){const {data:link,error}=await sb.storage.from("my-videos").createSignedUrl(r.video_path,3600);if(error||!link?.signedUrl)throw Error("Couldn't open this video.");
+          if(!still()||!panel.isConnected)return;const v=el("video");v.controls=true;v.playsInline=true;v.src=link.signedUrl;v.preload="metadata";panel.replaceChildren(v);const V=el("div");panel.append(V);
+          await voiceover(V,{m,star,r:{url:link.signedUrl,shoot_id:r.id},sayKey,seconds:16,still:()=>still()&&V.isConnected});
+        }else{const url=await shootUrl(r.picture_path);if(!url)throw Error("Couldn't open this picture.");if(!still()||!panel.isConnected)return;
+          const im=el("img");im.src=url;im.alt="Your selected picture";im.width=130;const accept=el("button","btn","Use this picture to speak");accept.type="button";const preview=el("div");preview.append(im,accept);panel.append(preview);accept.onclick=()=>{if(still())mountTemplateTalking(panel,{m,star,row:r,sayKey,still});};
+        }
+      }catch(e){if(still())status.textContent=e.message||"Couldn't open your creation.";}finally{if(still())action.disabled=!select.value;}
+    };
+  }catch(e){if(still())status.textContent=e.message||"Couldn't load your saved creations.";}
+}
 const productPictureKey=p=>p&&p.id&&p.image_path?JSON.stringify([p.id,p.image_path]):"";
 const productPictureDirection=p=>"Show the exact product in the supplied product reference: "+String(p?.title||"selected product").slice(0,200)+". Match the original color, shape, size, material, logo, hardware and design. Replace any competing item of the same kind in the outfit or scene with this product. Never keep a second conflicting item. Keep the selected clothes and character identity unchanged. Make the product easy to see and recognize in the finished picture.";
 
@@ -355,12 +426,16 @@ async function one(m){
   if(!who) { p.append(el("p","tiny","Make a character and a sheet first, then come back here.")); return; }
   if(!fits(m)){ p.append(el("p",null,"This one is made for women. Pick another character, or another video.")); return; }
   // 🗣️ Three ways to share a My World video (Dec 28 2026): no talking, her voice over the video, or talking to the camera.
-  const canSay=!!m.worldActivity&&!m.talking&&!isToon(who.lock||""), sayKey="dc_say_"+me.id+"_"+who.id+"_"+m.id;
-  let sayHow=canSay?(ls.get(sayKey,{})||{}).how||"none":"none";
+  const canSay=simple||!!m.worldActivity&&!m.talking&&!isToon(who.lock||""), sayKey="dc_say_"+me.id+"_"+who.id+"_"+m.id;
+  let sayHow=canSay?(ls.get(sayKey,{})||{}).how||(simple&&m.talking?"talk":"none"):"none";
+
+  if(simple&&!speechModes.some(([id])=>id===sayHow))sayHow="none";
   // Dramatina sent her here to make this one talk: the same character and video, within the last 15 minutes.
   const sent=window.DCTalk&&window.DCTalk.id===m.id&&window.DCTalk.star===who.id&&window.DCTalk.owner===me?.id&&Date.now()-window.DCTalk.at<9e5?window.DCTalk:null;
   if(sent&&canSay&&!sent.used&&!m.product){ sent.used=true; ls.set(sayKey,{...(ls.get(sayKey,{})||{}),how:"talk"}); sayHow="talk"; }
-  if(canSay){
+  const usesWorldTalking=!!m.worldActivity&&!m.product&&!isToon(who.lock||"")&&(!simple?m.talking||sayHow==="talk":sayHow==="talk");
+  if(simple) speechChoices({host:p,m,star:who,sayKey,how:sayHow,change:k=>{ls.set(sayKey,{...(ls.get(sayKey,{})||{}),how:k});one(m);},nativeWorld:usesWorldTalking,still:()=>p.isConnected,product:()=>m.product?selectedProduct()||prod:null});
+  if(canSay&&!simple){
     const S=el("div","rd-step rd-say"), row=el("div","rd-btns"), hint=el("p","tiny"); S.append(el("h2",null,simple?"Should "+who.name+" speak?":"How should "+who.name+" share this?"),row,hint);
     const ways=[["none","🎵 No talking","Just the moment. Add your own music and words in the app."],["voice","🎙️ Voiceover","You hear "+who.name+"’s voice while the video plays. Film it first, then add the words."],...(m.product?[]:[["talk","🗣️ Talks to the camera",who.name+" says your words to the camera in one steady shot, up to 30 seconds."]])];
     if(!ways.some(w=>w[0]===sayHow)) sayHow="none";
@@ -370,7 +445,7 @@ async function one(m){
   }
   // Speaking activities use the existing My Voice state machine and an approved room.
   // All 50 native activities and the legacy catalog remain unchanged outside the enabled pilot.
-  if(m.worldActivity&&!m.product&&who.sheet_path&&!isToon(who.lock||"")){
+  if(m.worldActivity&&!m.product&&who.sheet_path&&!isToon(who.lock||"")&&(!simple||usesWorldTalking)){
     const star=who,owner=me?.id;
     try{
       if(!window.DCInfluencer)await (window.DCInfluencerLoad||=(readyAdd("world/influencer-ui.js").catch(e=>{window.DCInfluencerLoad=null;throw e;})));
@@ -466,7 +541,7 @@ async function one(m){
   const review=el("div","rd-step tg-check"); p.append(review);
   if(simple){const ext=el("details","rd-step"),cp=el("button","btn ghost","Copy video prompt");ext.append(el("summary",null,"Copy prompts for another AI tool"),el("p","tiny","Use the picture prompt above, or copy the video prompt. No Dream Cast credits for copying."),cp);cp.type="button";cp.onclick=()=>{if(!here()||busy[key])return;if(world&&!world.ready()||roomWanted()&&!selectedRoom()){toast("Choose a location first.");return;}if(m.product&&!featuredProduct()){toast("Choose your product first.");return;}
     const seq=shots(m,x).map((t,i)=>(i+1)+". "+plain(t)).join("\n"),scope=JSON.stringify([worldWhere(),x.looks.map(l=>l.url),seq]);
-    void externalPromptDialog({title:"Copy video prompt",prompt:DC_CREATIVE.realismPrompt("Create a vertical 9:16 video for "+m.t+". Use the attached finished "+(x.looks.length>1?"pictures in order":"picture")+" as exact visual reference. Preserve the character, outfit, setting, and any product. Location and styling: "+worldWhere()+". "+["time","light","cam","mood"].map(k=>opts(m,k)[x[k]]).join(", ")+".\nActions in order:\n"+seq+"\n"+(m.tr?"Use these as separate shots if your tool requires it.":"Keep movement natural and believable.")+" No added people, logos or watermarks. "+(m.s?"Sound direction: "+m.s:"Add no unrequested speech."),true),refs:x.looks.flatMap((l,i)=>l.url?[{url:l.url,label:"finished picture "+(i+1)}]:[]),still:()=>here()&&JSON.stringify([worldWhere(),x.looks.map(l=>l.url),shots(m,x).map((t,i)=>(i+1)+". "+plain(t)).join("\n")])===scope});};p.append(ext);}
+    void externalPromptDialog({title:"Copy video prompt",prompt:DC_CREATIVE.realismPrompt("Create a vertical 9:16 video for "+m.t+". Use the attached finished "+(x.looks.length>1?"pictures in order":"picture")+" as exact visual reference. Preserve the character, outfit, setting, and any product. Location and styling: "+worldWhere()+". "+["time","light","cam","mood"].map(k=>opts(m,k)[x[k]]).join(", ")+".\nActions in order:\n"+seq+"\n"+(m.tr?"Use these as separate shots if your tool requires it.":"Keep movement natural and believable.")+" No added people, logos or watermarks. "+(simple&&sayHow!=="none"?" Voice direction: "+(sayHow==="voice"?"Narration over the visuals, no lip sync.":"One camera-facing shot, accurate lip sync.")+" Spoken words: "+String((ls.get(sayKey,{})||{}).script||"Add the member-approved script."):(m.s?"Sound direction: "+m.s:"Add no unrequested speech.")),true),refs:x.looks.flatMap((l,i)=>l.url?[{url:l.url,label:"finished picture "+(i+1)}]:[]),still:()=>here()&&JSON.stringify([worldWhere(),x.looks.map(l=>l.url),shots(m,x).map((t,i)=>(i+1)+". "+plain(t)).join("\n")])===scope});};p.append(ext);}
  const doneBox=el("div"); p.append(doneBox); const F=el("div","rd-foot"); p.append(F); let made=null; const more=new Set(); // made: the finished video; more: which outfits have their extra choices open
   cur=key; const kept="dc_trailer_"+me.id+"_"+key;
   const here=()=>p.isConnected;
@@ -584,7 +659,7 @@ async function one(m){
         
         const packet={startSaved,title:featured?"Make "+star.name+"’s picture with "+featured.title:"Create "+star.name+"’s look in ChatGPT",who:star.name,after,download:featured||room?null:oimg,extraRefs:refs,sheet:star.sheet_path,
           send:{character_id:star.id,words,place,outfitImage:oimg},
-          prompt:"Make one realistic vertical 9:16 full-body photo, head to shoes. Use image 1 as "+star.name+"’s identity reference only. Preserve face, hair, body proportions and skin tone. "+(oimg?"Image 2 is the outfit reference only. If either reference is missing, ask me to attach it before generating. Do not use the clothes from image 1. ":"If image 1 is missing, ask me to attach it before generating. ")+"Dress "+star.name+" in "+words+" Scene: "+place+". "+(featured?((oimg?"Image 3":"Image 2")+" is the exact product reference only. Require this image before generating. "+productWords+" This product instruction overrides any conflicting accessories or styling choices. "):"")+roomWords+" Begin the scene with "+(shots(m,x)[0]||m.t)+". No added text or watermarks." };
+          prompt:(simple&&sayHow==="talk"?"Make one realistic vertical 9:16 camera-facing medium portrait with the face clearly visible, including the selected product if present. ":"Make one realistic vertical 9:16 full-body photo, head to shoes. ")+"Use image 1 as "+star.name+"’s identity reference only. Preserve face, hair, body proportions and skin tone. "+(oimg?"Image 2 is the outfit reference only. If either reference is missing, ask me to attach it before generating. Do not use the clothes from image 1. ":"If image 1 is missing, ask me to attach it before generating. ")+"Dress "+star.name+" in "+words+" Scene: "+place+". "+(featured?((oimg?"Image 3":"Image 2")+" is the exact product reference only. Require this image before generating. "+productWords+" This product instruction overrides any conflicting accessories or styling choices. "):"")+roomWords+" Begin the scene with "+(shots(m,x)[0]||m.t)+". No added text or watermarks." };
         if(typeof DC_CREATIVE!=="undefined")packet.prompt=DC_CREATIVE.realismPrompt(packet.prompt);
         if(exportOnly){await externalPromptDialog({prompt:packet.prompt,sheet:star.sheet_path,who:star.name,refs:[...(oimg?[{url:oimg,label:"outfit reference"}]:[]),...(productUrl?[{url:productUrl,label:"exact product photo"}]:[]),...(roomUrl?[{url:roomUrl,label:"saved location reference"}]:[])],still:()=>here()&&sameProduct()});return;}
         const got=await gptPic(packet);
@@ -698,12 +773,15 @@ async function one(m){
         const pics=el("div","rd-row");
         x.looks.forEach((l,i)=>{const im=el("img"); im.src=l.url; im.alt="Look "+(i+1); im.width=110; im.onclick=()=>zoomOpen(l.url,{alt:im.alt}); pics.append(im);});
         const reset=el("button","btn ghost","Change my look"); reset.type="button"; reset.onclick=()=>L.scrollIntoView({block:"start"});
-        review.append(pics,reset,el("p","tiny",checkingPay?"Your finished picture is saved. Checking your video payment options…":kieKeyGet()?"If you approve, choose Film it below. You’ll confirm the cost first.":"Your finished picture is saved. Connect your video key below when you’re ready to film. You won’t need to make the picture again."));
+        review.append(pics,reset,el("p","tiny",simple&&sayHow==="talk"?"Choose a picture below to make it speak. Your video cost is separate.":checkingPay?"Your finished picture is saved. Checking your video payment options…":kieKeyGet()?"If you approve, choose Film it below. You’ll confirm the cost first.":"Your finished picture is saved. Connect your video key below when you’re ready to film. You won’t need to make the picture again."));
       }
     }
     if(!st && m.product && !prod){ b.textContent=simple?"Choose your product above":"📦 Add my product"; b.onclick=()=>{ backTo.set(location.hash,m.t); location.hash="#myproducts"; }; if(prods&&prods.length){ b.textContent="Pick your product above"; b.disabled=true; } F.append(b); return; }
     if(st){ b.disabled=true; b.textContent=st; F.append(b, el("p","tiny",/film/i.test(st)?"This takes about 3 to 6 minutes. You can leave this page. It will be waiting in Recently created and My creations.":/Bringing in/.test(st)?"Saving your finished picture for review. Nothing is being filmed.":"About a minute.")); return; }
     if(x.looks.some(l=>l.hold)){ b.textContent="↻ Get my look back"; b.onclick=regain; F.append(b, el("p","tiny","We couldn't load your look just now. It's kept, and getting it back doesn't cost anything.")); return; }
+    if(simple&&sayHow==="talk"&&!usesWorldTalking&&!n){
+      b.textContent="Make a talking video from my picture";b.onclick=()=>void openTemplateTalking();F.append(b,el("p","tiny","Choose a picture with your character facing the camera. You will listen to the saved voice and approve the separate video cost."));return;
+    }
     if(made && m.tr && !n){ const v=made.tr, q=el("div","rd-row2"), g=el("button","btn ghost","🎬 Film another trailer · about "+filmCost()); g.type="button"; g.onclick=()=>film(); b.dataset.save="1"; if(v){ b.textContent="⬇ Save my trailer"; b.onclick=()=>saveFile(v.key, async()=>v.url, v.title, true, b); q.append(g); } else { b.disabled=!made.stopped; b.textContent=made.stopped?"⬇ Save it without the words":"🎬 Adding the words and sound…"; const rw=made; b.onclick=()=>saveFile("ready:"+rw.shoot_id, async()=>rw.url, m.t, true, b); } F.append(b); if(v) F.append(q); return; }
     if(made && !n){ const q=el("div","rd-row2"), g=el("button","btn ghost","🎬 Film a new version · about "+filmCost()), r=made; g.type="button"; g.onclick=()=>{ roll(m,x); save(); drawStory(); film(); }; b.textContent="⬇ Save my video"; b.dataset.save="1"; b.onclick=()=>saveFile("ready:"+r.shoot_id, async()=>r.url, m.t, true, b); q.append(g); F.append(b,q); return; }
     if(n&&nativeNeeded()){
@@ -740,6 +818,62 @@ async function one(m){
   const lock=()=>p.querySelectorAll("button[data-lock],.cp-btn").forEach(b=>b.disabled=!!busy[key]);
   // She may leave and come back while it works. Then this page was drawn again, so the new one is told.
   const work=t=>{ if(t) busy[key]=t; else delete busy[key]; if(here()){ lock(); foot(); } else if(cur===key && curPane==="ready" && openId===m.id){ const g=$r().querySelector(".rd-go"); if(t){ if(g) g.textContent=t; } else one(m); } };
+  async function openTemplateTalking(){
+    if(!here()||busy[key]||todo().length||!roomReady()||!me?.id)return;
+    const owner=me.id, chosen=x.looks.filter(l=>l.url&&l.job&&!l.hold&&!l.importPending);
+    if(!chosen.length)return toast("Make or choose your saved picture first.");
+    const snapshot=JSON.stringify(chosen.map(l=>l.job)), scope=productScope(), loc=roomScope();
+    const valid=()=>here()&&me?.id===owner&&who?.id===star.id&&!busy[key]&&scope===productScope()&&loc===roomScope()&&snapshot===JSON.stringify(x.looks.filter(l=>l.url&&l.job&&!l.hold&&!l.importPending).map(l=>l.job));
+    if(!valid())return;
+    const speech=el("div","rd-step");doneBox.replaceChildren(speech);
+    speech.append(el("h2",null,"Choose a picture to speak"),el("p","tiny","A talking video is one steady, camera-facing shot, not the original five-shot reel. If needed, a free copy of the picture is saved for speaking. Your original stays saved."));
+    try{
+      const jobs=await recs(chosen.map(l=>l.job));if(!valid()||!speech.isConnected)return;
+      if(!jobs)throw Error("Your pictures could not be checked. Try again.");
+      for(const l of chosen){
+        const j=jobs.find(q=>q.id===l.job&&q.status==="done"&&q.character_id===star.id&&q.result_path);
+        if(!j)continue;
+        if(!j.result_path.startsWith(owner+"/"))continue;
+        const {data:rows,error}=await sb.from("shoot_list").select("id,title,category,character_id,picture_path,video_path").eq("user_id",owner).eq("character_id",star.id).eq("picture_path",j.result_path).limit(1);
+        if(!valid()||!speech.isConnected)return;if(error)continue;
+        const b=el("button","btn ghost","Use this picture"),im=el("img");im.src=l.url;im.alt="Your saved picture";im.width=110;b.type="button";
+        const tile=el("div","rd-row");tile.append(im,b);speech.append(tile);
+        b.onclick=async()=>{
+          if(!valid()||!speech.isConnected||b.disabled)return;
+          if(!String((ls.get(sayKey,{})||{}).script||"").trim())return toast("Write or paste your script above first.");
+          // Native outfits often live only in My Looks. Save a verified duplicate
+          // for the voice tool; never spend credits or share the original storage
+          // path with a new album record. Persist the retry ID before uploading.
+          const buttons=[...speech.querySelectorAll("button")];buttons.forEach(q=>q.disabled=true);
+          try{
+            let row=rows?.[0];
+            if(!row){
+              b.textContent="Saving a copy · free…";
+              const memo="dc_ready_voice_source_"+owner+"_"+star.id+"_"+j.id;
+              const id=ls.get(memo,null)||crypto.randomUUID();if(!ls.set(memo,id))throw Error("Couldn't save the retry ID on this device.");
+              const url=await shootUrl(j.result_path);if(!url||!valid())throw Error("Couldn't open the saved picture.");
+              const response=await fetch(url);if(!response.ok)throw Error("Couldn't open the saved picture.");
+              const image=await gptShrink(await response.blob());if(!valid()||!speech.isConnected)return;
+              const got=await gptImport({target:"look",character_id:star.id,import_id:id,image,outfit:m.t+" · approved picture for talking video"});
+              if(!got?.ok||!got.storage_verified||!got.creation_id)throw Error(got?.error||"Couldn't save the picture copy. Retry this same picture.");
+              if(!valid()||!speech.isConnected)return;
+              const checked=await sb.from("shoot_list").select("id,title,category,character_id,picture_path,video_path").eq("id",got.creation_id).eq("user_id",owner).eq("character_id",star.id).maybeSingle();
+              if(checked.error||!checked.data?.picture_path?.startsWith(owner+"/"))throw Error("Couldn't verify the saved picture copy.");
+              row=checked.data;
+              if(!valid()||!speech.isConnected)return;
+              // The existing verified import labels it as a ChatGPT picture by
+              // default. Correct that label for this saved native Studio picture.
+              await sb.from("shoot_list").update({title:(m.t+" · talking picture").slice(0,80),category:"Template pictures",scene:m.t+" · saved picture for talking video"}).eq("id",row.id).eq("user_id",owner).eq("character_id",star.id);
+            }
+            if(valid()&&speech.isConnected)mountTemplateTalking(speech,{m,star,row,sayKey,still:valid});
+          }catch(e){if(valid()&&speech.isConnected)toast(e.message||"Couldn't save your picture. Try again.");}
+          finally{buttons.forEach(q=>q.disabled=false);b.textContent="Use this picture";}
+        };
+      }
+      if(speech.children.length===2)speech.append(el("p","tiny","A saved picture was not found. Check My Creations before creating anything again."));
+    }catch(e){if(valid()&&speech.isConnected)speech.append(el("p","tiny",String(e.message||"Couldn't open your picture.")));}
+    speech.scrollIntoView({block:"nearest"});
+  }
   async function nativeProductLooks(replaceIndex=null){
     const product=featuredProduct(), room=selectedRoom(), locationScope=roomScope(), q=productQuote, owner=me.id;
     if(!nativeProduct()||!productPriceReady()||product&&!productPictureKey(product)||busy[key]||!here())return;
@@ -884,7 +1018,7 @@ async function one(m){
       try{ const k=K(), path=me.id+"/trailers/"+r.shoot_id+"-"+Date.now()+"."+out.ext, up=await sb.storage.from("my-videos").upload(path,out.blob,{ contentType:out.blob.type }); if(up.error) throw up.error; let id=k.shoot===r.shoot_id&&k.row||"";
         if(id){ const q=await sb.from("shoot_list").update({ video_path:path, title }).eq("id",id).eq("user_id",me.id).select("id"); if(q.error) throw q.error; if(!q.data||!q.data.length) id=""; else if(k.path) sb.storage.from("my-videos").remove([k.path]).then(()=>{},()=>{}); }
         if(!id){ const q=await sb.from("shoot_list").insert({ title, scene:"Movie trailer: "+m.t+". "+(k.st||[]).join(" ").slice(0,3500), category:CAT, character_id:star.id, video_path:path, done:true }).select("id").single(); if(q.error) throw q.error; id=q.data.id; await sb.from("shoot_list").update({ title:m.t+" · without words" }).eq("id",r.shoot_id).eq("user_id",me.id); }
-        ls.set(kept,{ ...K(), row:id, path }); if(out.still) await mkCall({ action:"ready_cover", shoot_id:id, image:out.still }).catch(()=>{}); say("Watch it with the sound on. It's in My creations too ✓"); if(live()&&!going&&!acts.childNodes.length){ const go2=el("button","btn ghost","See it in My creations →"); go2.type="button"; go2.onclick=()=>goCreation(id); acts.append(go2); }
+        ls.set(kept,{ ...K(), row:id, path }); if(simple&&sayHow==="voice"&&live()){const target=el("div","rd-step"),joined=r.tr.url;d.append(target);void voiceover(target,{m,star,r:{url:joined,shoot_id:id},sayKey,seconds:21,still:()=>live()&&r.tr?.url===joined&&target.isConnected});} if(out.still) await mkCall({ action:"ready_cover", shoot_id:id, image:out.still }).catch(()=>{}); say("Watch it with the sound on. It's in My creations too ✓"); if(live()&&!going&&!acts.childNodes.length){ const go2=el("button","btn ghost","See it in My creations →"); go2.type="button"; go2.onclick=()=>goCreation(id); acts.append(go2); }
       }catch(e){ console.log("keep trailer",e); say("Watch it with the sound on. We couldn't keep a copy, so save it now with the button below."); } }
     drawEdit(); go(); }
   function show(r){ if(m.tr){ try{ const g=ls.get(mine,null); if(g&&g.m===m.id&&g.c===star.id) localStorage.removeItem(mine); }catch(e){} trailerShow(r); return; } made=r; try{ const g=ls.get(mine,null); if(g&&g.m===m.id&&g.c===star.id) localStorage.removeItem(mine); }catch(e){} doneBox.innerHTML=""; const d=el("div","rd-done"); d.append(el("h2",null,"Your video is ready ✓")); const v=el("video"); v.controls=true; v.playsInline=true; v.src=r.url; v.preload="metadata"; d.append(v);
@@ -914,16 +1048,17 @@ async function one(m){
 }
 const scriptFor=star=>async topic=>{let r;try{r=await ugcCall({podcast:true,character_id:star.id,topic,style:"tip",takes:1,star:star.name,man:!!isMan(star.lock||""),accent:star.voice?.accent||"",words:true});}catch(e){throw Error(e?.name==="TimeoutError"?"The script writer took too long.":"Couldn't reach the script writer.");}if(!r?.ok||!r.plan?.takes?.length)throw Error(r?.error||"The script writer couldn't finish.");const hook=r.plan.hooks?.[0]||"";return {bio:r.bio,text:[hook,...r.plan.takes.map(t=>String(t.line||"").trim())].filter(Boolean).join(" ")};};
 // Her voice over a finished My World video. The words are kept on this device; the new video is a second one, so the first stays as it was.
-async function voiceover(host,{m,star,r,sayKey,still}){
+async function voiceover(host,{m,star,r,sayKey,still,seconds=15}){
+  const owner=me?.id, active=still;still=()=>me?.id===owner&&active();
   try{ await Promise.all([window.DCVoiceover?0:readyAdd("ready/voiceover.js"),window.DCVoiceAudio?.supportsGoogle38?0:readyAdd("world/voice-audio.js"),window.DCVoiceUI?.supportsRetry?0:readyAdd("world/voice-ui.js")]); }catch(e){ if(still()) host.append(el("p","tiny","The voice tools didn't load. Refresh to try again. Your video is safe.")); return; }
   if(!("voice" in star)){ const { data }=await sb.from("characters").select("voice").eq("id",star.id).maybeSingle(); star.voice=data?.voice||null; }
   if(!still()) return; const K=()=>ls.get(sayKey,{})||{};
-  window.DCVoiceover.mount({ host, star, seconds:15, still, getScript:()=>K().script||"", setScript:t=>ls.set(sayKey,{...K(),script:t}),
-    writeScript:async max=>{ const q=await scriptFor(star)((m.d||m.t)+" A voiceover for a 15-second video called "+m.t+". Personal and warm, "+Math.round(max*.7)+" to "+max+" words in total."); return String(q.text||"").trim(); },
+  window.DCVoiceover.mount({ host, star, seconds, still, ...(easyTemplates()?{validateWords:m.product||m.opt||m.premiumLip?productClaimProblem:null,copyPrompt:script=>DC_CREATIVE.realismPrompt("Use the attached finished "+m.t+" video. Preserve all shots and identity. Add a natural voiceover using these exact words: "+script+". No lip sync or extra speech.",true)}:{}), getScript:()=>K().script||"", setScript:t=>ls.set(sayKey,{...K(),script:t}),
+    writeScript:async max=>{ const q=await scriptFor(star)(easyTemplates()?templateScriptPrompt(m,star,"voice",max,null,(K().facts||"")):(m.d||m.t)+" A voiceover for a 15-second video called "+m.t+". Personal and warm, "+Math.round(max*.7)+" to "+max+" words in total."); return String(q.text||"").trim(); },
     chooseVoice:cb=>vcOpen(star,cb), getKey:v=>v.provider==="eleven"?elKeyGet():vcKeyGet(), keySetup:(v,cb)=>window.DCVoiceUI.keySetup(v,(x,k)=>x.provider==="eleven"?elKeySet(k):vcKeySet(k),cb),
     join:async(wav,say)=>{ const o=await vdJoin([r.url],say,{ voice:wav, videos:vdTapPlayers(1) }), blob=await (await fetch(o.url)).blob(), sk="voiceover:"+r.shoot_id+":"+Date.now(), title=m.t+" with voiceover"; saveGot[sk]=new File([blob],title.replace(/[^\w -]+/g,"").trim()+"."+o.ext,{ type:blob.type }); return { ...o, blob, save:b=>saveFile(sk,async()=>o.url,title,true,b) }; },
-    keep:async(o,script)=>{ const path=me.id+"/voiceover/"+r.shoot_id+"-"+Date.now()+"."+o.ext, up=await sb.storage.from("my-videos").upload(path,o.blob,{ contentType:o.blob.type }); if(up.error) throw up.error;
-      const q=await sb.from("shoot_list").insert({ title:(m.t+" · with voiceover").slice(0,80), scene:("Voiceover: "+script).slice(0,3500), category:CAT, character_id:star.id, video_path:path, done:true }).select("id").single(); if(q.error) throw q.error; return { id:q.data.id, save:o.save }; } });
+    keep:async(o,script)=>{ if(!still())throw Error("Account or video changed.");const path=owner+"/voiceover/"+r.shoot_id+"-"+Date.now()+"."+o.ext, up=await sb.storage.from("my-videos").upload(path,o.blob,{ contentType:o.blob.type }); if(up.error) throw up.error;
+      if(!still())throw Error("Account or video changed.");const q=await sb.from("shoot_list").insert({ title:(m.t+" · with voiceover").slice(0,80), scene:("Voiceover: "+script).slice(0,3500), category:CAT, character_id:star.id, video_path:path, done:true }).select("id").single(); if(q.error) throw q.error; return { id:q.data.id, save:o.save }; } });
 }
 // ---- Ask the Stylist: say it, see six looks, pick one, see it on her, put it in a video. Only "See it on her" uses credits, and the price is on the button.
 let stageAgain=null;

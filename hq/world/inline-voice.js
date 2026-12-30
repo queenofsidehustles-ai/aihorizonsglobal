@@ -58,6 +58,7 @@ function mount(o){
  async function heard(){
    if(!s.enabled||!wordsOK(s.words)||!s.voice||!key()||s.blocked)return;
    const script=s.words.trim(),motion=s.motion.trim(),k=key();
+   const claimProblem=s.o.validateWords?.(script);if(claimProblem)throw Error(claimProblem);
    // No provider calls until this explicit Hear tap.
    if(!s.run||s.run.state==="draft"){update(await call("inline_prepare",{script,motion,accept:true}));}
    if(!s.run||s.run.state!=="draft"||!s.run.picture_url||s.run.audio_retry_from)return;
@@ -80,6 +81,7 @@ function mount(o){
  }
  async function film(){
    const r=s.run,p=payment();
+   if(r&&s.o.validateWords?.(r.script))throw Error(s.o.validateWords(r.script));
    if(!r||s.listened!==r.id||!r.quote_id||!r.quote_until||Date.parse(r.quote_until)<=Date.now()||r.payment!==p.payment){s.note="Listen and get the current price first.";return;}
    // The button shows the exact reserve/estimate and is the only film consent.
    update(await call("inline_film",{quote_id:r.quote_id,accept:true,...p}));
@@ -199,6 +201,7 @@ function mount(o){
        return;
      }
      if(!wordsOK(s.words)){caption(actions,"Keep it to 3 or more characters and up to 60 words (400 characters).");return;}
+     const claim=s.o.validateWords?.(s.words);if(claim){caption(actions,claim);return;}
      if(s.blocked){const r=s.blocked.run,who=s.o.character.name||"This character";
        caption(actions,who+" has another video open, and can only have one open at a time.");
        if(r){const box=n("div");box.style.cssText="display:flex;gap:10px;align-items:flex-start";
