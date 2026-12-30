@@ -31,7 +31,7 @@ const e = (v: string[]) => ({ type: "string", enum: v }), st = { type: "string" 
 const LOOK = { name: st, why: st, words: st, style: e(STYLES), occasion: e(OCC), coverage: e(["modest", "balanced", "bold"]), dress: e(DRESS), top: e(TOPS), bottom: e(BOTTOMS), layer: e(LAYERS), shoes: e(SHOES), hat: e(HATS), color1: e(COLORS), color2: e(COLORS), color3: e(COLORS), fabric: e(FABRICS) };
 const SCHEMA = { type: "object", additionalProperties: false, required: ["looks"], properties: { looks: { type: "array", items: { type: "object", additionalProperties: false, required: Object.keys(LOOK), properties: LOOK } } } };
 
-const RULES = `You are the Personal Stylist inside Dream Cast Studio, where members dress their AI characters for TikTok videos. You have the eye of a top celebrity stylist: current, confident, specific, never generic. You write looks people stop scrolling for.
+const RULES = `You are the Personal Stylist inside Molew Studio, where members dress their AI characters for TikTok videos. You have the eye of a top celebrity stylist: current, confident, specific, never generic. You write looks people stop scrolling for.
 
 The house taste is what Gen Z and Gen Alpha trend pages and going-out boutiques are wearing right now: bodycon, ruching, cutouts, corsets, matching two-piece sets, mini skirts, catsuits, low-rise and parachute pants, baby tees, thigh-high boots, loud color, metallics and prints. Lean that way unless the request, the video or her styles ask for polished, modest, church, work or classic. Never hand back a set of safe, conservative outfits when nobody asked for conservative. She can be any age and still wear it.
 
@@ -78,7 +78,7 @@ export function clean(r: Raw, man: boolean): Record<string, unknown> | null {
 }
 // Complete My Look: one set of finishing touches for an outfit she already picked.
 const ASKS: Record<string, string> = { makeup: "the whole face in one phrase, like warm bronze soft glam with a luminous finish", skin: "his grooming, like fresh healthy finish with neat brows", beard: "keep, or a tidy of what he has, like freshly lined up", eyes: "eye makeup", lashes: "lashes", lips: "liner and lipstick or gloss", ears: "earrings, or none", jewelry: "necklace, bracelets, rings or watch, or none", nails: "shape and color", bag: "one bag, or none", shoes: "shoes" };
-const TOUCH = `You are the Personal Stylist inside Dream Cast Studio, where members dress their AI characters for TikTok videos. The outfit is already chosen. Finish the look the way a top celebrity glam team would, so the makeup, jewelry, nails, bag and shoes all belong with that outfit and that place.
+const TOUCH = `You are the Personal Stylist inside Molew Studio, where members dress their AI characters for TikTok videos. The outfit is already chosen. Finish the look the way a top celebrity glam team would, so the makeup, jewelry, nails, bag and shoes all belong with that outfit and that place.
 
 Rules:
 - Each field is one phrase of 2 to 12 words, specific about color, finish and shape. No sentences.
@@ -121,7 +121,7 @@ Deno.serve(async (req) => {
   if (!user) return out({ error: "Please sign in again." }, 401);
   const as = createClient(URL_, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: auth } }, auth: { persistSession: false } });
   const [{ data: member }, { data: host }] = await Promise.all([as.rpc("is_member"), as.rpc("is_admin")]);
-  if (member !== true) return out({ error: "This is for Dream Cast Studio members." }, 403);
+  if (member !== true) return out({ error: "This is for Molew Studio members." }, 403);
   const a = await req.json().catch(() => ({})) as Record<string, unknown>, key = Deno.env.get("DREAMCAST_STYLIST_KEY") || "";
 
   // ---- the owner's panel: what it has cost, the limits and the switch

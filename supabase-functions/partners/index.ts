@@ -261,7 +261,7 @@ async function welcome(p: any): Promise<string> {
       emailed = r.ok ? "welcome email sent" : `welcome email failed (${r.status})`;
     } catch (e) { emailed = `welcome email failed (${(e as Error).message})`; }
   }
-  try { await admin.rpc("text_monica", { p_agent: "Partners", p_body: `${p.name} is now a Dream Cast partner (${partnerLink(p.code)}). ${emailed}.` }); } catch (_) { /* optional */ }
+  try { await admin.rpc("text_monica", { p_agent: "Partners", p_body: `${p.name} is now a Molew Studio partner (${partnerLink(p.code)}). ${emailed}.` }); } catch (_) { /* optional */ }
   return emailed;
 }
 
@@ -319,7 +319,7 @@ async function payPartner(id: string) {
         amount: total, currency: "usd", destination: p.stripe_account,
         ...(charge ? { source_transaction: charge } : {}),
         transfer_group: g.session,
-        description: `Dream Cast Studio partner payout · ${p.name}`,
+        description: `Molew Studio partner payout · ${p.name}`,
         metadata: { partner_id: id, payout_id: payout.id, sale: g.session },
       }, `payout-${payout.id}`);
       await admin.from("partner_payouts").update({ stripe_transfer_id: t.id, amount_cents: total }).eq("id", payout.id);
@@ -417,7 +417,7 @@ Deno.serve(async (req) => {
       if (!body.agree) return fail("Tick the box to agree to the partner terms");
       if (String(body.version ?? "") !== TERMS_VERSION) return fail("The terms were just updated. Reload the page to read the new version.");
       await logTerms(p, signed, req);
-      try { await admin.rpc("text_monica", { p_agent: "Partners", p_body: `${p.name} signed the Dream Cast partner terms (version ${TERMS_VERSION}) as "${signed}".` }); } catch (_) { /* optional */ }
+      try { await admin.rpc("text_monica", { p_agent: "Partners", p_body: `${p.name} signed the Molew Studio partner terms (version ${TERMS_VERSION}) as "${signed}".` }); } catch (_) { /* optional */ }
       return json({ ok: true });
     }
 
@@ -443,7 +443,7 @@ Deno.serve(async (req) => {
       }).select().single();
       if (error) return fail(error.code === "23505" ? "That link name is taken. Try another." : error.message);
       await logTerms(created, name, req);
-      try { await admin.rpc("text_monica", { p_agent: "Partners", p_body: `New Dream Cast partner request: ${name} (${user.email}), link name "${code}". Approve in your partner dashboard.` }); } catch (_) { /* text is optional */ }
+      try { await admin.rpc("text_monica", { p_agent: "Partners", p_body: `New Molew Studio partner request: ${name} (${user.email}), link name "${code}". Approve in your partner dashboard.` }); } catch (_) { /* text is optional */ }
       return json({ ok: true });
     }
 
@@ -464,7 +464,7 @@ Deno.serve(async (req) => {
           type: "express", country, email: p.email,
           capabilities: { transfers: { requested: true } },
           ...(country !== "US" ? { tos_acceptance: { service_agreement: "recipient" } } : {}),
-          business_profile: { product_description: "Affiliate partner promoting Dream Cast Studio", url: partnerLink(p.code) },
+          business_profile: { product_description: "Affiliate partner promoting Molew Studio", url: partnerLink(p.code) },
           metadata: { partner_id: p.id, code: p.code },
         }, `acct-${p.id}`);
         acct = a.id;

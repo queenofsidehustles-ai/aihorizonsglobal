@@ -89,8 +89,8 @@ Deno.serve(async (req) => {
     } catch (e) { console.log("price watch", String(e)); }
     const day = new Intl.DateTimeFormat("en-US", { timeZone: TZ, weekday: "short", month: "short", day: "numeric" }).format(nyMidnight(-1));
     await db.from("credit_reports").upsert({ day: nyMidnight(-1).toISOString().slice(0, 10), text: text + watch, data: { yesterday: y, month: m, kie_cents: kie } }, { onConflict: "day" });
-    await db.from("owner_texts").insert({ agent: "Dream Cast money " + day, body: text.slice(0, 300), urgent: false });
-    if (watch) await db.from("owner_texts").insert({ agent: "Dream Cast price watch", body: watch.trim().slice(0, 300), urgent: true });
+    await db.from("owner_texts").insert({ agent: "Molew Studio money " + day, body: text.slice(0, 300), urgent: false });
+    if (watch) await db.from("owner_texts").insert({ agent: "Molew Studio price watch", body: watch.trim().slice(0, 300), urgent: true });
     return out({ ok: true, text });
   }
 

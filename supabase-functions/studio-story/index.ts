@@ -419,7 +419,7 @@ Deno.serve(async (req) => {
   if (!user) return out({ error: "Please sign in again." }, 401);
   const asMember = createClient(URL_, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: auth } }, auth: { persistSession: false } });
   const { data: member } = await asMember.rpc("is_member");
-  if (member !== true) return out({ error: "This is for Dream Cast Studio members." }, 403);
+  if (member !== true) return out({ error: "This is for Molew Studio members." }, 403);
   const uid = user.id;
 
   const a = await req.json().catch(() => ({})) as Record<string, unknown>;

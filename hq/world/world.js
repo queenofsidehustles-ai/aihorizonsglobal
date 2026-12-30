@@ -21,14 +21,14 @@ function designPrompt(w,slots,includeExisting=false){
  const wanted=SLOTS.filter(([key])=>slots.some(s=>s.slot===key&&s.active&&(includeExisting||(!s.approved&&!s.candidate))));
  if(!wanted.length)return "";
  const approved=SLOTS.filter(([key])=>slots.some(s=>s.slot===key&&s.active&&s.approved)).map(([,label])=>label);
- return ["Help me design a consistent set of reusable location reference images for my Dream Cast character. First establish a single design blueprint; then create ONE separate photorealistic, empty location image at a time. Do not create a collage or include people, logos, captions or text.",
+ return ["Help me design a consistent set of reusable location reference images for my Molew Studio character. First establish a single design blueprint; then create ONE separate photorealistic, empty location image at a time. Do not create a collage or include people, logos, captions or text.",
  "Lifestyle: "+w.lifestyle,"Home: "+w.home_type,"Interior style and palette: "+w.aesthetic,
  ...(w.vehicle?["Signature vehicle: "+w.vehicle]:[]),...(w.details?["Additional design details: "+w.details]:[]),
  "Keep the home's materials, color palette, lighting style, window architecture and finishes consistent across all rooms. Use useful wide establishing views; preserve the layout from approved reference images when I supply them.",
  ...(approved.length?["I already have approved pictures for: "+approved.join(", ")+(includeExisting?". Ask me to attach the relevant reference images and make matching alternatives only when I request them; keep the existing layout.":". Ask me to attach relevant references before designing matching new locations; do not recreate those approved locations.")]:[]),
  "Create these locations in this order, one image per location. After each image, wait for my approval before continuing:",
  ...wanted.map(([key,label],i)=>(i+1)+". "+label+": show "+ROOM_BRIEF[key]+". Use realistic photography, good detail and a clean composition suitable as a reusable background."),
- "After each approval, tell me which Dream Cast location to upload the image to. Start by confirming the design blueprint, then create the first image."].join("\n\n");
+ "After each approval, tell me which Molew Studio location to upload the image to. Start by confirming the design blueprint, then create the first image."].join("\n\n");
 }
 function returnLinks(){
  const row=node("div","dw-actions");let origin;try{origin=JSON.parse(sessionStorage.getItem("dc_back")||"null");}catch{}
@@ -120,7 +120,7 @@ async function mount({host,character,client,userId,activeUser,getPayment}){
    summary.textContent="🏡 My World"+(w?" · "+slots.filter(s=>s.active&&s.approved&&s.slot!=="exterior").length+" of "+slots.filter(s=>s.active&&s.slot!=="exterior").length+" ready":"");
    const status=node("p","dw-status",notice);status.setAttribute("role","status");status.setAttribute("aria-live","polite");
    const fs=node("fieldset");fs.disabled=busy;
-   body.append(returnLinks(),node("p","dw-note",w?"Your approved pictures are kept as this character’s reusable location references.":"Choose a matching style, then save your world choices. You can design in ChatGPT and upload your rooms, or generate missing locations in Dream Cast."),status,fs);
+   body.append(returnLinks(),node("p","dw-note",w?"Your approved pictures are kept as this character’s reusable location references.":"Choose a matching style, then save your world choices. You can design in ChatGPT and upload your rooms, or generate missing locations in Molew Studio."),status,fs);
    // Called from an awaited write. Do not redraw fields on failure, to keep the member's inputs.
    async function run(fn,success){
      if(busy||!still())return;busy=true;fs.disabled=true;status.textContent="Saving…";
@@ -156,7 +156,7 @@ async function mount({host,character,client,userId,activeUser,getPayment}){
      fs.append(head);
      const missingBrief=designPrompt(w,slots), allBrief=designPrompt(w,slots,true);
      if(allBrief){
-       const design=node("section","dw-card");design.append(node("h3",null,"Design in ChatGPT · no Dream Cast credits"),
+       const design=node("section","dw-card");design.append(node("h3",null,"Design in ChatGPT · no Molew Studio credits"),
          node("p","dw-note","Copy your personalized location prompts. Make the images in ChatGPT, download them and select Add picture on each matching room below. ChatGPT usage limits may apply."));
        const choices=node("select","dw-input");choices.setAttribute("aria-label","Locations to include in prompts");
        if(missingBrief){const op=node("option",null,"Missing locations");op.value="missing";choices.append(op);}
@@ -169,7 +169,7 @@ async function mount({host,character,client,userId,activeUser,getPayment}){
        const chat=node("a","btn ghost","Open ChatGPT");chat.href="https://chatgpt.com/";chat.target="_blank";chat.rel="noopener noreferrer";
        const actions=node("div","dw-actions");actions.append(copy,chat);design.append(choices,actions,preview,info,node("p","dw-note","Existing approved pictures stay saved unless you explicitly approve a replacement."));fs.append(design);
      }
-     if(generation)fs.append(node("h3",null,"Or generate in Dream Cast"));
+     if(generation)fs.append(node("h3",null,"Or generate in Molew Studio"));
      if(generation){const genHost=node("div");fs.append(genHost);queueMicrotask(()=>generation.mount(genHost));}
      const grid=node("div","dw-grid");fs.append(grid);
      const by=new Map(slots.filter(s=>s.active).map(s=>[s.slot,s]));
@@ -213,7 +213,7 @@ async function mount({host,character,client,userId,activeUser,getPayment}){
        if(prev.length){const hist=node("details");hist.append(node("summary",null,"Earlier pictures · "+prev.length));for(const v of prev){const row=node("div","dw-actions"),d=new Date(v.created_at);row.append(node("span","dw-note",Number.isNaN(d.getTime())?"Earlier picture":d.toLocaleString()),btn("Review",()=>void run(()=>call("review_version",{p_slot:key,p_id:v.id,p_expected:s.candidate?.id||null}),"Earlier picture ready for review."),true));hist.append(row);}card.append(hist);}
        grid.append(card);
      }
-     fs.append(node("p","dw-note","Uploads are resized only if larger than 2048 px, saved as private images, and do not use Dream Cast credits. Approving a new picture keeps the earlier picture in history."));
+     fs.append(node("p","dw-note","Uploads are resized only if larger than 2048 px, saved as private images, and do not use Molew Studio credits. Approving a new picture keeps the earlier picture in history."));
    }
    body.append(btn("Refresh world",()=>void load(),true),returnLinks());
  }

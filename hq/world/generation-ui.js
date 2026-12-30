@@ -80,7 +80,7 @@ function create({client,id,still,visible,getPayment,onWorldChanged}){
      if(b?.state==="complete")wrap.append(n("p","dw-note","Previous build finished. Review the pictures below."));
    }else if(b.state==="quoted"){
      wrap.append(n("p",null,b.count+" missing location"+(b.count===1?"":"s")+": "+b.steps.map(s=>LABEL[s.slot]||s.slot).join(", ")));
-     const cost=b.payment==="credits"?"About "+b.estimated_total+" Dream Cast credits; maximum "+b.maximum_total+" credits. Only pictures actually started are held; charges settle when saved.":"About "+b.estimated_total+" kie.ai credits on your own key. kie.ai sets the actual cost; it may vary.";
+     const cost=b.payment==="credits"?"About "+b.estimated_total+" Molew Studio credits; maximum "+b.maximum_total+" credits. Only pictures actually started are held; charges settle when saved.":"About "+b.estimated_total+" kie.ai credits on your own key. kie.ai sets the actual cost; it may vary.";
      wrap.append(n("p","dw-note",cost),n("p","dw-note","We make one picture at a time. You may need to approve an anchor before the rest continue. No other rooms will be added to this quote."));
      const row=n("div","dw-actions");row.append(button("Confirm & build",()=>void act(async()=>{await update(await request("confirm",{batch_id:b.id,accept:true,...pay(b.payment)}));auto=true;schedule();})),button("Cancel",()=>void act(async()=>{stop();await update(await request("cancel",{batch_id:b.id}));}),true));wrap.append(row);
    }else{
@@ -88,8 +88,8 @@ function create({client,id,still,visible,getPayment,onWorldChanged}){
      wrap.append(n("p",null,saved+" of "+b.count+" location pictures saved"),n("p","dw-note",b.steps.map(s=>(LABEL[s.slot]||s.slot)+": "+({saved:"review picture",queued:"waiting",starting:"starting",working:"making or saving",uncertain:"uncertain",failed:"failed",cancelled:"not started",abandoned:"abandoned"}[s.status]||s.status)).join(" · ")));
      const uncertain=b.steps.find(s=>s.can_abandon===true),row=n("div","dw-actions");
      if(uncertain){
-       wrap.append(n("p","dw-note",b.payment==="key"?"Your kie.ai account may already have been charged. Trying again may charge you again.":"The earlier request may have started. Dream Cast will not send another without your confirmation."));
-       row.append(button("Abandon unfinished request",()=>{const yes=root.confirm(b.payment==="key"?"Your kie.ai account may already have been charged, and trying again may charge again. Let go of the previous request? You may lose its picture.":"Let go of the uncertain request and return any held Dream Cast credits? You may lose its picture. A new attempt needs new approval.");if(yes)void act(async()=>{stop();await update(await request("abandon",{batch_id:b.id,step_id:uncertain.id,accept:true}));});},true));
+       wrap.append(n("p","dw-note",b.payment==="key"?"Your kie.ai account may already have been charged. Trying again may charge you again.":"The earlier request may have started. Molew Studio will not send another without your confirmation."));
+       row.append(button("Abandon unfinished request",()=>{const yes=root.confirm(b.payment==="key"?"Your kie.ai account may already have been charged, and trying again may charge again. Let go of the previous request? You may lose its picture.":"Let go of the uncertain request and return any held Molew Studio credits? You may lose its picture. A new attempt needs new approval.");if(yes)void act(async()=>{stop();await update(await request("abandon",{batch_id:b.id,step_id:uncertain.id,accept:true}));});},true));
      }else if(inFlight()||b.state==="active"){
        row.append(button(auto?"Building…":inFlight()?"Check progress / resume":"Continue build",()=>{if(!auto){auto=true;schedule();draw();}},false,auto));
      }

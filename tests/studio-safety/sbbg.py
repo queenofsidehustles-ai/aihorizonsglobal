@@ -40,7 +40,7 @@ with sync_playwright() as pw:
         x.ev("DB.story_scenes=DB.story_scenes.filter(r=>r.episode<3);localStorage.removeItem('dc_sb_bg');0"); x.sw_nocredits=True
         x.ev("(async()=>{sr.cur=sr.list.find(x=>x.status==='written');sr.ep=3;sr.scenes=[];srGo('board')})()"); W(1.5)
         x.ev("document.querySelectorAll('#swSample').forEach(i=>i.checked=false);0"); p.locator('button',has_text='Storyboard it here').first.click(); W(1.5)
-        ok(tag+'out of credits said plainly','out of Dream Cast credits' in p.inner_text('#sr'), p.inner_text('#sr')[:300])
+        ok(tag+'out of credits said plainly','out of Molew Studio credits' in p.inner_text('#sr'), p.inner_text('#sr')[:300])
         ok(tag+'nothing left planning',x.ev("!sbBgGet()['s1']"))
         ok(tag+'no page errors',not x.errs,x.errs); x.ctx.close()
     b.close()

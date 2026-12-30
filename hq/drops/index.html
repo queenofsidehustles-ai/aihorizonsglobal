@@ -6,7 +6,7 @@
 <meta http-equiv="Content-Security-Policy" content="base-uri 'self'; object-src 'none'; upgrade-insecure-requests">
 
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Dream Cast Scene Drops</title>
+<title>Molew Studio Scene Drops</title>
 <script>location.replace("../#ready")/* this page joined Tap & Go on Dec 17, 2026. Its pictures, videos and words stay here. */</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,600;6..96,800&family=Manrope:wght@400;600;700&display=swap">
@@ -16,7 +16,7 @@
 /* VOICE: glossy, exciting, a beauty-magazine lookbook for a TikTok live
    IDEA: a magazine's "collections" spread: big themed covers, tap one, scroll the looks
    PICTURE: the finished images themselves, large, with the theme name set over each cover
-   COLOUR and TYPE: deep plum-charcoal, Dream Cast pink gradient, champagne gold; Bodoni Moda + Manrope
+   COLOUR and TYPE: deep plum-charcoal, Molew Studio pink gradient, champagne gold; Bodoni Moda + Manrope
    LAYOUT: header, cover rail of collections, then the open collection as a tall image grid; show mode for live */
 :root{color-scheme:light dark;
 --bg:light-dark(#f5eff2,#19131a);--card:light-dark(#ffffff,#251c26);--ink:light-dark(#241a22,#f7eef3);
@@ -104,9 +104,9 @@ textarea.fb{position:fixed;left:-9999px}
 </head>
 <body>
 <header class="band"><div class="wrap">
-  <div class="brand">Dream Cast Studio · Scene Drops</div>
+  <div class="brand">Molew Studio · Scene Drops</div>
   <h1>Pick a look. Tap Make it here. She's in it in a minute.</h1>
-  <p class="lede">Every picture here was made with Dream Cast characters. Pick who it's for, tap a collection, then tap ✨ Make it here. Her face stays the same, only the scene changes.</p>
+  <p class="lede">Every picture here was made with Molew Studio characters. Pick who it's for, tap a collection, then tap ✨ Make it here. Her face stays the same, only the scene changes.</p>
   <p id="gptBtn" style="margin:12px 0 0"><a class="btn" href="https://chatgpt.com/" target="_blank" rel="noopener" style="text-decoration:none;display:inline-block">Open ChatGPT ↗</a></p>
   <div id="bridge"></div>
   <div class="rail" id="rail" role="tablist" aria-label="Collections"></div>
@@ -118,13 +118,13 @@ textarea.fb{position:fixed;left:-9999px}
   <div class="num" id="sNum"></div><button class="arr l" id="sL" type="button" aria-label="Previous">‹</button><button class="arr r" id="sR" type="button" aria-label="Next">›</button>
   <div class="cap"><button class="btn ghost" id="sPrev">Previous</button><span id="sName"></span><button class="btn ghost" id="sNext">Next</button><button class="btn" id="sGet" hidden>⬇ Save to my phone</button><button class="btn" id="sShoot" hidden>+ Add to shoot list</button><button class="btn" id="sCopy">Copy picture prompt</button><button class="btn ghost" id="sClose">Close</button></div>
 </div>
-<div class="toast" id="toast">Copied ✓ Now paste it into Dream Cast in ChatGPT</div>
+<div class="toast" id="toast">Copied ✓ Now paste it into Molew Studio in ChatGPT</div>
 <div class="manual" id="manual"><div><b>Copy this scene</b><p>Your browser blocked the copy. Press Cmd + C (Ctrl + C on Windows), then paste it in ChatGPT.</p><textarea id="manualTxt" readonly></textarea><button class="btn" id="manualClose" type="button">Done</button></div></div>
 <textarea class="fb" id="fb" aria-hidden="true"></textarea>
 <script src="kits.js?v=20261202a"></script>
 <script>
 {
-const KEEP="Use my Dream Cast character exactly as on the reference sheet (same face, skin tone, hair and body). ";
+const KEEP="Use my Molew Studio character exactly as on the reference sheet (same face, skin tone, hair and body). ";
 const END=" Vertical 9:16, photorealistic, natural skin texture, editorial lighting, high detail.";
 const C=[
 {id:"christmas-magic",name:"Christmas Magic",cls:"xmas",badge:"New drop",sub:"Holiday glam, cozy mornings and party nights. Make two or three and this cover fills with her pictures.",
@@ -224,7 +224,7 @@ const C=[
  ["Makola Market Day", "colorful headwrap and simple dress, carrying a woven basket through the busy colorful stalls of Makola Market in Accra, fabrics and produce all around.", 0, 0, "She walks through the market, stops at a fabric stall and smiles."],
  ["Lagos Owambe Party", "aso-ebi lace gown with a matching gele and gold jewelry, at a glamorous party hall in Lagos with gold decor and guests dancing behind her.", 0, 0, "She dances to the music, waving a fan, guests cheering behind her."],
  ["Lekki Bridge Night", "chic black outfit and statement earrings, standing by the lit Lekki-Ikoyi Link Bridge in Lagos at night, city lights reflecting on the water.", 0, 1, "She turns toward the bridge lights, the breeze lifting her hair."]]},
-{id:"product-videos",name:"Product Videos",cls:"lux",badge:"TikTok Shop",sub:"Your character shows a product, then it shows what the product does. Pick a product in Shop Trends and Dream Cast plans the 15-second video.",
+{id:"product-videos",name:"Product Videos",cls:"lux",badge:"TikTok Shop",sub:"Your character shows a product, then it shows what the product does. Pick a product in Shop Trends and Molew Studio plans the 15-second video.",
  items:[
  ["Pink Glow Routine","white plush robe, applying pink serum with a dropper, pink skincare bottles on a marble vanity, bright spa bathroom.","glow-pink"],
  ["Hair Mist Moment","sage green ribbed tank top, at a marble vanity in a soft lavender room with plants and candles, eyes closed, spraying a clear hair-mist bottle onto her hair, then holding the bottle beside her face with the label toward the camera.",0,0,"She sprays a fine mist onto her hair with her eyes closed, runs her fingers through it, then smiles at the camera holding the bottle."],
@@ -239,7 +239,7 @@ const C=[
 {id:"story-ads",name:"Story Ads",cls:"lux",badge:"Local businesses",sub:"Funny little stories that end with a business's name, phone and website. Made in Story Room with Story Panels: tap \"This is an ad\" and fill in the business.",
  items:[
  ["She's Coming in 2 Hours","Dazzle & Shine Maids story ad: the mother-in-law lands early, the house is a mess, same-day cleaners save the day. 3D animated look, voices and captions.",0,0]]},
-{id:"drama-series",name:"Drama Series",cover:"drama-toast",sub:"Real scenes from mini series made with Dream Cast. Scenes marked 🔊 play with their voices: tap one, then Show mode. Your characters can star in their own.",
+{id:"drama-series",name:"Drama Series",cover:"drama-toast",sub:"Real scenes from mini series made with Molew Studio. Scenes marked 🔊 play with their voices: tap one, then Show mode. Your characters can star in their own.",
  items:[
  ["Sunshine Steps · Ep 1","Sunshine Steps, Episode 1 \"Me First?\": Maya wants to be first in line, and her friends help her learn to serve with love. 3D animated kids show with Jamaican, American and Spanish voices, filmed with Director Mode.",0,0],
  ["Coffee at Maboneng · Ep 1","Coffee at Maboneng (Johannesburg), Episode 1: a busy executive, a warm barista, and a note on her cup. South African voices, filmed with Director Mode.",0,0],
@@ -308,7 +308,7 @@ function whoOptions(q){
 function drawWho(){
   const b=$("#bridge"); if(!BR||!b) return;
   const g=$("#gptBtn"); if(g) g.hidden=true;
-  b.innerHTML=(BR.picker?"":CH.length?`<div class="who"><label for="whoSel"><b>Who's in the shoot?</b></label><input id="whoFind" type="search" placeholder="🔍 Type a name" autocomplete="off" aria-label="Find a character by name"><select id="whoSel">${whoOptions()}</select></div>`:`<p class="howto">Make your character first in <b>Dream Cast studio → My cast</b>, then come back here.</p>`)+`<p class="howto tiny-how">Pictures land in <b>My creations</b>, made with your own kie.ai key. Prefer ChatGPT? Tap <b>+ Add to shoot list</b> and tell Dream Cast: <b>Make my shoot list</b>.</p>`;
+  b.innerHTML=(BR.picker?"":CH.length?`<div class="who"><label for="whoSel"><b>Who's in the shoot?</b></label><input id="whoFind" type="search" placeholder="🔍 Type a name" autocomplete="off" aria-label="Find a character by name"><select id="whoSel">${whoOptions()}</select></div>`:`<p class="howto">Make your character first in <b>Molew Studio → My cast</b>, then come back here.</p>`)+`<p class="howto tiny-how">Pictures land in <b>My creations</b>, made with your own kie.ai key. Prefer ChatGPT? Tap <b>+ Add to shoot list</b> and tell Molew Studio: <b>Make my shoot list</b>.</p>`;
 }
 const TALK=new Set(["Sunday Reset"]);
 const SOUND=new Set(["Sunshine Steps · Ep 1","Coffee at Maboneng · Ep 1","Coffee at Maboneng · Ep 2","A Taste of Yesterday · Ep 1","A Taste of Yesterday · Ep 2","Behind the Mic","Brunch Is Over","The Red Dress Stare","You Need to Hear This","Who Was Before Me?","The Guest List","I Built a Life","That's My Signature","She's Coming in 2 Hours","Who Is This Man?","Not Your Father by Blood","The Same Man","I Can't Marry You"]);
@@ -375,23 +375,23 @@ async function getIt(it,btn){
   }catch(e){ back(); toastMsg("Couldn't get that one. Check your internet and tap again."); }
 }
 function copy(text,btn){
-  const ok=()=>{toastMsg("Copied ✓ Now paste it into Dream Cast in ChatGPT");
+  const ok=()=>{toastMsg("Copied ✓ Now paste it into Molew Studio in ChatGPT");
     if(btn){const l=btn.dataset.l||btn.textContent;btn.dataset.l=l;btn.textContent="Copied ✓";btn.classList.add("done");setTimeout(()=>{btn.textContent=l;btn.classList.remove("done")},2200);}};
   const bad=()=>{const m=$("#manual");$("#manualTxt").value=text;if(BR&&BR.big)BR.big(true);m.classList.add("on");$("#manualTxt").select();};
   try{navigator.clipboard.writeText(text).then(ok,()=>fb(text,ok,bad))}catch(e){fb(text,ok,bad)}
 }
 function fb(text,ok,bad){const a=$("#fb");a.value=text;a.select();let done=false;try{done=document.execCommand("copy")}catch(e){} done?ok():bad();}
 async function shoot(btn){
-  if(!BR) return; if(!WHO){ toastMsg("Make your character first in Dream Cast studio → My cast"); return; }
+  if(!BR) return; if(!WHO){ toastMsg("Make your character first in Molew Studio → My cast"); return; }
   const it=cur.items[+btn.dataset.shoot]; btn.disabled=true;
   let ok=false; try{ ok=await BR.add(it[0], picPrompt(it), cur.name, WHO.id, KIT(it[0])); }catch(e){}
   btn.disabled=false;
-  if(ok){ btn.textContent="Added ✓"; btn.classList.add("done"); toastMsg("Added ✓ In ChatGPT, tell Dream Cast: Make my shoot list"); }
+  if(ok){ btn.textContent="Added ✓"; btn.classList.add("done"); toastMsg("Added ✓ In ChatGPT, tell Molew Studio: Make my shoot list"); }
   else toastMsg("Couldn't add. Try again.");
 }
 // Make it here: the picture is made in the Studio with her own kie.ai key and lands in My creations.
 async function makeHere(btn){
-  if(!BR||!BR.make) return; if(!WHO){ toastMsg("Make your character first in Dream Cast studio → My cast"); return; }
+  if(!BR||!BR.make) return; if(!WHO){ toastMsg("Make your character first in Molew Studio → My cast"); return; }
   const it=cur.items[+btn.dataset.make], label=btn.innerHTML; btn.disabled=true;
   let r=null; try{ r=await BR.make(it[0], picPrompt(it), cur.name, WHO.id, btn.dataset.gpt?"gpt":"", t=>{ if(t) btn.textContent=t; else btn.innerHTML=label; }); }catch(e){}
   btn.disabled=false; btn.innerHTML=label;
@@ -405,7 +405,7 @@ async function makeHere(btn){
   const p=document.createElement("p"); p.className="sub made"; p.style.margin="6px 0"; if(BR.open){ const a=document.createElement("a"); a.href="#"; a.textContent="See it in My creations →"; a.style.fontWeight="700"; a.onclick=e=>{ e.preventDefault(); BR.open(r.shoot_id); }; p.append(a); }
   if(r.cost) p.append((BR.open?" · ":"")+"This one used "+r.cost); btn.closest(".row").after(p);
 }
-function toastMsg(m){ if(BR&&BR.toast&&innerWidth<=700&&!$("#show").classList.contains("on")){ BR.toast(m); return; } const t=$("#toast");t.textContent=m;t.classList.add("on");setTimeout(()=>{t.classList.remove("on");t.textContent="Copied ✓ Now paste it into Dream Cast in ChatGPT"},3000);}
+function toastMsg(m){ if(BR&&BR.toast&&innerWidth<=700&&!$("#show").classList.contains("on")){ BR.toast(m); return; } const t=$("#toast");t.textContent=m;t.classList.add("on");setTimeout(()=>{t.classList.remove("on");t.textContent="Copied ✓ Now paste it into Molew Studio in ChatGPT"},3000);}
 function openShow(k){si=Math.max(0,shown.findIndex(o=>o.k===k));if(BR&&BR.big)BR.big(true);paint();$("#show").classList.add("on");}
 function closeShow(){ $("#show").classList.remove("on"); try{$("#sVid").pause()}catch(er){} if(BR&&BR.big)BR.big(false); }
 { // Swipe left or right for the next one, down to close.

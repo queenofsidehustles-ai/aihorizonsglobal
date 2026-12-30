@@ -271,7 +271,7 @@ function mount(o){
        }));
      }else h.append(button("Hear the updated voice",async()=>{
        const k=o.getVoiceKey(v);if(!k)throw Error("Connect your Google voice key. Your saved voice remains unchanged.");
-       if(!root.confirm("Make a short voice sample using the updated Google model? Your Google account may charge; no Dream Cast credits are used."))return;
+       if(!root.confirm("Make a short voice sample using the updated Google model? Your Google account may charge; no Molew Studio credits are used."))return;
        const next={...v,model:"gemini-3.8-flash-tts"};
        const bytes=await root.DCVoiceAudio.synthesize(next,words,k,async(url,options)=>{
          const res=await fetch(url,options);
@@ -339,7 +339,7 @@ function mount(o){
    const canRecord=!!o.getVoiceKey(p.voice);
    if(o.chatPicture&&p.activity===o.activity.id&&!cropMode)h.append(button("Not right? Make another: Standard, HD or ChatGPT",redo));
    h.append(n("p",null,"Check the character, room and facial sharpness before recording. Do not approve a distant or blurry face."));
-   if(canRecord)h.append(n("p","tiny","The next button approves this exact picture, saved voice and script and requests the recording. Your Google or ElevenLabs account may charge; no Dream Cast filming credits are used yet."));
+   if(canRecord)h.append(n("p","tiny","The next button approves this exact picture, saved voice and script and requests the recording. Your Google or ElevenLabs account may charge; no Molew Studio filming credits are used yet."));
    if(!cropMode)h.append(button(canRecord?"Use picture · make voice recording":"Use this picture and voice",async()=>{
      update(await call("link",{accept:true}));
      if(canRecord&&project?.voice_snapshot_ready&&project.voice_state==="draft")recordConsentRunId=project.voice_id;
@@ -393,7 +393,7 @@ function mount(o){
    return;
   }
   if(["failed","cancelled","complete"].includes(p.state)){
-   if(p.state==="failed")h.append(n("p","tiny","The picture failed. Any Dream Cast hold was returned; your own provider may already have charged."));
+   if(p.state==="failed")h.append(n("p","tiny","The picture failed. Any Molew Studio hold was returned; your own provider may already have charged."));
    h.append(button("Start a new activity",async()=>{project=null;update(await call("status",{only_active:true}));await rooms();}));return;
   }
   h.append(button("Refresh project",async()=>update(await call("view"))));

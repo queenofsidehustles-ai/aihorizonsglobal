@@ -1,13 +1,13 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Dream Cast Studio · Try the demo</title>
-<meta name="description" content="Click through Dream Cast Studio with a sample character. Nothing here costs anything: every button shows a ready-made sample result.">
-<meta property="og:title" content="Try the Dream Cast Studio demo">
+<title>Molew Studio · Try the demo</title>
+<meta name="description" content="Click through Molew Studio with a sample character. Nothing here costs anything: every button shows a ready-made sample result.">
+<meta property="og:title" content="Try the Molew Studio demo">
 <meta property="og:description" content="Tap through the studio with a sample character: make her, put her in scenes, try on outfits, make videos and plan a mini series.">
 <meta property="og:image" content="https://aihorizonsglobal.com/hq/media/ready/coffee-run.jpg">
 <meta name="robots" content="noindex">
-<link rel="icon" href="/images/dream-cast-icon.png">
+<link rel="icon" href="/images/molew-studio-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@1,600&family=Sora:wght@400;600;700;800&display=swap">
 <style>
@@ -112,7 +112,7 @@ h2{font-size:18px;margin:22px 0 8px}
 
 <div class="demo-bar"><span>✨ <b>Demo mode.</b> Tap anything. Nothing here costs a thing: every button shows a sample result made earlier.</span><a href="#" data-buy>Get the real studio →</a></div>
 
-<header><img src="/images/dream-cast-icon.png" alt=""><div class="nm">Dream Cast Studio<small>Sample member: “Nia”, a made-up AI character</small></div></header>
+<header><img src="/images/molew-studio-icon.png" alt=""><div class="nm">Molew Studio<small>Sample member: “Nia”, a made-up AI character</small></div></header>
 
 <nav class="tabs" id="tabs">
   <a href="#home">🏠 Home</a>
@@ -197,10 +197,10 @@ h2{font-size:18px;margin:22px 0 8px}
   <span class="tip">👇 Tap Make it move under the first picture</span>
   <div class="grid" id="mGrid"></div>
   <div class="offer" id="offer" hidden>
-    <div id="offerAsk"><h2>🎁 Want 10% off the real studio?</h2><p>Drop your email and I'll show your code right now. No spam, just Dream Cast tips from Monica.</p>
+    <div id="offerAsk"><h2>🎁 Want 10% off the real studio?</h2><p>Drop your email and I'll show your code right now. No spam, just Molew Studio tips from Monica.</p>
       <form id="offerForm"><input type="email" id="offerEmail" required placeholder="you@email.com" autocomplete="email" aria-label="Your email"><button class="btn" type="submit">Get my 10% code</button></form>
       <button class="x" type="button" id="offerSkip">No thanks, keep exploring</button><p class="tiny" id="offerMsg" style="color:#eadbe4;margin:6px 0 0"></p></div>
-    <div id="offerDone" hidden><h2>Here's your code 🎉</h2><span class="code" id="offerCode"></span><p>10% off Dream Cast Studio: $87.30 instead of $97. Check your inbox to confirm your email.</p><a class="btn" id="offerUse" href="#">Use my code now →</a></div>
+    <div id="offerDone" hidden><h2>Here's your code 🎉</h2><span class="code" id="offerCode"></span><p>10% off Molew Studio: $87.30 instead of $97. Check your inbox to confirm your email.</p><a class="btn" id="offerUse" href="#">Use my code now →</a></div>
   </div>
   <p style="margin-top:16px"><a class="btn ghost" href="#story">Next: Step 4, plan a mini series →</a></p>
 </section>
@@ -222,7 +222,7 @@ h2{font-size:18px;margin:22px 0 8px}
 
 </main>
 
-<div class="cta"><span id="ctaTxt">Like it? Make your own character in the real studio.</span><a class="btn sm" href="#" data-buy>Get Dream Cast Studio</a></div>
+<div class="cta"><span id="ctaTxt">Like it? Make your own character in the real studio.</span><a class="btn sm" href="#" data-buy>Get Molew Studio</a></div>
 
 <div class="modal" id="vModal" hidden><div class="box"><button class="x" aria-label="Close" id="vClose">×</button><video id="vEl" controls playsinline preload="none"></video><div class="vmsg" id="vMsg" role="status" aria-live="polite" hidden></div><div class="ttl" id="vTtl"></div><p class="tiny" style="margin:0 4px 4px">A real clip made in the studio by a member's character.</p></div></div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
@@ -404,7 +404,7 @@ const CAPS = {
   "Coffee run":"Monday mode: iced latte, big plans, zero stress ☕✨\nWhat's in your cup this morning?\n#AIcreator #coffeerun #MondayMotivation",
   "Smoothie time":"Pink smoothie, soft life 💗 Fuel first, then we chase the dream.\n#smoothie #selfcare #AIcharacter"
 };
-function capFor(t){ return CAPS[t] || ("POV: you finally said yes to yourself ✨ "+t+" energy only.\nDrop a 💗 if you'd wear this.\n#AIcreator #DreamCast #softlife"); }
+function capFor(t){ return CAPS[t] || ("POV: you finally said yes to yourself ✨ "+t+" energy only.\nDrop a 💗 if you'd wear this.\n#AIcreator #MolewStudio #softlife"); }
 function drawCreations(){
   $("#mGrid").innerHTML = creations.map((c,i)=>'<div class="tile" data-i="'+i+'"><img src="'+c.img+'" alt="" loading="lazy"><div class="cap"><b>'+esc(c.t)+'</b><button class="btn sm'+(i===0?' pulse':'')+'" data-move>🎞 Make it move</button><button class="btn ghost sm" data-cap>✍️ Write caption</button><div data-slot></div></div></div>').join("");
 }

@@ -8,7 +8,7 @@ export const roomIn = (t) => (ROOMS.find((r) => r[1].test(String(t || ""))) || [
 const NO = /\b(no|without|not|don'?t|doesn'?t|isn'?t) (any )?(talk\w*|speak\w*|words|voice|say\w*)\b|\bsilent\b/i;
 const YES = /\b(talk(s|ing)?|speak(s|ing)?|say(s|ing)?|tell(s|ing)?|explain(s|ing)?|teach(es|ing)?|introduc(e|es|ing)|announc(e|es|ing)|voice ?over)\b/i;
 export const wantsTalk = (t) => { const s = String(t || ""); return !NO.test(s) && YES.test(s); };
-const tidy = (t) => String(t || "").replace(/\bdream ?cast\b/gi, "Dream Cast").replace(/\s+/g, " ").replace(/^[\s,.:;-]+|[\s,.:;-]+$/g, "");
+const tidy = (t) => String(t || "").replace(/\b(dream ?cast( studio)?|mol+(ew|u|oo|lew) (ai )?studios?|molew)\b/gi, "Molew Studio").replace(/\s+/g, " ").replace(/^[\s,.:;-]+|[\s,.:;-]+$/g, "");
 // What she talks about, in the member's own words.
 export function topicOf(t) {
   const m = /\b(?:talk\w*|speak\w*|tell\w*|explain\w*|teach\w*|introduc\w*|announc\w*|say\w*)\b(?:\s+(?:to|at|into)\s+(?:the|a)?\s*(?:camera|people|viewers|audience|mic))?(?:\s+(?:people|viewers|them|us|everyone|her audience|his audience))?[\s,]*(?:about|that|on|why|how|to)?\s+(.{3,})$/i.exec(tidy(t));

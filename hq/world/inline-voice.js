@@ -149,7 +149,7 @@ function mount(o){
        h.append(button("Make another video",reset,true));
      }
      if(["failed","cancelled"].includes(r.state)){
-       caption(h,r.state==="failed"?"Video did not finish. Your picture is safe. Any held Dream Cast filming credits were returned; your own provider may have charged.":"Picture and any saved recording are kept.");
+       caption(h,r.state==="failed"?"Video did not finish. Your picture is safe. Any held Molew Studio filming credits were returned; your own provider may have charged.":"Picture and any saved recording are kept.");
        if(r.audio_url&&r.duration_ms){const a=n("audio");a.src=r.audio_url;a.controls=true;a.style.width="100%";h.append(a,button("Use saved recording again",()=>retry(r.id)));}
        h.append(button("Edit words or movement",reset,true));
      }

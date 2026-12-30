@@ -58,7 +58,7 @@ async function verify(body: string, header: string | null): Promise<"sos" | "dc"
 
 // Which side of the portal this purchase unlocks, or null if it isn't a membership purchase.
 function trackFor(s: any, account: "sos" | "dc"): "dc" | "biz" | null {
-  if (account === "dc") return s.metadata?.track === "biz" ? "biz" : "dc"; // every sale on the Dream Cast account is Dream Cast
+  if (account === "dc") return s.metadata?.track === "biz" ? "biz" : "dc"; // every sale on the Molew Studio account is Molew Studio
   if (SOS_PAYMENT_LINK && s.payment_link === SOS_PAYMENT_LINK) return "biz";
   const listPrice = s.amount_subtotal ?? s.amount_total;
   return KIT_PRICES.includes(listPrice) && (s.currency ?? "").toLowerCase() === "usd" ? "biz" : null;
@@ -78,7 +78,7 @@ async function credits(s: any) {
     uid = data ? String(data) : "";
   }
   if (!uid) {
-    await admin.from("owner_texts").insert({ agent: "Dream Cast credits", body: `A ${pack.name} pack was paid but I couldn't match it to a member (${s.customer_details?.email || "no email"}). Add the credits by hand on the Money page.`, urgent: true });
+    await admin.from("owner_texts").insert({ agent: "Molew Studio credits", body: `A ${pack.name} pack was paid but I couldn't match it to a member (${s.customer_details?.email || "no email"}). Add the credits by hand on the Money page.`, urgent: true });
     return json({ ok: true, note: "no member found, Monica was told" });
   }
   const gross = s.amount_total ?? pack.price_cents, net = await netAfterFee(s);
@@ -108,7 +108,7 @@ async function grant(s: any, account: "sos" | "dc") {
     .select();
   if (logErr) return json({ error: logErr.message }, 500);
 
-  const note = track === "dc" ? "Stripe: Dream Cast Studio" : "Stripe: Build Your AI Team";
+  const note = track === "dc" ? "Stripe: Molew Studio" : "Stripe: Build Your AI Team";
   const { error: allowErr } = await admin.from("member_allowlist").upsert({ email, note }, { onConflict: "email", ignoreDuplicates: true });
   if (allowErr) return json({ error: allowErr.message }, 500);
 
@@ -153,7 +153,7 @@ async function welcomeBuyer(email: string, name?: string | null): Promise<string
   } catch (e) { result = `failed: ${(e as Error).message}`; }
   console.error("buyer welcome email", result);
   // Tell Monica, so she can send it by hand.
-  try { await admin.rpc("text_monica", { p_agent: "Dream Cast", p_body: `The welcome email did not go to ${email} (${result}). Their access and sign-in link are fine. Please send the welcome by hand.` }); } catch (_) { /* optional */ }
+  try { await admin.rpc("text_monica", { p_agent: "Molew Studio", p_body: `The welcome email did not go to ${email} (${result}). Their access and sign-in link are fine. Please send the welcome by hand.` }); } catch (_) { /* optional */ }
   return result;
 }
 
@@ -198,7 +198,7 @@ async function revoke(paymentIntent: string | null, reason: string) {
   // A credit pack: take back what's left of those credits. Her Studio access stays.
   const { data: took } = await admin.rpc("credits_refund", { p_pi: paymentIntent, p_reason: reason });
   if (took != null && Number(took) >= 0) {
-    await admin.from("owner_texts").insert({ agent: "Dream Cast credits", body: `A credit pack was ${reason}. I took back ${took} unused credits from that member.`, urgent: false });
+    await admin.from("owner_texts").insert({ agent: "Molew Studio credits", body: `A credit pack was ${reason}. I took back ${took} unused credits from that member.`, urgent: false });
     return json({ ok: true, credits_taken_back: took });
   }
   const { data: rows, error } = await admin.from("purchases").update({ revoked_at: new Date().toISOString(), revoked_reason: reason })
