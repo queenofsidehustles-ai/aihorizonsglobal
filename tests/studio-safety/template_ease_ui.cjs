@@ -22,6 +22,6 @@ vm.createContext(c);vm.runInContext(part("  async function looks(){","  async fu
 (async()=>{
  await c.looks();await c.film();assert.equal(approvals.length,2);assert(approvals[0].ask&&approvals[0].pictureReview);assert(approvals[1].ask&&approvals[1].videoReview);assert(approvals[0].note.includes("Video costs extra"));
  accepted=true;stale=true;await c.looks();await c.film();assert.equal(notes.length,2);assert(notes.every(x=>x.includes("choices changed")));
- assert(source.includes("p.append(scenePanel,L,...productBlocks)"));assert(source.includes("if(!simple||m.tr){review.append"));assert(source.includes("Character: "+'"+who.name+"'));assert(source.includes("Review video cost"));assert(html.includes("20261229templates"));
+ assert(source.includes("p.append(scenePanel,L,...productBlocks)"));assert(source.includes("if(!simple||m.tr){review.append"));assert(source.includes("Character: "+'"+who.name+"'));assert(source.includes("Review video cost"));assert(html.includes("20261229world-ease")&&html.includes('["ready/ready.js","world/tapgo.js","world/influencer-ui.js"]'));
  console.log("PASS exact speaking allowlist incl. optional scripts, filter and search, legacy unchanged, explicit separate picture/video approval, cancel and stale selection blocked, shared location-outfit-product order; no provider or wallet calls");
 })().catch(e=>{console.error(e);process.exit(1)});

@@ -300,7 +300,7 @@ body.cb-on .shell,body.wide .shell{grid-template-columns:220px minmax(0,1fr)}
 .mp-card .ph{width:100%;aspect-ratio:1;border-radius:10px;background:rgba(127,127,127,.12);display:grid;place-items:center;text-align:center;font-size:13px;overflow:hidden}
 .mp-card .ph img{width:100%;height:100%;object-fit:cover;display:block}
 .mp-card b{overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
-.mc-grid figure{margin:0}.mc-grid img{width:100%;aspect-ratio:9/16;object-fit:cover;border-radius:12px;background:#eee;display:block}
+.mc-simple .mc-grid figure[hidden],.mc-simple .mc-new[hidden],.mc-simple .mc-who[hidden]{display:none!important}.mc-simple .mc-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr))}.mc-simple .mc-more{margin-top:8px}.mc-simple .mc-more summary{cursor:pointer;padding:8px 0;font-weight:600}.mc-simple #mcShortcuts{margin:0 0 12px}.mc-grid figure{margin:0}.mc-grid img{width:100%;aspect-ratio:9/16;object-fit:cover;border-radius:12px;background:#eee;display:block}
 .mc-grid figcaption{margin-top:4px;line-height:1.3}
 body.cb-on .side,body.wide .side{display:none}
 .cb-prog{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;margin:0 0 14px;padding:10px 14px;border-radius:14px;background:rgba(4,6,12,.82);border:1px solid rgba(155,230,255,.2);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
@@ -1317,11 +1317,11 @@ details.rd-step>summary,details.rd-more>summary{cursor:pointer;min-height:44px;d
     <!-- SCENE DROPS -->
     <section data-pane="creations" hidden>
       <div class="studio-tabs" data-tabs></div>
-      <div class="hero"><div class="eyebrow">● Dream Cast · Create</div><h1>My creations</h1><p>Everything you made, in one album per character. Under any picture, tap <b>🎬 Make it move</b> and the clip lands right next to it.</p></div>
+      <div class="hero"><div class="eyebrow">● Dream Cast · Create</div><h1>My creations</h1><p id="mcIntro">Everything you made, in one album per character. Under any picture, tap <b>🎬 Make it move</b> and the clip lands right next to it.</p></div>
       <div class="panel mc">
         <h2 style="margin-top:0">📸 Pictures and clips</h2>
-        <p class="tiny">One album per character, A to Z. Want to make something new for someone? Go to <a href="#cast">My cast</a> and tap their name. Tap a picture to open or save it.</p>
-        <div id="mcAlbum"><p class="tiny">Loading…</p></div>
+        <p class="tiny" id="mcHelp">One album per character, A to Z. Want to make something new for someone? Go to <a href="#cast">My cast</a> and tap their name. Tap a picture to open or save it.</p>
+        <div id="mcShortcuts" class="row" hidden></div><div id="mcAlbum"><p class="tiny">Loading…</p></div>
       </div>
       <div class="panel mc" id="myFinished" hidden>
         <h2 style="margin-top:0">🎞 Finished videos</h2>
@@ -8108,7 +8108,7 @@ async function planVideoSave(p, file){
 async function loadFinished(){
   const wrap=$("myFinished"), list=$("finList"); if(!wrap||!list) return;
   const { data } = await sb.from("video_plans").select("id,title,video_path,updated_at").not("video_path","is",null).order("updated_at",{ascending:false}).limit(30);
-  list.innerHTML=""; if(!data||!data.length){ wrap.hidden=true; return; } wrap.hidden=false;
+  list.innerHTML=""; if(!data||!data.length){ wrap.hidden=true;mcShortcuts();return; } wrap.hidden=false;mcShortcuts();
   for(const p of data){
     const row=el("div","rtf"); const vw=el("video"); vw.controls=true; vw.playsInline=true; vw.style.cssText="width:120px;height:213px;object-fit:cover;border-radius:10px;flex:none;background:#000";
     clipSrc(vw, p.video_path);
@@ -8121,7 +8121,7 @@ async function loadEpisodes(){
   const wrap=$("myEpisodes"), list=$("epList"); if(!wrap||!list) return;
   const { data } = await sb.from("story_series").select("id,title,choices,logline,episodes").order("updated_at",{ascending:false}).limit(50);
   const items=[]; (data||[]).forEach(x=>{ const vs=(x.choices||{}).videos||{}; Object.keys(vs).sort((a,b)=>a-b).forEach(n=>{ if(vs[n]&&vs[n].path) items.push({ x, n, v:vs[n] }); }); });
-  list.innerHTML=""; if(!items.length){ wrap.hidden=true; return; } wrap.hidden=false;
+  list.innerHTML=""; if(!items.length){ wrap.hidden=true;mcShortcuts();return; } wrap.hidden=false;mcShortcuts();
   for(const it of items){
     const row=el("div","sr-row"); row.style.cssText="align-items:center;gap:10px;margin:8px 0;flex-wrap:wrap";
     row.append(el("b",null,`${it.x.title||"My series"} · Episode ${it.n}`));
@@ -8251,28 +8251,30 @@ function postBox(d, meta, cap){
 
 const mcMoney = c => c ? " · "+c+" credits (about "+Math.max(1,Math.round(c*0.5))+"¢)" : "";
 // One picture with its clip and buttons. My creations and the character pages both use it.
-function mcFig(x, o){ const { cost, who }=o, money=mcMoney, f = el("figure"); f.id=o.pre+x.id; const a = el("a"); a.target="_blank"; a.rel="noopener"; const im = el("img"); im.alt=x.title; im.loading="lazy"; a.append(im);
-  f.append(a, el("figcaption","tiny", x.title + o.ver + money((cost[x.id]||{}).pic)));
-  if(x.video_path){ const vd=el("video"); vd.controls=true; vd.playsInline=true; vd.style.cssText="width:100%;border-radius:10px;margin-top:6px;background:#000"; clipSrc(vd, x.video_path, ()=>shootUrl(x.picture_path)); f.append(vd, zoomBtn(vd)); if((cost[x.id]||{}).clip) f.append(el("div","tiny","🎬 clip"+money(cost[x.id].clip))); }
-  { const row=el("div"); row.style.cssText="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px"; const sv=(t,fn,quiet)=>{ const b=el("button","btn"+(quiet?" ghost":""),t); b.type="button"; b.style.cssText="padding:6px 12px;font-size:13px;min-height:38px"; b.dataset.save="1"; b.onclick=()=>fn(b); row.append(b); };
+function mcFig(x, o){ const { cost, who }=o, money=mcMoney, f = el("figure"), simple=!IS_LIVE&&ccLeanOn(), owner=me?.id; const active=()=>!!owner&&me?.id===owner&&f.isConnected&&(curPane==="cast"||curPane==="creations"); f.id=o.pre+x.id; const a = el("a"); a.target="_blank"; a.rel="noopener"; const im = el("img"); im.alt=x.title; im.loading="lazy"; a.append(im);
+  if(x.picture_path)f.append(a); f.append(el("figcaption","tiny", (x.title||"Untitled creation") + o.ver + (simple?"":money((cost[x.id]||{}).pic))));
+  if(simple)f.append(el("p","tiny",x.video_path?"Video"+(x.picture_path?" · picture included":""):"Picture"));
+  if(x.video_path){ const vd=el("video"); vd.controls=true; vd.playsInline=true; vd.style.cssText="width:100%;border-radius:10px;margin-top:6px;background:#000"; clipSrc(vd, x.video_path, x.picture_path?()=>shootUrl(x.picture_path):undefined); f.append(vd, zoomBtn(vd)); if(!simple&&(cost[x.id]||{}).clip) f.append(el("div","tiny","🎬 clip"+money(cost[x.id].clip))); }
+  { const row=el("div"); row.style.cssText="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px"; const sv=(t,fn,quiet)=>{ const b=el("button","btn"+(quiet?" ghost":""),t); b.type="button"; b.style.cssText=simple?"padding:8px 12px;font-size:14px;min-height:44px":"padding:6px 12px;font-size:13px;min-height:38px"; b.dataset.save="1"; b.onclick=()=>fn(b); row.append(b); };
     // A video's card saves the video first. The still picture is second and says so, so nobody takes it home by mistake.
     if(x.video_path) sv("⬇ Save video", b=>saveFile(x.video_path, async()=>{ const { data }=await sb.storage.from(EP_BUCKET).createSignedUrl(x.video_path,3600); return data&&data.signedUrl; }, x.title, true, b));
-    sv(x.video_path?"Picture only":"⬇ Save picture", b=>saveFile(x.picture_path, ()=>shootUrl(x.picture_path), x.title, false, b), !!x.video_path);
-    row.append(captionButton({title:x.title||"My creation", formats:x.video_path?["Video clip","Picture"]:["Picture"], shootId:x.id, videoPath:x.video_path||"", context:[x.category,who?.name?"Character: "+who.name:""].filter(Boolean).join("\n")}));
+    if(x.picture_path)sv(x.video_path?(simple?"Save picture":"Picture only"):"⬇ Save picture", b=>saveFile(x.picture_path, ()=>shootUrl(x.picture_path), x.title, false, b), !!x.video_path);
+    row.append(captionButton({title:x.title||"My creation", formats:x.video_path?(x.picture_path?["Video clip","Picture"]:["Video clip"]):["Picture"], shootId:x.id, videoPath:x.video_path||"", context:[x.category,who?.name?"Character: "+who.name:""].filter(Boolean).join("\n")}));
     f.append(row); }
   const rdy=x.category==="Ready-made videos"; // already a finished video: nothing to move, redo or copy a face from
   if(rdy && x.video_path) a.style.display="none"; // the video already shows this picture
-  if(!rdy){const mv=mkMoveBox(x,{character:who}),talk=talkEntry(mv);if(talk)f.append(talk);f.append(mv);} // with or without an avatar: the studio films from the picture itself
+  if(!rdy&&x.picture_path){const mv=mkMoveBox(x,{character:who}),talk=talkEntry(mv);if(talk)f.append(talk);f.append(mv);} // with or without an avatar: the studio films from the picture itself
   if(canSample && rdy && x.video_path) f.append(showBtn(x));
-  if(canSample && !rdy){ if(x.video_path) f.append(sampleBtn(x,"video")); f.append(sampleBtn(x,"image")); }
-  if(x.character_id && !rdy && x.category!=="ASMR Videos"){ const fc = el("button","btn ghost","🙂 Use as face"); fc.type="button"; fc.title="Use this picture as "+(who?who.name:"this character")+"'s face in every new picture"; fc.style.cssText="padding:2px 8px;font-size:12px;margin:4px 4px 0 0"; fc.onclick=async()=>{ fc.disabled=true; const { data:ss } = await sb.auth.getSession(); const r = await fetch(MK_URL,{ method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer "+(ss&&ss.session?ss.session.access_token:""), apikey:SB_KEY }, body:JSON.stringify({ action:"set_face", shoot_id:x.id }) }).then(r=>r.json()).catch(()=>({})); fc.disabled=false; toast(r.ok ? "Face saved ✓ New pictures of "+(who?who.name:"this character")+" will match it" : (r.error||"Couldn't save. Tap again.")); }; f.append(fc); }
-  if(x.character_id && !/^(Saved from ChatGPT|Product Videos|ASMR Videos|Ready-made videos)$/.test(x.category||"")){ /* a redo of a product picture would lose the real product photo */ const rd = el("button","btn ghost","↻ Redo · about 5¢"); rd.type="button"; rd.style.cssText="padding:2px 8px;font-size:12px;margin-top:4px"; rd.onclick=async()=>{ rd.disabled=true; const r = await mkRun({ mode:"scene", shoot_id:x.id, quality:"gpt" }, t=>{ rd.textContent = t || "↻ Redo · about 5¢"; }); rd.disabled=false; rd.textContent="↻ Redo · about 5¢"; if(r){ toast("New version saved ✓"); o.reload(); } }; f.append(rd); }
+  if(canSample && !rdy){ if(x.video_path) f.append(sampleBtn(x,"video")); if(x.picture_path)f.append(sampleBtn(x,"image")); }
+  const more=simple?el("details","mc-more"):f;if(simple){more.append(el("summary",null,"More options"));f.append(more);if(cost[x.id]?.pic||cost[x.id]?.clip)more.append(el("p","tiny","Previous cost:"+money(cost[x.id]?.pic)+(cost[x.id]?.clip?" · video"+money(cost[x.id].clip):"")));}
+  if(x.picture_path && x.character_id && !rdy && x.category!=="ASMR Videos"){ const fc = el("button","btn ghost","🙂 Use as face"); fc.type="button"; fc.title="Use this picture as "+(who?who.name:"this character")+"'s face in every new picture"; fc.style.cssText="padding:2px 8px;font-size:12px;margin:4px 4px 0 0"; fc.onclick=async()=>{ if(simple&&(!active()||!confirm("Use this picture as "+(who?.name||"this character")+"’s face in future pictures?")))return; fc.disabled=true; const { data:ss } = await sb.auth.getSession(); if(simple&&(!active()||ss?.session?.user?.id!==owner)){fc.disabled=false;return;} const r = await fetch(MK_URL,{ method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer "+(ss&&ss.session?ss.session.access_token:""), apikey:SB_KEY }, body:JSON.stringify({ action:"set_face", shoot_id:x.id }) }).then(r=>r.json()).catch(()=>({})); fc.disabled=false; toast(r.ok ? "Face saved ✓ New pictures of "+(who?who.name:"this character")+" will match it" : (r.error||"Couldn't save. Tap again.")); }; more.append(fc); }
+  if(x.picture_path && x.character_id && !/^(Saved from ChatGPT|Product Videos|ASMR Videos|Ready-made videos)$/.test(x.category||"")){ /* a redo of a product picture would lose the real product photo */ const rd = el("button","btn ghost",simple?"Make a new version":"↻ Redo · about 5¢"); rd.type="button"; rd.style.cssText="padding:2px 8px;font-size:12px;margin-top:4px"; rd.onclick=async()=>{ if(simple&&!active())return; rd.disabled=true; const r = await mkRun({ mode:"scene", shoot_id:x.id, quality:"gpt", ...(simple?{confirm:true,pictureReview:true,reviewStill:active}:{}) }, t=>{ rd.textContent = t || (simple?"Make a new version":"↻ Redo · about 5¢"); }); rd.disabled=false; rd.textContent=simple?"Make a new version":"↻ Redo · about 5¢"; if(r){ toast("New version saved ✓"); o.reload(); } }; more.append(rd); }
   { const del=el("button","btn ghost","🗑 Delete"); del.type="button"; del.style.cssText="padding:2px 8px;font-size:12px;margin:4px 4px 0 0";
-    del.onclick=async()=>{ if(!del.dataset.sure){ del.dataset.sure="1"; del.textContent="Tap again to delete"+(x.video_path?" (picture and clip)":""); setTimeout(()=>{ del.dataset.sure=""; del.textContent="🗑 Delete"; },4000); return; }
+    del.onclick=async()=>{ if(simple){if(!active()||!confirm("Delete “"+(x.title||"this creation")+"”"+(x.video_path&&x.picture_path?" and its video":"")+"? This cannot be undone."))return;}else if(!del.dataset.sure){ del.dataset.sure="1"; del.textContent="Tap again to delete"+(x.video_path?" (picture and clip)":""); setTimeout(()=>{ del.dataset.sure=""; del.textContent="🗑 Delete"; },4000); return; }
       del.disabled=true; const { error } = await sb.from("shoot_list").delete().eq("id", x.id).eq("user_id", me.id);
       if(error){ del.disabled=false; mkErr("Couldn't delete it. Try again."); } else { toast("Deleted"); o.reload(); } };
-    f.append(del); }
-  shootUrl(x.picture_path).then(u=>{ if(u){ im.src=u; a.href=u; } }); return f;
+    more.append(del); }
+  if(x.picture_path)shootUrl(x.picture_path).then(u=>{ if(u){ im.src=u; a.href=u; } }); return f;
 }
 // Save a picture or clip she made. On a phone it opens the phone's own menu (Save Image, Save Video, or straight to an app); on a computer it downloads.
 const onPhone = () => navigator.maxTouchPoints>0 && /iPhone|iPad|iPod|Android|Macintosh/.test(navigator.userAgent);
@@ -8306,75 +8308,88 @@ async function saveFile(key, getUrl, title, vid, btn){
 let mcSeq=0, mcMode="all", mcQ="";
 const isProd = x => !x.character_id && /^(Product|ASMR) Videos$/.test(x.category||"");
 async function loadCreations(){
-  const my=++mcSeq; // a newer load wins, so two quick refreshes never double the album
+  const my=++mcSeq, owner=me?.id, simple=!IS_LIVE&&ccLeanOn(); const current=()=>my===mcSeq&&me?.id===owner; // a newer load wins, so two quick refreshes never double the album
   loadPlans(); loadFinished(); loadEpisodes();
+  if(simple)mcShortcuts();
   const box = $("mcAlbum"); if(!box) return;
   if(!scAll.length){ try{ await loadScWho(); }catch(e){} }
-  let { data, error } = await sb.from("shoot_list").select("id,title,category,character_id,picture_path,video_path,created_at").not("picture_path","is",null).order("created_at",{ascending:false});
+  const query=sb.from("shoot_list").select("id,title,category,character_id,picture_path,video_path,created_at");
+  let { data, error } = await (simple?query.or("picture_path.not.is.null,video_path.not.is.null"):query.not("picture_path","is",null)).order("created_at",{ascending:false});
   if(error) ({ data, error } = await sb.from("shoot_list").select("id,title,category,character_id,picture_path,created_at").not("picture_path","is",null).order("created_at",{ascending:false}));
   // Newest finished pictures and clips first, whoever they're of.
   let recent=[]; try{ const { data:rj } = await sb.from("make_jobs").select("shoot_id,mode,updated_at").eq("status","done").in("mode",["scene","move","ready"]).not("shoot_id","is",null).order("updated_at",{ascending:false}).limit(12); recent=rj||[]; }catch(e){}
-  if(my!==mcSeq) return;
+  if(!current()) return;
   box.innerHTML = ""; mkResume();
   if(error){ box.append(el("p","tiny","Couldn't load your creations. Refresh and try again.")); return; }
   const allRows = data || [];
-  const rows = mcMode==="clips" ? allRows.filter(r=>r.video_path) : allRows;
+  const rows = mcMode==="clips" ? allRows.filter(r=>r.video_path) : simple&&mcMode==="pictures"?allRows.filter(r=>r.picture_path&&!r.video_path):allRows;
   if(allRows.length){ // search and the Everything / Clips switch
     const bar = el("div","mc-tools");
-    const q = el("input"); q.type="search"; q.placeholder="🔍 Find a character…"; q.value=mcQ; q.setAttribute("aria-label","Find a character");
+    const q = el("input"); q.type="search"; q.placeholder=simple?"Search by name or creation":"🔍 Find a character…"; q.value=mcQ; q.setAttribute("aria-label",simple?"Search by name or creation":"Find a character");
     q.oninput=()=>{ mcQ=q.value; mcFilter(box); };
     const sw = el("div","mc-sw");
-    [["all","Everything"],["clips","🎬 Clips only"]].forEach(([m,t])=>{ const b=el("button","chip",t); b.type="button"; b.setAttribute("aria-pressed",mcMode===m); b.onclick=()=>{ if(mcMode!==m){ mcMode=m; loadCreations(); } }; sw.append(b); });
+    (simple?[["all","All"],["pictures","Pictures only"],["clips","Videos"]]:[["all","Everything"],["clips","🎬 Clips only"]]).forEach(([m,t])=>{ const b=el("button","chip",t); b.type="button"; b.setAttribute("aria-pressed",mcMode===m); b.onclick=()=>{ if(mcMode!==m){ mcMode=m; loadCreations(); } }; sw.append(b); });
     bar.append(q, sw); box.append(bar);
   }
-  if(!rows.length && allRows.length){ box.append(el("p","tiny","No clips yet. Under any picture, tap 🎬 Make it move.")); return; }
+  if(!rows.length && allRows.length){ box.append(el("p","tiny",simple?(mcMode==="pictures"?"No picture-only creations yet. Choose All to see pictures with videos.":"No videos yet. Choose a picture to make it move or speak. Videos made in other sections appear below."):"No clips yet. Under any picture, tap 🎬 Make it move.")); return; }
   if(!rows.length){ box.append(el("p","tiny",ccLeanOn()?"Nothing here yet. Go to Create Content. Your pictures and videos will show up here.":"Nothing here yet. Go to ✨ Tap & Go videos and pick one, or go to ✨ Create Content. What you make lands here.")); return; }
   // What each picture and clip cost on her kie.ai account (Studio-made only).
   const cost = {}; try{ const { data:jb } = await sb.from("make_jobs").select("shoot_id,mode,credits").eq("status","done").not("shoot_id","is",null); (jb||[]).forEach(j=>{ const k=cost[j.shoot_id]||(cost[j.shoot_id]={}); if(j.credits) k[j.mode==="move"||j.mode==="ready"?"clip":"pic"]=j.credits; }); }catch(e){}
+  if(!current())return;
   const groups = new Map();
   rows.forEach(r=>{ const k = r.character_id || "other"; if(!groups.has(k)) groups.set(k, []); groups.get(k).push(r); });
   const nameOf = k => { const w=scAll.find(c=>c.id===k); return w ? w.name : ""; };
   const order = [...groups.keys()].sort((a,b)=> !nameOf(a) - !nameOf(b) || nameOf(a).localeCompare(nameOf(b), undefined, {sensitivity:"base"})); // A to Z, products last; the newest things are in Just made on top
   const byId = new Map(rows.map(r=>[r.id,r])), seenNew = new Set(), news = [];
   recent.forEach(j=>{ const r=byId.get(j.shoot_id); if(r && !seenNew.has(r.id) && news.length<4){ seenNew.add(r.id); news.push({ r, clip: j.mode!=="scene" && !!r.video_path, at: j.updated_at }); } });
+  if(simple){const newest=new Map(rows.map(r=>[r.id,{r,clip:!!r.video_path,at:r.created_at}]));for(const j of recent){const n=newest.get(j.shoot_id);if(n&&Date.parse(j.updated_at)>Date.parse(n.at))n.at=j.updated_at;}news.splice(0,news.length,...[...newest.values()].sort((a,b)=>Date.parse(b.at)-Date.parse(a.at)).slice(0,4));}
   const want = mcGoto ? byId.get(mcGoto) : null; mcGoto=null; const wantMove=!!want&&mcMove; mcMove=false;
-  const openKey = want ? (want.character_id || "other") : order.length<3 ? order[0] : null;
+  const openKey = want ? (want.character_id || "other") : simple&&news.length?(news[0].r.character_id||"other"):order.length<3 ? order[0] : null;
   const dets = {};
   if(news.length){
-    const jm = el("div","mc-new"); jm.append(el("div","mc-new-h","🆕 Just made"));
+    const jm = el("div","mc-new"); jm.append(el("div","mc-new-h",simple?"Recently added":"🆕 Just made"));
     const row = el("div","mc-new-row");
     news.forEach(n=>{ const t=el("button","mc-new-t"); t.type="button"; t.title="Show it in the album";
-      const im=el("img"); im.alt=n.r.title; im.loading="lazy"; shootUrl(n.r.picture_path).then(u=>{ if(u) im.src=u; });
+      const im=el("img"); im.alt=n.r.title; im.loading="lazy"; if(n.r.picture_path)shootUrl(n.r.picture_path).then(u=>{ if(u) im.src=u; });
       const mins=Math.max(0,Math.round((Date.now()-new Date(n.at))/60000));
-      t.append(im, el("span","mc-new-k", n.clip?"🎬 Clip":"🖼 Picture"), el("span","tiny", (n.r.title||"").slice(0,40)+" · "+(mins<1?"just now":mins<60?mins+" min ago":mins<1440?Math.round(mins/60)+" h ago":Math.round(mins/1440)+" d ago")));
-      t.onclick=()=>{ const d=dets[n.r.character_id||"other"]; if(d) d.open=true; setTimeout(()=>{ const f=$("mc-"+n.r.id); if(f){ f.scrollIntoView({behavior:"smooth",block:"center"}); f.classList.add("mc-flash"); setTimeout(()=>f.classList.remove("mc-flash"),2400); } },60); };
+      if(n.r.picture_path)t.append(im);t.append(el("span","mc-new-k", n.clip?"🎬 "+(simple?"Video":"Clip"):"🖼 Picture"), el("span","tiny", (n.r.title||"").slice(0,40)+" · "+(mins<1?"just now":mins<60?mins+" min ago":mins<1440?Math.round(mins/60)+" h ago":Math.round(mins/1440)+" d ago")));
+      t.onclick=()=>{ const d=dets[n.r.character_id||"other"]; if(d){d.open=true;if(simple)d.mcFill?.();} setTimeout(()=>{ const f=$("mc-"+n.r.id); if(f){ f.scrollIntoView({behavior:"smooth",block:"center"}); f.classList.add("mc-flash"); setTimeout(()=>f.classList.remove("mc-flash"),2400); } },60); };
       row.append(t); });
-    jm.append(row, el("p","tiny","Tap one to jump to it. Clips sit under their picture.")); box.append(jm);
+    jm.append(row, el("p","tiny",simple?"Choose a creation to open it.":"Tap one to jump to it. Clips sit under their picture.")); box.append(jm);
   }
   const wrap = el("div","mc-albums"); box.append(wrap);
   order.forEach((k,gi)=>{
     const list = groups.get(k), who = scAll.find(c=>c.id===k);
     const d = el("details","mc-who"); dets[k]=d; d.dataset.name=(who ? who.name : "Other pictures").toLowerCase(); if(k===openKey) d.open = true;
-    d.addEventListener("toggle", ()=>{ if(d.open){ wrap.querySelectorAll("details.mc-who[open]").forEach(o=>{ if(o!==d) o.open=false; }); setTimeout(()=>d.scrollIntoView({behavior:"smooth",block:"nearest"}),50); } });
+    d.addEventListener("toggle", ()=>{ if(d.open&&!(simple&&mcQ.trim())){ wrap.querySelectorAll("details.mc-who[open]").forEach(o=>{ if(o!==d) o.open=false; }); setTimeout(()=>d.scrollIntoView({behavior:"smooth",block:"nearest"}),50); } });
     const oName = who ? who.name : list.every(isProd) ? "Products" : "Products and other pictures";
-    d.dataset.name=oName.toLowerCase();
-    const sm = el("summary"); const th = who ? castFace(who,48) : el("img","mc-av"); if(!who) th.alt=""; sm.append(th, el("b",null, oName), el("span","tiny", list.length+" picture"+(list.length===1?"":"s")+(list.filter(x=>x.video_path).length ? " · "+list.filter(x=>x.video_path).length+" clip"+(list.filter(x=>x.video_path).length===1?"":"s") : "")));
+    d.dataset.name=oName.toLowerCase();if(simple)d.dataset.titles=list.map(x=>x.title||"").join("\n").toLowerCase();
+    const sm = el("summary"); const th = who ? castFace(who,48) : el("img","mc-av"); if(!who) th.alt=""; sm.append(th, el("b",null, oName), el("span","tiny", simple?list.length+" creation"+(list.length===1?"":"s"):list.length+" picture"+(list.length===1?"":"s")+(list.filter(x=>x.video_path).length ? " · "+list.filter(x=>x.video_path).length+" clip"+(list.filter(x=>x.video_path).length===1?"":"s") : "")));
     d.append(sm);
     const g = el("div","mc-grid"); d.append(g);
-    if(!who) shootUrl(list[0].picture_path).then(u=>{ if(u) th.src=u; });
+    if(!who&&list[0].picture_path) shootUrl(list[0].picture_path).then(u=>{ if(u) th.src=u; });
     const fill = ()=>{ if(g.dataset.done) return; g.dataset.done=1;
       const per = {}; list.forEach(x=>{ per[x.title]=(per[x.title]||0)+1; });
-      const seen = {}; list.sort((a,b)=> a.title.localeCompare(b.title) || (a.created_at<b.created_at?1:-1));
-      list.forEach(x=>{ seen[x.title]=(seen[x.title]||0)+1; g.append(mcFig(x,{ pre:"mc-", cost, who, ver:per[x.title]>1 ? " · version "+seen[x.title]+" of "+per[x.title] : "", reload:loadCreations })); }); };
-    if(d.open) fill(); d.addEventListener("toggle", ()=>{ if(d.open) fill(); });
+      const seen = {}; list.sort((a,b)=>simple?Date.parse(b.created_at)-Date.parse(a.created_at):String(a.title||"").localeCompare(String(b.title||"")) || (a.created_at<b.created_at?1:-1));
+      list.forEach(x=>{ seen[x.title]=(seen[x.title]||0)+1; const f=mcFig(x,{ pre:"mc-", cost, who, ver:per[x.title]>1 ? " · version "+seen[x.title]+" of "+per[x.title] : "", reload:loadCreations });if(simple){f.dataset.title=String(x.title||"").toLowerCase();f.hidden=!!mcQ.trim()&&!d.dataset.name.includes(mcQ.trim().toLowerCase())&&!f.dataset.title.includes(mcQ.trim().toLowerCase());}g.append(f); }); };
+    if(simple)d.mcFill=fill;if(d.open) fill(); d.addEventListener("toggle", ()=>{ if(d.open) fill(); });
     wrap.append(d);
   });
   mcFilter(box);
   if(want) setTimeout(()=>{ const f=$("mc-"+want.id); if(f){ const m=wantMove&&f.querySelector("details.mv"), q=m&&m.querySelector("details.mv-quick"); if(m) m.open=true; if(q) q.open=true; f.scrollIntoView({behavior:"smooth",block:m?"start":"center"}); flash(f); } }, 350);
 }
-function mcFilter(box){ const q=mcQ.trim().toLowerCase(); let n=0;
-  box.querySelectorAll("details.mc-who").forEach(d=>{ const hit=!q || d.dataset.name.includes(q); d.hidden=!hit; if(hit) n++; });
-  let m=box.querySelector(".mc-none"); if(!n && q){ if(!m){ m=el("p","tiny mc-none"); box.append(m); } m.textContent="No character named “"+mcQ.trim()+"”."; } else if(m) m.remove(); }
+function mcShortcuts(){
+  const row=$("mcShortcuts");if(!row||IS_LIVE||!ccLeanOn())return;
+  $("mcIntro").textContent="Find your saved pictures and videos, then save or share them.";
+  $("mcHelp").textContent="Your newest creations appear first. Find them by character or title.";
+  row.hidden=false;row.replaceChildren();row.closest("[data-pane]")?.classList.add("mc-simple");
+  const create=el("a","btn","Create something new");create.href="#scenes";row.append(create);
+  for(const [id,label] of [["myFinished","Finished videos"],["myEpisodes","Story episodes"]]){const section=$(id);if(section&&!section.hidden){const b=el("button","btn ghost",label);b.type="button";b.onclick=()=>section.scrollIntoView({behavior:"smooth",block:"start"});row.append(b);}}
+}
+function mcFilter(box){ const q=mcQ.trim().toLowerCase(),simple=!IS_LIVE&&ccLeanOn(); let n=0;
+  box.querySelectorAll("details.mc-who").forEach(d=>{ const nameHit=!q||d.dataset.name.includes(q),hit=nameHit||simple&&String(d.dataset.titles||"").includes(q); d.hidden=!hit; if(hit)n++;if(simple){if(q&&hit){d.open=true;d.mcFill?.();}d.querySelectorAll("figure[data-title]").forEach(f=>{f.hidden=!(nameHit||f.dataset.title.includes(q));});} });
+  if(simple){const recent=box.querySelector(".mc-new");if(recent)recent.hidden=!!q;}
+  let m=box.querySelector(".mc-none"); if(!n && q){ if(!m){ m=el("p","tiny mc-none"); box.append(m); } m.textContent=simple?"No creations match “"+mcQ.trim()+"”.":"No character named “"+mcQ.trim()+"”."; } else if(m) m.remove(); }
 // The three ways to make a picture, side by side. Shown on Make pictures and Post ideas.
 function drawWays(){
   document.querySelectorAll("[data-ways]").forEach(w=>{
