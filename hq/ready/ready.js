@@ -113,11 +113,12 @@ const exOf=(m,ref)=>{ const [k,n]=ref.split(":"), T="media/ready/t/"; if(k==="v"
   const L=links[n]; return L?{ t:m.t, i:T+n+".jpg", big:L.image||"" }:null; }; // picture only: her early videos aren't shown as examples
 const exAll=m=>(m.ex||[]).map(q=>exOf(m,q)).filter(Boolean);
 const starred=m=>shown.find(s=>s.v&&s.t.toLowerCase()===m.t.toLowerCase()&&/^https?:/.test(s.v)); // one the host put in the showcase herself
-const sampleOf=m=>starred(m)||exAll(m)[0]||shown.find(s=>s.t.toLowerCase()===m.t.toLowerCase())||null;
+const sampleOf=m=>{const exact=shown.filter(s=>s.t.toLowerCase()===m.t.toLowerCase()),examples=exAll(m);
+  return starred(m)||(typeof IS_LIVE!=="undefined"&&!IS_LIVE&&(examples.find(s=>s.v)||exact.find(s=>s.v)))||examples[0]||exact[0]||null;};
 // A movie trailer without a picture yet shows its own small movie poster.
 const poster=(m,top)=>{ top.classList.add("no","rd-poster"); top.style.setProperty("--tint",m.tint||"#5a1f45"); top.append(el("span","rd-pe",m.e), el("b","rd-pt",m.t)); };
 const cardPic=m=>{ const s=sampleOf(m); return s&&s.i||stills[m.t.toLowerCase()]||""; };
-const exList=m=>{ const a=starred(m), L=exAll(m); return a?[a,...L]:L; };
+const exList=m=>{ const L=exAll(m),preview=typeof IS_LIVE!=="undefined"&&!IS_LIVE,a=preview?sampleOf(m):starred(m); return a?[a,...(preview?L.filter(x=>x.v!==a.v||x.i!==a.i):L)]:L; };
 const watch=(s,set)=>!s.v?zoomOpen(s.big||s.i,{ alt:s.t }):set?zoomOpen(s.v,{ video:true, alt:s.t, vids:set.filter(z=>z.v).map(z=>({ src:z.v, alt:z.t })) }):zoomOpen(s.v,{ video:true, alt:s.t, vids:shown.map(z=>({ src:z.v, alt:z.t })) }); // arrows go from one showcase video to the next
 const playTile=(s,cls,set)=>{ const b=el("button",cls); b.type="button"; b.setAttribute("aria-label",(s.v?"Play ":"See ")+s.t); if(s.i){ const im=el("img"); im.src=s.i; im.alt=""; im.loading="lazy"; b.append(im); } if(s.v) b.append(el("span","rd-play","▶")); b.onclick=()=>watch(s,set); return b; };
 // Every video she has finished here, newest first. Only she sees these. They're still in My creations too.
@@ -138,6 +139,19 @@ let ownAt=0; async function ownVideos(host,examples){ const my=++ownAt; let rows
   status.textContent="Your latest videos, newest first. Only you see these.";
   const row=el("div","rd-row"), vids=L.map(z=>({ src:z.v, alt:z.n?z.n+": "+z.t:z.t })); L.forEach((z,k)=>{ const f=el("figure"), b=playTile({ t:vids[k].alt, v:z.v, i:z.i },"rd-tile"), cap2=el("figcaption",null,z.t); b.onclick=()=>zoomOpen(z.v,{ video:true, alt:vids[k].alt, vids }); if(z.n) cap2.append(el("small",null,z.n)); const a=el("button","rd-own","⬇ Save video"); a.type="button"; a.onclick=()=>saveFile("own:"+z.id, async()=>z.v, z.t, true, a); f.append(b,cap2,a,captionButton({ title:z.t, formats:["Video clip"], shootId:z.id, videoPath:z.p, context:z.n?"Character: "+z.n:"" },"rd-own")); row.append(f); }); host.append(row); }; }
 let expandedCount=6, searchCount=6, catalogRefresh=null;
+function sampleInventory(){
+  const panel=el("details","rd-step"),owner=me?.id,entries=R.list.map(m=>({m,kind:sampleOf(m)?.v?"video":cardPic(m)?"picture":"missing"}));
+  const count=k=>entries.filter(x=>x.kind===k).length;
+  panel.append(el("summary",null,"Manage template samples (admin only)"),el("p",null,count("video")+" video samples · "+count("picture")+" picture only · "+count("missing")+" need a sample"));
+  const filter=el("select"),q=el("input"),list=el("div");
+  for(const [value,label] of [["all","All templates"],["missing","No sample"],["picture","Picture only"],["video","Video sample"]]){const o=el("option",null,label);o.value=value;filter.append(o);}filter.value="all";filter.setAttribute("aria-label","Sample status");
+  q.type="search";q.placeholder="Find a template";q.setAttribute("aria-label","Find template sample");
+  const render=()=>{if(me?.id!==owner||!canSample)return;list.replaceChildren();const term=q.value.trim().toLowerCase();const matches=entries.filter(x=>(filter.value==="all"||x.kind===filter.value)&&(!term||x.m.t.toLowerCase().includes(term))).sort((a,b)=>a.m.t.localeCompare(b.m.t));
+    list.append(el("p","tiny",matches.length+" templates"));
+    for(const {m,kind} of matches){const row=el("div","row"),a=el("a",null,m.t);a.href="#ready/"+m.id;row.append(a,el("span","tiny",kind==="video"?"Video sample":kind==="picture"?"Picture only":"No sample"));list.append(row);}
+  };filter.onchange=q.oninput=render;panel.ontoggle=()=>{if(panel.open)render();};
+  const a=el("a","btn ghost","Open My creations to add a sample");a.href="#creations";panel.append(el("p","tiny","Use a finished, approved reel from My creations. Nothing is generated or published from this list."),a,filter,q,list);return panel;
+}
 function all(){
   const box=$r(); box.innerHTML="";const selected=selectedProduct(),simple=easyTemplates();
   const shelves=el("div","tg-shelves");
@@ -197,7 +211,7 @@ function all(){
     for(const [mode,label] of [["all","All templates"],["speak","Can speak"],["noscript","No script needed"]]){const b=el("button","chip",label);b.type="button";b.setAttribute("aria-pressed",String(speechFilter===mode));b.onclick=()=>{speechFilter=mode;ls.set("dc_template_speech_"+me.id,mode);searchCount=6;controls.forEach(([k,v])=>v.setAttribute("aria-pressed",String(k===mode)));render();};controls.push([mode,b]);filters.append(b);}p.append(filters);
   }
   p.append(list);
-  box.append(p);if(!selected)box.append(shelves);
+  box.append(p);if(!selected){if(simple&&typeof canSample!=="undefined"&&canSample)box.append(sampleInventory());box.append(shelves);}
   function cards(host,items,count,more){
     const g=el("div","rd-grid");
     items.slice(0,count).forEach(m=>{

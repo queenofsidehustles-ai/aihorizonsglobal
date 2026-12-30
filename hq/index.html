@@ -2311,7 +2311,7 @@ const finLoad=()=>finP||(finP=addJs("ready/finish.js").catch(()=>{ finP=null; th
 // Its box on Make pictures. If it can't load, the page works as before.
 function finBox(host,o){ finLoad().then(()=>{ if(host.isConnected) FIN.panel(host,o); },()=>{}); }
 const finSend=async(c,key)=>window.FIN?FIN.send(c,key,"photo"):{};
-const readyAdd=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.async=false; t.src=f+(!IS_LIVE&&["ready/ready.js","world/tapgo.js","world/influencer-ui.js"].includes(f)?"?v=20261230realism":!IS_LIVE&&["world/influencer-ui.js","world/voice-ui.js","world/inline-voice.js"].includes(f)?"?v=20261229talk":["agent.js","ready/ready.js","ready/data.js","ready/lipcombo.js","ready/voiceover.js"].includes(f)||f.startsWith("world/")?"?v=20261229release2":"?v=20261224takes1"); t.onload=ok; t.onerror=no; document.head.append(t); });
+const readyAdd=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.async=false; t.src=f+(!IS_LIVE&&["ready/ready.js","world/tapgo.js","world/influencer-ui.js"].includes(f)?"?v=20261230samples":!IS_LIVE&&["world/influencer-ui.js","world/voice-ui.js","world/inline-voice.js"].includes(f)?"?v=20261229talk":["agent.js","ready/ready.js","ready/data.js","ready/lipcombo.js","ready/voiceover.js"].includes(f)||f.startsWith("world/")?"?v=20261229release2":"?v=20261224takes1"); t.onload=ok; t.onerror=no; document.head.append(t); });
 function readyLoad(){
   // Download together, execute in dependency order.
   if(!readyP) readyP=Promise.all([finLoad(),...["data","trailers","trailer","closet","looks","sketch","stylist","ready","lipcombo"].map(name=>readyAdd("ready/"+name+".js")),readyAdd("world/tapgo-catalog.js").catch(()=>{}),readyAdd("world/tapgo.js").catch(()=>{})]);
@@ -3514,16 +3514,65 @@ async function setSample(shootId, kind, look, collection){
   try{ const r = await fetch(SB_URL + "/functions/v1/drop-sample", { method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer "+tok, apikey:SB_KEY }, body:JSON.stringify({ shoot_id:shootId, kind, look, collection:collection||null }) });
     return await r.json(); }catch(e){ return { error:"Couldn't reach the studio. Tap again." }; }
 }
+// Test preview only: choose a real template, then explicitly publish one owned creation.
+async function sampleTemplatePicker(x,kind,b){
+  const owner=me?.id,active=()=>!!owner&&me?.id===owner&&canSample&&b.isConnected;
+  if(!active()||IS_LIVE||!ccLeanOn())return;
+  b.disabled=true;const old=b.textContent;b.textContent="Opening templates…";
+  let row,templates,existing;
+  try{
+    await readyLoad();if(!active())return;
+    const result=await sb.from("shoot_list").select("id,title,scene,picture_path,video_path").eq("user_id",owner).eq("id",x.id).maybeSingle();
+    if(result.error||!result.data)throw Error("Couldn't open this creation.");
+    row=result.data;
+    if(!(kind==="video"?row.video_path:row.picture_path))throw Error("That creation no longer has this file.");
+    const current=window.READY?.list||[],staged=window.DCWorldActivities||[];
+    templates=[...new Map([...current,...staged].map(m=>[m.id,m])).values()].filter(m=>m.id&&m.t).sort((a,z)=>a.t.localeCompare(z.t));
+    if(!templates.length)throw Error("No templates loaded. Try again.");
+    const names=await sb.from("drop_samples").select("look,kind").eq("collection","Ready-made videos");
+    if(names.error)throw Error("Couldn't check current samples. Try again.");
+    existing=names.data||[];
+  }catch(e){if(active())mkErr(e.message||"Couldn't open templates. Try again.");return;}
+  finally{b.disabled=false;b.textContent=old;}
+  if(!active())return;
+  const ov=el("div","vc-ov gpt-modal"),box=el("div","vc-box"),close=el("button","btn ghost","Cancel"),choose=el("select"),status=el("p","tiny"),save=el("button","btn","Publish sample");
+  let busy=false;box.setAttribute("role","dialog");box.setAttribute("aria-modal","true");box.setAttribute("aria-label","Choose a template sample");ov.append(box);document.body.append(ov);
+  const first=el("option",null,"Choose a template");first.value="";choose.append(first);choose.setAttribute("aria-label","Choose a template");
+  for(const m of templates){const option=el("option",null,m.t);option.value=m.id;choose.append(option);}
+  const exact=templates.filter(m=>m.t.toLowerCase()===String(row.title||"").trim().toLowerCase());
+  choose.value=exact.length===1?exact[0].id:"";
+  const chosen=()=>templates.find(m=>m.id===choose.value);
+  const update=()=>{const m=chosen(),key=m?"Ready-made · "+m.t:"",v=existing.some(r=>r.look===key&&r.kind==="video"),i=existing.some(r=>r.look===key+" · cover"&&r.kind==="image");status.textContent=m?((kind==="video"?v:i)?"This replaces the current "+kind+" sample.":"This adds a new "+kind+" sample.")+(kind==="video"&&row.picture_path?" Its saved picture will also become the cover.":""):"Select the exact template.";save.disabled=busy||!m;};
+  const end=()=>{if(!busy){ov.remove();b.focus();}};close.type="button";close.onclick=end;choose.onchange=update;
+  const info=el("details");info.append(el("summary",null,"Scene description included with this sample"),el("p",null,String(row.scene||"No scene description saved.").slice(0,4000)));
+  box.append(el("h2",null,"Add a template sample"),el("p",null,row.title||"Your saved creation"),choose,status,el("p",null,"All members can see this sample and its saved scene description. Only publish an approved fictional character or a product you have permission to share. Never use a personal face, digital twin or private information."),info,save,close);
+  save.type="button";save.onclick=async()=>{
+    const m=chosen();if(!active()||!m||busy||!window.confirm("Publish this "+kind+" for “"+m.t+"” to all members? "+(kind==="video"&&row.picture_path?"The saved picture will also become the cover. ":"")+"The original stays in My creations. The saved scene description is included."))return;
+    busy=true;save.disabled=close.disabled=choose.disabled=true;save.textContent="Saving…";
+    const key="Ready-made · "+m.t,collection="Ready-made videos";
+    try{
+      const r=await setSample(row.id,kind,kind==="video"?key:key+" · cover",collection);
+      if(!r?.ok)throw Error(r?.error||"Couldn't save the sample.");
+      let coverIssue=false;
+      if(kind==="video"&&row.picture_path&&active()){
+        const cover=await setSample(row.id,"image",key+" · cover",collection);coverIssue=!cover?.ok;
+      }
+      if(active()){toast(coverIssue?"Video sample saved. The cover picture was not updated; add it separately.":"Sample saved for "+m.t);ov.remove();b.textContent="Sample saved ✓";}
+    }catch(e){if(active()){status.textContent=e.message||"Couldn't save. Try again.";save.textContent="Publish sample";}}
+    finally{busy=false;close.disabled=choose.disabled=false;save.disabled=!chosen();if(!active())ov.remove();}
+  };
+  update();choose.focus();
+}
 function sampleBtn(x, kind){
   const simple=!IS_LIVE&&ccLeanOn(),owner=me?.id;const b=el("button","btn ghost",simple?(kind==="video"?"Add video as template sample":"Add picture as template sample"):(kind==="video"?"⭐ Use the moving clip":"⭐ Use the still picture")); b.type="button"; b.title="Host only: show this on a Tap & Go card, for every member"; b.style.cssText="padding:2px 8px;font-size:12px;margin:4px 4px 0 0";
-  b.onclick=async()=>{ const look=window.prompt("Which Tap & Go video is this for? Type its name, like Coffee Run.", String(x.title||"").replace(/^[^–-]+[–-]\s*/,"")); if(!look||!look.trim()) return;
+  b.onclick=async()=>{ if(simple)return sampleTemplatePicker(x,kind,b); const look=window.prompt("Which Tap & Go video is this for? Type its name, like Coffee Run.", String(x.title||"").replace(/^[^–-]+[–-]\s*/,"")); if(!look||!look.trim()) return;
     if(simple&&(me?.id!==owner||!b.isConnected||!window.confirm("Show this "+(kind==="video"?"video":"picture")+" as a sample for “"+look.trim()+"” to all members? Your original stays in My Creations.")))return;
     b.disabled=true; const t=b.textContent; b.textContent="Saving…"; const k="Ready-made · "+look.trim(), r=await setSample(x.id, kind, kind==="video"?k:k+" · cover", "Ready-made videos"); b.disabled=false; b.textContent=t;
     if(r && r.ok) toast("⭐ Members now see this on \""+look.trim()+"\" in Tap & Go"); else mkErr((r&&r.error)||"Couldn't save the sample."); };
   return b; }
 // Host only: one of her ready-made videos joins the showcase every member sees (the video and its picture).
 function showBtn(x){ const simple=!IS_LIVE&&ccLeanOn(),owner=me?.id,label=simple?"Add video as template sample":"⭐ Put it in the showcase";const b=el("button","btn ghost",label); b.type="button"; b.title="Host only: every member sees this one on Tap & Go"; b.style.cssText="padding:2px 8px;font-size:12px;margin:4px 4px 0 0";
-  b.onclick=async()=>{ if(simple&&(me?.id!==owner||!b.isConnected||!window.confirm("Show this video as a sample for “"+x.title+"” to all members? Your original stays in My Creations.")))return;b.disabled=true; b.textContent="Saving…"; const k="Ready-made · "+x.title, c="Ready-made videos"; let r=await setSample(x.id,"image",k+" · cover",c); if(r&&r.ok) r=await setSample(x.id,"video",k,c); b.disabled=false; b.textContent=r&&r.ok?(simple?"Template sample saved ✓":"⭐ In the showcase ✓"):label; if(!(r&&r.ok)) mkErr((r&&r.error)||"Couldn't save it. Tap again."); }; return b; }
+  b.onclick=async()=>{ if(simple)return sampleTemplatePicker(x,"video",b); if(simple&&(me?.id!==owner||!b.isConnected||!window.confirm("Show this video as a sample for “"+x.title+"” to all members? Your original stays in My Creations.")))return;b.disabled=true; b.textContent="Saving…"; const k="Ready-made · "+x.title, c="Ready-made videos"; let r=await setSample(x.id,"image",k+" · cover",c); if(r&&r.ok) r=await setSample(x.id,"video",k,c); b.disabled=false; b.textContent=r&&r.ok?(simple?"Template sample saved ✓":"⭐ In the showcase ✓"):label; if(!(r&&r.ok)) mkErr((r&&r.error)||"Couldn't save it. Tap again."); }; return b; }
 // 🛡️ TikTok-safe: on unless she turns it off (saved per member on this device). The studio adds the rule to every picture and clip:
 // no nudity, see-through, lingerie, towel-only or suggestive angles and moves. Fitted, short and cut-out clothes are still fine.
 const safeKey=()=>"dc_safe_off_"+(me?me.id:"");
@@ -8283,7 +8332,7 @@ function mcFig(x, o){ const { cost, who }=o, money=mcMoney, f = el("figure"), si
   if(!rdy&&x.picture_path){const mv=mkMoveBox(x,{character:who}),talk=talkEntry(mv);if(simple){mv.classList.add("mc-move-action");if(talk)talk.classList.add("mc-talk-action");}if(talk)f.append(talk);f.append(mv);} // with or without an avatar: the studio films from the picture itself
   if(simple&&x.picture_path&&x.scene&&who?.sheet_path&&x.category!=="Saved from ChatGPT"&&x.category!=="My uploads"&&x.category!=="Product Videos"&&x.category!=="ASMR Videos"&&!rdy){const cp=el("button","btn ghost","Copy saved picture idea");cp.type="button";cp.onclick=()=>{if(active())void externalPromptDialog({title:"Copy saved picture idea",prompt:DC_CREATIVE.realismPrompt("Create a new vertical 9:16 picture of "+who.name+". Use the attached character sheet as the identity reference. "+x.scene+" Keep the same face and natural proportions. No added text or watermarks. This is a new picture based on the saved idea."),sheet:who.sheet_path,who:who.name,still:active});};f.append(cp);}
   if(canSample){const admin=simple?el("details","mc-more"):f;if(simple){admin.append(el("summary",null,"Template samples (admin only)"),el("p","tiny","Show this creation as an example on a video template. All members can see the sample; your original stays here."));f.append(admin);}
-    if(rdy&&x.video_path)admin.append(showBtn(x));else if(!rdy){if(x.video_path)admin.append(sampleBtn(x,"video"));if(x.picture_path)admin.append(sampleBtn(x,"image"));}
+    if(simple){if(x.video_path)admin.append(sampleBtn(x,"video"));if(x.picture_path)admin.append(sampleBtn(x,"image"));}else if(rdy&&x.video_path)admin.append(showBtn(x));else if(!rdy){if(x.video_path)admin.append(sampleBtn(x,"video"));if(x.picture_path)admin.append(sampleBtn(x,"image"));}
   }
   const more=simple?el("details","mc-more"):f;if(simple){more.append(el("summary",null,"More options"));f.append(more);if(cost[x.id]?.pic||cost[x.id]?.clip)more.append(el("p","tiny","Previous cost:"+money(cost[x.id]?.pic)+(cost[x.id]?.clip?" · video"+money(cost[x.id].clip):"")));}
   if(x.picture_path && x.character_id && !rdy && x.category!=="ASMR Videos"){ const fc = el("button","btn ghost",simple?"Set as character’s face reference":"🙂 Use as face"); fc.type="button"; fc.title="Use this picture as "+(who?who.name:"this character")+"'s face in every new picture"; fc.style.cssText="padding:2px 8px;font-size:12px;margin:4px 4px 0 0"; fc.onclick=async()=>{ if(simple&&(!active()||!confirm("Replace "+(who?.name||"this character")+"’s current face reference with this picture? It will guide future pictures; existing pictures stay the same.")))return; fc.disabled=true; const { data:ss } = await sb.auth.getSession(); if(simple&&(!active()||ss?.session?.user?.id!==owner)){fc.disabled=false;return;} const r = await fetch(MK_URL,{ method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer "+(ss&&ss.session?ss.session.access_token:""), apikey:SB_KEY }, body:JSON.stringify({ action:"set_face", shoot_id:x.id }) }).then(r=>r.json()).catch(()=>({})); fc.disabled=false; toast(r.ok ? "Face saved ✓ New pictures of "+(who?who.name:"this character")+" will match it" : (r.error||"Couldn't save. Tap again.")); }; if(simple)more.append(el("p","tiny","Choose a clear face picture to guide how "+(who?.name||"your character")+" looks in future pictures. Existing pictures stay the same."));more.append(fc); }
