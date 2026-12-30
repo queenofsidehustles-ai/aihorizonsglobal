@@ -41,6 +41,6 @@ const opts=(host,picture,extra={})=>({host,owner:"user",character:{id:"lux"},pic
  context.wal.balance=61;const short=context.mkRun(args,()=>{});await settle();assert(context.$("payGo").disabled);context.$("payNo").onclick();await short;assert.equal(paidStarts,0);
  context.wal.balance=438;const stale=context.mkRun(args,()=>{});await settle();active=false;clock+=1000;context.$("payGo").onclick();assert.equal(await stale,null);assert.equal(paidStarts,0);
  active=true;const mock=context.mkRun(args,()=>{});await settle();clock+=1000;context.$("payGo").onclick();assert.equal((await mock).url,"mock");assert.equal(paidStarts,1);
- assert(html.includes("simpleMotion=!IS_LIVE&&ccLeanOn()"));assert(html.includes("latest.picture_path!==x.picture_path"));assert(html.includes("if(latest.video_path)throw"));assert(html.includes("videoReview, reviewStill, ...send"));
+ assert(html.includes("simpleTalk=!IS_LIVE&&ccLeanOn(),simpleMotion=simpleTalk"));assert(html.includes("latest.picture_path!==x.picture_path"));assert(html.includes("if(latest.video_path)throw"));assert(html.includes("videoReview, reviewStill, ...send"));
  console.log("PASS movement-only defaults, copy without spending, retained talking words, previous clip and voice recovery, original UI, explicit cost/hold, cancel/insufficient balance, stale account, single mocked approval");
 })().catch(e=>{console.error(e);process.exit(1);});
