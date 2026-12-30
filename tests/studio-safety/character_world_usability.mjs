@@ -105,7 +105,7 @@ await DCWorld.mount({host:worldHost,character:{id:'c1',name:'Ann'},userId:'u1',a
   storage:{from:()=>({createSignedUrl:async()=>({data:{signedUrl:'mock.jpg'}})})}
 }});
 const pane=worldHost.children[0];pane.open=true;pane.listeners.toggle();await new Promise(r=>setImmediate(r));
-assert.ok(find(worldHost,'Design in ChatGPT · no Dream Cast credits'));
+assert.ok(find(worldHost,'Design in ChatGPT · no Molew Studio credits'));
 const copyBtn=find(worldHost,'Copy location prompts');
 assert.ok(copyBtn&&find(worldHost,'Open ChatGPT'));
 assert.equal(nodes(worldHost).find(x=>x.attrs['aria-label']==='Locations to include in prompts').value,'all');

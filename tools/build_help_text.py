@@ -31,8 +31,8 @@ def plugin():
     m = re.search(r'const INSTRUCTIONS\s*=\s*`([^`]*)`', s)
     descs = re.findall(r'description:\s*"((?:[^"\\]|\\.){20,})"', s)
     names = re.findall(r'name:\s*"([a-z_]{4,})"', s)
-    body = (m.group(1) if m else "") + "\n\nWHAT DREAM CAST CAN DO (tool names are internal, never say them to members):\n" + "\n".join("- " + d for d in descs)
-    return "===== DREAM CAST INSIDE CHATGPT (how the plugin behaves) =====\n" + body
+    body = (m.group(1) if m else "") + "\n\nWHAT MOLEW STUDIO CAN DO (tool names are internal, never say them to members):\n" + "\n".join("- " + d for d in descs)
+    return "===== MOLEW STUDIO INSIDE CHATGPT (how the plugin behaves) =====\n" + body
 parts = [page('hq/index.html', 'HQ APP (aihorizonsglobal.com/hq): every screen, button and message'),
          page('hq/drops/index.html', 'SCENE DROPS (sample library)'),
          page('faceless/index.html', 'SALES PAGE (mydreamcaststudio.com): what members bought'),

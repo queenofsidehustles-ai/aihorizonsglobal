@@ -4,7 +4,7 @@
 <meta http-equiv="Content-Security-Policy" content="base-uri 'self'; object-src 'none'; upgrade-insecure-requests">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>SOS HQ</title>
-<script>const studioBrand={name:"Dream Cast",title:"Dream Cast Studio"};</script>
+<script>const studioBrand={name:"Molew Studio",title:"Molew Studio"};</script>
 <meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Michroma&family=Playfair+Display:wght@500;600&family=Sora:wght@400;600;700;800&family=JetBrains+Mono:wght@500&display=swap">
@@ -392,7 +392,7 @@ body.only-dc .navlbl.biz,body.only-dc #nav a.biznav,body.only-biz .navlbl.dc,bod
 .lo-connect summary{cursor:pointer;list-style:none}.lo-connect summary::-webkit-details-marker{display:none}
 .lo-connect{margin-top:14px}
 .lo-key{display:flex;gap:8px;flex-wrap:wrap}.lo-key input{flex:1;min-width:220px;font-family:var(--mono);font-size:12px}
-/* Dream Cast door: its own look (pink and purple studio) */
+/* Molew Studio door: its own look (pink and purple studio) */
 body.dc{--neon:#ff6fc8;--neon2:#c9a2ff;background-image:radial-gradient(70rem 30rem at 50% -10%,rgba(255,79,184,.20),transparent 65%),radial-gradient(40rem 20rem at 100% 100%,rgba(160,110,255,.14),transparent 70%)}
 body.dc .hero{border-color:rgba(255,111,200,.55);background:linear-gradient(135deg,#2a1438,#120a20 60%);box-shadow:0 0 30px rgba(255,79,184,.18)}
 body.dc h1{text-shadow:0 0 18px rgba(255,111,200,.35)}
@@ -596,7 +596,7 @@ button.cr-card{width:100%}
 body.lite .door.dc,body.lite .door.biz{background:linear-gradient(180deg,#fff,#fbf9fa);border:1px solid #e6e0e4;box-shadow:0 10px 24px rgba(36,26,43,.08)}
 body.lite .door.dc .door-k,body.lite .door.dc .door-names,body.lite .door .door-go{color:#8f1a5f}
 
-/* Dream Cast studio tabs: the selected tab is pink, to match the studio (was blue) */
+/* Molew Studio tabs: the selected tab is pink, to match the studio (was blue) */
 body.dc:not(.lite) .studio-tabs a.on{background:linear-gradient(180deg,#f0c4dd,#ff5fbe);border-color:#ffd0ec;box-shadow:0 0 18px rgba(255,79,184,.55)}
 
 /* Fold-away sections: one part open at a time */
@@ -727,7 +727,7 @@ details.rd-step>summary,details.rd-more>summary{cursor:pointer;min-height:44px;d
 
 <header class="top">
   <div class="brand"><img src="/images/sos-logo.png" alt="SOS: Systems Over Stress"><span class="t">SOS HQ</span></div>
-  <div class="status"><button class="walchip" id="walChip" type="button" hidden title="Your Dream Cast credits">💎 <b id="walBal">0</b> credits</button><span class="hi" id="hiName" hidden></span><span class="pulse"></span><span id="statusText"></span><button class="dktog" id="dkTog" type="button" aria-pressed="false">🌙 Dark</button><button class="linkbtn" id="signOut" type="button" hidden>Sign out</button><button class="hp-btn" id="profBtn" type="button" aria-haspopup="dialog" aria-controls="profSheet"><span class="hp-av" id="profAv" aria-hidden="true">★</span><span class="hp-t">Profile</span></button></div>
+  <div class="status"><button class="walchip" id="walChip" type="button" hidden title="Your Molew Studio credits">💎 <b id="walBal">0</b> credits</button><span class="hi" id="hiName" hidden></span><span class="pulse"></span><span id="statusText"></span><button class="dktog" id="dkTog" type="button" aria-pressed="false">🌙 Dark</button><button class="linkbtn" id="signOut" type="button" hidden>Sign out</button><button class="hp-btn" id="profBtn" type="button" aria-haspopup="dialog" aria-controls="profSheet"><span class="hp-av" id="profAv" aria-hidden="true">★</span><span class="hp-t">Profile</span></button></div>
 </header>
 
 <!-- Sign-in -->
@@ -764,11 +764,11 @@ details.rd-step>summary,details.rd-more>summary{cursor:pointer;min-height:44px;d
 </section>
 
 <script>
-/* Before sign-in: show the Dream Cast look unless this browser came from the business page */
+/* Before sign-in: show the Molew Studio look unless this browser came from the business page */
 (function(){ var d=null; try{ d=new URLSearchParams(location.search).get("door")||localStorage.getItem("sos_door"); }catch(e){}
   if(d==="biz"||d==="both") return;
   document.body.classList.add("lite");
-  var t=document.querySelector(".brand .t"); if(t) t.textContent="DREAM CAST"; var lg=document.querySelector(".brand img"); if(lg){ lg.src="/images/dream-cast-studio-logo.png"; lg.alt="Dream Cast Studio"; lg.style.borderRadius="10px"; } var fv=document.querySelector('link[rel="icon"]'); if(fv) fv.href="/images/dream-cast-icon.png";
+  var t=document.querySelector(".brand .t"); if(t) t.textContent="MOLEW STUDIO"; var lg=document.querySelector(".brand img"); if(lg){ lg.src="/images/molew-studio-logo.png"; lg.alt="Molew Studio"; lg.style.borderRadius="10px"; } var fv=document.querySelector('link[rel="icon"]'); if(fv) fv.href="/images/molew-studio-icon.png";
   var h=document.querySelector("#gateSignin h1"); if(h) h.textContent="Welcome to your studio"; document.title=studioBrand.title;
 })();
 </script>
@@ -842,7 +842,7 @@ details.rd-step>summary,details.rd-more>summary{cursor:pointer;min-height:44px;d
       <div id="agentBox" class="ag-box" hidden></div>
       <div class="doors" id="homeDoors">
         <a class="door dc" href="#builder">
-          <span class="door-k">Dream Cast</span>
+          <span class="door-k">Molew Studio</span>
           <b>Make my content</b>
           <span>Design your AI character by tapping, then make her pictures and clips right here. Same face every time. Then scenes, short videos and mini series.</span>
           <span class="door-names">ChatGPT plug-in · Story Studio · Frame</span>
@@ -908,7 +908,7 @@ details.rd-step>summary,details.rd-more>summary{cursor:pointer;min-height:44px;d
           <a class="door biz" href="#kit"><span class="door-k">Step 1</span><b>Hire your team</b><span>One paste in the Team Installer sets up your five AI employees. About 15 minutes.</span><span class="door-go">Open the installer →</span></a>
           <a class="door biz" href="#team"><span class="door-k">Step 2</span><b>Watch them work</b><span>Your Live Office shows who did what, what's done and what needs your yes.</span><span class="door-go">Open My AI Team →</span></a>
         </div>
-        <div class="panel home-bonus"><div><b>Also in your membership: Dream Cast content studio</b><p class="tiny" style="margin:4px 0 0">Make an AI character and faceless content. It's tucked away so your office stays simple.</p></div><button class="btn ghost" type="button" data-setview="both">Show it in my menu</button></div>
+        <div class="panel home-bonus"><div><b>Also in your membership: Molew content studio</b><p class="tiny" style="margin:4px 0 0">Make an AI character and faceless content. It's tucked away so your office stays simple.</p></div><button class="btn ghost" type="button" data-setview="both">Show it in my menu</button></div>
       </div>
 
       <p class="tiny home-view" id="homeView" hidden>Showing: <b id="homeViewNow"></b> · <a href="#" data-setview="dc">Content only</a> · <a href="#" data-setview="biz">Business only</a> · <a href="#" data-setview="both">Both</a></p>
@@ -917,7 +917,7 @@ details.rd-step>summary,details.rd-more>summary{cursor:pointer;min-height:44px;d
 
     <!-- CLASSROOM: lessons in modules -->
     <section data-pane="classroom" hidden>
-      <div class="hero"><div class="eyebrow">● Dream Cast · Classroom</div><h1>Your Classroom</h1><p>9 short lessons in 3 modules, plus 4 lessons in 2 optional modules. In Module 1, watch the character lesson first and use the key lesson only when needed. Tap <b>Mark done</b> to save lesson progress.</p></div>
+      <div class="hero"><div class="eyebrow">● Molew Studio · Classroom</div><h1>Your Classroom</h1><p>9 short lessons in 3 modules, plus 4 lessons in 2 optional modules. In Module 1, watch the character lesson first and use the key lesson only when needed. Tap <b>Mark done</b> to save lesson progress.</p></div>
       <div class="panel hm-learn"><div><b>New to the studio?</b><p class="tiny" style="margin:4px 0 0">The tour was filmed before the latest changes, so some screens look different now. The four steps are up to date.</p></div><button class="btn" type="button" data-guide id="crGuide">Follow four easy steps</button><button class="btn ghost" type="button" data-tour id="crTour">Watch the 2-minute tour</button></div>
       <div class="cr-prog" id="crProg"></div>
       <div id="crMods" class="cr-grid"></div>
@@ -953,23 +953,23 @@ details.rd-step>summary,details.rd-more>summary{cursor:pointer;min-height:44px;d
       </div>
     </section>
 
-    <!-- DREAM CAST KIT -->
+    <!-- MOLEW STUDIO KIT -->
     <section data-pane="dckit" hidden>
-      <div class="hero"><div class="eyebrow">● Dream Cast · Optional</div><h1>Connect ChatGPT &amp; Claude</h1><p>You don't need either one. Everything works right here in your studio with your keys. Connect one only if you want to use it.</p></div>
+      <div class="hero"><div class="eyebrow">● Molew Studio · Optional</div><h1>Connect ChatGPT &amp; Claude</h1><p>You don't need either one. Everything works right here in your studio with your keys. Connect one only if you want to use it.</p></div>
       <details id="dcChatGPT" class="mk-alt cn-box"><summary>💬 ChatGPT <small>Make pictures in your own ChatGPT, with no per-picture cost</small></summary>
       <div class="panel dc-setup" id="dcSetup" style="margin-bottom:16px">
         <div class="dc-pre">Before you start</div>
-        <div class="cb-step"><span class="cb-n">✦</span><h2>Connect Dream Cast (one time, about 2 minutes)</h2></div>
-        <p class="muted" style="font-size:14px">Dream Cast is your picture studio inside ChatGPT. Connect it once, and you'll never copy a prompt again. You just tell it what you want. Do this once. After that, this box tucks itself away.</p>
+        <div class="cb-step"><span class="cb-n">✦</span><h2>Connect Molew Studio (one time, about 2 minutes)</h2></div>
+        <p class="muted" style="font-size:14px">Molew Studio is your picture studio inside ChatGPT. Connect it once, and you'll never copy a prompt again. You just tell it what you want. Do this once. After that, this box tucks itself away.</p>
 <div id="dcCard">
           <p class="tiny cb-l" style="margin-bottom:0">Watch first (1 minute):</p>
-<div class="dcd" id="dcDemo" aria-label="Animated walkthrough: how to connect Dream Cast in ChatGPT">
+<div class="dcd" id="dcDemo" aria-label="Animated walkthrough: how to connect Molew Studio in ChatGPT">
   <div class="dcd-stage-wrap"><span class="demo-badge">▶ VIDEO · JUST WATCH</span><div class="dcd-stage" id="dcdStage">
     <!-- scene 1: HQ -->
     <div class="dcd-scene" data-s="1">
-      <div class="dcd-hq"><div class="dcd-hq-t">✦ Dream Cast · Before you start</div>
-        <div class="dcd-card"><b>Use Dream Cast right inside ChatGPT</b>
-          <div class="dcd-btn" id="dcdShow">Show my Dream Cast link</div>
+      <div class="dcd-hq"><div class="dcd-hq-t">✦ Molew Studio · Before you start</div>
+        <div class="dcd-card"><b>Use Molew Studio right inside ChatGPT</b>
+          <div class="dcd-btn" id="dcdShow">Show my Molew Studio link</div>
           <div class="dcd-link" id="dcdLink">https://…supabase.co/functions/v1/dreamcast/••••••</div>
           <div class="dcd-btn" id="dcdCopy">Copy my link</div>
           <div class="dcd-toast" id="dcdToast">Copied! ✓</div>
@@ -981,8 +981,8 @@ details.rd-step>summary,details.rd-more>summary{cursor:pointer;min-height:44px;d
         <div class="dcd-side"><div class="dcd-logo">ChatGPT</div><div class="dcd-nav">New chat</div><div class="dcd-nav">Library</div><div class="dcd-nav" id="dcdPlugins">Plugins</div><div class="dcd-nav">Explore</div></div>
         <div class="dcd-main" id="dcdMain">
           <div class="dcd-view" id="dcdHome"><div class="dcd-hello">What's on your mind today?</div><div class="dcd-input" id="dcdInput"><span id="dcdTyped"></span><i class="dcd-caret"></i></div>
-            <div class="dcd-pop" id="dcdPop"><div class="dcd-pop-h">Plugins</div><div class="dcd-pop-i" id="dcdPick">🎬 Dream Cast <small>the same face in every picture</small></div></div>
-            <div class="dcd-chat" id="dcdChat"><div class="dcd-me" id="dcdMe">@Dream Cast Hi!</div><div class="dcd-bot" id="dcdBot"><b>🎬 Welcome to Dream Cast!</b><br>Your character, the same face in every picture. ✨<br><br>1️⃣ Character sheet<br>2️⃣ New scene<br>3️⃣ Outfit swap<br>4️⃣ Two characters<br>5️⃣ Plan a video</div></div>
+            <div class="dcd-pop" id="dcdPop"><div class="dcd-pop-h">Plugins</div><div class="dcd-pop-i" id="dcdPick">🎬 Molew Studio <small>the same face in every picture</small></div></div>
+            <div class="dcd-chat" id="dcdChat"><div class="dcd-me" id="dcdMe">@Molew Studio Hi!</div><div class="dcd-bot" id="dcdBot"><b>🎬 Welcome to Molew Studio!</b><br>Your character, the same face in every picture. ✨<br><br>1️⃣ Character sheet<br>2️⃣ New scene<br>3️⃣ Outfit swap<br>4️⃣ Two characters<br>5️⃣ Plan a video</div></div>
           </div>
           <div class="dcd-view" id="dcdPlug"><div class="dcd-ph">Plugins <span class="dcd-add" id="dcdAdd">Add ▾</span></div>
             <div class="dcd-menu" id="dcdMenu"><div>Create plugin</div><div>Upload plugin archive</div><div id="dcdCustom">Add custom MCP server</div></div>
@@ -1066,11 +1066,11 @@ details.rd-step>summary,details.rd-more>summary{cursor:pointer;min-height:44px;d
   const fit=()=>{ stage.style.transform=`scale(${wrap.clientWidth/640})`; };
   new ResizeObserver(fit).observe(wrap); fit();
   const STEPS=[
-    "1. In your studio, tap “Show my Dream Cast link,” then “Copy my link.”",
+    "1. In your studio, tap “Show my Molew Studio link,” then “Copy my link.”",
     "2. Open ChatGPT and tap Plugins on the left.",
     "3. Tap Add (top right), then “Add custom MCP server.”",
-    "4. Name it Dream Cast, paste your link, pick “No authentication,” tick the box, tap “Create as a plugin.”",
-    "5. Start a new chat, type @Dream, pick Dream Cast and say hi. 🎬 You're in!"];
+    "4. Name it Molew Studio, paste your link, pick “No authentication,” tick the box, tap “Create as a plugin.”",
+    "5. Start a new chat, type @Molew (or @Dream if you connected before the new name), pick Molew Studio and say hi. 🎬 You're in!"];
   let run=0, playing=false, cur=0;
   const sleep=(ms,r)=>new Promise((ok,no)=>setTimeout(()=>r===run?ok():no("stop"),ms));
   const scene=n=>document.querySelectorAll("#dcdStage .dcd-scene").forEach(s=>s.classList.toggle("on",s.dataset.s==n));
@@ -1094,13 +1094,13 @@ details.rd-step>summary,details.rd-more>summary{cursor:pointer;min-height:44px;d
     if(n===1){ scene(2); view("dcdHome"); await sleep(500,r); await click("dcdPlugins",r); $("dcdPlugins").classList.add("hl"); view("dcdPlug"); await sleep(1200,r); }
     if(n===2){ scene(2); view("dcdPlug"); $("dcdPlugins").classList.add("hl"); await sleep(400,r); await click("dcdAdd",r); show("dcdMenu",true); await sleep(500,r); await moveTo("dcdCustom",r); $("dcdCustom").classList.add("hl"); await click("dcdCustom",r); show("dcdMenu",false); show("dcdForm",true); await sleep(1200,r); }
     if(n===3){ scene(2); view("dcdPlug"); $("dcdPlugins").classList.add("hl"); show("dcdForm",true); await sleep(400,r);
-      await click("dcdName",r); await type("dcdName","Dream Cast",r);
+      await click("dcdName",r); await type("dcdName","Molew Studio",r);
       await click("dcdUrl",r); $("dcdUrl").textContent="https://…/functions/v1/dreamcast/••••"; await sleep(500,r);
       await click("dcdAuth",r); $("dcdAuth").textContent="No authentication"; await sleep(500,r);
       await click("dcdBox",r); $("dcdBox").classList.add("on"); $("dcdCreate").classList.add("ok"); await sleep(300,r);
       await click("dcdCreate",r); await sleep(900,r); }
-    if(n===4){ scene(2); view("dcdHome"); await sleep(400,r); await click("dcdInput",r); await type("dcdTyped","@Dream",r,90); show("dcdPop",true); await sleep(500,r);
-      await moveTo("dcdPick",r); $("dcdPick").classList.add("hl"); await click("dcdPick",r); show("dcdPop",false); $("dcdTyped").textContent="Dream Cast  "; await type("dcdTyped","Dream Cast  Hi!",r,60); await sleep(400,r);
+    if(n===4){ scene(2); view("dcdHome"); await sleep(400,r); await click("dcdInput",r); await type("dcdTyped","@Molew",r,90); show("dcdPop",true); await sleep(500,r);
+      await moveTo("dcdPick",r); $("dcdPick").classList.add("hl"); await click("dcdPick",r); show("dcdPop",false); $("dcdTyped").textContent="Molew Studio  "; await type("dcdTyped","Molew Studio  Hi!",r,60); await sleep(400,r);
       $("dcdInput").style.display="none"; document.querySelector("#dcdHome .dcd-hello").style.display="none"; show("dcdChat",true); await sleep(900,r); show("dcdBot",true); await sleep(2600,r); }
   }
   async function play(from){
@@ -1113,25 +1113,25 @@ details.rd-step>summary,details.rd-more>summary{cursor:pointer;min-height:44px;d
 })();
 </script>
 
-          <button class="btn" type="button" id="dcShow" style="margin-top:10px">Show my Dream Cast link</button>
+          <button class="btn" type="button" id="dcShow" style="margin-top:10px">Show my Molew Studio link</button>
           <div id="dcBox" hidden>
             <p class="tiny cb-l" style="margin-bottom:4px">Your private link (it opens your characters, so don't share it)</p>
-            <input type="text" id="dcLink" readonly style="width:100%;font-size:13px" aria-label="Your Dream Cast link">
+            <input type="text" id="dcLink" readonly style="width:100%;font-size:13px" aria-label="Your Molew Studio link">
             <button class="btn" type="button" id="dcCopy" data-label="Copy my link" style="margin-top:8px">Copy my link</button>
             <ol class="steps easy">
               <li>In ChatGPT, tap <b>Plugins</b> on the left.</li>
               <li>Tap <b>Add</b> (top right), then <b>Add custom MCP server</b>.</li>
-              <li>Name: <b>Dream Cast</b>. Paste your link into the <b>Server URL</b> box. Change Authentication to <b>No authentication</b>.</li>
+              <li>Name: <b>Molew Studio</b>. Paste your link into the <b>Server URL</b> box. Change Authentication to <b>No authentication</b>.</li>
               <li>Tick <b>I understand and want to continue</b>, then tap <b>Create as a plugin</b>. (That box is expected. You're adding your own private studio.)</li>
-              <li>Start a new chat, type <b>@Dream</b>, pick <b>Dream Cast</b> and say <b>Hi</b>. 🎬 After that, just talk. No more @ needed in that chat.</li>
+              <li>Start a new chat, type <b>@Molew</b> (or @Dream if you connected before the new name), pick <b>Molew Studio</b> and say <b>Hi</b>. 🎬 After that, just talk. No more @ needed in that chat.</li>
             </ol>
-            <p class="tiny">Saved a new character or changed her look? Dream Cast sees it right away. Link shared by mistake? <a href="#" id="dcNew">Make a new link</a> (the old one stops working).</p>
+            <p class="tiny">Saved a new character or changed her look? Molew Studio sees it right away. Link shared by mistake? <a href="#" id="dcNew">Make a new link</a> (the old one stops working).</p>
           </div>
         </div>
       </div>
 
       <p class="tiny" id="dcSkipRow" style="margin:-6px 0 14px">Stuck on this step? <a href="#" id="dcSkip">Start without it</a> and connect later. You'll copy and paste instead.</p>
-      <div class="panel dc-done" id="dcDone" hidden style="margin-bottom:16px"><b>✓ Dream Cast is connected.</b> <span class="tiny">In ChatGPT: @Dream, pick Dream Cast, say Hi.</span> <a href="#" id="dcReopen" class="tiny">Need your link again?</a></div>
+      <div class="panel dc-done" id="dcDone" hidden style="margin-bottom:16px"><b>✓ Molew Studio is connected.</b> <span class="tiny">In ChatGPT: @Molew (or @Dream if you connected before the new name), pick Molew Studio, say Hi.</span> <a href="#" id="dcReopen" class="tiny">Need your link again?</a></div>
       </details>
       <details id="dcClaude" class="mk-alt cn-box"><summary>🎬 Claude <small>Director Mode: Claude films your episodes. Needs a paid Claude plan</small></summary>
       <div id="dcKitList" class="grid"><p class="muted">Loading…</p></div>
@@ -1168,14 +1168,14 @@ details.rd-step>summary,details.rd-more>summary{cursor:pointer;min-height:44px;d
       <div class="panel" id="sceneToday" style="margin:16px 0 12px" hidden></div>
       <details class="mk-alt"><summary>3 ways to make a picture, and what each one costs</summary><div class="ways" data-ways></div></details>
       </details>
-      <details class="mk-alt" id="gptWay" style="margin:18px 0 0"><summary>💬 Free way: the Dream Cast plugin in ChatGPT (your shoot list and extra tools)</summary>
+      <details class="mk-alt" id="gptWay" style="margin:18px 0 0"><summary>💬 Free way: the Molew Studio plugin in ChatGPT (your shoot list and extra tools)</summary>
       <div class="panel cb-out" style="margin-bottom:12px">
         <h2>🎬 Your shoot list</h2>
         <div id="shootList" style="margin-top:12px"><span class="tiny">Loading…</span></div>
         <div class="cb-guide" style="margin-top:12px">
           <div class="tag">When your list is ready</div>
           <ol class="steps easy">
-            <li>In ChatGPT, start a new chat. Type <b>@Dream</b>, pick <b>Dream Cast</b> and say <b>Hi</b>.</li>
+            <li>In ChatGPT, start a new chat. Type <b>@Molew</b> (or @Dream if you connected before the new name), pick <b>Molew Studio</b> and say <b>Hi</b>.</li>
             <li>Attach her <b>face close-up</b> and her <b>character sheet</b> (tap <b>+</b> → <b>Add from library</b>, type her name). Not in your library? Download them from the studio first. Once per chat is enough.</li>
             <li>Then say: <b>Make my shoot list</b> <button class="btn ghost" type="button" id="shootCopy" data-label="Copy" style="padding:4px 10px;font-size:13px">Copy</button></li>
           </ol>
@@ -1203,7 +1203,7 @@ details.rd-step>summary,details.rd-more>summary{cursor:pointer;min-height:44px;d
           <p class="tiny">We only use the Pinterest picture for ideas (outfit, pose, place, light). Her face always comes from her picture.</p>
           <p class="tiny"><b>Two pictures at most.</b> Want a certain outfit AND a certain place? Do two steps: first the outfit (save that picture), then use that new picture with the place. Three pictures at once makes her face drift.</p>
         </details>
-        <details style="margin-top:8px"><summary class="tiny"><b>Picture came out wrong? Quick fixes</b></summary><p class="tiny" style="margin-top:6px">Paste the fix in the same chat, right under the picture. Attach her picture again if the face changed. Want her look changed for good? In ChatGPT, tell Dream Cast "Change her look and keep it."</p><div class="grid" id="scFixes"></div></details>
+        <details style="margin-top:8px"><summary class="tiny"><b>Picture came out wrong? Quick fixes</b></summary><p class="tiny" style="margin-top:6px">Paste the fix in the same chat, right under the picture. Attach her picture again if the face changed. Want her look changed for good? In ChatGPT, tell Molew Studio "Change her look and keep it."</p><div class="grid" id="scFixes"></div></details>
         <details style="margin-top:8px"><summary class="tiny">Tip: give her a home in ChatGPT</summary><p class="tiny" style="margin-top:6px">Set up her starter message or ChatGPT Project once in <a href="#builder">Make your character → copy-paste way, step 3</a>. Then making a new picture is just: new chat, attach the sheet, say the scene.</p></details>
       </div>
       <div class="panel" style="margin-bottom:12px">
@@ -1212,15 +1212,15 @@ details.rd-step>summary,details.rd-more>summary{cursor:pointer;min-height:44px;d
           <div class="card"><div class="tag">Outfit swap</div><h4>Change her outfit</h4>
             <p class="tiny" style="margin:0">Love an outfit you saw? Screenshot it. Your character wears it, same face, same body.</p>
             <p class="tiny cb-l" style="margin-bottom:4px">What do you want back?</p><div class="chips" id="osMode"></div>
-            <button class="btn" type="button" id="osSend" data-label="Send to Dream Cast ✨" style="margin-top:8px">Send to Dream Cast ✨</button> <button class="btn ghost" type="button" id="osCopy" data-label="Copy prompt instead" style="margin-top:8px">Copy prompt instead</button>
-            <ol class="steps easy"><li>Tap <b>Send to Dream Cast</b>.</li><li>In ChatGPT, attach the outfit picture and say <b>Make my outfit swap</b>.</li></ol></div>
+            <button class="btn" type="button" id="osSend" data-label="Send to Molew Studio ✨" style="margin-top:8px">Send to Molew Studio ✨</button> <button class="btn ghost" type="button" id="osCopy" data-label="Copy prompt instead" style="margin-top:8px">Copy prompt instead</button>
+            <ol class="steps easy"><li>Tap <b>Send to Molew Studio</b>.</li><li>In ChatGPT, attach the outfit picture and say <b>Make my outfit swap</b>.</li></ol></div>
           <div class="card"><div class="tag">Cast</div><h4>Two characters in one picture</h4>
             <p class="tiny" style="margin:0">For mini-dramas and stories. Your character (picked above) plus one more.</p>
             <p class="tiny cb-l" style="margin-bottom:4px">Second character</p><div class="chips" id="duoWho"></div>
             <label class="tiny cb-l" for="duoWhat">What are they doing?</label>
             <input type="text" id="duoWhat" maxlength="200" placeholder="Like: arguing in the bakery kitchen" style="width:100%">
-            <button class="btn" type="button" id="duoSend" data-label="Send to Dream Cast ✨" style="margin-top:8px">Send to Dream Cast ✨</button> <button class="btn ghost" type="button" id="duoCopy" data-label="Copy prompt instead" style="margin-top:8px">Copy prompt instead</button>
-            <ol class="steps easy"><li>Tap <b>Send to Dream Cast</b>.</li><li>In ChatGPT, attach both character sheets and say <b>Make my duo</b>.</li></ol></div>
+            <button class="btn" type="button" id="duoSend" data-label="Send to Molew Studio ✨" style="margin-top:8px">Send to Molew Studio ✨</button> <button class="btn ghost" type="button" id="duoCopy" data-label="Copy prompt instead" style="margin-top:8px">Copy prompt instead</button>
+            <ol class="steps easy"><li>Tap <b>Send to Molew Studio</b>.</li><li>In ChatGPT, attach both character sheets and say <b>Make my duo</b>.</li></ol></div>
         </div>
       </div>
       </details>
@@ -1229,7 +1229,7 @@ details.rd-step>summary,details.rd-more>summary{cursor:pointer;min-height:44px;d
     <!-- SERIES -->
     <section data-pane="series" hidden>
       <div class="studio-tabs" data-tabs></div>
-      <div class="hero"><div class="eyebrow">● Dream Cast · My creations</div><h1>Make it move</h1><p>Turn any picture into a short clip right here in your studio. No other app needed.</p></div>
+      <div class="hero"><div class="eyebrow">● Molew Studio · My creations</div><h1>Make it move</h1><p>Turn any picture into a short clip right here in your studio. No other app needed.</p></div>
       <div class="panel cb-out" id="mvHere" style="margin-bottom:12px;border:2px solid #e3b75a">
         <h2>✨ The easiest way: right here</h2>
         <ol class="steps easy">
@@ -1243,8 +1243,8 @@ details.rd-step>summary,details.rd-more>summary{cursor:pointer;min-height:44px;d
       <details class="panel cb-out" style="margin-bottom:12px"><summary style="cursor:pointer;font-weight:700">Prefer another video app (like Google Flow)? Steps here</summary>
         <h2 style="margin-top:12px">Using ChatGPT and Flow</h2>
         <ol class="steps easy">
-          <li>In your Dream Cast chat, under the picture you like, say: <b>Make it move</b> <button class="btn ghost" type="button" id="mvEasy" data-label="Copy" style="padding:4px 10px;font-size:13px">Copy</button>. Add what she does or says if you want, like <i>"she sips her latte and says Saturday mornings are mine."</i></li>
-          <li>Download that picture (tap it, then the download arrow). Copy the video prompt Dream Cast gives you.</li>
+          <li>In your Molew Studio chat, under the picture you like, say: <b>Make it move</b> <button class="btn ghost" type="button" id="mvEasy" data-label="Copy" style="padding:4px 10px;font-size:13px">Copy</button>. Add what she does or says if you want, like <i>"she sips her latte and says Saturday mornings are mine."</i></li>
+          <li>Download that picture (tap it, then the download arrow). Copy the video prompt Molew Studio gives you.</li>
           <li>Open your video app (we recommend Google Flow). Start a new clip <b>from your picture</b>, paste the prompt, and make it.</li>
           <li>Download the video. Post it with the AI label turned on.</li>
         </ol>
@@ -1265,7 +1265,7 @@ details.rd-step>summary,details.rd-more>summary{cursor:pointer;min-height:44px;d
           <button class="btn" type="button" id="mvCopy" data-label="Copy my video prompt" style="margin-top:12px;font-size:17px;padding:14px 22px">Copy my video prompt</button>
           <p class="tiny" style="margin:8px 0 0"><b>Next: paste it in Google Flow</b>, with your picture (steps below). Not in ChatGPT, not in Claude: Flow is what makes her move. <a href="https://labs.google/fx/tools/flow" target="_blank" rel="noopener noreferrer">Open Google Flow</a></p>
           <details class="tiny" style="margin-top:10px"><summary>Other ways to get the prompt</summary>
-          <button class="btn ghost" type="button" id="mvSend" data-label="Send to Dream Cast ✨" style="margin-top:8px">Send to Dream Cast ✨</button> <span class="tiny">then in ChatGPT, under the picture, say <b>Make it move</b>, and paste what it gives you in Flow</span><br>
+          <button class="btn ghost" type="button" id="mvSend" data-label="Send to Molew Studio ✨" style="margin-top:8px">Send to Molew Studio ✨</button> <span class="tiny">then in ChatGPT, under the picture, say <b>Make it move</b>, and paste what it gives you in Flow</span><br>
           <button class="btn ghost" type="button" id="mvAsk" data-label="Creative: have my AI write it" style="margin-top:8px">Creative: have my AI write it</button>
           </details>
           <p class="tiny" id="mvNext" aria-live="polite" style="margin:8px 0 0"></p>
@@ -1287,9 +1287,9 @@ details.rd-step>summary,details.rd-more>summary{cursor:pointer;min-height:44px;d
         <div class="card"><div class="tag">Mini-drama series</div><h4>Let your AI team make a series</h4>
           <p class="tiny" style="margin:0">Plan your series by tapping in the <a href="#story">Story Room</a>. It gives you the story, the cast, every episode and a storyboard to film from.</p>
           <ol class="steps easy">
-            <li>Open <a href="#story">Story Room</a>, tap your choices, and let Dream Cast in ChatGPT write the series.</li>
+            <li>Open <a href="#story">Story Room</a>, tap your choices, and let Molew Studio in ChatGPT write the series.</li>
             <li>Build your cast, then open an episode's storyboard and make the scene pictures.</li>
-            <li>First time only: copy the <a href="#dckit">Dream Cast Installer</a>, paste it in Claude on your computer, and say yes to the update.</li>
+            <li>First time only: copy the <a href="#dckit">Molew Studio Installer</a>, paste it in Claude on your computer, and say yes to the update.</li>
             <li>On your computer, in Claude, say: <i>"Director Mode: Episode 1 of [your series]."</i> It tells you the cost first and waits for your yes.</li>
             <li>It films every clip, shows them to you, then puts the episode together in the same chat.</li>
           </ol>
@@ -1302,7 +1302,7 @@ details.rd-step>summary,details.rd-more>summary{cursor:pointer;min-height:44px;d
         <div class="mv-in"><input type="text" id="sbIdea" maxlength="240" placeholder="Like: she shows how she sets up her morning smoothie"><button class="mv-mic" type="button" data-for="sbIdea" aria-label="Speak instead of typing">🎤</button></div>
         <p class="tiny cb-l" style="margin-bottom:4px">Kind of video</p><div class="chips" id="sbStyle"></div>
         <p class="tiny cb-l" style="margin-bottom:4px">How long?</p><div class="chips" id="sbLen"></div>
-        <button class="btn" type="button" id="sbSend" data-label="Send to Dream Cast ✨" style="margin-top:10px">Send to Dream Cast ✨</button> <button class="btn ghost" type="button" id="sbCopy" data-label="Copy message instead" style="margin-top:10px">Copy message instead</button>
+        <button class="btn" type="button" id="sbSend" data-label="Send to Molew Studio ✨" style="margin-top:10px">Send to Molew Studio ✨</button> <button class="btn ghost" type="button" id="sbCopy" data-label="Copy message instead" style="margin-top:10px">Copy message instead</button>
         <p class="tiny" id="sbNext" aria-live="polite" style="margin:8px 0 0"></p>
         <ol class="steps easy">
           <li>Open ChatGPT. Attach her character sheet (tap <b>+</b> → <b>Add from library</b>, type her name). Paste and send.</li>
@@ -1317,7 +1317,7 @@ details.rd-step>summary,details.rd-more>summary{cursor:pointer;min-height:44px;d
     <!-- SCENE DROPS -->
     <section data-pane="creations" hidden>
       <div class="studio-tabs" data-tabs></div>
-      <div class="hero"><div class="eyebrow">● Dream Cast · Create</div><h1>My creations</h1><p>Everything you made, in one album per character. Under any picture, tap <b>🎬 Make it move</b> and the clip lands right next to it.</p></div>
+      <div class="hero"><div class="eyebrow">● Molew Studio · Create</div><h1>My creations</h1><p>Everything you made, in one album per character. Under any picture, tap <b>🎬 Make it move</b> and the clip lands right next to it.</p></div>
       <div class="panel mc">
         <h2 style="margin-top:0">📸 Pictures and clips</h2>
         <p class="tiny">One album per character, A to Z. Want to make something new for someone? Go to <a href="#cast">My cast</a> and tap their name. Tap a picture to open or save it.</p>
@@ -1400,7 +1400,7 @@ details.rd-step>summary,details.rd-more>summary{cursor:pointer;min-height:44px;d
     <section data-pane="builder" class="cb" hidden>
       <div class="studio-tabs" data-tabs></div>
       <a class="ca-back" href="#cast">← My cast</a>
-      <div class="hero"><div class="eyebrow">● Dream Cast · My cast</div><h1>Make your character</h1><p>Make a woman, a man or a cartoon kid once, and they look the same in every picture and video. Give a name, tap the look, then tap <b>✨ Create</b>. Love the picture? Make the character sheet. Then their own page opens in <b>My cast</b>.</p></div>
+      <div class="hero"><div class="eyebrow">● Molew Studio · My cast</div><h1>Make your character</h1><p>Make a woman, a man or a cartoon kid once, and they look the same in every picture and video. Give a name, tap the look, then tap <b>✨ Create</b>. Love the picture? Make the character sheet. Then their own page opens in <b>My cast</b>.</p></div>
 
       <details class="panel cb-bring" id="cbBring"><summary><b>📥 I already have an influencer</b><span>Made in another app? Bring in one picture. We write the profile and make the character sheet for you.</span></summary>
         <label class="cb-l" for="cbBrName">1. Their name</label>
@@ -1418,15 +1418,15 @@ details.rd-step>summary,details.rd-more>summary{cursor:pointer;min-height:44px;d
         </details>
       </details>
 
-      <details class="mk-alt"><summary>💬 Free way: the Dream Cast plugin in ChatGPT (no per-picture cost)</summary>
+      <details class="mk-alt"><summary>💬 Free way: the Molew Studio plugin in ChatGPT (no per-picture cost)</summary>
       <p style="margin:8px 0 14px"><a class="btn ghost" href="#dckit" style="text-decoration:none;display:inline-block">🔌 Connect ChatGPT first (one time)</a></p>
       <div class="cb-step" style="margin-top:6px"><span class="cb-n">♥</span><h2>Now let's make your character</h2></div>
       <p class="tiny cb-l" style="margin:4px 0 6px">Watch how it works first (1 minute). This is just a video. You'll type the real name in <a href="#" class="goName">part A</a> below.</p>
-<div class="dcj" id="dcJourney" aria-label="Animated walkthrough: making your character with Dream Cast">
+<div class="dcj" id="dcJourney" aria-label="Animated walkthrough: making your character with Molew Studio">
   <div class="dcj-wrap"><span class="demo-badge">▶ VIDEO · JUST WATCH</span><div class="dcj-stage" id="dcjStage">
     <div class="dcj-sc" data-s="hq">
       <div class="dcj-hq">
-        <div class="dcj-t">✦ Dream Cast · Step 1</div>
+        <div class="dcj-t">✦ Molew Studio · Step 1</div>
         <div class="dcj-row"><span class="dcj-l">Her name</span><span class="dcj-in" id="dcjName"></span></div>
         <div class="dcj-row"><span class="dcj-l">Skin</span><span class="dcj-chip" id="dcjC1">Brown</span><span class="dcj-chip">Deep brown</span><span class="dcj-chip">Tan</span></div>
         <div class="dcj-row"><span class="dcj-l">Hair</span><span class="dcj-chip">Straight</span><span class="dcj-chip" id="dcjC2">Curly</span><span class="dcj-chip">Locs</span></div>
@@ -1438,7 +1438,7 @@ details.rd-step>summary,details.rd-more>summary{cursor:pointer;min-height:44px;d
     <div class="dcj-sc" data-s="gpt">
       <div class="dcj-gpt">
         <div class="dcj-log" id="dcjLog"></div>
-        <div class="dcj-box"><span class="dcj-tag" id="dcjTag">Dream Cast</span><span id="dcjTyped"></span><i class="dcj-caret"></i></div>
+        <div class="dcj-box"><span class="dcj-tag" id="dcjTag">Molew Studio</span><span id="dcjTyped"></span><i class="dcj-caret"></i></div>
       </div>
     </div>
     <div class="dcj-cur" id="dcjCur" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M4 2l15 10-7 1.5L8.5 21z" fill="#fff" stroke="#04060c" stroke-width="1.5" stroke-linejoin="round"/></svg></div>
@@ -1554,8 +1554,8 @@ body.lite .cb .tiny{font-size:13px}
   const fit=()=>{ stage.style.transform=`scale(${wrap.clientWidth/640})`; }; new ResizeObserver(fit).observe(wrap); fit();
   const STEPS=[
     "1. In HQ, give your character a name and tap the look. Then tap “Create.”",
-    "2. In ChatGPT, type @Dream, pick Dream Cast and say “Hi.” Then say “Make a picture of Adjoa.”",
-    "3. Not quite right? Just say what to change. Dream Cast makes a new one.",
+    "2. In ChatGPT, type @Molew (or @Dream if you connected before the new name), pick Molew Studio and say “Hi.” Then say “Make a picture of Adjoa.”",
+    "3. Not quite right? Just say what to change. Molew Studio makes a new one.",
     "4. Love her? Say “Keep her.” She's saved in HQ and you get her character sheet.",
     "5. Her sheet is saved here and in your ChatGPT library. Now add scenes to your shoot list in Step 2! 🎬"];
   let run=0, playing=false, cur=0;
@@ -1566,7 +1566,7 @@ body.lite .cb .tiny{font-size:13px}
   async function click(el,r){ await moveTo(el,r); const p=rel(el), g=$("dcjRing"); g.style.left=p.x+"px"; g.style.top=p.y+"px"; g.classList.remove("go"); void g.offsetWidth; g.classList.add("go"); await sleep(320,r); }
   async function type(el,t,r,ms=55){ el.textContent=""; for(const ch of t){ el.textContent+=ch; await sleep(ms,r); } }
   const log=$("dcjLog");
-  const me=t=>{ const d=document.createElement("div"); d.className="dcj-me"; d.textContent=(t==="Hi"?"Dream Cast  ":"")+t; log.append(d); };
+  const me=t=>{ const d=document.createElement("div"); d.className="dcj-me"; d.textContent=(t==="Hi"?"Molew Studio  ":"")+t; log.append(d); };
   const bot=(t,extra)=>{ const d=document.createElement("div"); d.className="dcj-bot"; d.innerHTML=t; if(extra){ const x=document.createElement("div"); x.className=extra; d.append(x);} log.append(d); };
   async function say(t,r){ $("dcjTag").style.display=t==="Hi"?"inline-block":"none"; await type($("dcjTyped"),t,r); await sleep(300,r); me(t); $("dcjTyped").textContent=""; await sleep(500,r); }
   function setup(n){
@@ -1581,7 +1581,7 @@ body.lite .cb .tiny{font-size:13px}
     if(n===0){ scene("hq"); await sleep(400,r); await click($("dcjName"),r); await type($("dcjName"),"Adjoa",r,90);
       for(const id of ["dcjC1","dcjC2","dcjC3"]){ await click($(id),r); $(id).classList.add("on"); }
       await click($("dcjTry"),r); $("dcjOk").style.display="block"; await sleep(1500,r); }
-    if(n===1){ scene("gpt"); await sleep(400,r); await click($("dcjTyped").parentElement,r); await say("Hi",r); bot("🎬 Welcome to Dream Cast! What are we making today?"); await sleep(700,r); $("dcjTag").style.display="none"; await type($("dcjTyped"),"Make a picture of Adjoa",r); await sleep(300,r); { const d=document.createElement("div"); d.className="dcj-me"; d.textContent="Make a picture of Adjoa"; log.append(d); } $("dcjTyped").textContent=""; await sleep(500,r); bot("Here's Adjoa! ✨ Love her, or want to change something?","dcj-pic"); await sleep(1800,r); }
+    if(n===1){ scene("gpt"); await sleep(400,r); await click($("dcjTyped").parentElement,r); await say("Hi",r); bot("🎬 Welcome to Molew Studio! What are we making today?"); await sleep(700,r); $("dcjTag").style.display="none"; await type($("dcjTyped"),"Make a picture of Adjoa",r); await sleep(300,r); { const d=document.createElement("div"); d.className="dcj-me"; d.textContent="Make a picture of Adjoa"; log.append(d); } $("dcjTyped").textContent=""; await sleep(500,r); bot("Here's Adjoa! ✨ Love her, or want to change something?","dcj-pic"); await sleep(1800,r); }
     if(n===2){ scene("gpt"); await sleep(400,r); await say("Longer hair please",r); bot("Better? Want another change, or should I keep her?","dcj-pic long"); await sleep(1800,r); }
     if(n===3){ scene("gpt"); await sleep(400,r); await say("Keep her",r); bot("Saved ✓ Adjoa is kept in HQ. Here's her sheet:","dcj-sheet"); await sleep(2000,r); }
     if(n===4){ scene("gpt"); await sleep(300,r); bot("💛 Your sheet is saved. In every new chat tap + → Add from library, pick her sheet and tell me the scene. 🎬"); const last=log.querySelector(".dcj-sheet"); if(last) await click(last,r); await sleep(2400,r); }
@@ -1615,7 +1615,7 @@ body.lite .cb .tiny{font-size:13px}
         </div>
         <div id="cbTwin" class="cb-guide" hidden>
           <div class="tag" id="cbTwTag">📷 Upload your photo</div>
-          <p style="margin:6px 0;font-size:14px" id="cbTwLead">Dream Cast reads your features from your photo and fills everything in. No choosing.</p>
+          <p style="margin:6px 0;font-size:14px" id="cbTwLead">Molew Studio reads your features from your photo and fills everything in. No choosing.</p>
           <label style="display:flex;gap:8px;align-items:flex-start;font-size:14px;margin:8px 0"><input type="checkbox" id="cbTwOk" style="margin-top:3px"> <span id="cbTwOkT">This is a photo of me, and I'm 18 or older.</span></label>
           <div class="row cb-row"><button class="btn" type="button" id="cbTwPick">📷 Upload my photo</button></div>
           <input type="file" id="cbTwFile" accept="image/*" aria-label="Your photo" hidden>
@@ -1727,7 +1727,7 @@ body.lite .cb .tiny{font-size:13px}
             </div>
             <p class="tiny" id="cbGptNote" style="margin:10px 0 0">Rather use ChatGPT? The steps below still work.</p>
           </div>
-          <details class="mk-alt" id="cbTryGpt"><summary>💬 Free way: make it with the Dream Cast plugin in ChatGPT</summary>
+          <details class="mk-alt" id="cbTryGpt"><summary>💬 Free way: make it with the Molew Studio plugin in ChatGPT</summary>
           <div id="cbTryPaste" hidden>
           <div class="tag">Now see your character in ChatGPT</div>
           <ol class="steps easy">
@@ -1737,19 +1737,19 @@ body.lite .cb .tiny{font-size:13px}
             <li>Love it? Tap <button class="btn" type="button" id="cbTrySheet" data-label="Copy sheet prompt" style="padding:6px 12px;font-size:14px">Copy sheet prompt</button> and paste it in the same chat. That makes the character sheet.</li>
             <li>The sheet is in your ChatGPT library (tap <b>+</b> → <b>Add from library</b> in any chat). If it isn't on your character's page in <b>My cast</b> yet, add it there too (tap ⋯ More).</li>
           </ol>
-          <p class="tiny" style="margin:4px 0 0">Ready to stop copying? <a href="#" id="cbTryUp">Connect Dream Cast</a> (one time, about 2 minutes).</p>
+          <p class="tiny" style="margin:4px 0 0">Ready to stop copying? <a href="#" id="cbTryUp">Connect Molew Studio</a> (one time, about 2 minutes).</p>
           </div>
           <div id="cbTryDc">
           <div class="tag">Now go to ChatGPT</div>
-          <p class="tiny" style="margin:6px 0">Nothing to paste. Dream Cast already has the look from HQ. 🎉</p>
+          <p class="tiny" style="margin:6px 0">Nothing to paste. Molew Studio already has the look from HQ. 🎉</p>
           <ol class="steps easy">
-            <li>Start a new chat. Type <b>@Dream</b>, pick <b>Dream Cast</b> and say <b>Hi</b>. That opens your studio.</li>
+            <li>Start a new chat. Type <b>@Molew</b> (or @Dream if you connected before the new name), pick <b>Molew Studio</b> and say <b>Hi</b>. That opens your studio.</li>
             <li>Then (no @ needed) say: <b id="cbTryLine">Make a picture of my character</b><span class="cbTwinTip" hidden> and attach your best photo of yourself</span> <button class="btn ghost" type="button" id="cbTryCopy" data-label="Copy" style="padding:4px 10px;font-size:13px">Copy</button></li>
             <li>Not quite right? Just say what to change, like <i>"shorter hair"</i> or <i>"warmer skin."</i></li>
             <li>Love it? Say <b>"Keep this character."</b> Then say <b>"Make the character sheet."</b> When the sheet shows, say <b>"Save it"</b> (ChatGPT doesn't always save it by itself).</li>
             <li>Open <b>My cast</b> and tap the name. The sheet is there (this page updates by itself when you come back). It's in your ChatGPT library too: in every new chat tap <b>+</b> → <b>Add from library</b> and type the name. No downloading.</li>
           </ol>
-          <p class="tiny" style="margin:4px 0 10px">Can't find Dream Cast? In ChatGPT's message box, type <b>@Dream</b>. A small list pops up. Tap <b>Dream Cast</b>. Not in the list? It isn't connected yet. Tap <a href="#" id="cbTryConnect">Need your link again?</a> and follow the steps.</p>
+          <p class="tiny" style="margin:4px 0 10px">Can't find Molew Studio? In ChatGPT's message box, type <b>@Molew</b> (or @Dream if you connected before the new name). A small list pops up. Tap <b>Molew Studio</b>. Not in the list? It isn't connected yet. Tap <a href="#" id="cbTryConnect">Need your link again?</a> and follow the steps.</p>
           <a class="btn" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer" style="text-decoration:none;text-align:center;display:inline-block">Open ChatGPT</a>
           </div>
           </details>
@@ -1832,7 +1832,7 @@ body.lite .cb .tiny{font-size:13px}
         </div>
         <aside class="cb-card-col">
           <div class="cb-id" id="cbId" aria-label="Your character so far">
-            <div class="cb-id-top"><span>DREAM CAST · CHARACTER ID</span><span class="cb-id-mode" id="cbIdMode">AVATAR</span></div>
+            <div class="cb-id-top"><span>MOLEW STUDIO · CHARACTER ID</span><span class="cb-id-mode" id="cbIdMode">AVATAR</span></div>
             <div class="cb-id-art"><div class="cb-id-photo" id="cbIdPhoto" hidden></div><svg viewBox="0 0 200 220" aria-hidden="true" id="cbIdSvg">
               <defs><radialGradient id="cbGlow" cx="50%" cy="40%" r="60%"><stop offset="0" stop-color="#47d7ff" stop-opacity=".35"/><stop offset="1" stop-color="#47d7ff" stop-opacity="0"/></radialGradient>
               <linearGradient id="cbShade" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".25"/></linearGradient></defs>
@@ -1850,7 +1850,7 @@ body.lite .cb .tiny{font-size:13px}
             <dl class="cb-id-dl" id="cbIdDl"></dl>
             <div class="cb-id-meter"><span>REALISM</span><div><i id="cbIdReal"></i></div><b id="cbIdRealN">Just right</b></div>
           </div>
-          <div class="cb-create"><button class="btn" type="button" id="cbCreate">✨ Create</button><p class="tiny" id="cbCreateSay" aria-live="polite"></p><button class="btn ghost" type="button" id="cbCreateGpt" style="margin-top:6px">💬 Make it free in ChatGPT</button><p class="tiny" style="margin:2px 0 0">Uses the Dream Cast plugin in your own ChatGPT. Nothing to copy. 0 credits.</p></div>
+          <div class="cb-create"><button class="btn" type="button" id="cbCreate">✨ Create</button><p class="tiny" id="cbCreateSay" aria-live="polite"></p><button class="btn ghost" type="button" id="cbCreateGpt" style="margin-top:6px">💬 Make it free in ChatGPT</button><p class="tiny" style="margin:2px 0 0">Uses the Molew Studio plugin in your own ChatGPT. Nothing to copy. 0 credits.</p></div>
         </aside>
       </div>
       <p class="tiny" style="margin-top:10px">Always turn on the AI label when you post. Make up your own characters: never a real person's face (except your own), never a celebrity, and no realistic AI children.</p>
@@ -1859,7 +1859,7 @@ body.lite .cb .tiny{font-size:13px}
     <!-- HELP -->
     <!-- VIRAL DROPS -->
     <section data-pane="viral" hidden>
-      <div class="hero"><div class="chips" data-trendtabs hidden style="margin-bottom:10px"></div><div class="eyebrow">● Dream Cast · Trends</div><h1>What's going viral, and why</h1><p>See which videos are blowing up this week, learn why they worked, and make your own version with your character. <span class="tiny" id="vdWhen"></span></p></div>
+      <div class="hero"><div class="chips" data-trendtabs hidden style="margin-bottom:10px"></div><div class="eyebrow">● Molew Studio · Trends</div><h1>What's going viral, and why</h1><p>See which videos are blowing up this week, learn why they worked, and make your own version with your character. <span class="tiny" id="vdWhen"></span></p></div>
       <div class="panel" id="vdAdmin" hidden style="margin-bottom:12px;border:2px solid #ffd34d">
         <div class="dc-pre">Only you see this</div>
         <p class="tiny" style="margin:4px 0 8px"><b>Paused: members see "Coming soon".</b> All 8 niches, up to about $2.50 on Apify per refresh (about $11 a month for weekly updates). When your Apify limit has room, tap Refresh now to fill the list, then ask Claude to switch Viral Drops back on (that also restarts the Sunday updates).</p>
@@ -1889,7 +1889,7 @@ body.lite .cb .tiny{font-size:13px}
 
     <!-- MY PRODUCTS -->
     <section data-pane="myproducts" hidden>
-      <div class="hero"><div class="eyebrow">● Dream Cast · My Products</div><h1 id="mpHeading">Bring your own products</h1><p>Sell something? Upload a photo of it, then make pictures and videos with it. Your shop, a client's product, anything you have the right to sell.</p></div><div class="panel cc-old-product-door" style="margin-bottom:12px"><button class="btn" data-product-studio>Make a product video</button> <button class="btn ghost" data-product-studio="brief">I have a brand brief</button></div>
+      <div class="hero"><div class="eyebrow">● Molew Studio · My Products</div><h1 id="mpHeading">Bring your own products</h1><p>Sell something? Upload a photo of it, then make pictures and videos with it. Your shop, a client's product, anything you have the right to sell.</p></div><div class="panel cc-old-product-door" style="margin-bottom:12px"><button class="btn" data-product-studio>Make a product video</button> <button class="btn ghost" data-product-studio="brief">I have a brand brief</button></div>
       <button class="btn cc-add-product" type="button" id="ccAddProduct" aria-expanded="false" style="margin-bottom:12px">＋ Add a product</button>
       <div class="panel" id="mpForm" style="margin-bottom:12px">
         <h2 style="margin-top:0">+ Add a product</h2>
@@ -1920,14 +1920,14 @@ body.lite .cb .tiny{font-size:13px}
           <button class="btn" type="button" id="hpMakeHere">✨ Make the picture · about 2¢</button> <span class="tiny" id="hpHereSay"></span>
           <p class="tiny" style="margin:6px 0 0">It lands in <b>My creations</b>. Then tap <b>🎬 Make it move</b> under it to turn it into a video.</p>
         </div>
-        <details class="mk-alt" style="margin:10px 0"><summary>Prefer ChatGPT? Send it to Dream Cast instead</summary>
-        <div id="hpNext" class="cb-guide" hidden style="margin:10px 0"><div class="tag">✓ Sent, with your idea</div><p style="margin:6px 0">Now open your Dream Cast chat in ChatGPT and say exactly:</p><p style="margin:6px 0"><b style="font-size:18px">Make my product video</b> <button class="btn ghost" type="button" id="hpNextCopy" style="padding:4px 10px;font-size:13px">Copy</button></p><p class="tiny" style="margin:6px 0">Attach a photo of the product, plus your character's face close-up and sheet, so the face comes out right.</p><a class="btn" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer" style="text-decoration:none;display:inline-block">Open ChatGPT</a></div>
+        <details class="mk-alt" style="margin:10px 0"><summary>Prefer ChatGPT? Send it to Molew Studio instead</summary>
+        <div id="hpNext" class="cb-guide" hidden style="margin:10px 0"><div class="tag">✓ Sent, with your idea</div><p style="margin:6px 0">Now open your Molew Studio chat in ChatGPT and say exactly:</p><p style="margin:6px 0"><b style="font-size:18px">Make my product video</b> <button class="btn ghost" type="button" id="hpNextCopy" style="padding:4px 10px;font-size:13px">Copy</button></p><p class="tiny" style="margin:6px 0">Attach a photo of the product, plus your character's face close-up and sheet, so the face comes out right.</p><a class="btn" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer" style="text-decoration:none;display:inline-block">Open ChatGPT</a></div>
         <ol class="steps easy">
-          <li>Tap <button class="btn" type="button" id="hpSend" data-label="Send to Dream Cast ✨" style="padding:6px 12px;font-size:14px">Send to Dream Cast ✨</button></li>
-          <li>In ChatGPT, in your Dream Cast chat, attach a product picture plus her face close-up and character sheet, and say exactly <b>Make my product video</b>.</li>
-          <li>If you wrote a scene idea, Dream Cast starts from it. If not, it suggests 10 scenes to pick from. Then it writes the voiceover, makes the picture and gives you the clip prompts.</li>
+          <li>Tap <button class="btn" type="button" id="hpSend" data-label="Send to Molew Studio ✨" style="padding:6px 12px;font-size:14px">Send to Molew Studio ✨</button></li>
+          <li>In ChatGPT, in your Molew Studio chat, attach a product picture plus her face close-up and character sheet, and say exactly <b>Make my product video</b>.</li>
+          <li>If you wrote a scene idea, Molew Studio starts from it. If not, it suggests 10 scenes to pick from. Then it writes the voiceover, makes the picture and gives you the clip prompts.</li>
         </ol>
-        <p class="tiny" style="margin:8px 0 0">No Dream Cast? <button class="btn ghost" type="button" id="hpCopy" data-label="Copy the message instead" style="padding:4px 10px;font-size:13px">Copy the message instead</button></p><pre class="tiny" id="hpLine" style="white-space:pre-wrap;margin:8px 0 0"></pre>
+        <p class="tiny" style="margin:8px 0 0">No Molew Studio? <button class="btn ghost" type="button" id="hpCopy" data-label="Copy the message instead" style="padding:4px 10px;font-size:13px">Copy the message instead</button></p><pre class="tiny" id="hpLine" style="white-space:pre-wrap;margin:8px 0 0"></pre>
         </details>
       </div>
 
@@ -1942,7 +1942,7 @@ body.lite .cb .tiny{font-size:13px}
 
     <!-- HOT PRODUCTS -->
     <section data-pane="products" hidden>
-      <div class="hero"><div class="chips" data-trendtabs hidden style="margin-bottom:10px"></div><div class="eyebrow">● Dream Cast · Trends</div><h1>What's selling on TikTok Shop</h1><p>The top 25 sellers in each category, updated every week. Pick one, add it to your products, and let Dream Cast make the video. <span class="tiny" id="hpWhen"></span></p></div>
+      <div class="hero"><div class="chips" data-trendtabs hidden style="margin-bottom:10px"></div><div class="eyebrow">● Molew Studio · Trends</div><h1>What's selling on TikTok Shop</h1><p>The top 25 sellers in each category, updated every week. Pick one, add it to your products, and let Molew Studio make the video. <span class="tiny" id="hpWhen"></span></p></div>
       <div class="panel ugc-door" style="margin-bottom:12px"><b>🛍️ Make a UGC video</b><span class="tiny">Start with what you're selling. Your character shows it being used, up close. Got a brand's brief? You can paste it in.</span><button class="btn" type="button" id="ugcDoor">Start with my product</button> <button class="btn ghost" data-product-studio="brief">I have a brand brief</button></div>
       <div class="panel" id="hpAdmin" hidden style="margin-bottom:12px;border:2px solid #ffd34d">
         <div class="dc-pre">Only you see this</div>
@@ -1982,7 +1982,7 @@ body.lite .cb .tiny{font-size:13px}
       <div class="hero"><div class="eyebrow">● Add-ons</div><h1>Upgrade your team</h1><p>Add more specialists and powers whenever you're ready.</p></div>
       <div class="grid">
         <div class="card"><div class="tag">Voice</div><h4>Voice Genesis</h4><p>Talk to Genesis with her own voice, push-to-talk, like Monica's. (Free voice already works in the Claude app; see the Kit.)</p><button class="btn ghost" type="button" data-wait="voice">Join the waitlist</button></div>
-        <div class="card"><div class="tag">Specialist</div><h4>Second Dream Cast helper</h4><p>Use Creator Studio, Product Creator and Business Builder at the same time, not just one.</p><button class="btn ghost" type="button" data-wait="specialist">Join the waitlist</button></div>
+        <div class="card"><div class="tag">Specialist</div><h4>Second Molew Studio helper</h4><p>Use Creator Studio, Product Creator and Business Builder at the same time, not just one.</p><button class="btn ghost" type="button" data-wait="specialist">Join the waitlist</button></div>
         <div class="card"><div class="tag">Phase 2</div><h4>Twin Studio credits</h4><p>Make twin and avatar images right here in your HQ, without leaving.</p><button class="btn ghost" type="button" data-wait="twin_studio">Join the waitlist</button></div>
         <div class="card"><div class="tag">Done for you</div><h4>Have Monica's team build it</h4><p>We set up your whole team for you. Your $47 is credited.</p><button class="btn ghost" type="button" data-wait="done_for_you">Join the waitlist</button></div>
       </div>
@@ -2327,7 +2327,7 @@ window.addEventListener("hashchange", () => { if(me) route(); });
 
 
 // ---------- Classroom (lessons in modules; progress saved on this device) ----------
-const CR_LESSONS = [{"t": "Get your 2 keys", "d": "Watch when the studio asks for your picture key from kie.ai. The Google voice key is only needed for character voices. You can try eligible free pictures first.", "len": "4:07"}, {"t": "Make your character", "d": "Start in My cast. Build her part A to G, make her picture, then her sheet.", "len": "3:15"}, {"t": "Make pictures with Scene Drops", "d": "Pick who it is for, pick a look, tap Make it here. Or use More ideas or type your own.", "len": "2:09"}, {"t": "Make it move", "d": "Turn any picture into a clip: pick what she does and what she says, then tap.", "len": "1:55"}, {"t": "TikTok Shop product videos", "d": "Open Trends, pick a product, tap Make a video. Add a clear product photo, then make it move.", "len": "2:33"}, {"t": "Story Room: plan your series", "d": "Tap your choices, pick who plays them, and the studio writes your whole series. It takes a minute or two.", "len": "3:36"}, {"t": "Build your cast", "d": "Make your whole cast in one tap, or one at a time. Lock every face, and give everyone a voice.", "len": "3:03"}, {"t": "Storyboard and lock your locations", "d": "Plan every episode, build your sets so every room stays the same, then make and check every scene picture.", "len": "3:20"}, {"t": "Make it move, with voices", "d": "Story Panels (free) or Film it here. Locked voices, Fix this clip, Join my episode, then download.", "len": "4:24"}, {"t": "Connect Dream Cast to ChatGPT", "d": "Optional. A one-time setup, one tap at a time. Only if you want to use ChatGPT.", "len": "1:23"}, {"t": "Director Mode setup, one time", "d": "Optional. Set up Claude to film your episodes. Needs a paid Claude plan.", "len": "4:46"}, {"t": "Director Mode: let Claude film it", "d": "Optional. Claude films your episode while you sip your tea.", "len": "1:47"}, {"t": "The ChatGPT way, start to finish", "d": "Optional. Do almost everything inside ChatGPT, no kie.ai key.", "len": "1:59"}, {"t": "Getting started in your Studio", "d": "Sign in, your guide, Dramatina, the menu, credits and prices, and where to get help.", "len": "2:12"}, {"t": "Make your first character", "d": "My cast, parts A to G, Create, Lock her in, her first picture and her character sheet. Plus the free ChatGPT way.", "len": "2:26"}, {"t": "Your first Tap & Go video", "d": "Pick who stars, pick a video, see the look first, then Film it. No writing.", "len": "1:42"}];
+const CR_LESSONS = [{"t": "Get your 2 keys", "d": "Watch when the studio asks for your picture key from kie.ai. The Google voice key is only needed for character voices. You can try eligible free pictures first.", "len": "4:07"}, {"t": "Make your character", "d": "Start in My cast. Build her part A to G, make her picture, then her sheet.", "len": "3:15"}, {"t": "Make pictures with Scene Drops", "d": "Pick who it is for, pick a look, tap Make it here. Or use More ideas or type your own.", "len": "2:09"}, {"t": "Make it move", "d": "Turn any picture into a clip: pick what she does and what she says, then tap.", "len": "1:55"}, {"t": "TikTok Shop product videos", "d": "Open Trends, pick a product, tap Make a video. Add a clear product photo, then make it move.", "len": "2:33"}, {"t": "Story Room: plan your series", "d": "Tap your choices, pick who plays them, and the studio writes your whole series. It takes a minute or two.", "len": "3:36"}, {"t": "Build your cast", "d": "Make your whole cast in one tap, or one at a time. Lock every face, and give everyone a voice.", "len": "3:03"}, {"t": "Storyboard and lock your locations", "d": "Plan every episode, build your sets so every room stays the same, then make and check every scene picture.", "len": "3:20"}, {"t": "Make it move, with voices", "d": "Story Panels (free) or Film it here. Locked voices, Fix this clip, Join my episode, then download.", "len": "4:24"}, {"t": "Connect Molew Studio to ChatGPT", "d": "Optional. A one-time setup, one tap at a time. Only if you want to use ChatGPT.", "len": "1:23"}, {"t": "Director Mode setup, one time", "d": "Optional. Set up Claude to film your episodes. Needs a paid Claude plan.", "len": "4:46"}, {"t": "Director Mode: let Claude film it", "d": "Optional. Claude films your episode while you sip your tea.", "len": "1:47"}, {"t": "The ChatGPT way, start to finish", "d": "Optional. Do almost everything inside ChatGPT, no kie.ai key.", "len": "1:59"}, {"t": "Getting started in your Studio", "d": "Sign in, your guide, Dramatina, the menu, credits and prices, and where to get help.", "len": "2:12"}, {"t": "Make your first character", "d": "My cast, parts A to G, Create, Lock her in, her first picture and her character sheet. Plus the free ChatGPT way.", "len": "2:26"}, {"t": "Your first Tap & Go video", "d": "Pick who stars, pick a video, see the look first, then Film it. No writing.", "len": "1:42"}];
 // The lesson videos were filmed before My cast. These notes say what moved, until a lesson is filmed again.
 const CR_NEW = {"2": "Try her on is now ✨ Create, right under the character card. Pick Woman or Man at the top, next to the name. One tap shows the price, then makes the picture.", "3": "Looks and Ready-Made Scenes are now part of ✨ Tap & Go videos. Every scene is there, ready to star in. Build a scene is now under ✨ Create Content.", "10": "The connect box moved: tap 🔌 Connect ChatGPT & Claude in the menu, then tap ChatGPT.", "13": "Character sheets are now in My cast: tap her name, then Download sheet. The connect box is now under 🔌 Connect ChatGPT & Claude in the menu."};
 const CR_VER = {1:"20261214",2:"20261214",3:"20261214",4:"20261214",5:"20261214",6:"20261214b",7:"20261214b",8:"20261214b",9:"20261214b",10:"20261214b",13:"20261214b"}; // bump when a lesson video is re-made, so phones load the new one
@@ -2451,8 +2451,10 @@ const SR_Q = [
   ["eps", false, "How many episodes? (3 is perfect for your first series)", ["3","5","8","10","12","15","20"]],
   ["mains", false, "How many main characters?", ["1","2","3","4","5","6 or more"]],
   ["support", false, "Add supporting characters?", ["Yes","No"]],
-  ["cast", false, "Who plays them?", ["Use my Dream Cast characters","I will describe them","Create new characters"]],
+  ["cast", false, "Who plays them?", ["Use my Molew Studio characters","I will describe them","Create new characters"]],
 ];
+// Choices saved before the new name (Dec 29 2026) still say "Dream Cast".
+const srCh = o => { const c=Object.assign(SR_DEF(), o||{}); if(typeof c.cast==="string") c.cast=c.cast.replace(/Dream Cast/g,"Molew Studio"); return c; };
 const SR_DEF = () => ({ genre:["Family soap"], feel:["Emotional"], kind:"Drama: people talk to each other", look:"Realistic", place:"Atlanta", who:"General audience", watch:"TikTok", len:"1 to 3 minutes", eps:"3", mains:"2", support:"Yes", cast:"Create new characters" });
 // Kids show: a gentle cartoon for young children. It stands alone (never mixed with Romance or Thriller) and is always 3D animated.
 const SR_KIDS="Kids show", srKids = ch => ((ch&&ch.genre)||[]).includes(SR_KIDS);
@@ -2565,7 +2567,7 @@ function srDraftGet(){ try{ const q=JSON.parse(localStorage.getItem(srDraftKey()
 function srDraftSave(){ let ok=false; try{ localStorage.setItem(srDraftKey(), JSON.stringify({ id:sr.cur&&sr.cur.id||null, ch:sr.ch, idea:sr.idea||"", view:sr.view==="s2"?"s2":"s1", at:Date.now() })); ok=true; }catch(e){}
   const s=$("srKept"); if(s){ s.textContent=ok?"✓ Kept on this device as you go. Now tap your choices below, then tap Next at the bottom.":"⚠️ This browser can't keep your idea. Stay on this page until you tap Write my series."; s.style.color=ok?"#1d7a46":"#a11919"; } return ok; }
 function srDraftClear(){ try{ localStorage.removeItem(srDraftKey()); }catch(e){} }
-function srDraftOpen(q){ sr.cur=q.id&&sr.list.find(x=>x.id===q.id)||null; sr.ch=Object.assign(SR_DEF(), q.ch); sr.idea=q.idea||""; srGo(q.view==="s2"?"s2":"s1"); }
+function srDraftOpen(q){ sr.cur=q.id&&sr.list.find(x=>x.id===q.id)||null; sr.ch=srCh(q.ch); sr.idea=q.idea||""; srGo(q.view==="s2"?"s2":"s1"); }
 function srPlaceSave(){ try{ if(sr.cur && ["series","board","finish"].includes(sr.view)) sessionStorage.setItem("sos_story_place", JSON.stringify({ id:sr.cur.id, view:sr.view, ep:sr.ep })); else sessionStorage.removeItem("sos_story_place"); }catch(e){} }
 async function srReopen(){
   const p=srBack; if(!p || srCast) return; const hit=sr.list.find(x=>x.id===p.id && x.status==="written"); if(!hit) return;
@@ -2685,9 +2687,9 @@ function sbBgWatch(sid, eps, onEach){ const t0=Date.now(); let busy=false;
     try{ const { data, error } = await sb.from("story_scenes").select("episode").eq("series_id", sid).in("episode", eps); if(!error && data){ const have=new Set(data.map(r=>r.episode)); sbBgDone(sid, have); onEach(have); if(eps.every(n=>have.has(n))) clearInterval(h); } }catch(e){} busy=false; };
   const h=setInterval(tick, 7000); setTimeout(tick, 2500); return ()=>clearInterval(h); }
 const SW_NOKEY="Writing here uses your kie.ai key. Add it, then tap again. Or use ChatGPT below.";
-const swPayWord=()=>walPays() ? "from your Dream Cast credits" : "on your kie.ai key";
+const swPayWord=()=>walPays() ? "from your Molew Studio credits" : "on your kie.ai key";
 // What to say when the writer answers with an error. Out of credits opens the packs.
-function swSay(res){ if(res.error==="nocredits"){ try{ walNeed({ nocredits:true }); }catch(e){} return "You're out of Dream Cast credits. Pick a pack, then tap again. Nothing was taken."; }
+function swSay(res){ if(res.error==="nocredits"){ try{ walNeed({ nocredits:true }); }catch(e){} return "You're out of Molew Studio credits. Pick a pack, then tap again. Nothing was taken."; }
   return res.error==="nokey" ? SW_NOKEY : res.error==="off" ? "Writing here is paused. Use ChatGPT below." : (res.error||"That didn't work. Tap again."); }
 // What planning one episode really costs, from the studio's own records (Dec 26 2026): 5 scenes about 3¢, 8 about 4¢, 12 about 6¢.
 const swEpCents = x => { const l=String(x&&x.choices&&x.choices.len||""); return srKids(x&&x.choices)||srDocu(x&&x.choices) ? 2 : /under/i.test(l) ? 3 : /3 to 10/i.test(l) ? 6 : 4; };
@@ -2723,7 +2725,7 @@ function swBgWait(sid, epn, say, onDone){ const t0=Date.now();
 function srWatch(){ srStop(); sr.timer=setInterval(()=>{ if(location.hash!=="#story"){ srStop(); return; } if(!document.hidden) srCheck(true); }, 8000); }
 
 function srHead(title, sub){
-  const band=el("div","sr-band"); band.append(el("div","k","Dream Cast")); band.append(el("h1",null,title)); if(sub) band.append(el("div","sub",sub));
+  const band=el("div","sr-band"); band.append(el("div","k","Molew Studio")); band.append(el("h1",null,title)); if(sub) band.append(el("div","sub",sub));
   if(sr.view!=="list"){ const st=el("div","sr-steps"); SR_STEPS.forEach(([v,t])=>{ const s=el("span",sr.view===v?"on":"",t); st.append(s); }); band.append(st); }
   return band;
 }
@@ -2735,9 +2737,9 @@ function srDraw(){
 function srDrawList(box){
   box.append(srHead("Story Room", "Tap your choices. Get a full mini series: the story, the cast, every episode, and a storyboard to film from."));
   if(sr.missing){ const c=el("div","sr-card"); c.append(el("div","sr-q","Story Room is being set up")); c.append(el("p","sr-hint","It isn't switched on for your account yet. Check back soon, or ask in the Help desk.")); box.append(c); return; }
-  if(false && sr.connected===false){ /* writing happens in the studio now; ChatGPT is optional */ const cc=el("div","sr-card"); cc.style.borderColor="#e3b75a"; cc.append(el("div","sr-q","First: connect Dream Cast (one time)")); cc.append(el("p","sr-hint","Dream Cast is the helper inside ChatGPT that writes your series and saves it here. Connect it once in Step 1, then come back.")); const a=el("a","sr-btn sm","Connect Dream Cast"); a.href="#builder"; a.style.marginTop="10px"; a.style.display="inline-flex"; a.style.alignItems="center"; a.style.justifyContent="center"; a.style.lineHeight="1.2"; cc.append(a); box.append(cc); }
+  if(false && sr.connected===false){ /* writing happens in the studio now; ChatGPT is optional */ const cc=el("div","sr-card"); cc.style.borderColor="#e3b75a"; cc.append(el("div","sr-q","First: connect Molew Studio (one time)")); cc.append(el("p","sr-hint","Molew Studio is the helper inside ChatGPT that writes your series and saves it here. Connect it once in Step 1, then come back.")); const a=el("a","sr-btn sm","Connect Molew Studio"); a.href="#builder"; a.style.marginTop="10px"; a.style.display="inline-flex"; a.style.alignItems="center"; a.style.justifyContent="center"; a.style.lineHeight="1.2"; cc.append(a); box.append(cc); }
   const start=el("div","sr-card hot sr-row sr-between"); const t=el("div"); t.append(el("div","sr-q", sr.list.length ? "Start another series" : "Start your first series")); t.append(el("p","sr-hint","About 2 minutes of tapping. We write the story for you right here."));
-  const dr=srDraftGet(); if(dr){ const c=el("div","sr-card hot sr-row sr-between"), w=el("div"); c.id="srDraft"; c.style.borderColor="#e3b75a"; w.style.flex="1 1 300px"; w.append(el("div","sr-q","📝 You have an unfinished idea"), el("p","sr-hint",(dr.idea?"\u201C"+dr.idea.slice(0,140)+(dr.idea.length>140?"…":"")+"\u201D · ":"")+srSummary(Object.assign(SR_DEF(),dr.ch))+" · "+ago(dr.at)));
+  const dr=srDraftGet(); if(dr){ const c=el("div","sr-card hot sr-row sr-between"), w=el("div"); c.id="srDraft"; c.style.borderColor="#e3b75a"; w.style.flex="1 1 300px"; w.append(el("div","sr-q","📝 You have an unfinished idea"), el("p","sr-hint",(dr.idea?"\u201C"+dr.idea.slice(0,140)+(dr.idea.length>140?"…":"")+"\u201D · ":"")+srSummary(srCh(dr.ch))+" · "+ago(dr.at)));
     const r=el("div","sr-row"); r.append(srBtn("Resume draft","sm",()=>srDraftOpen(dr)), srBtn("Discard draft","line sm",()=>{ if(!confirm("Throw away this unfinished idea? This can't be undone.")) return; srDraftClear(); srDraw(); })); c.append(w,r); box.append(c); }
   start.append(t, srBtn("Start a new series", null, ()=>{ if(srDraftGet() && !confirm("You have an unfinished idea. Start fresh and throw it away?")) return; srDraftClear(); sr.cur=null; sr.ch=SR_DEF(); sr.idea=""; srGo("s1"); })); box.append(start);
   if(!sr.list.length) return;
@@ -2746,7 +2748,7 @@ function srDrawList(box){
     if(x.status==="written"){ d.append(el("div","sr-q",x.title||"Untitled series")); d.append(el("p","sr-hint",x.logline||"")); d.append(el("p","sr-hint",(x.episodes||[]).length+((x.episodes||[]).length===1?" episode":" episodes")+" · updated "+ago(x.updated_at)));
       const r=el("div","sr-row"); r.append(srBtn("Open", "sm", ()=>{ sr.cur=x; srGo("series"); }), srDelBtn(x)); c.append(d, r); }
     else { d.append(el("div","sr-q","Waiting to be written")); d.append(el("p","sr-hint",srSummary(x.choices||{})));
-      const r=el("div","sr-row"); r.append(srBtn("Continue", "sm", ()=>{ sr.cur=x; sr.ch=Object.assign(SR_DEF(), x.choices||{}); sr.idea=x.idea||""; srGo("wait"); }), srDelBtn(x)); c.append(d, r); }
+      const r=el("div","sr-row"); r.append(srBtn("Continue", "sm", ()=>{ sr.cur=x; sr.ch=srCh(x.choices); sr.idea=x.idea||""; srGo("wait"); }), srDelBtn(x)); c.append(d, r); }
     box.append(c); });
 }
 
@@ -2805,10 +2807,10 @@ function srDrawWait(box){
   box.append(srHead("Your choices are saved", srSummary(sr.ch)));
   box.append(swCard("series", "Write your series", async()=>{ await srCheck(true); if(sr.view==="wait"){ await srCheck(false); } }));
   const c=el("details","sr-card"); c.style.marginTop="12px"; c.append(Object.assign(el("summary","sr-q","Prefer ChatGPT? Write it there"),{style:"cursor:pointer"}));
-  const ol=el("ol"); const l1=el("li"); l1.append("Open ChatGPT and start a new chat. Type ", el("b",null,"@Dream"), ", pick ", el("b",null,"Dream Cast"), "."); const l2=el("li"); l2.append("Say: "); l2.append(el("span","sr-say","Write my series")); const l3=el("li",null,"Read it. Ask for changes if you want. Then come back here. Your series will be waiting.");
+  const ol=el("ol"); const l1=el("li"); l1.append("Open ChatGPT and start a new chat. Type ", el("b",null,"@Molew"), ", pick ", el("b",null,"Molew Studio"), "."); const l2=el("li"); l2.append("Say: "); l2.append(el("span","sr-say","Write my series")); const l3=el("li",null,"Read it. Ask for changes if you want. Then come back here. Your series will be waiting.");
   ol.append(l1,l2,l3); c.append(ol);
   const r=el("div","sr-row"); r.style.marginTop="14px"; r.append(srGpt(), srCopyBtn("Copy: Write my series","Write my series","sm"), srBtn("I'm back. Check now","line sm",()=>srCheck(false))); c.append(r);
-  c.append(Object.assign(el("p","sr-hint","Type @Dream and pick Dream Cast first, or nothing saves here. If ChatGPT writes it but it doesn't show here, say in that chat: @Dream save that. This page checks by itself while it's open."),{style:"margin-top:10px"})); box.append(c);
+  c.append(Object.assign(el("p","sr-hint","Type @Molew (or @Dream if you connected before the new name) and pick Molew Studio first, or nothing saves here. If ChatGPT writes it but it doesn't show here, say in that chat: @Molew save that. This page checks by itself while it's open."),{style:"margin-top:10px"})); box.append(c);
   const r2=el("div","sr-row"); r2.style.marginTop="12px"; const b=el("button","sr-back","Change my choices"); b.type="button"; b.onclick=()=>srGo("s1"); const b2=el("button","sr-back","All my series"); b2.type="button"; b2.onclick=()=>srGo("list"); r2.append(b,b2); box.append(r2);
   srWatch();
 }
@@ -2819,8 +2821,8 @@ function srDrawSeries(box){
   if((x.episodes||[]).length) r.append(srBtn((x.episodes.length>1?"Go to my episodes":"Go to my episode")+" ↓","sm", ()=>{ const t=$("srEps"); if(t) t.scrollIntoView({ behavior:"smooth", block:"start" }); }));
   r.append(srCopyBtn("Change something", ()=>`Change my series "${x.title}": `, "gold sm"));
   { const all=el("button","sr-btn gold sm","All my series"); all.type="button"; all.onclick=()=>srGo("list"); r.append(all); }
-  r.append(srBtn("Try another direction","gold sm", async()=>{ if(!confirm("Start this series over with new choices? The current story will be replaced when the new one is written.")) return; sr.ch=Object.assign(SR_DEF(), x.choices||{}); sr.idea=x.idea||""; srGo("s1"); }));
-  band.append(r); band.append(Object.assign(el("div","sub","To change it: tap Change something, paste it in your Dream Cast chat and add what you want, like \"more drama\"."),{style:"margin-top:8px;font-size:13px"})); box.append(band);
+  r.append(srBtn("Try another direction","gold sm", async()=>{ if(!confirm("Start this series over with new choices? The current story will be replaced when the new one is written.")) return; sr.ch=srCh(x.choices); sr.idea=x.idea||""; srGo("s1"); }));
+  band.append(r); band.append(Object.assign(el("div","sub","To change it: tap Change something, paste it in your Molew Studio chat and add what you want, like \"more drama\"."),{style:"margin-top:8px;font-size:13px"})); box.append(band);
   if(x.story){ const c=el("div","sr-card"); c.append(el("div","sr-k","THE STORY")); c.append(srRdCard(x)); c.append(Object.assign(el("p",null,x.story),{style:"margin-top:6px;line-height:1.55"})); if(x.choices&&x.choices.first_draft===true) c.append(Object.assign(el("p","sr-hint",SW_FIRST),{style:"margin-top:8px;font-weight:700"})); box.append(c); setTimeout(srRdUi,0);
     if(sr.autoRead===x.id){ sr.autoRead=null; let off=false; try{ off=localStorage.getItem("dc_cast_mute")==="1"; }catch(e){} if(!off) setTimeout(()=>{ if(sr.view==="series" && sr.cur && sr.cur.id===x.id) srRdStart(x); },400); } }
   { const hd=el("div","sr-row sr-between"); hd.style.marginTop="18px"; hd.append(el("div","sr-q","Step 4: Build your cast")); const al=el("a","sr-btn line sm","See this cast's sheets"); al.href="#cast"; al.onclick=()=>{ castSer=x.id; castKind="all"; castQ=""; $("castBox").dataset.mode=""; }; hd.append(al); box.append(hd); }
@@ -3000,8 +3002,8 @@ function srToolHow(t){ return t==="Flow" ? "In Google Flow: choose Video, Frames
 function srDirectorMsg(){
   const x=sr.cur, e=srEp(), tool=srTool(), name = tool==="Flow" ? "Google Flow" : tool==="Another tool" ? "my video tool" : tool;
   const cast=(x.cast_list||[]).map(m=>{ const c=(sr.chars||[]).find(q=>q.status==="kept" && String(q.name).toLowerCase()===String(m.name).toLowerCase()); const vw=srVoiceWords(m.name); return `- ${m.name} (${m.role}): ${(c&&c.lock)||m.look||m.about||""}${vw?` VOICE: ${vw}`:""}`; }).join("\n");
-  const shots=sr.scenes.map(s=>`SHOT ${String(s.n).padStart(2,"0")} · ${s.place||""}${s.who&&s.line&&!/^no one$/i.test(s.who)?` · ${s.who} says: "${s.line}"`:""}\nPICTURE: ${s.picture_path?"already made, it is on this scene's card in my Dream Cast Studio Story Room (open the picture on the card and download it)":"make it from this prompt: "+s.picture_prompt}\nCLIP PROMPT: ${srFilmPrompt(s)}`).join("\n\n");
-  return `Read my Story Studio instructions doc. Film Episode ${e.n} of my series "${x.title}" for me in ${name} (Director Mode). Tell me the cost in credits first and wait for my yes.${tool==="Flow"?"":"\nThis video tool is new for Director Mode. Go slowly, and ask me when a button is not where you expect."}\n\nThis is the episode packet from my Dream Cast Studio Story Room. Use the shots as written, in this order.\n\nLIKENESS LOCK (do this every time): for each person in a shot, attach a close-up of their face and a full-body picture cut from their character sheet (the biggest portrait and one full-length photo), not the whole sheet. The scene picture only sets the place and the light: add the line "Use the scene picture only for the place and light; face, hair and body come from the close-up and full-body pictures" to every clip prompt. Before filming, compare each scene picture with the sheets; if a face, skin tone, hair length or body is off, tell me so I remake that picture first. Film Shot 01 first and check the face before filming the rest.\n\nCAST\n${cast}\n\n${shots}\n\nWhen the clips are done, download them and name them Shot 01, Shot 02 and so on. Then tell me which ones to play and check (you can't hear sound, so I listen).\n\nTHEN FINISH THE EPISODE IN THIS SAME CHAT. When I say the clips look good, put Episode ${e.n} together. If you can't open my Downloads folder, ask me once to drag the clips into this chat.\n${srEditBody()}`;
+  const shots=sr.scenes.map(s=>`SHOT ${String(s.n).padStart(2,"0")} · ${s.place||""}${s.who&&s.line&&!/^no one$/i.test(s.who)?` · ${s.who} says: "${s.line}"`:""}\nPICTURE: ${s.picture_path?"already made, it is on this scene's card in my Molew Studio Story Room (open the picture on the card and download it)":"make it from this prompt: "+s.picture_prompt}\nCLIP PROMPT: ${srFilmPrompt(s)}`).join("\n\n");
+  return `Read my Story Studio instructions doc. Film Episode ${e.n} of my series "${x.title}" for me in ${name} (Director Mode). Tell me the cost in credits first and wait for my yes.${tool==="Flow"?"":"\nThis video tool is new for Director Mode. Go slowly, and ask me when a button is not where you expect."}\n\nThis is the episode packet from my Molew Studio Story Room. Use the shots as written, in this order.\n\nLIKENESS LOCK (do this every time): for each person in a shot, attach a close-up of their face and a full-body picture cut from their character sheet (the biggest portrait and one full-length photo), not the whole sheet. The scene picture only sets the place and the light: add the line "Use the scene picture only for the place and light; face, hair and body come from the close-up and full-body pictures" to every clip prompt. Before filming, compare each scene picture with the sheets; if a face, skin tone, hair length or body is off, tell me so I remake that picture first. Film Shot 01 first and check the face before filming the rest.\n\nCAST\n${cast}\n\n${shots}\n\nWhen the clips are done, download them and name them Shot 01, Shot 02 and so on. Then tell me which ones to play and check (you can't hear sound, so I listen).\n\nTHEN FINISH THE EPISODE IN THIS SAME CHAT. When I say the clips look good, put Episode ${e.n} together. If you can't open my Downloads folder, ask me once to drag the clips into this chat.\n${srEditBody()}`;
 }
 function srEditMsg(){
   const x=sr.cur, e=srEp(), last=!((x.episodes||[]).some(q=>q.n===e.n+1));
@@ -3112,7 +3114,7 @@ function srSetsCard(box, x){
     if(t && t.card_text){ const det=el("details"); det.style.marginTop="8px"; det.append(Object.assign(el("summary",null,"See or change the Set Card"),{style:"cursor:pointer;font-weight:700;font-size:14px"}));
       const ta=el("textarea"); ta.value=t.card_text; ta.rows=5; ta.maxLength=1500; ta.style.cssText="width:100%;box-sizing:border-box;margin-top:8px;border-radius:10px;padding:10px;font:inherit;font-size:14px;border:1px solid #d9cfd6";
       const sv=srBtn("Save the card","sm",async()=>{ const v=ta.value.trim(); if(!v){ toast("The card can't be empty"); return; } const { error } = await sb.from("story_sets").update({ card_text:v, updated_at:new Date().toISOString() }).eq("id", t.id); if(error){ toast("Couldn't save. Try again."); return; } t.card_text=v; toast("Set Card saved ✓ Tap Make it again to redraw the set."); });
-      sv.style.marginTop="8px"; const cp=srCopyBtn("Copy the Set Card", ()=>ta.value, "line sm"); cp.style.cssText="margin:8px 0 0 8px"; det.append(Object.assign(el("p","sr-hint","These words go on every scene picture made here, in the Studio and in your Dream Cast chat in ChatGPT. Change them, save, then tap Make it again to redraw the set."),{style:"margin-top:6px"}), ta, sv, cp); d.append(det); }
+      sv.style.marginTop="8px"; const cp=srCopyBtn("Copy the Set Card", ()=>ta.value, "line sm"); cp.style.cssText="margin:8px 0 0 8px"; det.append(Object.assign(el("p","sr-hint","These words go on every scene picture made here, in the Studio and in your Molew Studio chat in ChatGPT. Change them, save, then tap Make it again to redraw the set."),{style:"margin-top:6px"}), ta, sv, cp); d.append(det); }
     row.append(thumb, d); c.append(row); });
   box.append(c);
 }
@@ -3172,7 +3174,7 @@ function srMakeHereBtn(x, epn, s, url){
   w.append(b, say); return w;
 }
 async function srMakeAll(x, e, todo, all){ if(!kieKeyGet()){ mkNoKey(); return; } if(!await payHold({ bulk:true, who:x.title, what:"Make "+todo.length+" scene picture"+(todo.length>1?"s":"")+" for episode "+e.n, cents:(ENG[srEngine(x)].cents+.5)*todo.length, note:"This includes the automatic check of each picture (less than 1¢ each)." })) return; const run=srRunStart("Making your scene pictures…"); if(!run) return; all.disabled=true; let made=0; const eng=srEngine(x), cks=[]; try{ for(const s of todo){ if(run.stop) break; all.textContent="Making scene "+s.n+"…"; run.say("Making scene "+s.n+" · "+made+" of "+todo.length+" done"); const ok=await srMakeScene(x, e.n, s, null, eng, cks); if(!ok) break; made++; } if(cks.length){ run.say("Checking the last pictures…"); await Promise.all(cks); } } finally { run.end(); } if(run.stop) toast("Stopped ✓ "+made+" of "+todo.length+" made"); else { const off=todo.filter(s=>{ const r=pcSeen[pcKey(x, e.n, s.n)]; return r && r.ok && !r.good; }).map(s=>s.n); if(off.length) toast("Take a look at scene"+(off.length>1?"s ":" ")+off.join(", ")); } all.disabled=false; all.textContent="✨ Make the rest here"; await srLoadScenes(); const y=window.scrollY; srDraw(); window.scrollTo(0,y); }
-const GPT_TIP="Attach the character sheets once at the start of the chat (type @ and the name). Clothes changed? Add: same outfit as her sheet. A picture showed in ChatGPT but not here? Say: @Dream Save that picture to scene 3 (use the right number), then tap I'm back. Check now.";
+const GPT_TIP="Attach the character sheets once at the start of the chat (type @ and the name). Clothes changed? Add: same outfit as her sheet. A picture showed in ChatGPT but not here? Say: @Molew Save that picture to scene 3 (use the right number), then tap I'm back. Check now.";
 // ---- Fix the storyboard before paying for pictures ----
 const srSwap = (t, a, b) => (t && a && b && a!==b && t.includes(a)) ? t.split(a).join(b) : t;
 function srEditScene(x, epn, s, holder){
@@ -3241,9 +3243,9 @@ function srDrawBoard(box){
   if(!sr.scenes.length){
     const say=`Storyboard episode ${e.n} of ${x.title}`;
     box.append(swCard("board", "This episode needs its storyboard", async()=>{ await srLoadScenes(); toast("Episode "+e.n+" storyboard is ready 🎬"); srDraw(); window.scrollTo(0,0); srSampleGo(); }));
-    const c=el("details","sr-card"); c.style.marginTop="12px"; c.append(Object.assign(el("summary","sr-q","Prefer ChatGPT? Storyboard it there"),{style:"cursor:pointer"})); const ol=el("ol"); const l1=el("li"); l1.append("In your Dream Cast chat in ChatGPT, type @Dream, pick Dream Cast, then say: "); l1.append(el("span","sr-say",say)); ol.append(l1, el("li",null,"It plans every scene and saves them here as cards.")); c.append(ol);
+    const c=el("details","sr-card"); c.style.marginTop="12px"; c.append(Object.assign(el("summary","sr-q","Prefer ChatGPT? Storyboard it there"),{style:"cursor:pointer"})); const ol=el("ol"); const l1=el("li"); l1.append("In your Molew Studio chat in ChatGPT, type @Molew (or @Dream if you connected before the new name), pick Molew Studio, then say: "); l1.append(el("span","sr-say",say)); ol.append(l1, el("li",null,"It plans every scene and saves them here as cards.")); c.append(ol);
     const rr=el("div","sr-row"); rr.style.marginTop="14px"; rr.append(srGpt(), srCopyBtn("Copy what to say", say, "sm"), srBtn("I'm back. Check now","line sm",()=>srCheck(false))); c.append(rr);
-    c.append(Object.assign(el("p","sr-hint","Type @Dream and pick Dream Cast first, or nothing saves here. You can do every episode in the same chat: storyboard episode 2, episode 3… If ChatGPT writes it but it doesn't show here, say in that chat: @Dream save that"),{style:"margin-top:10px;font-weight:700"})); box.append(c); srWatch(); return;
+    c.append(Object.assign(el("p","sr-hint","Type @Molew (or @Dream if you connected before the new name) and pick Molew Studio first, or nothing saves here. You can do every episode in the same chat: storyboard episode 2, episode 3… If ChatGPT writes it but it doesn't show here, say in that chat: @Molew save that"),{style:"margin-top:10px;font-weight:700"})); box.append(c); srWatch(); return;
   }
   const pnl = tool==="Story Panels", here = tool==="Film here"; srResume(x, e.n);
   box.append(Object.assign(el("p","sr-hint","Step 5: make a picture for every scene. Step 6 (bottom of this page): pick how your video moves and make it."),{style:"margin-top:10px;font-weight:700"}));
@@ -3306,7 +3308,7 @@ function srDrawBoard(box){
   { const cc=el("div","sr-row"); cc.style.marginTop="10px"; cc.append(srBtn("+ Add a scene","line sm",()=>srAddScene(x, e.n)), srBtn("↻ Plan this episode again","line sm",()=>srRedoBoard(x, e.n))); box.append(cc); }
   { const tip=el("p","sr-hint"); tip.textContent=GPT_TIP;
     const ac=el("details","sr-card"); ac.append(Object.assign(el("summary","sr-q","🆓 Free way: make the scene pictures in your ChatGPT (no credits)"),{style:"cursor:pointer"}));
-    const ol=el("ol"); ol.append(el("li",null,"In ChatGPT, open a new chat. Attach the character sheets: type @ and her name, tap her sheet (do the same for each person in the episode)."), el("li",null,"Type @Dream, pick Dream Cast, and paste what you copied from the first scene card below (Copy: make just this one)."), el("li",null,"If ChatGPT only describes the scene, say: Please create the picture now with your image tool. The picture lands on its card here ✓."), el("li",null,"Then just say next for each scene. If ChatGPT ever says Dream Cast isn't available, type @Dream, pick Dream Cast, and say it again.")); ac.append(ol);
+    const ol=el("ol"); ol.append(el("li",null,"In ChatGPT, open a new chat. Attach the character sheets: type @ and her name, tap her sheet (do the same for each person in the episode)."), el("li",null,"Type @Molew (or @Dream if you connected before the new name), pick Molew Studio, and paste what you copied from the first scene card below (Copy: make just this one)."), el("li",null,"If ChatGPT only describes the scene, say: Please create the picture now with your image tool. The picture lands on its card here ✓."), el("li",null,"Then just say next for each scene. If ChatGPT ever says Molew Studio isn't available, type @Molew (or @Dream if you connected before the new name), pick Molew Studio, and say it again.")); ac.append(ol);
     ac.append(Object.assign(el("p","sr-hint","Why one at a time? When you ask for all the pictures at once, ChatGPT often makes them but forgets to save them here. If a picture shows in ChatGPT but not on its card, say: Save that picture to scene 3 (use the right number)."),{style:"margin-top:8px"}));
     const ar=el("div","sr-row"); ar.style.marginTop="12px"; ar.append(srGpt(), srBtn(sr.gpt?"Hide the ChatGPT buttons":"Show ChatGPT copy buttons on each scene","line sm",()=>{ sr.gpt=!sr.gpt; const y=window.scrollY; srDraw(); window.scrollTo(0,y); })); ac.append(ar, Object.assign(tip,{style:"margin-top:10px"})); if(sr.gpt) ac.open=true;
     box.append(ac);
@@ -3321,7 +3323,7 @@ function srDrawBoard(box){
   const band=el("div","sr-band"); band.style.marginTop="14px"; band.append(el("div","sr-q","Want it filmed and put together for you?"));
   band.append(el("div","sub", tool==="Flow" ? "Director Mode: Claude opens Flow in your Chrome, films every clip, then joins them into one finished episode. You approve the cost first." : "Director Mode is tested on Flow. On "+(tool==="Another tool"?"other tools":tool)+" it can try, and will ask you when it needs help."));
   const dol=el("ol"); dol.style.cssText="margin:10px 0 0;padding-left:20px;line-height:1.6";
-  const d0=el("li"); d0.append(Object.assign(el("b",null,"First time only: "),{}), "open "); const dk=el("a",null,"Dream Cast Installer"); dk.href="#dckit"; dk.style.cssText="color:#f2d9a6;font-weight:700;text-decoration:underline"; d0.append(dk, ", copy it, paste it in Claude, and say yes to the update. Skip this after the first time.");
+  const d0=el("li"); d0.append(Object.assign(el("b",null,"First time only: "),{}), "open "); const dk=el("a",null,"Molew Studio Installer"); dk.href="#dckit"; dk.style.cssText="color:#f2d9a6;font-weight:700;text-decoration:underline"; d0.append(dk, ", copy it, paste it in Claude, and say yes to the update. Skip this after the first time.");
   const d1=el("li"); d1.append("On your computer, open Claude (it needs the free Claude in Chrome add-on)."); const d2=el("li"); d2.append("Say: "); d2.append(Object.assign(el("span","sr-say",dsay),{style:"color:#2a1438"}));
   dol.append(d0,d1,d2, el("li",null,"Claude opens this page, reads the Director packet below, tells you the credits, and waits for your yes. Then it films, shows you the clips, and puts the episode together.")); band.append(dol);
   const br=el("div","sr-row"); br.style.marginTop="12px"; br.append(srCopyBtn("Copy what to say in Claude", dsay, "gold sm"), srBtn("I filmed my clips myself. Next","line sm",()=>srGo("finish"))); band.append(br); box.append(band);
@@ -3358,7 +3360,7 @@ function walPayLoad(){ try{ const v=localStorage.getItem("dc_pay_"+(me&&me.id||"
 function walPaySet(v){ wal.pay=v; try{ localStorage.setItem("dc_pay_"+(me&&me.id||""), v); }catch(e){} }
 const walFmt=n=>Number(n||0).toLocaleString("en-US");
 function walShow(){ const c=$("walChip"); if(!c) return; c.hidden=!wal.on; c.onclick=()=>walOpen(); $("walBal").textContent=walFmt(wal.balance); c.classList.toggle("low", wal.on && wal.pay==="credits" && wal.balance<100);
-  c.title = wal.pay==="credits" ? "Your Dream Cast credits. Tap to get more." : "You're using your own kie.ai key. Tap to switch to credits."; }
+  c.title = wal.pay==="credits" ? "Your Molew Studio credits. Tap to get more." : "You're using your own kie.ai key. Tap to switch to credits."; }
 // Any answer from the studio may carry her new balance.
 function walSeen(j){ if(j && typeof j.balance==="number" && (j.paid_credits || j.credits_held!=null || j.pretend || j.nocredits || j.pool)){ wal.balance=j.balance; walShow(); } }
 async function walCall(body){ const { data } = await sb.auth.getSession(); const tok = data && data.session ? data.session.access_token : "";
@@ -3408,7 +3410,7 @@ async function walAll(btn){
 function walOpen(note){
   const ov=el("div","vc-ov"), box=el("div","vc-box"); box.setAttribute("data-nocredit",""); ov.append(box); document.body.append(ov); const close=()=>ov.remove(); ov.onclick=ev=>{ if(ev.target===ov) close(); };
   const draw=()=>{ box.innerHTML="";
-    box.append(el("h2",null,"💎 Your Dream Cast credits"));
+    box.append(el("h2",null,"💎 Your Molew Studio credits"));
     if(note){ const n=el("p",null,note); n.style.cssText="background:#fff3e6;border-radius:10px;padding:8px 10px;font-weight:700;margin:8px 0"; box.append(n); }
     const big=el("div","wal-big",walFmt(wal.balance)+" credits"); box.append(big);
     const pr=wal.prices; if(pr){ const sec5=pr.per_second&&pr.per_second[5]; box.append(el("p","tiny","A picture is about "+pr.budget+" to "+pr.gpt+" credits. A video scene (8 seconds, with sound) is about "+(pr.veo||sec5||"")+" credits. A Tap & Go video (15 seconds, with sound) is about "+(pr.ready||"")+" credits. The exact cost shows before you tap, and you only pay for what's made. Credits never expire.")); }
@@ -3478,7 +3480,7 @@ function walPrices(){ if(walObs || !wal.prices) return; const pm=Number(wal.pric
     u=u.replace(/(less than|under) 1¢/gi,(m,w)=>w+" 1 credit").replace(/\b(about) \$(\d+(?:\.\d+)?)/gi,(m,w,d)=>w+" "+word(Math.ceil(Number(d)*100*vm)));
     u=u.replace(/(\d+(?:\.\d+)?)(\s*[–-]\s*)(\d+(?:\.\d+)?)¢/g,(m,a,j,b)=>walFmt(cr(Number(a)))+j+word(cr(Number(b)))); // a range like 47–92¢: both ends, not only the last one
     u=u.replace(/(\d+(?:\.\d+)?)¢/g,(m,d)=>word(cr(Number(d))));
-    u=u.replace(/It uses your own kie\.ai key.*?never to us\.(?: No key yet\?.*?one time\)\.)?/g,"Paid with your Dream Cast credits.").replace(/ ?Once it starts, kie\.ai has it and we can't promise the money back\./g," If it doesn't work, your credits come back.")
+    u=u.replace(/It uses your own kie\.ai key.*?never to us\.(?: No key yet\?.*?one time\)\.)?/g,"Paid with your Molew Studio credits.").replace(/ ?Once it starts, kie\.ai has it and we can't promise the money back\./g," If it doesn't work, your credits come back.")
     .replace(/ ?kie\.ai normally refunds clips that fail; your kie\.ai log shows every charge\./g," If a clip fails, your credits come back.").replace(/ ?Prices are what kie\.ai charged in our tests and can change[^.]*\./g," The exact cost shows when it's done.")
     .replace(/Paid (?:to kie\.ai, never to us|on your kie\.ai account)/g,"Paid with your credits").replace(/[Ff]rom your kie\.ai account/g,m=>m[0]==="F"?"From your credits":"from your credits").replace(/ · your kie\.ai account/g," · from your credits").replace(/your (?:own )?kie\.ai account/g,"your credits").replace(/ on your own kie\.ai key/g," with your credits")
     .replace(/paid to kie\.ai with your own key, never to us/g,"paid with your credits").replace(/ of your kie\.ai credits/g,"").replace(/,? (?:paid )?(?:to|on|from) your (?:own )?kie\.ai (?:key|account|credits)/g," from your credits").replace(/paid to kie\.ai(?: on your own account, never to us)?/g,"from your credits").replace(/ on your kie\.ai key/g," from your credits");
@@ -3500,8 +3502,8 @@ function keysOpen(onDone, only, purpose){
         const inp=el("input"); inp.type="password"; inp.placeholder="Paste your key here"; inp.autocomplete="off"; const sv=el("button","btn","Save"); sv.type="button"; sv.style.marginTop="6px";
         sv.onclick=()=>{ const v=inp.value.trim(); if(v.length<20){ toast("That looks too short. Copy the whole key."); return; } set(v); toast("Key saved ✓"); draw(); }; k.append(inp, sv); }
       box.append(k); };
-    if(only!=="voice") card("🎨 Picture and video key (kie.ai)", "Runs everything the studio makes for you: pictures and character sheets (about 2¢ to 5¢ each), clips, story writing (about 3¢ to 6¢ each), reading your photos and full help answers (about 1¢ or less). You add credits on kie.ai and pay kie.ai directly, never us.", ["", "On the left side, tap Billing. Add $5. That makes a lot of pictures.", "Tap the button below: Open my kie.ai key page. Tap the blue Create New Key button.", "Name it Dream Cast. Under Expiration, tap Never.", "Under IP Access, tap Allow any IP. (The studio needs this, or your key won't work.)", "Tick the pink box: I understand the risk. Then tap Create.", "Tap Copy next to your new key. kie.ai only shows it once, so paste it in your Notes app too.", "Come back here. Paste it in the box below and tap Save. Wait for: Key works ✓"], ["kie.ai","https://kie.ai"], kieOwnKey, v=>{ keySet(KIE_KEY,v); if(v) mkCheckKey(); keysState(); }, ["🔑 Open my kie.ai key page","https://kie.ai/api-key"]);
-    if(only!=="kie") card("🎙 Voice key (Google, free)", "Gives your characters their voices.", ["", "Tap Create API key (top right). Name it Dream Cast voice. Leave the project as it is and tap Create key.", "Tap the copy button next to your new key.", "Paste it below and tap Save. It's saved on this device only: on a new phone or browser, paste it again."], ["Google AI Studio","https://aistudio.google.com/apikey"], vcKeyGet, v=>{ vcKeySet(v); keysState(); });
+    if(only!=="voice") card("🎨 Picture and video key (kie.ai)", "Runs everything the studio makes for you: pictures and character sheets (about 2¢ to 5¢ each), clips, story writing (about 3¢ to 6¢ each), reading your photos and full help answers (about 1¢ or less). You add credits on kie.ai and pay kie.ai directly, never us.", ["", "On the left side, tap Billing. Add $5. That makes a lot of pictures.", "Tap the button below: Open my kie.ai key page. Tap the blue Create New Key button.", "Name it Molew Studio. Under Expiration, tap Never.", "Under IP Access, tap Allow any IP. (The studio needs this, or your key won't work.)", "Tick the pink box: I understand the risk. Then tap Create.", "Tap Copy next to your new key. kie.ai only shows it once, so paste it in your Notes app too.", "Come back here. Paste it in the box below and tap Save. Wait for: Key works ✓"], ["kie.ai","https://kie.ai"], kieOwnKey, v=>{ keySet(KIE_KEY,v); if(v) mkCheckKey(); keysState(); }, ["🔑 Open my kie.ai key page","https://kie.ai/api-key"]);
+    if(only!=="kie") card("🎙 Voice key (Google, free)", "Gives your characters their voices.", ["", "Tap Create API key (top right). Name it Molew Studio voice. Leave the project as it is and tap Create key.", "Tap the copy button next to your new key.", "Paste it below and tap Save. It's saved on this device only: on a new phone or browser, paste it again."], ["Google AI Studio","https://aistudio.google.com/apikey"], vcKeyGet, v=>{ vcKeySet(v); keysState(); });
     const done=el("button","btn","Done"); done.type="button"; done.style.marginTop="10px"; done.onclick=close; box.append(done); };
   draw();
 }
@@ -3600,13 +3602,13 @@ function gptPic(o){ return new Promise(done=>{
   }
   if(Array.isArray(o.extraRefs))for(const ref of o.extraRefs){const a=el("a","btn ghost","Save "+ref.label);a.href=saveHref(ref.url,ref.label);a.download=ref.label+".jpg";saves.append(a);}
   if(saves.children.length) ol.append((()=>{ const li=el("li",null,"Save "+(o.extraRefs?.length?"these pictures":o.sheet&&o.download?"both pictures":"the picture")+" to your phone or computer:"); li.append(saves); return li; })());
-  manual.append(ol,el("p","tiny cb-l","Step 2 · Copy your prompt and open ChatGPT")); const how=el("ol","tiny"); how.append(el("li",null,"Start a new chat. Type @Dreamcast and select "+(IS_LIVE?"Dream Cast":"Dream Cast TEST")+". Use the same Studio account."),
+  manual.append(ol,el("p","tiny cb-l","Step 2 · Copy your prompt and open ChatGPT")); const how=el("ol","tiny"); how.append(el("li",null,"Start a new chat. Type @Molew and select "+(IS_LIVE?"Molew Studio":"Dream Cast TEST")+". Use the same Studio account."),
     el("li",null,(o.sheet||o.download)?"Tap +, then Add photos & files, and pick "+(o.sheet&&o.download?"the character sheet first, then the outfit picture":"the picture you saved")+".":(o.who?"Tap + and attach "+o.who+"'s character sheet.":"Tap + and attach your character's sheet.")),
     el("li",null,"Paste the prompt and send."),
-    el("li",null,"Say \"Save it to Dream Cast\". Return here and choose your saved picture below. If the app is not connected, download your finished picture and upload it here instead."));
+    el("li",null,"Say \"Save it to Molew Studio\". Return here and choose your saved picture below. If the app is not connected, download your finished picture and upload it here instead."));
   if(o.extraRefs?.length)how.insertBefore(el("li",null,"Attach the other pictures in the order shown above."),how.children[2]||null);
   manual.append(how);
-  const ta=el("textarea"); ta.setAttribute("aria-label","Your ChatGPT prompt"); ta.value=(o.prompt||"")+(o.send?.character_id?"\nAfter creating, if I ask to save, use "+(IS_LIVE?"@Dreamcast":"@Dream Cast TEST")+" with the actual image attachment, expected_character_id "+o.send.character_id+" and expected_environment "+(IS_LIVE?"live":"test")+". Confirm only a verified save receipt. If unavailable, tell me to download and upload it in Studio.":""); ta.rows=5; ta.style.cssText="width:100%;font:13px/1.4 inherit;border-radius:10px;padding:8px"; const promptBox=el("details"); promptBox.append(el("summary",null,"View instructions"),ta); manual.append(promptBox);
+  const ta=el("textarea"); ta.setAttribute("aria-label","Your ChatGPT prompt"); ta.value=(o.prompt||"")+(o.send?.character_id?"\nAfter creating, if I ask to save, use "+(IS_LIVE?"@Molew":"@Dream Cast TEST")+" with the actual image attachment, expected_character_id "+o.send.character_id+" and expected_environment "+(IS_LIVE?"live":"test")+". Confirm only a verified save receipt. If unavailable, tell me to download and upload it in Studio.":""); ta.rows=5; ta.style.cssText="width:100%;font:13px/1.4 inherit;border-radius:10px;padding:8px"; const promptBox=el("details"); promptBox.append(el("summary",null,"View instructions"),ta); manual.append(promptBox);
   const r1=el("div","row cb-row"); r1.style.marginTop="8px";
   const cp=el("button","btn","📋 Copy the prompt"); cp.type="button"; cp.onclick=async()=>{ try{ await navigator.clipboard.writeText(ta.value); toast("Copied ✓ Now paste it in ChatGPT"); }catch(e){ promptBox.open=true; ta.select(); toast(document.execCommand("copy")?"Copied ✓":"Select and copy the instructions."); } };
   const og=el("a","btn ghost","Open ChatGPT ↗"); og.href="https://chatgpt.com/"; og.target="_blank"; og.rel="noopener noreferrer";
@@ -3970,12 +3972,12 @@ function flowPrompt(x, motion, asmr){
 function flowBox(x, motion, asmr){
   const d=el("details"); d.style.cssText="margin:8px 0 4px;padding:8px;border:1px dashed #c9a2c0;border-radius:10px";
   d.append(el("summary","tiny","🆓 Practice free in Google Flow"));
-  d.append(el("p","tiny","No Dream Cast credits. Uses your own Google Flow account and its free daily credits. The words use what you picked in ⚡ Quick clip (or a gentle move if you picked nothing). Then:"));
+  d.append(el("p","tiny","No Molew Studio credits. Uses your own Google Flow account and its free daily credits. The words use what you picked in ⚡ Quick clip (or a gentle move if you picked nothing). Then:"));
   const b=(t,fn,ghost)=>{ const z=el("button","btn"+(ghost?" ghost":""),t); z.type="button"; z.dataset.label=t; z.style.cssText="padding:4px 8px;font-size:12px;margin:0 4px 6px 0"; z.onclick=()=>fn(z); return z; };
   d.append(b("1. Save the picture", async()=>{ const nm=(x.title||"My picture").replace(/[^\w &'-]+/g,"").trim().slice(0,60)+".png"; const { data }=await sb.storage.from("scene-pictures").createSignedUrl(x.picture_path, 600, { download:nm }); if(data&&data.signedUrl) location.href=data.signedUrl; else toast("Couldn't save it. Try again."); }),
     b("2. Copy the words", z=>copyText(flowPrompt(x, motion(), asmr()), z)));
   const a=el("a","btn","3. Open Google Flow"); a.href="https://labs.google/fx/tools/flow"; a.target="_blank"; a.rel="noopener noreferrer"; a.style.cssText="padding:4px 8px;font-size:12px;margin:0 4px 6px 0;text-decoration:none;display:inline-block"; d.append(a);
-  d.append(el("p","tiny","In Flow: tap the settings next to the arrow and pick Video, Frames, 9:16 and the model Veo 3.1 - Lite (the cheapest; Flow's default uses more credits). Tap Start, add the picture, paste the words, then generate. Flow clips are 8 seconds, and her face can change more than in Dream Cast, so keep the move small."));
+  d.append(el("p","tiny","In Flow: tap the settings next to the arrow and pick Video, Frames, 9:16 and the model Veo 3.1 - Lite (the cheapest; Flow's default uses more credits). Tap Start, add the picture, paste the words, then generate. Flow clips are 8 seconds, and her face can change more than in Molew Studio, so keep the move small."));
   const say=el("p","tiny"); say.setAttribute("aria-live","polite");
   d.append(b("🎬 Or have Claude do it for me", async z=>{ z.disabled=true; const who=(scAll||[]).find(c=>c.id===x.character_id); const line=await dmSend(x, (who?who.name+" · ":"")+(x.title||"one clip"), flowPrompt(x, motion(), asmr())); z.disabled=false;
       say.innerHTML=""; if(!line){ say.textContent="Couldn't send it. Try again."; return; }
@@ -4474,7 +4476,7 @@ async function srRender(x, e, ui, opt){
   if(opt.clips && !opt.voices) vids.forEach(v=>{ try{ v.muted=false; ac.createMediaElementSource(v).connect(dest); }catch(er){} });
   const stream=new MediaStream([...cv.captureStream(30).getVideoTracks(), ...dest.stream.getAudioTracks()]);
   const mime=["video/mp4;codecs=avc1.42E01E,mp4a.40.2","video/mp4","video/webm;codecs=vp9,opus","video/webm"].find(m=>window.MediaRecorder && MediaRecorder.isTypeSupported(m));
-  if(!mime) throw fail("This browser can't make videos. Open Dream Cast Studio in Google Chrome on a computer and try again.");
+  if(!mime) throw fail("This browser can't make videos. Open Molew Studio in Google Chrome on a computer and try again.");
   const rec=new MediaRecorder(stream,{ mimeType:mime, videoBitsPerSecond:1500000 }), chunks=[]; rec.ondataavailable=ev=>{ if(ev.data && ev.data.size) chunks.push(ev.data); };
   const done=new Promise(r=>rec.onstop=r);
   await ac.resume(); const t0=ac.currentTime+0.3;
@@ -4549,7 +4551,7 @@ function srCastSaved(name){
   r.append(srBtn("Take me there ↓","sm",()=>{ $("cbTryBox").scrollIntoView({behavior:"smooth",block:"center"}); }));
   const back=el("button","sr-btn gold sm","Back to my cast"); back.type="button"; back.onclick=()=>{ srCast=null; sr.keep=true; location.hash="#story"; }; r.append(back); band.append(r);
   const alt=el("details"); alt.style.marginTop="10px"; alt.append(Object.assign(el("summary",null,"Prefer ChatGPT?"),{style:"cursor:pointer;font-size:13px;opacity:.85"}));
-  const ar=el("div","sr-row"); ar.style.marginTop="8px"; ar.append(el("span","sub","In your Dream Cast chat say: Make a picture of "+name+", then: keep "+pr+". ")); ar.append(srCopyBtn("Copy: Make a picture of "+name, "Make a picture of "+name, "sm")); const g=srGpt(); g.className="sr-btn line sm"; ar.append(g); alt.append(ar); band.append(alt);
+  const ar=el("div","sr-row"); ar.style.marginTop="8px"; ar.append(el("span","sub","In your Molew Studio chat say: Make a picture of "+name+", then: keep "+pr+". ")); ar.append(srCopyBtn("Copy: Make a picture of "+name, "Make a picture of "+name, "sm")); const g=srGpt(); g.className="sr-btn line sm"; ar.append(g); alt.append(ar); band.append(alt);
   bar.append(band); bar.scrollIntoView({behavior:"smooth",block:"start"});
 }
 
@@ -4699,7 +4701,7 @@ async function sendToDC(kind, title, payload, btn, say){
   btn.disabled=false;
   if(error){ toast("Couldn't send. Try again."); return; }
   btn.textContent="Sent ✓"; setTimeout(()=>btn.textContent=btn.dataset.label, 4000);
-  toast("Sent ✓ In ChatGPT, tell Dream Cast: "+say);
+  toast("Sent ✓ In ChatGPT, tell Molew Studio: "+say);
   if(kind==="product" && $("hpNext")){ $("hpNext").hidden=false; $("hpNext").scrollIntoView({block:"nearest",behavior:"smooth"}); }
 }
 // Speak the product video idea instead of typing it (browser speech-to-text, free).
@@ -4722,7 +4724,7 @@ async function sendToDC(kind, title, payload, btn, say){
 })();
 $("hpNextCopy") && ($("hpNextCopy").onclick=()=>{ navigator.clipboard.writeText("Make my product video").then(()=>toast("Copied ✓")).catch(()=>toast("Copy didn't work. Type it instead.")); });
 $("hpSend").onclick=e=>{ if(!hpPick) return; if(hpNeeds()!=="none" && !hpWho){ toast("Pick your character first"); return; }
-  const asmr=hpStyleV==="ASMR"; // Dream Cast in ChatGPT knows three styles: ASMR goes as hands only, with the ASMR idea in the scene
+  const asmr=hpStyleV==="ASMR"; // Molew Studio in ChatGPT knows three styles: ASMR goes as hands only, with the ASMR idea in the scene
   sendToDC("product", "Product video: "+hpPick.title, { product:hpPick.title, style: asmr?"Hands only":hpStyleV, character_id: hpNeeds()!=="none" && hpWho ? hpWho.id : null, scene: ((asmr?"ASMR close-up: hands gently tap and handle the product, quiet crisp sounds, no music. ":"")+(hpSceneV()||"")).trim() || null }, e.currentTarget, "Make my product video"); };
 let mpImg=null;
 const mpPrev=()=>{ const im=$("mpPrev"); im.hidden=!mpImg; if(mpImg) im.src=mpImg; else im.removeAttribute("src"); $("mpPick").textContent=mpImg?"📷 Use a different photo":"📷 Upload product photo"; };
@@ -5098,7 +5100,7 @@ async function vdJoin(urls, say, o={}){
   const listen=()=>{const i=vids.indexOf(playing);if(meter&&i>=0&&!heard.has(i)){meter.getFloatTimeDomainData(samples);if(samples.some(v=>Math.abs(v)>.0005))heard.add(i);}};
   stream=new MediaStream([...cv.captureStream(30).getVideoTracks(), ...dest.stream.getAudioTracks()]);
   const mime=vdMime();
-  if(!mime) throw fail("This browser can't join videos. Open Dream Cast Studio in Google Chrome on a computer and tap Finish my whole video.");
+  if(!mime) throw fail("This browser can't join videos. Open Molew Studio in Google Chrome on a computer and tap Finish my whole video.");
   rec=new MediaRecorder(stream,{ mimeType:mime, videoBitsPerSecond:1500000 }); const chunks=[]; rec.ondataavailable=ev=>{ if(ev.data && ev.data.size) chunks.push(ev.data); };
   const stopped=new Promise((res,no)=>{rec.onstop=res;rec.onerror=()=>no(fail("Recording failed."));}); stopped.catch(()=>{}); await wait(ac.resume()); const t0=ac.currentTime+0.2;
   arm(total*1000+60000); draw(0); rec.start(250); say("Joining your scenes… keep this page open (you can switch tabs).");
@@ -5308,8 +5310,8 @@ async function loadKit(){
   data.forEach(r => {
     const isDc = DC.has(r.slug), box = isDc ? dc : biz;
     const c = el("div","card"); c.style.gridColumn = r.kind==="prompt" ? "1 / -1" : "";
-    const label = r.slug==="dreamcast_installer" ? "Copy the Dream Cast Installer" : "Copy the SOS HQ Team Installer";
-    c.append(el("div","tag", r.kind==="prompt" ? (isDc ? "Dream Cast · Paste into Claude" : "SOS HQ · Paste into Claude") : "Guide"), el("h4",null,r.title));
+    const label = r.slug==="dreamcast_installer" ? "Copy the Molew Studio Installer" : "Copy the SOS HQ Team Installer";
+    c.append(el("div","tag", r.kind==="prompt" ? (isDc ? "Molew Studio · Paste into Claude" : "SOS HQ · Paste into Claude") : "Guide"), el("h4",null,r.title));
     if(r.kind==="prompt"){
       c.append(el("p",null, isDc ? "Copy this, open the Claude desktop app, start a new chat, paste it, and press Enter. It sets up your studio helper and Story Studio."
                                  : "Copy this, open the Claude desktop app, start a new chat, paste it, and press Enter. It hires your five-person team. Have your report link from My AI Team ready."));
@@ -5320,7 +5322,7 @@ async function loadKit(){
     box.append(c);
   });
   const sc = el("div","card"); sc.append(el("div","tag","Next"), el("h4",null,"Build your character"), el("p",null,"Make her once in the studio, then tap a Tap & Go video and she stars in it."));
-  const go = el("a","btn","Open the Dream Cast studio"); go.href="#builder"; go.style.textAlign="center"; go.style.textDecoration="none"; sc.append(go); dc.append(sc);
+  const go = el("a","btn","Open the Molew Studio"); go.href="#builder"; go.style.textAlign="center"; go.style.textDecoration="none"; sc.append(go); dc.append(sc);
   const tm = el("div","card"); tm.append(el("div","tag","Before you paste"), el("h4",null,"Get your report link"), el("p",null,"The installer asks for it so your team can report to your Live Office."));
   const go2 = el("a","btn ghost","Open My AI Team"); go2.href="#team"; go2.style.textAlign="center"; go2.style.textDecoration="none"; tm.append(go2); biz.append(tm);
 }
@@ -5733,7 +5735,7 @@ function ccV2RefState(d){
   return d.refs;
 }
 function ccV2OutfitText(d){const r=ccV2RefState(d);if(r.outfitChoice==="catalog"&&r.catalogOutfit)return r.catalogOutfit.title+": "+r.catalogOutfit.description+". Match the attached outfit photo exactly. Use it for clothes only, not the face or place.";if(ccLeanOn()&&r.outfitChoice==="upload")return "Match the attached outfit photo exactly. Use it for clothes only, not the face or place.";return r.outfit?.description|| (r.outfitChoice==="custom"?String(r.customOutfit||"").trim():r.wantOutfit?"":d.suggestedOutfit||"");}
-function ccV2MissingChoice(d){const r=ccV2RefState(d);if(r.placeGroup&&!r.place)return "Choose a place, or let Dream Cast pick.";if(r.wantOutfit&&!r.outfit)return "Choose a saved outfit or another outfit option.";if(r.outfitChoice==="catalog"&&!r.catalogOutfit)return "Pick an outfit from the Closet first.";if(r.outfitChoice==="custom"&&!String(r.customOutfit||"").trim())return "Describe your outfit or choose another outfit option.";if(ccLeanOn()&&r.outfitChoice==="upload"&&(!r.uploadOutfit||r.uploadLoading))return "Add your outfit picture first.";return "";}
+function ccV2MissingChoice(d){const r=ccV2RefState(d);if(r.placeGroup&&!r.place)return "Choose a place, or let Molew Studio pick.";if(r.wantOutfit&&!r.outfit)return "Choose a saved outfit or another outfit option.";if(r.outfitChoice==="catalog"&&!r.catalogOutfit)return "Pick an outfit from the Closet first.";if(r.outfitChoice==="custom"&&!String(r.customOutfit||"").trim())return "Describe your outfit or choose another outfit option.";if(ccLeanOn()&&r.outfitChoice==="upload"&&(!r.uploadOutfit||r.uploadLoading))return "Add your outfit picture first.";return "";}
 function ccV2Prompt(d){
   const r=ccV2RefState(d);
   const base=DC_CREATIVE.imagePrompt({vision:d.choice?.vision,character:scWho?.name,place:r.world?r.world.label:r.place?.description,savedPlace:!!r.world,outfit:ccV2OutfitText(d),suggestedOutfit:!r.outfitChoice&&!r.wantOutfit});
@@ -5879,7 +5881,7 @@ function ccV2Extras(card,d){
       const remove=ccV2Button("Remove picture",()=>{if(d.busy)return;r.uploadOutfit=null;sbDraw();},true);remove.disabled=!!d.busy;
       ow.append(im,remove,el("p","tiny","This picture will guide the clothes, not the face or place."));
     }
-  }else if(!outfit.value&&!d.suggestedOutfit)ow.append(el("p","tiny","If you didn't name clothes, Dream Cast will choose an outfit that fits."));
+  }else if(!outfit.value&&!d.suggestedOutfit)ow.append(el("p","tiny","If you didn't name clothes, Molew Studio will choose an outfit that fits."));
   const drawOutfits=()=>{
     ow.replaceChildren();if(outfit.value!=="closet")return;
     if(!cid){ow.append(el("p","tiny","Pick your character above."));return;}
@@ -6147,7 +6149,7 @@ async function lcJoin(clips,say,noMp4){
   const W=720,H=1280,made=[],fail=t=>new Error(t),film=!noMp4;
   // Only without a video encoder: the browser's recorder, asked for a silent MP4 first. WebM is the last resort, and she is told.
   const mime=film?"":["video/mp4;codecs=avc1.4D401F","video/mp4;codecs=avc1.42E01F","video/mp4;codecs=avc1.42E01E"].find(m=>window.MediaRecorder&&MediaRecorder.isTypeSupported(m))||vdMime();
-  if(!film&&!mime)throw fail("This browser can't join videos. Open Dream Cast Studio in Google Chrome on a computer.");
+  if(!film&&!mime)throw fail("This browser can't join videos. Open Molew Studio in Google Chrome on a computer.");
   let clock,wurl,rec,stream,timer,bad;const limit=new Promise((_,no)=>{bad=no;});limit.catch(()=>{});const wait=p=>Promise.race([p,limit]),arm=ms=>{clearTimeout(timer);timer=setTimeout(()=>bad(fail("Joining took too long. Try again, it's free.")),ms);};
   const hid=()=>{if(document.hidden)bad(fail("Keep this page open and in front while it joins."));};
   try{
@@ -7944,7 +7946,7 @@ function ugcPlanDraw(box,ugc){
     const wref="ugc-"+Date.now(); wb.disabled=true; const res=await wholeCall({ action:"start", character_id:scWho.id, product_id:ugc.pid, ...(ugc.wear?{ wear:true }:{}), seconds:Number(pick.value), title:("UGC: "+(P.format||"video")+" · "+scWho.name).slice(0,200), ref:wref,
       scenes:shots.map((s,i)=>({ text:(P.place?"SCENE: "+P.place+"\n":"")+"ACTION: "+P.shots[i].picture+(ugc.wear?"\nShe is WEARING the outfit from the outfit picture (that outfit is the product). Her hands are free; she is not holding the clothes.":""), motion: s.line ? 'The person looks at the camera and says "'+s.line.replace(/"/g,"'")+'"'+(s.action?", then "+s.action.replace(/^The person /i,"").replace(/\.$/,""):"")+"." : s.action })) });
     wb.disabled=false; sure=false; if(!res||!res.ok){ if(res&&res.error==="nokey") mkNoKey(); else mkErr((res&&res.error)||"Couldn't start it. Tap again."); wb.textContent="🎬 Make the whole video · about "+cost(); return; }
-    ugc.whole=wref; saveProductDraft(ugc); wb.hidden=true; ws.textContent="✓ Started. You can close this page: the studio makes every picture and clip, then joins them the next time Dream Cast Studio is open. It lands in My creations, under Finished videos."; toast("Started ✓"); };
+    ugc.whole=wref; saveProductDraft(ugc); wb.hidden=true; ws.textContent="✓ Started. You can close this page: the studio makes every picture and clip, then joins them the next time Molew Studio is open. It lands in My creations, under Finished videos."; toast("Started ✓"); };
   const wr=el("div","sb-row"); wr.style.marginTop="14px"; wr.append(wb, pick);
   if(ugc.wear) ws.textContent="👗 She wears your outfit in every shot."; w.append(el("h3",null,"🎬 The whole video"), el("p","tiny",(ugc.wear?"Every shot becomes a picture of her wearing your outfit":"Every shot becomes a picture with your product")+", then a clip where she says her line, joined into one video with the AI-generated label. Brands and TikTok require AI disclosure, so say it's AI-made when you deliver or post."), wr, ws);
   box.append(w);
@@ -8671,7 +8673,7 @@ async function loadHostGoals(){
 }
 async function loadHostWait(){
   const { data } = await sb.rpc("host_waitlist");
-  const names = { voice:"Voice Genesis", specialist:"Second Dream Cast helper", twin_studio:"Twin Studio", done_for_you:"Done for you" };
+  const names = { voice:"Voice Genesis", specialist:"Second Molew Studio helper", twin_studio:"Twin Studio", done_for_you:"Done for you" };
   const box = $("hostWait"); box.innerHTML="";
   Object.keys(names).forEach(k => { const n = ((data||[]).find(r=>r.item===k)||{}).members || 0; const row=el("div"); row.style.cssText="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px dashed var(--line)"; row.append(el("span",null,names[k]), el("b",null,String(n))); box.append(row); });
 }
@@ -8723,7 +8725,7 @@ $("addBtn").onclick = async () => {
 
 
 // ---------- character builder ----------
-const SOS_GPT_URL = ""; // Dream Cast ChatGPT plugin (private until OpenAI approves it): https://chatgpt.com/plugins/plugin_asdk_app_6af85dad8ae08191803760ef9adc4e07
+const SOS_GPT_URL = ""; // Molew Studio ChatGPT plugin (private until OpenAI approves it): https://chatgpt.com/plugins/plugin_asdk_app_6af85dad8ae08191803760ef9adc4e07
 const CB = {
   mode:[["My twin (from my photo)","twin"],["An avatar (made from scratch)","avatar"],["From a picture (keep some, change some)","photo"],["🧸 Cartoon kid (for kids' shows)","kid"]],
   kidwho:[["Girl","girl"],["Boy","boy"]],
@@ -8845,8 +8847,8 @@ function cbJoin(a){ return a.length<2 ? (a[0]||"") : a.slice(0,-1).join(", ")+" 
 // My twin: she uploads her photo, the Studio reads her features, and her pictures are made from that photo.
 // "From a picture" uses the same upload box: the Studio reads the picture and ticks the taps, then she keeps some and changes some.
 const TW_TXT = {
-  twin:{ tag:"📷 Upload your photo", lead:"Start with a clear, straight-on photo of your face in good light. Dream Cast reads your features and fills them in, and you can check them. Then add 2 more photos for a closer twin.", ok:"This is a photo of me, and I'm 18 or older.", pick:"📷 Upload my photo", again:"📷 Use a different photo", tick:"Tick the box first: it's your own photo.", alt:"Your photo", done:"Done ✓ I filled in your features. Check them below, and add 2 more photos if you can.", priv:"Your photo is saved privately in your account. It's sent to the AI tools that read it and make your pictures." },
-  photo:{ tag:"📷 Upload your starting picture", lead:"Dream Cast reads the picture and taps the features for you. Then you keep what you like and change the rest.", ok:"This is my own photo or a picture AI made, of an adult. It isn't a celebrity or someone else's photo.", pick:"📷 Upload the picture", again:"📷 Use a different picture", tick:"Tick the box first, so we know the picture is okay to use.", alt:"Your starting picture", done:"Done ✓ I tapped the features I see. Now change anything you like.", priv:"The picture is saved privately in your account. It's sent to the AI tools that read it and make your character." }
+  twin:{ tag:"📷 Upload your photo", lead:"Start with a clear, straight-on photo of your face in good light. Molew Studio reads your features and fills them in, and you can check them. Then add 2 more photos for a closer twin.", ok:"This is a photo of me, and I'm 18 or older.", pick:"📷 Upload my photo", again:"📷 Use a different photo", tick:"Tick the box first: it's your own photo.", alt:"Your photo", done:"Done ✓ I filled in your features. Check them below, and add 2 more photos if you can.", priv:"Your photo is saved privately in your account. It's sent to the AI tools that read it and make your pictures." },
+  photo:{ tag:"📷 Upload your starting picture", lead:"Molew Studio reads the picture and taps the features for you. Then you keep what you like and change the rest.", ok:"This is my own photo or a picture AI made, of an adult. It isn't a celebrity or someone else's photo.", pick:"📷 Upload the picture", again:"📷 Use a different picture", tick:"Tick the box first, so we know the picture is okay to use.", alt:"Your starting picture", done:"Done ✓ I tapped the features I see. Now change anything you like.", priv:"The picture is saved privately in your account. It's sent to the AI tools that read it and make your character." }
 };
 const twTxt = () => TW_TXT[cb.mode==="photo" ? "photo" : "twin"];
 const cbUp = () => cb.mode==="twin" || cb.mode==="photo"; // the two ways that start from an upload
@@ -8928,7 +8930,7 @@ function cbConcept(name){
     const end=v=>{ document.removeEventListener("keydown",key,true); ov.remove(); cbCardOpen=false; if(back&&back.isConnected&&back.focus) back.focus({preventScroll:true}); done(v); };
     const key=e=>{ if(e.key==="Escape"){ e.preventDefault(); e.stopPropagation(); end("change"); } };
     const draw=()=>{ box.innerHTML=""; const man=cb.gender==="Man", her=man?"him":"her", up=t=>t?t[0].toUpperCase()+t.slice(1):"";
-      box.append(el("span","cc-k","DREAM CAST · CONCEPT CARD"));
+      box.append(el("span","cc-k","MOLEW STUDIO · CONCEPT CARD"));
       const t=el("h2",null,"Meet "+name); t.id="ccT"; box.append(t);
       box.append(el("p","cc-sub",[cb.age, cbHerTxt()?up(cbHerTxt()):"", cb.look].filter(Boolean).join(" · ")));
       const rows=[
@@ -9186,7 +9188,7 @@ function vcOpen(c, onSaved){
 // ElevenLabs inside the voice picker: her own key and her own voices (including a voice she cloned there). She pays ElevenLabs directly.
 function vcElDraw(box, c, st, draw, close, onSaved){
   const he=st.gender==="Man", kb=el("div","vc-key");
-  box.append(el("p","tiny","Already have voices on ElevenLabs, like your own cloned voice? Use them here. It runs on your own ElevenLabs account: ElevenLabs bills you directly, and Dream Cast never sees or charges for it."));
+  box.append(el("p","tiny","Already have voices on ElevenLabs, like your own cloned voice? Use them here. It runs on your own ElevenLabs account: ElevenLabs bills you directly, and Molew Studio never sees or charges for it."));
   if(elKeyGet()){ kb.append(el("span","tiny","✓ Your ElevenLabs key is saved on this device. ")); const ch=el("button","btn ghost","Change key"); ch.type="button"; ch.style.padding="2px 8px"; ch.style.fontSize="12px"; ch.onclick=()=>{ elKeySet(""); st.el=null; draw(); }; kb.append(ch); }
   else {
     kb.innerHTML='<b>One-time setup: your ElevenLabs key (about 2 minutes)</b><ol class="tiny" style="margin:6px 0 8px;padding-left:18px"><li>Open <a href="https://elevenlabs.io/app/settings/api-keys" target="_blank" rel="noopener noreferrer">ElevenLabs API keys</a> and sign in.</li><li>Tap <b>Create API key</b>. Turn on <b>Text to Speech</b> and <b>Voices</b> (read).</li><li>Copy the key and paste it below.</li></ol>';
@@ -9238,7 +9240,7 @@ function bioBox(c){
     const fl=el("label","btn ghost","📄 From a .txt file"), fi=el("input"); fi.type="file"; fi.accept=".txt,text/plain"; fi.hidden=true; fl.append(fi);
     fi.onchange=async()=>{ const f=fi.files&&fi.files[0]; if(!f) return; ta.value=(await f.text()).slice(0,12000); upd(); toast("Loaded. Tap Save biography."); };
     row.append(sv, fl); body.append(row);
-    body.append(el("p","tiny","Have it as a Word file or in ChatGPT? In ChatGPT, attach the file, type @Dream, pick Dream Cast and say: Save "+c.name+"'s biography to Dream Cast. It lands here by itself."));
+    body.append(el("p","tiny","Have it as a Word file or in ChatGPT? In ChatGPT, attach the file, type @Molew (or @Dream if you connected before the new name), pick Molew Studio and say: Save "+c.name+"'s biography to Molew Studio. It lands here by itself."));
   })();
   return d;
 }
@@ -9548,7 +9550,7 @@ window.firstGuideOn=firstOn;
 function firstKeyState(){ try{ if(!wal.known) return "checking"; if(walPays()) return "credits"; if(kieOwnKey()) return "key"; if(!freeP.got) return "checking"; return freeP.on && freeP.left>0 ? "free" : "none"; }catch(e){ return "checking"; } }
 let firstShownKey=null; // the state the guide was drawn with, so it redraws when the free-picture check finishes
 function firstFreeTxt(){ const k=firstKeyState();
-  if(k==="credits") return "💎 Pictures and videos use your Dream Cast credits. You have "+walFmt(wal.balance)+". You see the cost first, and you can cancel.";
+  if(k==="credits") return "💎 Pictures and videos use your Molew Studio credits. You have "+walFmt(wal.balance)+". You see the cost first, and you can cancel.";
   if(k==="key") return "Pictures and videos use your own kie.ai key. You see the price before anything is made, and you pay kie.ai directly.";
   if(k==="free") return "🎁 "+freeP.left+" free picture"+(freeP.left===1?"":"s")+" left. Your face, your character sheet and your first scene each use one. Videos aren't free: they use your own kie.ai key.";
   if(k==="none") return (freeP.on?"Your free pictures are all used 🎉 ":"")+"Pictures and videos use your own kie.ai key, and you pay kie.ai directly. Set it up once (it stays on this device) and I'll show you every tap.";
@@ -9646,7 +9648,7 @@ async function firstGuide(seq, facts){
   }else if(step===2){
     const pay=firstKeyState(), needKey=pay==="none"||pay==="free", lead="Your picture is finished, and it can stay a picture. Want to see it move? ";
     say(lead+(needKey?"Videos aren't free: they use your own kie.ai key, and you pay kie.ai directly. Set it up once (it stays on this device). You'll see the price before anything is made."
-      : pay==="credits"?"It uses your Dream Cast credits. You see the cost first, and you can cancel."
+      : pay==="credits"?"It uses your Molew Studio credits. You see the cost first, and you can cancel."
       : pay==="key"?"You'll see the price before anything is made, paid to kie.ai." : "You'll see the price before anything is made."));
     if(needKey) actions.append(keyBtn(false));
     actions.append(btn("Turn my picture into a video →",()=>castGo(c.id,{move:picture.id,quick:true}),needKey), btn("Make another picture",()=>homeGo({ go:"scenes", id:c.id }),true));
@@ -10588,7 +10590,7 @@ html.dk body.lite .dc-done a{color:#6fd49a}
 html.dk body.lite .dcd,html.dk body.lite .dcj{border-color:#3a3a3a}
 html.dk body.lite .cb .cb-l{color:#bdb4ba}
 
-/* Dream Cast dark mode (toggle in the top bar; saved in this browser). Brand pinks, plums and gold stay. */
+/* Molew Studio dark mode (toggle in the top bar; saved in this browser). Brand pinks, plums and gold stay. */
 html.dk body.lite{--void:#121212;--deck:#242424;--panel:#242424;--line:#3a3a3a;--fg:#f5f5f5;--muted:#bdb4ba;--neon:#ff6fc8;--neon2:#e0b3ff;--gold:#e3b75a;--ink:#ffffff;color-scheme:dark;background-color:#121212;background-image:radial-gradient(70rem 30rem at 50% -10%,rgba(255,79,184,.08),transparent 65%)}
 html.dk body.lite .btn{background:linear-gradient(135deg,#4a1650,#a81f6e);color:#fff}
 html.dk body.lite .chip[aria-pressed="true"]{color:#fff;background:linear-gradient(135deg,#4a1650,#a81f6e);border-color:#a81f6e}
@@ -10951,7 +10953,7 @@ html.cc-lean-preview .cc-start .cc-actions{justify-content:flex-start}
     builder:["How do I make my first character?"],
     story:["What do I do on this screen?","My scene pictures aren't showing"],
     ready:["How do I make a Tap & Go video?","How much does one video cost?"], drops:["How do I make a picture here?"], creations:["How do I make a picture move?"],
-    products:["How do I make a product video?"], myproducts:["How do I make a video of my own product?"], viral:["How do I make my own version?","What does the 🔥 number mean?"], dckit:["How do I connect Dream Cast to ChatGPT?","What do I need for Director Mode?"], classroom:["Where should I start?"]
+    products:["How do I make a product video?"], myproducts:["How do I make a video of my own product?"], viral:["How do I make my own version?","What does the 🔥 number mean?"], dckit:["How do I connect Molew Studio to ChatGPT?","What do I need for Director Mode?"], classroom:["Where should I start?"]
   };
   const page=()=> (location.hash||"#home").slice(1).split("/")[0];
   const vis=e=> { if(!e || e.offsetParent===null || !e.getClientRects().length) return false; const fe=e.ownerDocument.defaultView.frameElement; return !fe || vis(fe); };
@@ -11014,12 +11016,12 @@ html.cc-lean-preview .cc-start .cc-actions{justify-content:flex-start}
       const guide=readyGuide();
       return guide?[{stay:true,find:()=>readyGuide()?.el||null,text:()=>readyGuide()?.text||guide.text}]:[first,sheet];
     }},
-    connect:{title:"Connect Dream Cast to ChatGPT", steps:()=>{
+    connect:{title:"Connect Molew Studio to ChatGPT", steps:()=>{
       const d=$("dcChatGPT"); if(d) d.open=true;
-      if($("dcDone") && vis($("dcDone"))) return [{find:()=>$("dcDone"), text:"You're already connected ✓. In ChatGPT, type @Dream, pick Dream Cast and say Hi. Lost your link? Tap Need your link again."}];
+      if($("dcDone") && vis($("dcDone"))) return [{find:()=>$("dcDone"), text:"You're already connected ✓. In ChatGPT, type @Molew (or @Dream if you connected before the new name), pick Molew Studio and say Hi. Lost your link? Tap Need your link again."}];
       return [
-        {find:()=>d && d.querySelector("summary"), text:"This box connects Dream Cast to your ChatGPT. You only do it once."},
-        {find:()=>vis($("dcShow"))?$("dcShow"):null, text:"Tap Show my Dream Cast link. It's private, so don't share it."},
+        {find:()=>d && d.querySelector("summary"), text:"This box connects Molew Studio to your ChatGPT. You only do it once."},
+        {find:()=>vis($("dcShow"))?$("dcShow"):null, text:"Tap Show my Molew Studio link. It's private, so don't share it."},
         {find:()=>vis($("dcCopy"))?$("dcCopy"):null, text:"Tap Copy my link."},
         {find:()=>{ const b=$("dcBox"); return b && vis(b) ? b.querySelector("ol") : null; }, text:"Now open ChatGPT and follow these 5 steps. Come back here any time."}
       ];
@@ -11079,7 +11081,7 @@ html.cc-lean-preview .cc-start .cc-actions{justify-content:flex-start}
       {find:()=>q("button","Make my version · about")||q("button","Make it here"), text:"Pick who's starring, change any words you like, then tap here. Your picture shows right here, with Make it move under it."}
     ]},
     dckit:{title:"Set up Director Mode", steps:()=>{ const d=$("dcClaude"); if(d) d.open=true; return [
-      {find:()=>q("button","Copy the Dream Cast Installer"), text:"Tap Copy the Dream Cast Installer. That's the only thing to copy."},
+      {find:()=>q("button","Copy the Molew Studio Installer"), text:"Tap Copy the Molew Studio Installer. That's the only thing to copy."},
       {find:()=>q("summary","Peek inside"), text:"Curious what it says? Peek inside. You don't need to read it."},
       {tip:true, find:()=>null, text:"Now open Claude, start a new chat, paste it and tap send. Claude walks you through the rest. Lesson 11 shows every step."}
     ]; }},
@@ -11099,7 +11101,7 @@ html.cc-lean-preview .cc-start .cc-actions{justify-content:flex-start}
       if(v==="wait") return [
         busy("Write it here","Your series is being written right here, then read again and improved. Keep this page open. It takes a minute or two, then your story shows up.","Tap ✨ Write it here. Your series is written right here in a minute or two. No ChatGPT needed."),
         gptBox,
-        {find:T("Open ChatGPT"), text:"Open ChatGPT and start a new chat. Type @Dream and pick Dream Cast."},
+        {find:T("Open ChatGPT"), text:"Open ChatGPT and start a new chat. Type @Molew (or @Dream if you connected before the new name) and pick Molew Studio."},
         {find:T("Copy: Write my series"), text:"Tap this to copy what to say, then paste it in ChatGPT."},
         {find:T("I'm back"), text:"When ChatGPT is done, come back and tap I'm back. Check now."}];
       if(v==="series") return [

@@ -79,7 +79,7 @@ function mount(o){
    if(r.state==="draft"&&r.picture_url&&!voiceKey(r.voice)&&s.o.setVoiceKey){
      h.append(keySetup(r.voice,s.o.setVoiceKey,()=>s.draw()));
    }
-   if(r.state==="draft"&&r.picture_url&&voiceKey(r.voice))h.append(n("p","tiny","Your Google or ElevenLabs account may charge for the recording. No Dream Cast filming credits are used yet."),btn("Make my voice recording",recordApproved));
+   if(r.state==="draft"&&r.picture_url&&voiceKey(r.voice))h.append(n("p","tiny","Your Google or ElevenLabs account may charge for the recording. No Molew Studio filming credits are used yet."),btn("Make my voice recording",recordApproved));
    if(r.state==="tts_starting")h.append(n("p","tiny","The recording may already have been requested. Do not generate another automatically. If it failed or was too long, check progress after three minutes to stop this attempt and keep the picture."),btn(s.bytes?"Save existing recording":"Recover saved recording",async()=>{update(await call("audio",s.bytes?{wav:s.bytes}:{}));s.bytes=null;}));
    if(r.state==="audio_ready")h.append(btn("I listened — approve and get film price",async()=>{update(await call("approve",{accept:true}));if(s.run?.state==="audio_approved")update(await call("quote",pay()));}));
    if(r.state==="audio_approved"||r.state==="quoted"){
@@ -87,7 +87,7 @@ function mount(o){
    }
    if(r.state==="quoted"){
      const cash=r.payment==="credits",p=pay();
-     h.append(n("p",null,cash?"Estimated "+r.estimate+" Dream Cast credits · maximum "+r.cap+" credits":"Estimated "+r.estimate+" kie.ai credits on your own account (actual cost may differ)."));
+     h.append(n("p",null,cash?"Estimated "+r.estimate+" Molew Studio credits · maximum "+r.cap+" credits":"Estimated "+r.estimate+" kie.ai credits on your own account (actual cost may differ)."));
      h.append(btn(cash?"Film · reserve up to "+r.cap+" credits":"Film · about "+r.estimate+" kie.ai credits",async()=>{
        if(p.payment!==r.payment)throw Error("Payment changed. Get a new filming price.");
        update(await call("film",{quote_id:r.quote_id,accept:true,...p}));
@@ -102,7 +102,7 @@ function mount(o){
      if(r.video_url){const v=n("video");v.src=r.video_url;v.controls=true;v.playsInline=true;v.style.maxWidth="100%";h.append(v);}
    }
    if(["done","failed","cancelled"].includes(r.state)){
-     if(r.state==="failed")h.append(n("p","tiny","Filming did not finish. Dream Cast filming credits were returned if held. Your own provider may have charged."));
+     if(r.state==="failed")h.append(n("p","tiny","Filming did not finish. Molew Studio filming credits were returned if held. Your own provider may have charged."));
      if(s.o.lockedRunId){
        if(r.state!=="done"&&s.o.onRetry){
          h.append(n("p",null,"Your paid picture is saved. Try again without buying another picture."));

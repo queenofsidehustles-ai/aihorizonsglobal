@@ -33,7 +33,7 @@ const opts={host,owner:"owner1",character:person,still:()=>true,chooseVoice:()=>
 DCVoiceUI.mount(opts);await flush();ok(recorded===0&&!calls.some(x=>x.action==="tts_claim"),"opening a saved recording draft makes no paid request");
 await find(host,"Make my voice recording").onclick();ok(recorded===1&&run.state==="audio_ready","one explicit recording action produces one recording");
 await find(host,"I listened — approve and get film price").onclick();ok(run.state==="quoted"&&calls.at(-2).action==="approve"&&calls.at(-1).action==="quote","listening approval gets a free filming quote in one action");
-ok(!!find(host,"Estimated 151 Dream Cast credits · maximum 302 credits")&&!calls.some(x=>x.action==="film"),"visible actual quote and maximum before filming");
+ok(!!find(host,"Estimated 151 Molew Studio credits · maximum 302 credits")&&!calls.some(x=>x.action==="film"),"visible actual quote and maximum before filming");
 await find(host,"Film · reserve up to 302 credits").onclick();const film=calls.filter(x=>x.action==="film");
 ok(film.length===1&&film[0].accept===true&&film[0].quote_id==="q1","one explicitly priced film action sends exact accepted quote once");
 // Combined reviewed picture and recording button: mount gets a one-use consent for its exact run.

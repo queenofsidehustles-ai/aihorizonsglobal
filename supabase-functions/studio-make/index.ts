@@ -300,7 +300,7 @@ Deno.serve(async (req) => {
     if (!user) return out({ error: "Please sign in again." }, 401);
     asMember = createClient(URL_, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: auth } }, auth: { persistSession: false } });
     const { data: member } = await asMember.rpc("is_member");
-    if (member !== true) return out({ error: "This is for Dream Cast Studio members." }, 403);
+    if (member !== true) return out({ error: "This is for Molew Studio members." }, 403);
     uid = user.id;
   }
 
@@ -861,7 +861,7 @@ Deno.serve(async (req) => {
     }
 
     if (a.action === "agent_go") {
-      if (!CS || !credOn || !payCredits) return out({ error: "Dramatina's videos are paid with Dream Cast credits. Turn credits on first." });
+      if (!CS || !credOn || !payCredits) return out({ error: "Dramatina's videos are paid with Molew Studio credits. Turn credits on first." });
       const run = await runOf(a.run_id); if (!run) return out({ error: "I lost that plan. Ask Dramatina again." }, 404);
       if (run.status === "paid") return out({ ok: true, run_id: run.id, resumed: true, product_id: run.product_id });
       if (run.status !== "planned") return out({ error: "That plan is finished. Ask Dramatina for a new one." });

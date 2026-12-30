@@ -20,11 +20,11 @@ export const heardRight = (t) => String(t || "").replace(/\b(make|create|do|film
 const LOST = new Set("and an end any in".split(" ")), AFTER = new Set("in at on and by talking walking sitting standing wearing doing making holding".split(" ")), WHO = new Set("of with starring featuring".split(" "));
 const lostAt = (words) => words.findIndex((w, i) => i > 0 && WHO.has(words[i - 1]) && LOST.has(w) && (AFTER.has(words[i + 1] || "") || (w === "in" && ["the", "a", "her", "his", "my"].includes(words[i + 1]))));
 // Talking about Dream Cast is a topic, not an item to sell, unless she also asks to show, sell, wear or hold something.
-export const aboutStudio = (t) => /\bdream ?cast\b/i.test(String(t || "")) && !/\b(products?|sell|selling|promo\w*|review\w*|unbox\w*|haul|shop|trending|best.?seller?s?|try.?on|wear\w*|hold\w*|using|apply\w*|my own (item|product))\b/i.test(String(t || ""));
+export const aboutStudio = (t) => /\b(dream ?cast|mol+(ew|u|oo|lew) (ai )?studios?|molew)\b/i.test(String(t || "")) && !/\b(products?|sell|selling|promo\w*|review\w*|unbox\w*|haul|shop|trending|best.?seller?s?|try.?on|wear\w*|hold\w*|using|apply\w*|my own (item|product))\b/i.test(String(t || ""));
 // A video with nothing to sell, in the place she named when there is one.
 // Never a movie trailer: those are asked for by name.
 export function plainVideo(list, ok, command) {
-  const fit = list.filter((t) => !t.product && !t.film && ok(t)), said = String(command || "").toLowerCase(), words = norm(command).trim().split(" ").filter((w) => w.length > 3 && !["make", "reel", "with", "talking", "about", "dream", "cast", "dreamcast", "video"].includes(w));
+  const fit = list.filter((t) => !t.product && !t.film && ok(t)), said = String(command || "").toLowerCase(), words = norm(command).trim().split(" ").filter((w) => w.length > 3 && !["make", "reel", "with", "talking", "about", "dream", "cast", "dreamcast", "molew", "studio", "video"].includes(w));
   const score = (t) => { const text = norm(`${t.t || ""} ${t.d || ""}`); return words.filter((w) => text.includes(" " + w)).length + (String(t.room || "").split(",").some((r) => r && said.includes(r)) ? 5 : 0); };
   return fit.sort((a, b) => score(b) - score(a))[0] || null;
 }
