@@ -45,7 +45,7 @@ async function forActivity({activity,character,client}){
      button("Use a one-time scene instead",()=>{s.kind="one_time";draw();onChange();});
     }else{
      if(s.approved)button("Use "+character.name+"’s saved "+labels[s.slot],()=>{s.kind="saved";draw();onChange();});
-     else button("Open My World",openWorld);
+     else button("Open My World",async()=>{if(!await openWorld()||!host.isConnected)return;try{const r=await client.rpc("dc_world_read",{p_character:character.id});if(r.error||!host.isConnected)return;const next=state(activity,r.data);s.approved=next.approved;if(!s.kind)s.kind=next.kind;draw();onChange();}catch{}});
      if(!s.kind)button("Use a one-time scene",()=>{s.kind="one_time";draw();onChange();});
     }
    }

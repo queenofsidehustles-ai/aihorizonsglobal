@@ -101,7 +101,7 @@ function create({client,id,still,visible,getPayment,onWorldChanged}){
    }
    wrap.append(status,button("Refresh build status",()=>void refresh(),true));host.append(wrap);
  }
- return {mount(el){host=el;host.hidden=true;draw();if(!loaded){loaded=true;request("status").then(update).catch(()=>{});}},pause(){stop();}};
+ return {mount(el){host=el;host.hidden=true;draw();if(!loaded){loaded=true;request("status").then(update).catch(()=>{});}},pause(){stop();},canClose(){return !busy&&!auto;}};
 }
 root.DCWorldGeneration={create};
 })(window);
