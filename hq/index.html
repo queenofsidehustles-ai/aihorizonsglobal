@@ -2396,20 +2396,20 @@ function payHold(o){
     const ov=el("div","pay-ov"), box=el("div","pay-box"); box.setAttribute("role","dialog"); box.setAttribute("aria-modal","true"); box.setAttribute("aria-labelledby","payT"); ov.append(box);
     const t=el("h2",null,o.title||(ask?"Check the total first":"Starting in "+PAY_SECS+"…")); t.id="payT"; box.append(t);
     const row=(k,v,id)=>{ const r=el("div","pay-row"), b=el("span",null,v); if(id) b.id=id; r.append(el("b",null,k),b); box.append(r); };
-    if(o.who) row("Who",o.who,"payWho"); row("What",o.what,"payWhat"); row(o.pictureReview?(o.free?"Picture cost":"Estimated picture cost"):o.reserve?"Estimated charge":o.bulk?"Total":"Cost",price+(o.free||walPays()?"":" · your kie.ai account"),"payCost");
-    if(o.reserve) row(o.pictureReview?"Credits held until finished":"Temporarily reserved",walFmt(o.reserve)+" credits","payReserve");
+    if(o.who) row("Who",o.who,"payWho"); row("What",o.what,"payWhat"); row(o.pictureReview?(o.free?"Picture cost":"Estimated picture cost"):o.videoReview?"Estimated video cost":o.reserve?"Estimated charge":o.bulk?"Total":"Cost",price+(o.free||walPays()?"":" · your kie.ai account"),"payCost");
+    if(o.reserve) row((o.pictureReview||o.videoReview)?"Credits held until finished":"Temporarily reserved",walFmt(o.reserve)+" credits","payReserve");
     // Paying with credits (Dec 20): show her balance and what's left after this, so nothing feels like it was taken.
     if(walPays() && !o.free && typeof wal==="object" && typeof wal.balance==="number"){ const br=el("div","pay-row"), bv=el("span",null,walFmt(wal.balance)+" credits"); bv.id="payBal"; br.append(el("b",null,"You have"),bv); box.append(br);
       setTimeout(()=>{ try{ const c=$("payCost"); const m=c&&/([\d,]+)\s*credit/.exec(c.textContent); if(!m||!bv.isConnected) return; const need=Number(m[1].replace(/,/g,"")), left=wal.balance-need;
         bv.textContent=walFmt(wal.balance)+" credits · about "+walFmt(Math.max(0,left))+" left after"+(left<0?"":"");
         if(!o.reserve&&left<0){ const w=el("p","pay-note","That's more than you have right now. Pick a pack first, and your choices here stay as they are."); w.id="payShort"; bv.parentNode.after(w); } }catch(e){} },30); }
-    if(o.reserve) box.append(el("p","pay-note",o.pictureReview?"You need "+walFmt(o.reserve)+" credits available to start. This is not a second charge. Unused credits are returned when it finishes.":"The studio temporarily sets aside "+walFmt(o.reserve)+" credits in case the cost varies. Unused credits come back when it finishes. You will need at least "+walFmt(o.reserve)+" credits to start."));
+    if(o.reserve) box.append(el("p","pay-note",(o.pictureReview||o.videoReview)?"You need "+walFmt(o.reserve)+" credits available to start. This is not a second charge. Unused credits are returned when it finishes.":"The studio temporarily sets aside "+walFmt(o.reserve)+" credits in case the cost varies. Unused credits come back when it finishes. You will need at least "+walFmt(o.reserve)+" credits to start."));
     if(o.note) box.append(el("p","pay-note",o.note));
     let ok=null; if(o.ack){ const l=el("label","pay-ack"); ok=el("input"); ok.type="checkbox"; ok.id="payAck"; l.append(ok,el("span",null,o.ack)); box.append(l); }
     const bar=el("div","pay-bar"), fill=el("i"); bar.append(fill); if(!ask) box.append(bar);
-    const btns=el("div","pay-btns"), no=el("button","pay-no","Cancel"), go=el("button","pay-go",ask?(o.yes||(o.pictureReview?(o.free?"Make my picture · free":"Yes, make my picture · "+price):"Yes, start · "+price)):"Start now"); no.type=go.type="button"; no.id="payNo"; go.id="payGo"; btns.append(no,go); box.append(btns);
+    const btns=el("div","pay-btns"), no=el("button","pay-no","Cancel"), go=el("button","pay-go",ask?(o.yes||(o.pictureReview?(o.free?"Make my picture · free":"Yes, make my picture · "+price):o.videoReview?"Yes, make my video · "+price:"Yes, start · "+price)):"Start now"); no.type=go.type="button"; no.id="payNo"; go.id="payGo"; btns.append(no,go); box.append(btns);
     const tiny=el("p","pay-tiny","Cancel now and nothing is spent. Once it starts, kie.ai has it and we can't promise the money back."); box.append(tiny);
-    if(walPays() && !o.free && freeGptWay()){ const a=el("a","pay-free","💬 Rather not spend credits? Do it free in ChatGPT →"); a.href="#"; a.style.cssText="display:block;margin-top:8px;font-weight:700;font-size:14px"; a.onclick=ev=>{ ev.preventDefault(); end(false, true); freeGptGo(); }; box.append(a); }
+    if(walPays() && !o.free && !o.videoReview && freeGptWay()){ const a=el("a","pay-free","💬 Rather not spend credits? Do it free in ChatGPT →"); a.href="#"; a.style.cssText="display:block;margin-top:8px;font-weight:700;font-size:14px"; a.onclick=ev=>{ ev.preventDefault(); end(false, true); freeGptGo(); }; box.append(a); }
     let timer=null, over=false;
     const end=(v,quiet)=>{ if(over) return; over=true; clearInterval(timer); document.removeEventListener("keydown",key,true); ov.remove(); payOpen=false; if(back&&back.isConnected&&back.focus) back.focus({preventScroll:true}); if(!v&&!quiet) toast("Canceled ✓ Nothing was spent."); done(v); };
     const key=e=>{ if(e.key==="Escape"){ e.preventDefault(); e.stopPropagation(); end(false); } else if(e.key==="Tab"){ const F=[ok,no,go].filter(b=>b&&!b.disabled); e.preventDefault(); e.stopPropagation(); F[(F.indexOf(document.activeElement)+(e.shiftKey?-1:1)+F.length)%F.length].focus(); } };
@@ -3788,9 +3788,11 @@ const mkBusy = m => /too many requests|busy|internal error|try again later|dns|e
 const MK_DOWN = "The picture service (kie.ai) isn't answering right now. Try again in a few minutes, or make her in ChatGPT instead (the steps are under the button).";
 async function mkRun(body, say, retried){
   if(!kieKeyGet()){ await freeLoad(); if(!freeOk({ ...body, action:"start" })){ mkNoKey(); return null; } }
-  const { held, cents, onjob, explicit, confirm, pictureReview, ...send }=body, pay=await payFor(body); mkRun.canceled=false;
+  const { held, cents, onjob, explicit, confirm, pictureReview, videoReview, reviewStill, ...send }=body, pay=await payFor(body); mkRun.canceled=false;
+  if(reviewStill&&!reviewStill())return null;
   // held: she already said yes to the total. auto: Dramatina's "Just go", which has its own daily limit. A second try of the same request isn't a new one.
-  if(!held && !retried && body.auto!==true){ if(say) say("Waiting for your OK…"); if(!await payHold(confirm?{...pay,bulk:true,title:pictureReview?"Review picture cost":"Review and approve",note:pictureReview?"This makes one picture, not a video. Nothing starts until you approve.":pay.note||"Nothing starts until you approve.",pictureReview:!!pictureReview}:explicit?{...pay,ask:true}:pay)){ mkRun.canceled=true; if(say) say(""); return null; } }
+  if(!held && !retried && body.auto!==true){ if(say) say("Waiting for your OK…"); if(!await payHold(confirm?{...pay,bulk:true,title:pictureReview?"Review picture cost":videoReview?"Review video cost":"Review and approve",note:pictureReview?"This makes one picture, not a video. Nothing starts until you approve.":videoReview?"One 5-second video with movement only, no voice or sound. Your existing picture stays saved. Nothing starts until you approve.":pay.note||"Nothing starts until you approve.",pictureReview:!!pictureReview,videoReview:!!videoReview}:explicit?{...pay,ask:true}:pay)){ mkRun.canceled=true; if(say) say(""); return null; } }
+  if(reviewStill&&!reviewStill())return null;
   if(say) say(retried ? "Trying again…" : "Starting…");
   // This job's id is picked here first. If the answer gets lost we look for that same job. We never start (or pay for) a second one to find out.
   const job_id = mkId(); if(onjob) onjob(job_id); // the page can remember it, so a refresh finds it again
@@ -4007,8 +4009,9 @@ function inlineVoiceStar(x,opt){
 let inlineVoiceLoad=null;
 function inlineMoveBox(x,opt,star,legacy){
   const owner=me.id,d=el("details","mv"),h=el("div","inline-voice-host");
+  const simpleMotion=!IS_LIVE&&ccLeanOn()&&!opt?.words;
   d.style.marginTop="8px";d.append(el("summary","",x.video_path?"Make another video":"Make it move"),h);
-  const more=el("details","mv-more");more.append(el("summary","tiny","More video options (other voices and tools)"));more.style.marginTop="8px";d.append(more);
+  const more=el("details","mv-more");more.append(el("summary","tiny",simpleMotion?"More video options (sound and other tools)":"More video options (other voices and tools)"));more.style.marginTop="8px";d.append(more);
   more.addEventListener("toggle",()=>{h.hidden=more.open;if(more.open&&more.children.length===1)more.append(legacy());});
   let mounted=false;
   async function mount(){
@@ -4018,19 +4021,20 @@ function inlineMoveBox(x,opt,star,legacy){
       await (inlineVoiceLoad||=(Promise.all([
         window.DCVoiceAudio?null:readyAdd("world/voice-audio.js"),
         window.DCVoiceUI?null:readyAdd("world/voice-ui.js"),
-        window.DCInlineVoice?null:readyAdd("world/inline-voice.js")
+        window.DCInlineVoice?null:(simpleMotion?new Promise((ok,no)=>{const t=document.createElement("script");t.src="world/inline-voice.js?v=20261229motion";t.onload=ok;t.onerror=no;document.head.append(t);}):readyAdd("world/inline-voice.js"))
       ]).catch(e=>{inlineVoiceLoad=null;throw e;})));
       if(!d.isConnected||me?.id!==owner){mounted=false;return;}
-      window.DCInlineVoice.mount({host:h,owner,character:star,picture:x,motion:opt?.motion||"",words:opt?.words||"",client:sb,hearLabel:isMan(star.lock)?"Hear him":"Hear her",
+      window.DCInlineVoice.mount({host:h,owner,character:star,picture:x,motion:opt?.motion||"",words:opt?.words||"",simpleMotion,copyMotion:(motion,b)=>copyText("Vertical 9:16, 5-second video from this exact picture. "+motion+" Keep the same face, hair, outfit and setting. Do not add people or objects. No talking, no sound, no text.",b),client:sb,hearLabel:isMan(star.lock)?"Hear him":"Hear her",
         still:()=>me?.id===owner,getVoiceKey:v=>v.provider==="eleven"?elKeyGet():vcKeyGet(),setVoiceKey:(v,k)=>v.provider==="eleven"?elKeySet(k):vcKeySet(k),
         getPayment:()=>walPays()?{payment:"credits"}:{payment:"key",key:kieOwnKey()},needVideoKey:mkNoKey,chooseVoice:cb=>vcOpen(star,cb),
         openPicture:id=>goCreation(id,true),openPodcast:()=>podOpen(star.id),motionRisk:mkMotionRisk,onBusy:v=>{more.inert=v;if(v)more.open=false;opt?.onBusy?.(v);},openOther:()=>{more.inert=false;more.open=true;more.scrollIntoView({block:"nearest"});},
-        silentLabel:()=>walPays()?(wal.prices?.per_second?.[5]?"Make my video · about "+walFmt(wal.prices.per_second[5])+" credits":"Make my video · review price"):"Make my video · about 21¢",
+        silentLabel:()=>{const label=simpleMotion?"Review video cost":"Make my video";return walPays()?(wal.prices?.per_second?.[5]?label+" · about "+walFmt(wal.prices.per_second[5])+" credits":label):label+" · about 21¢";},
         silent:async motion=>{if(me?.id!==owner)return;const {data:latest,error}=await sb.from("shoot_list").select("video_path,picture_path").eq("id",x.id).eq("user_id",owner).maybeSingle();
           if(error||!latest||latest.picture_path!==x.picture_path)throw Error("Reopen this picture before making a video.");
           if(latest.video_path)throw Error("This picture already has a video. Add words for another saved-voice video, or start with a new picture to keep the old clip.");
-          const r=await mkRun({mode:"move",shoot_id:x.id,character_id:star.id,title:x.title,engine:"lite",seconds:5,motion,confirm:true,quiet:true},t=>{h.querySelector("[data-silent-status]")?.replaceChildren(t||"");});
-          if(r&&me?.id===owner){x.video_path=r.path||"saved";if(opt?.onclip)await opt.onclip(r);else mkRefresh();return true;}return false;},
+          if(simpleMotion&&walPays()&&!(Number(wal.prices?.per_second?.[5])>0))throw Error("The video price is not ready. Refresh this page to check the price; nothing was started.");
+          let started=false;const r=await mkRun({mode:"move",shoot_id:x.id,character_id:star.id,title:x.title,engine:"lite",seconds:5,motion,confirm:true,quiet:true,...(simpleMotion?{videoReview:true,reviewStill:()=>me?.id===owner&&d.isConnected,onjob:()=>{started=true;}}:{})},t=>{h.querySelector("[data-silent-status]")?.replaceChildren(t||"");});
+          if(r&&me?.id===owner){x.video_path=r.path||"saved";if(opt?.onclip)await opt.onclip(r);else mkRefresh();return true;}if(simpleMotion&&started)throw Error("Your picture is still saved. Check My creations for the video before approving another one.");return false;},
         onDone:opt?.onclip?async r=>{if(r.album_id===x.id&&me?.id===owner)await opt.onclip({url:r.video_url,shoot_id:x.id});}:null
       });
     }catch(e){mounted=false;h.replaceChildren(el("p","tiny","Video tools could not open. Close and open this section to check again."));}
