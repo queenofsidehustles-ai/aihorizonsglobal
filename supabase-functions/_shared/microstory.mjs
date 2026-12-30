@@ -21,6 +21,7 @@ export const AUDIO = { talk: "The characters talk on camera.", narrator: "The le
 const words = (s) => String(s || "").trim().split(/\s+/).filter(Boolean).length;
 const t = (v, n = 300) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, n);
 const cut = (v, n) => { const s = t(v, 4000); if (s.length <= n) return s; const c = s.slice(0, n), i = Math.max(c.lastIndexOf(". "), c.lastIndexOf("; "), c.lastIndexOf(", ")); return (i > n * 0.55 ? c.slice(0, i) : c.slice(0, Math.max(1, c.lastIndexOf(" ")))).replace(/[\s,;:]+$/, ""); };
+const dot = (v) => String(v || "").replace(/[\s.;,]+$/, ""); // one full stop, never two
 const pick = (o, v, d) => Object.prototype.hasOwnProperty.call(o, v) ? v : d;
 const str = (description) => ({ type: "string", description });
 const obj = (properties) => ({ type: "object", properties, required: Object.keys(properties), additionalProperties: false });
@@ -202,7 +203,7 @@ export const remember = (story, plan, part) => ({ part, title: story.title, what
 export const SHOTS_TOOL = { name: "save_shots", description: "Camera and acting directions for an approved story", parameters: obj({
   location: str("The one place, real and specific. Up to 22 words"), continuity: str("Fixed for the whole video: each person's exact outfit, the light, where the furniture and key objects are. Up to 60 words"), editing: str("Notes for the edit: where to cut, which sound to lift, what kind of music to add later. Up to 60 words"),
   clips: arr(obj({ opening: str("The first frame as a still picture: EVERY person in this clip by exact name, where each one is, what they hold. Up to 55 words"), props: arr(str("An object that must be visible in the opening frame"), 0, 3), final: str("The very last frame. Up to 22 words"),
-    shots: arr(obj({ camera: str("Shot size, angle, one move with a reason. Up to 12 words"), visual: str("What moves on screen. Up to 22 words"), performance: str("Face, eyes, hands, posture, tone of voice. Up to 20 words"), reaction: str("What the others do in silence. Up to 12 words"), sound: str("One or two real sounds. Up to 8 words") }), 1, 5) }), 1, 12) }) };
+    shots: arr(obj({ camera: str("Shot size, angle, one move with a reason. Up to 12 words"), visual: str("What moves on screen. Up to 22 words"), performance: str("Face, eyes, hands, posture, tone of voice. Up to 20 words"), reaction: str("What the others do in silence. Up to 12 words"), sound: str("One or two real sounds from the room or an object. NEVER words anybody says. Up to 8 words") }), 1, 5) }), 1, 12) }) };
 export function clipPlan(story) { const g = groupBeats(story.beats) || []; return g.map(([a, b]) => { const beats = story.beats.slice(a, b); return { cast: [...new Set(beats.flatMap((x) => x.who))], seconds: beats.reduce((x, y) => x + y.seconds, 0), beats }; }); }
 export const shotsBrief = (story, p, cast, memory) => { const plan = clipPlan(story); return `You are Molew's director of photography. The story below is approved and LOCKED. Do not change, add or drop a moment, a line, a speaker or a person. Direct how it looks. ${FENCE}
 There are ${plan.length} clips. Give exactly ${plan.length} clips, and in each one exactly as many shots as it has moments, in the same order.
@@ -211,14 +212,21 @@ There are ${plan.length} clips. Give exactly ${plan.length} clips, and in each o
 - Each opening frame shows every person in that clip, where they stand or sit and what they hold. A person never changes sides inside a clip. Each opening continues the last frame of the clip before.
 - People act with eyes, breath, hands and weight. No stiff posing. ${p.audio === "talk" ? "Only the speaker's lips move." : "Nobody's lips move in any shot."}
 - Same outfits, room, light and objects from start to finish. Flattering, natural light. Real skin, real materials, a place that really looks like where it is.
+- Never write the spoken words again: we add them. Never name a person who is not in that clip.${p.audio === "talk" ? "" : " Never mention a voice, speaking or a voice-over: the pictures are silent."}
 - No text, screens, logos, extra people or music in any shot.${memory?.clothes_and_room ? `\n- This continues an earlier part. Keep the same place and room: ${t(memory.place, 180)}. ${t(memory.clothes_and_room, 400)} Change clothes only if the story says it is another day.` : ""}
 INPUT\nCharacters: ${JSON.stringify(roster(cast, p))}\nPlace: ${story.place}${p.place ? ` (she asked for: ${p.place})` : ""}\nThe clue: ${story.plan?.clue || ""}\nCLIPS: ${JSON.stringify(plan.map((c, i) => ({ clip: i + 1, seconds: c.seconds, people: c.cast, moments: c.beats.map((b) => ({ job: b.job, seconds: b.seconds, see: b.see, speaker: b.speaker, line: b.line, how: b.how })) })))}`; };
 // Her saved voice in words, without the lines meant for the voice engine. Never cut in the middle.
 export function voiceWords(c, p) { const d = String(c?.voice?.direction || "").replace(/^Say this (in the voice of|as) /i, "").replace(/\s*Sound like a real person[^.]*\./i, "").replace(/\s+/g, " ").trim(); return cut(d || (p.accent ? `natural ${p.accent} accent, warm, the same in every clip` : "natural warm voice, the same in every clip"), 170); }
+// The spoken words are written once, by us. A line repeated in the sound or acting notes could be said twice in the clip.
+const SPEECH = /["“”]|\b(says?|said|saying|speaks?|speaking|speech|voice|voice-?over|whispers?|off-?camera|dialogue|narrat\w*)\b/i;
+const quiet = (v, talk) => String(v || "").split(/(?<=[;,.])\s+/).filter((x) => !(talk ? /["“”]/ : SPEECH).test(x)).join(" ").replace(/[\s,;]+$/, "");
+const noise = (v, names) => { const x = String(v || ""); return SPEECH.test(x) || names.some((n) => x.includes(n + ":")) ? "" : x; };
+// Outfits of people who aren't in this clip are left out, so nobody extra is drawn.
+const fixedFor = (text, who, cast) => { const out = cast.map((c) => c.name).filter((n) => !who.includes(n)); if (!out.length) return dot(text); const kept = String(text).split(/(?<=[;.])\s+/).filter((x) => !(out.some((n) => x.includes(n)) && !who.some((n) => x.includes(n)))).join(" "); return dot(kept) || "Same outfits, room and light"; };
 const RULES = (p) => `Keep identity, outfits, positions, objects and light. Live-action realism: genuine skin and materials, natural weight, hands and fabric. ${p.audio === "talk" ? "Only the current speaker moves lips." : "Nobody speaks. All lips stay closed."} No extra people, text, logos or music.`;
 export function filmWords(c, cast, p, plan) {
-  const v = p.audio === "talk" ? ` Voices: ${[...new Set(c.shots.map((s) => s.speaker).filter(Boolean))].map((n) => `${n}: ${voiceWords(cast.find((x) => x.name === n), p)}`).join("; ") || "nobody speaks"}.` : "";
-  return `${c.seconds} seconds. Vertical 9:16, photorealistic cinematic drama. In the opening frame: ${c.cast.join(", ")}.${v} Place: ${plan.location}. Fixed: ${plan.continuity}. Begin: ${c.opening}.\n${c.shots.map((s) => `${s.start}-${s.end}s: ${[s.camera, s.visual, p.audio === "talk" && s.speaker ? `${s.speaker} says "${s.line}"` : "nobody speaks", s.performance, s.reaction, s.sound ? `sound: ${s.sound}` : ""].filter(Boolean).join("; ")}.`).join("\n")}\nLast frame: ${c.final}. ${RULES(p)}`;
+  const v = p.audio === "talk" ? ` Voices: ${[...new Set(c.shots.map((s) => s.speaker).filter(Boolean))].map((n) => `${n}: ${dot(voiceWords(cast.find((x) => x.name === n), p))}`).join("; ") || "nobody speaks"}.` : "";
+  return `${c.seconds} seconds. Vertical 9:16, photorealistic cinematic drama. In the opening frame: ${c.cast.join(", ")}.${v} Place: ${dot(plan.location)}. Fixed: ${fixedFor(plan.continuity, c.cast, cast)}. Begin: ${dot(c.opening)}.\n${c.shots.map((s) => `${s.start}-${s.end}s: ${[s.camera, s.visual, p.audio === "talk" && s.speaker ? `${s.speaker} says "${s.line}"` : "nobody speaks", s.performance, s.reaction, s.sound ? `sound: ${s.sound}` : ""].filter(Boolean).map(dot).join("; ")}.`).join("\n")}\nLast frame: ${dot(c.final)}. ${RULES(p)}`;
 }
 // Too long for the filming limit? Trim camera and mood words a little at a time. The story, the lines and who is in it are never cut.
 export function fitClip(c, cast, p, plan) {
@@ -231,11 +239,11 @@ export function fitClip(c, cast, p, plan) {
 const opened = (s, who) => { const gone = who.filter((n) => !s.includes(n)); return gone.length ? `${s.replace(/\.$/, "")}. Also in view: ${gone.join(", ")}` : s; };
 // The approved lines, speakers, people and seconds come from the story, never from this answer. A thin answer still makes a whole plan; an empty one doesn't.
 export function buildPlan(a, story, p, cast) {
-  const want = clipPlan(story), got = Array.isArray(a?.clips) ? a.clips : []; if (!want.length || !got.length) return null;
+  const want = clipPlan(story), got = Array.isArray(a?.clips) ? a.clips : [], talk = p.audio === "talk"; if (!want.length || !got.length) return null;
   const base = { title: story.title, premise: story.premise, story: story.told, ideas: [], location: cut(a.location, 170) || story.place, continuity: cut(a.continuity, 420) || "Same outfits, room, light and objects in every shot", caption: story.caption, next: story.next || "The story ends here", editing: cut(a.editing, 420) || "Cut in order. Let the silent moment breathe. Add quiet music later." };
   const clips = want.map((w, i) => { const g = got[i] || {}, sh = Array.isArray(g.shots) ? g.shots : []; let at = 0;
     return { seconds: w.seconds, cast: w.cast, opening: opened(cut(g.opening, 380) || w.beats[0].see, w.cast), props: [...new Set((Array.isArray(g.props) ? g.props : []).map((x) => cut(x, 70)).filter(Boolean))].slice(0, 3), final: cut(g.final, 170) || w.beats[w.beats.length - 1].see,
-      shots: w.beats.map((b, k) => { const s = sh[k] || {}, start = at; at += b.seconds; return { start, end: at, speaker: b.speaker, line: b.line, camera: cut(s.camera, 110) || "Medium close-up, eye level, still camera", visual: cut(s.visual, 170) || cut(b.see, 170), performance: cut(s.performance, 150) || b.how || "Natural, held in", reaction: cut(s.reaction, 100) || "The others stay still", sound: cut(s.sound, 70) || "Quiet room" }; }) }; });
+      shots: w.beats.map((b, k) => { const s = sh[k] || {}, start = at; at += b.seconds; return { start, end: at, speaker: b.speaker, line: b.line, camera: cut(s.camera, 110) || "Medium close-up, eye level, still camera", visual: cut(s.visual, 170) || cut(b.see, 170), performance: cut(quiet(s.performance, talk), 150) || quiet(b.how, talk) || "Natural, held in", reaction: cut(quiet(s.reaction, talk), 100) || "The others stay still", sound: cut(noise(s.sound, cast.map((x) => x.name)), 70) || "Quiet room" }; }) }; });
   const fit = clips.map((c) => fitClip(c, cast, p, base)); // one continuity text for every clip: the shortest that fits them all
   const continuity = fit.map((f) => f.continuity).sort((x, y) => x.length - y.length)[0], plan = { ...base, continuity, clips: fit.map((f) => f.clip) };
   return validatePlan(plan, p, cast).ok ? plan : null;
@@ -251,7 +259,7 @@ export function validatePlan(plan, p, cast) {
 export function buildScenes(plan, p, cast) {
   const v = validatePlan(plan, p, cast); if (!v.ok) throw Error(v.error);
   return plan.clips.map((c, i) => ({ n: i + 1, episode: 1, place: plan.location, who: "No one", line: "", action: "ATTACH: " + c.cast.join(", ") + " — " + c.opening.slice(0, 350),
-    picture_prompt: `Vertical 9:16 real cinematic opening frame. ${plan.location}. ${plan.continuity}. All of ${c.cast.join(", ")} clearly in view, each in the right place: ${c.opening}. Objects: ${c.props.join(", ") || "only what belongs in the room"}. The feeling reads at a glance from faces and posture. Premium photography: flattering light and polished styling without changing age or identity, natural skin and fine hair, authentic place, believable scale, shadows and materials. No airbrushing, plastic or CGI look. No extra people or text.`,
+    picture_prompt: `Vertical 9:16 real cinematic opening frame. ${dot(plan.location)}. ${fixedFor(plan.continuity, c.cast, cast)}. All of ${c.cast.join(", ")} clearly in view, each in the right place: ${dot(c.opening)}. Objects: ${c.props.join(", ") || "only what belongs in the room"}. The feeling reads at a glance from faces and posture. Premium photography: flattering light and polished styling without changing age or identity, natural skin and fine hair, authentic place, believable scale, shadows and materials. No airbrushing, plastic or CGI look. No extra people or text.`,
     film_prompt: filmWords(c, cast, p, plan) }));
 }
 // ---------- The free ChatGPT way: the same two steps ----------
