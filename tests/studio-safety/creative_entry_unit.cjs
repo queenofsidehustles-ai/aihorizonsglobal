@@ -93,6 +93,7 @@ const tick=()=>new Promise(r=>setImmediate(r));
  select("Saved location","v");assert(all().find(e=>e.text.startsWith("Review picture cost")).disabled);
  await tap("Create in ChatGPT");assert.equal(paid(),0);
  assert(calls.find(x=>x.kind==="dialog").options.prompt.includes("exact environment"));
+ assert.equal(calls.find(x=>x.kind==="dialog").options.pictureOnly,true);assert(html.includes("Use this picture as it is. Your selected location, outfit or product won’t be added to it. No video will be made."));
  assert.equal(calls.find(x=>x.kind==="dialog").options.extraRefs[0].label,"Location reference");
  assert.equal(c.sbS.last.shoot_id,"saved");assert.deepEqual(errors,[]);
  // Same workflow when the new test server is deployed: no new tool or paid
