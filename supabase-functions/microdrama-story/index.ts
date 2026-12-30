@@ -97,7 +97,7 @@ Deno.serve(async (req: Request) => {
     if (m.state !== "story") return out(no("Open the story first."), 409);
     if (a.action === "undo") { if (!m.last) return out(no("There is no earlier version.")); const u = await put({ ...m, story: m.last, last: m.story, notes: [] }, shown(m.last)); return u ? out({ ok: true, project: u }) : out(no("This draft just changed. Open it again."), 409); }
     const r: any = changeLine(m.story, Number(a.n), String(a.line ?? ""), p); if (r.error) return out(no(r.error)); if (kidUnsafe(a.line)) return out(no("Please choose different words."));
-    const u = await put({ ...m, story: r.story, last: m.story }); return u ? out({ ok: true, project: u }) : out(no("This draft just changed. Open it again."), 409);
+    const u = await put({ ...m, story: r.story, last: m.story, wrong: [] }); return u ? out({ ok: true, project: u }) : out(no("This draft just changed. Open it again."), 409);
   }
   const cards = async (plan: any): Promise<string> => {
     const scenes = buildScenes(plan, p, cast), had = await db.from("story_scenes").select("n,picture_path,clip_path").eq("series_id", id).eq("user_id", uid).eq("episode", 1);
@@ -116,19 +116,20 @@ Deno.serve(async (req: Request) => {
   }
 
   // ---- paid writing steps. One hold for each step, one step at a time, never more than she approved ----
-  const step = String(a.action || ""), allowed: Record<string, string[]> = { directions: ["failed", "directions"], story: ["failed", "directions"], change: ["story"], shots: ["story"] };
+  const step = String(a.action || ""), allowed: Record<string, string[]> = { directions: ["failed", "directions"], story: ["failed", "directions"], change: ["story"], check: ["story"], shots: ["story"] };
   if (!allowed[step]) return out(no("Unknown action."), 400); if (!allowed[step].includes(m.state)) return out({ ok: true, project: row });
   const dir = step === "story" && Array.isArray(m.directions) ? m.directions[Number(a.pick)] || null : m.direction || null;
   if (step === "change" && !(CHANGES as any)[a.kind]) return out(no("Choose what to change."), 400);
   if (step === "change" && a.kind === "words" && !String(a.said || "").trim()) return out(no("Tell us what to change."), 400);
+  if (step === "check" && (m.reviewed !== false || m.checked)) return out({ ok: true, project: row });
   if (kidUnsafe(a.said)) return out(no("Please choose different words."));
   if (!wallet?.enabled || host.length < 16 || a.pay !== "credits") return out(no("Choose Studio credits to write here, or use ChatGPT."));
   let budget = { max: Number(m.budget?.max) || 0, used: Number(m.budget?.used) || 0 };
-  if (budget.max - budget.used < 5) { if (a.approved !== true || a.more !== CALL) return out({ ok: false, need_more: true, more: CALL, balance: await balance(db, uid) }); budget = { ...budget, max: budget.used + CALL }; }
+  if (budget.max - budget.used < (step === "check" ? 2 : 5)) { if (a.approved !== true || a.more !== CALL) return out({ ok: false, need_more: true, more: CALL, balance: await balance(db, uid) }); budget = { ...budget, max: budget.used + CALL }; }
   const most = Math.min(CALL, budget.max - budget.used), call = crypto.randomUUID(), back = m.state, was = m;
   const now = step === "change" && a.kind === "ending" && Object.prototype.hasOwnProperty.call(ENDINGS, a.ending) ? { ...p, ending: a.ending } : p;
   if (!await put({ ...m, state: "writing", step, back, call, budget, message: null })) { const same = await load(id).catch(() => null); return out({ ok: true, project: same, busy: true }); }
-  const what = { directions: "Microdrama · five ideas", story: "Microdrama · story", change: "Microdrama · story change", shots: "Microdrama · shot plan" }[step]!;
+  const what = { directions: "Microdrama · five ideas", story: "Microdrama · story", change: "Microdrama · story change", check: "Microdrama · story check", shots: "Microdrama · shot plan" }[step]!;
   const held = await hold(db, uid, call, most, what);
   if (held < 0) { await put({ ...was, budget, state: back }); return out(no("Not enough credits for this step. Nothing was spent.")); }
 
@@ -137,9 +138,9 @@ Deno.serve(async (req: Request) => {
   const ask = async (prompt: string, tool: any, effort: "low" | "medium", ms: number, each?: number) => { const s0 = Date.now(); const r: any = await askKie(host, { prompt, tool, effort, ms: Math.min(ms, left()), ...(each ? { each } : {}) }).catch(() => null); if (r?.ok) kie += Number(r.credits) || 0; else why = "provider: " + (r?.why || "no answer"); asked.push(`${tool.name} ${r?.ok ? r.model : why} ${Math.round((Date.now() - s0) / 1000)}s`); return r?.ok ? r.args : null; };
   const done: any = {}; let extra: any = {};
   if (step === "directions") { const d = readDirections(await ask(directionsBrief(p, cast, memory), DIRECTIONS_TOOL, "medium", 130000, 80000)); if (d) Object.assign(done, { state: "directions", directions: d }); else why ||= "the ideas were incomplete"; }
-  if (step === "story" || step === "change") {
-    const w = await writeStory({ ask, left, p: now, cast, dir, memory, change: step === "change" ? { old: m.story, kind: a.kind, said: a.said } : null });
-    if (w.got) { Object.assign(done, { state: "story", story: w.got.story, notes: w.got.soft, reviewed: w.reviewed, direction: dir, settings: now, ...(step === "change" ? { last: m.story } : {}) }); extra = shown(w.got.story); } else why ||= "story: " + (w.faults.slice(0, 3).join(" ") || "nothing usable");
+  if (step === "story" || step === "change" || step === "check") {
+    const w = await writeStory({ ask, left, p: now, cast, dir, memory, change: step === "change" ? { old: m.story, kind: a.kind, said: a.said } : null, check: step === "check" ? m.story : null });
+    if (w.got) { Object.assign(done, { state: "story", story: w.got.story, notes: w.got.soft, wrong: w.wrong, reviewed: w.reviewed, checked: step === "check", direction: dir, settings: now, ...(step === "change" ? { last: m.story } : {}) }); extra = shown(w.got.story); } else why ||= "story: " + (w.faults.slice(0, 3).join(" ") || "nothing usable");
   }
   if (step === "shots") {
     const d = await directShots({ ask, left, story: m.story, p, cast, memory }), plan = d?.plan; if (plan) { const bad = await cards(plan); if (bad) why = bad; else Object.assign(done, { state: "ready", plan, approved: true }); } else why ||= "shots: the plan didn't fit the story"; }

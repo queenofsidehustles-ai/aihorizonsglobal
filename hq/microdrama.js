@@ -88,6 +88,8 @@ async function mdStep(x,body,b,wait,msg){
   try{let send={id:x.id,pay:"credits",...body},r=await mdCall(send);
     if(r.need_more){if(r.balance<r.more){msg.textContent="You need "+r.more+" credits for this. Nothing was spent.";return;}const yes=await payHold({ask:true,title:"A little more writing",who:x.title,what:"This change to your story",price:"up to "+r.more+" credits",yes:"Yes, go ahead",note:"You've used the amount you approved for this story. You only pay for what the writing really uses."});if(!yes){msg.textContent="";return;}send={...send,approved:true,more:r.more};r=await mdCall(send);}
     if(r.lost||r.busy)r=await mdWait(x.id);
+    // Ran out of time before the second pair of eyes finished: it gets its own turn, inside the amount she already approved.
+    const w=mdMeta(r.project);if(["story","change"].includes(body.action)&&w?.state==="story"&&w.reviewed===false&&!w.checked){b.textContent="Checking it makes sense…";let k=await mdCall({action:"check",id:x.id,pay:"credits"});if(k.lost||k.busy)k=await mdWait(x.id);if(k.project)r=k;}
     if(r.project){await srLoad();if(sr.cur?.id===x.id)await mdOpen(r.project);}if(r.error){msg.textContent=r.error;toast(r.error);}else if(r.note)toast(r.note);
   }catch(e){msg.textContent="Something went wrong. Your story is safe. Try again.";}finally{MD.busy=false;if(b.isConnected){b.disabled=false;b.textContent=label;}}
 }
@@ -107,7 +109,7 @@ const mdWhere=x=>{const m=mdMeta(x);return (m.settings?.part>1?"Part "+m.setting
 function mdSay(){const p=el("p","sr-hint");p.setAttribute("role","status");p.setAttribute("aria-live","polite");p.style.cssText="font-size:16px;font-weight:600;min-height:1.5em";return p;}
 function mdProject(box){
   const x=sr.cur,m=mdMeta(x);if(!x||!m){srGo("list");return}clearTimeout(MD.timer);
-  if(m.state==="writing"){box.append(mdHeader(x.title==="Microdrama draft"?"Your microdrama":x.title,"Being written now.",{directions:1,story:2,change:2,shots:3}[m.step]??1));mdNav(box);mdCard(box,"✍️ Writing…","This takes a minute or two. This page updates by itself. You can leave and come back.");
+  if(m.state==="writing"){box.append(mdHeader(x.title==="Microdrama draft"?"Your microdrama":x.title,"Being written now.",{directions:1,story:2,change:2,check:2,shots:3}[m.step]??1));mdNav(box);mdCard(box,"✍️ Writing…","This takes a minute or two. This page updates by itself. You can leave and come back.");
     MD.timer=setTimeout(async()=>{if(sr.cur?.id!==x.id||sr.view!=="md-project")return;const r=await mdCall({action:"status",id:x.id});if(sr.cur?.id===x.id&&sr.view==="md-project"){if(r.project)await mdOpen(r.project);else srDraw();}},6000);return;}
   if(m.state==="directions")return mdDirections(box,x,m);if(m.state==="story")return mdReadIt(box,x,m);if(m.state==="ready"&&m.plan)return mdClips(box,x,m);
   box.append(mdHeader("Your microdrama","Your idea is saved.",0));mdNav(box);const c=mdCard(box,"That one didn't finish",m.message||"The writer didn't finish. Your credits went back."),msg=mdSay();
@@ -121,6 +123,7 @@ function mdDirections(box,x,m){
 const MD_CHANGES=[["shock","🔥 More shocking"],["soft","💛 Softer"]];
 function mdReadIt(box,x,m){
   const s=m.story,p=m.settings,msg=mdSay();box.append(mdHeader(s.title,p.seconds+" seconds · "+mdEndName(p.ending)+(p.part>1?" · Part "+p.part:""),2));mdNav(box);if(m.message)mdCard(box,"Heads up",m.message);
+  if(m.wrong?.length){const h=mdCard(box,"👀 One thing to look at first","We checked your story and this part may not add up. Change the line yourself for free, or tap Fix it.");m.wrong.forEach(t=>h.append(el("p",null,t)));const fm=mdSay(),fb=srBtn("Fix it for me",null,()=>mdStep(x,{action:"change",kind:"words",said:("Fix only this and keep everything else: "+m.wrong.join(" ")).slice(0,500)},fb,"Fixing…",fm));h.append(fb,fm);}
   const c=mdCard(box,"Your story");for(const x of String(s.told).split(/\n+/))if(x.trim())c.append(el("p",/“[^”]*”$/.test(x)?"sr-pink":null,x));
   const l=el("details");l.append(el("summary",null,"✏️ Change a line yourself (free)"));c.append(l);let at=0;
   s.beats.forEach((b,i)=>{const r=el("div");r.style.cssText="padding:10px 0;border-top:1px solid var(--ln)";r.append(el("div","sr-hint","0:"+String(at).padStart(2,"0")));at+=b.seconds;if(b.see)r.append(el("p",null,b.see));
