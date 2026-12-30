@@ -220,7 +220,7 @@ function mount(o){
    if(location==="away"){sel.remove();locBox.append(n("p","tiny","This video happens away from home, so its place is already set. No room is needed."));}
    else if(selected){const im=n("img");im.alt=o.character.name+"’s approved "+labels[location];im.style.cssText="max-width:180px;max-height:160px;object-fit:cover;border-radius:10px;display:block";locBox.append(im);const seq=++thumbSeq;o.client.storage.from("character-worlds").createSignedUrl(selected.approved.path,300).then(r=>{if(active()&&seq===thumbSeq&&im.isConnected&&r.data?.signedUrl)im.src=r.data.signedUrl;}).catch(()=>{});}
    else locBox.append(n("p","tiny","Choose an approved location. No room will be invented or substituted."));
-   if(location!=="away")locBox.append(button("Open My World",async()=>o.openWorld()));
+   if(location!=="away")locBox.append(button("Open My World",async()=>{if(await o.openWorld()&&active())await rooms();}));
    const itsOwn=!own(topicIdeas,o.activity.id); // the video has its own action, so that one comes first
    if(selected&&actions[location]){
     locBox.append(n("h3",null,"What is "+o.character.name+" doing?"));

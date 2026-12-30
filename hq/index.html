@@ -2023,8 +2023,8 @@ body.lite .cb .tiny{font-size:13px}
 <script src="home-next.js?v=20261222home4"></script>
 <script src="create-content.js?v=10"></script>
 <script src="creative-ideas.js?v=20261228release1"></script>
-<script src="world/generation-ui.js?v=20261227world2"></script>
-<script src="world/world.js?v=20261228world-usability2"></script>
+<script src="world/generation-ui.js?v=20261229world-ease"></script>
+<script src="world/world.js?v=20261229world-ease"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
 <script>
 // Members' addresses use the live database. Any other address is the test site and uses its own separate test database.
@@ -2311,7 +2311,7 @@ const finLoad=()=>finP||(finP=addJs("ready/finish.js").catch(()=>{ finP=null; th
 // Its box on Make pictures. If it can't load, the page works as before.
 function finBox(host,o){ finLoad().then(()=>{ if(host.isConnected) FIN.panel(host,o); },()=>{}); }
 const finSend=async(c,key)=>window.FIN?FIN.send(c,key,"photo"):{};
-const readyAdd=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.async=false; t.src=f+(!IS_LIVE&&f==="ready/ready.js"?"?v=20261229templates":!IS_LIVE&&["world/influencer-ui.js","world/voice-ui.js","world/inline-voice.js"].includes(f)?"?v=20261229talk":["agent.js","ready/ready.js","ready/data.js","ready/lipcombo.js","ready/voiceover.js"].includes(f)||f.startsWith("world/")?"?v=20261229release2":"?v=20261224takes1"); t.onload=ok; t.onerror=no; document.head.append(t); });
+const readyAdd=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.async=false; t.src=f+(!IS_LIVE&&["ready/ready.js","world/tapgo.js","world/influencer-ui.js"].includes(f)?"?v=20261229world-ease":!IS_LIVE&&["world/influencer-ui.js","world/voice-ui.js","world/inline-voice.js"].includes(f)?"?v=20261229talk":["agent.js","ready/ready.js","ready/data.js","ready/lipcombo.js","ready/voiceover.js"].includes(f)||f.startsWith("world/")?"?v=20261229release2":"?v=20261224takes1"); t.onload=ok; t.onerror=no; document.head.append(t); });
 function readyLoad(){
   // Download together, execute in dependency order.
   if(!readyP) readyP=Promise.all([finLoad(),...["data","trailers","trailer","closet","looks","sketch","stylist","ready","lipcombo"].map(name=>readyAdd("ready/"+name+".js")),readyAdd("world/tapgo-catalog.js").catch(()=>{}),readyAdd("world/tapgo.js").catch(()=>{})]);
@@ -5846,7 +5846,8 @@ function ccV2Extras(card,d){
     if(where.value!=="world")return;
     if(!cid){wh.append(el("p","tiny","Pick your character above."));return;}
     if(!r.worldLoaded){wh.append(el("p","tiny","Loading your saved locations…"));return;}
-    if(!r.worlds?.length){wh.append(el("p","tiny",lean?"No saved places yet. Pick a new place above, or add a place in My World on your character page.":"No approved locations are available. Choose a different place or open My World on your character page."));return;}
+    if(personal){const manage=ccV2Button("Manage My World",async()=>{if(!still()||d.busy)return;manage.disabled=true;try{if(await worldDialog(scWho)&&still()){r.worldLoaded=false;await loadWorld();}}finally{if(manage.isConnected)manage.disabled=!!d.busy;}},true);manage.disabled=!!d.busy;wh.append(manage);}
+    if(!r.worlds?.length){wh.append(el("p","tiny",personal?"No saved locations yet. Add one in My World, or choose a different location above.":lean?"No saved places yet. Pick a new place above, or add a place in My World on your character page.":"No approved locations are available. Choose a different place or open My World on your character page."));return;}
     const select=el("select");select.setAttribute("aria-label","Saved location");select.append(opt("Choose a saved location",""));
     for(const x of r.worlds)select.append(opt(x.label,x.version));select.value=r.world?.version||"";
     if(lean){wh.append(el("p","tiny",scWho.name+" has "+r.worlds.length+" saved "+(r.worlds.length===1?"place":"places")+". For a new place, pick a different location above."));}
@@ -5867,6 +5868,7 @@ function ccV2Extras(card,d){
       if(ccFlow!==d||me?.id!==uid||scWho?.id!==cid||d.refs!==r)return;
       const rooms=results[0].status==="fulfilled"?results[0].value:null,cap=results[1].status==="fulfilled"?results[1].value:null;
       r.worlds=rooms&&!rooms.error?DC_CREATIVE.approved(rooms.data).filter(x=>x.path.startsWith(uid+"/"+cid+"/"+x.slot+"/"+x.version+".")):[];
+      if(personal&&r.world&&!r.worlds.some(x=>x.version===r.world.version))r.world=null;
       r.worldPictureReady=cap?.error==null&&cap?.data?.ok===true&&cap?.data?.world_picture===true;
     }catch{r.worlds=[];r.worldPictureReady=false;}finally{r.worldLoading=false;r.worldLoaded=true;if(ccFlow===d&&me?.id===uid&&scWho?.id===cid&&d.refs===r&&curPane==="scenes"&&d.stage==="applied"&&r.wantWorld&&!d.busy)sbDraw();}
   };
@@ -10097,6 +10099,20 @@ function castFlip(d){ const id=castNext||castOpenId, c=cbChars.find(x=>x.id===id
 addEventListener("keydown",e=>{ if((e.key!=="ArrowLeft"&&e.key!=="ArrowRight") || e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||e.defaultPrevented || curPane!=="cast" || !castOpenId) return;
   const t=e.target; if(t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT|VIDEO|AUDIO)$/.test(t.tagName))) return; if(document.querySelector(".zm-ov,.vc-ov,.cp-box,[aria-modal=true]")) return;
   if(castFlip(e.key==="ArrowLeft"?-1:1)) e.preventDefault(); });
+// Test-only in-place world editor. No navigation or paid action is performed on open.
+async function worldDialog(c){
+  if(IS_LIVE||!ccLeanOn()||!window.DCWorld||!me||!c?.id)return false;
+  if(document.getElementById("dcWorldDialog"))return false;
+  const uid=me.id, prior=document.activeElement, ov=el("div","vc-ov"), box=el("div","vc-box");
+  ov.id="dcWorldDialog";box.style.maxWidth="760px";box.setAttribute("role","dialog");box.setAttribute("aria-modal","true");box.setAttribute("aria-label",c.name+" — My World");
+  const header=el("div","row"),done=el("button","btn","Done — go back"),host=el("div"),message=el("p","tiny","");
+  done.type="button";done.disabled=true;message.setAttribute("role","status");header.append(el("h2",null,c.name+" — My World"),done);box.append(header,message,host);ov.append(box);document.body.append(ov);
+  let controller,finish;const closed=new Promise(resolve=>{finish=resolve;});
+  done.onclick=()=>{if(controller&&!controller.canClose()){message.textContent="Please wait for the current action to finish, or stop the picture build first.";return;}controller?.close();ov.remove();if(prior?.isConnected)prior.focus();finish(me?.id===uid&&!!controller);};
+  try{controller=await window.DCWorld.mount({host,character:c,client:sb,userId:uid,activeUser:()=>me?.id,getPayment:()=>({payment:walPays()?"credits":"key",key:keyGet(KIE_KEY)||""}),simple:true,embedded:true});if(!controller)message.textContent="My World is not available for this character right now.";}
+  catch{message.textContent="Could not open My World. Go back and try again.";}
+  done.disabled=false;done.focus();return closed;
+}
 function castOne(box, c, fresh){
   const again=box.dataset.mode===c.id, y=scrollY; box.dataset.mode=c.id; box.innerHTML=""; if(castNext===c.id) castNext=null;
   const toon=isToon(c.lock), man=castKindOf(c)==="m"||/\bcartoon (boy|man)\b/i.test(c.lock||""), her=man?"his":"her", him=man?"him":"her", pics=(castShoots||[]).filter(x=>x.character_id===c.id), has=!!(c.sheet_path||shGet(c.id));
@@ -10130,7 +10146,7 @@ function castOne(box, c, fresh){
   if(has){ const h=el("div","ca-k",(man?"His":"Her")+" character sheet · tap to see it big"), im=el("img","ca-sheet"); im.alt=c.name+"'s character sheet"; shUrlFor(c).then(u=>{ if(u) im.src=u; }); const dl=el("button","btn ghost","⬇ Download sheet"); dl.type="button"; dl.onclick=()=>castSheetGet(c); R.append(h,im,dl); if(c.sheet_path) oldSheets(c,R); if(!c.sheet_path) R.append(el("p","tiny","This sheet is kept on this phone or computer only. Keep the original in your photos too.")); }
   if(!draft && !toon && has) R.append(packBox(c, man));
   R.append(more);
-  if(!draft && !toon && window.DCWorld && me){ const worldHost=el("div"); p.append(worldHost); void window.DCWorld.mount({host:worldHost,character:c,client:sb,userId:me.id,activeUser:()=>me?.id,getPayment:()=>({payment:walPays()?"credits":"key",key:keyGet(KIE_KEY)||""})}).catch(()=>{}); }
+  if(!draft && !toon && window.DCWorld && me){ if(!IS_LIVE&&ccLeanOn()){const uid=me.id;void window.DCWorld.enabled(sb).then(enabled=>{if(enabled&&me?.id===uid&&p.isConnected) B("🏡 My World",()=>void worldDialog(c),1);});}else {const worldHost=el("div"); p.append(worldHost); void window.DCWorld.mount({host:worldHost,character:c,client:sb,userId:me.id,activeUser:()=>me?.id,getPayment:()=>({payment:walPays()?"credits":"key",key:keyGet(KIE_KEY)||""})}).catch(()=>{});} }
   const ph=el("div","ca-k ca-mine",c.name+"'s pictures and clips"+(pics.length?" · "+pics.length:"")); ph.id="castMine"; p.append(ph);
   if(castShoots===null) p.append(el("p","tiny","Loading…"));
   else if(!pics.length) p.append(el("p","muted","Nothing yet. Tap 📸 Make a picture and it lands right here."));
