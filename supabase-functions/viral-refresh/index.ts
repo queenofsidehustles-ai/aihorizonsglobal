@@ -164,7 +164,7 @@ Return JSON only, with these keys:
 - "why": 3 short reasons it worked.
 - "copy": 3 things to copy in your own version.
 - "skip": 2 things NOT to copy (anything that belongs to this creator, or things that would hurt a beginner).
-- "idea": one sentence: how a Dream Cast Studio member could make their own version starring their AI character.
+- "idea": one sentence: how a Molew Studio member could make their own version starring their AI character.
 - "story_idea": 2 or 3 sentences a member can drop into a mini series planner: a NEW original premise in the same format (new characters, new setting, same kind of hook and twist). Under 500 characters.
 - "shots": one picture description for EACH item in "beats", same order, so a member can remake that exact moment with their AI character. Describe what is really in that moment of the video: the place, what she is doing with her hands, the props (plain, no brand names or logos), her expression, the light, and how close and from what angle the camera is. Say "the character" instead of a name. No real people, no text on screen. Each under 350 characters.
 - "first_shot": the same as the first item of "shots" (the real opening moment of this video, not a new idea).

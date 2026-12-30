@@ -197,7 +197,7 @@ Deno.serve(async (req) => {
   const { data: { user } } = await db.auth.getUser(auth.replace(/^Bearer\s+/i, ""));
   if (!user) return out({ error: "Please sign in again." }, 401);
   const as = createClient(URL_, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: auth } }, auth: { persistSession: false } });
-  const { data: member } = await as.rpc("is_member"); if (member !== true) return out({ error: "This is for Dream Cast Studio members." }, 403);
+  const { data: member } = await as.rpc("is_member"); if (member !== true) return out({ error: "This is for Molew Studio members." }, 403);
 
   const a = await req.json().catch(() => ({})) as Record<string, unknown>;
   const brief = clip(a.brief, 3000), fmt = FORMATS[String(a.format || "")] ? String(a.format) : "", product = clip(a.product, 200), place = clip(a.place, 300);

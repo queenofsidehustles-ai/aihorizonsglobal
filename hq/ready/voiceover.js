@@ -33,7 +33,7 @@ function mount(o){
   }),!wav));
   if(wav){const a=n("div");a.dataset.heard="1";const p=n("audio");p.controls=true;p.src=audioUrl;p.style.width="100%";a.append(p);
    if(secs<=(o.seconds||15)-.3)a.append(btn("✨ Put it on my video · free",()=>act(async()=>{const out=await o.join(wav,say);if(!live())return;const kept=await o.keep(out,o.getScript().trim()).catch(e=>{console.log("keep voiceover",e);return null;});done={url:out.url,save:kept?.save||out.save};note=kept?"It's in My creations too ✓ Your video without the voice is still there.":"We couldn't keep a copy, so save it now with the button.";}),true));h.append(a);}
-  h.append(n("p","tiny","Recording uses your own "+(v.provider==="eleven"?"ElevenLabs":"Google")+" voice account, which may charge. No Dream Cast credits."),st);
+  h.append(n("p","tiny","Recording uses your own "+(v.provider==="eleven"?"ElevenLabs":"Google")+" voice account, which may charge. No Molew Studio credits."),st);
  }
  draw();
 }

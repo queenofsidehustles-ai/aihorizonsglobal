@@ -2,7 +2,7 @@
 // ready.js films the 15 seconds and hands the video here. The stories and all the words are in trailers.js.
 (function(){
 // The name on the end card lives here and nowhere else in this file. Change these lines if the brand name ever changes.
-const BRAND={ top:"MADE WITH", a:"Dream Cast", b:"Studio", lines:["Design your character.","Write your series.","Film it."], link:"mydreamcaststudio.com" };
+const BRAND={ top:"MADE WITH", a:"Molew", b:"Studio", lines:["Design your character.","Write your series.","Film it."], link:"mydreamcaststudio.com" };
 const W=1080, H=1920, SR=48000, BLACK=.35, TITLE=2.5, CARD=3.2, GRID=[3,6,9,12];
 const pick=n=>Math.floor(Math.random()*n), Up=s=>s.charAt(0).toUpperCase()+s.slice(1);
 
@@ -70,7 +70,7 @@ const TYPES=["video/mp4;codecs=avc1.640028,mp4a.40.2","video/mp4;codecs=avc1.4D0
 const typeOf=()=>window.MediaRecorder&&HTMLCanvasElement.prototype.captureStream ? TYPES.find(t=>MediaRecorder.isTypeSupported(t))||"" : "";
 const err=(m,k)=>Object.assign(new Error(m),{ kind:k||"" });
 async function make({ blob, spec, tell, gate }){
-  const type=typeOf(); if(!type) throw err("This browser can't add the words. Open Dream Cast Studio in Chrome or Safari and try again.","old"); tell("Getting the words ready…",.02); await fonts();
+  const type=typeOf(); if(!type) throw err("This browser can't add the words. Open Molew Studio in Chrome or Safari and try again.","old"); tell("Getting the words ready…",.02); await fonts();
   const v=document.createElement("video"), src=URL.createObjectURL(blob); v.muted=true; v.playsInline=true; v.setAttribute("playsinline",""); v.preload="auto"; v.style.cssText="position:fixed;width:2px;height:2px;opacity:.01;pointer-events:none;left:0;bottom:0"; document.body.append(v); let ac=null, rec=null, pic="", wurl="", clock=null;
   try{
     await until(v,"loadeddata",30000,()=>{ v.src=src; v.load(); }); const film=Math.min(20,Number.isFinite(v.duration)?v.duration:15);

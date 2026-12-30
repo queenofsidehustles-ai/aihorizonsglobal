@@ -52,7 +52,7 @@ with sync_playwright() as pw:
         p.click('.tg-chat')
         p.wait_for_selector('.gpt-guided[open]')
         assert not p.locator('.gpt-beta').count()
-        assert '@Dreamcast' in p.locator('.gpt-guided').inner_text()
+        assert '@Molew' in p.locator('.gpt-guided').inner_text()
         p.wait_for_selector('.gpt-files a[href]')
         assert p.locator('.gpt-files a').count()==1
         assert 'image 1' in p.input_value('.vc-ov textarea')
@@ -73,7 +73,7 @@ with sync_playwright() as pw:
         p.click('.tg-chat')
         p.wait_for_selector('.gpt-guided[open]')
         assert not p.locator('.gpt-beta').count()
-        assert '@Dreamcast' in p.locator('.gpt-guided').inner_text()
+        assert '@Molew' in p.locator('.gpt-guided').inner_text()
         p.wait_for_selector('.gpt-files a[href]')
         assert p.locator('.gpt-files a').count()==2
         prompt=p.input_value('.vc-ov textarea')
