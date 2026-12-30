@@ -2158,6 +2158,7 @@ async function boot(session){
   try{ const { data:cs } = await sb.rpc("can_set_samples"); canSample = cs===true; }catch(e){ canSample = isHost; }
   if(isHost){ sb.from("help_requests").select("id",{count:"exact",head:true}).eq("status","open").then(({count})=>{ if(count){ $("hostNav").lastChild.textContent = "Host panel ("+count+")"; $("adminNavT").textContent = "Admin ("+count+")"; toast(count+" help request"+(count>1?"s":"")+" waiting for you"); } }); }
   $("app").hidden=false; $("statusText").textContent= hqView==="dc" ? "STUDIO OPEN" : "COMMAND DECK ONLINE";
+  if(!isHost) try{ const { data:ht }=await sb.rpc("has_team"); hasTeam=ht===true; }catch(e){}
   await ensureMe(); setupCommunity(); loadWaits(); await viewInit(); route(); offerBonus();
 }
 sb.auth.onAuthStateChange((evt, session) => {
@@ -2215,9 +2216,10 @@ const DC_PANES = ["classroom","cast","builder","scenes","series","story","drops"
 function liteApply(){ document.body.classList.toggle("lite", DC_PANES.includes(curPane) || hqView==="dc"); }
 const VIEWS = ["dc","biz","both"];
 // The business (AI Team) side is put away from members for now (Monica, Dec 29 2026): one member got stuck on it at every sign-in.
-// Members always get the studio, whatever their account or device remembered. Hosts still see both. Set this to false to bring it back.
+// Members always get the studio, whatever their account or device remembered. Hosts still see both, and so does a member marked ai_team in member_allowlist (she bought the AI Team). Set this to false to bring it back.
 const BIZ_HIDDEN = true, BIZ_PANES = ["team","kit"];
-function bizOff(){ return BIZ_HIDDEN && !isHost; }
+let hasTeam=false;
+function bizOff(){ return BIZ_HIDDEN && !isHost && !hasTeam; }
 function viewLocal(){ try{ const v=localStorage.getItem("sos_door"); return VIEWS.includes(v) ? v : null; }catch(e){ return null; } }
 // Use the side this browser last used until the profile loads, so the page never flashes the other look.
 if(hqView===null) hqView = viewLocal();

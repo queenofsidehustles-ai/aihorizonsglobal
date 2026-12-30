@@ -18,5 +18,16 @@ with sync_playwright() as pw:
         x=P(b,phone); x.ev("isHost=true"); x.ev("viewApply()"); x.ev("$('homeMore').open=true"); x.p.wait_for_timeout(200)
         ok(T+'host still sees the card',x.p.locator('#tileTeam').is_visible()); x.p.locator('#tileTeam').click(); x.p.wait_for_timeout(400)
         ok(T+'host can open both sides',x.ev("hqView")=='both'); x.ev("location.hash='#team'"); x.p.wait_for_timeout(400); ok(T+'host can open My AI Team',not x.ev("document.querySelector('[data-pane=team]').hidden")); x.ctx.close()
+    # A member marked ai_team bought the AI Team: she keeps both sides, and her choice is remembered.
+    import t as T0; T0.STUB=T0.STUB.replace("n==='my_access'?[{member:true,host:false}]:false","n==='my_access'?[{member:true,host:false}]:n==='has_team'")
+    for phone in (False,True):
+        d=seed(); d['members'][0]['track']='both'
+        x=P(b,phone,d,ls=dict(sos_door='dc')); x.p.wait_for_timeout(500); T='ai_team phone ' if phone else 'ai_team desktop '
+        ok(T+'opens both sides',x.ev("hqView")=='both' and x.ev("DB.members[0].track")=='both')
+        ok(T+'is not a host',x.ev("isHost")==False)
+        for h in ('team','kit'):
+            x.ev(f"location.hash='#{h}'"); x.p.wait_for_timeout(400); ok(T+f'#{h} opens',not x.ev(f"document.querySelector('[data-pane={h}]').hidden"))
+        errs=[e for e in x.errs if 'Access is denied for this document' not in e] # the kit's YouTube frame, blocked offline
+        ok(T+'no page errors',not errs,errs); x.ctx.close()
     b.close()
 print(sum(res),'of',len(res))
