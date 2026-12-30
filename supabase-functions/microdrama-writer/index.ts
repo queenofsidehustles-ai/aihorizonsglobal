@@ -25,7 +25,25 @@ Deno.serve(async req=>{
   const a=await req.json().catch(()=>({}));
   const uid=user.id;
   const host=(Deno.env.get("HOST_KIE_KEY")||"").trim(),wallet=await walletSettings(db);
-  if(a.action==="quote")return out({ok:true,available:!!wallet?.enabled&&host.length>=16,maximum:WRITING_CAP,balance:await balance(db,uid)});
+  const getCast=async(ids:unknown)=>{
+    if(!Array.isArray(ids)||ids.length<2||ids.length>4||new Set(ids).size!==ids.length||ids.some(x=>typeof x!=="string"||!uuid.test(x)))throw Error("Choose two to four saved characters.");
+    const r=await db.from("characters").select("id,name,lock,bio,voice,status,face_path,sheet_path").eq("user_id",uid).in("id",ids);
+    if(r.error||r.data?.length!==ids.length)throw Error("One of these characters isn't available.");
+    const cast=ids.map(id=>r.data!.find(x=>x.id===id)!);
+    for(const c of cast){
+      if(c.status!=="kept"||isKid(c.lock))throw Error(c.name+" is not a finished adult character. Choose someone else.");
+      if(!c.face_path?.startsWith(uid+"/")||!c.sheet_path?.startsWith(uid+"/"))throw Error(c.name+" needs a saved face close-up and character sheet. Choose another character or finish this one in My cast.");
+    }
+    return cast;
+  };
+  const checkDraft=async()=>{const cast=await getCast(a.castIds),p=settings(a,cast);if(kidUnsafe(p.idea))throw Error("Choose a safe, fictional adult story.");return {cast,p};};
+  if(a.action==="quote"||a.action==="chat_prompt"){
+    if(a.action==="chat_prompt"||a.castIds!==undefined){
+      try{const {cast,p}=await checkDraft();if(a.action==="chat_prompt")return out({ok:true,prompt:brief(p,cast)+"\n\nCreate a downloadable file named molew-story.json containing ONLY one JSON object matching this schema. Validate the timing, cast, all required fields and the 3000-character per-clip limit before you return it. Do not make images or videos. Return the downloadable file, not pasted code. Plain-language summary is optional.\nSCHEMA: "+JSON.stringify(PLAN_TOOL.parameters)});}
+      catch(e){return out(no(String((e as Error).message)+" Nothing was charged."),400);}
+    }
+    return out({ok:true,available:!!wallet?.enabled&&host.length>=16,maximum:WRITING_CAP,balance:await balance(db,uid)});
+  }
   if(!uuid.test(String(a.id||"")))return out(no("Choose a draft first."),400);
   const id=String(a.id);
   const mine=()=>db.from("story_series").select(fields).eq("id",id).eq("user_id",uid).maybeSingle();
@@ -34,14 +52,6 @@ Deno.serve(async req=>{
   const old=existing.data, detail=old?.choices?.microdrama;
   if(old&&!detail)return out(no("This is not a Microdrama project."),409);
   if(a.action==="status")return out({ok:true,project:old||null});
-  const getCast=async(ids:unknown)=>{
-    if(!Array.isArray(ids)||ids.length<2||ids.length>4||new Set(ids).size!==ids.length||ids.some(x=>typeof x!=="string"||!uuid.test(x)))throw Error("Choose two to four saved characters.");
-    const r=await db.from("characters").select("id,name,lock,bio,voice,status,face_path,sheet_path").eq("user_id",uid).in("id",ids);
-    if(r.error||r.data?.length!==ids.length)throw Error("One of these characters isn't available.");
-    const cast=ids.map(id=>r.data!.find(x=>x.id===id)!);
-    if(cast.some(c=>c.status!=="kept"||!c.face_path?.startsWith(uid+"/")||!c.sheet_path?.startsWith(uid+"/")||isKid(c.lock)))throw Error("Choose finished adult characters with a saved close-up and character sheet.");
-    return cast;
-  };
   if(a.action==="approve"){
     if(!old||detail.state!=="ready"||!detail.plan)return out(no("Write and review your story first."));
     let cast;try{cast=await getCast(detail.castIds);}catch(e){return out(no(String((e as Error).message)));}
@@ -60,14 +70,24 @@ Deno.serve(async req=>{
     const u=await db.from("story_series").update({choices:{...old.choices,microdrama:{...detail,approved:true}},updated_at:new Date().toISOString()}).eq("id",id).eq("user_id",uid).select(fields).single();
     return u.error?out(no("The clip plan is saved. Reopen your story to continue.")):out({ok:true,project:u.data});
   }
+  if(a.action==="import"){
+    if(old)return out({ok:true,project:old});
+    let cast,p;try{({cast,p}=await checkDraft());}catch(e){return out(no(String((e as Error).message)),400);}
+    const plan=a.plan;if(!plan||JSON.stringify(plan).length>150000)return out(no("Choose a valid Molew story file under 150 KB."),400);const valid=validatePlan(plan,p,cast);
+    if(!valid.ok)return out(no(valid.error||"This story file doesn't match your choices. Ask ChatGPT to correct it."),400);
+    const meta={state:"ready",castIds:a.castIds,settings:p,plan,approved:false,source:"chatgpt"};
+    const choices={genre:["Drama"],look:"Realistic",len:"Under 1 minute",eps:"1",microdrama:meta};
+    const saved=await db.from("story_series").insert({id,user_id:uid,status:"written",title:plan.title,logline:plan.premise,story:plan.story,episodes:[{n:1,title:plan.title,hook:plan.premise,cliffhanger:plan.next}],choices,idea:p.idea,film_tool:"Film here",picture_engine:"gpt",cast_list:cast.map(c=>({name:c.name,look:c.lock,about:"Saved character",role:"Cast",character_id:c.id}))}).select(fields).single();
+    if(saved.error){const same=await mine();return same.data?.choices?.microdrama?out({ok:true,project:same.data}):out(no("Couldn't save the story file. Nothing was charged."),409);}
+    return out({ok:true,project:saved.data,charged:0});
+  }
   if(a.action!=="write")return out(no("Unknown action."),400);
   // Claim the ID BEFORE holding funds or asking the model. Repeated requests return the same draft, never a second charge.
   if(old)return out({ok:true,project:old});
   if(a.approved!==true||a.maximum!==WRITING_CAP||a.pay!=="credits")return out(no("Review and approve the writing cost first."),400);
   if(!wallet?.enabled||host.length<16)return out(no("Writing with Studio credits is unavailable. Nothing started."));
   if(await balance(db,uid)<WRITING_CAP)return out(no("Not enough credits to start. Nothing was spent."));
-  let cast,p;try{cast=await getCast(a.castIds);p=settings(a,cast);}catch(e){return out(no(String((e as Error).message)),400);}
-  if(kidUnsafe(p.idea))return out(no("Choose a safe, fictional adult story."),400);
+  let cast,p;try{({cast,p}=await checkDraft());}catch(e){return out(no(String((e as Error).message)),400);}
   const meta={state:"writing",castIds:a.castIds,settings:p};
   const choices={genre:["Drama"],look:"Realistic",len:"Under 1 minute",eps:"1",microdrama:meta};
   const claimed=await db.from("story_series").insert({id,user_id:uid,status:"brief",title:"Microdrama draft",choices,idea:p.idea,film_tool:"Film here",picture_engine:"gpt",cast_list:cast.map(c=>({name:c.name,look:c.lock,about:"Saved character",role:"Cast",character_id:c.id}))}).select(fields).single();

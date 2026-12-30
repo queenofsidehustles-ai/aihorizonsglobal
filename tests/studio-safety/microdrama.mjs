@@ -44,6 +44,14 @@ const fakeDeno={env:{get:k=>({SUPABASE_URL:"https://bmxlqgnutzwjaphqxrak.supabas
 new Function("Deno","createClient","askKie","balance","hold","price","release","walletSettings","isKid","kidUnsafe","WRITING_CAP","settings","brief","PLAN_TOOL","validatePlan","buildScenes",src)(fakeDeno,()=>db,async()=>{provider++;return answer},async()=>balanceNow,async()=>{holds++;return 80},()=>4,async()=>{releases++},async()=>({enabled:true,picture_markup:2}),()=>false,()=>false,WRITING_CAP,settings,brief,PLAN_TOOL,validatePlan,buildScenes);
 const req=async body=>{const r=await handler(new Request("https://test.invalid",{method:"POST",headers:{authorization:"Bearer mock","content-type":"application/json"},body:JSON.stringify(body)}));return await r.json()};
 assert.equal((await req({action:"quote"})).maximum,20);assert.equal(provider,0);
+assert.equal((await req({action:"quote",...input})).maximum,20);
+const face=dbs.characters[0].face_path;dbs.characters[0].face_path=null;
+assert.match((await req({action:"quote",...input})).error,/Maya needs a saved face close-up/);assert.equal(holds,0);dbs.characters[0].face_path=face;
+assert.match((await req({action:"quote",...input,ending:""})).error,/Choose one complete story/);
+const prompt=await req({action:"chat_prompt",...input});assert.match(prompt.prompt,/molew-story.json/);assert.match(prompt.prompt,/Maya/);assert.equal(provider,0);assert.equal(holds,0);
+const freeId="eeeeeeee-eeee-4eee-eeee-eeeeeeeeeeee";
+const badImport=await req({action:"import",id:freeId,...input,plan:{title:"Invalid"}});assert(badImport.error);assert.equal(dbs.story_series.length,0);
+const imported=await req({action:"import",id:freeId,...input,plan});assert.equal(imported.charged,0);assert.equal(imported.project.choices.microdrama.state,"ready");assert.equal((await req({action:"import",id:freeId,...input,plan})).project.id,freeId);assert.equal(provider,0);assert.equal(holds,0);assert.equal(dbs.story_scenes.length,0);
 authorized=false;assert.match((await req({action:"quote"})).error,/sign in/);authorized=true;
 member=false;assert.match((await req({action:"quote"})).error,/Members/);member=true;
 assert.match((await req({action:"write",id,...input})).error,/approve/);assert.equal(holds,0);

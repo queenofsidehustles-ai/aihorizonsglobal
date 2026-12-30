@@ -35,3 +35,6 @@ Use the following review on two distinct approved real stories before release. T
 | Continuity and finish | Match outfits, location, positions, prop state, and cut progression; no extra cast or morphing. Check total runtime, caption, and downloaded file. |
 
 Automatic prompt and parser checks now require explicit opening prop/cast evidence and treat an uncertain visual assessment as review-needed, not a pass. The visual checker only samples frames; it cannot verify sound or every instant of the clip. The real-provider tests are still pending and must be budget-approved separately. Any failed result stays saved; no automatic remake.
+
+## Member-test follow-up
+The test log shows the write request rejected before a story claim or credit ledger entry. Validate the chosen cast and ending before showing a paid quote; explain the missing reference by character name. No default ending for new drafts. Explain complete stories versus cliffhanger episodes. The writing status announces progress and errors visibly. Added a no-Molew-writing-credit alternative: copy a validated story request into ChatGPT, download the story file it creates, and import the file into the same review flow. Server validates and saves the imported plan without a provider call or credit hold; real signed-in import still needs verification. External account pricing/availability may vary.

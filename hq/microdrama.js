@@ -4,7 +4,7 @@ const mdEnabled=()=>!IS_LIVE;
 const mdStory=x=>mdEnabled()&&!!x?.choices?.microdrama;
 const mdMeta=x=>x?.choices?.microdrama;
 const mdDraftKey=()=> "molew_micro_draft_"+String(me?.id||"");
-const mdNew=(idea="")=>({id:crypto.randomUUID(),idea,seconds:45,ending:"episode",place:"",culture:"",accent:"",feedback:"",castIds:[]});
+const mdNew=(idea="")=>({id:crypto.randomUUID(),idea,seconds:45,ending:"",place:"",culture:"",accent:"",feedback:"",castIds:[]});
 function mdKeep(){try{localStorage.setItem(mdDraftKey(),JSON.stringify(MD.draft));}catch(e){}}
 function mdRead(){try{return JSON.parse(localStorage.getItem(mdDraftKey())||"null");}catch(e){return null;}}
 function mdStart(idea){if(MD.busy)return;MD.draft=typeof idea==="string"?mdNew(idea):(mdRead()||mdNew());mdKeep();sr.cur=null;srGo("md-form");}
@@ -35,7 +35,7 @@ function mdForm(box){
   mdText(idea,"My idea (optional)","A family secret that changes everything…","idea",true);
   const more=el("details");more.append(el("summary",null,"Give me story ideas"));
   MD_STARTERS.forEach(v=>{const b=srBtn(v,"line sm",()=>{MD.draft.idea=v;mdKeep();srDraw()});b.style.cssText="display:block;margin-top:8px;text-align:left";more.append(b)});idea.append(more);
-  const fmt=mdCard(box,"How should it end?");mdChoice(fmt,"ending",[["episode","To be continued"],["standalone","Complete story"]]);
+  const fmt=mdCard(box,"What type of story?","One complete story resolves the conflict in this video. A cliffhanger episode ends with a question or surprise that makes people want the next episode.");mdChoice(fmt,"ending",[["standalone","One complete story"],["episode","Cliffhanger episode"]]);if(!MD.draft.ending)fmt.append(el("p","sr-hint","Choose one to continue."));
   const len=mdCard(box,"How long?","45 seconds works well for your first story.");mdChoice(len,"seconds",[[35,"35 seconds"],[45,"45 seconds"],[60,"60 seconds"]]);
   const cast=mdCard(box,"Choose your cast","Choose 2 to 4 of your saved adult characters.");
   const choices=el("div","sr-opts");
@@ -47,22 +47,32 @@ function mdForm(box){
     [ ["Clip 1 · 15 seconds","Maya catches Jonah hiding a key. Close shot of the key in his hand, then her reaction.","Maya: Why are you hiding that?"],
     ["Clip 2 · 15 seconds","Jonah claims it was safe, but Maya recognizes a missing keyring. Tight shot on her eyes.","Jonah: I was going to explain."],
     ["Clip 3 · 15 seconds","The front door unlocks. Neither moves. Cut before the visitor is revealed.","Maya: Who else has a key?"] ].forEach(v=>{const q=el("div","sr-card");q.append(el("div","sr-q",v[0]),el("p",null,v[1]),el("p","sr-pink",v[2]));preview.append(q)});box.insertBefore(preview,idea);
-  const go=mdCard(box,"Ready to write?","First review the writing cost. No pictures or videos are made yet.");if(MD.draft.castIds.length<2)go.append(el("p","sr-hint","Choose at least two characters above to continue."));const msg=el("p","sr-hint");
+  const go=mdCard(box,"Ready to write?","First review the writing cost. No pictures or videos are made yet.");if(MD.draft.castIds.length<2)go.append(el("p","sr-hint","Choose at least two characters above to continue."));const msg=el("p","sr-hint");msg.setAttribute("role","status");msg.setAttribute("aria-live","polite");msg.style.cssText="font-size:16px;font-weight:600;min-height:1.5em";
+  const inform=t=>{msg.textContent=t;toast(t);};
+  const canWrite=MD.draft.castIds.length>=2&&!!MD.draft.ending;
+  if(!MD.draft.ending)go.append(el("p","sr-hint","Choose your story type above."));
   const b=srBtn("Review writing cost",null,async()=>{
     if(MD.busy)return;MD.busy=true;b.disabled=true;
     const d=structuredClone(MD.draft);try{
-      const old=await mdCall({action:"status",id:d.id});if(old.error){msg.textContent=old.error;return;}if(old.project){await mdOpen(old.project);return;}
+      const old=await mdCall({action:"status",id:d.id});if(old.error){inform(old.error);return;}if(old.project){await mdOpen(old.project);return;}
       if(!walPays()){msg.textContent="Select Studio credits in My keys before writing.";return;}
-      const q=await mdCall({action:"quote"});if(!q.ok||!q.available){msg.textContent=q.error||"Writing credits aren't available on this test site yet.";return;}
+      const q=await mdCall({action:"quote",...d});if(!q.ok||!q.available){inform(q.error||"Writing credits aren't available on this test site yet.");return;}
       wal.balance=q.balance;
       if(q.balance<q.maximum){msg.textContent="You need "+q.maximum+" credits available to write. Nothing started.";return;}
       const yes=await payHold({ask:true,title:"Review writing cost",who:"Your microdrama",what:"Write the story and timed directing plan only",price:"up to "+q.maximum+" credits",reserve:q.maximum,yes:"Yes, write my story",note:"No pictures or clips are included. Unused writing credits are returned when the plan is saved."});if(!yes)return;
       if(sr.view!=="md-form"||MD.draft?.id!==d.id||JSON.stringify(MD.draft)!==JSON.stringify(d)||!walPays()){toast("Your choices changed. Review the cost again. Nothing started.");return;}
-      msg.textContent="Writing your story… Please keep this page open.";
+      msg.textContent="Writing your story… This can take up to two minutes. Please keep this page open.";b.textContent="Writing your story…";toast("Writing your story…");
       const r=await mdCall({action:"write",...d,approved:true,maximum:q.maximum,pay:"credits"});
-      if(r.project){if(r.project.status==="written"){try{localStorage.removeItem(mdDraftKey())}catch(e){}MD.draft=null;}await srLoad();await mdOpen(r.project);if(r.note)toast(r.note);}else{msg.textContent=r.error||"The writer didn't finish. Check your saved draft before trying again.";}
-    }finally{MD.busy=false;if(b.isConnected)b.disabled=false;}
-  });b.disabled=MD.draft.castIds.length<2;go.append(b,msg);
+      if(r.project){if(r.project.status==="written"){try{localStorage.removeItem(mdDraftKey())}catch(e){}MD.draft=null;}await srLoad();await mdOpen(r.project);if(r.note)toast(r.note);}else{inform(r.error||"The writer didn't finish. Check your saved draft before trying again.");}
+    }catch(e){inform("Could not confirm the result. Check your saved draft before trying again.");}finally{MD.busy=false;if(b.isConnected){b.disabled=false;b.textContent="Review writing cost";}}
+  });b.disabled=!canWrite;go.append(b,msg);
+  const chat=mdCard(box,"Write in ChatGPT instead","No Molew writing credits. Copy the story request, open ChatGPT, then download the story file it gives you. Bring that file back here.");
+  const chatStatus=el("p","sr-hint");chatStatus.setAttribute("role","status");const file=el("input");file.type="file";file.accept=".json,application/json";file.hidden=true;
+  const copy=srBtn("Copy story request", "line", async()=>{if(MD.busy)return;MD.busy=true;try{const r=await mdCall({action:"chat_prompt",...structuredClone(MD.draft)});if(!r.ok){chatStatus.textContent=r.error||"Couldn't prepare your request.";toast(chatStatus.textContent);return;}try{await navigator.clipboard.writeText(r.prompt);chatStatus.textContent="Copied. Open ChatGPT and paste the request.";}catch(e){const fallback=el("textarea");fallback.value=r.prompt;fallback.readOnly=true;fallback.rows=4;fallback.style.width="100%";chat.append(fallback);fallback.focus();fallback.select();chatStatus.textContent="Copy the selected request, open ChatGPT, and paste it there.";}}finally{MD.busy=false;}});
+  copy.disabled=!canWrite;const open=el("a","sr-btn line","Open ChatGPT");open.href="https://chatgpt.com/";open.target="_blank";open.rel="noopener noreferrer";
+  const add=srBtn("Bring back my story file","line",()=>file.click());add.disabled=!canWrite;
+  file.onchange=async()=>{const f=file.files?.[0];if(!f||MD.busy)return;if(f.size>150000){chatStatus.textContent="Choose the small story file (.json) from ChatGPT.";return;}MD.busy=true;try{const plan=JSON.parse(await f.text());const d=structuredClone(MD.draft);const r=await mdCall({action:"import",...d,plan});if(!r.project){chatStatus.textContent=r.error||"Couldn't read the story file.";toast(chatStatus.textContent);return;}try{localStorage.removeItem(mdDraftKey())}catch(e){}MD.draft=null;await srLoad();await mdOpen(r.project);toast("Story saved. No Molew writing credits used.");}catch(e){chatStatus.textContent="Choose the story file ChatGPT created, not a screenshot or document.";toast(chatStatus.textContent);}finally{MD.busy=false;file.value="";}};
+  chat.append(copy,open,add,file,chatStatus);
 }
 async function mdOpen(x){sr.cur=x;sr.ep=1;sr.scenes=[];MD.quote=null;if(mdMeta(x)?.approved)await srLoadScenes();srGo("md-project");}
 function mdProperties(p, box){const c=mdCard(box,"Your story",p.premise);c.append(el("p",null,p.story));const d=el("details");d.append(el("summary",null,"Directing notes"),el("p",null,"Location: "+p.location),el("p",null,p.continuity),el("p",null,p.editing));c.append(d);}

@@ -7,6 +7,7 @@ const unique = xs => Array.isArray(xs) && new Set(xs).size === xs.length;
 export function settings(input, cast) {
   const names=cast.map(c=>c.name);
   if (cast.length<2 || cast.length>4 || !unique(names) || names.some(n=>!str(n,60))) throw Error("Choose two to four different saved characters.");
+  if(!["episode","standalone"].includes(input.ending))throw Error("Choose one complete story or a cliffhanger episode.");
   const seconds=Number(input.seconds);
   if (!LENGTHS.includes(seconds)) throw Error("Choose 35, 45 or 60 seconds.");
   return {idea:String(input.idea||"").trim().slice(0,600), seconds, ending:input.ending==="standalone"?"standalone":"episode",
