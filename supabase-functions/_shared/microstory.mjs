@@ -95,6 +95,7 @@ HOLDING PEOPLE ALL THE WAY
 - If a moment can be cut and the story still works, replace it.
 LINES
 - ${p.audio === "silent" ? "Captions, not speech. 7 words at most. Set speaker to the person the caption is about." : `Short, broken, the way an upset person really talks. At most 12 words, never more than ${WPS} words a second, about ${lineRoom(p.seconds)} words in the whole story.`}
+- The line holds only the spoken words: no names, no quotation marks around it, one person at a time. Nobody announces who somebody is ("You are my husband"); the word slips out while they want something ("Mama, give me the bag").
 - People dodge, push, bargain and refuse. They do not explain the plot, sum up their feelings or make speeches. Each person sounds like themselves.
 - ${p.audio === "narrator" ? "The lead is the only speaker, in first person, looking back. Never describe what we can already see." : "One speaker in each moment."} At least one moment, and no more than three, have nobody speaking.
 WHAT CAN BE FILMED
@@ -154,6 +155,9 @@ export function groupBeats(beats) {
 }
 // "Hello." loses its outside quotes; You said, "I can't stay here." keeps the ones inside.
 const unquote = (s) => { const q = /^["“]([^"“”]*)["”]$/.exec(s); if (q) return q[1].trim(); const o = (s.match(/["“”]/g) || []).length; return o % 2 ? (/^["“]/.test(s) ? s.slice(1) : /["”]$/.test(s) && o === 1 ? s.slice(0, -1) : s + "”") : s; };
+// "Malik: It's sold." is a line with a name typed in. Two names means two people were squeezed into one moment: the first one keeps it.
+const said = (s, names) => { const at = []; for (const n of names) for (const k of new Set([n, n.split(" ")[0]])) { const re = new RegExp(`(^|[\\s.!?"”])${k.replace(/[^\w ]/g, "\\$&")}\\s*:\\s*`, "g"); for (let m; (m = re.exec(s));) at.push({ from: m.index, to: re.lastIndex, n }); }
+  at.sort((a, b) => a.from - b.from || b.to - a.to); if (!at.length || at[0].from > 0) return { line: s, by: null, more: false }; const next = at.find((x) => x.from > at[0].to - 2); return { line: s.slice(at[0].to, next ? next.from + 1 : undefined).trim(), by: at[0].n, more: !!next && next.n !== at[0].n }; };
 const bag = (s) => new Set(String(s || "").toLowerCase().match(/[a-z']{4,}/g) || []);
 const alike = (a, b) => { const x = bag(a), y = bag(b); if (x.size < 2 || y.size < 2) return false; let n = 0; for (const w of x) if (y.has(w)) n++; return n / Math.min(x.size, y.size) > 0.74; };
 const SURRENDER = /\b(you'?re right|i'?m (so )?sorry|i (should have|should've) told you|forgive me|i was wrong)\b/i;
@@ -161,7 +165,7 @@ const SURRENDER = /\b(you'?re right|i'?m (so )?sorry|i (should have|should've) t
 export function readStory(a, p, cast) {
   const hard = [], soft = [], names = cast.map((c) => c.name), find = (v) => { const k = t(v, 80).toLowerCase(); return k ? names.find((n) => n.toLowerCase() === k) || names.find((n) => n.toLowerCase().split(" ")[0] === k.split(" ")[0]) || null : null; };
   if (!a || typeof a !== "object") return { story: null, hard: ["Nothing came back."], soft };
-  let beats = (Array.isArray(a.beats) ? a.beats : []).slice(0, 12).map((b) => { const line = unquote(t(b?.line, 220)), sp = line ? find(b?.speaker) : null, who = [...new Set([...(Array.isArray(b?.who) ? b.who : []).map(find).filter(Boolean), ...(sp && p.audio === "talk" ? [sp] : [])])];
+  let beats = (Array.isArray(a.beats) ? a.beats : []).slice(0, 12).map((b, i) => { const talk = said(t(b?.line, 300), names), line = unquote(talk.line.slice(0, 220)), sp = line ? talk.by || find(b?.speaker) : null; if (talk.more) soft.push(`Two people talk in moment ${i + 1}. Only one may.`); const who = [...new Set([...(Array.isArray(b?.who) ? b.who : []).map(find).filter(Boolean), ...(sp && p.audio === "talk" ? [sp] : [])])];
     return { job: JOBS.includes(b?.job) ? b.job : "worse", seconds: Number(b?.seconds) || 4, who, see: cut(b?.see, 230), speaker: line ? (p.audio === "narrator" ? names[0] : sp || "") : "", line, how: cut(b?.how, 150), learn: cut(b?.learn, 160), asks: cut(b?.asks, 140) }; });
   if (beats.length < 5) hard.push("The story needs at least five moments.");
   beats.forEach((b, i) => { const n = `Moment ${i + 1}`; if (!b.who.length) hard.push(`${n} has nobody from the cast in view.`); if (b.who.length > 3) hard.push(`${n} shows more than three people.`); if (!b.see) hard.push(`${n} doesn't say what we see.`); if (b.line && !b.speaker) hard.push(`${n} has a line but no speaker from the cast.`); if (words(b.line) > (p.audio === "silent" ? 9 : 16)) soft.push(`${n} has too many words in its line (${words(b.line)}).`); });
