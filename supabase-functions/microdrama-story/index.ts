@@ -4,7 +4,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { askKie } from "../_shared/kie_ai.ts";
 import { balance, hold, price, release, settings as walletSettings } from "../_shared/wallet.ts";
 import { isKid, kidUnsafe } from "../_shared/kids.ts";
-import { buildPlan, buildScenes, CALL, CAP, changeLine, CHANGES, chatShots, chatStory, directionsBrief, DIRECTIONS_TOOL, ENDINGS, readDirections, readStory, remember, settings, shotsBrief, SHOTS_TOOL, shotGaps, validatePlan, writeStory } from "../_shared/microstory.mjs";
+import { buildPlan, buildScenes, CALL, CAP, changeLine, CHANGES, chatShots, chatStory, directionsBrief, DIRECTIONS_TOOL, directShots, ENDINGS, readDirections, readStory, remember, settings, validatePlan, writeStory } from "../_shared/microstory.mjs";
 
 // deno-lint-ignore-file no-explicit-any
 const URL_ = Deno.env.get("SUPABASE_URL") || "", TEST = URL_ === "https://bmxlqgnutzwjaphqxrak.supabase.co";
@@ -143,9 +143,7 @@ Deno.serve(async (req: Request) => {
     if (w.got) { Object.assign(done, { state: "story", story: w.got.story, notes: w.got.soft, reviewed: w.reviewed, polished: step === "polish", direction: dir, settings: now, ...(step === "change" ? { last: m.story } : {}) }); extra = shown(w.got.story); } else why ||= "story: " + (w.faults.slice(0, 3).join(" ") || "nothing usable");
   }
   if (step === "shots") {
-    let raw = await ask(shotsBrief(m.story, p, cast, memory), SHOTS_TOOL, "low", 120000, 65000); const gaps = raw ? shotGaps(raw, m.story) : [];
-    if (raw && gaps.length > 1 && left() > 35000) { const again = await ask(`${shotsBrief(m.story, p, cast, memory)}\nYour last answer missed moments ${gaps.join(", ")}. Every moment from 1 to ${m.story.beats.length} needs its own shot.`, SHOTS_TOOL, "low", left()); if (again && shotGaps(again, m.story).length < gaps.length) raw = again; }
-    const plan = raw ? buildPlan(raw, m.story, p, cast) : null; if (plan) { const bad = await cards(plan); if (bad) why = bad; else Object.assign(done, { state: "ready", plan, approved: true }); } else why ||= "shots: the plan didn't fit the story"; }
+    const d = await directShots({ ask, left, story: m.story, p, cast, memory }), plan = d?.plan; if (plan) { const bad = await cards(plan); if (bad) why = bad; else Object.assign(done, { state: "ready", plan, approved: true }); } else why ||= "shots: the plan didn't fit the story"; }
 
   const log = [...(Array.isArray(m.log) ? m.log : []), { step, at: new Date().toISOString(), ok: !!done.state, kie, asked, ...(done.state ? { soft: (done.notes || []).length } : { why: why.slice(0, 300) }) }].slice(-20);
   if (!done.state) {

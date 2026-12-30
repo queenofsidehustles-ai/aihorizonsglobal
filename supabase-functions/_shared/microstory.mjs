@@ -239,10 +239,18 @@ export function fitClip(c, cast, p, plan) {
 const opened = (s, who) => { const gone = who.filter((n) => !s.includes(n)); return gone.length ? `${s.replace(/\.$/, "")}. Also in view: ${gone.join(", ")}` : s; };
 // Moments nobody directed. More than one missing means the answer belongs to another plan.
 export const shotGaps = (a, story) => { const got = new Set((Array.isArray(a?.clips) ? a.clips : []).flatMap((c) => (Array.isArray(c?.shots) ? c.shots : []).map((s) => Number(s?.moment)))); return story.beats.map((_, i) => i + 1).filter((n) => !got.has(n)); };
+// The writer sometimes stops after the first clip. Ask again for only what is missing, and put the answers together. Whatever is still missing is filmed from the story's own words.
+export async function directShots({ ask, left, story, p, cast, memory = null }) {
+  let raw = await ask(shotsBrief(story, p, cast, memory), SHOTS_TOOL, "low", 120000, 65000); if (!raw) return null;
+  for (let i = 0; i < 2 && left() > 25000; i++) { const gaps = shotGaps(raw, story); if (!gaps.length) break;
+    const more = await ask(`${shotsBrief(story, p, cast, memory)}\nALREADY DIRECTED (keep the same place, clothes and light): ${JSON.stringify(raw)}\nSTILL MISSING: moments ${gaps.join(", ")}. Send the clips that hold these moments, complete, with every moment in them. Do not stop before the last one.`, SHOTS_TOOL, i ? "medium" : "low", left(), 60000);
+    if (!more) break; raw = { ...raw, clips: [...(Array.isArray(more.clips) ? more.clips : []), ...(Array.isArray(raw.clips) ? raw.clips : [])] }; }
+  return { plan: buildPlan(raw, story, p, cast), gaps: shotGaps(raw, story) };
+}
 // The approved lines, speakers, people and seconds come from the story, never from this answer. Shots are matched by moment number, so a miscount can't shift them. A thin answer still makes a whole plan; an empty one doesn't.
 export function buildPlan(a, story, p, cast) {
   const want = clipPlan(story), got = Array.isArray(a?.clips) ? a.clips : [], talk = p.audio === "talk"; if (!want.length || !got.length) return null;
-  const numbered = got.some((g) => Array.isArray(g?.shots) && g.shots.some((s) => Number(s?.moment) > 0)), shotOf = new Map(got.flatMap((g) => (Array.isArray(g?.shots) ? g.shots : []).map((s) => [Number(s?.moment), s])));
+  const numbered = got.some((g) => Array.isArray(g?.shots) && g.shots.some((s) => Number(s?.moment) > 0)), shotOf = new Map([...got].reverse().flatMap((g) => (Array.isArray(g?.shots) ? g.shots : []).map((s) => [Number(s?.moment), s])));
   const here = (v, who) => { const out = cast.map((c) => c.name).filter((n) => !who.includes(n)); return String(v || "").split(/(?<=[;.])\s+/).filter((x) => !out.some((n) => x.includes(n))).join(" "); };
   const base = { title: story.title, premise: story.premise, story: story.told, ideas: [], location: cut(a.location, 170) || story.place, continuity: cut(a.continuity, 420) || "Same outfits, room, light and objects in every shot", caption: story.caption, next: story.next || "The story ends here", editing: cut(a.editing, 420) || "Cut in order. Let the silent moment breathe. Add quiet music later." };
   const clips = want.map((w, i) => { const g = (numbered ? got.find((q) => Number(q?.clip) === i + 1) : got[i]) || {}, sh = Array.isArray(g.shots) ? g.shots : []; let at = 0;
