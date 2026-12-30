@@ -4,7 +4,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { askKie } from "../_shared/kie_ai.ts";
 import { balance, hold, price, release, settings as walletSettings } from "../_shared/wallet.ts";
 import { isKid, kidUnsafe } from "../_shared/kids.ts";
-import { buildPlan, buildScenes, CALL, CAP, changeBrief, changeLine, CHANGES, chatShots, chatStory, directionsBrief, DIRECTIONS_TOOL, ENDINGS, readDirections, readStory, remember, reviewBrief, REVIEW_TOOL, settings, shotsBrief, SHOTS_TOOL, storyBrief, STORY_TOOL, validatePlan } from "../_shared/microstory.mjs";
+import { buildPlan, buildScenes, CALL, CAP, changeLine, CHANGES, chatShots, chatStory, directionsBrief, DIRECTIONS_TOOL, ENDINGS, readDirections, readStory, remember, settings, shotsBrief, SHOTS_TOOL, validatePlan, writeStory } from "../_shared/microstory.mjs";
 
 // deno-lint-ignore-file no-explicit-any
 const URL_ = Deno.env.get("SUPABASE_URL") || "", TEST = URL_ === "https://bmxlqgnutzwjaphqxrak.supabase.co";
@@ -138,10 +138,8 @@ Deno.serve(async (req: Request) => {
   const done: any = {}; let extra: any = {};
   if (step === "directions") { const d = readDirections(await ask(directionsBrief(p, cast, memory), DIRECTIONS_TOOL, "medium", 100000)); if (d) Object.assign(done, { state: "directions", directions: d }); else why ||= "directions were incomplete"; }
   if (step === "story" || step === "change") {
-    const best = (l: any[]) => l.filter((r) => r?.story && !r.hard.length).sort((x, y) => x.soft.length - y.soft.length)[0] || null;
-    const draftIn = await ask(step === "story" ? storyBrief(p, cast, dir, memory) : changeBrief(now, cast, m.story, a.kind, a.said, memory), STORY_TOOL, "medium", 85000), draft = draftIn ? readStory(draftIn, now, cast) : null; let reads = [draft], reviewed = false;
-    if (draftIn && left() > 30000) { const again = await ask(reviewBrief(now, cast, dir, memory, draftIn, [...draft!.hard, ...draft!.soft]), REVIEW_TOOL, "medium", left()); if (again) { const r = readStory(again, now, cast); reviewed = !r.hard.length; reads = reviewed ? [r] : [draft, r]; } }
-    const got = best(reads); if (got) { Object.assign(done, { state: "story", story: got.story, notes: got.soft, reviewed, direction: dir, settings: now, ...(step === "change" ? { last: m.story } : {}) }); extra = shown(got.story); } else why ||= "story: " + (reads.flatMap((r) => r?.hard || []).slice(0, 3).join(" ") || "nothing usable");
+    const w = await writeStory({ ask, left, p: now, cast, dir, memory, change: step === "change" ? { old: m.story, kind: a.kind, said: a.said } : null });
+    if (w.got) { Object.assign(done, { state: "story", story: w.got.story, notes: w.got.soft, reviewed: w.reviewed, direction: dir, settings: now, ...(step === "change" ? { last: m.story } : {}) }); extra = shown(w.got.story); } else why ||= "story: " + (w.faults.slice(0, 3).join(" ") || "nothing usable");
   }
   if (step === "shots") { const raw = await ask(shotsBrief(m.story, p, cast, memory), SHOTS_TOOL, "low", 110000), plan = raw ? buildPlan(raw, m.story, p, cast) : null; if (plan) { const bad = await cards(plan); if (bad) why = bad; else Object.assign(done, { state: "ready", plan, approved: true }); } else why ||= "shots: the plan didn't fit the story"; }
 
