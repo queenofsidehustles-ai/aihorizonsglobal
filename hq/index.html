@@ -2025,6 +2025,7 @@ body.lite .cb .tiny{font-size:13px}
 <script src="home-next.js?v=20261222home4"></script>
 <script src="create-content.js?v=10"></script>
 <script src="creative-ideas.js?v=20261230realism2"></script>
+<script src="microdrama.js?v=20261230"></script>
 <script src="world/generation-ui.js?v=20261229world-ease"></script>
 <script src="world/world.js?v=20261230realism"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
@@ -2574,15 +2575,15 @@ function srDraftSave(){ let ok=false; try{ localStorage.setItem(srDraftKey(), JS
   const s=$("srKept"); if(s){ s.textContent=ok?"✓ Kept on this device as you go. Now tap your choices below, then tap Next at the bottom.":"⚠️ This browser can't keep your idea. Stay on this page until you tap Write my series."; s.style.color=ok?"#1d7a46":"#a11919"; } return ok; }
 function srDraftClear(){ try{ localStorage.removeItem(srDraftKey()); }catch(e){} }
 function srDraftOpen(q){ sr.cur=q.id&&sr.list.find(x=>x.id===q.id)||null; sr.ch=srCh(q.ch); sr.idea=q.idea||""; srGo(q.view==="s2"?"s2":"s1"); }
-function srPlaceSave(){ try{ if(sr.cur && ["series","board","finish"].includes(sr.view)) sessionStorage.setItem("sos_story_place", JSON.stringify({ id:sr.cur.id, view:sr.view, ep:sr.ep })); else sessionStorage.removeItem("sos_story_place"); }catch(e){} }
+function srPlaceSave(){ try{ if(sr.cur && ["series","board","finish","md-project"].includes(sr.view)) sessionStorage.setItem("sos_story_place", JSON.stringify({ id:sr.cur.id, view:sr.view, ep:sr.ep })); else sessionStorage.removeItem("sos_story_place"); }catch(e){} }
 async function srReopen(){
-  const p=srBack; if(!p || srCast) return; const hit=sr.list.find(x=>x.id===p.id && x.status==="written"); if(!hit) return;
-  sr.cur=hit; sr.ep=p.ep||1; if(p.view!=="series") await srLoadScenes(); sr.view=p.view;
+  const p=srBack; if(!p || srCast) return; const hit=sr.list.find(x=>x.id===p.id && (x.status==="written" || mdStory(x))); if(!hit) return;
+  sr.cur=hit; sr.ep=p.ep||1; if(mdStory(hit)){if(mdMeta(hit).approved) await srLoadScenes();sr.view="md-project";return;} if(p.view!=="series") await srLoadScenes(); sr.view=p.view;
 }
 async function srInit(){
   if(!sr.ready){ sr.ready=true; document.addEventListener("visibilitychange", ()=>{ if(!document.hidden && location.hash==="#story" && (sr.view==="wait"||sr.view==="board")) srCheck(true); }); }
   // Coming back from My cast, the Help desk or anywhere else opens the same series and step. "All my series" is on every page.
-  if(!srCast && !sr.keep && !srBack && sr.cur && ["series","board","finish"].includes(sr.view)) srBack={ id:sr.cur.id, view:sr.view, ep:sr.ep }; sr.keep=false;
+  if(!srCast && !sr.keep && !srBack && sr.cur && ["series","board","finish","md-project"].includes(sr.view)) srBack={ id:sr.cur.id, view:sr.view, ep:sr.ep }; sr.keep=false;
   { const box=$("sr"); if(box && !box.children.length){ const c=el("div","sr-card"); c.append(el("p","sr-hint","Loading your Story Room…")); box.append(c); } }
   await srLoad(); await srReopen(); srBack=null; srDraw();
 }
@@ -2737,6 +2738,8 @@ function srHead(title, sub){
 }
 function srDraw(){
   const box=$("sr"); if(!box) return; box.innerHTML=""; srPlaceSave(); if(srRd.id && (sr.view!=="series" || !sr.cur || sr.cur.id!==srRd.id)) srRdStop();
+  if(mdEnabled() && sr.view==="md-form"){ mdForm(box); return; }
+  if(mdStory(sr.cur) && sr.view!=="list"){ mdProject(box); return; }
   ({ list:srDrawList, s1:srDrawForm, s2:srDrawForm, wait:srDrawWait, series:srDrawSeries, board:srDrawBoard, finish:srDrawFinish }[sr.view] || srDrawList)(box);
 }
 
@@ -2744,6 +2747,7 @@ function srDrawList(box){
   box.append(srHead("Story Room", "Tap your choices. Get a full mini series: the story, the cast, every episode, and a storyboard to film from."));
   if(sr.missing){ const c=el("div","sr-card"); c.append(el("div","sr-q","Story Room is being set up")); c.append(el("p","sr-hint","It isn't switched on for your account yet. Check back soon, or ask in the Help desk.")); box.append(c); return; }
   if(false && sr.connected===false){ /* writing happens in the studio now; ChatGPT is optional */ const cc=el("div","sr-card"); cc.style.borderColor="#e3b75a"; cc.append(el("div","sr-q","First: connect Molew Studio (one time)")); cc.append(el("p","sr-hint","Molew Studio is the helper inside ChatGPT that writes your series and saves it here. Connect it once in Step 1, then come back.")); const a=el("a","sr-btn sm","Connect Molew Studio"); a.href="#builder"; a.style.marginTop="10px"; a.style.display="inline-flex"; a.style.alignItems="center"; a.style.justifyContent="center"; a.style.lineHeight="1.2"; cc.append(a); box.append(cc); }
+  if(mdEnabled()){ const micro=el("div","sr-card hot sr-row sr-between"), intro=el("div"); intro.append(el("div","sr-q","Microdrama"),el("p","sr-hint","Create a cinematic short story in under a minute with your saved characters."));micro.append(intro,srBtn("Create a microdrama",null,()=>mdStart()));box.append(micro); }
   const start=el("div","sr-card hot sr-row sr-between"); const t=el("div"); t.append(el("div","sr-q", sr.list.length ? "Start another series" : "Start your first series")); t.append(el("p","sr-hint","About 2 minutes of tapping. We write the story for you right here."));
   const dr=srDraftGet(); if(dr){ const c=el("div","sr-card hot sr-row sr-between"), w=el("div"); c.id="srDraft"; c.style.borderColor="#e3b75a"; w.style.flex="1 1 300px"; w.append(el("div","sr-q","📝 You have an unfinished idea"), el("p","sr-hint",(dr.idea?"\u201C"+dr.idea.slice(0,140)+(dr.idea.length>140?"…":"")+"\u201D · ":"")+srSummary(srCh(dr.ch))+" · "+ago(dr.at)));
     const r=el("div","sr-row"); r.append(srBtn("Resume draft","sm",()=>srDraftOpen(dr)), srBtn("Discard draft","line sm",()=>{ if(!confirm("Throw away this unfinished idea? This can't be undone.")) return; srDraftClear(); srDraw(); })); c.append(w,r); box.append(c); }
@@ -2751,6 +2755,7 @@ function srDrawList(box){
   if(!sr.list.length) return;
   box.append(Object.assign(el("div","sr-q","Your series"),{style:"margin-top:18px"}));
   sr.list.forEach(x=>{ const c=el("div","sr-card sr-row sr-between"); const d=el("div"); d.style.flex="1 1 300px";
+    if(mdStory(x)){ d.append(el("div","sr-q",x.title||"Microdrama draft"),el("p","sr-hint","Microdrama · "+(mdMeta(x).settings?.seconds||45)+" seconds · "+(mdMeta(x).state==="ready"?"Story ready":"Draft kept"))); const r=el("div","sr-row");r.append(srBtn("Open","sm",()=>mdOpen(x)),srDelBtn(x));c.append(d,r);box.append(c);return; }
     if(x.status==="written"){ d.append(el("div","sr-q",x.title||"Untitled series")); d.append(el("p","sr-hint",x.logline||"")); d.append(el("p","sr-hint",(x.episodes||[]).length+((x.episodes||[]).length===1?" episode":" episodes")+" · updated "+ago(x.updated_at)));
       const r=el("div","sr-row"); r.append(srBtn("Open", "sm", ()=>{ sr.cur=x; srGo("series"); }), srDelBtn(x)); c.append(d, r); }
     else { d.append(el("div","sr-q","Waiting to be written")); d.append(el("p","sr-hint",srSummary(x.choices||{})));
@@ -3023,11 +3028,13 @@ function srEditBody(){
 }
 
 // Story scene pictures made right here with her kie.ai key (studio-story function). The series look sets the style.
-const SS_URL = SB_URL + "/functions/v1/studio-story";
+const CAST_TEST = !IS_LIVE && /^claude-microdrama-cast-refs\./.test(location.hostname); // this one test page films 15-second clips with the whole cast's sheets
+const SS_URL = SB_URL + "/functions/v1/studio-story" + (CAST_TEST ? "-cast" : "");
 async function ssCall(body){
   const key=kieKeyGet(); if(!key) throw new Error("nokey");
   const { data } = await sb.auth.getSession(); const tok = data && data.session ? data.session.access_token : "";
-  const r = await fetch(SS_URL, { method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer "+tok, apikey:SB_KEY }, body:JSON.stringify({ ...body, key, ...(walPays()?{ pay:"credits" }:{}) }) });
+  const target=(mdStory(sr.cur)&&body.series_id===sr.cur.id || sr.list.some(x=>mdStory(x)&&x.id===body.series_id)) ? SB_URL+"/functions/v1/studio-story-microdrama" : SS_URL;
+  const r = await fetch(target, { method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer "+tok, apikey:SB_KEY }, body:JSON.stringify({ ...body, key, ...(walPays()?{ pay:"credits" }:{}) }) });
   const j = await r.json().catch(()=>({ error:MK_DOWN })); if(j.error==="nokey") throw new Error("nokey");
   if(j.error==="nocredits"){ j.nocredits=true; walSeen(j); walNeed(j); j.error="Not enough credits for this one. Pick a pack, then tap again."; }
   walSeen(j); return j;
@@ -3161,7 +3168,7 @@ async function pcCheck(x, epn, s){
   return pcSeen[k];
 }
 function pcNote(x, epn, s){
-  const r=pcSeen[pcKey(x, epn, s.n)] || s.picture_check; if(!r) return null;
+  const r=pcSeen[pcKey(x, epn, s.n)] || s.picture_check; if(!r || (!r.error && !r.checked)) return null; // only the clip was checked so far
   const b=el("div"); b.dataset.pc=s.n; b.setAttribute("role","status"); b.style.cssText="margin-top:8px;padding:10px 12px;border-radius:12px;font-size:14px;line-height:1.45;border:1px solid "+(r.error?"#d9cfe0;background:#faf7fb":r.good?"#bfe3cd;background:#f0faf4":"#f0cf8a;background:#fff8e8");
   if(r.error) b.append(r.error);
   else if(r.good) b.append(Object.assign(el("b",null,"✓ Looks good. "),{style:"color:#1d7a46"}), r.checked.people.length?"Faces"+(r.checked.room?" and room":"")+" match.":r.checked.room?"The room matches.":"It fits the scene.");
@@ -3280,6 +3287,7 @@ function srDrawBoard(box){
     if(!pnl && !here){ const fd=el("details"); fd.style.marginTop="8px"; fd.append(Object.assign(el("summary","sr-hint","Film prompt"),{style:"cursor:pointer;font-weight:700"})); const fp=el("div","sr-prompt"); fp.style.marginTop="6px"; fp.append(srFilmPrompt(s)); fd.append(fp); d.append(fd); }
     const cu=s.clip_path && sr.urls[s.clip_path] && sr.urls[s.clip_path].url;
     if(cu){ const v=el("video"); v.src=cu; v.controls=true; v.playsInline=true; v.muted=true; v.style.cssText="width:140px;border-radius:12px;display:block;margin-top:8px;background:#000"; d.append(Object.assign(el("p","sr-hint","🎥 Clip ready ✓"),{style:"margin-top:8px;font-weight:700;color:#1d7a46"}), v, zoomBtn(v)); if(here && !srJob("film", s.n)) d.append(srFixBox(x, e, s)); }
+    if(cu && CAST_TEST){ const nt=ccNote(s); if(nt) d.append(nt); const cb=srBtn("🔍 Check this clip","line sm"); cb.style.marginTop="8px"; cb.onclick=async()=>{ cb.disabled=true; cb.textContent="Checking the clip…"; await ccCheck(x, e.n, s); const y=window.scrollY; srDraw(); window.scrollTo(0,y); }; d.append(cb); }
     const br=el("div","sr-row"); br.style.marginTop="10px"; const say=`Make scene ${s.n} of episode ${e.n} of ${x.title}`;
     if(!srJob("picture", s.n)) br.append(srMakeHereBtn(x, e.n, s, url)); // one being made, or one we can't account for: the note on the card has the only button
     if(url) br.append(pcBtn(x, e.n, s));
@@ -4394,7 +4402,31 @@ const SR_ENGINES=[
   ["sound","🗣 Seedance · with sound","Your characters say their lines inside the clip."],
   ["veo","🎬 Google Veo · with sound","Top quality. Always 8 seconds a clip."]];
 const srFilmCents=(engine,secs)=> engine==="veo" ? 15 : Math.round(secs*4.1); // what kie.ai charged in our tests (Veo: 15¢ five times, 30¢ once, so the page also says "up to 30¢"); the exact cost shows on kie.ai
-function srFilmPrefs(x){ const f=Object.assign({ engine:"lite", secs:5 }, (x.choices||{}).film||{}); if(walPays()) f.engine="veo"; return f; } // credits: Veo only (Seedance drifted in the Dec 18 test)
+// A clip's own length, from its directions. Same rule as clipSecs on the server, so the price shown is the price charged.
+const ccSecs=s=>{ const m=/\b(\d{1,2}) seconds\b/i.exec((s&&s.film_prompt)||""); return Math.max(4,Math.min(15,m?Number(m[1]):15)); };
+// The clip check (test page): 16 small frames with their second written under them, then one look at every person. It never films anything by itself.
+async function ccStrips(url){
+  const v=document.createElement("video"); v.muted=true; v.playsInline=true; v.preload="auto"; let obj;
+  const wait=(ev,go)=>new Promise((ok,no)=>{ const t=setTimeout(()=>no(Error("slow")),15000); v.addEventListener(ev,()=>{ clearTimeout(t); ok(); },{once:true}); go(); });
+  try{ obj=URL.createObjectURL(await (await fetch(url)).blob()); await wait("loadeddata",()=>{ v.src=obj; });
+    const N=16, W=360, H=640, out=[]; let cv, g;
+    for(let i=0;i<N;i++){ if(i%4===0){ cv=document.createElement("canvas"); cv.width=W*4; cv.height=H+36; g=cv.getContext("2d"); g.fillStyle="#000"; g.fillRect(0,0,cv.width,cv.height); g.font="bold 26px sans-serif"; g.textAlign="center"; }
+      const at=v.duration*(i+.5)/N; await wait("seeked",()=>{ v.currentTime=at; }); g.drawImage(v,(i%4)*W,0,W,H); g.fillStyle="#fff"; g.fillText(at.toFixed(1)+"s",(i%4)*W+W/2,H+27); if(i%4===3) out.push(cv.toDataURL("image/jpeg",.82)); }
+    return out;
+  }finally{ v.removeAttribute("src"); v.load(); if(obj) URL.revokeObjectURL(obj); }
+}
+async function ccCheck(x, epn, s){
+  let r; try{ const u=sr.urls[s.clip_path]&&sr.urls[s.clip_path].url; r=await ssCall({ action:"clip_check", series_id:x.id, episode:epn, scene:s.n, clip_path:s.clip_path, strips:await ccStrips(u) }); }catch(e){ r=null; }
+  s.picture_check=Object.assign({}, s.picture_check||{}, { clip:r&&r.ok?r:{ path:s.clip_path, error:(r&&r.error)||"The clip check couldn't read this clip. Watch it yourself, or tap to check again." } }); return s.picture_check.clip;
+}
+function ccNote(s){
+  const r=s.picture_check&&s.picture_check.clip; if(!r || r.path!==s.clip_path) return null;
+  const b=el("div"); b.dataset.cc=s.n; b.setAttribute("role","status"); b.style.cssText="margin-top:8px;padding:10px 12px;border-radius:12px;font-size:14px;line-height:1.45;border:1px solid "+(r.error?"#d9cfe0;background:#faf7fb":r.good?"#bfe3cd;background:#f0faf4":"#f0cf8a;background:#fff8e8");
+  if(r.error) b.append(r.error); else if(r.good) b.append(Object.assign(el("b",null,"✓ Clip checked. "),{style:"color:#1d7a46"}), "Everyone looks the same all the way through. It can miss things, so watch it too.");
+  else { b.append(el("b",null,"Look at this clip before you use it:")); const u=el("ul"); u.style.cssText="margin:4px 0 0;padding-left:18px"; r.problems.forEach(p=>u.append(el("li",null,"Around "+p.at+" seconds: "+p.text))); (r.unseen||[]).forEach(n=>u.append(el("li",null,"We couldn't see "+n+" clearly enough to check."))); b.append(u, Object.assign(el("div","sr-hint","Like it anyway? Keep it. If not, Film it again redoes only this clip."),{style:"margin-top:4px"})); }
+  return b;
+}
+function srFilmPrefs(x){ if(CAST_TEST) return { engine:"sound", secs:15, link:false }; const f=Object.assign({ engine:"lite", secs:5 }, (x.choices||{}).film||{}); if(walPays()) f.engine="veo"; return f; } // credits: Veo only (Seedance drifted in the Dec 18 test)
 async function srFilmSave(x, f){ const ch=Object.assign({}, x.choices||{}, { film:f }); x.choices=ch; try{ await sb.from("story_series").update({ choices:ch }).eq("id", x.id); }catch(e){} }
 function srFilmCard(box, x, e){
   const f=srFilmPrefs(x), c=el("div","sr-card hot"); c.style.marginTop="12px"; c.id="srFilm";
@@ -4449,6 +4481,8 @@ function srFilmCard(box, x, e){
 async function srFilmAll(x, e, todo, f, btn, say, again){
   if(!kieKeyGet()){ mkNoKey(); return; }
   if(srRun){ srRunStart(""); return; }
+  if(CAST_TEST && todo.length===1) f=Object.assign({}, f, { secs:ccSecs(todo[0]) });
+  if(CAST_TEST && todo.length>1){ toast("On this test page, film one scene at a time so each price is right."); return; }
   { const each=srFilmCents(f.engine, f.engine==="veo"?8:f.secs), veo=f.engine==="veo", many=todo.length>1, secs=veo?8:f.secs, price=veo?payMoney(each*todo.length)+", sometimes up to "+payMoney(30*todo.length).replace("about ",""):undefined; btn.disabled=true;
     const yes=await payHold(again ? payAgain("scene "+todo[0].n+"'s clip", each, price) : { bulk:many, who:many?x.title:srWho(todo[0]), what:many?"Film "+todo.length+" scenes, "+secs+" seconds each":"Film scene "+todo[0].n+" · "+secs+" seconds", cents:each*todo.length, price });
     if(!yes){ btn.disabled=false; return; } }
@@ -4457,13 +4491,13 @@ async function srFilmAll(x, e, todo, f, btn, say, again){
   const one=async s=>{ const base={ series_id:x.id, episode:e.n, scene:s.n, job_id:mkId() }, k=srJobKey(x, e.n, "film", s.n); let st;
     if(srWatching.has(k)){ n.making.push(s.n); return; } srWatching.add(k);
     try{
-      try{ st=await ssCall({ action:"film", engine:f.engine, seconds:f.secs, link:f.link!==false, ...(again?{ again:true }:{}), ...base }); }
+      try{ st=await ssCall({ action:"film", ...(CAST_TEST?{ cast_refs:true }:{}), engine:f.engine, seconds:f.secs, link:f.link!==false, ...(again?{ again:true }:{}), ...base }); }
       catch(er){ if(er.message==="nokey"){ stop=true; mkNoKey(); n.no.push(s.n); return; } st=await srFind("film_check", base); if(!st){ n.unsure.push(s.n); return; } }
       if(!st.ok && st.error===MK_DOWN) st=(await srFind("film_check", base))||{ unsure:true };
       if(!st.ok){ if(st.unsure||st.status==="unsure") n.unsure.push(s.n); else if(st.busy) n.making.push(s.n); else { n.no.push(s.n); why[s.n]=st.error; } if(/credits|key/i.test(st.error||"") && !st.unsure && st.status!=="unsure"){ stop=true; mkErr(st.error); } return; }
       // One scene's problem stops new ones from starting, but everything already paid for is followed to the end.
       const c=st.now&&st.now.status!=="working" ? st.now : await srFollow("film", { ...base, ...(st.job_id?{ task_id:st.task_id, job_id:st.job_id }:{}) });
-      if(c.status==="done") n.done.push(s.n); else if(c.status==="failed"){ n.failed.push(s.n); why[s.n]=c.error; } else if(c.status==="unsure"||c.status==="none") n.unsure.push(s.n); else if(c.made) n.made.push(s.n); else n.making.push(s.n);
+      if(c.status==="done"){ n.done.push(s.n); if(CAST_TEST) setTimeout(async()=>{ const q=sr.scenes.find(z=>z.n===s.n); if(q&&q.clip_path&&sr.cur&&sr.cur.id===x.id){ await ccCheck(x, e.n, q); const y=window.scrollY; srDraw(); window.scrollTo(0,y); } }, 4000); } else if(c.status==="failed"){ n.failed.push(s.n); why[s.n]=c.error; } else if(c.status==="unsure"||c.status==="none") n.unsure.push(s.n); else if(c.made) n.made.push(s.n); else n.making.push(s.n);
     } finally { srWatching.delete(k); } };
   const tell=()=>{ run.say("Filming · "+n.done.length+" of "+todo.length+" done"); say("Filming your scenes… "+n.done.length+" of "+todo.length+" done. Keep this page open."); };
   tell(); const tick=setInterval(tell, 3000);
@@ -4525,8 +4559,10 @@ async function srRender(x, e, ui, opt){
     auds.push(await ac.decodeAudioData(await (await fetch(url)).arrayBuffer()));
     if(k<spoken && !SR_VOICED.has(srVoiceKeyNext(sc,s))) await sleep(slowMode?21000:500);
   }
-  const ad=srAdCard(x), START=ad?0:2.2, END=ad?4:2.6, segs=[]; let t=START; // ads open straight on the hook
-  sc.forEach((s,i)=>{ const d=opt.clips ? Math.max(vids[i].duration||5,(auds[i]?auds[i].duration+0.8:0)) : Math.max(2.8,(auds[i]?auds[i].duration:0)+0.8); segs.push({i,s,start:t,dur:d}); t+=d; });
+  const micro=mdStory(x)&&opt.clips ? mdMeta(x).plan : null;
+  if(micro && vids.some((v,i)=>Math.abs(v.duration-micro.clips[i].seconds)>0.5)) throw fail("One clip is not the planned length. Bring back the correct clip before joining.");
+  const ad=micro?null:srAdCard(x), START=micro?0:ad?0:2.2, END=micro?0:ad?4:2.6, segs=[]; let t=START; // Microdrama opens inside the action; no title or end card.
+  sc.forEach((s,i)=>{ const d=micro ? micro.clips[i].seconds : opt.clips ? Math.max(vids[i].duration||5,(auds[i]?auds[i].duration+0.8:0)) : Math.max(2.8,(auds[i]?auds[i].duration:0)+0.8); segs.push({i,s,start:t,dur:d}); t+=d; });
   const total=t+END;
   const cv=document.createElement("canvas"); cv.width=W; cv.height=H; const ctx=cv.getContext("2d");
   const cover=(img,z,px,alpha)=>{ const iw=img.videoWidth||img.width, ih=img.videoHeight||img.height; if(!iw||!ih) return; const sc0=Math.max(W/iw,H/ih)*z, w=iw*sc0, h=ih*sc0; ctx.globalAlpha=alpha; ctx.drawImage(img,(W-w)/2+px,(H-h)/2,w,h); ctx.globalAlpha=1; };
@@ -4548,11 +4584,11 @@ async function srRender(x, e, ui, opt){
   const draw=now=>{
     ctx.fillStyle="#000"; ctx.fillRect(0,0,W,H);
     if(now<START){ card(x.title||"My series","EPISODE "+e.n, e.title||""); }
-    else if(now>=total-END){ if(ad) adCard(ad); else card(last?"Follow for the next series":"Episode "+(e.n+1)+" tomorrow", x.title||"", "Follow so you don't miss it"); }
+    else if(END>0 && now>=total-END){ if(ad) adCard(ad); else card(last?"Follow for the next series":"Episode "+(e.n+1)+" tomorrow", x.title||"", "Follow so you don't miss it"); }
     else { const g=segs.find(q=>now>=q.start && now<q.start+q.dur)||segs[segs.length-1], p=(now-g.start)/g.dur, dir=g.i%2?-1:1;
       const prev=segs[g.i-1], fade=Math.min(1,(now-g.start)/0.35);
       if(opt.clips){ const v=vids[g.i]; if(playing!==v){ if(playing) playing.pause(); playing=v; try{ v.currentTime=0; }catch(er){} v.play().catch(()=>{}); } cover(v,1,0,1);
-        if(g.s.who && g.s.line && !/^no one$/i.test(g.s.who) && now>g.start+0.25 && now<g.start+g.dur-0.25) caption(g.s.line); }
+        if(micro){const current=micro.clips[g.i].shots.find(sh=>now-g.start>=sh.start&&now-g.start<sh.end);if(current?.line)caption(current.line);}else if(g.s.who && g.s.line && !/^no one$/i.test(g.s.who) && now>g.start+0.25 && now<g.start+g.dur-0.25) caption(g.s.line); }
       else { if(prev && fade<1) cover(imgs[prev.i],1.08,dir*-24,1);
         cover(imgs[g.i],1+0.08*p,dir*24*p,prev?fade:1);
         if(auds[g.i] && now>g.start+0.25 && now<g.start+g.dur-0.25) caption(g.s.line); } }

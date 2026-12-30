@@ -26,6 +26,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { isKid, isKidsShow, KID_FILM, KID_STYLE, KIDS_WHY, kidsOpen, kidUnsafe } from "../_shared/kids.ts";
 import { isNarrator } from "../_shared/docu.ts";
+import { clipAsk, clipSecs, openingComparison, planAsk, planStop, propNotes, readClip, readPlan, seating, startAsk, startSwaps, tooMany } from "../_shared/castfilm.ts";
 import { balance as walletBalance, clipKie, hold, holdFor, NOCREDITS, picKie, POOL_LOW, price as creditPrice, release, settings as creditSettings, settle as creditSettle, watchPool } from "../_shared/wallet.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
@@ -143,7 +144,7 @@ async function grab(url: string, video = false): Promise<{ buf: Uint8Array; type
 const CLOTHES = "CLOTHES: the sheets and the descriptions decide the face, hair and body. SCENE decides the clothes: if it names an outfit, uniform or hat, draw exactly that and ignore any clothes in the sheets or descriptions. If SCENE names no clothes, keep what the person wears in the earlier scene picture if they are in it and it is not from another day; otherwise use the clothes in their description.";
 // What went wrong most in real scenes: floating props, invented props, and background people who look like the cast.
 const SCENE_RULES = "Every object someone uses is held properly in a hand or resting on a surface; nothing floats, and any tool the action names is in the picture. Add no story objects nobody mentioned: no cake, candles, balloons, gifts, rings or signs unless the scene says so. Background people stay soft, out of focus or turned away, so no one could mistake them for a main character. People who are talking to each other face each other (three-quarter view or over one person's shoulder), looking at each other, never both turned to the camera.";
-type CastMember = { name: string; look?: string; about?: string };
+type CastMember = { name: string; look?: string; about?: string; character_id?: string };
 type Char = { id: string; name: string; lock: string; sheet_path: string | null; face_path: string | null };
 
 // Who is really in a scene picture. Whole names only ("jewellery" is not the Jeweller, "hawkers" is not the Hawker),
@@ -430,6 +431,36 @@ Deno.serve(async (req) => {
   const key = PAY ? HOST_KIE : clip(a.key, 300);
   if (key.length < 16) return out({ error: "nokey" }, 400);
 
+  // Microdrama calls are isolated to the test project and explicit approved credit reviews.
+  // Standard Story Room requests remain unchanged.
+  const mid = String(a.series_id || "");
+  let micro: any = null;
+  if (UUID.test(mid)) {
+    const r = await db.from("story_series").select("choices,cast_list").eq("id", mid).eq("user_id", uid).maybeSingle();
+    if (r.error && (a.micro_review || a.action === "micro_quote")) return out({error:"Couldn't check the approved project."});
+    micro = r.data?.choices?.microdrama || null;
+  }
+  const microQuote = (c:any) => {
+    const picture=picKie("gpt"), film=clipKie("sound",Number(c.seconds));
+    return {seconds:c.seconds,picture:creditPrice(CS!, "picture", picture), picture_max:holdFor(CS!, "picture", picture),
+      film:creditPrice(CS!, "video", film), film_max:holdFor(CS!, "video", film)};
+  };
+  if (micro || a.action === "micro_quote" || a.micro_review) {
+    if (URL_ !== "https://bmxlqgnutzwjaphqxrak.supabase.co" || !micro?.plan || micro.state !== "ready" || !CS?.enabled || !PAY || a.pay!=="credits") return out({error:"Microdrama is a test-only credit workflow. Open your saved story and choose Studio credits."},403);
+    if (a.action === "micro_quote") return out({ok:true,clips:micro.plan.clips.map(microQuote),balance:await walletBalance(db,uid)});
+    if (!micro.approved || Number(a.episode)!==1) return out({error:"Approve the story before making anything."},403);
+    if (!["start","check","film","film_check","clip_check","inspect"].includes(String(a.action))) return out({error:"That action isn't available in Microdrama."},403);
+    const c=micro.plan.clips[Number(a.scene)-1];
+    if (!c || !Array.isArray(c.cast) || c.cast.length<1 || c.cast.length>3) return out({error:"The clip plan is missing or invalid."});
+    if (a.action==="start" || a.action==="film") {
+      const q=microQuote(c);
+      const max=a.action==="film"?q.film_max:q.picture_max;
+      if (a.micro_review!==max) return out({error:"Review the current cost and approve it before starting."},409);
+      if (await walletBalance(db,uid)<max) return out({error:NOCREDITS,need:max});
+      if (a.action==="start" && a.engine!=="gpt") return out({error:"Review the approved picture settings."});
+      if (a.action==="film" && (a.cast_refs!==true||a.engine!=="sound"||Number(a.seconds)!==c.seconds)) return out({error:"Review the approved clip settings."});
+    }
+  }
   // ---- start: one scene picture ----
   if (a.action === "start") {
     const sid = String(a.series_id || ""), epn = parseInt(String(a.episode), 10) || 0, n = parseInt(String(a.scene), 10) || 0;
@@ -439,24 +470,27 @@ Deno.serve(async (req) => {
     if (!sr) return out({ error: "I couldn't find that series. Refresh and try again." }, 404);
     const { data: sc } = await db.from("story_scenes").select("id,n,place,who,line,action,picture_prompt").eq("series_id", sid).eq("user_id", uid).eq("episode", epn).eq("n", n).maybeSingle();
     if (!sc) return out({ error: "That scene isn't saved yet. Refresh and try again." }, 404);
-    const spot = `${sid}:e${epn}:s${n}`, open = await going(uid, "picture", spot, a.again === true); if (open) return out(open);
+    const spot = `${sid}:e${epn}:s${n}`, open = await going(uid, "picture", spot, !micro && a.again === true); if (open) return out(open);
     let cq: any = await db.from("characters").select("id,name,lock,sheet_path,face_path,pack").eq("user_id", uid);
     if (cq.error) cq = await db.from("characters").select("id,name,lock,sheet_path,face_path").eq("user_id", uid); // before pack.sql
     const chars = cq.data as (Char & { pack?: Record<string, string> })[] | null;
 
     const engine = a.engine === "gpt" ? "gpt" : "budget"; // older pages send nothing and stay on Budget
     const cast: CastMember[] = Array.isArray(sr.cast_list) ? sr.cast_list : [];
-    const inScene = sceneCast(cast, sc).slice(0, 3);
+    const inScene = micro ? cast.filter(c=>micro.plan.clips[n-1].cast.includes(c.name)) : sceneCast(cast, sc).slice(0, 3);
+    if(micro && inScene.length!==micro.plan.clips[n-1].cast.length) return out({error:"The approved cast changed. No picture was made."});
     const lk = lookOf(sr.choices as Record<string, unknown> | null);
     const kids = isKidsShow(sr.choices as Record<string, unknown> | null) || kidIn(inScene, chars);
     const stop = kidStop(uid, sr.choices as Record<string, unknown> | null, kids, [sc.action, sc.line, sc.picture_prompt]);
     if (stop) return out({ error: stop });
     const images: string[] = [], refs: string[] = [], looks: string[] = [];
     for (const c of inScene) {
-      const saved = (chars || []).find((x) => x.name.toLowerCase() === String(c.name).toLowerCase());
+      const saved = (chars || []).find((x) => micro ? x.id===c.character_id : x.name.toLowerCase() === String(c.name).toLowerCase());
+      if(micro && (!saved?.face_path?.startsWith(uid+"/") || !saved?.sheet_path?.startsWith(uid+"/"))) return out({error:"A saved character reference is missing. No picture was made."});
       const face = saved?.face_path ? await signed("scene-pictures", saved.face_path) : null;
       if (face) { images.push(face); refs.push(`Picture ${images.length}: close-up of ${c.name}'s face.`); }
       const sheet = saved?.sheet_path ? await signed("character-sheets", saved.sheet_path) : null;
+      if(micro && (!face||!sheet)) return out({error:"Could not open the character references. No picture was made."});
       if (sheet) { images.push(sheet); refs.push(`Picture ${images.length}: ${c.name}'s character sheet (ONE person from several angles).`); }
       // Expression pack: one more picture of this face, the one that fits the scene. Only with up to 2 people, so pictures stay under the limit.
       const slot = feelOf(`${sc.picture_prompt || ""} ${sc.action || ""}`), pp = inScene.length <= 2 ? (saved?.pack?.[slot] || saved?.pack?.a_q_left) : null;
@@ -584,6 +618,32 @@ Reply with ONLY this JSON: {"people":[{"name":"","picture":"","sheet":"","match"
     return out({ ok: true, ...result, seen, credits, model });
   }
 
+  // ---- clip_check: the finished clip, person by person. The page sends strips of small frames; nothing is made or charged for by itself. ----
+  if (a.action === "clip_check") {
+    const sid = String(a.series_id || ""), epn = parseInt(String(a.episode), 10) || 0, n = parseInt(String(a.scene), 10) || 0;
+    const strips = (Array.isArray(a.strips) ? a.strips : []).map(String).filter((x) => /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(x) && x.length < 900000).slice(0, 4);
+    if (!UUID.test(sid) || !epn || !n || !strips.length) return out({ error: "Pick a filmed scene first." }, 400);
+    const { data: sc } = await db.from("story_scenes").select("id,film_prompt,picture_path,picture_check,clip_path").eq("series_id", sid).eq("user_id", uid).eq("episode", epn).eq("n", n).maybeSingle();
+    const { data: sr } = await db.from("story_series").select("cast_list").eq("id", sid).eq("user_id", uid).maybeSingle();
+    if (!sc?.clip_path || sc.clip_path !== a.clip_path) return out({ error: "This clip changed. Refresh and check again." });
+    const all = Array.isArray(sr?.cast_list) ? sr!.cast_list as (CastMember & {character_id?:string})[] : [], people = micro ? all.filter(c=>micro.plan.clips[n-1].cast.includes(c.name)) : peopleIn(all, String(sc.film_prompt || "")), who = people.map((c) => c.name);
+    const { data: saved } = await db.from("characters").select("id,name,sheet_path,face_path").eq("user_id", uid);
+    const parts: Part[] = strips.flatMap((url, i) => [{ text: `STRIP ${i + 1}:` }, { url }]);
+    for (const c of people) { const m = (saved || []).find((x) => micro ? x.id===c.character_id : x.name.toLowerCase() === c.name.toLowerCase()), x = m?.face_path ? await signed("scene-pictures", m.face_path) : m?.sheet_path ? await signed("character-sheets", m.sheet_path) : null; if (x) parts.push({ text: `CLOSE-UP of ${c.name}:` }, { url: x }); }
+    const u = sc.picture_path ? await signed("scene-pictures", sc.picture_path) : null; if (u) parts.push({ text: "OPENING SHOT:" }, { url: u });
+    const [look, first] = await Promise.all([lookAt(key, [...parts, { text: clipAsk(who, String(sc.film_prompt || ""),!!micro) }]),
+      u ? lookAt(key, [{ text: "A, OPENING PICTURE:" }, { url: u }, { text: "B, STRIP 1:" }, { url: strips[0] }, ...parts.slice(strips.length * 2, -2), { text: startAsk(who) }]) : Promise.resolve({ code: 0, msg: "" })]);
+    const seen = "said" in look ? readClip(look.said, who, clipSecs(sc.film_prompt),!!micro) : null;
+    if (!seen) return out({ error: "The clip check isn't answering right now. Your clip is saved. Watch it yourself, or tap to check again." });
+    console.log("clip check", epn, n, "said" in look ? look.said.slice(0, 1500) : "");
+    const moved = "said" in first ? startSwaps(first.said, who) : []; console.log("clip start", epn, n, "said" in first ? first.said.slice(0, 700) : "no answer");
+    if(micro){const review=openingComparison("said" in first?first.said:"",who);if(review.length){seen.good=false;seen.problems.push(...review);}}
+    if (moved.length) { seen.problems = [...moved, ...seen.problems.filter((q) => q.kind !== "place")]; seen.good = false; }
+    const result = { ...seen, path: sc.clip_path, at: now() };
+    const { error } = await db.from("story_scenes").update({ picture_check: { ...((sc.picture_check || {}) as Record<string, unknown>), clip: result } }).eq("id", sc.id).eq("user_id", uid).eq("clip_path", sc.clip_path); if (error) console.log("clip check: couldn't save", error.message);
+    return out({ ok: true, ...result, credits: "said" in look ? look.credits : null });
+  }
+
   // ---- film: this scene's picture becomes a moving clip, on her own kie.ai key ----
   if (a.action === "film") {
     const sid = String(a.series_id || ""), epn = parseInt(String(a.episode), 10) || 0, n = parseInt(String(a.scene), 10) || 0;
@@ -594,7 +654,7 @@ Reply with ONLY this JSON: {"people":[{"name":"","picture":"","sheet":"","match"
     const sc: any = got.data;
     if (!sc) return out({ error: "That scene isn't saved yet. Refresh and try again." }, 404);
     if (!sc.picture_path) return out({ error: `Scene ${n} needs its picture first.` });
-    const spot = `${sid}:e${epn}:s${n}`, open = await going(uid, "film", spot, a.again === true); if (open) return out(open);
+    const spot = `${sid}:e${epn}:s${n}`, open = await going(uid, "film", spot, !micro && a.again === true); if (open) return out(open);
     const { data: sr } = await db.from("story_series").select("choices,cast_list").eq("id", sid).eq("user_id", uid).maybeSingle();
     let cv: any = await db.from("characters").select("name,lock,voice").eq("user_id", uid);
     if (cv.error) cv = await db.from("characters").select("name,lock").eq("user_id", uid); // before the voice column
@@ -624,6 +684,34 @@ Reply with ONLY this JSON: {"people":[{"name":"","picture":"","sheet":"","match"
     const prompt = sound
       ? `${kids ? `${KID_FILM} ` : ""}${fixes ? `${fixes} ` : ""}Vertical 9:16 video starting from this exact picture. ${what}${speaks ? (isNarrator(sc.who) ? ` An off-screen narrator says, as a calm voice-over: "${clip(sc.line, 300).replace(/"/g, "'")}" No one on screen speaks or moves their lips.` : ` ${clip(sc.who, 60)} says: "${clip(sc.line, 300).replace(/"/g, "'")}" ${vw ? `Voice: ${vw}` : `in a ${kids ? "cheerful cartoon" : "natural"} voice.`} Lips in sync. Only ${clip(sc.who, 60)} speaks; everyone else keeps their lips still.`) : " No one speaks."} ${ending} ${keep} Natural room sound, no music.`
       : `${kids ? `${KID_FILM} ` : ""}${fixes ? `${fixes} ` : ""}${what} ${fixes.includes("tripod") ? "" : "Slow gentle camera movement. "}${ending} ${keep} No one talks.`.slice(0, 640);
+    // CAST SHEETS IN THE CLIP (microdrama test, Dec 27 2026): one clip of several shots, filmed from the scene picture AND the face close-up
+    // and sheet of everyone in it, the way Tap & Go does for one person. Off unless the page asks. The film directions carry the spoken lines.
+    if(micro && kids) return out({error:"This experimental Microdrama mode is for adult characters only."});
+    if (a.cast_refs === true && engine === "sound" && !kids) {
+      const all = Array.isArray(sr?.cast_list) ? sr!.cast_list as (CastMember & {character_id?:string})[] : [], people = micro ? all.filter(c=>micro.plan.clips[n-1].cast.includes(c.name)) : peopleIn(all, String(sc.film_prompt || "")), who = people.map((c) => c.name);
+      if (micro && who.length!==micro.plan.clips[n-1].cast.length) return out({error:"The selected cast changed. No clip was made."});
+      const many = tooMany(who, n); if (many) return out({ error: many, split: true });
+      const { data: saved } = await db.from("characters").select("id,name,sheet_path,face_path").eq("user_id", uid);
+      const pics = [u], words = ["Image 1 is the opening shot: start on it exactly (same room, light, outfits and seats)."], faces: Part[] = [{ text: "OPENING SHOT:" }, { url: u }];
+      for (const c of people) {
+        const m = (saved || []).find((x) => micro ? x.id === c.character_id : x.name.toLowerCase() === c.name.toLowerCase()), mine: number[] = [];
+        if (micro && (!m?.face_path?.startsWith(uid+"/") || !m?.sheet_path?.startsWith(uid+"/"))) return out({error:"The saved character references are incomplete. No clip was made."});
+        for (const [b, p] of [["scene-pictures", m?.face_path], ["character-sheets", m?.sheet_path]]) { const x = p ? await signed(b as string, p) : null; if (!x) continue; pics.push(x); mine.push(pics.length); if (mine.length === 1) faces.push({ text: `CLOSE-UP of ${c.name}:` }, { url: x }); }
+        if (micro ? mine.length!==2 : !mine.length) return out({ error: `Make ${c.name}'s character sheet first. Nothing was charged.` });
+        words.push(`Image${mine.length > 1 ? "s" : ""} ${mine.join(" and ")}: ${c.name}, ONE person. Copy ${c.name}'s face, skin tone, hair, age and build exactly in every shot. Ignore the clothes and background there.`);
+      }
+      // Read the opening picture before anything is paid for. No clear answer means no filming.
+      const look = await lookAt(key, [...faces, { text: planAsk(who, String(sc.film_prompt || ""),micro?micro.plan.clips[n-1].props:undefined) }]), plan = "said" in look ? readPlan(look.said, who,micro?micro.plan.clips[n-1].props:undefined) : null;
+      if (!plan) return out({ error: micro ? "We couldn't confirm the people or required objects in this opening picture. No video was made. Check the picture before trying again." : "We couldn't check who is in this picture, so nothing was filmed or charged. Tap again." });
+      const stop2 = planStop(plan, n); console.log("film plan", epn, n, JSON.stringify(plan).slice(0, 900));
+      if (stop2) return out({ error: stop2, need_picture: true, plan });
+      const len = clipSecs(sc.film_prompt), notes = propNotes(plan);
+      if(micro && len!==micro.plan.clips[n-1].seconds) return out({error:"The saved clip duration changed. No clip was made."});
+      if(micro && notes.length) return out({error:"Check the opening picture: "+notes.join(" ")+" No clip was made.",notes,need_picture:true});
+      const full = `${words.join(" ")} ${who.length > 1 ? `These are ${who.length} different people: never blend, swap or repeat them, and never give one person another's hair or clothes. ` : ""}${seating(plan)}\n\n${clip(sc.film_prompt, 3000)}\n\nOnly the person named as speaking moves their lips; everyone else keeps their mouth closed. ${keep.replace("exactly as in the picture", "the same from the first frame to the last")} Natural room sound, no music.`;
+      const went = await launch(key, uid, "film", spot, { series_id: sid, episode: epn, scene: n, engine }, { model: MOVE_LITE, input: { prompt: full, reference_image_urls: pics, aspect_ratio: "9:16", resolution: "720p", duration: len, generate_audio: true } }, a.job_id, PAY);
+      return out({ ...went, plan, notes });
+    }
     const input = engine === "veo"
       ? { prompt, image_urls: last ? [u, last] : [u], aspect_ratio: "9:16", generation_type: "FIRST_AND_LAST_FRAMES_2_VIDEO", enable_translation: false }
       : { prompt, first_frame_url: u, ...(last ? { last_frame_url: last } : {}), aspect_ratio: "9:16", resolution: "720p", duration: secs, generate_audio: sound };
