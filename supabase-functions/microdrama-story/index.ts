@@ -136,7 +136,7 @@ Deno.serve(async (req: Request) => {
   let kie = 0, why = ""; const asked: string[] = [];
   const ask = async (prompt: string, tool: any, effort: "low" | "medium", ms: number) => { const s0 = Date.now(); const r: any = await askKie(host, { prompt, tool, effort, ms: Math.min(ms, left()) }).catch(() => null); if (r?.ok) kie += Number(r.credits) || 0; else why = "provider: " + (r?.why || "no answer"); asked.push(`${tool.name} ${r?.ok ? r.model : why} ${Math.round((Date.now() - s0) / 1000)}s`); return r?.ok ? r.args : null; };
   const done: any = {}; let extra: any = {};
-  if (step === "directions") { const d = readDirections(await ask(directionsBrief(p, cast, memory), DIRECTIONS_TOOL, "low", 80000)); if (d) Object.assign(done, { state: "directions", directions: d }); else why ||= "directions were incomplete"; }
+  if (step === "directions") { const d = readDirections(await ask(directionsBrief(p, cast, memory), DIRECTIONS_TOOL, "medium", 100000)); if (d) Object.assign(done, { state: "directions", directions: d }); else why ||= "directions were incomplete"; }
   if (step === "story" || step === "change") {
     const best = (l: any[]) => l.filter((r) => r?.story && !r.hard.length).sort((x, y) => x.soft.length - y.soft.length)[0] || null;
     const draftIn = await ask(step === "story" ? storyBrief(p, cast, dir, memory) : changeBrief(now, cast, m.story, a.kind, a.said, memory), STORY_TOOL, "medium", 85000), draft = draftIn ? readStory(draftIn, now, cast) : null; let reads = [draft], reviewed = false;
