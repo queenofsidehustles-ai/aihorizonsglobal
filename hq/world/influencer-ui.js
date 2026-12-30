@@ -100,6 +100,7 @@ const n=(tag,cls,t)=>{const e=document.createElement(tag);if(cls)e.className=cls
 async function status(client,character){const r=await client.functions.invoke("studio-influencer",{body:{action:"status",character_id:character.id,only_active:true}});if(r.error||r.data?.error)throw Error("Talking activity unavailable");return r.data?.enabled===true?r.data:null;}
 function mount(o){
  const spec=speaking[o.activity.id];if(!spec)return;
+ const simpleTalk=typeof IS_LIVE!=="undefined";
  if(Object.prototype.hasOwnProperty.call(o.initial||{},"character_voice"))o.character.voice=o.initial.character_voice;
  const given=o.prefill||{}; // Dramatina already heard the room and the topic
  let how="",mine=null,held=null,other=null; // other: a recording of hers that is still open;  the picture: standard, hd, or free in ChatGPT; mine: the one she brought back
@@ -207,29 +208,36 @@ function mount(o){
    const b=button("Use a different picture",async()=>{mine=null;});h.append(o.talkBox(mine.row,script.trim()),b);return;
   }
   if(!project){
-   h.append(n("h3",null,"Location"));
+   if(!simpleTalk)h.append(n("h3",null,"Location"));
    if(!ready){h.append(n("p","tiny","Loading "+o.character.name+"’s saved locations…"),button("Refresh locations",rooms));return;}
    const sel=n("select");sel.setAttribute("aria-label","Choose saved location");sel.disabled=busy;const empty=n("option",null,"Choose a saved location");empty.value="";sel.append(empty);
    for(const row of slots){const op=n("option",null,labels[row.slot]+(row.slot===spec[0]?" · suggested":""));op.value=row.slot;sel.append(op);}
-   sel.value=location;sel.onchange=()=>{location=sel.value;move="";draw();};h.append(sel);
+   sel.value=location;sel.onchange=()=>{location=sel.value;move="";draw();};
    const selected=slots.find(s=>s.slot===location);
-   if(location==="away"){sel.remove();h.append(n("p","tiny","This video happens away from home, so its place is already set. No room is needed."));}
-   else if(selected){const im=n("img");im.alt=o.character.name+"’s approved "+labels[location];im.style.cssText="max-width:180px;max-height:160px;object-fit:cover;border-radius:10px;display:block";h.append(im);const seq=++thumbSeq;o.client.storage.from("character-worlds").createSignedUrl(selected.approved.path,300).then(r=>{if(active()&&seq===thumbSeq&&im.isConnected&&r.data?.signedUrl)im.src=r.data.signedUrl;}).catch(()=>{});}
-   else h.append(n("p","tiny","Choose an approved location. No room will be invented or substituted."));
-   if(location!=="away")h.append(button("Open My World",async()=>o.openWorld()));
+   const locBox=simpleTalk&&selected?n("details"):h;
+   if(locBox!==h){locBox.append(n("summary",null,location==="away"?"Location: away from home":"Location: "+labels[location]+" (change if you like)"));h.append(locBox);}else if(simpleTalk)h.append(n("h3",null,"Choose a location"));
+   locBox.append(sel);
+   if(location==="away"){sel.remove();locBox.append(n("p","tiny","This video happens away from home, so its place is already set. No room is needed."));}
+   else if(selected){const im=n("img");im.alt=o.character.name+"’s approved "+labels[location];im.style.cssText="max-width:180px;max-height:160px;object-fit:cover;border-radius:10px;display:block";locBox.append(im);const seq=++thumbSeq;o.client.storage.from("character-worlds").createSignedUrl(selected.approved.path,300).then(r=>{if(active()&&seq===thumbSeq&&im.isConnected&&r.data?.signedUrl)im.src=r.data.signedUrl;}).catch(()=>{});}
+   else locBox.append(n("p","tiny","Choose an approved location. No room will be invented or substituted."));
+   if(location!=="away")locBox.append(button("Open My World",async()=>{if(await o.openWorld()&&active())await rooms();}));
    const itsOwn=!own(topicIdeas,o.activity.id); // the video has its own action, so that one comes first
    if(selected&&actions[location]){
-    h.append(n("h3",null,"What is "+o.character.name+" doing?"));
+    locBox.append(n("h3",null,"What is "+o.character.name+" doing?"));
     const m=n("select");m.setAttribute("aria-label","Choose what the character is doing");m.disabled=busy;if(itsOwn){const z=n("option",null,"What this video is about");z.value="";m.append(z);}const any=n("option",null,"✨ Surprise me");any.value=itsOwn?"surprise":"";m.append(any);
     for(const [id,label] of actions[location]){const op=n("option",null,label);op.value=id;m.append(op);}
-    m.value=move;m.onchange=()=>{move=m.value;};h.append(m,n("p","tiny","Built in for this room, so you don't have to describe it. Surprise me picks a different one each time."));
+    m.value=move;m.onchange=()=>{move=m.value;};locBox.append(m,n("p","tiny","Built in for this room, so you don't have to describe it. Surprise me picks a different one each time."));
    }
    h.append(n("h3",null,"What will "+o.character.name+" say?"),n("p","tiny",spec[1]+" Aim for 35–55 words for a short video."));
+   let scriptCount=null;
+   const scriptField=()=>{const label=n("label",null,"Your script · review or edit");const box=textarea(script,1200,simpleTalk?"Type or paste your own script here.":"Your AI-written script will appear here. You can also type or paste your own.",v=>{script=v;if(scriptCount)scriptCount.textContent=(script.trim()?script.trim().split(/\s+/).length:0)+" words · aim for 35–55.";});box.setAttribute("aria-label","Your script");label.append(box);h.append(label);if(simpleTalk){scriptCount=n("p","tiny",(script.trim()?script.trim().split(/\s+/).length:0)+" words · aim for 35–55.");h.append(scriptCount);}};
+   if(simpleTalk)scriptField();
+   const help=simpleTalk?n("details"):h;if(simpleTalk){help.open=writing||!!scriptMessage;help.append(n("summary",null,"Help me write a script"));h.append(help);}
    const topicLabel=n("label",null,"Your topic or idea");
-   const t=n("textarea");t.maxLength=180;t.rows=2;t.value=topic;t.placeholder="Type or dictate an idea, or choose one below";t.setAttribute("aria-label","Topic");t.disabled=busy;t.style.width="100%";t.oninput=()=>{topic=t.value;};topicLabel.append(t);h.append(topicLabel);
-   h.append(n("p","tiny","Need an idea? Choose a topic, or enter your own."));
+   const t=n("textarea");t.maxLength=180;t.rows=2;t.value=topic;t.placeholder="Type or dictate an idea, or choose one below";t.setAttribute("aria-label","Topic");t.disabled=busy;t.style.width="100%";t.oninput=()=>{topic=t.value;};topicLabel.append(t);help.append(topicLabel);
+   help.append(n("p","tiny","Need an idea? Choose a topic, or enter your own."));
    const ideas=n("div");ideas.style.cssText="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px";
-   for(const idea of topicIdeas[o.activity.id]||[]){const b=n("button","btn ghost",idea);b.type="button";b.disabled=busy;b.onclick=()=>{topic=idea;t.value=idea;t.focus?.();};ideas.append(b);}h.append(ideas);
+   for(const idea of topicIdeas[o.activity.id]||[]){const b=n("button","btn ghost",idea);b.type="button";b.disabled=busy;b.onclick=()=>{topic=idea;t.value=idea;t.focus?.();};ideas.append(b);}help.append(ideas);
    const write=n("button","btn","Write My Script");write.type="button";write.disabled=busy;write.onclick=()=>{
      if(busy||!active())return;
      if(topic.trim().length<3){scriptMessage="Enter or choose a topic first.";draw();return;}
@@ -241,15 +249,22 @@ function mount(o){
        }catch(e){scriptMessage=String(e?.message||"The script writer could not finish.")+" Your topic and any existing script are kept. Try again later or paste a script."; }
        finally{writing=false;}
      });
-   };h.append(write);
-   const scriptStatus=n("p","tiny",scriptMessage);scriptStatus.setAttribute("role","status");scriptStatus.setAttribute("aria-live","polite");h.append(scriptStatus);
-   const scriptLabel=n("label",null,"Your script · review or edit");const scriptBox=textarea(script,1200,"Your AI-written script will appear here. You can also type or paste your own.",v=>{script=v;});scriptBox.setAttribute("aria-label","Your script");scriptLabel.append(scriptBox);h.append(scriptLabel);
+   };help.append(write);
+   const scriptStatus=n("p","tiny",scriptMessage);scriptStatus.setAttribute("role","status");scriptStatus.setAttribute("aria-live","polite");help.append(scriptStatus);
+   if(!simpleTalk)scriptField();
+   if(simpleTalk){const cp=n("button","btn ghost","Copy ChatGPT script prompt");cp.type="button";cp.disabled=busy;cp.onclick=async()=>{if(busy||!active())return;try{await root.navigator.clipboard.writeText("Write a warm, natural spoken video script for "+o.character.name+". "+spec[1]+(topic.trim()?" Topic: "+topic.trim()+".":" Ask me for my topic first.")+" Ask for my character personality or signature hello/closing if needed. Aim for 35–45 words, never over 60 words or 400 characters. Start strong, give one practical takeaway, and close naturally. Return only the words to speak.");if(active())cp.textContent="Copied ✓";}catch{if(active())cp.textContent="Copy didn't work — type or paste your own script.";}};h.append(cp,n("p","tiny","No Molew Studio credits used to copy. Paste the finished script above."));}
    const opts=n("details");opts.append(n("summary",null,"Outfit (optional)"));const w=n("input");w.type="text";w.maxLength=160;w.value=outfit;w.placeholder="e.g. cream blazer and gold earrings";w.disabled=busy;w.oninput=()=>{outfit=w.value;};opts.append(w);h.append(opts);
+   if(simpleTalk){const exp=n("details");exp.append(n("summary",null,"Copy prompts for another AI tool"));
+    const cp=(label,make)=>{const b=n("button","btn ghost",label);b.type="button";b.disabled=busy;b.onclick=async()=>{if(busy||!active())return;const value=make();if(!value){note="Write your script first.";draw();return;}try{await root.navigator.clipboard.writeText(label==="Copy video prompt"&&root.DC_CREATIVE?root.DC_CREATIVE.realismPrompt(value,true):value);b.textContent="Copied ✓";}catch{b.textContent="Could not copy — try again.";}};return b;};
+    exp.append(cp("Copy script",()=>script.trim()),cp("Copy video prompt",()=>script.trim()?"Make a vertical 9:16 talking video using the finished picture of "+o.character.name+" as the exact reference. Preserve face, hair, outfit and setting. Natural small movements and accurate lip sync. Speak these exact words: "+script.trim()+" No added text or watermarks.":""),n("p","tiny","Attach your finished picture. Copying is free; your AI tool may charge."));
+    if(o.chatPicture)exp.append(button("Copy picture prompt",async()=>{const row=slots.find(s=>s.slot===location);if(!row)throw Error("Choose a saved location first.");const q=await call("chatgpt_prompt",{activity:o.activity.id,slot:row.slot,outfit:outfit.trim(),move});await o.chatPicture({exportOnly:true,prompt:q.prompt,room:location==="away"?null:{path:row.approved.path,label:o.character.name+" "+labels[location]}});}));
+    h.append(exp);
+   }
    h.append(n("h3",null,"Voice"));
    if(!Object.prototype.hasOwnProperty.call(o.character,"voice")){h.append(button("Check saved voice",async()=>update(await call("status",{only_active:true}))));return;}
    if(!o.character.voice){h.append(button("Choose "+o.character.name+"’s voice",async()=>o.chooseVoice(draw)),n("p","tiny","Save a voice once and use it for future talking videos."));return;}
    const v=o.character.voice;
-   h.append(n("p",null,v.name||v.voice),button("Change saved voice",async()=>o.chooseVoice(()=>{audition=null;draw();})));
+   if(simpleTalk){h.append(n("p",null,"Saved voice: "+(v.name||v.voice)));const change=n("details");change.append(n("summary",null,"Change voice (optional)"),button("Choose a different voice",async()=>o.chooseVoice(()=>{audition=null;draw();})));h.append(change);}else h.append(n("p",null,v.name||v.voice),button("Change saved voice",async()=>o.chooseVoice(()=>{audition=null;draw();})));
    if((!v.provider||v.provider==="google")&&v.model!=="gemini-3.8-flash-tts"){
      const words=auditionLine(o.character.name);
      h.append(n("p","tiny","Google has a new voice engine. Keep the same voice and listen to a new sample before approving it."));
@@ -308,7 +323,7 @@ function mount(o){
      });b.className="btn";h.append(b,n("p","tiny","Free. That picture and its recording stay saved, and your words here stay too."));return;
     }
    }
-   h.append(button(other?"Check again":"Review picture price",price));
+   const next=button(other?"Check again":simpleTalk?"Review picture cost":"Review picture price",price);if(simpleTalk){next.className="btn";h.append(n("p","tiny","Picture first. Recording and video cost are approved separately."));}h.append(next);
    async function quoteNow(){
      const row=slots.find(s=>s.slot===location);if(!row)throw Error("Choose a saved location first.");
      if(script.trim().length<3)throw Error("Review and write the script first.");
@@ -326,7 +341,7 @@ function mount(o){
   }
   if(p.state==="quoted"){
    const cash=p.payment==="credits";if(p.reframe_direction)h.append(n("p","tiny",(p.reframe_direction==="closer"?"Closer view":"Wider view")+" · Retake of the existing picture; the original is saved."));h.append(n("p",null,cash?(p.quality==="hd"?"HD talking picture":"Talking picture")+" · estimated "+p.estimate+" credits, maximum "+p.cap+" credits.":"Talking picture · estimated "+p.estimate+" kie.ai credits. Actual cost may vary."));
-   h.append(n("p","tiny","Voice recording and filming are separate paid steps. You will review and approve each one."),button(cash?"Make picture · reserve up to "+p.cap+" credits":"Make picture · about "+p.estimate+" kie.ai credits",async()=>{
+   h.append(n("p","tiny","Voice recording and filming are separate paid steps. You will review and approve each one."),button(cash?(simpleTalk?"Approve picture · up to ":"Make picture · reserve up to ")+p.cap+" credits":(simpleTalk?"Approve picture · about ":"Make picture · about ")+p.estimate+" kie.ai credits",async()=>{
      const mode=pay();if(mode.payment!==p.payment)throw Error("Payment changed. Cancel this quote and review a new price.");
      update(await call("start",{accept:true,quote_id:p.id,...mode}));
    }));
@@ -339,8 +354,8 @@ function mount(o){
    const canRecord=!!o.getVoiceKey(p.voice);
    if(o.chatPicture&&p.activity===o.activity.id&&!cropMode)h.append(button("Not right? Make another: Standard, HD or ChatGPT",redo));
    h.append(n("p",null,"Check the character, room and facial sharpness before recording. Do not approve a distant or blurry face."));
-   if(canRecord)h.append(n("p","tiny","The next button approves this exact picture, saved voice and script and requests the recording. Your Google or ElevenLabs account may charge; no Molew Studio filming credits are used yet."));
-   if(!cropMode)h.append(button(canRecord?"Use picture · make voice recording":"Use this picture and voice",async()=>{
+   if(canRecord)h.append(n("p","tiny",simpleTalk?"Recording only · your "+(p.voice.provider==="eleven"?"ElevenLabs":"Google")+" account may charge. Your picture is saved. You will approve the separate video cost after listening.":"The next button approves this exact picture, saved voice and script and requests the recording. Your Google or ElevenLabs account may charge; no Molew Studio filming credits are used yet."));
+   if(!cropMode)h.append(button(canRecord?(simpleTalk?"Use picture · record voice":"Use picture · make voice recording"):"Use this picture and voice",async()=>{
      update(await call("link",{accept:true}));
      if(canRecord&&project?.voice_snapshot_ready&&project.voice_state==="draft")recordConsentRunId=project.voice_id;
    }));
@@ -386,7 +401,7 @@ function mount(o){
    voiceHost=n("div","rd-step");voiceHost.dataset.voiceId=p.voice_id;h.append(voiceHost);
    if(!root.DCVoiceUI?.supportsRetry){h.append(n("p","tiny","Refresh to load the updated voice tools."));return;}
    const consent=recordConsentRunId===p.voice_id?recordConsentRunId:null;recordConsentRunId=null;
-   root.DCVoiceUI.mount({host:voiceHost,recordConsentRunId:consent,owner:o.owner,character:o.character,client:o.client,still:()=>active()&&project?.voice_id===p.voice_id,
+   root.DCVoiceUI.mount({host:voiceHost,simpleTalk,recordConsentRunId:consent,owner:o.owner,character:o.character,client:o.client,still:()=>active()&&project?.voice_id===p.voice_id,
     lockedRunId:p.voice_id,getPortrait:()=>p.id,getScript:()=>p.script,chooseVoice:()=>o.chooseVoice(()=>{}),getVoiceKey:o.getVoiceKey,setVoiceKey:o.setVoiceKey,getPayment:o.getPayment,
     onRetry:async data=>{const q=await call("retry_voice",data);voiceHost=null;update(q);draw();},
     onTerminal:async()=>{const q=await call("finish",{accept:true});voiceHost=null;update(q);if(project?.state==="complete"){project=null;update(await call("status",{only_active:true}));await rooms();}draw();}});

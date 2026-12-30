@@ -20,6 +20,7 @@ function mount(o){
  const active=()=>s.o.host.isConnected&&s.o.still();
  const voiceKey=v=>s.o.getVoiceKey(v);
  const pay=()=>s.o.getPayment();
+ const simpleTalk=()=>s.o.simpleTalk===true;
  async function call(action,x={}){
    if(!s.o.still())throw Error("Character changed. Reopen this project.");
    const q=await s.o.client.functions.invoke("studio-voice",{body:{action,character_id:s.o.character.id,...(s.run?{run_id:s.run.id}:{}),...x,...(s.o.lockedRunId?{run_id:s.o.lockedRunId}:{})}});
@@ -49,7 +50,7 @@ function mount(o){
  function draw(){
    if(!active())return;
    const h=s.o.host;h.replaceChildren();if(!s.enabled){if(s.o.lockedRunId)h.append(n("p","tiny",s.loaded?"My Voice is unavailable. Reopen this project to check progress.":"Loading the linked voice project…"));return;}
-   h.append(n("h3",null,"🎙 My Voice · "+s.o.character.name),n("p","tiny","Use the saved character voice. Listen to the exact script before filming. Up to 30 seconds per video. "+(s.o.lockedRunId?"":" The separate standard podcast filming button below uses the video model’s own voice, not this recording.")));
+   h.append(n("h3",null,simpleTalk()?"Listen and approve your video":"🎙 My Voice · "+s.o.character.name),n("p","tiny",simpleTalk()?"Your picture is saved. Listen to the recording before approving the video.":"Use the saved character voice. Listen to the exact script before filming. Up to 30 seconds per video. "+(s.o.lockedRunId?"":" The separate standard podcast filming button below uses the video model’s own voice, not this recording.")));
    if(s.busy)h.append(n("p","tiny","Working…"));
    if(s.note){const z=n("p","tiny",s.note);z.setAttribute("role","status");h.append(z);}
    const r=s.run;pollWorking();
@@ -70,7 +71,7 @@ function mount(o){
        update(await call("prepare",{portrait_id:p,script,accept:true}));
      }));return;
    }
-   h.append(n("p","tiny","Saved voice: "+(r.voice.name||r.voice.voice)+" · "+(r.voice.model||"ElevenLabs")));
+   h.append(n("p","tiny","Saved voice: "+(r.voice.name||r.voice.voice)+(simpleTalk()?"":" · "+(r.voice.model||"ElevenLabs"))));
    if(r.picture_url){const im=n("img","mk-img");im.src=r.picture_url;im.alt="Approved talking picture";im.style.maxWidth="160px";h.append(im);}
    const script=n("p",null,r.script);script.style.whiteSpace="pre-wrap";h.append(script);
    if(r.script!==s.o.getScript().trim()||r.portrait_id!==portrait())h.append(n("p","tiny","This project keeps its approved script and picture. Cancel it before using different words or a new picture."));
@@ -81,14 +82,15 @@ function mount(o){
    }
    if(r.state==="draft"&&r.picture_url&&voiceKey(r.voice))h.append(n("p","tiny","Your Google or ElevenLabs account may charge for the recording. No Molew Studio filming credits are used yet."),btn("Make my voice recording",recordApproved));
    if(r.state==="tts_starting")h.append(n("p","tiny","The recording may already have been requested. Do not generate another automatically. If it failed or was too long, check progress after three minutes to stop this attempt and keep the picture."),btn(s.bytes?"Save existing recording":"Recover saved recording",async()=>{update(await call("audio",s.bytes?{wav:s.bytes}:{}));s.bytes=null;}));
-   if(r.state==="audio_ready")h.append(btn("I listened — approve and get film price",async()=>{update(await call("approve",{accept:true}));if(s.run?.state==="audio_approved")update(await call("quote",pay()));}));
+   if(r.state==="audio_ready")h.append(btn(simpleTalk()?"I listened — review video cost":"I listened — approve and get film price",async()=>{update(await call("approve",{accept:true}));if(s.run?.state==="audio_approved")update(await call("quote",pay()));}));
    if(r.state==="audio_approved"||r.state==="quoted"){
-     h.append(btn("Get filming price",async()=>update(await call("quote",pay()))));
+     if(simpleTalk()&&r.state==="quoted"){const more=n("details");more.append(n("summary",null,"Need to refresh the price?"),btn("Get current video cost",async()=>update(await call("quote",pay()))));h.append(more);}
+     else h.append(btn(simpleTalk()?"Review video cost":"Get filming price",async()=>update(await call("quote",pay()))));
    }
    if(r.state==="quoted"){
      const cash=r.payment==="credits",p=pay();
-     h.append(n("p",null,cash?"Estimated "+r.estimate+" Molew Studio credits · maximum "+r.cap+" credits":"Estimated "+r.estimate+" kie.ai credits on your own account (actual cost may differ)."));
-     h.append(btn(cash?"Film · reserve up to "+r.cap+" credits":"Film · about "+r.estimate+" kie.ai credits",async()=>{
+     h.append(n("p",null,cash?(simpleTalk()?"Estimated video cost: "+r.estimate+" credits. You need "+r.cap+" available to start. This is a temporary hold, not a second charge; unused credits return.":"Estimated "+r.estimate+" Molew Studio credits · maximum "+r.cap+" credits"):"Estimated "+r.estimate+" kie.ai credits on your own account (actual cost may differ)."));
+     h.append(btn(cash?(simpleTalk()?"Approve video · up to ":"Film · reserve up to ")+r.cap+" credits":(simpleTalk()?"Approve video · about ":"Film · about ")+r.estimate+" kie.ai credits",async()=>{
        if(p.payment!==r.payment)throw Error("Payment changed. Get a new filming price.");
        update(await call("film",{quote_id:r.quote_id,accept:true,...p}));
      }));
