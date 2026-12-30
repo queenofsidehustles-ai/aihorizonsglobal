@@ -6,7 +6,7 @@ const cat={window:{}};vm.runInNewContext(fs.readFileSync(path.join(root,"hq/worl
 const cards=lib.catalog(cat.window.DCWorldActivities,[]);assert(cards.length>40&&cards.every(x=>x.vision&&x.motion));assert.equal(new Set(cards.map(x=>x.title)).size,cards.length);
 assert(lib.imagePrompt({vision:"Relax",character:"Lux",place:"Pool",savedPlace:true}).includes("exact environment"));
 assert(!lib.imagePrompt({vision:"Relax",place:"Beach"}).includes("reference as the exact environment"));assert(lib.animationPrompt("Wave","Hello").includes('Exact spoken words: "Hello"'));
-class E{constructor(tag,cls,text){this.tag=tag;this.cls=cls;this.text=text||"";this.children=[];this.value="";this.attrs={};this.dataset={};this.style={};this.isConnected=true;}append(...v){this.children.push(...v)}replaceChildren(...v){this.children=v}setAttribute(k,v){this.attrs[k]=v}focus(){}scrollIntoView(){}}
+class E{constructor(tag,cls,text){this.tag=tag;this.cls=cls;this.text=text||"";this.children=[];this.value="";this.attrs={};this.dataset={};this.style={};this.isConnected=true;}append(...v){this.children.push(...v);for(const x of v)if(x instanceof E)x.parent=this;}remove(){if(this.parent)this.parent.children=this.parent.children.filter(x=>x!==this);this.isConnected=false;}replaceChildren(...v){this.children=v}setAttribute(k,v){this.attrs[k]=v}focus(){}scrollIntoView(){}}
 const data=JSON.parse(fs.readFileSync(path.join(root,"supabase-functions/builder/builder.json"),"utf8"));
 const groups=lib.locationGroups(data.groups);assert.equal(groups.reduce((n,g)=>n+g.places.length,0),data.groups.reduce((n,g)=>n+g.places.length,0));assert.deepEqual(groups.map(g=>g.label),groups.map(g=>g.label).sort((a,b)=>a.localeCompare(b,"en",{sensitivity:"base"})));assert.equal(groups.find(g=>g.id==="africa").places.filter(p=>p.destination==="Accra").length,6);assert.equal(cards.find(x=>x.title==="The Voice Note").outfit,"Comfortable sleepwear");
 const source=html.slice(html.indexOf("let ccFlow=null;"),html.indexOf("function sbDraw(){",html.indexOf("let ccFlow=null;")));
@@ -66,11 +66,17 @@ const tick=()=>new Promise(r=>setImmediate(r));
 
  await tap("Find an Idea");input("Search creative ideas","the voice note");await tap("Use this idea");
  assert(all().some(e=>e.text==="Suggested: Comfortable sleepwear"));
+ assert(all().some(e=>e.text==="Use the suggested location"));
+ const labels=all().filter(e=>["Location","Outfit","Product"].includes(e.text)).map(e=>e.text);assert.deepEqual(labels,["Location","Outfit","Product"]);
+ assert(all().some(e=>e.text==="Choose from the Closet"));assert(all().some(e=>e.text==="Upload an outfit picture"));
+ const originalIdea=all().find(e=>e.id==="ccV2Vision").value;await tap("Suggest another idea");assert(all().some(e=>e.text==="Use this suggestion"));assert.equal(all().find(e=>e.id==="ccV2Vision").value,originalIdea);assert.equal(paid(),0);
+ select("Location","custom");input("Describe your location","A sunset rooftop café");await tap("Copy image prompt");assert(copies.at(-1).includes("A sunset rooftop café"));select("Location","");
+
  assert(!all().some(e=>e.text.startsWith("In the video:")));
  assert.equal(all().find(e=>e.cls==="cc-lean-detail cc-picture-options").open,false);
  const optional=all().find(e=>e.cls==="cc-lean-detail cc-picture-options");optional.open=true;optional.ontoggle();c.sbDraw();assert(all().find(e=>e.cls==="cc-lean-detail cc-picture-options").open);
  assert(all().find(e=>e.text==="Create in ChatGPT")&&tree.children[0].children.some(e=>e.text==="Create in ChatGPT"));
- assert.equal(all().find(e=>e.attrs["aria-label"]==="Location").children.length,12);
+ assert.equal(all().find(e=>e.attrs["aria-label"]==="Location").children.length,14);
  select("Location","africa");assert(all().find(e=>e.attrs["aria-label"]==="City or area"));assert(!all().find(e=>e.attrs["aria-label"]==="Choose a place"));
  await tap("Review picture cost · about 4 credits");assert.equal(paid(),0);assert(errors.pop().includes("Choose a place"));
  select("City or area","Accra");const place=all().find(e=>e.attrs["aria-label"]==="Choose a place");assert.equal(place.children.length,7);assert.deepEqual(place.children.slice(1).map(e=>e.text),place.children.slice(1).map(e=>e.text).sort((a,b)=>a.localeCompare(b,"en",{sensitivity:"base"})));
@@ -82,7 +88,9 @@ const tick=()=>new Promise(r=>setImmediate(r));
  await tap("← Back to ideas");assert.equal(all().find(e=>e.attrs["aria-label"]==="Search creative ideas").value,"the voice note");await tap("← Back to Create Content");await tap("Make My Own");assert.equal(all().find(e=>e.id==="ccV2Vision").value,"A new edit to the saved rooftop idea");input("ccV2Vision","At the edge of a swimming pool");await tap("← Back to Create Content");
  assert.equal(JSON.parse(storage.get("dc_cc_own_v1:member")).ownDraft,"At the edge of a swimming pool");
  await tap("Make My Own");assert.equal(all().find(e=>e.id==="ccV2Vision").value,"At the edge of a swimming pool");
- assert(all().some(e=>e.text==="Use my idea or pick for me"));
+ assert(all().some(e=>e.text==="Use the location in my idea"));assert(all().some(e=>e.text==="Use a finished picture I already have"));assert(!all().some(e=>e.text==="Add a picture"));assert.deepEqual(all().filter(e=>["Location","Outfit","Product"].includes(e.text)).map(e=>e.text),["Location","Outfit","Product"]);
+ select("Location","upload");assert(all().find(e=>e.id==="ccLeanMake").disabled);c.gptShrink=async()=> "data:image/jpeg;base64,ROOM";const roomFile=all().find(e=>e.type==="file"&&e.accept==="image/*");roomFile.files=[{name:"room.jpg"}];await roomFile.onchange();assert(all().some(e=>e.alt==="Your location picture"));await tap("Copy image prompt");assert(copies.at(-1).includes("Your uploaded location picture"));assert(all().find(e=>e.id==="ccLeanMake").disabled);await tap("Create in ChatGPT");assert(calls.filter(x=>x.kind==="dialog").at(-1).options.extraRefs.some(x=>x.label==="Location reference"&&x.url==="data:image/jpeg;base64,ROOM"));await tap("← Back to my idea");select("Location","");
+
  assert.equal(paid(),0);
  // A fresh library selection keeps its matching original action.
  c.me={id:"member2"};c.scWho={id:"lux",name:"Auntie Lux",sheet_path:"sheet",lock:""};c.sbDraw();
@@ -189,6 +197,13 @@ const tick=()=>new Promise(r=>setImmediate(r));
  await tap("Remove");assert.equal(c.ccProduct(c.ccState()),null);assert.equal(paid(),4);await tap("← Back to ideas");await tap("← Back to Create Content");
  c.me={id:"different"};c.sbDraw();assert.equal(c.ccProduct(c.ccState()),null);
  await tap("Make My Own");input("ccV2Vision","A quiet garden photo");await tap("Create in ChatGPT");assert(c.sbS.last.pictureOnly);assert.equal(paid(),4);await tap("Create another picture");assert(all().some(e=>e.text==="Make My Own"));assert.equal(paid(),4);
+ // Inline product upload: explicit save, retry same saved product if photo fails, no generation or navigation.
+ c.me={id:"inline-member"};c.sbDraw();await tap("Make My Own");input("ccV2Vision","An elegant product portrait");
+ let insertCount=0,photoCount=0;const inlineProduct={id:"uploaded",title:"My new perfume",image_path:"inline-member/perfume.jpg"};
+ c.sb.from=name=>{if(name!=="my_products")return fromOrig(name);let id;const q={select:()=>q,eq:(k,v)=>{if(k==="user_id")assert.equal(v,c.me.id);if(k==="id")id=v;return q;},order:async()=>({data:[]}),insert:row=>{assert.equal(row.title,"My new perfume");insertCount++;return q;},single:async()=>({data:{id:"uploaded"}}),maybeSingle:async()=>({data:id==="uploaded"?inlineProduct:null})};return q;};
+ c.cbShrink=async()=>"data:image/jpeg;base64,PRODUCT";c.mpPhoto=async(id,image)=>{assert.equal(id,"uploaded");assert.equal(image,"data:image/jpeg;base64,PRODUCT");photoCount++;return photoCount===1?"Try again.":"";};
+ await tap("＋ Add a product");await tick();await tap("Upload a product picture");input("Product name","My new perfume");
+ const productFile=all().find(e=>e.type==="file"&&e.accept==="image/*");productFile.files=[{name:"product.jpg"}];await productFile.onchange();assert.equal(insertCount,0);await tap("Save to My Products and use");assert.equal(insertCount,1);assert.equal(photoCount,1);await tap("Save to My Products and use");assert.equal(insertCount,1);assert.equal(photoCount,2);assert.equal(c.ccProduct(c.ccState()).id,"uploaded");assert.equal(paid(),4);assert.equal(c.curPane,"scenes");await tap("Remove");await tap("← Back to Create Content");
  c.IS_LIVE=true;c.ccV2ReadyBack("ready");assert(!readyBack.hidden&&readyBack.onclick);c.me={id:"live"};c.sbS.edit={};c.sbS.last=null;c.sbDraw();assert(all().some(e=>e.text==="Find an Idea"));assert(all().some(e=>e.text==="Make My Own"));assert(vm.runInContext("ccLeanOn()",c));assert.equal(paid(),4);
  await tap("Make My Own");input("ccV2Vision","Coffee by the pool");assert(all().some(e=>e.text==="Make my picture · about 4 credits"));assert(!all().some(e=>e.cls==="cc-lean-detail cc-picture-options"));assert.equal(paid(),4);
  console.log("PASS restored draft menu, explicit back navigation, latest edit retained, paid busy guard, catalog + paired prompts, entry on approved live and test, exact saved room export, account isolation, reuse of an existing picture without paid/import duplication, product library handoff, matching templates, exact product photo, incompatible reference guard, ChatGPT product + room export, wearable product, stale product and account isolation");
