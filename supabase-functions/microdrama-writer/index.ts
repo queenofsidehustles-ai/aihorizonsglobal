@@ -71,7 +71,7 @@ Deno.serve(async req=>{
     return u.error?out(no("The clip plan is saved. Reopen your story to continue.")):out({ok:true,project:u.data});
   }
   if(a.action==="import"){
-    if(old)return out({ok:true,project:old});
+    if(old)return detail.state==="ready"?out({ok:true,project:old}):out(no("That draft is not ready. Use the same choices in a fresh draft before importing."),409);
     let cast,p;try{({cast,p}=await checkDraft());}catch(e){return out(no(String((e as Error).message)),400);}
     const plan=a.plan;if(!plan||JSON.stringify(plan).length>150000)return out(no("Choose a valid Molew story file under 150 KB."),400);const valid=validatePlan(plan,p,cast);
     if(!valid.ok)return out(no(valid.error||"This story file doesn't match your choices. Ask ChatGPT to correct it."),400);
@@ -100,6 +100,9 @@ Deno.serve(async req=>{
   const plan=result?.ok?result.args:null;
   const valid=validatePlan(plan,p,cast);
   if(!result?.ok||!valid.ok||!plan){
+    // Record only the bounded diagnostic, never the story text or account details.
+    const diagnostic=result?.ok?(valid.error||"No plan returned"):("Provider: "+(result?.why||"no response"));
+    console.warn("Microdrama writer failed:",diagnostic);
     await release(db,id,"Microdrama draft didn't pass the writing checks");
     await state("failed","The writer didn't return a complete usable plan. No automatic retry. Check your credits before starting a fresh draft.");
     return out(no("The story couldn't be completed. We requested return of the writing credits. Your choices are saved."));

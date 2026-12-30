@@ -61,7 +61,7 @@ assert.equal((await req({action:"status",id})).project.choices.microdrama.state,
 assert.equal((await req({action:"approve",id})).project.choices.microdrama.approved,true);assert.equal(dbs.story_scenes.length,3);
 assert.equal((await req({action:"approve",id})).project.choices.microdrama.approved,true);assert.equal(dbs.story_scenes.length,3);assert.equal(provider,1);
 const invalidId="dddddddd-dddd-4ddd-dddd-dddddddddddd";answer={ok:true,args:{title:"Invalid"},credits:1};assert.match((await req({...write,id:invalidId})).error,/couldn't be completed/);assert.equal(releases,1);assert.equal(provider,2);
-await req({...write,id:invalidId});assert.equal(provider,2);
+await req({...write,id:invalidId});assert.equal(provider,2);assert.match((await req({action:"import",id:invalidId,...input,plan})).error,/fresh draft/);assert.equal(provider,2);assert.equal(holds,2);
 const html=fs.readFileSync(new URL("../../hq/index.html",import.meta.url),"utf8"),ui=fs.readFileSync(new URL("../../hq/microdrama.js",import.meta.url),"utf8"),media=fs.readFileSync(new URL("../../supabase-functions/studio-story/index.ts",import.meta.url),"utf8");
 assert.match(html,/mdStory\(sr.cur\)&&body.series_id===sr.cur.id/);assert.match(ui,/ask:true.*Review|ask:true,who/);assert.match(ui,/Add my own picture/);assert.match(ui,/Copy video prompt/);assert.match(media,/a.micro_review!==max/);assert.match(media,/notes.length.*No clip was made/);assert.match(media,/going\(uid, "film", spot, !micro &&/);
 console.log("PASS: Microdrama plan validation, mocked writer approvals, insufficient credits, duplicate requests, draft recovery, scene approval and isolation checks (no paid calls)");

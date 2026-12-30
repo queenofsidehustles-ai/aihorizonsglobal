@@ -26,5 +26,7 @@ function draw(){root=new E("root");if(sr.view==="md-form")ctx.mdForm(root);if(sr
  moveAway=false;accept=false;await at("Review picture cost").onclick();assert(approvals.at(-1).pictureReview);assert(approvals.at(-1).ask);assert(!calls.includes("start"));
  sr.scenes[0].picture_path="pic";sr.urls.pic={url:"pic"};draw();assert(at("Review video cost"));await at("Review video cost").onclick();assert(approvals.at(-1).videoReview);assert(!calls.includes("film"));
  sr.scenes[0].clip_path="video";sr.urls.video={url:"video"};x.choices.videos={"1":{path:"done"}};ctx.ccNote=()=>null;draw();await Promise.resolve();assert.equal(active()[0].textContent,"Finish video");assert(at("Finished video saved"));assert(at("Replace finished video"));assert(!calls.includes("write"));
+ const failed={id:"failed-draft",choices:{microdrama:{state:"failed",settings:{idea:"Our original idea",seconds:45,ending:"standalone",place:"Kitchen",culture:"",accent:"",feedback:""},castIds:["one","two"]}}};
+ sr.cur=failed;sr.view="md-project";draw();at("Use the same choices").onclick();const restored=vm.runInContext("MD.draft",ctx);assert.equal(restored.idea,"Our original idea");assert.equal(restored.ending,"standalone");assert.equal(restored.castIds.join(","),"one,two");assert.notEqual(restored.id,failed.id);
  console.log("PASS: Microdrama free preview, explicit stage, adult cast, cancel and stale approval, picture-first actions, prompt access and saved video recovery; zero paid calls");
 })().catch(e=>{console.error(e);process.exit(1)});
