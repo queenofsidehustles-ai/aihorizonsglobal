@@ -13,7 +13,7 @@ const source=html.slice(html.indexOf("let ccFlow=null;"),html.indexOf("function 
 const storage=new Map(),calls=[],copies=[],errors=[];let tree,worldAvailable=false;
 const c={IS_LIVE:false,CREATE_CONTENT:cc,DC_CREATIVE:lib,window:cat.window,location:{hash:"#scenes"},SC:{scenes:[]},SBL:JSON.parse(fs.readFileSync(path.join(root,"supabase-functions/builder/builder.json"),"utf8")),me:{id:"member"},scWho:{id:"lux",name:"Auntie Lux",sheet_path:"sheet",lock:""},curPane:"scenes",picsOwn:false,sbS:{edit:{}},firstOn:()=>false,isToon:()=>false,el:(...x)=>new E(...x),$:()=>new E("host"),document:{body:{classList:{remove(){}}}},localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},walPays:()=>true,walFmt:String,wal:{prices:{budget:4,gpt:8}},ENG:{budget:{cents:2},gpt:{cents:5}},sbEng:()=>c.sbS.eng||"budget",sbReady:()=>!!c.scWho?.sheet_path&&!!c.sbS.edit.SCENE?.trim(),sbText:()=>c.sbS.edit.SCENE,toast:x=>errors.push(x),copyText:x=>copies.push(x),readyAdd:async()=>{},shootUrl:async()=> "https://test.invalid/pic",sbShrink:async()=> "mock-outfit-image",
  sb:{functions:{invoke:async(name,args)=>{assert.equal(name,"studio-make");assert.equal(args.body.action,"world_picture_status");return {data:{ok:true,world_picture:worldAvailable}};}},rpc:async()=>({data:{slots:[{slot:"pool",active:true,approved:{id:"v",path:c.me.id+"/lux/pool/v.jpg"}},{slot:"pool",active:true,approved:{id:"foreign",path:"foreign/lux/pool/foreign.jpg"}}]}}),storage:{from:()=>({createSignedUrl:async()=>({data:{signedUrl:"https://test.invalid/ref"}})})},from:()=>{const q={select:()=>q,eq:()=>q,not:()=>q,order:()=>q,limit:async()=>({data:[{id:"look",title:"Blue dress",scene:"Blue dress",result_path:c.me.id+"/look.jpg"}]}),maybeSingle:async()=>({data:{id:"saved",title:"Imported",character_id:c.scWho.id,picture_path:"member/pic.jpg"}})};return q;}},
- gptPic:async o=>{calls.push({kind:"dialog",options:o});return {shoot_id:"saved"};},gptImport:async()=>{throw Error("A saved picture must not be imported again");},
+ externalPromptDialog:async o=>{copies.push(o.prompt);calls.push({kind:"export",options:o});return null;},gptPic:async o=>{calls.push({kind:"dialog",options:o});return {shoot_id:"saved"};},gptImport:async()=>{throw Error("A saved picture must not be imported again");},
  mkRun:async b=>{calls.push({kind:"generation",...b});return {url:"https://test.invalid/image",shoot_id:"created"};},sbShowResult:(out,L)=>out.append(new E("h3",null,"Your picture"),c.ccFilmBox({id:L.shoot_id},L,{onclip:async()=>{}}))};
 const catalogLook={id:"linen",t:"White linen set",w:"white linen trousers and blouse"};
 c.readyLoad=async()=>{};
@@ -70,7 +70,7 @@ const tick=()=>new Promise(r=>setImmediate(r));
  const labels=all().filter(e=>["Location","Outfit","Product"].includes(e.text)).map(e=>e.text);assert.deepEqual(labels,["Location","Outfit","Product"]);
  assert(all().some(e=>e.text==="Choose from the Closet"));assert(all().some(e=>e.text==="Upload an outfit picture"));
  const originalIdea=all().find(e=>e.id==="ccV2Vision").value;await tap("Suggest another idea");assert(all().some(e=>e.text==="Use this suggestion"));assert.equal(all().find(e=>e.id==="ccV2Vision").value,originalIdea);assert.equal(paid(),0);
- select("Location","custom");input("Describe your location","A sunset rooftop café");await tap("Copy image prompt");assert(copies.at(-1).includes("A sunset rooftop café"));select("Location","");
+ select("Location","custom");input("Describe your location","A sunset rooftop café");await tap("Copy picture prompt");assert(copies.at(-1).includes("A sunset rooftop café"));select("Location","");
 
  assert(!all().some(e=>e.text.startsWith("In the video:")));
  assert.equal(all().find(e=>e.cls==="cc-lean-detail cc-picture-options").open,false);
@@ -80,23 +80,23 @@ const tick=()=>new Promise(r=>setImmediate(r));
  select("Location","africa");assert(all().find(e=>e.attrs["aria-label"]==="City or area"));assert(!all().find(e=>e.attrs["aria-label"]==="Choose a place"));
  await tap("Review picture cost · about 4 credits");assert.equal(paid(),0);assert(errors.pop().includes("Choose a place"));
  select("City or area","Accra");const place=all().find(e=>e.attrs["aria-label"]==="Choose a place");assert.equal(place.children.length,7);assert.deepEqual(place.children.slice(1).map(e=>e.text),place.children.slice(1).map(e=>e.text).sort((a,b)=>a.localeCompare(b,"en",{sensitivity:"base"})));
- select("Choose a place","africa:0");await tap("Copy image prompt");assert(copies.at(-1).includes("Accra rooftop lounge")&&copies.at(-1).includes("Comfortable sleepwear"));
- select("Outfit","custom");input("Describe your outfit","Cream linen suit");await tap("Copy image prompt");assert(copies.at(-1).includes("Cream linen suit")&&!copies.at(-1).includes("Comfortable sleepwear"));
+ select("Choose a place","africa:0");await tap("Copy picture prompt");assert(copies.at(-1).includes("Accra rooftop lounge")&&copies.at(-1).includes("Comfortable sleepwear"));
+ select("Outfit","custom");input("Describe your outfit","Cream linen suit");await tap("Copy picture prompt");assert(copies.at(-1).includes("Cream linen suit")&&!copies.at(-1).includes("Comfortable sleepwear"));
  select("Location","cities");select("City or area","Paris");assert.equal(all().find(e=>e.attrs["aria-label"]==="Choose a place").children.length,3);
- select("City or area","Milan");assert(!all().find(e=>e.attrs["aria-label"]==="Choose a place"));await tap("Copy image prompt");assert(copies.at(-1).includes("Milan Galleria")&&!copies.at(-1).includes("Accra rooftop lounge"));
+ select("City or area","Milan");assert(!all().find(e=>e.attrs["aria-label"]==="Choose a place"));await tap("Copy picture prompt");assert(copies.at(-1).includes("Milan Galleria")&&!copies.at(-1).includes("Accra rooftop lounge"));
  select("Location","");select("Outfit","");
  await tap("← Back to ideas");assert.equal(all().find(e=>e.attrs["aria-label"]==="Search creative ideas").value,"the voice note");await tap("← Back to Create Content");await tap("Make My Own");assert.equal(all().find(e=>e.id==="ccV2Vision").value,"A new edit to the saved rooftop idea");input("ccV2Vision","At the edge of a swimming pool");await tap("← Back to Create Content");
  assert.equal(JSON.parse(storage.get("dc_cc_own_v1:member")).ownDraft,"At the edge of a swimming pool");
  await tap("Make My Own");assert.equal(all().find(e=>e.id==="ccV2Vision").value,"At the edge of a swimming pool");
  assert(all().some(e=>e.text==="Use the location in my idea"));assert(all().some(e=>e.text==="Use a finished picture I already have"));assert(!all().some(e=>e.text==="Add a picture"));assert.deepEqual(all().filter(e=>["Location","Outfit","Product"].includes(e.text)).map(e=>e.text),["Location","Outfit","Product"]);
- select("Location","upload");assert(all().find(e=>e.id==="ccLeanMake").disabled);c.gptShrink=async()=> "data:image/jpeg;base64,ROOM";const roomFile=all().find(e=>e.type==="file"&&e.accept==="image/*");roomFile.files=[{name:"room.jpg"}];await roomFile.onchange();assert(all().some(e=>e.alt==="Your location picture"));await tap("Copy image prompt");assert(copies.at(-1).includes("Your uploaded location picture"));assert(all().find(e=>e.id==="ccLeanMake").disabled);await tap("Create in ChatGPT");assert(calls.filter(x=>x.kind==="dialog").at(-1).options.extraRefs.some(x=>x.label==="Location reference"&&x.url==="data:image/jpeg;base64,ROOM"));await tap("← Back to my idea");select("Location","");
+ select("Location","upload");assert(all().find(e=>e.id==="ccLeanMake").disabled);c.gptShrink=async()=> "data:image/jpeg;base64,ROOM";const roomFile=all().find(e=>e.type==="file"&&e.accept==="image/*");roomFile.files=[{name:"room.jpg"}];await roomFile.onchange();assert(all().some(e=>e.alt==="Your location picture"));await tap("Copy picture prompt");assert(copies.at(-1).includes("Your uploaded location picture"));assert(all().find(e=>e.id==="ccLeanMake").disabled);await tap("Create in ChatGPT");assert(calls.filter(x=>x.kind==="dialog").at(-1).options.extraRefs.some(x=>x.label==="Location reference"&&x.url==="data:image/jpeg;base64,ROOM"));await tap("← Back to my idea");select("Location","");
 
  assert.equal(paid(),0);
  // A fresh library selection keeps its matching original action.
  c.me={id:"member2"};c.scWho={id:"lux",name:"Auntie Lux",sheet_path:"sheet",lock:""};c.sbDraw();
  await tap("Find an Idea");input("Search creative ideas","morning swim");await tap("Use this idea");
  assert.equal(paid(),0);assert(c.sbS.edit.SCENE.includes("swimming pool"));
- await tap("Copy animation prompt");assert(copies.at(-1).includes("Glide gently"));
+ await tap("Copy video prompt");assert(copies.at(-1).includes("Glide gently"));
  select("Location","world");await tick();assert(all().find(e=>e.attrs["aria-label"]==="Saved location"));assert(!all().some(e=>e.value==="foreign"));
  select("Saved location","v");assert(all().find(e=>e.text.startsWith("Review picture cost")).disabled);
  await tap("Create in ChatGPT");assert.equal(paid(),0);
@@ -112,7 +112,7 @@ const tick=()=>new Promise(r=>setImmediate(r));
  select("Saved location","v");assert(!all().find(e=>e.text.startsWith("Review picture cost")).disabled);
  const refBlock=all().find(e=>e.cls==="cc-world-reference");assert(refBlock&&refBlock.style.cssText.includes("flex-direction:column")&&refBlock.style.cssText.includes("gap:10px"));assert.deepEqual(refBlock.children.map(e=>e.tag),["img","a","p"]);assert.equal(refBlock.children[1].cls,null);assert.equal(refBlock.children[1].text,"⬇️ Save location picture");
  assert.equal(paid(),0);select("Outfit","catalog");await tick();assert(all().find(e=>e.id==="ccLeanMake").disabled);await tap("White linen set");assert(!all().find(e=>e.id==="ccLeanMake").disabled);assert(all().some(e=>e.alt==="White linen set"));
- await tap("Copy image prompt");assert(copies.at(-1).includes("white linen trousers and blouse"));
+ await tap("Copy picture prompt");assert(copies.at(-1).includes("white linen trousers and blouse"));
  await tap("Change outfit");await tap("White linen set");assert.equal(paid(),0);
  assert.equal(await c.ccV2CatalogImage(c.ccV2RefState(c.ccState())),"data:image/jpeg;base64,CLOSET");
  // Existing saved outfits remain separate and still produce the correct reference.
@@ -142,7 +142,7 @@ const tick=()=>new Promise(r=>setImmediate(r));
  c.gptShrink=async()=> "data:image/jpeg;base64,MOCK";
  const fi=all().find(e=>e.id==="ccOutfitUpload");fi.files=[{name:"outfit.jpg"}];await fi.onchange();
  assert(!all().find(e=>e.id==="ccLeanMake").disabled);assert(all().some(e=>e.alt==="Your outfit picture"));
- await tap("Copy image prompt");assert(copies.at(-1).includes("Match the attached outfit photo exactly")&&copies.at(-1).includes("not the face or place"));
+ await tap("Copy picture prompt");assert(copies.at(-1).includes("Match the attached outfit photo exactly")&&copies.at(-1).includes("not the face or place"));
  assert.equal(paid(),1);
  await tap("Review picture cost · about 4 credits");assert.equal(paid(),2);
  assert.equal(calls.filter(x=>x.kind==="generation").at(-1).outfit_image,"data:image/jpeg;base64,MOCK");
@@ -185,8 +185,8 @@ const tick=()=>new Promise(r=>setImmediate(r));
  await tap("Make an ad with Dramatina");assert.equal(calls.at(-1).product.id,"serum");
  await tap("Find an Idea");input("Search creative ideas","the voice note");await tap("Use this idea");assert(all().some(e=>e.text==="Glow serum"));
  assert.equal(all().find(e=>e.text==="Use it").attrs["aria-pressed"],"true");
- await tap("Copy image prompt");assert(copies.at(-1).includes("Featured product: Glow serum"));
- await tap("Copy animation prompt");assert(copies.at(-1).includes("exact product"));
+ await tap("Copy picture prompt");assert(copies.at(-1).includes("Featured product: Glow serum"));
+ await tap("Copy video prompt");assert(copies.at(-1).includes("exact product"));
  select("Location","world");await tick();select("Saved location","v");assert(all().find(e=>e.id==="ccLeanMake").disabled);
  select("Outfit","catalog");await tick();await tap("White linen set");assert(all().find(e=>e.id==="ccLeanMake").disabled);
  await tap("Create in ChatGPT");const prodDialog=calls.filter(x=>x.kind==="dialog").at(-1).options;assert(prodDialog.extraRefs.some(x=>x.label==="Product reference"));assert(prodDialog.extraRefs.some(x=>x.label==="Location reference"));assert(prodDialog.extraRefs.some(x=>x.label==="Outfit reference"&&x.url==="data:image/jpeg;base64,CLOSET"));assert.equal(paid(),2);
