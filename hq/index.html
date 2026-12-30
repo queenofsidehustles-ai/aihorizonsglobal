@@ -2311,7 +2311,7 @@ const finLoad=()=>finP||(finP=addJs("ready/finish.js").catch(()=>{ finP=null; th
 // Its box on Make pictures. If it can't load, the page works as before.
 function finBox(host,o){ finLoad().then(()=>{ if(host.isConnected) FIN.panel(host,o); },()=>{}); }
 const finSend=async(c,key)=>window.FIN?FIN.send(c,key,"photo"):{};
-const readyAdd=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.async=false; t.src=f+(!IS_LIVE&&(["ready/ready.js","world/tapgo.js","world/influencer-ui.js"].includes(f)||f==="ready/lipcombo.js")?"?v=20261230lipchoices":!IS_LIVE&&["world/influencer-ui.js","world/voice-ui.js","world/inline-voice.js"].includes(f)?"?v=20261229talk":["agent.js","ready/ready.js","ready/data.js","ready/lipcombo.js","ready/voiceover.js"].includes(f)||f.startsWith("world/")?"?v=20261229release2":"?v=20261224takes1"); t.onload=ok; t.onerror=no; document.head.append(t); });
+const readyAdd=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.async=false; t.src=f+(!IS_LIVE&&(["ready/ready.js","world/tapgo.js","world/influencer-ui.js"].includes(f)||f==="ready/lipcombo.js"||f==="ready/voiceover.js")?"?v=20261230allvoices":!IS_LIVE&&["world/influencer-ui.js","world/voice-ui.js","world/inline-voice.js"].includes(f)?"?v=20261229talk":["agent.js","ready/ready.js","ready/data.js","ready/lipcombo.js","ready/voiceover.js"].includes(f)||f.startsWith("world/")?"?v=20261229release2":"?v=20261224takes1"); t.onload=ok; t.onerror=no; document.head.append(t); });
 function readyLoad(){
   // Download together, execute in dependency order.
   if(!readyP) readyP=Promise.all([finLoad(),...["data","trailers","trailer","closet","looks","sketch","stylist","ready","lipcombo"].map(name=>readyAdd("ready/"+name+".js")),readyAdd("world/tapgo-catalog.js").catch(()=>{}),readyAdd("world/tapgo.js").catch(()=>{})]);
@@ -4091,11 +4091,11 @@ function inlineMoveBox(x,opt,star,legacy){
       await (inlineVoiceLoad||=(Promise.all([
         window.DCVoiceAudio?null:readyAdd("world/voice-audio.js"),
         window.DCVoiceUI?null:readyAdd("world/voice-ui.js"),
-        window.DCInlineVoice?null:(simpleTalk?new Promise((ok,no)=>{const t=document.createElement("script");t.src="world/inline-voice.js?v=20261230prompts";t.onload=ok;t.onerror=no;document.head.append(t);}):readyAdd("world/inline-voice.js"))
+        window.DCInlineVoice?null:(simpleTalk?new Promise((ok,no)=>{const t=document.createElement("script");t.src="world/inline-voice.js?v=20261230allvoices";t.onload=ok;t.onerror=no;document.head.append(t);}):readyAdd("world/inline-voice.js"))
       ]).catch(e=>{inlineVoiceLoad=null;throw e;})));
       if(!d.isConnected||me?.id!==owner){mounted=false;return;}
       controller=window.DCInlineVoice.mount({host:h,owner,character:star,picture:x,motion:opt?.motion||"",words:opt?.words||"",simpleMotion,simpleTalk,startTalk:talkRequested,onPause:()=>{d.open=false;d.firstElementChild.focus();},copyMotion:(motion,b)=>copyText(DC_CREATIVE.realismPrompt("Vertical 9:16, 5-second video from this exact picture. "+motion+" Keep the same face, hair, outfit and setting. Do not add people or objects. No talking, no sound, no text.",true),b),copyTalking:(words,motion,b)=>copyText(DC_CREATIVE.realismPrompt("Vertical 9:16 talking video from the attached exact picture. Keep the same face, hair, outfit and setting. "+(motion||"Small natural movement.")+" Natural facial expressions and accurate lip sync. Speak these exact words: "+words+" No added text or watermarks.",true),b),client:sb,hearLabel:isMan(star.lock)?"Hear him":"Hear her",
-        still:()=>me?.id===owner,getVoiceKey:v=>v.provider==="eleven"?elKeyGet():vcKeyGet(),setVoiceKey:(v,k)=>v.provider==="eleven"?elKeySet(k):vcKeySet(k),
+        still:()=>me?.id===owner&&(!opt?.still||opt.still()),validateWords:opt?.validateWords,getVoiceKey:v=>v.provider==="eleven"?elKeyGet():vcKeyGet(),setVoiceKey:(v,k)=>v.provider==="eleven"?elKeySet(k):vcKeySet(k),
         getPayment:()=>walPays()?{payment:"credits"}:{payment:"key",key:kieOwnKey()},needVideoKey:mkNoKey,chooseVoice:cb=>vcOpen(star,cb),
         openPicture:id=>goCreation(id,true),openPodcast:()=>podOpen(star.id),motionRisk:mkMotionRisk,onBusy:v=>{more.inert=v;if(v)more.open=false;opt?.onBusy?.(v);},openOther:()=>{more.inert=false;more.open=true;more.scrollIntoView({block:"nearest"});},
         silentLabel:()=>{const label=simpleMotion?"Review video cost":"Make my video";return walPays()?(wal.prices?.per_second?.[5]?label+" · about "+walFmt(wal.prices.per_second[5])+" credits":label):label+" · about 21¢";},
