@@ -49,12 +49,17 @@ const NEXT = "This is the next part of a running story. Start inside the consequ
 const KNOT = `- ONE secret, held by ONE person, for ONE reason a child could repeat. If explaining it needs the word "because" twice, throw it away.
 - The secret is about love, loyalty, shame, jealousy, pride or fear. It is NOT about money moving around: no debts, repayments, savings, bills, receipts, sale papers, signatures, contracts, wills or job offers as the surprise. Money may be the excuse, never the answer.
 - Not "they were secretly helping with a payment". Not a DNA test, illness reveal, secret twin, dream, hidden camera or a stranger who walks in.
-- The surprise turns an act we WATCHED into its opposite: the cruel thing was kind, the kind thing was cruel, the victim did it herself. We could have seen it.
+- The surprise turns an act we WATCHED into its opposite: what we took for one feeling was another. We could have seen it.
 - Decide first who these people are to each other and keep it. The lead is the one we worry about. If her idea names a son, a boss or a grandmother, give that part to the character who fits it best.`;
-export const directionsBrief = (p, cast, memory) => `You are Molew's story editor for vertical dramas under a minute. Offer three truly different directions for one short story. ${FENCE}
+// The kinds of surprise. Each time she asks, three different ones are drawn, so her stories do not all turn the same way.
+export const TURNS = ["The one who looks cruel is protecting her.", "The one she trusts most is the one doing it, and wants something ugly but human.", "The lead herself is hiding something from us, and we find out last.",
+  "The lead already knew. She has been giving somebody the chance to say it first, and they do not.", "The quiet one nobody is watching has been in charge all along.", "Somebody is taking the blame for another person in the room, and that person lets them.",
+  "The two who are fighting want the very same thing, and each is sure the other does not.", "The person she is fighting for does not want to be saved, and has already chosen.", "The object everybody is fighting over means something else to the one who gave it: a goodbye, a test, a promise, a way out."];
+export const pickTurns = (random = Math.random) => { const l = [...TURNS], out = []; while (out.length < 3) out.push(l.splice(Math.floor(random() * l.length) % l.length, 1)[0]); return out; };
+export const directionsBrief = (p, cast, memory, turns = pickTurns()) => `You are Molew's story editor for vertical dramas under a minute. Offer three truly different directions for one short story. ${FENCE}
 - Her idea is where the story STARTS. Whatever it already reveals will be out in the first few seconds. So each direction needs one more truth underneath, that a viewer would not guess from her idea.
 ${KNOT}
-- The three must be different KINDS of surprise. 1: the one who looks cruel is protecting her. 2: the one she trusts most is the one doing it, and wants something ugly but human. 3: the lead herself is hiding something from us, and we find out last.
+- The three must be different KINDS of surprise: ${turns.map((t, i) => `${i + 1}: ${t}`).join(" ")} Never fall back on "she secretly did it herself so they would need her".
 - If she already told a full story with its events, lines or ending, direction 1 is hers, kept as she told it and only sharpened.
 - Use only her characters. One place. Three people at most in the same moment.
 - Write to her in plain, everyday words, like telling a friend.${memory ? `\n- ${NEXT}` : ""}
@@ -276,5 +281,5 @@ export function buildScenes(plan, p, cast) {
 }
 // ---------- The free ChatGPT way: the same two steps ----------
 const FILE = (name, tool) => `\n\nMake a downloadable file named ${name} holding ONLY one JSON object that matches this schema. Return the file, not pasted code. No pictures or videos.\nSCHEMA: ${JSON.stringify(tool.parameters)}`;
-export const chatStory = (p, cast, memory) => `${storyBrief(p, cast, null, memory)}\n\nFirst think of three directions and use the strongest. Write the draft. Then do this:\n${TOUGH}\nSave only the repaired story.${FILE("molew-story.json", STORY_TOOL)}`;
+export const chatStory = (p, cast, memory) => `${storyBrief(p, cast, null, memory)}\n\nFirst think of three directions, each with a different kind of surprise from this list, and use the strongest: ${pickTurns().join(" ")} Write the draft. Then do this:\n${TOUGH}\nSave only the repaired story.${FILE("molew-story.json", STORY_TOOL)}`;
 export const chatShots = (story, p, cast, memory) => shotsBrief(story, p, cast, memory) + FILE("molew-shots.json", SHOTS_TOOL);
