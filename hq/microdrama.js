@@ -88,6 +88,8 @@ async function mdStep(x,body,b,wait,msg){
   try{let send={id:x.id,pay:"credits",...body},r=await mdCall(send);
     if(r.need_more){if(r.balance<r.more){msg.textContent="You need "+r.more+" credits for this. Nothing was spent.";return;}const yes=await payHold({ask:true,title:"A little more writing",who:x.title,what:"This change to your story",price:"up to "+r.more+" credits",yes:"Yes, go ahead",note:"You've used the amount you approved for this story. You only pay for what the writing really uses."});if(!yes){msg.textContent="";return;}send={...send,approved:true,more:r.more};r=await mdCall(send);}
     if(r.lost||r.busy)r=await mdWait(x.id);
+    // The second read ran out of time: it gets its own turn, inside the amount she already approved.
+    const w=mdMeta(r.project);if(["story","change"].includes(body.action)&&w?.state==="story"&&w.reviewed===false&&!w.polished){b.textContent="Making it stronger…";let k=await mdCall({action:"polish",id:x.id,pay:"credits"});if(k.lost||k.busy)k=await mdWait(x.id);if(k.project)r=k;}
     if(r.project){await srLoad();if(sr.cur?.id===x.id)await mdOpen(r.project);}if(r.error){msg.textContent=r.error;toast(r.error);}else if(r.note)toast(r.note);
   }catch(e){msg.textContent="Something went wrong. Your story is safe. Try again.";}finally{MD.busy=false;if(b.isConnected){b.disabled=false;b.textContent=label;}}
 }
@@ -107,7 +109,7 @@ const mdWhere=x=>{const m=mdMeta(x);return (m.settings?.part>1?"Part "+m.setting
 function mdSay(){const p=el("p","sr-hint");p.setAttribute("role","status");p.setAttribute("aria-live","polite");p.style.cssText="font-size:16px;font-weight:600;min-height:1.5em";return p;}
 function mdProject(box){
   const x=sr.cur,m=mdMeta(x);if(!x||!m){srGo("list");return}clearTimeout(MD.timer);
-  if(m.state==="writing"){box.append(mdHeader(x.title==="Microdrama draft"?"Your microdrama":x.title,"Being written now.",{directions:1,story:2,change:2,shots:3}[m.step]??1));mdNav(box);mdCard(box,"✍️ Writing…","This takes a minute or two. This page updates by itself. You can leave and come back.");
+  if(m.state==="writing"){box.append(mdHeader(x.title==="Microdrama draft"?"Your microdrama":x.title,"Being written now.",{directions:1,story:2,change:2,polish:2,shots:3}[m.step]??1));mdNav(box);mdCard(box,"✍️ Writing…","This takes a minute or two. This page updates by itself. You can leave and come back.");
     MD.timer=setTimeout(async()=>{if(sr.cur?.id!==x.id||sr.view!=="md-project")return;const r=await mdCall({action:"status",id:x.id});if(sr.cur?.id===x.id&&sr.view==="md-project"){if(r.project)await mdOpen(r.project);else srDraw();}},6000);return;}
   if(m.state==="directions")return mdDirections(box,x,m);if(m.state==="story")return mdReadIt(box,x,m);if(m.state==="ready"&&m.plan)return mdClips(box,x,m);
   box.append(mdHeader("Your microdrama","Your idea is saved.",0));mdNav(box);const c=mdCard(box,"That one didn't finish",m.message||"The writer didn't finish. Your credits went back."),msg=mdSay();

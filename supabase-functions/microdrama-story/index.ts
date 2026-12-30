@@ -4,7 +4,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { askKie } from "../_shared/kie_ai.ts";
 import { balance, hold, price, release, settings as walletSettings } from "../_shared/wallet.ts";
 import { isKid, kidUnsafe } from "../_shared/kids.ts";
-import { buildPlan, buildScenes, CALL, CAP, changeLine, CHANGES, chatShots, chatStory, directionsBrief, DIRECTIONS_TOOL, ENDINGS, readDirections, readStory, remember, settings, shotsBrief, SHOTS_TOOL, validatePlan, writeStory } from "../_shared/microstory.mjs";
+import { buildPlan, buildScenes, CALL, CAP, changeLine, CHANGES, chatShots, chatStory, directionsBrief, DIRECTIONS_TOOL, ENDINGS, readDirections, readStory, remember, settings, shotsBrief, SHOTS_TOOL, shotGaps, validatePlan, writeStory } from "../_shared/microstory.mjs";
 
 // deno-lint-ignore-file no-explicit-any
 const URL_ = Deno.env.get("SUPABASE_URL") || "", TEST = URL_ === "https://bmxlqgnutzwjaphqxrak.supabase.co";
@@ -116,11 +116,12 @@ Deno.serve(async (req: Request) => {
   }
 
   // ---- paid writing steps. One hold for each step, one step at a time, never more than she approved ----
-  const step = String(a.action || ""), allowed: Record<string, string[]> = { directions: ["failed", "directions"], story: ["failed", "directions"], change: ["story"], shots: ["story"] };
+  const step = String(a.action || ""), allowed: Record<string, string[]> = { directions: ["failed", "directions"], story: ["failed", "directions"], change: ["story"], polish: ["story"], shots: ["story"] };
   if (!allowed[step]) return out(no("Unknown action."), 400); if (!allowed[step].includes(m.state)) return out({ ok: true, project: row });
   const dir = step === "story" && Array.isArray(m.directions) ? m.directions[Number(a.pick)] || null : m.direction || null;
   if (step === "change" && !(CHANGES as any)[a.kind]) return out(no("Choose what to change."), 400);
   if (step === "change" && a.kind === "words" && !String(a.said || "").trim()) return out(no("Tell us what to change."), 400);
+  if (step === "polish" && (m.reviewed !== false || m.polished)) return out({ ok: true, project: row });
   if (kidUnsafe(a.said)) return out(no("Please choose different words."));
   if (!wallet?.enabled || host.length < 16 || a.pay !== "credits") return out(no("Choose Studio credits to write here, or use ChatGPT."));
   let budget = { max: Number(m.budget?.max) || 0, used: Number(m.budget?.used) || 0 };
@@ -128,20 +129,23 @@ Deno.serve(async (req: Request) => {
   const most = Math.min(CALL, budget.max - budget.used), call = crypto.randomUUID(), back = m.state, was = m;
   const now = step === "change" && a.kind === "ending" && Object.prototype.hasOwnProperty.call(ENDINGS, a.ending) ? { ...p, ending: a.ending } : p;
   if (!await put({ ...m, state: "writing", step, back, call, budget, message: null })) { const same = await load(id).catch(() => null); return out({ ok: true, project: same, busy: true }); }
-  const what = { directions: "Microdrama · three directions", story: "Microdrama · story", change: "Microdrama · story change", shots: "Microdrama · shot plan" }[step]!;
+  const what = { directions: "Microdrama · three directions", story: "Microdrama · story", change: "Microdrama · story change", polish: "Microdrama · second read", shots: "Microdrama · shot plan" }[step]!;
   const held = await hold(db, uid, call, most, what);
   if (held < 0) { await put({ ...was, budget, state: back }); return out(no("Not enough credits for this step. Nothing was spent.")); }
 
   // Ask, and remember what it cost and why it failed. Never the story text.
   let kie = 0, why = ""; const asked: string[] = [];
-  const ask = async (prompt: string, tool: any, effort: "low" | "medium", ms: number) => { const s0 = Date.now(); const r: any = await askKie(host, { prompt, tool, effort, ms: Math.min(ms, left()) }).catch(() => null); if (r?.ok) kie += Number(r.credits) || 0; else why = "provider: " + (r?.why || "no answer"); asked.push(`${tool.name} ${r?.ok ? r.model : why} ${Math.round((Date.now() - s0) / 1000)}s`); return r?.ok ? r.args : null; };
+  const ask = async (prompt: string, tool: any, effort: "low" | "medium", ms: number, each?: number) => { const s0 = Date.now(); const r: any = await askKie(host, { prompt, tool, effort, ms: Math.min(ms, left()), ...(each ? { each } : {}) }).catch(() => null); if (r?.ok) kie += Number(r.credits) || 0; else why = "provider: " + (r?.why || "no answer"); asked.push(`${tool.name} ${r?.ok ? r.model : why} ${Math.round((Date.now() - s0) / 1000)}s`); return r?.ok ? r.args : null; };
   const done: any = {}; let extra: any = {};
-  if (step === "directions") { const d = readDirections(await ask(directionsBrief(p, cast, memory), DIRECTIONS_TOOL, "medium", 100000)); if (d) Object.assign(done, { state: "directions", directions: d }); else why ||= "directions were incomplete"; }
-  if (step === "story" || step === "change") {
-    const w = await writeStory({ ask, left, p: now, cast, dir, memory, change: step === "change" ? { old: m.story, kind: a.kind, said: a.said } : null });
-    if (w.got) { Object.assign(done, { state: "story", story: w.got.story, notes: w.got.soft, reviewed: w.reviewed, direction: dir, settings: now, ...(step === "change" ? { last: m.story } : {}) }); extra = shown(w.got.story); } else why ||= "story: " + (w.faults.slice(0, 3).join(" ") || "nothing usable");
+  if (step === "directions") { const d = readDirections(await ask(directionsBrief(p, cast, memory), DIRECTIONS_TOOL, "medium", 120000, 65000)); if (d) Object.assign(done, { state: "directions", directions: d }); else why ||= "directions were incomplete"; }
+  if (step === "story" || step === "change" || step === "polish") {
+    const w = await writeStory({ ask, left, p: now, cast, dir, memory, change: step === "change" ? { old: m.story, kind: a.kind, said: a.said } : null, draft: step === "polish" ? m.story : null });
+    if (w.got) { Object.assign(done, { state: "story", story: w.got.story, notes: w.got.soft, reviewed: w.reviewed, polished: step === "polish", direction: dir, settings: now, ...(step === "change" ? { last: m.story } : {}) }); extra = shown(w.got.story); } else why ||= "story: " + (w.faults.slice(0, 3).join(" ") || "nothing usable");
   }
-  if (step === "shots") { const raw = await ask(shotsBrief(m.story, p, cast, memory), SHOTS_TOOL, "low", 110000), plan = raw ? buildPlan(raw, m.story, p, cast) : null; if (plan) { const bad = await cards(plan); if (bad) why = bad; else Object.assign(done, { state: "ready", plan, approved: true }); } else why ||= "shots: the plan didn't fit the story"; }
+  if (step === "shots") {
+    let raw = await ask(shotsBrief(m.story, p, cast, memory), SHOTS_TOOL, "low", 120000, 65000); const gaps = raw ? shotGaps(raw, m.story) : [];
+    if (raw && gaps.length > 1 && left() > 35000) { const again = await ask(`${shotsBrief(m.story, p, cast, memory)}\nYour last answer missed moments ${gaps.join(", ")}. Every moment from 1 to ${m.story.beats.length} needs its own shot.`, SHOTS_TOOL, "low", left()); if (again && shotGaps(again, m.story).length < gaps.length) raw = again; }
+    const plan = raw ? buildPlan(raw, m.story, p, cast) : null; if (plan) { const bad = await cards(plan); if (bad) why = bad; else Object.assign(done, { state: "ready", plan, approved: true }); } else why ||= "shots: the plan didn't fit the story"; }
 
   const log = [...(Array.isArray(m.log) ? m.log : []), { step, at: new Date().toISOString(), ok: !!done.state, kie, asked, ...(done.state ? { soft: (done.notes || []).length } : { why: why.slice(0, 300) }) }].slice(-20);
   if (!done.state) {
