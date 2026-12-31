@@ -1,7 +1,7 @@
-// Original Molew Showrunner, Series Room v2. Test-only text contract; no provider, wallet or media calls.
+// Original Molew Showrunner, Series Room v3. Test-only text contract; no provider, wallet or media calls.
 // The approved package is authoritative. Existing Microdrama director consumes one exact episode at a time.
 import { tell, timeBeats, groupBeats, JOBS } from "./microstory.mjs";
-import { ROOM_VERSION, SERIES_ROOM, literalFacts, readSeriesRoom } from "./series-room.mjs";
+import { ROOM_VERSION, SERIES_ROOM, literalFacts, readSeriesRoom, hasCurrentRoom } from "./series-room.mjs";
 export const TEST_URL = "https://bmxlqgnutzwjaphqxrak.supabase.co";
 export const VERSION = 1;
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -35,8 +35,11 @@ export function validatePackage(payload,meta){
     need(ep.n===i+1,"Episodes must be numbered in order.");
     for(const [k,max] of [["title",80],["premise",280],["place",160],["caption",380],["payoff",1000],["next",240]])string(ep[k],max,k,k==="next"||k==="caption");
     if(i<episodes.length-1)need(ep.next.trim(),"Every serial episode needs an earned next question.");
-    if(episodes.length>1 && i===episodes.length-1)need(!ep.next.trim(),"The last episode must finish the series.");
+    // Preserve the ending contract of previously approved stories. New serials
+    // resolve their season promise AND leave an earned future question.
+    if(episodes.length>1 && i===episodes.length-1 && !hasCurrentRoom(canon.facts))need(!ep.next.trim(),"The last episode must finish the series.");
     if(episodes.length===1 && !["cliffhanger","choice"].includes(meta.settings.ending))need(!ep.next.trim(),"This is a complete short; end it without a teaser.");
+    if(episodes.length===1 && ["cliffhanger","choice"].includes(meta.settings.ending) && hasCurrentRoom(canon.facts))need(ep.next.trim(),"An open-ended short needs an earned next question.");
     const p={...meta.settings,part:i+1,place:ep.place};
     const beats=list(ep.beats,5,34,"Episode "+ep.n+" moments").map((b,j)=>{
       keys(b,["job","who","see","speaker","line","how"],"Moment");
@@ -81,7 +84,7 @@ export async function saveApproved(db,uid,id,args,cast){
   need(m.state==="chat_pending"&&m.showrunner.version===0,"This draft is no longer waiting for approval.");
   need(same(snapshot(cast),m.showrunner.cast),"Your saved cast or references changed. Start a new draft; nothing was overwritten.");
   const episodes=validatePackage(args.payload,m), first=episodes[0];
-  // New approvals require a complete creative bible. Existing approved v1 rows and exact retries stay valid.
+  // New approvals require a complete creative bible. Existing approved v1/v2 rows and exact retries stay valid.
   const room_bible=readSeriesRoom(args.payload,m.showrunner.cast);
   const locked={...m,state:"story",settings:{...m.settings,place:first.place},story:first,storyLocked:true,showrunner:{...m.showrunner,version:1,creative_version:ROOM_VERSION,room_bible,root_id:id,current:1,package:args.payload,approved_at:new Date().toISOString()}};
   const patch={status:"written",title:args.payload.title,logline:args.payload.logline,story:args.payload.prose,episodes:[{n:1,title:first.title,hook:first.premise,cliffhanger:first.next}],choices:{...row.choices,microdrama:locked},updated_at:new Date().toISOString()};
