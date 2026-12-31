@@ -160,7 +160,7 @@ function mdClips(box,x,m){
     if(!m.approved||sr.scenesErr)return;const s=sr.scenes.find(s=>s.n===i+1);if(!s)return;
     const pu=s.picture_path&&sr.urls[s.picture_path]?.url,cu=s.clip_path&&sr.urls[s.clip_path]?.url;
     if(pu){const im=el("img");im.src=pu;im.alt="Opening picture for clip "+(i+1);im.style.cssText="width:180px;max-width:100%;border-radius:12px";card.append(im);}
-    if(cu){const v=el("video");v.src=cu;v.controls=true;v.playsInline=true;v.style.cssText="width:220px;max-width:100%;border-radius:12px";card.append(v);const n=ccNote(s);if(n)card.append(n);card.append(el("p","sr-hint",audio==="talk"?"Listen to the voices before you keep this clip. We can't check sound for you.":"Watch it once before you keep it."));}
+    if(cu){const v=el("video");v.src=cu;v.controls=true;v.playsInline=true;v.style.cssText="width:220px;max-width:100%;border-radius:12px";card.append(v);const n=ccNote(s);if(n)card.append(n);const seen=s.picture_check?.clip;if(!seen||seen.path!==s.clip_path||seen.error){const k=srBtn("🔍 Check this clip","line sm",async()=>{if(MD.busy)return;MD.busy=true;k.disabled=true;k.textContent="Checking the clip…";try{await mdCheckClip(x,s);}finally{MD.busy=false;srDraw();}});card.append(k);}card.append(el("p","sr-hint",audio==="talk"?"Listen to the voices before you keep this clip. We can't check sound for you.":"Watch it once before you keep it."));}
     const status=el("p","sr-hint"),r=el("div","sr-row"),jobPic=srJob("picture",s.n),jobFilm=srJob("film",s.n);
     const photo=srBtn(pu?"Review new picture cost":"Review picture cost",pu?"line sm":null,()=>mdMake(x,s,"picture",status));photo.disabled=!!jobPic||!!jobFilm||!!cu;
     const film=srBtn(cu?"Review new video cost":"Review video cost",cu?"line sm":null,()=>mdMake(x,s,"film",status));film.disabled=!pu||!!jobPic||!!jobFilm;
@@ -180,6 +180,9 @@ function mdClips(box,x,m){
   if(m.v===2&&m.story){const n=mdCard(box,"Make the next part",m.story.next||"Keep the story going with the same people and the same place.");n.append(srBtn("Make part "+((m.settings.part||1)+1),complete?null:"line sm",()=>mdNext(x)));}
   const notes=el("details","sr-card");notes.style.marginTop="12px";notes.append(el("summary","sr-q","Directing notes"),el("p",null,"Place: "+p.location),el("p",null,"Stays the same: "+p.continuity),el("p",null,"Editing: "+p.editing));if(m.approved)notes.append(srCopyBtn("Copy full production plan",()=>[p.title,p.story,"Place: "+p.location,"Stays the same: "+p.continuity,...sr.scenes.flatMap(s=>["Clip "+s.n,"Starting picture: "+s.picture_prompt,"Video directions: "+s.film_prompt]),"Editing: "+p.editing,"Caption: "+p.caption].join("\n\n"),"line sm"));box.append(notes);
 }
+// A browser won't play a video on a page nobody is looking at, so the clip check waits until she is back, and tries twice (Dec 30: it gave up quietly and missed a double).
+const mdBack=()=>document.hidden?new Promise(ok=>{const f=()=>{if(document.hidden)return;document.removeEventListener("visibilitychange",f);ok();};document.addEventListener("visibilitychange",f);}):Promise.resolve();
+async function mdCheckClip(x,s){await mdBack();let r=await ccCheck(x,1,s);if(r.error){await mdBack();r=await ccCheck(x,1,s);}return r;}
 async function mdMake(x,s,kind,status){
   if(MD.busy)return;
   if(!walPays()){status.textContent="Choose Studio credits first. Nothing started.";return;}
@@ -194,7 +197,7 @@ async function mdMake(x,s,kind,status){
     const result=r.now&&r.now.status!=="working"?r.now:await srFollow(pic?"picture":"film",{...base,task_id:r.task_id,job_id:r.job_id},t=>status.textContent=t||"Working…");
     if(result.status!=="done"){status.textContent=result.error||"The request is not confirmed finished. Do not start it again.";await srLoadJobs();if(srJob("picture",s.n)||srJob("film",s.n)){toast(status.textContent);srDraw();}return;}
     await srLoadScenes();const fresh=sr.scenes.find(t=>t.n===s.n);
-    if(fresh){if(pic){status.textContent="Picture saved. Checking faces and room…";await pcCheck(x,1,fresh);}else{status.textContent="Clip saved. Checking continuity…";await ccCheck(x,1,fresh);}}
+    if(fresh){if(pic){status.textContent="Picture saved. Checking faces and room…";await pcCheck(x,1,fresh);}else{status.textContent="Clip saved. Keep this page open while we check it…";await mdCheckClip(x,fresh);}}
     srDraw();
   }catch(e){status.textContent="Connection lost. Check the saved job before starting anything again.";await srLoadJobs();}finally{MD.busy=false;}
 }
