@@ -77,6 +77,14 @@ function realismPrompt(prompt, video=false, max=Infinity){
   function plan(title,vision,motion){const v=clean(vision,3000);return v?{title:clean(title,80)||"My creative idea",vision:v,motion:clean(motion,600)||natural}:null;}
   function filter(cards,category,query){const q=clean(query,100).toLowerCase();return cards.filter(c=>(!category||c.category===category)&&(!q||[c.title,c.vision,c.category].join(" ").toLowerCase().includes(q)));}
   function approved(world){return (world?.slots||[]).filter(x=>x.active===true&&slots[x.slot]&&x.approved?.id&&x.approved?.path).map(x=>({slot:x.slot,label:slots[x.slot],version:x.approved.id,path:x.approved.path}));}
+  const IMAGE_REQUEST="Create and render the requested image now with your image generation tool, not just a written description or prompt. Follow the references, shot type and image count below. If a required reference is missing, ask me to attach it first.";
+  const IMAGE_FRAMING="FRAMING SAFETY: For a shot intended to show the whole head, leave about 8–12% of the image height as clear space above the highest point of the hair or headwear. Never crowd or clip it. Preserve the chosen full-body, medium, wide or detail shot; do not turn a lifestyle or shopping scene into a face close-up. Intentional macro/detail shots, product-only shots and explicitly requested crops keep their chosen framing.";
+  // Picture-only handoffs. Keep multi-image instructions, intentional detail crops and reference order intact.
+  function pictureRequest(prompt){
+    if(typeof prompt!=="string"||!prompt.trim())return prompt;
+    const body=prompt.startsWith(IMAGE_REQUEST)?prompt:IMAGE_REQUEST+"\n\n"+prompt;
+    return body.includes("FRAMING SAFETY:")?body:body+"\n\n"+IMAGE_FRAMING;
+  }
   function imagePrompt({vision,character,place,savedPlace,outfit,suggestedOutfit=false}){
     if(!clean(vision,3000))return "";
     const s=[character?"Use the attached character sheet as the exact identity reference for "+clean(character,100)+". Keep face, hair, skin tone, age and body unchanged. Show one of this person.":"Create the person described by the member."];
@@ -84,8 +92,8 @@ function realismPrompt(prompt, video=false, max=Infinity){
     if(outfit)s.push((suggestedOutfit?"Suggested outfit, unless the member describes another outfit in the scene: ":"Use this outfit instead of any conflicting clothing in the scene: ")+clean(outfit,1200)+". Use an attached outfit reference only for clothes, never identity or background.");
     else s.push("Follow any outfit described in the scene; if no clothing is specified, choose a suitable outfit for the activity.");
     s.push("Scene: "+clean(vision,3000),"Photorealistic natural skin texture, believable anatomy, vertical 9:16. No added captions, logos or watermarks.");
-    return realismPrompt(s.join("\n\n"));
+    return pictureRequest(realismPrompt(s.join("\n\n")));
   }
   function animationPrompt(motion,words=""){return realismPrompt("Animate the finished picture. Preserve the exact person, face, outfit and setting. "+(clean(motion,600)||natural)+(clean(words,1200)?" Exact spoken words: "+JSON.stringify(clean(words,1200))+". Use a steady shot.":" No speech."),true);}
-  return Object.freeze({catalog,filter,plan,locationGroups,approved,slots,imagePrompt,animationPrompt,realismPrompt,natural});
+  return Object.freeze({catalog,filter,plan,locationGroups,approved,slots,imagePrompt,pictureRequest,animationPrompt,realismPrompt,natural});
 });

@@ -2025,7 +2025,7 @@ body.lite .cb .tiny{font-size:13px}
 
 <script src="home-next.js?v=20261222home4"></script>
 <script src="create-content.js?v=10"></script>
-<script src="creative-ideas.js?v=20261230realism2"></script>
+<script src="creative-ideas.js?v=20261231imagehandoff"></script>
 <script src="microdrama.js?v=20261231story9"></script>
 <script src="world/generation-ui.js?v=20261229world-ease"></script>
 <script src="world/world.js?v=20261230realism"></script>
@@ -2319,7 +2319,7 @@ const finLoad=()=>finP||(finP=addJs("ready/finish.js").catch(()=>{ finP=null; th
 // Its box on Make pictures. If it can't load, the page works as before.
 function finBox(host,o){ finLoad().then(()=>{ if(host.isConnected) FIN.panel(host,o); },()=>{}); }
 const finSend=async(c,key)=>window.FIN?FIN.send(c,key,"photo"):{};
-const readyAdd=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.async=false; t.src=f+(!IS_LIVE&&(["ready/ready.js","world/tapgo.js","world/influencer-ui.js"].includes(f)||f==="ready/lipcombo.js"||f==="ready/voiceover.js")?"?v=20261230allvoices":!IS_LIVE&&["world/influencer-ui.js","world/voice-ui.js","world/inline-voice.js"].includes(f)?"?v=20261229talk":["agent.js","ready/ready.js","ready/data.js","ready/lipcombo.js","ready/voiceover.js"].includes(f)||f.startsWith("world/")?"?v=20261229release2":"?v=20261224takes1"); t.onload=ok; t.onerror=no; document.head.append(t); });
+const readyAdd=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.async=false; t.src=f+(f==="ready/ready.js"?"?v=20261231imagehandoff":!IS_LIVE&&(["ready/ready.js","world/tapgo.js","world/influencer-ui.js"].includes(f)||f==="ready/lipcombo.js"||f==="ready/voiceover.js")?"?v=20261230allvoices":!IS_LIVE&&["world/influencer-ui.js","world/voice-ui.js","world/inline-voice.js"].includes(f)?"?v=20261229talk":["agent.js","ready/ready.js","ready/data.js","ready/lipcombo.js","ready/voiceover.js"].includes(f)||f.startsWith("world/")?"?v=20261229release2":"?v=20261224takes1"); t.onload=ok; t.onerror=no; document.head.append(t); });
 function readyLoad(){
   // Download together, execute in dependency order.
   if(!readyP) readyP=Promise.all([finLoad(),...["data","trailers","trailer","closet","looks","sketch","stylist","ready","lipcombo"].map(name=>readyAdd("ready/"+name+".js")),readyAdd("world/tapgo-catalog.js").catch(()=>{}),readyAdd("world/tapgo.js").catch(()=>{})]);
@@ -3289,7 +3289,7 @@ function srDrawBoard(box){
     const cu=s.clip_path && sr.urls[s.clip_path] && sr.urls[s.clip_path].url;
     if(cu){ const v=el("video"); v.src=cu; v.controls=true; v.playsInline=true; v.muted=true; v.style.cssText="width:140px;border-radius:12px;display:block;margin-top:8px;background:#000"; d.append(Object.assign(el("p","sr-hint","🎥 Clip ready ✓"),{style:"margin-top:8px;font-weight:700;color:#1d7a46"}), v, zoomBtn(v)); if(here && !srJob("film", s.n)) d.append(srFixBox(x, e, s)); }
     if(cu && CAST_TEST){ const nt=ccNote(s); if(nt) d.append(nt); const cb=srBtn("🔍 Check this clip","line sm"); cb.style.marginTop="8px"; cb.onclick=async()=>{ cb.disabled=true; cb.textContent="Checking the clip…"; await ccCheck(x, e.n, s); const y=window.scrollY; srDraw(); window.scrollTo(0,y); }; d.append(cb); }
-    const br=el("div","sr-row"); br.style.marginTop="10px"; const say=`Make scene ${s.n} of episode ${e.n} of ${x.title}`;
+    const br=el("div","sr-row"); br.style.marginTop="10px"; const say=`Make scene ${s.n} of episode ${e.n} of ${x.title}. Retrieve the exact Studio scene instructions, then create the actual image now with your image generation tool and save it to the correct scene card.`;
     if(!srJob("picture", s.n)) br.append(srMakeHereBtn(x, e.n, s, url)); // one being made, or one we can't account for: the note on the card has the only button
     if(url) br.append(pcBtn(x, e.n, s));
     if(here && url && !srJob("film", s.n)){ const fb=srBtn(s.clip_path?"🎥 Film it again":"🎥 Film just this one","line sm"); fb.onclick=()=>srFilmAll(x, e, [s], srFilmPrefs(x), fb, t=>{ fb.title=t; toast(t||"Done"); }); br.append(fb); }
@@ -3323,7 +3323,7 @@ function srDrawBoard(box){
   { const cc=el("div","sr-row"); cc.style.marginTop="10px"; cc.append(srBtn("+ Add a scene","line sm",()=>srAddScene(x, e.n)), srBtn("↻ Plan this episode again","line sm",()=>srRedoBoard(x, e.n))); box.append(cc); }
   { const tip=el("p","sr-hint"); tip.textContent=GPT_TIP;
     const ac=el("details","sr-card"); ac.append(Object.assign(el("summary","sr-q","🆓 Free way: make the scene pictures in your ChatGPT (no credits)"),{style:"cursor:pointer"}));
-    const ol=el("ol"); ol.append(el("li",null,"In ChatGPT, open a new chat. Attach the character sheets: type @ and her name, tap her sheet (do the same for each person in the episode)."), el("li",null,"Type @Molew (or @Dream if you connected before the new name), pick Molew Studio, and paste what you copied from the first scene card below (Copy: make just this one)."), el("li",null,"If ChatGPT only describes the scene, say: Please create the picture now with your image tool. The picture lands on its card here ✓."), el("li",null,"Then just say next for each scene. If ChatGPT ever says Molew Studio isn't available, type @Molew (or @Dream if you connected before the new name), pick Molew Studio, and say it again.")); ac.append(ol);
+    const ol=el("ol"); ol.append(el("li",null,"In ChatGPT, open a new chat. Attach the character sheets: type @ and her name, tap her sheet (do the same for each person in the episode)."), el("li",null,"Type @Molew (or @Dream if you connected before the new name), pick Molew Studio, and paste what you copied from the first scene card below (Copy: make just this one)."), el("li",null,"ChatGPT should create the picture directly. Wait for the verified save, or download and upload the finished picture if the connection cannot save it."), el("li",null,"Then just say next for each scene. If ChatGPT ever says Molew Studio isn't available, type @Molew (or @Dream if you connected before the new name), pick Molew Studio, and say it again.")); ac.append(ol);
     ac.append(Object.assign(el("p","sr-hint","Why one at a time? When you ask for all the pictures at once, ChatGPT often makes them but forgets to save them here. If a picture shows in ChatGPT but not on its card, say: Save that picture to scene 3 (use the right number)."),{style:"margin-top:8px"}));
     const ar=el("div","sr-row"); ar.style.marginTop="12px"; ar.append(srGpt(), srBtn(sr.gpt?"Hide the ChatGPT buttons":"Show ChatGPT copy buttons on each scene","line sm",()=>{ sr.gpt=!sr.gpt; const y=window.scrollY; srDraw(); window.scrollTo(0,y); })); ac.append(ar, Object.assign(tip,{style:"margin-top:10px"})); if(sr.gpt) ac.open=true;
     box.append(ac);
@@ -3645,7 +3645,7 @@ async function gptShrink(f){ const u=URL.createObjectURL(f); try {
   const k=Math.min(1,1600/Math.max(im.naturalWidth,im.naturalHeight)), c=document.createElement("canvas"); c.width=Math.round(im.naturalWidth*k); c.height=Math.round(im.naturalHeight*k);
   const x=c.getContext("2d"); x.fillStyle="#fff"; x.fillRect(0,0,c.width,c.height); x.drawImage(im,0,0,c.width,c.height); return c.toDataURL("image/jpeg",0.9); // white behind see-through product pictures
 } finally { URL.revokeObjectURL(u); } }
-function externalPromptDialog({title="Copy picture prompt",prompt,sheet,who,refs=[],still=()=>true}){
+function externalPromptDialog({title="Copy picture prompt",kind=title==="Copy video prompt"?"video":"picture",prompt,sheet,who,refs=[],still=()=>true}){
   if(!prompt||!still())return Promise.resolve(null);
   return new Promise(done=>{
     const prior=document.activeElement,ov=el("div","vc-ov gpt-modal"),box=el("div","vc-box"),close=el("button","btn ghost","Done");
@@ -3656,7 +3656,7 @@ function externalPromptDialog({title="Copy picture prompt",prompt,sheet,who,refs
     const link=(label,url)=>{const a=el("a","btn ghost","Save "+label);a.href=saveHref(url,label);a.download=label+".jpg";a.onclick=e=>{if(!still())e.preventDefault();};return a;};
     if(sheet){const status=el("p","tiny","Opening character sheet…");files.append(status);sb.storage.from("character-sheets").createSignedUrl(sheet,3600,{download:(who||"character")+"-sheet.jpg"}).then(r=>{if(!ov.isConnected||!still())return;if(!r?.data?.signedUrl)throw Error();status.replaceWith(link("character sheet",r.data.signedUrl));}).catch(()=>{status.textContent="Character sheet unavailable. Close and try again.";});}
     for(const ref of refs){if(ref?.url)files.append(link(ref.label,ref.url));}
-    const field=el("textarea");field.value=prompt;field.readOnly=true;field.rows=7;field.setAttribute("aria-label","Your prompt");field.style.width="100%";box.append(field);
+    const field=el("textarea");field.value=kind==="picture"?DC_CREATIVE.pictureRequest(prompt):prompt;field.readOnly=true;field.rows=7;field.setAttribute("aria-label","Your prompt");field.style.width="100%";box.append(field);
     const cp=el("button","btn","Copy prompt");cp.type="button";cp.onclick=async()=>{if(!still())return;try{await navigator.clipboard.writeText(field.value);cp.textContent="Copied ✓";}catch{field.focus();field.select();toast("Select and copy the prompt.");}};box.append(cp,el("p","tiny","Your external AI tool may have its own costs and limits."));close.focus();
   });
 }
@@ -3686,13 +3686,13 @@ function gptPic(o){ return new Promise(done=>{
   }
   if(Array.isArray(o.extraRefs))for(const ref of o.extraRefs){const a=el("a","btn ghost","Save "+ref.label);a.href=saveHref(ref.url,ref.label);a.download=ref.label+".jpg";saves.append(a);}
   if(saves.children.length) ol.append((()=>{ const li=el("li",null,"Save "+(o.extraRefs?.length?"these pictures":o.sheet&&o.download?"both pictures":"the picture")+" to your phone or computer:"); li.append(saves); return li; })());
-  manual.append(ol,el("p","tiny cb-l","Step 2 · Copy your prompt and open ChatGPT")); const how=el("ol","tiny"); how.append(el("li",null,"Start a new chat. Type @Molew and select "+(IS_LIVE?"Molew Studio":"Dream Cast TEST")+". Use the same Studio account."),
+  manual.append(ol,el("p","tiny cb-l","Step 2 · Copy your prompt and open ChatGPT")); const how=el("ol","tiny"); how.append(el("li",null,"Start a new ChatGPT chat. You can make your picture without selecting the Studio app first."),
     el("li",null,(o.sheet||o.download)?"Tap +, then Add photos & files, and pick "+(o.sheet&&o.download?"the character sheet first, then the outfit picture":"the picture you saved")+".":(o.who?"Tap + and attach "+o.who+"'s character sheet.":"Tap + and attach your character's sheet.")),
     el("li",null,"Paste the prompt and send."),
-    el("li",null,"Say \"Save it to Molew Studio\". Return here and choose your saved picture below. If the app is not connected, download your finished picture and upload it here instead."));
+    el("li",null,"After the picture appears, select "+(IS_LIVE?"@Molew Studio":"@Dream Cast TEST")+" and say \"Save it to Molew Studio\". Use the same Studio account. Or download the finished picture and upload it here instead."));
   if(o.extraRefs?.length)how.insertBefore(el("li",null,"Attach the other pictures in the order shown above."),how.children[2]||null);
   manual.append(how);
-  const ta=el("textarea"); ta.setAttribute("aria-label","Your ChatGPT prompt"); ta.value=(o.prompt||"")+(o.send?.character_id?"\nAfter creating, if I ask to save, use "+(IS_LIVE?"@Molew":"@Dream Cast TEST")+" with the actual image attachment, expected_character_id "+o.send.character_id+" and expected_environment "+(IS_LIVE?"live":"test")+". Confirm only a verified save receipt. If unavailable, tell me to download and upload it in Studio.":""); ta.rows=5; ta.style.cssText="width:100%;font:13px/1.4 inherit;border-radius:10px;padding:8px"; const promptBox=el("details"); promptBox.append(el("summary",null,"View instructions"),ta); manual.append(promptBox);
+  const ta=el("textarea"); ta.setAttribute("aria-label","Your ChatGPT prompt"); ta.value=DC_CREATIVE.pictureRequest(o.prompt||"")+(o.send?.character_id?"\nMake the image first using ChatGPT’s image generator, without needing the Studio connection. After creating, only if I ask to save, use "+(IS_LIVE?"@Molew":"@Dream Cast TEST")+" with the actual image attachment, expected_character_id "+o.send.character_id+" and expected_environment "+(IS_LIVE?"live":"test")+". Confirm only a verified save receipt. If unavailable, tell me to download and upload it in Studio.":""); ta.rows=5; ta.style.cssText="width:100%;font:13px/1.4 inherit;border-radius:10px;padding:8px"; const promptBox=el("details"); promptBox.append(el("summary",null,"View instructions"),ta); manual.append(promptBox);
   const r1=el("div","row cb-row"); r1.style.marginTop="8px";
   const cp=el("button","btn","📋 Copy the prompt"); cp.type="button"; cp.onclick=async()=>{ try{ await navigator.clipboard.writeText(ta.value); toast("Copied ✓ Now paste it in ChatGPT"); }catch(e){ promptBox.open=true; ta.select(); toast(document.execCommand("copy")?"Copied ✓":"Select and copy the instructions."); } };
   const og=el("a","btn ghost","Open ChatGPT ↗"); og.href="https://chatgpt.com/"; og.target="_blank"; og.rel="noopener noreferrer";
@@ -8663,11 +8663,11 @@ function duoPrompt(){
 function drawTools(){
   const om=$("osMode"); if(!om) return;
   if(!drawTools.done){ drawTools.done=1;
-    $("osCopy").onclick=e=>copyText(outfitPrompt(),e.currentTarget);
+    $("osCopy").onclick=e=>copyText(DC_CREATIVE.pictureRequest(outfitPrompt()),e.currentTarget);
     $("osSend").onclick=e=>{ if(!scWho){ toast("Pick your character above first"); return; } sendToDC("outfit", "Outfit swap for "+scWho.name, { character_id:scWho.id, mode:osMode }, e.currentTarget, "Make my outfit swap"); };
     $("duoSend").onclick=e=>{ const b=scChars.find(c=>c.id===duoId); if(!scWho||!b){ toast(scChars.length<2?"Save 2 characters in My cast first":"Pick your character above and a second one here"); return; }
       sendToDC("duo", scWho.name+" and "+b.name, { character_id:scWho.id, second_id:b.id, scene:($("duoWhat").value||"").trim() }, e.currentTarget, "Make my duo"); };
-    $("duoCopy").onclick=e=>{ const t=duoPrompt(); if(!t){ toast(scChars.length<2?"Save 2 characters in My cast first":"Pick your character above and a second one here"); return; } copyText(t,e.currentTarget); };
+    $("duoCopy").onclick=e=>{ const t=duoPrompt(); if(!t){ toast(scChars.length<2?"Save 2 characters in My cast first":"Pick your character above and a second one here"); return; } copyText(DC_CREATIVE.pictureRequest(t),e.currentTarget); };
   }
   om.innerHTML=""; [["One picture, white background","one"],["A new character sheet","sheet"]].forEach(([l,v])=>{ const c=el("button","chip",l); c.type="button"; c.setAttribute("aria-pressed",osMode===v); c.onclick=()=>{ osMode=v; drawTools(); }; om.append(c); });
   const dw=$("duoWho"); dw.innerHTML="";
@@ -10025,8 +10025,8 @@ let cbUpdId = null;
 function cbDrawUpd(){ const box=$("cbUpdWho"); if(!box) return; box.innerHTML=""; if(!cbChars.length){ box.append(el("span","tiny","Tap ✨ Create first.")); return; } if(!cbChars.some(c=>c.id===cbUpdId)) cbUpdId = (cbWho&&cbWho.id) || cbChars[cbChars.length-1].id; castPick(box, { list:cbChars, cur:cbChars.find(c=>c.id===cbUpdId), onpick:c=>{ cbUpdId=c.id; cbDrawUpd(); } }); }
 function initBuilder(){
   cbTwInit(); cbDrawSaved(); cbProgInit(); cbDraw(); cbFetch();
-  $("cbCopy").onclick = e => copyText(cbPrompt(), e.currentTarget);
-  $("cbSceneCopy").onclick = e => copyText(cbScenePrompt(), e.currentTarget);
+  $("cbCopy").onclick = e => copyText(DC_CREATIVE.pictureRequest(cbPrompt()), e.currentTarget);
+  $("cbSceneCopy").onclick = e => copyText(DC_CREATIVE.pictureRequest(cbScenePrompt()), e.currentTarget);
   $("cbMove").onclick = e => copyText(cbMovePrompt(), e.currentTarget);
   $("cbProduct").onchange = cbDrawScene;
   $("cbReset").onclick = () => { cb = JSON.parse(JSON.stringify(CB_DEF)); cbWho=null; cbTouched.clear(); cbTwClear(); cbTw.mode=null; $("cbCustom").value=""; $("cbHerMore").value=""; $("cbKidMore").value=""; cbDraw(); cbDrawSaved(); };
@@ -10072,10 +10072,10 @@ function initBuilder(){
   $("cbMakeGo").onclick = mkCbFirst; $("cbMakeAgain").onclick = mkCbFirst; $("cbMakeApply").onclick = mkCbChange; $("cbMakeSheet").onclick = mkCbSheet;
   $("cbMakeChange").addEventListener("keydown", e=>{ if(e.key==="Enter"){ e.preventDefault(); mkCbChange(); } });
   $("cbName").addEventListener("input", ()=>{ if(cbIdShow){ cbIdShow=null; cbIdDraw(); } });
-  $("cbTryPrompt").onclick = e => copyText(cbPrompt(), e.currentTarget);
-  $("cbTrySheet").onclick = e => copyText(cbSheetPrompt(), e.currentTarget);
+  $("cbTryPrompt").onclick = e => copyText(DC_CREATIVE.pictureRequest(cbPrompt()), e.currentTarget);
+  $("cbTrySheet").onclick = e => copyText(DC_CREATIVE.pictureRequest(cbSheetPrompt()), e.currentTarget);
   $("cbTryUp").onclick = e => { e.preventDefault(); dcPaste(false); $("dcReopen").click(); };
-  $("cbSheetCopy").onclick = e => copyText(cbSheetPrompt(), e.currentTarget);
+  $("cbSheetCopy").onclick = e => copyText(DC_CREATIVE.pictureRequest(cbSheetPrompt()), e.currentTarget);
   $("cbStarterCopy").onclick = e => copyText(cbStarter(), e.currentTarget);
   $("cbProjCopy").onclick = e => copyText(cbProject(), e.currentTarget);
   $("cbAskLook").onclick = e => copyText(CB_ASK, e.currentTarget);
