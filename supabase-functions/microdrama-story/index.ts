@@ -4,7 +4,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { askKie } from "../_shared/kie_ai.ts";
 import { balance, hold, price, release, settings as walletSettings } from "../_shared/wallet.ts";
 import { isKid, kidUnsafe } from "../_shared/kids.ts";
-import { buildPlan, buildScenes, CALL, CAP, changeLine, CHANGES, chatShots, chatStory, directionsBrief, DIRECTIONS_TOOL, directShots, ENDINGS, readDirections, readStory, remember, settings, validatePlan, writeStory } from "../_shared/microstory.mjs";
+import { buildPlan, buildScenes, CALL, CAP, changeLine, CHANGES, chatShots, chatStory, directionsBrief, DIRECTIONS_TOOL, directShots, ENDINGS, readDirections, readStory, readText, remember, settings, validatePlan, writeStory } from "../_shared/microstory.mjs";
 
 // deno-lint-ignore-file no-explicit-any
 const URL_ = Deno.env.get("SUPABASE_URL") || "", TEST = URL_ === "https://bmxlqgnutzwjaphqxrak.supabase.co";
@@ -64,15 +64,22 @@ Deno.serve(async (req: Request) => {
     choices: { genre: ["Drama"], look: "Realistic", len: "Under 1 minute", eps: "1", microdrama: micro }, idea: p.idea.slice(0, 600), film_tool: "Film here", picture_engine: "gpt", cast_list: cast.map((c) => ({ name: c.name, look: c.lock, about: "Saved character", role: "Cast", character_id: c.id })) });
   const shown = (s: any) => ({ status: "written", title: s.title, logline: s.premise, story: s.told, episodes: [{ n: 1, title: s.title, hook: s.premise, cliffhanger: s.next || "" }] });
 
-  // ---- her own story file from ChatGPT: no credits ----
+  // ---- her own finished story, pasted in or as a file: no credits, and never rewritten ----
   if (a.action === "import_story") {
     if (row && !["failed", "directions", "story"].includes(m.state)) return out(no("This draft already has its story."), 409);
     let c; try { c = await checked(); } catch (e) { return out(no(said(e)), 400); }
+    let r: any, p: any = c.p;
+    if (typeof a.text === "string") {
+      if (!a.text.trim() || a.text.length > 20000) return out(no("Paste your whole story first."), 400); if (kidUnsafe(a.text)) return out(no("Please choose a safe, made-up story for adults."), 400);
+      const g: any = readText(a.text, c.p, c.cast, a.people && typeof a.people === "object" && !Array.isArray(a.people) ? a.people : {}); if (g.missing) return out({ missing: g.missing }); if (g.error) return out(no(g.error), 400);
+      p = g.p; r = { story: g.story, soft: [], hard: [] };
+    } else {
     if (!a.file || JSON.stringify(a.file).length > 150000) return out(no("Choose the small story file ChatGPT made."), 400);
-    const r = readStory(a.file, c.p, c.cast); if (r.hard.length || !r.story) return out(no("This story file isn't ready yet. Ask ChatGPT to fix this: " + r.hard.slice(0, 3).join(" ")), 400);
-    const micro = { ...(m || {}), ...fresh(c.p, "story", { story: r.story, notes: r.soft, memory: c.memory, prev: a.prev || null, source: "chatgpt", budget: m?.budget || { max: 0, used: 0 } }) };
+    r = readStory(a.file, c.p, c.cast); if (r.hard.length || !r.story) return out(no("This story file isn't ready yet. Ask ChatGPT to fix this: " + r.hard.slice(0, 3).join(" ")), 400);
+    }
+    const micro = { ...(m || {}), ...fresh(p, "story", { story: r.story, notes: r.soft, message: p.seconds !== c.p.seconds ? `Your story fits ${p.seconds} seconds best, so we set it to that. Every word is kept.` : null, wrong: [], memory: c.memory, prev: a.prev || null, source: "chatgpt", budget: m?.budget || { max: 0, used: 0 } }) };
     if (row) { const u = await put(micro, shown(r.story)); return u ? out({ ok: true, project: u, charged: 0 }) : out(no("This draft just changed. Open it again."), 409); }
-    const s = await db.from("story_series").insert(shelf(c.p, c.cast, micro, r.story)).select(COLS).single(); return s.error ? out(no("Couldn't save the story file. Nothing was charged."), 409) : out({ ok: true, project: s.data, charged: 0 });
+    const s = await db.from("story_series").insert(shelf(p, c.cast, micro, r.story)).select(COLS).single(); return s.error ? out(no("Couldn't save the story file. Nothing was charged."), 409) : out({ ok: true, project: s.data, charged: 0 });
   }
 
   // ---- first tap: keep her choices, then five ideas ----

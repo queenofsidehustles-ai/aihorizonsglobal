@@ -5,7 +5,7 @@ const mdEnabled=()=>!IS_LIVE;
 const mdStory=x=>mdEnabled()&&!!x?.choices?.microdrama;
 const mdMeta=x=>x?.choices?.microdrama;
 const mdDraftKey=()=> "molew_story_draft_"+String(me?.id||"");
-const mdNew=(idea="")=>({id:crypto.randomUUID(),idea,seconds:45,ending:"surprise",feel:"drama",audio:"talk",place:"",culture:"",accent:"",left:"",said:"",more:"",castIds:[],prev:null,prevTitle:""});
+const mdNew=(idea="")=>({id:crypto.randomUUID(),idea,seconds:45,ending:"surprise",feel:"drama",audio:"talk",place:"",culture:"",accent:"",left:"",said:"",more:"",paste:"",castIds:[],prev:null,prevTitle:""});
 function mdKeep(){try{localStorage.setItem(mdDraftKey(),JSON.stringify(MD.draft));}catch(e){}}
 function mdRead(){try{return JSON.parse(localStorage.getItem(mdDraftKey())||"null");}catch(e){return null;}}
 function mdDrop(){try{localStorage.removeItem(mdDraftKey())}catch(e){}MD.draft=null;}
@@ -61,16 +61,16 @@ function mdForm(box){
   mdText(opt,"Where does it happen?","A kitchen, a salon, a church hall","place");mdText(opt,"Whose world is it?","A Ghanaian family, a Southern family, an office in London","culture");mdText(opt,"Accent, if they have no saved voice","American, British, Ghanaian","accent",100);
   opt.append(el("div","sr-q","What happened with your last video?"),el("p","sr-hint","Skip this if you haven't posted yet."));mdChoice(opt,"left",[["in the first few seconds","People left right away"],["in the middle","They left in the middle"],["near the end","Most watched to the end"]]);
   mdText(opt,"What did they say in the comments?","They wanted her to leave him","said",200);mdText(opt,"What do you want more of?","More twists, more of the mother-in-law","more",200);if(d.audio!=="talk"||d.place||d.culture||d.accent||d.left||d.said||d.more)opt.open=true;box.append(opt);
-  const can=d.castIds.length>=2,go=mdCard(box,"Ready?","We'll show you five ideas. You pick one, then read the story before anything is filmed.");
+  const can=d.castIds.length>=2,chat=mdCard(box,"⭐ Write it with ChatGPT (free)","Talk it over with ChatGPT until you love your story. Then bring it back here and we film it, word for word.");mdBring(chat,can);
+  const go=mdCard(box,"Or let Molew write it","We'll show you five ideas. You pick one, then read the story before anything is filmed.");
   const msg=el("p","sr-hint");msg.setAttribute("role","status");msg.setAttribute("aria-live","polite");msg.style.cssText="font-size:16px;font-weight:600;min-height:1.5em";
   const b=srBtn("Show me five ideas",null,()=>mdWriteFirst(b,msg));b.disabled=!can;go.append(b,msg);if(!can)go.append(el("p","sr-hint","Pick at least two characters above first."));
-  const free=el("details");free.append(el("summary",null,"Write it free in ChatGPT instead"));mdChat(free,"chat_story","molew-story.json",()=>({id:MD.draft.id,...mdBody(MD.draft)}),"import_story",can);go.append(free);
 }
 async function mdWriteFirst(b,msg){
   if(MD.busy)return;MD.busy=true;b.disabled=true;const say=t=>{msg.textContent=t;},d=structuredClone(MD.draft);
   try{
     const old=await mdCall({action:"status",id:d.id});if(old.error){say(old.error);return;}if(old.project){mdDrop();await mdOpen(old.project);return;}
-    if(!walPays()){say("Choose Studio credits in My keys to write here, or use ChatGPT below.");return;}
+    if(!walPays()){say("Choose Studio credits in My keys to write here, or use ChatGPT above.");return;}
     const q=await mdCall({action:"quote",...mdBody(d)});if(!q.ok||!q.available){say(q.error||"Writing isn't open on this test site yet.");return;}wal.balance=q.balance;
     if(q.balance<q.maximum){say("You need "+q.maximum+" credits to start. Nothing was spent.");return;}
     const yes=await payHold({ask:true,title:"Before we write",who:"Your microdrama",what:"Five ideas, your story and its clip plan",price:"up to "+q.maximum+" credits",yes:"Yes, write it",note:"You only pay for what the writing really uses. Pictures and clips are separate, and we ask you first."});if(!yes)return;
@@ -93,7 +93,25 @@ async function mdStep(x,body,b,wait,msg){
     if(r.project){await srLoad();if(sr.cur?.id===x.id)await mdOpen(r.project);}if(r.error){msg.textContent=r.error;toast(r.error);}else if(r.note)toast(r.note);
   }catch(e){msg.textContent="Something went wrong. Your story is safe. Try again.";}finally{MD.busy=false;if(b.isConnected){b.disabled=false;b.textContent=label;}}
 }
-// Free way: copy the request, let ChatGPT make a small file, bring the file back.
+// ChatGPT writes with her, in a normal talk. The finished story comes back as plain words. We match the names, then sort it into moments.
+function mdBring(box,can){
+  const st=mdSay(),row=el("div","sr-row"),line=()=>{if(!can)box.append(el("p","sr-hint","Pick at least two characters above first."));};
+  const copy=srBtn("1. Copy the starter","line sm",async()=>{if(MD.busy)return;MD.busy=true;try{const r=await mdCall({action:"chat_story",id:MD.draft.id,...mdBody(MD.draft)});if(!r.ok){st.textContent=r.error||"Couldn't get it ready. Tap again.";return;}
+    try{await navigator.clipboard.writeText(r.prompt);st.textContent="Copied ✓ Now open ChatGPT, paste it, and talk until you love the story.";}catch(e){const f=el("textarea");f.value=r.prompt;f.readOnly=true;f.rows=4;f.style.cssText="width:100%;font-size:16px";row.after(f);f.focus();f.select();st.textContent="Copy the words in the box, then paste them in ChatGPT.";}}finally{MD.busy=false;}});
+  const open=el("a","sr-btn line sm","2. Open ChatGPT");open.href="https://chatgpt.com/";open.target="_blank";open.rel="noopener noreferrer";row.append(copy,open);row.style.marginBottom="16px";box.append(row);
+  const ta=mdText(box,"3. Paste your finished story here","Nova opens the door.\nNova: Who told you that?","paste",20000,7),who=el("div"),people={};
+  const b=srBtn("4. Bring my story in",null,async()=>{if(MD.busy)return;if(!ta.value.trim()){st.textContent="Paste your story in the box first.";ta.focus();return;}MD.busy=true;b.disabled=true;st.textContent="Reading your story…";
+    try{const r=await mdCall({action:"import_story",id:MD.draft.id,...mdBody(MD.draft),text:ta.value,people});
+      if(r.missing){who.replaceChildren(el("p","sr-q","Who plays them?"),el("p","sr-hint","Your story has names we don't know. Pick one of your characters for each."));
+        const mine=MD.draft.castIds.map(id=>(sr.chars||[]).find(c=>c.id===id)?.name).filter(Boolean);
+        for(const n of r.missing){const l=el("label","sr-q",n+" is played by"),s=el("select");s.style.cssText="display:block;width:100%;margin:8px 0 12px;font-size:16px;padding:10px";s.append(new Option("Choose…",""));mine.forEach(v=>s.append(new Option(v,v)));s.onchange=()=>{if(s.value)people[n]=s.value;else delete people[n];};l.append(s);who.append(l);}
+        st.textContent="Choose who plays each one, then tap Bring my story in again.";return;}
+      if(!r.project){st.textContent=r.error||"We couldn't read that story. Your words are still here.";return;}
+      mdDrop();await srLoad();await mdOpen(r.project);toast("Your story is in ✓ No Molew credits used.");
+    }catch(e){st.textContent="Something went wrong. Your story is still in the box. Tap again.";}finally{MD.busy=false;if(b.isConnected)b.disabled=!can;}});
+  copy.disabled=b.disabled=!can;box.append(who,b,st);line();
+}
+// Free way for the clip plan: copy the request, let ChatGPT make a small file, bring the file back.
 function mdChat(box,ask,name,body,bring,can){
   box.append(el("p","sr-hint","No Molew credits. 1. Copy the request. 2. Paste it in ChatGPT. 3. Download the file it makes ("+name+"). 4. Bring the file back here."));const st=el("p","sr-hint");st.setAttribute("role","status");
   const file=el("input");file.type="file";file.accept=".json,application/json";file.hidden=true;
