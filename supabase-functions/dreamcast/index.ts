@@ -1,6 +1,7 @@
 // Dream Cast: MCP server for ChatGPT (Streamable HTTP, JSON responses).
 // URL: https://<project>.supabase.co/functions/v1/dreamcast/<member key>
 // The member key comes from HQ (dreamcast_my_key). It only unlocks that member's own characters.
+import { TEST_URL, SHOWRUNNER, PACKAGE_SCHEMA, activeMeta, loadStory, publicCast, saveApproved, receipt } from "../_shared/showrunner.mjs";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { askKie, cleanKey, type Got, WHY } from "../_shared/kie_ai.ts";
 import { balance as creditBalance, hold as creditHold, release as creditRelease, settings as creditSettings, settle as creditSettle } from "../_shared/wallet.ts";
@@ -13,6 +14,7 @@ const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SE
   auth: { persistSession: false },
 });
 
+const SHOWRUNNER_TEST = Deno.env.get("SUPABASE_URL") === TEST_URL;
 const VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -257,6 +259,36 @@ const TOOLS = [
     annotations: R,
   },
 ];
+const SHOWRUNNER_TOOLS = [
+  {name:"showrunner_brief",title:"Open my Molu Showrunner draft (TEST)",description:"Read the exact choices from a Create in Chat draft; use the new Showrunner, never ordinary Story Room.",inputSchema:{type:"object",properties:{series_id:{type:"string"}},required:["series_id"],additionalProperties:false},annotations:{readOnlyHint:true}},
+  {name:"showrunner_save",title:"Send my complete approved story to Molu TEST",description:"Save only after explicit member approval of the entire prose and every episode script and request to send to Molu TEST. Never use legacy save_series. No credits or media.",inputSchema:{type:"object",properties:{series_id:{type:"string"},environment:{type:"string",enum:["test"]},expected_version:{type:"integer",enum:[0]},approved:{type:"boolean",enum:[true]},payload:PACKAGE_SCHEMA},required:["series_id","environment","expected_version","approved","payload"],additionalProperties:false},annotations:{readOnlyHint:false,idempotentHint:true}},
+  {name:"showrunner_readback",title:"Verify my approved story in Molu TEST",description:"Read back the complete exact approved story and its series ID. Do not claim saved until verified.",inputSchema:{type:"object",properties:{series_id:{type:"string"}},required:["series_id"],additionalProperties:false},annotations:{readOnlyHint:true}}
+];
+async function showrunnerTool(name:string,a:any,uid:string) {
+  if(!SHOWRUNNER_TEST) throw Error("Showrunner is only available on Molu TEST.");
+  // The existing MCP member key identifies the owner. Recheck current membership as well:
+  // a key that was issued before the member lost access must not authorize a new save.
+  const account=await db.auth.admin.getUserById(uid);
+  const email=String(account.data?.user?.email||"").toLowerCase();
+  if(account.error||!email)throw Error("Please reconnect your Molu TEST member account.");
+  const allowed=await db.from("member_allowlist").select("email").eq("email",email).maybeSingle();
+  if(!ATTACH_TESTERS.includes(email)&&(allowed.error||!allowed.data))throw Error("Molu TEST members only.");
+  const row=await loadStory(db,uid,String(a.series_id||"")), m=activeMeta(row);
+  if(!m) throw Error("No matching Showrunner draft in your Molu TEST account. Check the connection and draft ID.");
+  if(name==="showrunner_readback") return receipt(row);
+  if(name==="showrunner_brief") {
+    if(m.showrunner.version===1) return receipt(row);
+    return {ok:true,environment:"test",series_id:row.id,expected_version:0,settings:m.settings,episode_count:m.showrunner.count,cast:publicCast(m.showrunner.cast),showrunner:SHOWRUNNER,save_schema:PACKAGE_SCHEMA};
+  }
+  if(m.showrunner.version===1) return saveApproved(db,uid,row.id,a,[]);
+  const r=await db.from("characters").select("id,name,lock,bio,voice,status,face_path,sheet_path").eq("user_id",uid).in("id",m.castIds);
+  if(r.error||r.data?.length!==m.castIds.length)throw Error("Your selected cast is no longer available.");
+  const cast=m.castIds.map((id:string)=>r.data!.find((c:any)=>c.id===id));
+  if(cast.some((c:any)=>!c||c.status!=="kept"||isKid(c.lock)||!ownedPath(uid,c.face_path)||!ownedPath(uid,c.sheet_path)))throw Error("Your selected saved character references changed.");
+  if(kidUnsafe(JSON.stringify(a.payload)))throw Error("Choose a safe original adult drama.");
+  return saveApproved(db,uid,row.id,a,cast);
+}
+
 
 // Names she already made that show up in her story idea, so the Story Room uses that character and never invents a second one.
 // Everyday words (Grace, Hope, Will) only count with a capital letter. A first name alone counts when only one saved character has it.
@@ -605,7 +637,7 @@ async function callTool(name: string, a: Record<string, unknown>, chars: Char[],
       } catch { return fail; }
     }
     case "my_story_brief": {
-      let pending = db.from("story_series").select(SERIES_COLS).eq("user_id", uid).eq("status", "brief");
+      let pending = db.from("story_series").select(SERIES_COLS).eq("user_id", uid).eq("status", "brief").is("choices->microdrama",null);
       if (UUID.test(String(a.series_id || ""))) pending = pending.eq("id", String(a.series_id));
       const { data: briefs } = await pending.order("updated_at", { ascending: false }).limit(5);
       const want = String(a.series_id || "");
@@ -661,8 +693,10 @@ Show it to her in a warm, easy-to-read way (title, logline, cast, then the episo
     }
     case "save_series": {
       const title = clip(a.title, 120), logline = clip(a.logline, 500);
-      const own = UUID.test(String(a.series_id || "")) ? db.from("story_series").select("choices,idea").eq("id", String(a.series_id)).eq("user_id", uid) : db.from("story_series").select("choices,idea").eq("user_id", uid).eq("status", "brief").order("updated_at", { ascending: false }).limit(1);
+      const own = UUID.test(String(a.series_id || "")) ? db.from("story_series").select("choices,idea").eq("id", String(a.series_id)).eq("user_id", uid) : db.from("story_series").select("choices,idea").eq("user_id", uid).eq("status", "brief").is("choices->microdrama",null).order("updated_at", { ascending: false }).limit(1);
       const mineRow = (await own.maybeSingle()).data;
+      if (SHOWRUNNER_TEST && UUID.test(String(a.series_id||"")) && !mineRow) return "That story is not in this account. Nothing was saved.";
+      if (mineRow?.choices?.microdrama) return "This Microdrama is separate. Use its Showrunner or Microdrama page.";
       const kidsShow = kidsOpen(uid) && isKidsShow(mineRow?.choices);
       if (kidsShow && kidUnsafe(title, logline, a.story, JSON.stringify(a.cast || []), JSON.stringify(a.episodes || []))) return "Something in it isn't right for young children. Rewrite it gentler, then call save_series again.";
       const cast = (Array.isArray(a.cast) ? a.cast : []).slice(0, 10).map((c) => { const o = c as Record<string, unknown>; const kg = kidsShow ? /^(girl|boy|woman|man)$/i.exec(String(o.gender || "").trim())?.[1].toLowerCase() || "girl" : ""; if (kg) return { name: clip(o.name, 60), role: clip(o.role, 60), about: clip(o.about, 300), gender: kg, look: kidLook(kg, clip(o.look, 900)) }; const g = /^m/i.test(String(o.gender || "")) ? "man" : /^w|^f/i.test(String(o.gender || "")) ? "woman" : /^a man\b/i.test(String(o.look || "").trim()) ? "man" : "woman"; const lk = clip(o.look, 900); return { name: clip(o.name, 60), role: clip(o.role, 60), about: clip(o.about, 300), gender: g, look: lk && !/^a (wo)?man\b/i.test(lk) ? `${g === "man" ? "A man" : "A woman"}. ${lk}` : lk }; }).filter((c) => c.name);
@@ -675,8 +709,8 @@ Show it to her in a warm, easy-to-read way (title, logline, cast, then the episo
       const row = { status: "written", title: fixName(title), logline: fixName(logline), story: fixName(clip(a.story, 2500)), cast_list: cast, episodes: eps, updated_at: new Date().toISOString() };
       const sid = String(a.series_id || "");
       let id = "";
-      if (UUID.test(sid)) { const { data } = await db.from("story_series").update(row).eq("id", sid).eq("user_id", uid).select("id").maybeSingle(); id = data?.id || ""; }
-      if (!id) { const { data: brief } = await db.from("story_series").select("id").eq("user_id", uid).eq("status", "brief").order("updated_at", { ascending: false }).limit(1).maybeSingle();
+      if (UUID.test(sid)) { const { data } = await db.from("story_series").update(row).eq("id", sid).eq("user_id", uid).is("choices->microdrama",null).select("id").maybeSingle(); id = data?.id || ""; }
+      if (!id) { const { data: brief } = await db.from("story_series").select("id").eq("user_id", uid).eq("status", "brief").is("choices->microdrama",null).order("updated_at", { ascending: false }).limit(1).maybeSingle();
         if (brief) { const { data } = await db.from("story_series").update(row).eq("id", brief.id).eq("user_id", uid).select("id").maybeSingle(); id = data?.id || ""; } }
       if (!id) { const { data, error } = await db.from("story_series").insert({ ...row, user_id: uid }).select("id").maybeSingle(); if (error || !data) return "Couldn't save the series to HQ just now. Tell her it's safe in this chat and to say 'save my series' again in a minute."; id = data.id; }
       return `Saved ✓ "${title}" is in her Story Room in Molew Studio (series_id ${id}). Tell her in one happy line, then ask: "Love it, or want to change something? Or shall I storyboard Episode 1 now?" If she says yes (or ok, go, sure), call plan_episode for episode 1 right away and then save_storyboard. Never just write a storyboard in the chat without saving it.`;
@@ -691,6 +725,7 @@ Show it to her in a warm, easy-to-read way (title, logline, cast, then the episo
     }
     case "plan_episode": {
       const sr = await findSeries(uid, a.series as string); if (typeof sr === "string") return sr;
+      if(sr.choices?.microdrama) return "Open this Microdrama in Molu to plan its approved script.";
       const n = parseInt(String(a.episode), 10) || 1;
       const ep = sr.episodes.find((e) => e.n === n); if (!ep) return `"${sr.title}" has episodes 1 to ${sr.episodes.length}. Ask which episode she means.`;
       const len = clip(sr.choices?.len, 40) || "1 to 3 minutes";
@@ -725,7 +760,8 @@ Show her the scenes as a short numbered TEXT list (place, who says what): no pic
     }
     case "save_storyboard": {
       const sid = String(a.series_id || ""); if (!UUID.test(sid)) return "Call plan_episode first to get the series_id.";
-      const { data: own } = await db.from("story_series").select("id,title").eq("id", sid).eq("user_id", uid).maybeSingle();
+      const { data: own } = await db.from("story_series").select("id,title,choices").eq("id", sid).eq("user_id", uid).maybeSingle();
+      if (own?.choices?.microdrama) return "Open this Microdrama in Molu to plan its approved script.";
       if (!own) return "That series isn't in her Story Room. Call my_series to get the right series_id.";
       const epn = Math.min(Math.max(parseInt(String(a.episode), 10) || 1, 1), 60);
       const rows = (Array.isArray(a.scenes) ? a.scenes : []).slice(0, 16).map((x, i) => { const o = x as Record<string, unknown>; return { series_id: sid, user_id: uid, episode: epn, n: i + 1, place: clip(o.place, 160), who: clip(o.who, 60), line: clip(o.line, 240), action: clip(o.action, 400), picture_prompt: clip(o.picture_prompt, 1800), film_prompt: clip(o.film_prompt, 1200), updated_at: new Date().toISOString() }; }).filter((r) => r.picture_prompt && r.film_prompt);
@@ -1598,13 +1634,18 @@ Deno.serve(async (req) => {
     try {
       if (m.method === "initialize") {
         const want = (m.params?.protocolVersion as string) || VERSIONS[0];
-        out.push({ jsonrpc: "2.0", id: m.id, result: { protocolVersion: VERSIONS.includes(want) ? want : VERSIONS[1], capabilities: { tools: { listChanged: false }, resources: {} }, serverInfo: { name: "dream-cast", title: "Molew Studio", version: "1.8.0" }, instructions: INSTRUCTIONS } });
+        out.push({ jsonrpc: "2.0", id: m.id, result: { protocolVersion: VERSIONS.includes(want) ? want : VERSIONS[1], capabilities: { tools: { listChanged: false }, resources: {} }, serverInfo: { name: "dream-cast", title: "Molew Studio", version: "1.8.0" }, instructions: INSTRUCTIONS + (SHOWRUNNER_TEST ? "\nFor Create in Chat Showrunner drafts ONLY: call showrunner_brief with the supplied draft ID first. Follow its creative instructions. Explicit member approval is required before showrunner_save; never use the ordinary auto-save tools for these drafts. Verify with showrunner_readback. Never use a production connection." : "") } });
       } else if (m.method === "ping") {
         out.push({ jsonrpc: "2.0", id: m.id, result: {} });
       } else if (m.method === "tools/list") {
-        out.push({ jsonrpc: "2.0", id: m.id, result: { tools: await canAttach(krow.user_id) ? TOOLS.map((t) => t.name === "my_shoot_list" || t.name === "studio_request" ? { ...t, _meta: PANEL_META } : t) : TOOLS } });
+        out.push({ jsonrpc: "2.0", id: m.id, result: { tools: [...(await canAttach(krow.user_id) ? TOOLS.map((t) => t.name === "my_shoot_list" || t.name === "studio_request" ? { ...t, _meta: PANEL_META } : t) : TOOLS), ...(SHOWRUNNER_TEST?SHOWRUNNER_TOOLS:[])] } });
       } else if (m.method === "tools/call") {
         const name = m.params?.name as string;
+        if(SHOWRUNNER_TEST && SHOWRUNNER_TOOLS.some(t=>t.name===name)){
+          const result=await showrunnerTool(name,m.params?.arguments||{},String(krow.user_id));
+          out.push({jsonrpc:"2.0",id:m.id,result:{content:[{type:"text",text:JSON.stringify(result)}],structuredContent:result,isError:false}});
+          continue;
+        }
         if (!TOOLS.some((t) => t.name === name)) { out.push(rpcErr(m.id, -32602, `Unknown tool: ${name}`)); continue; }
         const text = await callTool(name, (m.params?.arguments as Record<string, unknown>) || {}, await loadChars(), krow.user_id);
         if(name==="save_shoot_picture"){

@@ -4,6 +4,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { askKie } from "../_shared/kie_ai.ts";
 import { balance, hold, price, release, settings as walletSettings } from "../_shared/wallet.ts";
 import { isKid, kidUnsafe } from "../_shared/kids.ts";
+import { activeMeta, draftRow, nextApproved, snapshot, same } from "../_shared/showrunner.mjs";
 import { buildPlan, buildScenes, CALL, CAP, changeLine, CHANGES, chatShots, chatStory, directionsBrief, DIRECTIONS_TOOL, directShots, ENDINGS, readDirections, readStory, readText, remember, settings, validatePlan, writeStory } from "../_shared/microstory.mjs";
 
 // deno-lint-ignore-file no-explicit-any
@@ -64,6 +65,24 @@ Deno.serve(async (req: Request) => {
     choices: { genre: ["Drama"], look: "Realistic", len: "Under 1 minute", eps: "1", microdrama: micro }, idea: p.idea.slice(0, 600), film_tool: "Film here", picture_engine: "gpt", cast_list: cast.map((c) => ({ name: c.name, look: c.lock, about: "Saved character", role: "Cast", character_id: c.id })) });
   const shown = (s: any) => ({ status: "written", title: s.title, logline: s.premise, story: s.told, episodes: [{ n: 1, title: s.title, hook: s.premise, cliffhanger: s.next || "" }] });
 
+  // Chat handoff is a text-only draft, protected by the authenticated member and the test environment.
+  if (a.action === "showrunner_start") {
+    if (row) return activeMeta(row) ? out({ok:true,project:row,charged:0}) : out(no("This story ID is already in use."),409);
+    let c; try { c=await checked(); } catch(e) { return out(no(said(e)),400); }
+    const count=Number(a.count);
+    if(!Number.isInteger(count)||count<1||count>8||a.prev) return out(no("Choose one to eight episodes for a new story."),400);
+    const inserted=await db.from("story_series").insert(draftRow(id,uid,c.p,c.cast,count)).select(COLS).single();
+    if(inserted.error){const same=await load(id).catch(()=>null);return activeMeta(same)?out({ok:true,project:same,charged:0}):out(no("Couldn't save your choices. Nothing was charged."),409);}
+    return out({ok:true,project:inserted.data,charged:0});
+  }
+  if (a.action === "showrunner_next") {
+    try { const cast=await getCast(m?.castIds); return out({ok:true,project:await nextApproved(db,uid,row,cast),charged:0}); }
+    catch(e){return out(no(said(e)),409);}
+  }
+  // The exact approved script cannot be changed by the old writer or by manual import.
+  if (activeMeta(row) && ["import_story","directions","story","line","undo","change","check"].includes(a.action))
+    return out(no("This is a Showrunner story. Make revisions in Chat before approving a new draft."),409);
+
   // ---- her own finished story, pasted in or as a file: no credits, and never rewritten ----
   if (a.action === "import_story") {
     if (row && !["failed", "directions", "story"].includes(m.state)) return out(no("This draft already has its story."), 409);
@@ -98,6 +117,11 @@ Deno.serve(async (req: Request) => {
   if (m.state === "writing") return out({ ok: true, project: row, busy: true });
   let cast: any[]; try { cast = await getCast(m.castIds); } catch (e) { return out(no(said(e))); }
   const p: any = settings(m.settings, cast), memory = m.memory || null;
+  if(activeMeta(row)) {
+    if(!m.storyLocked || m.showrunner.version!==1) return out(no("Finish and approve your story in Chat first."),409);
+    if(!same(snapshot(cast),m.showrunner.cast)) return out(no("Your saved cast or references changed. Restore them before planning this approved story."),409);
+  }
+
 
   // ---- free: change one line, go back one version, save the clip cards ----
   if (a.action === "line" || a.action === "undo") {
@@ -107,8 +131,11 @@ Deno.serve(async (req: Request) => {
     const u = await put({ ...m, story: r.story, last: m.story, wrong: [] }); return u ? out({ ok: true, project: u }) : out(no("This draft just changed. Open it again."), 409);
   }
   const cards = async (plan: any): Promise<string> => {
-    const scenes = buildScenes(plan, p, cast), had = await db.from("story_scenes").select("n,picture_path,clip_path").eq("series_id", id).eq("user_id", uid).eq("episode", 1);
-    if (had.error) return "Couldn't check the saved clips. Nothing changed."; if (had.data?.length) return had.data.length === scenes.length ? "" : "Your earlier clip cards were kept. Open your saved story instead.";
+    const scenes = buildScenes(plan, p, cast), had = await db.from("story_scenes").select("n,picture_path,clip_path,place,who,line,action,picture_prompt,film_prompt").eq("series_id", id).eq("user_id", uid).eq("episode", 1);
+    if (had.error) return "Couldn't check the saved clips. Nothing changed."; if (had.data?.length) {
+      const matches=had.data.length===scenes.length&&(!m.storyLocked||scenes.every((s:any)=>{const old=had.data.find((c:any)=>c.n===s.n);return old&&["place","who","line","action","picture_prompt","film_prompt"].every(k=>old[k]===s[k]);}));
+      return matches?"":"Your earlier clip cards were kept. Open your saved story instead.";
+    }
     const s = await db.from("story_scenes").insert(scenes.map((x: any) => ({ ...x, series_id: id, user_id: uid }))); return s.error ? "Couldn't save the clip cards. Your story is kept." : "";
   };
   if (a.action === "approve") { // a plan written before Dec 30's story-first version
@@ -118,7 +145,19 @@ Deno.serve(async (req: Request) => {
   if (a.action === "chat_shots" || a.action === "import_shots") {
     if (m.state !== "story") return out(no("Read and approve your story first."), 409);
     if (a.action === "chat_shots") return out({ ok: true, prompt: chatShots(m.story, p, cast, memory) });
+    if (m.storyLocked) {
+      const indices=(Array.isArray(a.file?.clips)?a.file.clips:[]).flatMap((c:any)=>(Array.isArray(c?.shots)?c.shots:[]).map((s:any)=>Number(s.moment)));
+      if(indices.length!==m.story.beats.length || new Set(indices).size!==indices.length || indices.some((n:number)=>!Number.isInteger(n)||n<1||n>m.story.beats.length)) return out(no("The shot file must include every approved moment exactly once."),400);
+    }
     const plan = a.file && JSON.stringify(a.file).length < 150000 ? buildPlan(a.file, m.story, p, cast) : null; if (!plan) return out(no("This isn't the shot file for this story. Copy the request again."), 400);
+    if(m.storyLocked){
+      const old=m;
+      if(!await put({...m,state:"writing",step:"shots",back:"story",call:null})) return out(no("Another plan is being saved. Open your story again."),409);
+      const bad=await cards(plan);
+      if(bad){await put(old);return out(no(bad),409);}
+      const u=await put({...old,state:"ready",plan,approved:true});
+      return u?out({ok:true,project:u,charged:0}):out(no("Clip cards saved; reopen this same story to verify."),409);
+    }
     const bad = await cards(plan); if (bad) return out(no(bad)); const u = await put({ ...m, state: "ready", plan, approved: true }); return u ? out({ ok: true, project: u, charged: 0 }) : out(no("The clip cards are saved. Open your story again."));
   }
 

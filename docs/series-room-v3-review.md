@@ -1,0 +1,11 @@
+# Molew Series Room v3 — TEST only
+
+Owner's creative bar: every episode starts with anticipation or a disruption and ends with a concrete reason to return. The last serial episode must resolve the promised main conflict while opening an earned future consequence. A deliberate closed standalone short remains closed. A chosen open-ended or viewer-choice short needs a specific question.
+
+## Changes
+- New text-only creative contract: each opening is a visible fresh event with a specific audience question; each closing has a visible, consequential action, and each open ending has two credible outcomes. Each following episode addresses the preceding question in its first two moments. Challenge and rewrite weak events before presenting prose. No new customer forms.
+- Retention entries travel in existing schema-1 canon.facts strings tagged @molew-room/3, one per episode alongside the existing arc entries. Opening and closing actions must match the actual first/last script beats. Reject repeated openings/endings, identical outcomes, generic questions, missing final serial teaser and missing explicit open-short question. Metadata is kept from camera direction. Old approved v1/v2 packages are retained, including their closed final serial episode; exact retries are unchanged. No new schema migration.
+- The existing next-approved-episode action remains bounded by the exact approved count. The last episode's future question is not an authorization to create or film another season. Other Studio flows are unchanged.
+
+## Verification
+Local structural/integration fixtures (no provider, credit or network calls): showrunner.mjs, series-room.mjs, microstory.mjs, microdrama_quality.mjs pass. Tests include rejection of missing/incorrect opening/closing records, repeated previous reveal, indistinguishable outcomes, generic anticipation, missing finale question; exact save/readback, approved shots, next episode, and v1/v2 backward compatibility; closed vs explicitly open standalone shorts. These structural tests do not prove emotional appeal or audience retention. The signed-in TEST brief and complete approved story round trip must be independently verified before release. No production changes or generation.
