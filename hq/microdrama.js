@@ -5,11 +5,11 @@ const mdEnabled=()=>!IS_LIVE;
 const mdStory=x=>mdEnabled()&&!!x?.choices?.microdrama;
 const mdMeta=x=>x?.choices?.microdrama;
 const mdDraftKey=()=> "molew_story_draft_"+String(me?.id||"");
-const mdNew=(idea="")=>({id:crypto.randomUUID(),idea,seconds:45,ending:"surprise",feel:"drama",audio:"talk",place:"",culture:"",accent:"",left:"",said:"",more:"",paste:"",castIds:[],prev:null,prevTitle:""});
+const mdNew=(idea="")=>({id:crypto.randomUUID(),idea,count:1,seconds:45,ending:"surprise",feel:"drama",audio:"talk",place:"",culture:"",accent:"",left:"",said:"",more:"",paste:"",castIds:[],prev:null,prevTitle:""});
 function mdKeep(){try{localStorage.setItem(mdDraftKey(),JSON.stringify(MD.draft));}catch(e){}}
 function mdRead(){try{return JSON.parse(localStorage.getItem(mdDraftKey())||"null");}catch(e){return null;}}
 function mdDrop(){try{localStorage.removeItem(mdDraftKey())}catch(e){}MD.draft=null;}
-const MD_ENDINGS=[["surprise","✨ Let Molew choose","It stops before we find out, so people want more."],["cliffhanger","⏸ Cliffhanger","What will happen to them? Part 2 comes next."],["choice","💬 Viewers decide","Should they be forgiven? People argue in the comments."],["justice","⚖️ Justice is served","The one who did wrong pays for it."],["twist","🔄 Last-second twist","The last moment changes everything."],["bittersweet","💔 Bittersweet","She wins something and loses something."]];
+const MD_ENDINGS=[["surprise","✨ Let Molew choose","A strong ending that fits your story."],["cliffhanger","⏸ Cliffhanger","What will happen to them? Part 2 comes next."],["choice","💬 Viewers decide","Should they be forgiven? People argue in the comments."],["justice","⚖️ Justice is served","The one who did wrong pays for it."],["twist","🔄 Last-second twist","The last moment changes everything."],["bittersweet","💔 Bittersweet","She wins something and loses something."]];
 const MD_FEELS=[["drama","Family drama"],["romance","Romance"],["suspense","Suspense"],["funny","Funny"],["faith","Faith and hope"]];
 const MD_AUDIO=[["talk","They talk","Your characters say their lines on camera."],["narrator","She tells the story","Your lead tells it as a voice-over, in her saved voice."],["silent","No talking","Short captions tell the story. Easy to add a trending sound."]];
 const mdEndName=k=>(MD_ENDINGS.find(e=>e[0]===k)||{standalone:["","Complete story"],episode:["","Cliffhanger"]}[k]||["","Complete story"])[1];
@@ -61,10 +61,49 @@ function mdForm(box){
   mdText(opt,"Where does it happen?","A kitchen, a salon, a church hall","place");mdText(opt,"Whose world is it?","A Ghanaian family, a Southern family, an office in London","culture");mdText(opt,"Accent, if they have no saved voice","American, British, Ghanaian","accent",100);
   opt.append(el("div","sr-q","What happened with your last video?"),el("p","sr-hint","Skip this if you haven't posted yet."));mdChoice(opt,"left",[["in the first few seconds","People left right away"],["in the middle","They left in the middle"],["near the end","Most watched to the end"]]);
   mdText(opt,"What did they say in the comments?","They wanted her to leave him","said",200);mdText(opt,"What do you want more of?","More twists, more of the mother-in-law","more",200);if(d.audio!=="talk"||d.place||d.culture||d.accent||d.left||d.said||d.more)opt.open=true;box.append(opt);
-  const can=d.castIds.length>=2,chat=mdCard(box,"⭐ Write it with ChatGPT (free)","Talk it over with ChatGPT until you love your story. Then bring it back here and we film it, word for word.");mdBring(chat,can);
-  const go=mdCard(box,"Or let Molew write it","We'll show you five ideas. You pick one, then read the story before anything is filmed.");
+  const can=d.castIds.length>=2;
+  if(!d.prev){
+    const count=mdCard(box,"One short or a series?"); mdChoice(count,"count",[[1,"One short"],[3,"3 episodes"],[5,"5 episodes"],[8,"8 episodes"]]);
+    const chat=mdCard(box,"Create in Chat","Develop your story with the new Showrunner. Approve it in Chat and send it back here. No Molu writing credits.");
+    const st=mdSay(),b=srBtn("Create in Chat",null,()=>mdCreateChat(b,st));b.disabled=!can;chat.append(b,st);
+  }
+  const legacy=el("details","sr-card");legacy.append(el("summary","sr-q",d.prev?"Write the next part in ChatGPT":"Other writing options (test comparison)"));mdBring(legacy,can);box.append(legacy);
+  const go=mdCard(box,"Previous Studio writer (test comparison)","This is the earlier writer, kept for comparison. Writing uses credits only after you approve the cost.");
   const msg=el("p","sr-hint");msg.setAttribute("role","status");msg.setAttribute("aria-live","polite");msg.style.cssText="font-size:16px;font-weight:600;min-height:1.5em";
   const b=srBtn("Show me five ideas",null,()=>mdWriteFirst(b,msg));b.disabled=!can;go.append(b,msg);if(!can)go.append(el("p","sr-hint","Pick at least two characters above first."));
+}
+const mdChatLink=id=>"https://chatgpt.com/?q="+encodeURIComponent("Use the Dream Cast / Molu TEST connection. Call showrunner_brief for my Molu TEST draft "+id+". Develop my story with the new Showrunner. Do not call ordinary save_series or any production tool. Show me the full story and exact episode scripts before asking for my approval to send them back to Molu TEST. Do not use generation credits.");
+async function mdCreateChat(b,st){
+  if(MD.busy)return; MD.busy=true;b.disabled=true;const d=structuredClone(MD.draft);
+  // Opening in the click handler avoids most pop-up blockers; never pass the member key in the URL.
+  const tab=window.open("about:blank","_blank");if(tab)tab.opener=null;
+  try{
+    const r=await mdCall({action:"showrunner_start",id:d.id,count:d.count||1,...mdBody(d)});
+    if(!r.project){if(tab)tab.close();st.textContent=r.error||"Couldn't save your idea. Try again.";return;}
+    if(tab)tab.location.href=mdChatLink(d.id);
+    mdDrop();await srLoad();await mdOpen(r.project);
+  }catch(e){if(tab)tab.close();st.textContent="Your idea is safe. Try again.";}
+  finally{MD.busy=false;if(b.isConnected)b.disabled=false;}
+}
+function mdChatPending(box,x){
+  box.append(mdHeader("Your Showrunner story","Your idea is saved. Finish your story in Chat, approve it and send it back to Molu TEST.",1));mdNav(box);
+  const c=mdCard(box,"Create in Chat","Use the Molu TEST connection, not your live Studio.");
+  const a=el("a","sr-btn","Open my Chat");a.href=mdChatLink(x.id);a.target="_blank";a.rel="noopener noreferrer";
+  const st=mdSay(),b=srBtn("Check for my approved story","line sm",async()=>{if(MD.busy)return;MD.busy=true;b.disabled=true;try{const r=await mdCall({action:"status",id:x.id});if(r.project&&mdMeta(r.project)?.storyLocked){await srLoad();await mdOpen(r.project);}else st.textContent=r.error||"Not sent yet. Approve and send your story in Chat, then check again.";}finally{MD.busy=false;b.disabled=false;}});
+  c.append(a,b,st);
+}
+function mdLockedRead(box,x,m){
+  const pack=m.showrunner.package,s=m.story,st=mdSay();box.append(mdHeader(pack.title,"Approved in Chat · Part "+m.showrunner.current+" of "+m.showrunner.count,2));mdNav(box);
+  const c=mdCard(box,"Your complete approved story");c.append(Object.assign(el("p",null,pack.prose),{style:"white-space:pre-wrap"}));
+  const ep=mdCard(box,"Part "+m.showrunner.current+" · "+s.title);ep.append(Object.assign(el("p",null,s.told),{style:"white-space:pre-wrap"}));
+  const love=mdCard(box,"Ready to plan your clips?","Your script and cast are locked. Planning does not start filming.");
+  const yes=srBtn("Plan my clips",null,()=>mdStep(x,{action:"shots"},yes,"Planning your clips…",st));love.append(yes,st);
+  const free=el("details");free.append(el("summary",null,"Plan the clips free in ChatGPT instead"));mdChat(free,"chat_shots","molew-shots.json",()=>({id:x.id}),"import_shots",true);love.append(free);
+  love.append(el("p","sr-hint","To change an approved story, start a new draft. This version stays safe."));
+}
+async function mdApprovedNext(x,b,st){
+  if(MD.busy)return;MD.busy=true;b.disabled=true;
+  try{const r=await mdCall({action:"showrunner_next",id:x.id});if(r.project){await srLoad();await mdOpen(r.project);}else st.textContent=r.error||"Couldn't open the next approved episode.";}finally{MD.busy=false;if(b.isConnected)b.disabled=false;}
 }
 async function mdWriteFirst(b,msg){
   if(MD.busy)return;MD.busy=true;b.disabled=true;const say=t=>{msg.textContent=t;},d=structuredClone(MD.draft);
@@ -123,12 +162,13 @@ function mdChat(box,ask,name,body,bring,can){
   const row=el("div","sr-row");row.append(copy,open,add,file);box.append(row,st);
 }
 async function mdOpen(x){clearTimeout(MD.timer);sr.cur=x;sr.ep=1;sr.scenes=[];MD.quote=null;if(mdMeta(x)?.approved)await srLoadScenes();srGo("md-project");}
-const mdWhere=x=>{const m=mdMeta(x);return (m.settings?.part>1?"Part "+m.settings.part+" · ":"")+(m.settings?.seconds||45)+" seconds · "+({writing:"Being written…",directions:"Pick an idea",story:"Ready to read",ready:m.approved?"Ready to film":"Ready to read",failed:"Not finished"}[m.state]||"Saved");};
+const mdWhere=x=>{const m=mdMeta(x);return (m.settings?.part>1?"Part "+m.settings.part+" · ":"")+(m.settings?.seconds||45)+" seconds · "+({writing:"Being written…",directions:"Pick an idea",story:"Ready to read",chat_pending:"Waiting for Chat",ready:m.approved?"Ready to film":"Ready to read",failed:"Not finished"}[m.state]||"Saved");};
 function mdSay(){const p=el("p","sr-hint");p.setAttribute("role","status");p.setAttribute("aria-live","polite");p.style.cssText="font-size:16px;font-weight:600;min-height:1.5em";return p;}
 function mdProject(box){
   const x=sr.cur,m=mdMeta(x);if(!x||!m){srGo("list");return}clearTimeout(MD.timer);
   if(m.state==="writing"){box.append(mdHeader(x.title==="Microdrama draft"?"Your microdrama":x.title,"Being written now.",{directions:1,story:2,change:2,check:2,shots:3}[m.step]??1));mdNav(box);mdCard(box,"✍️ Writing…","This takes a minute or two. This page updates by itself. You can leave and come back.");
     MD.timer=setTimeout(async()=>{if(sr.cur?.id!==x.id||sr.view!=="md-project")return;const r=await mdCall({action:"status",id:x.id});if(sr.cur?.id===x.id&&sr.view==="md-project"){if(r.project)await mdOpen(r.project);else srDraw();}},6000);return;}
+  if(m.state==="chat_pending")return mdChatPending(box,x);if(m.state==="story"&&m.storyLocked)return mdLockedRead(box,x,m);
   if(m.state==="directions")return mdDirections(box,x,m);if(m.state==="story")return mdReadIt(box,x,m);if(m.state==="ready"&&m.plan)return mdClips(box,x,m);
   box.append(mdHeader("Your microdrama","Your idea is saved.",0));mdNav(box);const c=mdCard(box,"That one didn't finish",m.message||"The writer didn't finish. Your credits went back."),msg=mdSay();
   if(m.v===2){const b=srBtn("Try again",null,()=>mdStep(x,{action:"directions"},b,"Thinking…",msg));c.append(b);}c.append(srBtn("Change my choices","line sm",()=>mdAgain(x)),msg);
@@ -195,7 +235,8 @@ function mdClips(box,x,m){
     const c=mdCard(box,"Put my video together",audio==="narrator"?"We join your clips, add your lead's voice and the captions. This part needs your free Google voice key.":"We join your clips in order and add the captions.");const status=mdSay();const b=srBtn(complete?"Replace finished video":"Join my video",complete?"line sm":null,async()=>{if(MD.busy)return;if(audio==="narrator"&&!vcAnyKey()){status.textContent="Add your free Google voice key in My keys first. Your clips are saved.";return;}MD.busy=true;b.disabled=true;try{const e=srEp(),rr=await srRender(x,e,{status:t=>status.textContent=t,progress:()=>{}},{clips:true,voices:false});const blob=await fetch(rr.url).then(r=>r.blob());const ok=await epSave(x,1,blob,rr.ext);if(ok){const card=await epCard(x,1,"");if(card)c.append(card);status.textContent="Saved ✓ Watch it once with the sound on before you post.";}else{const a=el("a","sr-btn","Download my video");a.href=rr.url;a.download=epName(x,1,rr.ext);c.append(a);status.textContent="Couldn't save it to the Studio. Download it now."}}catch(e){status.textContent=e?.user||"Couldn't join it just now. Your clips are safe."}finally{MD.busy=false;b.disabled=false}});c.append(b,status);
   }
   const pub=mdCard(box,"Your caption",p.caption);pub.append(srCopyBtn("Copy caption",p.caption,"sm"));if(audio==="silent")pub.append(el("p","sr-hint","Add a sound in TikTok or Instagram when you post."));
-  if(m.v===2&&m.story){const n=mdCard(box,"Make the next part",m.story.next||"Keep the story going with the same people and the same place.");n.append(srBtn("Make part "+((m.settings.part||1)+1),complete?null:"line sm",()=>mdNext(x)));}
+  if(m.storyLocked&&m.showrunner.current<m.showrunner.count){const n=mdCard(box,"Next approved episode"),st=mdSay(),b=srBtn("Open part "+(m.showrunner.current+1),null,()=>mdApprovedNext(x,b,st));n.append(b,st);}
+  if(!m.storyLocked&&m.v===2&&m.story){const n=mdCard(box,"Make the next part",m.story.next||"Keep the story going with the same people and the same place.");n.append(srBtn("Make part "+((m.settings.part||1)+1),complete?null:"line sm",()=>mdNext(x)));}
   const notes=el("details","sr-card");notes.style.marginTop="12px";notes.append(el("summary","sr-q","Directing notes"),el("p",null,"Place: "+p.location),el("p",null,"Stays the same: "+p.continuity),el("p",null,"Editing: "+p.editing));if(m.approved)notes.append(srCopyBtn("Copy full production plan",()=>[p.title,p.story,"Place: "+p.location,"Stays the same: "+p.continuity,...sr.scenes.flatMap(s=>["Clip "+s.n,"Starting picture: "+s.picture_prompt,"Video directions: "+s.film_prompt]),"Editing: "+p.editing,"Caption: "+p.caption].join("\n\n"),"line sm"));box.append(notes);
 }
 // A browser won't play a video on a page nobody is looking at, so the clip check waits until she is back, and tries twice (Dec 30: it gave up quietly and missed a double).
