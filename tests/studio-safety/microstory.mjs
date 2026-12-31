@@ -41,6 +41,10 @@ for (let k = 0; k < 3000; k++) { const total = S.LENGTHS[k % 4], n = 6 + rnd(k %
   assert.match(S.readStory({ ...big, facts: ["one", "two"] }, q, cast).soft.join(), /Only 2 new facts/); assert.match(S.storyBrief(q, cast), /At least 7 new facts/); assert.equal(z.story.plan.facts.length, 7); }
 { // Four people in one shot is trimmed to three, keeping who talks and who the picture names. A story is never thrown away for it.
   const c4 = [...cast, { ...cast[2], id: ID(904), name: "Miss Rosie" }], x = structuredClone(good); x.beats[2] = { ...x.beats[2], who: [N, M, A, "Miss Rosie"], see: "Miss Rosie looks at Malik.", speaker: A, line: "Grandma knew." }; const q = S.readStory(x, S.settings(input, c4), c4); assert.deepEqual(q.hard, []); assert.deepEqual([...q.story.beats[2].who].sort(), [A, M, "Miss Rosie"].sort()); }
+assert.match(hit((x) => { x.beats[1].line = "You had your years. Malik needs a home."; }), /talks about themselves by name/); assert.doesNotMatch(hit((x) => { x.beats[1].line = "I'm Malik. I sold it."; }), /themselves/);
+{ // Four people coming and going in quick moments can still be filmed.
+  const c4 = [...cast, { ...cast[2], id: ID(904), name: "Miss Rosie" }], R = "Miss Rosie", sets = [[N, M, A], [R, N, M], [A, R, M]], q = S.settings({ ...input, seconds: 90 }, c4), beats = Array.from({ length: 30 }, (_, i) => { const w = sets[i % 3]; return B(i ? i === 20 ? "shift" : i === 29 ? "final" : "pressure" : "hook", 3, w, w[0], "Four words are here", `${w[0]} looks up.`); });
+  assert.equal(S.groupBeats(beats.map((b) => ({ ...b, seconds: 3 }))), null); const z = S.readStory({ ...good, beats }, q, c4); assert.deepEqual(z.hard, []); assert(S.clipPlan(z.story).every((c) => c.cast.length <= 3)); }
 // Someone who arrives later starts a new clip, so the opening picture never gives it away.
 const late = [[N, M], [N, M], [N, M, A], [N, A]].map((who) => ({ who, seconds: 6 })); assert(S.groupBeats(late).some(([a]) => a === 2)); assert.equal(S.groupBeats([{ who: [N, M], seconds: 2 }, { who: [A, "D"], seconds: 2 }]), null);
 // The longest, wordiest shot plan possible is trimmed, never refused. The approved lines survive word for word.
