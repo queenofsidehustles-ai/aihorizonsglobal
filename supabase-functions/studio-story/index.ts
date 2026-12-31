@@ -453,6 +453,14 @@ Deno.serve(async (req) => {
     const c=micro.plan.clips[Number(a.scene)-1];
     if (!c || !Array.isArray(c.cast) || c.cast.length<1 || c.cast.length>3) return out({error:"The clip plan is missing or invalid."});
     if (a.action==="start" || a.action==="film") {
+      if(micro.storyLocked){
+        const locked=micro.showrunner?.cast;
+        if(!Array.isArray(locked)||!locked.length) return out({error:"Approved Showrunner cast is missing. Nothing started."},409);
+        const now=await db.from("characters").select("id,name,lock,bio,voice,status,face_path,sheet_path").eq("user_id",uid).in("id",locked.map((c:any)=>c.id));
+        const tidy=(v:any):any=>v===null||typeof v!=="object"?v:Array.isArray(v)?v.map(tidy):Object.fromEntries(Object.keys(v).sort().map(k=>[k,tidy(v[k])]));
+        if(now.error||now.data?.length!==locked.length||locked.some((old:any)=>{const cur=now.data?.find((x:any)=>x.id===old.id);return !cur||cur.status!=="kept"||["name","lock","bio","voice","face_path","sheet_path"].some(k=>JSON.stringify(tidy(cur[k]??null))!==JSON.stringify(tidy(old[k]??null)));}))
+          return out({error:"The approved character or saved reference changed. Restore it before filming. Nothing started."},409);
+      }
       const q=microQuote(c);
       const max=a.action==="film"?q.film_max:q.picture_max;
       if (a.micro_review!==max) return out({error:"Review the current cost and approve it before starting."},409);
