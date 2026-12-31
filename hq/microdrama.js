@@ -55,7 +55,7 @@ function mdForm(box){
   if(quiet.length){const w=el("div");w.append(el("p","sr-hint","🎙 "+quiet.map(c=>c.name).join(" and ")+(quiet.length>1?" don't":" doesn't")+" have a saved voice yet. Pick one so the voice stays closer from clip to clip."));quiet.forEach(c=>w.append(srBtn("Pick "+c.name+"'s voice","line sm",()=>vcOpen(c,async()=>{await srLoad();srDraw();}))));cast.append(w);}
   const feel=mdCard(box,"What kind of story?");mdChoice(feel,"feel",MD_FEELS);
   const end=mdCard(box,"How should it end?");mdChoice(end,"ending",MD_ENDINGS);
-  const len=mdCard(box,"How long?");mdChoice(len,"seconds",[[35,"35 seconds"],[45,"45 seconds","45 seconds is a good place to start."],[60,"60 seconds"]]);
+  const len=mdCard(box,"How long?");mdChoice(len,"seconds",[[35,"35 seconds"],[45,"45 seconds","45 seconds is a good place to start."],[60,"60 seconds"],[90,"90 seconds","More twists. Filming costs about twice as much as 45 seconds."]]);
   const opt=el("details","sr-card");opt.style.marginTop="12px";opt.append(el("summary","sr-q","More choices (optional)"));
   opt.append(el("div","sr-q","Sound"));mdChoice(opt,"audio",MD_AUDIO);
   mdText(opt,"Where does it happen?","A kitchen, a salon, a church hall","place");mdText(opt,"Whose world is it?","A Ghanaian family, a Southern family, an office in London","culture");mdText(opt,"Accent, if they have no saved voice","American, British, Ghanaian","accent",100);
@@ -117,7 +117,7 @@ function mdProject(box){
 }
 function mdDirections(box,x,m){
   box.append(mdHeader("Pick an idea","Five ways to tell it. Which one makes you mad?",1));mdNav(box);if(m.message)mdCard(box,"Heads up",m.message);const msg=mdSay();
-  m.directions.forEach((d,i)=>{const c=mdCard(box,(d.best?"⭐ ":"")+d.title,d.best?"Our pick":"");(d.cruelty?[["Who is wronged",d.wronged],["Who does it",d.by],["What we see",d.cruelty],["What changes",d.shift],["The last picture",d.last]]:[["We open on",d.opens],["What happens",d.pitch],["The surprise",d.turn]]).forEach(([k,v])=>{if(!v)return;const q=el("p");q.append(el("b",null,k+": "),v);c.append(q);});const b=srBtn("Write this one",i?"line sm":null,()=>{msg.scrollIntoView?.({block:"center"});mdStep(x,{action:"story",pick:i},b,"Writing your story…",msg)});c.append(b);});
+  m.directions.forEach((d,i)=>{const c=mdCard(box,(d.best?"⭐ ":"")+d.title,d.best?"Our pick":"");(d.cruelty?[["The first line",d.hook],["Who is wronged",d.wronged],["Who does it",d.by],["What we see",d.cruelty],["What changes",d.shift],["How it ends",d.last]]:[["We open on",d.opens],["What happens",d.pitch],["The surprise",d.turn]]).forEach(([k,v])=>{if(!v)return;const q=el("p");q.append(el("b",null,k+": "),v);c.append(q);});const b=srBtn("Write this one",i?"line sm":null,()=>{msg.scrollIntoView?.({block:"center"});mdStep(x,{action:"story",pick:i},b,"Writing your story…",msg)});c.append(b);});
   const c=mdCard(box,"None of these?"),b=srBtn("Show me five more","line sm",()=>mdStep(x,{action:"directions"},b,"Thinking…",msg));c.append(b,srBtn("Change my idea","line sm",()=>mdAgain(x)));box.append(msg);
 }
 const MD_CHANGES=[["shock","🔥 More shocking"],["soft","💛 Softer"]];
@@ -126,7 +126,7 @@ function mdReadIt(box,x,m){
   if(m.wrong?.length){const h=mdCard(box,"👀 One thing to look at first","We checked your story and this part may not add up. Change the line yourself for free, or tap Fix it.");m.wrong.forEach(t=>h.append(el("p",null,t)));const fm=mdSay(),fb=srBtn("Fix it for me",null,()=>mdStep(x,{action:"change",kind:"words",said:("Fix only this and keep everything else: "+m.wrong.join(" ")).slice(0,500)},fb,"Fixing…",fm));h.append(fb,fm);}
   const c=mdCard(box,"Your story");for(const x of String(s.told).split(/\n+/))if(x.trim())c.append(el("p",/“[^”]*”$/.test(x)?"sr-pink":null,x));
   const l=el("details");l.append(el("summary",null,"✏️ Change a line yourself (free)"));c.append(l);let at=0;
-  s.beats.forEach((b,i)=>{const r=el("div");r.style.cssText="padding:10px 0;border-top:1px solid var(--ln)";r.append(el("div","sr-hint","0:"+String(at).padStart(2,"0")));at+=b.seconds;if(b.see)r.append(el("p",null,b.see));
+  s.beats.forEach((b,i)=>{const r=el("div");r.style.cssText="padding:10px 0;border-top:1px solid var(--ln)";r.append(el("div","sr-hint",Math.floor(at/60)+":"+String(at%60).padStart(2,"0")));at+=b.seconds;if(b.see)r.append(el("p",null,b.see));
     const q=el("p","sr-pink",b.line?(p.audio==="talk"?b.speaker+": ":"")+"“"+b.line+"”":"(nobody talks)");r.append(q);
     const e=srBtn("✏️ "+(b.line?"Change this line":"Add a line"),"line sm",()=>{const t=el("input");t.value=b.line;t.maxLength=220;t.style.cssText="display:block;width:100%;margin:8px 0;font-size:16px";t.setAttribute("aria-label","New line");const ok=srBtn("Save","sm",async()=>{if(MD.busy)return;MD.busy=true;ok.disabled=true;try{const g=await mdCall({action:"line",id:x.id,n:i,line:t.value});if(g.project){await srLoad();const y=window.scrollY;await mdOpen(g.project);window.scrollTo(0,y);}else{toast(g.error||"Couldn't save that.");ok.disabled=false;}}finally{MD.busy=false;}});e.replaceWith(t,ok);t.focus();});r.append(e);l.append(r);});
   const love=mdCard(box,"Do you love it?","If you'd keep watching, go ahead. Nothing is filmed yet."),yes=srBtn("❤️ Love it. Plan my clips",null,()=>mdStep(x,{action:"shots"},yes,"Planning your clips…",msg));love.append(yes,msg);

@@ -639,7 +639,7 @@ Reply with ONLY this JSON: {"people":[{"name":"","picture":"","sheet":"","match"
     console.log("clip check", epn, n, "said" in look ? look.said.slice(0, 1500) : "");
     const moved = "said" in first ? startSwaps(first.said, who) : []; console.log("clip start", epn, n, "said" in first ? first.said.slice(0, 700) : "no answer");
     if(micro){const review=openingComparison("said" in first?first.said:"",who);if(review.length){seen.good=false;seen.problems.push(...review);}}
-    if(micro){const two=doubles("said" in twice?twice.said:"",who,strips.length*4);console.log("clip doubles",epn,n,"said" in twice?twice.said.slice(0,2500):"no answer");if(two.length){seen.good=false;seen.problems.unshift(...two);}}
+    if(micro){const two=doubles("said" in twice?twice.said:"",who,strips.length*4);console.log("clip doubles",epn,n,"said" in twice?twice.said.slice(0,2500):"no answer");if(two.length){seen.good=false;if(two[0].kind==="double")seen.problems=seen.problems.filter((q)=>!/twice|duplicate|double|overla|translucent/i.test(q.text));seen.problems.unshift(...two);}}
     if (moved.length) { seen.problems = [...moved, ...seen.problems.filter((q) => q.kind !== "place")]; seen.good = false; }
     const result = { ...seen, path: sc.clip_path, at: now() };
     const { error } = await db.from("story_scenes").update({ picture_check: { ...((sc.picture_check || {}) as Record<string, unknown>), clip: result } }).eq("id", sc.id).eq("user_id", uid).eq("clip_path", sc.clip_path); if (error) console.log("clip check: couldn't save", error.message);
