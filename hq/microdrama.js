@@ -117,7 +117,7 @@ function mdProject(box){
 }
 function mdDirections(box,x,m){
   box.append(mdHeader("Pick an idea","Five ways to tell it. Which one makes you mad?",1));mdNav(box);if(m.message)mdCard(box,"Heads up",m.message);const msg=mdSay();
-  m.directions.forEach((d,i)=>{const c=mdCard(box,(d.best?"⭐ ":"")+d.title,d.best?"Our pick":"");(d.cruelty?[["The first line",d.hook],["Who is wronged",d.wronged],["Who does it",d.by],["What we see",d.cruelty],["What changes",d.shift],["How it ends",d.last]]:[["We open on",d.opens],["What happens",d.pitch],["The surprise",d.turn]]).forEach(([k,v])=>{if(!v)return;const q=el("p");q.append(el("b",null,k+": "),v);c.append(q);});const b=srBtn("Write this one",i?"line sm":null,()=>{msg.scrollIntoView?.({block:"center"});mdStep(x,{action:"story",pick:i},b,"Writing your story…",msg)});c.append(b);});
+  m.directions.forEach((d,i)=>{const c=mdCard(box,(d.best?"⭐ ":"")+d.title,d.best?"Our pick":"");(d.cruelty?[["The first line",d.hook],["What's really going on",d.truth],["Who is wronged",d.wronged],["Who does it",d.by],["What we see",d.cruelty],["What changes",d.shift],["How it ends",d.last]]:[["We open on",d.opens],["What happens",d.pitch],["The surprise",d.turn]]).forEach(([k,v])=>{if(!v)return;const q=el("p");q.append(el("b",null,k+": "),v);c.append(q);});const b=srBtn("Write this one",i?"line sm":null,()=>{msg.scrollIntoView?.({block:"center"});mdStep(x,{action:"story",pick:i},b,"Writing your story…",msg)});c.append(b);});
   const c=mdCard(box,"None of these?"),b=srBtn("Show me five more","line sm",()=>mdStep(x,{action:"directions"},b,"Thinking…",msg));c.append(b,srBtn("Change my idea","line sm",()=>mdAgain(x)));box.append(msg);
 }
 const MD_CHANGES=[["shock","🔥 More shocking"],["soft","💛 Softer"]];
