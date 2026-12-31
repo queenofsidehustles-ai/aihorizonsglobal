@@ -91,6 +91,19 @@ export function startSwaps(text: string, who: string[]): ClipCheck["problems"] {
   return came.length ? [{ kind: "place", at: 0, text: `${names(came)} ${came.length > 1 ? "aren't" : "isn't"} in the opening picture but ${came.length > 1 ? "are" : "is"} there at the start.` }] : [];
 }
 
+// The same person twice in one frame, asked on its own (the big check said "fine" to two Anns, Dec 30). The model only lists who it sees; the code counts.
+export const doubleAsk = (who: string[]) => `These strips are frames from one video, in time order. The number under each frame is its second. The close-ups show who is who: ${names(who)}.
+Take the frames ONE AT A TIME. Each frame is its own picture; never mix it with the frame beside it. In each frame list EVERY human figure: the big one in front, small ones behind, half hidden ones, faint or see-through ones, only a back or a body. Look behind and beside any big face: is there a second body or face there?
+Name each figure by face, hair and clothes. If two figures in one frame are the same person, list that person TWICE. That happens when a video maker makes a mistake, and it is exactly what we are looking for. Do not tidy it up and do not assume each person is there once.
+Reply with ONLY this JSON, one entry for every frame: {"frames":[{"at":2.2,"seen":["Name | big, front middle","Name | small, behind left"]}]}
+Name is one of ${names(who)}, or "other".`;
+export function doubles(text: string, who: string[], frames: number): ClipCheck["problems"] {
+  const o = parse(text), l = Array.isArray(o?.frames) ? o!.frames as Row[] : [], hits = new Map<string, number>();
+  for (const f of l) { const seen = (Array.isArray(f?.seen) ? f.seen as unknown[] : []).map((x) => String(x || "").split("|")[0]); for (const n of who) if (seen.filter((x) => same(x, n)).length > 1 && !hits.has(n)) hits.set(n, Math.max(0, Number(f.at) || 0)); }
+  if (hits.size) return [...hits].map(([n, at]) => ({ kind: "double", at: Math.round(at), text: `${n} seems to be there twice in the same picture. Watch this part closely.` }));
+  return l.length < frames * 0.7 ? [{ kind: "review", at: 0, text: "We couldn't check every part for the same person showing up twice. Watch for that yourself." }] : [];
+}
+
 // Strict Microdrama-only comparison: an incomplete response is not a pass.
 // The first sampled video frame may be slightly after time zero, so this is a
 // review flag, not proof of a generation failure or a reason to remake it.

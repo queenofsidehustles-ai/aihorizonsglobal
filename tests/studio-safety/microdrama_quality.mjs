@@ -19,4 +19,10 @@ const server=fs.readFileSync(new URL("../../supabase-functions/studio-story/inde
 assert.match(server,/readPlan\(look.said, who,micro\?micro.plan.clips\[n-1\].props:undefined\)/);
 assert.match(server,/readClip\(look.said, who, clipSecs\(sc.film_prompt\),!!micro\)/);
 assert.match(server,/if\s*\(!plan\) return out/);
+{ // Two Anns in one frame (Dec 30). The model lists who it sees; the code counts.
+  const who=["Ann","Malik Grant","Nova Two"], fr=(at,...seen)=>({at,seen}), all=["Ann | left","Malik Grant | middle","Nova Two | right"], frames=Array.from({length:32},(_,i)=>fr(i*.44,...all));
+  assert.deepEqual(m.doubles(J({frames}),who,32),[]);
+  const bad=[...frames]; bad[5]=fr(2.2,"Ann | big, front middle","ann | small, behind left","Nova Two | behind right"); const d=m.doubles(J({frames:bad}),who,32); assert.equal(d.length,1); assert.equal(d[0].at,2); assert.match(d[0].text,/^Ann seems to be there twice/);
+  assert.equal(m.doubles("",who,32)[0].kind,"review"); assert.equal(m.doubles(J({frames:frames.slice(0,10)}),who,32)[0].kind,"review"); assert.match(m.doubleAsk(who),/list that person TWICE/);
+  assert.match(server,/doubles\("said" in twice/); }
 console.log("PASS: strict opening cast/props and uncertain quality checks; no network or credits");

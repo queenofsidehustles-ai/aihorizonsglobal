@@ -160,7 +160,7 @@ function mdClips(box,x,m){
     if(!m.approved||sr.scenesErr)return;const s=sr.scenes.find(s=>s.n===i+1);if(!s)return;
     const pu=s.picture_path&&sr.urls[s.picture_path]?.url,cu=s.clip_path&&sr.urls[s.clip_path]?.url;
     if(pu){const im=el("img");im.src=pu;im.alt="Opening picture for clip "+(i+1);im.style.cssText="width:180px;max-width:100%;border-radius:12px";card.append(im);}
-    if(cu){const v=el("video");v.src=cu;v.controls=true;v.playsInline=true;v.style.cssText="width:220px;max-width:100%;border-radius:12px";card.append(v);const n=ccNote(s);if(n)card.append(n);const seen=s.picture_check?.clip;if(!seen||seen.path!==s.clip_path||seen.error){const k=srBtn("🔍 Check this clip","line sm",async()=>{if(MD.busy)return;MD.busy=true;k.disabled=true;k.textContent="Checking the clip…";try{await mdCheckClip(x,s);}finally{MD.busy=false;srDraw();}});card.append(k);}card.append(el("p","sr-hint",audio==="talk"?"Listen to the voices before you keep this clip. We can't check sound for you.":"Watch it once before you keep it."));}
+    if(cu){const v=el("video");v.src=cu;v.controls=true;v.playsInline=true;v.style.cssText="width:220px;max-width:100%;border-radius:12px";card.append(v);const n=ccNote(s);if(n)card.append(n);const seen=s.picture_check?.clip;{const k=srBtn(!seen||seen.path!==s.clip_path||seen.error?"🔍 Check this clip":"🔍 Check it again","line sm",async()=>{if(MD.busy)return;MD.busy=true;k.disabled=true;k.textContent="Checking the clip…";try{await mdCheckClip(x,s);}finally{MD.busy=false;srDraw();}});card.append(k);}card.append(el("p","sr-hint",audio==="talk"?"Listen to the voices before you keep this clip. We can't check sound for you.":"Watch it once before you keep it."));}
     const status=el("p","sr-hint"),r=el("div","sr-row"),jobPic=srJob("picture",s.n),jobFilm=srJob("film",s.n);
     const photo=srBtn(pu?"Review new picture cost":"Review picture cost",pu?"line sm":null,()=>mdMake(x,s,"picture",status));photo.disabled=!!jobPic||!!jobFilm||!!cu;
     const film=srBtn(cu?"Review new video cost":"Review video cost",cu?"line sm":null,()=>mdMake(x,s,"film",status));film.disabled=!pu||!!jobPic||!!jobFilm;
@@ -182,7 +182,7 @@ function mdClips(box,x,m){
 }
 // A browser won't play a video on a page nobody is looking at, so the clip check waits until she is back, and tries twice (Dec 30: it gave up quietly and missed a double).
 const mdBack=()=>document.hidden?new Promise(ok=>{const f=()=>{if(document.hidden)return;document.removeEventListener("visibilitychange",f);ok();};document.addEventListener("visibilitychange",f);}):Promise.resolve();
-async function mdCheckClip(x,s){await mdBack();let r=await ccCheck(x,1,s);if(r.error){await mdBack();r=await ccCheck(x,1,s);}return r;}
+async function mdCheckClip(x,s){await mdBack();let r=await ccCheck(x,1,s,32);if(r.error){await mdBack();r=await ccCheck(x,1,s,32);}return r;}
 async function mdMake(x,s,kind,status){
   if(MD.busy)return;
   if(!walPays()){status.textContent="Choose Studio credits first. Nothing started.";return;}

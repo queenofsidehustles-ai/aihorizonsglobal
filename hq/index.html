@@ -2026,7 +2026,7 @@ body.lite .cb .tiny{font-size:13px}
 <script src="home-next.js?v=20261222home4"></script>
 <script src="create-content.js?v=10"></script>
 <script src="creative-ideas.js?v=20261230realism2"></script>
-<script src="microdrama.js?v=20261230story5"></script>
+<script src="microdrama.js?v=20261230story6"></script>
 <script src="world/generation-ui.js?v=20261229world-ease"></script>
 <script src="world/world.js?v=20261230realism"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
@@ -4406,18 +4406,18 @@ const srFilmCents=(engine,secs)=> engine==="veo" ? 15 : Math.round(secs*4.1); //
 // A clip's own length, from its directions. Same rule as clipSecs on the server, so the price shown is the price charged.
 const ccSecs=s=>{ const m=/\b(\d{1,2}) seconds\b/i.exec((s&&s.film_prompt)||""); return Math.max(4,Math.min(15,m?Number(m[1]):15)); };
 // The clip check (test page): 16 small frames with their second written under them, then one look at every person. It never films anything by itself.
-async function ccStrips(url){
+async function ccStrips(url, count){
   const v=document.createElement("video"); v.muted=true; v.playsInline=true; v.preload="auto"; let obj;
   const wait=(ev,go)=>new Promise((ok,no)=>{ const t=setTimeout(()=>no(Error("slow")),15000); v.addEventListener(ev,()=>{ clearTimeout(t); ok(); },{once:true}); go(); });
   try{ obj=URL.createObjectURL(await (await fetch(url)).blob()); await wait("loadeddata",()=>{ v.src=obj; });
-    const N=16, W=360, H=640, out=[]; let cv, g;
+    const N=count||16, W=360, H=640, out=[]; let cv, g;
     for(let i=0;i<N;i++){ if(i%4===0){ cv=document.createElement("canvas"); cv.width=W*4; cv.height=H+36; g=cv.getContext("2d"); g.fillStyle="#000"; g.fillRect(0,0,cv.width,cv.height); g.font="bold 26px sans-serif"; g.textAlign="center"; }
       const at=v.duration*(i+.5)/N; await wait("seeked",()=>{ v.currentTime=at; }); g.drawImage(v,(i%4)*W,0,W,H); g.fillStyle="#fff"; g.fillText(at.toFixed(1)+"s",(i%4)*W+W/2,H+27); if(i%4===3) out.push(cv.toDataURL("image/jpeg",.82)); }
     return out;
   }finally{ v.removeAttribute("src"); v.load(); if(obj) URL.revokeObjectURL(obj); }
 }
-async function ccCheck(x, epn, s){
-  let r; try{ const u=sr.urls[s.clip_path]&&sr.urls[s.clip_path].url; r=await ssCall({ action:"clip_check", series_id:x.id, episode:epn, scene:s.n, clip_path:s.clip_path, strips:await ccStrips(u) }); }catch(e){ r=null; }
+async function ccCheck(x, epn, s, count){
+  let r; try{ const u=sr.urls[s.clip_path]&&sr.urls[s.clip_path].url; r=await ssCall({ action:"clip_check", series_id:x.id, episode:epn, scene:s.n, clip_path:s.clip_path, strips:await ccStrips(u, count) }); }catch(e){ r=null; }
   s.picture_check=Object.assign({}, s.picture_check||{}, { clip:r&&r.ok?r:{ path:s.clip_path, error:(r&&r.error)||"The clip check couldn't read this clip. Watch it yourself, or tap to check again." } }); return s.picture_check.clip;
 }
 function ccNote(s){

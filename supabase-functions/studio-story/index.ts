@@ -26,7 +26,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { isKid, isKidsShow, KID_FILM, KID_STYLE, KIDS_WHY, kidsOpen, kidUnsafe } from "../_shared/kids.ts";
 import { isNarrator } from "../_shared/docu.ts";
-import { clipAsk, clipSecs, openingComparison, planAsk, planStop, propNotes, readClip, readPlan, seating, startAsk, startSwaps, tooMany } from "../_shared/castfilm.ts";
+import { clipAsk, clipSecs, doubleAsk, doubles, openingComparison, planAsk, planStop, propNotes, readClip, readPlan, seating, startAsk, startSwaps, tooMany } from "../_shared/castfilm.ts";
 import { balance as walletBalance, clipKie, hold, holdFor, NOCREDITS, picKie, POOL_LOW, price as creditPrice, release, settings as creditSettings, settle as creditSettle, watchPool } from "../_shared/wallet.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
@@ -621,7 +621,7 @@ Reply with ONLY this JSON: {"people":[{"name":"","picture":"","sheet":"","match"
   // ---- clip_check: the finished clip, person by person. The page sends strips of small frames; nothing is made or charged for by itself. ----
   if (a.action === "clip_check") {
     const sid = String(a.series_id || ""), epn = parseInt(String(a.episode), 10) || 0, n = parseInt(String(a.scene), 10) || 0;
-    const strips = (Array.isArray(a.strips) ? a.strips : []).map(String).filter((x) => /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(x) && x.length < 900000).slice(0, 4);
+    const strips = (Array.isArray(a.strips) ? a.strips : []).map(String).filter((x) => /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(x) && x.length < 900000).slice(0, micro ? 8 : 4);
     if (!UUID.test(sid) || !epn || !n || !strips.length) return out({ error: "Pick a filmed scene first." }, 400);
     const { data: sc } = await db.from("story_scenes").select("id,film_prompt,picture_path,picture_check,clip_path").eq("series_id", sid).eq("user_id", uid).eq("episode", epn).eq("n", n).maybeSingle();
     const { data: sr } = await db.from("story_series").select("cast_list").eq("id", sid).eq("user_id", uid).maybeSingle();
@@ -631,13 +631,15 @@ Reply with ONLY this JSON: {"people":[{"name":"","picture":"","sheet":"","match"
     const parts: Part[] = strips.flatMap((url, i) => [{ text: `STRIP ${i + 1}:` }, { url }]);
     for (const c of people) { const m = (saved || []).find((x) => micro ? x.id===c.character_id : x.name.toLowerCase() === c.name.toLowerCase()), x = m?.face_path ? await signed("scene-pictures", m.face_path) : m?.sheet_path ? await signed("character-sheets", m.sheet_path) : null; if (x) parts.push({ text: `CLOSE-UP of ${c.name}:` }, { url: x }); }
     const u = sc.picture_path ? await signed("scene-pictures", sc.picture_path) : null; if (u) parts.push({ text: "OPENING SHOT:" }, { url: u });
-    const [look, first] = await Promise.all([lookAt(key, [...parts, { text: clipAsk(who, String(sc.film_prompt || ""),!!micro) }]),
-      u ? lookAt(key, [{ text: "A, OPENING PICTURE:" }, { url: u }, { text: "B, STRIP 1:" }, { url: strips[0] }, ...parts.slice(strips.length * 2, -2), { text: startAsk(who) }]) : Promise.resolve({ code: 0, msg: "" })]);
+    const [look, first, twice] = await Promise.all([lookAt(key, [...parts, { text: clipAsk(who, String(sc.film_prompt || ""),!!micro) }]),
+      u ? lookAt(key, [{ text: "A, OPENING PICTURE:" }, { url: u }, { text: "B, STRIP 1:" }, { url: strips[0] }, ...parts.slice(strips.length * 2, -2), { text: startAsk(who) }]) : Promise.resolve({ code: 0, msg: "" }),
+      micro ? lookAt(key, [...(u ? parts.slice(0, -2) : parts), { text: doubleAsk(who) }]) : Promise.resolve({ code: 0, msg: "" })]);
     const seen = "said" in look ? readClip(look.said, who, clipSecs(sc.film_prompt),!!micro) : null;
     if (!seen) return out({ error: "The clip check isn't answering right now. Your clip is saved. Watch it yourself, or tap to check again." });
     console.log("clip check", epn, n, "said" in look ? look.said.slice(0, 1500) : "");
     const moved = "said" in first ? startSwaps(first.said, who) : []; console.log("clip start", epn, n, "said" in first ? first.said.slice(0, 700) : "no answer");
     if(micro){const review=openingComparison("said" in first?first.said:"",who);if(review.length){seen.good=false;seen.problems.push(...review);}}
+    if(micro){const two=doubles("said" in twice?twice.said:"",who,strips.length*4);console.log("clip doubles",epn,n,"said" in twice?twice.said.slice(0,2500):"no answer");if(two.length){seen.good=false;seen.problems.unshift(...two);}}
     if (moved.length) { seen.problems = [...moved, ...seen.problems.filter((q) => q.kind !== "place")]; seen.good = false; }
     const result = { ...seen, path: sc.clip_path, at: now() };
     const { error } = await db.from("story_scenes").update({ picture_check: { ...((sc.picture_check || {}) as Record<string, unknown>), clip: result } }).eq("id", sc.id).eq("user_id", uid).eq("clip_path", sc.clip_path); if (error) console.log("clip check: couldn't save", error.message);
