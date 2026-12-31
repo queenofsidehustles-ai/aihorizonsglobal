@@ -36,7 +36,7 @@ const started=await call(begin);
 assert.equal(started.project.choices.microdrama.state,"chat_pending");assert.equal(started.charged,0);assert.equal((await call(begin)).project.id,id(1));assert.equal(DB.story_series.length,1);
 assert.match((await call({action:"shots",id:id(1),pay:"credits"})).error,/approve/);
 assert.match((await call({action:"import_story",id:id(1)})).error,/Showrunner/);
-const brief=await tool("showrunner_brief",{series_id:id(1)},uid);assert.equal(brief.environment,"test");assert.equal(brief.episode_count,3);assert.equal(brief.cast[0].id,cast[0].id);assert(!("face_path" in brief.cast[0]));assert.match(brief.showrunner,/five genuinely different/);assert.match(brief.showrunner,/never silently rewrite/);
+const brief=await tool("showrunner_brief",{series_id:id(1)},uid);assert.equal(brief.environment,"test");assert.equal(brief.episode_count,3);assert.equal(brief.cast[0].id,cast[0].id);assert(!("face_path" in brief.cast[0]));assert.match(brief.showrunner,/five genuinely different/);assert.match(brief.showrunner,/Do not silently add new events or rewrite approved lines/);assert.match(brief.showrunner,/CHARACTER ROOM/);assert.match(brief.showrunner,/RETENTION ROOM/);
 await assert.rejects(tool("showrunner_brief",{series_id:id(1)},other),/No matching/);const removed=DB.member_allowlist.shift();await assert.rejects(tool("showrunner_brief",{series_id:id(1)},uid),/members only/);DB.member_allowlist.unshift(removed);
 await assert.rejects(mkPlugin(false)("showrunner_brief",{series_id:id(1)},uid),/only available/);
 await assert.rejects(tool("showrunner_readback",{series_id:id(1)},uid),/No approved/);
@@ -50,16 +50,32 @@ ep(1,"The Closed Sign","Ann closes the diner before June can serve lunch.","Why 
 ep(2,"The Receipt","June learns why Ann paid the rent.","Will June return the buyer's check?",[beat("hook","June pins Ann's receipt to the lease.","June","Your whole paycheck?"),beat("pressure","Ann looks at her empty wallet.","Ann","I couldn't let it close."),beat("pressure","Malik places a check on the table.","Malik","My offer still stands.",["June","Malik"]),beat("pressure","June covers the check with her hand."),beat("shift","June reaches for the contract.","June","Give us a minute."),beat("final","Ann waits as June holds the check.")]),
 ep(3,"Open Again","June makes her decision.","",[beat("hook","June slides the check toward Malik.","June","Take it back.",["June","Malik"]),beat("pressure","Malik folds his check.","Malik","You may regret that.",["June","Malik"]),beat("pressure","Ann reaches for the lease.","Ann","What if we fail?"),beat("pressure","June takes Ann's apron off the hook."),beat("shift","June ties Ann's apron.","June","Then we try together."),beat("final","Ann turns the sign to Open.")])
 ]};
+// Structured creative bible records ride inside the existing v1 MCP schema.
+const room = r => "@molew-room/2 " + JSON.stringify(r);
+const stories = [
+ ["June thinks the diner is operating normally.","June knows Ann signed the receipt.","Ann chooses to show June the receipt.","Ann must admit she interfered.","normality to surprise",5,"",0],
+ ["June knows Ann signed the receipt.","June must decide whether to sell.","June pauses the sale to hear Ann.","June risks the buyer leaving.","surprise to empathy and pressure",5,"Ann spent her own paycheck to keep the diner open.",2],
+ ["June must decide whether to sell.","June and Ann reopen as partners.","June turns down Malik's check.","June takes responsibility for keeping the diner running.","fear to cautious hope",5,"June returns the check to Malik.",1]
+];
+const legacyPayload=structuredClone(payload);
+payload.canon.facts.push(room({kind:"series",promise:"Will June keep her diner without driving Ann away?",emotional_core:"Admire June but understand Ann's sacrifice",relationship_engine:"June wants control; Ann wants responsibility",resolution:"They refuse the sale and reopen as partners",future_engine:"Shared ownership creates new decisions"}),
+ ...cast.map(c=>room({kind:"character",id:c.id,want:c.name==="June"?"Keep her diner":"Have a say in the diner's future",fear:"Losing their investment",contradiction:"Independence while relying on other people",boundary:"Can refuse the proposed sale"})),
+ ...stories.map((r,i)=>room({kind:"episode",n:i+1,state_before:r[0],state_after:r[1],choice:r[2],cost:r[3],emotion:r[4],turn_beat:r[5],prior_question:i?payload.episodes[i-1].next:"",answer:r[6],answer_beat:r[7],question:payload.episodes[i].next})));
+const editRoom=(p,kind,n,edit)=>{const i=p.canon.facts.findIndex(s=>s.startsWith("@molew-room/2 ")&&JSON.parse(s.slice("@molew-room/2 ".length)).kind===kind&&(n===null||JSON.parse(s.slice("@molew-room/2 ".length)).n===n));const r=JSON.parse(p.canon.facts[i].slice("@molew-room/2 ".length));edit(r);p.canon.facts[i]=room(r);};
 const request={series_id:id(1),environment:"test",expected_version:0,approved:true,payload};
 await assert.rejects(tool("showrunner_save",{...request,approved:false},uid),/Explicit approval/);
 await assert.rejects(tool("showrunner_save",{...request,environment:"production"},uid),/Explicit approval/);
 for(const corrupt of [p=>p.prose="",p=>p.episodes.pop(),p=>p.episodes[1].beats[0].speaker="Ghost",p=>p.canon.characters[0].id=id(999),p=>p.episodes[2].next="To be continued",p=>p.episodes[0].beats[0].line="word ".repeat(25),p=>p.episodes[0].beats[0].see="x".repeat(231)]){
  const p=structuredClone(payload);corrupt(p);await assert.rejects(tool("showrunner_save",{...request,payload:p},uid));
 }
+// Bad creative packets must not save even if all dialogue is valid.
+for(const corrupt of [p=>p.canon.facts=legacyPayload.canon.facts,p=>editRoom(p,"episode",2,e=>e.state_before="Unrelated new plot"),p=>editRoom(p,"episode",2,e=>e.prior_question="Different question"),p=>editRoom(p,"episode",2,e=>e.answer_beat=5),p=>editRoom(p,"episode",1,e=>e.turn_beat=1),p=>editRoom(p,"episode",1,e=>e.state_after=e.state_before),p=>editRoom(p,"character",null,e=>e.id=id(999)),p=>{p.episodes[1].next=p.episodes[0].next;editRoom(p,"episode",2,e=>e.question=p.episodes[0].next);editRoom(p,"episode",3,e=>e.prior_question=p.episodes[0].next)},p=>{p.episodes[0].next="What happens next?";editRoom(p,"episode",1,e=>e.question=p.episodes[0].next);editRoom(p,"episode",2,e=>e.prior_question=p.episodes[0].next)}]){
+ const p=structuredClone(payload);corrupt(p);await assert.rejects(tool("showrunner_save",{...request,payload:p},uid),/Series Room/);
+}
 assert.equal(DB.story_series[0].status,"brief");assert.equal(DB.story_scenes.length,0);
 const old=cast[0].sheet_path;cast[0].sheet_path=uid+"/new-sheet";await assert.rejects(tool("showrunner_save",request,uid),/references changed/);cast[0].sheet_path=old;
 const [saved,retry]=await Promise.all([tool("showrunner_save",request,uid),tool("showrunner_save",request,uid)]);
-assert.equal(saved.series_id,id(1));assert.deepEqual(saved,retry);assert.deepEqual(saved.package,payload);assert.equal(DB.story_series.length,1);assert.equal(DB.story_series[0].story,payload.prose);assert.equal(DB.story_scenes.length,0);
+assert.equal(saved.series_id,id(1));assert.deepEqual(saved,retry);assert.deepEqual(saved.package,payload);assert.equal(saved.creative_version,2);assert.equal(saved.room_bible.characters.length,cast.length);assert.equal(saved.room_bible.episodes.length,3);assert.deepEqual(DB.story_series[0].choices.microdrama.story.plan.facts,legacyPayload.canon.facts);assert.equal(DB.story_series.length,1);assert.equal(DB.story_series[0].story,payload.prose);assert.equal(DB.story_scenes.length,0);
 const read=await tool("showrunner_readback",{series_id:id(1)},uid);assert.deepEqual(read,saved);
 const changed=structuredClone(payload);changed.episodes[0].beats[0].line="Turn around.";await assert.rejects(tool("showrunner_save",{...request,payload:changed},uid),/already approved/);
 const status=await call({action:"status",id:id(1)});assert.equal(status.project.choices.microdrama.storyLocked,true);assert.equal(status.project.choices.microdrama.approved,false);
@@ -71,8 +87,11 @@ const clip=S.clipPlan(st),shotfile={location:st.place,continuity:"Same diner and
 assert.match((await call({action:"import_shots",id:id(1),file:{clips:[{}]}})).error,/every approved moment/);
 const shots=await call({action:"import_shots",id:id(1),file:shotfile});assert.equal(shots.project.choices.microdrama.approved,true);assert.deepEqual(shots.project.choices.microdrama.story,st);
 assert.deepEqual(shots.project.choices.microdrama.plan.clips.flatMap(c=>c.shots).map(b=>b.line),st.beats.map(b=>b.line));
-const n=DB.story_scenes.length;const next=await call({action:"showrunner_next",id:id(1)}),next2=await call({action:"showrunner_next",id:id(1)});assert.equal(next.project.id,next2.project.id);assert.equal(next.project.choices.microdrama.showrunner.current,2);assert.equal(next.project.choices.microdrama.story.beats[0].line,payload.episodes[1].beats[0].line);assert.equal(DB.story_scenes.length,n);assert.equal(DB.story_series.length,2);
+const n=DB.story_scenes.length;const next=await call({action:"showrunner_next",id:id(1)}),next2=await call({action:"showrunner_next",id:id(1)});assert.equal(next.project.id,next2.project.id);assert.equal(next.project.choices.microdrama.showrunner.current,2);assert.deepEqual(next.project.choices.microdrama.showrunner.room_bible,saved.room_bible);assert.equal(next.project.choices.microdrama.story.beats[0].line,payload.episodes[1].beats[0].line);assert.equal(DB.story_scenes.length,n);assert.equal(DB.story_series.length,2);
+// Existing v1 approved package is still readable/replayable without a v2 bible.
+const prev=structuredClone(DB.story_series[0]);prev.id=id(900);prev.choices.microdrama.showrunner.root_id=prev.id;prev.choices.microdrama.showrunner.package=legacyPayload;delete prev.choices.microdrama.showrunner.room_bible;delete prev.choices.microdrama.showrunner.creative_version;DB.story_series.push(prev);
+const older=await tool("showrunner_readback",{series_id:prev.id},uid);assert.deepEqual(older.package,legacyPayload);assert.equal(older.creative_version,undefined);assert.deepEqual(await tool("showrunner_save",{...request,series_id:prev.id,payload:legacyPayload},uid),older);
 auth=other;assert.equal((await call({action:"status",id:id(1)})).project,null);auth=null;assert.match((await call(begin)).error,/sign in/);auth=uid;member=false;assert.match((await call(begin)).error,/Members only/);member=true;
 boot("https://production.invalid");assert.match((await call(begin)).error,/test Studio/);
 assert.equal(paid+provider,0);assert.match(pluginSrc,/SHOWRUNNER_TEST && SHOWRUNNER_TOOLS.some/);
-console.log("PASS: authenticated draft → Showrunner brief → explicit approval → complete versioned save/readback → locked script → existing shot cards → exact next episode. Owner isolation, duplicate/concurrent save, bad payload, wrong environment, cast drift, locked old routes, no provider or credit calls.");
+console.log("PASS: Series Room v2 rejects incomplete, repeated or disconnected arcs; preserves legacy reads/retries and removes internal bible records from director facts. Authenticated draft → Showrunner brief → explicit approval → complete versioned save/readback → locked script → existing shot cards → exact next episode. Owner isolation, duplicate/concurrent save, bad payload, wrong environment, cast drift, locked old routes, no provider or credit calls.");
