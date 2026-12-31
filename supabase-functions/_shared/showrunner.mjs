@@ -1,16 +1,12 @@
-// Original Molu Showrunner v1. Test-only text contract; no provider, wallet or media calls.
+// Original Molew Showrunner, Series Room v2. Test-only text contract; no provider, wallet or media calls.
 // The approved package is authoritative. Existing Microdrama director consumes one exact episode at a time.
 import { tell, timeBeats, groupBeats, JOBS } from "./microstory.mjs";
+import { ROOM_VERSION, SERIES_ROOM, literalFacts, readSeriesRoom } from "./series-room.mjs";
 export const TEST_URL = "https://bmxlqgnutzwjaphqxrak.supabase.co";
 export const VERSION = 1;
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const COLS = "id,status,title,choices,idea,cast_list,story,episodes,film_tool,picture_engine,logline,updated_at";
-export const SHOWRUNNER = `You are Molu Studio's new microdrama showrunner and story editor. Make the audience FEEL something. Write original drama, never imitate another series.
-Before writing, privately establish the lead's urgent desire and feared loss, conflicting goals, a surprising but believable choice with a cost, and the emotion we want the viewer to feel.
-If the member has chosen a story, go straight to the story. Otherwise offer five genuinely different directions in short vivid paragraphs and recommend one. Don't force revenge, secret parents, or cruelty into comedy, romance or hopeful stories.
-Start inside a vivid event that reads with the sound off. Give the lead agency, make each episode change something, use action, objects, silence and reactions rather than explaining. Earn every reversal with planted evidence and plausible motives. The next episode pays off the prior cliffhanger early and earns a stronger question; the finale resolves the main promise. A complete short ends on a strong consequence, not a forced teaser. If one short and ending is “Let Molu choose” (surprise), resolve it; only leave it open if the member explicitly chose cliffhanger or viewer choice. Write exciting readable prose with a complete ending, not a scene list.
-Use the member's chosen genre, culture, timing and cast without stereotypes. Keep saved character identity, relationships, who knows what when, wardrobe, locations and timeline consistent. Privately review emotional investment, escalation, earned payoff, continuity and dialogue; rewrite weak EVENTS, not only wording. Ask at most one important question. Do not expose scores or technical prompts.
-Work conversationally: show the prose, accept plain-English changes, keep prior versions for undo, and never silently rewrite approved decisions. After the prose is approved, prepare the exact episode script in visible actions and speakable lines; allow reactions and roughly two spoken words per second or less. No camera/shot planning until approval. Present the complete prose AND dialogue/actions for final approval before saving. If the script doesn't fit the selected runtime, ask the member to approve a shorter script, never trim it silently. Save only on explicit approval and request to send to Molu TEST; use the exact draft ID, version and payload. Read back and report success only if the server confirms it. Never save to production, use the ordinary save_series tool, generate pictures, or start filming.`;
+export const SHOWRUNNER = SERIES_ROOM;
 const stable = v => v === null || typeof v !== "object" ? JSON.stringify(v) : Array.isArray(v) ? "["+v.map(stable).join(",")+"]" : "{"+Object.keys(v).sort().map(k=>JSON.stringify(k)+":"+stable(v[k])).join(",")+"}";
 export const same = (a,b) => stable(a) === stable(b);
 const need = (ok,msg) => { if(!ok) throw Error(msg); };
@@ -20,7 +16,7 @@ const keys = (v,allowed,label) => need(v && typeof v==="object" && !Array.isArra
 const wc = v => v.trim().split(/\s+/).filter(Boolean).length;
 export const snapshot = cast => cast.map(c=>({id:c.id,name:c.name,lock:c.lock,bio:c.bio??null,voice:c.voice??null,face_path:c.face_path,sheet_path:c.sheet_path}));
 export const publicCast = cast => cast.map(({id,name,lock,bio,voice})=>({id,name,lock,bio,voice}));
-export const makeDraft = (p,cast,count) => ({v:2,state:"chat_pending",castIds:cast.map(c=>c.id),settings:p,approved:false,budget:{max:0,used:0},source:"showrunner",showrunner:{schema:VERSION,version:0,count,cast:snapshot(cast)}});
+export const makeDraft = (p,cast,count) => ({v:2,state:"chat_pending",castIds:cast.map(c=>c.id),settings:p,approved:false,budget:{max:0,used:0},source:"showrunner",showrunner:{schema:VERSION,version:0,count,cast:snapshot(cast),creative_version:ROOM_VERSION}});
 export function validatePackage(payload,meta){
   need(payload && JSON.stringify(payload).length<=180000,"The approved story is too large. Nothing was saved.");
   keys(payload,["schema","title","logline","prose","canon","episodes"],"Story");
@@ -64,7 +60,7 @@ export function validatePackage(payload,meta){
     const final=beats.map((b,j)=>({...b,seconds:timed[j]}));
     need(final.every(b=>p.audio==="silent"||wc(b.line)<=b.seconds*2.3),"A line is too fast for its moment. Revise before approval.");
     need(groupBeats(final),"The exact moments cannot be filmed in the current clip format.");
-    return {title:ep.title,premise:ep.premise,place:ep.place,caption:ep.caption,next:ep.next,told:tell(final,p),beats:final,plan:{people:chars.map(c=>({name:c.name,role:c.role,look:c.wardrobe})),facts:canon.facts,truth:canon.facts.join("\n"),knows:canon.knowledge,timeline:canon.timeline,locations:canon.locations,payoff:ep.payoff}};
+    return {title:ep.title,premise:ep.premise,place:ep.place,caption:ep.caption,next:ep.next,told:tell(final,p),beats:final,plan:{people:chars.map(c=>({name:c.name,role:c.role,look:c.wardrobe})),facts:literalFacts(canon.facts),truth:literalFacts(canon.facts).join("\n"),knows:canon.knowledge,timeline:canon.timeline,locations:canon.locations,payoff:ep.payoff}};
   });
 }
 export const draftRow = (id,uid,p,cast,count) => ({id,user_id:uid,status:"brief",title:"Microdrama draft",choices:{genre:["Drama"],look:"Realistic",len:"Under 1 minute",eps:String(count),microdrama:makeDraft(p,cast,count)},idea:p.idea,film_tool:"Film here",picture_engine:"gpt",cast_list:cast.map(c=>({name:c.name,look:c.lock,about:"Saved character",role:"Cast",character_id:c.id}))});
@@ -76,7 +72,7 @@ export const loadStory = async (db,uid,id) => {
 export const activeMeta = row => row?.choices?.microdrama?.source==="showrunner"?row.choices.microdrama:null;
 export const receipt = row => {
   const m=activeMeta(row), s=m?.showrunner;need(s?.version===1&&s.package,"No approved Showrunner story yet.");
-  return {ok:true,environment:"test",series_id:row.id,root_id:s.root_id,version:s.version,episode:s.current,episode_count:s.count,charged:0,title:s.package.title,package:s.package};
+  return {ok:true,environment:"test",series_id:row.id,root_id:s.root_id,version:s.version,episode:s.current,episode_count:s.count,charged:0,title:s.package.title,package:s.package,...(s.room_bible?{creative_version:s.creative_version,room_bible:s.room_bible}:{})};
 };
 export async function saveApproved(db,uid,id,args,cast){
   const row=await loadStory(db,uid,id), m=activeMeta(row);need(m,"This draft is not a Showrunner draft in Molu TEST.");
@@ -85,12 +81,14 @@ export async function saveApproved(db,uid,id,args,cast){
   need(m.state==="chat_pending"&&m.showrunner.version===0,"This draft is no longer waiting for approval.");
   need(same(snapshot(cast),m.showrunner.cast),"Your saved cast or references changed. Start a new draft; nothing was overwritten.");
   const episodes=validatePackage(args.payload,m), first=episodes[0];
-  const locked={...m,state:"story",settings:{...m.settings,place:first.place},story:first,storyLocked:true,showrunner:{...m.showrunner,version:1,root_id:id,current:1,package:args.payload,approved_at:new Date().toISOString()}};
+  // New approvals require a complete creative bible. Existing approved v1 rows and exact retries stay valid.
+  const room_bible=readSeriesRoom(args.payload,m.showrunner.cast);
+  const locked={...m,state:"story",settings:{...m.settings,place:first.place},story:first,storyLocked:true,showrunner:{...m.showrunner,version:1,creative_version:ROOM_VERSION,room_bible,root_id:id,current:1,package:args.payload,approved_at:new Date().toISOString()}};
   const patch={status:"written",title:args.payload.title,logline:args.payload.logline,story:args.payload.prose,episodes:[{n:1,title:first.title,hook:first.premise,cliffhanger:first.next}],choices:{...row.choices,microdrama:locked},updated_at:new Date().toISOString()};
   const u=await db.from("story_series").update(patch).eq("id",id).eq("user_id",uid).eq("updated_at",row.updated_at).eq("choices->microdrama->showrunner->>version","0").select(COLS).maybeSingle();
   if(u.error||!u.data){const again=await loadStory(db,uid,id);need(activeMeta(again)?.showrunner?.version===1&&same(activeMeta(again).showrunner.package,args.payload),"Draft changed before saving. Nothing was overwritten.");return receipt(again);}
   const verified=await loadStory(db,uid,id);
-  need(verified?.status==="written"&&verified.story===args.payload.prose&&activeMeta(verified)?.showrunner?.version===1&&same(activeMeta(verified).showrunner.package,args.payload)&&same(activeMeta(verified).story,first),"Save could not be verified. Reopen this same draft and retry.");
+  need(verified?.status==="written"&&verified.story===args.payload.prose&&activeMeta(verified)?.showrunner?.version===1&&same(activeMeta(verified).showrunner.package,args.payload)&&same(activeMeta(verified).showrunner.room_bible,room_bible)&&same(activeMeta(verified).story,first),"Save could not be verified. Reopen this same draft and retry.");
   return receipt(verified);
 }
 // One existing filming project per approved episode. Derive a stable child ID so retries cannot duplicate it.
