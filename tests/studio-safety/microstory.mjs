@@ -45,6 +45,10 @@ assert.match(hit((x) => { x.beats[1].line = "You had your years. Malik needs a h
 { // Four people coming and going in quick moments can still be filmed.
   const c4 = [...cast, { ...cast[2], id: ID(904), name: "Miss Rosie" }], R = "Miss Rosie", sets = [[N, M, A], [R, N, M], [A, R, M]], q = S.settings({ ...input, seconds: 90 }, c4), beats = Array.from({ length: 30 }, (_, i) => { const w = sets[i % 3]; return B(i ? i === 20 ? "shift" : i === 29 ? "final" : "pressure" : "hook", 3, w, w[0], "Four words are here", `${w[0]} looks up.`); });
   assert.equal(S.groupBeats(beats.map((b) => ({ ...b, seconds: 3 }))), null); const z = S.readStory({ ...good, beats }, q, c4); assert.deepEqual(z.hard, []); assert(S.clipPlan(z.story).every((c) => c.cast.length <= 3)); }
+{ // The checker may repair the middle. The first and last spoken lines come out word for word as written.
+  const worse = structuredClone(good); worse.beats[0].line = "Nova's house is my house."; worse.beats[6].line = "This is a box."; worse.beats[1].line = "I sold it. Pack."; let n = 0;
+  const w = await S.writeStory({ ask: async (q, tool) => tool.name === "check_story" ? (n++ ? { problems: [] } : { problems: [{ moment: 2, wrong: "He sold it to nobody" }, { moment: 1, wrong: "We don't know who she is" }, { moment: 7, wrong: "This contradicts moment 2" }] }) : /LOCKED/.test(q) ? worse : structuredClone(good), left: () => 90000, p, cast });
+  assert.equal(w.got.story.beats[0].line, good.beats[0].line); assert.equal(w.got.story.beats[6].line, good.beats[6].line); assert.equal(w.got.story.beats[1].line, "I sold it. Pack."); assert.equal(w.reviewed, true); }
 // Someone who arrives later starts a new clip, so the opening picture never gives it away.
 const late = [[N, M], [N, M], [N, M, A], [N, A]].map((who) => ({ who, seconds: 6 })); assert(S.groupBeats(late).some(([a]) => a === 2)); assert.equal(S.groupBeats([{ who: [N, M], seconds: 2 }, { who: [A, "D"], seconds: 2 }]), null);
 // The longest, wordiest shot plan possible is trimmed, never refused. The approved lines survive word for word.
