@@ -63,7 +63,7 @@ For each person go through EVERY frame they are in. First write what you really 
 Reply with ONLY this JSON: {"people":[{"name":"","frames":[{"at":0,"hair":"","clothes":""}],"match":"yes | unsure | no | unseen","at":0,"why":""}],"swaps":[{"at":0,"why":""}],"extra":[{"at":0,"why":""}]}
 match "no" = in at least one clear frame the hair, face, skin or clothes are plainly not the same person or outfit; "at" is that second. Expression, tears, light, blur, angle and a hidden or small face are not reasons for "no". "unseen" = never clearly shown.
 swaps: somebody sits or stands in another person's place compared with the opening shot. extra: a person who is not in the opening shot and not in the DIRECTIONS.
-Each why is one plain sentence under 16 words for a non-technical person, with the name. Say "no" only when you are sure. Empty lists are normal.${strict ? `\nFor Microdrama also return "quality_checked": true only if the visible frames permit assessment of scenery, appearance, motion and objects. Return "quality": [{"at":0,"why":""}] with any clearly visible waxy skin, plastic food, CGI-like scenery, distorted anatomy, implausible hand contact, disappearing props, or broken visual continuity. Do not claim to hear the sound or see movement between sampled frames. If uncertain, say so by setting quality_checked false. Include actual inspected frame evidence for each person.` : ""}`;
+Each why is one plain sentence under 16 words for a non-technical person, with the name. Say "no" only when you are sure. Empty lists are normal.${strict ? `\nLook hard for DOUBLES: in every single frame count how many times each person appears. The same person twice in one frame (a big close-up with the same woman standing behind it, a ghost, a twin, one picture laid over another) goes in "extra" with its second, even if it lasts one frame. It is the worst mistake there is.\nFor Microdrama also return "quality_checked": true only if the visible frames permit assessment of scenery, appearance, motion and objects. Return "quality": [{"at":0,"why":""}] with any clearly visible waxy skin, plastic food, CGI-like scenery, distorted anatomy, implausible hand contact, disappearing props, or broken visual continuity. Do not claim to hear the sound or see movement between sampled frames. If uncertain, say so by setting quality_checked false. Include actual inspected frame evidence for each person.` : ""}`;
 export type ClipCheck = { good: boolean; problems: { kind: string; at: number; text: string }[]; checked: string[]; unseen: string[] };
 export function readClip(text: string, who: string[], secs = 15, strict=false): ClipCheck | null {
   const o = parse(text); if (!o || !Array.isArray(o.people)) return null;
@@ -89,6 +89,19 @@ export function startSwaps(text: string, who: string[]): ClipCheck["problems"] {
   const set = (l: unknown) => who.filter((n) => (l as Row[]).some((q) => same(q?.name, n))), a = set(o.a), b = set(o.b), came = b.filter((n) => !a.includes(n)), went = a.filter((n) => !b.includes(n));
   if (came.length && went.length) return [{ kind: "place", at: 0, text: `${names(came)} ${came.length > 1 ? "are" : "is"} there at the start instead of ${names(went)}.` }];
   return came.length ? [{ kind: "place", at: 0, text: `${names(came)} ${came.length > 1 ? "aren't" : "isn't"} in the opening picture but ${came.length > 1 ? "are" : "is"} there at the start.` }] : [];
+}
+
+// The same person twice in one frame, asked on its own (the big check said "fine" to two Anns, Dec 30). The model only lists who it sees; the code counts.
+export const doubleAsk = (who: string[]) => `These strips are frames from one video, in time order. The number under each frame is its second. The close-ups show who is who: ${names(who)}.
+Take the frames ONE AT A TIME. Each frame is its own picture; never mix it with the frame beside it. In each frame list EVERY human figure: the big one in front, small ones behind, half hidden ones, faint or see-through ones, only a back or a body. Look behind and beside any big face: is there a second body or face there?
+Name each figure by face, hair and clothes. If two figures in one frame are the same person, list that person TWICE. That happens when a video maker makes a mistake, and it is exactly what we are looking for. Do not tidy it up and do not assume each person is there once.
+Reply with ONLY this JSON, one entry for every frame: {"frames":[{"at":2.2,"seen":["Name | big, front middle","Name | small, behind left"]}]}
+Name is one of ${names(who)}, or "other".`;
+export function doubles(text: string, who: string[], frames: number): ClipCheck["problems"] {
+  const o = parse(text), l = Array.isArray(o?.frames) ? o!.frames as Row[] : [], hits = new Map<string, number>();
+  for (const f of l) { const seen = (Array.isArray(f?.seen) ? f.seen as unknown[] : []).map((x) => String(x || "").split("|")[0]); for (const n of who) if (seen.filter((x) => same(x, n)).length > 1 && !hits.has(n)) hits.set(n, Math.max(0, Number(f.at) || 0)); }
+  if (hits.size) return [...hits].map(([n, at]) => ({ kind: "double", at: Math.round(at), text: `${n} seems to be there twice in the same picture. Watch this part closely.` }));
+  return l.length < frames * 0.7 ? [{ kind: "review", at: 0, text: "We couldn't check every part for the same person showing up twice. Watch for that yourself." }] : [];
 }
 
 // Strict Microdrama-only comparison: an incomplete response is not a pass.

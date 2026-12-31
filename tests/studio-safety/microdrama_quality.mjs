@@ -1,18 +1,9 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import {stripTypeScriptTypes} from "node:module";
-import {brief,buildScenes,validatePlan,settings} from "../../supabase-functions/_shared/microdrama.mjs";
 const src=fs.readFileSync(new URL("../../supabase-functions/_shared/castfilm.ts",import.meta.url),"utf8");
 const m=await import("data:text/javascript;base64,"+Buffer.from(stripTypeScriptTypes(src)).toString("base64"));
 const cast=[{name:"Maya",lock:"Beautiful 48-year-old woman, natural skin",voice:{direction:"Ghanaian English, warm"}},{name:"Jonah",lock:"Adult man with gray temples",voice:{direction:"Warm American English"}}], names=cast.map(c=>c.name);
-const p=settings({idea:"A partner discovers a forged letter",seconds:45,ending:"episode",culture:"Ghanaian",place:"Accra cafe"},cast);
-const opening="Maya stands left, Jonah right at the table holding a sealed letter.";
-const shot=(start,end,speaker,line,visual)=>({start,end,speaker,line,visual,camera:"Eye-level medium close shot",performance:"Soft voice, realistic fingers, tense expression",reaction:"Other person waits, lips still",sound:"Cafe room tone"});
-const plan={title:"The Letter",premise:"A forged letter threatens a business partnership.",story:"Maya confronts Jonah and questions his explanation. A signature reveals a deeper betrayal.",ideas:[],location:"Accra cafe, real local architecture, afternoon",continuity:"Maya in cream silk blazer, Jonah in navy shirt; sealed letter, wood table, window left",caption:"Would you trust him?",next:"Who signed the letter?",editing:"Hold the last reaction; timed captions later.",clips:[{seconds:15,cast:names,opening,props:["sealed letter"],final:"Maya holds the sealed letter",shots:[shot(0,4,"Maya","Who sent that letter?","Maya reaches for it"),shot(4,15,"Jonah","You need to listen to me.","Jonah tries to intercept her")]},{seconds:15,cast:names,opening:"Maya left opening the letter; Jonah stands right.",props:["letter"],final:"Signature visible to Maya",shots:[shot(0,5,"Jonah","It wasn't my decision.","Jonah drops his eyes"),shot(5,15,"Maya","That's not my signature.","Maya recognizes the forgery")]},{seconds:15,cast:names,opening:"Maya holds open letter, Jonah stands near the table.",props:["letter"],final:"Jonah looks toward the door as Maya freezes",shots:[shot(0,7,"Maya","Who else was involved?","Maya steps closer"),shot(7,15,"Jonah","Your sister.","Jonah nods toward the door")]}]};
-assert(validatePlan(plan,p,cast).ok);
-const scenes=buildScenes(plan,p,cast);
-for(const s of scenes){assert(s.picture_prompt.includes("flattering light"));assert(s.picture_prompt.includes("authentic architecture and geography"));assert(s.film_prompt.includes(plan.location));assert(s.film_prompt.includes(plan.continuity));assert.match(s.film_prompt,/natural gravity, weight shifts, hand contact/);assert(s.film_prompt.length<=3000);}
-assert.match(brief(p,cast),/within three seconds/);assert.match(brief(p,cast),/rising consequences/);assert.match(brief(p,cast),/cliffhanger must grow directly/);assert.match(brief(p,cast),/standalone story resolve/);
 const J=JSON.stringify, person=n=>({name:n,there:"yes",spot:n==="Maya"?"left":"right",wears:"outfit"}), props=["sealed letter"], fixture={seen:names.map(is=>({is})),people:names.map(person),others:[],props:[{thing:props[0],there:"yes",looks:"cream envelope"}]};
 assert(m.readPlan(J(fixture),names,props));
 for(const bad of [x=>x.seen.pop(),x=>x.seen.push({is:"other"}),x=>x.seen[1].is="Maya",x=>x.people[0].spot="",x=>x.others.push({who:"extra"}),x=>x.props=[],x=>x.props[0].there="different",x=>x.props[0].there="unsure",x=>x.props[0].looks=""]){const f=structuredClone(fixture);bad(f);assert.equal(m.readPlan(J(f),names,props),null);}
@@ -28,4 +19,10 @@ const server=fs.readFileSync(new URL("../../supabase-functions/studio-story/inde
 assert.match(server,/readPlan\(look.said, who,micro\?micro.plan.clips\[n-1\].props:undefined\)/);
 assert.match(server,/readClip\(look.said, who, clipSecs\(sc.film_prompt\),!!micro\)/);
 assert.match(server,/if\s*\(!plan\) return out/);
-console.log("PASS: portable story continuity, realism and story direction; strict opening cast/props and uncertain quality checks; no network or credits");
+{ // Two Anns in one frame (Dec 30). The model lists who it sees; the code counts.
+  const who=["Ann","Malik Grant","Nova Two"], fr=(at,...seen)=>({at,seen}), all=["Ann | left","Malik Grant | middle","Nova Two | right"], frames=Array.from({length:32},(_,i)=>fr(i*.44,...all));
+  assert.deepEqual(m.doubles(J({frames}),who,32),[]);
+  const bad=[...frames]; bad[5]=fr(2.2,"Ann | big, front middle","ann | small, behind left","Nova Two | behind right"); const d=m.doubles(J({frames:bad}),who,32); assert.equal(d.length,1); assert.equal(d[0].at,2); assert.match(d[0].text,/^Ann seems to be there twice/);
+  assert.equal(m.doubles("",who,32)[0].kind,"review"); assert.equal(m.doubles(J({frames:frames.slice(0,10)}),who,32)[0].kind,"review"); assert.match(m.doubleAsk(who),/list that person TWICE/);
+  assert.match(server,/doubles\("said" in twice/); }
+console.log("PASS: strict opening cast/props and uncertain quality checks; no network or credits");
