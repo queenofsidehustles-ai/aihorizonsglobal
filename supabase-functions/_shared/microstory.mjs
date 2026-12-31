@@ -7,6 +7,7 @@ export const LENGTHS = [35, 45, 60, 90];
 export const IDEA_MAX = 4000;
 export const FILM_MAX = 3000;   // the filming function cuts directions here
 export const WPS = 2.3;         // spoken words a second that still leave room to breathe
+export const FAST = 2.9;         // people arguing: used only when a good story would otherwise be thrown away for a few words
 export const ENDINGS = {
   surprise: ["Let Molew choose", "Cut on a face or an action BEFORE we learn the outcome. Leave a threat (what will happen to them?) or a choice (should they be forgiven?), whichever is stronger here."],
   cliffhanger: ["Cliffhanger", "Cut on a face or an action BEFORE we learn the outcome. Leave a threat: what will happen to them?"],
@@ -154,8 +155,9 @@ export async function writeStory({ ask, left, p, cast, dir = null, memory = null
 export const tell = (beats, p) => beats.flatMap((b) => [b.see, b.line ? (p.audio === "talk" ? `${b.speaker}: “${b.line}”` : `“${b.line}”`) : ""]).filter(Boolean).join("\n\n");
 
 // Seconds are ours: long enough to say the line, never slack, exactly the length she picked. null = too many words for the time.
-export function timeBeats(beats, total) {
-  const need = beats.map((b) => b.line ? Math.max(2, Math.ceil(words(b.line) / WPS)) : 2), max = beats.map((b, i) => i === 0 ? Math.max(3, need[0]) : 9);
+export function timeBeats(beats, total) { return fitBeats(beats, total, WPS) || fitBeats(beats, total, FAST); }
+function fitBeats(beats, total, pace) {
+  const need = beats.map((b) => b.line ? Math.max(2, Math.ceil(words(b.line) / pace)) : 2), max = beats.map((b, i) => i === 0 ? Math.max(3, need[0]) : 9);
   const s = beats.map((b, i) => Math.min(max[i], Math.max(need[i], Math.round(Number(b.seconds) || 4)))); let sum = s.reduce((a, b) => a + b, 0);
   while (sum > total) { let k = -1; s.forEach((v, i) => { if (v > need[i] && (k < 0 || v - need[i] > s[k] - need[k])) k = i; }); if (k < 0) return null; s[k]--; sum--; }
   while (sum < total) { let k = -1; s.forEach((v, i) => { const w = (x) => s[x] + (["shift", "final"].includes(beats[x].job) ? -1.5 : 0); if (v < max[i] && (k < 0 || w(i) < w(k))) k = i; }); if (k < 0) return null; s[k]++; sum++; }
@@ -186,7 +188,7 @@ export function readStory(a, p, cast) {
   if (beats.length < 5) hard.push("The story needs at least five moments.");
   beats.forEach((b, i) => { const n = `Moment ${i + 1}`; if (!b.who.length) hard.push(`${n} has nobody from the cast in view.`); if (b.who.length > 3) hard.push(`${n} shows more than three people.`); if (!b.see && (!b.line || i === 0)) hard.push(`${n} doesn't say what we see.`); if (b.line && !b.speaker) hard.push(`${n} has a line but no speaker from the cast.`); if (words(b.line) > (p.audio === "silent" ? 9 : 16)) soft.push(`${n} has too many words in its line (${words(b.line)}).`); });
   for (const [k, n] of [["title", 80], ["premise", 280], ["place", 160], ["caption", 380]]) if (!cut(a[k], n)) hard.push(`The ${k} is missing.`);
-  if (!hard.length) { const s = timeBeats(beats, p.seconds); if (!s) hard.push(`The lines don't fit in ${p.seconds} seconds. Use about ${lineRoom(p.seconds)} words in all.`); else { beats = beats.map((b, i) => ({ ...b, seconds: s[i] })); if (!groupBeats(beats)) hard.push("The moments can't be filmed as clips with three people or fewer. Keep the same two or three people in neighbouring moments."); } }
+  if (!hard.length) { const s = timeBeats(beats, p.seconds); if (!s) hard.push(`The lines don't fit in ${p.seconds} seconds. There are ${beats.reduce((n, b) => n + words(b.line), 0)} spoken words in ${beats.length} moments. Cut to about ${lineRoom(p.seconds)} words and at most ${Math.floor(p.seconds / 2.7)} moments: drop the weakest moments, keep the first line, the wound and the last line.`); else { beats = beats.map((b, i) => ({ ...b, seconds: s[i] })); if (!groupBeats(beats)) hard.push("The moments can't be filmed as clips with three people or fewer. Keep the same two or three people in neighbouring moments."); } }
   // Story problems the code can see by itself.
   const shift = beats.findIndex((b) => b.job === "shift"), sec = (i) => beats.slice(0, i).reduce((x, b) => x + b.seconds, 0) / p.seconds;
   if (beats[0]) beats[0].job = "hook"; if (beats.length > 1) beats[beats.length - 1].job = "final"; if (words(beats[0]?.line) > 12) soft.push("The first line is too long. 12 words at most.");
