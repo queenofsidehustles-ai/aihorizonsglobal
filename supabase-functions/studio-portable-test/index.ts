@@ -4,7 +4,7 @@ import {director} from "https://raw.githubusercontent.com/queenofsidehustles-ai/
 import {isKid} from "https://raw.githubusercontent.com/queenofsidehustles-ai/aihorizonsglobal/87c910c378c7a8ed52158e687d8c6125a9e6c7a4/supabase-functions/_shared/kids.ts";
 const URL_=Deno.env.get("SUPABASE_URL")!;
 const TEST="bmxlqgnutzwjaphqxrak.supabase.co";
-const ORIGIN="https://chatgpt-molew-portable-video-test-dec31.aihorizonsglobal.pages.dev";
+const ORIGIN="https://chatgpt-molew-portable-video.aihorizonsglobal.pages.dev";
 const SAFE_PIC = "TIKTOK-SAFE: keep this safe to post on TikTok and Instagram. No nudity, nothing see-through, no lingerie, underwear, bra-only or towel-only looks, and no open robe. Swimwear only at a beach or pool, or when the outfit itself is swimwear. No poses or camera angles that focus on the chest, bottom or crotch. Fitted, short and cut-out clothes are fine.";
 const SAFE_VID = SAFE_PIC + " No suggestive dancing, body rolls or slow pans over the body.";
 function safeAdd(p: string, video: boolean, max: number): string {
