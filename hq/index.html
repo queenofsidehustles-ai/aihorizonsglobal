@@ -2024,7 +2024,7 @@ body.lite .cb .tiny{font-size:13px}
 
 <script src="home-next.js?v=20261222home4"></script>
 <script src="create-content.js?v=10"></script>
-<script src="portable-video.js?v=1"></script>
+<script src="portable-video.js?v=2"></script>
 <script src="creative-ideas.js?v=20261230realism2"></script>
 <script src="world/generation-ui.js?v=20261229world-ease"></script>
 <script src="world/world.js?v=20261230realism"></script>
@@ -2320,7 +2320,7 @@ const finLoad=()=>finP||(finP=addJs("ready/finish.js").catch(()=>{ finP=null; th
 // Its box on Make pictures. If it can't load, the page works as before.
 function finBox(host,o){ finLoad().then(()=>{ if(host.isConnected) FIN.panel(host,o); },()=>{}); }
 const finSend=async(c,key)=>window.FIN?FIN.send(c,key,"photo"):{};
-const readyAdd=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.async=false; t.src=f+((["ready/ready.js","world/tapgo.js","world/influencer-ui.js"].includes(f)||f==="ready/lipcombo.js"||f==="ready/voiceover.js")?"?v=20261231portable1":["world/influencer-ui.js","world/voice-ui.js","world/inline-voice.js"].includes(f)?"?v=20261230ease1":["agent.js","ready/ready.js","ready/data.js","ready/lipcombo.js","ready/voiceover.js"].includes(f)||f.startsWith("world/")?"?v=20261230ease1":"?v=20261231portable1"); t.onload=ok; t.onerror=no; document.head.append(t); });
+const readyAdd=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.async=false; t.src=f+((["ready/ready.js","world/tapgo.js","world/influencer-ui.js"].includes(f)||f==="ready/lipcombo.js"||f==="ready/voiceover.js")?"?v=20261231portable2":["world/influencer-ui.js","world/voice-ui.js","world/inline-voice.js"].includes(f)?"?v=20261230ease1":["agent.js","ready/ready.js","ready/data.js","ready/lipcombo.js","ready/voiceover.js"].includes(f)||f.startsWith("world/")?"?v=20261230ease1":"?v=20261231portable2"); t.onload=ok; t.onerror=no; document.head.append(t); });
 function readyLoad(){
   // Download together, execute in dependency order.
   if(!readyP) readyP=Promise.all([finLoad(),...["data","trailers","trailer","closet","looks","sketch","stylist","ready","lipcombo"].map(name=>readyAdd("ready/"+name+".js")),readyAdd("world/tapgo-catalog.js").catch(()=>{}),readyAdd("world/tapgo.js").catch(()=>{})]);
@@ -3262,6 +3262,14 @@ function srDrawBoard(box){
   { const ec=el("details","sr-card"); ec.open=!x.picture_engine; ec.append(Object.assign(el("summary","sr-q",x.picture_engine?"🎨 Picture engine: "+ENG[srEngine(x)].name+" · tap to change":"Pick your picture engine"),{style:"cursor:pointer"}), Object.assign(el("p","sr-hint","Use the one you built your characters with, so everyone keeps the same look. Every scene sends their face close-ups and sheets for you. Paid to kie.ai, never to us."),{style:"margin-top:4px"}), Object.assign(el("p","sr-hint","🔍 Each new picture is checked for you: do the faces match your sheets, is it the same room? It adds less than 1¢ a picture. It can miss things, so always look for yourself."),{style:"margin-top:4px"}));
     const n=todo.length||sr.scenes.length; ec.append(engPick(srEngine(x), n, n+(n>1?" scenes":" scene"), async k=>{ await srSetEngine(x,k); const y=window.scrollY; if(!srRun) srDraw(); window.scrollTo(0,y); })); box.append(ec); }
   srSetsCard(box, x);
+  if(!pnl){const guide=el("div","sr-card"),owner=me?.id,scenes=sr.scenes.slice(),sceneState=()=>JSON.stringify(sr.scenes.map(s=>[s.id,s.n,s.picture_path,s.clip_path,s.picture_prompt,s.film_prompt,s.line,s.who])),snapshot=sceneState(),still=()=>guide.isConnected&&me?.id===owner&&sr.cur?.id===x.id&&srEp()?.n===e.n&&sceneState()===snapshot;
+    guide.append(el("div","sr-q","Make this episode in your own video generator"),el("p","sr-hint","Copy all scene instructions, or one at a time. Bring each finished clip back to its scene card, then join the episode."));
+    MolewPortable.mount(guide,async()=>{const ordered=scenes.slice().sort((a,b)=>a.n-b.n),refs=[];const names=new Set((x.cast_list||[]).map(c=>String(c.name).toLowerCase()));
+      const {data:cast,error}=await sb.from("characters").select("name,sheet_path").eq("user_id",owner);if(error)throw error;
+      for(const c of cast||[]){if(!names.has(String(c.name).toLowerCase())||!c.sheet_path)continue;const {data}=await sb.storage.from("character-sheets").createSignedUrl(c.sheet_path,3600);if(data?.signedUrl)refs.push({label:c.name+" character sheet",url:data.signedUrl});}
+      for(const s of ordered){if(!s.picture_path)continue;const url=sr.urls[s.picture_path]?.url;if(url)refs.push({label:"Scene "+s.n+" picture",url});}
+      return {title:x.title+" · Episode "+e.n,notes:"Make any missing scene pictures first. Attach the character sheets for the people named in that scene. For filming, use its finished scene picture and exact spoken line. Upload each finished clip on its own scene card. Existing clips are not replaced.",pictures:ordered.filter(s=>s.picture_prompt).map(s=>({label:"Scene "+s.n+" picture",picture:s.picture_prompt})),clips:ordered.map(s=>({label:"Scene "+s.n,start:"Scene "+s.n+" picture",video:srFilmPrompt(s)})),refs};},{still});box.append(guide);}
+
   if(todo.length){
     // Sample first: one picture to check the faces and the room, then the rest in one tap.
     const made=sr.scenes.some(q=>q.picture_path && sr.urls[q.picture_path] && sr.urls[q.picture_path].url), eng=ENG[srEngine(x)];
@@ -3280,7 +3288,7 @@ function srDrawBoard(box){
     const d=el("div"); d.style.flex="1 1 340px"; d.append(el("div","sr-k","SCENE "+s.n)); d.append(el("div","sr-q",s.place||""));
     if(s.who && s.line && !/^no one$/i.test(s.who)){ const p=el("p"); p.style.margin="4px 0"; p.append(el("span","sr-pink",s.who+" says: "), "“"+s.line+"”"); d.append(p); }
     if(s.action) d.append(el("p","sr-hint",s.action));
-    if(!pnl && !here){ const fd=el("details"); fd.style.marginTop="8px"; fd.append(Object.assign(el("summary","sr-hint","Film prompt"),{style:"cursor:pointer;font-weight:700"})); const fp=el("div","sr-prompt"); fp.style.marginTop="6px"; fp.append(srFilmPrompt(s)); fd.append(fp); d.append(fd); }
+    if(!pnl){ const fd=el("details"); fd.style.marginTop="8px"; fd.append(Object.assign(el("summary","sr-hint","Film prompt"),{style:"cursor:pointer;font-weight:700"})); const fp=el("div","sr-prompt"); fp.style.marginTop="6px"; fp.append(srFilmPrompt(s)); fd.append(fp); d.append(fd); }
     const cu=s.clip_path && sr.urls[s.clip_path] && sr.urls[s.clip_path].url;
     if(cu){ const v=el("video"); v.src=cu; v.controls=true; v.playsInline=true; v.muted=true; v.style.cssText="width:140px;border-radius:12px;display:block;margin-top:8px;background:#000"; d.append(Object.assign(el("p","sr-hint","🎥 Clip ready ✓"),{style:"margin-top:8px;font-weight:700;color:#1d7a46"}), v, zoomBtn(v)); if(here && !srJob("film", s.n)) d.append(srFixBox(x, e, s)); }
     const br=el("div","sr-row"); br.style.marginTop="10px"; const say=`Make scene ${s.n} of episode ${e.n} of ${x.title}`;
@@ -3293,7 +3301,7 @@ function srDrawBoard(box){
       br.append(srBtn("🆓 Practice free in Google Flow","line sm",async()=>{ try{ await navigator.clipboard.writeText(srFilmPrompt(s)); }catch(err){} window.open("https://labs.google/fx/tools/flow","_blank","noopener");
         toast("Scene "+s.n+"'s words are copied ✓ In Flow pick Video, Frames, 9:16 and Veo 3.1 - Lite, add this scene's picture (Download picture), paste and generate. Then tap Add my external clip here."); }));
       // The clip she made in Flow comes back onto this scene, so Join my episode can use it. Free, nothing is made.
-      const up=el("label","sr-btn line sm","⬆ Add my external clip"), fi=el("input"); fi.type="file"; fi.accept="video/*"; fi.hidden=true; up.append(fi);
+      const up=el("label","sr-btn line sm","⬆ Add my external clip"), fi=el("input"); fi.type="file"; fi.accept="video/mp4,video/quicktime,video/webm"; fi.hidden=true; up.append(fi);
       fi.onchange=async()=>{ const f=fi.files&&fi.files[0]; if(!f) return; if(!MolewPortable.validVideo(f)){ toast("Choose an MP4, MOV or WebM under 200 MB."); return; } const owner=me?.id;if(!owner||!up.isConnected||sr.cur?.id!==x.id||srEp()?.n!==e.n||srJob("film",s.n))return;up.style.opacity=".6";
         try{ const { data:{ session } } = await sb.auth.getSession(); const ext=((f.name||"").split(".").pop()||"mp4").toLowerCase().replace(/[^a-z0-9]/g,"")||"mp4";
           if(session?.user?.id!==owner||me?.id!==owner||!up.isConnected)return;const path=`${session.user.id}/flow/${x.id}-e${e.n}-s${s.n}-${Date.now()}.${ext}`; const u=await sb.storage.from("my-videos").upload(path, f, { contentType:f.type||"video/mp4" });
