@@ -18,7 +18,7 @@
     box.append(el("h2",null,p.title),el("p",null,"Use any AI video tool. Copying prompts and downloading references uses no Molew generation credits. Your chosen tool may charge separately."),button("Close",close),status);
     const copy=(v,b)=>{if(active())copyText(v,b);};
     const all=button("Copy all prompts",()=>copy(packetText(p),all),false);
-    const dl=button("Download prompt guide",()=>{if(!active())return;const u=URL.createObjectURL(new Blob([packetText(p)],{type:"text/plain"}));urls.push(u);const a=document.createElement("a");a.href=u;a.download="molew-video-guide.txt";a.click();});
+    const dl=button("Download video creation instructions",()=>{if(!active())return;const u=URL.createObjectURL(new Blob([packetText(p)],{type:"text/plain"}));urls.push(u);const a=document.createElement("a");a.href=u;a.download="molew-video-creation-instructions.txt";a.click();});
     box.append(all,dl);
     if(p.notes)box.append(el("p","tiny",p.notes));
     const files=el("div","row");for(const r of p.refs||[]){if(!r.url)continue;const a=el("a","btn ghost","Save "+r.label);a.href=r.url;a.download=r.label+".jpg";a.target="_blank";a.rel="noopener noreferrer";a.onclick=e=>{if(!active())e.preventDefault();};files.append(a);}box.append(files);
