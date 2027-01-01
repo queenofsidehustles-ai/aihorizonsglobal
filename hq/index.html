@@ -5894,6 +5894,7 @@ function ccV2Prompt(d){
 }
 async function ccV2CatalogImage(r){const id=r.catalogOutfit?.id;const api=window.readyMix;const img=id&&api?.closetOf(id)?await api.closetClothes(id):null;if(!img)throw Object.assign(Error("Couldn't open that Closet outfit. Choose another one."),{closetCheck:true});return img;}
 function ccV2Motion(d){return ccProductMotion(d)||d.choice?.motion||d.lastMotion||DC_CREATIVE.natural;}
+function ccV2PortableMotion(d){const idea=String(d.choice?.vision||"").trim();const animation=DC_CREATIVE.animationPrompt(ccV2Motion(d));return idea?"Follow the member’s exact scene and requested action: "+idea+"\nIf the idea specifies movement, follow that movement rather than any generic movement below. Preserve the opening picture’s identity, styling and location.\n\n"+animation:animation;}
 function ccV2Extras(card,d){
   const r=ccV2RefState(d),uid=d.uid,cid=r.cid;
   const still=()=>ccFlow===d&&me?.id===uid&&scWho?.id===cid&&d.refs===r&&card.isConnected;
@@ -6083,7 +6084,7 @@ function ccV2Other(card,d){
   const chat=ccV2Button("Create in ChatGPT",()=>ccV2Import(d,false),true);
   if(simple){chat.disabled=!!d.busy;card.append(chat,el("p","tiny","No Molew Studio picture credits used. Bring your finished picture back here."));}else other.append(chat);
   const exportVideo=ccV2Button("Use my own video generator",()=>ccV2Import(d,false,"video"),true);card.append(exportVideo);
-  other.append(ccLeanOn()?ccV2Button("Copy picture prompt",()=>ccV2Import(d,false,true),true):copy("Copy image prompt",()=>{const missing=ccV2MissingChoice(d);if(missing){toast(missing);return "";}if(ccV2RefState(d).wantWorld&&!ccV2RefState(d).world){toast("Choose a saved location first.");return "";}const prompt=ccV2Prompt(d);if(!prompt)toast("Type your idea first.");return prompt;}),copy(ccLeanOn()?"Copy video prompt":"Copy animation prompt",()=>DC_CREATIVE.animationPrompt(ccV2Motion(d))),...(ccLeanOn()&&d.leanOwn?[]:[ccV2Button(d.pendingImport?"Retry picture save":"Bring back my finished picture",()=>ccV2Import(d,true),true)]));card.append(other);
+  other.append(ccLeanOn()?ccV2Button("Copy picture prompt",()=>ccV2Import(d,false,true),true):copy("Copy image prompt",()=>{const missing=ccV2MissingChoice(d);if(missing){toast(missing);return "";}if(ccV2RefState(d).wantWorld&&!ccV2RefState(d).world){toast("Choose a saved location first.");return "";}const prompt=ccV2Prompt(d);if(!prompt)toast("Type your idea first.");return prompt;}),copy(ccLeanOn()?"Copy video prompt":"Copy animation prompt",()=>ccV2PortableMotion(d)),...(ccLeanOn()&&d.leanOwn?[]:[ccV2Button(d.pendingImport?"Retry picture save":"Bring back my finished picture",()=>ccV2Import(d,true),true)]));card.append(other);
 }
 async function ccV2Import(d,uploadOnly,exportOnly=false){
   if(d.busy)return;const c=scWho,uid=d.uid;if(!c?.sheet_path){toast("Choose a character with a saved sheet above.");return;}
@@ -6101,7 +6102,7 @@ async function ccV2Import(d,uploadOnly,exportOnly=false){
     if(!uploadOnly&&ccLeanOn()&&r.outfitChoice==="upload")outfitUrl=r.uploadOutfit;
     if(!uploadOnly&&r.outfitChoice==="catalog")outfitUrl=await ccV2CatalogImage(r);
     if(!alive())return;
-    if(exportOnly==="video"){const prompt=ccV2Prompt(d);if(!prompt)return;const refs=await portableRefs(c,null,[...(roomUrl?[{url:roomUrl,label:"Location reference"}]:[]),...(outfitUrl?[{url:outfitUrl,label:"Outfit reference"}]:[]),...(productUrl?[{url:productUrl,label:"Product reference"}]:[])]);if(alive())MolewPortable.open({title:d.choice.title,pictures:[{label:"Opening picture",picture:prompt}],clips:[{label:"Video",start:"Opening picture",video:DC_CREATIVE.animationPrompt(ccV2Motion(d))}],refs},portableOptions(d.choice.title,c,alive));return;}
+    if(exportOnly==="video"){const prompt=ccV2Prompt(d);if(!prompt)return;const refs=await portableRefs(c,null,[...(roomUrl?[{url:roomUrl,label:"Location reference"}]:[]),...(outfitUrl?[{url:outfitUrl,label:"Outfit reference"}]:[]),...(productUrl?[{url:productUrl,label:"Product reference"}]:[])]);if(alive())MolewPortable.open({title:d.choice.title,pictures:[{label:"Opening picture",picture:prompt}],clips:[{label:"Video",start:"Opening picture",video:ccV2PortableMotion(d)}],refs},portableOptions(d.choice.title,c,alive));return;}
     if(exportOnly){const prompt=ccV2Prompt(d);if(!prompt)return;await externalPromptDialog({prompt,sheet:c.sheet_path,who:c.name,refs:[...(roomUrl?[{url:roomUrl,label:"location reference"}]:[]),...(outfitUrl?[{url:outfitUrl,label:"outfit reference"}]:[]),...(productUrl?[{url:productUrl,label:"product reference"}]:[])],still:alive});return;}
     const choice=d.pendingImport?.cid===c.id?d.pendingImport.choice:await gptPic({title:uploadOnly?"Bring my picture":"Create in ChatGPT",who:c.name,sheet:c.sheet_path,prompt:ccV2Prompt(d),send:{character_id:c.id},startSaved:uploadOnly,uploadOnly,creative:true,pictureOnly:ccPictureSimple(d),extraRefs:[...(roomUrl?[{url:roomUrl,label:"Location reference"}]:[]),...(outfitUrl?[{url:outfitUrl,label:"Outfit reference"}]:[]),...(productUrl?[{url:productUrl,label:"Product reference"}]:[])]});
     if(!choice||!alive())return;d.pendingImport={cid:c.id,choice};
