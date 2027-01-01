@@ -64,7 +64,13 @@ async function draw(o){ // o: {panel, who, products, want, isMan, sample, addFir
     if(cost) c.append(el("p","lcb-cost","Up to "+walFmt(cost.max)+" credits. It usually costs a little less, and what isn't used comes back."));
     const st=el("p","tiny",says); st.id="lcbSay"; st.setAttribute("role","status");
     const mine=ccBg&&ccBg.uid===me.id&&!["done","failed","canceled","stopped","error"].includes(ccBg.state);
-    const go=mine?btn("Open the lip combo I started →",()=>ccBgOpen()):btn(busy?"Getting your total…":"💋 Make my lip combo",()=>quote()); go.id="lcbGo"; go.disabled=busy; c.append(go,st); if(!mine) c.append(el("p","tiny","You see the total and approve it first.")); host.append(c);
+    const go=mine?btn("Open the lip combo I started →",()=>ccBgOpen()):btn(busy?"Getting your total…":"💋 Make my lip combo",()=>quote()); go.id="lcbGo"; go.disabled=busy; if(o.nativeOpen!==false||mine)c.append(go,st);else c.append(el("p","tiny","Studio filming is unavailable. You can still export the prompts.")); if(!mine&&o.nativeOpen!==false) c.append(el("p","tiny","You see the total and approve it first.")); host.append(c);
+    if(!mine)MolewPortable.mount(c,async()=>{
+      const uid=me.id,refs={};for(const [r] of ROLES)refs[r]=await refFor(r);
+      const place=PLACES.find(x=>x[0]===S.place),title=o.templateTitle||"Lip Combo",vision="A lip combo beauty video. She is in "+place[2]+", wearing "+S.wear+".",plan=CREATE_CONTENT.directorPlan({type:"lip",vision});
+      const q=await ccRunRequest(uid,{action:"director_export",character_id:who.id,type:"lip",recipe:"combo",sound:"silent",vision,title,shots:plan.shots,refs});if(!q.ok)throw Error(q.error||"Could not prepare the prompts.");return q;
+    },portableOptions(o.templateTitle||"Lip Combo",who,()=>live()&&c.isConnected&&!busy,true));
+    if(!mine&&o.nativeOpen!==false)c.append(el("p","tiny","Want Molew pictures only? Start the existing picture review, then choose Stop here and pay only for the pictures. The initial maximum is reserved and unused filming credits are returned."));
   }
   let own0=false;
   async function refFor(r){

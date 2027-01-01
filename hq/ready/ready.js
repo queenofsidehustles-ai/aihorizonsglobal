@@ -78,7 +78,7 @@ function starring(after){ const w=el("div","rd-who"); w.append(el("b",null,"Who'
   const need=el("div","rd-need"); need.hidden=true; w.append(need);
   castPick(h,{ list:chars, cur:who, label:"Who's starring", onpick:c=>{ if(!c.sheet_path){ needSheet(need,c,after); return; } who=c; starPick.set(c); ls.set("dc_ready_who_"+me.id,c.id); after(); } });
   return w; }
-async function lipCombo(m,box){
+async function lipCombo(m,box,nativeOpen=true){
   const back=el("a","ca-back","← Back to templates"); back.href="#ready"; const p=el("div","panel rd-one"); p.dataset.readyStage="character"; box.append(back,p);
   const head=el("div","rd-head"), s=sampleOf(m), ht=el("div"); if(s) head.append(playTile(s,"rd-tile",exList(m)));
   ht.append(el("h1",null,m.e+" "+m.t),el("p","muted","About 16 seconds · close-ups · you add the sound"),el("p",null,m.combo)); if(m.premiumLip)ht.append(el("p",null,"Higher-cost version: eight pictures and four short clips. See the exact maximum credits before you approve.")); head.append(ht); p.append(head);
@@ -91,7 +91,7 @@ async function lipCombo(m,box){
     if(how==="voice"){p.append(el("p","tiny","Make the Signature reel below or use a finished one you already have. Add your voice without filming it again."));await savedSpeechAsset(p,{m,star,sayKey,how,still});}
   }
   const at=seq; let mine=[]; try{ mine=await getProds(); }catch(e){} if(at!==seq||!p.isConnected) return;
-  const want=wantProd||selectedProduct()?.id||""; wantProd=""; LIPCOMBO.draw({ panel:p, who, products:mine, want, templateTitle:m.premiumLip?m.t:"Lip Combo", isMan:!!who&&isMan(who.lock||"") });
+  const want=wantProd||selectedProduct()?.id||""; wantProd=""; LIPCOMBO.draw({ panel:p, who, products:mine, want, templateTitle:m.premiumLip?m.t:"Lip Combo", nativeOpen, isMan:!!who&&isMan(who.lock||"") });
 }
 const selectedProduct=()=>typeof ccReadyProduct==="function"?ccReadyProduct():null;
 // Test-only native product pictures are enabled only after the server confirms support.
@@ -387,9 +387,8 @@ async function one(m){
     const at=seq,owner=me?.id;box.append(el("p","tiny","Checking Signature Lip Combo…"));
     let yes=false;try{yes=!!window.LIPCOMBO&&await window.LIPCOMBO.ready();}catch{}
     if(at!==seq||curPane!=="ready"||me?.id!==owner)return;
-    box.innerHTML="";if(yes)return lipCombo(m,box);
-    const back=el("a","ca-back","← Back to templates");back.href="#ready";const p=el("div","panel rd-one"),regular=el("a","btn ghost","Open regular Lip Combo");regular.href="#ready/lip-combo";
-    p.append(el("h1",null,"Signature Lip Combo"),el("p",null,"Upgraded · higher cost · about 16 seconds"),el("p",null,"This version is not available for your current account or payment method. Nothing has been started or charged."),regular);box.append(back,p);return;
+    box.innerHTML="";return lipCombo(m,box,yes);
+
   }
   // Preserve legacy behavior outside the test-only simplified catalog.
   if(!simple&&m.combo&&window.LIPCOMBO){ const at=seq; box.append(el("p","tiny","Opening your template…")); const yes=await LIPCOMBO.ready(); if(at!==seq||curPane!=="ready") return; box.innerHTML=""; if(yes) return lipCombo(m,box); }
@@ -539,9 +538,24 @@ async function one(m){
   const drawFin=()=>{ if(busy[key]) return; FIN.panel(FB,{ c:star, key:fk, kind, collapseOnSave:true, outfit:()=>x.looks.map((l,i)=>{ const q=closetOf(l.cl); return q?q.w:l.own?"":l.st?l.st.w||"":kinds(m,star)[i][l.n]; }).filter(Boolean).join(" / ").slice(0,420), color:()=>x.looks[0].color||"", moment:()=>m.t+", "+whereOf(m,x).slice(0,110),
     onChange:()=>{ if(busy[key]) return; let n=0; x.looks.forEach(l=>{ if((l.url||l.job||l.importPending)&&!l.hold&&(l.own?l.cl||l.file:l.st?l.st.w:true)){ l.url=""; l.job=null; l.importPending=null; l.imported=false; n++; } }); if(n){ made=null; save(); drawLooks(); toast("New styling. Your last picture is safe in My Looks."); } } }); };
   const review=el("div","rd-step tg-check"); p.append(review);
-  if(simple){const ext=el("details","rd-step"),cp=el("button","btn ghost","Copy video prompt");ext.append(el("summary",null,"Copy prompts for another AI tool"),el("p","tiny","Use the picture prompt above, or copy the video prompt. No Molew Studio credits for copying."),cp);cp.type="button";cp.onclick=()=>{if(!here()||busy[key])return;if(world&&!world.ready()||roomWanted()&&!selectedRoom()){toast("Choose a location first.");return;}if(m.product&&!featuredProduct()){toast("Choose your product first.");return;}
-    const seq=shots(m,x).map((t,i)=>(i+1)+". "+plain(t)).join("\n"),scope=JSON.stringify([worldWhere(),x.looks.map(l=>l.url),seq]);
-    void externalPromptDialog({title:"Copy video prompt",prompt:DC_CREATIVE.realismPrompt("Create a vertical 9:16 video for "+m.t+". Use the attached finished "+(x.looks.length>1?"pictures in order":"picture")+" as exact visual reference. Preserve the character, outfit, setting, and any product. Location and styling: "+worldWhere()+". "+["time","light","cam","mood"].map(k=>opts(m,k)[x[k]]).join(", ")+".\nActions in order:\n"+seq+"\n"+(m.tr?"Use these as separate shots if your tool requires it.":"Keep movement natural and believable.")+" No added people, logos or watermarks. "+(simple&&sayHow!=="none"?" Voice direction: "+(sayHow==="voice"?"Narration over the visuals, no lip sync.":"One camera-facing shot, accurate lip sync.")+" Spoken words: "+String((ls.get(sayKey,{})||{}).script||"Add the member-approved script."):(m.s?"Sound direction: "+m.s:"Add no unrequested speech.")),true),refs:x.looks.flatMap((l,i)=>l.url?[{url:l.url,label:"finished picture "+(i+1)}]:[]),still:()=>here()&&JSON.stringify([worldWhere(),x.looks.map(l=>l.url),shots(m,x).map((t,i)=>(i+1)+". "+plain(t)).join("\n")])===scope});};p.append(ext);}
+  if(simple){const ext=el("div","rd-step"),cp=el("button","btn ghost","Use my own video generator");ext.append(el("p","tiny","Use the picture prompt above, or copy the video prompt. No Molew Studio credits for copying."),cp);cp.type="button";cp.onclick=()=>{if(!here()||busy[key])return;if(world&&!world.ready()||roomWanted()&&!selectedRoom()){toast("Choose a location first.");return;}if(m.product&&!featuredProduct()){toast("Choose your product first.");return;}
+    const star=who,owner=me.id,story=shots(m,x),script=String((ls.get(sayKey,{})||{}).script||"").trim(),movie=m.tr?TR.words(m,x,prodName()):null;
+    const exactProduct=m.tr&&x.pid?(prods||[]).find(q=>q.id===x.pid):featuredProduct();
+    if(m.tr&&x.pid&&!exactProduct){toast("Choose your product again.");return;}
+    const state=()=>JSON.stringify([me?.id,who?.id,worldWhere(),x.pid,productPictureKey(exactProduct),x.looks.map(l=>[l.url,l.job,l.n,l.cl,l.st,l.own,l.color]),shots(m,x),ls.get(sayKey,{}),m.tr?TR.words(m,x,prodName()):null]);
+    const scope=state(),still=()=>here()&&me?.id===owner&&who?.id===star.id&&state()===scope;
+    const common="Create a vertical 9:16 video for "+m.t+". Preserve the exact character, selected outfit, location, and any featured product. No added people, logos, watermarks or generated text. ";
+    const style=["time","light","cam","mood"].map(k=>opts(m,k)[x[k]]).join(", ");
+    const speech=simple&&sayHow!=="none"?(sayHow==="voice"?"Narration over the visuals, no lip sync. Use this exact script once: ":"One camera-facing shot, accurate lip sync. Speak exactly: ")+(script||"Add the member-approved script."):(m.s?"Sound direction: "+m.s:"Add no unrequested speech.");
+    const prompt=DC_CREATIVE.realismPrompt(common+"Use the attached finished "+(x.looks.length>1?"pictures in order":"picture")+" as exact visual reference. Location and styling: "+worldWhere()+". "+style+".\nActions in order:\n"+story.map((t,i)=>(i+1)+". "+plain(t)).join("\n")+"\nKeep movement natural and believable. "+speech,true);
+    // A talking mode is a single talking shot, not a five-shot trailer. Narration is a separate edit.
+    const split=m.tr&&sayHow!=="talk";
+    const lookWords=i=>{const l=x.looks[i]||x.looks[0],q=closetOf(l?.cl);return q?.w||l?.st?.w||(l?.own?"match the selected outfit reference":lookText(m,x,i,star));};
+    const clips=split?story.map((raw,i)=>{const outfit=/^Outfit ([ABC])(?:, long sleeves)?: /i.exec(raw),k=outfit?outfit[1].toUpperCase().charCodeAt(0)-65:0,look=lookWords(k),frame="Look "+(k+1),last=i===story.length-1&&m.last?.[x.place];
+      return {label:"Scene "+(i+1),seconds:3,start:frame,video:DC_CREATIVE.realismPrompt(common+"One continuous cinematic shot. "+(last?"Location: "+m.last[x.place]:"Location: "+worldWhere())+". "+style+". Outfit: "+look+". Action: "+plain(raw)+" Keep the character and recurring objects identical across scenes. "+(exactProduct&&i===3?"Use the exact product reference: "+exactProduct.title+". ":"")+(m.s?"Natural scene sound only, when appropriate: "+m.s+". ":"")+"No spoken words or captions inside this clip.",true)};}):[{label:"Video",video:prompt}];
+    const notes=split?["Make the opening pictures using the selected looks above (copy picture prompt). Film each scene in order, using the named look as its reference. If your generator only offers longer clips, trim each to about 3 seconds. Add these exact captions in your editor after filming; do not ask the video model to render text.",...movie.w.map((w,i)=>"Scene "+(i+1)+" caption: "+(i===3&&movie.star?"CO-STARRING ":"")+w),"Movie title: "+movie.title+". Add title and end card to finish the roughly 21-second trailer.",sayHow==="voice"?"Add this narration once over the edited trailer: "+(script||"Use your approved script."):"","Return the finished edited trailer to preserve its captions, title and narration."].filter(Boolean).join("\n"):"";
+    const extra=x.looks.flatMap((l,i)=>l.url?[{url:l.url,label:split?"Look "+(i+1):"finished picture "+(i+1)}]:[]);
+    void portableRefs(star,exactProduct,extra).then(refs=>{if(still())MolewPortable.open({title:m.t,clips,refs,notes,finishedOnly:!!split},portableOptions(m.t,star,still));}).catch(e=>toast(e.message));};p.append(ext);}
  const doneBox=el("div"); p.append(doneBox); const F=el("div","rd-foot"); p.append(F); let made=null; const more=new Set(); // made: the finished video; more: which outfits have their extra choices open
   cur=key; const kept="dc_trailer_"+me.id+"_"+key;
   const here=()=>p.isConnected;
