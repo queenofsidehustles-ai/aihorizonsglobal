@@ -93,6 +93,7 @@ function planDraw(box,{ star, ready, man, she, her }){
   // Native speech remains a separate existing route, never a fallback for My Voice.
   const money=c=>c>=100?"$"+(c/100).toFixed(2):c+"¢";
   const bodies=()=>said().map((line,i)=>({ mode:"move", shoot_id:pod.hero.shoot_id, character_id:star.id, title:"Podcast reel · "+P.title+(P.takes.length>1?" · take "+(i+1):""), engine:"seedance_sound", seconds:secs(line), motion:"The person talks into the microphone.", talk:{ line, set:"podcast", voice:P.voice, beats:P.takes[i].beats||[] } }));
+  MolewPortable.mount(w,async()=>({title:P.title,pictures:[{label:"Podcast picture",picture:scene()}],clips:said().map((line,i)=>({label:"Take "+(i+1),seconds:secs(line),start:"Podcast picture",video:DC_CREATIVE.realismPrompt("Vertical 9:16, same person and podcast set. Speak exactly: "+line+". Voice: "+JSON.stringify(P.voice||{})+". Performance: "+JSON.stringify(P.takes[i].beats||[])+". Keep the microphone clear of the mouth.",true)})),refs:await portableRefs(star,null,[{label:"Podcast picture",url:pod.hero?.url}])}),portableOptions(P.title,star,()=>w.isConnected&&scWho?.id===star.id&&!pod.filming));
   const filmDraw=()=>{
     voiceMount();
     // The page can redraw while takes are being made or joined. She still sees how it's going, and the button comes back when it ends.

@@ -108,8 +108,8 @@ export async function director(a:any,ctx:any){
       const w=await read(db.from("director_runs").select("*").eq("user_id",uid).eq("join_state","wait").limit(1).maybeSingle());
       return out(w?{...view(w),status:"join"}:{ok:true,status:"none"});
     }
-    if(a.action==="director_quote"){
-      if(!credOn||!CS)return fail("Credits are not open on this test site yet.",503);
+    if(a.action==="director_quote"||a.action==="director_export"){
+      if(a.action==="director_quote"&&(!credOn||!CS))return fail("Credits are not open on this test site yet.",503);
       const p=validatePlan(a);if(!p)return fail("Review your 15-second shot plan first.");
       const c=await read(db.from("characters").select("id,name,lock,sheet_path,face_path").eq("id",p.character_id).eq("user_id",uid).maybeSingle());
       if(!c?.sheet_path||await kidChar(uid,c))return fail("Pick a grown-up character with a saved sheet.");
@@ -128,6 +128,19 @@ export async function director(a:any,ctx:any){
       // Lip combos made with the recipe: eight pictures, her approval, then four clips. Always silent.
       const combo=a.recipe==="combo"&&p.type==="lip";
       if(combo)for(const k of Object.keys(refs))if(k.startsWith("shot"))delete refs[k];
+      if(a.action==="director_export"){
+        const manifest={...p,identity,face,refs};
+        const files:Record<string,any>={};
+        for(const ref of [identity,...(face?[face]:[]),...Object.values(refs)]){const url=await signed(ref.bucket,ref.path);if(!url)return fail("A reference could not be opened.");files[ref.path]={label:ref.role,url};}
+        const label=(path:string)=>files[path]?.label||PICS.find(x=>x.key===path)?.label||path;
+        if(combo){
+          const pictures=PICS.map(x=>{const q=comboStill(manifest,{step:x.key},key=>key,null,editable)!;return {label:x.label,picture:safeAdd(q.prompt,false,19000),references:q.list.map(r=>label(r.path)+" ("+r.role+")")};});
+          const clips=CLIPS.map(x=>({label:x.label,seconds:x.seconds,start:label(x.from),end:label(x.to),video:safeAdd(x.prompt,true,4900)}));
+          return out({ok:true,title:p.title,pictures,clips,refs:Object.values(files),notes:"Make the eight pictures in the listed production order. Use each named opening and ending frame. Film silently. The finished look is the opening and closing highlight."});
+        }
+        const pictures=p.shots.map((shot,i)=>{const labels=[identity,...stillRefs(manifest,i),...shadeRefs(manifest,i)].map((r,j)=>"Picture "+(j+1)+": "+r.role);return {label:"Shot "+(i+1),picture:safeAdd(stillPrompt(manifest,i,labels),false,19000),references:[identity,...stillRefs(manifest,i),...shadeRefs(manifest,i)].map(r=>label(r.path))};});
+        return out({ok:true,title:p.title,pictures,clips:p.shots.map((shot,i)=>({label:"Shot "+(i+1),seconds:shot.seconds,start:"Shot "+(i+1),video:safeAdd("Vertical 9:16. "+p.vision+". "+continuity(p.type)+" "+shot.camera+". "+shot.action+". End: "+shot.ending+". "+(p.sound==="natural"?"Natural synchronized sounds, no speech or music.":"Silent."),true,4900)})),refs:Object.values(files)});
+      }
       const parts:any=combo?comboParts(CS.picture_markup,CS.video_markup,()=>crypto.randomUUID()):makeParts(p.shots,refs,CS.picture_markup,CS.video_markup,()=>crypto.randomUUID());
       if(!parts)return fail("Studio prices are unavailable.",503);
       const manifest={...p,...(combo?{recipe:"combo",sound:"silent"}:{}),identity,face,refs,jobs:parts.jobs};
@@ -136,6 +149,13 @@ export async function director(a:any,ctx:any){
       return out({...view(row),picture_count:parts.jobs.filter((j:Part)=>j.mode==="scene").length,...(combo?{recipe:"combo",clip_count:CLIPS.length}:{picture_cap:parts.picture,video_cap:parts.video}),open:enabled===true});
     }
     const r=await runOf(a.run_id);if(!r)return fail("This Director plan wasn't found.",404);
+    if(a.action==="director_export_run"){
+      if(!isCombo(r.manifest))return fail("This export is for the Signature Lip Combo.");
+      const rows=await read(db.from("make_jobs").select("id,result_path").eq("user_id",uid).eq("director_run_id",r.id).eq("status","done"));
+      const refs=[];for(const x of PICS){const j=r.manifest.jobs.find((j:Part)=>j.mode==="scene"&&j.step===x.key),path=rows.find((row:any)=>row.id===j?.id)?.result_path,url=path?await signed("scene-pictures",path):null;if(!url)return fail("Finish the eight pictures first.");refs.push({label:x.label,url});}
+      const label=(key:string)=>PICS.find(x=>x.key===key)!.label;
+      return out({ok:true,title:r.manifest.title,refs,clips:CLIPS.map(x=>({label:x.label,seconds:x.seconds,start:label(x.from),end:label(x.to),video:safeAdd(x.prompt,true,4900)})),notes:"These are the eight saved frames. Generate four silent clips from their paired start/end frames. Return the clips to Molew for the Signature edit."});
+    }
     if(a.action==="director_status")return out({...view(r),...(r.status==="done"&&r.join_state==="wait"?{status:"join"}:{})});
     if(a.action==="director_cancel")return out(await read(db.rpc("director_cancel",{p_user:uid,p_run:r.id})));
     if(a.action==="director_approve"){

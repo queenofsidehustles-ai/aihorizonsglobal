@@ -1,0 +1,11 @@
+# Molew portable video draft (test only)
+
+No live deploy, no merge, no media or generation credits. This branch starts from current main, not from the separately approved Microdrama/Showrunner branch.
+
+- Shared guide: readable picture/video prompts, ordered references, copy/download, explicit external video upload, preview, and save. Generic ordered joining uses the existing browser joiner. Signature uses the existing silent trim/assembly recipe.
+- Signature: exact eight stills/four clips from existing backend builders, both before any paid approval and at the picture gate. Existing picture-only stop settles actual picture cost and releases unused credits; it still reserves the original combined maximum first. Export does not approve, start or change a paid run.
+- Product/Try-On: masks exact product constraints and plan data in portable guide; use a finished external file for the special close-up overlay and silent product-photo ending, not an incorrect generic join.
+- Regular templates, Create Content, saved-picture quick clip, influencer/talking paths and podcast get visible external routes. Existing template picture exports remain in place. Legacy/custom variants and full catalogue still need signed-in verification. Story Room exposes picture/film copy and external clip return for unfilmed scenes in non-panel modes; existing episode joining retained.
+- Microdrama currently has its own per-scene copy/upload in draft PR #387; this branch does not merge or rewrite that work. Integrate and test the shared experience once the story branch is approved.
+- Known limitations: generic single-video providers need manual splitting or duration adaptation; advanced overlay/voiceover matching is not automatic. Imported raw clips are device-local until the joined/finished video is saved. User must verify playback, audio, and continuity. No provider integration or free service promise.
+- Automated: Node recipe and export contract with simulated storage/auth, isolation and no RPC/provider calls; syntax checks for changed JS and HTML inline scripts. Real signed-in browser, actual server function deployment on test, storage RLS, phone join, and every catalogue recipe remain release gates.

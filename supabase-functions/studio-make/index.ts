@@ -569,7 +569,7 @@ Deno.serve(async (req) => {
   // target "scene": goes on a Story Room scene card. The picture is her upload, or one already in My creations (shoot_id).
   if (a.action === "import_pic") {
     const target = String(a.target || "");
-    if (!["look", "scene", "ref", "director"].includes(target) || (target === "director" && new URL(URL_).hostname !== "bmxlqgnutzwjaphqxrak.supabase.co" && !await lipComboOn(db))) return out({ error: "Unknown place for this picture." }, 400);
+    if (!["look", "scene", "ref", "director"].includes(target)) return out({ error: "Unknown place for this picture." }, 400);
     let buf: Uint8Array, type: string;
     if (a.shoot_id) {
       if (!UUID.test(String(a.shoot_id))) return out({ error: "Pick a picture first." }, 400);

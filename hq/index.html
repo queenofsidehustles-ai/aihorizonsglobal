@@ -2024,6 +2024,7 @@ body.lite .cb .tiny{font-size:13px}
 
 <script src="home-next.js?v=20261222home4"></script>
 <script src="create-content.js?v=10"></script>
+<script src="portable-video.js?v=1"></script>
 <script src="creative-ideas.js?v=20261230realism2"></script>
 <script src="world/generation-ui.js?v=20261229world-ease"></script>
 <script src="world/world.js?v=20261230realism"></script>
@@ -2319,7 +2320,7 @@ const finLoad=()=>finP||(finP=addJs("ready/finish.js").catch(()=>{ finP=null; th
 // Its box on Make pictures. If it can't load, the page works as before.
 function finBox(host,o){ finLoad().then(()=>{ if(host.isConnected) FIN.panel(host,o); },()=>{}); }
 const finSend=async(c,key)=>window.FIN?FIN.send(c,key,"photo"):{};
-const readyAdd=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.async=false; t.src=f+((["ready/ready.js","world/tapgo.js","world/influencer-ui.js"].includes(f)||f==="ready/lipcombo.js"||f==="ready/voiceover.js")?"?v=20261230ease1":["world/influencer-ui.js","world/voice-ui.js","world/inline-voice.js"].includes(f)?"?v=20261230ease1":["agent.js","ready/ready.js","ready/data.js","ready/lipcombo.js","ready/voiceover.js"].includes(f)||f.startsWith("world/")?"?v=20261230ease1":"?v=20261224takes1"); t.onload=ok; t.onerror=no; document.head.append(t); });
+const readyAdd=f=>new Promise((ok,no)=>{ const t=document.createElement("script"); t.async=false; t.src=f+((["ready/ready.js","world/tapgo.js","world/influencer-ui.js"].includes(f)||f==="ready/lipcombo.js"||f==="ready/voiceover.js")?"?v=20261231portable1":["world/influencer-ui.js","world/voice-ui.js","world/inline-voice.js"].includes(f)?"?v=20261230ease1":["agent.js","ready/ready.js","ready/data.js","ready/lipcombo.js","ready/voiceover.js"].includes(f)||f.startsWith("world/")?"?v=20261230ease1":"?v=20261231portable1"); t.onload=ok; t.onerror=no; document.head.append(t); });
 function readyLoad(){
   // Download together, execute in dependency order.
   if(!readyP) readyP=Promise.all([finLoad(),...["data","trailers","trailer","closet","looks","sketch","stylist","ready","lipcombo"].map(name=>readyAdd("ready/"+name+".js")),readyAdd("world/tapgo-catalog.js").catch(()=>{}),readyAdd("world/tapgo.js").catch(()=>{})]);
@@ -3288,15 +3289,15 @@ function srDrawBoard(box){
     if(here && url && !srJob("film", s.n)){ const fb=srBtn(s.clip_path?"🎥 Film it again":"🎥 Film just this one","line sm"); fb.onclick=()=>srFilmAll(x, e, [s], srFilmPrefs(x), fb, t=>{ fb.title=t; toast(t||"Done"); }); br.append(fb); }
     if(url){ const a=el("a","sr-btn line sm","Download picture"); a.href=url; a.download=`ep${e.n}-scene${s.n}`; a.target="_blank"; a.rel="noopener noreferrer"; br.append(a); }
     // 🆓 Practice free in Google Flow: the scene's film words (voice, accent, line) copied, Flow opened. Uses her own Flow free daily credits.
-    if(url && here && !srJob("film", s.n)){
+    if(url && !pnl && !s.clip_path && !srJob("film", s.n) && !srJob("picture",s.n)){
       br.append(srBtn("🆓 Practice free in Google Flow","line sm",async()=>{ try{ await navigator.clipboard.writeText(srFilmPrompt(s)); }catch(err){} window.open("https://labs.google/fx/tools/flow","_blank","noopener");
-        toast("Scene "+s.n+"'s words are copied ✓ In Flow pick Video, Frames, 9:16 and Veo 3.1 - Lite, add this scene's picture (Download picture), paste and generate. Then tap Add my Flow clip here."); }));
+        toast("Scene "+s.n+"'s words are copied ✓ In Flow pick Video, Frames, 9:16 and Veo 3.1 - Lite, add this scene's picture (Download picture), paste and generate. Then tap Add my external clip here."); }));
       // The clip she made in Flow comes back onto this scene, so Join my episode can use it. Free, nothing is made.
-      const up=el("label","sr-btn line sm","⬆ Add my Flow clip"), fi=el("input"); fi.type="file"; fi.accept="video/*"; fi.hidden=true; up.append(fi);
-      fi.onchange=async()=>{ const f=fi.files&&fi.files[0]; if(!f) return; if(f.size>200*1024*1024){ toast("That video is too big (over 200 MB)."); return; } up.style.opacity=".6";
+      const up=el("label","sr-btn line sm","⬆ Add my external clip"), fi=el("input"); fi.type="file"; fi.accept="video/*"; fi.hidden=true; up.append(fi);
+      fi.onchange=async()=>{ const f=fi.files&&fi.files[0]; if(!f) return; if(!MolewPortable.validVideo(f)){ toast("Choose an MP4, MOV or WebM under 200 MB."); return; } const owner=me?.id;if(!owner||!up.isConnected||sr.cur?.id!==x.id||srEp()?.n!==e.n||srJob("film",s.n))return;up.style.opacity=".6";
         try{ const { data:{ session } } = await sb.auth.getSession(); const ext=((f.name||"").split(".").pop()||"mp4").toLowerCase().replace(/[^a-z0-9]/g,"")||"mp4";
-          const path=`${session.user.id}/flow/${x.id}-e${e.n}-s${s.n}-${Date.now()}.${ext}`; const u=await sb.storage.from("my-videos").upload(path, f, { contentType:f.type||"video/mp4" });
-          if(u.error) throw u.error; const { error } = await sb.from("story_scenes").update({ clip_path:path, filmed:true, updated_at:new Date().toISOString() }).eq("id", s.id); if(error) throw error;
+          if(session?.user?.id!==owner||me?.id!==owner||!up.isConnected)return;const path=`${session.user.id}/flow/${x.id}-e${e.n}-s${s.n}-${Date.now()}.${ext}`; const u=await sb.storage.from("my-videos").upload(path, f, { contentType:f.type||"video/mp4" });
+          if(u.error) throw u.error;if(me?.id!==owner||!up.isConnected||srJob("film",s.n))throw Error("Scene changed"); const {data:saved,error}=await sb.from("story_scenes").update({ clip_path:path, filmed:true, updated_at:new Date().toISOString() }).eq("id", s.id).is("clip_path",null).select("id").maybeSingle(); if(error||!saved) throw Error("Scene changed");
           toast("Scene "+s.n+" has its clip ✓"); await srLoadScenes(); srDraw(); }catch(err){ toast("Couldn't add that clip. Try again."); } up.style.opacity=""; };
       br.append(up); }
     else if(!srJob("picture", s.n)){ br.append(srCopyBtn("🆓 Free in ChatGPT: copy", say, "line sm"));
@@ -3308,7 +3309,7 @@ function srDrawBoard(box){
     if(!srJob("picture", s.n)) br.append(srBtn("✏️ Fix words","line sm",()=>srEditScene(x, e.n, s, d)), srBtn("🗑","line sm",()=>srDropScene(x, e.n, s)));
     if(br.lastChild && br.lastChild.textContent==="🗑") br.lastChild.setAttribute("aria-label","Remove scene "+s.n);
     if(url||cu) br.append(captionButton({title:(x.title||"My series")+" · Episode "+e.n+" · Scene "+s.n, formats:cu&&url?["Scene clip","Scene picture"]:cu?["Scene clip"]:["Scene picture"], context:[s.place,s.action].filter(Boolean).join("\n")},"sr-btn line sm"));
-    if(!pnl && !here) br.append(srCopyBtn("Copy film prompt", srFilmPrompt(s), "line sm"));
+    if(!pnl) br.append(srCopyBtn("Copy film prompt", srFilmPrompt(s), "line sm"),srCopyBtn("Copy picture prompt", s.picture_prompt, "line sm"));
     const ck=el("label","sr-check"); if(pnl) ck.hidden=true; const inp=el("input"); inp.type="checkbox"; inp.checked=!!s.filmed; inp.onchange=async()=>{ s.filmed=inp.checked; await sb.from("story_scenes").update({ filmed:inp.checked }).eq("id", s.id); }; ck.append(inp,"Filmed"); br.append(ck);
     const pn=url && pcNote(x, e.n, s); if(pn) d.append(pn);
     const jn=srJobNote(x, e, s); if(jn) d.append(jn);
@@ -3638,6 +3639,36 @@ async function gptShrink(f){ const u=URL.createObjectURL(f); try {
   const k=Math.min(1,1600/Math.max(im.naturalWidth,im.naturalHeight)), c=document.createElement("canvas"); c.width=Math.round(im.naturalWidth*k); c.height=Math.round(im.naturalHeight*k);
   const x=c.getContext("2d"); x.fillStyle="#fff"; x.fillRect(0,0,c.width,c.height); x.drawImage(im,0,0,c.width,c.height); return c.toDataURL("image/jpeg",0.9); // white behind see-through product pictures
 } finally { URL.revokeObjectURL(u); } }
+// Shared return path: only the signed-in member can save, and this never starts a paid job.
+function portableOptions(title,star,still,combo=false){
+  const uid=me?.id, alive=()=>!!uid&&me?.id===uid&&still(), ref="external-"+crypto.randomUUID();
+  return {still:alive,join:async(urls,say)=>{
+    if(!alive())throw Error("Your project changed.");
+    if(combo){const clips=Object.fromEntries(["liner","color","gloss","look"].map((k,i)=>[k,urls[i]]));const v=await lcJoin(clips,say)||await lcJoin(clips,say,true);if(!v)throw Error("Could not join. Keep the originals.");return {url:URL.createObjectURL(v.blob),ext:v.ext};}
+    return vdJoin(urls,say);
+  },save:async rr=>{
+    if(!alive())throw Error("Your project changed.");
+    const {data}=await sb.auth.getSession();if(data?.session?.user?.id!==uid||!alive())throw Error("Sign in again.");
+    const blob=await fetch(rr.url).then(x=>x.blob()),ext=["mp4","mov","webm"].includes(rr.ext)?rr.ext:"mp4",path=uid+"/reels/"+ref+"."+ext;
+    if(!alive())throw Error("Your project changed.");
+    const up=await sb.storage.from(EP_BUCKET).upload(path,blob,{upsert:true,contentType:blob.type||"video/mp4"});if(up.error)throw up.error;
+    if(!alive())throw Error("Your project changed.");
+    const {data:existing,error}=await sb.from("video_plans").select("id").eq("user_id",uid).eq("ref",ref).maybeSingle();if(error)throw error;
+    if(!alive())throw Error("Your project changed.");
+    const saved=existing?await sb.from("video_plans").update({video_path:path,filmed:true}).eq("id",existing.id).eq("user_id",uid):await sb.from("video_plans").insert({user_id:uid,kind:"reel",ref,title:String(title).slice(0,200),character_id:star?.id||null,packet:"",filmed:true,video_path:path});
+    if(saved.error)throw saved.error;
+  }};
+}
+async function portableRefs(star,product,extra=[]){
+  const refs=[...extra.filter(x=>x.url)];
+  if(star?.sheet_path){const {data}=await sb.storage.from("character-sheets").createSignedUrl(star.sheet_path,3600);if(!data?.signedUrl)throw Error("Could not open the character sheet.");refs.unshift({label:"Character sheet",url:data.signedUrl});}
+  if(product?.image_path){const url=await shootUrl(product.image_path);if(!url)throw Error("Could not open the product photo.");refs.push({label:"Exact product photo",url});}
+  return refs;
+}
+function portableProduct(host,d,star,build){
+  const P=d.plan, uid=me?.id, still=()=>host.isConnected&&me?.id===uid&&ugc===d&&d.plan===P&&!d.planStale&&!d.busy&&!pvPaidPending(d)&&scWho?.id===star.id;
+  MolewPortable.mount(host,async()=>{if(pvClaimProblem(d))throw Error(pvClaimProblem(d));const p=build(),product=(myProds||[]).find(x=>x.id===d.pid);if(!product)throw Error("Choose your product first.");p.refs=await portableRefs(star,product,p.refs||[]);return p;},portableOptions("Product reel · "+d.pname,star,still));
+}
 function externalPromptDialog({title="Copy picture prompt",prompt,sheet,who,refs=[],still=()=>true}){
   if(!prompt||!still())return Promise.resolve(null);
   return new Promise(done=>{
@@ -4056,6 +4087,8 @@ function flowBox(x, motion, asmr){
   d.append(b("1. Save the picture", async()=>{ const nm=(x.title||"My picture").replace(/[^\w &'-]+/g,"").trim().slice(0,60)+".png"; const { data }=await sb.storage.from("scene-pictures").createSignedUrl(x.picture_path, 600, { download:nm }); if(data&&data.signedUrl) location.href=data.signedUrl; else toast("Couldn't save it. Try again."); }),
     b("2. Copy the words", z=>copyText(flowPrompt(x, motion(), asmr()), z)));
   const a=el("a","btn","3. Open Google Flow"); a.href="https://labs.google/fx/tools/flow"; a.target="_blank"; a.rel="noopener noreferrer"; a.style.cssText="padding:4px 8px;font-size:12px;margin:0 4px 6px 0;text-decoration:none;display:inline-block"; d.append(a);
+  const owner=me?.id,star=(scAll||[]).find(c=>c.id===x.character_id);
+  MolewPortable.mount(d,async()=>{const {data}=await sb.storage.from("scene-pictures").createSignedUrl(x.picture_path,3600);if(!data?.signedUrl)throw Error("Could not open the picture.");return {title:x.title||"My video",clips:[{label:"Video",seconds:8,video:flowPrompt(x,motion(),asmr())}],refs:[{label:"Opening picture",url:data.signedUrl}]};},portableOptions(x.title||"My video",star,()=>d.isConnected&&me?.id===owner));
   d.append(el("p","tiny","In Flow: tap the settings next to the arrow and pick Video, Frames, 9:16 and the model Veo 3.1 - Lite (the cheapest; Flow's default uses more credits). Tap Start, add the picture, paste the words, then generate. Flow clips are 8 seconds, and her face can change more than in Molew Studio, so keep the move small."));
   const say=el("p","tiny"); say.setAttribute("aria-live","polite");
   d.append(b("🎬 Or have Claude do it for me", async z=>{ z.disabled=true; const who=(scAll||[]).find(c=>c.id===x.character_id); const line=await dmSend(x, (who?who.name+" · ":"")+(x.title||"one clip"), flowPrompt(x, motion(), asmr())); z.disabled=false;
@@ -6049,6 +6082,7 @@ function ccV2Other(card,d){
   const copy=(label,fn)=>{const b=ccV2Button(label,()=>{const value=fn();if(!value)return;copyText(value,b);},true);b.dataset.label=label;return b;};
   const chat=ccV2Button("Create in ChatGPT",()=>ccV2Import(d,false),true);
   if(simple){chat.disabled=!!d.busy;card.append(chat,el("p","tiny","No Molew Studio picture credits used. Bring your finished picture back here."));}else other.append(chat);
+  const exportVideo=ccV2Button("Use my own video generator",()=>ccV2Import(d,false,"video"),true);card.append(exportVideo);
   other.append(ccLeanOn()?ccV2Button("Copy picture prompt",()=>ccV2Import(d,false,true),true):copy("Copy image prompt",()=>{const missing=ccV2MissingChoice(d);if(missing){toast(missing);return "";}if(ccV2RefState(d).wantWorld&&!ccV2RefState(d).world){toast("Choose a saved location first.");return "";}const prompt=ccV2Prompt(d);if(!prompt)toast("Type your idea first.");return prompt;}),copy(ccLeanOn()?"Copy video prompt":"Copy animation prompt",()=>DC_CREATIVE.animationPrompt(ccV2Motion(d))),...(ccLeanOn()&&d.leanOwn?[]:[ccV2Button(d.pendingImport?"Retry picture save":"Bring back my finished picture",()=>ccV2Import(d,true),true)]));card.append(other);
 }
 async function ccV2Import(d,uploadOnly,exportOnly=false){
@@ -6067,6 +6101,7 @@ async function ccV2Import(d,uploadOnly,exportOnly=false){
     if(!uploadOnly&&ccLeanOn()&&r.outfitChoice==="upload")outfitUrl=r.uploadOutfit;
     if(!uploadOnly&&r.outfitChoice==="catalog")outfitUrl=await ccV2CatalogImage(r);
     if(!alive())return;
+    if(exportOnly==="video"){const prompt=ccV2Prompt(d);if(!prompt)return;const refs=await portableRefs(c,null,[...(roomUrl?[{url:roomUrl,label:"Location reference"}]:[]),...(outfitUrl?[{url:outfitUrl,label:"Outfit reference"}]:[]),...(productUrl?[{url:productUrl,label:"Product reference"}]:[])]);if(alive())MolewPortable.open({title:d.choice.title,pictures:[{label:"Opening picture",picture:prompt}],clips:[{label:"Video",start:"Opening picture",video:DC_CREATIVE.animationPrompt(ccV2Motion(d))}],refs},portableOptions(d.choice.title,c,alive));return;}
     if(exportOnly){const prompt=ccV2Prompt(d);if(!prompt)return;await externalPromptDialog({prompt,sheet:c.sheet_path,who:c.name,refs:[...(roomUrl?[{url:roomUrl,label:"location reference"}]:[]),...(outfitUrl?[{url:outfitUrl,label:"outfit reference"}]:[]),...(productUrl?[{url:productUrl,label:"product reference"}]:[])],still:alive});return;}
     const choice=d.pendingImport?.cid===c.id?d.pendingImport.choice:await gptPic({title:uploadOnly?"Bring my picture":"Create in ChatGPT",who:c.name,sheet:c.sheet_path,prompt:ccV2Prompt(d),send:{character_id:c.id},startSaved:uploadOnly,uploadOnly,creative:true,pictureOnly:ccPictureSimple(d),extraRefs:[...(roomUrl?[{url:roomUrl,label:"Location reference"}]:[]),...(outfitUrl?[{url:outfitUrl,label:"Outfit reference"}]:[]),...(productUrl?[{url:productUrl,label:"Product reference"}]:[])]});
     if(!choice||!alive())return;d.pendingImport={cid:c.id,choice};
@@ -6374,6 +6409,7 @@ function ccComboDraw(card,r,button){
   card.append(grid,el("p","tiny",v.fixes_left>0&&v.open!==false?"Free fixes left: "+v.fixes_left+". A fix changes only that picture.":"No free fixes left for this video."));
   const proceed=button(look?"Yes, make the rest":"Film these",()=>ccComboAnswer(r,true));proceed.disabled=v.open===false;
   card.append(proceed,button("Stop here and pay only for "+(look?"this picture":"the pictures"),()=>ccComboAnswer(r,false),true));
+  if(!look)MolewPortable.mount(card,async()=>{const j=await ccRunRequest(r.uid,{action:"director_export_run",run_id:r.runId});if(!j.ok)throw Error(j.error);return {...j,notes:j.notes+" To release unused filming credits, close this guide and choose Stop here and pay only for the pictures."};},portableOptions(r.title,{id:r.character},()=>card.isConnected&&me?.id===r.uid&&r.state==="approve",true));
 }
 function ccRunDraw(card,d,r){
   const button=(label,fn,ghost)=>{const x=el("button","btn"+(ghost?" ghost":""),label);x.type="button";x.onclick=fn;return x;};
@@ -6387,7 +6423,7 @@ function ccRunDraw(card,d,r){
     card.append(go,button("Back without spending",()=>{d.run=null;sbDraw();},true));return;
   }
   if(r.state==="approve"&&r.approve){ccComboDraw(card,r,button);return;}
-  if(r.state==="stopped"){card.append(el("h2",null,"Stopped before filming"),el("p","cc-copy","You paid "+walFmt(r.result?.charged)+" credits for the pictures. They're in My creations, and the rest of your credits came back."),button("Back to my plan",leave));return;}
+  if(r.state==="stopped"){card.append(el("h2",null,"Stopped before filming"),el("p","cc-copy","You paid "+walFmt(r.result?.charged)+" credits for the pictures. They're in My creations, and the rest of your credits came back."),button("Back to my plan",leave));if(r.combo)MolewPortable.mount(card,async()=>{const j=await ccRunRequest(r.uid,{action:"director_export_run",run_id:r.runId});if(!j.ok)throw Error(j.error);return j;},portableOptions(r.title,{id:r.character},()=>card.isConnected&&me?.id===r.uid&&r.state==="stopped",true));return;}
   if(r.state==="unjoined"){card.append(el("h2",null,"Your clips are ready"),el("p","cc-copy",(r.message||"")+" Your clips are saved in My creations, and joining them is free."),button("Join my clips",()=>{ccBg=r;return lcFinish(r);}));return;}
   if(r.state==="done"&&r.joined){card.append(el("h2",null,"Your lip combo is saved"),el("p",null,"Charged "+walFmt(r.result?.charged)+" credits. Add your own sound when you post it."),...(r.ext==="webm"?[el("p","tiny","This browser saved a WebM file, which iPhones and TikTok may not open. For an MP4, join it again in Google Chrome on a computer."),button("Join it again",()=>{ccBg=r;lcFinish(r);},true)]:[]),button("Watch my video",()=>{ccBgClose();goTo("#creations","#myFinished");}),button("Back to my plan",leave,true));return;}
   if(r.state==="done"){
@@ -6527,6 +6563,12 @@ function ccPrepDraw(card,d,p){
     total.append(el("h3",null,"Up to "+walFmt(cost.max)+" credits"),el("p",null,cost.newPictures+" new HD shot picture"+(cost.newPictures===1?"":"s")+" · up to "+walFmt(cost.pictureMax)+" credits"),...(cost.reusedPictures?[el("p",null,cost.reusedPictures+" reused shot picture"+(cost.reusedPictures===1?"":"s")+" · 0 credits")]:[]),el("p",null,"One 15-second video · up to "+walFmt(cost.film)+" credits"),el("p","tiny","It often costs less, and what isn't used comes back. No credits have been reserved or spent."));
     card.append(total);
   }else card.append(el("p","cc-copy","The total is unavailable until studio credit prices can be loaded."));
+  MolewPortable.mount(card,async()=>{
+    if(missing.length)throw Error("Add the required references first.");
+    const refs={};for(const [role,sel] of Object.entries(p.selections||{}))if(b.assets.some(a=>a.id===sel.id&&a.kind===sel.kind))refs[role]={kind:sel.kind,id:sel.id};
+    for(const [role,file] of Object.entries(b.files||{})){if(!file.path){const image=await gptShrink(await (await fetch(file.preview)).blob()),j=await ccRunRequest(d.uid,{action:"import_pic",target:"director",image});if(!j.ok||!j.path)throw Error(j.error||"Could not save a reference.");file.path=j.path;}refs[role]={kind:"upload",path:file.path};}
+    const j=await ccRunRequest(d.uid,{action:"director_export",character_id:b.character,type:p.type,sound:p.sound,vision:p.vision,title:d.choice.title,shots:p.shots,refs,...(combo?{recipe:"combo"}:{})});if(!j.ok)throw Error(j.error);return j;
+  },portableOptions(d.choice.title,{id:b.character},()=>ccPrepActive(d,p,b)&&card.isConnected,combo));
   const quote=el("button","btn","Get my final total");quote.type="button";quote.disabled=!!missing.length||!cost;quote.onclick=()=>ccDirectorQuote(d,p,b);card.append(quote,el("p","tiny","Test only. Nothing is made or charged until you explicitly approve the maximum total."));
 }
 // Free Director planning only. No generation, wallet or provider settings here.
@@ -7558,6 +7600,11 @@ function ugcTalkDraw(box,ugc){
   }
   // Film it.
   const fbox=el("div"); w.append(el("b",null,"Film your video"), fbox);
+  portableProduct(w,ugc,star,()=>{const pictures=[{label:"Main picture",picture:heroScene()},...(show?(P.shows||[]).map((s,i)=>({label:"Close-up "+(i+1),picture:s.picture})):[])],L=lines(),talk=one?[L.at(-1)]:L;
+    const clips=talk.map((s,i)=>({label:"Talking take "+(i+1),seconds:one?15:8,start:"Main picture",video:DC_CREATIVE.realismPrompt("Vertical 9:16, same exact person and product. Speak exactly: "+s.said+". Voice: "+JSON.stringify(P.voice||{})+". Performance: "+JSON.stringify(s.beats||[])+". "+(P.hold||"")+" No invented claims.",true)}));
+    if(show)(P.shows||[]).forEach((s,i)=>clips.push({label:"Close-up "+(i+1),seconds:5,start:"Close-up "+(i+1),video:DC_CREATIVE.realismPrompt("Vertical 9:16. "+(s.motion||s.action||s.picture)+". Keep the exact product. No speech.",true)}));
+    return {title:"Product video",pictures,clips,finishedOnly:show,refs:[{label:"Main picture",url:d.hero?.url},...(d.shows||[]).map((s,i)=>({label:"Close-up "+(i+1),url:s?.url}))],notes:show?"Use the talking take as the base. Place the two close-ups over it without interrupting the spoken audio. For that edit, bring back a finished video.":""};});
+
   const clipsDraw=()=>{ fbox.innerHTML="";
     if(!ugc.hero){ fbox.append(el("p","tiny","Make your picture first. When you like it, you can film.")); return; }
     if(!ugc.hero.url){fbox.append(el("p","tiny","Reload your saved picture before approving the video."));return;}
@@ -7968,7 +8015,9 @@ function pvSilentDraw(box,d){
   w.append(el("h3",null,worn?"Create your try-on reel":"Create your product reel"));
   if(d.whole){w.append(el("p","tiny","Your earlier multi-shot video is saved or still being made. Check My creations before starting a new reel."));productNext(w);return;}
   if(!star?.sheet_path||!item?.image_path){w.append(el("p","tiny","Choose an avatar and a product photo first."));return;}
-  const specs=pvSilentSpecs(d),signature=pvCanon(["silent-reel-v2",d.begun||0,d.pid,d.photo,P.place,specs,d.brand]);
+  const specs=pvSilentSpecs(d);
+  portableProduct(w,d,star,()=>({title:worn?"Try-on reel":"Product reel",finishedOnly:true,pictures:specs.slice().reverse().map(s=>({label:s.title,picture:DC_CREATIVE.realismPrompt("SCENE: "+P.place+"\n"+s.picture,false)})),clips:specs.map(s=>({label:s.title,start:s.title,seconds:5,video:DC_CREATIVE.realismPrompt("Vertical 9:16. "+s.motion+". Keep the exact product, character, outfit and background. No talking.",true)})),refs:(d.shows||[]).map((s,i)=>({label:specs[i]?.title,url:s?.url})),notes:"Make the full look first, then the close-up. Play the close-up, then the full look, then the original product photo. Add only verified on-screen words. Return a finished video if you want the exact product-photo ending."}));
+  const signature=pvCanon(["silent-reel-v2",d.begun||0,d.pid,d.photo,P.place,specs,d.brand]);
   if(d.showRun?.signature!==signature){
     if(pvPaidPending(d)){w.append(el("p","tiny","Check your existing paid work before replacing this plan."));return;}
     d.showRun={signature,jobs:{}};d.checks=null;d.shows=[null,null];d.done=false;d.silentWords=null;d.silentSaved=null;saveProductDraft(d);
@@ -8105,6 +8154,7 @@ function ugcPlanDraw(box,ugc){
       scenes:shots.map((s,i)=>({ text:(P.place?"SCENE: "+P.place+"\n":"")+"ACTION: "+P.shots[i].picture+(ugc.wear?"\nShe is WEARING the outfit from the outfit picture (that outfit is the product). Her hands are free; she is not holding the clothes.":""), motion: s.line ? 'The person looks at the camera and says "'+s.line.replace(/"/g,"'")+'"'+(s.action?", then "+s.action.replace(/^The person /i,"").replace(/\.$/,""):"")+"." : s.action })) });
     wb.disabled=false; sure=false; if(!res||!res.ok){ if(res&&res.error==="nokey") mkNoKey(); else mkErr((res&&res.error)||"Couldn't start it. Tap again."); wb.textContent="🎬 Make the whole video · about "+cost(); return; }
     ugc.whole=wref; saveProductDraft(ugc); wb.hidden=true; ws.textContent="✓ Started. You can close this page: the studio makes every picture and clip, then joins them the next time Molew Studio is open. It lands in My creations, under Finished videos."; toast("Started ✓"); };
+  portableProduct(w,ugc,scWho,()=>({title:"Product shot list",pictures:P.shots.map((s,i)=>({label:"Shot "+(i+1),picture:"SCENE: "+P.place+"\n"+s.picture})),clips:P.shots.map((s,i)=>({label:"Shot "+(i+1),seconds:Number(pick.value),start:"Shot "+(i+1),video:DC_CREATIVE.realismPrompt(s.action+" "+(s.line?"Speak exactly: "+(i===0&&P.hooks?.[ugc.hook]||s.line):"No speech."),true)}))}));
   const wr=el("div","sb-row"); wr.style.marginTop="14px"; wr.append(wb, pick);
   if(ugc.wear) ws.textContent="👗 She wears your outfit in every shot."; w.append(el("h3",null,"🎬 The whole video"), el("p","tiny",(ugc.wear?"Every shot becomes a picture of her wearing your outfit":"Every shot becomes a picture with your product")+", then a clip where she says her line, joined into one video with the AI-generated label. Brands and TikTok require AI disclosure, so say it's AI-made when you deliver or post."), wr, ws);
   box.append(w);
