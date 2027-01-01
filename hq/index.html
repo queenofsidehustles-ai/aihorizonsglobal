@@ -6171,7 +6171,8 @@ async function ccRunRequest(uid,body){
   if(me?.id!==uid)throw Error("Paused");
   const {data}=await sb.auth.getSession();
   if(me?.id!==uid||!data?.session?.access_token||data.session.user?.id!==uid)throw Error("Paused");
-  const res=await fetch(MK_URL,{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+data.session.access_token,apikey:SB_KEY},body:JSON.stringify(body)});
+  const endpoint=location.hostname==="chatgpt-molew-portable-video-test-dec31.aihorizonsglobal.pages.dev"&&["director_export","director_export_run"].includes(body.action)?SB_URL+"/functions/v1/studio-portable-test":MK_URL;
+  const res=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+data.session.access_token,apikey:SB_KEY},body:JSON.stringify(body)});
   const j=await res.json();
   if(me?.id!==uid)throw Error("Paused");
   return j;
