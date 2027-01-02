@@ -42,7 +42,7 @@ footer{text-align:center;color:var(--muted);font-size:13px;margin-top:6px}
   <a class="card two" data-keep href="/faceless/">
     <img src="/links/dream-cast.jpg?v=2" alt="Simone, an AI character made in Molew Studio, on a ballroom staircase" width="330" height="414">
     <div class="body">
-      <p class="kick">$97 one time</p>
+      <p class="kick"><span id="lp">$197</span> one time</p>
       <h2>Make AI videos with Molew Studio</h2>
       <span class="go">See Molew Studio</span>
     </div>
@@ -67,5 +67,11 @@ footer{text-align:center;color:var(--muted);font-size:13px;margin-top:6px}
   if(!d.toString()) return;
   document.querySelectorAll("a[data-keep]").forEach(function(a){ a.href=a.getAttribute("href")+"?"+d; });
 } catch(e){} })();
+</script>
+<script>
+// Shows the live price here too while Monica's switch is on.
+(() => { const live = /^(www\.)?(aihorizonsglobal|mydreamcaststudio|molewstudio)\.com$/.test(location.hostname), e = document.getElementById("lp");
+  const go = () => fetch((live ? "https://npomhoaxigydsxgqziwd.supabase.co" : "https://bmxlqgnutzwjaphqxrak.supabase.co") + "/functions/v1/live-price", { method:"POST", headers:{ "Content-Type":"application/json" }, body:'{"action":"status"}', cache:"no-store" }).then(r => r.json()).then(r => { e.textContent = r.on ? "Live price $" + r.price : "$197"; }).catch(() => {});
+  go(); setInterval(() => { if (!document.hidden) go(); }, 15000); })();
 </script>
 </body></html>

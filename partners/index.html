@@ -1,5 +1,9 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<html lang="en"><head><meta charset="utf-8"><script>
+// Molew Studio lives at molewstudio.com now. Partner and discount codes in the address are carried along.
+if (/^(www\.)?aihorizonsglobal\.com$/.test(location.hostname)) location.replace("https://molewstudio.com" + location.pathname + location.search + location.hash);
+</script>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Molew Studio · Partners</title>
 <meta name="description" content="Share Molew Studio, track your sales and get paid. The Molew Studio partner program.">
 <meta name="robots" content="noindex">
@@ -118,7 +122,7 @@ tr:last-child td{border-bottom:0}
     <div class="card" style="text-align:left">
       <span class="chip">Apply</span>
       <h1>Become a Molew Studio partner</h1>
-      <p class="sub" id="joinLine">You earn 50% of what's left after Stripe's fee on every sale through your link. On a $97 sale that's about $46.94.</p>
+      <p class="sub" id="joinLine">You earn 50% of what's left after Stripe's fee on every sale through your link. On a $197 sale that's about $95. On a $97 live sale, about $47.</p>
       <label for="jName">Your name</label>
       <input type="text" id="jName" maxlength="60" autocomplete="name">
       <label for="jCode">Your link name</label>
@@ -296,7 +300,7 @@ function renderJoin(){
   $("jName").oninput = () => { if(!$("jCode").dataset.touched) $("jCode").value = slug($("jName").value.split(" ")[0]); upd(); };
   $("jCode").oninput = () => { $("jCode").dataset.touched=1; $("jCode").value = $("jCode").value.toLowerCase().replace(/[^a-z0-9_-]/g,""); upd(); };
   upd();
-  if (by) api("invite",{ code:by }).then(r=>{ if(r.ok) $("joinLine").textContent = r.name + " invited you. You earn 50% of what's left after Stripe's fee on every sale through your link (about $46.94 on a $97 sale)."; }).catch(()=>{});
+  if (by) api("invite",{ code:by }).then(r=>{ if(r.ok) $("joinLine").textContent = r.name + " invited you. You earn 50% of what's left after Stripe's fee on every sale through your link (about $95 on a $197 sale)."; }).catch(()=>{});
   $("joinBtn").onclick = async () => {
     $("joinBtn").disabled = true; $("joinMsg").className="msg"; $("joinMsg").textContent="Sending…";
     try {
@@ -419,8 +423,8 @@ function drawPartner(k){
     v.append(el("div",{class:"card"}, el("h2",{text:"How the Molew Studio partner program works"}),
       el("ol",{class:"steps"},
         li("Share your link", "Post it in your bio, posts, lives, emails and groups. Say it's an affiliate link (#ad)."),
-        li("Someone buys Molew Studio ($97)", "It counts as your sale if they buy within 180 days of tapping your link, on the same phone or computer. If they tap another partner's link after yours, that newer link gets the sale."),
-        li("You earn 50%", "50% of what's left after Stripe's fee: about $46.94 on a $97 sale. On a discounted sale, 50% of the lower price."),
+        li("Someone buys Molew Studio ($197, or $97 on a live)", "It counts as your sale if they buy within 180 days of tapping your link, on the same phone or computer. If they tap another partner's link after yours, that newer link gets the sale."),
+        li("You earn 50%", "50% of what's left after Stripe's fee: about $95 on a $197 sale. On a discounted sale, 50% of the lower price."),
         li("You get paid through Stripe", "Your share is ready 7 days after the sale. We send it to your Stripe account, then Stripe sends it to your bank. Set up payouts once on the Payouts tab."),
         p.can_recruit ? li("Build a team (optional)", "Invite people with your recruit link. They keep 50% of their sales, you get 25% and Monica gets 25%.") : null),
       el("h2",{text:"Your link",style:"margin-top:18px"}), linkBox(p.link),
@@ -465,6 +469,7 @@ function renderOwner(){
 function drawOwner(k){
   const o=me.ownerData, s=o.stats, v=$("oView"); v.innerHTML="";
   if(k==="overview"){
+    const lp = el("div",{class:"card",id:"livePrice",style:"margin-bottom:16px"}); v.append(lp); livePrice(lp);
     v.append(el("div",{class:"stats"},
       statCard("You kept", usd(s.you_kept), `${s.sales} sales · ${usd0(s.gross)} before fees`),
       statCard("Owe now", usd(s.owe_ready), "Not sent yet (pay with the Pay button)"),
@@ -524,6 +529,24 @@ function drawOwner(k){
       el("label",{for:"aCode",text:"Link name"}), f.code, el("label",{for:"aRec",text:"Recruited by"}), f.rec,
       el("label",{for:"aCountry",text:"Country"}), f.country, go, msg));
   }
+}
+// Live price switches: on = that link shows the live price until the owner turns it off. Backup: it shuts off at midnight Eastern if forgotten.
+async function lpApi(action,data={}){
+  const r = await fetch(SB_URL+"/functions/v1/live-price",{ method:"POST", headers:{ "Content-Type":"application/json", apikey:SB_KEY, Authorization:"Bearer "+session.access_token }, body:JSON.stringify({ action, ...data }) });
+  const j = await r.json().catch(()=>({})); if(!r.ok||j.error) throw new Error(j.error||"Something went wrong"); return j;
+}
+async function livePrice(box, d, err){
+  if(!d && !err){ box.replaceChildren(el("h2",{text:"Live price"}), el("p",{class:"mini",text:"Loading…"})); try{ d = await lpApi("list"); }catch(e){ err = e.message; } }
+  if(!box.isConnected) return;
+  if(!d) return box.replaceChildren(el("h2",{text:"Live price"}), el("p",{class:"msg err",text:err}), el("button",{class:"btn ghost sm",onclick:()=>livePrice(box)},"Try again"));
+  const mineOn = !!d.switches.find(x=>x.code==="all")?.on_until;
+  const row = s => { const on=!!s.on_until, mine=s.code==="all";
+    return el("div",{style:"display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid var(--line)"},
+      el("div",null, el("b",{text:s.name}), el("div",{class:"mini",text: on ? "On: $"+d.price+". Turn it off when the live ends" : mine ? "Off: your link shows $197" : mineOn ? "Your live is on, so their link shows $"+d.price+" too" : "Off: their link shows $197"})),
+      el("button",{class:"btn"+(on?" bad":"")+(mine?"":" sm"),"aria-pressed":String(on),"data-code":s.code,onclick:async e=>{ const b=e.currentTarget; b.disabled=true; b.textContent="Switching…";
+        try{ const n=await lpApi("set",{ code:s.code, on:!on }); livePrice(box,n); toast(on?"Back to $197":"Live price is on. Tell them to tap your link!"); }
+        catch(x){ toast(x.message); livePrice(box,d); } }}, on?"Turn off":"Switch to $"+d.price)); };
+  box.replaceChildren(el("h2",{text:"Live price"}), el("p",{class:"mini",text:"Your link stays the same. Switch the price when you're ready to announce it. Pages that are already open change within about 15 seconds. If you forget to turn it off, it shuts off at midnight."}), ...d.switches.map(row));
 }
 async function setStatus(e,id,status){ e.currentTarget.disabled=true; try{ const r=await api("set_status",{id,status}); toast(r.welcome?("Approved · "+r.welcome):"Saved"); await load(); }catch(err){ toast(err.message); e.currentTarget.disabled=false; } }
 async function pay(e,id){
